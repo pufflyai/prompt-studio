@@ -11,25 +11,41 @@ import {
 } from "@/workbench/public/extensions";
 import { createWorkbench } from "@/workbench/public/index";
 import { WorkbenchThemeProvider } from "@/workbench/public/react";
+import { HarnessAuthenticationRefreshError } from "./harness-authentication-refresh";
 import { useNativeHarnessAccount } from "./use-native-harness-account";
 
 const renderAccount = async (
-  status: "signed_out" | "signed_in" | "checking" | "error",
+  status: "signed_out" | "signed_in" | "checking" | "error" | "refresh_failed" | "refresh_failing",
   history = false,
   supportsModels = false,
+  successAt = 1_000,
 ) => {
-  const queries = new QueryClient();
+  // Render the failed check as the mounted chat sees it, not the retry a fresh mount starts.
+  const queries = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } });
   queries.setQueryData(
     ["agents-info", "p"],
     [{ id: "agent", name: "Claude Code", availability: { type: "INSTALLED" }, supportsModels }],
   );
   const key = ["harness-authentication", "p", "agent", undefined];
-  if (status !== "checking") queries.setQueryData(key, { status: status === "error" ? "signed_out" : status });
-  if (status === "error")
+  const refreshing = status === "refresh_failed" || status === "refresh_failing";
+  if (status === "signed_out" || status === "signed_in" || refreshing)
+    queries.setQueryData(key, { status: refreshing ? "signed_in" : status }, { updatedAt: successAt });
+  if (status === "error" || refreshing) {
+    queries.getQueryCache().build(queries, { queryKey: key });
     queries
       .getQueryCache()
       .find({ queryKey: key })!
-      .setState({ status: "error", error: new Error("Unavailable") });
+      .setState({
+        status: "error",
+        error: refreshing
+          ? new HarnessAuthenticationRefreshError(
+              new Error("Unavailable"),
+              status === "refresh_failing" ? 1_000 : 16_000,
+            )
+          : new Error("Unavailable"),
+        errorUpdatedAt: status === "refresh_failing" ? 61_000 : 16_000,
+      });
+  }
   const workbench = createWorkbench();
   let session!: NativeChatHostProps["session"];
   let account!: ReturnType<typeof useNativeHarnessAccount>;
@@ -138,9 +154,28 @@ test("setup stays alongside existing history and errors keep Retry; signed-in em
   expect(ready.account?.blocked).toBe(false);
 });
 
+test("a failed authentication refresh keeps the last signed-in result without an alert", async () => {
+  const { html, account } = await renderAccount("refresh_failed");
+  expect(html.includes("Could not check harness authentication.")).toBe(false);
+  expect(html.includes("No messages yet")).toBe(true);
+  expect(account?.blocked).toBe(false);
+});
+
+test("an authentication refresh that keeps failing for a minute shows Retry and blocks submission", async () => {
+  const { html, account } = await renderAccount("refresh_failing");
+  expect(html.includes("Could not check harness authentication.")).toBe(true);
+  expect(account?.blocked).toBe(true);
+});
+
 test("a signed-in harness awaiting model selection keeps normal empty content while submission stays blocked", async () => {
   const { html, account } = await renderAccount("signed_in", false, true);
   expect(html.includes("No messages yet")).toBe(true);
   expect(html.includes("Checking harness authentication")).toBe(false);
   expect(account?.blocked).toBe(true);
+});
+
+test("the first failed authentication refresh after a long idle period keeps chat ready", async () => {
+  const { html, account } = await renderAccount("refresh_failed", false, false, -120_000);
+  expect(html.includes("Could not check harness authentication.")).toBe(false);
+  expect(account?.blocked).toBe(false);
 });

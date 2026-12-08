@@ -1,6 +1,6 @@
 import { Box } from "@chakra-ui/react";
 import { defaultRangeExtractor, measureElement } from "@tanstack/react-virtual";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { useStickToBottomContext } from "use-stick-to-bottom";
 import { useVirtualizer } from "@/utils/use-virtualizer";
 import { useMessageAnimationKeys } from "./chat-message-animation";
@@ -20,8 +20,8 @@ interface ChatMessageListProps {
   outlineHost?: HTMLElement | null;
   rows: ChatMessageRow[];
   hideActiveQuestionForms: boolean;
-  expandedStickyMessageIds: Set<string>;
-  onToggleStickyMessage: (messageId: string) => void;
+  expandedStickyMessageKeys: Set<string>;
+  onToggleStickyMessage: (rowKey: string) => void;
   onReady?: () => void;
   onVisibleMessageIdsChange?: (ids: string[]) => void;
   onForkMessage?: (messageId: string) => void | Promise<void>;
@@ -37,14 +37,14 @@ export const ChatMessageList = (props: ChatMessageListProps) => {
   const {
     rows,
     hideActiveQuestionForms,
-    expandedStickyMessageIds,
+    expandedStickyMessageKeys,
     onToggleStickyMessage,
     onReady,
     onForkMessage,
     forkDisabledReason,
   } = props;
   const { scrollRef, state, stopScroll, isAtBottom } = useStickToBottomContext();
-  const rowKeys = rows.map((row) => (row.type === "user" ? (row.message.animationKey ?? row.key) : row.key));
+  const rowKeys = rows.map((row) => row.key);
   const animatedKeys = useMessageAnimationKeys(rowKeys);
   const [toolExpansion] = useState(() => new Map<string, Set<string>>());
   const initialHeight = scrollRef.current?.clientHeight || 1;
@@ -71,6 +71,24 @@ export const ChatMessageList = (props: ChatMessageListProps) => {
       return indexes;
     },
   });
+
+  useLayoutEffect(() => {
+    if (state.isAtBottom || !virtualizer.isScrolling) return;
+    // During scrolling the virtualizer waits for ResizeObserver. Measure newly mounted
+    // history before paint so its scroll correction and row positions appear together.
+    const sizes = [];
+    for (const item of virtualItems) {
+      if (virtualizer.itemSizeCache.has(item.key)) continue;
+      const element = virtualizer.elementsCache.get(item.key);
+      if (element) {
+        const size = virtualizer.options.measureElement(element, undefined, virtualizer);
+        if (size !== item.size) sizes.push({ index: item.index, size });
+      }
+    }
+    // Read all sizes before writing scroll offsets. Correct rows nearest the reader first
+    // so a shorter earlier row cannot move a later one across the anchor mid-batch.
+    for (const { index, size } of sizes.reverse()) virtualizer.resizeItem(index, size);
+  }, [state, virtualItems, virtualizer]);
 
   useTailReady({ onReady, scrollRef });
   const visibleRows = props.onVisibleMessageIdsChange
@@ -113,7 +131,6 @@ export const ChatMessageList = (props: ChatMessageListProps) => {
                 rowType={row.type}
                 occurrences={row.messageIds.length}
                 rowId={row.key}
-                animationKey={rowKeys[virtualItem.index]}
                 continues={isChatMessageContinuation(row)}
                 partRange={row.type === "response" ? row.partRange : undefined}
                 message={row.message}
@@ -122,7 +139,7 @@ export const ChatMessageList = (props: ChatMessageListProps) => {
                 height={height}
                 hasGap={hasChatRowGap(rows, virtualItem.index)}
                 measureElement={virtualizer.measureElement}
-                expanded={row.type === "user" && expandedStickyMessageIds.has(row.message.animationKey ?? row.key)}
+                expanded={row.type === "user" && expandedStickyMessageKeys.has(row.key)}
                 animatedKeys={animatedKeys}
                 onToggleStickyMessage={onToggleStickyMessage}
                 streaming={row.type === "response" && row.streaming}

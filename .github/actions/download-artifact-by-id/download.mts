@@ -8,6 +8,8 @@ import { attempts, pause, readBody, request, type TransferOptions, TransientTran
 export interface DownloadOptions extends TransferOptions {
   artifactIds: string;
   runId: string;
+  runAttempt?: string;
+  currentRunId?: string;
   path: string;
   mergeMultiple: boolean;
   token: string;
@@ -18,11 +20,12 @@ export interface DownloadOptions extends TransferOptions {
 }
 
 interface ArtifactMetadata {
+  id: number | string;
   name: string;
   expired: boolean;
   expires_at: string;
   digest?: string;
-  workflow_run: { id: number };
+  workflow_run?: { id: number };
 }
 
 export const parseArtifactIds = (value: string) => {
@@ -87,10 +90,16 @@ const fetchRestArtifact = async (options: DownloadOptions, id: string, headers: 
   if (metadata.status === 404) throw new Error(`Artifact ${id} was not found in ${options.repository}`);
   if (!metadata.ok) throw new Error(`Cannot read artifact ${id}: ${await apiError(metadata)}`);
   const artifact = (await metadata.json()) as ArtifactMetadata;
+  if (
+    (typeof artifact.id !== "string" && !Number.isSafeInteger(artifact.id)) ||
+    String(artifact.id) !== BigInt(id).toString()
+  )
+    throw new Error(`REST returned an unexpected ID for artifact ${id}`);
   if (artifact.expired) throw new Error(`Artifact ${id} (${artifact.name}) expired at ${artifact.expires_at}`);
-  if (options.runId && String(artifact.workflow_run.id) !== options.runId)
+  const artifactRunId = artifact.workflow_run?.id;
+  if (options.runId && String(artifactRunId) !== options.runId)
     throw new Error(
-      `Artifact ${id} (${artifact.name}) belongs to run ${artifact.workflow_run.id}, not ${options.runId}`,
+      `Artifact ${id} (${artifact.name}) belongs to run ${artifactRunId ?? "unknown"}, not ${options.runId}`,
     );
   let response = await request(options, `${api}/zip`, { headers, redirect: "manual" });
   const location = response.headers.get("location");
@@ -100,7 +109,7 @@ const fetchRestArtifact = async (options: DownloadOptions, id: string, headers: 
   return {
     name: artifact.name,
     digest: artifact.digest,
-    runId: String(artifact.workflow_run.id),
+    runId: String(artifactRunId),
     zip: await readBody(options, response),
   };
 };
@@ -122,12 +131,17 @@ const fetchResultsArtifact = async (options: DownloadOptions, results: ResultsCo
 
 // Like download-artifact, restart a dropped or stalled transfer with a fresh signed URL.
 const downloadArtifact = async (options: DownloadOptions, id: string, headers: Record<string, string>) => {
-  const { results, runId, repository } = options;
+  const { results, runId, runAttempt, repository } = options;
   const sameRun = results && results.runId === runId && results.repository.toLowerCase() === repository.toLowerCase();
+  // A retried job can reuse a producer from an earlier attempt with a different Results backend ID.
+  const sameRunRerun = runId === (options.currentRunId ?? results?.runId) && Number(runAttempt) > 1;
   for (let attempt = 1; ; attempt++) {
     try {
-      if (sameRun) return await fetchResultsArtifact(options, results, id);
-      return await fetchRestArtifact(options, id, headers);
+      const artifact =
+        sameRun && !sameRunRerun
+          ? await fetchResultsArtifact(options, results, id)
+          : await fetchRestArtifact(options, id, headers);
+      return { ...artifact, sameRunRerun };
     } catch (error) {
       if (!(error instanceof TransientTransferError) || attempt === attempts) throw error;
       (options.log ?? console.log)(`Retrying artifact ${id} after attempt ${attempt}: ${error.message}`);
@@ -147,9 +161,12 @@ export const downloadArtifacts = async (options: DownloadOptions) => {
   const destination = resolve(options.path);
   const downloaded: Array<{ id: string; name: string; path: string; files: number }> = [];
   for (const id of parseArtifactIds(options.artifactIds)) {
-    const { name, digest, runId, zip } = await downloadArtifact(options, id, headers);
-    if (digest && digest !== `sha256:${createHash("sha256").update(zip).digest("hex")}`)
+    const { name, digest, runId, zip, sameRunRerun } = await downloadArtifact(options, id, headers);
+    if (sameRunRerun && !digest) throw new Error(`REST does not provide a digest for rerun artifact ${id}`);
+    if (digest && digest !== `sha256:${createHash("sha256").update(zip).digest("hex")}`) {
+      if (sameRunRerun) throw new Error(`Artifact ${id} (${name}) digest validation failed`);
       log(`::warning::Artifact '${name}' digest validation failed. Please verify the integrity of the artifact.`);
+    }
     const target = options.mergeMultiple ? destination : join(destination, name);
     const files = extractZip(zip, target);
     log(`Downloaded ${name} (ID ${id}, run ${runId}, ${files} files) to ${target}`);

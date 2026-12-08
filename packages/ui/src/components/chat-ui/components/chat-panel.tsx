@@ -83,6 +83,7 @@ export interface ChatPanelProps extends ChatLinkProps {
   workspaceHub?: ReactNode;
   workspaceInitializing?: boolean;
   inputDisabled?: boolean;
+  keepDraftEditableWhileDisabled?: boolean;
   keepDraftEditableWhileSubmitting?: boolean;
   /** Blocks ordinary messages while the editor stays usable. Pending questions and decisions stay available. */
   submitDisabled?: boolean;
@@ -201,7 +202,7 @@ export const ChatPanel = (props: ChatPanelProps) => {
   const hasMessages = merged.length > 0;
   const messageListKey = conversationKey ?? merged[0]?.id;
   const messageListIdentity = hasMessages ? (messageListKey ?? "active-conversation") : null;
-  const [expandedStickyMessageIds, setExpandedStickyMessageIds] = useState(() => new Set<string>());
+  const [expandedStickyMessageKeys, setExpandedStickyMessageKeys] = useState(() => new Set<string>());
   const [readyMessageListKey, setReadyMessageListKey] = useState<string | null>(null);
   const showLoadingState = !hasMessages && loading;
   const defaultEmptyContent = (
@@ -247,10 +248,10 @@ export const ChatPanel = (props: ChatPanelProps) => {
     onSelect: onQueuedFollowUpSelect,
     onDiscard: onQueuedFollowUpDiscard,
   });
-  const toggleStickyMessageExpanded = (messageId: string) =>
-    setExpandedStickyMessageIds((current) => {
+  const toggleStickyMessageExpanded = (rowKey: string) =>
+    setExpandedStickyMessageKeys((current) => {
       const next = new Set(current);
-      if (!next.delete(messageId)) next.add(messageId);
+      if (!next.delete(rowKey)) next.add(rowKey);
       return next;
     });
   return (
@@ -279,7 +280,7 @@ export const ChatPanel = (props: ChatPanelProps) => {
                         outlineHost={outlineHost}
                         rows={rows}
                         hideActiveQuestionForms={hideActiveQuestionForms}
-                        expandedStickyMessageIds={expandedStickyMessageIds}
+                        expandedStickyMessageKeys={expandedStickyMessageKeys}
                         onToggleStickyMessage={toggleStickyMessageExpanded}
                         onReady={() => setReadyMessageListKey(messageListIdentity)}
                         onVisibleMessageIdsChange={onVisibleMessageIdsChange}
@@ -321,6 +322,7 @@ export const ChatPanel = (props: ChatPanelProps) => {
                   chatInputCommands={chatInputCommands}
                   hasWorkspaceHub={hasWorkspaceHub}
                   inputDisabled={inputDisabled}
+                  keepDraftEditableWhileDisabled={props.keepDraftEditableWhileDisabled}
                   keepDraftEditableWhileSubmitting={keepDraftEditableWhileSubmitting}
                   submitDisabled={submitDisabled}
                   onAttachFiles={onAttachFiles}

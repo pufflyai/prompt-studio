@@ -1,3 +1,4 @@
+import { AsyncResource } from "node:async_hooks";
 import { createInstallationStorage, type ExtensionInstallation } from "./extension-installations-storage";
 
 type InstallationIdentity = Pick<ExtensionInstallation, "installName" | "displayName" | "extensionId" | "projectId">;
@@ -33,6 +34,8 @@ class ExtensionInstallationService {
   private readonly storage: ReturnType<typeof createInstallationStorage>;
   private started = false;
   private scheduled = false;
+  // Background selections own their runtime reads, even while the selecting command is still active.
+  private readonly pumpInServiceContext = AsyncResource.bind(() => this.pump());
   private closing?: Promise<void>;
 
   constructor(private readonly options: InstallationOptions) {
@@ -61,7 +64,7 @@ class ExtensionInstallationService {
   private schedule() {
     if (!this.started || this.scheduled || this.lifetime.signal.aborted) return;
     this.scheduled = true;
-    queueMicrotask(() => this.pump());
+    queueMicrotask(this.pumpInServiceContext);
   }
   private pump() {
     this.scheduled = false;

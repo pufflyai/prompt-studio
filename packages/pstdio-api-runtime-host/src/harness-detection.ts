@@ -1,5 +1,10 @@
 import { randomUUID } from "node:crypto";
-import type { HarnessContext, HarnessProvider, ProcessRunInput } from "pstdio-api-contracts/extension-kernel";
+import type {
+  HarnessContext,
+  HarnessDetectionResult,
+  HarnessProvider,
+  ProcessRunInput,
+} from "pstdio-api-contracts/extension-kernel";
 import { mapHostContext, prepareBackendHandler } from "pstdio-extensions";
 import { traceDetectionPhase } from "./harness-detection-phase";
 
@@ -26,7 +31,16 @@ const startHarnessWorker = async (provider: HarnessProvider) => {
   }
 };
 
-export const detectHarness = async (provider: HarnessProvider, context: HarnessContext) => {
+/**
+ * `inconclusive` marks a probe that got no answer: the worker did not start, the provider threw, or the
+ * deadline passed. A slow or restarting backend causes these, so they do not prove the harness is missing.
+ */
+export type HostHarnessDetection = HarnessDetectionResult & { inconclusive?: boolean };
+
+export const detectHarness = async (
+  provider: HarnessProvider,
+  context: HarnessContext,
+): Promise<HostHarnessDetection> => {
   if (!provider.detect) return { available: true };
   // A worker that did not start is not probed: probing would only start it again.
   if (!(await startHarnessWorker(provider))) {
@@ -35,7 +49,11 @@ export const detectHarness = async (provider: HarnessProvider, context: HarnessC
       event: "harness.detection.failed",
       failure: "worker_start",
     });
-    return { available: false, reason: "The extension backend did not start. Run pst logs for details." };
+    return {
+      available: false,
+      inconclusive: true,
+      reason: "The extension backend did not start. Run pst logs for details.",
+    };
   }
   const started = performance.now();
   const identity = { harness_id: provider.id, detection_id: randomUUID() };
@@ -85,6 +103,7 @@ export const detectHarness = async (provider: HarnessProvider, context: HarnessC
     });
     return {
       available: false,
+      inconclusive: true,
       reason: `The availability check failed or took longer than ${DETECTION_TIMEOUT_MS / 1000} seconds. Run pst logs for details.`,
     };
   } finally {

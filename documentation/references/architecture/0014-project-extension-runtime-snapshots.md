@@ -46,6 +46,8 @@ A whole-project load failure can retain the previous healthy snapshot with an ex
 
 Commands, events, schedules, validators, and provider callbacks hold their admitted generation while they use it. When index definitions change, readiness waits for finite work and retires open command streams before installing the candidate. A candidate invalidated during the index transaction is discarded and the previous index definitions are restored before that generation can be used again. Existing finite invocations can finish, and any newly invoked handler must still be enabled. A view asset rebuild can publish without waiting for unrelated work when index definitions stay the same.
 
+Background catalog installations run in the installation service's own async context. They do not inherit the selecting command's admitted snapshot: provisioning must read the runtime containing the newly enabled tool before the job completes. The selecting command keeps its existing snapshot until its invocation settles.
+
 Atomic install replacement briefly removes a source directory. While the source is still enabled, the source cache can retain its last healthy value through that replacement gap to avoid tearing down all of its views. Uninstall removes enablement and does not use this exception to keep contributions alive.
 
 ## Verification

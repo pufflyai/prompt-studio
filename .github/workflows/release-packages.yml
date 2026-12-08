@@ -326,6 +326,9 @@ jobs:
     if: ${{ !cancelled() && needs.plan.result == 'success' && needs.release_mac_cli.result == 'success' && needs.plan.outputs.release == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
     outputs:
       artifact_attempt: ${{ steps.identity.outputs.attempt }}
       build_artifact_id: ${{ steps.archive.outputs.artifact-id }}
@@ -338,6 +341,29 @@ jobs:
         with:
           ref: ${{ needs.plan.outputs.commit }}
           fetch-depth: 0
+      - &release_artifact_actions
+        name: Check out the workflow's release actions for the older candidate rerun
+        if: github.run_attempt != '1' && needs.plan.outputs.commit != github.workflow_sha
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: __test-tmp__/workflow-actions
+          persist-credentials: false
+          sparse-checkout: |
+            /.github/actions/download-artifact-by-id/
+            !/.github/actions/download-artifact-by-id/*.test.ts
+            /.github/actions/list-artifact-inventory/
+            !/.github/actions/list-artifact-inventory/*.test.ts
+          sparse-checkout-cone-mode: false
+      - &local_release_artifact_actions
+        name: Stage the release actions from the existing checkout
+        if: ${{ !(github.run_attempt != '1' && needs.plan.outputs.commit != github.workflow_sha) }}
+        shell: bash
+        run: |
+          actions=__test-tmp__/workflow-actions/.github/actions
+          mkdir -p "$actions"
+          cp -R .github/actions/download-artifact-by-id "$actions"
+          rm -f "$actions"/download-artifact-by-id/*.test.ts
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: package.json
@@ -345,7 +371,7 @@ jobs:
         with:
           node-version: "26.7.0"
       - name: Download the native Apple Silicon CLI from this candidate
-        uses: ./.github/actions/download-artifact-by-id
+        uses: ./__test-tmp__/workflow-actions/.github/actions/download-artifact-by-id
         with:
           artifact-ids: ${{ needs.release_mac_cli.outputs.artifact_id }}
           merge-multiple: true
@@ -490,10 +516,26 @@ jobs:
         with:
           ref: ${{ needs.plan.outputs.commit }}
           fetch-depth: 0
+      - *release_artifact_actions
+      - &publication_action
+        name: Stage the candidate's publication action
+        shell: bash
+        env:
+          PIN_ARTIFACT_TRANSPORT: ${{ github.run_attempt != '1' && needs.plan.outputs.commit != github.workflow_sha }}
+        run: |
+          actions=__test-tmp__/workflow-actions/.github/actions
+          mkdir -p "$actions/publish-release"
+          source=.github/actions/publish-release/action.yml
+          target="$actions/publish-release/action.yml"
+          if [[ "$PIN_ARTIFACT_TRANSPORT" == "true" ]]; then
+            sed -E 's#^(    - uses: |      uses: )\./\.github/actions/(download-artifact-by-id|list-artifact-inventory)$#\1./__test-tmp__/workflow-actions/.github/actions/\2#' "$source" > "$target"
+          else
+            cp "$source" "$target"
+          fi
       - uses: actions/download-artifact@v4
         with:
           name: release-build-attempt-${{ needs.release_build.outputs.artifact_attempt }}
-      - uses: ./.github/actions/publish-release
+      - uses: ./__test-tmp__/workflow-actions/.github/actions/publish-release
         with:
           certificate-name: ${{ needs.production.outputs.certificate_name }}
           artifact-attempt: ${{ needs.release_build.outputs.artifact_attempt }}
@@ -553,11 +595,14 @@ jobs:
         with:
           ref: ${{ needs.plan.outputs.commit }}
           fetch-depth: 0
-      - uses: ./.github/actions/download-artifact-by-id
+      - *release_artifact_actions
+      - *local_release_artifact_actions
+      - *publication_action
+      - uses: ./__test-tmp__/workflow-actions/.github/actions/download-artifact-by-id
         with:
           artifact-ids: ${{ needs.release_build.outputs.build_artifact_id }}
           merge-multiple: true
-      - uses: ./.github/actions/publish-release
+      - uses: ./__test-tmp__/workflow-actions/.github/actions/publish-release
         with:
           artifact-attempt: ${{ needs.release_build.outputs.artifact_attempt }}
           commit: ${{ needs.plan.outputs.commit }}

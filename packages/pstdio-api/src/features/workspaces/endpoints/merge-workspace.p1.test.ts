@@ -3,7 +3,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, normalize } from "node:path";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
 import { git } from "pstdio-wt";
 import { createTestApp } from "../../../test-utils/create-test-app";
@@ -42,6 +42,7 @@ const newWorkspace = async (name: string) => {
   await git(repo, ["init", "--initial-branch=main"]);
   await git(repo, ["config", "user.name", "Merge workspace test"]);
   await git(repo, ["config", "user.email", "merge-test@example.test"]);
+  await git(repo, ["config", "core.autocrlf", "false"]);
   await writeFile(join(repo, "file.txt"), "base\n");
   await git(repo, ["add", "file.txt"]);
   await git(repo, ["commit", "-m", "Initial commit"]);
@@ -340,7 +341,7 @@ test("replays the recorded merge after workspace cleanup and a later target comm
   expect(delivery?.value_json).toEqual({
     commitSha: receipt.commitSha,
     sourceCommitSha: sourceSha,
-    repoPath: await git(repo, ["rev-parse", "--show-toplevel"]),
+    repoPath: normalize(await git(repo, ["rev-parse", "--show-toplevel"])),
     worktreePath: workspace.root_path,
     workspaceId: workspace.id,
     anchors: [],

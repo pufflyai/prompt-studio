@@ -75,6 +75,34 @@ export const PendingSend = {
   },
 };
 
+export const PendingAttachment = {
+  description: "Paste an image or a long snippet, then keep typing while the attachment uploads.",
+  render: function PendingAttachmentPreview() {
+    const [{ session, upload }] = useState(() => {
+      const upload = Promise.withResolvers<void>();
+      const session = createChatSession({
+        query: async () => ({}),
+        action: async (action) => {
+          if (action.type !== "upload") return {};
+          await upload.promise;
+          return { attachment: { id: action.name, name: action.name, mediaType: action.mediaType } };
+        },
+      });
+      return { session, upload };
+    });
+    return (
+      <Stack h="full">
+        <Box>
+          <Button onClick={() => upload.resolve()}>Finish upload</Button>
+        </Box>
+        <Box flex="1" minH="0">
+          <NativeChatView session={session} conversationKey="pending-attachment" action={undefined} />
+        </Box>
+      </Stack>
+    );
+  },
+};
+
 // Synthetic trusted-host states; no account or session service is contacted by these frames.
 type AccountPreviewState =
   | "signed-out"

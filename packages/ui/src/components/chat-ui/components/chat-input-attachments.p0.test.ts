@@ -5,12 +5,14 @@ const lines = (count: number) => Array.from({ length: count }, (_, index) => `li
 
 const pasteEvent = (text: string) => {
   const preventDefault = mock(() => undefined);
+  const stopPropagation = mock(() => undefined);
   return {
     clipboardData: {
       files: [],
       getData: (type: string) => (type === "text/plain" ? text : ""),
     },
     preventDefault,
+    stopPropagation,
   };
 };
 
@@ -31,6 +33,7 @@ describe("chat input attachments", () => {
     handlers.onPasteCapture(event as never);
 
     expect(event.preventDefault).toHaveBeenCalled();
+    expect(event.stopPropagation).toHaveBeenCalled();
     expect(onAttachText).toHaveBeenCalledWith(lines(201));
   });
 });

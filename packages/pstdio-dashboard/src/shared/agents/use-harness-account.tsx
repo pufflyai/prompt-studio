@@ -1,14 +1,15 @@
 import { Button, Stack, Text } from "@chakra-ui/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { AgentInfo } from "pstdio-api-contracts";
 import { useTranslation } from "react-i18next";
 import { getApiClient } from "@/lib/api";
+import { type LoadedAgent, UNCONFIRMED_AVAILABILITY_GRACE_MS } from "@/shared/agents/use-agents";
 import { useBrowserHarnessAccount } from "@/shared/agents/use-browser-harness-account";
 import { createHarnessAccountCommandHandler } from "@/shared/chat/harness-account-command";
+import { HarnessAuthenticationRefreshError, refreshHarnessAuthentication } from "./harness-authentication-refresh";
 
 /** Account replies use a dedicated channel, outside commands and conversation history. */
 export const useHarnessAccount = (
-  agent: AgentInfo | undefined,
+  agent: LoadedAgent | undefined,
   options: { projectId?: string; model?: string } = {},
 ) => {
   const { projectId, model } = options;
@@ -16,11 +17,21 @@ export const useHarnessAccount = (
   const queries = useQueryClient();
   const query = useQuery({
     queryKey: ["harness-authentication", projectId, agent?.id, model],
-    queryFn: () => getApiClient().agents.authentication(agent!.id, { projectId, model }),
-    enabled: agent?.availability.type === "INSTALLED",
+    queryFn: ({ queryKey }) =>
+      refreshHarnessAuthentication(queries, queryKey, () =>
+        getApiClient().agents.authentication(agent!.id, { projectId, model }),
+      ),
+    // While availability is unconfirmed, the server-side probe is unanswered too; keep the last result.
+    enabled: agent?.availability.type === "INSTALLED" && agent.unconfirmedSince === undefined,
     refetchInterval: 15_000,
   });
   const browser = useBrowserHarnessAccount(projectId, agent?.id, model);
+  // Refreshes that keep failing past the grace period are reported; shorter outages keep the last result.
+  const failing =
+    query.isLoadingError ||
+    (query.isRefetchError &&
+      query.error instanceof HarnessAuthenticationRefreshError &&
+      query.errorUpdatedAt - query.error.firstFailedAt >= UNCONFIRMED_AVAILABILITY_GRACE_MS);
   const authentication = query.data;
   const refresh = () =>
     Promise.all([
@@ -56,11 +67,11 @@ export const useHarnessAccount = (
     authentication,
     checking:
       agent?.availability.type === "INSTALLED" && (query.isPending || (query.isFetching && query.data === undefined)),
-    authenticationError: query.isError,
+    authenticationError: failing,
     retryAuthentication: () => {
       void query.refetch();
     },
-    checked: query.isSuccess,
+    checked: query.isSuccess || (query.isRefetchError && !failing),
     progress: browser.progress,
     commands,
     ...localCommands,
