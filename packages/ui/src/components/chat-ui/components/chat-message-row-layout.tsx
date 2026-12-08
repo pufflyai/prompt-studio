@@ -9,7 +9,6 @@ import { StickyUserMessage } from "./sticky-user-message";
 interface ChatMessageRowLayoutProps {
   rowType: ChatMessageRow["type"];
   rowId: string;
-  animationKey: string;
   continues: boolean;
   partRange?: ChatMessagePartRange;
   occurrences: number;
@@ -21,7 +20,7 @@ interface ChatMessageRowLayoutProps {
   measureElement: (element: HTMLDivElement | null) => void;
   expanded: boolean;
   animatedKeys: Set<string>;
-  onToggleStickyMessage: (messageId: string) => void;
+  onToggleStickyMessage: (rowKey: string) => void;
   streaming: boolean;
   hideQuestionForms: boolean;
   showAssistantActions: boolean;
@@ -34,7 +33,6 @@ export const ChatMessageRowLayout = (props: ChatMessageRowLayoutProps) => {
   const {
     rowType,
     rowId,
-    animationKey,
     continues,
     partRange,
     message,
@@ -63,13 +61,14 @@ export const ChatMessageRowLayout = (props: ChatMessageRowLayoutProps) => {
           ref={measureElement}
           data-index={index}
           data-chat-message-list-item="user"
-          data-chat-message-id={rowId}
+          data-chat-message-id={message.id}
           data-chat-row-key={rowId}
           data-chat-row-gap={hasGap ? "" : undefined}
         >
           {unreadMarker}
           <StickyUserMessage
             message={message}
+            rowKey={rowId}
             occurrences={props.occurrences}
             expanded={expanded}
             animatedKeys={animatedKeys}
@@ -94,7 +93,7 @@ export const ChatMessageRowLayout = (props: ChatMessageRowLayoutProps) => {
       {unreadMarker}
       <ChatMessageListResponse
         message={message}
-        animationKey={animationKey}
+        animationKey={rowId}
         continues={continues}
         partRange={partRange}
         occurrences={props.occurrences}
