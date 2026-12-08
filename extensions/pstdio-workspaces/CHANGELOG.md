@@ -1,5 +1,13 @@
 # pstdio-workspaces
 
+## 0.3.3
+
+_2026-12-08_
+
+### Patch Changes
+
+- dd072f6: Let the Git workspace provider safely remove a checkout and its source branch after a verified merge.
+
 ## 0.3.2
 
 _2026-12-03_

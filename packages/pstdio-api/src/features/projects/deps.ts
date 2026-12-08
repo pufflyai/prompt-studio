@@ -6,5 +6,9 @@ import type { ExtensionsRouteDeps } from "../extensions/deps";
 export type ProjectsRouteDeps = ExtensionsRouteDeps &
   Pick<
     RouteDeps,
-    "extensionSettingsDBService" | "preferencesDBService" | "installedExtensionSourcesService" | "environmentService"
+    | "extensionSettingsDBService"
+    | "preferencesDBService"
+    | "installedExtensionSourcesService"
+    | "environmentService"
+    | "workspaceMergeReceipts"
   >;

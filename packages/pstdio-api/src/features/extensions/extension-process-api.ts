@@ -110,6 +110,8 @@ const createStopGate = (kill: () => Promise<void>) => {
 
 export interface ProcessApiOptions {
   extensionId?: string;
+  /** Explicit non-secret environment defaults for this host operation. */
+  defaultEnvironment?: Record<string, string>;
   /**
    * Authorizes the `envFromHost` names of one child for this invocation. Without it, a child
    * cannot receive host values; host-level probes have no extension grant to use.
@@ -186,7 +188,7 @@ export const createProcessApi = (options: ProcessApiOptions = {}): CommandRunner
       input.envFromHost ?? (await options.grantedNames?.())?.filter((name) => process.env[name] !== undefined) ?? [];
     if (names.length === 0)
       return {
-        env: createExtensionProcessEnvironment(process.env, input.env, process.platform),
+        env: { ...options.defaultEnvironment, ...createExtensionProcessEnvironment(process.env, input.env) },
         hide: (text: string) => text,
         granted: [] as string[],
       };
@@ -198,7 +200,10 @@ export const createProcessApi = (options: ProcessApiOptions = {}): CommandRunner
     const lease = await options.hostEnvironment(names);
     try {
       active();
-      const env = createExtensionProcessEnvironment(process.env, input.env, process.platform, names);
+      const env = {
+        ...options.defaultEnvironment,
+        ...createExtensionProcessEnvironment(process.env, input.env, process.platform, names),
+      };
       const requested = new Set(names.map((name) => name.toUpperCase()));
       const secrets = Object.entries(env).flatMap(([name, value]) =>
         requested.has(name.toUpperCase()) && value ? [value] : [],

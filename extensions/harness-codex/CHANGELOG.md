@@ -1,5 +1,14 @@
 # harness-codex
 
+## 0.48.4
+
+_2026-12-08_
+
+### Patch Changes
+
+- 51a4e71: Show whether the agent is thinking, running tools, or responding. Give Codex tool activity readable labels and icons, and display native collaboration events in live and restored conversations.
+- 51a4e71: Show Codex timers as tool calls when they start, when they finish, and in restored conversations.
+
 ## 0.48.3
 
 _2026-12-03_

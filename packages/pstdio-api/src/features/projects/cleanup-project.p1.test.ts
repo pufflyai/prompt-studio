@@ -72,6 +72,7 @@ describe("cleanupProjectArtifacts", () => {
           listForProviderReconciliation: async () => workspaces,
           softDelete: async (id: string) => order.push(`deleted:${id}`),
         },
+        workspaceMergeReceipts: { removeProject: async (id: string) => order.push(`receipts:${id}`) },
       } as never,
       "project-1",
       {
@@ -82,7 +83,14 @@ describe("cleanupProjectArtifacts", () => {
       },
     );
 
-    expect(order).toEqual(["provider:remote-1", "deleted:remote-1", "provider:local-1", "deleted:local-1", "storage"]);
+    expect(order).toEqual([
+      "provider:remote-1",
+      "deleted:remote-1",
+      "provider:local-1",
+      "deleted:local-1",
+      "storage",
+      "receipts:project-1",
+    ]);
   });
 
   test("stops project deletion when a provider backing resource cannot be removed", async () => {

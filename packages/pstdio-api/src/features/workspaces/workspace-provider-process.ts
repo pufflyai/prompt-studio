@@ -10,6 +10,7 @@ type ProviderProcessInput = {
   extensionId: string;
   workspaceId?: string;
   installedSource?: ProcessEnvironmentSource;
+  processEnvironment?: Record<string, string>;
 };
 
 const ownedWorkspace = async (deps: WorkspacesRouteDeps, input: ProviderProcessInput) => {
@@ -32,6 +33,7 @@ export const createWorkspaceProviderProcess = (
 ) =>
   createProcessApi({
     extensionId: input.extensionId,
+    defaultEnvironment: input.processEnvironment,
     ...hostStartedGrants(deps.extensionProcessEnvironment, input.projectId, input.installedSource),
     scope,
     resolveCwd: async (process) => {

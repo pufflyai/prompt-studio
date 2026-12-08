@@ -45,3 +45,17 @@ test("list prints the project's canvases", () => {
   ]);
   expect(run(project.root, ["unknown"]).exitCode).toBe(1);
 });
+
+test("list reports the same persisted Canvas identity as the build for moved files", () => {
+  const project = createTestProject({
+    ...sampleProject,
+    ".canvas/ids.json": JSON.stringify({ "src/": "original/" }),
+  });
+  projects.push(project);
+  const list = run(project.root, ["list"]);
+  expect(list.exitCode).toBe(0);
+  expect(JSON.parse(list.stdout)[0]).toMatchObject({
+    id: "original/button.canvas.tsx",
+    source: "src/button.canvas.tsx",
+  });
+});

@@ -70,7 +70,6 @@ export const ALLOWED_WORKSPACE_DEPS: Record<string, string[]> = {
     "pstdio-api",
     "pstdio-logging",
     "pstdio-paths",
-    "pstdio-wt",
   ],
   "@pstdio/ui": ["@pstdio/canvas", "@pstdio/sdk", "pstdio-api-contracts", "pstdio-file-types", "pstdio-theme"],
   "pstdio-dashboard": [
