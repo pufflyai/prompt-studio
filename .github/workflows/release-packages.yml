@@ -326,6 +326,9 @@ jobs:
     if: ${{ !cancelled() && needs.plan.result == 'success' && needs.release_mac_cli.result == 'success' && needs.plan.outputs.release == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
     outputs:
       artifact_attempt: ${{ steps.identity.outputs.attempt }}
       build_artifact_id: ${{ steps.archive.outputs.artifact-id }}
