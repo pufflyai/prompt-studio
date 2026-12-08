@@ -10,7 +10,6 @@
         "@pstdio/canvas": "workspace:*",
         "@types/bun": "1.4.4",
         "@types/node": "25.5.2",
-        "cross-env": "10.1.0",
         "knip": "6.3.0",
         "lerna": "9.0.7",
         "node-gyp": "12.2.0",
@@ -837,7 +836,6 @@
         "pstdio-extensions": "workspace:*",
         "pstdio-logging": "workspace:*",
         "pstdio-paths": "workspace:*",
-        "pstdio-scheduler": "workspace:*",
         "pstdio-storage": "workspace:*",
         "pstdio-sync": "workspace:*",
         "pstdio-sync-contracts": "workspace:*",
@@ -1035,13 +1033,6 @@
         "typescript": "6.0.2",
       },
     },
-    "packages/pstdio-scheduler": {
-      "name": "pstdio-scheduler",
-      "devDependencies": {
-        "@types/bun": "1.4.4",
-        "typescript": "6.0.2",
-      },
-    },
     "packages/pstdio-storage": {
       "name": "pstdio-storage",
       "dependencies": {
@@ -1109,7 +1100,6 @@
         "@types/three": "^0.185.4",
         "@vitejs/plugin-react": "^5.2.0",
         "babel-plugin-react-compiler": "^1.0.0",
-        "cross-env": "10.1.0",
         "pstdio-api-contracts": "workspace:*",
         "pstdio-extensions": "workspace:*",
         "pstdio-sync": "workspace:*",
@@ -1239,7 +1229,6 @@
         "@types/react-dom": "^19.2.0",
         "@vitejs/plugin-react": "^5.2.0",
         "babel-plugin-react-compiler": "^1.0.0",
-        "cross-env": "10.1.0",
         "pstdio-api-contracts": "workspace:*",
         "pstdio-file-types": "workspace:*",
         "pstdio-theme": "workspace:*",
@@ -1775,8 +1764,6 @@
     "@emotion/utils": ["@emotion/utils@1.4.2", "", {}, "sha512-3vLclRofFziIa3J2wDh9jjbkUz9qk5Vi3IZ/FSTKViB0k+ef0fPV7dYrUIugbgupYDx7v9ud/SjrtEP8Y4xLoA=="],
 
     "@emotion/weak-memoize": ["@emotion/weak-memoize@0.4.0", "", {}, "sha512-snKqtPW01tN0ui7yu9rGv69aJXr/a/Ywvl11sUjNtEcRc+ng/mQriFL0wLXMef74iHa/EkftbDzU9F8iFbH+zg=="],
-
-    "@epic-web/invariant": ["@epic-web/invariant@1.0.0", "", {}, "sha512-lrTPqgvfFQtR/eY/qkIzp98OGdNJu0m5ji3q/nJI8v3SXkRKEnWiOxMmbvcSoAIzv/cGiuvRy57k4suKQSAdwA=="],
 
     "@esbuild-kit/core-utils": ["@esbuild-kit/core-utils@3.3.2", "", { "dependencies": { "esbuild": "~0.18.20", "source-map-support": "^0.5.21" } }, "sha512-sPRAnw9CdSsRmEtnsl2WXWdyquogVpB3yZ3dgwJfe8zrOzTsV7cJvmwrKVa+0ma5BoiGJ+BoqkMvawbayKUsqQ=="],
 
@@ -3326,8 +3313,6 @@
 
     "cross-dirname": ["cross-dirname@0.1.0", "", {}, "sha512-+R08/oI0nl3vfPcqftZRpytksBXDzOUveBq/NBVx0sUp1axwzPQrKinNx5yd5sxPu8j1wIy8AfnVQ+5eFdha6Q=="],
 
-    "cross-env": ["cross-env@10.1.0", "", { "dependencies": { "@epic-web/invariant": "^1.0.0", "cross-spawn": "^7.0.6" }, "bin": { "cross-env": "dist/bin/cross-env.js", "cross-env-shell": "dist/bin/cross-env-shell.js" } }, "sha512-GsYosgnACZTADcmEyJctkJIoqAhHjttw7RsFrVoJNXbsWWqaq6Ym+7kZjq6mS45O0jij6vtiReppKQEtqWy6Dw=="],
-
     "cross-spawn": ["cross-spawn@7.0.6", "", { "dependencies": { "path-key": "^3.1.0", "shebang-command": "^2.0.0", "which": "^2.0.1" } }, "sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA=="],
 
     "cross-zip": ["cross-zip@4.0.1", "", {}, "sha512-n63i0lZ0rvQ6FXiGQ+/JFCKAUyPFhLQYJIqKaa+tSJtfKeULF/IDNDAbdnSIxgS4NTuw2b0+lj8LzfITuq+ZxQ=="],
@@ -4655,8 +4640,6 @@
     "pstdio-relay": ["pstdio-relay@workspace:services/relay"],
 
     "pstdio-relay-monitoring": ["pstdio-relay-monitoring@workspace:services/relay-monitoring"],
-
-    "pstdio-scheduler": ["pstdio-scheduler@workspace:packages/pstdio-scheduler"],
 
     "pstdio-scripts": ["pstdio-scripts@workspace:scripts"],
 

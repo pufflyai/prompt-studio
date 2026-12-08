@@ -30,7 +30,6 @@
     "pstdio-paths",
     "dev",
     "relay-monitor",
-    "pstdio-scheduler",
     "pstdio-scripts",
     "pstdio-storage",
     "pstdio-sync",

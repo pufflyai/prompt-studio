@@ -30,18 +30,7 @@ export const runnerCommand = (runner: string, files: string[], owner: TestPackag
     if (paths.length !== 1) throw new Error("Standalone integrations run independently");
     return ["bun", ...paths];
   }
-  if (runner === "api")
-    return [
-      "bun",
-      "x",
-      "--no-install",
-      "cross-env",
-      "PSTDIO_DEFAULT_EXTENSIONS=[]",
-      "PSTDIO_EXTENSION_WEBVIEW_BUILDS=0",
-      "bun",
-      "src/test-utils/run-api-tests.ts",
-      `--files=${JSON.stringify(paths)}`,
-    ];
+  if (runner === "api") return ["bun", "src/test-utils/run-api-tests.ts", `--files=${JSON.stringify(paths)}`];
   const entry = {
     component: ["bun", "src/scripts/run-browser.ts"],
     app: ["bun", "src/scripts/run-playwright.ts"],
