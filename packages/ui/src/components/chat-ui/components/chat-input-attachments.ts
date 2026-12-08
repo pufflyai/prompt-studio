@@ -16,6 +16,7 @@ export const createAttachmentEventHandlers = (input: {
     const files = Array.from(event.clipboardData.files ?? []);
     if (files.length > 0 && onAttachFiles) {
       event.preventDefault();
+      event.stopPropagation();
       onAttachFiles(files);
       return;
     }
@@ -23,6 +24,7 @@ export const createAttachmentEventHandlers = (input: {
     const pastedText = event.clipboardData.getData("text/plain");
     if (onAttachText && shouldAttachPastedText(pastedText, textAttachmentPasteLineThreshold)) {
       event.preventDefault();
+      event.stopPropagation();
       onAttachText(pastedText);
     }
   };

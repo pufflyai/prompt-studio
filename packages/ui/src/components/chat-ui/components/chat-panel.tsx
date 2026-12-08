@@ -83,6 +83,7 @@ export interface ChatPanelProps extends ChatLinkProps {
   workspaceHub?: ReactNode;
   workspaceInitializing?: boolean;
   inputDisabled?: boolean;
+  keepDraftEditableWhileDisabled?: boolean;
   keepDraftEditableWhileSubmitting?: boolean;
   /** Blocks ordinary messages while the editor stays usable. Pending questions and decisions stay available. */
   submitDisabled?: boolean;
@@ -321,6 +322,7 @@ export const ChatPanel = (props: ChatPanelProps) => {
                   chatInputCommands={chatInputCommands}
                   hasWorkspaceHub={hasWorkspaceHub}
                   inputDisabled={inputDisabled}
+                  keepDraftEditableWhileDisabled={props.keepDraftEditableWhileDisabled}
                   keepDraftEditableWhileSubmitting={keepDraftEditableWhileSubmitting}
                   submitDisabled={submitDisabled}
                   onAttachFiles={onAttachFiles}
