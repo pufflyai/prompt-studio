@@ -23,6 +23,8 @@ test("dismissing a notification updates the inbox immediately and restores it on
     const notification = (await response.json()) as { id: string };
     await page.addInitScript(() => localStorage.setItem("onboarding-complete", "true"));
     await page.goto(`/projects/${id}/`);
+    // Home can appear above Notifications while the project sidebar loads.
+    await expect(page.getByRole("option", { name: "Home", exact: true })).toBeVisible();
     await page.locator('[data-tree-list-node-id="dashboard.notifications.sidenav"]').click();
     const center = page
       .getByRole("dialog")
