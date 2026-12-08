@@ -127,3 +127,40 @@ test("publishes a runtime variant only for the exact immutable source release", 
   expect(served.status).toBe(200);
   expect(new Uint8Array(await served.arrayBuffer())).toEqual(bundle.bytes);
 });
+
+test("serves a release-bound public preview without opening the package archive", async () => {
+  const version = "0.45.5";
+  const packed = await pack("throw new Error('an extension must never run during browse');", version);
+  expect((await publish(packed.bytes)).status).toBe(201);
+  const endpoint = `/api/pstdio/notes/${version}/preview`;
+  const preview = {
+    schemaVersion: 1,
+    extensionId: "pstdio.notes",
+    version,
+    sourceSha256: packed.sha256,
+    contributions: {
+      groups: [{ key: "commands", rows: [{ id: "pstdio.notes.command.read", title: "Read note" }] }],
+      shortcuts: [],
+    },
+  };
+  const upload = (body: unknown, authorised = true) =>
+    request(endpoint, {
+      method: "POST",
+      headers: authorised ? { authorization: "Bearer integration-publisher" } : {},
+      body: JSON.stringify(body),
+    });
+  const listing = async () => (await (await request("/api/pstdio/notes/versions")).json()).versions;
+  expect(await listing()).toContainEqual(expect.objectContaining({ version }));
+  expect((await listing()).find((release: { version: string }) => release.version === version).preview).toBeUndefined();
+  expect((await upload(preview, false)).status).toBe(401);
+  expect((await upload({ ...preview, sourceSha256: "a".repeat(64) })).status).toBe(400);
+  const accepted = await upload({ ...preview, sourcePath: "/private/source.ts" });
+  expect(accepted.status).toBe(201);
+  const descriptor = await accepted.json();
+  expect((await upload(preview)).status).toBe(200);
+  expect((await upload({ ...preview, contributions: { groups: [], shortcuts: [] } })).status).toBe(409);
+  expect(await listing()).toContainEqual(expect.objectContaining({ version, preview: descriptor }));
+  const served = await request(`${endpoint}/${descriptor.sha256}`);
+  expect(served.headers.get("content-type")).toBe("application/json");
+  expect(await served.json()).toEqual(preview);
+});

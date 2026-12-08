@@ -202,6 +202,9 @@ test("saves made while a large founding state is staged upload after it under th
     return result;
   };
   let publishing = 0;
+  // An agent keeps saving while the founding state is read in pages and uploaded. It stops once the state is
+  // published: a pass keeps sending while saves wait, so a writer outpacing a slow runner would never let it end.
+  let writing = true;
   const published = first.store.published;
   first.store.published = async (cursor, outbox) => {
     const started = performance.now();
@@ -209,11 +212,10 @@ test("saves made while a large founding state is staged upload after it under th
       return await published(cursor, outbox);
     } finally {
       publishing = Math.max(publishing, performance.now() - started);
+      writing = false;
     }
   };
-  // An agent keeps saving while the founding state is read in pages and uploaded.
   let writes = 0;
-  let writing = true;
   const writer = (async () => {
     while (writing) {
       await new Promise((resolve) => setTimeout(resolve, 20));

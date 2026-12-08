@@ -42,9 +42,9 @@ export const removeLocalProjectResultSchema = z.strictObject({
 });
 export const downloadCloudProjectInputSchema = z.strictObject({
   /**
-   * New folder for the project's files on this device: absolute or under `~/`, not existing yet. Another device's
-   * folder copy is restored there; otherwise the project's git remote is cloned there, or the folder starts empty.
-   * Without it, the project's files go to a folder Prompt Studio manages.
+   * New folder for the project's files on this device: absolute or under `~/`, not existing yet. The project's git
+   * remote is cloned there, or the folder starts empty. Without it, the project's files go to a folder Prompt Studio
+   * manages.
    */
   folder: z.string().min(1).optional(),
 });

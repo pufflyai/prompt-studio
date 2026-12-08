@@ -3,10 +3,10 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
-import { createTestCronDriver } from "pstdio-scheduler/testing";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { folderProjectInput } from "../../test-utils/folder-project-input";
 import { createExtensionScheduler } from "./extension-scheduler";
+import { createTestCronDriver } from "./scheduler/testing";
 
 const expectRedactedLog = (logPath: string) => {
   const log = readFileSync(logPath, "utf8");

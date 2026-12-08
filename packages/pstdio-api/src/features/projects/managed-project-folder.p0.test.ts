@@ -156,15 +156,10 @@ test("another process holds managed preparation and removal until its claim leas
   const folder = await prepareManagedProjectFolder(id);
   await writeFile(join(folder, "owned.txt"), "Retain while another owner is active");
   const lease = join(root, "project-folder-ownership", `project-${id}.removal.sqlite`);
-  const child = Bun.spawn(
-    [
-      process.execPath,
-      join(import.meta.dir, "../../services/project-recovery/journal-owner.fixture.ts"),
-      lease,
-      "--lease-path",
-    ],
-    { stdout: "pipe", stderr: "inherit" },
-  );
+  const child = Bun.spawn([process.execPath, join(import.meta.dir, "folder-lease-owner.fixture.ts"), lease], {
+    stdout: "pipe",
+    stderr: "inherit",
+  });
   const ready = child.stdout.getReader();
   let watchdog: ReturnType<typeof setTimeout> | undefined;
   try {

@@ -1,5 +1,17 @@
 # @pstdio/sdk
 
+## 0.51.0
+
+_2026-12-08_
+
+### Patch Changes
+
+- dcb9205: Let conversation observers receive transcript and run updates across turns on the shared stream.
+- fc6277e: Remove Cloud folder copies, `.pstignore` and the `pst projects folder` commands. Cloud syncs project data and `.pstdio` files only, and leaves `node_modules`, `.git`, `.DS_Store` and `Thumbs.db` on each device. Opening a Cloud project on another computer now clones its git remote or starts an empty folder, which also works on Windows. If you relied on a folder copy, restore it with your current version before you update: this version can no longer read it and deletes its local cache. The SDK folder copy methods are deprecated and always reject.
+- c2384ff: Allow retained extension webviews to finish loading in the background when navigating to another page.
+- 46de84d: Keep the workbench responsive when sessions change by invalidating scoped queries without scanning the whole query cache.
+- 7bba403: Report the exact commit when merging a workspace and keep cleanup and merge hook failures separate. The workspace provider removes verified merged checkouts without forcing deletion.
+
 ## 0.50.1
 
 _2026-12-03_

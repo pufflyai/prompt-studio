@@ -66,7 +66,10 @@ export interface RebasePayload {
   anchors?: ResourceAnchor[];
 }
 
-export interface MergePayload extends CommitPayload {}
+export interface MergePayload extends CommitPayload {
+  /** Source worktree revision included in a host-owned squash merge. */
+  sourceCommitSha?: string;
+}
 
 export interface ConflictPayload {
   projectId: string;

@@ -6,7 +6,7 @@ description: Restore the Prompt Studio source code into this project folder. Use
 # Restore the Prompt Studio repository
 
 Prompt Studio Cloud syncs this project's tickets, reports, sessions and other tool data,
-but not its project folder: the folder has no `.pstignore`, so Cloud takes no copy of it.
+but not its project folder.
 The source code lives at `https://github.com/pufflyai/prompt-studio`.
 
 ## Check

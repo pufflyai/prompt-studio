@@ -41,10 +41,12 @@ preview does not add that API to existing hosts.
 ## Publish to PSX
 
 release-extensions.yml finds unpublished extension versions, checks them against
-published dependencies, packs them and publishes them to PSX. It runs only by
-hand from main until PSX is deployed. Re-running it skips existing versions. The
-registry refuses a different package at an existing version, including withdrawn
-versions.
+published dependencies, and packs them. The preparation job also generates a
+versioned JSON Contributions preview from the typed extension declaration. A
+separate job publishes the artifacts and holds the publish credential. Run the
+workflow manually from main. A retry skips complete releases and can backfill a
+missing preview when the package digest still matches. Published package and
+preview bytes are immutable.
 
 PSX publishes only stable `major.minor.patch` versions. Nightly archives retain
 their snapshot versions for host bundling and local installation; PSX rejects
@@ -52,9 +54,12 @@ prerelease and build-metadata versions before storing them.
 
 ## Deploy PSX
 
-The service container workflow builds infra/psx/Dockerfile. Add psx to the
-service image push in release-packages.yml for the release that deploys it, and
-make its GHCR package public. Pin its released digest in the existing Terraform module alongside the manager
+The release workflow verifies the PSX container alongside the manager and relay
+and publishes it to GHCR. On first publication the job pushes a verified image
+under `bootstrap` so the PSX package exists. If GHCR creates it private, the
+release stops before npm publication. Make the package public in its settings
+and rerun the release. Pin the verified
+release digest in the production Terraform configuration alongside the manager
 and relay. The module creates a private PSX bucket, database and runtime login,
 routes the service under psx_path, and runs its migration before deployment.
 
@@ -70,10 +75,19 @@ reads it, and that workflow runs only on main. The token must match deployment
 configuration. Never put it in a manifest, image or URL.
 
 Check the configured HTTPS address at /health and
-/api/pstdio/pstdio-notes/versions. A host uses the registry when
-`PSTDIO_EXTENSION_RELEASE_REF` is `psx:<registry URL>`. Stable hosts switch to
-https://base.prompt.studio/psx in the first host release after deployment.
-Development source roots and pinned Git refs keep selecting repository sources.
+/api/pstdio/notes/versions. A host uses the registry when
+`PSTDIO_EXTENSION_RELEASE_REF` is `psx:<registry URL>`. After the deployed pilot
+passes, set `stableRegistryOrigin` in `scripts/build/baked-extension-release.ts`
+to the production registry URL in the next normal stable release's source. The
+build keeps a separate Git revision for bundled sources. A patch inherits the
+runtime default from its reviewed stable source. Startup can provision built-in
+defaults from their bundled sources without a registry request. Development
+source roots and pinned Git refs keep selecting repository sources.
+
+Clear the source setting to restore the release-tag default in a subsequent
+stable release. Existing PSX installs keep their recorded source and remain
+usable offline. Withdraw broken extension releases and publish a new version
+for users already on PSX.
 
 ## Move existing installs
 
@@ -105,8 +119,17 @@ binary and version stay unchanged. Its portable HTTP fixture checks the host
 contract; PSTDIO_PSX_REAL_SERVICE=1 runs that scenario against the production
 PSX image with isolated PostgreSQL and S3.
 
-Before stable hosts switch to PSX, repeat the UI and CLI upgrade checks against
-deployed PSX. Record the registry address, unchanged host version and changed
-extension version.
+Before stable hosts switch, seed the registry with Release Extensions from
+main and verify catalog coverage against the intended host checkout:
+
+~~~bash
+bun scripts/release/verify-psx-catalog.ts https://base.prompt.studio/psx
+~~~
+
+Repeat the packaged UI and CLI install and upgrade checks against deployed PSX
+with the runtime override. Include a bundled install with existing project data
+and settings. Confirm installed tools still work when the registry is
+unreachable. Record the registry address, image digest, publication run,
+catalog coverage, unchanged host version, and changed extension version.
 
 GitHub (`extensions/github`) is an internal extension. It stays out of public discovery, default installs, bundled sources, and registry publication until it is ready for public use.

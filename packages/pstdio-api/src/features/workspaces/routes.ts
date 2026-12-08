@@ -1,6 +1,6 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
 import type { AppBindings } from "../../types";
-import type { WorkspacesRouteDeps } from "./deps";
+import type { WorkspaceMergeRouteDeps } from "./deps";
 import { createWorkspaceHandler, createWorkspaceRoute } from "./endpoints/create-workspace";
 import { deleteWorkspaceHandler, deleteWorkspaceRoute } from "./endpoints/delete-workspace";
 import { getStartupLogHandler, getStartupLogRoute } from "./endpoints/get-startup-log";
@@ -17,6 +17,7 @@ import { getWorkspaceDiffSummaryHandler, getWorkspaceDiffSummaryRoute } from "./
 import { listWorkspaceActivityHandler, listWorkspaceActivityRoute } from "./endpoints/list-workspace-activity";
 import { listWorkspaceProvidersHandler, listWorkspaceProvidersRoute } from "./endpoints/list-workspace-providers";
 import { listWorkspacesHandler, listWorkspacesRoute } from "./endpoints/list-workspaces";
+import { mergeWorkspaceHandler, mergeWorkspaceRoute } from "./endpoints/merge-workspace";
 import { queryWorkspaceProvidersHandler, queryWorkspaceProvidersRoute } from "./endpoints/query-workspace-providers";
 import { queryWorkspacesHandler, queryWorkspacesRoute } from "./endpoints/query-workspaces";
 import { removeWorkspaceWorktreeHandler, removeWorkspaceWorktreeRoute } from "./endpoints/remove-worktree";
@@ -46,7 +47,7 @@ import {
   writeWorkspaceFileRoute,
 } from "./endpoints/workspace-files";
 
-export const createWorkspaceRoutes = (deps: WorkspacesRouteDeps) => {
+export const createWorkspaceRoutes = (deps: WorkspaceMergeRouteDeps) => {
   const routes = new OpenAPIHono<AppBindings>();
 
   routes.openapi(getWorkspaceCapacityRoute, getWorkspaceCapacityHandler(deps));
@@ -58,6 +59,7 @@ export const createWorkspaceRoutes = (deps: WorkspacesRouteDeps) => {
   routes.openapi(listWorkspacesRoute, listWorkspacesHandler(deps));
   routes.openapi(getWorkspaceRoute, getWorkspaceHandler(deps));
   routes.openapi(renameWorkspaceRoute, renameWorkspaceHandler(deps));
+  routes.openapi(mergeWorkspaceRoute, mergeWorkspaceHandler(deps));
   routes.openapi(listWorkspaceActivityRoute, listWorkspaceActivityHandler(deps));
   routes.openapi(getWorkspaceDiffRoute, getWorkspaceDiffHandler(deps));
   routes.openapi(getWorkspaceDiffFilesRoute, getWorkspaceDiffFilesHandler(deps));

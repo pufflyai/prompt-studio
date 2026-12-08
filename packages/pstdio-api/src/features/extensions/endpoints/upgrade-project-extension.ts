@@ -4,11 +4,18 @@ import { createExtensionUpgradePool, extensionUpgradeNeedsReviewCode } from "pst
 import { extensionUpgradeConcurrency } from "pstdio-extensions/preparation-client";
 import { ExtensionUpgradeUnavailableError } from "../../../services/extension-upgrade-unavailable-error";
 import type { AppRouteHandler } from "../../../types";
-import { scheduleProjectWorkspaceProvisioning } from "../../workspaces/provision-coordinator";
 import { AlwaysEnabledExtensionError } from "../always-on-extensions";
 import type { ExtensionsRouteDeps } from "../deps";
 import { extensionChangesWorkspaceProvisioning } from "../extension-skill-cleanup";
 import { toProjectExtensionInstance } from "../project-extension-instance";
+import { ExtensionRuntimeLoadFailedError } from "../project-extension-runtime-snapshot";
+import {
+  completeUpgradeActivation,
+  extensionSourceKey,
+  isUpgradeActivated,
+  pendingUpgradeActivation,
+  prepareUpgradeActivation,
+} from "../upgrade-activation";
 
 export const extensionUpgradeErrorSchema = z.object({
   error: z.string(),
@@ -63,30 +70,40 @@ export const upgradeInstance = async (
 ) => {
   const before = await deps.extensionService.getProjectExtensionInstance(projectId, instanceId);
   if (!before) return null;
+  const pending = await pendingUpgradeActivation(deps, projectId, before);
+  if (pending) {
+    if (!isUpgradeActivated(deps.extensionRuntimeCatalog.readPublishedSnapshot(projectId), before))
+      deps.extensionRuntimeCatalog.invalidate({
+        projectId,
+        sourcePath: before.installedSource.source_path,
+        reason: "source_reloaded",
+      });
+    await completeUpgradeActivation(deps, projectId, before, pending.operation, pending.workspaceRefresh);
+    return {
+      changed: false,
+      extension: toProjectExtensionInstance(before.instance, before.installedSource, undefined, { canUpgrade: false }),
+    };
+  }
   const hadWorkspaceContributions =
     before.instance.enabled && (await extensionChangesWorkspaceProvisioning(deps, before.installedSource));
+  const operation = await prepareUpgradeActivation(deps, projectId, before);
   const result = await perform(projectId, instanceId);
   if (!result) return null;
   // A toggle or uninstall may have completed while preparing the source.
   const current = await deps.extensionService.getProjectExtensionInstance(projectId, result.instance.id);
   if (!current) return null;
-  if (result.changed && current.instance.enabled) {
-    const needsWorkspaceRefresh =
-      !before.instance.enabled ||
+  const versionIsCurrent = extensionSourceKey(result.installedSource) === extensionSourceKey(current.installedSource);
+  const needsWorkspaceRefresh =
+    result.changed &&
+    current.instance.enabled &&
+    (!before.instance.enabled ||
       hadWorkspaceContributions ||
-      (await extensionChangesWorkspaceProvisioning(deps, current.installedSource));
-    if (needsWorkspaceRefresh) scheduleProjectWorkspaceProvisioning(deps, projectId);
-  }
+      (await extensionChangesWorkspaceProvisioning(deps, current.installedSource)));
+  await completeUpgradeActivation(deps, projectId, current, operation, needsWorkspaceRefresh);
   return {
     changed: result.changed,
     extension: toProjectExtensionInstance(current.instance, current.installedSource, undefined, {
-      canUpgrade:
-        // Registration confirms the release actually installed. A later inventory read checks for newer releases.
-        current.installedSource.id === result.installedSource.id &&
-        current.installedSource.source_hash === result.installedSource.source_hash &&
-        current.installedSource.source_ref === result.installedSource.source_ref
-          ? false
-          : await service.canUpgrade(current.installedSource),
+      canUpgrade: versionIsCurrent ? false : await service.canUpgrade(current.installedSource),
     }),
   };
 };
@@ -128,6 +145,14 @@ const upgradeFailure = (error: unknown) => {
     };
   if (error instanceof Error && error.name === "ExtensionUpgradeNeedsReviewError")
     return { body: { error: message, code: extensionUpgradeNeedsReviewCode }, status: 409 as const };
+  if (error instanceof ExtensionRuntimeLoadFailedError)
+    return {
+      body: {
+        error: "The extension source was registered but could not be activated. Retry the upgrade to reconcile it.",
+        code: error.code,
+      },
+      status: 400 as const,
+    };
   return {
     body: { error: message },
     status:

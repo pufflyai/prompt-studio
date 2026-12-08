@@ -1,4 +1,4 @@
-import type { ProjectFolderRecoveryStatus, ProjectSyncSource } from "pstdio-api-contracts";
+import type { ProjectSyncSource } from "pstdio-api-contracts";
 import { apiLogger } from "../../lib/logger";
 import { projectSyncStatus } from "./project-status";
 
@@ -18,8 +18,6 @@ export const projectOwnerProgress = (
   statuses: OwnerStatus[],
   extensionIds: string[],
   extensionNames: string[],
-  /** Folder progress sits beside records and never makes them unready. */
-  folder?: ProjectFolderRecoveryStatus,
 ) => {
   const names = ["core", "publications", "automations", "activity", "seen", "personal", ...extensionIds];
   const labels = [
@@ -55,5 +53,5 @@ export const projectOwnerProgress = (
     download: status.download,
     files: status.files ?? [],
   }));
-  return { ...projectSyncStatus(statuses), sources, ...(folder ? { folder } : {}) };
+  return { ...projectSyncStatus(statuses), sources };
 };

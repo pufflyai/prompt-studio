@@ -9,6 +9,7 @@ import { removeInactiveWorkspaceProviderDirectory } from "./workspace-provider-d
 import {
   cancelledProviderPatch,
   failedOperationPatch,
+  isMergeCleanupPending,
   missingProviderPatch,
   pendingCreateCancellationPatch,
   projectionBase,
@@ -24,7 +25,9 @@ import { isBuiltInProviderId, normalizeResult } from "./workspace-provider-servi
 
 export type WorkspaceProviderLifecycleDeps = WorkspacesRouteDeps;
 
-export const assertWorkspaceDeleteAllowed = (workspace: WorkspaceRecord) => {
+export const assertWorkspaceDeleteAllowed = (workspace: WorkspaceRecord, preserveMergedWork = false) => {
+  if (!preserveMergedWork && isMergeCleanupPending(workspace))
+    throw new Error("Finish the recorded workspace merge cleanup before deleting it.");
   if (workspace.is_default) throw new Error("Default workspace cannot be deleted.");
   if (!workspace.provider_capabilities_json.delete) {
     throw new Error("Workspace provider does not allow deletion.");

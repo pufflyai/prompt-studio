@@ -71,6 +71,8 @@ const runFile = async (file: string, signal: AbortSignal) => {
       stderr: "inherit",
       env: {
         ...process.env,
+        PSTDIO_DEFAULT_EXTENSIONS: "[]",
+        PSTDIO_EXTENSION_WEBVIEW_BUILDS: "0",
         CI_PRIORITY: priority,
         BUN_TEST_EVIDENCE_FILE: casesFor(file),
         BUN_TEST_TIMINGS: resolve(directory, "files", String(index), "timings.json"),

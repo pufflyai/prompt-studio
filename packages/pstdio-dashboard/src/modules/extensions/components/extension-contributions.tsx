@@ -18,6 +18,7 @@ import {
   Terminal,
   Timer,
 } from "lucide-react";
+import { contributionPreviewRows, type PublicContributionRows } from "pstdio-api-contracts";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type ExtensionStringResolver, resolveLocalizableString } from "@/shared/extensions/extension-localization";
@@ -40,134 +41,34 @@ interface ContributionGroup {
   rows: ContributionRecordRow[];
 }
 
-type MetadataRecord = { extensionId?: string; id?: string; [key: string]: unknown };
+const icons = {
+  workspaceTypes: PanelsTopLeft,
+  harnesses: Bot,
+  commands: Terminal,
+  modes: LayoutDashboard,
+  views: PanelsTopLeft,
+  placements: LayoutDashboard,
+  menuContributions: MenuIcon,
+  settingsPanels: SlidersHorizontal,
+  skills: Sparkles,
+  templates: FileCode,
+  themes: Palette,
+  navigationItems: ListTree,
+  navigationTrees: ListTree,
+  commandPaletteResources: Command,
+} satisfies Record<PublicContributionRows["groups"][number]["key"], LucideIcon>;
 
-const forExtension = (records: MetadataRecord[] | undefined, extensionId: string) =>
-  (records ?? []).filter((record) => record.extensionId === extensionId);
-
-const row = (id: string, title: string, meta?: string) => ({ id, title: title || id, meta: meta || undefined });
-
-// Flattens the workbench metadata into the design's grouped record list: one
-// group per contribution kind, one row per record (title · id · placement meta).
 export const buildContributionGroups = (
   metadata: DashboardExtensionMetadata | undefined,
   extensionId: string,
   resolveString: ExtensionStringResolver = resolveLocalizableString,
-) => {
-  const text = (value: unknown, extensionId: string) =>
-    value === undefined ? "" : resolveString(value as never, extensionId);
-  const groups: ContributionGroup[] = [
-    {
-      key: "workspaceTypes",
-      icon: PanelsTopLeft,
-      rows: forExtension(metadata?.workspaceTypes, extensionId).map((record) =>
-        row(String(record.id), text(record.label, extensionId) || String(record.localId)),
-      ),
-    },
-    {
-      key: "harnesses",
-      icon: Bot,
-      rows: forExtension(metadata?.harnesses, extensionId).map((record) =>
-        row(String(record.id), text(record.label, extensionId) || String(record.localId)),
-      ),
-    },
-    {
-      key: "commands",
-      icon: Terminal,
-      rows: forExtension(metadata?.commands, extensionId).map((record) => ({
-        ...row(String(record.id), text(record.title, extensionId)),
-        cli: typeof record.cliPath === "string" ? `pst ${record.cliPath}` : undefined,
-      })),
-    },
-    {
-      key: "modes",
-      icon: LayoutDashboard,
-      rows: forExtension(metadata?.modes, extensionId).map((record) =>
-        row(String(record.id), text(record.label, extensionId)),
-      ),
-    },
-    {
-      key: "views",
-      icon: PanelsTopLeft,
-      rows: forExtension(metadata?.views, extensionId).map((record) =>
-        row(
-          String(record.id),
-          text(record.title, extensionId),
-          typeof record.path === "string" ? record.path : undefined,
-        ),
-      ),
-    },
-    {
-      key: "placements",
-      icon: LayoutDashboard,
-      rows: forExtension(metadata?.placements, extensionId).map((record) =>
-        row(String(record.id), String(record.region)),
-      ),
-    },
-    {
-      key: "menuContributions",
-      icon: MenuIcon,
-      rows: forExtension(metadata?.menuContributions, extensionId).map((record) =>
-        row(
-          String(record.commandId ?? record.id),
-          text(record.label, extensionId),
-          typeof record.slotId === "string" ? record.slotId : undefined,
-        ),
-      ),
-    },
-    {
-      key: "settingsPanels",
-      icon: SlidersHorizontal,
-      rows: forExtension(metadata?.settingsPanels, extensionId).map((record) =>
-        row(String(record.id), String((record.view as { id?: unknown }).id ?? record.id)),
-      ),
-    },
-    {
-      key: "skills",
-      icon: Sparkles,
-      rows: forExtension(metadata?.skills, extensionId).map((record) =>
-        row(String(record.id), text(record.title, extensionId) || String(record.localId)),
-      ),
-    },
-    {
-      key: "templates",
-      icon: FileCode,
-      rows: forExtension(metadata?.templates, extensionId).map((record) =>
-        row(String(record.id), text(record.title, extensionId) || String(record.localId)),
-      ),
-    },
-    {
-      key: "themes",
-      icon: Palette,
-      rows: forExtension(metadata?.themes, extensionId).map((record) =>
-        row(String(record.id), text(record.title, extensionId) || String(record.localId)),
-      ),
-    },
-    {
-      key: "navigationItems",
-      icon: ListTree,
-      rows: forExtension(metadata?.navigationItems, extensionId).map((record) =>
-        row(String(record.id), text(record.label, extensionId)),
-      ),
-    },
-    {
-      key: "navigationTrees",
-      icon: ListTree,
-      rows: forExtension(metadata?.navigationTrees, extensionId).map((record) =>
-        row(String(record.id), String(record.id)),
-      ),
-    },
-    {
-      key: "commandPaletteResources",
-      icon: Command,
-      rows: forExtension(metadata?.commandPaletteResources, extensionId).map((record) =>
-        row(String(record.id), text(record.label ?? record.title, extensionId)),
-      ),
-    },
-  ];
-
-  return groups.filter((group) => group.rows.length > 0);
-};
+  preview?: PublicContributionRows,
+): ContributionGroup[] =>
+  (preview ?? contributionPreviewRows(metadata, extensionId)).groups.map(({ key, rows }) => ({
+    key,
+    icon: icons[key],
+    rows: rows.map((row) => ({ ...row, title: resolveString(row.title, extensionId) || row.id })),
+  }));
 
 const GroupLabel = (props: { icon: LucideIcon; label: string; count: number }) => {
   const { icon: GroupIcon, label, count } = props;
@@ -253,6 +154,7 @@ export interface ExtensionContributionsProps {
   workbench?: WorkbenchCore;
   resolveString?: ExtensionStringResolver;
   metadata: DashboardExtensionMetadata | undefined;
+  preview?: PublicContributionRows;
   extensionId: string;
   automations: WorkbenchExtensionAutomationRecord[];
 }
@@ -263,11 +165,16 @@ export const ExtensionContributions = (props: ExtensionContributionsProps) => {
   const { metadata, extensionId, automations } = props;
   const { t } = useTranslation("projects");
   const resolveString = props.resolveString ?? resolveLocalizableString;
-  const groups = buildContributionGroups(metadata, extensionId, resolveString);
+  const groups = buildContributionGroups(metadata, extensionId, resolveString, props.preview);
 
   return (
     <Stack gap="0">
-      <ExtensionShortcutContributions workbench={props.workbench} metadata={metadata} extensionId={extensionId} />
+      <ExtensionShortcutContributions
+        workbench={props.workbench}
+        metadata={metadata}
+        preview={props.preview}
+        extensionId={extensionId}
+      />
       {automations.length > 0 && (
         <Stack gap="0">
           <GroupLabel
@@ -301,7 +208,7 @@ export const ExtensionContributions = (props: ExtensionContributionsProps) => {
         </Stack>
       ))}
 
-      {groups.length === 0 && automations.length === 0 && (
+      {groups.length === 0 && automations.length === 0 && !props.preview?.shortcuts.length && (
         <Text textStyle="label/XS" color="fg.muted" paddingTop="xs">
           {t("projectSettings.extensionsPanel.detail.noContributions")}
         </Text>

@@ -2,6 +2,7 @@ import { Button, HStack, Stack, Text } from "@chakra-ui/react";
 import { ListRow, PaletteShortcut } from "@pstdio/ui";
 import { getKeybindingSteps, type WorkbenchCore } from "@pstdio/workbench";
 import { useShortcutCatalog, WorkbenchShortcutKeys } from "@pstdio/workbench/react";
+import type { PublicContributionRows } from "pstdio-api-contracts";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import type { DashboardExtensionMetadata } from "@/shared/extensions/types";
 
@@ -38,10 +39,12 @@ const EffectiveShortcuts = (props: { workbench: WorkbenchCore; extensionId: stri
 export const ExtensionShortcutContributions = (props: {
   workbench?: WorkbenchCore;
   metadata: DashboardExtensionMetadata | undefined;
+  preview?: PublicContributionRows;
   extensionId: string;
 }) => {
-  const { workbench, metadata, extensionId } = props;
-  const declared = metadata?.keybindings?.filter((record) => record.extensionId === extensionId) ?? [];
+  const { workbench, metadata, extensionId, preview } = props;
+  const declared =
+    preview?.shortcuts ?? metadata?.keybindings?.filter((record) => record.extensionId === extensionId) ?? [];
   if (!declared.length && !workbench) return null;
   return (
     <Stack gap="xs" pt="md">

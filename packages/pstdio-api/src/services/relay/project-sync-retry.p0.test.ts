@@ -21,7 +21,6 @@ test("an empty selected source is rejected without retrying the project; omissio
   const retry = createProjectSyncRetry({
     refresh: async () => {},
     owners: { core: { get: () => core } },
-    folders: { get: () => source("folders") },
     extensions: new Map([[JSON.stringify(["project", "example.files"]), extension]]),
   });
   await expectRejection(retry("project", "")).toThrow("Unknown Cloud sync source");
@@ -33,7 +32,7 @@ test("an empty selected source is rejected without retrying the project; omissio
   expect(calls).toEqual(["extension:retry"]);
   calls.length = 0;
   await retry("project");
-  expect(calls).toEqual(["core:retry", "folders:retry", "extension:retry"]);
+  expect(calls).toEqual(["core:retry", "extension:retry"]);
 });
 
 test("project retry acknowledges scheduling and exposes completion of the owned work", async () => {
@@ -54,7 +53,6 @@ test("project retry acknowledges scheduling and exposes completion of the owned 
         }),
       },
     },
-    folders: { get: () => undefined },
     extensions: new Map(),
   });
   await expect(

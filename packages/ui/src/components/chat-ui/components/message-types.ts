@@ -243,7 +243,7 @@ export const mergeReasoningToolOnlyMessages = (messages: SessionMessage[]) => {
 
 export const projectChatMessages = (messages: SessionMessage[], options: { streaming?: boolean } = {}) => {
   const normalized: SessionMessage[] = [];
-  const activityAnchors = new Map<string, string>();
+  const activityAnchors = new Map<SessionMessage, string>();
   let activityBuffer: SessionMessage[] = [];
 
   const clearActivityBuffer = () => {
@@ -278,11 +278,12 @@ export const projectChatMessages = (messages: SessionMessage[], options: { strea
 
     if (activityBuffer.length > 0) {
       const firstActivity = activityBuffer[0];
-      activityAnchors.set(displayMessage.id, firstActivity.animationKey ?? firstActivity.id);
-      normalized.push({
+      const response = {
         ...displayMessage,
         parts: [...activityBuffer.flatMap((activity) => activity.parts), ...displayMessage.parts],
-      });
+      };
+      activityAnchors.set(response, firstActivity.animationKey ?? firstActivity.id);
+      normalized.push(response);
       clearActivityBuffer();
       continue;
     }

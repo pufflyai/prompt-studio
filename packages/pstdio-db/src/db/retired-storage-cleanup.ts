@@ -13,6 +13,7 @@ import { storageOwnerKey } from "../services/extension-storage/storage-owner-key
 import type { DbClient } from "./connection.pglite";
 import { deleteStorageDocuments } from "./delete-storage-documents";
 import { createDependencyMarkerCleanup } from "./dependency-marker-upgrade";
+import { createFolderCopyCatalogCleanup } from "./folder-copy-catalog-cleanup";
 import { createExtensionIndexCleanup } from "./retire-extension-indexes";
 import { documents } from "./schemas/documents";
 import { invalidateMaintenance, legacyOwnerPrefix } from "./startup-maintenance";
@@ -80,12 +81,14 @@ export const createStorageCleanup = (
   const retiredRows = defer ? createRetiredStorageCleanup(db, path, owners) : async () => {};
   const extensionIndexes = createExtensionIndexCleanup(db);
   const markers = createDependencyMarkerCleanup(db, () => invalidateMaintenance(path));
+  const folderCopyCatalogs = createFolderCopyCatalogCleanup(db, path);
   const sweep = defer ? createDeferredDocumentSweep(db) : undefined;
   return {
     async prepare() {
       if (defer) return;
       await extensionIndexes(() => false);
       await markers(() => false);
+      await folderCopyCatalogs(() => false);
       await pruneAllDocumentFiles(db);
       await collectFiles(() => false);
     },
@@ -93,6 +96,7 @@ export const createStorageCleanup = (
       await retiredRows(stopped);
       await extensionIndexes(stopped);
       await markers(stopped);
+      await folderCopyCatalogs(stopped);
       await sweep?.run(stopped);
       await collectFiles(stopped);
       const before = new Date(Date.now() - RUN_RETENTION_MS).toISOString();

@@ -1,5 +1,13 @@
 # Prompt Studio Skills
 
+## 0.46.3
+
+_2026-12-08_
+
+### Patch Changes
+
+- 9f82cb0: Point extension authors to Extension Lab’s repository-local source.
+
 ## 0.46.2
 
 _2026-11-30_

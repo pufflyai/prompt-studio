@@ -1,12 +1,10 @@
-import { existsSync } from "node:fs";
-import { join } from "node:path";
 import { createRoute, z } from "@hono/zod-openapi";
-import { workbenchExtensionMetadataSchema } from "pstdio-api-contracts";
-import { ExtensionUpgradeUnavailableError } from "../../../services/extension-upgrade-unavailable-error";
+import { marketplaceExtensionMetadataSchema } from "pstdio-api-contracts";
+import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { createRegistryClient } from "pstdio-extensions/distribution";
 import type { AppRouteHandler } from "../../../types";
-import type { ExtensionsRouteDeps, ExtensionWebviewMetadataDeps } from "../deps";
-import { loadExtensionSourceRuntime } from "../extension-runtime";
-import { assembleAvailableExtensionMetadata } from "../workbench-metadata-assembly";
+import type { ExtensionsRouteDeps } from "../deps";
+import { selectExtensionCatalogEntry } from "../extension-catalog";
 
 const errorSchema = z.object({ error: z.string() });
 
@@ -26,7 +24,7 @@ export const getMarketplaceExtensionContributionsRoute = createRoute({
   responses: {
     200: {
       description: "The available extension's declared contributions.",
-      content: { "application/json": { schema: workbenchExtensionMetadataSchema } },
+      content: { "application/json": { schema: marketplaceExtensionMetadataSchema } },
     },
     404: {
       description: "Project not found.",
@@ -40,7 +38,7 @@ export const getMarketplaceExtensionContributionsRoute = createRoute({
 });
 
 export const getMarketplaceExtensionContributionsHandler = (
-  deps: ExtensionsRouteDeps & ExtensionWebviewMetadataDeps,
+  deps: ExtensionsRouteDeps,
 ): AppRouteHandler<typeof getMarketplaceExtensionContributionsRoute> => {
   return async (c) => {
     const { installName, projectId } = c.req.valid("param");
@@ -50,27 +48,46 @@ export const getMarketplaceExtensionContributionsHandler = (
     const marketplace = deps.extensionUpgradeService;
     if (!marketplace) return c.json({ error: "This Prompt Studio host does not provide available extensions." }, 409);
 
-    try {
-      const installed = await deps.extensionService.getInstalledSource(installName);
-      const useInstalled = installed && existsSync(join(installed.source_path, "package.json"));
-      const prepared = useInstalled ? null : await marketplace.prepareMarketplaceExtensionSource(installName);
-      const sourcePath = useInstalled ? installed.source_path : prepared!.targetPath;
-      const extensionId = useInstalled ? installed.extension_id : prepared!.metadata.id;
-      const runtime = useInstalled
-        ? await deps.extensionRuntimeCatalog.getSourcesRuntime([installed])
-        : await loadExtensionSourceRuntime(sourcePath);
+    const unavailable = () => c.json({ error: "Contribution preview is unavailable for this release." }, 409);
+    const entry = selectExtensionCatalogEntry(await marketplace.getCatalog(), installName);
+    if (!marketplace.registry || entry?.origin.ref !== "{hostRelease}" || !entry.extensionId) return unavailable();
 
+    try {
+      const registry = createRegistryClient(marketplace.registry);
+      const release = await registry.latest(entry.extensionId, EXTENSION_API_VERSION, c.req.raw.signal);
+      const preview = await registry.preview(release, c.req.raw.signal);
+      if (!preview) return unavailable();
       return c.json(
-        assembleAvailableExtensionMetadata(deps, runtime, {
-          extensionId,
-          installName,
-          installedExtensionId: useInstalled ? installed.id : undefined,
-        }),
+        {
+          preview,
+          extensions: [
+            {
+              id: entry.extensionId,
+              name: entry.installName,
+              displayName: entry.displayName,
+              description: entry.description,
+              version: release.version,
+              sourcePath: "",
+            },
+          ],
+          commands: [],
+          menuContributions: [],
+          modes: [],
+          pages: [],
+          views: [],
+          viewMenus: [],
+          placements: [],
+          resourceKinds: [],
+          navigationItems: [],
+          navigationTrees: [],
+          statusBarItems: [],
+          settingsPanels: [],
+          diagnostics: [],
+        },
         200,
       );
-    } catch (error) {
-      if (error instanceof ExtensionUpgradeUnavailableError) return c.json({ error: error.message }, 409);
-      throw error;
+    } catch {
+      return unavailable();
     }
   };
 };

@@ -66,7 +66,6 @@ against controlled account/relay peers proves packaged client behavior only.
 | Early access and Cloud UI ownership                    | `packaged-account-smoke.p2.test.ts`; deployed Cloud extension candidate                                                       | Denied account remains signed in, sees no cloud projects and Coming soon. Enabled account gets full Cloud extension status item, popover and settings; dashboard contains no independent Cloud UI                |
 | Plaintext absence                                      | `packaged-document-sync-smoke.p1.test.ts`; new phase 1 scenario                                                               | Scan relay metadata and decoded stored payload/blob bytes for all known titles, file names, record text and file bytes; also scan real hosted test database/object dump and service logs                         |
 | Blob grace and per-document bound                      | Relay reference workload and storage-bound benchmark                                                                          | An offline referenced file remains readable within seven-day grace; after 10,000 edits, each document is below twice latest state plus grace copy, with all objects reconciled                                   |
-| Full folder recovery                                   | PRD R57–R59 and its delivered recovery candidate                                                                              | `.pstignore` policy, hidden/Git-ignored files including `.env`, missing entries, private keys, interrupted transfer and non-overwriting restore all satisfy the PRD; declared-file recovery is narrower evidence |
 | Scale and hosting cost                                 | PS-903 scale harness and PS-787 reference workload                                                                            | Exact frozen workloads, raw timings, three-device correctness, concurrent second account and hosted cost/capacity evidence                                                                                       |
 
 The packaged replacement driver keeps all eight original grouped saves, each with
@@ -98,8 +97,8 @@ acceptance work must not fix Planner or substitute PS-1016 behavior.
 
 PS-875 and PS-841 have Done statuses, but their saved bodies explicitly retain these
 production UI and Planner adoption gaps. Check the actual candidate source rather
-than assuming those statuses supply the missing behavior. Full-folder R57–R59 also
-remain unproved; these are current acceptance gaps, not newly invented dependencies.
+than assuming those statuses supply the missing behavior. These are current acceptance
+gaps, not newly invented dependencies.
 
 PS-877's accepted hosted login/project-recovery evidence is preserved in RP-109 and
 independently verified by RP-411. Do not repeat that two-isolated-setup OAuth workload

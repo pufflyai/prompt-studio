@@ -10,7 +10,6 @@
         "@pstdio/canvas": "workspace:*",
         "@types/bun": "1.4.4",
         "@types/node": "25.5.2",
-        "cross-env": "10.1.0",
         "knip": "6.3.0",
         "lerna": "9.0.7",
         "node-gyp": "12.2.0",
@@ -167,7 +166,7 @@
     },
     "clients/desktop": {
       "name": "@pstdio/desktop",
-      "version": "0.50.1",
+      "version": "0.51.0",
       "dependencies": {
         "@chakra-ui/react": "3.32.0",
         "@emotion/react": "11.14.0",
@@ -309,7 +308,7 @@
     },
     "extensions/harness-claude-code": {
       "name": "harness-claude-code",
-      "version": "0.48.3",
+      "version": "0.48.4",
       "dependencies": {
         "@anthropic-ai/claude-agent-sdk": "0.3.316",
         "@anthropic-ai/claude-code": "2.1.332",
@@ -322,7 +321,7 @@
     },
     "extensions/harness-codex": {
       "name": "harness-codex",
-      "version": "0.48.3",
+      "version": "0.48.4",
       "dependencies": {
         "@openai/codex": "0.169.0",
         "@pstdio/sdk": "0.47.0-nightly.20261112030231",
@@ -373,7 +372,7 @@
     },
     "extensions/pstdio-agent-quotas": {
       "name": "agent-quotas",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "dependencies": {
         "@chakra-ui/react": "3.32.0",
         "@emotion/react": "^11.0.0",
@@ -524,7 +523,7 @@
     },
     "extensions/pstdio-planner": {
       "name": "planner",
-      "version": "0.49.2",
+      "version": "0.49.3",
       "dependencies": {
         "@chakra-ui/react": "^3.0.0",
         "@emotion/react": "^11.0.0",
@@ -556,7 +555,7 @@
     },
     "extensions/pstdio-session-browser": {
       "name": "session-browser",
-      "version": "0.6.0",
+      "version": "0.6.1",
       "dependencies": {
         "@pstdio/sdk": "0.49.0",
         "@tanstack/react-query": "^5.90.21",
@@ -590,7 +589,7 @@
     },
     "extensions/pstdio-skills": {
       "name": "skills",
-      "version": "0.46.2",
+      "version": "0.46.3",
       "dependencies": {
         "@pstdio/sdk": "0.48.0-preview.sha-3b41d415bd0c5c2d607249ba8bdd47a499d62a77",
       },
@@ -619,7 +618,7 @@
     },
     "extensions/pstdio-workspaces": {
       "name": "workspaces",
-      "version": "0.3.2",
+      "version": "0.3.3",
       "dependencies": {
         "@chakra-ui/react": "^3.0.0",
         "@emotion/react": "^11.0.0",
@@ -693,7 +692,7 @@
     },
     "packages/canvas": {
       "name": "@pstdio/canvas",
-      "version": "0.50.1",
+      "version": "0.51.0",
       "bin": {
         "pstdio-canvas": "./bin/pstdio-canvas.ts",
       },
@@ -788,7 +787,7 @@
     },
     "packages/pstdio": {
       "name": "pstdio",
-      "version": "0.50.1",
+      "version": "0.51.0",
       "bin": {
         "pstdio": "./bin/pstdio.cjs",
         "pst": "./bin/pstdio.cjs",
@@ -811,16 +810,15 @@
         "pstdio-extensions": "workspace:*",
         "pstdio-logging": "workspace:*",
         "pstdio-paths": "workspace:*",
-        "pstdio-wt": "workspace:*",
         "typescript": "6.0.2",
       },
       "optionalDependencies": {
-        "@pstdio/cli-darwin-arm64": "0.50.1",
-        "@pstdio/cli-darwin-x64": "0.50.1",
-        "@pstdio/cli-linux-arm64": "0.50.1",
-        "@pstdio/cli-linux-x64": "0.50.1",
-        "@pstdio/cli-win-arm64": "0.50.1",
-        "@pstdio/cli-win-x64": "0.50.1",
+        "@pstdio/cli-darwin-arm64": "0.51.0",
+        "@pstdio/cli-darwin-x64": "0.51.0",
+        "@pstdio/cli-linux-arm64": "0.51.0",
+        "@pstdio/cli-linux-x64": "0.51.0",
+        "@pstdio/cli-win-arm64": "0.51.0",
+        "@pstdio/cli-win-x64": "0.51.0",
       },
     },
     "packages/pstdio-api": {
@@ -833,7 +831,6 @@
         "diff": "^8.0.3",
         "drizzle-orm": "^0.45.2",
         "hono": "^4.12.34",
-        "ignore": "7.0.5",
         "pstdio-api-contracts": "workspace:*",
         "pstdio-api-runtime-host": "workspace:*",
         "pstdio-db": "workspace:*",
@@ -841,7 +838,6 @@
         "pstdio-extensions": "workspace:*",
         "pstdio-logging": "workspace:*",
         "pstdio-paths": "workspace:*",
-        "pstdio-scheduler": "workspace:*",
         "pstdio-storage": "workspace:*",
         "pstdio-sync": "workspace:*",
         "pstdio-sync-contracts": "workspace:*",
@@ -1039,13 +1035,6 @@
         "typescript": "6.0.2",
       },
     },
-    "packages/pstdio-scheduler": {
-      "name": "pstdio-scheduler",
-      "devDependencies": {
-        "@types/bun": "1.4.4",
-        "typescript": "6.0.2",
-      },
-    },
     "packages/pstdio-storage": {
       "name": "pstdio-storage",
       "dependencies": {
@@ -1089,7 +1078,7 @@
     },
     "packages/pstdio-workbench": {
       "name": "@pstdio/workbench",
-      "version": "0.50.1",
+      "version": "0.51.0",
       "dependencies": {
         "@dnd-kit/core": "^6.3.1",
         "@pstdio/sdk": "workspace:^",
@@ -1113,7 +1102,6 @@
         "@types/three": "^0.185.4",
         "@vitejs/plugin-react": "^5.2.0",
         "babel-plugin-react-compiler": "^1.0.0",
-        "cross-env": "10.1.0",
         "pstdio-api-contracts": "workspace:*",
         "pstdio-extensions": "workspace:*",
         "pstdio-sync": "workspace:*",
@@ -1146,7 +1134,7 @@
     },
     "packages/sdk": {
       "name": "@pstdio/sdk",
-      "version": "0.50.1",
+      "version": "0.51.0",
       "dependencies": {
         "@noble/hashes": "^2.4.0",
         "@tanstack/query-core": "5.90.20",
@@ -1187,7 +1175,7 @@
     },
     "packages/ui": {
       "name": "@pstdio/ui",
-      "version": "0.50.1",
+      "version": "0.51.0",
       "dependencies": {
         "@dnd-kit/core": "^6.3.1",
         "@dnd-kit/sortable": "^10.0.0",
@@ -1243,7 +1231,6 @@
         "@types/react-dom": "^19.2.0",
         "@vitejs/plugin-react": "^5.2.0",
         "babel-plugin-react-compiler": "^1.0.0",
-        "cross-env": "10.1.0",
         "pstdio-api-contracts": "workspace:*",
         "pstdio-file-types": "workspace:*",
         "pstdio-theme": "workspace:*",
@@ -1863,8 +1850,6 @@
     "@emotion/utils": ["@emotion/utils@1.4.2", "", {}, "sha512-3vLclRofFziIa3J2wDh9jjbkUz9qk5Vi3IZ/FSTKViB0k+ef0fPV7dYrUIugbgupYDx7v9ud/SjrtEP8Y4xLoA=="],
 
     "@emotion/weak-memoize": ["@emotion/weak-memoize@0.4.0", "", {}, "sha512-snKqtPW01tN0ui7yu9rGv69aJXr/a/Ywvl11sUjNtEcRc+ng/mQriFL0wLXMef74iHa/EkftbDzU9F8iFbH+zg=="],
-
-    "@epic-web/invariant": ["@epic-web/invariant@1.0.0", "", {}, "sha512-lrTPqgvfFQtR/eY/qkIzp98OGdNJu0m5ji3q/nJI8v3SXkRKEnWiOxMmbvcSoAIzv/cGiuvRy57k4suKQSAdwA=="],
 
     "@esbuild-kit/core-utils": ["@esbuild-kit/core-utils@3.3.2", "", { "dependencies": { "esbuild": "~0.18.20", "source-map-support": "^0.5.21" } }, "sha512-sPRAnw9CdSsRmEtnsl2WXWdyquogVpB3yZ3dgwJfe8zrOzTsV7cJvmwrKVa+0ma5BoiGJ+BoqkMvawbayKUsqQ=="],
 
@@ -2489,18 +2474,6 @@
     "@protobufjs/utf8": ["@protobufjs/utf8@1.1.2", "", {}, "sha512-b1UQwcEZ4yCnMCD8DAL1VlbvBJE9/IX4FTIp7BG1xYpf29SLazLSrqUkj4w7Y5y7cCVP6E5tcqqcI0xemPkHug=="],
 
     "@pstdio/canvas": ["@pstdio/canvas@workspace:packages/canvas"],
-
-    "@pstdio/cli-darwin-arm64": ["@pstdio/cli-darwin-arm64@0.50.1", "", { "os": "darwin", "cpu": "arm64" }, "sha512-7ae9mZSldNH1zWGEvDKqJcGnzducOIuWsPt66BT7XQNrm+jdUha/ZUK7yI8mZ9HFhIu5SDz8+/RtkSIplM8bmA=="],
-
-    "@pstdio/cli-darwin-x64": ["@pstdio/cli-darwin-x64@0.50.1", "", { "os": "darwin", "cpu": "x64" }, "sha512-lxkFf3T4mz3VeFNbOmk55YK8X1NZym0y3Ino22Eg7hXDBwOQCsuHqcSRdOze0+HxPGj6uZvgj4vx75DY2shZig=="],
-
-    "@pstdio/cli-linux-arm64": ["@pstdio/cli-linux-arm64@0.50.1", "", { "os": "linux", "cpu": "arm64", "libc": "glibc" }, "sha512-E/PjZnMG1GVhGp3bjaiH4tWob/wrm8piHqEQUk6naYM1xw+CoyIcstkVyu2mgQivCyfeRAK8sqsnIrXvrZq/GQ=="],
-
-    "@pstdio/cli-linux-x64": ["@pstdio/cli-linux-x64@0.50.1", "", { "os": "linux", "cpu": "x64", "libc": "glibc" }, "sha512-RBuaDM7w4rwM+ARDlDr1sfKYR0NqCZivZh1M85ENRej19tl+sT0L2m/b8ZSpN6EpaDFknOF0Zw7ra3dP5P4gew=="],
-
-    "@pstdio/cli-win-arm64": ["@pstdio/cli-win-arm64@0.50.1", "", { "os": "win32", "cpu": "arm64" }, "sha512-YqHywtA38VHiEY3axno0eTlBUbs9Ts9buV8EyANf97sNExRGSUhHGqtF0prMQiFc7QBOzW7Ocg0tz60VPuh3HA=="],
-
-    "@pstdio/cli-win-x64": ["@pstdio/cli-win-x64@0.50.1", "", { "os": "win32", "cpu": "x64" }, "sha512-eTx5HmZzWTlSrnq5gTpEXFjDgT+z0i6V6ysdgfTEZsJ6kxjexgHC00t+unL3EIE7IF09Her/Qvk4EWkoJtdrjA=="],
 
     "@pstdio/desktop": ["@pstdio/desktop@workspace:clients/desktop"],
 
@@ -3419,8 +3392,6 @@
     "cosmiconfig": ["cosmiconfig@9.0.0", "", { "dependencies": { "env-paths": "^2.2.1", "import-fresh": "^3.3.0", "js-yaml": "^4.1.0", "parse-json": "^5.2.0" }, "peerDependencies": { "typescript": ">=4.9.5" }, "optionalPeers": ["typescript"] }, "sha512-itvL5h8RETACmOTFc4UfIyB2RfEHi71Ax6E/PivVxq9NseKbOWpeyHEOIbmAw1rs8Ak0VursQNww7lf7YtUwzg=="],
 
     "cross-dirname": ["cross-dirname@0.1.0", "", {}, "sha512-+R08/oI0nl3vfPcqftZRpytksBXDzOUveBq/NBVx0sUp1axwzPQrKinNx5yd5sxPu8j1wIy8AfnVQ+5eFdha6Q=="],
-
-    "cross-env": ["cross-env@10.1.0", "", { "dependencies": { "@epic-web/invariant": "^1.0.0", "cross-spawn": "^7.0.6" }, "bin": { "cross-env": "dist/bin/cross-env.js", "cross-env-shell": "dist/bin/cross-env-shell.js" } }, "sha512-GsYosgnACZTADcmEyJctkJIoqAhHjttw7RsFrVoJNXbsWWqaq6Ym+7kZjq6mS45O0jij6vtiReppKQEtqWy6Dw=="],
 
     "cross-spawn": ["cross-spawn@7.0.6", "", { "dependencies": { "path-key": "^3.1.0", "shebang-command": "^2.0.0", "which": "^2.0.1" } }, "sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA=="],
 
@@ -4749,8 +4720,6 @@
     "pstdio-relay": ["pstdio-relay@workspace:services/relay"],
 
     "pstdio-relay-monitoring": ["pstdio-relay-monitoring@workspace:services/relay-monitoring"],
-
-    "pstdio-scheduler": ["pstdio-scheduler@workspace:packages/pstdio-scheduler"],
 
     "pstdio-scripts": ["pstdio-scripts@workspace:scripts"],
 

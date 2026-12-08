@@ -46,7 +46,8 @@ export const createCommandRunner = (runtime: ExtensionRuntime, deps: CommandRunn
   const executeInternal = async (input: InternalExecuteInput) => {
     const hasUi = input.source === "dashboard" || input.source === "command-panel";
     const navigationScope = input.navigationScope?.fork() ?? (hasUi ? createNavigationScope() : undefined);
-    const outcome = await executeExtensionCommand(state, { ...input, navigationScope });
+    const invoke = (signal?: AbortSignal) => executeExtensionCommand(state, { ...input, signal, navigationScope });
+    const outcome = await (deps.guardInvocation ? deps.guardInvocation(input.signal, invoke) : invoke(input.signal));
     navigationScope?.complete(outcome.ok);
     if (!outcome.ok || input.navigationScope) return outcome;
     const navigationRequests = navigationScope?.collect();
