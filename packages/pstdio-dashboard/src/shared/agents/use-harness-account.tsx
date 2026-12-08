@@ -2,7 +2,7 @@ import { Button, Stack, Text } from "@chakra-ui/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { getApiClient } from "@/lib/api";
-import type { LoadedAgent } from "@/shared/agents/use-agents";
+import { type LoadedAgent, UNCONFIRMED_AVAILABILITY_GRACE_MS } from "@/shared/agents/use-agents";
 import { useBrowserHarnessAccount } from "@/shared/agents/use-browser-harness-account";
 import { createHarnessAccountCommandHandler } from "@/shared/chat/harness-account-command";
 
@@ -22,6 +22,10 @@ export const useHarnessAccount = (
     refetchInterval: 15_000,
   });
   const browser = useBrowserHarnessAccount(projectId, agent?.id, model);
+  // Refreshes that keep failing past the grace period are reported; shorter outages keep the last result.
+  const failing =
+    query.isLoadingError ||
+    (query.isRefetchError && query.errorUpdatedAt - query.dataUpdatedAt >= UNCONFIRMED_AVAILABILITY_GRACE_MS);
   const authentication = query.data;
   const refresh = () =>
     Promise.all([
@@ -57,12 +61,11 @@ export const useHarnessAccount = (
     authentication,
     checking:
       agent?.availability.type === "INSTALLED" && (query.isPending || (query.isFetching && query.data === undefined)),
-    // A failed refresh keeps the last result; the next refresh retries it.
-    authenticationError: query.isLoadingError,
+    authenticationError: failing,
     retryAuthentication: () => {
       void query.refetch();
     },
-    checked: query.isSuccess || query.isRefetchError,
+    checked: query.isSuccess || (query.isRefetchError && !failing),
     progress: browser.progress,
     commands,
     ...localCommands,

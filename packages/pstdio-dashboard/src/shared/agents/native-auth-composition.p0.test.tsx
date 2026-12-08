@@ -14,7 +14,7 @@ import i18n from "@/i18n/config";
 import { useNativeHarnessAccount } from "./use-native-harness-account";
 
 const renderAccount = async (
-  status: "signed_out" | "signed_in" | "checking" | "error" | "refresh_failed",
+  status: "signed_out" | "signed_in" | "checking" | "error" | "refresh_failed" | "refresh_failing",
   history = false,
   supportsModels = false,
 ) => {
@@ -25,14 +25,19 @@ const renderAccount = async (
     [{ id: "agent", name: "Claude Code", availability: { type: "INSTALLED" }, supportsModels }],
   );
   const key = ["harness-authentication", "p", "agent", undefined];
-  if (status === "signed_out" || status === "signed_in" || status === "refresh_failed")
-    queries.setQueryData(key, { status: status === "refresh_failed" ? "signed_in" : status });
-  if (status === "error" || status === "refresh_failed") {
+  const refreshing = status === "refresh_failed" || status === "refresh_failing";
+  if (status === "signed_out" || status === "signed_in" || refreshing)
+    queries.setQueryData(key, { status: refreshing ? "signed_in" : status }, { updatedAt: 1_000 });
+  if (status === "error" || refreshing) {
     queries.getQueryCache().build(queries, { queryKey: key });
     queries
       .getQueryCache()
       .find({ queryKey: key })!
-      .setState({ status: "error", error: new Error("Unavailable") });
+      .setState({
+        status: "error",
+        error: new Error("Unavailable"),
+        errorUpdatedAt: status === "refresh_failing" ? 61_000 : 16_000,
+      });
   }
   const workbench = createWorkbench();
   let session!: NativeChatHostProps["session"];
@@ -147,6 +152,12 @@ test("a failed authentication refresh keeps the last signed-in result without an
   expect(html.includes("Could not check harness authentication.")).toBe(false);
   expect(html.includes("No messages yet")).toBe(true);
   expect(account?.blocked).toBe(false);
+});
+
+test("an authentication refresh that keeps failing for a minute shows Retry and blocks submission", async () => {
+  const { html, account } = await renderAccount("refresh_failing");
+  expect(html.includes("Could not check harness authentication.")).toBe(true);
+  expect(account?.blocked).toBe(true);
 });
 
 test("a signed-in harness awaiting model selection keeps normal empty content while submission stays blocked", async () => {
