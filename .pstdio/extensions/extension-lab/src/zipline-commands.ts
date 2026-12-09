@@ -17,7 +17,8 @@ export const createZiplineIssue = defineCommand({
     const title = input.title.trim();
     if (!title) throw new Error("An issue title is required");
     const attributes = input.attributes ?? {};
-    const status = input.status ?? attributes.status ?? "Backlog";
+    const selectedStatus = input.status ?? attributes.status;
+    const status = selectedStatus === "" || selectedStatus == null ? "Backlog" : selectedStatus;
     if (!["Backlog", "In progress", "Done"].includes(String(status))) throw new Error("Unknown issue status");
     const issue: ZiplineIssue = {
       id: `ZIP-${crypto.randomUUID()}`,
