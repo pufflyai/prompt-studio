@@ -96,9 +96,14 @@ export const ChatMessageList = (props: ChatMessageListProps) => {
     if (!view) return;
     // The browser animates Home. Row corrections written during that animation are applied again
     // once it stops at the top, leaving the reader below the first rows. Jump to the start instead.
-    let pointerInViewport = false;
+    // The element last pressed in the conversation; the browser scrolls around it while focus stays on the page.
+    let pressed: HTMLElement | null = null;
     const trackPointer = (event: PointerEvent) => {
-      pointerInViewport = Boolean(scrollRef.current?.contains(event.target as Node | null));
+      const target = event.target as HTMLElement | null;
+      pressed = target && scrollRef.current?.contains(target) ? target : null;
+    };
+    const trackFocus = (event: FocusEvent) => {
+      if (!scrollRef.current?.contains(event.target as Node | null)) pressed = null;
     };
     const scrollToStart = (event: KeyboardEvent) => {
       const element = scrollRef.current;
@@ -106,16 +111,18 @@ export const ChatMessageList = (props: ChatMessageListProps) => {
       const { key, defaultPrevented, altKey, ctrlKey, metaKey, shiftKey } = event;
       const target = event.target as HTMLElement | null;
       const home = { key, defaultPrevented, altKey, ctrlKey, metaKey, shiftKey, target };
-      if (!shouldJumpToStart(home, element, pointerInViewport)) return;
+      if (!shouldJumpToStart(home, element, pressed)) return;
       event.preventDefault();
       stopScroll();
       virtualizer.scrollToOffset(0);
     };
     // Listen after React so a focused control inside a row can handle Home first.
     view.addEventListener("pointerdown", trackPointer, true);
+    view.addEventListener("focusin", trackFocus, true);
     view.addEventListener("keydown", scrollToStart);
     return () => {
       view.removeEventListener("pointerdown", trackPointer, true);
+      view.removeEventListener("focusin", trackFocus, true);
       view.removeEventListener("keydown", scrollToStart);
     };
   }, [scrollRef, stopScroll, virtualizer]);

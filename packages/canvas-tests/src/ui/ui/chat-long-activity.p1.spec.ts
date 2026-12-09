@@ -49,7 +49,6 @@ test("long activity stays virtualized within one reply", async ({ page }) => {
   await checkTranscript();
 });
 
-// A final-position assertion misses a blank frame while older rows are first measured.
 // Clicking message text leaves focus on the page, where the browser's animated Home used to stop short of the start.
 test("Home after clicking reply text reaches the start of a long reply", async ({ page }) => {
   const preview = await openCanvasPreview(
@@ -65,6 +64,7 @@ test("Home after clicking reply text reaches the start of a long reply", async (
   await expect(answer).toHaveCount(0);
 });
 
+// A final-position assertion misses a blank frame while older rows are first measured.
 test("older activity stays visible and moves in scroll order on its first and second pass", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,

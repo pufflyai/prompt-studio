@@ -34,18 +34,17 @@ const isTextEntry = (node: HomeKeyNode) =>
  *
  * It leaves the key alone when there is nothing to scroll or the conversation is already at its start (so
  * follow-to-bottom keeps working), in text entry, and when a scrolled box inside the conversation (a long tool
- * output) would take Home natively. With focus on the page itself, it takes the key only when the last pointer
- * press was inside the conversation, which is where the browser would scroll.
+ * output) would take Home natively. With focus on the page itself, the browser scrolls around the last pointer
+ * press, so the same checks start from `pressed` (the element last pressed in the conversation, or null).
  */
-export const shouldJumpToStart = (event: HomeKeyEvent, viewport: HomeKeyNode, pointerInViewport: boolean) => {
+export const shouldJumpToStart = (event: HomeKeyEvent, viewport: HomeKeyNode, pressed: HomeKeyNode | null) => {
   if (event.key !== "Home" || event.defaultPrevented) return false;
   if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return false;
   if (viewport.scrollHeight <= viewport.clientHeight || viewport.scrollTop <= 0) return false;
-  const target = event.target;
-  if (!target) return false;
-  if (target.tagName === "BODY" || target.tagName === "HTML") return pointerInViewport;
-  if (isTextEntry(target)) return false;
-  for (let node: HomeKeyNode | null = target; node; node = node.parentElement) {
+  const focusOnPage = event.target?.tagName === "BODY" || event.target?.tagName === "HTML";
+  const start = focusOnPage ? pressed : event.target;
+  if (!start || isTextEntry(start)) return false;
+  for (let node: HomeKeyNode | null = start; node; node = node.parentElement) {
     if (node === viewport) return true;
     if (node.scrollTop > 0) return false;
   }
