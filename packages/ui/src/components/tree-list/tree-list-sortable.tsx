@@ -177,6 +177,7 @@ const SortableSections = (props: SortableSectionsProps) => {
         role="listbox"
         aria-multiselectable={Boolean(selection) || undefined}
         onKeyDown={keyboard.handleKeyDown}
+        onKeyDownCapture={keyboard.handleKeyDownCapture}
         gap="0"
         w="full"
         minW="0"

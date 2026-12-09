@@ -107,6 +107,7 @@ const StackTreeList = (props: TreeListProps) => {
       maxW="full"
       overflowX="hidden"
       onKeyDown={keyboard.handleKeyDown}
+      onKeyDownCapture={keyboard.handleKeyDownCapture}
     >
       {sections.map((section) => {
         const sectionRows = rows.filter((row) => row.sectionId === section.id);

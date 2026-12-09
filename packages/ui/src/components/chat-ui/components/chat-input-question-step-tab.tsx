@@ -1,5 +1,6 @@
 import { Button } from "@chakra-ui/react";
 import { Check } from "lucide-react";
+import type { FocusEvent, KeyboardEvent } from "react";
 import { Tooltip } from "@/components/primitives/tooltip";
 import {
   type ChatInputQuestion,
@@ -15,6 +16,14 @@ interface QuestionStepTabProps {
   selectedOptionsByQuestion: Record<string, string[]>;
   customAnswersByQuestion: ChatInputQuestionCustomAnswers;
   onSelectStep: (questionIndex: number) => void;
+  /** Roving focus from the step list: one Tab stop, arrows move between steps. */
+  focus: {
+    ref: (element: HTMLButtonElement | null) => (() => void) | undefined;
+    tabIndex: number;
+    onFocus: () => void;
+    onBlur: (event: FocusEvent<HTMLElement>) => void;
+    onKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
+  };
 }
 
 const hasQuestionAnswer = (
@@ -30,6 +39,7 @@ const hasQuestionAnswer = (
 
 export const QuestionStepTab = (props: QuestionStepTabProps) => {
   const { question, questionIndex, isActive, selectedOptionsByQuestion, customAnswersByQuestion, onSelectStep } = props;
+  const { focus } = props;
   const isAnswered = hasQuestionAnswer(question, questionIndex, selectedOptionsByQuestion, customAnswersByQuestion);
   const stepStateLabel = isAnswered ? "answered" : "not answered";
   const tabVariant = isActive ? "outline" : "ghost";
@@ -45,6 +55,7 @@ export const QuestionStepTab = (props: QuestionStepTabProps) => {
         size="xs"
         variant={tabVariant}
         minW="8"
+        {...focus}
         onClick={() => onSelectStep(questionIndex)}
       >
         {isAnswered ? <Check aria-hidden="true" /> : questionIndex + 1}
