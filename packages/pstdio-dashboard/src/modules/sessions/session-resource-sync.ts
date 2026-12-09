@@ -1,6 +1,6 @@
-import type { ResourceRef, WorkbenchModuleContext } from "@pstdio/workbench";
 import { type CollectionRowChange, subscribeCollections } from "@/lib/sync/collections";
 import { getDashboardSelectedProjectId, subscribeDashboardSelectedProject } from "@/shared/app/project-context";
+import type { ResourceRef, WorkbenchModuleContext } from "@/workbench/public/index";
 
 const closeSessionViews = (ctx: WorkbenchModuleContext, projectId: string, id: string) => {
   // Legacy URLs/layouts omitted either scope. Retire all known keys, including

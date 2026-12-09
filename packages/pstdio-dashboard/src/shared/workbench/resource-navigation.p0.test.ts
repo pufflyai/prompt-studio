@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { createWorkbench, type WorkbenchModuleContext } from "@pstdio/workbench";
 import { selectDashboardProject } from "@/shared/app/project-context";
+import { createWorkbench, type WorkbenchModuleContext } from "@/workbench/public/index";
 import { openDashboardResource } from "./resource-openers";
 
 for (const transition of [

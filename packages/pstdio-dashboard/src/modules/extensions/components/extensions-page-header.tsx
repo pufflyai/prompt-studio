@@ -1,9 +1,9 @@
-import type { WorkbenchPanelRenderInput } from "@pstdio/workbench";
-import { useWorkbenchStore } from "@pstdio/workbench/react";
 import { selectExtensionUpgradeCandidates } from "pstdio-api-contracts/extension-host";
 import { dashboardSelectedProjectIdContextKey } from "@/shared/app/project-context";
 import { usePendingExtensionSourceChanges } from "@/shared/extensions/use-extension-mutation";
 import { useProjectExtensions } from "@/shared/extensions/use-project-extensions";
+import type { WorkbenchPanelRenderInput } from "@/workbench/public/index";
+import { useWorkbenchStore } from "@/workbench/public/react";
 import { canStartExtensionUpgrade } from "./extension-actions";
 import { ExtensionUpgradeProgress } from "./extension-upgrade-progress";
 import { ExtensionsPanelHeader } from "./extensions-panel-header";

@@ -1,4 +1,9 @@
-import type { NavigationTreeSlot, ResourceRef, TreeViewSection, WorkbenchModuleContext } from "@pstdio/workbench";
+import type {
+  NavigationTreeSlot,
+  ResourceRef,
+  TreeViewSection,
+  WorkbenchModuleContext,
+} from "@/workbench/public/index";
 
 const declarations: Record<NavigationTreeSlot, readonly string[]> = {
   header: ["dashboard.sidenav.search"],

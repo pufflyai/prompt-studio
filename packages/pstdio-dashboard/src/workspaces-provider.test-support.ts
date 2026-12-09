@@ -1,6 +1,6 @@
 import type { PageRef, ResourceRef, ViewRef } from "@pstdio/sdk/extensions";
 import { contributionRefId } from "@pstdio/sdk/extensions";
-import type { WorkbenchCore } from "@pstdio/workbench";
+import type { WorkbenchCore } from "@/workbench/public/index";
 
 const extensionId = "pstdio.workspaces";
 const page = (id: string): PageRef => ({ kind: "page", extensionId, id });

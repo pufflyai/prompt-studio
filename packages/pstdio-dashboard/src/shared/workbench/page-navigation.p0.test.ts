@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { workbenchPages } from "@pstdio/sdk/extensions";
-import { createWorkbench } from "@pstdio/workbench";
 import { selectDashboardProject } from "@/shared/app/project-context";
+import { createWorkbench } from "@/workbench/public/index";
 import { workspacePages } from "@/workspaces-provider.test-support";
 import { navigateDashboardPage } from "./page-navigation";
 

@@ -1,25 +1,23 @@
 import type { ScopedQuery } from "@pstdio/sdk/extensions";
 import { createScopedQueryClient, type GuestHost } from "@pstdio/sdk/extensions";
-import {
-  createExtensionWebviewHostCapabilities,
-  createWebviewCommandQueryAdapter,
-  createWebviewServiceQueryAdapter,
-} from "@pstdio/workbench/extensions";
 import type {
   WebviewAccountQuery,
   WebviewCommandQueryDefinition,
   WebviewHostCapability,
   WebviewHostProps,
 } from "pstdio-api-contracts/extension-kernel";
+import {
+  createExtensionWebviewHostCapabilities,
+  createWebviewCommandQueryAdapter,
+  createWebviewServiceQueryAdapter,
+  type ExtensionWebviewHostAdapters,
+} from "pstdio-dashboard/testing";
 import { createHostEventPublisher } from "pstdio-extensions/bridge/host";
 
 /** Exercise consumers through the real host owner, with independent disposable guest frames. */
 export const createRetainedExtensionQueryFixture = (input: {
   extensionId: string;
-  adapters?(
-    events: ReturnType<typeof createHostEventPublisher>,
-    projectId: string,
-  ): import("@pstdio/workbench/extensions").ExtensionWebviewHostAdapters;
+  adapters?(events: ReturnType<typeof createHostEventPublisher>, projectId: string): ExtensionWebviewHostAdapters;
   account?: {
     source(definition: WebviewAccountQuery): ScopedQuery<unknown>;
     sources(projectId: string): readonly { source: WebviewAccountQuery; query: ScopedQuery<unknown> }[];

@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { createWorkbench, type WorkbenchSnapshot } from "@pstdio/workbench";
 import { getWriter, markInitialCollectionsSyncComplete } from "@/lib/sync/collections";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { getDashboardSelectedProjectId, selectDashboardProject } from "@/shared/app/project-context";
 import { dashboardWidgetIds } from "@/shared/app/widget-ids";
+import { createWorkbench, type WorkbenchSnapshot } from "@/workbench/public/index";
 import { createProjectsModule } from "./module";
 
 const findProjectPicker = (workbench: ReturnType<typeof createWorkbench>) =>

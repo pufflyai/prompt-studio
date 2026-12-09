@@ -1,7 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { resourceKey } from "@pstdio/sdk/extensions";
-import type { WorkbenchPageLocationBrowser } from "@pstdio/workbench";
-import type { WorkbenchStorageLike } from "@pstdio/workbench/storage";
 import { getCollection, getWriter, markInitialCollectionsSyncComplete } from "@/lib/sync/collections";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
@@ -11,6 +9,8 @@ import {
   subscribeDashboardExtensionsReadyProject,
 } from "@/shared/extensions/extension-readiness";
 import { openSessionsPage } from "@/shared/workbench/page-navigation";
+import type { WorkbenchPageLocationBrowser } from "@/workbench/public/index";
+import type { WorkbenchStorageLike } from "@/workbench/public/storage";
 import { openWorkspaceFixture, registerWorkspaceProviderViews } from "@/workspaces-provider.test-support";
 import { registerHomePage } from "./home-page.test-support";
 import { flushMicrotasks } from "./modules/extensions/module-test-fixtures";

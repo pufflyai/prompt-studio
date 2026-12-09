@@ -23,6 +23,7 @@ services:
       PSTDIO_HOME: ${HOST_PSTDIO_HOME:?HOST_PSTDIO_HOME is required}
       PSTDIO_ISOLATED_API_TOKEN: ${PSTDIO_ISOLATED_API_TOKEN:-}
       PSTDIO_DESKTOP_FLOW: ${PSTDIO_DESKTOP_FLOW:-0}
+      PSTDIO_ISOLATED_EXTENSION_PREVIEW: ${PSTDIO_ISOLATED_EXTENSION_PREVIEW:-0}
       # macOS keeps Claude Code login in the Keychain, which a Linux container cannot read.
       CLAUDE_CODE_OAUTH_TOKEN:
       ANTHROPIC_API_KEY:
@@ -31,6 +32,7 @@ services:
       - -c
       - |
         set -e
+        rm -f /tmp/pstdio-isolated-ready
         PROJECT_ROOT=/workspace/project
         pstdio_bin=/home/bun/.local/bin/pstdio
         api_port=19841
@@ -45,7 +47,7 @@ services:
         fi
 
         bun install --frozen-lockfile
-        bunx lerna run build --scope @pstdio/workbench --include-dependencies
+        bunx lerna run build --scope @pstdio/ui --scope pstdio-extensions --include-dependencies
         bun run pstdio:local:add-dev --install-dir /home/bun/.local/bin --api-url "$$api_url"
 
         if [ "$$PSTDIO_DESKTOP_FLOW" = "1" ]; then
@@ -79,15 +81,25 @@ services:
           '
         }
 
-        project_id="$$(read_project_id)"
-        if [ -z "$$project_id" ]; then
+        if [ "$$PSTDIO_ISOLATED_EXTENSION_PREVIEW" = "1" ]; then
           "$$pstdio_bin" projects create "$$(basename "$$PROJECT_ROOT")"
+          project_id="$$(bun --eval '
+            const { project_id } = await Bun.file(".pstdio/config.json").json();
+            if (typeof project_id !== "string" || !project_id) throw new Error("Missing isolated project ID");
+            console.log(project_id);
+          ')"
+        else
           project_id="$$(read_project_id)"
+          if [ -z "$$project_id" ]; then
+            "$$pstdio_bin" projects create "$$(basename "$$PROJECT_ROOT")"
+            project_id="$$(read_project_id)"
+          fi
         fi
 
         curl -fsS "$${auth_header[@]}" -X PATCH "$$api_url/v1/projects/$$project_id" \
           -H 'content-type: application/json' \
           --data '{"default_agent_id":"pstdio.harness-codex.harness.codex"}' >/dev/null
+        printf '%s\n' "$$project_id" > /tmp/pstdio-isolated-ready
 
         if [ -n "$$dashboard_child" ]; then
           wait -n "$$api_child" "$$dashboard_child"

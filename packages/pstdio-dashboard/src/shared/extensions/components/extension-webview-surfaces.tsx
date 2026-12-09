@@ -1,11 +1,11 @@
 import { Box, Center, Stack, Text } from "@chakra-ui/react";
 import type { LocalizableString } from "@pstdio/sdk/api";
-import type { WorkbenchCore } from "@pstdio/workbench";
-import { useBridgeWebviewFrame } from "@pstdio/workbench/extensions";
 import { sizesToContentHeight } from "pstdio-extensions/bridge/contract";
 import { ExtensionFrame, type ExtensionFrameProps, extensionIframeAllow } from "pstdio-extensions/bridge/host";
 import { useEffect, useState } from "react";
 import { buildApiUrl } from "@/lib/api";
+import { useBridgeWebviewFrame } from "@/workbench/public/extensions";
+import type { WorkbenchCore } from "@/workbench/public/index";
 import { subscribeWebviewExtensionEvents } from "../extension-webview-events";
 import { WebviewLoading, type WebviewLoadingKind } from "./webview-loading";
 

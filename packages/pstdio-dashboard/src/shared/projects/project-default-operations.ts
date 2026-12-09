@@ -1,6 +1,6 @@
 import type { UpdateProjectInput } from "@pstdio/sdk/api";
-import { classifyApiWrite, operationSubject, type WorkbenchOperations } from "@pstdio/workbench";
-import { WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "@pstdio/workbench/react";
+import { classifyApiWrite, operationSubject, type WorkbenchOperations } from "@/workbench/public/index";
+import { WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "@/workbench/public/react";
 
 export type ProjectDefaultPatch = Pick<UpdateProjectInput, "default_agent_id" | "default_agent_model">;
 type ProjectDefaults = Required<ProjectDefaultPatch>;

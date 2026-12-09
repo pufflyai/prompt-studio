@@ -1,8 +1,13 @@
-import { createWorkbenchStore, openWorkbenchTab, type WorkbenchCore, type WorkbenchTabTarget } from "@pstdio/workbench";
 import {
   getDashboardExtensionsReadyProjectId,
   subscribeDashboardExtensionsReadyProject,
 } from "@/shared/extensions/extension-readiness";
+import {
+  createWorkbenchStore,
+  openWorkbenchTab,
+  type WorkbenchCore,
+  type WorkbenchTabTarget,
+} from "@/workbench/public/index";
 
 interface DesktopWindowLaunch {
   projectId: string;

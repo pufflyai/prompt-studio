@@ -1,12 +1,12 @@
 import type { AccountStatus } from "@pstdio/sdk/client";
 import { accountEvents, createScopedQueryClient } from "@pstdio/sdk/extensions";
-import { getWorkbenchOperations } from "@pstdio/workbench";
 import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
 import {
   publishExtensionEvent,
   subscribeToExtensionEventFeed,
   subscribeToExtensionEventReset,
 } from "@/shared/extensions/extension-webview-broadcast";
+import { getWorkbenchOperations } from "@/workbench/public/index";
 import { getRuntimeApiClient } from "./api";
 import { subscribeExtensionCatalogChanges } from "./extension-catalog-events";
 import { getDashboardQueryClient } from "./query-client";

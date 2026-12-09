@@ -3,7 +3,7 @@ import {
   isWorkbenchModePanelAvailable,
   type WorkbenchLayout,
   type WorkbenchModuleContext,
-} from "@pstdio/workbench";
+} from "@/workbench/public/index";
 
 interface ExtensionContributionRefreshLayout {
   activeModeId: string | undefined;

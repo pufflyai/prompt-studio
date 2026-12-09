@@ -27,6 +27,7 @@ import {
   RELATIVE_ESCAPE_ALLOWLIST,
 } from "./boundary-rules";
 import { clientEventTransportViolations } from "./client-event-transport";
+import { dashboardWorkbenchFileViolation, dashboardWorkbenchImportViolation } from "./dashboard-workbench-boundaries";
 import { checkExtensionRegistryResolution, type ExtensionPackageDependencies } from "./extension-registry-resolution";
 import { sourceImports } from "./source-imports";
 import { syncModuleViolation } from "./sync-module-boundaries";
@@ -36,7 +37,7 @@ const SKIP_DIRS = new Set(["node_modules", "dist", ".cache", "__test-tmp__", "_r
 interface WorkspacePackage extends ExtensionPackageDependencies {
   declared: Set<string>;
   runtimeDeclared: Set<string>;
-  privateExports?: number;
+  privateExports: string[];
 }
 
 interface Workspace {
@@ -85,8 +86,8 @@ const discoverPackages = (root: string) => {
       isExtension: Boolean((manifest.engines as { pstdio?: unknown } | undefined)?.pstdio),
       privateExports:
         manifest.private === true && typeof manifest.exports === "object" && manifest.exports
-          ? Object.keys(manifest.exports).length
-          : undefined,
+          ? Object.keys(manifest.exports)
+          : [],
     });
   }
   return packages;
@@ -164,11 +165,17 @@ const checkDeclaredDeps = (pkg: WorkspacePackage, workspaceNames: Set<string>, e
 
 const checkPrivateExports = (pkg: WorkspacePackage, errors: string[]) => {
   const exportLimit = PRIVATE_EXPORT_LIMITS[pkg.name] ?? DEFAULT_PRIVATE_EXPORT_LIMIT;
-  if (pkg.privateExports !== undefined && pkg.privateExports > exportLimit) {
-    errors.push(`${pkg.dir}: private package exports ${pkg.privateExports} entries; the limit is ${exportLimit}`);
+  const exportCount = pkg.privateExports.length;
+  if (exportCount > exportLimit) {
+    errors.push(`${pkg.dir}: private package exports ${exportCount} entries; the limit is ${exportLimit}`);
   }
-  if (pkg.name in PRIVATE_EXPORT_LIMITS && (pkg.privateExports ?? 0) < exportLimit) {
-    errors.push(`${pkg.dir}: lower its export limit in boundary-rules.ts to ${pkg.privateExports ?? 0}`);
+  if (pkg.name in PRIVATE_EXPORT_LIMITS && exportCount < exportLimit) {
+    errors.push(`${pkg.dir}: lower its export limit in boundary-rules.ts to ${exportCount}`);
+  }
+  for (const key of pkg.privateExports) {
+    if (key.includes("*")) {
+      errors.push(`${pkg.dir}: private package export "${key}" must name an explicit subpath`);
+    }
   }
 };
 
@@ -239,9 +246,11 @@ const checkSpecifier = (specifier: string, context: FileContext, errors: string[
 
 const checkSourceImports = (pkg: WorkspacePackage, workspace: Workspace, errors: string[]) => {
   const pkgRoot = path.join(workspace.root, pkg.dir);
-  for (const file of collectFiles(pkgRoot, /\.(ts|tsx)$/)) {
+  for (const file of collectFiles(pkgRoot, /\.(?:[cm]?ts|tsx)$/)) {
     const relativeFile = path.relative(workspace.root, file).replaceAll("\\", "/");
     const source = readFileSync(file, "utf8");
+    const workbenchFileViolation = dashboardWorkbenchFileViolation(relativeFile);
+    if (workbenchFileViolation) errors.push(workbenchFileViolation);
     errors.push(...clientEventTransportViolations(relativeFile, source));
     if (
       (/^packages\/e2e\/src\/(?:ui|vite-terminal)\//.test(relativeFile) ||
@@ -260,6 +269,8 @@ const checkSourceImports = (pkg: WorkspacePackage, workspace: Workspace, errors:
     for (const specifier of sourceImports(importSource)) {
       const syncViolation = syncModuleViolation(relativeFile, specifier);
       if (syncViolation) errors.push(syncViolation);
+      const workbenchViolation = dashboardWorkbenchImportViolation(relativeFile, specifier);
+      if (workbenchViolation) errors.push(workbenchViolation);
       checkSpecifier(specifier, { pkg, pkgRoot, file, relativeFile, workspace }, errors);
     }
   }
@@ -267,7 +278,7 @@ const checkSourceImports = (pkg: WorkspacePackage, workspace: Workspace, errors:
 
 // A path alias outside the package bypasses package exports and, for extensions, the
 // released SDK version they declare. Only declared non-extension workspace dependencies
-// may be mapped to source (the SDK and workbench bundle their private dependencies).
+// may be mapped to source.
 const checkTsconfigPaths = (pkg: WorkspacePackage, workspace: Workspace, errors: string[]) => {
   const pkgRoot = path.join(workspace.root, pkg.dir);
   for (const file of collectFiles(pkgRoot, /^tsconfig.*\.json$/)) {

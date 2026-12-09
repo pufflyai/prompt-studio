@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
 import type { WorkbenchExtensionMetadata } from "@pstdio/sdk/api";
-import { createWorkbench, type WorkbenchPanelRenderInput } from "@pstdio/workbench";
 import type { ReactElement } from "react";
 import { getWriter } from "@/lib/sync/collections";
 import { selectDashboardProject } from "@/shared/app/project-context";
 import { emptyDashboardExtensionMetadata } from "@/shared/extensions/workbench-extension-contributions";
+import { createWorkbench, type WorkbenchPanelRenderInput } from "@/workbench/public/index";
 import { createExtensionsModule } from "./module";
 import { emptyAppearance, flushMicrotasks, metadata, response } from "./module-test-fixtures";
 

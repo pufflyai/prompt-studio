@@ -1,8 +1,8 @@
 import { Box } from "@chakra-ui/react";
 import { Header } from "@pstdio/ui";
-import type { WorkbenchCore } from "@pstdio/workbench";
-import { useWorkbenchStore, WorkbenchFullscreenToggle, WorkbenchPanelToggles } from "@pstdio/workbench/react";
 import { dashboardSelectedProjectIdContextKey } from "@/shared/app/project-context";
+import type { WorkbenchCore } from "@/workbench/public/index";
+import { useWorkbenchStore, WorkbenchFullscreenToggle, WorkbenchPanelToggles } from "@/workbench/public/react";
 import { ProjectHeader } from "./project-header";
 
 /** App-wide controls use the same host slot as the desktop's project title bar. */

@@ -1,4 +1,11 @@
 import { editorSlots, workbenchResourceKindDefinitions } from "@pstdio/sdk/extensions";
+import { getRuntimeCollections } from "@/lib/sync/collections";
+import { createRuntimeState } from "@/lib/sync/runtime-state";
+import {
+  buildWorkbenchExtensionMenuRegistrations,
+  emptyWorkbenchExtensionMetadata,
+  type WorkbenchExtensionMenuSlotConfig,
+} from "@/workbench/public/extensions";
 import {
   createWorkbenchStore,
   editorSelectionMenuPath,
@@ -11,14 +18,7 @@ import {
   workbenchResourceTypeContextKey,
   workbenchTopHeaderTrailingMenuPath,
   workbenchViewIdContextKey,
-} from "@pstdio/workbench";
-import {
-  buildWorkbenchExtensionMenuRegistrations,
-  emptyWorkbenchExtensionMetadata,
-  type WorkbenchExtensionMenuSlotConfig,
-} from "@pstdio/workbench/extensions";
-import { getRuntimeCollections } from "@/lib/sync/collections";
-import { createRuntimeState } from "@/lib/sync/runtime-state";
+} from "@/workbench/public/index";
 import type { ResolvedWorkbenchExtensionMetadata } from "./extension-localization";
 import { resolveLocalizableString } from "./extension-localization";
 

@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
 import type { WorkbenchExtensionMetadata } from "@pstdio/sdk/api";
-import { createWorkbench } from "@pstdio/workbench";
 import { getRuntimeCollections } from "@/lib/sync/collections";
 import { selectDashboardProject } from "@/shared/app/project-context";
 import { emptyDashboardExtensionMetadata } from "@/shared/extensions/workbench-extension-contributions";
+import { createWorkbench } from "@/workbench/public/index";
 import { createExtensionsModule } from "../../extensions/module";
 import { emptyAppearance, flushMicrotasks, metadata } from "../../extensions/module-test-fixtures";
 import { createProjectOpeningModule } from "./module";

@@ -1,6 +1,4 @@
 import { Box, Center, Text } from "@chakra-ui/react";
-import { useStatusBarContext } from "@pstdio/workbench/extensions";
-import type { WorkbenchPanelRenderInput } from "@pstdio/workbench/react";
 import { sizesToContentHeight } from "pstdio-extensions/bridge/contract";
 import { getRuntimeCollections } from "@/lib/sync/collections";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
@@ -8,6 +6,8 @@ import { ExtensionWebviewFrame } from "@/shared/extensions/components/extension-
 import { webviewLoadingKind } from "@/shared/extensions/components/webview-loading";
 import { resolveLocalizableString } from "@/shared/extensions/extension-localization";
 import { getCachedDashboardExtensionMetadata } from "@/shared/extensions/workbench-extension-contributions";
+import { useStatusBarContext } from "@/workbench/public/extensions";
+import type { WorkbenchPanelRenderInput } from "@/workbench/public/react";
 
 const readProjectId = (value: unknown) => {
   const projectId = (value as { projectId?: unknown } | undefined)?.projectId;

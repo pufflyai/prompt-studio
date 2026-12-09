@@ -1,6 +1,7 @@
 import { relative } from "node:path";
 import { buildCanvases, resolveOut, resolveRoot } from "./build";
 import { discoverCanvases } from "./discover";
+import { preserveCanvasIdentities } from "./identities";
 import type { CanvasBuildManifest } from "./manifest";
 import { watchCanvases } from "./watch";
 
@@ -33,7 +34,7 @@ export const runCli = async (args: string[]) => {
   const out = option(args, "out");
   switch (command) {
     case "list":
-      console.log(JSON.stringify(await discoverCanvases(root), null, 2));
+      console.log(JSON.stringify(await preserveCanvasIdentities(root, await discoverCanvases(root)), null, 2));
       return 0;
     case "build": {
       // Failed canvases are reported in the manifest; the build itself still succeeded.

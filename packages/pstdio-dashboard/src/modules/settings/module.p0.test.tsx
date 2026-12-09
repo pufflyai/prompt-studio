@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import type { WorkbenchExtensionMetadata } from "@pstdio/sdk/api";
-import { createWorkbench } from "@pstdio/workbench";
-import { registerWorkbenchExtensionContributions } from "@pstdio/workbench/extensions";
-import { WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "@pstdio/workbench/react";
 import { getWriter } from "@/lib/sync/collections";
 import { dashboardEditableTemplatesContextKey } from "@/shared/extensions/workbench-extension-contributions";
 import { receiveSettings } from "@/shared/settings/synced-settings";
+import { registerWorkbenchExtensionContributions } from "@/workbench/public/extensions";
+import { createWorkbench } from "@/workbench/public/index";
+import { WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "@/workbench/public/react";
 import { createSettingsModule } from "./module";
 
 describe("createSettingsModule", () => {

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
-import { getWorkbenchOperations } from "@pstdio/workbench";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { createRuntimeCollections } from "@/lib/sync/collections";
+import { getWorkbenchOperations } from "@/workbench/public/index";
 import { getResourceLinkOperations } from "./resource-link-operations";
 
 test("both ends see a held link change and its ordered successor before the requests complete", async () => {

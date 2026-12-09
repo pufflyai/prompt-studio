@@ -65,6 +65,22 @@ test("a build with no changed input is skipped", async () => {
   expect(rebuilt.manifest.builtAt).not.toBe(first.manifest.builtAt);
 });
 
+test("retains a moved Canvas identity while loading frames from the new source", async () => {
+  const root = project();
+  await buildCanvases({ root });
+  writeProjectFiles(root, { ".canvas/ids.json": JSON.stringify({ "src/": "original/" }) });
+
+  const { built, manifest } = await buildCanvases({ root });
+  expect(built).toBe(true);
+  expect(manifest.canvases[0]).toMatchObject({
+    id: "original/button.canvas.tsx",
+    source: "src/button.canvas.tsx",
+  });
+  expect(manifest.frames.sources["original/button.canvas.tsx"]).toBeDefined();
+  expect(manifest.frames.sources["src/button.canvas.tsx"]).toBeUndefined();
+  expect((await buildCanvases({ root })).built).toBe(false);
+});
+
 test("Vite environment flags are available when a preview module starts", async () => {
   const root = project({
     "src/environment.canvas.tsx": `const flags = { dev: import.meta.env.DEV, prod: import.meta.env.PROD };

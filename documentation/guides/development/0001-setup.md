@@ -30,7 +30,7 @@ Maintainers run the nightly desktop build for their own daily work. A source che
 
 ## Run Locally
 
-Start an isolated API, dashboard, database, and seeded project. Startup builds the workbench and its dependencies before launching the API and dashboard, so extension views work from a clean checkout:
+Start an isolated API, dashboard, database, and seeded project. Startup builds the dashboard dependencies so extension views work from a clean checkout:
 
 ```bash
 bun run dev:isolated
@@ -44,7 +44,19 @@ bun run dev:isolated -- --name my-feature --logs
 bun run dev:isolated -- --name my-feature --down
 ```
 
-The first start of a new name builds the image, installs every dependency into empty volumes, and builds the workbench. In three first starts on an Apple Silicon Mac, the container needed 57, 171, and 176 seconds from start to seeded project; the dependency install alone took 25 to 113 seconds. The launcher waits only 90 seconds for the seeded project, so a slow first start ends with `Timed out waiting for the isolated demo project.` while the container keeps working. Watch it with `--logs`. When the log shows `Initialized empty Git repository in /workspace/project/.git/`, run the same `bun run dev:isolated -- --name <name>` command again. The second start reuses the volumes and printed the URLs after 14 to 31 seconds. Use the URLs and token from the second start; the first start's token is not saved.
+### Preview an extension
+
+Use `@pstdio/canvas` for fast iteration on extension components. Add a `*.canvas.tsx` file next to the component, give its frames representative props and states, and run `bun run canvas` in this repository. Open the frame in UI Canvas to see edits as they rebuild. See the [Canvas authoring guide](0003-canvas-coverage.md).
+
+Use the isolated dashboard for full-host checks such as extension contributions, capability calls, and persistence. Pass the extension's source folder:
+
+```sh
+bun run dev:isolated -- --name my-extension --extension ./path/to/extension
+```
+
+Open the printed project URL. The foreground watcher rebuilds the extension when its source changes. Stop the watcher with Ctrl+C and stop the isolated dashboard with `bun run dev:isolated -- --name my-extension --down`.
+
+The first start of a new name builds the image, installs dependencies into empty volumes, and seeds the project. On an Apple Silicon Mac, three first starts took 57 to 176 seconds. Starts that reused the same named stack took 14 to 31 seconds. Follow progress from another terminal with `bun run dev:isolated -- --name my-extension --logs`.
 
 The API requires a token, created for each run. Open the dashboard URL; the dashboard dev server adds the token for you. To call the API from another tool, read `apiPort` and `apiToken` from `__test-tmp__/dev-isolated/<name>/connection.json` and send `Authorization: Bearer <apiToken>`.
 

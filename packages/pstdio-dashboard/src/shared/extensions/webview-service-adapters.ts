@@ -1,10 +1,10 @@
-import type {
-  ExtensionWebviewNotificationsAdapter,
-  ExtensionWebviewSettingsAdapter,
-} from "@pstdio/workbench/extensions";
 import { getRuntimeApiClient } from "@/lib/api";
 import { getRuntimeCollections, type RuntimeCollections } from "@/lib/sync/collections";
 import { getNotificationStatusOperations } from "@/shared/notifications/notification-status-operations";
+import type {
+  ExtensionWebviewNotificationsAdapter,
+  ExtensionWebviewSettingsAdapter,
+} from "@/workbench/public/extensions";
 import { getExtensionSettingOperations } from "./extension-setting-operations";
 import { getCachedDashboardExtensionMetadata } from "./workbench-extension-contributions";
 

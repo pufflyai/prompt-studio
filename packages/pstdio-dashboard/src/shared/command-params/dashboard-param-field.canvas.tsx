@@ -1,7 +1,5 @@
 import { Button, Dialog, Stack } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
-import { createWorkbench } from "@pstdio/workbench";
-import type { CommandParamEntry, CommandParamValue } from "@pstdio/workbench/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import {
@@ -9,6 +7,8 @@ import {
   projectTemplateAssetsQueryKey,
 } from "@/modules/settings/data/template-provider-api";
 import { selectDashboardProject } from "@/shared/app/project-context";
+import { createWorkbench } from "@/workbench/public/index";
+import type { CommandParamEntry, CommandParamValue } from "@/workbench/public/react";
 import { ResourceParamField } from "./resource-param-field";
 import { TemplateParamField } from "./template-param-field";
 

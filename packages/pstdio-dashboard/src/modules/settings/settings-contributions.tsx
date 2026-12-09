@@ -1,8 +1,12 @@
-import { standardResourceIcons, type WorkbenchModuleContext, type WorkbenchPanelRenderInput } from "@pstdio/workbench";
-import { WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "@pstdio/workbench/react";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
 import { dashboardEditableTemplatesContextKey } from "@/shared/extensions/workbench-extension-contributions";
+import {
+  standardResourceIcons,
+  type WorkbenchModuleContext,
+  type WorkbenchPanelRenderInput,
+} from "@/workbench/public/index";
+import { WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "@/workbench/public/react";
 import { AppearanceSettingsPanel } from "./components/appearance-settings-panel";
 import { BetaFeaturesPanel } from "./components/beta-features-panel";
 import { KeyboardShortcutsSettingsPanel } from "./components/keyboard-shortcuts-settings-panel";

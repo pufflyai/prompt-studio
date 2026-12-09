@@ -1,5 +1,5 @@
 import { contributionRefId, sessionBrowser, workbenchPanels } from "@pstdio/sdk/extensions";
-import type { Disposable, WorkbenchModuleContext } from "@pstdio/workbench";
+import type { Disposable, WorkbenchModuleContext } from "@/workbench/public/index";
 import { registerLegacySessionCommands } from "./session-command-compatibility";
 import { registerSessionPages } from "./session-pages";
 import { sessionProviderTab } from "./session-provider-tab";

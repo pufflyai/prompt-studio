@@ -1,5 +1,5 @@
-import type { WorkbenchModuleContribution } from "@pstdio/workbench";
 import { dashboardCommandIds } from "@/shared/app/commands";
+import type { WorkbenchModuleContribution } from "@/workbench/public/index";
 
 import { registerToolResources } from "./tool-resources";
 

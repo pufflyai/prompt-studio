@@ -1,4 +1,4 @@
-import { type OperationSourceCommand, operationSubject, type WorkbenchOperations } from "@pstdio/workbench";
+import { type OperationSourceCommand, operationSubject, type WorkbenchOperations } from "@/workbench/public/index";
 import type { UpdateChannel, UpdateChannelBridge } from "./update-channel-bridge";
 
 const domain = "desktop.update-channel";

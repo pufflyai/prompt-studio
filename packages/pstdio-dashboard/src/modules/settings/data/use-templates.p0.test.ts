@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
-import { getWorkbenchOperations } from "@pstdio/workbench";
 import { getDashboardQueryClient } from "@/lib/query-client";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { createRuntimeCollections } from "@/lib/sync/collections";
+import { getWorkbenchOperations } from "@/workbench/public/index";
 import type { ProjectTemplateAsset } from "./template-provider-api";
 import { getTemplateOperations } from "./use-templates";
 

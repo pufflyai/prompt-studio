@@ -1,5 +1,5 @@
 import { resourceKey } from "@pstdio/sdk/extensions";
-import type { WorkbenchLayout } from "@pstdio/workbench";
+import type { WorkbenchLayout } from "@/workbench/public/index";
 
 const isLegacyTerminal = (widget: WorkbenchLayout["regions"]["secondary"]["widgets"][number]) =>
   widget.viewId === "workbench.terminal" &&

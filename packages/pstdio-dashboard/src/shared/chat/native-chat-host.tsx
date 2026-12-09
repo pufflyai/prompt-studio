@@ -1,8 +1,8 @@
-import type { WorkbenchCore } from "@pstdio/workbench";
-import type { NativeChatHostProps } from "@pstdio/workbench/extensions";
 import { useSyncExternalStore } from "react";
 import { useApiFileParts, useApiFileUrls } from "@/lib/api-file-url";
 import { useNativeHarnessAccount } from "@/shared/agents/use-native-harness-account";
+import type { NativeChatHostProps } from "@/workbench/public/extensions";
+import type { WorkbenchCore } from "@/workbench/public/index";
 import { nativeChatFileAllowed } from "./native-chat-files";
 import { useSessionLinks } from "./use-session-links";
 

@@ -1,8 +1,6 @@
 import { Box } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { contributionRefId, resourceKey } from "@pstdio/sdk/extensions";
-import { createWorkbench, type WorkbenchCore, type WorkbenchModuleContext } from "@pstdio/workbench";
-import { Workbench } from "@pstdio/workbench/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { createHomeModule, dashboardHomePage } from "@/home-page.fixture";
@@ -11,6 +9,8 @@ import { selectDashboardProject } from "@/shared/app/project-context";
 import { dashboardWidgetIds } from "@/shared/app/widget-ids";
 import { openSessionsPage } from "@/shared/workbench/page-navigation";
 import { dashboardResourceParent } from "@/shared/workbench/resource-hierarchy";
+import { createWorkbench, type WorkbenchCore, type WorkbenchModuleContext } from "@/workbench/public/index";
+import { Workbench } from "@/workbench/public/react";
 import {
   openWorkspaceFixture,
   registerWorkspaceProviderViews,

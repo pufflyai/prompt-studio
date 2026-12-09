@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
 import type { CommandExecutionResult, ListExtensionAppearanceResponse } from "@pstdio/sdk/api";
-import { createWorkbench, type Disposable, type WorkbenchPanelInstance } from "@pstdio/workbench";
 import i18n from "@/i18n";
 import { getRuntimeCollections } from "@/lib/sync/collections";
 import { selectDashboardProject } from "@/shared/app/project-context";
+import { createWorkbench, type Disposable, type WorkbenchPanelInstance } from "@/workbench/public/index";
 import { createExtensionsModule } from "./module";
 import { emptyAppearance, flushMicrotasks, metadataWithLabMode } from "./module-test-fixtures";
 

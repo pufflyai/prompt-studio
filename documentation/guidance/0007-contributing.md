@@ -45,15 +45,15 @@
 ## 5. Changesets
 
 1. Apply these rules to changes compared with `main`, not changes made earlier on the same branch.
-2. Changesets cover `pstdio`, `@pstdio/sdk`, `@pstdio/ui`, `@pstdio/workbench`, and every core extension.
-3. For changes under `packages/*` other than SDK, UI, or workbench, add a changeset for `pstdio` only.
-4. For SDK, UI, or workbench changes, include both `pstdio` and the changed package.
+2. Changesets cover `pstdio`, `@pstdio/sdk`, `@pstdio/ui`, `@pstdio/canvas`, and every core extension.
+3. For other changes under `packages/`, including dashboard Workbench changes, add a changeset for `pstdio` only.
+4. For SDK, UI, or Canvas package changes, include both `pstdio` and the changed package.
 5. For extension source or asset changes, include that extension. Extension-only changesets must not bump the host or other extensions.
 6. Add new private packages under `packages/` or `clients/` to `.changeset/config.json`'s `ignore` list.
 7. Run `bun changeset`, select `patch`, `minor`, or `major`, and write a one-line changelog summary.
 8. Never edit versions in `package.json` by hand.
 9. Do not add changesets for changes that only affect tests or code structure.
-10. The host, SDK, UI, workbench, and desktop share a fixed version group. Core extensions have independent versions and changelogs and stay outside it.
+10. `pstdio`, `@pstdio/sdk`, `@pstdio/ui`, `@pstdio/desktop`, and `@pstdio/canvas` share a fixed version group. Core extensions have independent versions and changelogs.
 11. Extension PRs own their SDK and UI dependency ranges. See [independent extension releases](../guides/development/0013-independent-extension-releases.md).
 
 ## 6. Database migrations

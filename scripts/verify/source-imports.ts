@@ -1,3 +1,4 @@
 import { preProcessFile } from "typescript";
 
-export const sourceImports = (source: string) => preProcessFile(source).importedFiles.map((file) => file.fileName);
+export const sourceImports = (source: string) =>
+  preProcessFile(source, true, true).importedFiles.map((file) => file.fileName);

@@ -111,6 +111,7 @@ const verifyNearbyTabTargets = async (page: Page) => {
   await expect.poll(() => main.boundingBox()).toEqual(closedBounds);
   await page.keyboard.press("Escape");
   await page.mouse.up();
+  await expect(tab).toBeVisible();
   // Explicit moves can reveal a closed panel. Auxiliary tabs still exercise closed-edge insertion.
   await tab.click({ button: "right" });
   await page.getByRole("menuitem", { name: "Move to Secondary", exact: true }).click();

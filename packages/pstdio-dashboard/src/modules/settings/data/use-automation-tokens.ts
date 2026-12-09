@@ -1,10 +1,10 @@
 import type { IssueAutomationTokenInput } from "@pstdio/sdk/api";
-import { getWorkbenchOperations } from "@pstdio/workbench";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 import { getRuntimeApiClient } from "@/lib/api";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { createRuntimeState } from "@/lib/sync/runtime-state";
+import { getWorkbenchOperations } from "@/workbench/public/index";
 import { acceptMachineTokenRevocation, createMachineTokenOperations } from "./machine-token-operations";
 
 const getMachineTokens = createRuntimeState((owner) => {

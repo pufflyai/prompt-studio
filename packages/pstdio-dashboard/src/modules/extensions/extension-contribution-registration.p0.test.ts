@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { createWorkbench } from "@pstdio/workbench";
 import { createDashboardSyncWriterProvider } from "@/lib/sync/sync-client";
 import { dashboardCommandIds } from "@/shared/app/commands";
+import { createWorkbench } from "@/workbench/public/index";
 import {
   disposeExtensionContributions,
   localizeDashboardExtensionCommandResponse,

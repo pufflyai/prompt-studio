@@ -1,5 +1,5 @@
 import { isLocalizedString } from "@pstdio/sdk/extensions";
-import type { WorkbenchModuleContext } from "@pstdio/workbench";
+import type { WorkbenchModuleContext } from "@/workbench/public/index";
 
 type WorkbenchPage = ReturnType<WorkbenchModuleContext["pages"]["listPages"]>[number];
 

@@ -3,8 +3,6 @@ import "@pstdio/ui/style.css";
 
 import { PstdioApiError } from "@pstdio/sdk/client";
 import { HostStorageProvider } from "@pstdio/ui";
-import { WorkbenchThemeProvider } from "@pstdio/workbench/react";
-import type { WorkbenchStorageLike } from "@pstdio/workbench/storage";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { getApiClient } from "@/lib/api";
@@ -34,6 +32,8 @@ import { createDashboardPageLocationBrowser, readPageUrlProjectId } from "@/shar
 import { createDashboardProjectSelectionPersistence } from "@/shared/app/project-selection-persistence";
 import { BrowserSignInRequired } from "@/shared/components/browser-sign-in-required";
 import { DashboardWorkbenchView } from "@/shared/workbench/dashboard-workbench-view";
+import { WorkbenchThemeProvider } from "@/workbench/public/react";
+import type { WorkbenchStorageLike } from "@/workbench/public/storage";
 import { DesktopProjectWorkbenches } from "./desktop-project-workbenches";
 import { DesktopTabWindow } from "./desktop-tab-window";
 import { createDashboardWorkbench } from "./workbench";

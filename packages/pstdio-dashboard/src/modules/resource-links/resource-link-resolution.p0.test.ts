@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { createWorkbench, type WorkbenchModuleContext } from "@pstdio/workbench";
 import { selectDashboardProject } from "@/shared/app/project-context";
+import { createWorkbench, type WorkbenchModuleContext } from "@/workbench/public/index";
 import { resolveLinkedResources } from "./resource-link-resolution";
 
 test("bare links resolve once and preview in Side without leaving their source page", async () => {

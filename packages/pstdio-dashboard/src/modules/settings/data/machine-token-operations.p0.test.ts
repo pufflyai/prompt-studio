@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import type { AutomationTokenRecord } from "@pstdio/sdk/api";
 import { PstdioConnectionError } from "@pstdio/sdk/client";
 import { createScopedQueryClient } from "@pstdio/sdk/extensions";
-import { getWorkbenchOperations } from "@pstdio/workbench";
+import { getWorkbenchOperations } from "@/workbench/public/index";
 import { acceptMachineTokenRevocation, createMachineTokenOperations } from "./machine-token-operations";
 
 test("retains only submission input when token issuance cannot be confirmed", async () => {

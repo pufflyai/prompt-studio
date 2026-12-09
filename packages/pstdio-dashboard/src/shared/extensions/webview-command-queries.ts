@@ -1,16 +1,16 @@
 import { type ResourceRef, type WebviewHostProps, workbenchCommands } from "@pstdio/sdk/extensions";
-import type { WorkbenchCore, WorkbenchPanelInstance } from "@pstdio/workbench";
+import type { WebviewCommandQueryRequest } from "pstdio-api-contracts/extension-kernel";
+import type { HostEventPublisher } from "pstdio-extensions/bridge/host";
+import { getDashboardScopedQueries } from "@/lib/scoped-queries";
+import type { RuntimeCollections } from "@/lib/sync/collections";
 import {
   createExtensionSlot,
   createWebviewCommandQueryAdapter,
   isWebviewViewerPresented,
   type WebviewFrameVisibility,
   waitForWebviewViewer,
-} from "@pstdio/workbench/extensions";
-import type { WebviewCommandQueryRequest } from "pstdio-api-contracts/extension-kernel";
-import type { HostEventPublisher } from "pstdio-extensions/bridge/host";
-import { getDashboardScopedQueries } from "@/lib/scoped-queries";
-import type { RuntimeCollections } from "@/lib/sync/collections";
+} from "@/workbench/public/extensions";
+import type { WorkbenchCore, WorkbenchPanelInstance } from "@/workbench/public/index";
 import { createDashboardCommandQueryReader } from "./webview-command-query-reader";
 
 export const createDashboardWebviewCommandQueries = (input: {

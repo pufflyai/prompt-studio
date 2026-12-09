@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { createWorkbench } from "@pstdio/workbench";
 import { dashboardCommandIds } from "@/shared/app/commands";
+import { createWorkbench } from "@/workbench/public/index";
 import { registerExtensionSetupShortcuts } from "./extension-setup-shortcuts";
 
 test("shared setup shortcuts follow public contribution metadata and disappear on unload", async () => {

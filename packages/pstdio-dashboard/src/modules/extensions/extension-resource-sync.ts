@@ -4,7 +4,6 @@ import {
   type PageLocation,
   type ResourceResolution,
 } from "@pstdio/sdk/extensions";
-import type { Disposable, ResourceRef, WorkbenchModuleContext } from "@pstdio/workbench";
 import { qualifyNavigationTarget } from "pstdio-api-contracts";
 import {
   subscribeToExtensionEventFeed,
@@ -13,6 +12,7 @@ import {
 import { canonicalDashboardResource } from "@/shared/extensions/resource-identity";
 import type { DashboardExtensionMetadata } from "@/shared/extensions/workbench-extension-contributions";
 import { setResourceBreadcrumb } from "@/shared/workbench/resource-sync";
+import type { Disposable, ResourceRef, WorkbenchModuleContext } from "@/workbench/public/index";
 import type { ExecuteDashboardExtensionCommand } from "./extension-command-handler";
 import { toDashboardExtensionResource } from "./extension-kanban-adapter";
 import {

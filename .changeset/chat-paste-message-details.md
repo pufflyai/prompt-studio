@@ -1,6 +1,5 @@
 ---
 "@pstdio/ui": patch
-"@pstdio/workbench": patch
 "pstdio": patch
 ---
 

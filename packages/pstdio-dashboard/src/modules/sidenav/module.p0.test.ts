@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createDashboardWorkbench } from "../../workbench";
+import { createDashboardWorkbench } from "../../workbench.tsx";
 
 test("the sidenav Search row shows the command palette shortcut", async () => {
   const core = createDashboardWorkbench();

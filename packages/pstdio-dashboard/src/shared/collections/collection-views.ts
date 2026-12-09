@@ -1,5 +1,4 @@
 import type { BoardView } from "@pstdio/sdk/api";
-import type { CollectionViewsProvider, CollectionViewsSource } from "@pstdio/workbench";
 import { getRuntimeApiClient } from "@/lib/api";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import {
@@ -9,6 +8,7 @@ import {
   type SyncedRow,
 } from "@/lib/sync/collections";
 import { createRuntimeState } from "@/lib/sync/runtime-state";
+import type { CollectionViewsProvider, CollectionViewsSource } from "@/workbench/public/index";
 
 interface CollectionViewsInput {
   projectId: string;

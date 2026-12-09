@@ -1,6 +1,6 @@
 import { expect, spyOn, test } from "bun:test";
 import { type NavigationTarget, workbenchCommands } from "@pstdio/sdk/extensions";
-import { createWorkbench, type PreferenceValue } from "@pstdio/workbench";
+import { createWorkbench, type PreferenceValue } from "@/workbench/public/index";
 import { createRecentResourcesModule } from "./module";
 
 const page = (id: string) => ({ kind: "page" as const, extensionId: "example", id });

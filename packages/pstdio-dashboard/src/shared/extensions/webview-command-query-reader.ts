@@ -1,6 +1,5 @@
 import type { CommandExecuteRequest } from "@pstdio/sdk/api";
 import { getCommandValue, type ResourceRef, type WebviewHostProps, workbenchCommands } from "@pstdio/sdk/extensions";
-import type { WorkbenchCore } from "@pstdio/workbench";
 import type { WebviewCommandQueryDefinition } from "pstdio-api-contracts/extension-kernel";
 import { getRuntimeApiClient } from "@/lib/api";
 import {
@@ -9,6 +8,7 @@ import {
   getDashboardScopedQueries,
 } from "@/lib/scoped-queries";
 import type { RuntimeCollections } from "@/lib/sync/collections";
+import type { WorkbenchCore } from "@/workbench/public/index";
 import { publishExtensionCommandEvent } from "./extension-webview-broadcast";
 
 interface BackendReaderInput {

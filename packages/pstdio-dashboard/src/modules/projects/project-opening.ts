@@ -1,5 +1,4 @@
 import { accountEvents } from "@pstdio/sdk/extensions";
-import type { WorkbenchModuleContext } from "@pstdio/workbench";
 import { getApiClient } from "@/lib/api";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
 import {
@@ -8,6 +7,7 @@ import {
 } from "@/shared/extensions/extension-webview-broadcast";
 import type { ProjectSetupRequests } from "@/shared/projects/project-setup-requests";
 import { isProjectWorkspaceAttached, isProjectWorkspaceReady } from "@/shared/workspaces/workspace-state";
+import type { WorkbenchModuleContext } from "@/workbench/public/index";
 import { createProjectPreparation } from "./project-preparation";
 
 /** Cloud owns download progress. Preparing the local folder must not block navigation. */

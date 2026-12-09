@@ -1,5 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, extname, join, resolve } from "node:path";
+import { canvasSource } from "./identities";
 import type { CanvasEntry } from "./manifest";
 import { reactBase } from "./react-base";
 
@@ -60,11 +61,11 @@ const prismLanguageImports: Bun.BunPlugin = {
 };
 
 const ownFiles = (root: string, canvas: CanvasEntry) =>
-  new Set([join(root, canvas.id), ...(canvas.preview ? [join(root, canvas.preview)] : [])]);
+  new Set([join(root, canvasSource(canvas)), ...(canvas.preview ? [join(root, canvas.preview)] : [])]);
 
 const entrySource = (root: string, canvases: CanvasEntry[]) => {
   const lines = canvases.map((canvas) => {
-    const load = `load: () => import(${JSON.stringify(join(root, canvas.id))})`;
+    const load = `load: () => import(${JSON.stringify(join(root, canvasSource(canvas)))})`;
     const preview = canvas.preview ? `, preview: () => import(${JSON.stringify(join(root, canvas.preview))})` : "";
     return `  ${JSON.stringify(canvas.id)}: { ${load}${preview} },`;
   });

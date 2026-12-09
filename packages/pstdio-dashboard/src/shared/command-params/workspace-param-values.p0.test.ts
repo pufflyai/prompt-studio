@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { WorkspaceProviderDescriptor } from "@pstdio/sdk/api";
-import type { CommandParamValue } from "@pstdio/workbench/react";
+import type { CommandParamValue } from "@/workbench/public/react";
 import { changeWorkspaceParamValue, readWorkspace } from "./workspace-param-values";
 
 const provider: WorkspaceProviderDescriptor = {

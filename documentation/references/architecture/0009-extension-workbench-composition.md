@@ -55,4 +55,4 @@ This revision retains version 1 page locations and valid resource data. Layout c
 
 Page caches use the existing location keys for page-owned instances. Shared mode instances are excluded from those entries and persist once per project and mode. Restoration resolves the destination project's mode state before the final layout is published. Cache failures are reported host effects and do not undo committed navigation.
 
-See the [SDK cookbook](../../guides/extensions/0002-workbench-cookbook.md) for authoring and the [workbench guide](../../../packages/pstdio-workbench/README.md) for host integration.
+See the [SDK cookbook](../../guides/extensions/0002-workbench-cookbook.md) for authoring and the [workbench guide](../workbench/0001-overview.md) for host integration.

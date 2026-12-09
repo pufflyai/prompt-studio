@@ -1,8 +1,8 @@
 import type { AccountStatus, ProjectCopyAccount, ProjectCopyDevice } from "@pstdio/sdk/client";
-import { operationSubject, type WorkbenchOperations } from "@pstdio/workbench";
 import { getDashboardAccountStatusQuery, getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { getRuntimeCollections, type RuntimeCollections } from "@/lib/sync/collections";
 import { dashboardCommandIds } from "@/shared/app/commands";
+import { operationSubject, type WorkbenchOperations } from "@/workbench/public/index";
 
 export const sameProjectCopyDevice = (current?: ProjectCopyDevice | null, expected?: ProjectCopyDevice) =>
   Boolean(

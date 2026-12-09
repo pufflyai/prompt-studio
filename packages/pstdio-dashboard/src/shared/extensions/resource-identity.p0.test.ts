@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createWorkbenchResourceContextValues, matchesContextExpression } from "@pstdio/workbench";
+import { createWorkbenchResourceContextValues, matchesContextExpression } from "@/workbench/public/index";
 import { canonicalDashboardPageTarget, canonicalDashboardResource } from "./resource-identity";
 import {
   buildDashboardExtensionMenuRegistrations,

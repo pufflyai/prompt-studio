@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { resourceKey } from "@pstdio/sdk/extensions";
-import type { ResourceBrowseEntry } from "@pstdio/workbench";
+import type { ResourceBrowseEntry } from "@/workbench/public/index";
 import { buildResourceParamOptions } from "./resource-param-options";
 
 describe("resource param options", () => {

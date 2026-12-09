@@ -68,7 +68,7 @@ Session lists share a sorted snapshot per runtime collection owner, project, and
 
 Tree previews preserve an unchanged data snapshot during selection changes, so selecting a session does not clone every saved row. A failed subscription response triggers removal of the possibly accepted claim before tab interest retries.
 
-The fixed 10,000-session bookkeeping workloads can be measured with `bun run --cwd packages/pstdio-workbench bench:open-resources` and `bun run --cwd packages/pstdio-api-runtime-host bench:session-resources`. They report restoration, warm inventory checks, bulk interest changes, and expiry separately. These workloads measure metadata and ownership; they do not start 10,000 native runtimes or mount 10,000 transcripts.
+The fixed 10,000-session bookkeeping workloads can be measured with `bun run --cwd packages/pstdio-api-runtime-host bench:session-resources`. They report restoration, warm inventory checks, bulk interest changes, and expiry separately. These workloads measure metadata and ownership; they do not start 10,000 native runtimes or mount 10,000 transcripts.
 
 Harnesses can implement the optional `releaseSession(ctx, { sessionId })` method. The host calls it only after the grace period and waits for in-flight cleanup before dispatching another operation for that owner. Returning `false` means native work or delivery is not yet safe to release; the host keeps ownership and checks again after another grace period. A cleanup error is logged and also keeps ownership. Providers without the method retain their existing lifecycle.
 

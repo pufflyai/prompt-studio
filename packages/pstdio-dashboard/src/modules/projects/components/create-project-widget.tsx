@@ -1,12 +1,12 @@
 import { Button, Dialog, Input, Stack, Text } from "@chakra-ui/react";
 import { useScopedQuery } from "@pstdio/sdk/extensions/react";
-import type { WorkbenchPanelRenderInput } from "@pstdio/workbench/react";
 import { useState, useSyncExternalStore } from "react";
 import { getDashboardAccountStatusQuery } from "@/lib/scoped-queries";
 import { getRuntimeCollections } from "@/lib/sync/collections";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
 import { FolderPicker } from "@/shared/filesystem/folder-picker";
+import type { WorkbenchPanelRenderInput } from "@/workbench/public/react";
 import { getProjectCreation, projectCreationPresentation } from "../data/project-creation";
 
 interface CreateProjectWidgetProps {

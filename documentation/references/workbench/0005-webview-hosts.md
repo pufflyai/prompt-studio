@@ -8,7 +8,7 @@ Workbench hosts share capability validation and response shapes. Supply service 
 ## Create capabilities
 
 Import `createExtensionWebviewHostCapabilities` and `ExtensionWebviewHostAdapters` from
-`@pstdio/workbench/extensions`. The factory provides every supported host capability name.
+`@/workbench/public/extensions`. The factory provides every supported host capability name.
 Each handler validates its parameters before invoking its service. The factory wraps results
 such as `{ outcome }`, `{ location }`, and `{ name, value }` consistently.
 

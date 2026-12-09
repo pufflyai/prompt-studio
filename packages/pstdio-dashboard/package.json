@@ -16,12 +16,13 @@
   },
   "dependencies": {
     "@chakra-ui/react": "3.32.0",
+    "@dnd-kit/core": "^6.3.1",
     "@emotion/react": "11.14.0",
     "@pstdio/sdk": "workspace:*",
     "@pstdio/ui": "workspace:*",
-    "@pstdio/workbench": "workspace:*",
     "@tanstack/hotkeys": "0.30.0",
     "@tanstack/react-db": "^0.1.74",
+    "@tanstack/react-hotkeys": "0.25.1",
     "@tanstack/react-query": "^5.90.21",
     "bippy": "0.6.1",
     "i18next": "^26.3.4",
@@ -29,26 +30,32 @@
     "lucide-react": "^0.557.0",
     "pstdio-api-contracts": "workspace:*",
     "pstdio-extensions": "workspace:*",
+    "pstdio-sync": "workspace:*",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "react-i18next": "^16.5.4",
-    "react-scan": "0.5.3"
+    "react-scan": "0.5.3",
+    "yjs": "^13.6.29",
+    "zod": "4.5.4",
+    "zustand": "^5.0.8"
   },
   "devDependencies": {
     "@chakra-ui/cli": "^3.30.0",
+    "@pstdio/canvas": "workspace:*",
     "@types/bun": "1.4.4",
     "@types/node": "^24.10.1",
     "@types/react": "19.2.3",
     "@types/react-dom": "19.2.3",
     "@types/react-test-renderer": "^19.1.0",
+    "@types/three": "^0.185.4",
     "@types/ws": "^8.18.1",
     "@vitejs/plugin-react": "^5.2.0",
     "babel-plugin-react-compiler": "^1.0.0",
-    "typescript": "6.0.2",
     "react-test-renderer": "19.2.4",
+    "three": "^0.185.1",
+    "typescript": "6.0.2",
     "vite": "^8.3.1",
-    "ws": "^8.21.3",
-    "@pstdio/canvas": "workspace:*"
+    "ws": "^8.21.3"
   },
   "exports": {
     "./testing": "./src/testing.ts"

@@ -5,7 +5,7 @@ created: "2026-08-18T17:03:48.668Z"
 
 # Extension conformance and regression coverage
 
-Extension Lab, the extension testbench, packaged smoke checks, Canvas, and Playwright form one vertical conformance suite. Tests follow user-visible invariants across the SDK, extension normalization, workbench, and dashboard.
+Extension Lab, Canvas, Playwright, and packaged smoke checks exercise behavior across the SDK, extension normalization, workbench, and dashboard. Use the isolated dashboard to preview an extension with the real host. See [Preview an extension](0001-setup.md#preview-an-extension).
 
 ## Fixture matrix
 

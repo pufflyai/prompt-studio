@@ -1,5 +1,3 @@
-import type { WorkbenchModuleContext, WorkbenchPanelRenderInput } from "@pstdio/workbench";
-import { useWorkbenchStore } from "@pstdio/workbench/react";
 import { getDashboardQueryClient } from "@/lib/query-client";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { dashboardSelectedProjectIdContextKey } from "@/shared/app/project-context";
@@ -10,6 +8,8 @@ import {
   dashboardNavigationSections,
   registerDashboardNavigationContribution,
 } from "@/shared/workbench/dashboard-navigation-contribution";
+import type { WorkbenchModuleContext, WorkbenchPanelRenderInput } from "@/workbench/public/index";
+import { useWorkbenchStore } from "@/workbench/public/react";
 import { ExtensionsPageHeader } from "./components/extensions-page-header";
 import { ExtensionsPanel } from "./components/extensions-panel";
 

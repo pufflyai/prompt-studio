@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
 import type { AccountStatus, CloudProjectCatalogEntry, CloudProjectDeletion } from "@pstdio/sdk/client";
 import { accountEvents } from "@pstdio/sdk/extensions";
-import { createWorkbench, getWorkbenchOperations } from "@pstdio/workbench";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { getDashboardQueryClient } from "@/lib/query-client";
 import { getDashboardAccountStatusQuery, getDashboardScopedQueries } from "@/lib/scoped-queries";
@@ -10,6 +9,7 @@ import { dashboardCommandIds } from "@/shared/app/commands";
 import { selectDashboardProject } from "@/shared/app/project-context";
 import { dashboardWidgetIds } from "@/shared/app/widget-ids";
 import { publishExtensionEvent } from "@/shared/extensions/extension-webview-broadcast";
+import { createWorkbench, getWorkbenchOperations } from "@/workbench/public/index";
 import { createProjectsModule } from "../module";
 import { getCloudCopyDownloads } from "./cloud-copy-download";
 import { useCloudLocalRemoval } from "./cloud-local-removal";

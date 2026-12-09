@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
 import { sessionBrowser } from "@pstdio/sdk/extensions";
-import { createWorkbench } from "@pstdio/workbench";
 import { getWriter } from "@/lib/sync/collections";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { selectDashboardProject } from "@/shared/app/project-context";
 import { openSessionsPage } from "@/shared/workbench/page-navigation";
+import { createWorkbench } from "@/workbench/public/index";
 import { createSessionsModule } from "./module";
 import { registerSessionProvider } from "./session-provider.fixture";
 

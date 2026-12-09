@@ -1,11 +1,11 @@
 import type { DataTableRendererSettings } from "@pstdio/sdk/extensions";
-import type { KanbanRendererSettings } from "@pstdio/workbench";
+import { createSharedCollectionViews } from "@/shared/collections/collection-views";
+import type { ResolvedWorkbenchExtensionMetadata } from "@/shared/extensions/extension-localization";
 import type {
   WorkbenchExtensionDataTableRendererAdapter,
   WorkbenchExtensionKanbanRendererAdapter,
-} from "@pstdio/workbench/extensions";
-import { createSharedCollectionViews } from "@/shared/collections/collection-views";
-import type { ResolvedWorkbenchExtensionMetadata } from "@/shared/extensions/extension-localization";
+} from "@/workbench/public/extensions";
+import type { KanbanRendererSettings } from "@/workbench/public/index";
 
 type BoardRecord = Parameters<NonNullable<WorkbenchExtensionKanbanRendererAdapter["createViewsProvider"]>>[0];
 type TableRecord = Parameters<NonNullable<WorkbenchExtensionDataTableRendererAdapter["createViewsProvider"]>>[0];

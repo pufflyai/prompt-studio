@@ -1,9 +1,9 @@
 import { describe, expect, spyOn, test } from "bun:test";
 import { resourceKey } from "@pstdio/sdk/extensions";
-import { createLevelNavigation, createWorkbench, type WorkbenchCore } from "@pstdio/workbench";
 import { selectDashboardProject } from "@/shared/app/project-context";
 import { dashboardWidgetIds } from "@/shared/app/widget-ids";
 import { setDashboardExtensionsRegisteredProject } from "@/shared/extensions/extension-readiness";
+import { createLevelNavigation, createWorkbench, type WorkbenchCore } from "@/workbench/public/index";
 import { registerDashboardSidenav, updateDashboardSidenav } from "./dashboard-sidenav";
 import { treeViewBody, treeViewSections } from "./workbench-view-test-helpers";
 

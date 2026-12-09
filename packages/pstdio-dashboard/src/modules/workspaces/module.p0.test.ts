@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test";
-import { createWorkbench } from "@pstdio/workbench";
 import { getCollection, getWriter } from "@/lib/sync/collections";
 import { selectDashboardProject } from "@/shared/app/project-context";
 import {
@@ -7,6 +6,7 @@ import {
   emptyDashboardExtensionMetadata,
   setCachedDashboardExtensionMetadata,
 } from "@/shared/extensions/workbench-extension-contributions";
+import { createWorkbench } from "@/workbench/public/index";
 import { createWorkspacesModule } from "./module";
 
 test("workspace search follows the configured ordinary opener while core retains its records", () => {

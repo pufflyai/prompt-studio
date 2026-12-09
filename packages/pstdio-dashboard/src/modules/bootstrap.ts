@@ -1,5 +1,4 @@
 import type { PageLocation } from "@pstdio/sdk/extensions";
-import { batchWorkbenchChanges, type WorkbenchModuleContribution } from "@pstdio/workbench";
 import { isInitialCollectionsSyncComplete } from "@/lib/sync/collections";
 import { reportWorkbenchError } from "@/lib/workbench-error-report";
 import { getDashboardSelectedProjectId, subscribeDashboardSelectedProject } from "@/shared/app/project-context";
@@ -11,6 +10,7 @@ import {
   subscribeDashboardExtensionsRegisteredProject,
 } from "@/shared/extensions/extension-readiness";
 import { subscribeDashboardData } from "@/shared/sync/dashboard-rows";
+import { batchWorkbenchChanges, type WorkbenchModuleContribution } from "@/workbench/public/index";
 import { openDashboardSidePanel } from "./sessions/bubble/open-side-panel";
 
 interface CreateBootstrapModuleInput {

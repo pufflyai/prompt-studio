@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { createWorkbench } from "@pstdio/workbench";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { dashboardWidgetIds } from "@/shared/app/widget-ids";
+import { createWorkbench } from "@/workbench/public/index";
 import { createProjectsModule } from "./module";
 
 const pickerPlacements = (workbench: ReturnType<typeof createWorkbench>) =>

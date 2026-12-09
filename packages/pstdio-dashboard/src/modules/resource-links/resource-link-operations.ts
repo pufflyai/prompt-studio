@@ -1,9 +1,9 @@
 import { type ResourceAnchor, type ResourceRef, resourceKey } from "@pstdio/sdk/extensions";
-import { classifyApiWrite, getWorkbenchOperations, operationSubject } from "@pstdio/workbench";
-import { type ResourceLinkChange, type ResourceLinksService, resourceLinksCommandId } from "@pstdio/workbench/react";
 import { getRuntimeApiClient } from "@/lib/api";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { createRuntimeState } from "@/lib/sync/runtime-state";
+import { classifyApiWrite, getWorkbenchOperations, operationSubject } from "@/workbench/public/index";
+import { type ResourceLinkChange, type ResourceLinksService, resourceLinksCommandId } from "@/workbench/public/react";
 import { getResourceLinkAuthority } from "./resource-link-authority";
 
 const domain = "resource-links";

@@ -1,4 +1,3 @@
-import { createLevelNavigation, type WorkbenchModuleContext } from "@pstdio/workbench";
 import { subscribeSessionListData } from "@/modules/sessions/data/session-data-subscription";
 import { getDashboardSelectedProjectId, subscribeDashboardSelectedProject } from "@/shared/app/project-context";
 import { dashboardWidgetIds } from "@/shared/app/widget-ids";
@@ -6,6 +5,7 @@ import {
   getDashboardExtensionsRegisteredProjectId,
   subscribeDashboardExtensionsRegisteredProject,
 } from "@/shared/extensions/extension-readiness";
+import { createLevelNavigation, type WorkbenchModuleContext } from "@/workbench/public/index";
 
 const sectionDefaults = new WeakMap<WorkbenchModuleContext, Set<string>>();
 

@@ -1,6 +1,6 @@
 import { contributionRefId, sessionBrowser } from "@pstdio/sdk/extensions";
-import type { WorkbenchModuleContext } from "@pstdio/workbench";
 import { dashboardCommandIds } from "@/shared/app/commands";
+import type { WorkbenchModuleContext } from "@/workbench/public/index";
 
 // Sessions belong to the project's mode, which starts once the project's rows have synced.
 const projectModeStarted = (workbench: WorkbenchModuleContext) =>

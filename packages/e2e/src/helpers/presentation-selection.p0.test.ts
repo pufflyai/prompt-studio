@@ -1,8 +1,7 @@
 import { expect, test } from "bun:test";
 import { createWebviewClient } from "@pstdio/sdk/extensions";
-import { createWorkbench } from "@pstdio/workbench";
-import { createWorkbenchWebviewHostAdapters } from "@pstdio/workbench/extensions";
 import { createArtifactRevisionSelection } from "artifacts/testing";
+import { createWorkbench, createWorkbenchWebviewHostAdapters } from "pstdio-dashboard/testing";
 import { createChangesSelection } from "workspaces/testing";
 import { createRetainedExtensionQueryFixture } from "./retained-extension-query.fixture";
 

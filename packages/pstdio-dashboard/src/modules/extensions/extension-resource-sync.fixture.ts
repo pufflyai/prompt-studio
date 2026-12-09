@@ -1,6 +1,6 @@
 import type { CommandExecutionResult } from "@pstdio/sdk/api";
-import { createWorkbench, type ResourceRef } from "@pstdio/workbench";
 import { emptyDashboardExtensionMetadata } from "@/shared/extensions/workbench-extension-contributions";
+import { createWorkbench, type ResourceRef } from "@/workbench/public/index";
 import { watchOpenExtensionResource } from "./extension-resource-sync";
 
 export const projectId = "extension-resource-sync";

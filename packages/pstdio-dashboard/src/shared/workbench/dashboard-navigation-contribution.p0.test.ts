@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createWorkbench, type ResourceRef } from "@pstdio/workbench";
+import { createWorkbench, type ResourceRef } from "@/workbench/public/index";
 import { registerDashboardNavigationContribution } from "./dashboard-navigation-contribution";
 
 test("dashboard navigation only reads a resource when the contribution declares it", async () => {

@@ -1,6 +1,3 @@
-import { createWorkbench, type SettingsRegistry, type WorkbenchPageLocationBrowser } from "@pstdio/workbench";
-import { WORKBENCH_TERMINAL_PANEL_SIZE } from "@pstdio/workbench/react";
-import { createLocalStorageWorkbenchPersistence, type WorkbenchStorageLike } from "@pstdio/workbench/storage";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { reportWorkbenchError } from "@/lib/workbench-error-report";
 import { resolveDashboardStorage } from "@/shared/app/dashboard-storage";
@@ -11,6 +8,9 @@ import {
   type DashboardProjectSelectionPersistence,
 } from "@/shared/app/project-selection-persistence";
 import { migrateLegacyTerminalLayout } from "@/shared/terminal/legacy-terminal-layout";
+import { createWorkbench, type SettingsRegistry, type WorkbenchPageLocationBrowser } from "@/workbench/public/index";
+import { WORKBENCH_TERMINAL_PANEL_SIZE } from "@/workbench/public/react";
+import { createLocalStorageWorkbenchPersistence, type WorkbenchStorageLike } from "@/workbench/public/storage";
 import { createBootstrapModule } from "./modules/bootstrap";
 import { createCommandPaletteModule } from "./modules/command-palette/module";
 import { createExtensionsModule } from "./modules/extensions/module";

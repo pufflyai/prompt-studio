@@ -1,5 +1,5 @@
 import { sessionBrowser } from "@pstdio/sdk/extensions";
-import type { WorkbenchModuleContext, WorkbenchWidgetTab } from "@pstdio/workbench";
+import type { WorkbenchModuleContext, WorkbenchWidgetTab } from "@/workbench/public/index";
 
 /** Legacy definitions delegate presentation to the installed provider, including later re-registration. */
 export const sessionProviderTab = (ctx: WorkbenchModuleContext): WorkbenchWidgetTab => {

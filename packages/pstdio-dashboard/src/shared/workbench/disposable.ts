@@ -1,4 +1,4 @@
-import type { Disposable } from "@pstdio/workbench";
+import type { Disposable } from "@/workbench/public/index";
 
 export type MaybeDisposable = Disposable | readonly Disposable[] | undefined;
 

@@ -21,7 +21,6 @@
     "test:review": "bun scripts/ci/run-local-review.ts",
     "test:coverage": "lerna run test:coverage --stream -- --coverage-reporter=lcov",
     "test:e2e": "bun run --cwd packages/e2e test",
-    "extension:bench:workbench": "bun run --cwd packages/pstdio-extension-testbench dev",
     "perf:frontend": "bun run --cwd packages/e2e perf:frontend",
     "perf:frontend:trace": "bun run --cwd packages/e2e perf:frontend:trace",
     "lint": "lerna run lint --concurrency 2",

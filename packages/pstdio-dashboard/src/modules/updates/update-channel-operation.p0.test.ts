@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createScopedQueryClient } from "@pstdio/sdk/extensions";
-import { getWorkbenchOperations } from "@pstdio/workbench";
+import { getWorkbenchOperations } from "@/workbench/public/index";
 import type { UpdateChannel } from "./update-channel-bridge";
 import { changeUpdateChannel, projectUpdateChannel } from "./update-channel-operation";
 

@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import type { CommandExecutionResult } from "@pstdio/sdk/api";
 import type { NavigationTargetPage, ResourceRef } from "@pstdio/sdk/extensions";
-import { createWorkbench } from "@pstdio/workbench";
 import { publishExtensionEvent } from "@/shared/extensions/extension-webview-broadcast";
+import { createWorkbench } from "@/workbench/public/index";
 import { watchOpenExtensionResource } from "./extension-resource-sync";
 
 const projectId = "document-resolution";

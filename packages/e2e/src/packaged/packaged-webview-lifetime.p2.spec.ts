@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { renderInlineExtensionRuntimeHtml } from "pstdio-extensions/bridge/webview-runtime-html";
@@ -11,20 +11,12 @@ test.use({ channel: PROVISIONED_CHROMIUM.channel });
 test("built settings frames own independent captures through replacement and disposal", async ({ page }) => {
   const root = mkdtempSync(join(tmpdir(), "webview-lifetime-"));
   try {
-    const fixture = join(import.meta.dirname, "../../../pstdio-workbench/src/react/settings");
-    // Ignore the package's development aliases so this consumes built exports.
-    const tsconfig = join(root, "tsconfig.json");
-    writeFileSync(tsconfig, JSON.stringify({ compilerOptions: { jsx: "react-jsx" } }));
     const build = spawnSync(
       "bun",
       [
-        "build",
-        join(fixture, "settings-lifetime.fixture.tsx"),
-        join(fixture, "settings-lifetime-guest.fixture.ts"),
-        "--target=browser",
-        "--tsconfig-override",
-        tsconfig,
-        `--outdir=${root}`,
+        join(import.meta.dirname, "../../../pstdio-dashboard/scripts/build-workbench-browser-fixtures.ts"),
+        "settings",
+        root,
       ],
       { encoding: "utf8" },
     );
@@ -38,14 +30,7 @@ test("built settings frames own independent captures through replacement and dis
       const headers = { "access-control-allow-origin": "*" };
       if (path === "/runtime")
         return route.fulfill({ contentType: "text/html", headers, body: renderInlineExtensionRuntimeHtml(runtime) });
-      if (path === "/guest.js" || path === "/host.js")
-        return route.fulfill({
-          contentType: "text/javascript",
-          headers,
-          body: readFileSync(
-            join(root, path === "/guest.js" ? "settings-lifetime-guest.fixture.js" : "settings-lifetime.fixture.js"),
-          ),
-        });
+      if (path.endsWith(".js") || path.endsWith(".css")) return route.fulfill({ path: join(root, path), headers });
       return route.fulfill({
         contentType: "text/html",
         body: '<div id="app"></div><output id="ownership"></output><output id="replayed"></output><button id="close">Close host</button><button id="emit">Emit sample</button><button id="replay">Replay disposed frame request</button><script type="module" src="/host.js"></script>',

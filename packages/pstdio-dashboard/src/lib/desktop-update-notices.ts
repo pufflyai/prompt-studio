@@ -1,4 +1,4 @@
-import type { WorkbenchCore } from "@pstdio/workbench";
+import type { WorkbenchCore } from "@/workbench/public/index";
 
 interface UpdateNotice {
   level: "error" | "info";

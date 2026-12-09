@@ -1,9 +1,9 @@
 import { ParamEditorRow, type SelectionParam } from "@pstdio/ui/param-editor";
-import type { WorkbenchCore } from "@pstdio/workbench";
-import { type CommandParamFieldProps, commandParamName } from "@pstdio/workbench/react";
 import { useQuery } from "@tanstack/react-query";
 import { getProjectTemplateAssets, projectTemplateAssetsQueryKey } from "@/modules/settings/data/template-provider-api";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
+import type { WorkbenchCore } from "@/workbench/public/index";
+import { type CommandParamFieldProps, commandParamName } from "@/workbench/public/react";
 import { buildTemplateParamOptions } from "./template-param-options";
 
 interface TemplateParamFieldProps extends CommandParamFieldProps {

@@ -78,7 +78,7 @@ Each project has its own React error boundary. If a project fails to initialize 
 
 The dashboard document offers Reload Prompt Studio when startup fails or React cannot display the root. If the visible workbench renderer crashes or fails to navigate, Electron hides that view and reveals the lifecycle recovery page. Retry reopens the workbench through normal runtime discovery.
 
-`@pstdio/ui` owns the title-bar and tab recipes. The live Canvas examples define normal and full-screen desktop title bars. `@pstdio/workbench` provides a generic `titleBar` slot above its regions and inside its theme. It has no project or Electron knowledge.
+`@pstdio/ui` owns the title-bar and tab recipes. The live Canvas examples define normal and full-screen desktop title bars. The dashboard Workbench module provides a generic `titleBar` slot above its regions and inside its theme. It has no project or Electron knowledge.
 
 ## Theme
 

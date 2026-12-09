@@ -1,14 +1,14 @@
-import {
-  classifyApiWrite,
-  getWorkbenchOperations,
-  resourceOperationSubject,
-  type WorkbenchOperations,
-} from "@pstdio/workbench";
 import type { Notification } from "pstdio-api-contracts";
 import { getRuntimeApiClient } from "@/lib/api";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { createRuntimeState } from "@/lib/sync/runtime-state";
 import { dashboardCommandIds } from "@/shared/app/commands";
+import {
+  classifyApiWrite,
+  getWorkbenchOperations,
+  resourceOperationSubject,
+  type WorkbenchOperations,
+} from "@/workbench/public/index";
 
 const domain = "notification.status";
 type NotificationStatus = "read" | "dismissed" | "done";

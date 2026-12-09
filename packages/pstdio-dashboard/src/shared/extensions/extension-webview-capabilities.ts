@@ -1,12 +1,12 @@
-import type { WorkbenchCore, WorkbenchPanelInstance } from "@pstdio/workbench";
+import type { NativeDocumentTarget } from "pstdio-api-contracts";
+import { getApiClient } from "@/lib/api";
+import { getPerformanceDiagnosticsAdapter } from "@/shared/app/performance-diagnostics";
 import {
   createWorkbenchWebviewHostAdapters,
   type ExtensionWebviewHostAdapters,
   type WebviewFrameVisibility,
-} from "@pstdio/workbench/extensions";
-import type { NativeDocumentTarget } from "pstdio-api-contracts";
-import { getApiClient } from "@/lib/api";
-import { getPerformanceDiagnosticsAdapter } from "@/shared/app/performance-diagnostics";
+} from "@/workbench/public/extensions";
+import type { WorkbenchCore, WorkbenchPanelInstance } from "@/workbench/public/index";
 import { createAccountAdapter } from "./account-capability";
 import { createArtifactsReadAdapter } from "./artifact-read-capability";
 import { createExtensionFileCapabilities } from "./extension-file-capabilities";

@@ -1,8 +1,8 @@
-import type { WorkbenchCore } from "@pstdio/workbench";
 import { defaultPageResourceCodec, parseWorkbenchPageUrl } from "pstdio-api-contracts";
 import { getApiClient } from "@/lib/api";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
 import { getProjectExtensionMetadata } from "@/shared/extensions/api";
+import type { WorkbenchCore } from "@/workbench/public/index";
 
 export const openProjectPageUrl = async (input: {
   workbench: WorkbenchCore;

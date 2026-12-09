@@ -1,6 +1,6 @@
 import type { WorkspaceProviderDescriptor } from "@pstdio/sdk/api";
 import { commandRefId, isLocalizedString, type ParamOptionSource } from "@pstdio/sdk/extensions";
-import type { CommandParamSchema } from "@pstdio/workbench";
+import type { CommandParamSchema } from "@/workbench/public/index";
 
 // Provider descriptors have no translation namespace here. Reading their fallback labels is pure;
 // it must not initialize a runtime/API owner (including in sandboxed Canvas frames).

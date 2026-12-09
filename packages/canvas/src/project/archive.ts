@@ -5,6 +5,7 @@ import { join, resolve, sep } from "node:path";
 import { gzipSync } from "node:zlib";
 import { createFontArchive } from "./archive-fonts";
 import { ASSET_TYPES } from "./bundle";
+import { canvasSource } from "./identities";
 import type { CanvasEntry, FrameManifest } from "./manifest";
 
 type Metafile = NonNullable<Bun.BuildOutput["metafile"]>;
@@ -78,7 +79,7 @@ const moduleEntry = (root: string, output: Output, file: string, bytes: number) 
 const bindSources = (root: string, frames: FrameManifest, chunkFor: Map<string, string>, canvases: CanvasEntry[]) => {
   for (const canvas of canvases) {
     if (canvas.error) continue;
-    const script = chunkFor.get(toPosix(join(root, canvas.id)));
+    const script = chunkFor.get(toPosix(join(root, canvasSource(canvas))));
     if (!script) throw new Error(`The canvas build produced no module for ${canvas.id}`);
     const project = canvas.preview ? chunkFor.get(toPosix(join(root, canvas.preview))) : undefined;
     frames.sources[canvas.id] = { script, ...(project ? { project } : {}) };

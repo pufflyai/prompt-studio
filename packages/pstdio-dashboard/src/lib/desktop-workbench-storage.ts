@@ -1,5 +1,5 @@
-import type { WorkbenchStorageLike } from "@pstdio/workbench/storage";
 import { dashboardWorkbenchStorageNamespace } from "@/shared/app/dashboard-workbench-storage-keys";
+import type { WorkbenchStorageLike } from "@/workbench/public/storage";
 
 interface DesktopWorkbenchState {
   values: Record<string, string>;

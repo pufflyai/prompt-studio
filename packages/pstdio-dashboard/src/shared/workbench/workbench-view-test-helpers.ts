@@ -1,4 +1,4 @@
-import type { ResourceRef, WorkbenchCore } from "@pstdio/workbench";
+import type { ResourceRef, WorkbenchCore } from "@/workbench/public/index";
 
 const viewBody = (workbench: WorkbenchCore, viewId: string) => {
   const body = workbench.views.getView(viewId)?.body;

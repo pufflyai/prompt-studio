@@ -1,6 +1,6 @@
 import { resourceKey } from "@pstdio/sdk/extensions";
-import type { WorkbenchModuleContext } from "@pstdio/workbench";
-import type { ResourceLinkCandidate } from "@pstdio/workbench/react";
+import type { WorkbenchModuleContext } from "@/workbench/public/index";
+import type { ResourceLinkCandidate } from "@/workbench/public/react";
 import { linkableResource } from "./resource-link-identity";
 
 export const searchLinkResources = async (

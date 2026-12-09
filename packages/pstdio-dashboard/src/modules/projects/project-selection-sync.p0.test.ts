@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
 import { workbenchPages } from "@pstdio/sdk/extensions";
-import { createWorkbench } from "@pstdio/workbench";
 import { createHomeModule, dashboardHomePage } from "@/home-page.fixture";
 import { getWriter, markInitialCollectionsSyncComplete } from "@/lib/sync/collections";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { clearCachedDashboardExtensionMetadata } from "@/shared/extensions/workbench-extension-contributions";
+import { createWorkbench } from "@/workbench/public/index";
 import { createBootstrapModule } from "../bootstrap";
 import { createExtensionsModule } from "../extensions/module";
 import { emptyAppearance, flushMicrotasks, metadataWithResourceExtension } from "../extensions/module-test-fixtures";

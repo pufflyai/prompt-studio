@@ -1,5 +1,5 @@
-import { createWorkbenchStore } from "@pstdio/workbench";
 import { useSyncExternalStore } from "react";
+import { createWorkbenchStore } from "@/workbench/public/index";
 
 // Extensions paused from the performance monitor in this window. Their views
 // unload until Resume. Nothing is stored, so restarting the app resumes them.

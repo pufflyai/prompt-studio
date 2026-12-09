@@ -175,7 +175,7 @@ the call before it reaches the file host.
 
 ### Embedded harness controls and resource actions
 
-On `main`, extension API 0.2.1 adds two declared webview capabilities. Use `harnesses.read` to read the current project's harnesses, available models, model-specific parameter schema, defaults, and initial selection. Without input, the selection matches the native harness field: the project's last-used harness, then the project default, then the first available harness. Pass an optional `harnessId` and `model` to read another choice. If the model is not offered, the host picks one that is, and the schema and defaults always belong to the returned `selection.model`. The host owns the project scope. The extension testbench answers with a scripted harness. Render the returned data with `HarnessModelPicker` and `HarnessParamEditor` from `@pstdio/ui/param-editor` to keep the model and its run options in your own form.
+On `main`, extension API 0.2.1 adds two declared webview capabilities. Use `harnesses.read` to read the current project's harnesses, available models, model-specific parameter schema, defaults, and initial selection. Without input, the selection matches the native harness field: the project's last-used harness, then the project default, then the first available harness. Pass an optional `harnessId` and `model` to read another choice. If the model is not offered, the host picks one that is, and the schema and defaults always belong to the returned `selection.model`. The host owns the project scope. Render the returned data with `HarnessModelPicker` and `HarnessParamEditor` from `@pstdio/ui/param-editor` to keep the model and its run options in your own form.
 
 Use `resources.actions` with `{ operation: "list", resource }` to read the same current menu actions as a native resource card. Pass the resource's own `extensionId` for extension resource kinds; the host does not fill it in with the calling extension. Each action has a `label`, a workbench `icon` name or an `iconSrc` image URL, `isDisabled`, and a `description` that explains a disabled action. Render those actions with `ResourceContextMenu`. Invoke one with `{ operation: "execute", resource, key }`. The host resolves the menu again before execution, applies its availability rules, and opens the normal parameter form when an action needs input. The call rejects when the action is no longer available or its command fails, so the webview reports the error. A listed snapshot does not update by itself. After the first list, the host sends `{ type: "changed" }` on the `resources.actions` event scope whenever the actions may have changed. Listen with `host.onEvent("resources.actions", ...)` and list again. Declare each named capability on the view.
 
@@ -239,7 +239,7 @@ const stop = client.events.subscribe(accountEvents.projectSyncChanged, refresh);
 
 On `main`, API 0.4.2 adds `client.account.query(source)`, a readonly retained query for `{service:"status"}`, `{service:"projectSyncStatus", projectId}` or `{service:"devices", accountId, managerOrigin}`. Declare `account.read` and observe it with `useWebviewCommandQuery(query, useWebviewVisibility())`. The runtime identity guard owns status; project and device reads are fenced by account and server identity. Optional view cancellation preserves another reader and the mandatory guard. Publish the matching host and SDK before independent adoption.
 
-The dashboard delivers `accountEvents.projectSyncChanged` only to webviews of the project that changed. The extension testbench does not provide an account; both capabilities answer `unsupported` there.
+The dashboard delivers `accountEvents.projectSyncChanged` only to webviews of the project that changed.
 
 ### Navigate from a webview
 
@@ -459,7 +459,7 @@ IDs and acknowledged previews share one authoritative owner across views.
 See the [shared-state author guide](../../guides/extensions/0010-shared-state-and-project-lifetimes.md)
 for result envelopes, read coverage and required-write retirement.
 
-To try the API, run `bun run --cwd packages/pstdio-workbench canvas` and open
+To try the API, build the project with `bunx pstdio-canvas build` and open UI Canvas, then choose
 **Reference → Extension API → Shared editing sessions → Playground**. Hold and release saves,
 edit either shared view, preview or cancel a move, and fail a held save to test retrying.
 The story uses the real SDK and host session with in-memory transport and persistence.

@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
 import type { WorkbenchExtensionMetadata } from "@pstdio/sdk/api";
-import { createWorkbench } from "@pstdio/workbench";
 import type { ExtensionKeybindingRecord } from "pstdio-api-contracts";
 import { getWriter } from "@/lib/sync/collections";
 import { selectDashboardProject } from "@/shared/app/project-context";
 import { publishResourceRemoval } from "@/shared/extensions/resource-removal-feed";
+import { createWorkbench } from "@/workbench/public/index";
 import { createExtensionsModule } from "./module";
 import {
   emptyAppearance,

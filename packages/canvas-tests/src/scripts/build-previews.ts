@@ -16,3 +16,10 @@ if (failed.length) {
 await run(["bun", "extensions/canvas/scripts/build-verification.ts"]);
 
 export {};
+
+await run([
+  "bun",
+  "packages/pstdio-dashboard/scripts/build-workbench-browser-fixtures.ts",
+  "canvas",
+  "__test-tmp__/canvas-verification/dist/compiled",
+]);

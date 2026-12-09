@@ -2,17 +2,6 @@ import { PstdioApiError, PstdioConnectionError } from "@pstdio/sdk/client";
 import { type KanbanRendererResourceRef, unwrapCommandOutcome } from "@pstdio/sdk/extensions";
 import { UnresolvedSubmissionError } from "@pstdio/ui";
 import type { KanbanRendererRow } from "@pstdio/ui/kanban-renderer";
-import {
-  classifyApiWrite,
-  getWorkbenchOperations,
-  type MenuPath,
-  operationSubject,
-  type ResourceRef,
-  resourceContextMenuPath,
-  standardResourceIcons,
-  type WorkbenchModuleContext,
-} from "@pstdio/workbench";
-import type { WorkbenchExtensionKanbanRendererAdapter } from "@pstdio/workbench/extensions";
 import { getRuntimeApiClient } from "@/lib/api";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { getRuntimeCollections } from "@/lib/sync/collections";
@@ -24,6 +13,17 @@ import {
   getCachedDashboardExtensionMetadata,
 } from "@/shared/extensions/workbench-extension-contributions";
 import { createDashboardWorkspaces } from "@/shared/workspaces/dashboard-workspaces";
+import type { WorkbenchExtensionKanbanRendererAdapter } from "@/workbench/public/extensions";
+import {
+  classifyApiWrite,
+  getWorkbenchOperations,
+  type MenuPath,
+  operationSubject,
+  type ResourceRef,
+  resourceContextMenuPath,
+  standardResourceIcons,
+  type WorkbenchModuleContext,
+} from "@/workbench/public/index";
 import { createSharedBoardViews } from "./extension-board-views";
 import type { ExecuteDashboardExtensionCommand } from "./extension-command-handler";
 

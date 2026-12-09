@@ -1,4 +1,4 @@
-import type { ResourceRef } from "@pstdio/workbench";
+import type { ResourceRef } from "@/workbench/public/index";
 export const dashboardCollectionsProjectId = "dashboard-project";
 export const createDashboardResource = (
   kind: string,

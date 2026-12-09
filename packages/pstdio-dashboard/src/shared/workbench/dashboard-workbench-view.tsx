@@ -1,10 +1,10 @@
 import { contributionRefId, sessionBrowser } from "@pstdio/sdk/extensions";
-import type { WorkbenchCore } from "@pstdio/workbench";
-import { useWorkbenchStore, Workbench, WorkbenchIcon } from "@pstdio/workbench/react";
-import type { WorkbenchStorageLike } from "@pstdio/workbench/storage";
 import type { ReactNode } from "react";
 import { openDashboardSidePanel } from "@/modules/sessions/bubble/open-side-panel";
 import { createDashboardParamFieldRenderer } from "@/shared/command-params/dashboard-param-field";
+import type { WorkbenchCore } from "@/workbench/public/index";
+import { useWorkbenchStore, Workbench, WorkbenchIcon } from "@/workbench/public/react";
+import type { WorkbenchStorageLike } from "@/workbench/public/storage";
 import { DashboardHostPreferences } from "./dashboard-host-preferences";
 
 interface DashboardWorkbenchViewProps {

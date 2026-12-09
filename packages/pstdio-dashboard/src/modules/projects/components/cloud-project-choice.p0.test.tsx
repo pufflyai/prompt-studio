@@ -1,7 +1,5 @@
 import { expect, test } from "bun:test";
 import { accountEvents } from "@pstdio/sdk/extensions";
-import { createWorkbenchStore } from "@pstdio/workbench";
-import type { WorkbenchPanelRenderInput } from "@pstdio/workbench/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode, useEffect } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
@@ -10,6 +8,8 @@ import { getDashboardAccountStatusQuery } from "@/lib/scoped-queries";
 import { getRuntimeCollections } from "@/lib/sync/collections";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { publishExtensionEvent } from "@/shared/extensions/extension-webview-broadcast";
+import { createWorkbenchStore } from "@/workbench/public/index";
+import type { WorkbenchPanelRenderInput } from "@/workbench/public/react";
 import { useCloudProjectChoice } from "./use-cloud-project-choice";
 
 const workbenchActivation = (active = true) => {
@@ -718,7 +718,7 @@ test("sign-in-required membership does not expose ordinary project deletion", as
   try {
     await getDashboardAccountStatusQuery(owner).read();
     const { renderToStaticMarkup } = await import("react-dom/server");
-    const { WorkbenchThemeProvider } = await import("@pstdio/workbench/react");
+    const { WorkbenchThemeProvider } = await import("@/workbench/public/react");
     const { ProjectDangerZone } = await import("../../settings/components/project-danger-zone");
     const markup = renderToStaticMarkup(
       <QueryClientProvider client={client}>

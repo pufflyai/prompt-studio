@@ -1,9 +1,9 @@
 import { afterEach, expect, test } from "bun:test";
-import { createWorkbench } from "@pstdio/workbench";
 import { getWriter } from "@/lib/sync/collections";
 import { selectDashboardProject } from "@/shared/app/project-context";
 import { dashboardWidgetIds } from "@/shared/app/widget-ids";
 import { treeViewSections } from "@/shared/workbench/workbench-view-test-helpers";
+import { createWorkbench } from "@/workbench/public/index";
 import {
   openWorkspaceFixture,
   registerWorkspaceProviderViews,

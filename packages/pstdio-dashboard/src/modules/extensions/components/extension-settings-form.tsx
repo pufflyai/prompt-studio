@@ -1,9 +1,9 @@
 import { Stack } from "@chakra-ui/react";
 import type { ExtensionSettingValueRecord } from "@pstdio/sdk/api";
 import { ParamEditorRow } from "@pstdio/ui/param-editor";
-import { CommandOptionStatus, type ExecuteOptionCommand, useCommandOptions } from "@pstdio/workbench/react";
 import { Fragment } from "react";
 import type { ExtensionStringResolver } from "@/shared/extensions/extension-localization";
+import { CommandOptionStatus, type ExecuteOptionCommand, useCommandOptions } from "@/workbench/public/react";
 import {
   settingChangeValue,
   settingsToOptionValues,

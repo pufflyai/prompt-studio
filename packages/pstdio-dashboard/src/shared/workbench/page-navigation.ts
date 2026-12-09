@@ -1,8 +1,8 @@
 import { type NavigationTargetPage, type PageLocation, type PageRef, sessionBrowser } from "@pstdio/sdk/extensions";
-import type { ResourceRef, WorkbenchModuleContext } from "@pstdio/workbench";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
 import { dashboardExtensionsPage } from "@/shared/app/resources";
 import { canonicalDashboardPageTarget } from "@/shared/extensions/resource-identity";
+import type { ResourceRef, WorkbenchModuleContext } from "@/workbench/public/index";
 export const pageTargetFromLocation = (location: PageLocation): NavigationTargetPage => ({
   kind: "page",
   page: location.page,
