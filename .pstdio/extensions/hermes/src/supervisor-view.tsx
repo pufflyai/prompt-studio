@@ -1,6 +1,7 @@
-import { Box, Button, Flex, HStack, Stack, Text, Textarea } from "@chakra-ui/react";
-import { ScrollArea } from "@pstdio/ui";
+import { Box, Button, Flex, Stack, Text } from "@chakra-ui/react";
+import { Activity, ScrollArea } from "@pstdio/ui";
 import { type ReactNode, useEffect, useRef } from "react";
+import hermesLogo from "../assets/hermes.svg" with { type: "text" };
 import { type Message, projectActivity, type Thread } from "./shared";
 
 interface SupervisorShellProps {
@@ -58,7 +59,64 @@ export function SupervisorShell({ threads, active, children, more, select }: Sup
   );
 }
 
-const speaker = { user: "You", hermes: "Hermes", activity: "Hermes · Project update" };
+const participant = { name: "You" };
+const hermes = { name: "Hermes", avatarSrc: `data:image/svg+xml,${encodeURIComponent(hermesLogo)}` };
+const formatTime = (time: string) => new Date(time).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+
+function ThreadFeed({ messages }: { messages: Message[] }) {
+  const parents = new Set(messages.filter(({ role }) => role === "user").map(({ id }) => id));
+  const replies = new Map<string, Message[]>();
+  const entries = messages.filter((message) => {
+    if (!message.replyToId || !parents.has(message.replyToId)) return true;
+    const group = replies.get(message.replyToId) ?? [];
+    group.push(message);
+    replies.set(message.replyToId, group);
+    return false;
+  });
+  return (
+    <Activity.Feed aria-label="Thread messages">
+      {entries.map((message) => {
+        if (message.role === "activity") {
+          return (
+            <Activity.Timeline key={message.id}>
+              <Activity.Event
+                actor={hermes}
+                timestamp={formatTime(message.time)}
+                role="article"
+                aria-label="Hermes · Project update"
+              >
+                {message.text}
+              </Activity.Event>
+            </Activity.Timeline>
+          );
+        }
+        const actor = message.role === "user" ? participant : hermes;
+        return (
+          <Activity.Comment
+            key={message.id}
+            actor={actor}
+            aria-label={actor.name}
+            timestamp={formatTime(message.time)}
+            tone={message.role === "user" ? "sent" : "default"}
+            replies={replies.get(message.id)?.map((reply) => (
+              <Activity.Reply
+                key={reply.id}
+                actor={hermes}
+                timestamp={formatTime(reply.time)}
+                role="article"
+                aria-label="Hermes"
+              >
+                {reply.text}
+              </Activity.Reply>
+            ))}
+          >
+            {message.text}
+          </Activity.Comment>
+        );
+      })}
+    </Activity.Feed>
+  );
+}
 
 export function Transcript({
   messages,
@@ -96,23 +154,11 @@ export function Transcript({
         },
       }}
     >
-      <Stack py="md" px="lg" gap="md" maxW="48rem" mx="auto" aria-label="Thread messages">
+      <Activity.Root py="md" px="lg" maxW="48rem" mx="auto">
         {children}
-        {messages.map((message) => (
-          <Stack key={message.id} gap="2xs" as="article" aria-label={speaker[message.role]}>
-            <HStack gap="sm" flexWrap="wrap">
-              <Text textStyle="label/M">{speaker[message.role]}</Text>
-              <Text as="time" color="fg.muted" textStyle="label/XS">
-                {new Date(message.time).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
-              </Text>
-            </HStack>
-            <Text textStyle="paragraph/M/regular" whiteSpace="pre-wrap" overflowWrap="anywhere">
-              {message.text}
-            </Text>
-          </Stack>
-        ))}
+        <ThreadFeed messages={messages} />
         {footer}
-      </Stack>
+      </Activity.Root>
     </ScrollArea>
   );
 }
@@ -122,32 +168,23 @@ interface ComposerProps {
   sending: boolean;
   ready: boolean;
   onChange(message: string): void;
-  send(): void;
+  send(message: string): void;
 }
 
 export function Composer({ message, sending, ready, onChange, send }: ComposerProps) {
   return (
-    <Box borderTopWidth="1px" borderColor="border.subtle" flexShrink="0" p="md" pb="3rem">
-      <Flex align="end" gap="sm" maxW="48rem" mx="auto">
-        <Textarea
-          value={message}
-          rows={2}
-          maxLength={6000}
-          disabled={sending}
-          size="sm"
-          placeholder="Message Hermes"
-          aria-label="Message Hermes"
-          onChange={(event) => onChange(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey)) return;
-            event.preventDefault();
-            if (ready && !sending && message.trim()) send();
-          }}
-        />
-        <Button size="sm" alignSelf="start" disabled={!ready || !message.trim()} loading={sending} onClick={send}>
-          Send
-        </Button>
-      </Flex>
+    <Box borderTopWidth="1px" borderColor="border.subtle" flexShrink="0" p="md" pe="3.5rem" pb="3.5rem">
+      <Activity.Composer
+        maxW="48rem"
+        mx="auto"
+        variant="compact"
+        value={message}
+        disabled={!ready || sending}
+        onChange={onChange}
+        onSubmit={send}
+        placeholder="Message Hermes"
+        submitLabel="Send"
+      />
     </Box>
   );
 }

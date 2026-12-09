@@ -10,6 +10,7 @@ import {
   type ResourceResolution,
 } from "@pstdio/sdk/extensions";
 import { complete, listModels, setupMessage } from "./gateway";
+import { plannerId, plannerMessageForTurn, preparePlannerTurn } from "./planner-context";
 import { changed, type Message, projectActivity, type Thread } from "./shared";
 
 const threadIndex = "threads";
@@ -61,7 +62,7 @@ const answer = defineCommand({
       body = await complete(ctx.connections, {
         sessionId: threadId,
         key: user.id,
-        message: user.body,
+        message: await plannerMessageForTurn(ctx, entryId, user.body),
         signal: ctx.signal,
       });
     } catch (error) {
@@ -143,6 +144,7 @@ export const supervisorCommands = {
       });
       let warning: string | undefined;
       try {
+        await preparePlannerTurn(ctx, entry.id);
         await ctx.automation.enqueue({
           command: answer.ref,
           key: `reply:${entry.id}`,
@@ -195,17 +197,16 @@ export const supervisorCommands = {
   }),
 };
 
-const planner = "pstdio.planner";
 const ticketChanged = eventRef<{ ticketId?: string; deleted?: boolean }>({
-  extensionId: planner,
+  extensionId: plannerId,
   id: "tickets.changed",
 });
 const getTicket = commandRef<{ id: string }, { title: string; shorthand: string; statusId: string } | null>({
-  extensionId: planner,
+  extensionId: plannerId,
   id: "get-ticket",
 });
 const workflowStatuses = commandRef<Record<string, never>, { selections?: { completedStatusIds: string[] } }>({
-  extensionId: planner,
+  extensionId: plannerId,
   id: "workflow-statuses.read",
 });
 
@@ -214,7 +215,7 @@ export const onTicketChanged = defineHook({
   event: ticketChanged,
   async run(ctx, { ticketId, deleted }) {
     if (!ticketId || deleted) return;
-    const resource = { projectId: ctx.projectId, extensionId: planner, type: "ticket", id: ticketId };
+    const resource = { projectId: ctx.projectId, extensionId: plannerId, type: "ticket", id: ticketId };
     const [ticket, workflow, activity] = await Promise.all([
       ctx.commands.execute(getTicket, { params: { id: ticketId } }),
       ctx.commands.execute(workflowStatuses, { params: {} }),

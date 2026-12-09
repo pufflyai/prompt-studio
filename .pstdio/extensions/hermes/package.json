@@ -31,5 +31,5 @@
     "@types/react-dom": "^19.0.0",
     "typescript": "6.0.2"
   },
-  "icon": "feather"
+  "icon": "./assets/hermes.svg"
 }

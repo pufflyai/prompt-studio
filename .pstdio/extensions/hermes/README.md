@@ -1,6 +1,6 @@
 # Hermes
 
-Hermes adds a **Hermes** session harness and a **Supervisor** page to the project. Open Supervisor from the project sidebar. Each thread keeps its own conversation, and **Project activity** shows completed Planner tickets. A Hermes agent that can run the Prompt Studio CLI can also post an update with `pst pstdio.hermes post-update --project-id <project-id> --message "Release smoke passed"`. The gateway runs in its own environment, so configure its CLI access there.
+Hermes adds a **Hermes** session harness and a **Supervisor** page to the project. Open Supervisor from the project sidebar. Each thread keeps its own conversation, and **Project activity** shows completed Planner tickets. In Supervisor, Hermes can answer backlog count questions from read-only Planner data for the current project. The count excludes archived and draft tickets. A Hermes agent that can run the Prompt Studio CLI can also post an update with `pst pstdio.hermes post-update --project-id <project-id> --message "Release smoke passed"`. The gateway runs in its own environment, so configure its CLI access there.
 
 ## Connect Hermes
 

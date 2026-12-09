@@ -138,11 +138,14 @@ function ScopedSupervisor({ client }: { client: Client }) {
     }
     setSelected(threads.find((thread) => thread.id === id));
   };
-  const send = async () => {
+  const send = async (text: string) => {
     setSending(true);
     setError(undefined);
     try {
-      const response = await client.commands.send({ message, ...(selected?.id ? { threadId: selected.id } : {}) });
+      const response = await client.commands.send({
+        message: text,
+        ...(selected?.id ? { threadId: selected.id } : {}),
+      });
       setSelected(response.thread);
       changeDraft("");
       setError(response.warning);
@@ -211,7 +214,7 @@ function ScopedSupervisor({ client }: { client: Client }) {
           sending={sending}
           ready={connected}
           onChange={changeDraft}
-          send={() => void send()}
+          send={(text) => void send(text)}
         />
       )}
     </SupervisorShell>

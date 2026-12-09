@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig.json",
-  "include": ["src/**/*.canvas.tsx"],
+  "include": ["src/**/*.canvas.tsx", "src/**/*.d.ts"],
   "exclude": []
 }
