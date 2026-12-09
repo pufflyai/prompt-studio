@@ -142,10 +142,13 @@ export const useTreeListKeyboardNavigation = (input: {
 
   // Rows act on Space themselves (activate, select, open a menu) before the root sees it. A space that joins a
   // query ("new s") belongs to the query, so take it on the way down, before it reaches the row.
+  // Only on the row itself: a control inside a row, or a menu portaled from one, keeps its own Space.
   const handleKeyDownCapture = (event: KeyboardEvent<HTMLElement>) => {
-    if (event.key !== " " || !typeahead.active() || isTextEditingTarget(event.target)) return;
+    if (event.key !== " " || !typeahead.active()) return;
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    findByTyping(event, findFocusedRowId(rootRef.current, event.target) ?? focusRowId);
+    const rowId = findFocusedRowId(rootRef.current, event.target);
+    if (!rowId || (event.target as HTMLElement).dataset.treeListFocusId !== rowId) return;
+    findByTyping(event, rowId);
     event.preventDefault();
     event.stopPropagation();
   };
