@@ -16,7 +16,7 @@ Single-select groups support dragging tickets between columns. Multi-select grou
 
 Open **Settings → Project Planner → Milestones** to see dated milestones. Use **Add milestone** to create one, or select a row to edit its name and date. You can also create milestones on the date gutter. When you drop a ticket into a different milestone or single-select group, it moves on screen immediately. If the save fails, the Timeline returns to the saved position.
 
-Prerequisites form the dependency graph. Selecting a ticket shows a ticket’s dependencies, review gate, and review requests. Open the ticket to read its full document. Answer decisions in the review modal, or use **Open chat** to get help from the request's linked chat. These are Planner [review requests](0006-review-requests.md), the same ones the CLI and attempt workflows use. Each card shows its configured ticket status name, icon, and color. Completion, blocked flags, and active progress use the status IDs selected in Planner's workflow settings: open **Settings → Project Planner → Workflow & automation**. Renaming a column keeps this behavior; an empty selection turns off only that feature. Only the card’s **Needs attention** bubble opens its review modal. A milestone’s Needs attention bubble opens the same modal for that milestone’s tickets. Closing either modal restores focus to its bubble. It shows the open count in orange, or the resolved total in green when nothing is waiting. Review state does not replace the ticket status. Open or unreadable requests own the indicator; a manual tag alone never asks for input. An unreadable request shows its record error and recovery instructions, and keeps work paused. The panel never substitutes the whole ticket body for a missing request.
+Prerequisites form the dependency graph. Selecting a ticket shows a ticket’s dependencies, review gate, and review requests. Open the ticket to read its full document. Answer decisions in the review modal, or use **Open chat** to get help from the request's linked chat. These are Planner [review requests](0006-review-requests.md), the same ones the CLI and agents use. Each card shows its configured ticket status name, icon, and color. Completion, blocked flags, and active progress use the status IDs selected in Planner's workflow settings: open **Settings → Project Planner → Workflow & automation**. Renaming a column keeps this behavior; an empty selection turns off only that feature. Only the card’s **Needs attention** bubble opens its review modal. A milestone’s Needs attention bubble opens the same modal for that milestone’s tickets. Closing either modal restores focus to its bubble. It shows the open count in orange, or the resolved total in green when nothing is waiting. Review state does not replace the ticket status. Open or unreadable requests own the indicator; a manual tag alone never asks for input. An unreadable request shows its record error and recovery instructions, and keeps work paused. The panel never substitutes the whole ticket body for a missing request.
 
 The header uses the same view tabs, search, filter menus, and filter rules as Kanban and data tables. **Tickets** and **Project Timeline** each have their own saved views, default view, and active selection. Creating, renaming, duplicating, deleting, or editing a timeline view affects only Project Timeline. You can keep different filters on each page. Timeline stores its selection and filter edits in project preferences so they survive navigation and reloads. Advanced filters support groups and negative conditions. Search stays local to the screen.
 
@@ -34,17 +34,11 @@ Visibility choices and collapsed tracks and milestones save per project. They su
 
 Each milestone shows its estimated time remaining to the left of its progress bar. The bar counts completed tickets. The ETA weights tickets by the configured Complexity options, ordered from simplest to most complex: 1, 2, 3, and so on. A ticket without a complexity uses the middle weight. Projects without complexity options use equal weights.
 
-Planner measures completed complexity across active project tickets against elapsed time since the project's first recorded attempt started. It applies that observed pace to the remaining complexity in each milestone, including milestones that have not started. Parallel work and waiting are already included in the elapsed time. Hover or focus the ETA to see its basis.
+Planner measures completed complexity across active project tickets against elapsed time since the oldest active ticket was created. It applies that observed pace to the remaining complexity in each milestone, including milestones that have not started. Parallel work and waiting are already included in the elapsed time. Hover or focus the ETA to see its basis.
 
 Saved view filters and search update each milestone's ETA, progress, and review-requested count to include only matching tickets. Opening the review queue also includes only those tickets. Hiding completed tickets does not discard the completed work used to measure the project's pace. Collapsing a milestone or track does not change its totals.
 
-`ETA —` means the project does not yet have a completed ticket and a recorded start to measure, or the milestone is empty. Completed milestones show `Done`. Unscheduled work has no milestone ETA. The estimate reflects past pace; it is not a promised deadline. The plan CLI returns the unfiltered derived ETA without storing another workflow state.
-
-## Auto Build
-
-Auto Build uses your prompt and eligibility filters to assign valid, unassigned tickets across the project. Its modal lets you choose the supervisor model. A supervisor sleeps between checks and resumes when more work can run. The selected view, search, and display filters only affect what you see.
-
-Open **Auto Build** in the header to start it or inspect its supervisor, running ticket sessions, and capacity. Pause suspends new assignments while running sessions continue. Resume continues the same supervisor and scope. See [Auto Build](0007-auto-build.md) for review blocking, dependency stacking, and the full workflow.
+`ETA —` means the project does not yet have a completed ticket to measure, or the milestone is empty. Completed milestones show `Done`. Unscheduled work has no milestone ETA. The estimate reflects past pace; it is not a promised deadline. The plan CLI returns the unfiltered derived ETA without storing another workflow state.
 
 ## CLI
 
@@ -52,8 +46,6 @@ Run `pst pstdio.planner timeline --help` to see the commands. For example:
 
 ```sh
 pst pstdio.planner timeline plan read
-pst pstdio.planner auto-build configure --enabled true --prompt 'Choose valid tickets for the next release.'
-pst pstdio.planner auto-build configure --enabled false
 pst pstdio.planner timeline plan read --display '{"groupTagId":"team-tag-id"}'
 pst pstdio.planner timeline deadline create --date 2026-10-15 --name Preview
 pst pstdio.planner timeline ticket create --content '# Build the preview' --deadline 2026-10-15
@@ -62,10 +54,10 @@ pst pstdio.planner timeline plan move --ticket PS-32 --deadline none
 
 ## Recover an interrupted write
 
-Timeline writes and attempt launches use guards owned by the running Planner runtime. A guard is released when its write succeeds or fails. A crash clears the guards when the process exits, so restarting and retrying cannot inherit a blocking lock. Existing persisted write claims no longer block work, and manual claim inspection or release is not needed.
+Timeline writes use guards owned by the running Planner runtime. A guard is released when its write succeeds or fails. A crash clears the guards when the process exits, so restarting and retrying cannot inherit a blocking lock. Existing persisted write claims no longer block work, and manual claim inspection or release is not needed.
 
 A slow active writer keeps its guard until it finishes. If another write is still running, retry after it finishes. If the runtime has stopped responding, restart Prompt Studio and retry. A partially saved ticket keeps its identity so placement can be retried without creating another ticket. See [the runtime write-guard decision](../../../documentation/adrs/0083-temporary-runtime-planner-write-guards.md).
 
 Milestone progress bars show proportional segments for each configured ticket status, using its status color. The tooltip and accessible progress text include each status name and count; tickets without a status have a neutral segment. The completion count still follows the configured completed statuses.
 
-*Updated at: 2026-11-04*
+*Updated at: 2026-12-09*

@@ -232,12 +232,12 @@ Rules:
 
 The dashboard restores harness parameters from the session's `params_json` alongside its agent and model. Unrelated sync updates keep unsent parameter picks. For a new conversation, the project-local recent harness selection remembers explicit parameters and the last model for each harness. Parameters are checked against the selected model's schema once its catalog is loaded. Resetting a parameter sends its default value explicitly, so the server can replace the previous saved value.
 
-### 2) Planner ticket attempt — `pstdio-planner.run-attempt`
+### 2) Planner ticket work — `pstdio.planner.start-work`
 
-Creates one Planner-managed attempt with a host workspace and implementation
-session. This is an extension command, not a core `/v1/tickets` endpoint.
+Creates a workspace linked to the ticket and starts its implementation session.
+This is an extension command, not a core `/v1/tickets` endpoint.
 
-Planner attempts require Git and use `pstdio.worktree` to create an isolated branch and directory under the active home's workspace root. The provider owns the exact directory and branch naming. Ordinary sessions can use the shared project folder through `pstdio.root`; that is not a Planner run-attempt mode.
+Without a chosen provider, Planner tries `pstdio.worktree`, which creates an isolated branch and directory under the active home's workspace root, and falls back to the project folder when the project cannot host a worktree. The provider owns the exact directory and branch naming.
 
 `workspaces_root` resolution order:
 
@@ -246,16 +246,13 @@ Planner attempts require Git and use `pstdio.worktree` to create an isolated bra
 
 Set `PSTDIO_HOME` to isolate or move the whole Prompt Studio state tree, including workspaces.
 
-Before workspace creation, Planner resolves dependency readiness and the exact
-base SHA. The implementation prompt comes from the authoritative
-`implement-ticket` template and includes the ticket and workspace identity. The
-session carries both ticket and `planner-attempt` anchors.
+The implementation prompt comes from the `implement-ticket` template and includes
+the ticket and workspace identity. The session carries a ticket anchor. Unfinished
+prerequisites and open requests are returned as warnings; work always starts.
 
-The implementation agent commits its work, saves a stable change request report,
-and submits the revision through `pstdio-planner.submit-change-request`. Review
-sessions are separate and carry `planner-review` anchors. Their explicit verdict
-is stored against that exact revision and HEAD. Generic session completion never
-implies implementation or review success.
+The agent handles version control and records its hand-in and any independent
+review as ticket Activity entries. Generic session completion never implies
+implementation or review success.
 
 ## Follow-up messages
 

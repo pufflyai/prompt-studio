@@ -36,8 +36,8 @@ Implementation and review entries require `revision`:
   "revision": {
     "workspaceId": "<workspace-id>",
     "sessionId": "<source-session-id>",
-    "headSha": "<exact-git-HEAD>",
-    "baseSha": "<exact-dependency-base>",
+    "headSha": "<commit SHA or another revision label>",
+    "baseSha": "<base commit or another revision label>",
     "revision": 1
   },
   "validation": [{ "command": "bun test <target>", "result": "Passed; describe relevant evidence" }],
@@ -52,9 +52,9 @@ Implementation and review entries require `revision`:
 pst resources activity publish --resource '<ResourceRef JSON>' --file <outcome.json>
 ```
 
-Keep the returned entry `id`. Outcomes are immutable. Publish a new entry for a correction or a later revision. An approval never carries to a different revision or commit.
+Revision values identify the exact work: use a commit SHA in Git, or another revision label, such as a folder snapshot name, elsewhere. Keep the returned entry `id`. Outcomes are immutable. Publish a new entry for a correction or a later revision. An approval never carries to a different revision or commit.
 
-For an independent review, set `kind: "review"`, `implementationId` to the exact implementation entry, and `verdict` to `passed` or `changes_requested`. The revision's `sessionId` is the independent reviewer's session. Preserve the implementation's workspace, base, head and revision number. Use `findings` for prioritized findings with `severity`, `body`, and optional `path`, `startLine`, `endLine`, and `side`. A passed review cannot contain unresolved critical or minor findings. Cite useful code and evidence in the body. The implementer does not publish its own independent review.
+For an independent review, set `kind: "review"`, `implementationId` to the exact implementation entry, and `verdict` to `passed` or `changes_requested`. The revision's `sessionId` is the independent reviewer's session. Preserve the implementation's workspace, base, head and revision values. Use `findings` for prioritized findings with `severity`, `body`, and optional `path`, `startLine`, `endLine`, and `side`. A passed review cannot contain unresolved critical or minor findings. Cite useful code and evidence in the body. The implementer does not publish its own independent review.
 
 ## Attach evidence
 
@@ -80,5 +80,3 @@ Retry the same handoff entry after failure. Its comment remains saved and its se
 ## Historical Reports
 
 New outcomes use Activity; do not create a duplicate Reports outcome. Historical RP references remain readable through Reports compatibility. A resource owner can migrate historical evidence with `ctx.activity.importEntry`; only the resource owner can import original authorship and timestamps.
-
-For Planner history, run `pst pstdio.planner migrate-ticket-outcomes --id PS-12` while the Reports compatibility extension is installed. It preserves bodies, files, original authors, timestamps, revision references and RP identities, then replaces Reports bodies with links to the verified Activity entries. The command can resume after interruption. New Planner submissions and reviews work without Reports installed. Reports with no unambiguous target remain readable in compatibility storage.

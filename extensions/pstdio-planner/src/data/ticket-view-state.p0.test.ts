@@ -14,7 +14,6 @@ test("a project without milestones does not scan tickets to compute unused miles
     completedStatusIds: ["done"],
     blockedStatusIds: [],
     activeStatusIds: ["ready"],
-    mergeTargetStatusId: null,
   });
   expect(state.metadata.deadlines).toEqual([]);
   expect(aggregates).toBe(0);

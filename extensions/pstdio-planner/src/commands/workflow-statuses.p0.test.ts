@@ -25,7 +25,7 @@ const setup = async () => {
 };
 test("arbitrary ID selections survive rename, reorder, and report a deleted choice", async () => {
   const { ctx, storage } = await setup();
-  const selections = { ...emptyWorkflowStatuses(), completedStatusIds: ["custom"], mergeTargetStatusId: "custom" };
+  const selections = { ...emptyWorkflowStatuses(), completedStatusIds: ["custom"] };
   await saveWorkflowStatusesCommand.run(ctx, { selections });
   await statusesCollection(storage).put("custom", { id: "custom", name: "Anything", sortOrder: 19 } as never);
   expect(await readWorkflowStatusesCommand.run(ctx, {})).toMatchObject({
@@ -42,8 +42,5 @@ test("empty configuration assigns no meaning to a Done label and invalid saves p
   expect((await readWorkflowStatusesCommand.run(ctx, {})).selections).toEqual(emptyWorkflowStatuses());
   const invalid = { ...emptyWorkflowStatuses(), completedStatusIds: ["custom"], blockedStatusIds: ["custom"] };
   await expect(saveWorkflowStatusesCommand.run(ctx, { selections: invalid })).rejects.toThrow("overlap");
-  await expect(
-    saveWorkflowStatusesCommand.run(ctx, { selections: { ...emptyWorkflowStatuses(), mergeTargetStatusId: "custom" } }),
-  ).rejects.toThrow("completed");
   expect(settings).toEqual({});
 });

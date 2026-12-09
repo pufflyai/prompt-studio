@@ -10,7 +10,7 @@ Planner is not installed by default. Open **Settings → Project → Extensions*
 pst extensions add pstdio-planner
 ```
 
-Agents publish implementation and independent review outcomes to the ticket’s core Activity feed. New managed attempts do not require Reports. Keep the [Reports compatibility extension](../pstdio-reports/README.md) only while reading or migrating historical evidence.
+Agents publish implementation and independent review outcomes to the ticket’s core Activity feed. Keep the [Reports compatibility extension](../pstdio-reports/README.md) only while reading or migrating historical evidence.
 
 Ticket navigation groups linked resources by their owning resource type, including Workspaces, Sessions, Pull requests, Notes, and Reports. Type groups keep their contents visible while additional links load in bounded pages. Attached ticket files show their content without ticket Activity or Needs attention controls; returning to the ticket restores those controls.
 
@@ -18,10 +18,9 @@ Ticket navigation groups linked resources by their owning resource type, includi
 ## What Planner adds
 
 - A **Project Timeline** for milestones, tracks, dependencies, and review gates. See [Timeline](docs/0005-timeline.md).
-- **Auto Build** to let a supervisor assign valid project tickets using your prompt and eligibility filters. See [Auto Build](docs/0007-auto-build.md).
 - A **Tickets** board in the project sidebar, and a page for each ticket. See [Dashboard](docs/0003-dashboard.md).
 - Statuses and tags for each project. See [Tags and statuses](docs/0001-tags-and-statuses.md).
-- Managed attempts: an agent works on a ticket in its own Git worktree, keeps the ticket status current, and reuses that workspace for corrections. An extra review is optional. See [Attempts](docs/0002-attempts.md).
+- **Implement ticket** (`start-work`): Planner creates a workspace linked to the ticket and starts an agent there. The agent does version control, keeps the ticket status current, and records hand-ins and reviews in the ticket's Activity. See [Starting work](docs/0002-starting-work.md).
 - Needs attention: the place for ticket actions that need a person. It currently contains review requests for tasks and decisions. See [Needs attention](docs/0006-review-requests.md).
 - The `pst pstdio.planner`, `pst pstdio.planner ticket-status`, and `pst pstdio.planner ticket-tag` commands. See [CLI](docs/0004-cli.md).
 - Skills that teach agents to work with tickets: `create-ticket`, `create-proposal`, `create-sub-tickets`, `refine-ticket`, and `implement-ticket`.
@@ -50,22 +49,13 @@ Open Settings → Project Planner → Workflow & automation, to configure the `i
 
 - **Adversarial review** runs a review automatically before the final commit and handoff.
 - **Open PR** opens a draft pull request after validation and links it to the ticket.
-- **Default target branch** selects a remote branch from the project's Git folder. Clear the selection to use the repository's default branch.
-- **Maximum in-progress tickets** limits how many tickets run an implementation at once. Implement ticket does not start another ticket at this limit, whether automation or a person runs it.
+- **Target branch** is free text, such as `origin/main`, that the agent rebases onto. Leave it empty to use the repository's default branch.
 
-Choose **Auto Build** in Project Timeline to open its modal. Enter a prompt, choose the supervisor harness, model and run options, set **Eligible tickets**, and confirm with **Auto Build**. All options stay in the same modal. The information icon next to the title explains how it works. A supervisor uses your prompt to assign valid, unassigned tickets as dependencies and capacity allow. Completed tickets are excluded using your workflow settings. Each implementation uses the default agent and target branch.
-
-The supervisor ends its turn between checks and resumes when more work can run. The mode keeps running when the timeline is closed and resumes its checks after restarting Prompt Studio. Click the active **Auto Build** button to open its activity popover. Review requests appear above sessions, and the footer stays visible while the activity list scrolls. **Pause** suspends new dispatches and wake-ups while current agents continue. **Resume** continues the same supervisor and scope. While paused, **Stop Auto Build** cancels all linked sessions, including queued follow-ups. The selected view, filters, and search only affect the display. A supervisor wake-up failure pauses the run and shows the error. Resolve it before resuming.
-
-Auto build leaves gates, blocked work, open review requests, and existing attempts for review. Agents that get stuck use Planner's **Request review** action so the timeline shows Needs attention.
-
-The options apply only to the current project. Adversarial review and Open PR are on by default. Projects without a local Git folder can still set the review and pull request options. Turning off Adversarial review does not change the optional managed reviews described in [Attempts](docs/0002-attempts.md).
+The options apply only to the current project. Adversarial review and Open PR are on by default. Projects without a local Git folder can still set the review and pull request options.
 
 The skill reads these options with `pst pstdio.planner implementation-policy` and follows them without asking. Instructions you give for a specific task take precedence.
 
 Ticket tags have their own panel in **Settings → Project**.
-
-From a terminal, list the branch choices with `pst pstdio.planner implementation-targets`. Set one with `pst pstdio.planner set-implementation-target --branch origin/main`. Leave out `--branch` to clear it.
 
 ## Manual ticket order
 
@@ -103,4 +93,4 @@ A single/multi conversion preserves a concurrent choice as an editable list;
 a later explicit selection resolves it. Storage also fences each observed record
 lifetime, so an offline edit cannot change a deleted-and-recreated ticket.
 
-*Updated at: 2026-11-07*
+*Updated at: 2026-12-09*

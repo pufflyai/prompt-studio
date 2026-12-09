@@ -33,16 +33,6 @@ export const workflowSettingsControls = (input: Awaited<ReturnType<typeof readWo
     multiSelect: true,
     searchable: true,
   }));
-  params.push({
-    id: "mergeTargetStatusId",
-    name: "Status after merge",
-    description: "Optional destination when Mark done on merge is enabled. Choose a completed status.",
-    type: "selection",
-    defaultValue: selections.mergeTargetStatusId ?? "",
-    options,
-    clearable: true,
-    searchable: true,
-  });
   return {
     groups: [
       {
@@ -52,13 +42,12 @@ export const workflowSettingsControls = (input: Awaited<ReturnType<typeof readWo
         params,
       },
     ],
-    values: { ...selections, mergeTargetStatusId: selections.mergeTargetStatusId ?? "" },
+    values: { ...selections },
   } satisfies ControlsQueryResult;
 };
 
 const implementationFields = [
   { id: "tickets.deleteLinkedWorkspaces", name: "Delete linked workspaces", type: "boolean", fallback: true },
-  { id: "tickets.markDoneOnMerge", name: "Mark done on merge", type: "boolean", fallback: true },
   { id: "refinement.updateCanvasDesign", name: "Update Canvas design", type: "boolean", fallback: true },
   { id: "implementation.adversarialReview", name: "Adversarial review", type: "boolean", fallback: true },
   { id: "implementation.openPr", name: "Open pull requests", type: "boolean", fallback: true },
@@ -96,7 +85,6 @@ export const saveWorkflowSettings = async (ctx: ExtensionContextBase, values: Co
     completedStatusIds: values.completedStatusIds,
     blockedStatusIds: values.blockedStatusIds,
     activeStatusIds: values.activeStatusIds,
-    mergeTargetStatusId: values.mergeTargetStatusId || null,
   });
   for (const field of implementationFields) {
     if (values[field.id] !== undefined) await ctx.settings.set(field.id, values[field.id]);

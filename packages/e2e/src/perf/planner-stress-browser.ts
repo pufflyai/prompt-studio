@@ -43,10 +43,6 @@ async function checkDeferredViews(timeline: FrameLocator) {
   await timeline.getByRole("button", { name: "Display settings", exact: true }).click();
   await expect(timeline.getByRole("group", { name: "Group by tag" })).toBeVisible();
   await timeline.getByRole("button", { name: "Display settings", exact: true }).click();
-  await timeline.getByRole("button", { name: "Auto Build", exact: true }).click();
-  const autoBuild = timeline.getByRole("dialog", { name: "Auto Build", exact: true });
-  await expect(autoBuild.locator('[contenteditable="true"]')).toBeVisible();
-  await autoBuild.getByRole("button", { name: "Cancel", exact: true }).click();
 }
 
 export async function checkPlannerStress(

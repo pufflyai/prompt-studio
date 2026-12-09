@@ -49,7 +49,7 @@ export default defineExtension({
       "workflow.statuses": {
         type: "object",
         scope: "project",
-        default: { completedStatusIds: [], blockedStatusIds: [], activeStatusIds: [], mergeTargetStatusId: null },
+        default: { completedStatusIds: [], blockedStatusIds: [], activeStatusIds: [] },
         title: l10n("settings.workflow.statuses.title", "Workflow status selections"),
         description: l10n(
           "settings.workflow.statuses.description",
@@ -66,17 +66,6 @@ export default defineExtension({
           "When a ticket is archived or deleted, delete its workspaces once no active ticket uses them. This removes the worktree, its branch, and any uncommitted changes.",
         ),
       },
-      "tickets.markDoneOnMerge": {
-        type: "boolean",
-        scope: "project",
-        default: true,
-        title: l10n("settings.tickets.markDoneOnMerge.title", "Mark done on merge"),
-        description: l10n(
-          "settings.tickets.markDoneOnMerge.description",
-          "Move a ticket to the selected status after merge when its workspace branch or linked pull request is merged.",
-        ),
-      },
-
       "refinement.updateCanvasDesign": {
         type: "boolean",
         scope: "project",

@@ -23,6 +23,6 @@
 
 ## 4. Evidence
 
-- [Planner attempt storage](../../extensions/pstdio-planner/src/data/attempt-storage.ts)
-- [Planner attempt identity](../../extensions/pstdio-planner/src/data/attempt-identity.ts)
-- [Project-folder attempt regressions](../../extensions/pstdio-planner/src/commands/folder-attempt.p0.test.ts)
+- [Planner attempt storage](https://github.com/pufflyai/prompt-studio/blob/2c458ef05b1bcb1ed91f1c2e70ff0fa738d1e73f/extensions/pstdio-planner/src/data/attempt-storage.ts)
+- [Planner attempt identity](https://github.com/pufflyai/prompt-studio/blob/2c458ef05b1bcb1ed91f1c2e70ff0fa738d1e73f/extensions/pstdio-planner/src/data/attempt-identity.ts)
+- [Project-folder attempt regressions](https://github.com/pufflyai/prompt-studio/blob/2c458ef05b1bcb1ed91f1c2e70ff0fa738d1e73f/extensions/pstdio-planner/src/commands/folder-attempt.p0.test.ts)

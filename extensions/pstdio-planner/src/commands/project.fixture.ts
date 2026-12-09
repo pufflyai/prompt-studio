@@ -9,7 +9,6 @@ export async function fixture() {
       completedStatusIds: ["done"],
       blockedStatusIds: ["blocked"],
       activeStatusIds: ["in-progress", "in-review"],
-      mergeTargetStatusId: "done",
     },
   };
   let sequence = 0;

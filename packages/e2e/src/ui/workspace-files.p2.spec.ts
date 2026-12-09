@@ -2,7 +2,7 @@ import { execSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { folderProjectInput } from "../helpers/folder-project";
-import { createPlannerAttempt, createPlannerTicket } from "../helpers/planner-api";
+import { createPlannerTicket, startPlannerWork } from "../helpers/planner-api";
 import { expect, test } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
 import {
@@ -43,7 +43,7 @@ test("browses and edits workspace files, then refreshes the lazy diff", async ({
       stdio: "pipe",
     });
     const ticket = await createPlannerTicket(request, apiBase, project.id, { content: "Workspace editor" });
-    const attempt = await createPlannerAttempt(request, apiBase, project.id, { ticketId: ticket.id });
+    const attempt = await startPlannerWork(request, apiBase, project.id, { ticketId: ticket.id });
     workspaceId = attempt.workspace.id;
     const worktreePath = attempt.workspace.root_path;
     writeFileSync(join(worktreePath, "changed.ts"), "export const before = true;\n");

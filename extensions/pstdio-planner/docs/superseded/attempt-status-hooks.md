@@ -9,9 +9,8 @@ This proposal is no longer the current direction.
 
 Core attempt-status hooks were removed when ticket tables moved out of the
 backend. Planner ticket workflow automation now lives in the `planner`
-extension. Planner stores one managed attempt record per workspace and drives
-the workflow through its attempt commands. See [Attempts](../0002-attempts.md)
-for the current flow.
+extension. Agents set ticket status and record hand-ins and reviews in ticket
+Activity. See [Starting work](../0002-starting-work.md) for the current flow.
 
 These are not current APIs:
 

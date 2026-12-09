@@ -209,41 +209,12 @@ test("Implement ticket starts from the chosen base branch", async ({ page, fixtu
   await dialog.getByRole("button", { name: "main", exact: true }).click();
   await page.getByRole("menuitem", { name: "feature/base", exact: true }).click();
   const response = page.waitForResponse(
-    (response) => response.request().method() === "POST" && response.url().includes("command.run-attempt/execute"),
+    (response) => response.request().method() === "POST" && response.url().includes("command.start-work/execute"),
   );
   await dialog.getByRole("button", { name: "Run", exact: true }).click();
   const outcome = (await (await response).json()).outcome;
   expect(outcome.ok).toBe(true);
-  expect(outcome.value.decision).toBe("started");
   expect(
     execFileSync("git", ["-C", outcome.value.workspace.root_path, "rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
   ).toBe(baseSha);
-});
-
-test("Implement ticket shows why the ticket cannot start after its dialog closes", async ({
-  page,
-  request,
-  fixture,
-}) => {
-  const blocker = await createPlannerTicket(request, apiBase, fixture.project.id, {
-    content: "# Blocker\n\nFinish this first.",
-  });
-  await executePlannerCommand(request, apiBase, fixture.project.id, "update-ticket", {
-    id: fixture.ticket.id,
-    dependsOn: [blocker.shorthand],
-  });
-
-  await openTicket(page, fixture.project.id);
-  await page
-    .getByRole("button", { name: `Actions for ${fixture.ticket.shorthand} Ticket workflow`, exact: true })
-    .click();
-  await page.getByRole("menuitem", { name: "Implement ticket", exact: true }).click();
-  const dialog = page.getByRole("dialog").filter({ has: page.getByText("Implement ticket", { exact: true }) });
-  await dialog.getByRole("button", { name: "Run", exact: true }).click();
-
-  await expect(dialog).toBeHidden();
-  await page.locator('[data-status-bar-item="workbench.system-activity"]').click();
-  await expect(page.getByRole("alert").filter({ hasText: "Implement ticket" })).toContainText(blocker.shorthand);
-  await expect(page.getByRole("button", { name: "Copy action details", exact: true })).toBeEnabled();
-  await expect(page.getByRole("button", { name: "Inspect resources", exact: true })).toHaveCount(0);
 });

@@ -2,7 +2,7 @@
 
 Proposed: 2026-10-13
 
-Status: Accepted for PS-709 and PS-690.
+Status: Superseded by PS-1481 on 2026-12-09. Planner no longer stores attempts, revisions, review evidence or Auto Build state; agents set ticket status and record hand-ins and reviews in ticket Activity.
 
 ## Context
 

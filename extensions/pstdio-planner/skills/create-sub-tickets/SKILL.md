@@ -2,7 +2,7 @@
 name: create-sub-tickets
 description: "Break a parent ticket into actionable sub-tickets. Use when asked to create child or sub-tickets for a ticket."
 metadata:
-  version: 0.0.5
+  version: 0.0.6
 ---
 
 Sub-tickets are planner tickets linked to a parent. Create them like any ticket (see create-ticket) with `--parent` set.
@@ -30,7 +30,7 @@ pst pstdio.planner save-ticket --id PS-43
 
 ## Reference
 
-`pst pstdio.planner list-tickets --parent PS-12` lists a ticket's children. See the [Planner CLI](https://prompt.studio/docs/extensions/planner/cli/) and [how attempts use dependencies](https://prompt.studio/docs/extensions/planner/attempts/#dependencies).
+`pst pstdio.planner list-tickets --parent PS-12` lists a ticket's children. See the [Planner CLI](https://prompt.studio/docs/extensions/planner/cli/) and [how starting work uses dependencies](https://prompt.studio/docs/extensions/planner/starting-work/#start-work-on-a-ticket).
 
 ## Decision requests
 

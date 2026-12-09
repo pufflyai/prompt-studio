@@ -179,7 +179,6 @@ test("uses Planner's configured status identities for progress, completion, and 
             completedStatusIds: ["project-done"],
             blockedStatusIds: ["project-blocked"],
             activeStatusIds: ["project-in-progress", "project-wip"],
-            mergeTargetStatusId: "project-done",
           },
         }),
       },
