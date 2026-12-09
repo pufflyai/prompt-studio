@@ -60,15 +60,16 @@ type MigrationContext = Pick<ExtensionContextBase, "storage" | "resources" | "ac
 
 const progressScope = { type: "planner-migration", id: "attempts" };
 
+// The key carries a hash of the summary: a rerun with the same attempts republishes the same entry,
+// while an attempt synced in from an older device publishes a new entry instead of reusing the key.
 const publishSummary = async (ctx: MigrationContext, ticketId: string, lines: string[]) => {
   if (!(await findStoredTicket(ctx, ticketId))) return;
+  const body = `kept earlier implementation attempts: ${lines.join("; ")}`;
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body)));
+  const hash = [...digest.slice(0, 6)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
   await ctx.activity.publish(
     { type: "ticket", id: ticketId, extensionId: ctx.extensionId, projectId: ctx.projectId },
-    {
-      key: `migration:attempts:${ticketId}`,
-      kind: "change",
-      body: `kept earlier implementation attempts: ${lines.join("; ")}`,
-    },
+    { key: `migration:attempts:${ticketId}:${hash}`, kind: "change", body },
   );
 };
 

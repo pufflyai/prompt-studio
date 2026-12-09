@@ -151,8 +151,9 @@ type WorkspaceContext = Pick<
 >;
 
 // Without a chosen provider, ticket work gets a Git worktree. The worktree provider is offered
-// only for a local Git folder; otherwise, or when the project folder's own provider is chosen,
-// work runs in the project folder. The caller links the folder once it has claimed it.
+// only for a local Git folder; otherwise, or when the root provider (which only means the project
+// folder) is chosen, work runs in the project folder. The caller links the folder once it has
+// claimed it. Any other provider creates a workspace with its params.
 export const prepareTicketWorkspace = async (
   ctx: WorkspaceContext,
   ticketRef: string,
@@ -166,7 +167,7 @@ export const prepareTicketWorkspace = async (
     ((await ctx.workspaces.listProviders()).some(({ id }) => id === "pstdio.worktree")
       ? { providerId: "pstdio.worktree" }
       : undefined);
-  if (!chosen || (folder && chosen.providerId === folder.provider_id)) {
+  if (!chosen || chosen.providerId === "pstdio.root") {
     if (!folder) throw new Error("Attach a project folder in settings before opening ticket work.");
     return { anchor, ticket, workspace: folder, inProjectFolder: true, linkFolder: true };
   }

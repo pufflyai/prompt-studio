@@ -153,3 +153,29 @@ test("resumes after an interrupted delete when two tickets' attempts interleave"
   }
   expect(await attempts.get("ws-0149-a")).toBeUndefined();
 });
+
+test("finishes when an attempt syncs in after its ticket's summary was published", async () => {
+  const storage = createMemoryStorage();
+  const ctx = makeCommandContext({ storage, params: {}, overrides: { activity: createMemoryActivity() } });
+  const first = await createTicketCommand.run(ctx, { title: "First" });
+  const second = await createTicketCommand.run(ctx, { title: "Second" });
+  const attempts = storage.collection<Record<string, unknown>>("planner-attempts");
+  const [early, late] = [first.id, second.id].sort();
+  await attempts.put("ws-1", { ticketId: early, workspaceShorthand: "WS-1", revisions: [] });
+  await attempts.put("ws-2", { ticketId: late, workspaceShorthand: "WS-2", revisions: [] });
+  const publish = ctx.activity.publish;
+  let available = false;
+  ctx.activity.publish = (resource, entry) => {
+    if (resource.id === late && !available) throw new Error("Activity is unavailable.");
+    return publish(resource, entry);
+  };
+  await expect(migrateAttempts(ctx)).rejects.toThrow("Activity is unavailable.");
+
+  await attempts.put("ws-3", { ticketId: early, workspaceShorthand: "WS-3", revisions: [] });
+  available = true;
+  await migrateAttempts(ctx);
+
+  const summaries = (await commentsOn(ctx, early!)).map(({ body }) => body);
+  expect(summaries.some((body) => body.includes("WS-1") && body.includes("WS-3"))).toBe(true);
+  expect(await attempts.get("ws-3")).toBeUndefined();
+});

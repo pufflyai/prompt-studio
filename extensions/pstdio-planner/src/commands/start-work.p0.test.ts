@@ -237,3 +237,28 @@ test("choosing the project folder's provider keeps an existing link when the sta
   expect(await linkedTicketIds(f, "home")).toEqual([ticket.id]);
   expect(f.created).toEqual([]);
 });
+
+test("a provider shared with the project folder still creates a workspace with its params", async () => {
+  const f = await setup();
+  const ticket = await f.ticket("Fresh folder");
+  f.ctx.workspaces.getDefault = (async () => ({ ...home, provider_id: "pstdio.folder" })) as never;
+  const params = { path: "/elsewhere" };
+  const result = await startWorkCommand.run(f.ctx, {
+    ticket: ticket.id,
+    workspace: { providerId: "pstdio.folder", params },
+  });
+  expect(f.created).toEqual([expect.objectContaining({ providerId: "pstdio.folder", params })]);
+  expect(result.workspace.id).toBe("chosen");
+});
+
+test("a provider that hands back the busy project folder is refused and keeps its existing link", async () => {
+  const f = await setup();
+  const ticket = await f.ticket("Linked folder");
+  await linkHome(f, ticket.id);
+  f.ctx.workspaces.create = (async () => home) as never;
+  f.ctx.sessions.query = (async () => ({ items: [{ id: "writer" }], nextCursor: null })) as never;
+  await expect(
+    startWorkCommand.run(f.ctx, { ticket: ticket.id, workspace: { providerId: "pstdio.folder" } }),
+  ).rejects.toThrow("Another session is running in the project folder");
+  expect(await linkedTicketIds(f, "home")).toEqual([ticket.id]);
+});
