@@ -1,7 +1,7 @@
 import { type CanvasZoomChange, zoomCanvas } from "@pstdio/ui/canvas";
 import type { CanvasDefinition } from "../canvas-model";
 import { createFrameStartupQueue } from "../frames/startup-queue";
-import type { FrameTheme, Layout, LayoutChange } from "../layout";
+import { type FrameTheme, type Layout, type LayoutChange, updateLayout } from "../layout";
 import { frameAnchor, type ItemBounds, measureItem } from "./frame-bounds";
 import { createFrameSelection } from "./frame-selection";
 import { boundedCamera, boundedPoint, type Camera, fitCamera, type Point, revealCamera, zoomAt } from "./geometry";
@@ -246,14 +246,14 @@ export const createCanvasRuntime = (
         shell.scrollTop = 0;
       });
     },
+    // Shows a layout from elsewhere. Changes that are not saved yet stay on top of it.
     replace: (next: Layout) => {
-      if (dirty) return;
       framing = undefined;
-      layout = next;
+      layout = updateLayout(next, changes, canvas.items);
       cameraDirty = true;
       for (const item of canvas.items) {
         moved.add(item.id);
-        const point = next.positions[item.id];
+        const point = layout.positions[item.id];
         if (point.x !== item.position.x || point.y !== item.position.y) automatic.delete(item.id);
       }
       if (automatic.size) arrangeGrid(canvas, layout, sizes, automatic, moved);

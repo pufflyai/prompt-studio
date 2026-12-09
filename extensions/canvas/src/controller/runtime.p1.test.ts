@@ -138,6 +138,43 @@ test("group rows follow measured height while saved manual positions and themes 
   }
 });
 
+test("a layout from elsewhere shows at once and keeps the changes not saved yet", () => {
+  const original = globalThis.requestAnimationFrame;
+  globalThis.requestAnimationFrame = () => 1;
+  try {
+    const items = ["one", "two"].map((id, index) => ({
+      id,
+      name: id,
+      width: 100,
+      height: 100,
+      position: { x: index * 200, y: 0 },
+      preview,
+    }));
+    const saved: unknown[] = [];
+    const runtime = createCanvasRuntime({ id: "c", name: "C", group: "", items }, readLayout(null, items), (change) =>
+      saved.push(change),
+    );
+    runtime.move("one", { x: 5, y: 5 });
+    runtime.setTheme("two", "dracula");
+    runtime.replace({
+      version: 1,
+      camera: { x: 7, y: 8, zoom: 3 },
+      positions: { one: { x: 0, y: 0 }, two: { x: 300, y: 40 } },
+      themes: { one: "pstdio-dark", two: "pstdio-light" },
+    });
+    expect(runtime.get()).toEqual({
+      version: 1,
+      camera: { x: 7, y: 8, zoom: 3 },
+      positions: { one: { x: 5, y: 5 }, two: { x: 300, y: 40 } },
+      themes: { one: "pstdio-dark", two: "dracula" },
+    });
+    runtime.flush();
+    expect(saved).toEqual([{ positions: { one: { x: 5, y: 5 } }, themes: { two: "dracula" } }]);
+  } finally {
+    globalThis.requestAnimationFrame = original;
+  }
+});
+
 test("editable frames notify only when parameter availability changes", () => {
   const originalFrame = globalThis.requestAnimationFrame;
   const originalCancel = globalThis.cancelAnimationFrame;

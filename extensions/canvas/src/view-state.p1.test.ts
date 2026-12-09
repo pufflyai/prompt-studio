@@ -109,14 +109,15 @@ test("a canvas opens with this device's camera and the themes of frames it still
   opened.view.dispose();
 });
 
-test("a pan before the stored view arrives waits for it and keeps the saved themes", async () => {
+test("a pan before the stored view arrives keeps the pan, waits for the read, and keeps the saved themes", async () => {
   const device = devicePreferences({ camera: { x: 7, y: 8, zoom: 3 }, themes: { Ghost: "dracula" } });
   const opened = openView(device);
   void opened.pan({ x: 1, y: 2, zoom: 2 });
   expect(device.writes).toEqual([]);
   await turn();
   await turn();
-  expect(device.writes.at(-1)).toEqual({ camera: { x: 7, y: 8, zoom: 3 }, themes: { Ghost: "dracula" } });
+  expect(device.writes.at(-1)).toEqual({ camera: { x: 1, y: 2, zoom: 2 }, themes: { Ghost: "dracula" } });
+  expect(opened.shown).toEqual({ camera: { x: 1, y: 2, zoom: 2 }, themes: { Ghost: "dracula" } });
   opened.view.dispose();
 });
 
@@ -175,5 +176,19 @@ test("an earlier save's echo does not undo a later choice, and a failed save is 
     camera: { x: 10, y: 10, zoom: 1 },
     themes: { Primary: "pstdio-dark", Ghost: "dracula" },
   });
+  opened.view.dispose();
+});
+
+test("a save keeps the themes of frames missing from this build, up to a limit", async () => {
+  const missing = Object.fromEntries(Array.from({ length: 60 }, (_, index) => [`Old${index}`, "dracula"]));
+  const device = devicePreferences({ themes: { ...missing, Ghost: "dracula" } });
+  const opened = openView(device);
+  await turn();
+  expect(opened.shown.themes).toEqual({ Ghost: "dracula" });
+  await opened.theme("Primary", "pstdio-dark");
+  const themes = (device.writes.at(-1) as { themes: Record<string, string> }).themes;
+  expect(themes).toMatchObject({ Ghost: "dracula", Primary: "pstdio-dark", Old59: "dracula", Old10: "dracula" });
+  expect(Object.keys(themes)).toHaveLength(52);
+  expect(themes.Old9).toBeUndefined();
   opened.view.dispose();
 });

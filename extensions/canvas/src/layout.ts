@@ -18,6 +18,10 @@ export interface PlacedItem {
   id: string;
   position: Point;
 }
+export const sameThemes = (a: Record<string, FrameTheme>, b: Record<string, FrameTheme>) => {
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((key) => a[key] === b[key]);
+};
 export const object = (value: unknown) =>
   (value && typeof value === "object" && !Array.isArray(value) ? value : {}) as Record<string, unknown>;
 const point = (value: unknown) => {
