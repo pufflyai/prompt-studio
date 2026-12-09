@@ -26,9 +26,11 @@ Planner then:
 2. Starts an implementation conversation in that workspace, linked to the ticket, with the [implement-ticket prompt](../templates/prompts/implement-ticket.prompt.md).
 3. Returns the workspace, the conversation, and any warnings.
 
-To continue in a workspace that already exists, pass `--workspace-id <workspace>`. Planner starts a new conversation there instead of creating a workspace.
+To continue in a workspace that already exists, pass `--workspace-id <workspace>`. The workspace must be linked to the ticket. Planner starts a new conversation there instead of creating a workspace.
 
-Work always starts. These conditions come back as `warnings`, so the agent or person can decide what to do:
+The project folder has no isolation, so Planner refuses to start work there while another session runs in it, however the folder was chosen. Wait for that session to finish, or start the work in another workspace. Only one start in the project folder runs at a time; a second one is refused and can be retried.
+
+Otherwise work always starts. These conditions come back as `warnings`, so the agent or person can decide what to do:
 
 | Reason               | Meaning                                                              |
 | -------------------- | -------------------------------------------------------------------- |

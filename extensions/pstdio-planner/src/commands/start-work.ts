@@ -5,8 +5,8 @@ import { readReadinessWarnings } from "../data/ticket-readiness";
 import { withWriteGuard } from "../data/write-guard";
 import { ticketMenuSlots } from "../resource-kinds";
 import {
-  createAnchoredWorkspace,
   harnessInput,
+  prepareTicketWorkspace,
   requireIdleProjectFolder,
   requireReadyWorkspace,
   resolveTicket,
@@ -39,40 +39,58 @@ const existingWorkspace = async (
     throw new Error(
       `Workspace "${workspaceId}" is not linked to ${ticket.shorthand}. Link it with pst pstdio.planner link first.`,
     );
-  await requireIdleProjectFolder(ctx, workspace);
-  await requireReadyWorkspace(ctx, workspace);
-  return { ...(await resolveTicketAnchor(ctx, ticket.id)), workspace };
+  const home = await ctx.workspaces.getDefault();
+  return {
+    ...(await resolveTicketAnchor(ctx, ticket.id)),
+    workspace,
+    inProjectFolder: home?.id === workspace.id,
+    claim: async () => {},
+    release: async () => {},
+  };
 };
 
-// Work always starts. Unfinished prerequisites and open requests come back as warnings and open the prompt.
-// One start runs at a time per project, so two quick starts cannot both pass the project-folder check.
-export const startWork = (ctx: CommandContext, commandParams: ParamsOf<typeof startWorkParams>) =>
-  withWriteGuard(
-    ctx,
-    "start-work",
-    () => start(ctx, commandParams),
-    () => {
-      throw new Error("Another ticket is starting. Retry when it has started.");
-    },
-  );
+const busy = Symbol("busy");
 
-async function start(ctx: CommandContext, commandParams: ParamsOf<typeof startWorkParams>) {
+// Work always starts. Unfinished prerequisites and open requests come back as warnings and open the prompt.
+export async function startWork(ctx: CommandContext, commandParams: ParamsOf<typeof startWorkParams>) {
   const { ticket: stored, warnings } = await readReadinessWarnings(ctx, resolveTicket(ctx, commandParams));
-  const { anchor, ticket, workspace } = commandParams.workspaceId
+  const target = commandParams.workspaceId
     ? await existingWorkspace(ctx, stored, commandParams.workspaceId)
-    : await createAnchoredWorkspace(ctx, { ticket: stored.id }, commandParams.workspace);
-  const session = await ctx.sessions.create({
-    title: `Implement ticket: ${stored.shorthand}`,
-    workspaceId: workspace.id,
-    anchors: [anchor],
-    ...harnessInput(commandParams.agent),
-    prompt: await renderOwnedTemplate(ctx, "implement-ticket", {
-      ticket: stored.shorthand,
+    : await prepareTicketWorkspace(ctx, stored.id, commandParams.workspace);
+  const { anchor, ticket, workspace } = target;
+  const launch = async () => {
+    await requireReadyWorkspace(ctx, workspace);
+    const session = await ctx.sessions.create({
+      title: `Implement ticket: ${stored.shorthand}`,
       workspaceId: workspace.id,
-      warnings: warnings.map(({ message }) => `- ${message}`).join("\n"),
-    }),
-  });
-  return { ticket, workspace, session: { ...session, workspace_id: workspace.id }, warnings };
+      anchors: [anchor],
+      ...harnessInput(commandParams.agent),
+      prompt: await renderOwnedTemplate(ctx, "implement-ticket", {
+        ticket: stored.shorthand,
+        workspaceId: workspace.id,
+        warnings: warnings.map(({ message }) => `- ${message}`).join("\n"),
+      }),
+    });
+    return { ticket, workspace, session: { ...session, workspace_id: workspace.id }, warnings };
+  };
+  if (!target.inProjectFolder) return launch();
+  // One project-folder start at a time, so two quick starts cannot both find the folder idle.
+  const result = await withWriteGuard<Awaited<ReturnType<typeof launch>> | typeof busy>(
+    ctx,
+    "start-work-project-folder",
+    async () => {
+      await requireIdleProjectFolder(ctx, workspace).catch(async (error: unknown) => {
+        await target.release();
+        throw error;
+      });
+      await target.claim();
+      return launch();
+    },
+    () => busy,
+  );
+  if (result !== busy) return result;
+  await target.release();
+  throw new Error("Another ticket is starting in the project folder. Retry when it has started.");
 }
 
 const implementationLabel = l10n("kanbanRenderers.tickets.rowActions.runAttempt", "Implement ticket");

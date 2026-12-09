@@ -15,7 +15,10 @@ export const publishRequestActivity = async (
   request: ReviewRequest | ReviewRequestView,
   phase: "open" | "closed",
 ) => {
-  const body = phase === "open" ? `opened request "${request.title}"` : closedText(request as ReviewRequestView);
+  const body =
+    phase === "open"
+      ? `opened request "${request.title}" (${request.id}). Read it with pst pstdio.planner review-requests read --request-id ${request.id}`
+      : closedText(request as ReviewRequestView);
   try {
     await ctx.activity.publish(
       { type: "ticket", id: request.ticketId, extensionId: ctx.extensionId, projectId: ctx.projectId },

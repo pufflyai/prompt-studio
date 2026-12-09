@@ -129,22 +129,62 @@ test("refuses the project folder chosen as an existing workspace while another s
   expect(f.sessions).toEqual([]);
 });
 
-test("refuses a second start while one is still starting", async () => {
-  const f = await setup();
-  const first = await f.ticket("First");
-  const second = await f.ticket("Second");
+// The first session launch waits until released; later launches go straight through.
+const holdFirstLaunch = (f: Awaited<ReturnType<typeof setup>>) => {
   const { promise: release, resolve } = Promise.withResolvers<void>();
   const create = f.ctx.sessions.create;
+  let launches = 0;
   f.ctx.sessions.create = (async (input: never) => {
-    await release;
+    if (++launches === 1) await release;
     return create(input);
   }) as never;
-  const starting = startWorkCommand.run(f.ctx, { ticket: first.id });
-  const next = Promise.resolve(startWorkCommand.run(f.ctx, { ticket: second.id })).then(
+  return resolve;
+};
+const outcome = (run: unknown) =>
+  Promise.resolve(run).then(
     () => "started",
     (error: Error) => error.message,
   );
-  resolve();
-  expect(await next).toBe("Another ticket is starting. Retry when it has started.");
+
+test("refuses a second project-folder start while one is still starting", async () => {
+  const f = await setup();
+  const first = await f.ticket("First");
+  const second = await f.ticket("Second");
+  const release = holdFirstLaunch(f);
+  const starting = startWorkCommand.run(f.ctx, { ticket: first.id });
+  expect(await outcome(startWorkCommand.run(f.ctx, { ticket: second.id }))).toBe(
+    "Another ticket is starting in the project folder. Retry when it has started.",
+  );
+  release();
   expect((await starting).workspace.id).toBe("home");
+});
+
+test("starts work in another workspace while a project-folder start is still starting", async () => {
+  const f = await setup();
+  const first = await f.ticket("First");
+  const second = await f.ticket("Second");
+  const release = holdFirstLaunch(f);
+  const starting = startWorkCommand.run(f.ctx, { ticket: first.id });
+  expect(
+    await outcome(startWorkCommand.run(f.ctx, { ticket: second.id, workspace: { providerId: "pstdio.folder" } })),
+  ).toBe("started");
+  release();
+  await starting;
+});
+
+test("a provider that returns the busy project folder leaves no link behind", async () => {
+  const f = await setup();
+  const ticket = await f.ticket("Shared folder");
+  f.ctx.workspaces.create = (async (input: { anchors: never[] }) => {
+    await f.ctx.resources.addAnchors(
+      { type: "workspace", id: "home", extensionId: "pstdio", projectId: "proj-1" },
+      input.anchors,
+    );
+    return home;
+  }) as never;
+  f.ctx.sessions.query = (async () => ({ items: [{ id: "writer" }], nextCursor: null })) as never;
+  await expect(
+    startWorkCommand.run(f.ctx, { ticket: ticket.id, workspace: { providerId: "pstdio.root" } }),
+  ).rejects.toThrow("Another session is running in the project folder");
+  expect(await linkedTicketIds(f, "home")).toEqual([]);
 });

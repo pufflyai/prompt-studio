@@ -38,7 +38,7 @@ export const legacyAttemptIndexes: StorageRecordIndex[] = [
       ticketId: { path: ["ticketId"], type: "string" as const },
       value: { path: [], type: "object" as const },
     },
-    ...(collection === "planner-attempts" ? { orderBy: [{ field: "ticketId", direction: "asc" as const }] } : {}),
+    ...(collection === "planner-attempts" ? { equality: ["ticketId"] } : {}),
   })),
   {
     name: autoBuildScopeIndex,
@@ -58,8 +58,8 @@ const summaryLine = (attempt: LegacyAttempt) => {
 
 type MigrationContext = Pick<ExtensionContextBase, "storage" | "resources" | "activity" | "extensionId" | "projectId">;
 
-// A failed publish stops the migration before any record is deleted; the next open resumes it and
-// republishes finished summaries unchanged. Deleted tickets cannot hold a summary, so they are skipped.
+const progressScope = { type: "planner-migration", id: "attempts" };
+
 const publishSummary = async (ctx: MigrationContext, ticketId: string, lines: string[]) => {
   if (!(await findStoredTicket(ctx, ticketId))) return;
   await ctx.activity.publish(
@@ -72,38 +72,71 @@ const publishSummary = async (ctx: MigrationContext, ticketId: string, lines: st
   );
 };
 
-// Attempts arrive ordered by ticket, so each summary is complete before it is published.
-const summarizeAttempts = async (ctx: MigrationContext) => {
-  let current: { ticketId: string; lines: string[] } | undefined;
+const readTicketAttempts = async (ctx: MigrationContext, ticketId: string) => {
+  const lines: string[] = [];
+  const recordIds: string[] = [];
   let cursor: string | undefined;
   do {
     const page = await ctx.storage.records.query({
       index: legacyIndex("planner-attempts"),
-      where: { field: "ticketId", op: "notEmpty" },
-      fields: ["ticketId", "value"],
+      where: { field: "ticketId", op: "eq", value: ticketId },
+      fields: ["value"],
       limit: 100,
       cursor,
     });
-    for (const { fields } of page.records) {
-      const ticketId = fields.ticketId as string;
-      if (current?.ticketId !== ticketId) {
-        if (current) await publishSummary(ctx, current.ticketId, current.lines);
-        current = { ticketId, lines: [] };
-      }
-      current.lines.push(summaryLine(fields.value as LegacyAttempt));
+    for (const { recordId, fields } of page.records) {
+      recordIds.push(recordId);
+      lines.push(summaryLine(fields.value as LegacyAttempt));
     }
     cursor = page.cursor ?? undefined;
   } while (cursor);
-  if (current) await publishSummary(ctx, current.ticketId, current.lines);
+  return { lines, recordIds };
+};
+
+const deleteRecords = async (ctx: MigrationContext, recordIds: string[]) => {
+  for (let offset = 0; offset < recordIds.length; offset += 100)
+    await ctx.storage.records.commit({
+      operationId: crypto.randomUUID(),
+      edits: recordIds.slice(offset, offset + 100).map((recordId) => ({ recordId, deleted: true })),
+    });
+};
+
+// One ticket at a time: publish its complete summary, note it, then delete its attempts. A failed
+// publish stops the migration with the ticket's attempts intact, and the next open republishes the
+// same summary. If deletion is interrupted, the note keeps the shorter remainder from being
+// published under the same key. Deleted tickets cannot hold a summary, so they are skipped.
+const migrateTicketAttempts = async (ctx: MigrationContext) => {
+  const progress = ctx.storage.scope(progressScope).records;
+  const published = progress.id("published-ticket");
+  for (;;) {
+    const next = await ctx.storage.records.query({
+      index: legacyIndex("planner-attempts"),
+      where: { field: "ticketId", op: "notEmpty" },
+      fields: ["ticketId"],
+      limit: 1,
+    });
+    const ticketId = next.records[0]?.fields.ticketId;
+    if (typeof ticketId !== "string") return;
+    const { lines, recordIds } = await readTicketAttempts(ctx, ticketId);
+    const note = await progress.read(published);
+    if (!note.exists || note.deleted || note.value !== ticketId) {
+      await publishSummary(ctx, ticketId, lines);
+      await progress.commit({
+        operationId: crypto.randomUUID(),
+        edits: [{ recordId: published, replace: ticketId, deleted: false }],
+      });
+    }
+    await deleteRecords(ctx, recordIds);
+  }
 };
 
 const deletePage = async (ctx: MigrationContext, index: string) => {
   const page = await ctx.storage.records.query({ index, fields: [], limit: 100 });
   if (!page.records.length) return false;
-  await ctx.storage.records.commit({
-    operationId: crypto.randomUUID(),
-    edits: page.records.map(({ recordId }) => ({ recordId, deleted: true })),
-  });
+  await deleteRecords(
+    ctx,
+    page.records.map(({ recordId }) => recordId),
+  );
   return true;
 };
 
@@ -111,8 +144,8 @@ export const migrateAttempts = async (ctx: MigrationContext) => {
   if (!(await ctx.storage.canMigrate())) return;
   // Planner's own storage upgrade must finish first; it cannot run inside another migration.
   await preparePlannerIndexes(ctx.storage);
-  await ctx.storage.scope({ type: "planner-migration", id: "attempts" }).migrate(1, async () => {
-    await summarizeAttempts(ctx);
+  await ctx.storage.scope(progressScope).migrate(1, async () => {
+    await migrateTicketAttempts(ctx);
     for (const index of [...legacyCollections.map(legacyIndex), autoBuildScopeIndex])
       while (await deletePage(ctx, index));
     for (const key of legacyAutoBuildKeys) await ctx.storage.delete(key);

@@ -98,3 +98,26 @@ test("keeps every attempt when a summary cannot be published and resumes on the 
   expect(await commentsOn(ctx, healthy.id)).toHaveLength(1);
   expect(await attempts.get("ws-1")).toBeUndefined();
 });
+
+test("resumes a migration interrupted while deleting a ticket's attempts without changing its summary", async () => {
+  const storage = createMemoryStorage();
+  const ctx = makeCommandContext({ storage, params: {}, overrides: { activity: createMemoryActivity() } });
+  const ticket = await createTicketCommand.run(ctx, { title: "Interrupted" });
+  const attempts = storage.collection<Record<string, unknown>>("planner-attempts");
+  for (let index = 0; index < 150; index += 1)
+    await attempts.put(`ws-${index}`, { ticketId: ticket.id, workspaceShorthand: `WS-${index}`, revisions: [] });
+  const commit = storage.records.commit;
+  let deletes = 0;
+  storage.records.commit = (group) => {
+    if (group.edits.every((edit) => edit.deleted) && ++deletes === 2) throw new Error("Interrupted");
+    return commit(group);
+  };
+
+  await expect(migrateAttempts(ctx)).rejects.toThrow("Interrupted");
+  await migrateAttempts(ctx);
+
+  const comments = await commentsOn(ctx, ticket.id);
+  expect(comments).toHaveLength(1);
+  expect(comments[0]!.body).toContain("WS-149 no submitted revision");
+  expect(await attempts.get("ws-149")).toBeUndefined();
+});

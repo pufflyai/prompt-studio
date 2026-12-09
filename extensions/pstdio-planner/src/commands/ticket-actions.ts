@@ -9,6 +9,7 @@ import {
   sessionBrowser,
   type TemplateParam,
 } from "@pstdio/sdk/extensions";
+import { linkedWorkspacePages } from "../data/linked-workspaces";
 import { findTicket } from "../data/resolve";
 import { renderOwnedTemplate } from "../data/template-store";
 import { plannerOwnerFor, readTicketParentLookup, ticketResourceIdentity } from "../data/ticket-resource-hierarchy";
@@ -132,13 +133,7 @@ export const requireReadyWorkspace = async (ctx: Pick<CommandContext, "workspace
 };
 
 // The project folder has no isolation, so ticket work there runs one session at a time.
-export const requireIdleProjectFolder = async (
-  ctx: Pick<CommandContext, "workspaces" | "sessions">,
-  workspace: ExtensionWorkspace,
-  home?: ExtensionWorkspace | null,
-) => {
-  const folder = home === undefined ? await ctx.workspaces.getDefault() : home;
-  if (!folder || folder.id !== workspace.id) return;
+export const requireIdleProjectFolder = async (ctx: Pick<CommandContext, "sessions">, folder: ExtensionWorkspace) => {
   const writers = await ctx.sessions.query({
     workspaceId: folder.id,
     status: ["queued", "in_progress", "awaiting_input"],
@@ -151,42 +146,68 @@ export const requireIdleProjectFolder = async (
     );
 };
 
+type WorkspaceContext = Pick<
+  CommandContext<{ ticket?: string; rowId?: string }>,
+  "extensionId" | "projectId" | "resource" | "attachment" | "storage" | "resources" | "workspaces" | "sessions"
+>;
+
+const isLinkedToTicket = async (ctx: WorkspaceContext, workspaceId: string, ticketId: string) => {
+  for await (const page of linkedWorkspacePages(ctx, [{ id: ticketId }]))
+    if (page.some(({ id }) => id === workspaceId)) return true;
+  return false;
+};
+
+const unchanged = async () => {};
+
 // Without a chosen provider, ticket work gets a Git worktree. The worktree provider is offered
-// only for a local Git folder; otherwise work runs in the project folder.
-export const createAnchoredWorkspace = async (
-  ctx: Pick<
-    CommandContext<{ ticket?: string; rowId?: string }>,
-    "extensionId" | "projectId" | "resource" | "attachment" | "storage" | "resources" | "workspaces" | "sessions"
-  >,
-  commandParams: { ticket?: string; rowId?: string },
+// only for a local Git folder; otherwise work runs in the project folder. Work in the project
+// folder is linked by `claim` once the caller has checked that the folder is idle; `release`
+// removes a link the provider added if the caller refuses the folder.
+export const prepareTicketWorkspace = async (
+  ctx: WorkspaceContext,
+  ticketRef: string,
   provider?: { providerId: string; params?: JsonObject },
 ) => {
-  const { anchor, shorthand, ticket } = await resolveTicketAnchor(ctx, resolveTicket(ctx, commandParams));
+  const { anchor, shorthand, ticket } = await resolveTicketAnchor(ctx, ticketRef);
+  const home = await ctx.workspaces.getDefault();
+  const folder = home?.project_id === ctx.projectId ? home : null;
+  const folderRef = folder && { type: "workspace", id: folder.id, extensionId: "pstdio", projectId: ctx.projectId };
   const chosen =
     provider ??
     ((await ctx.workspaces.listProviders()).some(({ id }) => id === "pstdio.worktree")
       ? { providerId: "pstdio.worktree" }
       : undefined);
-  if (chosen) {
-    const workspace = await ctx.workspaces.create({
-      projectId: ctx.projectId,
-      shorthandBase: shorthand,
-      anchors: [anchor],
-      ...chosen,
-    });
-    await requireIdleProjectFolder(ctx, workspace);
-    await requireReadyWorkspace(ctx, workspace);
-    return { anchor, ticket, workspace };
+  if (!chosen) {
+    if (!folder || !folderRef) throw new Error("Attach a project folder in settings before opening ticket work.");
+    return {
+      anchor,
+      ticket,
+      workspace: folder,
+      inProjectFolder: true,
+      claim: () => ctx.resources.addAnchors(folderRef, [{ ...anchor, role: "context" }]),
+      release: unchanged,
+    };
   }
-  const home = await ctx.workspaces.getDefault();
-  if (!home || home.project_id !== ctx.projectId)
-    throw new Error("Attach a project folder in settings before opening ticket work.");
-  await requireIdleProjectFolder(ctx, home, home);
-  await requireReadyWorkspace(ctx, home);
-  await ctx.resources.addAnchors({ type: "workspace", id: home.id, extensionId: "pstdio", projectId: ctx.projectId }, [
-    { ...anchor, role: "context" },
-  ]);
-  return { anchor, ticket, workspace: home };
+  // Only a chosen provider can hand back the project folder; a Git worktree is always new.
+  const wasLinked = provider && folder ? await isLinkedToTicket(ctx, folder.id, anchor.id) : true;
+  const workspace = await ctx.workspaces.create({
+    projectId: ctx.projectId,
+    shorthandBase: shorthand,
+    anchors: [anchor],
+    ...chosen,
+  });
+  const inProjectFolder = folder?.id === workspace.id;
+  return {
+    anchor,
+    ticket,
+    workspace,
+    inProjectFolder,
+    claim: unchanged,
+    release:
+      inProjectFolder && !wasLinked && folderRef
+        ? () => ctx.resources.removeAnchors(folderRef, [{ type: "ticket", id: anchor.id }])
+        : unchanged,
+  };
 };
 
 export const createWorkspaceCommand = defineCommand({

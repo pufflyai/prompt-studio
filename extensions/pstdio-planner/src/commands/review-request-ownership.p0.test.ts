@@ -56,7 +56,7 @@ test("opening and withdrawing a request add entries to the ticket's Activity", a
   const f = await ownedWork();
   const request = await requestReviewCommand.run(f.ctx, f.input);
   expect((await f.feed()).map(({ body }) => body)).toEqual([
-    expect.stringContaining('opened request "Resolve the conflict"'),
+    `opened request "Resolve the conflict" (${request.id}). Read it with pst pstdio.planner review-requests read --request-id ${request.id}`,
   ]);
 
   await cancelReviewRequestCommand.run(f.ctx, { requestId: request.id, reason: "Superseded" });
