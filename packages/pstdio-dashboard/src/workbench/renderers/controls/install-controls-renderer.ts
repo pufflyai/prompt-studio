@@ -13,13 +13,14 @@ export const installWorkbenchControlsRenderer = (
   if (installed.has(workbench)) return;
   installed.add(workbench);
   getWorkbenchRenderers(workbench).setControlsRendererImplementation(
-    ({ workbench: scope, instance, controlsRendererId }) => {
+    ({ workbench: scope, instance, controlsRendererId, visible }) => {
       const contribution = getWorkbenchRenderers(scope).getControlsRenderer(controlsRendererId);
       if (!contribution) return null;
       return createElement(WorkbenchControlsView, {
         workbench: scope,
         contribution,
         placement: instance,
+        visible,
         renderParamField: options.renderParamField,
       });
     },

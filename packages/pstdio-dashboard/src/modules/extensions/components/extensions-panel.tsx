@@ -15,6 +15,7 @@ import {
   useSetExtensionAutomationEnabled,
 } from "@/shared/extensions/use-project-extensions";
 import type { WorkbenchPanelRenderInput } from "@/workbench/public/index";
+import { useWorkbenchReadNotice } from "@/workbench/public/react";
 import { AvailableExtensionDetail } from "./available-extension-detail";
 import { marketplaceActionKey } from "./extension-actions";
 import { ExtensionDetailContainer } from "./extension-detail-container";
@@ -90,6 +91,12 @@ export const ExtensionsPanel = (props: ExtensionsPanelProps) => {
   const { projectId, settingsInput } = props;
   const { t } = useTranslation("projects");
   const extensionsQuery = useProjectExtensions(projectId);
+  useWorkbenchReadNotice(settingsInput.workbench, "extensions", {
+    scope: projectId,
+    visible: settingsInput.visible,
+    waiting: extensionsQuery.isLoading,
+    failed: Boolean(extensionsQuery.error),
+  });
   const hasPendingSourceChange = usePendingExtensionSourceChanges(projectId);
   const sourceChangingIds = new Set(
     extensionsQuery.data?.extensions.filter(({ id }) => hasPendingSourceChange(id)).map(({ id }) => id),

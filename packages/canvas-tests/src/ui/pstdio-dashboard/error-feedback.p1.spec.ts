@@ -100,11 +100,11 @@ test("system notices hide when empty and retain normal widget alignment", async 
   await activity.press("Alt+Shift+ArrowRight");
   await expect(activity).toHaveAttribute("data-status-bar-slot", "trailing");
   await activity.press("Enter");
-  await preview.getByRole("button", { name: "Clear all", exact: true }).click();
+  await preview.getByRole("button", { name: "Dismiss all", exact: true }).click();
   await expect(activity).toBeHidden();
 });
 
-test("clear all empties the widget and dismissed upgrades remain recoverable", async ({ page }) => {
+test("dismissing all notices keeps upgrades recoverable", async ({ page }) => {
   const preview = await openCanvasPreview(page, `${canvas}#HiddenStatusBar`);
   await preview.getByRole("button", { name: "Report system information" }).click();
   await preview.getByRole("button", { name: "Report failed upgrade" }).click();
@@ -113,8 +113,7 @@ test("clear all empties the widget and dismissed upgrades remain recoverable", a
   await activity.press("Enter");
   await expect(preview.getByRole("alert")).toContainText("Upgrading");
   await expect(preview.getByRole("button", { name: "Dismiss Publish report" })).toBeVisible();
-  const clearAll = preview.getByRole("button", { name: "Clear all", exact: true });
-  await clearAll.press("Enter");
+  await preview.getByRole("button", { name: "Dismiss all", exact: true }).press("Enter");
   await expect(activity).toHaveCount(0);
   await preview.getByRole("button", { name: "Finish operation" }).press("Alt+Shift+K");
   const palette = preview.getByRole("dialog", { name: "Command palette" });

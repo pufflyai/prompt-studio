@@ -27,6 +27,7 @@ export const useTreeData = (
   onMoveError?: (error: unknown) => void,
   placement?: WorkbenchPanelInstance,
   stateScope?: string,
+  noticeTitle?: string,
 ) => {
   const {
     read,
@@ -39,7 +40,7 @@ export const useTreeData = (
     changes,
     navigationRegistrations,
     pageParams,
-  } = useTreeRead(workbench, treeViewId, resource, viewId, filter, ownerKey, placement, true, stateScope);
+  } = useTreeRead(workbench, treeViewId, resource, viewId, filter, ownerKey, placement, true, stateScope, noticeTitle);
   // Only the mounted renderer initializes expansion; presence observers share its finite read.
   useEffect(
     () => expandDefaultTreeSections(getWorkbenchRenderers(workbench), treeViewId, stateScope),

@@ -90,6 +90,7 @@ const ActionBarContents = (props: WorkbenchActionBarProps & { resource?: Resourc
   useWorkbenchStore(workbench.context.store, (state) => state);
   const read = useRendererRead({
     enabled: render.visible !== false,
+    notice: { title, visible: render.visible },
     workbench,
     ownerKey: rendererReadKey(instance),
     sourceId: viewId,

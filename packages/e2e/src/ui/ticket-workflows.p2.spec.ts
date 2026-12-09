@@ -244,6 +244,8 @@ test("Implement ticket shows why the ticket cannot start after its dialog closes
   await expect(dialog).toBeHidden();
   await page.locator('[data-status-bar-item="workbench.system-activity"]').click();
   await expect(page.getByRole("alert").filter({ hasText: "Implement ticket" })).toContainText(blocker.shorthand);
-  await expect(page.getByRole("button", { name: "Copy action details", exact: true })).toBeEnabled();
-  await expect(page.getByRole("button", { name: "Inspect resources", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Review change", exact: true }).click();
+  const recoveryDetails = page.getByRole("dialog", { name: "Recover changes" });
+  await expect(recoveryDetails.getByRole("button", { name: "Copy action details", exact: true })).toBeEnabled();
+  await expect(recoveryDetails.getByRole("button", { name: "Inspect resources", exact: true })).toHaveCount(0);
 });

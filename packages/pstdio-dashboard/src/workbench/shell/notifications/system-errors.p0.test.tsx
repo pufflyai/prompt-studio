@@ -1,16 +1,56 @@
-import { expect, test } from "bun:test";
+import { expect, jest, test } from "bun:test";
 import { EnvironmentProvider } from "@chakra-ui/react";
 import { createScopedQueryClient } from "@pstdio/sdk/extensions";
+import { ScopedPopover as Popover } from "@pstdio/ui";
 import type { ReactNode } from "react";
 import { act, create } from "react-test-renderer";
 import { createWorkbench } from "../../model";
 import { getWorkbenchOperations } from "../../model/registries/mutations/operations";
+import { WorkbenchConnectionProvider } from "../../renderers/workbench-connection-provider";
 import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
 import { useWorkbenchLayoutFlags } from "../workbench/use-workbench-layout-flags";
 import { OperationRecoveryItem } from "./operation-recovery";
 import { systemActivityItemId, useSystemActivityStatusItem } from "./system-errors";
 
 const recoverChangesCommandId = "workbench.system-activity.recover-changes";
+
+test("System activity reports a sustained connection loss and clears on recovery", async () => {
+  const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
+  const previous = environment.IS_REACT_ACT_ENVIRONMENT;
+  environment.IS_REACT_ACT_ENVIRONMENT = true;
+  jest.useFakeTimers();
+  const workbench = createWorkbench();
+  const Status = () => {
+    useSystemActivityStatusItem(workbench, true);
+    return null;
+  };
+  const content = (connected: boolean) => (
+    <WorkbenchConnectionProvider connected={connected}>
+      <Status />
+    </WorkbenchConnectionProvider>
+  );
+  let tree: ReturnType<typeof create> | undefined;
+  try {
+    await act(async () => {
+      tree = create(content(false));
+    });
+    expect(workbench.statusBar.listVisibleItems()).toHaveLength(0);
+    await act(async () => {
+      jest.advanceTimersByTime(5_000);
+    });
+    expect(workbench.statusBar.getItem(systemActivityItemId)?.popoverViewId).toBeDefined();
+    expect(workbench.notifications.listNotifications()).toMatchObject([
+      { level: "warning", title: "Workbench connection lost" },
+    ]);
+    await act(async () => tree!.update(content(true)));
+    expect(workbench.statusBar.listVisibleItems()).toHaveLength(0);
+  } finally {
+    await act(async () => tree?.unmount());
+    await workbench.dispose();
+    jest.useRealTimers();
+    environment.IS_REACT_ACT_ENVIRONMENT = previous;
+  }
+});
 
 test("system notices appear only while needed and keep the person's widget alignment", async () => {
   const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
@@ -104,7 +144,11 @@ test("dismissed recovery remains reachable only in the owning account", async ()
 test("clears failed upgrade alerts while keeping their recovery details available", async () => {
   const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
   const previous = environment.IS_REACT_ACT_ENVIRONMENT;
+  const previousFrame = globalThis.requestAnimationFrame;
+  const previousCancelFrame = globalThis.cancelAnimationFrame;
   environment.IS_REACT_ACT_ENVIRONMENT = true;
+  globalThis.requestAnimationFrame = () => 0;
+  globalThis.cancelAnimationFrame = () => {};
   const queries = createScopedQueryClient({ runtimeId: "desktop", extensionId: "pstdio" });
   const workbench = createWorkbench({ queries });
   const operations = getWorkbenchOperations(queries);
@@ -146,16 +190,27 @@ test("clears failed upgrade alerts while keeping their recovery details availabl
     await act(async () => {
       details = create(
         <EnvironmentProvider value={root}>
-          <WorkbenchThemeProvider>{content}</WorkbenchThemeProvider>
+          <WorkbenchThemeProvider>
+            <Popover.Root>{content}</Popover.Root>
+          </WorkbenchThemeProvider>
         </EnvironmentProvider>,
       );
     });
-    const clearAll = () =>
-      details!.root.findAllByType("button").find((button) => button.children.includes("Clear all"))!;
+    const dismissAll = () =>
+      details!.root.findAllByType("button").find((button) => button.children.includes("Dismiss all"))!;
     const alerts = () => details!.root.findAll((node) => node.type === "div" && node.props.role === "alert");
     expect(alerts()).toHaveLength(1);
-    expect(clearAll().props.disabled).toBeFalsy();
-    await act(async () => clearAll().props.onClick());
+    const recoveryActions = alerts()[0]!
+      .findAllByType("button")
+      .flatMap((button) => button.children.filter((child) => typeof child === "string"));
+    expect(recoveryActions).toEqual(["Review change"]);
+    expect(
+      alerts()[0]!
+        .findAllByType("button")
+        .some((button) => button.props["aria-label"] === "Review change"),
+    ).toBe(true);
+    expect(dismissAll().props.disabled).toBeFalsy();
+    await act(async () => dismissAll().props.onClick());
 
     expect(alerts()).toHaveLength(0);
     expect(tree!.root.findByType("span").children).toEqual([]);
@@ -167,6 +222,63 @@ test("clears failed upgrade alerts while keeping their recovery details availabl
     ]);
   } finally {
     await act(async () => details?.unmount());
+    await act(async () => tree?.unmount());
+    await workbench.dispose();
+    queries.dispose();
+    globalThis.requestAnimationFrame = previousFrame;
+    globalThis.cancelAnimationFrame = previousCancelFrame;
+    environment.IS_REACT_ACT_ENVIRONMENT = previous;
+  }
+});
+
+test("review stays open when confirming a change is inconclusive", async () => {
+  const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
+  const previous = environment.IS_REACT_ACT_ENVIRONMENT;
+  environment.IS_REACT_ACT_ENVIRONMENT = true;
+  const queries = createScopedQueryClient({ runtimeId: "desktop", extensionId: "pstdio" });
+  const workbench = createWorkbench({ queries });
+  const operations = getWorkbenchOperations(queries);
+  const reply = Promise.withResolvers<{ status: "unknown" }>();
+  const Status = () => {
+    useSystemActivityStatusItem(workbench, true);
+    return null;
+  };
+  let tree: ReturnType<typeof create> | undefined;
+  try {
+    const change = operations.submit({
+      domain: "settings",
+      subjects: ["installation"],
+      title: "Change settings",
+      draft: "Saved input",
+      write: () => {
+        throw new Error("Reply lost");
+      },
+      check: () => reply.promise,
+    });
+    await expect(change.result).rejects.toThrow("Reply lost");
+    await act(async () => {
+      tree = create(<Status />);
+    });
+    await act(async () => {
+      await workbench.commands.executeCommand(recoverChangesCommandId, change.id);
+    });
+    const overlays = () => workbench.layout.getLayout().regions.overlay.widgets;
+    const [opened] = overlays();
+    expect(opened?.title).toBe("Recover changes");
+    let checking: ReturnType<typeof operations.check> | undefined;
+    await act(async () => {
+      checking = operations.check(change.id);
+    });
+    expect(operations.getSnapshot().recovery).toHaveLength(0);
+    expect(overlays()[0]?.widgetId).toBe(opened.widgetId);
+    await act(async () => {
+      reply.resolve({ status: "unknown" });
+      await checking;
+    });
+    expect(overlays()[0]?.widgetId).toBe(opened.widgetId);
+    expect(operations.getSnapshot().recovery[0]).toMatchObject({ draft: "Saved input", canCheck: true });
+  } finally {
+    reply.resolve({ status: "unknown" });
     await act(async () => tree?.unmount());
     await workbench.dispose();
     queries.dispose();

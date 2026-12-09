@@ -1,21 +1,44 @@
 import { Button, HStack, Icon, IconButton, Stack, Tag, Text } from "@chakra-ui/react";
-import { AlertMessage, PopoverHeader, ScrollArea } from "@pstdio/ui";
+import { AlertMessage, ScopedPopover as Popover, PopoverHeader, ScrollArea } from "@pstdio/ui";
 import { Bell, TriangleAlert, X } from "lucide-react";
-import { useLayoutEffect } from "react";
-import type { WorkbenchCore } from "../../model";
+import { useEffect, useLayoutEffect } from "react";
+import { runUserAction, type WorkbenchCore } from "../../model";
+import { workbenchReadNoticeDelayMs } from "../../model/registries/notifications/workbench-read-notice";
+import { useWorkbenchConnection } from "../../renderers/workbench-connection-provider";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { WorkbenchActionErrors } from "./action-errors";
-import { useDismissedRecovery } from "./dismissed-recovery";
-import { OperationProgressIndicator, OperationRecoveryItem, useOperationActivity } from "./operation-recovery";
+import {
+  canReviewRecovery,
+  OperationProgressIndicator,
+  recoveryMessage,
+  useOperationActivity,
+} from "./operation-recovery";
+import { recoverChangesCommandId, useRecoveryDialog } from "./recovery-dialog";
 import { isSystemNotice } from "./system-error-state";
 
 export const systemActivityItemId = "workbench.system-activity";
 const detailsViewId = `${systemActivityItemId}.details`;
 
 export const useSystemActivityStatusItem = (workbench: WorkbenchCore, visible: boolean) => {
-  const { summary, label, hasDismissedRecovery } = useSystemNotices(workbench);
+  const connected = useWorkbenchConnection();
+  useEffect(() => {
+    if (connected) return;
+    let id: string | undefined;
+    const timer = setTimeout(() => {
+      id = workbench.notifications.show({
+        level: "warning",
+        title: "Workbench connection lost",
+        message: "Some views and actions may be unavailable while Prompt Studio reconnects.",
+      }).id;
+    }, workbenchReadNoticeDelayMs);
+    return () => {
+      clearTimeout(timer);
+      if (id) workbench.notifications.dismiss(id);
+    };
+  }, [workbench, connected]);
+  const { summary, label, hasRecovery } = useSystemNotices(workbench);
   const hasNotices = Boolean(summary);
-  useDismissedRecovery(workbench, hasDismissedRecovery);
+  useRecoveryDialog(workbench, hasRecovery);
   useLayoutEffect(() => {
     if (!visible || !hasNotices) return;
     const view = workbench.views.registerView({
@@ -62,7 +85,7 @@ const useSystemNotices = (workbench: WorkbenchCore) => {
     dismissProgress,
     dismissRecovery,
     summary,
-    hasDismissedRecovery: recovery.length > recoveryAlerts.length,
+    hasRecovery: recovery.length > 0,
     label: errorOnly ? "System errors" : normalLabel,
     error,
     errorOnly,
@@ -111,7 +134,7 @@ const WorkbenchSystemNotices = ({ workbench }: { workbench: WorkbenchCore }) => 
                 for (const entry of recoveryAlerts) dismissRecovery(entry.id);
               }}
             >
-              Clear all
+              Dismiss all
             </Button>
           </>
         }
@@ -140,7 +163,31 @@ const WorkbenchSystemNotices = ({ workbench }: { workbench: WorkbenchCore }) => 
             </HStack>
           ))}
           {recoveryAlerts.map((entry) => (
-            <OperationRecoveryItem key={entry.id.description} workbench={workbench} entry={entry} />
+            <AlertMessage
+              key={entry.id.description}
+              status="error"
+              title={entry.title}
+              compact
+              onClose={() => dismissRecovery(entry.id)}
+              closeLabel={`Dismiss alert for ${entry.title}`}
+            >
+              <Text>{recoveryMessage(entry)}</Text>
+              {canReviewRecovery(entry) && (
+                <Popover.CloseTrigger asChild aria-label="Review change">
+                  <Button
+                    size="2xs"
+                    alignSelf="start"
+                    onClick={() =>
+                      void runUserAction(workbench, "Review change", () =>
+                        workbench.commands.executeCommand(recoverChangesCommandId, entry.id),
+                      )
+                    }
+                  >
+                    Review change
+                  </Button>
+                </Popover.CloseTrigger>
+              )}
+            </AlertMessage>
           ))}
           {notices.map((notice) => (
             <AlertMessage

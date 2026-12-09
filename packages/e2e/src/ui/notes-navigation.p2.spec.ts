@@ -360,12 +360,33 @@ test("keeps note titles independent of the body and renames them through the con
     await committedRename.promise;
     const activity = page.locator('[data-status-bar-item="workbench.system-activity"]');
     await activity.click();
-    const check = page.getByRole("button", { name: "Check again", exact: true });
+    await page.getByRole("button", { name: "Review change", exact: true }).click();
+    const recoveryDetails = page.getByRole("dialog", { name: "Recover changes" });
+    const check = recoveryDetails.getByRole("button", { name: "Check again", exact: true });
     await expect(check).toBeVisible();
-    const readBack = page.waitForResponse("**/extensions/commands/pstdio.notes.command.notes.check-title/execute");
+    const checkRoute = "**/extensions/commands/pstdio.notes.command.notes.check-title/execute";
+    const releaseCheck = Promise.withResolvers<void>();
+    await page.route(
+      checkRoute,
+      async (route) => {
+        await releaseCheck.promise;
+        await route.abort();
+      },
+      { times: 1 },
+    );
+    try {
+      await check.click();
+      await expect(recoveryDetails.getByText("Checking the result…", { exact: true })).toBeVisible();
+      await expect(check).toHaveCount(0);
+    } finally {
+      releaseCheck.resolve();
+    }
+    await expect(check).toBeVisible();
+    const readBack = page.waitForResponse(checkRoute);
     await check.click();
     expect((await (await readBack).json()).outcome).toMatchObject({ ok: true, value: { confirmed: true } });
     await expect(check).toHaveCount(0);
+    await expect(recoveryDetails).toBeHidden();
     await expect(editor).toHaveText(body);
     expect(await mountedEditor!.evaluate((node) => node.isConnected)).toBe(true);
     expect(documentReads).toEqual([]);

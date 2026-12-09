@@ -32,9 +32,33 @@ const dismissVisibleRecovery = (workbench: WorkbenchCore, id: symbol) => {
   if (findVisibleRecovery(workbench, id)) getWorkbenchOperations(getWorkbenchQueries(workbench)).dismiss(id);
 };
 
-const recoveryMessage = ({ status, description, error }: OperationRecovery) => {
+export const recoveryMessage = ({ status, description, error }: OperationRecovery) => {
   if (status === "unknown") return description ?? "The result could not be confirmed.";
   return error instanceof Error ? error.message : "The change could not be confirmed.";
+};
+
+const recoverySourceActions = (entry: OperationRecovery, available: boolean) => ({
+  sourceCommand: available ? entry.sourceCommand : undefined,
+  canCheck: available && entry.canCheck,
+  canInspect:
+    available &&
+    entry.status === "unknown" &&
+    (entry.domain === "resource.create" ||
+      entry.domain === extensionCommandOperation ||
+      (!entry.sourceCommand && Boolean(entry.source))),
+});
+
+export const canReviewRecovery = (entry: OperationRecovery) => {
+  const { sourceCommand, canCheck, canInspect } = recoverySourceActions(entry, !entry.projectUnavailable);
+  return Boolean(
+    sourceCommand ||
+      canCheck ||
+      canInspect ||
+      entry.draft !== undefined ||
+      entry.files?.length ||
+      entry.retired ||
+      entry.status === "rejected",
+  );
 };
 
 export const useOperationActivity = (workbench: WorkbenchCore) => {
@@ -43,6 +67,7 @@ export const useOperationActivity = (workbench: WorkbenchCore) => {
   const snapshot = useSyncExternalStore(operations.subscribe, operations.getSnapshot, operations.getSnapshot);
   return {
     pending: snapshot.pending.filter((entry) => isVisibleProgress(entry, projectId)),
+    reconciling: snapshot.pending.filter((entry) => entry.status === "reconciling" && inProject(entry, projectId)),
     recovery: snapshot.recovery.filter((entry) => isVisibleRecovery(entry, projectId)),
     dismissProgress: (id: symbol) => {
       const currentProject = workbench.pages.store.getState().projectId;
@@ -64,25 +89,41 @@ const RecoverySourceButton = (props: {
   workbench: WorkbenchCore;
   command: OperationSourceCommand;
   isCurrent: () => boolean;
-  onError: (error: unknown) => void;
-}) => (
-  <Button
-    size="2xs"
-    onClick={() => {
-      if (props.isCurrent())
-        void props.workbench.commands.executeCommand(props.command.id, props.command.args).catch(props.onError);
-    }}
-  >
-    {props.command.label ?? "Return to source"}
-  </Button>
-);
+  onNavigate?: () => void;
+}) => {
+  const { workbench, command, isCurrent, onNavigate } = props;
+  const label = command.label ?? "Return to source";
+  const navigate = () => {
+    if (!isCurrent()) return;
+    // Close before navigating so the destination cannot restore this overlay from the previous layout.
+    onNavigate?.();
+    void workbench.commands.executeCommand(command.id, command.args).catch((error: unknown) => {
+      workbench.notifications.show({
+        level: "error",
+        title: `${label} failed`,
+        message: error instanceof Error ? error.message : String(error),
+      });
+    });
+  };
+  return (
+    <Button size="2xs" onClick={navigate}>
+      {label}
+    </Button>
+  );
+};
 
-export const OperationRecoveryItem = (props: { workbench: WorkbenchCore; entry: OperationRecovery }) => {
-  const { workbench, entry } = props;
-  const { id, sourceCommand, draft, status } = entry;
+export const OperationRecoveryItem = (props: {
+  workbench: WorkbenchCore;
+  entry: OperationRecovery;
+  onExit?: () => void;
+  onCheck?: (id: symbol) => void;
+}) => {
+  const { workbench, entry, onExit, onCheck } = props;
+  const { id, draft, status } = entry;
   const operations = getWorkbenchOperations(getWorkbenchQueries(workbench));
   const projectId = useWorkbenchStore(workbench.pages.store, (state) => state.projectId);
   const sourceIsCurrent = !entry.projectUnavailable && inProject(entry, projectId);
+  const { sourceCommand, canCheck, canInspect } = recoverySourceActions(entry, sourceIsCurrent);
   const currentRecovery = () => findVisibleRecovery(workbench, id);
   const sourceIsStillCurrent = () => {
     const current = currentRecovery();
@@ -90,12 +131,16 @@ export const OperationRecoveryItem = (props: { workbench: WorkbenchCore; entry: 
   };
   const target = `system-errors.operation.${id.description ?? "recovery"}`;
   const report = (title: string) => workbench.notifications.captureActionError(title, target);
+  const commandAttempt = entry.domain === extensionCommandOperation;
+  const copyLabel = commandAttempt ? "Copy action details" : "Copy draft";
+  const discardLabel = commandAttempt ? "Discard attempt" : "Discard draft";
   const discard = () => {
     if (!currentRecovery()) return;
     try {
       operations.discard(id);
+      onExit?.();
     } catch (error) {
-      report("Discard draft")(error);
+      report(discardLabel)(error);
     }
   };
   const download = (file: File) => {
@@ -108,28 +153,17 @@ export const OperationRecoveryItem = (props: { workbench: WorkbenchCore; entry: 
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
-  const canInspect =
-    sourceIsCurrent &&
-    status === "unknown" &&
-    (entry.domain === "resource.create" ||
-      entry.domain === extensionCommandOperation ||
-      (!sourceCommand && entry.source));
   return (
-    <AlertMessage
-      status={entry.dismissed ? "info" : "error"}
-      title={entry.title}
-      compact
-      onClose={entry.dismissed ? undefined : () => dismissVisibleRecovery(workbench, id)}
-      closeLabel={`Dismiss alert for ${entry.title}`}
-    >
+    <AlertMessage status={entry.dismissed ? "info" : "error"} title={entry.title} compact>
       <Text>{recoveryMessage(entry)}</Text>
+      {commandAttempt && status === "unknown" && <Text>Check the result before discarding this attempt.</Text>}
       <HStack gap="xs" wrap="wrap">
-        {sourceCommand && sourceIsCurrent ? (
+        {sourceCommand ? (
           <RecoverySourceButton
             workbench={workbench}
             command={sourceCommand}
             isCurrent={sourceIsStillCurrent}
-            onError={report("Return to source")}
+            onNavigate={onExit}
           />
         ) : null}
         {canInspect && (
@@ -137,6 +171,7 @@ export const OperationRecoveryItem = (props: { workbench: WorkbenchCore; entry: 
             size="2xs"
             onClick={() => {
               if (!sourceIsStillCurrent()) return;
+              onExit?.();
               workbench.commandPalette.open({
                 view: "main",
                 initialQuery: entry.domain === "resource.presentation" ? entry.source?.label : undefined,
@@ -146,11 +181,13 @@ export const OperationRecoveryItem = (props: { workbench: WorkbenchCore; entry: 
             Inspect resources
           </Button>
         )}
-        {entry.canCheck && sourceIsCurrent ? (
+        {canCheck ? (
           <Button
             size="2xs"
             onClick={() => {
-              if (sourceIsStillCurrent()) void operations.check(id);
+              if (!sourceIsStillCurrent()) return;
+              onCheck?.(id);
+              void operations.check(id);
             }}
           >
             Check again
@@ -167,13 +204,13 @@ export const OperationRecoveryItem = (props: { workbench: WorkbenchCore; entry: 
                     if (value !== undefined)
                       return navigator.clipboard.writeText(typeof value === "string" ? value : JSON.stringify(value));
                   })
-                  .catch(report("Copy draft"));
+                  .catch(report(copyLabel));
               }}
             >
-              {entry.domain === extensionCommandOperation ? "Copy action details" : "Copy draft"}
+              {copyLabel}
             </Button>
             <Button size="2xs" variant="destructive" onClick={discard}>
-              Discard draft
+              {discardLabel}
             </Button>
           </>
         ) : null}

@@ -37,6 +37,36 @@ test("preparing a tab snapshot starts optional work only when its presentation s
   }
 });
 
+test("the selected tab reports when its first controls read stalls and fails", async () => {
+  const workbench = createWorkbench();
+  const read = Promise.withResolvers<never>();
+  const tab = createWorkbenchExtensionTabPresentation(
+    {
+      workbench,
+      projectId: "project",
+      metadata: emptyWorkbenchExtensionMetadata,
+      executeCommand: () => read.promise,
+    },
+    { extensionId: "planner", placementId: "tickets", queryHandlerId: "tickets.tab.query" },
+  );
+  const instance: WorkbenchPanelInstance = { instanceId: "tickets", panelId: "tickets", closable: true };
+  const failed = Promise.withResolvers<void>();
+  const subscription = tab.subscribe!(() => {
+    if (tab.getSnapshot(instance).loadState === "failed") failed.resolve();
+  }, instance);
+  try {
+    expect(tab.getSnapshot(instance).loadState).toBe("pending");
+    read.reject(new Error("The connection was closed."));
+    await failed.promise;
+    expect(tab.getSnapshot(instance).loadState).toBe("failed");
+  } finally {
+    if (typeof subscription === "function") subscription();
+    else subscription.dispose();
+    tab.dispose();
+    await workbench.dispose();
+  }
+});
+
 test("a storage reset refreshes the current tab title without a named extension event", async () => {
   let label = "Original note";
   let reset: (() => void) | undefined;
