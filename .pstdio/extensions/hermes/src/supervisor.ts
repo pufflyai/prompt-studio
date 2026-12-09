@@ -224,7 +224,9 @@ export const onTicketChanged = defineHook({
     const ids = workflow.ok ? workflow.value.selections?.completedStatusIds : undefined;
     const completed = new Set(ids?.length ? ids : ["done"]);
     if (!completed.has(ticket.value.statusId)) return;
-    const latest = activity.items.find((entry) => entry.changes?.some((field) => field.field === "statusId"));
+    const latest = activity.items.find(
+      (entry) => entry.kind === "change" && entry.changes?.some((field) => field.field === "statusId"),
+    );
     const change = latest?.changes?.find((field) => field.field === "statusId");
     if (!latest || !change || latest.createdAt < ticket.value.updatedAt) return;
     if (change.after !== ticket.value.statusId || completed.has(String(change.before))) return;
