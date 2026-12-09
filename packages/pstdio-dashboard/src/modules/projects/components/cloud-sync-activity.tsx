@@ -1,7 +1,7 @@
-import { Button, Collapsible, HStack, Progress, Stack, Text } from "@chakra-ui/react";
-import { AlertMessage } from "@pstdio/ui";
+import { Button, HStack, Progress, Stack, Text } from "@chakra-ui/react";
+import { AlertMessage, ItemSection } from "@pstdio/ui";
 import { useMutation } from "@tanstack/react-query";
-import { ChevronDown, CircleAlert, CircleCheck, CloudDownload, CloudUpload, RefreshCw, WifiOff } from "lucide-react";
+import { CircleAlert, CircleCheck, CloudDownload, CloudUpload, RefreshCw, WifiOff } from "lucide-react";
 import type { ProjectSyncFile, ProjectSyncSource } from "pstdio-api-contracts";
 import { useTranslation } from "react-i18next";
 import { getApiClient } from "@/lib/api";
@@ -24,7 +24,7 @@ const CloudFileTransfer = ({ file }: { file: ProjectSyncFile }) => {
   }[file.status];
   return (
     <Stack gap="2xs" ps="lg">
-      <HStack fontSize="xs" color="fg.muted">
+      <HStack textStyle="label/XS" color="fg.muted">
         <Icon size={13} aria-hidden />
         <Text flex="1" minW="0" overflowWrap="anywhere">
           {name}
@@ -60,7 +60,7 @@ const CloudSyncSource = ({ projectId, source }: { projectId: string; source: Pro
     <Stack gap="xs">
       <HStack minW="0">
         <Icon size={14} aria-hidden />
-        <Text fontSize="sm" flex="1" minW="0" overflowWrap="anywhere">
+        <Text textStyle="label/S/regular" flex="1" minW="0" overflowWrap="anywhere">
           {name}
         </Text>
         <Text textStyle="label/XS" color="fg.muted" flexShrink="0">
@@ -92,20 +92,12 @@ export const CloudSyncActivity = ({ projectId, sources }: { projectId: string; s
   const { t } = useTranslation("projects");
   if (!sources.length) return null;
   return (
-    <Collapsible.Root>
-      <Collapsible.Trigger asChild>
-        <Button size="sm" variant="ghost">
-          <ChevronDown size={14} />
-          {t("cloudStatus.activity", { defaultValue: "Sync activity" })}
-        </Button>
-      </Collapsible.Trigger>
-      <Collapsible.Content>
-        <Stack gap="sm" py="xs">
-          {sources.map((source) => (
-            <CloudSyncSource key={source.id} projectId={projectId} source={source} />
-          ))}
-        </Stack>
-      </Collapsible.Content>
-    </Collapsible.Root>
+    <ItemSection title={t("cloudStatus.activity", { defaultValue: "Sync activity" })} defaultOpen={false}>
+      <Stack gap="sm" py="xs">
+        {sources.map((source) => (
+          <CloudSyncSource key={source.id} projectId={projectId} source={source} />
+        ))}
+      </Stack>
+    </ItemSection>
   );
 };

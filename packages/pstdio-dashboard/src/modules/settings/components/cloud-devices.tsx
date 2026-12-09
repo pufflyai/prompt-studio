@@ -1,8 +1,8 @@
-import { Button, Collapsible, HStack, Input, Stack, Text } from "@chakra-ui/react";
+import { Button, HStack, Input, Stack, Text } from "@chakra-ui/react";
 import type { AccountDevice, DeviceLogin } from "@pstdio/sdk/client";
-import { AlertMessage, DeleteConfirmationModal, ReadErrorRecovery } from "@pstdio/ui";
+import { AlertMessage, DeleteConfirmationModal, ItemSection, ReadErrorRecovery } from "@pstdio/ui";
 import { useMutation } from "@tanstack/react-query";
-import { ChevronDown, Laptop, Monitor } from "lucide-react";
+import { Laptop, Monitor } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getRuntimeApiClient } from "@/lib/api";
@@ -120,16 +120,13 @@ const CloudDeviceList = ({ login }: { login: DeviceLogin }) => {
 export const CloudDevices = ({ login }: { login: DeviceLogin }) => {
   const { t } = useTranslation("settings");
   return (
-    <Collapsible.Root lazyMount unmountOnExit>
-      <Collapsible.Trigger asChild>
-        <Button variant="ghost">
-          <ChevronDown size={16} />
-          {t("cloud.devices", { defaultValue: "Your devices" })}
-        </Button>
-      </Collapsible.Trigger>
-      <Collapsible.Content>
-        <CloudDeviceList login={login} />
-      </Collapsible.Content>
-    </Collapsible.Root>
+    <ItemSection
+      title={t("cloud.devices", { defaultValue: "Your devices" })}
+      defaultOpen={false}
+      lazyMount
+      unmountOnExit
+    >
+      <CloudDeviceList login={login} />
+    </ItemSection>
   );
 };

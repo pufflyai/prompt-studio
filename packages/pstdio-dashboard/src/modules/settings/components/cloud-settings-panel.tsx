@@ -1,9 +1,8 @@
-import { Button, Collapsible, Field, HStack, Input, Stack, Text } from "@chakra-ui/react";
+import { Button, Field, HStack, Input, Stack, Text } from "@chakra-ui/react";
 import type { AccountStatus } from "@pstdio/sdk/client";
 import { useScopedQuery } from "@pstdio/sdk/extensions/react";
-import { AlertMessage, ReadErrorRecovery, SettingsContentSkeleton } from "@pstdio/ui";
+import { AlertMessage, ItemSection, ReadErrorRecovery, SettingsContentSkeleton } from "@pstdio/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getRuntimeApiClient } from "@/lib/api";
@@ -26,37 +25,29 @@ const CloudManagerSettings = ({
   const origin = draft ?? managerOrigin;
   const clearDraft = () => setDraft(undefined);
   return (
-    <Collapsible.Root>
-      <Collapsible.Trigger asChild>
-        <Button variant="ghost" alignSelf="start">
-          <ChevronDown size={16} />
-          {t("cloud.advanced", { defaultValue: "Advanced" })}
-        </Button>
-      </Collapsible.Trigger>
-      <Collapsible.Content>
-        <Stack gap="sm" py="sm">
-          <Field.Root>
-            <Field.Label>{t("cloud.managerUrl", { defaultValue: "Account manager URL" })}</Field.Label>
-            <Input value={origin} onChange={(event) => setDraft(event.currentTarget.value)} />
-            <Field.HelperText>
-              {t("cloud.managerUrlDescription", { defaultValue: "Used the next time you sign in." })}
-            </Field.HelperText>
-          </Field.Root>
-          <HStack>
-            <Button
-              variant="outline"
-              disabled={disabled || !origin.trim() || origin.trim() === managerOrigin}
-              onClick={() => save(origin.trim(), clearDraft)}
-            >
-              {t("cloud.save", { defaultValue: "Save" })}
-            </Button>
-            <Button variant="ghost" disabled={disabled} onClick={() => save(null, clearDraft)}>
-              {t("cloud.resetUrl", { defaultValue: "Use default URL" })}
-            </Button>
-          </HStack>
-        </Stack>
-      </Collapsible.Content>
-    </Collapsible.Root>
+    <ItemSection title={t("cloud.advanced", { defaultValue: "Advanced" })} defaultOpen={false}>
+      <Stack gap="sm" py="sm">
+        <Field.Root>
+          <Field.Label>{t("cloud.managerUrl", { defaultValue: "Account manager URL" })}</Field.Label>
+          <Input value={origin} onChange={(event) => setDraft(event.currentTarget.value)} />
+          <Field.HelperText>
+            {t("cloud.managerUrlDescription", { defaultValue: "Used the next time you sign in." })}
+          </Field.HelperText>
+        </Field.Root>
+        <HStack>
+          <Button
+            variant="outline"
+            disabled={disabled || !origin.trim() || origin.trim() === managerOrigin}
+            onClick={() => save(origin.trim(), clearDraft)}
+          >
+            {t("cloud.save", { defaultValue: "Save" })}
+          </Button>
+          <Button variant="ghost" disabled={disabled} onClick={() => save(null, clearDraft)}>
+            {t("cloud.resetUrl", { defaultValue: "Use default URL" })}
+          </Button>
+        </HStack>
+      </Stack>
+    </ItemSection>
   );
 };
 

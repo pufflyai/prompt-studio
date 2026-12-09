@@ -74,6 +74,7 @@ test(
         await browserExpect(settings).toBeVisible();
         await widget.getByRole("button", { name: "Sync activity", exact: true }).click();
         await browserExpect(widget.getByText("Project information", { exact: true })).toBeVisible();
+        await page.mouse.move(0, 0);
         await page.screenshot({
           path: join(import.meta.dir, "../../test-results/cloud-notes-onboarding.png"),
           animations: "disabled",

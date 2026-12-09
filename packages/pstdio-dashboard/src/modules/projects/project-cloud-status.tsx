@@ -91,7 +91,7 @@ const CloudStatusLabel = ({ label, icon: Icon, color }: ReturnType<typeof useClo
     <Box color={color} display="flex" flexShrink="0">
       <Icon size={14} aria-hidden />
     </Box>
-    <Text textStyle="label/S/medium" truncate>
+    <Text textStyle="label/XS" truncate>
       {label}
     </Text>
   </HStack>
