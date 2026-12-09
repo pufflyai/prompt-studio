@@ -5,7 +5,6 @@ import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom";
 import { FrameAnimationOutlet } from "./editor-outlet";
 import { type FrameParameters, nextPlaybackTime, type Values } from "./model";
-import type { PlaybackSettings } from "./review";
 
 interface PlaybackProps {
   active: boolean;
@@ -13,7 +12,6 @@ interface PlaybackProps {
   frameId: string;
   motion: NonNullable<FrameParameters["motion"]>;
   onChange: (values: Values) => void;
-  restored?: PlaybackSettings;
   onInteraction: () => void;
 }
 export const Playback = (props: PlaybackProps) => {
@@ -49,25 +47,12 @@ export const Playback = (props: PlaybackProps) => {
   const [end, setEnd] = useState(motion.duration);
   const clock = useRef(0);
   const send = useRef(onChange);
-  const touched = useRef(false);
   const interact = () => {
-    touched.current = true;
     props.onInteraction();
   };
   useEffect(() => {
     send.current = onChange;
   }, [onChange]);
-  useEffect(() => {
-    if (!props.restored || touched.current) return;
-    const saved = props.restored;
-    clock.current = saved.time;
-    setTime(saved.time);
-    setRate(saved.rate);
-    setLoop(saved.loop);
-    setStart(saved.start);
-    setEnd(saved.end);
-    send.current({ time: saved.time });
-  }, [props.restored]);
   useEffect(() => {
     if (!playing || !visible) return;
     let frame = 0;

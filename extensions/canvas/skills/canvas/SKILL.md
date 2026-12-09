@@ -59,9 +59,9 @@ Declare `controls` on a frame or default export: `number` with min/max/step, `bo
 
 Declare `motion: { duration, fps?, markers? }` to drive a `time` arg in seconds from independent play/pause, scrub, speed, and loop-range controls. Derive animation from time so scrubbing works.
 
-Declare a literal `save: { file: "default.json", key: "values" }` for explicit saving and named JSON versions beside the canvas. Keep primitive keys/types consistent across versions. Select, save, save as new, rename, or delete versions not imported by the source. Errors preserve edits. Agents use `pst canvas parameters <action> --help` for the same operations.
+Declare a literal `save: { file: "default.json", key: "values" }` for explicit saving and named JSON versions beside the canvas. Keep primitive keys/types consistent across versions. Select, save, save as new, rename, or delete versions not imported by the source. Errors preserve edits. The version a frame shows is a choice on each device and is never shared. Agents use `pst canvas parameters <action> --help` to read, save, rename, and delete versions, but cannot choose which version a person sees.
 
-For this repository's motion authoring, read `design/motion/README.md` and use `pst canvas study`. For shaders, read `design/shaders/README.md` and use `pst canvas shaders` and `pst canvas version`. Keep legacy Lab data bridges installed while importing old review choices; they no longer provide pages or compilers.
+For this repository's motion authoring, read `design/motion/README.md` and use `pst canvas study`. For shaders, read `design/shaders/README.md` and use `pst canvas shaders` and `pst canvas version`.
 
 ## Arrange and navigate
 
@@ -74,7 +74,7 @@ pst canvas layout read --canvas <canvas file>
 pst canvas layout update --help
 ```
 
-Read the layout before updating it. `layout.update` accepts a JSON `--change` with camera, positions, or frame themes, keyed by export name.
+Read the layout before updating it. `layout.update` accepts a JSON `--change` with frame positions, keyed by export name, for example `{"positions":{"Primary":{"x":0,"y":0}}}`. Positions are shared with everyone on the project. The camera and frame themes stay on each person's device, so the CLI does not read or change them.
 
 ## Propose a design
 

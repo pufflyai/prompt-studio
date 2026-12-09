@@ -8,7 +8,7 @@
   "type": "module",
   "main": "./extension.ts",
   "engines": {
-    "pstdio": "^0.6.1"
+    "pstdio": "^0.6.6"
   },
   "scripts": {
     "test": "bun test ./src",
@@ -18,8 +18,8 @@
     "@chakra-ui/react": "3.32.0",
     "@emotion/react": "^11.0.0",
     "@pstdio/canvas": "0.46.0-nightly.20261031030226",
-    "@pstdio/sdk": "0.50.0-preview.sha-184bc6b430c926433b8ed81307d5d21a0591134f",
-    "@pstdio/ui": "0.50.0-preview.sha-184bc6b430c926433b8ed81307d5d21a0591134f",
+    "@pstdio/sdk": "0.52.0-preview.sha-f5d6c2dda331081ed0166f29708a9da7eaa5a8d9",
+    "@pstdio/ui": "0.52.0-preview.sha-f5d6c2dda331081ed0166f29708a9da7eaa5a8d9",
     "@tanstack/react-query": "^5.90.21",
     "react": "19.2.4",
     "react-dom": "19.2.4",

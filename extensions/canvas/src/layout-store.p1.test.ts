@@ -93,3 +93,31 @@ test("retained shared layout fields take precedence over stale ordinary layout v
   await saveLayout(storage, canvas, { positions: { "second~frame": { x: 400, y: 500 } } });
   expect((await loadLayout(storage, canvas)).positions["second~frame"]).toEqual({ x: 400, y: 500 });
 });
+
+test("layouts saved with a camera and frame themes load and save frame positions only", async () => {
+  const {
+    devices: [storage],
+  } = await createMemoryStorageDevices();
+  const id = storage.records.id("layout:canvas");
+  await storage.records.commit({
+    operationId: "camera-and-themes",
+    edits: [
+      {
+        recordId: id,
+        replace: {
+          version: 1,
+          camera: { x: 5, y: 6, zoom: 2 },
+          "theme:first/frame": "pstdio-dark",
+          "position:second~frame": { x: 20, y: 30 },
+        },
+      },
+    ],
+  });
+  expect(await loadLayout(storage, canvas)).toEqual({
+    version: 1,
+    positions: { "first/frame": { x: 0, y: 0 }, "second~frame": { x: 20, y: 30 } },
+  });
+  const before = await storage.records.read(id);
+  await saveLayout(storage, canvas, { camera: { x: 1, y: 1, zoom: 1 }, themes: { "first/frame": "dracula" } });
+  expect((await storage.records.read(id)).revision).toBe(before.revision);
+});

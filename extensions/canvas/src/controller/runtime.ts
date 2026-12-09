@@ -1,10 +1,19 @@
 import { type CanvasZoomChange, zoomCanvas } from "@pstdio/ui/canvas";
 import type { CanvasDefinition } from "../canvas-model";
 import { createFrameStartupQueue } from "../frames/startup-queue";
-import type { FrameTheme, Layout, LayoutChange } from "../layout";
+import { type FrameTheme, type Layout, type LayoutChange, updateLayout } from "../layout";
 import { frameAnchor, type ItemBounds, measureItem } from "./frame-bounds";
 import { createFrameSelection } from "./frame-selection";
-import { boundedCamera, boundedPoint, type Camera, fitCamera, type Point, revealCamera, zoomAt } from "./geometry";
+import {
+  boundedCamera,
+  boundedPoint,
+  type Camera,
+  fitCamera,
+  type Point,
+  revealCamera,
+  samePoint,
+  zoomAt,
+} from "./geometry";
 import { arrangeGrid, canvasBounds, defaultGridItems } from "./grid";
 
 const createFrameForeground = (items: ReadonlyMap<string, HTMLElement>) => {
@@ -246,15 +255,17 @@ export const createCanvasRuntime = (
         shell.scrollTop = 0;
       });
     },
+    // Shows a layout from elsewhere. Unsaved changes stay on top. Passing the current positions keeps grid frames
+    // arranged, and passing the current camera keeps a fit or reveal following resized frames.
     replace: (next: Layout) => {
-      if (dirty) return;
-      framing = undefined;
-      layout = next;
+      const kept = next.positions === layout.positions;
+      if (next.camera !== layout.camera) framing = undefined;
+      layout = updateLayout(next, changes, canvas.items);
       cameraDirty = true;
       for (const item of canvas.items) {
         moved.add(item.id);
-        const point = next.positions[item.id];
-        if (point.x !== item.position.x || point.y !== item.position.y) automatic.delete(item.id);
+        const point = layout.positions[item.id];
+        if (!kept && !samePoint(point, item.position)) automatic.delete(item.id);
       }
       if (automatic.size) arrangeGrid(canvas, layout, sizes, automatic, moved);
       schedule();
