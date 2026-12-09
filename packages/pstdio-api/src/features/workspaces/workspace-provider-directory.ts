@@ -1,5 +1,6 @@
 import { mkdir, rm } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import type { ArtifactMount } from "pstdio-api-contracts/extension-kernel";
 import { createFileMount, type InvocationScope } from "pstdio-extensions";
 import type { WorkspacesRouteDeps } from "./deps";
@@ -62,9 +63,9 @@ export const createWorkspaceProviderDirectory = (
     await assertOwned();
     const root = resolve(managedWorkspacesRoot());
     const path = join(root, input.workspaceId);
-    const assertPath = async () => {
+    const assertPath = async (pinnedPath?: string) => {
       const expected = join(await canonicalWorkspacePath(root), input.workspaceId);
-      if ((await canonicalWorkspacePath(path)) !== expected)
+      if ((pinnedPath && pinnedPath !== expected) || (await canonicalWorkspacePath(path)) !== expected)
         throw new Error("Workspace path does not resolve to its owned directory.");
       ensureActive();
     };
@@ -95,9 +96,18 @@ export const createWorkspaceProviderDirectory = (
       path: canonicalPath,
       files,
       async remove() {
-        await assertOwned();
-        await assertPath();
-        await rm(path, { recursive: true, force: true });
+        // A late write can leave the directory nonempty after the recursive sweep.
+        for (let attempt = 0; ; attempt++) {
+          await assertOwned();
+          await assertPath(canonicalPath);
+          try {
+            await rm(canonicalPath, { recursive: true, force: true });
+            return;
+          } catch (error) {
+            if ((error as NodeJS.ErrnoException).code !== "ENOTEMPTY" || attempt >= 3) throw error;
+            await delay(50 * (attempt + 1), undefined, { signal });
+          }
+        }
       },
     };
   };
