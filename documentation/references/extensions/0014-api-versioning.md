@@ -32,6 +32,11 @@ saved with `{ scope: "device" }` belongs to the active project in this Prompt St
 runtime and is never shared with other devices. Older hosts reject the scope, so extensions
 that use it must require `^0.6.6` and pin a supporting published SDK.
 
+API 0.6.6 also lets a token-based HTTP connection declare a fixed endpoint with
+`baseUrl` and a custom credential header prefix with `auth.valuePrefix`. Use a
+published SDK containing these declarations and a host that supports API 0.6.6.
+See [Connections](0003-command-and-process-api.md#named-connections).
+
 An installed extension outside the host's supported API range keeps its identity
 and compatibility diagnostic, but contributes no commands, views, hooks, or other
 runtime capabilities. The host does not import its entry module or build its
