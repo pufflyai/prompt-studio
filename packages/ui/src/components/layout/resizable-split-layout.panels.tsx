@@ -16,6 +16,8 @@ interface ResizableSplitPanelsProps {
   bounds: { minSize: number; maxSize: number };
   collapsed: boolean;
   collapsible: boolean;
+  reopenOnDrag: boolean;
+  spaceConstrained: boolean;
   resizable: boolean;
   contentPanel: ReactNode;
   contentPanelId: string;
@@ -41,6 +43,8 @@ export const ResizableSplitPanels = (props: ResizableSplitPanelsProps) => {
     bounds,
     collapsed,
     collapsible,
+    reopenOnDrag,
+    spaceConstrained,
     resizable,
     contentPanel,
     contentPanelId,
@@ -82,6 +86,7 @@ export const ResizableSplitPanels = (props: ResizableSplitPanelsProps) => {
       ref={resizablePanelRef}
       css={styles.resizablePanel}
       data-collapsed={collapsed}
+      data-previewing={(collapsed && dragging) || undefined}
       aria-hidden={collapsed ? true : undefined}
       inert={collapsed}
     >
@@ -101,11 +106,13 @@ export const ResizableSplitPanels = (props: ResizableSplitPanelsProps) => {
       key="resize-handle"
       axis={axis}
       bounds={bounds}
-      collapsed={collapsed}
+      hidden={collapsed && (!reopenOnDrag || spaceConstrained)}
+      spaceConstrained={spaceConstrained}
       collapsible={collapsible}
       contentPanelId={contentPanelId}
       resizablePanelId={resizablePanelId}
       dragging={dragging}
+      atClosedEdge={collapsed && reopenOnDrag}
       resizeLabel={resizeLabel}
       resolvedPanelSize={resolvedPanelSize}
       separator={separator}
