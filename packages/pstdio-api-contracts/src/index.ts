@@ -1,3 +1,4 @@
+export type { CloudPreferences, CloudPreferencesUpdate } from "./account";
 export { accountSignInProviderSchema, teamMembershipReadSchema, teamMembershipWriteSchema } from "./account";
 export * from "./activity";
 export * from "./agents";

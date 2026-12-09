@@ -1,28 +1,24 @@
 import { AccountRequestError } from "./account-errors";
-import { readDeviceLogin } from "./native-device-read";
 import { createNativeProjectSyncReader } from "./native-project-sync-read";
+import type { createProjectCloudCatalog } from "./project-cloud-catalog";
 
-export const createNativeAccountReader = (
-  store: Parameters<typeof readDeviceLogin>[0],
-  environment: Parameters<typeof readDeviceLogin>[1],
-) => {
-  const readLogin = (deviceId?: string) => readDeviceLogin(store, environment, deviceId);
-  const current = async () => {
-    const login = await readLogin();
-    if (!login) throw new AccountRequestError("Log in first with pst login");
-    return login;
-  };
-  return { readLogin, current };
-};
 type ProjectInput = Parameters<typeof createNativeProjectSyncReader>[0];
 export const createNativeProjectReaders = (input: {
-  login: ProjectInput["login"];
+  login: { active: ProjectInput["login"]; paused: ProjectInput["login"] };
+  catalog: Pick<ReturnType<typeof createProjectCloudCatalog>, "pausedProjectStatus" | "fenceLocalStatus">;
   exists: ProjectInput["exists"];
   read: ProjectInput["read"];
   away: ProjectInput["away"];
 }) => ({
   projectSyncStatus: createNativeProjectSyncReader({
     ...input,
+    login: input.login.active,
+    read: async (id, login) => {
+      const retained = !login && (await input.login.paused());
+      return retained
+        ? input.catalog.pausedProjectStatus(id, retained)
+        : input.catalog.fenceLocalStatus(id, login, () => input.read(id, login));
+    },
     changed: () => new AccountRequestError("The account changed before the project sync read completed"),
     unknown: () => new AccountRequestError("Unknown project"),
   }),

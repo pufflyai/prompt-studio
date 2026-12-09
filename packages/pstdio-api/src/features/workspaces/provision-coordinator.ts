@@ -56,7 +56,7 @@ const provisionWorkspaceFiles = async <W extends ProvisionWorkspace>(
 // catalog maintenance that arrives while a provider is finishing the workspace.
 export const runWorkspaceProvisioning = async <W extends ProvisionWorkspace>(
   deps: ProvisionCoordinatorDeps,
-  input: ProvisionInput<W>,
+  input: ProvisionInput<W> & { background?: boolean },
   hooks: WorkspaceProvisioningHooks = defaultHooks(),
 ) => {
   const { projectId, workspace } = input;
@@ -65,7 +65,7 @@ export const runWorkspaceProvisioning = async <W extends ProvisionWorkspace>(
     const current = await deps.workspaceService.get(workspace.id);
     if (!current || current.project_id !== projectId) return workspace;
     if (!isReadyLocalWorkspace(current)) return current as W;
-    await deps.workspaceService.setInitializing(workspace.id, true);
+    if (!input.background) await deps.workspaceService.setInitializing(workspace.id, true);
     try {
       const { payload, error } = await provisionWorkspaceFiles(deps, { ...input, workspace: current }, hooks);
       const result = await deps.workspaceService.setSetupError(workspace.id, error);

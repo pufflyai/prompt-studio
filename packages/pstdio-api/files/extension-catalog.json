@@ -5,7 +5,7 @@
       "installName": "cloud",
       "extensionId": "pstdio.cloud",
       "displayName": "Prompt Studio Cloud",
-      "description": "Sync projects across your computers and manage your account and devices.",
+      "description": "Administer Cloud teams, share team projects, and configure managed extensions.",
       "icon": "cloud",
       "origin": {
         "kind": "git",

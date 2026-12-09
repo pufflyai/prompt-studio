@@ -26,12 +26,13 @@ const open = (deps: ProjectsRouteDeps, projectId: string) =>
           projectId,
           { provider_id: rootProviderId, params: { path: canonical } },
           undefined,
-          { onlyWhenNeeded: true },
+          { onlyWhenNeeded: true, backgroundTools: sync.state !== "local" },
         );
         return requireReady(workspace);
       });
     }
-    if (projectWorkspaceNeedsSetup(workspace))
+    if (projectWorkspaceNeedsSetup(workspace)) {
+      const sync = await deps.accountService.projectSyncStatus(projectId);
       workspace = await initializeProjectWorkspace(
         deps,
         projectId,
@@ -40,8 +41,9 @@ const open = (deps: ProjectsRouteDeps, projectId: string) =>
           params: workspace.provider_params_json,
         }),
         undefined,
-        { onlyWhenNeeded: true },
+        { onlyWhenNeeded: true, backgroundTools: sync.state !== "local" && sync.offlineReady },
       );
+    }
     return requireReady(workspace);
   });
 

@@ -26,14 +26,12 @@ export const openCloudProjectInPicker = async (input: {
     await expect(picker).toBeVisible();
     await picker.getByRole("option", { name: input.name, exact: true }).click();
     await expect(picker).toBeHidden();
-    const status = page.frameLocator('iframe[title="Prompt Studio Cloud"]').getByTestId("cloud-status-item");
-    const details = page.frameLocator('iframe[title="Cloud details"]');
-    // Reads are rejected before any asset transfer starts: expose the pending source truthfully.
-    await expect(status).toHaveText("Waiting to sync");
-    await page.locator("footer").getByRole("button", { name: "Prompt Studio Cloud", exact: true }).click();
-    await expect(details.getByText("Project data", { exact: true })).toBeVisible();
-    // Sync recovers on its own; the popover offers no Retry while the project is only waiting.
-    await expect(details.getByRole("button", { name: /^Retry/ })).toHaveCount(0);
+    const status = page.locator("footer").getByRole("button", { name: "Cloud sync", exact: true });
+    // The host exposes progress while the Cloud project is still downloading.
+    await expect(status).toHaveText(/Downloading project|Syncing/);
+    await status.click();
+    await expect(page.getByRole("button", { name: "Cloud settings", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Retry/ })).toHaveCount(0);
     await page.screenshot({ path: join(import.meta.dir, "../../test-results/cloud-project-opening.png") });
     return {
       close: () => browser.close(),

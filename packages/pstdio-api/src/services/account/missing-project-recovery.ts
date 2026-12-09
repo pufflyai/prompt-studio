@@ -20,8 +20,7 @@ export const partitionCloudProjects = async (
 };
 
 /**
- * Creates cloud projects that this device does not have yet. Recovery can wait on the relay and on
- * extension installs, so it runs beside the account refresh and never holds up the projects already here.
+ * Creates cloud projects that this device does not have yet. Recovery can wait on the relay, so it runs beside the account refresh and never holds up the projects already here.
  */
 export const createMissingProjectRecovery = (input: {
   exists: (projectId: string) => Promise<boolean>;
@@ -82,7 +81,6 @@ export const createMissingProjectRecovery = (input: {
       recover = recoverProject;
     },
     recovering: (projectId: string) => current === projectId,
-    // One at a time: the first recovered project on a fresh device installs the default extensions.
     // A newer list waits for the running one. Signing out or in with another account stops it.
     // A project that cannot be recovered yet is tried again with the next list.
     recover(connections: RelayWorkbench[]) {

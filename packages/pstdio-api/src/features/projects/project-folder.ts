@@ -1,5 +1,6 @@
 import { basename } from "node:path";
 import type { CreateProjectInput, ExtensionSetupWarning } from "pstdio-api-contracts";
+import { apiLogger } from "../../lib/logger";
 import { traceSetupPhase } from "../../lib/setup-phase";
 import {
   installRepoDefaultExtensions,
@@ -77,7 +78,60 @@ interface WorkspaceSetupOptions {
   /** The folder came from a recovered copy: its own `.pstdio/extensions` stay disabled until a person enables them. */
   restored?: boolean;
   onlyWhenNeeded?: boolean;
+  /** A recovered copy opens once the host has claimed its folder. Tools prepare on the existing project queue. */
+  backgroundTools?: boolean;
 }
+
+const configureProjectTools = async (
+  deps: ProjectsRouteDeps,
+  projectId: string,
+  workspace: ProjectWorkspace,
+  rootPath: string,
+  setupExtensions: (() => Promise<ExtensionSetupWarning[]>) | undefined,
+  options: WorkspaceSetupOptions,
+) => {
+  const context = { project_id: projectId, workspace_id: workspace.id };
+  await traceSetupPhase("project.extensions", context, async () => {
+    const setupError = await extensionSetupError(setupExtensions);
+    if (setupError) throw new Error(setupError);
+  });
+  const defaults = await traceSetupPhase("project.defaults", context, () =>
+    resolveDefaultExtensionsConfig(process.env),
+  );
+  const installed = await traceSetupPhase("project.repo_extensions", context, () =>
+    installRepoDefaultExtensions({
+      defaultExtensions: defaults.defaultExtensions,
+      repoPath: rootPath,
+      releaseRef: deps.extensionUpgradeService?.releaseRef,
+      registerInstalledSources: (installed) => registerInstalledExtensionSources(deps.extensionService, installed),
+    }),
+  );
+  await traceSetupPhase("project.repo_sync", context, () =>
+    syncRepoExtensionsForProject({
+      extensionService: deps.extensionService,
+      installedExtensionSourcesService: deps.installedExtensionSourcesService,
+      projectId,
+      repoPath: rootPath,
+      // Only defaults this host just installed are trusted in a restored folder.
+      enable: options.restored ? (name) => installed.materialized.includes(name) : undefined,
+    }),
+  );
+  if (hasPendingRestoredFolderSetup(workspace)) {
+    const { [restoredFolderSetupPending]: _pending, ...params } = workspace.provider_params_json;
+    await deps.workspaceService.updateProviderProjection(workspace.id, { provider_params_json: params });
+  }
+  deps.extensionRuntimeCatalog.invalidate({ projectId, reason: "runtime_refresh" });
+  await traceSetupPhase("project.files", context, () => restoreProjectArtifacts(deps, projectId, workspace.id));
+  const provisioned = await traceSetupPhase("project.provision", context, () =>
+    runWorkspaceProvisioning(deps, { projectId, workspace, repoPath: rootPath, background: options.backgroundTools }),
+  );
+  await deps.extensionRuntimeCatalog.activate(projectId);
+  return provisioned;
+};
+
+const recordSetupError = async (deps: ProjectsRouteDeps, workspace: ProjectWorkspace, error: unknown) =>
+  (await deps.workspaceService.setSetupError(workspace.id, error instanceof Error ? error.message : String(error))) ??
+  workspace;
 
 const initializeLocalProjectWorkspace = async (
   deps: ProjectsRouteDeps,
@@ -88,54 +142,26 @@ const initializeLocalProjectWorkspace = async (
   options: WorkspaceSetupOptions = {},
 ) => {
   await deps.workspaceService.setInitializing(workspace.id, true);
-  const context = { project_id: projectId, workspace_id: workspace.id };
   try {
-    await traceSetupPhase("project.config", context, () =>
+    await traceSetupPhase("project.config", { project_id: projectId, workspace_id: workspace.id }, () =>
       ensureWorkspaceConfig(rootPath, rootPath, workspace.id, projectId, deps, { restored: options.restored }),
     );
-    await traceSetupPhase("project.extensions", context, async () => {
-      const setupError = await extensionSetupError(setupExtensions);
-      if (setupError) throw new Error(setupError);
+    if (!options.backgroundTools)
+      return await configureProjectTools(deps, projectId, workspace, rootPath, setupExtensions, options);
+
+    const ready = (await deps.workspaceService.setSetupError(workspace.id, null)) ?? workspace;
+    void inProjectWorkspaceQueue(deps, projectId, async () => {
+      const current = await deps.workspaceService.getDefault(projectId);
+      if (current?.id !== ready.id || current.root_path !== rootPath || current.deleted_at) return;
+      await configureProjectTools(deps, projectId, current, rootPath, setupExtensions, options).catch(
+        (error: unknown) => recordSetupError(deps, current, error),
+      );
+    }).catch((error: unknown) => {
+      apiLogger.warn({ error, projectId, workspaceId: workspace.id }, "Cloud project tool setup could not finish");
     });
-    const defaults = await traceSetupPhase("project.defaults", context, () =>
-      resolveDefaultExtensionsConfig(process.env),
-    );
-    const installed = await traceSetupPhase("project.repo_extensions", context, () =>
-      installRepoDefaultExtensions({
-        defaultExtensions: defaults.defaultExtensions,
-        repoPath: rootPath,
-        releaseRef: deps.extensionUpgradeService?.releaseRef,
-        registerInstalledSources: (installed) => registerInstalledExtensionSources(deps.extensionService, installed),
-      }),
-    );
-    await traceSetupPhase("project.repo_sync", context, () =>
-      syncRepoExtensionsForProject({
-        extensionService: deps.extensionService,
-        installedExtensionSourcesService: deps.installedExtensionSourcesService,
-        projectId,
-        repoPath: rootPath,
-        // Only defaults this host just installed are trusted in a restored folder.
-        enable: options.restored ? (name) => installed.materialized.includes(name) : undefined,
-      }),
-    );
-    if (hasPendingRestoredFolderSetup(workspace)) {
-      const { [restoredFolderSetupPending]: _pending, ...params } = workspace.provider_params_json;
-      await deps.workspaceService.updateProviderProjection(workspace.id, { provider_params_json: params });
-    }
-    deps.extensionRuntimeCatalog.invalidate({ projectId, reason: "runtime_refresh" });
-    await traceSetupPhase("project.files", context, () => restoreProjectArtifacts(deps, projectId, workspace.id));
-    const provisioned = await traceSetupPhase("project.provision", context, () =>
-      runWorkspaceProvisioning(deps, { projectId, workspace, repoPath: rootPath }),
-    );
-    await deps.extensionRuntimeCatalog.activate(projectId);
-    return provisioned;
+    return ready;
   } catch (error) {
-    return (
-      (await deps.workspaceService.setSetupError(
-        workspace.id,
-        error instanceof Error ? error.message : String(error),
-      )) ?? workspace
-    );
+    return recordSetupError(deps, workspace, error);
   }
 };
 
@@ -193,7 +219,7 @@ const initializeWorkspace = async (
     workspace,
     workspace.root_path,
     initial.provider_id === rootProviderId ? setupExtensions : undefined,
-    { restored },
+    { ...options, restored },
   );
 };
 

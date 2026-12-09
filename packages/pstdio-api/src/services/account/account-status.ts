@@ -10,6 +10,7 @@ export const readAccountStatus = async (
   deviceId: string,
   cached?: (login: DeviceLogin) => Promise<string[] | undefined>,
   online = false,
+  paused = false,
 ) => {
   if (!login)
     return {
@@ -17,7 +18,7 @@ export const readAccountStatus = async (
       cloudProjects: [] as string[],
       cloudProjectsLoaded: true,
       features: null,
-      ...((await store.signInRequired(deviceId)) && { signInRequired: true }),
+      ...(!paused && (await store.signInRequired(deviceId)) && { signInRequired: true }),
     };
   const { token, ...device } = login;
   const known = matchesManagerLogin(cloudProjects, login) ? cloudProjects : undefined;
@@ -30,5 +31,5 @@ export const readAccountStatus = async (
   };
 };
 
-export const cloudMembershipUnverified = ({ login, signInRequired, cloudProjectsLoaded }: AccountStatus) =>
-  login ? !cloudProjectsLoaded : Boolean(signInRequired);
+export const cloudMembershipUnverified = ({ login, signInRequired, cloudPaused, cloudProjectsLoaded }: AccountStatus) =>
+  Boolean(cloudPaused || (login ? !cloudProjectsLoaded : signInRequired));

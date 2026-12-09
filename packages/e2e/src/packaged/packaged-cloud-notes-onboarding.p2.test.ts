@@ -3,25 +3,19 @@ import { join } from "node:path";
 import { expect as browserExpect } from "@playwright/test";
 import { waitForCloud, withCloudProject } from "./packaged-cloud-project.fixture";
 import { observePackagedNotes } from "./packaged-notes-evidence";
-import { signInBrowser } from "./packaged-serve-helpers";
 import { setupPackagedSmokeTests } from "./packaged-smoke-setup";
 import { PACKAGED_TEST_TIMEOUT } from "./packaged-test-timeout";
 
 setupPackagedSmokeTests();
 // Critical: a remote ready workspace must not prevent local folder setup or cold Notes creation.
 test(
-  "a downloaded cloud project opens Notes on this device and creates a note through its plus button",
+  "a device with no projects signs in through Settings, opens the original Cloud project, and syncs Notes both ways",
   async () => {
-    await withCloudProject("notes", async ({ b, project, page, sourceFolder, second, phase }) => {
+    await withCloudProject("notes", async ({ b, project, page, sourceFolder, phase }) => {
       const finishEvidence = await observePackagedNotes(page);
       let failed = true;
       try {
-        await signInBrowser(page, second.descriptor);
-        await page
-          .getByRole("dialog", { name: "Projects", exact: true })
-          .getByRole("option", { name: "Cloud notes", exact: true })
-          .click();
-        // With the data downloaded, device B asks where the project's files go.
+        // The dashboard selects the sole recovered project and offers a local folder.
         const chosenFolder = `${sourceFolder}-device-b`;
         const field = page.getByRole("textbox", { name: "Project folder", exact: true });
         await browserExpect(field).toBeVisible();
@@ -31,10 +25,10 @@ test(
           .filter({ has: field })
           .getByRole("button", { name: "Open", exact: true })
           .click();
-        await waitForCloud(async () =>
-          Boolean((await b.projects.folder(project.id)).path?.endsWith("source-device-b")),
-        );
+        await browserExpect.poll(async () => (await b.projects.folder(project.id)).path).toBe(chosenFolder);
         phase("project folder opened; Notes navigation");
+        const installed = (await b.extensions.listProject(project.id)).extensions;
+        browserExpect(installed.some(({ extensionId }) => extensionId === "pstdio.cloud")).toBe(false);
         const sidebar = page.locator('[data-workbench-region="sidenav"]');
         await sidebar.getByRole("option", { name: "Notes", exact: true }).click();
         await browserExpect(sidebar.getByRole("option", { name: "From device A", exact: true })).toBeVisible();
@@ -70,7 +64,29 @@ test(
               return true;
           return false;
         });
-        await page.screenshot({ path: join(import.meta.dir, "../../test-results/cloud-notes-onboarding.png") });
+        const status = page.locator("footer").getByRole("button", { name: "Cloud sync", exact: true });
+        await browserExpect(status).toHaveText("Synced");
+        phase("B synced to A; both notes are available under the original project ID");
+        await status.click();
+        const widget = page.getByRole("dialog", { name: "Cloud sync", exact: true });
+        await browserExpect(widget.getByText("Synced", { exact: true }).filter({ visible: true })).toBeVisible();
+        const settings = widget.getByRole("button", { name: "Cloud settings", exact: true });
+        await browserExpect(settings).toBeVisible();
+        await widget.getByRole("button", { name: "Sync activity", exact: true }).click();
+        await browserExpect(widget.getByText("Project information", { exact: true })).toBeVisible();
+        await page.mouse.move(0, 0);
+        await page.screenshot({
+          path: join(import.meta.dir, "../../test-results/cloud-notes-onboarding.png"),
+          animations: "disabled",
+        });
+        const viewport = page.viewportSize()!;
+        await page.setViewportSize({ width: 980, height: 420 });
+        const notesActivity = widget.getByText("Notes", { exact: true });
+        await notesActivity.scrollIntoViewIfNeeded();
+        await browserExpect(notesActivity).toBeInViewport();
+        await page.setViewportSize(viewport);
+        await settings.click();
+        await browserExpect(page.getByRole("dialog", { name: "Cloud", exact: true })).toBeVisible();
         failed = false;
       } finally {
         const folder = failed

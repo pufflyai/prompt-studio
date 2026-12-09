@@ -78,6 +78,12 @@ export const createProjectCopyStore = (accountFile: string) => {
           ...copies.filter((copy) => copy.deviceId === deviceId).map(({ projectId }) => projectId),
         ]);
       }),
+    downloadingOnDevice: (deviceId: string, projectId: string) =>
+      serializeNativeWrite(path, async () =>
+        (await read()).copies.some(
+          (copy) => copy.deviceId === deviceId && copy.projectId === projectId && copy.phase === "downloading",
+        ),
+      ),
     teamProjects: () => serializeNativeWrite(path, async () => (await read()).teamProjects),
     teamAdmissions: (login: Pick<ScopedDeviceLogin, "managerOrigin" | "accountId" | "deviceId">) =>
       serializeNativeWrite(path, async () =>

@@ -8,6 +8,7 @@ import type { RelayWorkbench } from "./runtime";
 export const startCoreRecordSync = (input: {
   ownerId: string;
   privateSpace?: boolean;
+  readOnly?: boolean;
   live?: LiveConnection;
   config: RelayWorkbench;
   deps: ExtensionsRouteDeps;
@@ -20,6 +21,7 @@ export const startCoreRecordSync = (input: {
   const owner = { workbenchId: input.config.workbenchId, extensionId: input.ownerId };
   const documents = createExtensionDocumentSync({
     ...input,
+    canWrite: input.readOnly ? async () => false : undefined,
     owner,
     subscribe: (space, id) => connection.subscribe(space, id),
   });
@@ -31,6 +33,7 @@ export const startCoreRecordSync = (input: {
     access: input.access,
     acceptsChange: documents.acceptsChange,
     synchronizeChanged: documents.synchronizeChanged,
+    synchronizeDocument: documents.synchronizeDocument,
     synchronize: documents.synchronize,
     onStatusChange: input.statusChanged,
   });
@@ -42,6 +45,7 @@ export const startCoreRecordSync = (input: {
   });
   return {
     wake: connection.wake,
+    wakeDocument: connection.wakeDocument,
     retry: connection.retry,
     prepareRetry: connection.prepareRetry,
     restart: connection.restart,

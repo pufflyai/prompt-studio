@@ -97,8 +97,17 @@ export const createPublicationCatalog = (input: {
       const selected = await records.read(id);
       return ordinaryPublicationAllowed(policy, id, selected.value) ? resolve(selected, records) : null;
     },
-    list: async () => {
-      const policy = await readPolicy();
+    async transportInventory() {
+      const current = await records.list();
+      return {
+        ownerIds: current
+          .filter((record) => !record.recordId.startsWith("package:") && !record.deleted && !publicationRemoved(record))
+          .map(({ recordId }) => recordId),
+        revisions: current.map(({ recordId, revision }) => [recordId, revision]),
+      };
+    },
+    list: async (policy?: TeamExtensionPolicy[]) => {
+      policy ??= await readPolicy();
       return (
         await Promise.all(
           (

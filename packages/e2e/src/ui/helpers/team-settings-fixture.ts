@@ -199,8 +199,7 @@ export const teamSettingsFixture = async (
     if (window === window.top) localStorage.setItem("onboarding-complete", "true");
   });
   await page.goto(`/projects/${projectId}/`);
-  await page.locator("footer").getByRole("button", { name: "Prompt Studio Cloud", exact: true }).click();
-  await page.frameLocator('iframe[title="Cloud details"]').getByRole("button", { name: "Cloud settings" }).click();
+  await page.getByRole("option", { name: "Settings", exact: true }).click();
   const open = async (name: "Team" | "Managed extensions") => {
     const navigation = page.getByRole("region", { name: "Settings navigation" });
     const entry = navigation.getByRole("option", { name, exact: true });

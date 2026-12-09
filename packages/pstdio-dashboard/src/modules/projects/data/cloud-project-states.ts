@@ -12,6 +12,7 @@ export interface ProjectCloudState {
   cloud: boolean;
   /** Its sync state on this device, once read. */
   sync?: ProjectSyncStatus;
+  error?: string;
   presence?: CloudProjectCatalogEntry["presence"];
   deleting?: boolean;
 }
@@ -24,22 +25,24 @@ export const useCloudProjectStates = (projectIds: string[], catalog?: CloudProje
     ...(account.data?.cloudProjects ?? []),
     ...Object.keys(account.data?.teamProjects ?? {}),
   ]);
-  const cloudIds = projectIds.filter((id) => cloudProjects.has(id));
+  const cloudIds = account.data?.cloudPaused ? [] : projectIds.filter((id) => cloudProjects.has(id));
   const statuses = useScopedQueries(
     cloudIds.map((projectId) => getAccountQuerySources(owner).source({ service: "projectSyncStatus", projectId })),
   );
-  const signedIn = Boolean(account.data?.login);
+  const signedIn = Boolean(account.data?.login && !account.data?.cloudPaused);
   const entries = new Map(catalog?.projects.map((entry) => [entry.id, entry.presence]));
   const deletions = new Set(catalog?.deletions.map((entry) => entry.projectId));
   return (projectId: string) => {
     const index = cloudIds.indexOf(projectId);
     const presence = entries.get(projectId);
     const deleting = deletions.has(projectId);
+    const error = statuses[index]?.error;
     return {
       signedIn,
       membershipKnown: catalog?.membershipKnown ?? account.data?.cloudProjectsLoaded,
       cloud: Boolean(presence || deleting || index !== -1),
       sync: statuses[index]?.data,
+      error: error instanceof Error ? error.message : undefined,
       presence,
       deleting,
     } satisfies ProjectCloudState;

@@ -35,7 +35,17 @@ export interface DeviceLogin {
   email?: string;
 }
 
+export interface CloudPreferences {
+  enabled: boolean;
+  managerOrigin: string;
+  managerOriginInvalid?: boolean;
+}
+
+export type CloudPreferencesUpdate = { enabled?: boolean; managerOrigin?: string | null };
+
 export interface AccountStatus {
+  /** This device retains its Cloud copies while its connections are paused. */
+  cloudPaused?: boolean;
   login: DeviceLogin | null;
   teamAccounts?: TeamAccount[];
   /** Owning team account IDs for Cloud projects visible to the current user. */

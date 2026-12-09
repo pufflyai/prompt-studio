@@ -1,3 +1,4 @@
+import { projectInfoDocumentId } from "pstdio-sync/records";
 import type { LiveConnection } from "pstdio-sync/relay";
 import { resourceActivityOwnerId } from "../../features/activity/resource-activity-store";
 import { seenOwnerId } from "../../features/activity/resource-seen";
@@ -11,7 +12,7 @@ import { startCoreRecordSync } from "./core-records";
 import type { RelayDeps } from "./deps";
 import { createDeviceCommandCaller } from "./device-command-call";
 import { startDeviceCommands } from "./device-commands";
-import { extensionOwnerContextKey, startRelayExtension } from "./extension-owner";
+import { createRelayExtensionConnections, type ExtensionConnection } from "./extension-connections";
 import { retireFolderCopies } from "./folder-copy-retirement";
 import { startRelayPersonalHistory } from "./personal";
 import { projectOwnerProgress, readOwnerStatus } from "./project-owner-progress";
@@ -19,7 +20,7 @@ import { createProjectSyncRetry } from "./project-sync-retry";
 import { startPublishedExtensions } from "./publications";
 import { createStorageChangeAnnouncer } from "./storage-changes";
 import { createWorkbenchConnections } from "./workbench-connections";
-import { type createWorkbenchAccess, createWorkbenchUpdates, drainOwnerStarts } from "./workbench-updates";
+import { type createWorkbenchAccess, createWorkbenchUpdates } from "./workbench-updates";
 
 export type RelayWorkbench = {
   accountId: string;
@@ -43,10 +44,7 @@ const assertLiveAvailable = (channel?: LiveConnection) => {
     );
 };
 
-const watchNativeSources = (
-  deps: RelayDeps,
-  connections: Map<string, Awaited<ReturnType<typeof startRelayExtension>>>,
-) =>
+const watchNativeSources = (deps: RelayDeps, connections: Map<string, ExtensionConnection>) =>
   deps.nativeDocuments.sources.watch((owner, name) => {
     connections.get(JSON.stringify([owner.workbenchId, owner.extensionId]))?.wakeDocument(name);
   });
@@ -56,21 +54,6 @@ const watchRuntimeChanges = (deps: RelayDeps, refresh: () => Promise<void>) =>
     if (["extension_instances", "installed_extension_sources", "projects", "workspaces"].includes(event.table))
       void refresh();
   });
-
-type ExtensionConnection = Awaited<ReturnType<typeof startRelayExtension>>;
-
-const stopRelayConnection = async (
-  connections: Map<string, ExtensionConnection>,
-  key: string,
-  connection: ExtensionConnection,
-) => {
-  try {
-    connection.close();
-    await connection.done;
-  } finally {
-    if (connections.get(key) === connection) connections.delete(key);
-  }
-};
 
 // `denied` runs when the manager rejects a device credential, for example after another device removed this one.
 // `statusChanged` runs when a project's sync status may have changed. Read `status` to get the new value.
@@ -82,26 +65,27 @@ interface RelayRuntimeInput {
 
 const createWorkbenchStatus =
   (input: {
-    deps: RelayDeps;
+    readOwners(id: string): Promise<Map<string, string>>;
+    toolSetup(id: string): ReturnType<ReturnType<typeof startPublishedExtensions>["toolSetup"]>;
     live: Map<string, LiveConnection>;
     coreOwners: { get(id: string): Parameters<typeof readOwnerStatus>[0] }[];
     connections: Map<string, ExtensionConnection>;
   }) =>
   async (id: string) => {
     assertLiveAvailable(input.live.get(id));
-    const snapshot = await input.deps.extensionRuntimeCatalog.get(id);
-    const enabled = snapshot.enabledSources.map(({ installedSource }) => installedSource);
-    // An owner that has not started yet counts as not downloaded.
+    const known = await input.readOwners(id);
     const owners = [
       ...input.coreOwners.map((owner) => owner.get(id)),
-      ...enabled.map(({ extension_id }) => input.connections.get(JSON.stringify([id, extension_id]))),
+      ...[...known.keys()].map((extensionId) => input.connections.get(JSON.stringify([id, extensionId]))),
     ];
-    return projectOwnerProgress(
+    const progress = projectOwnerProgress(
       id,
       await Promise.all(owners.map(readOwnerStatus)),
-      enabled.map(({ extension_id }) => extension_id),
-      enabled.map(({ display_name }) => display_name),
+      [...known.keys()],
+      [...known.values()],
     );
+    const toolSetup = input.toolSetup(id);
+    return { ...progress, ...(toolSetup && { toolSetup }) };
   };
 
 const privateChangesHandled = (
@@ -133,7 +117,6 @@ export const startRelayRuntime = async (input: RelayRuntimeInput) => {
   const controller = new AbortController();
   const { deps } = input;
   const live = new Map<string, LiveConnection>();
-  const connections = new Map<string, Awaited<ReturnType<typeof startRelayExtension>>>();
   const core = (config: RelayWorkbench) => ({
     config,
     deps,
@@ -142,7 +125,18 @@ export const startRelayRuntime = async (input: RelayRuntimeInput) => {
     signal: controller.signal,
     statusChanged: () => statusChanged(config.workbenchId),
   });
-  const publications = createWorkbenchConnections((config) => startPublishedExtensions(core(config)));
+  const publications = createWorkbenchConnections((config) =>
+    startPublishedExtensions({ ...core(config), inventoryChanged: () => void refresh() }),
+  );
+  const isCurrent = (config: RelayWorkbench) =>
+    !controller.signal.aborted && workbenches.get(config.workbenchId) === config;
+  const extensions = createRelayExtensionConnections({
+    deps,
+    core,
+    publishedIds: (id) => publications.get(id)?.ownerIds() ?? [],
+    isCurrent,
+  });
+  const { connections } = extensions;
   const automations = createWorkbenchConnections((config) => startAutomationSync(core(config)));
   const activity = createWorkbenchConnections((config) =>
     startCoreRecordSync({ ...core(config), ownerId: resourceActivityOwnerId }),
@@ -154,8 +148,6 @@ export const startRelayRuntime = async (input: RelayRuntimeInput) => {
   const commands = createWorkbenchConnections((config) => startDeviceCommands(core(config)));
   const folderCopies = createWorkbenchConnections((config) => retireFolderCopies(core(config)));
   const lifecycleOwners = [...coreOwners, commands, folderCopies];
-  const stopConnection = (key: string, connection: ExtensionConnection) =>
-    stopRelayConnection(connections, key, connection);
   let running: Promise<void> | undefined;
   let dirty = false;
   // Committed storage changes, local or downloaded, refresh the project's open views.
@@ -165,59 +157,15 @@ export const startRelayRuntime = async (input: RelayRuntimeInput) => {
     if (!controller.signal.aborted) input.statusChanged?.(workbenchId);
   };
   let retry: ReturnType<typeof setTimeout> | undefined;
-  const reconcileWorkbench = async (workbenchId: string, config: RelayWorkbench) => {
-    if (controller.signal.aborted || workbenches.get(workbenchId) !== config) return;
+  const reconcileWorkbench = async (config: RelayWorkbench) => {
+    if (!isCurrent(config)) return;
     for (const owners of lifecycleOwners) owners.ensure(config);
-    const snapshot = await deps.extensionRuntimeCatalog.get(workbenchId);
-    if (controller.signal.aborted || workbenches.get(workbenchId) !== config) return;
-    const workspace = await deps.workspaceService.getDefault(workbenchId);
-    const desired = new Map(
-      snapshot.enabledSources.map((source) => [
-        source.installedSource.extension_id,
-        extensionOwnerContextKey({ source, snapshot, workspace }),
-      ]),
-    );
-    const obsolete = [...connections].filter(
-      ([, connection]) =>
-        connection.owner.workbenchId === workbenchId &&
-        connection.contextKey !== desired.get(connection.owner.extensionId),
-    );
-    await Promise.all(obsolete.map(([key, connection]) => stopConnection(key, connection)));
-    // Folder lookup and preparation belong to each owner; one slow source must not delay the others.
-    await drainOwnerStarts(
-      snapshot.enabledSources.map(async (source) => {
-        if (workbenches.get(workbenchId) !== config) return;
-        const key = JSON.stringify([workbenchId, source.installedSource.extension_id]);
-        const current = connections.get(key);
-        if (current) {
-          const files = workspace?.provider_capabilities_json?.files;
-          if (workspace && (!files || files === "write")) current.resumeArtifactWatches?.();
-          return;
-        }
-        const connection = await startRelayExtension({
-          config,
-          source,
-          snapshot,
-          contextKey: desired.get(source.installedSource.extension_id)!,
-          access: access.get(workbenchId)!,
-          live: live.get(workbenchId)!,
-          deps,
-          signal: controller.signal,
-          statusChanged: () => statusChanged(workbenchId),
-        });
-        if (controller.signal.aborted || workbenches.get(workbenchId) !== config) {
-          connection.close();
-          await connection.done;
-          return;
-        }
-        connections.set(key, connection);
-      }),
-    );
-    statusChanged(workbenchId);
+    await extensions.reconcile(config);
+    statusChanged(config.workbenchId);
   };
   const reconcile = async () => {
     for (const [workbenchId, config] of [...workbenches])
-      await reconcileWorkbench(workbenchId, config).catch(() => {
+      await reconcileWorkbench(config).catch(() => {
         apiLogger.warn({ event: "relay.discovery.failed", workbenchId }, "Relay extension discovery will retry");
         if (!retry && !controller.signal.aborted)
           retry = setTimeout(() => {
@@ -265,6 +213,9 @@ export const startRelayRuntime = async (input: RelayRuntimeInput) => {
   const stopCatalog = deps.extensionRuntimeCatalog.subscribeInvalidation(() => void refresh());
   const stopNativeSources = watchNativeSources(deps, connections);
   const stopEvents = watchRuntimeChanges(deps, refresh);
+  const stopInventory = deps.projectInfoService.watchChanges((event) => {
+    if (event.documentId === projectInfoDocumentId && workbenches.has(event.workbenchId)) void refresh();
+  });
   const updates = createWorkbenchUpdates({
     deps,
     workbenches,
@@ -272,7 +223,7 @@ export const startRelayRuntime = async (input: RelayRuntimeInput) => {
     live,
     connections,
     lifecycleOwners,
-    stopConnection,
+    stopConnection: extensions.stop,
     signal: controller.signal,
     statusChanged,
     refresh,
@@ -286,7 +237,13 @@ export const startRelayRuntime = async (input: RelayRuntimeInput) => {
       owners: { core: coreDocuments, publications, automations, activity, seen, personal },
       extensions: connections,
     }),
-    status: createWorkbenchStatus({ deps, live, coreOwners, connections }),
+    status: createWorkbenchStatus({
+      readOwners: extensions.readOwners,
+      toolSetup: (id) => publications.get(id)?.toolSetup(),
+      live,
+      coreOwners,
+      connections,
+    }),
     update: updates.update,
     withdraw: updates.withdraw,
     async close() {
@@ -294,6 +251,7 @@ export const startRelayRuntime = async (input: RelayRuntimeInput) => {
       stopCatalog();
       stopNativeSources();
       stopEvents();
+      stopInventory();
       clearTimeout(retry);
       storageChanges.close();
       controller.abort();

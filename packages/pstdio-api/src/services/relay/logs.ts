@@ -14,6 +14,7 @@ export const createRelayLogs = (input: {
   service: ExtensionsRouteDeps["extensionStorageService"]["logs"];
   relay: (documentId: string) => DocumentRelay;
   signal: AbortSignal;
+  readOnly?: boolean;
   subscribe?: SubscribeDocument;
   statusChanged?: () => void;
 }) => {
@@ -33,7 +34,7 @@ export const createRelayLogs = (input: {
       documentId,
       relay,
       store,
-      canCompact: entry.writer !== "device" || entry.stream === (await input.service.writerId()),
+      canCompact: !input.readOnly && (entry.writer !== "device" || entry.stream === (await input.service.writerId())),
       manifestBlobs: async () => {
         if (!relay.manifestBlobs) throw new Error("Relay does not support log manifest references");
         manifests ??= input.service.manifests(input.owner, input.space, await relay.manifestBlobs());
@@ -60,7 +61,7 @@ export const createRelayLogs = (input: {
       return next;
     };
     state.remote = {
-      publish: () => run(sync.publish),
+      publish: () => (input.readOnly ? Promise.resolve() : run(sync.publish)),
       read: (options) => run(() => sync.read(options)),
       plan: (options) => run(() => sync.plan(options)),
       compact: () => run(sync.compact),
@@ -81,7 +82,7 @@ export const createRelayLogs = (input: {
   return {
     async publish() {
       input.signal.throwIfAborted();
-      await input.service.publish(input.owner);
+      if (!input.readOnly) await input.service.publish(input.owner);
       // Owner directory changes can reveal a new device stream to an active follower.
       input.service.notify(input.owner);
     },
@@ -95,7 +96,7 @@ export const createRelayLogs = (input: {
       const initialized = await Promise.all([...entries.values()]);
       return {
         downloaded: true,
-        pending: await input.service.pending(input.owner),
+        pending: !input.readOnly && (await input.service.pending(input.owner)),
         needsAttention: initialized.some((entry) => entry.error !== undefined),
       };
     },
