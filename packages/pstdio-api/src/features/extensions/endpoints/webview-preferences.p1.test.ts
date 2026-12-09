@@ -71,6 +71,34 @@ test("webview preference API round trips undeclared names and refuses read-only 
       value: "now-24h",
     });
     expect(await (await handle.app.request(path)).json()).toEqual({ name: "lastRange", value: "now-6h" });
+    // Device choices use the route's project, fall back to the user value, and stay apart from project values.
+    expect(await (await handle.app.request(`${path}?scope=device`)).json()).toEqual({
+      name: "lastRange",
+      value: "now-6h",
+    });
+    expect((await put("?scope=device", "now-1h")).status).toBe(200);
+    expect(await (await handle.app.request(`${path}?scope=device`)).json()).toEqual({
+      name: "lastRange",
+      value: "now-1h",
+    });
+    expect(await (await handle.app.request(`${path}?scope=device&scopeId=${project.id}`)).json()).toEqual({
+      name: "lastRange",
+      value: "now-1h",
+    });
+    expect(await (await handle.app.request(`${path}?scope=project`)).json()).toEqual({
+      name: "lastRange",
+      value: "now-24h",
+    });
+    // A view can't reach another project's device value.
+    expect(await (await handle.app.request(`${path}?scope=device&scopeId=other`)).json()).toMatchObject({
+      code: "preference_scope_invalid",
+    });
+    expect(await (await put("?scope=device&scopeId=other", "now-2h")).json()).toMatchObject({
+      code: "preference_scope_invalid",
+    });
+    expect(await (await handle.app.request(`${globalPath}?scope=device`)).json()).toMatchObject({
+      code: "preference_scope_invalid",
+    });
     expect(await (await put("?scope=default", "bad")).json()).toMatchObject({ code: "preference_scope_read_only" });
     expect(await (await put("", "a".repeat(16385))).json()).toMatchObject({ code: "preference_too_large" });
     expect(

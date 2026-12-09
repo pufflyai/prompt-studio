@@ -26,14 +26,14 @@ export interface WebviewPreferenceKey {
   scope_id: string;
 }
 export const webviewPreferenceKey = (key: WebviewPreferenceKey) => ({
-  scope: key.scope_type as "global" | "user" | "project" | "workspace" | "session" | "resource",
+  scope: key.scope_type as "global" | "user" | "project" | "device" | "workspace" | "session" | "resource",
   scope_id: key.scope_id,
   extension_id: key.extension_id,
   key: `webview:${key.name}`,
 });
 
 export const preferenceProjectId = async (db: Pick<DbClient, "select">, scope: string, id: string) => {
-  if (scope === "project") {
+  if (scope === "project" || scope === "device") {
     const [row] = await db.select({ id: projects.id }).from(projects).where(eq(projects.id, id));
     return row?.id ?? null;
   }

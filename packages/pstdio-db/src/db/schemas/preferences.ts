@@ -5,7 +5,9 @@ import { projects } from "./projects";
 export const preferences = pgTable(
   "preferences",
   {
-    scope: text("scope").$type<"global" | "user" | "project" | "workspace" | "session" | "resource">().notNull(),
+    scope: text("scope")
+      .$type<"global" | "user" | "project" | "device" | "workspace" | "session" | "resource">()
+      .notNull(),
     scope_id: text("scope_id").notNull(),
     extension_id: text("extension_id").notNull().default(""),
     key: text("key").notNull(),
