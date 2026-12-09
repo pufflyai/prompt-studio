@@ -116,9 +116,10 @@ export const OperationRecoveryItem = (props: {
   workbench: WorkbenchCore;
   entry: OperationRecovery;
   onExit?: () => void;
-  onCheck?: (id: symbol) => void;
+  onDiscard?: () => void;
+  onCheck?: (checking: Promise<void>) => void;
 }) => {
-  const { workbench, entry, onExit, onCheck } = props;
+  const { workbench, entry, onExit, onDiscard, onCheck } = props;
   const { id, draft, status } = entry;
   const operations = getWorkbenchOperations(getWorkbenchQueries(workbench));
   const projectId = useWorkbenchStore(workbench.pages.store, (state) => state.projectId);
@@ -138,7 +139,7 @@ export const OperationRecoveryItem = (props: {
     if (!currentRecovery()) return;
     try {
       operations.discard(id);
-      onExit?.();
+      onDiscard?.();
     } catch (error) {
       report(discardLabel)(error);
     }
@@ -186,8 +187,8 @@ export const OperationRecoveryItem = (props: {
             size="2xs"
             onClick={() => {
               if (!sourceIsStillCurrent()) return;
-              onCheck?.(id);
-              void operations.check(id);
+              const checking = operations.check(id);
+              if (checking) onCheck?.(checking);
             }}
           >
             Check again

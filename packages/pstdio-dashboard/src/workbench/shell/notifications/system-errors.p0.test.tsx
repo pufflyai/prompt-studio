@@ -1,7 +1,7 @@
 import { expect, jest, test } from "bun:test";
 import { EnvironmentProvider } from "@chakra-ui/react";
 import { createScopedQueryClient } from "@pstdio/sdk/extensions";
-import { ScopedPopover as Popover } from "@pstdio/ui";
+import { ScopedDialog as Dialog, ScopedPopover as Popover } from "@pstdio/ui";
 import type { ReactNode } from "react";
 import { act, create } from "react-test-renderer";
 import { createWorkbench } from "../../model";
@@ -160,21 +160,24 @@ test("clears failed upgrade alerts while keeping their recovery details availabl
   }) as unknown as Document;
   let tree: ReturnType<typeof create> | undefined;
   let details: ReturnType<typeof create> | undefined;
+  let review: ReturnType<typeof create> | undefined;
   try {
     workbench.pageLocations.setProject("project");
-    const failUpgrade = (projectId: string) =>
+    const failUpgrade = (projectId: string, extension: string) =>
       operations.submit({
         projectId,
         domain: "extension.inventory",
-        subjects: [projectId],
-        title: "Upgrading",
-        draft: { extension: "Notes" },
+        subjects: [projectId, extension],
+        title: `Upgrade ${extension}`,
+        draft: { extension },
         write: async () => {
           throw new Error("Registry unavailable");
         },
+        classify: () => "rejected",
       });
-    await expect(failUpgrade("project").result).rejects.toThrow("Registry unavailable");
-    await expect(failUpgrade("other-project").result).rejects.toThrow("Registry unavailable");
+    await expect(failUpgrade("project", "Notes").result).rejects.toThrow("Registry unavailable");
+    await expect(failUpgrade("project", "Planner").result).rejects.toThrow("Registry unavailable");
+    await expect(failUpgrade("other-project", "Notes").result).rejects.toThrow("Registry unavailable");
     await act(async () => {
       tree = create(<Status />);
     });
@@ -199,16 +202,16 @@ test("clears failed upgrade alerts while keeping their recovery details availabl
     const dismissAll = () =>
       details!.root.findAllByType("button").find((button) => button.children.includes("Dismiss all"))!;
     const alerts = () => details!.root.findAll((node) => node.type === "div" && node.props.role === "alert");
-    expect(alerts()).toHaveLength(1);
-    const recoveryActions = alerts()[0]!
-      .findAllByType("button")
-      .flatMap((button) => button.children.filter((child) => typeof child === "string"));
-    expect(recoveryActions).toEqual(["Review change"]);
-    expect(
-      alerts()[0]!
-        .findAllByType("button")
-        .some((button) => button.props["aria-label"] === "Review change"),
-    ).toBe(true);
+    expect(alerts()).toHaveLength(2);
+    const recoveryActions = alerts().map((alert) =>
+      alert.findAllByType("button").filter((button) => button.children.some((child) => typeof child === "string")),
+    );
+    expect(recoveryActions.map((actions) => actions.flatMap((button) => button.children))).toEqual([
+      ["Review change"],
+      ["Review change"],
+    ]);
+    const reviewIds = recoveryActions.flat().flatMap(({ props }) => (props.id ? [props.id] : []));
+    expect(new Set(reviewIds).size).toBe(reviewIds.length);
     expect(dismissAll().props.disabled).toBeFalsy();
     await act(async () => dismissAll().props.onClick());
 
@@ -218,9 +221,39 @@ test("clears failed upgrade alerts while keeping their recovery details availabl
     expect(workbench.commands.getCommand(recoverChangesCommandId)).toBeDefined();
     expect(operations.getSnapshot().recovery).toMatchObject([
       { projectId: "project", dismissed: true, draft: { extension: "Notes" } },
+      { projectId: "project", dismissed: true, draft: { extension: "Planner" } },
       { projectId: "other-project", dismissed: false },
     ]);
+    await act(async () => {
+      await workbench.commands.executeCommand(recoverChangesCommandId);
+    });
+    const overlays = () => workbench.layout.getLayout().regions.overlay.widgets;
+    const [opened] = overlays();
+    const reviewView = opened?.viewId && workbench.views.getView(opened.viewId);
+    if (!reviewView || reviewView.body.kind !== "react") throw new Error("Recover changes has no details view");
+    const reviewContent = reviewView.body.render({
+      workbench,
+      panel: { id: reviewView.id, title: reviewView.title, region: "overlay", rendererId: reviewView.id },
+      instance: { instanceId: opened.widgetId, panelId: reviewView.id, closable: true },
+      refresh: () => {},
+    }) as ReactNode;
+    await act(async () => {
+      review = create(
+        <EnvironmentProvider value={root}>
+          <WorkbenchThemeProvider>
+            <Dialog.Root>{reviewContent}</Dialog.Root>
+          </WorkbenchThemeProvider>
+        </EnvironmentProvider>,
+      );
+    });
+    const discardButtons = () =>
+      review!.root.findAllByType("button").filter((button) => button.children.includes("Discard draft"));
+    expect(discardButtons()).toHaveLength(2);
+    await act(async () => discardButtons()[0]!.props.onClick());
+    expect(discardButtons()).toHaveLength(1);
+    expect(overlays()[0]?.widgetId).toBe(opened.widgetId);
   } finally {
+    await act(async () => review?.unmount());
     await act(async () => details?.unmount());
     await act(async () => tree?.unmount());
     await workbench.dispose();

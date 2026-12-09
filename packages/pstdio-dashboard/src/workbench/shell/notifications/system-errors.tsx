@@ -173,19 +173,22 @@ const WorkbenchSystemNotices = ({ workbench }: { workbench: WorkbenchCore }) => 
             >
               <Text>{recoveryMessage(entry)}</Text>
               {canReviewRecovery(entry) && (
-                <Popover.CloseTrigger asChild aria-label="Review change">
-                  <Button
-                    size="2xs"
-                    alignSelf="start"
-                    onClick={() =>
-                      void runUserAction(workbench, "Review change", () =>
-                        workbench.commands.executeCommand(recoverChangesCommandId, entry.id),
-                      )
-                    }
-                  >
-                    Review change
-                  </Button>
-                </Popover.CloseTrigger>
+                <Popover.Context>
+                  {(popover) => (
+                    <Button
+                      size="2xs"
+                      alignSelf="start"
+                      onClick={() => {
+                        popover.setOpen(false);
+                        void runUserAction(workbench, "Review change", () =>
+                          workbench.commands.executeCommand(recoverChangesCommandId, entry.id),
+                        );
+                      }}
+                    >
+                      Review change
+                    </Button>
+                  )}
+                </Popover.Context>
               )}
             </AlertMessage>
           ))}

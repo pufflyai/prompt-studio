@@ -1,9 +1,10 @@
 import { Stack } from "@chakra-ui/react";
 import { ScopedDialog as Dialog, ScrollArea } from "@pstdio/ui";
-import { useEffect, useLayoutEffect } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { createWorkbenchStore, type WorkbenchCore } from "../../model";
 import { workbenchCommandPaletteMenuPath } from "../../model/registries/menus/workbench-menu-paths";
 import type { InternalWorkbenchStore } from "../../model/shared/store/workbench-store";
+import { workbenchRecoveryAvailableContextKey } from "../../model/workbench-built-ins";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { OperationProgressIndicator, OperationRecoveryItem, useOperationActivity } from "./operation-recovery";
 
@@ -20,9 +21,15 @@ interface RecoveryDialogProps {
 const RecoveryDialog = ({ workbench, selection, close }: RecoveryDialogProps) => {
   const { recovery, reconciling } = useOperationActivity(workbench);
   const operationId = useWorkbenchStore(selection, (state) => state.operationId);
+  const [checkingIds, setCheckingIds] = useState<ReadonlySet<symbol>>(() => new Set());
   const entries = operationId ? recovery.filter((entry) => entry.id === operationId) : recovery;
-  const checking = reconciling.some((entry) => entry.id === operationId);
-  const resolved = entries.length === 0 && !checking;
+  const checking = reconciling.filter(({ id }) => (operationId ? id === operationId : checkingIds.has(id)));
+  const resolved = entries.length === 0 && checking.length === 0;
+  const trackCheck = (id: symbol, result: Promise<void>) => {
+    setCheckingIds((ids) => new Set([...ids, id]));
+    const clear = () => setCheckingIds((ids) => new Set([...ids].filter((current) => current !== id)));
+    void result.then(clear, clear);
+  };
   useEffect(() => {
     if (resolved) close();
   }, [resolved, close]);
@@ -39,10 +46,13 @@ const RecoveryDialog = ({ workbench, selection, close }: RecoveryDialogProps) =>
               workbench={workbench}
               entry={entry}
               onExit={close}
-              onCheck={(id) => selection.setState({ operationId: id })}
+              onDiscard={operationId ? close : undefined}
+              onCheck={(result) => trackCheck(entry.id, result)}
             />
           ))}
-          {checking && <OperationProgressIndicator title="Checking the result…" />}
+          {checking.map(({ id }) => (
+            <OperationProgressIndicator key={id.description} title="Checking the result…" />
+          ))}
         </Stack>
       </ScrollArea>
     </>
@@ -54,6 +64,12 @@ export const useRecoveryDialog = (workbench: WorkbenchCore, hasRecovery: boolean
     state.layout.regions.overlay.widgets.some((widget) => widget.viewId === viewId),
   );
   const registered = hasRecovery || open;
+  useLayoutEffect(() => {
+    if (!hasRecovery) return;
+    const scope = workbench.context.createScope(recoverChangesCommandId);
+    scope.set(workbenchRecoveryAvailableContextKey, true);
+    return () => scope.dispose();
+  }, [workbench, hasRecovery]);
   useLayoutEffect(() => {
     if (!registered) return;
     const selection = createWorkbenchStore<{ operationId?: symbol }>({

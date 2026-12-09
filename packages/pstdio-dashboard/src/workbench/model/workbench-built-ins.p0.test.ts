@@ -14,7 +14,7 @@ test("the command palette stays available while editing a note, including inside
   expect(workbench.commandPalette.isOpen()).toBe(true);
 });
 
-test("detached tabs do not claim command palette shortcuts", () => {
+test("detached tabs make Run command available for recovery", () => {
   const workbench = createWorkbench();
   const paletteShortcuts = () =>
     createWebviewKeyboardShortcuts(workbench).shortcuts.filter(
@@ -24,6 +24,10 @@ test("detached tabs do not claim command palette shortcuts", () => {
 
   expect(paletteShortcuts()).toHaveLength(3);
   workbench.context.set("workbench.singleTab", true);
+  expect(paletteShortcuts()).toHaveLength(0);
+  workbench.context.set("workbench.recoveryAvailable", true);
+  expect(paletteShortcuts().map(({ key }) => key)).toEqual(["K"]);
+  workbench.context.delete("workbench.recoveryAvailable");
   expect(paletteShortcuts()).toHaveLength(0);
   workbench.context.delete("workbench.singleTab");
   expect(paletteShortcuts()).toHaveLength(3);
