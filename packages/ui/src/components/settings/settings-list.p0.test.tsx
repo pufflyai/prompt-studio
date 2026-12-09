@@ -53,8 +53,11 @@ test("a switch is named by its row's label and described by its description", ()
 
   expect(labelledBy(all, input)).toBe("Notifications");
   expect(byId(all, input.attributes["aria-describedby"]!).text).toBe("Notify when a run finishes.");
-  // Zag's root label points at the same input, so clicking the switch still toggles it.
+  // Zag's root label and the row's label both point at the input, so clicking either toggles the switch.
   expect(find(all, (element) => element.attributes["data-part"] === "root").attributes.for).toBe(input.attributes.id);
+  const rowLabel = byId(all, input.attributes["aria-labelledby"]!);
+  expect(rowLabel.tag).toBe("label");
+  expect(rowLabel.attributes.for).toBe(input.attributes.id);
   const section = find(all, (element) => element.tag === "section");
   expect(byId(all, section.attributes["aria-labelledby"]!).tag).toBe("h2");
 });
@@ -67,8 +70,9 @@ test("a selection reads its setting and value, and shows a placeholder for a val
           id: "theme",
           type: "selection",
           label: "Theme",
+          description: "Colors for every view.",
           value: "dark",
-          options: [{ id: "dark", name: "Prompt Dark" }],
+          options: [{ id: "dark", name: "Prompt Dark", icon: "eye" }],
           onChange: () => {},
         },
         { id: "model", type: "selection", label: "Model", value: "", options: [], onChange: () => {} },
@@ -78,6 +82,11 @@ test("a selection reads its setting and value, and shows a placeholder for a val
   const [theme, model] = all.filter((element) => element.tag === "button");
 
   expect(labelledBy(all, theme!)).toBe("Theme, Prompt Dark");
+  expect(byId(all, theme!.attributes["aria-describedby"]!).text).toBe("Colors for every view.");
+  // The selected option's icon shows in the trigger, before the value.
+  expect(all.filter((element) => element.tag === "svg").length).toBeGreaterThanOrEqual(2);
+  // A button's row label is plain text: a click on it must not open the menu.
+  expect(byId(all, theme!.attributes["aria-labelledby"]!.split(" ")[0]!).tag).toBe("span");
   expect(labelledBy(all, model!)).toBe("Model, Choose…");
 });
 

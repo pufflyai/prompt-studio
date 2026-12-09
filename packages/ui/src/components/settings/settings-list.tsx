@@ -27,6 +27,11 @@ export interface SettingsRowProps {
   /** Wide controls (a selection, a value with an action) move under the label in a narrow group. */
   wide?: boolean;
   disabled?: boolean;
+  /**
+   * Make the label a `<label for>` the control, so clicking it acts like clicking the control. Use it for a switch or
+   * checkbox; leave it off for a button, where a click on the label would open a menu or run an action.
+   */
+  labelFor?: boolean;
   /** Progress shown before the control, such as "Saving…"; announced as a status. */
   status?: ReactNode;
 }
@@ -35,7 +40,7 @@ export interface SettingsRowProps {
  * One setting. Rows stack only inside a `SettingsGroup` (or another `settings` container), which they measure.
  */
 export const SettingsRow = (props: SettingsRowProps) => {
-  const { label, description, children, wide = false, disabled, status } = props;
+  const { label, description, children, wide = false, disabled, labelFor = false, status } = props;
   const id = useId();
   const labelId = `${id}-label`;
   const descriptionId = description ? `${id}-description` : undefined;
@@ -67,8 +72,14 @@ export const SettingsRow = (props: SettingsRowProps) => {
       }}
     >
       <Stack gap="2xs" minW="0" opacity={disabled ? 0.6 : undefined}>
-        <Text id={labelId} textStyle="label/M/medium">
-          {label}
+        <Text asChild textStyle="label/M/medium">
+          {render && labelFor ? (
+            <label id={labelId} htmlFor={id}>
+              {label}
+            </label>
+          ) : (
+            <span id={labelId}>{label}</span>
+          )}
         </Text>
         {description ? (
           <Text id={descriptionId} color="fg.muted" textStyle="paragraph/S/regular" maxW="64ch">
@@ -77,14 +88,15 @@ export const SettingsRow = (props: SettingsRowProps) => {
         ) : null}
       </Stack>
       <Flex data-settings-control="" align="center" justifySelf="end" gap="sm" minW="0" maxW="full">
-        {/* Mounted while empty: a status region inserted along with its text is often not announced. */}
+        {/* Mounted while empty: a status region inserted along with its text is often not announced. Empty, it is
+            taken out of the flow (no gap) but stays in the accessibility tree, unlike `display: contents` in WebKit. */}
         <Text
           as="span"
           role="status"
           color="fg.muted"
           textStyle="label/XS/regular"
           flexShrink="0"
-          _empty={{ display: "contents" }}
+          _empty={{ position: "absolute", width: "1px", height: "1px", overflow: "hidden", clipPath: "inset(50%)" }}
         >
           {status}
         </Text>
@@ -172,7 +184,7 @@ const SettingsField = ({ field }: { field: SettingsListField }) => {
   switch (field.type) {
     case "boolean":
       return (
-        <SettingsRow {...row}>
+        <SettingsRow {...row} labelFor>
           {(control) => (
             <Switch
               // Zag reads the hidden input's id and its label from `ids`, so the input is named by the row's label.

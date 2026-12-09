@@ -6,9 +6,9 @@ import { ScopedDialog as Dialog } from "@/utils/scoped-overlays";
 import { createExamples } from "../../create-examples";
 
 const themes = [
-  { id: "prompt-light", name: "Prompt Light" },
-  { id: "prompt-dark", name: "Prompt Dark" },
-  { id: "windows-98", name: "Windows 98" },
+  { id: "prompt-light", name: "Prompt Light", icon: "lightbulb" },
+  { id: "prompt-dark", name: "Prompt Dark", icon: "eye" },
+  { id: "windows-98", name: "Windows 98", icon: "layers" },
 ];
 
 /** A settings screen with its own state, so switches and selections respond in the canvas. */
