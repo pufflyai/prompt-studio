@@ -132,7 +132,6 @@ async function expectReviewRequests(execute: Execute, deadlineId: string) {
   });
   const handoff = await execute("request-review", {
     ticket: ticket.id,
-    reason: "approved-revision",
     title: "Approve the revision",
     instructions: "Select or merge it.",
     request: {

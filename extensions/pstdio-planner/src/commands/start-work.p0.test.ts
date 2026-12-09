@@ -1,17 +1,20 @@
 import { expect, test } from "bun:test";
+import { workspaceTicketLinks } from "../data/linked-workspaces";
 import { fixture } from "./project.fixture";
 import { requestReviewCommand } from "./review-requests";
 import { startWorkCommand } from "./start-work";
 
 const home = { id: "home", project_id: "proj-1", root_path: "/project", execution_kind: "local" };
+const promptTemplate = new URL("../../templates/prompts/implement-ticket.prompt.md", import.meta.url);
 
-async function setup() {
+async function setup({ worktrees = false } = {}) {
   const f = await fixture();
   const created: { providerId: string; anchors: unknown[] }[] = [];
   const sessions: { workspaceId?: string; prompt?: string; anchors?: unknown[] }[] = [];
+  f.ctx.workspaces.listProviders = (async () =>
+    worktrees ? [{ id: "pstdio.worktree", label: "Git worktree", params: {} }] : []) as never;
   f.ctx.workspaces.create = (async (input: { providerId: string; anchors: unknown[] }) => {
     created.push(input);
-    if (input.providerId === "pstdio.worktree") throw new Error("Not a Git repository");
     return { ...home, id: "chosen" };
   }) as never;
   f.ctx.workspaces.getDefault = (async () => home) as never;
@@ -23,8 +26,15 @@ async function setup() {
   return { ...f, created, sessions };
 }
 
-test("starts in the project folder when it cannot host a worktree and warns about unfinished prerequisites", async () => {
+const linkedTicketIds = async (f: Awaited<ReturnType<typeof setup>>, workspaceId: string) => {
+  const ids: string[] = [];
+  for await (const ref of workspaceTicketLinks(f.ctx, workspaceId)) ids.push(ref.id);
+  return ids;
+};
+
+test("starts in the project folder when it cannot host a worktree, links it and warns about unfinished prerequisites", async () => {
   const f = await setup();
+  f.ctx.packageFiles.readText = () => Bun.file(promptTemplate).text();
   const prerequisite = await f.ticket("Prerequisite");
   const ticket = await f.ticket("Dependent", [prerequisite.id]);
   await requestReviewCommand.run(f.ctx, {
@@ -36,15 +46,45 @@ test("starts in the project folder when it cannot host a worktree and warns abou
 
   const result = await startWorkCommand.run(f.ctx, { ticket: ticket.id });
 
-  expect(f.created.map(({ providerId }) => providerId)).toEqual(["pstdio.worktree"]);
+  expect(f.created).toEqual([]);
   expect(result.workspace.id).toBe("home");
   expect(result.session.workspace_id).toBe("home");
   expect(f.sessions[0]).toMatchObject({ workspaceId: "home", anchors: [expect.objectContaining({ id: ticket.id })] });
-  expect(f.sessions[0]!.prompt).toContain(`${ticket.shorthand} home`);
+  expect(await linkedTicketIds(f, "home")).toEqual([ticket.id]);
   expect(result.warnings).toEqual([
     expect.objectContaining({ ticket: prerequisite.shorthand, reason: "not-completed" }),
     expect.objectContaining({ reason: "open-request" }),
   ]);
+  const prompt = f.sessions[0]!.prompt!;
+  expect(prompt).toContain(`Implement ticket ${ticket.shorthand} in workspace home.`);
+  for (const { message } of result.warnings) expect(prompt).toContain(`- ${message}`);
+});
+
+test("refuses the project folder while another session runs in it", async () => {
+  const f = await setup();
+  const ticket = await f.ticket("Shared folder");
+  f.ctx.sessions.query = (async (input: { workspaceId?: string }) => ({
+    items: input.workspaceId === "home" ? [{ id: "writer" }] : [],
+    nextCursor: null,
+  })) as never;
+  await expect(startWorkCommand.run(f.ctx, { ticket: ticket.id })).rejects.toThrow(
+    "Another session is running in the project folder",
+  );
+  expect(f.sessions).toEqual([]);
+});
+
+test("creates a worktree when the project can host one and reports its failures", async () => {
+  const f = await setup({ worktrees: true });
+  const ticket = await f.ticket("Worktree");
+  const result = await startWorkCommand.run(f.ctx, { ticket: ticket.id });
+  expect(f.created.map(({ providerId }) => providerId)).toEqual(["pstdio.worktree"]);
+  expect(result.workspace.id).toBe("chosen");
+
+  f.ctx.workspaces.create = (async () => {
+    throw new Error("ENOSPC: no space left on device");
+  }) as never;
+  await expect(startWorkCommand.run(f.ctx, { ticket: ticket.id })).rejects.toThrow("ENOSPC");
+  expect(f.sessions).toHaveLength(1);
 });
 
 test("uses a chosen provider and starts without warnings when the ticket is ready", async () => {
@@ -56,9 +96,16 @@ test("uses a chosen provider and starts without warnings when the ticket is read
   expect(result.warnings).toEqual([]);
 });
 
-test("continues in an existing workspace of this project", async () => {
+test("continues only in an existing workspace linked to the ticket", async () => {
   const f = await setup();
   const ticket = await f.ticket("Follow-up");
+  await expect(startWorkCommand.run(f.ctx, { ticket: ticket.id, workspaceId: "workspace-7" })).rejects.toThrow(
+    `Workspace "workspace-7" is not linked to ${ticket.shorthand}`,
+  );
+  await f.ctx.resources.addAnchors(
+    { type: "workspace", id: "workspace-7", extensionId: "pstdio", projectId: "proj-1" },
+    [{ type: "ticket", id: ticket.id, extensionId: f.ctx.extensionId, projectId: "proj-1", role: "context" }],
+  );
   const result = await startWorkCommand.run(f.ctx, { ticket: ticket.id, workspaceId: "workspace-7" });
   expect(f.created).toEqual([]);
   expect(result.workspace.id).toBe("workspace-7");

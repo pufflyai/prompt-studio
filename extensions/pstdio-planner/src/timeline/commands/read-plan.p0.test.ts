@@ -351,7 +351,6 @@ test("answering one request keeps another open request awaiting input", async ()
   };
   await requestReviewCommand.run(ctx, {
     ticket: ticket.id,
-    reason: "approved-revision",
     title: "Approve the revision",
     instructions: "Select or merge it.",
     request: handoff,

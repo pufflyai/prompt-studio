@@ -24,7 +24,14 @@ test("summarizes each ticket's attempts in Activity and removes attempt and Auto
   await supervisor.collection("pull-request-notifications").put("ws-1", { evidenceKey: "pr" });
 
   await migrateAttempts(ctx);
+  const query = storage.records.query;
+  let reads = 0;
+  storage.records.query = (input) => {
+    reads += 1;
+    return query(input);
+  };
   await migrateAttempts(ctx);
+  expect(reads).toBe(0);
 
   const page = await activity.query({
     resource: { projectId: ctx.projectId, extensionId: ctx.extensionId, type: "ticket", id: ticket.id },
@@ -39,4 +46,55 @@ test("summarizes each ticket's attempts in Activity and removes attempt and Auto
   expect(await storage.get("auto-build-supervisor")).toBeUndefined();
   expect(await supervisor.collection("dispatches").get("ws-1")).toBeUndefined();
   expect(await supervisor.collection("pull-request-notifications").get("ws-1")).toBeUndefined();
+});
+
+const commentsOn = async (ctx: ReturnType<typeof makeCommandContext>, ticketId: string) => {
+  const page = await ctx.activity.query({
+    resource: { projectId: ctx.projectId, extensionId: ctx.extensionId, type: "ticket", id: ticketId },
+  });
+  return page.items.filter(({ kind }) => kind === "comment");
+};
+
+test("publishes one complete summary for a ticket with more attempts than a page", async () => {
+  const storage = createMemoryStorage();
+  const ctx = makeCommandContext({ storage, params: {}, overrides: { activity: createMemoryActivity() } });
+  const ticket = await createTicketCommand.run(ctx, { title: "Busy" });
+  const attempts = storage.collection<Record<string, unknown>>("planner-attempts");
+  for (let index = 0; index < 150; index += 1)
+    await attempts.put(`ws-${index}`, { ticketId: ticket.id, workspaceShorthand: `WS-${index}`, revisions: [] });
+
+  await migrateAttempts(ctx);
+
+  const comments = await commentsOn(ctx, ticket.id);
+  expect(comments).toHaveLength(1);
+  for (let index = 0; index < 150; index += 1)
+    expect(comments[0]!.body).toContain(`- WS-${index}: no submitted revision`);
+  expect(await attempts.get("ws-149")).toBeUndefined();
+});
+
+test("logs a ticket whose summary cannot be published and migrates the others", async () => {
+  const storage = createMemoryStorage();
+  const activity = createMemoryActivity();
+  const warnings: unknown[] = [];
+  const ctx = makeCommandContext({
+    storage,
+    params: {},
+    overrides: { activity, logger: { info: () => {}, warn: (...args) => warnings.push(args), error: () => {} } },
+  });
+  const failing = await createTicketCommand.run(ctx, { title: "Failing" });
+  const healthy = await createTicketCommand.run(ctx, { title: "Healthy" });
+  const publish = ctx.activity.publish;
+  ctx.activity.publish = (resource, entry) => {
+    if (resource.id === failing.id) throw new Error("Activity key was reused with changed content.");
+    return publish(resource, entry);
+  };
+  const attempts = storage.collection<Record<string, unknown>>("planner-attempts");
+  await attempts.put("ws-1", { ticketId: failing.id, workspaceShorthand: "WS-1", revisions: [] });
+  await attempts.put("ws-2", { ticketId: healthy.id, workspaceShorthand: "WS-2", revisions: [] });
+
+  await migrateAttempts(ctx);
+
+  expect((await commentsOn(ctx, healthy.id))[0]!.body).toContain("- WS-2: no submitted revision");
+  expect(warnings).toHaveLength(1);
+  expect(await attempts.get("ws-1")).toBeUndefined();
 });

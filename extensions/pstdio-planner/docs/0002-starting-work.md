@@ -57,7 +57,7 @@ The agent hands in by publishing an `implementation` entry on the ticket:
 pst resources activity publish --kind implementation ...
 ```
 
-The entry names the revision, such as a commit SHA or another revision label, with the validation evidence and anything unfinished. An independent review is a separate conversation, started with `pst sessions create`, that publishes a `review` entry naming the implementation it checked. See the [use-resource-activity skill](../skills/use-resource-activity/SKILL.md).
+Git work names its exact head and base commit SHAs as the entry's `revision`, with the validation evidence and anything unfinished. Work in a project without Git omits `revision` and describes the handed-in changes in the body; this needs a host with extension API 0.6.6 or later ([#2832](https://github.com/pufflyai/prompt-studio/pull/2832)). An independent review is a separate conversation, started with `pst sessions create`, that publishes a `review` entry naming the implementation it checked by `implementationId`. A review of a hand-in without a revision omits `revision` too. See the [use-resource-activity skill](../skills/use-resource-activity/SKILL.md).
 
 A pull request is linked to the ticket as a result: import it with `pst pstdio.github pull-requests import --url <pr>`, then run `pst resources link --role result`.
 

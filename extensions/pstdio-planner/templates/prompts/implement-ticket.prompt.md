@@ -1,4 +1,10 @@
 Implement ticket {{ticket}} in workspace {{workspaceId}}. Reuse this workspace and conversation for corrections.
+{{#warnings}}
+
+Planner found these problems when this work started:
+
+{{{warnings}}}
+{{/warnings}}
 
 Follow the `implement-ticket` skill. Read `pst pstdio.planner ticket-status read` and `pst pstdio.planner implementation-policy`. You own ticket progress: set the status by ID when you start, block, resume, hand off and finish the work. Labels may be renamed freely.
 
@@ -6,6 +12,6 @@ For Prompt Studio changes, check whether the fix can live in the owning extensio
 
 You own any version control in this workspace. If the workspace is a Git worktree, build on a prerequisite's branch until that prerequisite lands, then rebase onto the target branch. Resolve conflicts yourself, keeping the required behavior from both sides. A plain project folder has no branch or merge step; preserve unrelated files.
 
-Validate the ticket's actual requirements and follow the configured adversarial review and PR policy. Hand in by publishing an `implementation` entry on the ticket with `pst resources activity publish --kind implementation`, including the revision (branch, commit or folder label), validation evidence and anything unfinished. Link a PR or merge commit in that entry or as a result link.
+Validate the ticket's actual requirements and follow the configured adversarial review and PR policy. Hand in by publishing an `implementation` entry on the ticket with `pst resources activity publish --kind implementation`, including the exact commit SHAs as its `revision` in Git (omit `revision` without Git and describe the changes in the body), validation evidence and anything unfinished. Link a PR or merge commit in that entry or as a result link.
 
 Create a review request only for a genuine unresolved decision. Use `pst pstdio.planner request-review` for {{ticket}} with `--workspace-id {{workspaceId}}` and your session ID. Give brief **Problem**, **Solutions** and **Downsides**, and mark a recommendation. Missing resources, credentials or access use the configured Blocked status with a blocked reason saying what allows work to continue. Follow the skill's "When stuck" workflow.

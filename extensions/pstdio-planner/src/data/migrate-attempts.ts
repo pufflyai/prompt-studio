@@ -38,7 +38,7 @@ export const legacyAttemptIndexes: StorageRecordIndex[] = [
       ticketId: { path: ["ticketId"], type: "string" as const },
       value: { path: [], type: "object" as const },
     },
-    ...(collection === "planner-attempts" ? { equality: ["ticketId"] } : {}),
+    ...(collection === "planner-attempts" ? { orderBy: [{ field: "ticketId", direction: "asc" as const }] } : {}),
   })),
   {
     name: autoBuildScopeIndex,
@@ -56,16 +56,15 @@ const summaryLine = (attempt: LegacyAttempt) => {
   return `- ${name}: revision ${last.revision ?? revisions.length}, base \`${last.baseSha ?? "unknown"}\`, head \`${last.headSha ?? "unknown"}\`, review ${verdict ?? "none"}`;
 };
 
-type MigrationContext = Pick<ExtensionContextBase, "storage" | "resources" | "activity" | "extensionId" | "projectId">;
+type MigrationContext = Pick<
+  ExtensionContextBase,
+  "storage" | "resources" | "activity" | "extensionId" | "projectId" | "logger"
+>;
 
-const migrateTicket = async (ctx: MigrationContext, ticketId: string) => {
-  const page = await ctx.storage.records.query({
-    index: legacyIndex("planner-attempts"),
-    where: { field: "ticketId", op: "eq", value: ticketId },
-    fields: ["value"],
-    limit: 100,
-  });
-  if (await findStoredTicket(ctx, ticketId))
+// A failed summary is logged and skipped so one ticket cannot hold back the rest of the move.
+const publishSummary = async (ctx: MigrationContext, ticketId: string, lines: string[]) => {
+  try {
+    if (!(await findStoredTicket(ctx, ticketId))) return;
     await ctx.activity.publish(
       { type: "ticket", id: ticketId, extensionId: ctx.extensionId, projectId: ctx.projectId },
       {
@@ -73,14 +72,41 @@ const migrateTicket = async (ctx: MigrationContext, ticketId: string) => {
         kind: "comment",
         body: [
           "Earlier implementation attempts, kept as a summary when Planner moved hand-ins and reviews to Activity:",
-          ...page.records.map(({ fields }) => summaryLine(fields.value as LegacyAttempt)),
+          ...lines,
         ].join("\n"),
       },
     );
-  await ctx.storage.records.commit({
-    operationId: crypto.randomUUID(),
-    edits: page.records.map(({ recordId }) => ({ recordId, deleted: true })),
-  });
+  } catch (error) {
+    ctx.logger.warn("Could not keep a ticket's earlier attempts as an Activity summary", {
+      ticketId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+};
+
+// Attempts arrive ordered by ticket, so each summary is complete before it is published.
+const summarizeAttempts = async (ctx: MigrationContext) => {
+  let current: { ticketId: string; lines: string[] } | undefined;
+  let cursor: string | undefined;
+  do {
+    const page = await ctx.storage.records.query({
+      index: legacyIndex("planner-attempts"),
+      where: { field: "ticketId", op: "notEmpty" },
+      fields: ["ticketId", "value"],
+      limit: 100,
+      cursor,
+    });
+    for (const { fields } of page.records) {
+      const ticketId = fields.ticketId as string;
+      if (current?.ticketId !== ticketId) {
+        if (current) await publishSummary(ctx, current.ticketId, current.lines);
+        current = { ticketId, lines: [] };
+      }
+      current.lines.push(summaryLine(fields.value as LegacyAttempt));
+    }
+    cursor = page.cursor ?? undefined;
+  } while (cursor);
+  if (current) await publishSummary(ctx, current.ticketId, current.lines);
 };
 
 const deletePage = async (ctx: MigrationContext, index: string) => {
@@ -95,21 +121,14 @@ const deletePage = async (ctx: MigrationContext, index: string) => {
 
 export const migrateAttempts = async (ctx: MigrationContext) => {
   if (!(await ctx.storage.canMigrate())) return;
+  // Planner's own storage upgrade must finish first; it cannot run inside another migration.
   await preparePlannerIndexes(ctx.storage);
-  for (;;) {
-    const next = await ctx.storage.records.query({
-      index: legacyIndex("planner-attempts"),
-      where: { field: "ticketId", op: "notEmpty" },
-      fields: ["ticketId"],
-      limit: 1,
-    });
-    const ticketId = next.records[0]?.fields.ticketId;
-    if (typeof ticketId !== "string") break;
-    await migrateTicket(ctx, ticketId);
-  }
-  for (const index of [...legacyCollections.map(legacyIndex), autoBuildScopeIndex])
-    while (await deletePage(ctx, index));
-  for (const key of legacyAutoBuildKeys) await ctx.storage.delete(key);
+  await ctx.storage.scope({ type: "planner-migration", id: "attempts" }).migrate(1, async () => {
+    await summarizeAttempts(ctx);
+    for (const index of [...legacyCollections.map(legacyIndex), autoBuildScopeIndex])
+      while (await deletePage(ctx, index));
+    for (const key of legacyAutoBuildKeys) await ctx.storage.delete(key);
+  });
 };
 
 export const migrateAttemptsHook = defineHook({

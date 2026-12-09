@@ -12,36 +12,41 @@ export type ReadinessWarning =
   | { ticket: string; reason: "not-completed" | "dependency-missing" | "dependency-cycle"; message: string }
   | { request: string; reason: "open-request"; message: string };
 
-// Missing references and cycles stop the walk; every reachable ticket is checked for requests.
+// The walk covers the whole closure: every missing reference and every cycle is reported once.
 const walkDependencies = (target: ClosureTicket, tickets: ClosureTicket[]) => {
   const byRef = new Map(
     tickets.flatMap((ticket) => [[ticket.id, ticket] as const, [ticket.shorthand, ticket] as const]),
   );
   const visited = new Set<string>();
   const visiting = new Set<string>();
-  const problems: ReadinessWarning[] = [];
+  const problems = new Map<string, ReadinessWarning>();
   const visit = (ticket: ClosureTicket) => {
-    if (visited.has(ticket.id) || problems.length) return;
+    if (visited.has(ticket.id)) return;
     visiting.add(ticket.id);
     for (const ref of normalizeTicketDependencies(ticket.dependsOn)) {
       const dependency = byRef.get(ref);
-      if (!dependency)
-        problems.push({ ticket: ref, reason: "dependency-missing", message: `Prerequisite ${ref} does not exist.` });
-      else if (visiting.has(dependency.id))
-        problems.push({
-          ticket: dependency.shorthand,
-          reason: "dependency-cycle",
-          message: `Prerequisites form a cycle through ${dependency.shorthand}.`,
-        });
-      else visit(dependency);
-      if (problems.length) break;
+      if (!dependency) {
+        if (!problems.has(`missing:${ref}`))
+          problems.set(`missing:${ref}`, {
+            ticket: ref,
+            reason: "dependency-missing",
+            message: `Prerequisite ${ref} does not exist.`,
+          });
+      } else if (visiting.has(dependency.id)) {
+        if (!problems.has(`cycle:${dependency.id}`))
+          problems.set(`cycle:${dependency.id}`, {
+            ticket: dependency.shorthand,
+            reason: "dependency-cycle",
+            message: `Prerequisites form a cycle through ${dependency.shorthand}.`,
+          });
+      } else visit(dependency);
     }
     visiting.delete(ticket.id);
     visited.add(ticket.id);
   };
   visit(target);
   const direct = normalizeTicketDependencies(target.dependsOn).flatMap((ref) => byRef.get(ref) ?? []);
-  return { problems, direct, reachable: tickets.filter(({ id }) => visited.has(id)) };
+  return { problems: [...problems.values()], direct, reachable: tickets.filter(({ id }) => visited.has(id)) };
 };
 
 const readOpenRequestIds = async (ctx: ReadinessContext, ticketIds: string[]) => {
