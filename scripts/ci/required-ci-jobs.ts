@@ -18,7 +18,10 @@ const quarantinePlan = (scope: Scope) => {
     ...(names.length ? [{ id: "quarantined_bun_tests", priority: "P2" as const, count: names.length, names }] : []),
     ...(scope.diagnosticPlatform === "win32" || !scope.quarantineBunOs.length
       ? []
-      : ["quarantined_native_ui_tests", ...(!scope.diagnosticPlatform ? ["quarantined_browser_tests"] : [])]
+      : [
+          ...(scope.quarantineNativeUi ? ["quarantined_native_ui_tests"] : []),
+          ...(!scope.diagnosticPlatform ? ["quarantined_browser_tests"] : []),
+        ]
     ).map((id) => ({
       id,
       priority: "P2" as const,

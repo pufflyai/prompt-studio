@@ -231,6 +231,7 @@ jobs:
       windows: ${{ steps.scope.outputs.windows }}
       diagnostic_platform: ${{ steps.scope.outputs.diagnosticPlatform }}
       quarantine_bun_os: ${{ steps.scope.outputs.quarantineBunOs }}
+      quarantine_native_ui: ${{ steps.scope.outputs.quarantineNativeUi }}
       harness_matrix: ${{ steps.scope.outputs.harnessMatrix }}
       shared_build: ${{ steps.scope.outputs.sharedBuild }}
       component_matrix: ${{ steps.scope.outputs.componentMatrix }}
@@ -260,6 +261,7 @@ jobs:
           CI_PROFILE: ${{ inputs.profile || '' }}
           RELEASE_CHANNEL: ${{ inputs.release_channel || 'stable' }}
           SIGNED_CANDIDATE: ${{ inputs.artifact_run_id != '' }}
+          NATIVE_UI_QUARANTINE_SELECTION: "true"
         run: bun scripts/ci/pull-request-ci-scope.ts
       - uses: actions/upload-artifact@v4
         id: test_plan
@@ -1185,7 +1187,11 @@ jobs:
     name: quarantined_bun_tests (${{ matrix.os }})
   quarantined_native_ui_tests:
     needs: scope
-    if: needs.scope.outputs.quarantine_bun_os != '[]' && needs.scope.outputs.diagnostic_platform != 'win32'
+    # Older source SHAs do not emit this output and still use the legacy scope rule.
+    if: >-
+      needs.scope.outputs.quarantine_native_ui == 'true' ||
+      (needs.scope.outputs.quarantine_native_ui == '' &&
+      needs.scope.outputs.quarantine_bun_os != '[]' && needs.scope.outputs.diagnostic_platform != 'win32')
     runs-on: macos-15
     timeout-minutes: 18
     env:
