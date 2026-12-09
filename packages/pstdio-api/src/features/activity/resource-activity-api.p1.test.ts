@@ -175,6 +175,47 @@ test("command changes preserve human UI authors without misattributing CLI and a
   }
 });
 
+test("work without a Git commit can be handed in and independently reviewed", async () => {
+  const folderRef = { ...ref, id: "folder-work" };
+  const workspace = await app.deps.workspaceService.createStandalone({
+    project_id: project.id,
+    name: "Folder work",
+    root_path: join(root, "folder-work"),
+  });
+  const create = (title: string) =>
+    app.deps.sessionService.create({ project_id: project.id, title, agent: "test", status: "completed" });
+  const [session, reviewer] = await Promise.all([create("Implementer"), create("Reviewer")]);
+  await app.deps.workspaceSessionService.link(workspace.id, session.id);
+  await app.deps.workspaceSessionService.link(workspace.id, reviewer.id);
+  const commit = { workspaceId: workspace.id, sessionId: reviewer.id, headSha: "a".repeat(40), revision: 1 };
+  const implementer = createResourceActivityApi(app.deps, { projectId: project.id, sessionId: session.id });
+  const folderReviewer = createResourceActivityApi(app.deps, { projectId: project.id, sessionId: reviewer.id });
+  const handIn = await implementer.publish(folderRef, {
+    key: "folder-implementation",
+    kind: "implementation",
+    body: "Done in the project folder",
+  });
+  expect(handIn.author.id).toBe(session.id);
+  await expectRejection(
+    folderReviewer.publish(folderRef, {
+      key: "folder-review-with-commit",
+      kind: "review",
+      body: "Passed",
+      revision: commit,
+      implementationId: handIn.id,
+      verdict: "passed",
+    }),
+  ).toThrow("exact");
+  const review = await folderReviewer.publish(folderRef, {
+    key: "folder-review",
+    kind: "review",
+    body: "Passed",
+    implementationId: handIn.id,
+    verdict: "passed",
+  });
+  expect(review.author.id).toBe(reviewer.id);
+});
+
 test("Activity checks owner capabilities and permissions, preserves evidence, and excludes sessions", async () => {
   const api = createResourceActivityApi(app.deps, { projectId: project.id });
   const owner = createResourceActivityApi(app.deps, { projectId: project.id, extensionId: ref.extensionId });
@@ -279,33 +320,6 @@ test("Activity checks owner capabilities and permissions, preserves evidence, an
       verdict: "passed",
     }),
   ).toThrow("exact");
-  // Projects without Git hand in without a revision; the review names the hand-in without one too.
-  const implementer = createResourceActivityApi(app.deps, { projectId: project.id, sessionId: session.id });
-  const folderReviewer = createResourceActivityApi(app.deps, { projectId: project.id, sessionId: reviewer.id });
-  const folderHandIn = await implementer.publish(ref, {
-    key: "folder-implementation",
-    kind: "implementation",
-    body: "Done in the project folder",
-  });
-  expect(folderHandIn.author.id).toBe(session.id);
-  await expectRejection(
-    folderReviewer.publish(ref, {
-      key: "folder-review-with-commit",
-      kind: "review",
-      body: "Passed",
-      revision: { ...revision, sessionId: reviewer.id },
-      implementationId: folderHandIn.id,
-      verdict: "passed",
-    }),
-  ).toThrow("exact");
-  const folderReview = await folderReviewer.publish(ref, {
-    key: "folder-review",
-    kind: "review",
-    body: "Passed",
-    implementationId: folderHandIn.id,
-    verdict: "passed",
-  });
-  expect(folderReview.author.id).toBe(reviewer.id);
   const handoff = await api.publish(ref, {
     key: "handoff",
     kind: "comment",
@@ -331,7 +345,7 @@ test("Activity checks owner capabilities and permissions, preserves evidence, an
     body: JSON.stringify({ resource: ref }),
   });
   expect(response.status).toBe(200);
-  expect((await response.json()).items).toHaveLength(10);
+  expect((await response.json()).items).toHaveLength(8);
   const ready = Promise.withResolvers<void>();
   const updated = Promise.withResolvers<void>();
   let close = () => {};
