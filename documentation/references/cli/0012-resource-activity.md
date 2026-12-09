@@ -24,7 +24,7 @@ pst resources activity download --resource '<ResourceRef JSON>' --id <attachment
 pst resources activity handoff --resource '<ResourceRef JSON>' --id <comment-id>
 ```
 
-Publication JSON contains a stable retry `key`, `kind`, and `body`; comments may use an empty body when they include an attachment. Optional `quote`, `replyToId`, and `attachmentIds` add context. Outcomes include `revision` with workspace ID, source session ID, exact head and base SHAs, and revision number. Reviews name `implementationId`, a `verdict`, and optional structured `findings`. Validation, unfinished work, shortcuts and blockers remain addressable on the entry. A later revision cannot inherit an earlier approval. See the shipped `use-resource-activity` skill for complete examples.
+Publication JSON contains a stable retry `key`, `kind`, and `body`; comments may use an empty body when they include an attachment. Optional `quote`, `replyToId`, and `attachmentIds` add context. Outcomes include `revision` with workspace ID, source session ID, revision number, and `headSha` with optional `baseSha`. These identify the revision as text of up to 256 characters: a commit SHA, a branch at a commit, or another label the workspace uses, so projects without Git can publish outcomes too. Reviews name `implementationId`, a `verdict`, and optional structured `findings`. Validation, unfinished work, shortcuts and blockers remain addressable on the entry. A later revision cannot inherit an earlier approval. See the shipped `use-resource-activity` skill for complete examples.
 
 Handoffs require one canonical installed harness/model target on a root comment and a separate explicit confirmation. Cancellation starts no session. Failures preserve the comment. Retries reuse the entry's linked session and execute only on the comment's original device.
 
@@ -49,4 +49,4 @@ pst resources changes read --resource '{"extensionId":"pstdio","type":"session",
 pst resources changes acknowledge --receipt "$receipt"
 ```
 
-*Updated at: 2026-11-18*
+*Updated at: 2026-12-09*

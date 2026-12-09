@@ -14,14 +14,13 @@ export const activityAuthorSchema = z.object({
   name: z.string(),
   extensionId: z.string().optional(),
 });
+// Revision identifiers are opaque: a commit SHA, a branch at a commit, or any label the workspace uses.
+const revisionIdentifierSchema = z.string().min(1).max(256);
 export const activityRevisionSchema = z.object({
   workspaceId: z.string().min(1),
   sessionId: z.string().min(1),
-  headSha: z.string().regex(/^[a-f0-9]{40,64}$/),
-  baseSha: z
-    .string()
-    .regex(/^[a-f0-9]{40,64}$/)
-    .optional(),
+  headSha: revisionIdentifierSchema,
+  baseSha: revisionIdentifierSchema.optional(),
   revision: z.number().int().nonnegative(),
   attemptId: z.string().optional(),
 });

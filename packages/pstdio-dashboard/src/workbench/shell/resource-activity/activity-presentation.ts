@@ -40,3 +40,6 @@ export const activityTime = (createdAt: string, now = Date.now()) => {
   }
   return "just now";
 };
+
+// Commit hashes are shortened like Git does; other revision labels are shown as written.
+export const activityRevisionLabel = (value: string) => (/^[a-f0-9]{40,64}$/.test(value) ? value.slice(0, 8) : value);

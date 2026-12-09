@@ -27,6 +27,10 @@ information. It means the host received no availability result, such as when a
 backend is slow or restarting. Existing availability types remain supported.
 Publish the supporting SDK and host before independent consumers use this field.
 
+API 0.6.5 also accepts any non-empty revision identifier of up to 256 characters
+in Activity outcome `revision.headSha` and `revision.baseSha`, not only Git
+commit hashes. Values that validated before still validate.
+
 An installed extension outside the host's supported API range keeps its identity
 and compatibility diagnostic, but contributes no commands, views, hooks, or other
 runtime capabilities. The host does not import its entry module or build its
