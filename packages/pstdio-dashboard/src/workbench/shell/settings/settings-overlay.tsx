@@ -30,6 +30,7 @@ export const SettingsOverlay = (props: SettingsOverlayProps) => {
         workbench={input.workbench}
         treeViewId={navTreeId}
         activeNodeId={resourceKey(resource)}
+        visible={input.visible}
       />
     </Box>
   );
