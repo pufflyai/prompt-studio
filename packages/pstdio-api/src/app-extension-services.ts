@@ -83,9 +83,10 @@ export const wireAppExtensionServices = async (input: WireExtensionServicesInput
   let installCatalog: ReturnType<typeof createCatalogInstaller>;
   const extensionInstallations = createExtensionInstallations({
     path: join(input.storageRoot, "extension-installations.json"),
-    installCatalog: (name, signal, projectId) => installCatalog(name, signal, projectId),
-    afterCatalogInstall: (name, projectId) =>
-      completeProjectExtensionInstallation(input.getProjectExtensionDeps(), projectId, name),
+    installCatalog: async (name, signal, projectId) => {
+      const extensionId = await installCatalog(name, signal, projectId);
+      await completeProjectExtensionInstallation(input.getProjectExtensionDeps(), projectId, extensionId);
+    },
   });
   let refreshInstalledExtensionProcesses: (
     sourcePath?: string,

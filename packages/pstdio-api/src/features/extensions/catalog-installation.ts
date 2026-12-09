@@ -1,3 +1,4 @@
+import { matchesExtensionInstallName } from "pstdio-api-contracts/extension-host";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
 import type { createInstalledExtensionSourcesDBService } from "pstdio-db";
 import { createRegistryClient } from "pstdio-extensions/distribution";
@@ -22,12 +23,24 @@ export const createCatalogInstaller =
     const extensionId =
       entry?.extensionId ?? (/^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/.test(installName) ? installName : undefined);
     if (!entry && !extensionId) throw new Error(`Unknown extension: ${installName}`);
-    const installed = (await getInstalledUserSources(input.installedExtensionSourcesService)).find(
-      (source) => source.extension_id === extensionId,
-    );
+    const matches = (await getInstalledUserSources(input.installedExtensionSourcesService)).filter((source) => {
+      if (extensionId) return source.extension_id === extensionId;
+      if (!entry || (entry.publisher && !source.extension_id.startsWith(`${entry.publisher}.`))) return false;
+      return (
+        source.extension_id.split(".")[1] === entry.installName ||
+        matchesExtensionInstallName(
+          { extensionId: source.extension_id, installName: source.install_name },
+          entry.installName,
+        )
+      );
+    });
+    if (new Set(matches.map((source) => source.extension_id)).size > 1)
+      throw new Error(`Extension install name is ambiguous: ${installName}. Use a publisher-qualified catalog entry.`);
+    const installed = matches[0];
+    const resolvedId = extensionId ?? installed?.extension_id;
     signal.throwIfAborted();
     let selected = (await input.extensionService.listProjectExtensionInstances(projectId)).find(
-      ({ installedSource }) => installedSource.extension_id === extensionId,
+      ({ installedSource }) => resolvedId !== undefined && installedSource.extension_id === resolvedId,
     );
     if (!selected && !installed) {
       const source = await input.extensionUpgradeService.installSource(projectId, {
@@ -49,6 +62,7 @@ export const createCatalogInstaller =
     }
     if (!selected) throw new Error(`Catalog extension is unavailable: ${installName}`);
     if (!selected.instance.enabled) await input.extensionService.setProjectExtensionEnabled(selected.instance.id, true);
+    return selected.installedSource.extension_id;
   };
 
 /** Validates every name before accepting any, then returns once the selections are durable. */
@@ -64,7 +78,7 @@ export const enqueueCatalogExtensions = async (
       const entry = catalog
         ? selectExtensionCatalogEntry(catalog, installName)
         : await findExtensionCatalogEntry(installName);
-      if (entry?.extensionId) return { installName, displayName: entry.displayName, extensionId: entry.extensionId };
+      if (entry) return { installName, displayName: entry.displayName, extensionId: entry.extensionId };
       if (registry?.registry && /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/.test(installName)) {
         await createRegistryClient(registry.registry).latest(installName, EXTENSION_API_VERSION);
         return { installName, displayName: installName, extensionId: installName };
