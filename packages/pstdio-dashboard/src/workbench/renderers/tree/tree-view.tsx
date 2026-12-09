@@ -33,6 +33,7 @@ import { useTreeViewCustomization } from "./use-tree-view-customization";
 
 interface WorkbenchTreeViewProps {
   readOwnerKey?: string;
+  visible?: boolean;
   loadingContent?: ReactNode;
   placement?: WorkbenchPanelInstance;
   workbench: WorkbenchCore;
@@ -120,6 +121,7 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
       onOpenResourceError,
       props.placement,
       stateScope,
+      props.visible === false ? undefined : treeRenderer?.title,
     );
   const actionInput = useTreeActionInput(`${treeViewId}:${projectId}:${resource?.id}`, treeState.expandedNodeIds);
   const shortcutHints = useWorkbenchStore(workbench.keyboard.store, (state) => state.active || state.preview);

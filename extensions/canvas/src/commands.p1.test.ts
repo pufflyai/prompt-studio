@@ -11,6 +11,22 @@ test("falls back to the first built canvas when the requested canvas was removed
   expect(result.canvas?.id).toBe(foundations);
 });
 
+test("opens a moved canvas by its source path and shares the saved layout with its original ID", async () => {
+  const manifest = testManifest();
+  const id = "src/folder-picker.canvas.tsx";
+  const source = "src/overlays/folder-picker.canvas.tsx";
+  Object.assign(manifest.canvases[1], { source });
+  const { ctx } = await testContext(manifest);
+
+  const opened = await commands.open.run(ctx, { canvas: id });
+  expect(await commands.open.run(ctx, { canvas: source })).toEqual(opened);
+  expect((await commands["canvas.read"].run(ctx, { canvas: source })).canvas?.items[0].preview.source).toBe(id);
+
+  const positions = { Default: { x: 120, y: 80 } };
+  await commands["layout.update"].run(ctx, { canvas: source, change: { positions } });
+  expect((await commands["layout.read"].run(ctx, { canvas: id })).positions).toEqual(positions);
+});
+
 test("resolves canvas resource names from the project's build", async () => {
   const { ctx } = await testContext();
   ctx.resource = { type: "canvas", id: foundations, label: "Previous name" };
@@ -65,19 +81,20 @@ test("keeps independent frame positions through concurrent command edits", async
   expect(layout.positions.Typography).toEqual({ x: 900, y: 30 });
 });
 
-test("saves only positions of built frames and bounded camera values", async () => {
+test("shares only frame positions of built frames and refuses camera or theme changes", async () => {
   const { ctx } = await testContext();
   await commands["layout.update"].run(ctx, {
     canvas: foundations,
-    change: {
-      camera: { x: 1e12, y: 0, zoom: 99 },
-      positions: { Colors: { x: -25, y: 30 }, unknown: { x: 20, y: 30 } },
-    },
+    change: { positions: { Colors: { x: -25, y: 30 }, unknown: { x: 20, y: 30 } } },
   });
   const layout = await commands["layout.read"].run(ctx, { canvas: foundations });
-  expect(layout.camera).toEqual({ x: 1000000, y: 0, zoom: 4 });
+  expect(layout).toEqual({ version: 1, positions: expect.any(Object) });
   expect(Object.keys(layout.positions)).toEqual(["Colors", "Typography", "Spacing"]);
   expect(layout.positions.Colors).toEqual({ x: -25, y: 30 });
+  for (const change of [{ camera: { x: 1, y: 2, zoom: 2 } }, { themes: { Colors: "pstdio-dark" } }])
+    await expect(commands["layout.update"].run(ctx, { canvas: foundations, change })).rejects.toThrow(
+      "frame positions only",
+    );
 });
 
 test("lists project-owned links that resolve to the named canvas", async () => {
@@ -94,17 +111,4 @@ test("lists project-owned links that resolve to the named canvas", async () => {
   });
   expect(link?.resource).toMatchObject({ type: "canvas", id: foundations, extensionId: "pstdio.canvas" });
   expect(result.canvases.find((item) => item.id === "src/chart.canvas.tsx")?.error).toContain("missing-chart");
-});
-
-test("keeps frame themes independent through concurrent edits", async () => {
-  const { ctx } = await testContext();
-  await Promise.all([
-    commands["layout.update"].run(ctx, { canvas: foundations, change: { themes: { Colors: "pstdio-dark" } } }),
-    commands["layout.update"].run(ctx, {
-      canvas: foundations,
-      change: { themes: { Typography: "solarized-light", unknown: "dracula" } },
-    }),
-  ]);
-  const read = await commands["layout.read"].run(ctx, { canvas: foundations });
-  expect(read.themes).toEqual({ Colors: "pstdio-dark", Typography: "solarized-light" });
 });

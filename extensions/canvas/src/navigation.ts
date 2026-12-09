@@ -17,7 +17,7 @@ export const canvasView = defineView({
   body: {
     kind: "webview",
     entry: packageAsset("./view/main.tsx", import.meta.url),
-    capabilities: ["commands.execute", "clipboard.write", "navigation.open"],
+    capabilities: ["commands.execute", "clipboard.write", "navigation.open", "preferences.get", "preferences.set"],
   },
 });
 export const canvasPanel = definePlacement({

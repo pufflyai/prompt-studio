@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import { createDb } from "../../db/connection.pglite";
-import { projects } from "../../db/schemas.pg";
+import { preferences, projects } from "../../db/schemas.pg";
 import { createProjectsDBService } from "../projects/projects";
 import { createWebviewPreferencesDBService } from "./webview-preferences";
 
@@ -52,6 +52,35 @@ test("preference writes enforce value and owner limits atomically", async () => 
     await service.set({ ...key, name: "0", value_json: "smaller" });
     await service.set({ ...key, value_json: "extra" });
     expect(await service.get(key)).toBe("extra");
+  } finally {
+    await close();
+  }
+});
+
+test("device preferences stay on this device, apart from project values, and leave with the project", async () => {
+  const { db, close } = await createDb({ path: ":memory:" });
+  try {
+    const project = await createProjectsDBService(db).create({ name: "Device preferences" });
+    const service = createWebviewPreferencesDBService(db);
+    const device = { extension_id: "acme.canvas", name: "view", scope_type: "device", scope_id: project.id };
+    const shared = { ...device, scope_type: "project" };
+    await service.set({ ...device, value_json: { zoom: 2 } });
+    await service.set({ ...shared, value_json: { zoom: 1 } });
+    expect(await service.get(device)).toEqual({ zoom: 2 });
+    expect(await service.get(shared)).toEqual({ zoom: 1 });
+    const rows = await db.select().from(preferences).where(eq(preferences.extension_id, device.extension_id));
+    expect(rows.map((row) => [row.scope, row.sync, row.project_id]).sort()).toEqual([
+      ["device", "device", project.id],
+      ["project", "team", project.id],
+    ]);
+    // Device values count toward the extension's 256 KiB budget.
+    for (let index = 0; index < 15; index++)
+      await service.set({ ...device, name: String(index), value_json: "a".repeat(16382) });
+    await expect(service.set({ ...device, name: "extra", value_json: "a".repeat(16382) })).rejects.toThrow(
+      "preference_too_large",
+    );
+    await db.delete(projects).where(eq(projects.id, project.id));
+    expect(await service.get(device)).toBeUndefined();
   } finally {
     await close();
   }

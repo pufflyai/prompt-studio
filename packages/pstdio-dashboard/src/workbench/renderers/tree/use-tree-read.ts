@@ -29,6 +29,7 @@ export const useTreeRead = (
   placement?: WorkbenchPanelInstance,
   enabled = true,
   stateScope?: string,
+  noticeTitle?: string,
 ) => {
   const pageParams = usePageParams(workbench, placement, enabled);
   // Look the renderers up where they are used: React Compiler treats a held call result as mutable until its
@@ -107,6 +108,7 @@ export const useTreeRead = (
 
   const read = useRendererRead<LoadedTreeData & { children: Record<string, TreeNode[]> }>({
     enabled,
+    notice: noticeTitle ? { title: noticeTitle } : undefined,
     workbench,
     ownerKey,
     sourceId: treeViewId,

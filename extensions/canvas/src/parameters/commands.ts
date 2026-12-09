@@ -49,7 +49,6 @@ const target = async (ctx: CommandContext, input: { canvas: string; frame: strin
   return { files: ctx.projectFiles, file, key, path, folder, read: readVersion };
 };
 const frameParams = { canvas: params.text({ required: true }), frame: params.text({ required: true }) };
-export const selectionKey = (input: { canvas: string; frame: string }) => `${input.canvas}#${input.frame}`;
 const displayName = async (
   ctx: CommandContext,
   source: Awaited<ReturnType<typeof target>>,
@@ -77,9 +76,8 @@ const versions = defineCommand({
         /* Other JSON files beside the canvas are not saved parameter versions. */
       }
     }
-    const selected = await ctx.storage.collection<string>("parameter-versions").get(selectionKey(input));
-    const restored = versions.some((version) => version.file === selected);
-    return { file: restored ? selected! : source.file, restored, versions };
+    // Which version a person looks at is their device's choice; the canvas view keeps it.
+    return { file: source.file, versions };
   },
 });
 type FrameInput = { canvas: string; frame: string };
@@ -116,13 +114,9 @@ const prepareSave = async (ctx: CommandContext, input: SaveInput) => {
   return { source, file, data, values };
 };
 
-const prepareSelect = async (ctx: CommandContext, input: VersionInput) => {
-  const source = await target(ctx, input);
-  return { source, ...(await source.read(filename(input.file))) };
-};
-
 const prepareRename = async (ctx: CommandContext, input: RenameInput) => {
-  const { source, data } = await prepareSelect(ctx, input);
+  const source = await target(ctx, input);
+  const { data } = await source.read(filename(input.file));
   if (!input.name.trim()) throw new Error("Enter a version name");
   return { source, data };
 };
@@ -162,22 +156,8 @@ const save = defineCommand({
     await source.files.writeText(source.path(file), `${JSON.stringify(saved, null, 2)}\n`);
     if (!source.key && input.name)
       await ctx.storage.collection<string>("parameter-version-names").put(source.path(file), input.name.trim());
-    await ctx.storage.collection<string>("parameter-versions").put(selectionKey(input), file);
     await ctx.events.emit(parametersChanged, {});
     return { file, name: await displayName(ctx, source, file, data), values };
-  },
-});
-const select = defineCommand({
-  id: "parameters.select",
-  mutating: true,
-  cli: true,
-  title: l10n("parameters.select", "Choose a saved frame version"),
-  params: { ...frameParams, file: params.text({ required: true }) },
-  async run(ctx, input) {
-    const { source, data, values } = await checkedWrite(ctx, () => prepareSelect(ctx, input));
-    await ctx.storage.collection<string>("parameter-versions").put(selectionKey(input), input.file);
-    await ctx.events.emit(parametersChanged, {});
-    return { file: input.file, name: await displayName(ctx, source, input.file, data), values };
   },
 });
 const rename = defineCommand({
@@ -209,19 +189,14 @@ const remove = defineCommand({
     const { source, file } = await checkedWrite(ctx, () => prepareDelete(ctx, input));
     await source.files.delete(source.path(file));
     await ctx.storage.collection("parameter-version-names").delete(source.path(file));
-    const selection = ctx.storage.collection<string>("parameter-versions");
-    const selected = await selection.get(selectionKey(input));
-    const next = selected === file ? source.file : (selected ?? source.file);
-    if (selected === file) await selection.put(selectionKey(input), next);
     await ctx.events.emit(parametersChanged, {});
-    return { file: next };
+    return { file: source.file };
   },
 });
 
 export const parameterCommands = {
   "parameters.versions": versions,
   "parameters.save": save,
-  "parameters.select": select,
   "parameters.rename": rename,
   "parameters.delete": remove,
 };

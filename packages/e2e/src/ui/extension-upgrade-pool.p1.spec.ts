@@ -20,6 +20,11 @@ const openConflictReview = async (page: Page, row: Locator) => {
   await page.getByRole("button", { name: "Resolve", exact: true }).click();
 };
 
+const reviewChange = async (page: Page, alert: Locator) => {
+  await alert.getByRole("button", { name: "Review change", exact: true }).click();
+  return page.getByRole("dialog", { name: "Recover changes" });
+};
+
 const askForCorrection = async (page: Page, review: Locator) => {
   await review.getByRole("button", { name: "Apply upgrade" }).click();
   await expect(review).toContainText("Set the manifest version to 2.0.0");
@@ -187,11 +192,10 @@ test("keeps individual recovery after completed bulk upgrade progress disappears
     await expect(review).toContainText("The extension source changed during this review");
     await review.getByRole("button", { name: "Close review" }).click();
     await page.getByRole("button", { name: "System activity", exact: true }).click();
-    await page
-      .getByRole("alert")
-      .filter({ hasText: confirmedConflict.error })
-      .getByRole("button", { name: "Resolve", exact: true })
-      .click();
+    const conflictAlert = page.getByRole("alert").filter({ hasText: confirmedConflict.error });
+    const conflictDetails = await reviewChange(page, conflictAlert);
+    await conflictDetails.getByRole("button", { name: "Resolve", exact: true }).click();
+    await expect(conflictDetails).toBeHidden();
     await expect(review).toBeVisible();
     await expect(review.getByRole("button", { name: "Keep local", exact: true })).toHaveCount(0);
     await expect(review.getByRole("button", { name: "Apply upgrade" })).toHaveCount(0);
@@ -406,9 +410,10 @@ test("keeps install retries and toggle progress attached to their controls acros
   const deletionRecovery = page
     .getByRole("alert")
     .filter({ has: page.getByText(`Delete ${catalog.displayName}`, { exact: true }) });
-  await expect(deletionRecovery.getByRole("button", { name: "Copy draft" })).toBeEnabled();
-  await expect(deletionRecovery.getByRole("button", { name: "Return to source" })).toBeEnabled();
-  await deletionRecovery.getByRole("button", { name: "Discard draft" }).click();
+  const recoveryDetails = await reviewChange(page, deletionRecovery);
+  await expect(recoveryDetails.getByRole("button", { name: "Copy draft" })).toBeEnabled();
+  await expect(recoveryDetails.getByRole("button", { name: "Return to source" })).toBeEnabled();
+  await recoveryDetails.getByRole("button", { name: "Discard draft" }).click();
   await expect(rowToggle).toBeDisabled();
   await expect(deletions).toHaveLength(1);
   await page.unrouteAll({ behavior: "ignoreErrors" });

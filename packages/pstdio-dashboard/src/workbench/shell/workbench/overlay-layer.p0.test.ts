@@ -1,11 +1,59 @@
-import { describe, expect, test } from "bun:test";
-import type { WorkbenchWidgetPlacement } from "../../model";
+import { describe, expect, spyOn, test } from "bun:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { createWorkbench, getWorkbenchRenderers, type WorkbenchWidgetPlacement } from "../../model";
+import { ViewActivityContext } from "../shared/view-activity-context";
+import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
 import {
   resolveActiveOverlayPlacement,
   resolveOverlayDialogConfig,
   resolveOverlayDialogRenderState,
   resolvePageDialogLayout,
+  WorkbenchOverlayLayer,
 } from "./overlay-layer";
+
+test("native dialogs receive the visibility of the workbench that owns them", async () => {
+  const workbench = createWorkbench();
+  const visibility: Array<boolean | undefined> = [];
+  workbench.views.registerView({
+    id: "native-dialog",
+    title: "Native dialog",
+    body: {
+      kind: "react",
+      render: ({ visible }) => {
+        visibility.push(visible);
+        return null;
+      },
+    },
+  });
+  workbench.overlays.registerOverlay({ id: "native-dialog", viewId: "native-dialog" });
+  workbench.overlays.openOverlay("native-dialog");
+  const layout = workbench.layout.store;
+  const renderers = getWorkbenchRenderers(workbench).store;
+  const layoutSnapshot = spyOn(layout, "getInitialState").mockImplementation(layout.getState);
+  const rendererSnapshot = spyOn(renderers, "getInitialState").mockImplementation(renderers.getState);
+  const render = (active: boolean) =>
+    renderToStaticMarkup(
+      createElement(
+        WorkbenchThemeProvider,
+        undefined,
+        createElement(
+          ViewActivityContext.Provider,
+          { value: active },
+          createElement(WorkbenchOverlayLayer, { workbench }),
+        ),
+      ),
+    );
+  try {
+    render(true);
+    render(false);
+    expect(visibility).toEqual([true, false]);
+  } finally {
+    layoutSnapshot.mockRestore();
+    rendererSnapshot.mockRestore();
+    await workbench.dispose();
+  }
+});
 
 describe("resolveOverlayDialogConfig", () => {
   test("disables dialog close interactions for placements that are not closeable", () => {

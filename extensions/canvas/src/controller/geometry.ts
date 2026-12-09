@@ -66,3 +66,4 @@ export const revealCamera = (camera: Camera, bounds: Bounds, viewport: { width: 
     x: camera.x + revealAxis(bounds.x, bounds.width, viewport.width),
     y: camera.y + revealAxis(bounds.y, bounds.height, viewport.height),
   });
+export const samePoint = (a: Point | undefined, b: Point | undefined) => a?.x === b?.x && a?.y === b?.y;

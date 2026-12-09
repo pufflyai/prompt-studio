@@ -1,10 +1,11 @@
 import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
 import { buildFiles, readBuild } from "./build-mount";
-import { findCanvas, toCanvas } from "./canvas-model";
+import { findCanvasEntry, toCanvas } from "./canvas-model";
 import { layoutChanged } from "./events";
 import { readFrameAssets } from "./frames/module-graph";
+import { object } from "./layout";
 import { loadLayout, saveLayout } from "./layout-store";
-import { motionCommands } from "./motion/review-commands";
+import { studyCommands } from "./motion/study-commands";
 import { canvasTarget, canvasUrl } from "./navigation";
 import { parameterCommands } from "./parameters/commands";
 import { resolveCanvasCommand } from "./resource";
@@ -14,14 +15,16 @@ const canvasParam = { canvas: params.text({ required: true, label: "Canvas file"
 
 const readCanvas = async (ctx: Parameters<typeof buildFiles>[0], id: string) => {
   const build = await readBuild(buildFiles(ctx));
-  const canvas = build.status === "ready" ? findCanvas(build.manifest, id) : undefined;
-  if (!canvas) throw new Error(`Canvas "${id}" does not exist. Run \`pstdio-canvas watch\` to build it.`);
-  return canvas;
+  if (build.status === "ready") {
+    const entry = findCanvasEntry(build.manifest, id);
+    if (entry) return toCanvas(build.manifest, entry);
+  }
+  throw new Error(`Canvas "${id}" does not exist. Run \`pstdio-canvas watch\` to build it.`);
 };
 
 export const commands = {
   ...parameterCommands,
-  ...motionCommands,
+  ...studyCommands,
   ...shaderCommands,
   "preview.assets": defineCommand({
     id: "preview.assets",
@@ -52,7 +55,7 @@ export const commands = {
       if (build.status !== "ready") return { status: build.status };
       const { manifest } = build;
       if (!manifest.canvases.length) return { status: "empty" as const };
-      const entry = manifest.canvases.find((canvas) => canvas.id === input.canvas) ?? manifest.canvases[0];
+      const entry = findCanvasEntry(manifest, input.canvas) ?? manifest.canvases[0];
       return { status: "ready" as const, canvas: entry && toCanvas(manifest, entry) };
     },
   }),
@@ -103,11 +106,14 @@ export const commands = {
     title: "Update canvas layout",
     cli: true,
     mutating: true,
-    params: { ...canvasParam, change: params.json({ required: true, label: "Camera, positions, or frame themes" }) },
+    params: { ...canvasParam, change: params.json({ required: true, label: "Frame positions" }) },
     async run(ctx, input) {
+      const change = object(input.change);
+      if (change.camera !== undefined || change.themes !== undefined)
+        throw new Error("layout.update changes frame positions only. The camera and frame themes stay on each device.");
       const canvas = await readCanvas(ctx, input.canvas);
-      const next = await saveLayout(ctx.storage, canvas, input.change);
-      await ctx.events.emit(layoutChanged, { canvas: canvas.id });
+      const next = await saveLayout(ctx.storage, canvas, change);
+      if (Object.keys(object(change.positions)).length) await ctx.events.emit(layoutChanged, { canvas: canvas.id });
       return next;
     },
   }),

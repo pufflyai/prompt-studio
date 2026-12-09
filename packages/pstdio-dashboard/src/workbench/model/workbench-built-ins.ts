@@ -14,6 +14,7 @@ interface BuiltinCommand {
 }
 
 export const workbenchSingleTabContextKey = "workbench.singleTab";
+export const workbenchRecoveryAvailableContextKey = "workbench.recoveryAvailable";
 const commandPaletteWhen = `!${workbenchSingleTabContextKey}`;
 
 // Defaults use `Mod` so a single chord works on macOS (Cmd), Windows, and
@@ -34,7 +35,7 @@ const builtinCommands: BuiltinCommand[] = [
     label: "Run command",
     icon: "Terminal",
     keybinding: "Alt+Shift+K",
-    when: commandPaletteWhen,
+    when: `${commandPaletteWhen} || ${workbenchRecoveryAvailableContextKey}`,
     allowInInputs: true,
     execute: (workbench: WorkbenchCore) => workbench.commandPalette.open({ initialQuery: "> " }),
   },

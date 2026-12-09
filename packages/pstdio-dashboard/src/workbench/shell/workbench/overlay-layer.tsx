@@ -1,11 +1,12 @@
 import { Center, CloseButton } from "@chakra-ui/react";
 import { ScopedDialog as Dialog, Portal, ScrollArea } from "@pstdio/ui";
 import type { ReactNode } from "react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { getWorkbenchRenderers, type WorkbenchCore, type WorkbenchWidgetPlacement } from "../../model";
 import { toPanelContribution, toPanelInstance } from "../../model/registries/layout/panel-api";
 import { WorkbenchIcon } from "../shared/icon";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
+import { ViewActivityContext } from "../shared/view-activity-context";
 import { createOverlayCloseHandler } from "./overlay-dismissal";
 
 export interface WorkbenchOverlayWidgetConfig {
@@ -166,6 +167,7 @@ interface WorkbenchOverlayLayerProps {
 
 export const WorkbenchOverlayLayer = (props: WorkbenchOverlayLayerProps) => {
   const { workbench } = props;
+  const active = useContext(ViewActivityContext);
   const overlayRegion = useWorkbenchStore(workbench.layout.store, (state) => state.layout.regions.overlay);
   const widgets = useWorkbenchStore(workbench.layout.store, (state) => state.widgets);
   const renderers = useWorkbenchStore(getWorkbenchRenderers(workbench).store, (state) => state.renderers);
@@ -224,6 +226,7 @@ export const WorkbenchOverlayLayer = (props: WorkbenchOverlayLayerProps) => {
       instance: toPanelInstance(placement),
       refresh: () => undefined,
       sizing: pageLayout.sizing,
+      visible: open && active,
     }) as ReactNode)
   ) : (
     <WorkbenchOverlayFallback label={`No renderer registered for ${widget.rendererId}.`} />
