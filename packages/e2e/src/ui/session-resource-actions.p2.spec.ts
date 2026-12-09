@@ -177,10 +177,13 @@ test("shared session actions rename another row without changing the selected se
   const recovery = page.locator('[data-status-bar-item="workbench.system-activity"]');
   await recovery.click();
   await expect(page.getByRole("alert")).toContainText("Save unavailable");
-  await page.getByRole("button", { name: "Copy draft", exact: true }).click();
+  await page.getByRole("button", { name: "Review change", exact: true }).click();
+  const recoveryDetails = page.getByRole("dialog", { name: "Recover changes" });
+  await recoveryDetails.getByRole("button", { name: "Copy draft", exact: true }).click();
   const readClipboard = () => page.evaluate(() => navigator.clipboard.readText());
   await expect.poll(readClipboard).toBe("  Renamed conversation  ");
-  await recovery.click();
+  await recoveryDetails.getByRole("button", { name: "Close Recover changes" }).click();
+  await expect(recoveryDetails).toBeHidden();
   await page.unroute(commandRoute("rename"));
   await row(page, "Other conversation").click({ button: "right" });
   await menuItem(page, "Rename session").click();

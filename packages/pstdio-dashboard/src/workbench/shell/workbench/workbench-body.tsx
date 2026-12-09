@@ -1,5 +1,6 @@
 import { Box, Flex, Grid } from "@chakra-ui/react";
 import { ResizableSplitLayout } from "@pstdio/ui";
+import { useContext } from "react";
 import type { WorkbenchCore, WorkbenchRegionSize } from "../../model";
 import { WorkbenchFocusRegion } from "../focus/focus-region";
 import { WorkbenchNavChrome } from "../header/workbench-nav-chrome";
@@ -12,6 +13,7 @@ import { WorkbenchTabDropTarget } from "../region/tab-drag-context";
 import { usePanelPolicy } from "../shared/use-panel-policy";
 import { useWorkbenchModeRegionSettings } from "../shared/use-workbench-mode-region-settings";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
+import { ViewActivityContext } from "../shared/view-activity-context";
 import { workbenchBackgrounds } from "../theme/workbench-theme-background";
 import { useWorkbenchMainPanels } from "./use-workbench-main-panels";
 import { WorkbenchSecondaryPanel } from "./workbench-secondary-panel";
@@ -38,6 +40,7 @@ const resolveRegionSize = (
 
 export const WorkbenchBody = (props: WorkbenchBodyProps) => {
   const { workbench, hasNav, panelControls, fullscreenControlsInTitleBar } = props;
+  const active = useContext(ViewActivityContext);
   const position = useWorkbenchStore(workbench.layout.store, () => workbench.shell.getArrangement().secondary);
   const policy = usePanelPolicy(workbench, "secondary");
   const fullscreen = useWorkbenchStore(workbench.fullscreen.store, (state) => state.active);
@@ -45,6 +48,7 @@ export const WorkbenchBody = (props: WorkbenchBodyProps) => {
   const modeSettings = useWorkbenchModeRegionSettings(workbench, "secondary");
   const panels = useWorkbenchMainPanels(workbench);
   const { hasMainHeader, secondaryPanel } = panels;
+  const secondaryVisible = !fullscreen && secondaryPanel.has && !secondaryPanel.collapsed;
   const persistedSecondarySize = useWorkbenchStore(
     workbench.layout.store,
     (state) => state.layout.regions.secondary.size,
@@ -117,8 +121,12 @@ export const WorkbenchBody = (props: WorkbenchBodyProps) => {
         minW="0"
         resizableSide={position}
         contentPanel={mainContent}
-        resizablePanel={<WorkbenchSecondaryPanel workbench={workbench} hasSecondaryHeader={secondaryPanel.hasHeader} />}
-        collapsed={fullscreen || !secondaryPanel.has || secondaryPanel.collapsed}
+        resizablePanel={
+          <ViewActivityContext value={active && secondaryVisible}>
+            <WorkbenchSecondaryPanel workbench={workbench} hasSecondaryHeader={secondaryPanel.hasHeader} />
+          </ViewActivityContext>
+        }
+        collapsed={!secondaryVisible}
         resizable={policy.resizable}
         collapsible={policy.canClose && secondaryPanel.collapsible}
         defaultSizePx={secondaryPanelSize.defaultPx}

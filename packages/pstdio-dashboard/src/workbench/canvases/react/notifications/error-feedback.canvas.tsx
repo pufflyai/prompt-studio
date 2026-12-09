@@ -14,8 +14,9 @@ const ErrorFeedback = (props: {
   longMessages?: boolean;
   statusHidden?: boolean;
   showLocalFailure?: boolean;
+  detached?: boolean;
 }) => {
-  const { errorCount = 0, longMessages = false, statusHidden = false, showLocalFailure = false } = props;
+  const { errorCount = 0, longMessages = false, statusHidden = false, showLocalFailure = false, detached } = props;
   const finishOperation = useRef<() => void>(undefined);
   const [workbench] = useState(() => {
     const workbench = createWorkbench();
@@ -141,11 +142,11 @@ const ErrorFeedback = (props: {
       <WorkbenchActionErrors workbench={workbench} target="example-view" />
     </Box>
   );
-  if (statusHidden) {
+  if (statusHidden || detached) {
     return (
       <WorkbenchThemeProvider>
         <Box h="100dvh">
-          <Workbench workbench={workbench} titleBar={controls} />
+          <Workbench workbench={workbench} titleBar={controls} singleTab={detached ? { region: "main" } : undefined} />
         </Box>
       </WorkbenchThemeProvider>
     );
@@ -190,4 +191,8 @@ export const HundredSystemErrors: Story = {
 export const HiddenStatusBar: Story = {
   id: "pstdio-workbench-reference-core-api-error-feedback--hidden-status-bar",
   args: { statusHidden: true },
+};
+export const DetachedTab: Story = {
+  id: "pstdio-workbench-reference-core-api-error-feedback--detached-tab",
+  args: { detached: true },
 };

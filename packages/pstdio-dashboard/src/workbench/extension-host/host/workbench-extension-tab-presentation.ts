@@ -4,6 +4,7 @@ import {
   isNavigationTarget,
   resourceKey,
   type ScopedQuery,
+  type ScopedQuerySnapshot,
   viewDataEvents,
 } from "@pstdio/sdk/extensions";
 import { text } from "pstdio-extensions/workbench";
@@ -102,10 +103,27 @@ export const createWorkbenchExtensionTabPresentation = (
   const releases = new Set<() => void>();
   let disposed = false;
   const empty: WorkbenchTabSnapshot = {};
-  const observe = (query: ScopedQuery<WorkbenchTabSnapshot>, listener: () => void) => {
-    let previous = query.getSnapshot().data;
+  const pending: WorkbenchTabSnapshot = { loadState: "pending" };
+  const failed: WorkbenchTabSnapshot = { loadState: "failed" };
+  const failedSnapshots = new WeakMap<WorkbenchTabSnapshot, WorkbenchTabSnapshot>();
+  const presentation = (state: ScopedQuerySnapshot<WorkbenchTabSnapshot>) => {
+    if (!state.error) return state.data ?? (state.fetching ? pending : empty);
+    if (!state.data) return failed;
+    let snapshot = failedSnapshots.get(state.data);
+    if (!snapshot) {
+      snapshot = { ...state.data, loadState: "failed" };
+      failedSnapshots.set(state.data, snapshot);
+    }
+    return snapshot;
+  };
+  const observe = (query: ScopedQuery<WorkbenchTabSnapshot>, listener: () => void, includeLoadState = false) => {
+    const read = () => {
+      const state = query.getSnapshot();
+      return includeLoadState ? presentation(state) : state.data;
+    };
+    let previous = read();
     return query.subscribe(() => {
-      const next = query.getSnapshot().data;
+      const next = read();
       if (previous === next) return;
       previous = next;
       listener();
@@ -181,20 +199,20 @@ export const createWorkbenchExtensionTabPresentation = (
       if (disposed) return empty;
       const query = queryFor(instance);
       const state = query.getSnapshot();
-      return state.data ?? empty;
+      return presentation(state);
     },
     subscribe(listener, instance) {
       if (disposed) return { dispose() {} };
       let stop: () => void;
       if (instance) {
         let query = queryFor(instance);
-        let unobserve = observe(query, listener);
+        let unobserve = observe(query, listener, true);
         const unsubscribe = input.workbench.pages.store.subscribe(() => {
           const next = queryFor(instance);
           if (next === query) return;
           unobserve();
           query = next;
-          unobserve = observe(query, listener);
+          unobserve = observe(query, listener, true);
           listener();
         });
         stop = () => {

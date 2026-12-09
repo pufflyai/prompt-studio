@@ -9,6 +9,33 @@ import { createWorkbench } from "@/workbench/public/index";
 import { createExtensionsModule } from "./module";
 import { emptyAppearance, flushMicrotasks } from "./module-test-fixtures";
 
+test("a failed project tools read is reported until the project changes", async () => {
+  const workbench = createWorkbench();
+  workbench.modes.registerMode({ id: "project", label: "Project", activate: () => {} });
+  selectDashboardProject(workbench, { id: "catalog-unavailable", name: "Unavailable" });
+  const registration = workbench.registerModule(
+    createExtensionsModule({
+      loadMetadata: async (id) => {
+        if (id === "catalog-unavailable") throw new Error("The connection was closed.");
+        return emptyDashboardExtensionMetadata;
+      },
+      loadAppearance: async () => emptyAppearance,
+    }),
+  );
+  try {
+    await flushMicrotasks();
+    expect(workbench.notifications.listNotifications()).toMatchObject([
+      { level: "error", title: "Couldn’t load project tools" },
+    ]);
+    selectDashboardProject(workbench, { id: "catalog-available", name: "Available" });
+    await flushMicrotasks();
+    expect(workbench.notifications.listNotifications()).toHaveLength(0);
+  } finally {
+    registration.dispose();
+    await workbench.dispose();
+  }
+});
+
 test("extension registration reuses warm catalogs and catches up only the inactive project that changed", async () => {
   const workbench = createWorkbench();
   workbench.modes.registerMode({ id: "project", label: "Project", activate: () => {} });

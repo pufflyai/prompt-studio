@@ -31,6 +31,7 @@ import { HarnessControl } from "./harness-control";
 
 interface WorkbenchControlsViewProps {
   workbench: WorkbenchCore;
+  visible?: boolean;
   contribution: RegisteredControlsRendererContribution;
   placement: WorkbenchPanelInstance;
   renderParamField?: CommandParamFieldRenderer;
@@ -86,6 +87,7 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
   };
   const read = useRendererRead({
     ...query,
+    notice: { title: contribution.title, visible: props.visible },
     workbench,
     ownerKey: rendererReadKey(placement),
     queryEvents: contribution.queryEvents,

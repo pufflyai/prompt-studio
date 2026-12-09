@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, jest, test } from "bun:test";
+import { PstdioConnectionError } from "@pstdio/sdk/client";
 import type { CollectionPage } from "@pstdio/sdk/extensions";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { createWorkbench } from "../model";
@@ -17,6 +18,155 @@ afterEach(async () => {
   renderer = undefined;
   await workbench.dispose();
   environment.IS_REACT_ACT_ENVIRONMENT = previousEnvironment;
+});
+
+test("a visible view reports a stalled initial read even after receiving partial data", async () => {
+  environment.IS_REACT_ACT_ENVIRONMENT = true;
+  jest.useFakeTimers();
+  const rows = Promise.withResolvers<string>();
+  const Capture = () => {
+    useRendererRead({
+      workbench,
+      ownerKey: "board",
+      queryKey: "board",
+      notice: { title: "Tickets" },
+      load: (_signal, publish) => {
+        publish("partial");
+        return rows.promise;
+      },
+    });
+    return null;
+  };
+  try {
+    await act(async () => {
+      renderer = create(<Capture />);
+    });
+    expect(workbench.notifications.listNotifications()).toHaveLength(0);
+    await act(async () => {
+      jest.advanceTimersByTime(5_000);
+    });
+    expect(workbench.notifications.listNotifications()).toMatchObject([
+      { level: "warning", title: "Waiting for Tickets" },
+    ]);
+    await act(async () => rows.resolve("loaded"));
+    expect(workbench.notifications.listNotifications()).toHaveLength(0);
+  } finally {
+    jest.useRealTimers();
+    rows.resolve("loaded");
+  }
+});
+
+test("a failed view read is surfaced and its notice is removed when the view is hidden", async () => {
+  environment.IS_REACT_ACT_ENVIRONMENT = true;
+  const Capture = ({ visible }: { visible: boolean }) => {
+    useRendererRead({
+      workbench,
+      ownerKey: "board",
+      queryKey: "board",
+      notice: visible ? { title: "Tickets" } : undefined,
+      load: () => {
+        throw new Error("The connection was closed.");
+      },
+    });
+    return null;
+  };
+  await act(async () => {
+    renderer = create(<Capture visible />);
+  });
+  expect(workbench.notifications.listNotifications()).toMatchObject([
+    { level: "error", title: "Couldn’t load Tickets" },
+  ]);
+  await act(async () => renderer!.update(<Capture visible={false} />));
+  expect(workbench.notifications.listNotifications()).toHaveLength(0);
+});
+
+test("dismissing a stalled view does not mute a different read in the same placement", async () => {
+  environment.IS_REACT_ACT_ENVIRONMENT = true;
+  jest.useFakeTimers();
+  const rows = Promise.withResolvers<string>();
+  const Capture = ({ readKey }: { readKey: string }) => {
+    useRendererRead({
+      workbench,
+      ownerKey: "board",
+      queryKey: readKey,
+      notice: { title: "Tickets" },
+      load: () => rows.promise,
+    });
+    return null;
+  };
+  try {
+    await act(async () => {
+      renderer = create(<Capture readKey="first" />);
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(5_000);
+    });
+    const [first] = workbench.notifications.listNotifications();
+    expect(first?.title).toBe("Waiting for Tickets");
+    workbench.notifications.dismiss(first.id);
+    await act(async () => renderer!.update(<Capture readKey="second" />));
+    expect(workbench.notifications.listNotifications()).toHaveLength(0);
+    await act(async () => {
+      jest.advanceTimersByTime(5_000);
+    });
+    const [second] = workbench.notifications.listNotifications();
+    expect(second?.title).toBe("Waiting for Tickets");
+    expect(second.id).not.toBe(first.id);
+  } finally {
+    jest.useRealTimers();
+    rows.resolve("loaded");
+  }
+});
+
+test("a loaded view keeps its data and reports a transport failure across automatic and explicit retries", async () => {
+  environment.IS_REACT_ACT_ENVIRONMENT = true;
+  jest.useFakeTimers();
+  let unavailable = false;
+  const retryResult = Promise.withResolvers<string>();
+  let explicitRetry = false;
+  let read: ReturnType<typeof useRendererRead<string>> | undefined;
+  const Capture = () => {
+    read = useRendererRead({
+      workbench,
+      ownerKey: "board",
+      queryKey: "board",
+      sourceId: "tickets",
+      notice: { title: "Tickets" },
+      load: () => {
+        if (unavailable) throw new PstdioConnectionError(new Error("Connection lost"));
+        return explicitRetry ? retryResult.promise : "loaded";
+      },
+    });
+    return null;
+  };
+  try {
+    await act(async () => {
+      renderer = create(<Capture />);
+    });
+    unavailable = true;
+    await act(async () => workbench.views.reads.invalidate("tickets"));
+    for (let second = 0; second < 5; second++) {
+      await act(async () => {
+        jest.advanceTimersByTime(1_000);
+      });
+    }
+    expect(read?.value).toBe("loaded");
+    expect(read?.error).toBeUndefined();
+    expect(workbench.notifications.listNotifications()).toMatchObject([{ title: "Waiting for Tickets" }]);
+    unavailable = false;
+    explicitRetry = true;
+    await act(async () => {
+      void read?.retry();
+    });
+    expect(workbench.notifications.listNotifications()).toMatchObject([{ title: "Waiting for Tickets" }]);
+    await act(async () => {
+      retryResult.resolve("reloaded");
+    });
+    expect(workbench.notifications.listNotifications()).toHaveLength(0);
+  } finally {
+    retryResult.resolve("reloaded");
+    jest.useRealTimers();
+  }
 });
 
 test("mutation reconciliation keeps the loaded view interactive while fresh rows arrive", async () => {

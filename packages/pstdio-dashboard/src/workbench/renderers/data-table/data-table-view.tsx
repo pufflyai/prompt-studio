@@ -47,6 +47,7 @@ import { useTablePageColumns } from "./use-table-page-columns";
 
 interface WorkbenchDataTableViewProps {
   workbench: WorkbenchCore;
+  visible?: boolean;
   renderParamField?: CommandParamFieldRenderer;
   contribution: RegisteredDataTableRendererContribution;
   placement: WorkbenchPanelInstance;
@@ -156,6 +157,7 @@ export const WorkbenchDataTableView = (props: WorkbenchDataTableViewProps) => {
   const read = useRendererRead({
     ...source,
     enabled: views.ready,
+    notice: { title: contribution.title, visible: props.visible, waiting: !views.ready },
     workbench,
     ownerKey: rendererReadKey(placement),
     queryEvents: contribution.queryEvents,
