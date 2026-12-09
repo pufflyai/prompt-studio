@@ -69,6 +69,7 @@
     "services/account-manager",
     ".pstdio/extensions/extension-lab",
     ".pstdio/extensions/font-editor",
+    ".pstdio/extensions/hermes",
     ".pstdio/extensions/pstdio-dev",
     ".pstdio/extensions/relay-monitor",
     ".pstdio/extensions/pstdio-requirement-book",
