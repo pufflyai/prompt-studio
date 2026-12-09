@@ -4,17 +4,16 @@ Core extensions have their own versions and changelogs. The host, SDK, UI,
 workbench and desktop keep their shared stable release policy. SDK and UI can
 also publish [packages-only previews](0014-sdk-ui-previews.md).
 
-PSX is deployed at `https://base.prompt.studio/psx`. The public catalog and
-packaged-host pilot must pass qualification before stable hosts use it by default.
-Until then, stable hosts include most catalog extension
-sources and lockfiles as bundled packages, built from the host release checkout.
-Installing bundled entries does not require Git. Large optional catalogs such as
-UI Canvas set `bundleSource: false` and stay outside the core CLI. Install those
-from the matching Git release when Git is available, or from a downloaded extension
-package with `pst extensions add <package.tgz>`. Users receive catalog changes with
-the next host release. PSX support is in the host but only runs when
-`PSTDIO_EXTENSION_RELEASE_REF` is set to `psx:<registry URL>`; configured hosts can
-download compatible packages directly from the registry.
+Stable builds use PSX at `https://base.prompt.studio/psx` for catalog installs
+and compatible updates. Extension versions can advance without an app update.
+The host still bundles most catalog sources and their lockfiles from its immutable
+Git checkout. Built-in defaults can start from those sources without Git or a
+registry request. Large optional tools such as UI Canvas stay outside the core CLI
+and download their packages when installed.
+
+Development and nightly builds keep their pinned Git source selection. Local
+folders and explicitly selected Git sources keep their own origin. Older shipped
+hosts keep the distribution default baked into their own release.
 
 ## Release a fix
 
@@ -84,18 +83,21 @@ configuration. Never put it in a manifest, image or URL.
 
 Check the configured HTTPS address at /health and
 /api/pstdio/notes/versions. A host uses the registry when
-`PSTDIO_EXTENSION_RELEASE_REF` is `psx:<registry URL>`. After the deployed pilot
-passes, set `stableRegistryOrigin` in `scripts/build/baked-extension-release.ts`
-to the production registry URL in the next normal stable release's source. The
-build keeps a separate Git revision for bundled sources. A patch inherits the
+`PSTDIO_EXTENSION_RELEASE_REF` is `psx:<registry URL>`. Stable builds bake the
+qualified production origin from `stableRegistryOrigin` in
+`scripts/build/baked-extension-release.ts`. The release's CLI and desktop inputs
+select the stable channel; nightlies retain their exact Git commit. The build
+keeps a separate Git revision for bundled sources. A patch inherits the
 runtime default from its reviewed stable source. Startup can provision built-in
 defaults from their bundled sources without a registry request. Development
 source roots and pinned Git refs keep selecting repository sources.
 
-Clear the source setting to restore the release-tag default in a subsequent
-stable release. Existing PSX installs keep their recorded source and remain
-usable offline. Withdraw broken extension releases and publish a new version
-for users already on PSX.
+To roll back future stable builds, set `stableRegistryOrigin` to `undefined`,
+review that source change, then use the normal stable release process. The build
+falls back to its release tag without changing the bundled source commit. Existing
+PSX installs keep their recorded source and remain usable offline. Their updates still use that recorded registry; rollback does
+not rewrite them as Git installs. Withdraw broken extension releases and publish
+a new compatible version for users already on PSX.
 
 ## Move existing installs
 
