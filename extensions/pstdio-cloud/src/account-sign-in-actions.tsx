@@ -1,34 +1,90 @@
-import { HStack } from "@chakra-ui/react";
+import { Box, CloseButton, Stack } from "@chakra-ui/react";
 import type { AccountSignInProvider, AccountStatus } from "@pstdio/sdk/extensions";
+import { ScopedDialog as Dialog, Portal } from "@pstdio/ui";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "./button";
 import { useCloudContext } from "./cloud-context";
 import { CloudError } from "./cloud-error";
+import { GoogleIcon, MicrosoftIcon } from "./sign-in-provider-icons";
 
-export const AccountSignInActions = (props: {
+interface AccountSignInActionsProps {
   pending: boolean;
   busy?: boolean;
   disabled?: boolean;
   signIn(provider: AccountSignInProvider): void;
   cancel(): void;
-}) => {
+}
+
+export const AccountSignInActions = (props: AccountSignInActionsProps) => {
+  const { pending, busy, disabled: unavailable, signIn, cancel } = props;
   const { t } = useCloudContext();
-  const disabled = props.disabled || props.busy;
-  if (props.pending) {
+  const [open, setOpen] = useState(false);
+  const disabled = unavailable || busy;
+  const container = useRef<HTMLDivElement>(null);
+  // Choosing a provider disables the trigger the dialog returns focus to; move focus to the next enabled control.
+  const recoverFocus = useRef(false);
+  useEffect(() => {
+    if (!recoverFocus.current) return;
+    const target = container.current?.querySelector<HTMLButtonElement>(":scope > button:not(:disabled)");
+    if (!target) return;
+    recoverFocus.current = false;
+    const active = target.ownerDocument.activeElement;
+    if (!active || active === target.ownerDocument.body) target.focus();
+  });
+  const choose = (provider: AccountSignInProvider) => {
+    recoverFocus.current = true;
+    setOpen(false);
+    signIn(provider);
+  };
+  if (pending) {
     return (
-      <Button size="sm" variant="outline" disabled={disabled} onClick={props.cancel}>
-        {t("account.cancelLogin", "Cancel sign-in")}
-      </Button>
+      <Box ref={container} display="contents">
+        <Button size="sm" variant="outline" disabled={disabled} onClick={cancel}>
+          {t("account.cancelLogin", "Cancel sign-in")}
+        </Button>
+      </Box>
     );
   }
   return (
-    <HStack gap="xs" flexWrap="wrap">
-      <Button size="sm" variant="outline" disabled={disabled} onClick={() => props.signIn("google")}>
-        {t("account.signInGoogle", "Sign in with Google")}
-      </Button>
-      <Button size="sm" variant="outline" disabled={disabled} onClick={() => props.signIn("microsoft")}>
-        {t("account.signInMicrosoft", "Sign in with Microsoft")}
-      </Button>
-    </HStack>
+    <Box ref={container} display="contents">
+      <Dialog.Root open={open} onOpenChange={({ open }) => setOpen(open)} size="sm" placement="center">
+        <Dialog.Trigger asChild>
+          <Button size="sm" variant="outline" disabled={disabled}>
+            {t("account.signIn", "Sign in")}
+          </Button>
+        </Dialog.Trigger>
+        <Portal>
+          <Dialog.Backdrop />
+          <Dialog.Positioner>
+            <Dialog.Content>
+              <Dialog.Header>
+                <Dialog.Title>{t("account.signIn", "Sign in")}</Dialog.Title>
+                <Dialog.CloseTrigger asChild>
+                  <CloseButton size="sm" aria-label={t("account.closeSignIn", "Close sign-in")} />
+                </Dialog.CloseTrigger>
+              </Dialog.Header>
+              <Dialog.Body>
+                <Stack gap="sm">
+                  <Button variant="outline" disabled={disabled} justifyContent="start" onClick={() => choose("google")}>
+                    <GoogleIcon />
+                    {t("account.signInGoogle", "Sign in with Google")}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    disabled={disabled}
+                    justifyContent="start"
+                    onClick={() => choose("microsoft")}
+                  >
+                    <MicrosoftIcon />
+                    {t("account.signInMicrosoft", "Sign in with Microsoft")}
+                  </Button>
+                </Stack>
+              </Dialog.Body>
+            </Dialog.Content>
+          </Dialog.Positioner>
+        </Portal>
+      </Dialog.Root>
+    </Box>
   );
 };
 

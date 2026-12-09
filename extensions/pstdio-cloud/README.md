@@ -13,6 +13,24 @@ Other files in the project folder, such as source code, stay on each device and 
 never uploaded. `node_modules`, `.git`, `.DS_Store` and `Thumbs.db` never sync, even
 inside `.pstdio`.
 
+Open **Settings → Team** to create or join a team, inspect its members, and invite
+someone with a single-use desktop code. Owners remove members through the row's
+trash action. Joining does not grant project access; assigned project members manage
+access in the project's Cloud settings. Team actions include ownership transfer and
+leaving a team.
+
+In **Settings → Managed extensions**, the owner selects an installed tool from the
+current project. Its verified package becomes required in every authorized team
+project and on newly joined devices. Members see the policy read-only. Clear the
+checkbox to restore ordinary control while keeping the tool installed. To update a
+required tool, install the replacement in a personal project, then select that version
+in its Managed extensions settings. Team policy applies to the team's
+projects; personal projects remain independent.
+
+These settings require host extension API 0.6.0 and its supporting published SDK.
+Production presentation states are in `src/team-settings.canvas.tsx`; the Canvas uses
+synthetic people and policy and makes no account changes.
+
 See the [Cloud sync guide](../../documentation/guides/concepts/0007-cloud-sync.md) for sign-in, status and project controls.
 
 Accounts without early access stay signed in and see **Coming soon**. **Offline**
