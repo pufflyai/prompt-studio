@@ -17,6 +17,7 @@ import {
 } from "./extension-connection-service-types";
 import {
   authenticatedHeaders,
+  matchesConnectionOrigin,
   readProtectedResponse,
   readSafeStream,
   resolveRequestUrl,
@@ -71,7 +72,8 @@ export const createExtensionConnectionRequestService = (
   const resolveTarget = async (input: RequestInput, contribution: HttpExtensionConnection) => {
     const key = connectionKey(input, contribution.scope);
     const configured = await deps.connectionsDBService.get(key);
-    if (!configured) throw new Error(`Connection is not configured: ${input.connectionId}`);
+    if (!configured || !matchesConnectionOrigin(contribution, configured.base_url))
+      throw new Error(`Connection is not configured: ${input.connectionId}`);
     return { key, configured };
   };
 
@@ -82,7 +84,7 @@ export const createExtensionConnectionRequestService = (
     const url = resolveRequestUrl(contribution, baseUrl, input.input);
     const signal = timeoutSignal(input.input.timeoutMs, input.input.signal);
     const send = async (secret: string, secrets: string[]) => {
-      const { headers, secretHeader } = authenticatedHeaders(contribution, input.input, secret);
+      const { headers, secretHeader, credentialValues } = authenticatedHeaders(contribution, input.input, secret);
       const body = serializeRequestBody(input.input, headers);
       const response = await fetchFn(url, {
         method: input.input.method,
@@ -98,7 +100,7 @@ export const createExtensionConnectionRequestService = (
         await response.body?.cancel();
         throw new Error("Connection response redirects are not allowed.");
       }
-      return { response, secrets, secretHeader };
+      return { response, secrets: [...new Set([...secrets, ...credentialValues])], secretHeader };
     };
     if (!oauthResource) {
       const secret = configured?.secret_ref ? await deps.secretStore.get(configured.secret_ref) : null;
@@ -232,7 +234,8 @@ export const createExtensionConnectionRequestService = (
       },
     }).catch(() => undefined);
     const stored = await deps.connectionsDBService.get(connectionKey(input, contribution.scope));
-    if (!stored) throw new Error(`Connection is not configured: ${input.connectionId}`);
+    if (!stored || !matchesConnectionOrigin(contribution, stored.base_url))
+      throw new Error(`Connection is not configured: ${input.connectionId}`);
     return toConnectionRecord(stored);
   };
 
