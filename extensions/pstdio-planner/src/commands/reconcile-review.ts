@@ -65,12 +65,31 @@ const attachReviewSession = async (
   return { next, attached };
 };
 
-const retryReview = async (ctx: CommandContext, attempt: AttemptRecord, review: AttemptReview) => {
+type ReviewSession = NonNullable<Awaited<ReturnType<CommandContext["sessions"]["get"]>>>;
+
+const retryHarness = (requested: AttemptReview["harness"], original: ReviewSession) => {
+  if (!original.agent || (requested && requested.harnessId !== original.agent)) return requested;
+  return {
+    harnessId: original.agent,
+    model: requested?.model ?? original.lastSelectedModel ?? undefined,
+    params: requested?.params ?? original.params ?? undefined,
+  };
+};
+
+const retryReview = async (
+  ctx: CommandContext,
+  attempt: AttemptRecord,
+  review: AttemptReview,
+  original: ReviewSession,
+) => {
   const revision = attempt.revisions.at(-1)!;
   const disconnected = { ...review, state: "disconnected" as const, completedAt: new Date().toISOString() };
   const reviewId = ctx.storage.ids.create();
+  const harness = review.resolvedHarness ?? retryHarness(review.harness, original);
   const retry: AttemptReview = {
     ...review,
+    harness,
+    resolvedHarness: harness,
     id: reviewId,
     reviewer: actorFromSource(ctx.source, ctx.invocationId),
     sessionId: null,
@@ -122,6 +141,7 @@ const retryReview = async (ctx: CommandContext, attempt: AttemptRecord, review: 
   const session = await ctx.sessions.create({
     workspaceId: attempt.workspaceId,
     originalSessionId: review.sessionId ?? undefined,
+    harness,
     title: `Retry review: ${attempt.ticketShorthand} revision ${revision.revision}`,
     anchors,
     prompt: await renderOwnedTemplate(ctx, "review-code", {
@@ -196,7 +216,7 @@ export const reconcileReview = async (ctx: CommandContext, attempt: AttemptRecor
   const session = await ctx.sessions.get(review.sessionId);
   if (liveStatuses.has(session?.status ?? "")) return { decision: "active" as const, attempt };
   if (session?.status === "disconnected" && attempt.reviewDisconnectRetries === 0) {
-    return retryReview(ctx, attempt, review);
+    return retryReview(ctx, attempt, review, session);
   }
   if (session?.status === "disconnected") {
     const blocked = await blockAttempt(ctx, attempt, {

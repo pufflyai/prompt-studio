@@ -51,7 +51,14 @@ test(
         metadata,
       });
       // Templates must survive packaging and be readable through the public command.
-      for (const name of ["proposal", "architecture-overview", "research", "contracts", "schemas"]) {
+      for (const name of [
+        "proposal",
+        "architecture-overview",
+        "research",
+        "contracts",
+        "schemas",
+        "adversarial-review",
+      ]) {
         const response = await fetch(
           `${started.baseUrl}/v1/projects/${project.id}/extensions/commands/pstdio.planner.command.templates.read/execute`,
           {
