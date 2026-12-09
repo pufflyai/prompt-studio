@@ -44,7 +44,9 @@ export const setWebviewPreferenceRoute = createRoute({
 const keyFor = (extensionId: string, name: string, projectId: string, scope?: z.infer<typeof query>) => {
   const scopeType = scope?.scope === "extension" ? "user" : (scope?.scope ?? "user");
   let scopeId = scope?.scopeId ?? "";
-  if (scope?.scope === "project" || scope?.scope === "device") scopeId = scope.scopeId ?? projectId;
+  if (scope?.scope === "project") scopeId = scope.scopeId ?? projectId;
+  // A device value on a project route belongs to that project; naming another project leaves no valid scope.
+  if (scope?.scope === "device" && projectId) scopeId = !scopeId || scopeId === projectId ? projectId : "";
   if (scope?.scope === "extension") scopeId = "";
   return { extension_id: extensionId, name, scope_type: scopeType, scope_id: scopeId };
 };
@@ -56,8 +58,8 @@ export const getWebviewPreferenceHandler =
     const record = await deps.extensionService.getProjectExtensionInstance(projectId, instanceId);
     if (!record) return c.json({ error: "Extension instance not found" }, 404);
     const key = keyFor(record.installedSource.extension_id, name, projectId, c.req.valid("query"));
-    if ((key.scope_type === "workspace" || key.scope_type === "session") && !key.scope_id)
-      return c.json({ error: "Scope requires scopeId", code: "preference_scope_invalid" }, 400);
+    if (["device", "workspace", "session"].includes(key.scope_type) && !key.scope_id)
+      return c.json({ error: "Scope requires a valid scopeId", code: "preference_scope_invalid" }, 400);
     const stored = key.scope_type === "default" ? undefined : await deps.webviewPreferencesDBService.get(key);
     const fallback =
       stored === undefined && key.scope_type !== "default" && !(key.scope_type === "user" && !key.scope_id)
@@ -75,8 +77,8 @@ export const setWebviewPreferenceHandler =
     if (key.scope_type === "default")
       return c.json({ error: "Default scope is read only", code: "preference_scope_read_only" }, 400);
     const body = c.req.valid("json");
-    if ((key.scope_type === "workspace" || key.scope_type === "session") && !key.scope_id)
-      return c.json({ error: "Scope requires scopeId", code: "preference_scope_invalid" }, 400);
+    if (["device", "workspace", "session"].includes(key.scope_type) && !key.scope_id)
+      return c.json({ error: "Scope requires a valid scopeId", code: "preference_scope_invalid" }, 400);
     try {
       await deps.webviewPreferencesDBService.set({ ...key, value_json: body.value });
     } catch (error) {

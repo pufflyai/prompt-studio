@@ -89,6 +89,13 @@ test("webview preference API round trips undeclared names and refuses read-only 
       name: "lastRange",
       value: "now-24h",
     });
+    // A view can't reach another project's device value.
+    expect(await (await handle.app.request(`${path}?scope=device&scopeId=other`)).json()).toMatchObject({
+      code: "preference_scope_invalid",
+    });
+    expect(await (await put("?scope=device&scopeId=other", "now-2h")).json()).toMatchObject({
+      code: "preference_scope_invalid",
+    });
     expect(await (await handle.app.request(`${globalPath}?scope=device`)).json()).toMatchObject({
       code: "preference_scope_invalid",
     });
