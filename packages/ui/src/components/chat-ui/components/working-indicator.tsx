@@ -38,10 +38,9 @@ const useMinimumPresence = (active: boolean, minimum = MIN_VISIBLE_MS) => {
 
   useEffect(() => {
     if (active) {
-      if (!visible) {
-        shownAt.current = Date.now();
-        setVisible(true);
-      } else if (!shownAt.current) shownAt.current = Date.now();
+      // Each activation gets its own minimum, including one that starts while the last one lingers.
+      shownAt.current = Date.now();
+      if (!visible) setVisible(true);
       return;
     }
     if (!visible) return;
@@ -100,7 +99,9 @@ interface ChatTurnActivityProps extends WorkingActivity {
 
 export const ChatTurnActivity = (props: ChatTurnActivityProps) => {
   const { rows, messages, running, children, startedAt, ready, reading = true, workspaceActivityHost } = props;
-  const visible = useMinimumPresence(props.visible);
+  const lingering = useMinimumPresence(props.visible);
+  // Only an ended turn lingers; a question or approval that takes over a running turn hides it at once.
+  const visible = props.visible || (lingering && !running);
   const atTail = useContext(ChatViewportAtTailContext);
   const { escapedFromLock } = useStickToBottomContext();
   const [unread, setUnread] = useState(() => advanceChatUnreadMarker({}, messages, rows, true));

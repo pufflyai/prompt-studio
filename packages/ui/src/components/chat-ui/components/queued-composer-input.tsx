@@ -38,7 +38,8 @@ export const QueuedComposerInput = (props: QueuedComposerInputProps) => {
   const actionLabel = queuedComposer.createNew ? "Create new queue item" : "Update";
   const running = streaming && !editing;
   // While a turn runs, Enter queues the message behind it, so the empty input names the shortcut.
-  const placeholder = running && !readOnlyQueue ? "↵ to queue" : chatInputPlaceholder;
+  const canQueue = running && !readOnlyQueue && !submitDisabled && !inputDisabled;
+  const placeholder = canQueue ? "↵ to queue" : chatInputPlaceholder;
   return (
     <Box
       onKeyDown={(event) => {

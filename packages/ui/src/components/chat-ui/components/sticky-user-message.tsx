@@ -83,7 +83,13 @@ export function StickyUserMessage(props: StickyUserMessageProps) {
   const parts = <MessagePartsRenderer message={message} />;
 
   // The time and copy actions sit under the message in the transcript, so the pinned copy shows only text.
-  let pinnedContent = <Box css={styles.body}>{parts}</Box>;
+  // Its text repeats the transcript, so assistive technology reads the message once; the toggle stays reachable.
+  const pinnedBody = (
+    <Box css={styles.body} aria-hidden="true">
+      {parts}
+    </Box>
+  );
+  let pinnedContent = pinnedBody;
   if (collapsible) {
     const expandedViewportProps = {
       css: styles.viewport,
@@ -95,11 +101,11 @@ export function StickyUserMessage(props: StickyUserMessageProps) {
       <>
         {isExpanded ? (
           <ScrollArea showVerticalScrollbar viewportProps={expandedViewportProps}>
-            <Box css={styles.body}>{parts}</Box>
+            {pinnedBody}
           </ScrollArea>
         ) : (
           <Box css={styles.viewport} data-sticky-user-message-content="collapsed">
-            <Box css={styles.body}>{parts}</Box>
+            {pinnedBody}
           </Box>
         )}
         <StickyMessageToggle expanded={isExpanded} label={label} onClick={toggle} />

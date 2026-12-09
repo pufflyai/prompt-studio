@@ -25,8 +25,6 @@ export interface SearchableMenuItem {
   isSelected?: boolean;
   /** Items sharing a group render under one label, in the order the group first appears. */
   group?: string;
-  /** Keep the menu open after this item is chosen, such as a filter that changes the other items. */
-  closeOnSelect?: boolean;
   onSelect?: () => void;
 }
 

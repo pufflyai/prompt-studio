@@ -1,5 +1,6 @@
 import { Box, Button, HStack, Icon, IconButton, Text } from "@chakra-ui/react";
 import { ArrowUpRight, ChevronDown, GitBranch, Monitor } from "lucide-react";
+import { useId } from "react";
 import { ListRow } from "@/components/list-row/list-row";
 import { SearchableMenu, type SearchableMenuItem } from "@/components/overlays/searchable-menu";
 import { Tooltip } from "@/components/primitives/tooltip";
@@ -55,10 +56,11 @@ const buildWorkspaceItems = (props: ChatWorkspaceMenuProps, group?: string) => {
   );
 };
 
-// One dropdown browses both: choosing a device keeps it open and lists that device's workspaces below.
+// One dropdown browses both. Choosing a device closes it: its workspaces arrive after the device change is applied.
 const buildMenuItems = (props: ChatWorkspaceMenuProps): SearchableMenuItem[] => {
   const { device } = props;
-  if (!device) return buildWorkspaceItems(props);
+  // A single device is not a choice, so the menu lists only workspaces.
+  if (!device || device.devices.length < 2) return buildWorkspaceItems(props);
   const devices = device.devices.map(
     (option): SearchableMenuItem => ({
       // Device and workspace IDs share one menu, and the current device's ID is empty.
@@ -67,7 +69,6 @@ const buildMenuItems = (props: ChatWorkspaceMenuProps): SearchableMenuItem[] => 
       searchText: option.name,
       icon: Monitor,
       group: "Device",
-      closeOnSelect: false,
       isSelected: option.id === device.selectedDeviceId,
       isDisabled: device.isDisabled || option.disabled,
       onSelect: () => {
@@ -89,6 +90,8 @@ const showsDevice = (device?: ChatWorkspaceDevice): device is ChatWorkspaceDevic
 
 interface WorkspaceMenuButtonProps {
   device?: string;
+  /** Names the device to assistive technology, since the label below replaces the visible text. */
+  deviceId: string;
   label: string;
   disabled?: boolean;
   opensWorkspace?: boolean;
@@ -96,7 +99,7 @@ interface WorkspaceMenuButtonProps {
 }
 
 const renderWorkspaceMenuButton = (props: WorkspaceMenuButtonProps) => {
-  const { device, label, disabled = false, opensWorkspace = false, onClick } = props;
+  const { device, deviceId, label, disabled = false, opensWorkspace = false, onClick } = props;
 
   const button = (
     <Button
@@ -105,6 +108,7 @@ const renderWorkspaceMenuButton = (props: WorkspaceMenuButtonProps) => {
       px="2xs"
       minW="0"
       aria-label={opensWorkspace ? "Open workspace" : "Select workspace"}
+      aria-describedby={device ? deviceId : undefined}
       disabled={disabled}
       onClick={onClick}
     >
@@ -112,6 +116,7 @@ const renderWorkspaceMenuButton = (props: WorkspaceMenuButtonProps) => {
         <>
           <Icon as={Monitor} boxSize="14px" color="fg" />
           <Text
+            id={deviceId}
             data-testid="session-device"
             textStyle="label/XS/medium"
             color="fg"
@@ -140,17 +145,19 @@ const renderWorkspaceMenuButton = (props: WorkspaceMenuButtonProps) => {
 
 export const ChatWorkspaceMenu = (props: ChatWorkspaceMenuProps) => {
   const { device, selectedWorkspaceLabel, onOpenWorkspace, isDisabled = false } = props;
+  const deviceId = useId();
   const selectedLabel = selectedWorkspaceLabel || "Select workspace";
   const deviceName = showsDevice(device) ? deviceLabel(device) : undefined;
   const items = buildMenuItems(props);
   const hasChoices = items.some((item) => !item.isDisabled);
-  const menuTitle = device ? "Select device and workspace" : "Select workspace";
+  const menuTitle = device && device.devices.length > 1 ? "Select device and workspace" : "Select workspace";
 
   if (isDisabled) {
     return (
       <Tooltip content="Open workspace" disabled={!onOpenWorkspace}>
         {renderWorkspaceMenuButton({
           device: deviceName,
+          deviceId,
           label: selectedLabel,
           opensWorkspace: Boolean(onOpenWorkspace),
           disabled: !onOpenWorkspace,
@@ -165,13 +172,15 @@ export const ChatWorkspaceMenu = (props: ChatWorkspaceMenuProps) => {
       <SearchableMenu
         trigger={
           <Tooltip content={hasChoices ? menuTitle : "No workspaces"}>
-            {renderWorkspaceMenuButton({ device: deviceName, label: selectedLabel, disabled: !hasChoices })}
+            {renderWorkspaceMenuButton({ device: deviceName, deviceId, label: selectedLabel, disabled: !hasChoices })}
           </Tooltip>
         }
         items={items}
         width="280px"
         showSearch={items.length > 10}
-        searchPlaceholder={device ? "Search devices and workspaces..." : "Search workspaces..."}
+        searchPlaceholder={
+          device && device.devices.length > 1 ? "Search devices and workspaces..." : "Search workspaces..."
+        }
         contentTestId="session-workspace-options"
         emptyState={
           <Menu.Item value="empty" asChild>
