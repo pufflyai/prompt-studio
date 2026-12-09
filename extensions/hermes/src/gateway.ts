@@ -1,5 +1,10 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { defineConnection, type ExtensionConnectionsApi, l10n } from "@pstdio/sdk/extensions";
+import {
+  defineConnection,
+  type ExtensionConnectionsApi,
+  type HarnessApprovalChannel,
+  l10n,
+} from "@pstdio/sdk/extensions";
 
 export const gateway = defineConnection({
   id: "gateway",
@@ -75,12 +80,23 @@ export async function beginRun(connections: Connections, turn: Turn) {
 const activeStatuses = new Set(["queued", "running", "stopping", "waiting_for_approval"]);
 const terminalStatuses = new Set(["completed", "failed", "cancelled", "interrupted"]);
 
-async function settledRun(connections: Connections, id: string, signal?: AbortSignal) {
+interface RunStatus {
+  status?: string;
+  output?: string;
+  approval?: { request_id?: string; command?: string; description?: string };
+}
+
+async function settledRun(
+  connections: Connections,
+  id: string,
+  signal?: AbortSignal,
+  onApproval?: (approval: RunStatus["approval"]) => Promise<void>,
+) {
   let consecutiveFailures = 0;
   for (;;) {
     signal?.throwIfAborted();
     const response = await connections
-      .request<{ status?: string; output?: string }>(gateway.id, {
+      .request<RunStatus>(gateway.id, {
         method: "GET",
         path: runPath(id),
         timeoutMs: 5000,
@@ -101,12 +117,39 @@ async function settledRun(connections: Connections, id: string, signal?: AbortSi
     const status = response.body?.status;
     if (status && terminalStatuses.has(status)) return response.body;
     if (!status || !activeStatuses.has(status)) throw new Error(`The Hermes gateway returned run status ${status}.`);
+    if (status === "waiting_for_approval") await onApproval?.(response.body.approval);
     await delay(1000, undefined, { signal });
   }
 }
 
-export async function waitForRun(connections: Connections, id: string, signal: AbortSignal) {
-  const run = await settledRun(connections, id, signal);
+export async function waitForRun(
+  connections: Connections,
+  id: string,
+  signal: AbortSignal,
+  approvals?: HarnessApprovalChannel,
+) {
+  const resolved = new Set<string>();
+  const run = await settledRun(connections, id, signal, async (approval) => {
+    const requestId = approval?.request_id;
+    if (!requestId || resolved.has(requestId)) return;
+    const choice = await approvals?.requestApproval({
+      id: requestId,
+      toolUseId: requestId,
+      toolName: "Hermes",
+      toolInput: { command: approval.command, description: approval.description },
+    });
+    signal.throwIfAborted();
+    const response = await connections.request(gateway.id, {
+      method: "POST",
+      path: `${runPath(id)}/approval`,
+      body: { request_id: requestId, choice: choice?.decision === "approve" ? "once" : "deny" },
+      timeoutMs: 5000,
+      signal,
+    });
+    if (response.status !== 200 && response.status !== 409)
+      throw new Error(`Hermes did not accept the approval response (HTTP ${response.status}).`);
+    resolved.add(requestId);
+  });
   if (run.status === "cancelled") return { status: "cancelled" } as const;
   if (run.status !== "completed") throw new Error(`The Hermes run ended with status ${run.status}.`);
   const text = run.output?.trim();

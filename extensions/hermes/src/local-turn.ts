@@ -116,13 +116,15 @@ export async function startLocal(ctx: HarnessContext, input: HarnessStartInput, 
       }
       const deadline = new AbortController();
       try {
-        await cancel();
         await Promise.race([
-          result,
+          cancel().then(() => result),
           delay(30_000, undefined, { signal: deadline.signal, ref: false }).then(() => {
             throw new Error("Hermes did not confirm cancellation. Check the native Hermes session.");
           }),
         ]);
+      } catch (error) {
+        await child.kill().catch(() => {});
+        throw error;
       } finally {
         deadline.abort();
       }

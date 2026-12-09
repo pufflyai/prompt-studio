@@ -120,7 +120,7 @@ async function install(processApi: ExtensionProcessApi, signal: AbortSignal) {
           "-NoProfile",
           "-NonInteractive",
           "-Command",
-          `& ([scriptblock]::Create([Console]::In.ReadToEnd())) -Commit '${release}' -NonInteractive -NoGatewayService -SkipBrowser -SkipComputerUse`,
+          `[Console]::InputEncoding = [System.Text.Encoding]::UTF8; & ([scriptblock]::Create([Console]::In.ReadToEnd())) -Commit '${release}' -NonInteractive -NoGatewayService -SkipBrowser -SkipComputerUse`,
         ]
       : [
           "bash",

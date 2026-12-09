@@ -72,3 +72,25 @@ test("Stop reports when the configured gateway is removed during cancellation", 
   });
   await expect(stopRun(connections, "run_1")).rejects.toThrow("Connection is not configured");
 });
+
+test("asks for the exact gateway approval and sends the user's one-time choice to Hermes", async () => {
+  let approved = false;
+  const { connections, requests } = gatewayConnection(({ method }) => {
+    if (method === "POST") approved = true;
+    return approved
+      ? { status: "completed", output: "Hello" }
+      : { status: "waiting_for_approval", approval: { request_id: "approval-1", description: "Use a tool" } };
+  });
+  const result = await waitForRun(connections, "run_1", new AbortController().signal, {
+    async requestApproval(request) {
+      expect(request).toMatchObject({ id: "approval-1", toolUseId: "approval-1" });
+      return { id: request.id, decision: "approve" };
+    },
+  });
+  expect(result).toEqual({ status: "completed", text: "Hello" });
+  expect(requests[1]).toMatchObject({
+    method: "POST",
+    path: "/v1/runs/run_1/approval",
+    body: { request_id: "approval-1", choice: "once" },
+  });
+});

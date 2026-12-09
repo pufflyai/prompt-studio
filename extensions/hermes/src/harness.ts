@@ -17,21 +17,42 @@ type Transport = "gateway" | "local";
 const getGateway = async (ctx: Pick<HarnessContext, "projectId" | "connections">) =>
   ctx.projectId ? configuredGatewayModels(ctx.connections) : undefined;
 
-async function startGateway(ctx: HarnessContext, input: HarnessStartInput, key: string, signal: AbortSignal) {
-  const models = await configuredGatewayModels(ctx.connections);
-  if (!models?.length) throw new Error("The configured Hermes gateway did not provide a model.");
+async function startGateway(
+  ctx: HarnessContext,
+  input: HarnessStartInput,
+  key: string,
+  signal: AbortSignal,
+  defaultModel: string | undefined,
+) {
+  if (!defaultModel) throw new Error("The configured Hermes gateway did not provide a model.");
   signal.throwIfAborted();
   const id = await beginRun(ctx.connections, {
     sessionId: `pstdio-${input.sessionId}`,
     key,
     message: input.prompt,
-    model: !input.model || input.model === defaultModelId ? models[0]?.id : input.model,
+    model: !input.model || input.model === defaultModelId ? defaultModel : input.model,
   });
+  let stopping: Promise<void> | undefined;
+  const stop = () =>
+    (stopping ??= stopRun(ctx.connections, id).catch((error) => {
+      stopping = undefined;
+      throw error;
+    }));
   return {
-    result: waitForRun(ctx.connections, id, signal).then((outcome) =>
-      outcome.status === "completed" ? outcome.text : undefined,
+    result: waitForRun(ctx.connections, id, signal, input.approvals).then(
+      (outcome) => (outcome.status === "completed" ? outcome.text : undefined),
+      async (error) => {
+        if (!signal.aborted) {
+          try {
+            await stop();
+          } catch {
+            throw new Error(`The Hermes gateway stopped reporting progress. Check run ${id} on that gateway.`);
+          }
+        }
+        throw error;
+      },
     ),
-    stop: () => stopRun(ctx.connections, id),
+    stop,
   };
 }
 
@@ -57,13 +78,17 @@ function start(ctx: HarnessContext, input: HarnessStartInput) {
   const admission = (async () => {
     const key = `transport:${input.sessionId}`;
     const saved = await ctx.state.get<Transport>(key);
-    const transport = saved ?? ((await getGateway(ctx)) === undefined ? "local" : "gateway");
+    signal.throwIfAborted();
+    const models = saved === "local" ? undefined : await getGateway(ctx);
+    const transport = saved ?? (models === undefined ? "local" : "gateway");
     signal.throwIfAborted();
     const model = input.model === defaultModelId ? undefined : input.model;
     const run =
       transport === "gateway"
-        ? await startGateway(ctx, input, user.id, signal)
+        ? await startGateway(ctx, input, user.id, signal, models?.[0]?.id)
         : await startLocal(ctx, { ...input, model, signal }, publish);
+    // Stop can settle the provider before the session state write returns.
+    void run.result.catch(() => {});
     try {
       if (!saved) await ctx.state.set(key, transport);
     } catch (error) {
@@ -114,8 +139,8 @@ function start(ctx: HarnessContext, input: HarnessStartInput) {
     agentSessionId: `pstdio-${input.sessionId}`,
     done,
     async stop() {
-      await stop();
       controller.abort();
+      await stop();
     },
     timeoutStrategy: "provider" as const,
   };
