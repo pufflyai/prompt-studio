@@ -30,8 +30,10 @@ export const catalogRequest = async (database: PsxDatabase, url: URL) => {
     )
     .orderBy(asc(extensionReleases.extensionId), sql`${extensionReleases.publishedAt} desc`)
     .limit(limit + 1);
-  const items = rows
-    .slice(0, limit)
-    .map((row) => ({ ...row, displayName: row.displayName?.trim() || row.id, description: row.description ?? "" }));
+  const items = rows.slice(0, limit).map((row) => ({
+    ...row,
+    displayName: (row.displayName?.trim() || row.id).slice(0, 200),
+    description: row.description ?? "",
+  }));
   return Response.json({ items, nextCursor: rows.length > limit ? items.at(-1)!.id : null });
 };

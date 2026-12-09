@@ -28,7 +28,7 @@ export const publishPackage = async (options: PsxOptions, request: Request, name
     displayName:
       typeof metadata.displayName === "string" && metadata.displayName.trim()
         ? metadata.displayName.slice(0, 200)
-        : manifest.name,
+        : manifest.name.slice(0, 200),
     description: typeof metadata.description === "string" ? metadata.description.slice(0, 4000) : "",
     icon:
       typeof metadata.icon === "string" && /^[a-zA-Z][a-zA-Z0-9-]{0,100}$/.test(metadata.icon) ? metadata.icon : null,

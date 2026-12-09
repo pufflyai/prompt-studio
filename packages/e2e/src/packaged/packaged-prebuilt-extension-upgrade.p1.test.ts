@@ -7,6 +7,7 @@ import type { PreparedExtensionRevision } from "pstdio-extensions";
 import { packExtension, packExtensionReleaseBundle } from "pstdio-extensions/distribution";
 import { revisionDigest } from "pstdio-extensions/prepared-cache";
 import { folderProjectInput } from "../helpers/folder-project";
+import { runPackagedAsync } from "./packaged-helpers";
 import { runtimeAuthorization, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
 import { writeRegistryNotes } from "./registry-notes.fixture";
 import { startRegistryService } from "./registry-service.fixture";
@@ -104,17 +105,29 @@ test("a packaged Planner install serves its compiled views and runs a real comma
   const root = await mkdtemp(join(tmpdir(), "pstdio-packaged-planner-runtime-"));
   const home = join(root, "home");
   const folder = join(root, "project");
+  const registry = await startRegistryService();
   let host: Awaited<ReturnType<typeof startPackagedServe>> | undefined;
   try {
     await mkdir(home);
     await mkdir(folder);
-    host = await startPackagedServe(home);
+    await runPackagedAsync(
+      [
+        "extensions",
+        "publish",
+        join(import.meta.dirname, "../../../../extensions/pstdio-planner"),
+        "--registry",
+        registry.origin,
+      ],
+      root,
+      { PSTDIO_HOME: home, PSX_PUBLISH_TOKEN: registry.publisherTokens.pstdio },
+    );
+    host = await startPackagedServe(home, { PSTDIO_EXTENSION_RELEASE_REF: `psx:${registry.origin}` });
     const { baseUrl, descriptor } = host;
     const headers = { ...runtimeAuthorization(descriptor), "content-type": "application/json" };
     const created = await fetch(`${baseUrl}/v1/projects`, {
       method: "POST",
       headers,
-      body: JSON.stringify(folderProjectInput({ name: "Bundled Planner" }, folder)),
+      body: JSON.stringify(folderProjectInput({ name: "Published Planner" }, folder)),
     });
     expect(created.status).toBe(201);
     const { id } = (await created.json()) as { id: string };
@@ -139,6 +152,8 @@ test("a packaged Planner install serves its compiled views and runs a real comma
     for (const view of compiledViews) expect(await Bun.file(join(view.distDir, "module.js")).exists()).toBe(true);
   } finally {
     if (host) await stopProcess(host.child);
+    await registry.close();
     await rm(root, { recursive: true, force: true });
   }
-});
+  // Includes a cold service-image build, database/object-store startup and public CLI preparation.
+}, 120_000);

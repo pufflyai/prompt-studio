@@ -30,6 +30,12 @@ RUN bun install --frozen-lockfile --ignore-scripts --production --filter pstdio-
 RUN bun run --cwd packages/pstdio-db postinstall
 COPY --from=sdk /app/packages/sdk/dist /app/packages/sdk/dist
 
+# The source stage needs the workspace graph to resolve dependencies. Only host code
+# and its installed dependencies enter the runnable image; tools are installed from PSX.
+RUN rm -rf /app/extensions /app/.pstdio /app/infra/local/extensions \
+    /app/packages/e2e /app/packages/canvas-tests /app/packages/benchmarks \
+    /app/clients /app/scripts /app/bun.lock
+
 
 FROM oven/bun:1.4.4-slim AS runner
 

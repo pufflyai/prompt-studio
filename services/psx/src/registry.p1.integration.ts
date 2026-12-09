@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { packExtension, packExtensionReleaseBundle } from "pstdio-extensions/distribution";
+import { createRegistryClient, packExtension, packExtensionReleaseBundle } from "pstdio-extensions/distribution";
 import { connectPsx, migratePsx } from "./database";
 import { createPackageObjects } from "./objects";
 import { provisionPublisher } from "./publishers";
@@ -28,11 +28,11 @@ const publish = (bytes: Uint8Array, authorised = true, token = "integration-publ
     headers: authorised ? { authorization: `Bearer ${token}` } : {},
     body: bytes as BodyInit,
   });
-const pack = async (content: string, version = "0.45.1", publisher = "pstdio") => {
+const pack = async (content: string, version = "0.45.1", publisher = "pstdio", name = "notes") => {
   await writeFile(
     join(root, "package.json"),
     JSON.stringify({
-      name: "notes",
+      name,
       publisher,
       version,
       main: "extension.ts",
@@ -215,4 +215,19 @@ test("serves a release-bound public preview without opening the package archive"
   const served = await request(`${endpoint}/${descriptor.sha256}`);
   expect(served.headers.get("content-type")).toBe("application/json");
   expect(await served.json()).toEqual(preview);
+});
+
+test("a valid long package name cannot hide other publishers from discovery", async () => {
+  const name = "x".repeat(201);
+  expect(
+    (await publish((await pack("export default {};", "1.0.0", "alice", name)).bytes, true, "alice-publisher")).status,
+  ).toBe(201);
+  const server = Bun.serve({ port: 0, fetch: app });
+  try {
+    const page = await createRegistryClient(server.url.origin).catalog();
+    expect(page.items.find((item) => item.id === `alice.${name}`)?.displayName.length).toBe(200);
+    expect(page.items.some((item) => item.id === "pstdio.notes")).toBe(true);
+  } finally {
+    await server.stop();
+  }
 });

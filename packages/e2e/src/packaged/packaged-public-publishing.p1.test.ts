@@ -104,4 +104,5 @@ test("every publisher uses the public CLI and unknown full IDs install from regi
     await registry.close();
     await rm(root, { recursive: true, force: true });
   }
-});
+  // Includes the production PSX image and both publishers' credential-free preparation processes.
+}, 120_000);
