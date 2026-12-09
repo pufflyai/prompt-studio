@@ -36,6 +36,9 @@ export const QueuedComposerInput = (props: QueuedComposerInputProps) => {
   } = props;
   const { editing, hasQueuedFollowUps } = props;
   const actionLabel = queuedComposer.createNew ? "Create new queue item" : "Update";
+  const running = streaming && !editing;
+  // While a turn runs, Enter queues the message behind it, so the empty input names the shortcut.
+  const placeholder = running && !readOnlyQueue ? "↵ to queue" : chatInputPlaceholder;
   return (
     <Box
       onKeyDown={(event) => {
@@ -57,9 +60,9 @@ export const QueuedComposerInput = (props: QueuedComposerInputProps) => {
       <ChatInput
         key={`${conversationKey ?? ""}:${queuedComposer.editingItemId ?? "draft"}`}
         recentUserMessages={recentUserMessages}
-        placeholder={chatInputPlaceholder}
+        placeholder={placeholder}
         defaultState={queuedComposer.editorState ?? createSerializedPromptState(queuedComposer.inputValue)}
-        streaming={editing ? false : streaming}
+        streaming={running}
         onSubmit={queuedComposer.submit}
         onInterrupt={editing ? undefined : onInterrupt}
         onAttachFiles={onAttachFiles}

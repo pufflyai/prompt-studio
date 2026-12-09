@@ -1,5 +1,6 @@
 import { Box, Flex, useSlotRecipe } from "@chakra-ui/react";
-import { useLayoutEffect, useRef, useState, type WheelEvent } from "react";
+import { type ReactNode, type Ref, useEffect, useLayoutEffect, useRef, useState, type WheelEvent } from "react";
+import { useStickToBottomContext } from "use-stick-to-bottom";
 import { ScrollArea } from "@/components/primitives/scroll-area";
 import { ChatMessage } from "./ai-message";
 import { useMessageFadeIn } from "./chat-message-animation";
@@ -16,27 +17,30 @@ interface StickyUserMessageProps {
   occurrences?: number;
   animatedKeys: Set<string>;
   onToggle: (rowKey: string) => void;
+  layoutRef: Ref<HTMLDivElement>;
+  layoutProps: Record<`data-${string}`, string | number | undefined>;
+  /** Shown above the message inside its measured row, such as the unread marker. */
+  leading?: ReactNode;
 }
 
 const handleWheel = (event: WheelEvent<HTMLElement>) => {
   if (shouldStopStickyUserMessageWheel(event.currentTarget, event.deltaY)) event.stopPropagation();
 };
 
+// The message sits in the transcript at full length. Once it scrolls past the top, a pinned copy keeps the
+// turn's prompt in view; only that copy is shortened, so pinning never changes the transcript's layout.
 export function StickyUserMessage(props: StickyUserMessageProps) {
   const { message, rowKey, expanded, animatedKeys, onToggle } = props;
+  const { scrollRef } = useStickToBottomContext();
   const fadeInProps = useMessageFadeIn(rowKey, animatedKeys);
-  const viewportRef = useRef<HTMLDivElement>(null);
+  const sentinelRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
   const [collapsible, setCollapsible] = useState(false);
-  const isExpanded = collapsible && expanded;
+  const [stuck, setStuck] = useState(false);
   const recipe = useSlotRecipe({ key: "stickyUserMessage" });
+  const isExpanded = collapsible && expanded;
   const styles = recipe({ expanded: isExpanded });
-  const viewportProps = {
-    css: styles.viewport,
-    "data-sticky-user-message-content": isExpanded ? "expanded" : "collapsed",
-    onWheel: isExpanded ? handleWheel : undefined,
-  };
 
   useLayoutEffect(() => {
     const body = bodyRef.current!;
@@ -51,9 +55,22 @@ export function StickyUserMessage(props: StickyUserMessageProps) {
     return () => observer.disconnect();
   }, []);
 
-  useLayoutEffect(() => {
-    if (!isExpanded) viewportRef.current!.scrollTop = 0;
-  }, [isExpanded]);
+  // The scroll container attaches its ref after the rows' layout effects, so observe once the commit is done.
+  useEffect(() => {
+    const root = scrollRef.current;
+    const sentinel = sentinelRef.current!;
+    if (!root) return;
+    const isAbove = (top: number, rootTop: number) => top < rootTop;
+    setStuck(isAbove(sentinel.getBoundingClientRect().top, root.getBoundingClientRect().top));
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setStuck(!entry.isIntersecting && isAbove(entry.boundingClientRect.top, entry.rootBounds?.top ?? 0));
+      },
+      { root },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [scrollRef]);
 
   const actions = (
     <Flex align="center" gap="xs">
@@ -61,25 +78,60 @@ export function StickyUserMessage(props: StickyUserMessageProps) {
       <MessageActionPanel message={message} />
     </Flex>
   );
-  return (
-    <ChatMessage.Root from="user" delivery={message.delivery ?? "sent"} {...fadeInProps}>
-      <ChatMessage.Content from="user" css={styles.root}>
-        <Box ref={previewRef} css={styles.preview} aria-hidden="true" />
-        <ScrollArea viewportRef={viewportRef} showVerticalScrollbar={isExpanded} viewportProps={viewportProps}>
-          <Box ref={bodyRef} css={styles.body}>
-            <MessagePartsRenderer message={message} />
+  const delivery = message.delivery ?? "sent";
+  const toggle = () => onToggle(rowKey);
+  const parts = <MessagePartsRenderer message={message} />;
+
+  // The time and copy actions sit under the message in the transcript, so the pinned copy shows only text.
+  let pinnedContent = <Box css={styles.body}>{parts}</Box>;
+  if (collapsible) {
+    const expandedViewportProps = {
+      css: styles.viewport,
+      "data-sticky-user-message-content": "expanded",
+      onWheel: handleWheel,
+    };
+    const label = isExpanded ? "Show less" : "Show more";
+    pinnedContent = (
+      <>
+        {isExpanded ? (
+          <ScrollArea showVerticalScrollbar viewportProps={expandedViewportProps}>
+            <Box css={styles.body}>{parts}</Box>
+          </ScrollArea>
+        ) : (
+          <Box css={styles.viewport} data-sticky-user-message-content="collapsed">
+            <Box css={styles.body}>{parts}</Box>
           </Box>
-        </ScrollArea>
-        {!collapsible ? <Box css={styles.actions}>{actions}</Box> : null}
-        {collapsible ? (
-          <StickyMessageToggle
-            expanded={isExpanded}
-            label={isExpanded ? "Show less" : "Show more"}
-            onClick={() => onToggle(rowKey)}
-            actionPanel={actions}
-          />
-        ) : null}
-      </ChatMessage.Content>
-    </ChatMessage.Root>
+        )}
+        <StickyMessageToggle expanded={isExpanded} label={label} onClick={toggle} />
+      </>
+    );
+  }
+
+  return (
+    <>
+      <div className="ps-chat-user-message-layout" ref={props.layoutRef} {...props.layoutProps}>
+        {props.leading}
+        <Box ref={sentinelRef} css={styles.sentinel} aria-hidden="true" />
+        <ChatMessage.Root from="user" delivery={delivery} flexDirection="column" gap="0" {...fadeInProps}>
+          <ChatMessage.Content from="user" css={styles.root}>
+            <Box ref={previewRef} css={styles.preview} aria-hidden="true" />
+            <Box ref={bodyRef} css={styles.body}>
+              {parts}
+            </Box>
+          </ChatMessage.Content>
+          {/* Revealed on hover underneath the bubble, outside it. */}
+          <Box css={styles.actions}>{actions}</Box>
+        </ChatMessage.Root>
+      </div>
+      {stuck ? (
+        <div className="ps-chat-sticky-row-layout" data-chat-sticky-user-message="">
+          <ChatMessage.Root from="user" delivery={delivery}>
+            <ChatMessage.Content from="user" css={styles.root}>
+              {pinnedContent}
+            </ChatMessage.Content>
+          </ChatMessage.Root>
+        </div>
+      ) : null}
+    </>
   );
 }

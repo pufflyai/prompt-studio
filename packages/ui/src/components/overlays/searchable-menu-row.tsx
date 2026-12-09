@@ -71,7 +71,13 @@ export const SearchableMenuRow = (props: SearchableMenuRowProps) => {
       </Menu.CheckboxItem>
     );
   return (
-    <Menu.Item value={item.id} disabled={item.isDisabled} onSelect={item.onSelect} asChild>
+    <Menu.Item
+      value={item.id}
+      disabled={item.isDisabled}
+      closeOnSelect={item.closeOnSelect}
+      onSelect={item.onSelect}
+      asChild
+    >
       {content}
     </Menu.Item>
   );

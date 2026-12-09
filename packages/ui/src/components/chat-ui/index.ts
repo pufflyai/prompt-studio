@@ -39,7 +39,7 @@ export type { SendButtonProps } from "./components/send-button";
 export { SendButton } from "./components/send-button";
 export { useQuestionPromptState } from "./components/use-question-prompt-state";
 export { ChatWorkspaceHub } from "./components/workspace-hub";
-export { ChatWorkspaceMenu, type ChatWorkspaceOption } from "./components/workspace-menu";
+export { type ChatWorkspaceDevice, ChatWorkspaceMenu, type ChatWorkspaceOption } from "./components/workspace-menu";
 export {
   applySessionMessagePatch,
   type SessionMessagePatch,

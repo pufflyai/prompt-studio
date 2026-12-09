@@ -1,5 +1,5 @@
 import { Box, HStack, Spinner, Text } from "@chakra-ui/react";
-import { type ReactNode, useContext, useEffect, useLayoutEffect, useState } from "react";
+import { type ReactNode, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { createPortal } from "react-dom";
 import { useStickToBottomContext } from "use-stick-to-bottom";
@@ -27,6 +27,37 @@ export const getWorkingStatusProps = (activity?: WorkingActivity) => {
 };
 
 export const WorkingGlyph = () => <Spinner size="xs" color="fg.info" flexShrink="0" aria-hidden="true" />;
+
+// A turn that ends almost at once would otherwise flash the indicator for a frame or two.
+const MIN_VISIBLE_MS = 1500;
+
+/** True while `active`, and for at least `minimum` ms after it first turned true. */
+const useMinimumPresence = (active: boolean, minimum = MIN_VISIBLE_MS) => {
+  const [visible, setVisible] = useState(active);
+  const shownAt = useRef(0);
+
+  useEffect(() => {
+    if (active) {
+      if (!visible) {
+        shownAt.current = Date.now();
+        setVisible(true);
+      } else if (!shownAt.current) shownAt.current = Date.now();
+      return;
+    }
+    if (!visible) return;
+    const remaining = minimum - (Date.now() - shownAt.current);
+    const timer = setTimeout(
+      () => {
+        shownAt.current = 0;
+        setVisible(false);
+      },
+      Math.max(0, remaining),
+    );
+    return () => clearTimeout(timer);
+  }, [active, visible, minimum]);
+
+  return active || visible;
+};
 
 export const WorkingElapsed = ({ startedAt }: WorkingActivity) => {
   const [mountedAt] = useState(Date.now);
@@ -68,7 +99,8 @@ interface ChatTurnActivityProps extends WorkingActivity {
 }
 
 export const ChatTurnActivity = (props: ChatTurnActivityProps) => {
-  const { rows, messages, running, visible, children, startedAt, ready, reading = true, workspaceActivityHost } = props;
+  const { rows, messages, running, children, startedAt, ready, reading = true, workspaceActivityHost } = props;
+  const visible = useMinimumPresence(props.visible);
   const atTail = useContext(ChatViewportAtTailContext);
   const { escapedFromLock } = useStickToBottomContext();
   const [unread, setUnread] = useState(() => advanceChatUnreadMarker({}, messages, rows, true));
