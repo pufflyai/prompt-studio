@@ -26,20 +26,16 @@ function start(ctx: HarnessContext, input: HarnessStartInput) {
   const admission = (async () => {
     const model =
       !input.model || input.model === defaultModelId ? (await listModels(ctx.connections))[0]?.id : input.model;
-    signal.throwIfAborted();
+    if (signal.aborted) return;
     return beginRun(ctx.connections, { sessionId: agentSessionId, key: user.id, message: input.prompt, model });
   })();
   let stopRequest: Promise<void> | undefined;
-  const stop = () =>
-    (stopRequest ??= admission.then(
-      (id) => stopRun(ctx.connections, id),
-      () => undefined,
-    ));
+  const stop = () => (stopRequest ??= admission.then((id) => (id ? stopRun(ctx.connections, id) : undefined)));
   const done = (async (): Promise<HarnessExit> => {
-    let runId: string | undefined;
     try {
-      runId = await admission;
+      const runId = await admission;
       signal.throwIfAborted();
+      if (!runId) throw new Error("Hermes did not start a run.");
       const result = await waitForRun(ctx.connections, runId, signal);
       signal.throwIfAborted();
       if (result.status === "cancelled") return { status: "cancelled" };
@@ -54,7 +50,7 @@ function start(ctx: HarnessContext, input: HarnessStartInput) {
       ]);
       return { status: "completed" };
     } catch (error) {
-      if (signal.aborted || runId) {
+      if (signal.aborted) {
         try {
           await stop();
           if (signal.aborted) return { status: "cancelled" };

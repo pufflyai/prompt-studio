@@ -82,6 +82,8 @@ async function startSession(ctx: ExtensionContextBase, entry: ResourceActivityEn
   const launch = (async () => {
     const existing = await sessionForComment(ctx, entry);
     if (existing) return existing;
+    if ((await ctx.workspaces.getCapacity()).deviceId !== entry.handoffDeviceId)
+      throw new Error("Start this comment on the device where it was posted.");
     const session = await ctx.sessions.create({
       title: entry.body.replace(/\s+/g, " ").slice(0, 100),
       prompt: await withPlannerContext(ctx, entry.body),
@@ -238,7 +240,7 @@ const ticketChanged = eventRef<{ ticketId?: string; deleted?: boolean }>({
   extensionId: plannerId,
   id: "tickets.changed",
 });
-const getTicket = commandRef<{ id: string }, { title: string; shorthand: string; statusId: string } | null>({
+const getTicket = commandRef<{ id: string }, { title: string; shorthand: string } | null>({
   extensionId: plannerId,
   id: "get-ticket",
 });
@@ -261,18 +263,17 @@ export const onTicketChanged = defineHook({
     if (!ticket.ok || !ticket.value) return;
     const ids = workflow.ok ? workflow.value.selections?.completedStatusIds : undefined;
     const completed = new Set(ids?.length ? ids : ["done"]);
-    if (!completed.has(ticket.value.statusId)) return;
-    const latest = activity.items.find(
-      (entry) => entry.kind === "change" && entry.changes?.some((field) => field.field === "statusId"),
-    );
-    const change = latest?.changes?.find((field) => field.field === "statusId");
-    if (!latest || !change) return;
-    if (change.after !== ticket.value.statusId || completed.has(String(change.before))) return;
-    await ctx.activity.publish(activityResource(ctx), {
-      key: `ticket-completed:${latest.id}`,
-      kind: "change",
-      body: `${ticket.value.shorthand} · ${ticket.value.title} moved to ${change.afterLabel ?? "Done"}. Recorded by Planner at ${latest.createdAt}.`,
-    });
+    const resourceToUpdate = activityResource(ctx);
+    for (const entry of activity.items.reverse()) {
+      if (entry.kind !== "change") continue;
+      const change = entry.changes?.find((field) => field.field === "statusId");
+      if (!change || !completed.has(String(change.after)) || completed.has(String(change.before))) continue;
+      await ctx.activity.publish(resourceToUpdate, {
+        key: `ticket-completed:${entry.id}`,
+        kind: "change",
+        body: `${ticket.value.shorthand} · ${ticket.value.title} moved to ${change.afterLabel ?? "Done"}. Recorded by Planner at ${entry.createdAt}.`,
+      });
+    }
     await ctx.events.emit(changed, {});
   },
 });
