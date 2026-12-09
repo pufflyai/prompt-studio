@@ -1,6 +1,6 @@
 import type { ExtensionKeybindingRecord, ExtensionMenuContribution, WorkbenchExtensionMetadata } from "@pstdio/sdk/api";
 import type { ContributionKind, ContributionRef, WhenExpression } from "@pstdio/sdk/extensions";
-import { resourceChangeProviders } from "../../resource-change-providers";
+import { navigationChangeProvider, resourceChangeProviders } from "../../resource-change-providers";
 import { toCommandPaletteContributions } from "../../runtime/command-palette-contributions";
 import { serializeWhenExpression } from "../../runtime/normalize/references";
 import { toSettingDefinitionRecord } from "../../runtime/normalize/settings";
@@ -236,17 +236,22 @@ export const createWorkbenchExtensionMetadata = (
     extensionId: record.extensionId,
     resourceKind: normalizedRef(record.provider.resourceKind, record.extensionId),
   })),
-  navigationItems: input.runtime.navigationItems.map((item) => ({
-    id: item.id,
-    extensionId: item.extensionId,
-    owner: normalizedRef(item.contribution.owner, item.extensionId),
-    slot: item.contribution.slot ?? "content",
-    label: item.contribution.label,
-    icon: item.contribution.icon,
-    group: item.contribution.group,
-    when: normalizeWhen(item.contribution.when, item.extensionId),
-    action: normalizeTarget(item.contribution.action, item.extensionId),
-  })),
+  navigationItems: input.runtime.navigationItems.map((item) => {
+    const activity = navigationChangeProvider(input.runtime, item.id);
+    return {
+      id: item.id,
+      extensionId: item.extensionId,
+      owner: normalizedRef(item.contribution.owner, item.extensionId),
+      slot: item.contribution.slot ?? "content",
+      label: item.contribution.label,
+      icon: item.contribution.icon,
+      group: item.contribution.group,
+      when: normalizeWhen(item.contribution.when, item.extensionId),
+      action: normalizeTarget(item.contribution.action, item.extensionId),
+      activityRefreshEvents: activity?.refreshEvents,
+      activityRefreshFields: activity?.refreshFields,
+    };
+  }),
   navigationTrees: input.runtime.navigationTrees
     .filter(
       (tree) =>

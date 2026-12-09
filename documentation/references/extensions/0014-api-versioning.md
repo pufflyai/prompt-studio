@@ -652,4 +652,20 @@ need its presentation. Extensions using the new declaration should require `^0.6
 
 Cloud folder copies were removed. The six `/client` folder copy methods and their contract types are deprecated, and the methods now always reject because the host no longer serves them. No first-party extension, dashboard or client calls them. Artifact mounts no longer sync `node_modules`, `.git`, `.DS_Store` or `Thumbs.db` in any letter case: writes through those names throw, and records already synced under them are hidden. The change rules would count these as breaking. The product owner kept them in this additive step, because nothing calls the folder methods and the removed sync never worked on every platform. Existing `^0.6.0` ranges still load.
 
-*Updated at: 2026-12-07*
+## Navigation activity (API 0.6.6)
+
+`client.resourceChanges.forNavigationItem(projectId, itemId)` in `@pstdio/sdk/client` reports whether any
+resource behind a navigation item changed since the current reader last saw it. Workbench metadata from
+`@pstdio/sdk/api` adds the optional `navigationItems[].activityRefreshEvents` and
+`navigationItems[].activityRefreshFields`, which name the events and changed row fields that refresh the item's
+activity. These additions share the additive API 0.6.6 step. Older hosts omit both fields and show no navigation
+activity for existing items. Extensions that add an `activity` declaration must require `^0.6.6` and pin a
+supporting published SDK. A navigation contribution opts in with `activity.resourceKind` and its own
+`activity.browseHeads` command. The command accepts an optional opaque `cursor` and returns
+`{ heads, nextCursor }`. Return at most 50 `{ resource, stamp }` heads for resources the reader
+may see. Each resource identifies the request project with `projectId` and includes its canonical
+`extensionId`, `type`, and `id`. Return `nextCursor: null` after the last page. The resource
+kind and command must belong to the same extension. The command must declare `readOnly: true`. The optional
+`activity.refreshEvents` and `activity.refreshFields` narrow when the workbench checks again. See [changed since last seen](../sdk/0002-resources.md#changed-since-last-seen).
+
+*Updated at: 2026-12-09*

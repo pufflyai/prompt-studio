@@ -1,6 +1,7 @@
 import type { Localizable } from "../l10n";
 import type { ActionBarViewBody } from "./action-bar";
 import type { ChatRendererContribution } from "./chat-renderer";
+import type { CommandRef } from "./commands";
 import type { ExtensionPanelRegion } from "./composition";
 import type { RendererCallback } from "./context";
 import type { ContributionDefinition, ModeRef, PageRef, ResourceKindRef, ViewRef } from "./contribution-identity";
@@ -77,6 +78,13 @@ export interface NavigationItemContribution extends ContributionDefinition<"navi
   readonly group?: string;
   readonly when?: WhenExpression;
   readonly action: NavigationTarget;
+  /** Show unseen activity for this command's paginated selection of resources. */
+  readonly activity?: {
+    readonly resourceKind: ResourceKindRef;
+    readonly browseHeads: CommandRef;
+    readonly refreshEvents?: readonly RendererEventReference[];
+    readonly refreshFields?: readonly string[];
+  };
 }
 
 export interface NavigationTreeContribution extends ContributionDefinition<"navigation-tree"> {

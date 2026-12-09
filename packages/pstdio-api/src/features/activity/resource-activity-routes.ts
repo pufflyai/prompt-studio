@@ -55,6 +55,8 @@ export const createResourceActivityRoutes = (deps: ExtensionsRouteDeps) => {
       const api = createResourceChanges(deps, c.req.param("projectId"), c.req.raw.signal);
       const body = await c.req.json();
       switch (c.req.param("operation")) {
+        case "navigation-item":
+          return c.json(await api.forNavigationItem(z.string().min(1).parse(body.itemId)));
         case "query":
           return c.json(await api.query(z.array(resourceLinkRefSchema).max(50).parse(body.resources)));
         case "read":

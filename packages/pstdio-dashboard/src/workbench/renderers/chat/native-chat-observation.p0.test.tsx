@@ -41,6 +41,7 @@ for (const mode of [
       projectId: "project",
       metadata: { resourceChangeProviders: [{ ...resource, refreshEvents: [] }] },
       resourceChanges: {
+        forNavigationItem: async () => false,
         query: async () => [],
         read: async () => {
           throw Error("No duplicate content read");
