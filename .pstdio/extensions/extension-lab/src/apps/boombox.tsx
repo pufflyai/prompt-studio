@@ -1,23 +1,16 @@
-import "./boombox.css";
 import { Box, HStack, IconButton, Input, Stack, Text } from "@chakra-ui/react";
 import { EmptyState } from "@pstdio/ui";
 import { useExampleStore } from "../example-store";
 import { ExampleIcon } from "../icon";
 import { type ExampleHost, type ExampleViewInput, usePageSelection } from "../view-context";
+import { RecordPoster, RecordSleeve } from "./boombox-artwork";
 import { type BoomboxTrack, boomboxTracks } from "./boombox-data";
 import { boomboxStore } from "./boombox-state";
 import { BoomboxTransport } from "./boombox-transport";
 
 const Artwork = (props: { size?: string; track: BoomboxTrack }) => (
-  <Box
-    aria-hidden="true"
-    className={`lab-record-cover lab-sleeve-${boomboxTracks.indexOf(props.track)}`}
-    flexShrink={0}
-    boxSize={props.size ?? "12"}
-  >
-    <i />
-    <b>{props.track.album}</b>
-    <small>BB / 00{boomboxTracks.indexOf(props.track) + 1}</small>
+  <Box flexShrink={0} boxSize={props.size ?? "12"} borderRadius="xs" overflow="hidden">
+    <RecordSleeve index={boomboxTracks.indexOf(props.track)} album={props.track.album} />
   </Box>
 );
 
@@ -37,14 +30,8 @@ export const Playlist = (props: { input: ExampleViewInput }) => {
   return (
     <Stack h="full" overflow="hidden" bg="bg" gap="0">
       <HStack p={{ base: "lg", md: "xl" }} align="end" bgGradient="to-b" gradientFrom="bg.muted" gradientTo="bg">
-        <Box className="lab-record-poster" aria-hidden="true">
-          <i />
-          <strong>
-            LAZY
-            <br />
-            SUNDAY
-          </strong>
-          <small>VOL. 01</small>
+        <Box boxSize={{ base: "28", md: "40" }} flexShrink={0} boxShadow="lg">
+          <RecordPoster />
         </Box>
         <Stack gap="xs">
           <Text textStyle="label/XS">PLAYLIST</Text>
