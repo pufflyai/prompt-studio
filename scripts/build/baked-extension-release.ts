@@ -1,6 +1,6 @@
-// Set in the release source after the deployed pilot. Patch builds inherit the
-// choice from their reviewed stable source.
-const stableRegistryOrigin: string | undefined = undefined;
+// Stable builds use the qualified registry independently of bundled Git sources.
+// Patch builds inherit the choice from their reviewed stable source.
+const stableRegistryOrigin: string | undefined = "https://base.prompt.studio/psx";
 
 export const bakedExtensionReleaseRef = (
   bundledRef: string,

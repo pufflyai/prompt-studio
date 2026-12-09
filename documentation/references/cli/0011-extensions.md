@@ -10,16 +10,21 @@ pst extensions update pstdio-notes
 pst extensions check
 ~~~
 
-Stable hosts install core extensions from their own release tag, so an update
-arrives with the next Prompt Studio release. A host configured for the PSX extension registry
-can receive a core extension update independently of Prompt Studio. It selects
-the newest released version its extension API supports. Withdrawn versions are skipped. A refused package or failed install
-keeps the working extension. Installed extensions keep running when the registry
-is unavailable.
+Stable builds use the PSX registry at `https://base.prompt.studio/psx`. They
+select the newest released extension version their extension API supports,
+independently of the app version. Withdrawn releases are skipped. A refused
+package or failed install keeps the working extension. Installed tools keep
+running when the registry is unavailable. Built-in defaults can bootstrap from
+the host's bundled sources without a registry request.
+
+Nightly and development builds retain their pinned Git source selection. Older
+shipped hosts keep their own release's default. Reverting a future stable build
+to the release-tag default does not change sources already installed from PSX:
+they remain usable and keep their recorded registry for updates.
 
 The Extensions Upgrade action uses the same update path. Each
-extension shows its own version. Git and local development sources keep their
-chosen source.
+extension shows its own version. Explicitly selected Git origins and local
+development folders keep their chosen source.
 
 ## Share a package
 
@@ -44,4 +49,4 @@ The namespace is the extension's full publisher and name. A deprecated name-only
 namespace works while exactly one enabled extension uses that name. Ambiguous
 names fail and list the full-ID choices. Extension commands use their full publisher-qualified namespace. The API 0.5.0 release removes extension-defined global shortcuts such as `pst tickets`; use `pst pstdio.planner` instead.
 
-*Updated at: 2026-11-12*
+*Updated at: 2026-12-09*
