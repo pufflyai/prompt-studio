@@ -194,6 +194,7 @@ export const KilnInspector = (props: { input: ExampleViewInput }) => {
             <HStack gap="xs">
               <Input
                 type="color"
+                disabled={object.kind !== "mesh"}
                 aria-label={`${object.name} material color`}
                 value={objectState.color}
                 w="12"
