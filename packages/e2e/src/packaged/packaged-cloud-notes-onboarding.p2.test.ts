@@ -64,14 +64,28 @@ test(
               return true;
           return false;
         });
-        await browserExpect(page.locator("footer").getByRole("button", { name: "Cloud sync", exact: true })).toHaveText(
-          "Synced",
-        );
+        const status = page.locator("footer").getByRole("button", { name: "Cloud sync", exact: true });
+        await browserExpect(status).toHaveText("Synced");
         phase("B synced to A; both notes are available under the original project ID");
+        await status.click();
+        const widget = page.getByRole("dialog", { name: "Cloud sync", exact: true });
+        await browserExpect(widget.getByText("Synced", { exact: true }).filter({ visible: true })).toBeVisible();
+        const settings = widget.getByRole("button", { name: "Cloud settings", exact: true });
+        await browserExpect(settings).toBeVisible();
+        await widget.getByRole("button", { name: "Sync activity", exact: true }).click();
+        await browserExpect(widget.getByText("Project information", { exact: true })).toBeVisible();
         await page.screenshot({
           path: join(import.meta.dir, "../../test-results/cloud-notes-onboarding.png"),
           animations: "disabled",
         });
+        const viewport = page.viewportSize()!;
+        await page.setViewportSize({ width: 980, height: 420 });
+        const notesActivity = widget.getByText("Notes", { exact: true });
+        await notesActivity.scrollIntoViewIfNeeded();
+        await browserExpect(notesActivity).toBeInViewport();
+        await page.setViewportSize(viewport);
+        await settings.click();
+        await browserExpect(page.getByRole("dialog", { name: "Cloud", exact: true })).toBeVisible();
         failed = false;
       } finally {
         const folder = failed

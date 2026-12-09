@@ -72,11 +72,7 @@ const signInThroughSettingsFromEmptyPicker = async (page: Page, origin: string) 
   );
   await settings.getByRole("button", { name: "Save", exact: true }).click();
   expect((await saved).ok()).toBe(true);
-  const enabled = settings.getByRole("checkbox", { name: "Enable Cloud on this device" });
-  await browserExpect(enabled).not.toBeChecked();
-  await browserExpect(enabled).toBeEnabled();
-  await enabled.press("Space");
-  await browserExpect(enabled).toBeChecked();
+  await browserExpect(settings.getByRole("checkbox", { name: "Enable Cloud on this device" })).toHaveCount(0);
 
   const context = page.context();
   const popup = context.waitForEvent("page");

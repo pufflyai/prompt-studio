@@ -2335,7 +2335,7 @@
       "chapter": 9,
       "title": "Core Cloud controls and optional administration",
       "level": 2,
-      "statement": "Core provides device Cloud opt-in, sign-in, project discovery and download, and basic sync status and recovery. These work without extensions. Cloud is off for a fresh local-only profile. Turning it off hides Cloud project status and pauses this device's sync while preserving its account, copies, and pending changes. The optional Prompt Studio Cloud extension provides detailed diagnostics and administration through public SDK services.",
+      "statement": "Core provides Cloud sign-in, project discovery and download, publishing, device management, and sync status and recovery. These work without extensions. Signing in activates Cloud on this device. A signed-out profile has no Cloud project status item. The optional Prompt Studio Cloud extension provides advanced team administration and managed-extension settings through public SDK services.",
       "rationale": "",
       "status": "proposed",
       "section": "Cloud requirements",

@@ -100,25 +100,12 @@ const observeCatalogActivation = (
   });
 };
 
-// Keep the installed Cloud extension's diagnostics available when core takes over the status item.
+// Keep legacy team administration while core owns the Cloud status item.
 const replaceLegacyCloudContributions = (metadata: ResolvedWorkbenchExtensionMetadata) => {
   const legacy = metadata.statusBarItems.find(({ id }) => id === "pstdio.cloud.status-bar-item.cloud");
   if (!legacy) return metadata;
-  const panel = metadata.settingsPanels.find(
-    ({ extensionId, view }) => extensionId === "pstdio.cloud" && view.id === "settings",
-  );
-  const details = legacy.popover;
-  const settingsPanels =
-    panel &&
-    details &&
-    !metadata.settingsPanels.some(
-      ({ view, extensionId }) => extensionId === panel.extensionId && view.id === details.id,
-    )
-      ? [...metadata.settingsPanels, { ...panel, id: "pstdio.cloud.settings-panel.cloud-details", view: details }]
-      : metadata.settingsPanels;
   return {
     ...metadata,
-    settingsPanels,
     statusBarItems: metadata.statusBarItems.filter((item) => item !== legacy),
     views: metadata.views.map((view) =>
       view.id === "pstdio.cloud.view.settings" && view.title === "Cloud"

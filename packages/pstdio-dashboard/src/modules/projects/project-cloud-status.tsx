@@ -1,8 +1,8 @@
-import { Button, HStack, Stack, Text } from "@chakra-ui/react";
+import { Box, Button, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
 import { workbenchCommands } from "@pstdio/sdk/extensions";
-import { AlertMessage } from "@pstdio/ui";
+import { AlertMessage, PopoverHeader, ScrollArea, Tooltip } from "@pstdio/ui";
 import { useMutation } from "@tanstack/react-query";
-import { Cloud } from "lucide-react";
+import { Cloud, CloudAlert, CloudCheck, CloudDownload, CloudOff, RefreshCw, Settings } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { getApiClient } from "@/lib/api";
 import { getDashboardAccountStatusQuery } from "@/lib/scoped-queries";
@@ -13,7 +13,9 @@ import { useProjectSetupPending } from "@/shared/projects/project-setup-requests
 import { isDefaultWorkspaceOnThisDevice, workspaceState } from "@/shared/workspaces/workspace-state";
 import type { WorkbenchModuleContext } from "@/workbench/public/index";
 import { WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "@/workbench/public/react";
+import { CloudOnlineDevices } from "./components/cloud-online-devices";
 import { CloudReturnActions } from "./components/cloud-return-actions";
+import { CloudSyncActivity } from "./components/cloud-sync-activity";
 import { useCloudProjectStates } from "./data/cloud-project-states";
 
 const viewId = "dashboard.projects.cloud-status";
@@ -37,7 +39,7 @@ const useCloudProjectStatus = (projectId?: string) => {
   };
 };
 
-const useCloudStatusLabel = ({
+const useCloudStatusPresentation = ({
   sync: state,
   error,
   setupError,
@@ -45,37 +47,64 @@ const useCloudStatusLabel = ({
 }: ReturnType<typeof useCloudProjectStatus>) => {
   const { t } = useTranslation("projects");
   if (error || state?.away?.state === "held")
-    return t("cloudStatus.attention", { defaultValue: "Sync needs attention" });
-  if (setupError) return t("cloudStatus.setupFailed", { defaultValue: "Project setup needs attention" });
-  if (settingUp) return t("cloudStatus.preparing", { defaultValue: "Preparing project" });
+    return {
+      label: t("cloudStatus.attention", { defaultValue: "Sync needs attention" }),
+      icon: CloudAlert,
+      color: "fg.warning",
+    };
+  if (setupError)
+    return {
+      label: t("cloudStatus.setupFailed", { defaultValue: "Project setup needs attention" }),
+      icon: CloudAlert,
+      color: "fg.warning",
+    };
+  if (settingUp)
+    return {
+      label: t("cloudStatus.preparing", { defaultValue: "Preparing project" }),
+      icon: RefreshCw,
+      color: "fg.info",
+    };
   switch (state?.state) {
     case "synced":
-      return t("cloudStatus.synced", { defaultValue: "Synced" });
+      return { label: t("cloudStatus.synced", { defaultValue: "Synced" }), icon: CloudCheck, color: "fg.success" };
     case "offline":
-      return t("cloudStatus.offline", { defaultValue: "Offline" });
+      return { label: t("cloudStatus.offline", { defaultValue: "Offline" }), icon: CloudOff, color: "fg.muted" };
     case "needs-attention":
-      return t("cloudStatus.attention", { defaultValue: "Sync needs attention" });
+      return {
+        label: t("cloudStatus.attention", { defaultValue: "Sync needs attention" }),
+        icon: CloudAlert,
+        color: "fg.warning",
+      };
     case "waiting-to-sync":
-      return t("cloudStatus.syncing", { defaultValue: "Syncing" });
+      return { label: t("cloudStatus.syncing", { defaultValue: "Syncing" }), icon: RefreshCw, color: "fg.info" };
     default:
-      return t("cloudStatus.downloading", { defaultValue: "Downloading project" });
+      return {
+        label: t("cloudStatus.downloading", { defaultValue: "Downloading project" }),
+        icon: CloudDownload,
+        color: "fg.info",
+      };
   }
 };
 
-const CloudStatus = ({ projectId }: { projectId?: string }) => {
-  const label = useCloudStatusLabel(useCloudProjectStatus(projectId));
-  return (
-    <HStack gap="xs">
-      <Cloud size={14} />
-      <Text>{label}</Text>
-    </HStack>
-  );
-};
+const CloudStatusLabel = ({ label, icon: Icon, color }: ReturnType<typeof useCloudStatusPresentation>) => (
+  <HStack gap="xs" minW="0">
+    <Box color={color} display="flex" flexShrink="0">
+      <Icon size={14} aria-hidden />
+    </Box>
+    <Text textStyle="label/S/medium" truncate>
+      {label}
+    </Text>
+  </HStack>
+);
+
+const CloudStatus = ({ projectId }: { projectId?: string }) => (
+  <CloudStatusLabel {...useCloudStatusPresentation(useCloudProjectStatus(projectId))} />
+);
 
 const CloudStatusDetails = ({ ctx, projectId }: { ctx: WorkbenchModuleContext; projectId: string }) => {
   const { t } = useTranslation("projects");
   const status = useCloudProjectStatus(projectId);
-  const label = useCloudStatusLabel(status);
+  const presentation = useCloudStatusPresentation(status);
   const { sync, error, setupError, settingUp, setupPending } = status;
   const retrySetup = setupError || (settingUp && !setupPending);
   const retry = useMutation({
@@ -92,47 +121,68 @@ const CloudStatusDetails = ({ ctx, projectId }: { ctx: WorkbenchModuleContext; p
     mutationFn: () => getApiClient().account.retryProjectSyncSource(projectId, "publications"),
   });
 
+  const settingsLabel = t("cloudStatus.settings", { defaultValue: "Cloud settings" });
+  const download = sync?.download;
+
   return (
-    <Stack gap="sm" align="start">
-      <Text>{label}</Text>
-      {sync?.download && sync.download.total !== null && (
-        <Text color="fg.muted" textStyle="paragraph/S/regular">
-          {t("cloudStatus.downloadProgress", {
-            defaultValue: "{{completed}} of {{total}} sources downloaded",
-            ...sync.download,
-          })}
-        </Text>
-      )}
-      {sync?.away?.state === "held" && <CloudReturnActions projectId={projectId} changes={sync.away} />}
-      {(setupError || error) && <Text color="fg.muted">{setupError ?? error}</Text>}
-      {sync?.toolSetup?.state === "setting-up" && (
-        <Text color="fg.muted">{t("cloudStatus.settingUpTools", { defaultValue: "Setting up project tools" })}</Text>
-      )}
-      {sync?.toolSetup?.state === "needs-attention" && (
-        <>
-          <Text color="fg.muted">{sync.toolSetup.error}</Text>
-          <Button size="sm" variant="outline" loading={retryTools.isPending} onClick={() => retryTools.mutate()}>
-            {t("cloudStatus.retryTools", { defaultValue: "Retry tool setup" })}
-          </Button>
-        </>
-      )}
-      {(retry.error || retryTools.error) && (
-        <AlertMessage compact status="error" title={(retry.error ?? retryTools.error)?.message ?? ""} />
-      )}
-      {(retrySetup || error || sync?.state === "needs-attention" || sync?.state === "offline") && (
-        <Button size="sm" variant="outline" loading={retry.isPending} onClick={() => retry.mutate()}>
-          {retrySetup
-            ? t("cloudStatus.retrySetup", { defaultValue: "Retry project setup" })
-            : t("cloudStatus.retry", { defaultValue: "Retry sync" })}
-        </Button>
-      )}
-      <Button
-        size="sm"
-        variant="ghost"
-        onClick={() => void ctx.commands.executeCommand(WORKBENCH_SETTINGS_OPEN_COMMAND_ID, { panelId: "cloud" })}
-      >
-        {t("cloudStatus.settings", { defaultValue: "Cloud settings" })}
-      </Button>
+    <Stack gap="0" minW="0" minH="0" maxH="min(calc(70dvh - 2px), var(--available-height, 70dvh))" overflow="hidden">
+      <PopoverHeader
+        title={t("cloudStatus.title", { defaultValue: "Cloud sync" })}
+        icon={<Cloud size={16} aria-hidden />}
+        flexShrink="0"
+        actions={
+          <Tooltip content={settingsLabel}>
+            <IconButton
+              size="2xs"
+              variant="ghost"
+              aria-label={settingsLabel}
+              onClick={() => void ctx.commands.executeCommand(WORKBENCH_SETTINGS_OPEN_COMMAND_ID, { panelId: "cloud" })}
+            >
+              <Settings size={16} aria-hidden />
+            </IconButton>
+          </Tooltip>
+        }
+      />
+      <ScrollArea minH="0" viewportProps={{ minH: "0", flex: "1" }} contentProps={{ px: "md", pb: "sm" }}>
+        <Stack gap="sm" align="start">
+          <CloudStatusLabel {...presentation} />
+          {download && download.total !== null && download.completed < download.total && (
+            <Text color="fg.muted" textStyle="paragraph/S/regular">
+              {t("cloudStatus.downloadProgress", {
+                defaultValue: "{{completed}} of {{total}} sources downloaded",
+                ...download,
+              })}
+            </Text>
+          )}
+          {sync?.away?.state === "held" && <CloudReturnActions projectId={projectId} changes={sync.away} />}
+          {(setupError || error) && <AlertMessage compact status="error" title={setupError ?? error ?? ""} />}
+          {sync?.toolSetup?.state === "setting-up" && (
+            <Text color="fg.muted">
+              {t("cloudStatus.settingUpTools", { defaultValue: "Setting up project tools" })}
+            </Text>
+          )}
+          {sync?.toolSetup?.state === "needs-attention" && (
+            <>
+              <Text color="fg.muted">{sync.toolSetup.error}</Text>
+              <Button size="sm" variant="outline" loading={retryTools.isPending} onClick={() => retryTools.mutate()}>
+                {t("cloudStatus.retryTools", { defaultValue: "Retry tool setup" })}
+              </Button>
+            </>
+          )}
+          {(retry.error || retryTools.error) && (
+            <AlertMessage compact status="error" title={(retry.error ?? retryTools.error)?.message ?? ""} />
+          )}
+          {(retrySetup || error || sync?.state === "needs-attention" || sync?.state === "offline") && (
+            <Button size="sm" variant="outline" loading={retry.isPending} onClick={() => retry.mutate()}>
+              {retrySetup
+                ? t("cloudStatus.retrySetup", { defaultValue: "Retry project setup" })
+                : t("cloudStatus.retry", { defaultValue: "Retry sync" })}
+            </Button>
+          )}
+          <CloudOnlineDevices state={sync?.state} />
+          <CloudSyncActivity projectId={projectId} sources={sync?.sources ?? []} />
+        </Stack>
+      </ScrollArea>
     </Stack>
   );
 };

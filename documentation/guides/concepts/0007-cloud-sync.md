@@ -4,17 +4,17 @@ Keep project data in sync between your computers. Cloud access is available to a
 
 ## Sign in
 
-Open **Settings → Cloud**, turn on **Enable Cloud on this device**, and sign in in your browser. The project picker lists the Cloud projects available to that account. Select the existing project and choose its folder or let Prompt Studio manage one. A project marked **Cloud only** has no downloaded copy on this device. Choose **Download** on that entry.
+Open **Settings → Cloud** and sign in in your browser. You can open Settings from the project picker even if you have no local projects. The project picker lists the Cloud projects available to that account. Select the existing project and choose its folder or let Prompt Studio manage one. A project marked **Cloud only** has no downloaded copy on this device. Choose **Download** on that entry.
 
-Turning Cloud off pauses this device and hides its Cloud status item. Turn it back on to resume syncing your copies and pending edits. For a self-hosted deployment, set **Account manager URL** in **Settings → Cloud → Advanced** before signing in.
+To stop syncing on this device, choose **Sign out** in **Settings → Cloud**. For a self-hosted deployment, set **Account manager URL** in **Settings → Cloud → Advanced** before signing in.
 
-The optional **Prompt Studio Cloud** extension adds detailed diagnostics and team administration. An account without early access cannot download or publish Cloud projects.
+Cloud sign-in and project sync are built in. The **Prompt Studio Cloud** extension provides team administration and managed-extension settings. An account without early access cannot download or publish Cloud projects.
 
 For a legacy project with an unpublished custom tool, sync once from an upgraded device where that tool is enabled. That device announces the tool’s data so a new device can download it.
 
 ## Sync a project
 
-To publish a local project, open **Settings → Cloud management** in the optional Prompt Studio Cloud extension and choose **Sync with Cloud**. The project keeps its local ID when it joins your account. Wait for **Synced** before relying on another computer's copy.
+To publish a local project, open **Settings → Cloud** and choose **Sync with Cloud**. The project keeps its local ID when it joins your account. Wait for **Synced** before relying on another computer's copy.
 
 The status describes this project's current state:
 
@@ -34,28 +34,21 @@ Cloud synchronizes project data used by your tools: records, documents and exten
 
 When you open a Cloud project on another computer and choose a folder, Prompt Studio clones the project's Git remote there, or the folder starts empty. If you do not choose a folder, files go to a folder Prompt Studio manages. Nothing is restored from another computer's project folder.
 
-Open Cloud details for **Files** and **Project data**. Files shows recent queued, active,
-completed and failed transfers, their direction, available names and encrypted byte counts.
-An unnamed file is labeled as such. Internal sync documents are counted separately; an
-unknown total stays unknown. “No files are downloading” can appear while records are syncing.
+Open **Cloud sync** in the status bar and expand **Sync activity** to see project data sources
+and recent file transfers. Active transfers show progress when the file size is known.
+If a source stalls and offers **Retry**, retry it from this list. Other sources keep working.
 
-Project data identifies each source, its pending action and last progress. Choose **Retry**
-beside the waiting source to cancel its old attempt and wait for cleanup before starting
-again. Other sources keep working. Local edits, received bytes and saved checkpoints stay.
-Download requests with no progress for 30 seconds cancel and retry automatically. Receiving
-bytes resets that interval; it is not a limit on the whole transfer's duration. Upload
-counters advance when Cloud acknowledges each part. While an upload is still awaiting its
-response headers, use the source's **Retry** control to recover a silent wait. It has no
-automatic duration limit because the client cannot observe progress after bytes enter
-the network buffer. Response bodies still have the same inactivity recovery.
+Downloads with no progress for 30 seconds cancel and retry automatically. Receiving bytes
+resets the timer. Upload progress advances when Cloud acknowledges each part. If an upload
+stalls while waiting for a response, retry its source from **Sync activity**.
 
 ## Manage devices
 
-**Settings → Cloud management** lists your devices when early access is enabled. Choose **Rename**, enter a name and choose **Save**. Choose **Remove** to remove a device from the account. The current computer is marked **This device**.
+Open **Settings → Cloud → Your devices**. Choose **Rename**, enter a name and choose **Save**. Choose **Remove** to remove a device from the account. The current computer is marked **This device**.
 
 ## Make a project local
 
-In **Settings → Cloud management**, choose **Make local** and confirm. Syncing stops on this device immediately. Other devices discover the change when they refresh account membership; an idle device may take up to a minute. Each device keeps its copy.
+In **Settings → Cloud**, choose **Make local** and confirm. Syncing stops on this device immediately. Other devices discover the change when they refresh account membership; an idle device may take up to a minute. Each device keeps its copy.
 
 Choose **Sync with Cloud** to enable syncing again. The copies merge. Where both copies changed the same thing, one change is kept.
 

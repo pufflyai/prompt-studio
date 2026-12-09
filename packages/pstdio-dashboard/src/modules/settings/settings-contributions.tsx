@@ -81,7 +81,10 @@ export const registerDashboardSettingsContributions = (ctx: WorkbenchModuleConte
   ctx.views.registerView({
     id: "dashboard.settings.cloud",
     title: "Cloud",
-    body: { kind: "react", render: () => <CloudSettingsPanel /> },
+    body: {
+      kind: "react",
+      render: ({ workbench }) => <CloudSettingsPanel projectId={getDashboardSelectedProjectId(workbench)} />,
+    },
   });
   ctx.settings.registerPanel({
     id: "cloud",
