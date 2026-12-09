@@ -1,5 +1,5 @@
 .code-block-actions {
-  z-index: 1001;
+  z-index: var(--chakra-z-index-docked);
   opacity: 0.95;
 }
 
