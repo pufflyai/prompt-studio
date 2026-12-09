@@ -24,3 +24,13 @@ test("records a registry identity without losing its base path", () => {
   expect(parseRegistrySourceRef(registrySourceRef(source))).toEqual(source);
   expect(parseRegistrySourceRef("https://github.com/example/repo@commit#extensions/notes")).toBeNull();
 });
+
+test("nightly qualification includes compatible prereleases while ordinary installs select stable", () => {
+  const versions = [
+    release("1.0.0", "^0.2.0"),
+    release("1.1.0-nightly.20261209", "^0.3.0"),
+    release("1.1.0-nightly.20261210", "^0.3.0", true),
+  ];
+  expect(chooseCompatibleRelease(versions, "0.3.0")).toBeNull();
+  expect(chooseCompatibleRelease(versions, "0.3.0", true)?.version).toBe("1.1.0-nightly.20261209");
+});

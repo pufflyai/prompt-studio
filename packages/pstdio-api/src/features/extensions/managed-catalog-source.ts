@@ -11,12 +11,10 @@ export const trustedCatalogEntry = (
   if (
     !trusted ||
     !selected ||
-    trusted.origin.url !== "https://github.com/pufflyai/prompt-studio" ||
-    trusted.origin.ref !== "{hostRelease}" ||
     selected.origin.url !== trusted.origin.url ||
     selected.origin.path !== trusted.origin.path ||
     selected.origin.ref !== trusted.origin.ref ||
-    source.extension_id !== (trusted.extensionId ?? `pstdio.${trusted.installName}`)
+    source.extension_id !== trusted.extensionId
   )
     return undefined;
   return trusted;

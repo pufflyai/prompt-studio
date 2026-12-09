@@ -7,6 +7,12 @@ const gitOriginSchema = z.object({
   path: z.string().min(1),
   ref: z.string().min(1),
 });
+const registryOriginSchema = z.object({
+  kind: z.literal("registry"),
+  url: z.string().url(),
+  path: z.string().regex(/^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/),
+  ref: z.string().startsWith("psx:"),
+});
 
 const extensionCatalogEntrySchema = z.object({
   installName: z.string().min(1),
@@ -17,13 +23,11 @@ const extensionCatalogEntrySchema = z.object({
   displayName: z.string().min(1),
   icon: z.string().min(1).optional(),
   description: z.string(),
-  origin: gitOriginSchema,
+  origin: z.discriminatedUnion("kind", [gitOriginSchema, registryOriginSchema]),
   publisher: z.string().min(1).optional(),
   default: z.boolean(),
   /** Discovery policy: unlisted sources remain available for installed-extension servicing. */
   listed: z.boolean().optional(),
-  /** Build policy: leave large optional sources available for download instead of embedding them. */
-  bundleSource: z.boolean().optional(),
   /** Host policy: keep this installed user extension enabled in every project. */
   alwaysEnabled: z.boolean().optional(),
 });

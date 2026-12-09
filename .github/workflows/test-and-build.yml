@@ -1328,7 +1328,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     env:
-      PSTDIO_EXTENSION_RELEASE_REF: ${{ inputs.source_sha || github.sha }}
+      PSTDIO_EXTENSION_RELEASE_REF: psx:https://base.prompt.studio/psx
       CI_PRIORITY: ${{ needs.scope.outputs.production == 'true' && 'P2' || 'P1' }}
       TEST_PRIORITIES: ${{ needs.scope.outputs.production == 'true' && 'P0,P1,P2' || 'P1' }}
       GH_TOKEN: ${{ github.token }}

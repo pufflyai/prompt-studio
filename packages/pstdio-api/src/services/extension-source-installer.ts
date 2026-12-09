@@ -40,17 +40,34 @@ const projectSourcePath = (repoPath: string | undefined, path: string) => {
 export const createExtensionSourceInstaller = (input: ExtensionSourceInstallerDeps) => {
   const { deps, install, catalogEntry, releaseRefFor } = input;
   const registry = createRegistryExtensionSource(deps, install);
-  const installCatalog = async (source: CatalogSource, options: Omit<InstallExtensionSourceInput, "source">) => {
-    const entry = await catalogEntry(source.name);
-    if (!entry) throw new ExtensionNotInCatalogError(source.name);
-    if (
-      !source.ref &&
-      deps.release?.source === "registry" &&
-      entry.origin.ref === "{hostRelease}" &&
-      entry.extensionId
-    ) {
-      return registry.installCatalog(entry, { ...options, installName: options.installName ?? entry.installName });
-    }
+  const directRegistryInstall = (source: CatalogSource, options: Omit<InstallExtensionSourceInput, "source">) => {
+    if (!source.ref && deps.release?.source === "registry" && /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/.test(source.name))
+      return install({
+        ...options,
+        source: source.name,
+        registrySource: { url: deps.release.ref.slice(4), id: source.name },
+      });
+  };
+  const registryCatalogInstall = (
+    entry: ExtensionCatalogEntry,
+    source: CatalogSource,
+    options: Omit<InstallExtensionSourceInput, "source">,
+  ) => {
+    if (entry.origin.kind !== "registry") return;
+    if (source.ref)
+      throw new Error("A registry extension cannot select a Git branch. Use an explicit development folder.");
+    return install({
+      ...options,
+      source: entry.origin.path,
+      installName: options.installName ?? entry.installName,
+      registrySource: { url: entry.origin.url, id: entry.origin.path },
+    });
+  };
+  const installGitCatalog = (
+    entry: ExtensionCatalogEntry & { origin: Extract<ExtensionCatalogEntry["origin"], { kind: "git" }> },
+    source: CatalogSource,
+    options: Omit<InstallExtensionSourceInput, "source">,
+  ) => {
     const ref = source.ref ?? releaseRefFor(entry);
     const workspaceSource = !source.ref && deps.release?.source === "workspace" && entry.origin.ref === "{hostRelease}";
     const sourcePath =
@@ -69,6 +86,22 @@ export const createExtensionSourceInstaller = (input: ExtensionSourceInstallerDe
             originSource: { kind: source.ref ? "git" : "release", origin: entry.origin },
           }),
     });
+  };
+  const installCatalog = async (source: CatalogSource, options: Omit<InstallExtensionSourceInput, "source">) => {
+    const direct = directRegistryInstall(source, options);
+    if (direct) return direct;
+    const entry = await catalogEntry(source.name);
+    if (!entry) throw new ExtensionNotInCatalogError(source.name);
+    if (
+      !source.ref &&
+      deps.release?.source === "registry" &&
+      entry.origin.ref === "{hostRelease}" &&
+      entry.extensionId
+    ) {
+      return registry.installCatalog(entry, { ...options, installName: options.installName ?? entry.installName });
+    }
+    if (entry.origin.kind === "registry") return registryCatalogInstall(entry, source, options)!;
+    return installGitCatalog({ ...entry, origin: entry.origin }, source, options);
   };
   const installProjectFolder = (source: ProjectFolderSource, options: Omit<InstallExtensionSourceInput, "source">) =>
     install({

@@ -183,12 +183,11 @@ await ctx.diagnostics.capture({
   rejects with the abort reason.
 - One recording uses the host profiler at a time. An overlapping recording rejects with `diagnostics_busy`. Invalid input or a
   duration above the limit rejects with `diagnostics_invalid_input`.
-- Only first-party extensions may capture: an id with the `pstdio.` publisher that is listed in
-  the packaged extension catalog. It must run from the host's checkout or an adopted revision the installer
-  verified from the catalog's Git release, the host's release registry, or the host's checkout. Update or
-  reinstall a catalog extension whose current revision predates install verification before using this API.
-  Other sources reject with `diagnostics_forbidden`. Profiles contain host source paths, call stacks and
-  runtime identifiers, so keep them in extension-owned local storage.
+- All publishers use the same permission rule: capture requires the active accepted
+  revision of a verified install from the host's configured registry. A manifest
+  publisher name, a checkout or an arbitrary folder cannot grant access. Other
+  sources reject with `diagnostics_forbidden`. Profiles expose host source paths,
+  call stacks and runtime identifiers.
 
 ## Host environment values
 

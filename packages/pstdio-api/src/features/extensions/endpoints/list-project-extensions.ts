@@ -33,7 +33,16 @@ export const listProjectExtensionsHandler = (
   return async (c) => {
     const { projectId } = c.req.valid("param");
     try {
-      return c.json(await listProjectExtensionInventory(deps, projectId, c.req.raw.signal), 200);
+      c.header("vary", "x-pstdio-catalog-origins");
+      return c.json(
+        await listProjectExtensionInventory(
+          deps,
+          projectId,
+          c.req.raw.signal,
+          c.req.header("x-pstdio-catalog-origins") === "registry",
+        ),
+        200,
+      );
     } catch (error) {
       if (error instanceof ProjectNotFoundError) return c.json({ error: error.message }, 404);
       throw error;

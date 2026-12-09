@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { packExtension, packExtensionReleaseBundle } from "pstdio-extensions/distribution";
 import { connectPsx, migratePsx } from "./database";
 import { createPackageObjects } from "./objects";
+import { provisionPublisher } from "./publishers";
 import { createPsx } from "./service";
 
 const root = await mkdtemp(join(tmpdir(), "psx-integration-"));
@@ -19,12 +20,12 @@ const objects = await createPackageObjects(
   },
   true,
 );
-const app = createPsx({ database: connection.db, objects, publishToken: "integration-publisher" });
+const app = createPsx({ database: connection.db, objects });
 const request = (path: string, init?: RequestInit) => app(new Request(`http://psx.test${path}`, init));
-const publish = (bytes: Uint8Array, authorised = true) =>
+const publish = (bytes: Uint8Array, authorised = true, token = "integration-publisher") =>
   request("/api/-/publish", {
     method: "POST",
-    headers: authorised ? { authorization: "Bearer integration-publisher" } : {},
+    headers: authorised ? { authorization: `Bearer ${token}` } : {},
     body: bytes as BodyInit,
   });
 const pack = async (content: string, version = "0.45.1", publisher = "pstdio") => {
@@ -41,7 +42,21 @@ const pack = async (content: string, version = "0.45.1", publisher = "pstdio") =
   await writeFile(join(root, "extension.ts"), content);
   return packExtension(root);
 };
-beforeAll(() => migratePsx(process.env.SYNC_TEST_DATABASE_URL!, join(import.meta.dir, "../drizzle")));
+beforeAll(async () => {
+  await migratePsx(process.env.SYNC_TEST_DATABASE_URL!, join(import.meta.dir, "../drizzle"));
+  await provisionPublisher(
+    connection.db,
+    "pstdio",
+    { issuer: "https://accounts.fixture.test", subject: "publisher" },
+    "integration-publisher",
+  );
+  await provisionPublisher(
+    connection.db,
+    "alice",
+    { issuer: "https://accounts.fixture.test", subject: "alice" },
+    "alice-publisher",
+  );
+});
 afterAll(async () => {
   await connection.close();
   objects.close();
@@ -88,15 +103,52 @@ test("concurrent publishers leave one complete immutable release", async () => {
   expect(new Uint8Array(await downloaded.arrayBuffer())).toEqual(winner.bytes);
 });
 
+test("independent publishers use the same release, discovery and withdrawal contracts", async () => {
+  const packed = await pack("export default {};", "1.0.0", "alice");
+  expect((await publish(packed.bytes, true, "alice-publisher")).status).toBe(201);
+  expect((await publish(packed.bytes, true, "alice-publisher")).status).toBe(200);
+  expect(new Uint8Array(await (await request("/api/alice/notes/1.0.0/file")).arrayBuffer())).toEqual(packed.bytes);
+  expect(
+    (
+      await request("/api/pstdio/notes/0.45.1/withdraw", {
+        method: "POST",
+        headers: { authorization: "Bearer alice-publisher" },
+      })
+    ).status,
+  ).toBe(403);
+  const first = await (await request("/api/catalog?limit=1")).json();
+  expect(first.items).toMatchObject([{ id: "alice.notes" }]);
+  expect(first.nextCursor).toBe("alice.notes");
+  const second = await (await request(`/api/catalog?limit=1&cursor=${first.nextCursor}`)).json();
+  expect(second.items).toMatchObject([{ id: "pstdio.notes" }]);
+  expect(second.nextCursor).toBeNull();
+  expect((await request("/api/catalog?limit=10000")).status).toBe(400);
+  expect(
+    (
+      await request("/api/alice/notes/1.0.0/withdraw", {
+        method: "POST",
+        headers: { authorization: "Bearer alice-publisher" },
+      })
+    ).status,
+  ).toBe(200);
+});
+
+test("publishes immutable prereleases for exact nightly installation without stable discovery", async () => {
+  const packed = await pack("export default {};", "1.0.0-nightly.20261209", "alice");
+  expect((await publish(packed.bytes, true, "alice-publisher")).status).toBe(201);
+  expect((await request("/api/alice/notes/1.0.0-nightly.20261209/file")).status).toBe(200);
+  const catalog = await (await request("/api/catalog")).json();
+  expect(catalog.items.some((item: { id: string }) => item.id === "alice.notes")).toBe(false);
+});
+
 test.each([
-  "0.46.0-nightly.20261028030226",
   "0.46.0+build.42",
-])("refuses registry publication of snapshot package %s without changing released versions", async (version) => {
+])("refuses ambiguous build-metadata package %s without changing released versions", async (version) => {
   const before = await (await request("/api/pstdio/notes/versions")).json();
   const packed = await pack("export default {};", version);
   const response = await publish(packed.bytes);
   expect(response.status).toBe(400);
-  expect(await response.json()).toEqual({ error: "PSX publishes stable extension versions only" });
+  expect(await response.json()).toEqual({ error: "Invalid registry version" });
   expect(await (await request("/api/pstdio/notes/versions")).json()).toEqual(before);
 });
 

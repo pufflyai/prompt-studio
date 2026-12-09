@@ -114,7 +114,6 @@ export const wireAppExtensionServices = async (input: WireExtensionServicesInput
     installExtensionSource: input.dependencies.installExtensionSource,
     release: input.config.release,
     prefetchRegistryRelease: releasePrefetch.prefetch,
-    prefetchBundledRelease: releasePrefetch.prefetch,
     workspaceService: input.workspaceService,
   });
   installCatalog = createCatalogInstaller({

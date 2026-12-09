@@ -1,26 +1,37 @@
 import { packageSha256, readExtensionPackage, registryVersionSchema } from "pstdio-extensions/distribution";
+import { requirePublisher } from "./publishers";
 import { getRelease, objectKey } from "./releases";
 import { extensionReleases } from "./schema";
 import type { PsxOptions } from "./service";
 
-export const publishPackage = async (options: PsxOptions, request: Request) => {
+export const publishPackage = async (options: PsxOptions, request: Request, namespace: string) => {
   let bytes: Uint8Array;
   let manifest: Awaited<ReturnType<typeof readExtensionPackage>>["manifest"];
+  let metadata: Record<string, unknown>;
   try {
     bytes = new Uint8Array(await request.arrayBuffer());
-    manifest = (await readExtensionPackage(bytes)).manifest;
+    const contents = await readExtensionPackage(bytes);
+    manifest = contents.manifest;
+    metadata = await contents.files.get("package.json")!.json();
   } catch {
     return Response.json({ error: "Invalid extension package" }, { status: 400 });
   }
-  if (manifest.publisher !== "pstdio") return Response.json({ error: "Core publishing only" }, { status: 403 });
+  requirePublisher(namespace, manifest.publisher);
   if (!registryVersionSchema.safeParse(manifest.version).success) {
-    return Response.json({ error: "PSX publishes stable extension versions only" }, { status: 400 });
+    return Response.json({ error: "Invalid registry version" }, { status: 400 });
   }
   const release = {
     extensionId: manifest.id,
     version: manifest.version,
     enginesPstdio: manifest.enginesPstdio,
     sha256: packageSha256(bytes),
+    displayName:
+      typeof metadata.displayName === "string" && metadata.displayName.trim()
+        ? metadata.displayName.slice(0, 200)
+        : manifest.name,
+    description: typeof metadata.description === "string" ? metadata.description.slice(0, 4000) : "",
+    icon:
+      typeof metadata.icon === "string" && /^[a-zA-Z][a-zA-Z0-9-]{0,100}$/.test(metadata.icon) ? metadata.icon : null,
   };
   const previous = await getRelease(options.database, manifest.id, manifest.version);
   if (previous && previous.sha256 !== release.sha256) {

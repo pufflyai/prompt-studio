@@ -13,6 +13,7 @@ locals {
   }
   settings = {
     psx = {
+      PSX_ACCOUNT_ISSUER = "https://${var.host}${var.manager_path}"
       PSX_HOST    = "0.0.0.0"
       PSX_PORT    = "8080"
       S3_ENDPOINT = "https://${var.spaces_region}.digitaloceanspaces.com"

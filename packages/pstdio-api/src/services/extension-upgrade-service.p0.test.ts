@@ -1,6 +1,5 @@
 import { describe, expect, mock, test } from "bun:test";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
-import type { BundledExtensionSources } from "pstdio-extensions/distribution";
 import { packagedExtensionCatalog } from "../features/extensions/extension-catalog";
 import { namedSourceRef } from "../features/extensions/install-extension-source";
 import { expectRejection } from "../test-utils/expect-rejection";
@@ -211,52 +210,6 @@ describe("extension upgrade service", () => {
 
     expect(result).toBe(false);
     expect(resolveReleaseCommit).not.toHaveBeenCalled();
-  });
-
-  test("offers the pinned bundled source and preserves the newer extension version", async () => {
-    const ref = "b".repeat(40);
-    const previous = "a".repeat(40);
-    const origin = packagedExtensionCatalog.extensions.find((entry) => entry.installName === "planner")!.origin;
-    const manifest: BundledExtensionSources = {
-      ref,
-      commit: "b".repeat(40),
-      sources: [
-        {
-          ...origin,
-          installName: "pstdio-planner",
-          id: "pstdio.planner",
-          version: "1.0.0",
-          sha256: "c".repeat(64),
-        },
-      ],
-    };
-    const file = new File([JSON.stringify(manifest)], "extension-sources/manifest.json");
-    const files = Bun.embeddedFiles as Blob[];
-    files.unshift(file);
-    const binding = "PSTDIO_BUILD_EXTENSION_SOURCE_COMMIT";
-    const prior = Object.getOwnPropertyDescriptor(globalThis, binding);
-    Object.defineProperty(globalThis, binding, { configurable: true, value: ref });
-    try {
-      const service = createExtensionUpgradeService({
-        extensionService: idleExtensionService,
-        release: { source: "git", ref },
-        workspaceService: emptyWorkspaceService,
-      });
-      expect(
-        await service.canUpgrade({ ...installedSource, source_ref: namedSourceRef(previous, "pstdio-planner") }),
-      ).toBe(true);
-      expect(
-        await service.canUpgrade({
-          ...installedSource,
-          version: "1.1.0-nightly.20261119040652",
-          source_ref: namedSourceRef(previous, "pstdio-planner"),
-        }),
-      ).toBe(false);
-    } finally {
-      if (prior) Object.defineProperty(globalThis, binding, prior);
-      else Reflect.deleteProperty(globalThis, binding);
-      files.splice(files.indexOf(file), 1);
-    }
   });
 
   test("compares the installed commit with a symbolic host release once", async () => {
@@ -562,16 +515,21 @@ describe("catalog Git installs on a registry host", () => {
     const server = Bun.serve({
       hostname: "127.0.0.1",
       port: 0,
-      fetch: () =>
-        Response.json({
-          versions: versions.map((version) => ({
-            id: "pstdio.planner",
-            version,
-            enginesPstdio: `^${EXTENSION_API_VERSION}`,
-            sha256: "0".repeat(64),
-            withdrawn: false,
-          })),
-        }),
+      fetch: (request) =>
+        new URL(request.url).pathname === "/api/catalog"
+          ? Response.json({
+              items: [{ id: "pstdio.planner", displayName: "Planner", description: "" }],
+              nextCursor: null,
+            })
+          : Response.json({
+              versions: versions.map((version) => ({
+                id: "pstdio.planner",
+                version,
+                enginesPstdio: `^${EXTENSION_API_VERSION}`,
+                sha256: "0".repeat(64),
+                withdrawn: false,
+              })),
+            }),
     });
     const service = createExtensionUpgradeService({
       extensionService: idleExtensionService,

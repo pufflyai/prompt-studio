@@ -2,16 +2,23 @@ import { existsSync } from "node:fs";
 import { extensionUpgradeConcurrency } from "pstdio-extensions/preparation-client";
 import { resolveCatalogIcon } from "./catalog-icon";
 import type { ExtensionsRouteDeps } from "./deps";
-import { getExtensionCatalog } from "./extension-catalog";
+import { type ExtensionCatalogEntry, getExtensionCatalog } from "./extension-catalog";
 import { runExtensionPreparation } from "./extension-preparation";
 import { publicExtensionVisibility, toProjectExtensionInstance } from "./project-extension-instance";
 import { readProjectExtensionRestrictions } from "./project-extension-restrictions";
 import { listPendingUpgradeActivations } from "./upgrade-activation";
 
+const catalogRegistry = (entry: ExtensionCatalogEntry, registry?: string) => {
+  if (entry.origin.kind === "registry") return { url: entry.origin.url, extensionId: entry.origin.path };
+  if (registry && entry.extensionId && entry.origin.ref === "{hostRelease}")
+    return { url: registry, extensionId: entry.extensionId };
+};
+
 export const listProjectExtensionInventory = async (
   deps: ExtensionsRouteDeps,
   projectId: string,
   signal?: AbortSignal,
+  registryOrigins = false,
 ) => {
   signal?.throwIfAborted();
   // Every availability decision and marketplace row belongs to the same verified catalog read.
@@ -63,6 +70,9 @@ export const listProjectExtensionInventory = async (
             instance.enabled &&
             (await deps.extensionUpgradeService?.hasPublishedAlternative?.(installedSource, catalog)),
         }),
+        ...(catalog.extensions.some(
+          (entry) => entry.extensionId === installedSource.extension_id && entry.origin.kind === "registry",
+        ) && { visibility: "public" as const }),
         ...restriction,
       };
     }),
@@ -70,8 +80,20 @@ export const listProjectExtensionInventory = async (
   const installedNames = new Set(installedRecords.map(({ installedSource }) => installedSource.install_name));
   const installedIds = new Set(installedRecords.map(({ installedSource }) => installedSource.extension_id));
   const releaseRef = deps.extensionUpgradeService?.registry ? undefined : deps.extensionUpgradeService?.releaseRef;
+  // Older SDKs only declared Git origins. Preserve their known catalog rows;
+  // clients opting into registry origins can also discover registry-only tools.
+  const legacy = registryOrigins ? undefined : await getExtensionCatalog();
+  const entries = registryOrigins
+    ? catalog.extensions
+    : catalog.extensions.flatMap((entry) => {
+        if (entry.origin.kind === "git") return [entry];
+        const recorded = legacy!.extensions.find(
+          (old) => old.extensionId === entry.extensionId && old.origin.kind === "git",
+        );
+        return recorded ? [{ ...entry, origin: recorded.origin }] : [];
+      });
   const marketplace = await Promise.all(
-    catalog.extensions
+    entries
       .filter((extension) => extension.listed !== false)
       .map(async (extension) => ({
         installName: extension.installName,
@@ -91,11 +113,9 @@ export const listProjectExtensionInventory = async (
           extension.extensionId || extension.publisher
             ? { kind: "publisher" as const, publisher: extension.extensionId?.split(".")[0] ?? extension.publisher! }
             : undefined,
-        visibility: publicExtensionVisibility(extension.extensionId),
-        registry:
-          deps.extensionUpgradeService?.registry && extension.extensionId && extension.origin.ref === "{hostRelease}"
-            ? { url: deps.extensionUpgradeService.registry, extensionId: extension.extensionId }
-            : undefined,
+        visibility:
+          extension.origin.kind === "registry" ? ("public" as const) : publicExtensionVisibility(extension.extensionId),
+        registry: catalogRegistry(extension, deps.extensionUpgradeService?.registry),
         installed:
           installedNames.has(extension.installName) ||
           Boolean(extension.extensionId && installedIds.has(extension.extensionId)),

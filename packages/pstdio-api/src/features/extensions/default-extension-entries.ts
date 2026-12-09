@@ -23,7 +23,7 @@ export const toInstallInput = (entry: DefaultExtensionEntry, releaseRef?: string
   const local = isLocalExtensionSource(source);
   const ref = entryRef(entry);
   if (typeof entry === "string") {
-    return { allowUnsupportedApiVersion: true, source: entry, ref, hostReleaseRef: releaseRef };
+    return { source: entry, ref, hostReleaseRef: releaseRef };
   }
   return {
     source: entry.source,
@@ -32,7 +32,6 @@ export const toInstallInput = (entry: DefaultExtensionEntry, releaseRef?: string
     hostReleaseRef: local ? undefined : releaseRef,
     skipInstall: entry.skipInstall,
     force: entry.force,
-    ...(!local ? { allowUnsupportedApiVersion: true } : {}),
   };
 };
 
@@ -58,6 +57,7 @@ type LoadScope = "user" | "repo";
 
 const repoDefaultInstallName = (entry: DefaultExtensionEntry, sourcePath: string) => {
   if (typeof entry !== "string" && entry.installName) return entry.installName;
+  if (!isLocalExtensionSource(sourceFor(entry))) return sourceFor(entry);
   return basename(sourcePath);
 };
 
@@ -115,7 +115,7 @@ const prepareDefaultCheckouts = async (
         prepareShared(names, {
           ...(ref ? { ref } : {}),
           hostReleaseRef: input.releaseRef,
-          ...(!ref && input.releaseRef?.startsWith("psx:") ? { preferBundled: true } : {}),
+          initial: true,
           ...(input.signal ? { signal: input.signal } : {}),
         }),
       ),

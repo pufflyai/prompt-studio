@@ -16,7 +16,11 @@ export class ExtensionRegistryError extends Error {
 }
 
 const identity = z.string().regex(/^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/);
-export const registryVersionSchema = z.string().regex(/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/);
+export const registryVersionSchema = z
+  .string()
+  .regex(
+    /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[a-zA-Z-][a-zA-Z0-9-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][a-zA-Z0-9-]*))*)?$/,
+  );
 const releaseSchema = z.object({
   id: identity,
   version: registryVersionSchema,
@@ -42,9 +46,14 @@ export const parseRegistrySourceRef = (ref: string | null | undefined) => {
     return null;
   }
 };
-export const chooseCompatibleRelease = (releases: RegistryRelease[], hostApi: string) =>
+export const chooseCompatibleRelease = (releases: RegistryRelease[], hostApi: string, includePrerelease = false) =>
   releases
-    .filter((release) => !release.withdrawn && supportsExtensionApiVersion(release.enginesPstdio, hostApi))
+    .filter(
+      (release) =>
+        !release.withdrawn &&
+        (includePrerelease || !release.version.includes("-")) &&
+        supportsExtensionApiVersion(release.enginesPstdio, hostApi),
+    )
     .sort((a, b) => Bun.semver.order(b.version, a.version))[0] ?? null;
 
 export const createRegistryClient = (registry: string) => {
@@ -78,9 +87,9 @@ export const createRegistryClient = (registry: string) => {
       throw new Error("Registry returned a different extension identity");
     return body.versions;
   };
-  const latest = async (id: string, hostApi: string, signal?: AbortSignal) => {
+  const latest = async (id: string, hostApi: string, signal?: AbortSignal, includePrerelease = false) => {
     const releases = await versions(id, signal);
-    const release = chooseCompatibleRelease(releases, hostApi);
+    const release = chooseCompatibleRelease(releases, hostApi, includePrerelease);
     if (!release) throw new ExtensionRegistryError(`No released version of ${id} supports extension API ${hostApi}.`);
     return release;
   };
@@ -106,6 +115,33 @@ export const createRegistryClient = (registry: string) => {
   return {
     versions,
     latest,
+    exact: async (id: string, version: string, hostApi: string, signal?: AbortSignal) => {
+      registryVersionSchema.parse(version);
+      const release = (await versions(id, signal)).find((item) => item.version === version && !item.withdrawn);
+      if (!release || !supportsExtensionApiVersion(release.enginesPstdio, hostApi))
+        throw new ExtensionRegistryError(`No compatible released version ${id}@${version}.`);
+      return release;
+    },
+    catalog: async (cursor?: string, signal?: AbortSignal) =>
+      z
+        .object({
+          items: z
+            .array(
+              z.object({
+                id: identity,
+                displayName: z.string().max(200),
+                description: z.string().max(4000),
+                icon: z.string().nullable().optional(),
+              }),
+            )
+            .max(100),
+          nextCursor: identity.nullable(),
+        })
+        .parse(
+          await (
+            await request(`/api/catalog?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, signal)
+          ).json(),
+        ),
     preview: async (release: RegistryRelease, signal?: AbortSignal) => {
       if (release.preview?.schemaVersion !== 1) return;
       const response = await request(`${releasePath(release)}/preview/${release.preview.sha256}`, signal);

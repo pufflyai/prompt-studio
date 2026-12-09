@@ -1,10 +1,10 @@
+import { extensionBootstrap } from "./extension-bootstrap";
 import { writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { $ } from "bun";
 import { nativeMacBytecodeFlags } from "./build-targets";
 import { loadEmbedConfig, resolveEmbedFiles } from "./embed-manifest";
 import { bakedExtensionReleaseRef } from "./baked-extension-release";
-import { bundleExtensionSources } from "./bundle-extension-sources";
 import { assertCoreBinarySize } from "./core-binary-size";
 
 // Ensure we run from the repo root regardless of where the script is invoked
@@ -34,7 +34,6 @@ await $`bun run --cwd packages/pstdio-db vendor:pglite`;
 // 1. Resolve files to embed from the checked-in allowlist
 console.log("Resolving embed manifest from scripts/embed.json...");
 const config = loadEmbedConfig();
-const extensionSources = await bundleExtensionSources(process.cwd());
 const allFiles = resolveEmbedFiles(config);
 console.log(
   `  Resolved ${allFiles.length} files to embed (${config.files.length} explicit + ${allFiles.length - config.files.length} from globs)`,
@@ -56,9 +55,11 @@ console.log(`  Generated embed manifest: ${EMBED_MANIFEST}`);
 // 3. Compile for local platform. This is the Bun-compiled pstdio executable used by packaged smoke tests.
 const target = `bun-${process.platform === "win32" ? "windows" : process.platform}-${process.arch}`;
 const outfile = process.platform === "win32" ? "./dist/pstdio.exe" : "./dist/pstdio";
+const registryRef = bakedExtensionReleaseRef();
+const bootstrap = await extensionBootstrap(process.cwd(), registryRef);
 const defines = [
-  "--define", `PSTDIO_BUILD_EXTENSION_RELEASE_REF=${JSON.stringify(bakedExtensionReleaseRef(extensionSources.ref))}`,
-  "--define", `PSTDIO_BUILD_EXTENSION_SOURCE_COMMIT=${JSON.stringify(extensionSources.commit)}`,
+  "--define", `PSTDIO_BUILD_EXTENSION_BOOTSTRAP=${JSON.stringify(bootstrap)}`,
+  "--define", `PSTDIO_BUILD_EXTENSION_RELEASE_REF=${JSON.stringify(registryRef)}`,
 ];
 
 console.log(`\nCompiling for ${target}...`);

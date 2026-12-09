@@ -15,8 +15,7 @@ const prepare = async (root: string, registry: string, output: string) => {
     const id = `${manifest.publisher}.${manifest.name}`;
     const existing = (await client.versions(id)).find((release) => release.version === manifest.version);
     if (existing?.withdrawn) continue;
-    const runtime =
-      id === "pstdio.planner" && !existing?.bundles?.some((bundle) => bundle.host === releaseBundleHost());
+    const runtime = !existing?.bundles?.some((bundle) => bundle.host === releaseBundleHost());
     const preview = !existing?.preview;
     if (existing && !runtime && !preview) {
       console.log(`${id}@${manifest.version} is already published.`);
@@ -36,7 +35,7 @@ const prepare = async (root: string, registry: string, output: string) => {
     const release = `${id}@${manifest.version}`;
     const destination = join(output, release);
     await mkdir(destination);
-    if (!existing) await Bun.write(join(destination, "package.tgz"), packed.bytes);
+    await Bun.write(join(destination, "package.tgz"), packed.bytes);
     if (artifacts.runtime) await Bun.write(join(destination, "runtime.tgz"), artifacts.runtime.bytes);
     if (artifacts.preview) await Bun.write(join(destination, "preview.json"), artifacts.preview);
     staged.push(release);
@@ -45,28 +44,33 @@ const prepare = async (root: string, registry: string, output: string) => {
 };
 
 const publish = async (registry: string, token: string, output: string) => {
-  const postFile = async (endpoint: string, path: string, type: string) => {
-    const body = Bun.file(path);
-    if (!(await body.exists())) return;
-    const response = await fetch(`${registry.replace(/\/$/, "")}${endpoint}`, {
-      method: "POST",
-      headers: { authorization: `Bearer ${token}`, "content-type": type },
-      body,
-    });
-    if (!response.ok) throw new Error(`PSX publication failed at ${endpoint} (${response.status}).`);
-  };
   const staged: unknown = await Bun.file(join(output, "releases.json")).json();
   if (!Array.isArray(staged) || !staged.every((release) => typeof release === "string"))
     throw new Error("Invalid staged release list.");
   for (const release of staged) {
-    const match = /^(pstdio)\.([a-z][a-z0-9-]*)@(\d+\.\d+\.\d+)$/.exec(release);
-    if (!match) throw new Error(`Invalid staged extension release: ${release}`);
-    const [, publisher, name, version] = match;
-    const api = `/api/${publisher}/${name}/${version}`;
+    if (!/^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*@[^/\\]+$/.test(release))
+      throw new Error(`Invalid staged release: ${release}`);
     const path = join(output, release);
-    await postFile("/api/-/publish", join(path, "package.tgz"), "application/gzip");
-    await postFile(`${api}/preview`, join(path, "preview.json"), "application/json");
-    await postFile(`${api}/bundles`, join(path, "runtime.tgz"), "application/gzip");
+    const args = [
+      process.execPath,
+      resolve(import.meta.dir, "../../packages/pstdio/src/index.ts"),
+      "extensions",
+      "publish",
+      join(path, "package.tgz"),
+      "--registry",
+      registry,
+    ];
+    for (const [flag, file] of [
+      ["--preview", "preview.json"],
+      ["--runtime", "runtime.tgz"],
+    ])
+      if (await Bun.file(join(path, file!)).exists()) args.push(flag!, join(path, file!));
+    const child = Bun.spawn(args, {
+      env: { ...process.env, PSX_PUBLISH_TOKEN: token },
+      stdout: "inherit",
+      stderr: "inherit",
+    });
+    if ((await child.exited) !== 0) throw new Error(`Publication failed for ${release}`);
     console.log(`Published ${release}`);
   }
 };

@@ -54,6 +54,8 @@ jobs:
         with:
           name: psx-releases
           path: ${{ runner.temp }}/psx-releases
+      - name: Build the public publishing CLI dependencies without credentials
+        run: bun run build -- --scope @pstdio/sdk --include-dependencies
       - name: Publish prepared extension releases
         env:
           PSX_PUBLISH_TOKEN: ${{ secrets.PSX_PUBLISH_TOKEN }}

@@ -58,6 +58,8 @@ export const catalogUpgradeInput = (
     force: true,
     retainBackup: true,
   };
+  if (entry.origin.kind === "registry")
+    return { ...options, source: entry.origin.path, registrySource: { url: entry.origin.url, id: entry.origin.path } };
   if (release?.source === "registry" && entry.origin.ref === "{hostRelease}" && entry.extensionId) {
     return {
       ...options,

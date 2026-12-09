@@ -1,4 +1,3 @@
-export type { BundledExtensionSources } from "./bundled-sources";
 export * from "./contribution-preview";
 export {
   type ExtensionCatalog,

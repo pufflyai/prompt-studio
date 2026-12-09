@@ -1,3 +1,4 @@
+import { extensionBootstrap } from "./extension-bootstrap";
 import { chmodSync, copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { $ } from "bun";
@@ -5,7 +6,6 @@ import { nativeMacBytecodeFlags, resolveBuildTargets } from "./build-targets";
 import { loadEmbedConfig, resolveEmbedFiles } from "./embed-manifest";
 import { buildPackageArtifacts } from "./package-artifacts";
 import { bakedExtensionReleaseRef } from "./baked-extension-release";
-import { bundleExtensionSources } from "./bundle-extension-sources";
 import { assertCoreBinarySize } from "./core-binary-size";
 
 // Ensure we run from the repo root regardless of where the script is invoked
@@ -39,7 +39,6 @@ await $`bun run --cwd packages/pstdio-db vendor:pglite`;
 // 2. Resolve files to embed from the checked-in allowlist
 console.log("Resolving embed manifest from scripts/embed.json...");
 const config = loadEmbedConfig();
-const extensionSources = await bundleExtensionSources(process.cwd());
 const allFiles = resolveEmbedFiles(config);
 console.log(
   `  Resolved ${allFiles.length} files to embed (${config.files.length} explicit + ${allFiles.length - config.files.length} from globs)`,
@@ -57,10 +56,12 @@ writeFileSync(
 );
 console.log(`  Generated embed manifest: ${EMBED_MANIFEST}`);
 
-// 4. The bundled Git revision stays pinned even when the binary defaults to the registry.
+// 4. Pin only immutable registry identities for initial tool installation.
+const registryRef = bakedExtensionReleaseRef();
+const bootstrap = await extensionBootstrap(process.cwd(), registryRef);
 const defines = [
-  "--define", `PSTDIO_BUILD_EXTENSION_RELEASE_REF=${JSON.stringify(bakedExtensionReleaseRef(extensionSources.ref))}`,
-  "--define", `PSTDIO_BUILD_EXTENSION_SOURCE_COMMIT=${JSON.stringify(extensionSources.commit)}`,
+  "--define", `PSTDIO_BUILD_EXTENSION_BOOTSTRAP=${JSON.stringify(bootstrap)}`,
+  "--define", `PSTDIO_BUILD_EXTENSION_RELEASE_REF=${JSON.stringify(registryRef)}`,
 ];
 const buildTargets = resolveBuildTargets(config.buildTargets);
 for (const { target, pkg, bin } of buildTargets) {

@@ -261,7 +261,7 @@ export interface ExtensionContextBase<TSettings extends Record<string, unknown> 
   extensions?: ExtensionManagementApi;
   /** This device's Cloud account, its devices and each project's sync status. */
   account: ExtensionAccountApi;
-  /** Host process profiling for first-party extensions. Present in command, hook and event contexts. */
+  /** Host process profiling for verified extensions from the configured registry. Present in command, hook and event contexts. */
   diagnostics?: ExtensionDiagnosticsApi;
 }
 
