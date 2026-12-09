@@ -176,9 +176,17 @@ export const FixedLastBottomTab: Story = {
   id: "pstdio-workbench-reference-core-api-panel-arrangement--fixed-last-bottom-tab",
   args: { workbench: createLastTabWorkbench("secondary", false) },
 };
+const bottomTabsWorkbench = createArrangementWorkbench(false, undefined, undefined, false, "secondary");
+bottomTabsWorkbench.shellPlacements.registerPlacement({
+  id: "navigation",
+  region: "sidenav",
+  item: { kind: "view", view: { kind: "view", id: "page" }, presence: "fixed" },
+});
 export const BottomTabs: Story = {
   id: "pstdio-workbench-reference-core-api-panel-arrangement--bottom-tabs",
-  args: { workbench: createArrangementWorkbench(false, undefined, undefined, false, "secondary") },
+  description:
+    "Close panels with their header toggles or by dragging their dividers to the edge. Drag inward to reopen.",
+  args: { workbench: bottomTabsWorkbench },
 };
 const SessionSwitchWorkbench = (props: { workbench: ReturnType<typeof createArrangementWorkbench> }) => {
   const { workbench } = props;

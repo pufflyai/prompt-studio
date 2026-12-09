@@ -1,7 +1,7 @@
 import { Activity, type ReactNode, startTransition, useContext, useEffect, useState } from "react";
 import type { WorkbenchPanelRenderInput, WorkbenchRendererRegistration } from "../../model";
 import { afterPaint } from "../shared/after-paint";
-import { ViewActivityContext } from "../shared/view-activity-context";
+import { ViewActivityContext, ViewPreviewContext } from "../shared/view-activity-context";
 
 interface WorkbenchWidgetContentsProps {
   input: WorkbenchPanelRenderInput;
@@ -13,6 +13,7 @@ interface WorkbenchWidgetContentsProps {
 export const WorkbenchWidgetContents = (props: WorkbenchWidgetContentsProps) => {
   const { input, renderer, defer, webview } = props;
   const active = useContext(ViewActivityContext);
+  const preview = useContext(ViewPreviewContext);
   // Static rendering has no browser paint cycle to wait for.
   const [mounted, setMounted] = useState(!defer || typeof requestAnimationFrame !== "function");
   useEffect(() => {
@@ -28,5 +29,5 @@ export const WorkbenchWidgetContents = (props: WorkbenchWidgetContentsProps) => 
   if (!mounted) return null;
   const content = renderer.render({ ...input, visible: (input.visible ?? true) && active }) as ReactNode;
   // Webviews keep their bridge connected and receive visibility inside their document.
-  return webview ? content : <Activity mode={active ? "visible" : "hidden"}>{content}</Activity>;
+  return webview ? content : <Activity mode={active || preview ? "visible" : "hidden"}>{content}</Activity>;
 };
