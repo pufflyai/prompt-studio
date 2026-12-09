@@ -140,6 +140,16 @@ export const useTreeListKeyboardNavigation = (input: {
     if (match !== undefined) focusRow(match);
   };
 
+  // Rows act on Space themselves (activate, select, open a menu) before the root sees it. A space that joins a
+  // query ("new s") belongs to the query, so take it on the way down, before it reaches the row.
+  const handleKeyDownCapture = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key !== " " || !typeahead.active() || isTextEditingTarget(event.target)) return;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    findByTyping(event, findFocusedRowId(rootRef.current, event.target) ?? focusRowId);
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
   const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.defaultPrevented || isTextEditingTarget(event.target)) return;
     if (selection && isRangeNavigation(event)) {
@@ -184,6 +194,7 @@ export const useTreeListKeyboardNavigation = (input: {
     focusRowId,
     rootRef,
     handleKeyDown,
+    handleKeyDownCapture,
     onRowFocus: (rowId: string) => {
       focusedElement.current = rootRef.current?.ownerDocument.activeElement as HTMLElement | null;
       setFocusedRowId(rowId);

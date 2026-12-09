@@ -1,6 +1,9 @@
 import type { ReactElement, ReactNode } from "react";
 import { act, create, type ReactTestInstance } from "react-test-renderer";
 
+/** React reads this flag to know `act` wraps updates. */
+const actGlobal = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
+
 /**
  * Keyboard tests without a browser DOM. Host elements render through react-test-renderer; elements with refs get a
  * small node that records focus, so a test can follow `document.activeElement` while it presses keys. Events bubble
@@ -108,8 +111,8 @@ export const renderWithFocus = async (element: ReactElement) => {
     unobserve() {}
     disconnect() {}
   }
-  globalThis.requestAnimationFrame ??= window.requestAnimationFrame as typeof requestAnimationFrame;
-  globalThis.cancelAnimationFrame ??= window.cancelAnimationFrame as typeof cancelAnimationFrame;
+  globalThis.requestAnimationFrame ??= window.requestAnimationFrame as unknown as typeof requestAnimationFrame;
+  globalThis.cancelAnimationFrame ??= window.cancelAnimationFrame as unknown as typeof cancelAnimationFrame;
   globalThis.ResizeObserver ??= Observer as unknown as typeof ResizeObserver;
   globalThis.MutationObserver ??= Observer as unknown as typeof MutationObserver;
   Object.defineProperty(globalThis, "document", { configurable: true, value: document });
@@ -146,8 +149,8 @@ export const renderWithFocus = async (element: ReactElement) => {
     return node;
   };
 
-  const previousAct = globalThis.IS_REACT_ACT_ENVIRONMENT;
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const previousAct = actGlobal.IS_REACT_ACT_ENVIRONMENT;
+  actGlobal.IS_REACT_ACT_ENVIRONMENT = true;
   await act(async () => {
     renderer = create(element, {
       createNodeMock: (node) => nodeFor(labelOfProps(node.props as Record<string, unknown>)),
@@ -186,7 +189,14 @@ export const renderWithFocus = async (element: ReactElement) => {
   const focus = async (label: string) => {
     const target = byLabel(label);
     const node = nodeOf(label);
+    const previous = document.activeElement;
+    // Like a browser, the element losing focus gets a blur that names where focus went.
+    const previousTarget =
+      previous && previous !== node && previous !== body
+        ? hosts().find((instance) => labelOf(instance) === previous.label && instance.props.onBlur)
+        : undefined;
     await act(async () => {
+      if (previousTarget) bubble(previousTarget, "onBlur", { target: previous, relatedTarget: node });
       node.focus();
       bubble(target, "onFocusCapture", { target: node });
       bubble(target, "onFocus", { target: node });
@@ -239,7 +249,7 @@ export const renderWithFocus = async (element: ReactElement) => {
       await act(async () => renderer?.unmount());
       // Let frames that overlay machines scheduled while mounted run against the fake document.
       await new Promise((resolve) => setTimeout(resolve, 5));
-      globalThis.IS_REACT_ACT_ENVIRONMENT = previousAct;
+      actGlobal.IS_REACT_ACT_ENVIRONMENT = previousAct;
       if (previousDocument) Object.defineProperty(globalThis, "document", previousDocument);
       else Reflect.deleteProperty(globalThis, "document");
       Object.assign(globalThis, previousGlobals);

@@ -75,12 +75,14 @@ test("recovering focus prefers the next remaining item, then the previous one", 
 interface ListProps {
   items: string[];
   disabled?: string[];
+  selectedId?: string;
   onMove?: (id: string) => void;
 }
 
-const List = ({ items, disabled = [], onMove }: ListProps) => {
+const List = ({ items, disabled = [], selectedId, onMove }: ListProps) => {
   const roving = useRovingFocus<HTMLButtonElement>({
     ids: items,
+    selectedId,
     orientation: "vertical",
     pageSize: 2,
     isDisabled: (id) => disabled.includes(id),
@@ -116,6 +118,40 @@ test("a roving group moves real focus with arrows, pages and type-ahead, skippin
     // Alt with an arrow belongs to reordering and browser shortcuts.
     expect(await view.press("Delta", "ArrowUp", { altKey: true })).toBe(false);
     expect(moves).toEqual(["Charlie", "Echo", "Delta"]);
+  } finally {
+    await view.unmount();
+  }
+});
+
+test("a space that continues a type-ahead query never presses the focused item", async () => {
+  const view = await renderWithFocus(<List items={["Archive", "My Documents", "My Music"]} />);
+  try {
+    await view.press("Archive", "m");
+    expect(view.focusedLabel()).toBe("My Documents");
+    await view.press("My Documents", "y");
+    // "my " still matches the focused item, so focus stays, but the space must not reach the button.
+    expect(await view.press("My Documents", " ")).toBe(true);
+    await view.press("My Documents", "m");
+    expect(view.focusedLabel()).toBe("My Music");
+  } finally {
+    await view.unmount();
+  }
+});
+
+test("after focus leaves the group, its Tab stop follows the selection again", async () => {
+  const Page = ({ selectedId }: { selectedId: string }) => (
+    <>
+      <List items={["Alpha", "Bravo", "Charlie"]} selectedId={selectedId} />
+      <button type="button" aria-label="Editor" tabIndex={0} />
+    </>
+  );
+  const view = await renderWithFocus(<Page selectedId="Alpha" />);
+  try {
+    await view.press("Alpha", "ArrowDown");
+    expect(view.tabStops("option")).toEqual(["Bravo"]);
+    await view.focus("Editor");
+    await view.update(<Page selectedId="Charlie" />);
+    expect(view.tabStops("option")).toEqual(["Charlie"]);
   } finally {
     await view.unmount();
   }

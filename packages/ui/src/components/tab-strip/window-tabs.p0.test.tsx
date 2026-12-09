@@ -57,7 +57,9 @@ test("window tabs keep one Tab stop, leaving close buttons to Delete", async () 
     expect(view.byLabel("Close Bravo").props.tabIndex).toBe(-1);
     await view.press("Bravo", "Delete");
     await view.press("Charlie", "Delete");
-    expect(events).toEqual(["close:b"]);
+    // A Mac keyboard's Delete key sends Backspace.
+    await view.press("Alpha", "Backspace");
+    expect(events).toEqual(["close:b", "close:a"]);
   } finally {
     await view.unmount();
   }
