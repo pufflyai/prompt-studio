@@ -80,10 +80,13 @@ const executeCommand = async (
     body: CommandExecuteBody;
     signal?: AbortSignal;
     resourceLinksReadOnly?: boolean;
+    expectedRuntime?: ExtensionRuntime;
     onChunk?: (chunk: JsonValue) => Promise<void>;
   },
   snapshot: ProjectExtensionRuntimeSnapshot,
 ) => {
+  if (input.expectedRuntime && input.expectedRuntime !== snapshot.runtime)
+    throw new Error("Resource provider changed during the read.");
   const { body, projectId } = input;
   const { workbenchOrigin: rawWorkbenchOrigin, ...runnerMetadata } = body.metadata ?? {};
   const commandId = canonicalRuntimeId(snapshot.runtime, input.commandId);
