@@ -7,7 +7,7 @@ export const webviewScope = (scope: PreferenceScopeRef | undefined, projectId: s
   if (!scope) return undefined;
   if (scope.scope === "repo") throw new Error("Repository preferences are unavailable in extension webviews.");
   // A device value belongs to this view's project; naming another project must not reach it through the installed route.
-  if (scope.scope === "device" && scope.scopeId && projectId && scope.scopeId !== projectId)
+  if (scope.scope === "device" && (!projectId || (scope.scopeId && scope.scopeId !== projectId)))
     throw new Error("Device preferences belong to this view's project.");
   const projectScoped = scope.scope === "project" || scope.scope === "device";
   return { scope: scope.scope, scopeId: scope.scopeId ?? (projectScoped ? projectId : undefined) };
