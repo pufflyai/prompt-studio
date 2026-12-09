@@ -5,6 +5,8 @@ import { migrateLayouts } from "./layout-migration";
 
 const recordId = (storage: ExtensionStorageApi, canvas: CanvasDefinition) => storage.records.id(`layout:${canvas.id}`);
 const field = (key: string) => `/${key.replaceAll("~", "~0").replaceAll("/", "~1")}`;
+// Only frame positions are shared with the project. The camera and frame themes stay on each device
+// (see view-state.ts); old records may still hold them, and they are ignored.
 export const loadLayout = async (storage: ExtensionStorageApi, canvas: CanvasDefinition) => {
   await migrateLayouts(storage);
   const record = await storage.records.read(recordId(storage, canvas));
@@ -14,32 +16,18 @@ export const loadLayout = async (storage: ExtensionStorageApi, canvas: CanvasDef
       .filter(([key]) => key.startsWith("position:"))
       .map(([key, position]) => [key.slice(9), position]),
   );
-  const themes = Object.fromEntries(
-    Object.entries(value)
-      .filter(([key]) => key.startsWith("theme:"))
-      .map(([key, theme]) => [key.slice(6), theme]),
-  );
-  return readLayout(
-    {
-      ...value,
-      positions: { ...object(value.positions), ...positions },
-      themes: { ...object(value.themes), ...themes },
-    },
-    canvas.items,
-  );
+  const layout = readLayout({ version: 1, positions: { ...object(value.positions), ...positions } }, canvas.items);
+  return { version: layout.version, positions: layout.positions };
 };
 export const saveLayout = async (storage: ExtensionStorageApi, canvas: CanvasDefinition, change: unknown) => {
   await migrateLayouts(storage);
-  const patch = object(change);
-  const next = updateLayout(readLayout(null, canvas.items), patch, canvas.items);
+  const positions = object(object(change).positions);
+  const next = updateLayout(readLayout(null, canvas.items), { positions }, canvas.items);
+  const moved = canvas.items.filter((item) => Object.hasOwn(positions, item.id));
+  // A change without frame positions writes nothing, so it never starts a sync.
+  if (!moved.length) return loadLayout(storage, canvas);
   const set: Record<string, JsonValue> = { "/version": 1 };
-  if (patch.camera) set["/camera"] = { ...next.camera };
-  const positions = object(patch.positions);
-  for (const item of canvas.items) {
-    if (Object.hasOwn(positions, item.id)) set[field(`position:${item.id}`)] = { ...next.positions[item.id] };
-    if (Object.hasOwn(object(patch.themes), item.id) && next.themes[item.id])
-      set[field(`theme:${item.id}`)] = next.themes[item.id];
-  }
+  for (const item of moved) set[field(`position:${item.id}`)] = { ...next.positions[item.id] };
   await storage.records.commit({
     operationId: crypto.randomUUID(),
     edits: [{ recordId: recordId(storage, canvas), set }],

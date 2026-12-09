@@ -19,6 +19,7 @@ import { FrameHostContext } from "../frames/frame-loader";
 import { readLayout } from "../layout";
 import { createLayoutSession } from "../layout-session";
 import { canvasPage, canvasTarget, homePage } from "../navigation";
+import { createLayoutSource } from "../view-state";
 import { BuildNotice, type BuildStatus } from "./build-notice";
 import { CanvasStage } from "./canvas-stage";
 import { CanvasThemeContext, CanvasThemeProvider, readCanvasTheme } from "./canvas-theme";
@@ -53,9 +54,15 @@ const ConnectedCanvas = (props: ConnectedCanvasProps) => {
   useEffect(() => {
     const current = latest.current;
     const client = createWebviewClient<typeof commands>(host);
+    const source = createLayoutSource({
+      canvas: current,
+      preferences: client.preferences,
+      readPositions: () => client.commands["layout.read"]({ canvas: current.id }),
+      writePositions: (positions) => client.commands["layout.update"]({ canvas: current.id, change: { positions } }),
+    });
     const session = createLayoutSession({
-      read: () => client.commands["layout.read"]({ canvas: current.id }),
-      write: (change) => client.commands["layout.update"]({ canvas: current.id, change }),
+      read: source.read,
+      write: source.write,
       apply: (layout) => controller.replace(layout),
       error: setError,
     });

@@ -74,7 +74,7 @@ pst canvas layout read --canvas <canvas file>
 pst canvas layout update --help
 ```
 
-Read the layout before updating it. `layout.update` accepts a JSON `--change` with camera, positions, or frame themes, keyed by export name.
+Read the layout before updating it. `layout.update` accepts a JSON `--change` with frame positions, keyed by export name, for example `{"positions":{"Primary":{"x":0,"y":0}}}`. Positions are shared with everyone on the project. The camera and frame themes stay on each person's device, so the CLI does not read or change them.
 
 ## Propose a design
 

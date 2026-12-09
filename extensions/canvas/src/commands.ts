@@ -103,7 +103,7 @@ export const commands = {
     title: "Update canvas layout",
     cli: true,
     mutating: true,
-    params: { ...canvasParam, change: params.json({ required: true, label: "Camera, positions, or frame themes" }) },
+    params: { ...canvasParam, change: params.json({ required: true, label: "Frame positions" }) },
     async run(ctx, input) {
       const canvas = await readCanvas(ctx, input.canvas);
       const next = await saveLayout(ctx.storage, canvas, input.change);
