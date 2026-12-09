@@ -131,10 +131,28 @@ export const requireReadyWorkspace = async (ctx: Pick<CommandContext, "workspace
   }
 };
 
-const liveSessionStatuses = ["queued", "in_progress", "awaiting_input"] as const;
+// The project folder has no isolation, so ticket work there runs one session at a time.
+export const requireIdleProjectFolder = async (
+  ctx: Pick<CommandContext, "workspaces" | "sessions">,
+  workspace: ExtensionWorkspace,
+  home?: ExtensionWorkspace | null,
+) => {
+  const folder = home === undefined ? await ctx.workspaces.getDefault() : home;
+  if (!folder || folder.id !== workspace.id) return;
+  const writers = await ctx.sessions.query({
+    workspaceId: folder.id,
+    status: ["queued", "in_progress", "awaiting_input"],
+    includeArchived: true,
+    limit: 1,
+  });
+  if (writers.items.length)
+    throw new Error(
+      "Another session is running in the project folder. Wait for it to finish, or start the work in another workspace.",
+    );
+};
 
 // Without a chosen provider, ticket work gets a Git worktree. The worktree provider is offered
-// only for a local Git folder; otherwise work runs in the project folder, one session at a time.
+// only for a local Git folder; otherwise work runs in the project folder.
 export const createAnchoredWorkspace = async (
   ctx: Pick<
     CommandContext<{ ticket?: string; rowId?: string }>,
@@ -149,34 +167,26 @@ export const createAnchoredWorkspace = async (
     ((await ctx.workspaces.listProviders()).some(({ id }) => id === "pstdio.worktree")
       ? { providerId: "pstdio.worktree" }
       : undefined);
-  const workspace = chosen
-    ? await ctx.workspaces.create({ projectId: ctx.projectId, shorthandBase: shorthand, anchors: [anchor], ...chosen })
-    : await projectFolder(ctx, anchor);
-  await requireReadyWorkspace(ctx, workspace);
-  return { anchor, ticket, workspace };
-};
-
-const projectFolder = async (
-  ctx: Pick<CommandContext, "projectId" | "resources" | "workspaces" | "sessions">,
-  anchor: ResourceAnchor,
-) => {
+  if (chosen) {
+    const workspace = await ctx.workspaces.create({
+      projectId: ctx.projectId,
+      shorthandBase: shorthand,
+      anchors: [anchor],
+      ...chosen,
+    });
+    await requireIdleProjectFolder(ctx, workspace);
+    await requireReadyWorkspace(ctx, workspace);
+    return { anchor, ticket, workspace };
+  }
   const home = await ctx.workspaces.getDefault();
   if (!home || home.project_id !== ctx.projectId)
     throw new Error("Attach a project folder in settings before opening ticket work.");
-  const writers = await ctx.sessions.query({
-    workspaceId: home.id,
-    status: [...liveSessionStatuses],
-    includeArchived: true,
-    limit: 1,
-  });
-  if (writers.items.length)
-    throw new Error(
-      "Another session is running in the project folder. Wait for it to finish, or start the work in another workspace.",
-    );
+  await requireIdleProjectFolder(ctx, home, home);
+  await requireReadyWorkspace(ctx, home);
   await ctx.resources.addAnchors({ type: "workspace", id: home.id, extensionId: "pstdio", projectId: ctx.projectId }, [
     { ...anchor, role: "context" },
   ]);
-  return home;
+  return { anchor, ticket, workspace: home };
 };
 
 export const createWorkspaceCommand = defineCommand({

@@ -2,10 +2,12 @@ import { type CommandContext, defineCommand, l10n, type ParamsOf, params } from 
 import { workspaceTicketLinks } from "../data/linked-workspaces";
 import { renderOwnedTemplate } from "../data/template-store";
 import { readReadinessWarnings } from "../data/ticket-readiness";
+import { withWriteGuard } from "../data/write-guard";
 import { ticketMenuSlots } from "../resource-kinds";
 import {
   createAnchoredWorkspace,
   harnessInput,
+  requireIdleProjectFolder,
   requireReadyWorkspace,
   resolveTicket,
   resolveTicketAnchor,
@@ -37,12 +39,24 @@ const existingWorkspace = async (
     throw new Error(
       `Workspace "${workspaceId}" is not linked to ${ticket.shorthand}. Link it with pst pstdio.planner link first.`,
     );
+  await requireIdleProjectFolder(ctx, workspace);
   await requireReadyWorkspace(ctx, workspace);
   return { ...(await resolveTicketAnchor(ctx, ticket.id)), workspace };
 };
 
 // Work always starts. Unfinished prerequisites and open requests come back as warnings and open the prompt.
-export async function startWork(ctx: CommandContext, commandParams: ParamsOf<typeof startWorkParams>) {
+// One start runs at a time per project, so two quick starts cannot both pass the project-folder check.
+export const startWork = (ctx: CommandContext, commandParams: ParamsOf<typeof startWorkParams>) =>
+  withWriteGuard(
+    ctx,
+    "start-work",
+    () => start(ctx, commandParams),
+    () => {
+      throw new Error("Another ticket is starting. Retry when it has started.");
+    },
+  );
+
+async function start(ctx: CommandContext, commandParams: ParamsOf<typeof startWorkParams>) {
   const { ticket: stored, warnings } = await readReadinessWarnings(ctx, resolveTicket(ctx, commandParams));
   const { anchor, ticket, workspace } = commandParams.workspaceId
     ? await existingWorkspace(ctx, stored, commandParams.workspaceId)

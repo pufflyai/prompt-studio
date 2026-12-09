@@ -111,11 +111,13 @@ export const planQuerySummary = async (storage: Storage, view: View, selectsAllA
   const summaries = selectsAllActive
     ? group(filtered, true).then((summary) => [summary, summary])
     : Promise.all([group(activeTicket, false), group(filtered, true)]);
-  // Pace runs from the oldest active ticket, since Planner does not record when work started.
+  // Planner does not record when work started, so pace runs from the oldest ticket that is in
+  // progress or done. Backlog that was never worked on does not stretch it.
+  const workedStatusIds = [...view.workflow.activeStatusIds, ...view.workflow.completedStatusIds];
   const firstTicket = view.workflow.completedStatusIds.length
     ? storage.records.aggregate({
         index: "ticket-view",
-        where: activeTicket,
+        where: together(activeTicket, { field: "statusId", op: "in", value: workedStatusIds }),
         metrics: { first: { operation: "min", field: "createdInstant" } },
       })
     : undefined;

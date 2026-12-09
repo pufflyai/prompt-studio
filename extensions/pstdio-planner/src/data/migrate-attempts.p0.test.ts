@@ -36,9 +36,10 @@ test("summarizes each ticket's attempts in Activity and removes attempt and Auto
   const page = await activity.query({
     resource: { projectId: ctx.projectId, extensionId: ctx.extensionId, type: "ticket", id: ticket.id },
   });
-  const comments = page.items.filter(({ kind }) => kind === "comment");
+  expect(page.unresolved).toBe(0);
+  const comments = page.items.filter(({ kind }) => kind === "change");
   expect(comments).toHaveLength(1);
-  expect(comments[0]!.body).toContain("- WS-1: revision 2, base `aaa`, head `bbb`, review passed");
+  expect(comments[0]!.body).toContain("WS-1 revision 2, base aaa, head bbb, review passed");
   expect(await attempts.get("ws-1")).toBeUndefined();
   expect(await attempts.get("ws-2")).toBeUndefined();
   expect(await storage.collection("planner-review-threads").get("thread")).toBeUndefined();
@@ -52,7 +53,7 @@ const commentsOn = async (ctx: ReturnType<typeof makeCommandContext>, ticketId: 
   const page = await ctx.activity.query({
     resource: { projectId: ctx.projectId, extensionId: ctx.extensionId, type: "ticket", id: ticketId },
   });
-  return page.items.filter(({ kind }) => kind === "comment");
+  return page.items.filter(({ kind }) => kind === "change");
 };
 
 test("publishes one complete summary for a ticket with more attempts than a page", async () => {
@@ -67,34 +68,33 @@ test("publishes one complete summary for a ticket with more attempts than a page
 
   const comments = await commentsOn(ctx, ticket.id);
   expect(comments).toHaveLength(1);
-  for (let index = 0; index < 150; index += 1)
-    expect(comments[0]!.body).toContain(`- WS-${index}: no submitted revision`);
+  for (let index = 0; index < 150; index += 1) expect(comments[0]!.body).toContain(`WS-${index} no submitted revision`);
   expect(await attempts.get("ws-149")).toBeUndefined();
 });
 
-test("logs a ticket whose summary cannot be published and migrates the others", async () => {
+test("keeps every attempt when a summary cannot be published and resumes on the next open", async () => {
   const storage = createMemoryStorage();
-  const activity = createMemoryActivity();
-  const warnings: unknown[] = [];
-  const ctx = makeCommandContext({
-    storage,
-    params: {},
-    overrides: { activity, logger: { info: () => {}, warn: (...args) => warnings.push(args), error: () => {} } },
-  });
+  const ctx = makeCommandContext({ storage, params: {}, overrides: { activity: createMemoryActivity() } });
   const failing = await createTicketCommand.run(ctx, { title: "Failing" });
   const healthy = await createTicketCommand.run(ctx, { title: "Healthy" });
   const publish = ctx.activity.publish;
+  let available = false;
   ctx.activity.publish = (resource, entry) => {
-    if (resource.id === failing.id) throw new Error("Activity key was reused with changed content.");
+    if (resource.id === failing.id && !available) throw new Error("Activity is unavailable.");
     return publish(resource, entry);
   };
   const attempts = storage.collection<Record<string, unknown>>("planner-attempts");
   await attempts.put("ws-1", { ticketId: failing.id, workspaceShorthand: "WS-1", revisions: [] });
   await attempts.put("ws-2", { ticketId: healthy.id, workspaceShorthand: "WS-2", revisions: [] });
 
+  await expect(migrateAttempts(ctx)).rejects.toThrow("Activity is unavailable.");
+  expect(await attempts.get("ws-1")).toBeDefined();
+  expect(await attempts.get("ws-2")).toBeDefined();
+
+  available = true;
   await migrateAttempts(ctx);
 
-  expect((await commentsOn(ctx, healthy.id))[0]!.body).toContain("- WS-2: no submitted revision");
-  expect(warnings).toHaveLength(1);
+  expect((await commentsOn(ctx, failing.id))[0]!.body).toContain("WS-1 no submitted revision");
+  expect(await commentsOn(ctx, healthy.id)).toHaveLength(1);
   expect(await attempts.get("ws-1")).toBeUndefined();
 });

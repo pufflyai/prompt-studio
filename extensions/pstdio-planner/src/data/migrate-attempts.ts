@@ -51,37 +51,25 @@ const summaryLine = (attempt: LegacyAttempt) => {
   const name = attempt.workspaceShorthand ?? attempt.workspaceId ?? "workspace";
   const revisions = attempt.revisions ?? [];
   const last = revisions.at(-1);
-  if (!last) return `- ${name}: no submitted revision`;
+  if (!last) return `${name} no submitted revision`;
   const verdict = revisions.flatMap((revision) => revision.reviews ?? []).findLast((review) => review.verdict)?.verdict;
-  return `- ${name}: revision ${last.revision ?? revisions.length}, base \`${last.baseSha ?? "unknown"}\`, head \`${last.headSha ?? "unknown"}\`, review ${verdict ?? "none"}`;
+  return `${name} revision ${last.revision ?? revisions.length}, base ${last.baseSha ?? "unknown"}, head ${last.headSha ?? "unknown"}, review ${verdict ?? "none"}`;
 };
 
-type MigrationContext = Pick<
-  ExtensionContextBase,
-  "storage" | "resources" | "activity" | "extensionId" | "projectId" | "logger"
->;
+type MigrationContext = Pick<ExtensionContextBase, "storage" | "resources" | "activity" | "extensionId" | "projectId">;
 
-// A failed summary is logged and skipped so one ticket cannot hold back the rest of the move.
+// A failed publish stops the migration before any record is deleted; the next open resumes it and
+// republishes finished summaries unchanged. Deleted tickets cannot hold a summary, so they are skipped.
 const publishSummary = async (ctx: MigrationContext, ticketId: string, lines: string[]) => {
-  try {
-    if (!(await findStoredTicket(ctx, ticketId))) return;
-    await ctx.activity.publish(
-      { type: "ticket", id: ticketId, extensionId: ctx.extensionId, projectId: ctx.projectId },
-      {
-        key: `migration:attempts:${ticketId}`,
-        kind: "comment",
-        body: [
-          "Earlier implementation attempts, kept as a summary when Planner moved hand-ins and reviews to Activity:",
-          ...lines,
-        ].join("\n"),
-      },
-    );
-  } catch (error) {
-    ctx.logger.warn("Could not keep a ticket's earlier attempts as an Activity summary", {
-      ticketId,
-      error: error instanceof Error ? error.message : String(error),
-    });
-  }
+  if (!(await findStoredTicket(ctx, ticketId))) return;
+  await ctx.activity.publish(
+    { type: "ticket", id: ticketId, extensionId: ctx.extensionId, projectId: ctx.projectId },
+    {
+      key: `migration:attempts:${ticketId}`,
+      kind: "change",
+      body: `kept earlier implementation attempts: ${lines.join("; ")}`,
+    },
+  );
 };
 
 // Attempts arrive ordered by ticket, so each summary is complete before it is published.

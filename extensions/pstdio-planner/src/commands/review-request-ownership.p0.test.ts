@@ -29,12 +29,14 @@ async function ownedWork() {
     instructions: "Choose the required behavior.",
     request: { kind: "task" as const },
   };
-  const feed = async () =>
-    (
-      await f.ctx.activity.query({
-        resource: { projectId: f.ctx.projectId, extensionId: f.ctx.extensionId, type: "ticket", id: ticket.id },
-      })
-    ).items.filter((item) => item.kind === "comment");
+  const feed = async () => {
+    const page = await f.ctx.activity.query({
+      resource: { projectId: f.ctx.projectId, extensionId: f.ctx.extensionId, type: "ticket", id: ticket.id },
+    });
+    // Request entries are Planner changes, not discussions waiting to be resolved.
+    expect(page.unresolved).toBe(0);
+    return page.items.filter((item) => item.kind === "change");
+  };
   return { ...f, input, followups, feed };
 }
 
@@ -53,11 +55,12 @@ test("a request resumes the ticket's owning session only when opened", async () 
 test("opening and withdrawing a request add entries to the ticket's Activity", async () => {
   const f = await ownedWork();
   const request = await requestReviewCommand.run(f.ctx, f.input);
-  expect((await f.feed()).map(({ body }) => body)).toEqual([expect.stringContaining("Needs attention: Resolve")]);
+  expect((await f.feed()).map(({ body }) => body)).toEqual([
+    expect.stringContaining('opened request "Resolve the conflict"'),
+  ]);
 
   await cancelReviewRequestCommand.run(f.ctx, { requestId: request.id, reason: "Superseded" });
   const bodies = (await f.feed()).map(({ body }) => body);
   expect(bodies).toHaveLength(2);
-  expect(bodies[0]).toContain("Request withdrawn: Resolve the conflict");
-  expect(bodies[0]).toContain("Reason: Superseded");
+  expect(bodies[0]).toBe('withdrew request "Resolve the conflict": Superseded');
 });

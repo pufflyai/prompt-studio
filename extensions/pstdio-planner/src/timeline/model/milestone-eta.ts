@@ -20,21 +20,6 @@ function complexityTotals(rows: EstimateRow[], tags: ComplexityTag[]) {
   return { completedComplexity, totalComplexity };
 }
 
-export function projectPace(
-  rows: EstimateRow[],
-  tags: ComplexityTag[],
-  attempts: { ticketId: string; createdAt: string }[],
-  now: number,
-) {
-  const { completedComplexity } = complexityTotals(rows, tags);
-  const ids = new Set(rows.map(({ id }) => id));
-  const starts = attempts.filter(({ ticketId }) => ids.has(ticketId)).map(({ createdAt }) => Date.parse(createdAt));
-  const start = Math.min(...starts);
-  if (!completedComplexity || !Number.isFinite(start) || now <= start) return null;
-  // Wall-clock throughput already includes parallel work and time spent waiting.
-  return { msPerComplexity: (now - start) / completedComplexity, startedAt: new Date(start).toISOString() };
-}
-
 export function milestoneEta(rows: EstimateRow[], tags: ComplexityTag[], pace: PlanPace | null) {
   if (!rows.length) return null;
   const { completedComplexity, totalComplexity } = complexityTotals(rows, tags);

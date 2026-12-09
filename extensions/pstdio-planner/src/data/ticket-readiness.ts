@@ -13,10 +13,9 @@ export type ReadinessWarning =
   | { request: string; reason: "open-request"; message: string };
 
 // The walk covers the whole closure: every missing reference and every cycle is reported once.
-const walkDependencies = (target: ClosureTicket, tickets: ClosureTicket[]) => {
-  const byRef = new Map(
-    tickets.flatMap((ticket) => [[ticket.id, ticket] as const, [ticket.shorthand, ticket] as const]),
-  );
+const walkDependencies = (target: ClosureTicket, tickets: ClosureTicket[], resolved: Map<string, string>) => {
+  const byId = new Map(tickets.map((ticket) => [ticket.id, ticket] as const));
+  const lookup = (ref: string) => byId.get(resolved.get(ref) ?? ref);
   const visited = new Set<string>();
   const visiting = new Set<string>();
   const problems = new Map<string, ReadinessWarning>();
@@ -24,7 +23,7 @@ const walkDependencies = (target: ClosureTicket, tickets: ClosureTicket[]) => {
     if (visited.has(ticket.id)) return;
     visiting.add(ticket.id);
     for (const ref of normalizeTicketDependencies(ticket.dependsOn)) {
-      const dependency = byRef.get(ref);
+      const dependency = lookup(ref);
       if (!dependency) {
         if (!problems.has(`missing:${ref}`))
           problems.set(`missing:${ref}`, {
@@ -45,7 +44,7 @@ const walkDependencies = (target: ClosureTicket, tickets: ClosureTicket[]) => {
     visited.add(ticket.id);
   };
   visit(target);
-  const direct = normalizeTicketDependencies(target.dependsOn).flatMap((ref) => byRef.get(ref) ?? []);
+  const direct = normalizeTicketDependencies(target.dependsOn).flatMap((ref) => lookup(ref) ?? []);
   return { problems: [...problems.values()], direct, reachable: tickets.filter(({ id }) => visited.has(id)) };
 };
 
@@ -74,13 +73,13 @@ const readOpenRequestIds = async (ctx: ReadinessContext, ticketIds: string[]) =>
 
 /** Warnings for starting work: unfinished prerequisites and open requests on the ticket or its prerequisites. */
 export async function readReadinessWarnings(ctx: ReadinessContext, ticketRef: string) {
-  const [{ selected, tickets }, completedIds] = await Promise.all([
+  const [{ selected, tickets, resolved }, completedIds] = await Promise.all([
     readTicketDependencyClosure(ctx, ticketRef),
     readCompletedStatusIds(ctx),
   ]);
   if (!selected) throw new Error(`Unknown ticket "${ticketRef}"`);
   const completed = new Set(completedIds);
-  const { problems, direct, reachable } = walkDependencies(selected, tickets);
+  const { problems, direct, reachable } = walkDependencies(selected, tickets, resolved);
   const requests = await readOpenRequestIds(
     ctx,
     reachable.map(({ id }) => id),

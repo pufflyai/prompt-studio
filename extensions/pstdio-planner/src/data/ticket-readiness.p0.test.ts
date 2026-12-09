@@ -21,3 +21,14 @@ test("reports every missing and cyclic prerequisite in the dependency closure", 
     expect.objectContaining({ ticket: "T-401", reason: "dependency-missing" }),
   ]);
 });
+
+test("finds a prerequisite named by a lowercase shorthand", async () => {
+  const { ctx, ticket, storage } = await fixture();
+  const prerequisite = await ticket("Prerequisite");
+  const target = await ticket("Target");
+  await ticketsCollection(storage).put(target.id, { ...target, dependsOn: [prerequisite.shorthand.toLowerCase()] });
+
+  const { warnings } = await readReadinessWarnings(ctx, target.id);
+
+  expect(warnings).toEqual([expect.objectContaining({ ticket: prerequisite.shorthand, reason: "not-completed" })]);
+});

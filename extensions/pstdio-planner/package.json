@@ -2,11 +2,11 @@
   "name": "planner",
   "version": "0.49.3",
   "displayName": "Project Planner",
-  "description": "Built-in Prompt Studio planner: tickets, managed attempts, reviews, and templates.",
+  "description": "Built-in Prompt Studio planner: tickets, workspaces, requests, and templates.",
   "publisher": "pstdio",
   "main": "./extension.ts",
   "engines": {
-    "pstdio": "^0.6.3"
+    "pstdio": "^0.6.6"
   },
   "private": true,
   "type": "module",

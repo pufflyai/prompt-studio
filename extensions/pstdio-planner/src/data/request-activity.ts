@@ -5,23 +5,21 @@ type ActivityContext = Pick<CommandContext, "activity" | "extensionId" | "projec
 
 const closedText = (request: ReviewRequestView) =>
   request.outcome?.kind === "cancelled"
-    ? `Request withdrawn: ${request.title}\n\nReason: ${request.outcome.reason}`
-    : `Request answered: ${request.title}`;
+    ? `withdrew request "${request.title}": ${request.outcome.reason}`
+    : `closed request "${request.title}" as answered`;
 
-// The request stays the source of truth. The feed entry only shows it in the ticket's Activity.
+// The request stays the source of truth. Planner owns the ticket, so the feed shows each step as a
+// change rather than a discussion someone must resolve.
 export const publishRequestActivity = async (
   ctx: ActivityContext,
   request: ReviewRequest | ReviewRequestView,
   phase: "open" | "closed",
 ) => {
-  const body =
-    phase === "open"
-      ? `Needs attention: ${request.title}\n\nRequest \`${request.id}\`. Read it with \`pst pstdio.planner review-requests read --request-id ${request.id}\`.`
-      : closedText(request as ReviewRequestView);
+  const body = phase === "open" ? `opened request "${request.title}"` : closedText(request as ReviewRequestView);
   try {
     await ctx.activity.publish(
       { type: "ticket", id: request.ticketId, extensionId: ctx.extensionId, projectId: ctx.projectId },
-      { key: `request:${request.id}:${phase}`, kind: "comment", body },
+      { key: `request:${request.id}:${phase}`, kind: "change", body },
     );
   } catch (error) {
     ctx.logger.warn("Could not publish the request to ticket Activity", {
