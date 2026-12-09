@@ -60,12 +60,19 @@ async function settledRun(connections: Connections, id: string, signal?: AbortSi
   // Detached Hermes runs own their lifetime. The request deadline only applies to each status read.
   for (;;) {
     signal?.throwIfAborted();
-    const response = await connections.request<{ status?: string; output?: string }>(gateway.id, {
-      method: "GET",
-      path: runPath(id),
-      timeoutMs: 5000,
-      signal,
-    });
+    const response = await connections
+      .request<{ status?: string; output?: string }>(gateway.id, {
+        method: "GET",
+        path: runPath(id),
+        timeoutMs: 5000,
+        signal,
+      })
+      .catch(() => undefined);
+    signal?.throwIfAborted();
+    if (!response || response.status === 408 || response.status === 429 || response.status >= 500) {
+      await delay(1000, undefined, { signal });
+      continue;
+    }
     if (response.status !== 200) throw new Error(`The Hermes gateway returned HTTP ${response.status} for the run.`);
     const status = response.body?.status;
     if (status && terminalStatuses.has(status)) return response.body;

@@ -188,19 +188,25 @@ function ActivityBoundary({ loading, load }: { loading: boolean; load(): void })
   );
 }
 
+const mergeActivity = (current: ResourceActivityEntry[], incoming: ResourceActivityEntry[]) =>
+  [...new Map([...current, ...incoming].map((entry) => [entry.id, entry])).values()].sort(
+    (a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id),
+  );
+
 function ScopedSupervisor({ client }: { client: Client }) {
   const [activityQuery] = useState(() => client.commands.activity.query({}, { events: [changed] }));
   const [statusQuery] = useState(() => client.commands.status.query(undefined));
   const activity = useWebviewCommandQuery(activityQuery);
   const status = useWebviewCommandQuery(statusQuery);
   const [expanded, setExpanded] = useState<string>();
-  const [older, setOlder] = useState<ResourceActivityEntry[]>([]);
+  const [entries, setEntries] = useState<ResourceActivityEntry[]>([]);
   const [cursor, setCursor] = useState<string | null>();
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [error, setError] = useState<string>();
-  const entries = Array.from(
-    new Map([...older, ...(activity.data?.items ?? [])].map((entry) => [entry.id, entry])).values(),
-  ).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  useEffect(() => {
+    const current = activity.data?.items;
+    if (current) setEntries((previous) => mergeActivity(previous, current));
+  }, [activity.data]);
   const nextCursor = cursor === undefined ? activity.data?.nextCursor : cursor;
   const connected = status.data?.connected === true;
   const connectionLabel = connected ? "Hermes connected" : "Hermes disconnected";
@@ -210,7 +216,7 @@ function ScopedSupervisor({ client }: { client: Client }) {
     setError(undefined);
     try {
       const page = await client.commands.activity({ cursor: nextCursor });
-      setOlder((previous) => [...previous, ...(activity.data?.items ?? []), ...page.items]);
+      setEntries((previous) => mergeActivity(page.items, previous));
       setCursor(page.nextCursor);
     } catch (error) {
       setError(String(error));

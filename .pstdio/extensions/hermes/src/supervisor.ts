@@ -249,6 +249,25 @@ const workflowStatuses = commandRef<Record<string, never>, { selections?: { comp
   id: "workflow-statuses.read",
 });
 
+async function publishCompletion(ctx: ExtensionContextBase, entryId: string, body: string) {
+  const snapshots = ctx.storage.collection<{ body: string }>("planner-completions");
+  const added = await snapshots.createIfAbsent(entryId, { body });
+  const snapshot = added ? { body } : await snapshots.get(entryId);
+  if (!snapshot) throw new Error("The Planner completion snapshot is unavailable.");
+  try {
+    await ctx.activity.publish(activityResource(ctx), {
+      key: `ticket-completed:${entryId}`,
+      kind: "change",
+      body: snapshot.body,
+    });
+    return true;
+  } catch (error) {
+    // Earlier development builds published the same completion key with the ticket's label at that time.
+    if (!(error instanceof Error) || error.message !== "Activity key was reused with changed content.") throw error;
+    return false;
+  }
+}
+
 export const onTicketChanged = defineHook({
   id: "ticket-completed",
   event: ticketChanged,
@@ -263,17 +282,14 @@ export const onTicketChanged = defineHook({
     if (!ticket.ok || !ticket.value) return;
     const ids = workflow.ok ? workflow.value.selections?.completedStatusIds : undefined;
     const completed = new Set(ids?.length ? ids : ["done"]);
-    const resourceToUpdate = activityResource(ctx);
+    let published = false;
     for (const entry of activity.items.reverse()) {
       if (entry.kind !== "change") continue;
       const change = entry.changes?.find((field) => field.field === "statusId");
       if (!change || !completed.has(String(change.after)) || completed.has(String(change.before))) continue;
-      await ctx.activity.publish(resourceToUpdate, {
-        key: `ticket-completed:${entry.id}`,
-        kind: "change",
-        body: `${ticket.value.shorthand} · ${ticket.value.title} moved to ${change.afterLabel ?? "Done"}. Recorded by Planner at ${entry.createdAt}.`,
-      });
+      const body = `${ticket.value.shorthand} · ${ticket.value.title} moved to ${change.afterLabel ?? "Done"}. Recorded by Planner at ${entry.createdAt}.`;
+      published = (await publishCompletion(ctx, entry.id, body)) || published;
     }
-    await ctx.events.emit(changed, {});
+    if (published) await ctx.events.emit(changed, {});
   },
 });

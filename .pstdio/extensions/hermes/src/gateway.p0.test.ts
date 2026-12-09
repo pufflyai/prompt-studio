@@ -36,6 +36,22 @@ test("a queued Hermes turn keeps running until Hermes returns the answer", async
   expect(requests.map(({ method }) => method)).toEqual(["GET", "GET"]);
 });
 
+test("losing a status response keeps the original Hermes run observable", async () => {
+  let reads = 0;
+  const { connections, requests } = gatewayConnection(() => {
+    if (reads++ === 0) throw new Error("Status read failed");
+    return { status: "completed", output: "Hello" };
+  });
+  await expect(waitForRun(connections, "run_1", new AbortController().signal)).resolves.toEqual({
+    status: "completed",
+    text: "Hello",
+  });
+  expect(requests.map(({ method, path }) => [method, path])).toEqual([
+    ["GET", "/v1/runs/run_1"],
+    ["GET", "/v1/runs/run_1"],
+  ]);
+});
+
 test("Stop awaits Hermes termination after the provider accepts the request", async () => {
   let reads = 0;
   const { connections, requests } = gatewayConnection(({ method }) => ({

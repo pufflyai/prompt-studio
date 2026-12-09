@@ -30,7 +30,15 @@ function start(ctx: HarnessContext, input: HarnessStartInput) {
     return beginRun(ctx.connections, { sessionId: agentSessionId, key: user.id, message: input.prompt, model });
   })();
   let stopRequest: Promise<void> | undefined;
-  const stop = () => (stopRequest ??= admission.then((id) => (id ? stopRun(ctx.connections, id) : undefined)));
+  const stop = () => {
+    stopRequest ??= admission
+      .then((id) => (id ? stopRun(ctx.connections, id) : undefined))
+      .catch((error) => {
+        stopRequest = undefined;
+        throw error;
+      });
+    return stopRequest;
+  };
   const done = (async (): Promise<HarnessExit> => {
     try {
       const runId = await admission;
@@ -74,9 +82,9 @@ function start(ctx: HarnessContext, input: HarnessStartInput) {
   return {
     agentSessionId,
     done,
-    stop: () => {
+    stop: async () => {
+      await stop();
       controller.abort();
-      return stop();
     },
     timeoutStrategy: "provider" as const,
   };
