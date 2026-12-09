@@ -5,7 +5,7 @@ import type { createNativeStore, DeviceLogin } from "./native-store";
 /** Logging out works offline and after removal. Manager removal is best effort. */
 export const createNativeLogout =
   (input: {
-    logins: ReturnType<typeof createNativeLoginRequests>;
+    logins: Pick<ReturnType<typeof createNativeLoginRequests>, "logout">;
     readLogin(): Promise<DeviceLogin | null>;
     store: ReturnType<typeof createNativeStore>;
     refresh(): Promise<void>;

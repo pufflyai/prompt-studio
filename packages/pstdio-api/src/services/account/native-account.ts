@@ -1,10 +1,5 @@
 import { dirname, join } from "node:path";
-import type {
-  AccountSignInProvider,
-  AccountStatus,
-  ProjectReturnAction,
-  ProjectSyncStatus,
-} from "pstdio-api-contracts";
+import type { AccountStatus, ProjectReturnAction, ProjectSyncStatus } from "pstdio-api-contracts";
 import type { RouteDeps } from "../../features/deps";
 import { apiLogger } from "../../lib/logger";
 import type { ProjectSyncRetry } from "../relay/project-sync-retry";
@@ -12,15 +7,15 @@ import type { RelayWorkbench } from "../relay/runtime";
 import { AccountRequestError } from "./account-errors";
 import { createAccountRefresh, createAccountWatch } from "./account-refresh";
 import { readAccountStatus } from "./account-status";
+import { createAccountCloudPreferences } from "./cloud-preferences";
 import { createDeviceIdentity } from "./device-identity";
 import { createManagedProjectCopies } from "./managed-project-copies";
-import { managerOriginSchema, supportsMicrosoftSignIn } from "./manager-client";
+import { supportsMicrosoftSignIn } from "./manager-client";
 import { createMissingProjectRecovery } from "./missing-project-recovery";
 import { type CloudReturn, createNativeCloudReturn } from "./native-cloud-return";
 import { createNativeCloudState } from "./native-cloud-state";
-import { finalizeDeviceLogin } from "./native-device-read";
+import { finalizeDeviceLogin, readDeviceLogin } from "./native-device-read";
 import { createNativeLoginRequests } from "./native-login-requests";
-import { createNativeLogout } from "./native-logout";
 import { createNativeManagerCall } from "./native-manager-call";
 import { createNativePresence } from "./native-presence";
 import { connectionSyncStatus } from "./native-project-sync-read";
@@ -43,7 +38,7 @@ import {
   retryProjectSync,
   type SendDeviceCommand,
 } from "./native-account-commands";
-import { createNativeAccountReader, createNativeProjectReaders } from "./native-account-readers";
+import { createNativeProjectReaders } from "./native-account-readers";
 import { createNativeManagedExtensions } from "./native-managed-extensions";
 
 const RETRY_MS = 60_000;
@@ -56,41 +51,39 @@ const retryFailedProjectSync = async (
   await scheduled?.settled;
 };
 
-const readManagerOrigin = (managerOrigin?: string) => {
-  const parsed = managerOriginSchema.safeParse(
-    managerOrigin ?? process.env.PSTDIO_ACCOUNT_MANAGER_ORIGIN ?? "https://base.prompt.studio/accounts",
-  );
-  if (!parsed.success)
-    throw new AccountRequestError(
-      "Use the https address of an account service, such as https://accounts.example.test.",
-    );
-  return parsed.data;
-};
-
-const readNativeStatus = async (input: {
-  environment: RouteDeps["environmentService"];
-  readLogin: (deviceId?: string) => Promise<DeviceLogin | null>;
-  logins: Pick<ReturnType<typeof createNativeLoginRequests>, "attempt">;
-  store: ReturnType<typeof createNativeStore>;
-  cloud: ReturnType<typeof createNativeCloudState>;
-  catalog: Pick<ReturnType<typeof createProjectCloudCatalog>, "knownProjectIds">;
-  copies: ReturnType<typeof createProjectCopyStore>;
-}) => {
-  const { environment, readLogin, logins, store, cloud, catalog } = input;
+const readNativeStatus = async (
+  input: {
+    environment: RouteDeps["environmentService"];
+    store: ReturnType<typeof createNativeStore>;
+    cloud: ReturnType<typeof createNativeCloudState>;
+    catalog: Pick<ReturnType<typeof createProjectCloudCatalog>, "knownProjectIds">;
+    copies: ReturnType<typeof createProjectCopyStore>;
+  },
+  auth: {
+    readLogin: (deviceId?: string) => Promise<DeviceLogin | null>;
+    paused: (deviceId: string) => Promise<boolean>;
+    logins: Pick<ReturnType<typeof createNativeLoginRequests>, "attempt">;
+  },
+) => {
+  const { environment, store, cloud, catalog } = input;
+  const { readLogin, logins } = auth;
   const { environmentId } = await environment.get();
-  const login = await readLogin(environmentId);
+  const paused = await auth.paused(environmentId);
+  const login = await (paused ? readDeviceLogin(store, environment, environmentId) : readLogin(environmentId));
   const status = await readAccountStatus(
     store,
     login,
     cloud.personal(),
     environmentId,
     catalog.knownProjectIds,
-    cloud.online(),
+    !paused && cloud.online(),
+    paused,
   );
   const loginAttempt = logins.attempt();
   const bindings = await input.copies.teamProjects();
   const result: AccountStatus = {
     ...status,
+    ...(paused && login && { cloudPaused: true, cloudProjectsLoaded: false }),
     ...cloud.teamStatus(login),
     ...(bindings.length > 0 && {
       teamProjectOwners: Object.fromEntries(bindings.map(({ projectId, accountId }) => [projectId, accountId])),
@@ -142,7 +135,16 @@ export const createNativeAccount = (input: {
   const shutdown = new AbortController();
 
   // A login saved by another database in the same folder belongs to another device.
-  const { readLogin, current } = createNativeAccountReader(store, input.environment);
+  const { current, readLogin, cloudSignal, logout, paused, keepPending, ...cloudPreferences } =
+    createAccountCloudPreferences({
+      file: input.file,
+      storedLogin: (id) => readDeviceLogin(store, input.environment, id),
+      store,
+      getEnvironment: input.environment.get,
+      logins,
+      refresh: () => refresh(),
+      changed: changes.notify,
+    });
   const call = createNativeManagerCall({
     current,
     shutdown: shutdown.signal,
@@ -155,6 +157,7 @@ export const createNativeAccount = (input: {
     file: input.file,
     current,
     readLogin,
+    readStoredLogin: () => readDeviceLogin(store, input.environment),
     copies,
     call,
     signal: shutdown.signal,
@@ -162,8 +165,6 @@ export const createNativeAccount = (input: {
     retryProject: (projectId) => retryProject(projectId),
   });
 
-  const readProjectStatus = (id: string, login: DeviceLogin | null) =>
-    connectionSyncStatus(id, login, projectsFor, projectStatus, missing);
   const teams = createNativeTeams({
     current,
     call,
@@ -204,11 +205,12 @@ export const createNativeAccount = (input: {
     });
     await admitTeams(login, local, projectsFor(login), update);
     if (recoverMissing) missing.recover(absent);
-    await away.settle(login, projectsFor);
+    if (login || !(await keepPending())) await away.settle(login, projectsFor);
   };
   const load = async () => {
     poller.clear();
     if (closed) return;
+    const signal = AbortSignal.any([shutdown.signal, cloudSignal()]);
     const login = await readLogin();
     await cloud.load({
       login,
@@ -216,12 +218,12 @@ export const createNativeAccount = (input: {
       reject: (device) => store.reject(device.token, device),
       catalog,
       teams,
-      signal: shutdown.signal,
+      signal,
     });
     await managed.prune();
     // Another device can enable or disable a project while this host is idle.
     // Refresh successful lists too; local database events cannot announce remote membership changes.
-    if (login && !closed) poller.schedule();
+    if (login && !signal.aborted && !closed) poller.schedule();
     await publish(await readLogin());
     if (!closed) changes.notify();
   };
@@ -245,11 +247,10 @@ export const createNativeAccount = (input: {
     localProjectNames: teams.localProjectNames,
     managed,
   });
-  const logout = createNativeLogout({ logins, readLogin, store, refresh });
-  const status = () =>
-    readNativeStatus({ environment: input.environment, readLogin, logins, store, cloud, catalog, copies });
+  const status = () => readNativeStatus({ ...input, store, cloud, catalog, copies }, { readLogin, paused, logins });
   return {
     ...catalog,
+    ...cloudPreferences,
     ...createProjectMembership({ ...input, copies, catalog, current, status, teams }),
     listTeams: teams.list,
     createTeam: teams.create,
@@ -283,15 +284,14 @@ export const createNativeAccount = (input: {
     },
     refresh,
     watch: changes.watch,
-    login: async (managerOrigin?: string, provider?: AccountSignInProvider) =>
-      logins.start(readManagerOrigin(managerOrigin), provider),
     loginStatus: (id: string) => ({ status: logins.status(id), ...logins.failure(id) }),
     cancelLogin: logins.cancel,
     status,
     ...createNativeProjectReaders({
       login: readLogin,
       exists: (id) => input.projects.get(id),
-      read: (id, login) => catalog.fenceLocalStatus(id, login, () => readProjectStatus(id, login)),
+      read: (id, login) =>
+        catalog.fenceLocalStatus(id, login, () => connectionSyncStatus(id, login, projectsFor, projectStatus, missing)),
       away: (id) => away.status(id),
     }),
     resolveReturnedChanges: (id: string, action: ProjectReturnAction) =>

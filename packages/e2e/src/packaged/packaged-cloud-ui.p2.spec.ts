@@ -69,28 +69,22 @@ test("Cloud settings respect early access and manage devices and project sync th
   const project = await first.client.projects.create(folderProjectInput({ name: "Cloud UI acceptance" }, first.folder));
   await context.addInitScript(() => localStorage.setItem("onboarding-complete", "true"));
   await signInBrowser(page, first.host.descriptor, `/projects/${project.id}/`);
-  const status = page.frameLocator('iframe[title="Prompt Studio Cloud"]').getByTestId("cloud-status-item");
-  const details = page.frameLocator('iframe[title="Cloud details"]');
-  const settings = page.frameLocator('iframe[title="Cloud"]');
-  const settingsFrame = page.locator('iframe[title="Cloud"]');
+  const status = page.locator("footer").getByRole("button", { name: "Cloud sync", exact: true });
+  const settings = page.frameLocator('iframe[title="Cloud management"]');
+  const settingsFrame = page.locator('iframe[title="Cloud management"]');
   const openSettings = async () => {
-    const button = details.getByRole("button", { name: "Cloud settings" });
-    // Closing settings can reveal the still-open status popover. Its trigger toggles it closed.
-    if (!(await button.isVisible()))
-      await page.locator("footer").getByRole("button", { name: "Prompt Studio Cloud", exact: true }).click();
-    await expect(button).toBeVisible();
-    await button.click();
+    await page.getByRole("option", { name: "Settings", exact: true }).click();
+    await page
+      .getByRole("region", { name: "Settings navigation" })
+      .getByRole("option", { name: "Cloud management", exact: true })
+      .click();
     await expect(settingsFrame).toBeVisible();
   };
   const closeSettings = async () => {
     await page.keyboard.press("Escape");
     await expect(settingsFrame).toBeHidden();
   };
-  await expect(status).toHaveText("Sign in");
-  await context.setOffline(true);
-  await expect(status).toHaveText("Connection lost");
-  await context.setOffline(false);
-  await expect(status).toHaveText("Sign in");
+  await expect(status).toHaveCount(0);
   await openSettings();
   const signIn = settings.getByRole("button", { name: "Sign in", exact: true });
   const providers = settings.getByRole("dialog", { name: "Sign in", exact: true });
@@ -146,31 +140,21 @@ test("Cloud settings respect early access and manage devices and project sync th
   await openSettings();
   await expect(settings.getByRole("button", { name: "Cancel sign-in" })).toBeVisible();
   expect((await fetch(callback)).status).toBe(200);
-  await expect(status).toHaveText("Signed in");
+  await expect(status).toHaveCount(0);
   expect((await first.client.account.status()).login?.accountId).toBe(microsoftAccount);
-  await context.setOffline(true);
-  await expect(status).toHaveText("Connection lost");
-  await context.setOffline(false);
-  await expect(status).toHaveText("Signed in");
-  await closeSettings();
-  const detailsButton = details.getByRole("button", { name: "Cloud settings" });
-  if (!(await detailsButton.isVisible()))
-    await page.locator("footer").getByRole("button", { name: "Prompt Studio Cloud", exact: true }).click();
-  await expect(details.getByText("Devices", { exact: true })).toHaveCount(0);
-  await details.getByRole("button", { name: "Cloud settings" }).click();
   await expect(settings.getByText("Coming soon", { exact: true })).toBeVisible();
   // Device ownership is independent of Cloud sync entitlement.
   await expect(settings.getByText("Your devices", { exact: true })).toBeVisible();
   await expect(settings.getByRole("button", { name: "Rename", exact: true })).toHaveCount(1);
   await expect(settings.getByRole("button", { name: "Sync with Cloud" })).toHaveCount(0);
   await settings.getByRole("button", { name: "Sign out", exact: true }).click();
-  await expect(status).toHaveText("Sign in");
+  await expect(status).toHaveCount(0);
   // Critical: retiring the account popover must keep the independently owned settings surface open.
   await expect(settingsFrame).toBeVisible();
   await expect(signIn).toBeVisible();
   await fixture.peer.setEarlyAccess(true);
   expect((await fetch(await startSignIn())).status).toBe(200);
-  await expect(status).toHaveText("Local");
+  await expect(status).toHaveCount(0);
   await expect(settingsFrame).toBeVisible();
   await expect(settings.getByText("Early access enabled", { exact: true })).toBeVisible();
   await settings.getByRole("button", { name: "Sync with Cloud", exact: true }).click();
@@ -196,23 +180,7 @@ test("Cloud settings respect early access and manage devices and project sync th
     .poll(async () => (await second.client.projects.query()).items.map((item) => item.id))
     .toContain(project.id);
   await second.client.projects.chooseFolder(project.id, { path: second.folder, clone: false });
-  await test.step("Finish local project setup before checking sync", async () => {
-    await waitForProcessReady(second.host.child, "Second project readiness", async () => {
-      const completed = readFileSync(second.logPath, "utf8")
-        .split("\n")
-        .some((line) => {
-          if (!line.startsWith("{")) return false;
-          const phase = JSON.parse(line);
-          return (
-            phase.event === "runtime.setup.phase" &&
-            phase.phase === "project.extension_enable" &&
-            phase.project_id === project.id &&
-            phase.state === "completed"
-          );
-        });
-      return completed ? true : undefined;
-    });
-  });
+  await expect.poll(async () => (await second.client.projects.folder(project.id)).path).toBe(second.folder);
   // App installation and project setup have separate steps; retain the five-second sync assertion.
   await test.step("Synchronize the ready second app", async () => {
     await expect
@@ -233,7 +201,7 @@ test("Cloud settings respect early access and manage devices and project sync th
   await expect(confirmation).toBeVisible();
   await expect(confirmation).toContainText(project.name);
   await confirmation.getByRole("button", { name: "Make local", exact: true }).click();
-  await expect(status).toHaveText("Local");
+  await expect(status).toHaveCount(0);
   // Retire private project data while preserving the independently owned global settings destination.
   await expect(settingsFrame).toBeVisible();
   await expect(settings.getByRole("button", { name: "Sync with Cloud", exact: true })).toBeVisible();
@@ -246,7 +214,7 @@ test("Cloud settings respect early access and manage devices and project sync th
   await settings.getByRole("button", { name: "Sync with Cloud", exact: true }).click();
   await expect(status).toHaveText("Synced");
   await fixture.peer.stop();
-  await expect(status).toHaveText("Connection lost");
+  await expect(status).toHaveText("Offline");
   await fixture.peer.restart();
   await first.client.account.retryProjectSync(project.id);
   await expect(status).toHaveText("Synced");

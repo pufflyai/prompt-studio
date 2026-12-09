@@ -5,6 +5,8 @@ import {
   type AccountLoginStatus,
   type AccountSignInProvider,
   type AccountStatus,
+  type CloudPreferences,
+  type CloudPreferencesUpdate,
   type CloudProjectCatalog,
   type CloudProjectDeletion,
   type DeleteCloudProjectInput,
@@ -98,6 +100,10 @@ export const createAccountClient = (request: RequestFn) => {
         `${project(projectId)}/devices/${encodeURIComponent(deviceId)}/commands`,
         { method: "POST", body: command, signal },
       ),
+    cloudPreferences: (options?: AccountReadOptions) =>
+      request<CloudPreferences>("/v1/account/cloud-preferences", options),
+    updateCloudPreferences: (input: CloudPreferencesUpdate) =>
+      request<CloudPreferences>("/v1/account/cloud-preferences", { method: "PATCH", body: input }),
     /** Uses the host's account service when no address is supplied. */
     async login(managerOrigin?: string, provider?: AccountSignInProvider) {
       const attempt = await request<AccountLogin>("/v1/account/login", {

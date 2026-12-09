@@ -25,6 +25,29 @@ const responses = {
 const params = z.object({ id: z.string().min(1) });
 const tags = ["Account"];
 
+const registerCloudPreferencesRoutes = (
+  routes: OpenAPIHono<AppBindings>,
+  service: ReturnType<typeof createNativeAccount>,
+) => {
+  routes.openapi(createRoute({ method: "get", path: "/account/cloud-preferences", tags, responses }), async (c) =>
+    c.json(await service.cloudPreferences(), 200),
+  );
+  routes.openapi(
+    createRoute({
+      method: "patch",
+      path: "/account/cloud-preferences",
+      tags,
+      request: {
+        body: json(
+          z.strictObject({ enabled: z.boolean().optional(), managerOrigin: managerOriginSchema.nullable().optional() }),
+        ),
+      },
+      responses,
+    }),
+    async (c) => c.json(await service.updateCloudPreferences(c.req.valid("json")), 200),
+  );
+};
+
 export const createAccountRoutes = (service: ReturnType<typeof createNativeAccount>) => {
   const routes = new OpenAPIHono<AppBindings>();
   routes.use("/account/projects/:id/devices/:deviceId/commands", enforceDeviceCommandBodyLimit);
@@ -52,6 +75,7 @@ export const createAccountRoutes = (service: ReturnType<typeof createNativeAccou
       return c.json(result, 200);
     },
   );
+  registerCloudPreferencesRoutes(routes, service);
   routes.openapi(
     createRoute({
       method: "post",

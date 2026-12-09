@@ -39,6 +39,7 @@ export const createNativeManagedExtensions = (input: {
   file: string;
   current: () => Promise<DeviceLogin>;
   readLogin: () => Promise<DeviceLogin | null>;
+  readStoredLogin?: () => Promise<DeviceLogin | null>;
   copies: Pick<
     ReturnType<typeof createProjectCopyStore>,
     "teamProjects" | "teamAdmissions" | "recordTeamAdmissionAccess"
@@ -55,9 +56,8 @@ export const createNativeManagedExtensions = (input: {
       if (project.accountId === accountId) await input.retryProject(project.projectId);
   };
   let exportPackage: ((projectId: string, instanceId: string) => Promise<ManagedPackageSource>) | undefined;
-  const assertCurrent = async (login: DeviceLogin) => {
-    if (!matchesDeviceLogin(await input.readLogin(), login))
-      throw new AccountRequestError("The signed-in account changed");
+  const assertCurrent = async (login: DeviceLogin, read = input.readLogin) => {
+    if (!matchesDeviceLogin(await read(), login)) throw new AccountRequestError("The signed-in account changed");
   };
   const readCache = () => readPrivateFile(file, cacheSchema, { teams: [] });
   const binding = async (projectId: string) =>
@@ -66,6 +66,7 @@ export const createNativeManagedExtensions = (input: {
     projectId: string,
     owner: { managerOrigin: string; accountId: string },
     login: DeviceLogin,
+    read = input.readLogin,
   ) => {
     const admission = (await input.copies.teamAdmissions(login)).find(
       (row) => row.projectId === projectId && row.accountId === owner.accountId && !row.revoked,
@@ -77,7 +78,7 @@ export const createNativeManagedExtensions = (input: {
         row.accountId === owner.accountId &&
         row.userId === login.accountId,
     );
-    await assertCurrent(login);
+    await assertCurrent(login, read);
     return cached?.policy;
   };
   const prune = () =>
@@ -138,10 +139,11 @@ export const createNativeManagedExtensions = (input: {
     input.signal.throwIfAborted();
     const owner = await binding(projectId);
     if (!owner) return [];
-    const login = await input.current();
-    if (login.managerOrigin !== owner.managerOrigin)
+    const read = input.readStoredLogin ?? input.readLogin;
+    const login = await read();
+    if (login?.managerOrigin !== owner.managerOrigin)
       throw new AccountRequestError("Sign in to this project's Cloud service first");
-    const cached = await admittedCache(projectId, owner, login);
+    const cached = await admittedCache(projectId, owner, login, read);
     input.signal.throwIfAborted();
     return cached ?? projectPolicy(projectId);
   };

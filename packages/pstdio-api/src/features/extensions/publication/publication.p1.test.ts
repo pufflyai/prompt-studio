@@ -288,7 +288,7 @@ test("a synced set that fails to activate keeps the current set and waits until 
   const waitFor = async (condition: () => Promise<boolean>) => {
     while (!(await condition())) await Bun.sleep(10);
   };
-  await waitFor(async () => (await connection.status()).needsAttention);
+  await waitFor(async () => connection.toolSetup()?.state === "needs-attention");
   const failedAttempts = attempts;
   for (const _ of [1, 2]) {
     const seen = passes;
@@ -299,7 +299,7 @@ test("a synced set that fails to activate keeps the current set and waits until 
   expect((await sourceFor(2)).installedSource.id).toBe(before.installedSource.id);
 });
 
-test("retry keeps project files unavailable until the published extension activates", async () => {
+test("project data is ready while a failed published extension retries in the background", async () => {
   const app = apps[2]!;
   const project = await app.deps.projectService.create({ name: "Activation retry" });
   const release = Promise.withResolvers<void>();
@@ -362,10 +362,12 @@ test("retry keeps project files unavailable until the published extension activa
         void connection
           ?.status()
           .then((status) => {
-            if (status.needsAttention) failed.resolve();
-            // Document progress is announced before the published set finishes activating.
-            else if (projectSyncStatus([status]).state === "synced") activated.resolve();
-            if (status.needsAttention && status.downloaded) downloaded.resolve();
+            const toolSetup = connection?.toolSetup();
+            if (toolSetup?.state === "needs-attention") {
+              failed.resolve();
+              if (status.downloaded) downloaded.resolve();
+            }
+            if (attempts >= 2 && !toolSetup) activated.resolve();
           })
           .catch(failed.reject);
       },
@@ -377,8 +379,9 @@ test("retry keeps project files unavailable until the published extension activa
     connection.retry();
     await retried.promise;
     const pending = await connection.status();
-    expect(pending.needsAttention).toBe(true);
-    expect(projectSyncStatus([pending]).offlineReady).toBe(false);
+    expect(connection.toolSetup()?.state).toBe("setting-up");
+    expect(pending.needsAttention).toBe(false);
+    expect(projectSyncStatus([pending]).offlineReady).toBe(true);
     expect(await app.deps.extensionService.listProjectExtensionInstances(project.id)).toHaveLength(0);
     release.resolve();
     await activated.promise;

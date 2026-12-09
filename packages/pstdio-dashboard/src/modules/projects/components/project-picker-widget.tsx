@@ -1,8 +1,10 @@
 import { Box, Button, HStack, Icon, Stack, Text } from "@chakra-ui/react";
 import { EmptyState, ListRow, SearchModalContent } from "@pstdio/ui";
+import { useQuery } from "@tanstack/react-query";
 import { Cloud, Folder, Plus, Search, Settings } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { cloudPreferencesQuery } from "@/lib/cloud-preferences";
 import { useCollectionSelection } from "@/lib/sync/use-collection-selection";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { dashboardSelectedProjectIdContextKey } from "@/shared/app/project-context";
@@ -99,6 +101,8 @@ export const ProjectPickerWidget = (props: { input: WorkbenchPanelRenderInput })
 
   const selectedProjectId = typeof selectedProjectIdValue === "string" ? selectedProjectIdValue : undefined;
   const catalog = useCloudProjectCatalog(selectedTeamId);
+  const { data: cloud } = useQuery(cloudPreferencesQuery());
+  const offerCloudSignIn = cloud?.enabled && catalog.accountKnown && !catalog.signedIn;
   const team = catalog.teamAccounts.find(({ accountId }) => accountId === selectedTeamId);
   const teamUnavailable = Boolean(selectedTeamId && !team);
   const canCreateProject = !selectedTeamId || (team?.role === "owner" && team.features.relay);
@@ -183,6 +187,21 @@ export const ProjectPickerWidget = (props: { input: WorkbenchPanelRenderInput })
             </Button>
           ))}
         </HStack>
+      )}
+      {offerCloudSignIn && (
+        <Button
+          size="sm"
+          variant="ghost"
+          alignSelf="start"
+          onClick={() =>
+            void input.workbench.commands.executeCommand(WORKBENCH_SETTINGS_OPEN_COMMAND_ID, { panelId: "cloud" })
+          }
+        >
+          <Icon as={Cloud} />
+          {catalog.signInRequired
+            ? t("cloudStatus.signInAgain", { defaultValue: "Sign in to Cloud again" })
+            : t("cloudStatus.signIn", { defaultValue: "Sign in to Cloud" })}
+        </Button>
       )}
       {teamUnavailable ? (
         <Text role="status" px="sm" py="md" textStyle="paragraph/S/regular" color="fg.muted">

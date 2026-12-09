@@ -100,6 +100,15 @@ const observeCatalogActivation = (
   });
 };
 
+// A retained legacy Cloud release can still declare the status item now owned by the host.
+const replaceLegacyCloudContributions = (metadata: ResolvedWorkbenchExtensionMetadata) => ({
+  ...metadata,
+  statusBarItems: metadata.statusBarItems.filter(({ id }) => id !== "pstdio.cloud.status-bar-item.cloud"),
+  views: metadata.views.map((view) =>
+    view.id === "pstdio.cloud.view.settings" && view.title === "Cloud" ? { ...view, title: "Cloud management" } : view,
+  ),
+});
+
 export const createExtensionsModule = (input: CreateExtensionsModuleInput = {}) =>
   ({
     id: "dashboard.extensions",
@@ -177,7 +186,9 @@ export const createExtensionsModule = (input: CreateExtensionsModuleInput = {}) 
       };
 
       const applyMetadata = (nextProjectId: string, nextMetadata: DashboardExtensionMetadata) => {
-        const nextResolvedMetadata = localizeExtensionMetadata(nextMetadata, owner, nextProjectId);
+        const nextResolvedMetadata = replaceLegacyCloudContributions(
+          localizeExtensionMetadata(nextMetadata, owner, nextProjectId),
+        );
         // `metadata` holds only what registered, so a refresh after a failure always retries.
         if (
           registeredLocale === getExtensionPresentationLocale() &&

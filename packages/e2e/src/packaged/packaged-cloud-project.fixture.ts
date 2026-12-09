@@ -14,7 +14,8 @@ export const waitForCloud = async (ready: () => Promise<boolean>) => {
   await browserExpect.poll(ready, { message: "Cloud project synchronization did not finish" }).toBe(true);
 };
 const signIn = async (client: ReturnType<typeof createClient>, origin: string) => {
-  const login = new URL((await client.account.login(origin)).url);
+  await client.account.updateCloudPreferences({ managerOrigin: origin });
+  const login = new URL((await client.account.login()).url);
   const callback = new URL(login.searchParams.get("callback")!);
   callback.searchParams.set("state", login.searchParams.get("state")!);
   callback.searchParams.set("code", "fixture-code");
@@ -93,7 +94,7 @@ export const withCloudProject = async (
       homes,
       [
         { ...env, PSTDIO_DEFAULT_EXTENSIONS: e2eExtensions(...(kind === "notes" ? ["pstdio-notes"] : [])) },
-        { ...env, PSTDIO_DEFAULT_EXTENSIONS: e2eExtensions(kind === "notes" ? "pstdio-notes" : "pstdio-cloud") },
+        { ...env, PSTDIO_DEFAULT_EXTENSIONS: e2eExtensions() },
       ],
       (host, index) => {
         if (index === 0) first = host;
@@ -137,6 +138,25 @@ export const withCloudProject = async (
     const project = source.value;
     phase("both local projects created; A signed in");
     await a.account.syncProject(project.id);
+    if (kind === "notes") {
+      const extension = (await a.extensions.listProject(project.id)).extensions.find(
+        ({ extensionId }) => extensionId === "pstdio.notes",
+      );
+      expect(extension?.enabled).toBe(true);
+      const endpoint = `${first!.baseUrl}/v1/projects/${project.id}/extension-publications`;
+      const headers = runtimeAuthorization(first!.descriptor);
+      const listing = await fetch(endpoint, { headers });
+      expect(listing.ok).toBe(true);
+      const records: { recordId: string; revision: string }[] = await listing.json();
+      const selector = records.find(({ recordId }) => recordId === extension!.extensionId);
+      expect(selector).toBeDefined();
+      const published = await fetch(endpoint, {
+        method: "POST",
+        headers: { ...headers, "content-type": "application/json" },
+        body: JSON.stringify({ kind: "publish", instanceId: extension!.id, expectedRevision: selector!.revision }),
+      });
+      expect(published.status, await published.text()).toBe(200);
+    }
     await waitForCloud(async () => (await a.account.projectSyncStatus(project.id)).offlineReady);
     phase("A offline-ready; sign in B");
     await signIn(b, peer.origin);

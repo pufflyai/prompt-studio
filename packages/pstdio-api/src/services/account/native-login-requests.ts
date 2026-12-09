@@ -28,7 +28,7 @@ export const createNativeLoginRequests = (
     changed();
   };
   return {
-    start: async (origin: string, provider?: AccountSignInProvider) => {
+    start: async (origin: string, provider?: AccountSignInProvider, beforeStart?: () => Promise<void>) => {
       if (closed) throw new Error("Account is closed");
       const requested = ++requestOrder;
       const validate = provider === "microsoft" ? validateMicrosoft : undefined;
@@ -44,6 +44,7 @@ export const createNativeLoginRequests = (
       return serialize(async () => {
         assertCurrent();
         await clear();
+        await beforeStart?.();
         assertCurrent();
         const id = crypto.randomUUID();
         const request = startNativeLogin(origin, (...args) => save(origin, ...args), changed, provider);

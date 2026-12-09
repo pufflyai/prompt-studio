@@ -1,19 +1,6 @@
 import { AccountRequestError } from "./account-errors";
-import { readDeviceLogin } from "./native-device-read";
 import { createNativeProjectSyncReader } from "./native-project-sync-read";
 
-export const createNativeAccountReader = (
-  store: Parameters<typeof readDeviceLogin>[0],
-  environment: Parameters<typeof readDeviceLogin>[1],
-) => {
-  const readLogin = (deviceId?: string) => readDeviceLogin(store, environment, deviceId);
-  const current = async () => {
-    const login = await readLogin();
-    if (!login) throw new AccountRequestError("Log in first with pst login");
-    return login;
-  };
-  return { readLogin, current };
-};
 type ProjectInput = Parameters<typeof createNativeProjectSyncReader>[0];
 export const createNativeProjectReaders = (input: {
   login: ProjectInput["login"];

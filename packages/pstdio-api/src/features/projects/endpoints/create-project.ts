@@ -113,6 +113,7 @@ const createProjectInFolder = async (
   else await deps.accountService.registerLocalProject(id);
   const project = await deps.projectService
     .create({ id, name: initial.name }, async (project) => {
+      await deps.projectInfoService.write(project.id, { dataOwnerInventoryComplete: true });
       await initializeProjectWorkspace(deps, project.id, initial.initial, async () => {
         extensionWarnings = [...preparationWarnings, ...(await setupProjectExtensions(deps, project.id, false))];
         if (input.agents)

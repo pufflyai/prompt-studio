@@ -5,7 +5,7 @@
   "views.status": "Prompt Studio Cloud",
   "views.details": "Détails Cloud",
   "popover.title": "Prompt Studio Cloud",
-  "views.settings": "Cloud",
+  "views.settings": "Gestion de Cloud",
   "status.loading": "Cloud",
   "status.attention": "Intervention nécessaire",
   "status.signingIn": "Connexion…",
