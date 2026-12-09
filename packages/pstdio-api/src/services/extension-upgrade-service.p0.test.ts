@@ -559,3 +559,44 @@ describe("catalog Git installs on a registry host", () => {
     }
   });
 });
+
+test("full-ID installation preserves an operator's pinned Git origin", async () => {
+  const previous = process.env.PSTDIO_SIGNED_EXTENSION_CATALOG;
+  process.env.PSTDIO_SIGNED_EXTENSION_CATALOG = "https://operator.example/catalog";
+  const origin = {
+    kind: "git" as const,
+    url: "https://operator.example/tools",
+    path: "plugins/notes",
+    ref: "a".repeat(40),
+  };
+  const install = mock(async (_input: unknown) => installed);
+  const service = createExtensionUpgradeService({
+    catalog: {
+      version: 1,
+      extensions: [
+        {
+          installName: "alice.notes",
+          extensionId: "alice.notes",
+          displayName: "Notes",
+          description: "",
+          default: false,
+          origin,
+        },
+      ],
+    },
+    extensionService: idleExtensionService,
+    release: { source: "registry", ref: "psx:https://host.example" },
+    workspaceService: { getDefault: async () => ({ execution_kind: "local", root_path: "/project" }) as never },
+    installExtensionSource: install as never,
+  });
+  try {
+    await service.installSource("project", { source: { kind: "catalog", name: "alice.notes" } });
+    expect(install).toHaveBeenCalledWith(
+      expect.objectContaining({ originSource: { kind: "release", origin }, ref: origin.ref }),
+    );
+    expect(install.mock.calls[0]?.[0]).not.toHaveProperty("registrySource");
+  } finally {
+    if (previous === undefined) delete process.env.PSTDIO_SIGNED_EXTENSION_CATALOG;
+    else process.env.PSTDIO_SIGNED_EXTENSION_CATALOG = previous;
+  }
+});

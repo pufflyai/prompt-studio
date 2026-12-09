@@ -104,15 +104,15 @@ export const publisherRequest = async (
   request: Request,
   path: string,
 ) => {
-  const match = /^\/api\/publishers\/([a-z][a-z0-9-]*)(?:\/tokens(?:\/([a-zA-Z0-9-]+))?)?$/.exec(path);
+  const match = /^\/api\/publishers\/([a-z][a-z0-9-]*)(\/tokens(?:\/([a-zA-Z0-9-]+))?)?$/.exec(path);
   if (!match) return null;
   if (!verify) throw new PublisherRequestError("Publisher account identity is not configured", 503);
   const owner = await verify(bearer(request));
-  const [, namespace, tokenId] = match;
+  const [, namespace, tokenRoute, tokenId] = match;
   const [existing] = await database.select().from(publishers).where(eq(publishers.namespace, namespace!));
   const owns = existing?.ownerIssuer === owner.issuer && existing.ownerSubject === owner.subject;
   const headers = { "cache-control": "no-store" };
-  if (!path.includes("/tokens") && request.method === "POST") {
+  if (!tokenRoute && request.method === "POST") {
     if (existing) return Response.json({ namespace }, { status: owns ? 200 : 409, headers });
     // Historical releases reserve their namespace until an operator verifies its owner.
     const historical = await database
@@ -131,7 +131,7 @@ export const publisherRequest = async (
     return Response.json({ namespace }, { status: 201, headers });
   }
   if (!owns) throw new PublisherRequestError("Publisher owner required", 403);
-  if (path.endsWith("/tokens") && request.method === "POST") {
+  if (tokenRoute === "/tokens" && request.method === "POST") {
     const token = `psx_${Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url")}`;
     const id = crypto.randomUUID();
     await database.insert(publisherCredentials).values({ id, namespace: namespace!, digest: credentialDigest(token) });

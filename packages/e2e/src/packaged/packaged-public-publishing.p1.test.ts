@@ -25,6 +25,14 @@ test("every publisher uses the public CLI and unknown full IDs install from regi
         manifestFile,
         JSON.stringify({ ...(await Bun.file(manifestFile).json()), publisher, name: "public-probe" }),
       );
+      const extensionFile = join(source, "extension.ts");
+      await Bun.write(
+        extensionFile,
+        (await Bun.file(extensionFile).text()).replace(
+          "commands:[",
+          `commands:[{id:"install-peer",ref:{kind:"command",id:"install-peer"},title:"Install peer",cli:true,async run(ctx){await ctx.extensions.install(["alice.public-probe"]);return (await ctx.extensions.list({registryOrigins:true})).marketplace.map(item=>item.extensionId);}},`,
+        ),
+      );
       const output = await runPackagedAsync(["extensions", "publish", source, "--registry", registry.origin], root, {
         PSTDIO_HOME: home,
         PSX_PUBLISH_TOKEN: registry.publisherTokens[publisher],
@@ -59,11 +67,28 @@ test("every publisher uses the public CLI and unknown full IDs install from regi
           origin: expect.objectContaining({ kind: "registry" }),
         }),
       );
-      await runPackagedAsync(["extensions", "add", `${publisher}.public-probe`], projectPath, env);
+    }
+    await runPackagedAsync(["extensions", "add", "pstdio.public-probe"], projectPath, env);
+    expect(
+      await runPackagedAsync(["pstdio.public-probe", "install-peer", "--project-id", project.id], projectPath, env),
+    ).toContain("alice.public-probe");
+    const deadline = Date.now() + 15000;
+    while (true) {
+      const current = await (await fetch(`${host.baseUrl}/v1/projects/${project.id}/extensions`, { headers })).json();
+      if (
+        current.extensions.some(
+          (entry: { extensionId: string; status: string }) =>
+            entry.extensionId === "alice.public-probe" && entry.status === "loaded",
+        )
+      )
+        break;
+      if (Date.now() > deadline) throw new Error("The extension-context installation did not complete");
+      await Bun.sleep(50);
+    }
+    for (const publisher of ["pstdio", "alice"])
       expect(
         await runPackagedAsync([`${publisher}.public-probe`, "version", "--project-id", project.id], projectPath, env),
       ).toContain("1.0.0");
-    }
     await runPackagedAsync(
       ["extensions", "withdraw", "alice.public-probe", "1.0.0", "--registry", registry.origin],
       root,

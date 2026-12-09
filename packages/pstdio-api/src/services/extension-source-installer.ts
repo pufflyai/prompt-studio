@@ -1,7 +1,11 @@
 import { existsSync, realpathSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import type { InstallExtensionRequest, UploadExtensionRequest } from "pstdio-api-contracts";
-import { type ExtensionCatalogEntry, ExtensionNotInCatalogError } from "../features/extensions/extension-catalog";
+import {
+  type ExtensionCatalogEntry,
+  ExtensionNotInCatalogError,
+  hasConfiguredExtensionCatalog,
+} from "../features/extensions/extension-catalog";
 import type { InstallExtensionSourceInput } from "../features/extensions/install-extension-source";
 import {
   InvalidExtensionFolderError,
@@ -41,7 +45,12 @@ export const createExtensionSourceInstaller = (input: ExtensionSourceInstallerDe
   const { deps, install, catalogEntry, releaseRefFor } = input;
   const registry = createRegistryExtensionSource(deps, install);
   const directRegistryInstall = (source: CatalogSource, options: Omit<InstallExtensionSourceInput, "source">) => {
-    if (!source.ref && deps.release?.source === "registry" && /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/.test(source.name))
+    if (
+      !hasConfiguredExtensionCatalog() &&
+      !source.ref &&
+      deps.release?.source === "registry" &&
+      /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/.test(source.name)
+    )
       return install({
         ...options,
         source: source.name,

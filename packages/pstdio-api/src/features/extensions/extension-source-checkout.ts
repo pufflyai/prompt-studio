@@ -10,6 +10,7 @@ import {
   findExtensionCatalogEntry,
   type GitExtensionOrigin,
   getExtensionCatalog,
+  hasConfiguredExtensionCatalog,
   packagedExtensionCatalog,
   selectExtensionCatalogEntry,
 } from "./extension-catalog";
@@ -118,7 +119,12 @@ export const prepareNamedSource = async (
   hostReleaseRef?: string,
   initial = false,
 ) => {
-  if (!explicitRef && hostReleaseRef?.startsWith("psx:") && /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/.test(name)) {
+  if (
+    !hasConfiguredExtensionCatalog() &&
+    !explicitRef &&
+    hostReleaseRef?.startsWith("psx:") &&
+    /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/.test(name)
+  ) {
     const registry = createRegistryClient(hostReleaseRef.slice(4));
     const release =
       (initial && (await initialRegistryRelease(hostReleaseRef.slice(4), name, signal))) ||
@@ -143,7 +149,13 @@ export const prepareNamedSource = async (
       tempDir,
     );
   }
-  if (!explicitRef && hostReleaseRef?.startsWith("psx:") && entry.origin.ref === "{hostRelease}" && entry.extensionId) {
+  if (
+    !hasConfiguredExtensionCatalog() &&
+    !explicitRef &&
+    hostReleaseRef?.startsWith("psx:") &&
+    entry.origin.ref === "{hostRelease}" &&
+    entry.extensionId
+  ) {
     const registry = createRegistryClient(hostReleaseRef.slice(4));
     const release =
       (initial && (await initialRegistryRelease(hostReleaseRef.slice(4), entry.extensionId, signal))) ||

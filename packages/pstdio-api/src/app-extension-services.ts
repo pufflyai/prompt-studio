@@ -120,7 +120,6 @@ export const wireAppExtensionServices = async (input: WireExtensionServicesInput
     extensionService,
     extensionUpgradeService,
     installedExtensionSourcesService: input.installedExtensionSourcesDBService,
-    releaseRef: extensionUpgradeService.releaseRef,
   });
 
   const extensionRuntimeCatalog = createProjectExtensionRuntimeCatalog({

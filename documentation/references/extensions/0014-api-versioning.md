@@ -31,6 +31,10 @@ API 0.6.6, after 0.51.0, adds the `device` scope to webview preferences. A value
 saved with `{ scope: "device" }` belongs to the active project in this Prompt Studio
 runtime and is never shared with other devices. Older hosts reject the scope, so extensions
 that use it must require `^0.6.6` and pin a supporting published SDK.
+The same pending API step adds `ctx.extensions.list({ registryOrigins: true })`
+for publisher-neutral PSX discovery and full-ID `ctx.extensions.install` selection.
+These need the supporting host and published SDK; older calls retain their declared
+Git-origin catalog response.
 
 An installed extension outside the host's supported API range keeps its identity
 and compatibility diagnostic, but contributes no commands, views, hooks, or other

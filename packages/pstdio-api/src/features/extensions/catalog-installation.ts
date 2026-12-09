@@ -1,9 +1,10 @@
+import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
 import type { createInstalledExtensionSourcesDBService } from "pstdio-db";
+import { createRegistryClient } from "pstdio-extensions/distribution";
 import type { ExtensionInstallations } from "../../services/extension-installations";
 import type { createExtensionService } from "../../services/extension-service";
 import type { createExtensionUpgradeService } from "../../services/extension-upgrade-service";
-import { installMissingDefaultExtensions, registerInstalledExtensionSources } from "./default-extensions";
-import { findExtensionCatalogEntry } from "./extension-catalog";
+import { findExtensionCatalogEntry, selectExtensionCatalogEntry } from "./extension-catalog";
 import { toExtensionEnableInput } from "./install-extension-source";
 import { getInstalledUserSources } from "./installed-user-extensions";
 
@@ -11,28 +12,19 @@ export const createCatalogInstaller =
   (input: {
     extensionService: ReturnType<typeof createExtensionService>;
     installedExtensionSourcesService: Pick<ReturnType<typeof createInstalledExtensionSourcesDBService>, "list">;
-    extensionUpgradeService: Pick<ReturnType<typeof createExtensionUpgradeService>, "installSource">;
-    releaseRef?: string;
+    extensionUpgradeService: Pick<
+      ReturnType<typeof createExtensionUpgradeService>,
+      "installSource" | "getCatalog" | "registry"
+    >;
   }) =>
   async (installName: string, signal: AbortSignal, projectId: string) => {
-    const entry = await findExtensionCatalogEntry(installName);
-    if (!entry) throw new Error(`Unknown catalog extension: ${installName}`);
-    const extensionId = entry.extensionId ?? `pstdio.${installName}`;
-    let installed = (await getInstalledUserSources(input.installedExtensionSourcesService)).find(
+    const entry = selectExtensionCatalogEntry(await input.extensionUpgradeService.getCatalog(), installName);
+    const extensionId =
+      entry?.extensionId ?? (/^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/.test(installName) ? installName : undefined);
+    if (!entry && !extensionId) throw new Error(`Unknown extension: ${installName}`);
+    const installed = (await getInstalledUserSources(input.installedExtensionSourcesService)).find(
       (source) => source.extension_id === extensionId,
     );
-    if (!installed) {
-      await installMissingDefaultExtensions({
-        registerInstalledSources: (sources) => registerInstalledExtensionSources(input.extensionService, sources),
-        signal,
-        installNames: [installName],
-        releaseRef: input.releaseRef,
-        forceSourceDefaults: process.env.PSTDIO_DISABLE_EMBED_MANIFEST === "1",
-      });
-      installed = (await getInstalledUserSources(input.installedExtensionSourcesService)).find(
-        (source) => source.extension_id === extensionId,
-      );
-    }
     signal.throwIfAborted();
     let selected = (await input.extensionService.listProjectExtensionInstances(projectId)).find(
       ({ installedSource }) => installedSource.extension_id === extensionId,
@@ -64,20 +56,22 @@ export const enqueueCatalogExtensions = async (
   jobs: ExtensionInstallations,
   installNames: string[],
   projectId: string,
+  registry?: Pick<ReturnType<typeof createExtensionUpgradeService>, "getCatalog" | "registry">,
 ) => {
   const entries = await Promise.all(
     [...new Set(installNames)].map(async (installName) => {
-      const entry = await findExtensionCatalogEntry(installName);
-      if (!entry) throw new Error(`Unknown catalog extension: ${installName}`);
-      return { installName, entry };
+      const catalog = registry && (await registry.getCatalog());
+      const entry = catalog
+        ? selectExtensionCatalogEntry(catalog, installName)
+        : await findExtensionCatalogEntry(installName);
+      if (entry?.extensionId) return { installName, displayName: entry.displayName, extensionId: entry.extensionId };
+      if (registry?.registry && /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/.test(installName)) {
+        await createRegistryClient(registry.registry).latest(installName, EXTENSION_API_VERSION);
+        return { installName, displayName: installName, extensionId: installName };
+      }
+      throw new Error(`Unknown extension: ${installName}`);
     }),
   );
-  for (const { installName, entry } of entries)
-    jobs.enqueue({
-      installName,
-      displayName: entry.displayName,
-      extensionId: entry.extensionId ?? `pstdio.${installName}`,
-      projectId,
-    });
+  for (const entry of entries) jobs.enqueue({ ...entry, projectId });
   await jobs.flush();
 };

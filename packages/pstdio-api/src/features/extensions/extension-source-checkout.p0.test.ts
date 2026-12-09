@@ -4,7 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { extensionSourceGit } from "pstdio-scripts/testing";
-import { createSharedNamedSourceCheckout, prepareGitExtensionSource } from "./extension-source-checkout";
+import {
+  createSharedNamedSourceCheckout,
+  prepareGitExtensionSource,
+  prepareNamedSource,
+} from "./extension-source-checkout";
 
 const git = (cwd: string, ...args: string[]) =>
   extensionSourceGit(cwd, ["-c", "user.name=Test", "-c", "user.email=test@example.com", ...args]);
@@ -68,6 +72,43 @@ describe("prepareGitExtensionSource", () => {
     } finally {
       if (previous === undefined) delete process.env.GIT_DIR;
       else process.env.GIT_DIR = previous;
+    }
+  });
+
+  test("full-ID bootstrap retains an explicitly configured catalog commit", async () => {
+    const previous = process.env.PSTDIO_EXTENSION_CATALOG;
+    const catalog = join(root, "catalog.json");
+    writeFileSync(
+      catalog,
+      JSON.stringify({
+        version: 1,
+        extensions: [
+          {
+            installName: "alice.demo",
+            extensionId: "alice.demo",
+            displayName: "Demo",
+            description: "",
+            default: true,
+            origin: { kind: "git", url: pathToFileURL(repo).href, path: "extensions/demo", ref: firstCommit },
+          },
+        ],
+      }),
+    );
+    process.env.PSTDIO_EXTENSION_CATALOG = catalog;
+    try {
+      const source = await prepareNamedSource(
+        "alice.demo",
+        join(root, "configured"),
+        undefined,
+        undefined,
+        "psx:https://unused.registry.example",
+        true,
+      );
+      expect(readFileSync(join(source.path, "version.txt"), "utf8")).toBe("first");
+      expect(source.ref).toContain(firstCommit);
+    } finally {
+      if (previous === undefined) delete process.env.PSTDIO_EXTENSION_CATALOG;
+      else process.env.PSTDIO_EXTENSION_CATALOG = previous;
     }
   });
 

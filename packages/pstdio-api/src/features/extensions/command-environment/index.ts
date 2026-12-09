@@ -194,11 +194,19 @@ export const createCommandEnvironment = (
         scope,
       ),
       extensions: {
-        list: () => createReadBoundary(signal)(() => listProjectExtensionInventory(deps, input.projectId, signal)),
+        list: (options?: { registryOrigins?: boolean }) =>
+          createReadBoundary(signal)(() =>
+            listProjectExtensionInventory(deps, input.projectId, signal, options?.registryOrigins),
+          ),
         // Accepted selections continue after the command ends, so cancellation applies only before acceptance.
         install: async (names: string[]) => {
           signal?.throwIfAborted();
-          await enqueueCatalogExtensions(deps.extensionInstallations, names, input.projectId);
+          await enqueueCatalogExtensions(
+            deps.extensionInstallations,
+            names,
+            input.projectId,
+            deps.extensionUpgradeService,
+          );
         },
       },
       ...createScopedHostApis(

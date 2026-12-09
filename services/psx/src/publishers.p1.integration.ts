@@ -61,3 +61,11 @@ test("namespace claims are atomic and pstdio has no registration exception", asy
   expect((await request("/api/publishers/pstdio", tokens[0]!)).status).toBe(201);
   expect((await request("/api/publishers/pstdio/tokens", tokens[1]!)).status).toBe(403);
 });
+
+test("publisher names matching operation words still use ordinary namespace routes", async () => {
+  const owner = await identity("token-names-owner");
+  for (const namespace of ["tokens", "tokens-team"]) {
+    expect((await request(`/api/publishers/${namespace}`, owner)).status).toBe(201);
+    expect((await request(`/api/publishers/${namespace}/tokens`, owner)).status).toBe(201);
+  }
+});
