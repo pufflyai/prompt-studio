@@ -7,6 +7,7 @@ import { documentPeer } from "../../features/extensions/publication/document-pee
 import { createTestApp } from "../../test-utils/create-test-app";
 import { nativeAccountFile } from "../account/native-account";
 import { createNativeStore } from "../account/native-store";
+import { createProjectCopyStore } from "../account/project-copy-store";
 import { until } from "../account/project-download-sources.fixture";
 import { startCoreDocumentSync } from "./core-documents";
 import { startCoreRecordSync } from "./core-records";
@@ -96,6 +97,11 @@ for (const legacy of [false, true])
         },
         partial.name,
       );
+      const other = await reader.deps.projectService.create({ name: "Team project from another manager" });
+      await createProjectCopyStore(nativeAccountFile(":memory:", storageRoot)).bindTeamProject(
+        { projectId: other.id, accountId: "other-team", managerOrigin: "https://other.example.test" },
+        async () => true,
+      );
       await reader.deps.accountService.updateCloudPreferences({ enabled: false });
       expect(await reader.deps.accountService.status()).toMatchObject({
         cloudPaused: true,
@@ -111,7 +117,9 @@ for (const legacy of [false, true])
       });
       const blocked = await reader.app.request(`/v1/projects/${partial.id}/open`, { method: "POST" });
       expect((await blocked.json()).error).toContain("has not finished downloading");
+      expect(await reader.deps.accountService.projectSyncStatus(other.id)).toMatchObject({ state: "local" });
       await reader.deps.projectService.delete(partial.id);
+      await reader.deps.projectService.delete(other.id);
       await reader.deps.projectInfoService.write(authorProject.id, { name: "Renamed during pause" });
       await records.commit({
         operationId: "added-while-paused",

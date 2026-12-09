@@ -85,7 +85,7 @@ test("Cloud settings respect early access and manage devices and project sync th
     await page.keyboard.press("Escape");
     await expect(settingsFrame).toBeHidden();
   };
-  await expect(status).toHaveCount(0);
+  await expect(status).toBeHidden();
   await openSettings();
   const signIn = settings.getByRole("button", { name: "Sign in", exact: true });
   const providers = settings.getByRole("dialog", { name: "Sign in", exact: true });
@@ -141,7 +141,7 @@ test("Cloud settings respect early access and manage devices and project sync th
   await openSettings();
   await expect(settings.getByRole("button", { name: "Cancel sign-in" })).toBeVisible();
   expect((await fetch(callback)).status).toBe(200);
-  await expect(status).toHaveCount(0);
+  await expect(status).toBeHidden();
   expect((await first.client.account.status()).login?.accountId).toBe(microsoftAccount);
   await expect(settings.getByText("Coming soon", { exact: true })).toBeVisible();
   // Device ownership is independent of Cloud sync entitlement.
@@ -149,13 +149,13 @@ test("Cloud settings respect early access and manage devices and project sync th
   await expect(settings.getByRole("button", { name: "Rename", exact: true })).toHaveCount(1);
   await expect(settings.getByRole("button", { name: "Sync with Cloud" })).toHaveCount(0);
   await settings.getByRole("button", { name: "Sign out", exact: true }).click();
-  await expect(status).toHaveCount(0);
+  await expect(status).toBeHidden();
   // Critical: retiring the account popover must keep the independently owned settings surface open.
   await expect(settingsFrame).toBeVisible();
   await expect(signIn).toBeVisible();
   await fixture.peer.setEarlyAccess(true);
   expect((await fetch(await startSignIn())).status).toBe(200);
-  await expect(status).toHaveCount(0);
+  await expect(status).toBeHidden();
   await expect(settingsFrame).toBeVisible();
   await expect(settings.getByText("Early access enabled", { exact: true })).toBeVisible();
   await settings.getByRole("button", { name: "Sync with Cloud", exact: true }).click();
@@ -169,8 +169,9 @@ test("Cloud settings respect early access and manage devices and project sync th
   });
   await expect(status).toHaveText("Synced");
   await first.client.account.updateCloudPreferences({ enabled: false });
-  await expect(status).toHaveCount(0);
+  await expect(status).toBeHidden();
   await first.client.account.updateCloudPreferences({ enabled: true });
+  await expect(status).toBeVisible();
   await expect(status).toHaveText("Synced");
 
   const second = await test.step("Start the cold second app and register its default tools", async () => {
@@ -206,7 +207,7 @@ test("Cloud settings respect early access and manage devices and project sync th
   await expect(confirmation).toBeVisible();
   await expect(confirmation).toContainText(project.name);
   await confirmation.getByRole("button", { name: "Make local", exact: true }).click();
-  await expect(status).toHaveCount(0);
+  await expect(status).toBeHidden();
   // Retire private project data while preserving the independently owned global settings destination.
   await expect(settingsFrame).toBeVisible();
   await expect(settings.getByRole("button", { name: "Sync with Cloud", exact: true })).toBeVisible();
