@@ -4,7 +4,8 @@ import { openCanvasPreview } from "../preview";
 test("chat shows new arrivals and workspace activity while the reader is above the tail", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/chat-ui/components/chat-panel-working-indicator.canvas.tsx#UnreadWhileWorking",
+    "packages/ui/examples/gallery/recipes/chat-panel.canvas.tsx#WorkingIndicator",
+    "Unread while working",
   );
   const log = preview.getByRole("log");
   const viewport = log.locator(':scope > [data-scope="scroll-area"] > [data-part="viewport"]');

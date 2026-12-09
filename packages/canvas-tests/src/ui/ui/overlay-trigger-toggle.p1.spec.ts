@@ -12,7 +12,10 @@ for (const [name, role, content] of [
   ["Row menu", "menu", undefined],
 ] as const) {
   test(`${name} closes when its trigger is clicked again`, async ({ page }) => {
-    const preview = await openCanvasPreview(page, "packages/ui/src/utils/scoped-overlays.canvas.tsx#Buttons");
+    const preview = await openCanvasPreview(
+      page,
+      "packages/ui/examples/gallery/gallery/overlays.canvas.tsx#TriggerToggles",
+    );
     const trigger = preview.getByRole("button", { name, exact: true });
     const overlay = preview.getByRole(role, content ? { name: content, exact: true } : {});
     await trigger.click();

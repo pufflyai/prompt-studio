@@ -1,0 +1,48 @@
+import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { Canvas } from "@/components/canvas/canvas";
+import { createExamples } from "../../create-examples";
+import { FlowCanvasExample, FreeformCanvasExample, ScrollCanvasExample } from "./canvas-examples";
+
+const meta: CanvasMeta<typeof Canvas> = {
+  component: Canvas,
+  args: {
+    onPan: () => {},
+    onZoom: () => {},
+    onFit: () => {},
+    onReset: () => {},
+    onNavigationEnd: () => {},
+  },
+  fullscreen: true,
+};
+type Story = CanvasFrame<typeof Canvas>;
+export const LivePreviews: Story = {
+  id: "components-layout-canvas--live-previews",
+  args: { minZoom: 0.1, maxZoom: 4 },
+  render: (args) => <FreeformCanvasExample {...args} />,
+};
+export const CustomZoomLimits: Story = {
+  id: "components-layout-canvas--custom-zoom-limits",
+  args: { minZoom: 0.5, maxZoom: 1.2 },
+  render: (args) => <FreeformCanvasExample {...args} />,
+};
+export const Timeline: Story = {
+  id: "components-layout-canvas--timeline",
+  args: { onScroll: () => {} },
+  render: (args) => <ScrollCanvasExample onScroll={args.onScroll} />,
+};
+export const KeyboardNavigation: Story = {
+  id: "components-layout-canvas--keyboard-navigation",
+  render: (args) => <FreeformCanvasExample {...args} />,
+};
+export const FlowContent: Story = {
+  id: "components-layout-canvas--flow-content",
+  render: () => <FlowCanvasExample />,
+};
+
+export const CanvasExamples = createExamples(meta, {
+  LivePreviews,
+  CustomZoomLimits,
+  Timeline,
+  KeyboardNavigation,
+  FlowContent,
+});

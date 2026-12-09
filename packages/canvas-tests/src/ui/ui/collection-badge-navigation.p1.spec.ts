@@ -2,11 +2,12 @@ import { expect, test } from "@playwright/test";
 import { openCanvasPreview } from "../preview";
 
 // Critical: badge pointer and keyboard activation must not open or drag its ticket.
-for (const example of ["TicketResources", "ListResources"]) {
+for (const example of ["Ticket resources", "List resources"]) {
   test(`${example}: linked badges open their resource without activating or dragging the ticket`, async ({ page }) => {
     const frame = await openCanvasPreview(
       page,
-      `packages/ui/src/components/kanban-renderer/collection-badge.canvas.tsx#${example}`,
+      "packages/ui/examples/gallery/recipes/kanban.canvas.tsx#CollectionBadgeList",
+      example,
     );
     const workspace = frame.getByRole("button", { name: "Working copy" });
     await workspace.click();

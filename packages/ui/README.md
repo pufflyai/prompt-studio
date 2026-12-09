@@ -21,10 +21,11 @@ See [Canvas coverage](../../documentation/guides/development/0003-canvas-coverag
 
 ## Package Layout
 
-- `src/components/*`: components and colocated examples (`*.canvas.tsx`)
+- `src/components/*`: components
+- `examples/gallery/*`: canvas examples, grouped by family and workflow (see [examples/README.md](examples/README.md))
 - `src/theme/*`: theme, recipes, tokens, and theme helpers
 - `src/index.ts`: public exports for `@pstdio/ui`
-- `.canvas/*`: suite providers and test-only preview configuration
+- `.canvas/*`: the Chakra provider shared by every canvas
 
 The root entry holds the light, widely reused components. A feature that pulls a
 heavy dependency, such as the Lexical editor, Monaco, Mermaid, or the terminal,
@@ -50,13 +51,13 @@ column with a maximum width of `52rem`, defined by the `chat-content` size token
 and `chatContent` layer style. Narrow panes use their available width. Keep the
 scroll area at the full pane width so its scrollbar stays at the pane edge.
 
-The [chat width stories](src/components/chat-ui/components/chat-panel-width.canvas.tsx)
-cover wide, narrow, and empty panes. Use these live previews as the design reference.
+The [chat panel recipe](examples/gallery/recipes/chat-panel.canvas.tsx)
+covers wide, narrow, and empty panes in its Width frame. Use these live previews as the design reference.
 
 ## Contributor Workflow
 
 1. Implement or update the component in `src/components`.
-2. Add or update Canvas examples next to the component to cover important user-visible states.
+2. Add or update Canvas examples in the gallery (`examples/gallery`, see `examples/README.md`) to cover important user-visible states.
 3. If the component is public, export it from `src/index.ts`, or from the entry that owns its heavy dependency.
 4. If you add a new package entrypoint, update `package.json#exports`.
 5. Run validations before opening a PR.

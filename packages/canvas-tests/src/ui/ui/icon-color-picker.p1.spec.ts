@@ -5,7 +5,7 @@ import { openCanvasPreview } from "../preview";
 test("color and icon choices fit inside the popover", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/primitives/icon-color-picker.canvas.tsx#Default",
+    "packages/ui/examples/gallery/gallery/forms.canvas.tsx#IconColorPicker",
     "Popover open",
   );
   await preview.getByRole("button", { name: "Pick color and icon", exact: true }).click();

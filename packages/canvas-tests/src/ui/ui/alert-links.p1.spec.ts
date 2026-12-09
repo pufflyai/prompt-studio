@@ -4,7 +4,7 @@ import { openCanvasPreview } from "../preview";
 test("alert titles and messages expose recovery URLs as keyboard-accessible links", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/primitives/alert.canvas.tsx#Actions",
+    "packages/ui/examples/gallery/gallery/feedback.canvas.tsx#Alert",
     "Links",
   );
   const alert = preview.getByRole("alert").filter({ hasText: "Setup failed" });

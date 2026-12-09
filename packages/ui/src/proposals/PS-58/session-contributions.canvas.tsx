@@ -1,9 +1,11 @@
 import type { CanvasMeta } from "@pstdio/canvas";
+import { withGalleryTheme } from "../../../examples/gallery/gallery-frame";
 import { SessionContributions } from "./session-contributions";
 
 export default {
   title: "Proposals/PS-58 Session contribution points",
   component: SessionContributions,
+  decorators: [withGalleryTheme],
   args: {
     showBounds: true,
     narrow: false,

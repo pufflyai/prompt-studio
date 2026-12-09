@@ -7,7 +7,8 @@ test.use({ viewport: { width: 1200, height: 1100 } });
 test("long activity stays virtualized within one reply", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/chat-ui/components/chat-panel-long-activity.canvas.tsx#LongActivity",
+    "packages/ui/examples/gallery/recipes/chat-panel.canvas.tsx#LongActivity",
+    "Long activity",
   );
   const log = preview.getByRole("log");
   const viewport = log.locator(':scope > [data-scope="scroll-area"] > [data-part="viewport"]');
@@ -52,7 +53,8 @@ test("long activity stays virtualized within one reply", async ({ page }) => {
 test("older activity stays visible and moves in scroll order on its first and second pass", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/chat-ui/components/chat-panel-long-activity.canvas.tsx#LongActivity",
+    "packages/ui/examples/gallery/recipes/chat-panel.canvas.tsx#LongActivity",
+    "Long activity",
   );
   const log = preview.getByRole("log");
   const viewport = log.locator(':scope > [data-scope="scroll-area"] > [data-part="viewport"]');
@@ -104,7 +106,8 @@ test("older activity stays visible and moves in scroll order on its first and se
 test("repeated saved message ids keep replies in separate rows when scrolling", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/chat-ui/components/chat-panel-long-activity.canvas.tsx#RepeatedMessageHistory",
+    "packages/ui/examples/gallery/recipes/chat-panel.canvas.tsx#LongActivity",
+    "Repeated message history",
   );
   const log = preview.getByRole("log");
   const viewport = log.locator(':scope > [data-scope="scroll-area"] > [data-part="viewport"]');
