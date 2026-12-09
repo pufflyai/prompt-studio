@@ -167,7 +167,7 @@ test("an ordinary prebuilt command with an empty harness list runs without depen
   const loaded = await createExtensionSourceCache({}).load({ source_path: source, source_kind: "registry" });
   const command = loaded!.source.definition.commands![0]!;
   await prepareBackendHandler(command.run);
-  expect(await command.run!(fixtureContext)).toBe("standalone runtime");
+  expect(await command.run!({} as Parameters<NonNullable<typeof command.run>>[0], {})).toBe("standalone runtime");
   expect(existsSync(join(revision.packagePath, "node_modules"))).toBe(false);
 });
 
