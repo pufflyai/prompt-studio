@@ -106,5 +106,23 @@ describe("WorkbenchStatusBar", () => {
     );
 
     expect(markup).toContain("Connected");
+    workbench.views.registerView({
+      id: "system.notice",
+      title: "Runtime interruption",
+      body: { kind: "react", render: () => <span>Runtime interruption</span> },
+    });
+    workbench.statusBar.registerItem({
+      id: "system.notice.item",
+      viewId: "system.notice",
+      slot: "leading",
+      system: true,
+    });
+    const systemOnlyMarkup = renderToStaticMarkup(
+      <WorkbenchThemeProvider>
+        <WorkbenchStatusBar workbench={workbench} systemOnly />
+      </WorkbenchThemeProvider>,
+    );
+    expect(systemOnlyMarkup).toContain("Runtime interruption");
+    expect(systemOnlyMarkup).not.toContain("Connected");
   });
 });

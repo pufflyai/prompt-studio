@@ -1,6 +1,8 @@
 import { defineRecipe } from "@chakra-ui/react";
+import { flatBevel } from "../geometry";
 
 const filterSegment = {
+  ...flatBevel,
   color: "fg",
   bg: "transparent",
   borderRadius: "0",
@@ -52,12 +54,14 @@ export const buttonRecipe = defineRecipe({
         _active: { bg: "bg.active" },
       },
       "display-ghost": {
+        ...flatBevel,
         bg: "transparent",
         color: "fg",
         _hover: { bg: "bg.hover" },
         _active: { bg: "bg.active" },
       },
       "display-link": {
+        ...flatBevel,
         bg: "transparent",
         color: "fg",
         border: "none",
@@ -73,14 +77,22 @@ export const buttonRecipe = defineRecipe({
         },
         _active: { bg: "bg.button.primary.pressed", color: "fg.button.primary.pressed" },
       },
+      // Neutral at rest so a row of actions stays calm; it turns red only when the pointer or
+      // keyboard focus reaches it, right before the click.
       destructive: {
-        color: "blacks.50",
-        bg: "red.600",
-        border: "none",
-        _hover: { "&:not(:active, [data-active])": { bg: "red.700" } },
-        _active: { bg: "red.800" },
+        color: "fg",
+        bg: "bg",
+        borderWidth: "1px",
+        borderStyle: "solid",
+        borderColor: "border",
+        "&:not(:disabled, [data-disabled])": {
+          _hover: { color: "fg.error", bg: "bg.error", borderColor: "fg.error" },
+          _focusVisible: { color: "fg.error", bg: "bg.error", borderColor: "fg.error", focusRingColor: "fg.error" },
+          _active: { color: "blacks.50", bg: "red.700", borderColor: "red.700" },
+        },
       },
       "destructive-ghost": {
+        ...flatBevel,
         color: "fg.subtle",
         bg: "transparent",
         border: "none",
@@ -111,6 +123,7 @@ export const buttonRecipe = defineRecipe({
         },
       },
       ghost: {
+        ...flatBevel,
         color: "fg",
         bg: "transparent",
         border: "none",
@@ -129,6 +142,7 @@ export const buttonRecipe = defineRecipe({
       "filter-segment": filterSegment,
       "filter-condition": { ...filterSegment, color: "fg.muted" },
       "ghost-static": {
+        ...flatBevel,
         color: "fg",
         bg: "transparent",
         border: "none",

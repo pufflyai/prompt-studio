@@ -81,6 +81,7 @@ export interface WorkbenchTabMenuGroup {
 }
 
 export interface WorkbenchTabSnapshot {
+  loadState?: "pending" | "failed";
   tooltip?: string;
   label?: string;
   icon?: string;

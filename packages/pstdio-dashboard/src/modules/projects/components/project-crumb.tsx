@@ -10,9 +10,17 @@ import type { WorkbenchCore } from "@/workbench/public/index";
 import { useWorkbenchStore } from "@/workbench/public/react";
 import { findDashboardProject } from "../data/project-data";
 
+// The menu highlight can be light (8-bit's yellow), so the crumb's text follows it.
+const highlight = (state: "hover" | "selected") => ({
+  bg: `bg.menu-item.${state}`,
+  color: `fg.menu-item.${state}`,
+  "--chakra-colors-fg": `var(--chakra-colors-fg-menu-item-${state})`,
+  "--chakra-colors-fg-muted": `var(--chakra-colors-fg-menu-item-${state})`,
+});
+
 export const projectButtonInteraction = {
-  _hover: { bg: "bg.menu-item.hover" },
-  _active: { bg: "bg.menu-item.selected" },
+  _hover: highlight("hover"),
+  _active: highlight("selected"),
 };
 
 const resolveProjectName = (projectId: unknown, projectName: unknown, _dataVersion: unknown) => {

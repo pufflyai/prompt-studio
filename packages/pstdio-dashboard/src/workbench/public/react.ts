@@ -14,6 +14,7 @@ export { WorkbenchPreferencesForm } from "../renderers/settings/preferences-form
 export type { TreeActionParamsRequest } from "../renderers/tree/tree-actions";
 export { createTreeContextMenuItems } from "../renderers/tree/tree-actions";
 export { WorkbenchTreeView } from "../renderers/tree/tree-view";
+export { useWorkbenchReadNotice } from "../renderers/use-workbench-read-notice";
 export { WorkbenchConnectionProvider } from "../renderers/workbench-connection-provider";
 export { WorkbenchBreadcrumbView } from "../shell/breadcrumb/breadcrumb-view";
 export type { CommandOptionState, ExecuteOptionCommand } from "../shell/command-palette/command-option-resolver";

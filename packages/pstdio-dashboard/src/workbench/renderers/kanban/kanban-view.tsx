@@ -70,6 +70,7 @@ const boardCreations = (
 
 interface WorkbenchKanbanViewProps {
   workbench: WorkbenchCore;
+  visible?: boolean;
   renderParamField?: CommandParamFieldRenderer;
   contribution: RegisteredKanbanRendererContribution;
   Renderer?: import("react").ComponentType<KanbanRendererProps>;
@@ -245,6 +246,7 @@ export const WorkbenchKanbanView = (props: WorkbenchKanbanViewProps) => {
   const read = useRendererRead<KanbanReadResult>({
     ...query,
     enabled: views.ready,
+    notice: { title: contribution.title, visible: props.visible, waiting: !views.ready },
     workbench,
     ownerKey,
     queryEvents: contribution.queryEvents,

@@ -49,7 +49,9 @@ test("keeps an unconfirmed issuance blocked and restores its fields after reopen
     await page.keyboard.press("Escape");
     await expect(issue).toBeHidden();
     await page.locator('[data-status-bar-item="workbench.system-activity"]').click();
-    await page.getByRole("button", { name: "Return to source", exact: true }).click();
+    await page.getByRole("button", { name: "Review change", exact: true }).click();
+    const recoveryDetails = page.getByRole("dialog", { name: "Recover changes" });
+    await recoveryDetails.getByRole("button", { name: "Return to source", exact: true }).click();
     await expect(ownerField).toHaveValue(owner);
     await expect(scopeField).toHaveValue(scope);
     await expect(issue).toBeDisabled();

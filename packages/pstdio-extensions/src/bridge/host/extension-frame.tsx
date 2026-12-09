@@ -22,7 +22,7 @@ import { callFrameCapability, frameSizeCallbacks } from "./frame-capability";
 import { createFrameConnectionLifetime } from "./frame-connection-lifetime";
 import type { HostEventPublisher } from "./host-event-publisher";
 import { extensionIframeAllow } from "./iframe-permissions";
-import { collectChakraThemeVariables, resolveActiveTheme } from "./theme";
+import { frameThemeInit } from "./theme";
 import { useFrameSizing } from "./use-frame-sizing";
 import { useFrameTheme } from "./use-frame-theme";
 
@@ -260,8 +260,7 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
             moduleUrl: moduleUrlAtConnect,
             styles: stylesAtConnect,
             props: initialProps,
-            theme: resolveActiveTheme(themeRef.current, themeRootRef.current?.()),
-            themeVariables: collectChakraThemeVariables(themeRootRef.current?.()),
+            ...frameThemeInit(themeRef.current, themeRootRef.current?.()),
             extensionId: view.extensionId,
           });
           if (!isCurrent()) return;

@@ -111,7 +111,7 @@ export const runWorkbenchCommandOperation = <T>(input: {
     title: text(command.title, "Run extension action"),
     source,
     draft: retainedCommandDraft(command, projectId, input.params),
-    describeRecovery: () => "The action could not be confirmed. Inspect its result before discarding the attempt.",
+    describeRecovery: () => "Prompt Studio couldn’t confirm whether the action went through.",
     releaseOnDiscard: true,
     showPending: true,
     classify: (error) => {

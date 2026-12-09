@@ -69,6 +69,33 @@ const openBoard = async (page: Page, projectId: string) => {
     .click();
 };
 
+test("a stalled ticket board is reported in System activity and clears after recovery", async ({ page, request }) => {
+  const project = await createProject(request);
+  const ticket = await createPlannerTicket(request, apiBase, project.id, { content: "# Delayed board" });
+  const release = Promise.withResolvers<void>();
+  const boardQuery = "**/extensions/commands/*.view.tickets.kanban.query/execute";
+  await page.route(boardQuery, async (route) => {
+    await release.promise;
+    await route.continue();
+  });
+  try {
+    await prepareResourceActionsDashboard(page, project.id);
+    await Promise.all([
+      page.waitForRequest(boardQuery, { timeout: 30_000 }),
+      page.goto(`/projects/${project.id}/extensions/pstdio.planner/tickets`),
+    ]);
+    const activity = page.locator('[data-status-bar-item="workbench.system-activity"]');
+    await activity.click();
+    const notices = page.getByRole("region", { name: /System (notice|error) list/ });
+    await expect(notices.getByText("Waiting for Tickets", { exact: true })).toBeVisible();
+    release.resolve();
+    await expect(page.getByTestId("renderer-card").filter({ hasText: ticket.title }).first()).toBeVisible();
+    await expect(page.getByText("Waiting for Tickets", { exact: true })).toHaveCount(0);
+  } finally {
+    release.resolve();
+  }
+});
+
 for (const transport of [false, true]) {
   test(`a failing kanban row action produces one report (${transport ? "transport" : "outcome"})`, async ({
     page,
@@ -127,6 +154,35 @@ test("a failing keybinding produces one report", async ({ page, request }) => {
   await expect(page.getByText("Archive ticket failed", { exact: true })).toHaveCount(1);
   await expect(page.getByText(failure, { exact: true })).toHaveCount(1);
   expect(errors).toEqual([]);
+  await test.info().attach("failure-report", {
+    path: await page
+      .screenshot({ path: test.info().outputPath("failure-report.png") })
+      .then(() => test.info().outputPath("failure-report.png")),
+    contentType: "image/png",
+  });
+});
+
+test("an unconfirmed Implement ticket has one recovery entry after its dialog closes", async ({ page, request }) => {
+  const project = await createProject(request);
+  const ticket = await createPlannerTicket(request, apiBase, project.id, { content: "# Failed attempt" });
+  await failCommand(page, "pstdio.planner.command.start-work");
+  await openBoard(page, project.id);
+  await page.getByTestId("renderer-card").filter({ hasText: ticket.title }).first().click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Implement ticket", exact: true }).click();
+  const dialog = page.getByRole("dialog").filter({ has: page.getByText("Implement ticket", { exact: true }) });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await page.locator('[data-status-bar-item="workbench.system-activity"]').click();
+  const recovery = page.getByText("Prompt Studio couldn’t confirm whether the action went through.");
+  await expect(recovery).toBeVisible();
+  await expect(recovery).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Copy action details", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Review change", exact: true }).click();
+  const details = page.getByRole("dialog", { name: "Recover changes" });
+  await expect(details.getByRole("button", { name: "Copy action details", exact: true })).toBeVisible();
+  await expect(details.getByRole("button", { name: "Discard attempt", exact: true })).toBeVisible();
+  await expect(details.getByRole("button", { name: "Discard draft", exact: true })).toHaveCount(0);
   await test.info().attach("failure-report", {
     path: await page
       .screenshot({ path: test.info().outputPath("failure-report.png") })

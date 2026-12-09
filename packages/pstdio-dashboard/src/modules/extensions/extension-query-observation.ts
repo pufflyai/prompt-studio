@@ -1,4 +1,5 @@
 import type { ScopedQuery, ScopedQuerySnapshot } from "@pstdio/sdk/extensions";
+import type { createWorkbenchReadNotice } from "@/workbench/public/index";
 
 const publication = <T>(snapshot: ScopedQuerySnapshot<T>, applied: T | undefined, fallback: () => T | undefined) => {
   const coldFailure = snapshot.error !== undefined && snapshot.data === undefined;
@@ -14,6 +15,7 @@ export const createExtensionQueryObservation = <T>(input: {
   isAvailable(): boolean;
   apply(projectId: string, value: T): void;
   fallback(): T | undefined;
+  notice?: ReturnType<typeof createWorkbenchReadNotice>;
   onComplete?(projectId: string): void;
   onPending?(projectId: string): void;
   onRetire?(projectId: string): void;
@@ -41,6 +43,9 @@ export const createExtensionQueryObservation = <T>(input: {
     const applySnapshot = (snapshot: ScopedQuerySnapshot<T>) => {
       if (snapshot.fetching) input.onPending?.(projectId);
       const { value, complete } = publication(snapshot, applied, input.fallback);
+      if (snapshot.error && !snapshot.fetching) input.notice?.update("failed");
+      else if (snapshot.fetching && snapshot.data === undefined) input.notice?.update("pending");
+      else input.notice?.clear();
       const revision = query.inspect().revision;
       const settledRefresh = complete && !snapshot.error && appliedRevision !== revision;
       if (value !== undefined && (value !== applied || settledRefresh)) {
@@ -70,6 +75,7 @@ export const createExtensionQueryObservation = <T>(input: {
       query,
       stop: () => {
         active = false;
+        input.notice?.clear();
         stop();
         if (!query.active() && query.getSnapshot().fetching) query.cancel();
       },

@@ -143,10 +143,13 @@ for (const open of [false, true]) {
       );
       await expect(page).toHaveURL(boardUrl);
       await page.locator('[data-status-bar-item="workbench.system-activity"]').click();
-      await expect(page.getByRole("button", { name: "Inspect resources", exact: true })).toBeVisible();
-      await expect(page.getByRole("button", { name: "Copy draft", exact: true })).toBeEnabled();
-      await expect(page.getByRole("button", { name: "Check again" })).toHaveCount(0);
-      await page.keyboard.press("Escape");
+      await page.getByRole("button", { name: "Review change", exact: true }).click();
+      const recoveryDetails = page.getByRole("dialog", { name: "Recover changes" });
+      await expect(recoveryDetails.getByRole("button", { name: "Inspect resources", exact: true })).toBeVisible();
+      await expect(recoveryDetails.getByRole("button", { name: "Copy draft", exact: true })).toBeEnabled();
+      await expect(recoveryDetails.getByRole("button", { name: "Check again" })).toHaveCount(0);
+      await recoveryDetails.getByRole("button", { name: "Close Recover changes" }).click();
+      await expect(recoveryDetails).toBeHidden();
       await add.click();
       await expect(unresolved).toBeVisible();
       await expect(submit).toBeDisabled();

@@ -46,7 +46,7 @@ test("an unloaded dependency exposes a failed selection and can retry the same t
       client,
       plan: undefined,
       sections: [],
-      tracks: { list: [], indexOf: () => 0 },
+      tracks: { list: [], indexOf: () => 0, grouped: true },
       toggle: () => {},
       moveTicket: () => {},
       onReview: () => {},

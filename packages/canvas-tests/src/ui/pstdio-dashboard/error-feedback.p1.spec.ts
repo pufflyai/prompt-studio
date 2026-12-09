@@ -100,11 +100,11 @@ test("system notices hide when empty and retain normal widget alignment", async 
   await activity.press("Alt+Shift+ArrowRight");
   await expect(activity).toHaveAttribute("data-status-bar-slot", "trailing");
   await activity.press("Enter");
-  await preview.getByRole("button", { name: "Clear all", exact: true }).click();
+  await preview.getByRole("button", { name: "Dismiss all", exact: true }).click();
   await expect(activity).toBeHidden();
 });
 
-test("clear all empties the widget and dismissed upgrades remain recoverable", async ({ page }) => {
+test("dismissing all notices keeps upgrades recoverable", async ({ page }) => {
   const preview = await openCanvasPreview(page, `${canvas}#HiddenStatusBar`);
   await preview.getByRole("button", { name: "Report system information" }).click();
   await preview.getByRole("button", { name: "Report failed upgrade" }).click();
@@ -113,8 +113,7 @@ test("clear all empties the widget and dismissed upgrades remain recoverable", a
   await activity.press("Enter");
   await expect(preview.getByRole("alert")).toContainText("Upgrading");
   await expect(preview.getByRole("button", { name: "Dismiss Publish report" })).toBeVisible();
-  const clearAll = preview.getByRole("button", { name: "Clear all", exact: true });
-  await clearAll.press("Enter");
+  await preview.getByRole("button", { name: "Dismiss all", exact: true }).press("Enter");
   await expect(activity).toHaveCount(0);
   await preview.getByRole("button", { name: "Finish operation" }).press("Alt+Shift+K");
   const palette = preview.getByRole("dialog", { name: "Command palette" });
@@ -122,6 +121,25 @@ test("clear all empties the widget and dismissed upgrades remain recoverable", a
   await palette.getByRole("option", { name: "Recover changes" }).click();
   const recovery = preview.getByRole("dialog", { name: "Recover changes" });
   await expect(recovery.getByRole("button", { name: "Copy draft" })).toBeVisible();
+});
+
+test("detached tabs can recover changes after dismissing the alert", async ({ page }) => {
+  const preview = await openCanvasPreview(page, `${canvas}#DetachedTab`);
+  const upgrade = preview.getByRole("button", { name: "Report failed upgrade" });
+  await upgrade.click();
+  const activity = preview.getByRole("button", { name: "System activity", exact: true });
+  await activity.press("Enter");
+  const alert = preview.getByRole("alert").filter({ hasText: "Upgrading" });
+  await expect(alert.getByRole("button", { name: "Review change" })).toBeVisible();
+  await preview.getByRole("button", { name: "Dismiss all", exact: true }).click();
+  await expect(activity).toHaveCount(0);
+  await upgrade.press("Alt+Shift+K");
+  const palette = preview.getByRole("dialog", { name: "Command palette" });
+  await palette.getByRole("textbox").fill(">Recover changes");
+  await palette.getByRole("option", { name: "Recover changes" }).click();
+  await expect(
+    preview.getByRole("dialog", { name: "Recover changes" }).getByRole("button", { name: "Copy draft" }),
+  ).toBeVisible();
 });
 
 test("a running operation can be dismissed on its own", async ({ page }) => {

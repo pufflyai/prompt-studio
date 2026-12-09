@@ -19,6 +19,7 @@ import { useMarkdownActivity } from "../../shell/resource-activity/markdown-acti
 import { ResourceMarkdownSelectionActions } from "../../shell/resource-activity/markdown-selection-actions";
 import { useOpenPlacementIds } from "../../shell/shared/use-open-placement-ids";
 import { usePageParams } from "../use-page-params";
+import { useWorkbenchReadNotice } from "../use-workbench-read-notice";
 import { getNativeMarkdownConnection, getPublicMarkdownConnection } from "./file-renderer-connections";
 import { FileRendererContentView } from "./file-renderer-content";
 import { createFileRendererLoadKey, isCurrentLoadedFile } from "./file-renderer-load-key";
@@ -114,6 +115,21 @@ const useFileMarkdownActivity = (
   return useMarkdownActivity(workbench, placement, documentKey, open && collaborative);
 };
 
+const useFileLoadNotice = (
+  props: WorkbenchFileRendererViewProps,
+  open: boolean,
+  loadKey: string,
+  loaded: LoadedFile | null,
+  error?: string,
+) => {
+  useWorkbenchReadNotice(props.workbench, props.contribution.title, {
+    scope: loadKey,
+    visible: open && props.presentationInput?.visible !== false,
+    failed: error !== undefined,
+    waiting: !loaded,
+  });
+};
+
 export const WorkbenchFileRendererView = (props: WorkbenchFileRendererViewProps) => {
   const { workbench, contribution } = props;
   const resource = props.placement?.resource;
@@ -161,6 +177,7 @@ export const WorkbenchFileRendererView = (props: WorkbenchFileRendererViewProps)
   useFileSectionSelection(workbench, resource, sectionNavigation);
   const currentLoaded = isCurrentLoadedFile(loaded, loadKey) ? loaded : null;
   const loadError = error?.loadKey === loadKey ? error.message : undefined;
+  useFileLoadNotice(props, open, loadKey, currentLoaded, loadError);
   const connectDocument = getNativeMarkdownConnection(contribution, currentLoaded, resource, pageParams);
   const connectText = getPublicMarkdownConnection(contribution, currentLoaded, props.presentationInput, pageParams);
   const commentActions = useFileMarkdownActivity(props, currentLoaded, open, Boolean(connectText || connectDocument));

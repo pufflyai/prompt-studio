@@ -1,6 +1,6 @@
-import { type RefObject, useEffect } from "react";
+import { type RefObject, useEffect, useRef } from "react";
 import type { HostApi, ThemePreference } from "../contract";
-import { collectChakraThemeVariables, resolveActiveTheme } from "./theme";
+import { collectChakraThemeVariables, collectThemeStyleRules, resolveActiveTheme } from "./theme";
 
 export const useFrameTheme = (input: {
   theme: ThemePreference;
@@ -9,12 +9,13 @@ export const useFrameTheme = (input: {
   remote: RefObject<Pick<HostApi, "themeUpdate"> | null>;
 }) => {
   const { theme, themeRoot, initialized, remote } = input;
+  const lastSent = useRef<string | null>(null);
   useEffect(() => {
     if (!initialized.current) return;
-    remote.current?.themeUpdate({
-      theme: resolveActiveTheme(theme, themeRoot.current?.()),
-      variables: collectChakraThemeVariables(themeRoot.current?.()),
-    });
+    const root = themeRoot.current?.();
+    const message = { theme: resolveActiveTheme(theme, root), variables: collectChakraThemeVariables(root) };
+    lastSent.current = JSON.stringify(message);
+    remote.current?.themeUpdate({ ...message, styles: collectThemeStyleRules() });
   }, [theme, themeRoot, initialized, remote]);
   useEffect(() => {
     if (typeof window === "undefined" || typeof MutationObserver === "undefined") return;
@@ -25,10 +26,13 @@ export const useFrameTheme = (input: {
         frame = null;
         if (!initialized.current) return;
         const root = themeRoot.current?.();
-        remote.current?.themeUpdate({
-          theme: resolveActiveTheme(theme, root),
-          variables: collectChakraThemeVariables(root),
-        });
+        const message = { theme: resolveActiveTheme(theme, root), variables: collectChakraThemeVariables(root) };
+        // Most observed changes (such as a dialog locking body scroll) leave the theme as it was: skip
+        // those, and with them the stylesheet scan.
+        const key = JSON.stringify(message);
+        if (key === lastSent.current) return;
+        lastSent.current = key;
+        remote.current?.themeUpdate({ ...message, styles: collectThemeStyleRules() });
       });
     };
     const observer = new MutationObserver(schedule);

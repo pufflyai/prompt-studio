@@ -1,13 +1,15 @@
 import { HStack, Text } from "@chakra-ui/react";
 import { Breadcrumb, type ResourceContextAction, Tooltip } from "@pstdio/ui";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import type { WorkbenchBreadcrumbItem, WorkbenchCore } from "../../model";
 import { resolveResourcePreview } from "../../model/registries/resources/resource-preview";
+import { useWorkbenchReadNotice } from "../../renderers/use-workbench-read-notice";
 import { useWorkbenchResourceActionResolver } from "../menus/resource-actions";
 import { createWorkbenchResourceMenu } from "../menus/resource-menu";
 import { WorkbenchIcon } from "../shared/icon";
 import { placementMenuActions } from "../shared/placement-menu-actions";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
+import { ViewActivityContext } from "../shared/view-activity-context";
 import { breadcrumbSnapshot } from "./breadcrumb-snapshot";
 import { useBreadcrumbPlacement } from "./use-breadcrumb-placement";
 
@@ -94,9 +96,16 @@ export const buildWorkbenchBreadcrumbItems = (
   });
 export const WorkbenchBreadcrumbView = (props: WorkbenchBreadcrumbViewProps) => {
   const { workbench } = props;
+  const active = useContext(ViewActivityContext);
   const changes = useWorkbenchStore(workbench.resources.preview.store, (state) => state.changes);
   const items = useWorkbenchStore(workbench.breadcrumbs.store, (state) => state.items) ?? [];
   const { placement, content, snapshot, resourcePresentation } = useBreadcrumbPlacement(workbench);
+  useWorkbenchReadNotice(workbench, "page controls", {
+    visible: active,
+    scope: JSON.stringify([placement?.placementIdentity, placement?.resource?.id]),
+    failed: snapshot.loadState === "failed",
+    waiting: snapshot.loadState === "pending",
+  });
   useWorkbenchResourceActionResolver(workbench);
   if (items.length === 0) return null;
   const resource = placement?.resource;

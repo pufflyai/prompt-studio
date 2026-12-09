@@ -4,6 +4,8 @@ import {
   defineKeybinding,
   defineSchedule,
   defineSkill,
+  defineTheme,
+  l10n,
   packageAsset,
   params,
   workspaceSlots,
@@ -177,6 +179,31 @@ export default defineExtension({
   ],
   views,
   pages,
+  // Experimental themes that exercise every `pstdio.uiCore` style; kept here until they are ready to bundle.
+  themes: [
+    defineTheme({
+      id: "windows-98",
+      title: l10n("themes.windows98.title", "Windows 98"),
+      description: l10n(
+        "themes.windows98.description",
+        "A light palette with silver surfaces, navy selection, and desktop teal.",
+      ),
+      format: "vscode-color-theme",
+      mode: "light",
+      source: packageAsset("./themes/windows-98-color-theme.json", import.meta.url),
+    }),
+    defineTheme({
+      id: "8-bit",
+      title: l10n("themes.eightBit.title", "8-bit"),
+      description: l10n(
+        "themes.eightBit.description",
+        "A dark arcade palette with violet surfaces and bright sprite colors.",
+      ),
+      format: "vscode-color-theme",
+      mode: "dark",
+      source: packageAsset("./themes/8-bit-color-theme.json", import.meta.url),
+    }),
+  ],
   storageIndexes: [analysisIndex],
   translations: { fr: packageAsset("./l10n/fr.json", import.meta.url) },
   navigationTrees,

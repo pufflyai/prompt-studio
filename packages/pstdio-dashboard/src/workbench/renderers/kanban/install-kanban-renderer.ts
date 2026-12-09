@@ -22,13 +22,14 @@ export const installWorkbenchKanbanRenderer = (
   if (installed.has(workbench)) return;
   installed.add(workbench);
   getWorkbenchRenderers(workbench).setKanbanRendererImplementation(
-    ({ workbench: scope, instance, kanbanRendererId }) => {
+    ({ workbench: scope, instance, kanbanRendererId, visible }) => {
       const contribution = getWorkbenchRenderers(scope).getKanbanRenderer(kanbanRendererId);
       if (!contribution) return null;
       const props = {
         workbench: scope,
         contribution,
         placement: instance,
+        visible,
         renderParamField: options.renderParamField,
       };
       return createElement(

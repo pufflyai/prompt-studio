@@ -42,17 +42,19 @@ export const installWorkbenchTreeRenderer = (
     onSidenavContextActionsChange: input.onSidenavContextActionsChange,
   };
   installed.set(workbench, installation);
-  getWorkbenchRenderers(workbench).setTreeRendererImplementation(({ workbench: scope, panel, instance, treeId }) =>
-    createElement(WorkbenchTreeView, {
-      workbench: scope,
-      treeViewId: treeId,
-      placement: instance,
-      readOwnerKey: rendererReadKey(instance),
-      resource: instance.resource,
-      viewId: viewContextId(scope, instance.panelId, instance.viewId),
-      renderParamField: installation.renderParamField,
-      onSidenavContextActionsChange:
-        panel.region === "sidenav" ? installation.onSidenavContextActionsChange : undefined,
-    }),
+  getWorkbenchRenderers(workbench).setTreeRendererImplementation(
+    ({ workbench: scope, panel, instance, treeId, visible }) =>
+      createElement(WorkbenchTreeView, {
+        workbench: scope,
+        treeViewId: treeId,
+        placement: instance,
+        visible,
+        readOwnerKey: rendererReadKey(instance),
+        resource: instance.resource,
+        viewId: viewContextId(scope, instance.panelId, instance.viewId),
+        renderParamField: installation.renderParamField,
+        onSidenavContextActionsChange:
+          panel.region === "sidenav" ? installation.onSidenavContextActionsChange : undefined,
+      }),
   );
 };

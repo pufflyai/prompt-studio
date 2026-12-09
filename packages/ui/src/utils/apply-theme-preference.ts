@@ -1,4 +1,5 @@
 import { promptContrastThemes } from "../theme/custom/prompt-contrast";
+import { themeGeometryTokens } from "../theme/geometry";
 
 export type ThemePreference = string;
 export type ThemePreferenceMode = "light" | "dark";
@@ -39,7 +40,10 @@ export const getThemePreferenceClassNames = (
 
 const THEME_TOKEN_PATHS_ATTRIBUTE = "data-pstdio-theme-token-paths";
 
-const getThemePreferenceCssVariableName = (tokenPath: string) => `--chakra-${tokenPath.replaceAll(".", "-")}`;
+// Path dots become dashes, but a dot inside a token name (`spacing.3.5xl`, `spacing.0.5`) stays: Chakra
+// declares those variables as `--chakra-spacing-3\.5xl`, the property `--chakra-spacing-3.5xl`.
+const getThemePreferenceCssVariableName = (tokenPath: string) =>
+  `--chakra-${tokenPath.replace(/\.(?!\d)|(?<!\d)\./g, "-")}`;
 
 // Pressed and selected controls use `bg.active`. Its default is tuned for the default surface, so a
 // theme that replaces the surface without its own pressed color can make pressed controls look
@@ -47,8 +51,13 @@ const getThemePreferenceCssVariableName = (tokenPath: string) => `--chakra-${tok
 // use. Hover keeps its default: it must stay visible on every panel surface, not only this one.
 const surfaceActiveColor = `color-mix(in srgb, var(${getThemePreferenceCssVariableName("colors.fg")}) 12%, var(${getThemePreferenceCssVariableName("colors.bg")}))`;
 
-const resolveThemeTokens = (tokens: ThemePreferenceTokens) =>
-  tokens["colors.bg"] ? { "colors.bg.active": surfaceActiveColor, ...tokens } : tokens;
+// A theme's shape settings (`uiCore.*`) become Chakra radius, font and spacing overrides, so they
+// apply in the app and reach webviews as `--chakra-*` variables like every colour.
+const resolveThemeTokens = (tokens: ThemePreferenceTokens) => ({
+  ...(tokens["colors.bg"] ? { "colors.bg.active": surfaceActiveColor } : {}),
+  ...themeGeometryTokens(tokens),
+  ...tokens,
+});
 
 const removeThemeTokens = (el: HTMLElement, theme?: ThemePreferenceOption) => {
   if (!theme?.tokens) return;

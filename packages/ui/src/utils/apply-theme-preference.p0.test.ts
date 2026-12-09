@@ -110,4 +110,44 @@ describe("applyThemePreference", () => {
       globalThis.document = previousDocument;
     }
   });
+
+  test("applies a theme's shape as Chakra variables and removes them on the next theme", () => {
+    const root = createFakeElement();
+    const body = createFakeElement();
+    const previousDocument = globalThis.document;
+    globalThis.document = { documentElement: root, body } as never;
+
+    const retro = {
+      id: "lab.retro",
+      mode: "light",
+      tokens: { "colors.bg": "#C0C0C0", "uiCore.radius": "0", "uiCore.buttonBorderStyle": "outset" },
+    } satisfies ThemePreferenceOption;
+
+    try {
+      applyThemePreference("lab.retro", [retro]);
+      // Webviews receive every `--chakra-*` variable of the root, so the shape reaches them too.
+      expect(root.style.getPropertyValue("--chakra-radii-md")).toBe("0px");
+      expect(root.style.getPropertyValue("--chakra-uiCore-buttonBorderStyle")).toBe("outset");
+
+      applyThemePreference("pstdio-light");
+
+      expect(root.style.getPropertyValue("--chakra-radii-md")).toBe("");
+      expect(root.style.getPropertyValue("--chakra-uiCore-buttonBorderStyle")).toBe("");
+    } finally {
+      globalThis.document = previousDocument;
+    }
+  });
+
+  test("keeps the dot of half-step token names, as Chakra names those variables", () => {
+    const root = applyTheme({
+      id: "dotted",
+      title: "Dotted",
+      mode: "light",
+      tokens: { "spacing.3.5xl": "3rem", "spacing.0.5": "1px", "colors.gray.500": "#777" },
+    });
+
+    expect(root.style.getPropertyValue("--chakra-spacing-3.5xl")).toBe("3rem");
+    expect(root.style.getPropertyValue("--chakra-spacing-0.5")).toBe("1px");
+    expect(root.style.getPropertyValue("--chakra-colors-gray-500")).toBe("#777");
+  });
 });

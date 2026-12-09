@@ -93,11 +93,12 @@ export const WorkbenchActivityBar = (props: WorkbenchRegionPanelProps) => {
 interface WorkbenchStatusBarProps extends WorkbenchRegionPanelProps {
   leftInset?: "0" | "panel-gap";
   floating?: boolean;
+  systemOnly?: boolean;
 }
 
 export const WorkbenchStatusBar = (props: WorkbenchStatusBarProps) => {
-  const { workbench, leftInset = "panel-gap", floating = false } = props;
-  const { hasStatusContent } = useStatusBarVisibility(workbench);
+  const { workbench, leftInset = "panel-gap", floating = false, systemOnly = false } = props;
+  const { hasStatusContent } = useStatusBarVisibility(workbench, systemOnly);
   const visible = props.visible !== false && hasStatusContent;
   const chrome = useModeChrome(workbench, "status");
   const systemNoticeAnnouncement = useSystemActivityStatusItem(workbench, props.visible !== false);
@@ -124,7 +125,7 @@ export const WorkbenchStatusBar = (props: WorkbenchStatusBarProps) => {
     >
       <VisuallyHidden role="status">{systemNoticeAnnouncement}</VisuallyHidden>
       <Box css={styles.root} ml={leftInset}>
-        <WorkbenchStatusBarItems workbench={workbench} chrome={chrome} visible={visible} />
+        <WorkbenchStatusBarItems workbench={workbench} chrome={systemOnly ? false : chrome} visible={visible} />
       </Box>
     </WorkbenchFocusRegion>
   );
