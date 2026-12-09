@@ -4,7 +4,16 @@ import { createFrameStartupQueue } from "../frames/startup-queue";
 import { type FrameTheme, type Layout, type LayoutChange, updateLayout } from "../layout";
 import { frameAnchor, type ItemBounds, measureItem } from "./frame-bounds";
 import { createFrameSelection } from "./frame-selection";
-import { boundedCamera, boundedPoint, type Camera, fitCamera, type Point, revealCamera, zoomAt } from "./geometry";
+import {
+  boundedCamera,
+  boundedPoint,
+  type Camera,
+  fitCamera,
+  type Point,
+  revealCamera,
+  samePoint,
+  zoomAt,
+} from "./geometry";
 import { arrangeGrid, canvasBounds, defaultGridItems } from "./grid";
 
 const createFrameForeground = (items: ReadonlyMap<string, HTMLElement>) => {
@@ -246,15 +255,17 @@ export const createCanvasRuntime = (
         shell.scrollTop = 0;
       });
     },
-    // Shows a layout from elsewhere. Changes that are not saved yet stay on top of it.
+    // Shows a layout from elsewhere. Unsaved changes stay on top; frames it leaves in place keep their grid spot, and
+    // a fit or reveal keeps following resized frames unless the camera changes.
     replace: (next: Layout) => {
-      framing = undefined;
+      const previous = layout.positions;
+      if (next.camera !== layout.camera) framing = undefined;
       layout = updateLayout(next, changes, canvas.items);
       cameraDirty = true;
       for (const item of canvas.items) {
         moved.add(item.id);
         const point = layout.positions[item.id];
-        if (point.x !== item.position.x || point.y !== item.position.y) automatic.delete(item.id);
+        if (!samePoint(point, previous[item.id]) && !samePoint(point, item.position)) automatic.delete(item.id);
       }
       if (automatic.size) arrangeGrid(canvas, layout, sizes, automatic, moved);
       schedule();

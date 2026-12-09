@@ -175,6 +175,45 @@ test("a layout from elsewhere shows at once and keeps the changes not saved yet"
   }
 });
 
+test("grid rows keep following measured height after this device's camera and themes apply", () => {
+  const original = globalThis.requestAnimationFrame;
+  globalThis.requestAnimationFrame = () => 1;
+  try {
+    const items = Array.from({ length: 5 }, (_, index) => ({
+      id: `frame-${index}`,
+      name: `Frame ${index}`,
+      width: 1200,
+      height: 240,
+      position: { x: (index % 4) * 1280, y: Math.floor(index / 4) * 1100 },
+      preview,
+    }));
+    const canvas = { id: "group", name: "Group", group: "", items, layout: "grid" as const };
+    const runtime = createCanvasRuntime(canvas, readLayout(null, items), () => {});
+    const tall = { offsetWidth: 1200, offsetHeight: 500, style: {}, querySelector: () => null };
+    runtime.register(items[0].id, tall as unknown as HTMLElement);
+    runtime.measure();
+    expect(runtime.get().positions["frame-4"].y).toBe(580);
+    // The device view applies the way the canvas page does: the current layout with this device's camera and themes.
+    runtime.replace({ ...runtime.get(), camera: { x: 7, y: 8, zoom: 2 }, themes: { "frame-0": "dracula" } });
+    tall.offsetHeight = 4000;
+    runtime.measure();
+    expect(runtime.get().positions["frame-4"].y).toBe(4080);
+    // Shared positions that never saved the frame bring the defaults; the frame stays in its grid row.
+    runtime.replace({ ...runtime.get(), positions: readLayout(null, items).positions });
+    expect(runtime.get().positions["frame-4"].y).toBe(4080);
+    // A theme from elsewhere leaves the camera alone, so a fit keeps following frames that grow.
+    runtime.mount({ clientWidth: 1000, clientHeight: 700 } as HTMLElement, {} as HTMLElement);
+    runtime.fit();
+    const fitted = runtime.get().camera;
+    runtime.replace({ ...runtime.get(), themes: { "frame-1": "pstdio-dark" } });
+    tall.offsetHeight = 8000;
+    runtime.measure();
+    expect(runtime.get().camera.zoom).toBeLessThan(fitted.zoom);
+  } finally {
+    globalThis.requestAnimationFrame = original;
+  }
+});
+
 test("editable frames notify only when parameter availability changes", () => {
   const originalFrame = globalThis.requestAnimationFrame;
   const originalCancel = globalThis.cancelAnimationFrame;
