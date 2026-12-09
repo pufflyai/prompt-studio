@@ -22,6 +22,7 @@ import { stopBackendWorkerTree } from "./stop-worker-tree";
 import { type BackendInvocation, createInvoke, createScopeCleanup, type Running } from "./supervisor-invocation";
 import { surfaceAllowsCommandRejection } from "./surface";
 import { createWatchdog, type WatchdogOptions } from "./watchdog";
+import { createWorkerMemory } from "./worker-memory";
 import { startWorkerTreeObservation } from "./worker-tree-observation";
 
 const DRAIN_DEADLINE_MS = 30_000;
@@ -60,6 +61,8 @@ export interface BackendWorker {
   readonly exited: Promise<number | null>;
   /** Whether an invocation is running, so an idle worker can be retired without interrupting one. */
   readonly busy: boolean;
+  /** Most recent worker-reported resident memory sample. */
+  readonly rssBytes: number;
   /** Monotonic time the last invocation or its retained references ended. */
   readonly idleSince: number;
 }
@@ -254,11 +257,8 @@ export const startBackendWorker = async (options: BackendWorkerOptions): Promise
     dispose(invocationId);
   };
 
-  const memory = { last: 0, peak: 0 };
-  const recordRss = (rss: number) => {
-    memory.last = rss;
-    memory.peak = Math.max(memory.peak, rss);
-  };
+  const memory = createWorkerMemory();
+  const recordRss = memory.record;
   const receive = (raw: unknown) => {
     const message = parseWorkerMessage(raw);
     if (message?.type === "ready") ready.resolve();
@@ -372,6 +372,9 @@ export const startBackendWorker = async (options: BackendWorkerOptions): Promise
       exited,
       stop: () => stop(true),
       invoke,
+      get rssBytes() {
+        return memory.last;
+      },
       get busy() {
         return invocations.size > 0;
       },

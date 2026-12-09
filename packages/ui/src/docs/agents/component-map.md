@@ -53,3 +53,9 @@ For isolated native documents outside the React tree, `@pstdio/ui/scrollbars` ex
 ## Charts
 
 Import `Chart`, `GanttChart`, `chartColor`, and `chartPalette` from `@pstdio/ui/charts`. Use TanStack Charts for chart definitions and the shared components for theme, sizing, and tooltip integration. See [chart authoring](../../components/charts/README.md). Keep application data, forecasts, and filters outside the shared chart components.
+
+For custom large flat lists, `VirtualList` owns measured viewport windowing and
+retains focused rows. Supply stable `itemKey` values, a `ScrollArea` viewport ref
+and an estimated row height. Prefer `TreeList` when navigation/selection keyboard
+semantics are required. `VirtualRow` shares positioning with specialized virtual
+lists; its geometry is layout rather than a new visual recipe.

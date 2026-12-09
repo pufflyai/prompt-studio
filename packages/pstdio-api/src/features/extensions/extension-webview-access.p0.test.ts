@@ -15,7 +15,7 @@ describe("extension webview access", () => {
     const assetUrl = access.assetUrl(scope, "chunks/view.js", "build-2");
 
     expect(runtimeUrl).toMatch(/^\/v1\/extensions\/webviews\/[A-Za-z0-9_-]+\/installed-lab\/lab\.page\/runtime$/);
-    expect(assetUrl).toBe(`${runtimeUrl.replace(/\/runtime$/, "")}/assets/chunks/view.js?h=build-2`);
+    expect(assetUrl).toBe(`${access.runtimeUrl(scope, "build-2").replace(/\/runtime$/, "")}/assets/chunks/view.js`);
 
     expect(access.authorize(new Request(`http://127.0.0.1:43123${runtimeUrl}`))).toEqual({
       installedExtensionId: "installed-lab",
@@ -24,6 +24,7 @@ describe("extension webview access", () => {
     });
     expect(access.authorize(new Request(`http://127.0.0.1:43123${assetUrl}`))).toEqual({
       assetPath: "chunks/view.js",
+      revision: "build-2",
       installedExtensionId: "installed-lab",
       kind: "asset",
       webviewId: "lab.page",
@@ -107,4 +108,29 @@ describe("extension webview access", () => {
       `failed to load http://127.0.0.1:43123${redactedPath}`,
     );
   });
+});
+
+test("published revision URLs survive service recreation and bind relative chunks to their revision", async () => {
+  const { mkdtempSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { readWebviewSigningKey } = await import("./webview-signing-key");
+  const root = mkdtempSync(join(tmpdir(), "webview-key-"));
+  try {
+    const path = join(root, "asset.key");
+    const first = createExtensionWebviewAccess({ signingKey: readWebviewSigningKey(path) });
+    const second = createExtensionWebviewAccess({ signingKey: readWebviewSigningKey(path) });
+    const url = first.assetUrl(scope, "module.js", "revision-one");
+    expect(second.assetUrl(scope, "module.js", "revision-one")).toBe(url);
+    expect(second.assetUrl(scope, "module.js", "revision-two")).not.toBe(url);
+    const chunk = new URL("./chunk.js", `http://localhost${url}`);
+    expect(second.authorize(new Request(chunk))).toMatchObject({
+      kind: "asset",
+      assetPath: "chunk.js",
+      revision: "revision-one",
+    });
+    expect(second.authorize(new Request(`http://localhost${url.replace("revision-one", "revision-two")}`))).toBeNull();
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

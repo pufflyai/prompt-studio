@@ -1,5 +1,5 @@
 import { type ResourceRef, type WebviewHostProps, workbenchCommands } from "@pstdio/sdk/extensions";
-import type { WebviewCommandQueryRequest } from "pstdio-api-contracts/extension-kernel";
+import type { WebviewCommandQueryRequest, WebviewCommandQuerySeed } from "pstdio-api-contracts/extension-kernel";
 import type { HostEventPublisher } from "pstdio-extensions/bridge/host";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import type { RuntimeCollections } from "@/lib/sync/collections";
@@ -11,6 +11,7 @@ import {
   waitForWebviewViewer,
 } from "@/workbench/public/extensions";
 import type { WorkbenchCore, WorkbenchPanelInstance } from "@/workbench/public/index";
+import { getRuntimePaintCache } from "./first-paint/runtime-paint-cache";
 import { createDashboardCommandQueryReader } from "./webview-command-query-reader";
 
 export const createDashboardWebviewCommandQueries = (input: {
@@ -65,7 +66,45 @@ export const createDashboardWebviewCommandQueries = (input: {
     if (workbench && workbench.pages.store.getState().projectId !== projectId)
       throw new Error("The calling viewer is no longer open");
   };
+  const cache = getRuntimePaintCache(runtime);
+  const { runtimeId: _runtimeId, ...authority } = queryScope ?? {};
+  const cacheKey = JSON.stringify([
+    "commands",
+    authority,
+    extensionId,
+    input.extensionInstanceId,
+    webviewId,
+    input.slotKind,
+    resource,
+    input.source,
+  ]);
+  const remembered = new Map<string, unknown>();
+  const cached = () => (cache.get(projectId, cacheKey) as WebviewCommandQuerySeed[] | undefined) ?? [];
   return createWebviewCommandQueryAdapter({
+    retention: {
+      seeds: () =>
+        cached()
+          .filter((seed) => input.isBackgroundRead?.(seed.command.commandId))
+          .map((seed) => ({
+            ...seed,
+            snapshot: { ...seed.snapshot, generation: 0, version: 0, stale: true, fetching: true },
+          })),
+      remember(seed) {
+        const key = JSON.stringify(seed.command);
+        if (remembered.get(key) === seed.snapshot) return;
+        remembered.set(key, seed.snapshot);
+        void cache.ready.then(() => {
+          if (runtime.isDisposed() || queries.isDisposed() || !input.isBackgroundRead?.(seed.command.commandId)) return;
+          cache.put(
+            projectId,
+            cacheKey,
+            [...cached().filter((entry) => JSON.stringify(entry.command) !== JSON.stringify(seed.command)), seed].slice(
+              -128,
+            ),
+          );
+        });
+      },
+    },
     queries,
     owner,
     projectId,

@@ -158,6 +158,7 @@ export {
   SettingsPage,
   type SettingsPageProps,
 } from "./components/settings/settings-page";
+export { VirtualList, type VirtualListProps, VirtualRow } from "./components/virtual-list/virtual-list";
 export { HostStorageScope } from "./utils/host-storage";
 export { ScopedDialog, ScopedMenu, ScopedPopover, ScopedTooltip, useScopedMenu } from "./utils/scoped-overlays";
 export { Portal, UiScopeActivity, UiScopeProvider, UiScopeRoot, useUiScope } from "./utils/ui-scope";

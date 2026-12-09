@@ -8,8 +8,10 @@ import {
 } from "pstdio-api/app";
 import type { RuntimeHost, RuntimeOwnerType } from "pstdio-api/runtime";
 import { createLogger } from "pstdio-logging";
+import { resolvePstdioRuntimeDescriptorPath } from "pstdio-paths";
 import { CLI_VERSION } from "@/features/cli-version";
 import { DEFAULT_EXTENSION_RELEASE_REF, resolveDefaultExtensionSourceRoot } from "@/features/extension-release-ref";
+import { bindPreferredRuntimePort, readPreferredRuntimePort } from "@/features/runtime/runtime-port";
 import { injectConfig } from "../../dashboard/serve-dashboard";
 import { isCompiledBinary, loadEmbeddedAssets, resolveMimeType } from "./embedded-assets";
 import { loadFilesystemAssets } from "./filesystem-assets";
@@ -242,13 +244,21 @@ export const createServeApp = (overrides: Partial<ServeAppDeps> = {}) => {
 
       const assets = deps.isCompiledBinary() ? deps.loadEmbeddedAssets() : deps.loadFilesystemAssets();
 
-      server = deps.serve({
-        idleTimeout: 20,
-        hostname: host,
-        port,
-        fetch: createRequestHandler(appReady.promise, assets, deps),
-        websocket: apiWebSocket,
-      });
+      const bind = (selectedPort: number) =>
+        deps.serve({
+          idleTimeout: 20,
+          hostname: host,
+          port: selectedPort,
+          fetch: createRequestHandler(appReady.promise, assets, deps),
+          websocket: apiWebSocket,
+        });
+      server =
+        runtimeHost && port === 0
+          ? bindPreferredRuntimePort(
+              readPreferredRuntimePort(options.descriptorPath ?? resolvePstdioRuntimeDescriptorPath()),
+              bind,
+            )
+          : bind(port);
 
       const boundPort = server.port || port;
       if (!boundPort) throw new Error("pstdio serve did not report its bound port");

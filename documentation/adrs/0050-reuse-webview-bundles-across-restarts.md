@@ -14,7 +14,7 @@ Since PS-25 replaced watch processes with one-shot builds, the host has remember
 
 1. A published webview bundle carries the digest of its build signature in `dist/build-signature.txt`. A bundle is current exactly when that digest matches the signature of its current inputs. The inputs are the source graph, the declared dependencies, the Bun version, and the builder options.
 2. Runtime startup checks every installed source's webviews in the background. Readiness does not wait. A check hashes the inputs and builds only bundles whose signature does not match.
-3. Project UI metadata waits for the checks of the project's enabled sources. Asset requests (GET and HEAD) wait for the checks of their source. The metadata names each built bundle's revision and style files, so it must describe finished builds.
+3. PS-1478 supersedes the request-time wait for already published revisions. Project UI metadata may describe the accepted, completed publication while background checks run. A revision-addressed GET or HEAD serves exactly that retained publication without waiting for source checks; it never substitutes newer bytes under an old URL. Missing publications still follow normal preparation. Fresh metadata and source changes publish new revision URLs. Unversioned URLs retain the existing preparation and error behavior.
 4. The source watcher, installs, and explicit reloads check the changed source at once, as before.
 
 Starting a replacement build invalidates the old signature. If a build fails and the source is later restored, the next check rebuilds once and clears the recorded failure through the normal success path.

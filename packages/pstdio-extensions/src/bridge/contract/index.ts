@@ -15,6 +15,7 @@ export const sizesToContentHeight = (sizing?: WebviewSizing): sizing is "content
   sizing === "content-height" || sizing === "bounded-height";
 
 export type InitMessage = {
+  paintGeneration?: string;
   visible?: boolean;
   keyboardShortcuts?: readonly WebviewKeyboardShortcut[];
   sizing?: WebviewSizing;
@@ -36,6 +37,7 @@ export type ThemeUpdateMessage = {
 };
 
 export type PropsUpdateMessage = {
+  paintGeneration?: string;
   props: WebviewHostProps;
 };
 
@@ -90,7 +92,10 @@ export type WebviewPointerEvent = Pick<
   | "shiftKey"
 > & { type: "pointerdown" | "click" };
 
+export { renderPaintSnapshot, type WebviewPaintSnapshot } from "./paint-snapshot";
+
 export type GuestApi = {
+  paintSnapshot?: (snapshot: import("./paint-snapshot").WebviewPaintSnapshot) => void;
   dispatchShortcut: (request: WebviewKeyboardShortcutRequest) => Promise<void>;
   contentHeightChanged?: (height: number) => void;
   contentWidthChanged: (width: number) => void;

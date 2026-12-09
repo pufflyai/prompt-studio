@@ -1,8 +1,10 @@
 import type { ListExtensionAppearanceResponse, WorkbenchExtensionMetadata } from "@pstdio/sdk/api";
-import { accountEvents, type ScopedQueryClient, viewDataEvents } from "@pstdio/sdk/extensions";
+import { accountEvents, type ScopedQuery, type ScopedQueryClient, viewDataEvents } from "@pstdio/sdk/extensions";
 import { getRuntimeApiClient } from "@/lib/api";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { getRuntimeCollections, type RuntimeCollections } from "@/lib/sync/collections";
+import { cachedQuery } from "./first-paint/cached-query";
+import { getRuntimePaintCache } from "./first-paint/runtime-paint-cache";
 
 interface CatalogInput {
   namespace?: string;
@@ -11,6 +13,8 @@ interface CatalogInput {
   loadMetadata?(projectId: string): Promise<WorkbenchExtensionMetadata>;
   loadAppearance?(projectId: string): Promise<ListExtensionAppearanceResponse>;
 }
+
+const cachedMetadata = new WeakMap<object, ScopedQuery<WorkbenchExtensionMetadata>>();
 
 /** Raw metadata has one authority; registration and localization are derived projections. */
 export const getProjectExtensionQueries = (projectId: string | undefined, input: CatalogInput = {}) => {
@@ -23,13 +27,26 @@ export const getProjectExtensionQueries = (projectId: string | undefined, input:
   const dependency = { extensionId: undefined };
   return {
     get metadata() {
-      return queries.query({
+      const query = queries.query({
         id: "extensions.metadata",
         params: input.namespace ?? null,
         dependsOn,
         dependency,
         read: (signal) => input.loadMetadata?.(projectId!) ?? client.metadata(projectId!, { signal }),
       });
+      if (input.namespace || input.loadMetadata || !projectId) return query;
+      let display = cachedMetadata.get(query);
+      if (!display) {
+        const { accountId, accountOrigin } = root.getScope();
+        display = cachedQuery(
+          query,
+          getRuntimePaintCache(owner),
+          projectId,
+          JSON.stringify(["metadata", accountId, accountOrigin]),
+        );
+        cachedMetadata.set(query, display);
+      }
+      return display;
     },
     get appearance() {
       return queries.query({

@@ -21,6 +21,11 @@ export const createExtensionManagementClient = (request: RequestFn) => ({
       method: "POST",
       body,
     }),
+  prewarm: (projectId: string, options?: { signal?: AbortSignal }) =>
+    request<{ workers: number; rssDelta: number; workerRssBytes: number }>(`${projectPath(projectId)}/prewarm`, {
+      ...options,
+      method: "POST",
+    }),
   metadata: (projectId: string, options?: { signal?: AbortSignal }) =>
     request<WorkbenchExtensionMetadata>(`${projectPath(projectId)}/ui`, options),
   contributions: (projectId: string, instanceId: string, options?: { signal?: AbortSignal }) =>

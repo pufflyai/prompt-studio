@@ -1,4 +1,4 @@
-import { isInitialCollectionsSyncComplete } from "@/lib/sync/collections";
+import { getRuntimeCollections, isInitialCollectionsSyncComplete } from "@/lib/sync/collections";
 import type { SelectProjectInput } from "@/shared/app/commands";
 import {
   clearDashboardProjectSelection,
@@ -7,6 +7,7 @@ import {
 } from "@/shared/app/project-context";
 import type { DashboardProjectSelectionPersistence } from "@/shared/app/project-selection-persistence";
 import { dashboardWidgetIds } from "@/shared/app/widget-ids";
+import { getRuntimePaintCache } from "@/shared/extensions/first-paint/runtime-paint-cache";
 import { subscribeDashboardData } from "@/shared/sync/dashboard-rows";
 import { batchWorkbenchChanges, type WorkbenchModuleContext } from "@/workbench/public/index";
 import { createDashboardProjects, findDashboardProject } from "./data/project-data";
@@ -73,6 +74,10 @@ export const selectProject = (
   input: SelectProjectInput,
 ) => {
   const project = validateProjectSelection(input);
+  getRuntimePaintCache(getRuntimeCollections()).put(project.id, "project-presentation", {
+    id: project.id,
+    name: project.name,
+  });
   // Closing creation can trigger automatic selection; observers need the completed project transition.
   batchWorkbenchChanges(() => {
     const previousProjectId = getDashboardSelectedProjectId(ctx);
@@ -109,8 +114,14 @@ const selectInitialProject = (
   const projectId = initialProjectId ?? persistence?.getSelectedProjectId();
   if (!projectId || getDashboardSelectedProjectId(ctx)) return undefined;
 
-  const project = findDashboardProject(projectId);
-  if (!project) return undefined;
+  const project =
+    findDashboardProject(projectId) ??
+    (!isInitialCollectionsSyncComplete()
+      ? (getRuntimePaintCache(getRuntimeCollections()).get(projectId, "project-presentation") as
+          | { id: string; name: string }
+          | undefined)
+      : undefined);
+  if (!project || project.id !== projectId || typeof project.name !== "string") return undefined;
 
   selectProject(ctx, selectedProjectContext, persistence, { project });
   return project;
@@ -165,6 +176,7 @@ export const registerSelectedProjectDeletionSync = (
 
     const currentProjectId = getDashboardSelectedProjectId(ctx);
     if (!currentProjectId || findDashboardProject(currentProjectId)) return;
+    getRuntimePaintCache(getRuntimeCollections()).clearProject(currentProjectId);
     clearSelectedProject(ctx, selectedProjectContext, persistence);
   };
 

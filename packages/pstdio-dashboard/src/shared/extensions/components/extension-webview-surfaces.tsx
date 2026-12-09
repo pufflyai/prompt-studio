@@ -7,6 +7,7 @@ import { buildApiUrl } from "@/lib/api";
 import { useBridgeWebviewFrame } from "@/workbench/public/extensions";
 import type { WorkbenchCore } from "@/workbench/public/index";
 import { subscribeWebviewExtensionEvents } from "../extension-webview-events";
+import { PaintSnapshot, usePaintSnapshot } from "../first-paint/use-paint-snapshot";
 import { WebviewLoading, type WebviewLoadingKind } from "./webview-loading";
 
 export type WebviewDescriptor = {
@@ -87,6 +88,7 @@ interface BridgedWebviewSurfaceProps {
 export const BridgedWebviewSurface = (props: BridgedWebviewSurfaceProps) => {
   const { capabilities, extensionProps, hostEvents, theme, view } = props;
   const { projectId } = extensionProps;
+  const snapshot = usePaintSnapshot({ view, props: extensionProps, theme, visible: props.visible });
   useEffect(() => subscribeWebviewExtensionEvents(hostEvents, projectId), [hostEvents, projectId]);
   const { ready, error, frame, restart } = useBridgeWebviewFrame({
     workbench: props.workbench,
@@ -99,6 +101,7 @@ export const BridgedWebviewSurface = (props: BridgedWebviewSurfaceProps) => {
 
   return (
     <Box
+      ref={snapshot.container}
       position="relative"
       width={props.sizing === "content-width" ? "max-content" : "full"}
       height={sizesToContentHeight(props.sizing) ? "auto" : "full"}
@@ -107,6 +110,7 @@ export const BridgedWebviewSurface = (props: BridgedWebviewSurfaceProps) => {
       display="flex"
       flexDirection="column"
     >
+      {!error ? <PaintSnapshot html={snapshot.html} /> : null}
       {error ? <WebviewLoadError detail={error} /> : null}
       {!error && !ready ? <WebviewLoading kind={props.loading} background={webviewSurfaceBackground} /> : null}
       <ExtensionFrame
@@ -118,7 +122,11 @@ export const BridgedWebviewSurface = (props: BridgedWebviewSurfaceProps) => {
         theme={theme}
         hostEvents={hostEvents}
         title={view.label}
-        onRestart={restart}
+        onPaintSnapshot={snapshot.paint}
+        onRestart={() => {
+          restart();
+          snapshot.restart();
+        }}
       />
     </Box>
   );

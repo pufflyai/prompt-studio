@@ -8,6 +8,7 @@ import { ResizableSplitLayoutExamples } from "./layout/resizable-split-layout";
 import { ResizableSplitLayoutMotionExamples } from "./layout/resizable-split-layout-motion";
 import { ScrollAreaExamples } from "./layout/scroll-area";
 import { SimpleCardExamples } from "./layout/simple-card";
+import { VirtualListExample } from "./layout/virtual-list";
 
 export default {
   title: "Design system/Gallery/Layout",
@@ -55,4 +56,9 @@ export const ScrollArea = {
 export const SimpleCard = {
   fullscreen: true,
   render: () => <Gallery fullscreen example={SimpleCardExamples} />,
+} satisfies CanvasFrame;
+
+export const VirtualList = {
+  description: "Five thousand rows with a measured visible window; scroll to inspect the complete list.",
+  render: () => <VirtualListExample />,
 } satisfies CanvasFrame;

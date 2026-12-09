@@ -121,6 +121,9 @@ jobs:
       - name: "[phase:test] Measure fixed workloads without traces or retries"
         if: inputs.kind == 'performance'
         run: bun scripts/test.ts --performance-family desktop --prebuilt
+      - name: "[phase:test] Enforce webview opening within 500 ms in Electron"
+        if: inputs.kind == 'performance' && inputs.channel == 'nightly'
+        run: bun packages/e2e/src/perf/run-webview-opening.ts
       - name: "[phase:test] Test the declared shared or native packaged contract"
         if: inputs.kind == 'functional'
         run: bun scripts/test.ts --artifact packaged-desktop --prebuilt --out test-results/ci/desktop-contract-plan.json
@@ -154,6 +157,7 @@ jobs:
           path: |
             test-results/ci/desktop-contract-plan.json
             test-results/production-performance
+            test-results/webview-opening/results.json
             clients/desktop/test-results
             test-results/ci/planned
             !test-results/ci/planned/**/extension-fixtures-*/**

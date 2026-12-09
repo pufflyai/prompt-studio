@@ -13,6 +13,7 @@ import { installKeyboardShortcuts } from "./keyboard-shortcuts";
 import { installModifierForwarder } from "./modifier-forwarder";
 import { observeContentHeight } from "./observe-content-height";
 import { observeContentWidth } from "./observe-content-width";
+import { observePaintSnapshots } from "./paint-snapshot";
 import { createViewLifecycle } from "./view-lifecycle";
 import { createViewVisibility } from "./view-visibility";
 
@@ -104,6 +105,21 @@ const start = async () => {
       handlers.delete(handler);
     };
   };
+  let viewVisible = true;
+  let paintGeneration = "";
+  const queryGenerations = new Map<string, string>();
+  let paint: ReturnType<typeof observePaintSnapshots> | undefined;
+  const acceptPaint = (value: unknown) => {
+    const snapshot = value as
+      | { data?: unknown; stale?: boolean; fetching?: boolean; retired?: boolean; error?: unknown }
+      | undefined;
+    paint?.value(
+      snapshot?.data !== undefined && !snapshot.retired,
+      Boolean(
+        snapshot?.data !== undefined && !snapshot.stale && !snapshot.fetching && !snapshot.retired && !snapshot.error,
+      ),
+    );
+  };
   let stopSizing: (() => void) | undefined;
   const updateSizing = (sizing: InitMessage["sizing"]) => {
     stopSizing?.();
@@ -125,15 +141,41 @@ const start = async () => {
     if (!view?.mount) throw new Error("Extension module does not export a default view (defineExtensionView).");
 
     const host = createGuestHost(
-      (request) => connection.remote.call(request),
+      async (request) => {
+        const generation = paintGeneration;
+        const params = request.params as { requestId?: string; operation?: string } | undefined;
+        if (request.method === "commands.query" && params?.requestId) {
+          if (params.operation === "close") queryGenerations.delete(params.requestId);
+          else queryGenerations.set(params.requestId, generation);
+        }
+        const reply = await connection.remote.call(request);
+        if (request.method === "commands.query" && reply.ok && generation === paintGeneration) acceptPaint(reply.value);
+        return reply;
+      },
       subscribeHostEvent,
       message.extensionId,
       propsStore,
     );
     const mount = ensureMount();
     updateSizing(message.sizing);
+    paintGeneration = message.paintGeneration ?? "";
+    paint?.dispose();
+    paint = observePaintSnapshots(
+      mount,
+      (snapshot) => {
+        void connection.remote.paintSnapshot?.(snapshot);
+      },
+      () => viewVisible && !document.hidden,
+      paintGeneration,
+    );
+    paint.value(
+      Boolean(message.props.commandQueries?.values.some((seed) => seed.snapshot.data !== undefined)) ||
+        !message.props.commandQueries,
+      !message.props.commandQueries,
+    );
     const dispose = await view.mount(mount, host, propsStore);
     return () => {
+      paint?.dispose();
       stopSizing?.();
       dispose?.();
     };
@@ -151,7 +193,10 @@ const start = async () => {
 
   const connection = await guest.connect({
     sizingUpdate: ({ sizing }: Pick<InitMessage, "sizing">) => updateSizing(sizing),
-    visibilityUpdate: (visible: boolean) => visibility.setVisible(visible),
+    visibilityUpdate: (visible: boolean) => {
+      viewVisible = visible;
+      visibility.setVisible(visible);
+    },
     keyboardUpdate: (shortcuts: readonly WebviewKeyboardShortcut[]) => {
       keyboardShortcuts = shortcuts;
       keyboardRelay.update();
@@ -165,7 +210,8 @@ const start = async () => {
     },
     init: async (message: InitMessage) => {
       try {
-        visibility.setVisible(message.visible ?? true);
+        viewVisible = message.visible ?? true;
+        visibility.setVisible(viewVisible);
         keyboardShortcuts = message.keyboardShortcuts ?? [];
         applyTheme(message.theme, message.themeVariables, message.themeStyles);
         propsStore.set(message.props);
@@ -215,9 +261,32 @@ const start = async () => {
       applyTheme(message.theme, message.variables, message.styles);
     },
     propsUpdate: (message: PropsUpdateMessage) => {
+      if (message.paintGeneration && message.paintGeneration !== paintGeneration) {
+        paintGeneration = message.paintGeneration;
+        queryGenerations.clear();
+        paint?.dispose();
+        paint = observePaintSnapshots(
+          ensureMount(),
+          (snapshot) => {
+            void connection.remote.paintSnapshot?.(snapshot);
+          },
+          () => viewVisible && !document.hidden,
+          paintGeneration,
+        );
+        paint.value(
+          Boolean(message.props.commandQueries?.values.some((seed) => seed.snapshot.data !== undefined)) ||
+            !message.props.commandQueries,
+          !message.props.commandQueries,
+        );
+      }
       propsStore.set(message.props);
     },
     hostEvent: (message: HostEventMessage) => {
+      if (message.scope === "commands.query") {
+        const payload = message.payload as { snapshot?: unknown; requestId?: string };
+        if (payload?.requestId && queryGenerations.get(payload.requestId) === paintGeneration)
+          acceptPaint(payload.snapshot);
+      }
       for (const handler of hostEventListeners.get(message.scope) ?? []) handler(message.payload);
     },
   } satisfies HostApi);

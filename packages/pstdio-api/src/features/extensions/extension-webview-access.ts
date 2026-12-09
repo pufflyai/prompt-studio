@@ -1,9 +1,11 @@
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import {
   decodeExtensionWebviewSegment,
   EXTENSION_WEBVIEW_PATH_PREFIX,
   parseExtensionWebviewPath,
 } from "pstdio-api-contracts/extension-host";
+
+import { readWebviewSigningKey } from "./webview-signing-key";
 
 const READ_ONLY_METHODS = new Set(["GET", "HEAD"]);
 const CAPABILITY_PATH = /\/v1\/extensions\/webviews\/[^/\s?#]+/g;
@@ -24,9 +26,9 @@ export interface ExtensionWebviewArtifactRequest {
 }
 
 export type AuthorizedExtensionWebviewRequest =
-  | (ExtensionWebviewScope & { kind: "runtime" })
-  | (ExtensionWebviewScope & { kind: "stylesheet" })
-  | (ExtensionWebviewScope & { assetPath: string; kind: "asset" })
+  | (ExtensionWebviewScope & { kind: "runtime"; revision?: string })
+  | (ExtensionWebviewScope & { kind: "stylesheet"; revision?: string })
+  | (ExtensionWebviewScope & { assetPath: string; kind: "asset"; revision?: string })
   | (ExtensionWebviewScope & ExtensionWebviewArtifactRequest & { kind: "artifact" });
 
 export interface ExtensionWebviewAccess {
@@ -60,14 +62,16 @@ export const withWebviewAssetRevision = (path: string, revision?: string | null)
   revision ? `${path}?h=${encodeURIComponent(revision)}` : path;
 
 export const createExtensionWebviewAccess = (input: CreateExtensionWebviewAccessInput = {}): ExtensionWebviewAccess => {
-  const signingKey = Buffer.from(input.signingKey ?? randomBytes(32));
+  const signingKey = Buffer.from(input.signingKey ?? readWebviewSigningKey());
   const now = input.now ?? Date.now;
 
-  const capabilityFor = (scope: ExtensionWebviewScope) =>
+  const capabilityFor = (scope: ExtensionWebviewScope, revision = "") =>
     createHmac("sha256", signingKey)
       .update(scope.installedExtensionId)
       .update("\0")
       .update(scope.webviewId)
+      .update("\0")
+      .update(revision)
       .digest("base64url");
 
   // Artifact capabilities sign the full grant (mount, path, project, expiry), so a
@@ -96,8 +100,8 @@ export const createExtensionWebviewAccess = (input: CreateExtensionWebviewAccess
   const scopePath = (scope: ExtensionWebviewScope) =>
     `${encodeURIComponent(scope.installedExtensionId)}/${encodeURIComponent(scope.webviewId)}`;
 
-  const basePath = (scope: ExtensionWebviewScope) =>
-    `${EXTENSION_WEBVIEW_PATH_PREFIX}${capabilityFor(scope)}/${scopePath(scope)}`;
+  const basePath = (scope: ExtensionWebviewScope, revision?: string | null) =>
+    `${EXTENSION_WEBVIEW_PATH_PREFIX}${capabilityFor(scope, revision ?? "")}/${scopePath(scope)}${revision ? `/revisions/${encodeURIComponent(revision)}` : ""}`;
 
   const authorizeArtifact = (
     capability: string,
@@ -127,17 +131,18 @@ export const createExtensionWebviewAccess = (input: CreateExtensionWebviewAccess
     scope: ExtensionWebviewScope,
     resource: string,
     segments: string[],
+    revision?: string,
   ): AuthorizedExtensionWebviewRequest | null => {
-    if (!capabilityMatches(capability, capabilityFor(scope))) return null;
+    if (!capabilityMatches(capability, capabilityFor(scope, revision))) return null;
 
     if ((resource === "runtime" || resource === "stylesheet") && segments.length === 0) {
-      return { ...scope, kind: resource };
+      return { ...scope, kind: resource, ...(revision ? { revision } : {}) };
     }
     if (resource !== "assets" || segments.length === 0) return null;
 
     const assetPath = decodeExtensionWebviewSegment(segments.join("/"));
     if (!assetPath) return null;
-    return { ...scope, assetPath, kind: "asset" as const };
+    return { ...scope, assetPath, kind: "asset" as const, ...(revision ? { revision } : {}) };
   };
 
   const authorize = (request: Request) => {
@@ -147,6 +152,12 @@ export const createExtensionWebviewAccess = (input: CreateExtensionWebviewAccess
     if (!parsed) return null;
 
     if (parsed.resource === "artifacts") return authorizeArtifact(parsed.capability, parsed.scope, parsed.rest);
+    if (parsed.resource === "revisions") {
+      const [encodedRevision, resource, ...rest] = parsed.rest;
+      const revision = encodedRevision && decodeExtensionWebviewSegment(encodedRevision);
+      if (!revision || !resource) return null;
+      return authorizeAsset(parsed.capability, parsed.scope, resource, rest, revision);
+    }
     return authorizeAsset(parsed.capability, parsed.scope, parsed.resource, parsed.rest);
   };
 
@@ -157,11 +168,10 @@ export const createExtensionWebviewAccess = (input: CreateExtensionWebviewAccess
       const grantPath = `${expiresAt.toString()}/${encodeURIComponent(request.projectId)}/${encodeURIComponent(request.mountId)}`;
       return `${EXTENSION_WEBVIEW_PATH_PREFIX}${capability}/${scopePath(scope)}/artifacts/${grantPath}/${encodeAssetPath(request.artifactPath)}`;
     },
-    assetUrl: (scope, assetPath, revision) =>
-      withWebviewAssetRevision(`${basePath(scope)}/assets/${encodeAssetPath(assetPath)}`, revision),
+    assetUrl: (scope, assetPath, revision) => `${basePath(scope, revision)}/assets/${encodeAssetPath(assetPath)}`,
     authorize,
     redactPath: (path) => path.replaceAll(CAPABILITY_PATH, "/v1/extensions/webviews/[Redacted]"),
-    runtimeUrl: (scope, revision) => withWebviewAssetRevision(`${basePath(scope)}/runtime`, revision),
-    stylesheetUrl: (scope, revision) => withWebviewAssetRevision(`${basePath(scope)}/stylesheet`, revision),
+    runtimeUrl: (scope, revision) => `${basePath(scope, revision)}/runtime`,
+    stylesheetUrl: (scope, revision) => `${basePath(scope, revision)}/stylesheet`,
   };
 };

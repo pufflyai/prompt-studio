@@ -20,6 +20,23 @@ export const browserSessionStorageKey = (apiUrl: string, pageUrl = globalThis.lo
 export const readBrowserSession = (apiUrl = resolveApiBaseUrl()) =>
   globalThis.localStorage?.getItem(browserSessionStorageKey(apiUrl)) ?? undefined;
 
+export const browserPaintCacheIdentity = (apiUrl = resolveApiBaseUrl()) => {
+  const key = `${browserSessionStorageKey(apiUrl)}.paint-cache`;
+  const storage = globalThis.localStorage;
+  let id = storage?.getItem(key);
+  if (!id) {
+    id = crypto.randomUUID();
+    storage?.setItem(key, id);
+  }
+  return id;
+};
+export const clearBrowserSession = () => {
+  const identity = globalThis.localStorage?.getItem(`${browserSessionStorageKey(resolveApiBaseUrl())}.paint-cache`);
+  if (identity) globalThis.localStorage?.removeItem(`pstdio.paint-account:${identity}`);
+  globalThis.localStorage?.removeItem(browserSessionStorageKey(resolveApiBaseUrl()));
+  globalThis.localStorage?.removeItem(`${browserSessionStorageKey(resolveApiBaseUrl())}.paint-cache`);
+};
+
 export const storeBrowserSession = (secret: string) =>
   globalThis.localStorage.setItem(browserSessionStorageKey(resolveApiBaseUrl()), secret);
 

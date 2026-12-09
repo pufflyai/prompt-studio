@@ -1,5 +1,9 @@
 import type { ScopedQueryClient } from "@pstdio/sdk/extensions";
-import type { WebviewCommandQueryDefinition, WebviewCommandQueryRequest } from "pstdio-api-contracts/extension-kernel";
+import type {
+  WebviewCommandQueryDefinition,
+  WebviewCommandQueryRequest,
+  WebviewCommandQuerySeed,
+} from "pstdio-api-contracts/extension-kernel";
 import type { HostEventPublisher } from "pstdio-extensions/bridge/host";
 import type { WorkbenchCore } from "../../model";
 import { subscribeWebviewViewer, type WebviewFrameVisibility } from "./wait-for-webview-viewer";
@@ -30,6 +34,7 @@ const subscribeCore = (context: ReturnType<typeof getWebviewCommandQueryContext>
 /** The executor must belong to runtime/project authority, never to an iframe mutation or placement callback. */
 export const createWebviewCommandQueryAdapter = (input: {
   queries: ScopedQueryClient;
+  retention?: { seeds(): WebviewCommandQuerySeed[]; remember(seed: WebviewCommandQuerySeed): void };
   owner: string;
   projectId: string;
   extensionId: string;
@@ -50,7 +55,17 @@ export const createWebviewCommandQueryAdapter = (input: {
   const context = input.workbench ? getWebviewCommandQueryContext(input.workbench) : undefined;
   if (context) root.bindContext(context);
   return {
-    seeds: () => ({ owner, values: root.seeds(owner, context?.id, input.isBackgroundRead) }),
+    seeds: () => {
+      const values = root.seeds(owner, context?.id, input.isBackgroundRead);
+      const live = new Set(values.map((seed) => JSON.stringify(seed.command)));
+      return {
+        owner,
+        values: [
+          ...(input.retention?.seeds() ?? []).filter((seed) => !live.has(JSON.stringify(seed.command))),
+          ...values,
+        ],
+      };
+    },
     async request(request: WebviewCommandQueryRequest) {
       const requireReadOnly =
         request.operation !== "close" && input.isBackgroundRead?.(request.command.commandId) ? true : undefined;
@@ -92,7 +107,7 @@ export const createWebviewCommandQueryAdapter = (input: {
             dependency: request.dependency,
           });
           const command = definition.command;
-          return root.source({
+          const source = root.source({
             owner,
             projectId,
             extensionId,
@@ -101,6 +116,27 @@ export const createWebviewCommandQueryAdapter = (input: {
             requireReadOnly,
             read: captureRead(context, projectId, command.commandId, input.captureRead(command, requireReadOnly)),
           });
+          if (!requireReadOnly || !input.retention) return source;
+          return {
+            ...source,
+            snapshot() {
+              const snapshot = source.snapshot();
+              if (
+                !snapshot.stale &&
+                !snapshot.fetching &&
+                !snapshot.error &&
+                !snapshot.retired &&
+                snapshot.data !== undefined
+              ) {
+                input.retention!.remember({ command, snapshot });
+              }
+              if (snapshot.data !== undefined || snapshot.retired) return snapshot;
+              const seed = input
+                .retention!.seeds()
+                .find((seed) => JSON.stringify(seed.command) === JSON.stringify(command));
+              return seed ? { ...snapshot, data: seed.snapshot.data, stale: true } : snapshot;
+            },
+          };
         },
       });
     },

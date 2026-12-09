@@ -6,7 +6,13 @@ import { HostStorageProvider } from "@pstdio/ui";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { getApiClient } from "@/lib/api";
-import { storeBrowserSession, takeBrowserLoginCode, waitForBrowserLoginLink } from "@/lib/browser-session";
+import {
+  clearBrowserSession,
+  readBrowserSession,
+  storeBrowserSession,
+  takeBrowserLoginCode,
+  waitForBrowserLoginLink,
+} from "@/lib/browser-session";
 import { connectDesktopCommands } from "@/lib/desktop-commands";
 import { resolveDesktopLifecycleBridge } from "@/lib/desktop-lifecycle-bridge";
 import { createDesktopProjectTabs } from "@/lib/desktop-project-tabs-bridge";
@@ -17,6 +23,7 @@ import {
   createDesktopWorkbenchStorage,
   scopeDesktopWorkbenchStorage,
 } from "@/lib/desktop-workbench-storage";
+import { getRuntimeCollections } from "@/lib/sync/collections";
 import { SyncProvider } from "@/lib/sync/sync-provider";
 import { reportWorkbenchError } from "@/lib/workbench-error-report";
 import { DesktopQuitConfirmation } from "@/modules/desktop/desktop-quit-confirmation";
@@ -31,6 +38,7 @@ import { dashboardWorkbenchStorageNamespace } from "@/shared/app/dashboard-workb
 import { createDashboardPageLocationBrowser, readPageUrlProjectId } from "@/shared/app/page-location-browser";
 import { createDashboardProjectSelectionPersistence } from "@/shared/app/project-selection-persistence";
 import { BrowserSignInRequired } from "@/shared/components/browser-sign-in-required";
+import { getRuntimePaintCache } from "@/shared/extensions/first-paint/runtime-paint-cache";
 import { DashboardWorkbenchView } from "@/shared/workbench/dashboard-workbench-view";
 import { WorkbenchThemeProvider } from "@/workbench/public/react";
 import type { WorkbenchStorageLike } from "@/workbench/public/storage";
@@ -78,13 +86,15 @@ const renderDashboard = async () => {
     url.searchParams.delete("desktop-startup");
     window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
   }
-  const login = preparingDesktop && !initialLink.code ? await waitForBrowserLoginLink() : initialLink;
+  const login =
+    preparingDesktop && !initialLink.code && !readBrowserSession() ? await waitForBrowserLoginLink() : initialLink;
   // After the initial native link arrives, later links restart an already loading or mounted dashboard.
   window.addEventListener("hashchange", () => {
     if (takeBrowserLoginCode(window.location.hash).code) window.location.reload();
   });
   await signInFromLoginLink(login);
-  if (await isBrowserSignedOut()) {
+  const hasSession = Boolean(readBrowserSession());
+  if (!hasSession && (await isBrowserSignedOut())) {
     root.render(
       <StrictMode>
         <WorkbenchThemeProvider>
@@ -95,6 +105,14 @@ const renderDashboard = async () => {
     return;
   }
 
+  if (hasSession && !preparingDesktop)
+    void isBrowserSignedOut().then((signedOut) => {
+      if (signedOut) {
+        clearBrowserSession();
+        window.location.reload();
+      }
+    });
+  await getRuntimePaintCache(getRuntimeCollections()).ready;
   const [windows, projectTabs, sharedStorage] = await Promise.all([
     connectDesktopWindows(window.promptStudioDesktop),
     createDesktopProjectTabs(window.promptStudioDesktop),

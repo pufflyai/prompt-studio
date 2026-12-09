@@ -624,3 +624,60 @@ Agents use the same authenticated API:
 These routes store extension-owned values. Declared settings use the settings API. Theme and locale remain host appearance choices. Use `ctx.storage` for extension product data rather than view preferences.
 
 *Updated at: 2026-11-22*
+
+## Cached first paint and large lists
+
+The host can show the last accepted query values or an inert snapshot before a
+live read completes (PS-1478; RB 14.A.3). Treat initial content as presentation,
+not proof that the backend is available or that an action is authorized. Keep
+using `commands.query` and its normal subscriptions: the host refreshes retained
+values and still checks live command permissions. Only declared read-only command
+values are retained. The host does not replay mutations from its cache.
+
+Presentation data lives in origin-scoped IndexedDB under a browser cache identity,
+with separate project, account and webview-revision keys. Runtime credential
+rotation does not rotate this presentation identity. Browser sign-out clears it.
+The cache retains at most ten projects and 16 MiB across sessions, rejects values
+above 2 MiB, and expires values after seven days. Storage failure leaves normal
+live loading available. Snapshots omit form/editor values, images, canvas and
+custom fonts. `data-private` excludes a subtree from snapshot capture.
+
+Revision asset URLs remain stable across normal restarts. Relative imports retain
+their revision. A copied URL remains a read-only asset capability until its source
+or retained revision is removed; it never grants bridge access (ADR 0008). The
+host retains at most three revision copies per view, pruning old copies as new
+revisions are accessed, with a seven-day age limit on older copies. Automatic
+runtime ports prefer the previous successful port so browser caches retain their
+origin; a port collision falls back to a new origin (ADR 0178).
+
+Use `TreeList` with `virtualize` for tree/navigation semantics and
+`DependencyTimeline` for a pannable dependency graph. Planner already windows its
+visible graph cards. For a custom flat list, use the public shared components:
+
+```tsx
+import { ScrollArea, VirtualList } from "@pstdio/ui";
+import { useRef } from "react";
+
+function Items({ items }: { items: { id: string; label: string }[] }) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  return (
+    <ScrollArea height="96" viewportRef={scrollRef}>
+      <VirtualList
+        items={items}
+        itemKey={(item) => item.id}
+        scrollRef={scrollRef}
+        estimateSize={32}
+        aria-label="Items"
+      >
+        {(item) => <div>{item.label}</div>}
+      </VirtualList>
+    </ScrollArea>
+  );
+}
+```
+
+Rows are measured as they render. Stable keys preserve measurements, focused rows
+stay mounted, and `retainedKeys` can retain a selection or drag source. `VirtualRow`
+provides shared measured-row positioning for specialized lists, including the
+host's tree lists. Virtualization bounds mounted DOM; keep backend queries paged
+as well. The Canvas Layout / Virtual list example exercises 5,000 rows.

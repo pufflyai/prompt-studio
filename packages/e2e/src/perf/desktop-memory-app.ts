@@ -68,6 +68,7 @@ export const launchMemoryDesktop = async (
   defaults: { installName: string; source: string }[] | undefined,
   signal: AbortSignal,
   launched: (pid: number) => void,
+  onBrowser?: (browser: Awaited<ReturnType<typeof chromium.connectOverCDP>>) => Promise<void>,
 ) => {
   mkdirSync(home, { recursive: true });
   const env = memoryEnvironment(home, defaults);
@@ -120,6 +121,10 @@ export const launchMemoryDesktop = async (
   };
   signal.addEventListener("abort", abort, { once: true });
   try {
+    if (onBrowser) {
+      browser = await chromium.connectOverCDP(await endpoint.promise);
+      await onBrowser(browser);
+    }
     let runtime: RuntimeDescriptor | undefined;
     while (!runtime) {
       signal.throwIfAborted();
@@ -137,7 +142,7 @@ export const launchMemoryDesktop = async (
       }
       if (!runtime) await Bun.sleep(100);
     }
-    browser = await chromium.connectOverCDP(await endpoint.promise);
+    browser ??= await chromium.connectOverCDP(await endpoint.promise);
     return {
       browser,
       runtime,

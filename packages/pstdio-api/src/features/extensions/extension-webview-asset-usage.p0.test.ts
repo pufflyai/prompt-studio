@@ -4,7 +4,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadExtensionSource } from "./extension-runtime";
 import { createExtensionWebviewBuildManager } from "./extension-webview-build-manager";
-import { createApp, webviewBasePath, writeExtension } from "./test-utils/webview-asset-app";
+import {
+  createApp,
+  webviewAccess,
+  webviewBasePath,
+  webviewScope,
+  writeExtension,
+} from "./test-utils/webview-asset-app";
 
 for (const method of ["GET", "HEAD"]) {
   test(`serves published ${method} assets while freshness inspection is blocked`, async () => {
@@ -133,7 +139,7 @@ test("resolves the requested view's current entry stylesheet after checking its 
     const response = await app.request(`${style}?h=stale`);
     expect(response.status).toBe(307);
     const location = response.headers.get("location")!;
-    expect(location).toBe(`${webviewBasePath}/assets/entry-2.css?h=fresh`);
+    expect(location).toBe(webviewAccess.assetUrl(webviewScope, "entry-2.css", "fresh"));
     expect(await (await app.request(location)).text()).toBe(".fresh{color:red}");
     const broken = createApp({
       cacheRoot,
@@ -145,7 +151,7 @@ test("resolves the requested view's current entry stylesheet after checking its 
       },
     });
     expect((await broken.request(style)).status).toBe(404);
-    expect(checked).toEqual(Array(3).fill("installed-lab/pstdio.lab.view.labPage"));
+    expect(checked).toEqual(Array(2).fill("installed-lab/pstdio.lab.view.labPage"));
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

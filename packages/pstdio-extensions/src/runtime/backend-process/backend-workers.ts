@@ -204,7 +204,8 @@ export const primeAcceptedExtensionBackend = async (packagePath: string, revisio
   const loadedIn = epoch;
   if ((await readAcceptedRevision(packagePath))?.id !== revision.id) return;
   assertOpen(loadedIn);
-  await pool.acquire(keyOf(revision));
+  const worker = await pool.acquire(keyOf(revision));
+  return { rssBytes: worker.rssBytes };
 };
 
 /** Give a reloaded folder fresh worker state for its unchanged active generation. */

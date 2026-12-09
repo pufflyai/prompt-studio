@@ -5,6 +5,7 @@ import type {
 import { type PageLocation, viewDataEvents } from "@pstdio/sdk/extensions";
 import { logExtensionHostDiagnostic } from "pstdio-extensions/bridge/host";
 import i18n from "@/i18n";
+import { getRuntimeApiClient } from "@/lib/api";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { getRuntimeCollections } from "@/lib/sync/collections";
 import { getDashboardSelectedProjectId, subscribeDashboardSelectedProject } from "@/shared/app/project-context";
@@ -58,6 +59,7 @@ import { type CreateExtensionsModuleInput, createExtensionModuleCatalog } from "
 import { createExtensionQueryObservation } from "./extension-query-observation";
 import { createExtensionSettingsRetirement } from "./extension-settings-authority";
 import { registerExtensionsPage } from "./extensions-page";
+import { createNavigationWorkerWarmup } from "./idle-webview-workers";
 
 const hasSameSerializedMetadata = (
   current: ResolvedWorkbenchExtensionMetadata | undefined,
@@ -78,6 +80,20 @@ const registrationError = (projectId: string, error: unknown, extensionId?: stri
     extensionId,
     message: error instanceof Error ? error.message : String(error),
   });
+
+const publishRegisteredMetadata = (
+  ctx: WorkbenchModuleContext,
+  projectId: string,
+  metadata: ResolvedWorkbenchExtensionMetadata,
+  owner: ReturnType<typeof getRuntimeCollections>,
+  warmup: ReturnType<typeof createNavigationWorkerWarmup>,
+) => {
+  warmup.update(projectId, metadata);
+  setCachedDashboardExtensionMetadata(projectId, metadata, owner);
+  ctx.context.set(dashboardEditableTemplatesContextKey, hasEditableTemplateAssets(metadata));
+  ctx.settings.refresh();
+  setDashboardExtensionsRegisteredProject(ctx, projectId);
+};
 
 interface CatalogObservation {
   clear(): void;
@@ -110,6 +126,9 @@ export const createExtensionsModule = (input: CreateExtensionsModuleInput = {}) 
       const executeCommand = input.executeCommand ?? executeExtensionCommand;
       const sharedQueries = getDashboardScopedQueries(owner);
       const catalog = createExtensionModuleCatalog(input, input.queries ?? sharedQueries, owner);
+      const warmup = createNavigationWorkerWarmup((projectId, signal) =>
+        getRuntimeApiClient(owner).extensions.prewarm(projectId, { signal }),
+      );
       let projectId = getDashboardSelectedProjectId(ctx);
       let metadata: ResolvedWorkbenchExtensionMetadata | undefined;
       let registeredLocale: string | undefined;
@@ -171,10 +190,7 @@ export const createExtensionsModule = (input: CreateExtensionsModuleInput = {}) 
       const commitMetadata = (nextProjectId: string, registeredMetadata: ResolvedWorkbenchExtensionMetadata) => {
         metadata = registeredMetadata;
         registeredLocale = getExtensionPresentationLocale();
-        setCachedDashboardExtensionMetadata(nextProjectId, registeredMetadata, owner);
-        ctx.context.set(dashboardEditableTemplatesContextKey, hasEditableTemplateAssets(registeredMetadata));
-        ctx.settings.refresh();
-        setDashboardExtensionsRegisteredProject(ctx, nextProjectId);
+        publishRegisteredMetadata(ctx, nextProjectId, registeredMetadata, owner, warmup);
       };
 
       const applyMetadata = (nextProjectId: string, nextMetadata: DashboardExtensionMetadata) => {
@@ -256,6 +272,7 @@ export const createExtensionsModule = (input: CreateExtensionsModuleInput = {}) 
         // until fresh metadata arrives — applyMetadata swaps contributions
         // synchronously, so the sidenav never renders entries whose presenters are gone.
         if (projectId !== previousProjectId || !projectId) {
+          warmup.clear();
           retiredSettings?.dispose();
           retiredSettings = undefined;
           metadataRefresh.clear();
@@ -278,7 +295,7 @@ export const createExtensionsModule = (input: CreateExtensionsModuleInput = {}) 
         if (!projectId) return;
         // Keep existing tools live, but do not treat pending or superseded metadata as setup eligibility.
         clearDashboardExtensionsReadyProject(ctx);
-        metadataRefresh.refresh(projectId);
+        metadataRefresh.resume(projectId);
         appearanceRefresh.refresh(projectId);
       };
 
@@ -309,6 +326,7 @@ export const createExtensionsModule = (input: CreateExtensionsModuleInput = {}) 
 
       return {
         dispose() {
+          warmup.clear();
           retiredSettings?.dispose();
           retiredSettings = undefined;
           metadataRefresh.clear();

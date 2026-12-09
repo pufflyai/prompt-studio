@@ -2,6 +2,7 @@ import { Box } from "@chakra-ui/react";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { type ReactNode, type RefObject, useContext, useLayoutEffect } from "react";
 import { useVirtualizer } from "@/utils/use-virtualizer";
+import { VirtualRow as PositionedVirtualRow } from "../virtual-list/virtual-list";
 import type { TreeListProps } from "./tree-list";
 import type { TreeListDropIndicator } from "./tree-list-drop-indicator";
 import type { VirtualRow } from "./tree-list-model";
@@ -120,17 +121,16 @@ export const VirtualTreeList = (props: VirtualTreeListProps) => {
         const rowGap = endsSection || startsNextGroup ? sectionGap : nodeGap;
 
         return (
-          <Box
+          <PositionedVirtualRow
             key={virtualItem.key}
-            ref={virtualizer.measureElement}
-            data-index={virtualItem.index}
+            item={virtualItem}
+            measure={virtualizer.measureElement}
             data-tree-list-row={row.kind}
             position="absolute"
             top="0"
             left="0"
             w="full"
             pb={!nextRow || (sortable && endsSection) ? "0" : rowGap}
-            style={{ transform: `translateY(${virtualItem.start}px)` }}
           >
             <VirtualRowContent sortable={sortable} row={row} indicator={indicator}>
               <TreeListRow
@@ -157,7 +157,7 @@ export const VirtualTreeList = (props: VirtualTreeListProps) => {
                 indicator={indicator}
               />
             ) : null}
-          </Box>
+          </PositionedVirtualRow>
         );
       })}
     </Box>

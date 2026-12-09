@@ -207,11 +207,19 @@ describe("buildWorkbenchExtensionMetadata", () => {
     expect(view).toMatchObject({ id: "pstdio.lab.view.page", localId: "page" });
     expect(view?.body.kind).toBe("webview");
     if (view?.body.kind !== "webview") throw new Error("Expected a webview body");
-    const basePath = webviewUrlIssuer
-      .runtimeUrl({ installedExtensionId: "installed-lab", webviewId: "pstdio.lab.view.page" })
-      .replace(/\/runtime$/, "");
-    expect(view.body.webview.runtimeUrl).toBe(`${basePath}/runtime?h=build-2`);
-    expect(view.body.webview.moduleUrl).toBe(`${basePath}/assets/module.js?h=build-2`);
+    expect(view.body.webview.runtimeUrl).toBe(
+      webviewUrlIssuer.runtimeUrl(
+        { installedExtensionId: "installed-lab", webviewId: "pstdio.lab.view.page" },
+        "build-2",
+      ),
+    );
+    expect(view.body.webview.moduleUrl).toBe(
+      webviewUrlIssuer.assetUrl(
+        { installedExtensionId: "installed-lab", webviewId: "pstdio.lab.view.page" },
+        "module.js",
+        "build-2",
+      ),
+    );
     expect(view.body.webview.capabilities).toEqual(["commands.execute", "preferences.set@1"]);
   });
 

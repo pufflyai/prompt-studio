@@ -274,3 +274,36 @@ describe("extension webview asset routes", () => {
     }
   });
 });
+
+test("an exact published revision is immutable and never waits for a new build check", async () => {
+  const { recordPublishedWebviewRevision } = await import("pstdio-extensions/prepared-cache");
+  const root = mkdtempSync(join(tmpdir(), "webview-immutable-"));
+  const sourcePath = join(root, "source");
+  const cacheRoot = join(root, "cache");
+  const dist = join(cacheRoot, "installed-lab", webviewScope.webviewId, "dist");
+  writeExtension(sourcePath, "./src/main.tsx");
+  mkdirSync(dist, { recursive: true });
+  writeFileSync(join(dist, "module.js"), "export const accepted = true;");
+  recordPublishedWebviewRevision(dist, "accepted-one");
+  let checks = 0;
+  const app = createApp({
+    cacheRoot,
+    sourcePath,
+    ensureWebviews: async () => {
+      checks++;
+      throw new Error("must not wait");
+    },
+  });
+  try {
+    const response = await app.request(webviewAccess.assetUrl(webviewScope, "module.js", "accepted-one"));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("private, max-age=31536000, immutable");
+    expect(await response.text()).toContain("accepted = true");
+    expect(checks).toBe(0);
+    const old = await app.request(webviewAccess.assetUrl(webviewScope, "module.js", "unknown-revision"));
+    expect(old.status).toBe(404);
+    expect(old.headers.get("cache-control") ?? "").not.toContain("immutable");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

@@ -19,6 +19,7 @@ import {
   resolveWebviewAssetFile,
 } from "./extension-webview-assets";
 import { readWebviewEntryStyles } from "./extension-webview-entry-styles";
+import { resolveRevisionWebviewAsset } from "./revision-webview-assets";
 
 type WebviewAssetRouteDeps = Pick<
   ExtensionsRouteDeps,
@@ -71,30 +72,68 @@ const serveArtifact = async (
   return c.body(bytes, 200, { "cache-control": "private, max-age=300", "content-type": mediaType });
 };
 
+const serveRevisionRequest = async (
+  c: Context<AppBindings>,
+  deps: WebviewAssetRouteDeps,
+  authorized: Extract<AuthorizedExtensionWebviewRequest, { kind: "asset" | "stylesheet" }> & { revision: string },
+) => {
+  const { installedExtensionId, webviewId } = authorized;
+  const entry = await resolveRevisionWebviewAsset(deps, {
+    installedExtensionId,
+    webviewId,
+    assetPath: authorized.kind === "stylesheet" ? "module.js" : authorized.assetPath,
+    revision: authorized.revision,
+  });
+  if (!entry) return notFound(c);
+  if (authorized.kind === "stylesheet") {
+    const [style] = readWebviewEntryStyles(dirname(entry.filePath));
+    if (!style)
+      return new Response("", {
+        headers: { "content-type": "text/css", "cache-control": "private, max-age=31536000, immutable" },
+      });
+    return new Response(null, {
+      status: 307,
+      headers: {
+        location: deps.extensionWebviewAccess.assetUrl(authorized, style, authorized.revision),
+        "cache-control": "private, max-age=31536000, immutable",
+      },
+    });
+  }
+  return new Response(Bun.file(entry.filePath), {
+    headers: { "content-type": entry.mimeType, "cache-control": "private, max-age=31536000, immutable" },
+  });
+};
+
+const serveRuntime = (
+  c: Context<AppBindings>,
+  authorized: Extract<AuthorizedExtensionWebviewRequest, { kind: "runtime" }>,
+) => {
+  // Preload in the opaque iframe's own module map. A relative URL retains any proxy prefix.
+  const moduleUrl = authorized.revision
+    ? "./assets/module.js"
+    : withWebviewAssetRevision("./assets/module.js", c.req.query("h"));
+  return new Response(renderInlineExtensionRuntimeHtml(getExtensionRuntimeScript(), moduleUrl), {
+    headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
+  });
+};
+
 const serveAuthorizedRequest = async (c: Context<AppBindings>, deps: WebviewAssetRouteDeps) => {
   const authorized = deps.extensionWebviewAccess.authorize(c.req.raw);
   if (!authorized) return notFound(c);
 
-  if (authorized.kind === "runtime") {
-    // Preload in the opaque iframe's own module map. A relative URL retains any proxy prefix.
-    const moduleUrl = withWebviewAssetRevision("./assets/module.js", c.req.query("h"));
-    return new Response(renderInlineExtensionRuntimeHtml(getExtensionRuntimeScript(), moduleUrl), {
-      headers: { "content-type": "text/html; charset=utf-8" },
-    });
-  }
+  if (authorized.kind === "runtime") return serveRuntime(c, authorized);
 
   if (authorized.kind === "artifact") return serveArtifact(c, deps, authorized);
 
   const { installedExtensionId, webviewId } = authorized;
+  if (authorized.revision) return serveRevisionRequest(c, deps, { ...authorized, revision: authorized.revision });
   await deps.ensureExtensionWebviews(installedExtensionId, webviewId);
   // Read after publication repair, then share this request's source between the
   // build-error check and asset resolution instead of querying it twice.
-  const source =
-    authorized.kind === "stylesheet" || authorized.assetPath === "module.js"
-      ? await deps.extensionService.getInstalledSourceById(installedExtensionId)
-      : undefined;
+  const isEntry = authorized.kind === "stylesheet" || authorized.assetPath === "module.js";
+  const source = isEntry ? await deps.extensionService.getInstalledSourceById(installedExtensionId) : undefined;
   // A failed replacement can leave a previous bundle on disk.
-  if (authorized.kind === "stylesheet" || authorized.assetPath === "module.js") {
+  if (isEntry) {
     const buildError = await findWebviewBuildError(deps, { installedExtensionId, webviewId }, source);
     if (buildError) {
       if (authorized.kind === "stylesheet") return notFound(c);

@@ -13,16 +13,17 @@ import type {
   HostCapabilityRequest,
   ThemePreference,
   WebviewCapabilityDiagnostic,
-  WebviewPointerEvent,
 } from "../contract";
 import { createHostCapabilityGate, sizesToContentHeight, type WebviewSizing } from "../contract";
 import { createWebviewHostProps } from "../contract/host-props";
 import { normalizeRuntimeError } from "../normalize-error";
 import { callFrameCapability, frameSizeCallbacks } from "./frame-capability";
 import { createFrameConnectionLifetime } from "./frame-connection-lifetime";
+import { dispatchFramePointerEvent } from "./frame-pointer-event";
 import type { HostEventPublisher } from "./host-event-publisher";
 import { extensionIframeAllow } from "./iframe-permissions";
 import { frameThemeInit } from "./theme";
+import { useFramePaint } from "./use-frame-paint";
 import { useFrameSizing } from "./use-frame-sizing";
 import { useFrameTheme } from "./use-frame-theme";
 
@@ -45,6 +46,7 @@ export interface ExtensionFrameProps {
   /** Reports that a replaced browsing context needs a new connection. */
   onRestart?: () => void;
   onReady?: () => void;
+  onPaintSnapshot?: (snapshot: import("../contract").WebviewPaintSnapshot) => void;
   /** Reports a load or runtime failure. The frame draws no error UI; the caller shows the failure once. */
   onError?: (error: { message: string; stack?: string }) => void;
   onDiagnostics?: (diagnostics: WebviewCapabilityDiagnostic[]) => void;
@@ -124,6 +126,7 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
   const keyboardRef = useRef({ shortcuts: keyboardShortcuts, onShortcut });
   const hostEventsRef = useRef(hostEvents);
   const declaredCapabilitiesRef = useRef(view.webview.capabilities);
+  const paint = useFramePaint(props);
   const lifecycleRef = useRef({ onRestart, onReady, onError, onDiagnostics });
   // Bumped when the browser reloads the iframe (e.g. a DOM reparent while the Side
   // Panel floats). The bump remounts a fresh iframe so a single clean connection
@@ -204,28 +207,15 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
           return;
         await keyboardRef.current.onShortcut?.(request);
       },
-      dispatchPointerEvent: (event: WebviewPointerEvent) => {
-        if (iframeRef.current !== iframe || !iframe.isConnected) return;
-        if (event.type !== "pointerdown" && event.type !== "click") return;
-        const bounds = iframe.getBoundingClientRect();
-        if (!bounds.width || !bounds.height) return;
-        // Outside-interaction layers need the host iframe as their target, including
-        // when the iframe belongs to the menu itself. Guest DOM stays sandboxed.
-        iframe.dispatchEvent(
-          new PointerEvent(event.type, {
-            ...event,
-            bubbles: true,
-            composed: true,
-            cancelable: true,
-            clientX: bounds.left + event.clientX * (bounds.width / iframe.clientWidth),
-            clientY: bounds.top + event.clientY * (bounds.height / iframe.clientHeight),
-          }),
-        );
-      },
+      dispatchPointerEvent: (event: import("../contract").WebviewPointerEvent) =>
+        dispatchFramePointerEvent(iframe, event),
       ...frameSizeCallbacks(sizingRef, setContentHeight, setContentWidth, visibleRef),
       dispatchKeyboardEvent: async (event: import("pstdio-api-contracts").WebviewKeyboardEventParams) => {
         if (onKeyboardEventRef.current) return onKeyboardEventRef.current(event);
         document.dispatchEvent(new KeyboardEvent("keydown", { ...event, bubbles: true, cancelable: true }));
+      },
+      paintSnapshot: (snapshot: import("../contract").WebviewPaintSnapshot) => {
+        if (isCurrent()) paint.receive(snapshot);
       },
       ready: guestReady,
       runtimeError: (payload: { message: string; stack?: string }) => {
@@ -254,6 +244,7 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
 
           const initialProps = propsRef.current;
           await remote.init({
+            paintGeneration: paint.generation(),
             visible: visibleRef.current,
             keyboardShortcuts: keyboardRef.current.shortcuts,
             sizing: sizingRef.current,
@@ -268,7 +259,11 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
           await remote.sizingUpdate?.({ sizing: sizingRef.current });
           await remote.visibilityUpdate?.(visibleRef.current);
           // Props can change while the guest imports or mounts asynchronously.
-          if (propsRef.current !== initialProps) await remote.propsUpdate({ props: propsRef.current });
+          if (propsRef.current !== initialProps)
+            await remote.propsUpdate({
+              props: propsRef.current,
+              paintGeneration: paint.generation(),
+            });
           await remote.keyboardUpdate?.(keyboardRef.current.shortcuts);
           if (isCurrent()) lifecycleRef.current.onReady?.();
         })
@@ -308,8 +303,11 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
 
   useEffect(() => {
     if (!initializedRef.current) return;
-    remoteRef.current?.propsUpdate({ props: createWebviewHostProps(extensionProps) });
-  }, [extensionProps]);
+    remoteRef.current?.propsUpdate({
+      props: createWebviewHostProps(extensionProps),
+      paintGeneration: paint.generation(),
+    });
+  }, [extensionProps, paint.generation]);
 
   useEffect(() => {
     void remoteRef.current?.visibilityUpdate?.(visible);

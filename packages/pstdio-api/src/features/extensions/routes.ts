@@ -90,6 +90,7 @@ import { installExtensionHandler, installExtensionRoute } from "./endpoints/inst
 import { listExtensionAppearanceHandler, listExtensionAppearanceRoute } from "./endpoints/list-extension-appearance";
 import { listExtensionCommandsHandler, listExtensionCommandsRoute } from "./endpoints/list-extension-commands";
 import { listProjectExtensionsHandler, listProjectExtensionsRoute } from "./endpoints/list-project-extensions";
+import { prewarmWebviewWorkersHandler, prewarmWebviewWorkersRoute } from "./endpoints/prewarm-webview-workers";
 import { reloadProjectExtensionHandler, reloadProjectExtensionRoute } from "./endpoints/reload-project-extension";
 import {
   setExtensionAutomationEnabledHandler,
@@ -161,6 +162,7 @@ const registerProjectExtensionRoutes = (
   routes: ExtensionRoutes,
   deps: ProjectExtensionLifecycleRouteDeps & ExtensionWebviewMetadataDeps,
 ) => {
+  routes.openapi(prewarmWebviewWorkersRoute, prewarmWebviewWorkersHandler(deps));
   routes.openapi(listProjectExtensionsRoute, listProjectExtensionsHandler(deps));
   routes.openapi(installExtensionRoute, installExtensionHandler(deps));
   routes.openapi(extensionDiagnosticsRoute, extensionDiagnosticsHandler(deps));

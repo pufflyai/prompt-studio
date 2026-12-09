@@ -63,3 +63,25 @@ The event has `kind`, `startedAt` in UTC, and `durationMs`. Host database events
 Subscribers must bound their own retention and handle malformed events without throwing. Host captures retain the latest 60 seconds subject to a 1,000-event and 512 KiB limit and export the dropped-event count. Raw backend evidence can include source paths and runtime identifiers and stays in its protected local capture store. See the [armed recording commands](../../../extensions/pstdio-performance/README.md#for-agents) for collecting and exporting a spike.
 
 *Updated at: 2026-11-23*
+
+## Webview opening in Electron
+
+PS-1478 adds `packages/e2e/src/perf/webview-opening.diagnostic.ts` for typical
+24-row views and a synthetic 5,000-row view with a fixed 200-module, 5.4 MB payload.
+It uses the actual production Electron app and matching sidecar. From a built
+package, run `bun packages/e2e/src/perf/run-webview-opening.ts`. On a developer's
+Mac, run it through CI rather than opening native windows in the active desktop.
+
+The Test and Build dispatch inputs `webview_opening=true` and
+`webview_opening_base=<revision>` run the same diagnostic against baseline and
+candidate builds. Baseline mode records over-budget observations without
+qualifying the revision. Candidate and nightly production desktop performance
+runs fail if useful paint exceeds 500 ms in any scenario, or fresh data after a
+reload exceeds 500 ms. Freshness uses the backend's returned timestamp, so a
+cached result cannot satisfy the fresh-data measurement. Each run preserves
+`test-results/webview-opening/results.json`, including the exact revision.
+
+The isolated profile installs the normal default extensions alongside both
+synthetic views. It retains that home for reload and restart, including normal
+runtime and background preparation costs. Results from this profile do not
+qualify every real user home or substitute for missing Electron observations.

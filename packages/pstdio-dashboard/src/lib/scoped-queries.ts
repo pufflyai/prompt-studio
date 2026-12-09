@@ -9,6 +9,7 @@ import {
 import { getWorkbenchOperations } from "@/workbench/public/index";
 import { getRuntimeApiClient } from "./api";
 import { subscribeExtensionCatalogChanges } from "./extension-catalog-events";
+import { readPaintAccountAuthority, rememberPaintAccountAuthority } from "./paint-account-authority";
 import { getDashboardQueryClient } from "./query-client";
 import { getRuntimeCollections } from "./sync/collections";
 import { createRuntimeState } from "./sync/runtime-state";
@@ -32,7 +33,7 @@ const runtimeQueries = createRuntimeState(
   (owner) => {
     const client = getDashboardQueryClient(owner);
     const queries = createScopedQueryClient(
-      { runtimeId: String(owner.id), accountId: "local", extensionId: "pstdio" },
+      { runtimeId: String(owner.id), ...readPaintAccountAuthority(owner.connection.baseUrl), extensionId: "pstdio" },
       // Ten retained projects include native, catalog and shared-editing sources.
       // The packaged transition workload exceeds the standalone SDK's 128 slots.
       { client, maxInactive: 512 },
@@ -83,6 +84,7 @@ const runtimeQueries = createRuntimeState(
       const previous = queries.getScope();
       const next = dashboardQueryAuthority(status);
       queries.setAuthority(next);
+      rememberPaintAccountAuthority(owner.connection.baseUrl, next);
       if (previous.accountId !== next.accountId || previous.accountOrigin !== next.accountOrigin) {
         knownCloudProjects.clear();
       }

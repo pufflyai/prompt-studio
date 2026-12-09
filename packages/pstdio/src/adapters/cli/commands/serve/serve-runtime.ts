@@ -8,6 +8,7 @@ import {
   type RuntimeDescriptor,
   writeRuntimeDescriptor,
 } from "@/features/runtime/runtime-descriptor";
+import { rememberRuntimePort } from "@/features/runtime/runtime-port";
 import { writeRuntimeShutdown } from "@/features/runtime/runtime-shutdown";
 
 export type ServeRuntimeOptions = {
@@ -66,6 +67,7 @@ export const createServeRuntime = (options: ServeRuntimeOptions, shutdown: () =>
       startedAt: new Date().toISOString(),
     };
     writeRuntimeDescriptor(descriptorPath, descriptor);
+    rememberRuntimePort(descriptorPath, origin);
     return descriptor;
   };
 
