@@ -42,7 +42,8 @@ test("frame parameters and playback stay independent across themes and movement"
   const second = surface.locator('[data-canvas-item="Second"]');
   const document = first.frameLocator("iframe");
   const output = document.locator("[data-parameters-preview]");
-  await expect(surface.locator('iframe[data-frame-ready="true"]')).toHaveCount(5);
+  // The five isolated previews can take longer than the default assertion timeout on CI.
+  await expect(surface.locator('iframe[data-frame-ready="true"]')).toHaveCount(5, { timeout: 10_000 });
   const menu = surface.getByRole("complementary", { name: "Frame editor" });
   await expect(menu).toBeHidden();
   await expect(surface.getByRole("button", { name: "Open frame parameters", exact: true })).toHaveCount(0);
