@@ -53,7 +53,8 @@ test("long activity stays virtualized within one reply", async ({ page }) => {
 test("Home after clicking reply text reaches the start of a long reply", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/chat-ui/components/chat-panel-long-activity.canvas.tsx#LongActivity",
+    "packages/ui/examples/gallery/recipes/chat-panel.canvas.tsx#LongActivity",
+    "Long activity",
   );
   const log = preview.getByRole("log");
   const answer = log.getByText("The review is complete.", { exact: true });
