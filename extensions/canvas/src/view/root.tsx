@@ -19,7 +19,7 @@ import { FrameHostContext } from "../frames/frame-loader";
 import { readLayout } from "../layout";
 import { createLayoutSession } from "../layout-session";
 import { canvasPage, canvasTarget, homePage } from "../navigation";
-import { createLayoutSource } from "../view-state";
+import { createDeviceView } from "../view-state";
 import { BuildNotice, type BuildStatus } from "./build-notice";
 import { CanvasStage } from "./canvas-stage";
 import { CanvasThemeContext, CanvasThemeProvider, readCanvasTheme } from "./canvas-theme";
@@ -46,6 +46,7 @@ const ConnectedCanvas = (props: ConnectedCanvasProps) => {
     if (!visible) runtime?.flush();
   }, [runtime, visible]);
   const [error, setError] = useState("");
+  const [viewError, setViewError] = useState("");
   const connection = useRef<ReturnType<typeof createLayoutSession> | undefined>(undefined);
   const latest = useRef(canvas);
   useEffect(() => {
@@ -54,20 +55,32 @@ const ConnectedCanvas = (props: ConnectedCanvasProps) => {
   useEffect(() => {
     const current = latest.current;
     const client = createWebviewClient<typeof commands>(host);
-    const source = createLayoutSource({
-      canvas: current,
-      preferences: client.preferences,
-      readPositions: () => client.commands["layout.read"]({ canvas: current.id }),
-      writePositions: (positions) => client.commands["layout.update"]({ canvas: current.id, change: { positions } }),
-    });
+    // Frame positions are shared with the project; the camera and frame themes stay on this device.
     const session = createLayoutSession({
-      read: source.read,
-      write: source.write,
-      apply: (layout) => controller.replace(layout),
+      read: async () => readLayout(await client.commands["layout.read"]({ canvas: current.id }), current.items),
+      write: (change) =>
+        client.commands["layout.update"]({ canvas: current.id, change: { positions: change.positions } }),
+      apply: (layout) => controller.replace({ ...controller.get(), positions: layout.positions }),
       error: setError,
     });
+    let viewLoaded = false;
+    const device = createDeviceView({
+      canvas: current,
+      preferences: client.preferences,
+      current: () => controller.get(),
+      apply: (view) => {
+        const layout = controller.get();
+        // The first read restores this device's camera; later changes from another view only bring its themes.
+        const camera = !viewLoaded && view.camera ? view.camera : layout.camera;
+        viewLoaded = true;
+        if (camera === layout.camera && JSON.stringify(view.themes) === JSON.stringify(layout.themes)) return;
+        controller.replace({ ...layout, camera, themes: view.themes });
+      },
+      error: setViewError,
+    });
     const controller = createCanvasRuntime(current, readLayout(null, current.items), (change) => {
-      void session.save(change);
+      if (change.positions && Object.keys(change.positions).length) void session.save({ positions: change.positions });
+      if (change.camera || (change.themes && Object.keys(change.themes).length)) void device.save();
     });
     connection.current = session;
     setRuntime(controller);
@@ -76,6 +89,7 @@ const ConnectedCanvas = (props: ConnectedCanvasProps) => {
     return () => {
       controller.flush();
       session.dispose();
+      device.dispose();
       connection.current = undefined;
       unsubscribe();
     };
@@ -91,6 +105,11 @@ const ConnectedCanvas = (props: ConnectedCanvasProps) => {
             Retry save
           </Button>
         </Flex>
+      )}
+      {viewError && (
+        <Text role="alert" color="fg.error" textStyle="paragraph/S/regular" p="sm">
+          {viewError}
+        </Text>
       )}
       <Box flex="1" minH="0" minW="0">
         {runtime ? (

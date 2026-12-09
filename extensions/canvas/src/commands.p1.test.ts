@@ -65,21 +65,20 @@ test("keeps independent frame positions through concurrent command edits", async
   expect(layout.positions.Typography).toEqual({ x: 900, y: 30 });
 });
 
-test("shares only frame positions of built frames; camera and themes are not stored", async () => {
+test("shares only frame positions of built frames and refuses camera or theme changes", async () => {
   const { ctx } = await testContext();
   await commands["layout.update"].run(ctx, {
     canvas: foundations,
-    change: {
-      camera: { x: 1e12, y: 0, zoom: 99 },
-      themes: { Colors: "pstdio-dark" },
-      positions: { Colors: { x: -25, y: 30 }, unknown: { x: 20, y: 30 } },
-    },
+    change: { positions: { Colors: { x: -25, y: 30 }, unknown: { x: 20, y: 30 } } },
   });
   const layout = await commands["layout.read"].run(ctx, { canvas: foundations });
-  expect(layout).not.toHaveProperty("camera");
-  expect(layout).not.toHaveProperty("themes");
+  expect(layout).toEqual({ version: 1, positions: expect.any(Object) });
   expect(Object.keys(layout.positions)).toEqual(["Colors", "Typography", "Spacing"]);
   expect(layout.positions.Colors).toEqual({ x: -25, y: 30 });
+  for (const change of [{ camera: { x: 1, y: 2, zoom: 2 } }, { themes: { Colors: "pstdio-dark" } }])
+    await expect(commands["layout.update"].run(ctx, { canvas: foundations, change })).rejects.toThrow(
+      "frame positions only",
+    );
 });
 
 test("lists project-owned links that resolve to the named canvas", async () => {

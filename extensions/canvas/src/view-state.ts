@@ -1,64 +1,78 @@
 import type { CanvasDefinition } from "./canvas-model";
 import type { Camera } from "./controller/geometry";
-import { type FrameTheme, isFrameTheme, type Layout, type LayoutChange, object, readLayout } from "./layout";
+import { type FrameTheme, type Layout, object, readLayout } from "./layout";
 
 type DeviceScope = { scope: "device" };
+interface PreferenceQuery {
+  getSnapshot(): { data?: { value?: unknown } };
+  subscribe(listener: () => void): () => void;
+  read(): Promise<unknown>;
+}
 // The parts of the webview client's `preferences` this canvas uses.
 interface Preferences {
-  get(name: string, scope: DeviceScope): Promise<unknown>;
+  query(name: string, scope: DeviceScope): PreferenceQuery;
   set(name: string, value: Record<string, unknown>, scope: DeviceScope): Promise<unknown>;
 }
-interface ViewState {
+export interface DeviceView {
   camera?: Camera;
   themes: Record<string, FrameTheme>;
 }
 
 // Camera and frame themes are how this device looks at a canvas. They never leave the device.
 const scope: DeviceScope = { scope: "device" };
-const preferenceName = (canvas: CanvasDefinition) => `view:${canvas.id}`;
-const readViewState = (value: unknown): ViewState => {
+export const deviceViewName = (canvas: CanvasDefinition) => `view:${canvas.id}`;
+// Only frames the canvas still has keep a theme, so removed frames never fill the preference.
+export const readDeviceView = (value: unknown, items: CanvasDefinition["items"]): DeviceView => {
   const saved = object(value);
-  const themes = object(saved.themes);
-  return {
-    ...(saved.camera ? { camera: object(saved.camera) as unknown as Camera } : {}),
-    themes: Object.fromEntries(Object.entries(themes).filter(([, theme]) => isFrameTheme(theme))) as Record<
-      string,
-      FrameTheme
-    >,
-  };
+  const layout = readLayout({ version: 1, camera: saved.camera, themes: saved.themes }, items);
+  return { ...(saved.camera ? { camera: layout.camera } : {}), themes: layout.themes };
 };
 
 /**
- * Reads and writes one canvas's layout. Frame positions go to the project's shared layout through `layout.read`
- * and `layout.update`; the camera and frame themes stay in a device preference.
+ * Keeps one canvas's camera and frame themes in a device preference. Every save writes the whole current view,
+ * so a failed or overlapping write never merges into stale state, and a failure never touches shared positions.
  */
-export const createLayoutSource = (input: {
+export const createDeviceView = (input: {
   canvas: CanvasDefinition;
   preferences: Preferences;
-  readPositions: () => Promise<{ positions: Layout["positions"] }>;
-  writePositions: (positions: Layout["positions"]) => Promise<unknown>;
+  current: () => Pick<Layout, "camera" | "themes">;
+  apply: (view: DeviceView) => void;
+  error: (message: string) => void;
 }) => {
   const { canvas, preferences } = input;
-  let view: ViewState | undefined;
-  const loadView = async () => {
-    view = readViewState(await preferences.get(preferenceName(canvas), scope));
-    return view;
+  const name = deviceViewName(canvas);
+  const query = preferences.query(name, scope);
+  let active = true;
+  let writes = Promise.resolve();
+  let latest = 0;
+  // Another view of this canvas on this device may change it; the host notifies every observer.
+  const applySnapshot = () => {
+    const data = query.getSnapshot().data;
+    if (active && data) input.apply(readDeviceView(data.value, canvas.items));
   };
+  const unsubscribe = query.subscribe(applySnapshot);
+  query.read().then(applySnapshot, (reason) => {
+    if (active) input.error(`View settings for this device are unavailable: ${String(reason)}`);
+  });
   return {
-    async read(): Promise<Layout> {
-      const [shared, device] = await Promise.all([input.readPositions(), loadView()]);
-      return readLayout({ version: 1, ...device, positions: shared.positions }, canvas.items);
+    save() {
+      const { camera, themes } = input.current();
+      const value: Record<string, unknown> = structuredClone({ ...readDeviceView({ camera, themes }, canvas.items) });
+      const own = ++latest;
+      writes = writes.then(async () => {
+        try {
+          await preferences.set(name, value, scope);
+          if (active && own === latest) input.error("");
+        } catch (reason) {
+          if (active && own === latest)
+            input.error(`View settings could not be saved on this device: ${String(reason)}`);
+        }
+      });
+      return writes;
     },
-    async write(change: LayoutChange) {
-      const writes: Promise<unknown>[] = [];
-      if (change.positions && Object.keys(change.positions).length) writes.push(input.writePositions(change.positions));
-      if (change.camera || (change.themes && Object.keys(change.themes).length)) {
-        const current = view ?? (await loadView());
-        const camera = change.camera ?? current.camera;
-        view = { ...(camera ? { camera } : {}), themes: { ...current.themes, ...change.themes } };
-        writes.push(preferences.set(preferenceName(canvas), structuredClone({ ...view }), scope));
-      }
-      await Promise.all(writes);
+    dispose() {
+      active = false;
+      unsubscribe();
     },
   };
 };
