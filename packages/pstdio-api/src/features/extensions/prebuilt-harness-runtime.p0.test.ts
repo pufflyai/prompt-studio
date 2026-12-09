@@ -35,7 +35,7 @@ const installFixture = (path: string) => {
   if (result.exitCode !== 0) throw new Error(result.stderr.toString());
 };
 
-const packagedHarness = async (keepInstalledCli: boolean, declaresRuntimeCli = true) => {
+const packagedHarness = async (keepInstalledCli: boolean, declaresRuntimeCli = true, declaresHarness = true) => {
   const root = mkdtempSync(join(tmpdir(), "prebuilt-harness-"));
   roots.push(root);
   process.env.PSTDIO_HOME = join(root, "home");
@@ -74,7 +74,8 @@ const packagedHarness = async (keepInstalledCli: boolean, declaresRuntimeCli = t
   );
   writeFileSync(
     join(source, "extension.ts"),
-    `export default {
+    declaresHarness
+      ? `export default {
        harnesses: [{
          id: "codex",
          ref: { kind: "harness", id: "codex" },
@@ -87,7 +88,8 @@ const packagedHarness = async (keepInstalledCli: boolean, declaresRuntimeCli = t
            return { available: true, version: cli.stdout.toString().trim() };
          },
        }],
-     };`,
+     };`
+      : `export default { harnesses: [], commands: [{ id: "version", title: "Version", run() { return "standalone runtime"; } }] };`,
   );
   installFixture(source);
   const sourceSha256 = "a".repeat(64);
@@ -156,6 +158,17 @@ test("an accepted prebuilt harness without runtimeCli recovers its private depen
   await prepareBackendHandler(harness.detect);
   expect(await harness.detect!(fixtureContext)).toEqual({ available: true, version: "private CLI" });
   expect(existsSync(dependencies)).toBe(true);
+});
+
+test("an ordinary prebuilt command with an empty harness list runs without dependency downloads", async () => {
+  const { source, revision, tarball } = await packagedHarness(false, false, false);
+  rmSync(tarball);
+  process.env.BUN_INSTALL_CACHE_DIR = join(dirname(tarball), "empty-cache");
+  const loaded = await createExtensionSourceCache({}).load({ source_path: source, source_kind: "registry" });
+  const command = loaded!.source.definition.commands![0]!;
+  await prepareBackendHandler(command.run);
+  expect(await command.run!(fixtureContext)).toBe("standalone runtime");
+  expect(existsSync(join(revision.packagePath, "node_modules"))).toBe(false);
 });
 
 test("default extension setup reuses an accepted harness without installing its source dependencies", async () => {
