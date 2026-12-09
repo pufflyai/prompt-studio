@@ -47,16 +47,21 @@ const createProjectInBrowser = async (
   }
 };
 
-const signInFromEmptyPicker = async (page: Page, origin: string) => {
+const signInThroughSettingsFromEmptyPicker = async (page: Page, origin: string) => {
   const picker = page.getByRole("dialog", { name: "Projects", exact: true });
   await browserExpect(picker.getByText("No projects yet", { exact: true })).toBeVisible();
-  const signIn = picker.getByRole("button", { name: "Sign in to Cloud", exact: true });
-  await browserExpect(signIn).toBeVisible();
+  await browserExpect(picker.getByRole("button", { name: /^(Sign in to Cloud( again)?|Cloud settings)$/ })).toHaveCount(
+    0,
+  );
   await picker.screenshot({
     path: join(import.meta.dir, "../../test-results/cloud-empty-project-picker.png"),
     animations: "disabled",
   });
-  await signIn.click();
+  await picker.getByRole("button", { name: "Settings", exact: true }).click();
+  await page
+    .getByRole("region", { name: "Settings navigation" })
+    .getByRole("option", { name: "Cloud", exact: true })
+    .click();
 
   const settings = page.getByRole("dialog", { name: "Cloud", exact: true });
   await settings.getByRole("button", { name: "Advanced", exact: true }).click();
@@ -235,9 +240,9 @@ export const withCloudProject = async (
       expect((await b.projects.query()).items).toEqual([]);
       expect((await b.account.status()).login).toBeNull();
       await signInBrowser(page, second!.descriptor);
-      await signInFromEmptyPicker(page, peer.origin);
+      await signInThroughSettingsFromEmptyPicker(page, peer.origin);
       await waitForCloud(async () => Boolean((await b.account.status()).login));
-      phase("B signed in from the empty project picker");
+      phase("B signed in through Settings with no local project");
     } else await signIn(b, peer.origin);
     await waitForCloud(async () => (await b.projects.query()).items.some((item) => item.id === project.id));
     await waitForCloud(async () => (await b.account.projectSyncStatus(project.id)).offlineReady);

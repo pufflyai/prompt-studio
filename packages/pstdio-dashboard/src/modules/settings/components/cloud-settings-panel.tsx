@@ -6,7 +6,6 @@ import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getRuntimeApiClient } from "@/lib/api";
-import { cloudPreferencesQuery } from "@/lib/cloud-preferences";
 import { getDashboardAccountStatusQuery } from "@/lib/scoped-queries";
 import { getRuntimeCollections } from "@/lib/sync/collections";
 
@@ -16,10 +15,9 @@ export const CloudSettingsPanel = () => {
   const statusQuery = getDashboardAccountStatusQuery(runtime);
   const { data: account } = useScopedQuery(statusQuery);
   const cache = useQueryClient();
-  const options = cloudPreferencesQuery(runtime);
-  const { queryKey } = options;
-  const preferences = useQuery(options);
   const actions = getRuntimeApiClient(runtime).account;
+  const queryKey = ["cloud-preferences", String(runtime.id)];
+  const preferences = useQuery({ queryKey, queryFn: ({ signal }) => actions.cloudPreferences({ signal }) });
   const update = useMutation({
     mutationFn: actions.updateCloudPreferences,
     onSuccess: (next) => {

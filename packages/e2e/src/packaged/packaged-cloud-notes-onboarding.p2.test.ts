@@ -9,7 +9,7 @@ import { PACKAGED_TEST_TIMEOUT } from "./packaged-test-timeout";
 setupPackagedSmokeTests();
 // Critical: a remote ready workspace must not prevent local folder setup or cold Notes creation.
 test(
-  "a signed-out device with no projects signs in, opens the original Cloud project, and syncs Notes in both directions",
+  "a device with no projects signs in through Settings, opens the original Cloud project, and syncs Notes both ways",
   async () => {
     await withCloudProject("notes", async ({ b, project, page, sourceFolder, phase }) => {
       const finishEvidence = await observePackagedNotes(page);

@@ -1,10 +1,8 @@
 import { Box, Button, HStack, Icon, Stack, Text } from "@chakra-ui/react";
 import { EmptyState, ListRow, SearchModalContent } from "@pstdio/ui";
-import { useQuery } from "@tanstack/react-query";
 import { Cloud, Folder, Plus, Search, Settings } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { cloudPreferencesQuery } from "@/lib/cloud-preferences";
 import { useCollectionSelection } from "@/lib/sync/use-collection-selection";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { dashboardSelectedProjectIdContextKey } from "@/shared/app/project-context";
@@ -31,13 +29,12 @@ export interface ProjectPickerRowsProps {
   projects: DashboardProject[];
   selectedProjectId: string | undefined;
   searchTerm: string;
-  emptyDescription?: string;
   cloudState: (projectId: string) => ProjectCloudState;
   onSelectProject: (project: DashboardProject) => void;
 }
 
 export const ProjectPickerRows = (props: ProjectPickerRowsProps) => {
-  const { projects, selectedProjectId, searchTerm, emptyDescription, cloudState, onSelectProject } = props;
+  const { projects, selectedProjectId, searchTerm, cloudState, onSelectProject } = props;
   const { t } = useTranslation("projects");
 
   if (projects.length === 0 && searchTerm.trim().length > 0) {
@@ -53,7 +50,7 @@ export const ProjectPickerRows = (props: ProjectPickerRowsProps) => {
   if (projects.length === 0) {
     return (
       <Box px="sm" py="md">
-        <EmptyState title={t("list.noProjectsYet")} description={emptyDescription ?? t("list.noProjectsDescription")} />
+        <EmptyState title={t("list.noProjectsYet")} description={t("list.noProjectsDescription")} />
       </Box>
     );
   }
@@ -102,7 +99,6 @@ export const ProjectPickerWidget = (props: { input: WorkbenchPanelRenderInput })
 
   const selectedProjectId = typeof selectedProjectIdValue === "string" ? selectedProjectIdValue : undefined;
   const catalog = useCloudProjectCatalog(selectedTeamId);
-  const { data: cloud } = useQuery(cloudPreferencesQuery());
   const team = catalog.teamAccounts.find(({ accountId }) => accountId === selectedTeamId);
   const teamUnavailable = Boolean(selectedTeamId && !team);
   const canCreateProject = !selectedTeamId || (team?.role === "owner" && team.features.relay);
@@ -117,13 +113,6 @@ export const ProjectPickerWidget = (props: { input: WorkbenchPanelRenderInput })
   const visibleCatalog = teamUnavailable ? undefined : catalog.data;
   const deletion = useLocalProjectDeletion();
   const allProjects = mergeCloudProjectCatalog(localProjects, visibleCatalog).filter(({ id }) => !deletion.hidden(id));
-  const offerCloudSignIn = catalog.accountKnown && !catalog.signedIn && (cloud?.enabled || allProjects.length === 0);
-  const cloudLoginAction = catalog.login
-    ? t("cloudStatus.settings", { defaultValue: "Cloud settings" })
-    : t("cloudStatus.signIn", { defaultValue: "Sign in to Cloud" });
-  const cloudAction = catalog.signInRequired
-    ? t("cloudStatus.signInAgain", { defaultValue: "Sign in to Cloud again" })
-    : cloudLoginAction;
   const showSearch = allProjects.length >= 8;
   const activeSearchTerm = showSearch ? searchTerm : "";
   const projects = filterProjects(allProjects, activeSearchTerm, dashboardDataVersion);
@@ -195,19 +184,6 @@ export const ProjectPickerWidget = (props: { input: WorkbenchPanelRenderInput })
           ))}
         </HStack>
       )}
-      {offerCloudSignIn && (
-        <Button
-          size="sm"
-          variant="ghost"
-          alignSelf="start"
-          onClick={() =>
-            void input.workbench.commands.executeCommand(WORKBENCH_SETTINGS_OPEN_COMMAND_ID, { panelId: "cloud" })
-          }
-        >
-          <Icon as={Cloud} />
-          {cloudAction}
-        </Button>
-      )}
       {teamUnavailable ? (
         <Text role="status" px="sm" py="md" textStyle="paragraph/S/regular" color="fg.muted">
           This team is unavailable.
@@ -217,11 +193,6 @@ export const ProjectPickerWidget = (props: { input: WorkbenchPanelRenderInput })
           projects={projects}
           selectedProjectId={selectedProjectId}
           searchTerm={activeSearchTerm}
-          emptyDescription={
-            offerCloudSignIn
-              ? t("list.noProjectsWithCloudDescription", { defaultValue: "Create a project or open one from Cloud." })
-              : undefined
-          }
           cloudState={cloudState}
           onSelectProject={handleSelectProject}
         />
