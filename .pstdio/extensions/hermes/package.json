@@ -2,7 +2,7 @@
   "name": "hermes",
   "version": "0.0.0",
   "displayName": "Hermes",
-  "description": "Connect a Hermes Agent gateway and talk to the project Supervisor in threads.",
+  "description": "Connect a Hermes Agent gateway and message Hermes from project activity.",
   "publisher": "pstdio",
   "main": "./extension.ts",
   "engines": {

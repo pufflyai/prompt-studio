@@ -8,7 +8,7 @@ import {
 } from "@pstdio/sdk/extensions";
 import { gateway } from "./src/gateway";
 import { harness } from "./src/harness";
-import { onTicketChanged, supervisorCommands, threadKind } from "./src/supervisor";
+import { activityKind, onTicketChanged, supervisorCommands } from "./src/supervisor";
 
 const supervisor = defineView({
   id: "supervisor",
@@ -16,7 +16,7 @@ const supervisor = defineView({
   body: {
     kind: "webview",
     entry: packageAsset("./src/view-entry.tsx", import.meta.url),
-    capabilities: ["commands.query", "commands.execute"],
+    capabilities: ["commands.query", "commands.execute", "navigation.open"],
   },
 });
 const page = definePage({
@@ -32,7 +32,7 @@ const page = definePage({
 export default defineExtension({
   connections: [gateway],
   harnesses: [harness],
-  resourceKinds: [threadKind],
+  resourceKinds: [activityKind],
   commands: Object.values(supervisorCommands),
   hooks: [onTicketChanged],
   pages: [page],

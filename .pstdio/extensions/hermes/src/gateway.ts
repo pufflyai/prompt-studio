@@ -11,6 +11,8 @@ export const gateway = defineConnection({
   check: { method: "GET", path: "/v1/models" },
 });
 
+export const defaultModelId = "hermes-agent";
+
 export const setupMessage = "Connect a gateway under Extensions → Hermes → Settings → Connections.";
 
 export async function listModels(connections: ExtensionConnectionsApi) {
@@ -41,7 +43,7 @@ export async function complete(connections: ExtensionConnectionsApi, turn: Turn)
       "X-Hermes-Session-Id": `pstdio-${turn.sessionId}`,
       "Idempotency-Key": turn.key,
     },
-    body: { model: turn.model || "hermes-agent", stream: false, messages: [{ role: "user", content: turn.message }] },
+    body: { model: turn.model || defaultModelId, stream: false, messages: [{ role: "user", content: turn.message }] },
     signal: turn.signal,
     timeoutMs: 120_000,
   });

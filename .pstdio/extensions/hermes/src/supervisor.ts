@@ -9,28 +9,29 @@ import {
   type ResourceRef,
   type ResourceResolution,
 } from "@pstdio/sdk/extensions";
-import { complete, listModels, setupMessage } from "./gateway";
-import { plannerId, plannerMessageForTurn, preparePlannerTurn } from "./planner-context";
-import { changed, type Message, projectActivity, type Thread } from "./shared";
+import { defaultModelId, listModels, setupMessage } from "./gateway";
+import { plannerId, readPlannerContext, withoutPlannerContext, withPlannerContext } from "./planner-context";
+import { changed, type SessionReply } from "./shared";
 
-const threadIndex = "threads";
-const threadResource = (ctx: ExtensionContextBase, id: string): ResourceRef => ({
+const harnessId = "pstdio.hermes.harness.hermes";
+const activityResource = (ctx: Pick<ExtensionContextBase, "projectId" | "extensionId">): ResourceRef => ({
   projectId: ctx.projectId,
   extensionId: ctx.extensionId,
   type: "supervisor-thread",
-  id,
+  id: "project-activity",
 });
 
-const resolveThreads = defineCommand({
+const resolveActivity = defineCommand({
   id: "resolve-threads",
-  title: "Resolve Supervisor threads",
+  title: "Resolve Supervisor activity",
   params: { resources: params.json<ResourceRef[]>() },
   run(ctx, { resources }) {
+    const activity = activityResource(ctx);
     return (resources ?? []).flatMap<ResourceResolution>((resource) =>
-      resource.type === "supervisor-thread"
+      resource.type === activity.type
         ? [
             {
-              resource: threadResource(ctx, resource.id),
+              resource: { ...activity, id: resource.id },
               target: { kind: "page", page: { kind: "page", id: "supervisor" } },
             },
           ]
@@ -39,45 +40,49 @@ const resolveThreads = defineCommand({
   },
 });
 
-export const threadKind = defineResourceKind({
-  id: "supervisor-thread",
-  label: "Supervisor thread",
-  icon: "message-square",
-  resolveMany: resolveThreads.ref,
-  activity: { comments: true, changes: true },
-});
+const activityContext = defineCommand({
+  id: "activity-context",
+  title: "Read Supervisor handoff context",
+  params: { resource: params.json<ResourceRef>() },
+  async run(ctx) {
+    return {
+      text: `You are the Hermes supervisor for this Prompt Studio project. Answer the requested work.
 
-const answer = defineCommand({
-  id: "answer",
-  title: "Reply with Hermes",
-  automation: true,
-  params: { threadId: params.text({ required: true }), entryId: params.text({ required: true }) },
-  async run(ctx, { threadId, entryId }) {
-    const resource = threadResource(ctx, threadId);
-    const user = await ctx.activity.get(resource, entryId);
-    const { items } = await ctx.activity.query({ resource, limit: 32 });
-    if (items.some((entry) => entry.replyToId === user.id)) return;
-    let body: string;
-    try {
-      body = await complete(ctx.connections, {
-        sessionId: threadId,
-        key: user.id,
-        message: await plannerMessageForTurn(ctx, entryId, user.body),
-        signal: ctx.signal,
-      });
-    } catch (error) {
-      if (ctx.signal?.aborted) throw error;
-      body = `Hermes could not reply. ${setupMessage} Check your gateway, then send another message.`;
-      ctx.logger.warn("Hermes Supervisor turn failed", { error: String(error) });
-    }
-    await ctx.activity.publish(resource, { key: `reply:${user.id}`, kind: "comment", replyToId: user.id, body });
-    await ctx.events.emit(changed, {});
+${await readPlannerContext(ctx)}`,
+    };
   },
 });
 
+export const activityKind = defineResourceKind({
+  id: "supervisor-thread",
+  label: "Project activity",
+  icon: "message-square",
+  resolveMany: resolveActivity.ref,
+  activity: { comments: true, changes: true },
+  activityContext: activityContext.ref,
+});
+
+function messageBody(message: string) {
+  const body = message.trim();
+  if (!body || body.length > 6000) throw new Error("Enter a message between 1 and 6000 characters.");
+  return body;
+}
+
+async function startSession(ctx: ExtensionContextBase, resource: ResourceRef, entryId: string) {
+  try {
+    const entry = await ctx.activity.handoff(resource, entryId);
+    return { sessionId: entry.sessionId };
+  } catch (error) {
+    ctx.logger.warn("Hermes Supervisor could not start a session", { error: String(error) });
+    return { warning: "Your comment was saved. Use Retry to start Hermes again." };
+  } finally {
+    await ctx.events.emit(changed, {});
+  }
+}
+
 export const supervisorCommands = {
-  resolveThreads,
-  answer,
+  resolveActivity,
+  activityContext,
   status: defineCommand({
     id: "status",
     title: "Check the Hermes gateway",
@@ -87,36 +92,13 @@ export const supervisorCommands = {
       return { connected: models.length > 0 };
     },
   }),
-  threads: defineCommand({
-    id: "threads",
-    title: "List Supervisor threads",
+  activity: defineCommand({
+    id: "activity",
+    title: "Read project activity",
     cli: true,
     params: { cursor: params.text() },
-    async run(ctx, { cursor }) {
-      const result = await ctx.activity.query({ resource: threadResource(ctx, threadIndex), cursor, limit: 50 });
-      const threads: Thread[] = result.items.map(({ id, body }) => ({ id, title: body }));
-      return { threads, cursor: result.nextCursor };
-    },
-  }),
-  messages: defineCommand({
-    id: "messages",
-    title: "Read a Supervisor thread",
-    cli: true,
-    params: { threadId: params.text({ required: true }), cursor: params.text() },
-    async run(ctx, { threadId, cursor }) {
-      if (threadId !== projectActivity) await ctx.activity.get(threadResource(ctx, threadIndex), threadId);
-      const result = await ctx.activity.query({ resource: threadResource(ctx, threadId), cursor, limit: 50 });
-      const messages = result.items.reverse().map<Message>((entry) => {
-        const speaker = entry.replyToId ? "hermes" : "user";
-        return {
-          id: entry.id,
-          role: entry.kind === "change" ? "activity" : speaker,
-          text: entry.body,
-          time: entry.createdAt,
-          ...(entry.replyToId ? { replyToId: entry.replyToId } : {}),
-        };
-      });
-      return { messages, cursor: result.nextCursor };
+    run(ctx, { cursor }) {
+      return ctx.activity.query({ resource: activityResource(ctx), cursor, limit: 30 });
     },
   }),
   send: defineCommand({
@@ -124,58 +106,65 @@ export const supervisorCommands = {
     title: "Message Hermes",
     cli: true,
     mutating: true,
-    params: { threadId: params.text(), message: params.text({ required: true }) },
-    async run(ctx, { threadId, message }) {
-      const body = message.trim();
-      if (!body || body.length > 6000) throw new Error("Enter a message between 1 and 6000 characters.");
-      if (threadId === projectActivity) throw new Error("Start a chat thread to message Hermes.");
-      const index = threadResource(ctx, threadIndex);
-      const thread = threadId
-        ? await ctx.activity.get(index, threadId)
-        : await ctx.activity.publish(index, {
-            key: `thread:${ctx.invocationId}`,
-            kind: "comment",
-            body: body.replace(/\s+/g, " ").slice(0, 68),
-          });
-      const entry = await ctx.activity.publish(threadResource(ctx, thread.id), {
+    params: { message: params.text({ required: true }) },
+    async run(ctx, { message }) {
+      const body = messageBody(message);
+      if (!(await listModels(ctx.connections)).length) throw new Error(setupMessage);
+      const resource = activityResource(ctx);
+      const entry = await ctx.activity.publish(resource, {
         key: `message:${ctx.invocationId}`,
         kind: "comment",
         body,
+        target: { harnessId, modelId: defaultModelId },
       });
-      let warning: string | undefined;
-      try {
-        await preparePlannerTurn(ctx, entry.id);
-        await ctx.automation.enqueue({
-          command: answer.ref,
-          key: `reply:${entry.id}`,
-          input: { params: { threadId: thread.id, entryId: entry.id } },
-        });
-      } catch (error) {
-        warning = "Your message was saved, but Hermes could not start a reply. Use Retry reply to try again.";
-        ctx.logger.warn("Hermes Supervisor could not queue a reply", { error: String(error) });
-      }
-      await ctx.events.emit(changed, {});
-      return { thread: { id: thread.id, title: thread.body }, ...(warning ? { warning } : {}) };
+      return { entryId: entry.id, ...(await startSession(ctx, resource, entry.id)) };
     },
   }),
   retry: defineCommand({
     id: "retry",
-    title: "Retry a Hermes reply",
+    title: "Retry starting Hermes",
     mutating: true,
-    params: { threadId: params.text({ required: true }), entryId: params.text({ required: true }) },
-    async run(ctx, { threadId, entryId }) {
-      await ctx.activity.get(threadResource(ctx, threadIndex), threadId);
-      const resource = threadResource(ctx, threadId);
-      const entry = await ctx.activity.get(resource, entryId);
-      if (entry.kind !== "comment" || entry.replyToId) throw new Error("Select a message sent to Hermes.");
-      const history = await ctx.activity.query({ resource, limit: 50 });
-      if (history.items.some((message) => message.replyToId === entryId)) return;
-      await ctx.automation.enqueue({
-        command: answer.ref,
-        key: `retry:${entryId}:${ctx.invocationId}`,
-        input: { params: { threadId, entryId } },
+    params: { entryId: params.text({ required: true }) },
+    run(ctx, { entryId }) {
+      return startSession(ctx, activityResource(ctx), entryId);
+    },
+  }),
+  conversation: defineCommand({
+    id: "conversation",
+    title: "Read the Hermes session conversation",
+    params: { entryId: params.text({ required: true }) },
+    async run(ctx, { entryId }) {
+      const entry = await ctx.activity.get(activityResource(ctx), entryId);
+      if (!entry.sessionId || entry.target?.harnessId !== harnessId)
+        throw new Error("This comment has no Hermes session.");
+      const { session, messages } = await ctx.sessions.getConversation(entry.sessionId);
+      // The first user turn is the Activity comment plus the host's handoff context.
+      const firstUser = messages.findIndex(({ role }) => role === "user");
+      const replies = messages.flatMap<SessionReply>(({ id, role, parts, sender, createdAt }, index) => {
+        if (index === firstUser || (role !== "user" && role !== "assistant")) return [];
+        const text = withoutPlannerContext(
+          parts.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n"),
+        );
+        return text ? [{ id, role, text, author: sender?.name, createdAt }] : [];
       });
-      await ctx.events.emit(changed, {});
+      return { replies, status: session.status };
+    },
+  }),
+  reply: defineCommand({
+    id: "reply",
+    title: "Reply in the Hermes session",
+    mutating: true,
+    params: { entryId: params.text({ required: true }), message: params.text({ required: true }) },
+    async run(ctx, { entryId, message }) {
+      const body = messageBody(message);
+      const entry = await ctx.activity.get(activityResource(ctx), entryId);
+      if (!entry.sessionId || entry.target?.harnessId !== harnessId)
+        throw new Error("This comment has no Hermes session.");
+      await ctx.sessions.followup({
+        sessionId: entry.sessionId,
+        prompt: await withPlannerContext(ctx, body),
+        harness: { harnessId, model: entry.target?.modelId },
+      });
     },
   }),
   update: defineCommand({
@@ -183,13 +172,12 @@ export const supervisorCommands = {
     title: "Post a Supervisor activity update",
     cli: true,
     mutating: true,
-    params: { threadId: params.text(), message: params.text({ required: true }) },
-    async run(ctx, { threadId, message }) {
-      if (threadId && threadId !== projectActivity) await ctx.activity.get(threadResource(ctx, threadIndex), threadId);
-      const entry = await ctx.activity.publish(threadResource(ctx, threadId || projectActivity), {
+    params: { message: params.text({ required: true }) },
+    async run(ctx, { message }) {
+      const entry = await ctx.activity.publish(activityResource(ctx), {
         key: `update:${ctx.invocationId}`,
         kind: "change",
-        body: message.trim(),
+        body: messageBody(message),
       });
       await ctx.events.emit(changed, {});
       return { entryId: entry.id };
@@ -231,7 +219,7 @@ export const onTicketChanged = defineHook({
     const change = latest?.changes?.find((field) => field.field === "statusId");
     if (!latest || !change) return;
     if (change.after !== ticket.value.statusId || completed.has(String(change.before))) return;
-    await ctx.activity.publish(threadResource(ctx, projectActivity), {
+    await ctx.activity.publish(activityResource(ctx), {
       key: `ticket-completed:${latest.id}`,
       kind: "change",
       body: `${ticket.value.shorthand} · ${ticket.value.title} moved to ${change.afterLabel ?? "Done"}. Recorded by Planner at ${latest.createdAt}.`,
