@@ -120,7 +120,11 @@ export const createExtensionClient = (
     }),
   listAppearance: (projectId, options) => request(`/v1/projects/${projectId}/extensions/appearance`, options),
   listCommands: (projectId) => request(`/v1/projects/${projectId}/extensions/commands`),
-  listProject: (projectId, options) => request(`/v1/projects/${projectId}/extensions`, options),
+  listProject: (projectId, options) =>
+    request(`/v1/projects/${projectId}/extensions`, {
+      ...options,
+      headers: { "x-pstdio-catalog-origins": "registry" },
+    }),
   upgradeProject: (projectId, instanceId) =>
     request(`/v1/projects/${projectId}/extensions/${encodeURIComponent(instanceId)}/upgrade`, { method: "POST" }),
   listConnections: (projectId) => request(`/v1/projects/${projectId}/extension-connections`),

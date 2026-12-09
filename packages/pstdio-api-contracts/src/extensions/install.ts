@@ -29,6 +29,7 @@ export const enableInstalledExtensionResponseSchema = z.object({
 });
 
 export const projectExtensionInstanceSchema = z.object({
+  extensionPack: z.array(z.string()).optional(),
   id: z.string(),
   projectId: z.string(),
   extensionId: z.string(),
@@ -44,7 +45,7 @@ export const projectExtensionInstanceSchema = z.object({
   author: extensionAuthorSchema.optional(),
   /** Mine identifies a locally maintained source, independently of installation scope or authorship. */
   ownership: z.enum(["mine", "unknown"]).optional(),
-  /** Public confirms that a package exists in the bundled public catalog, not that local edits were published. */
+  /** Public confirms registry publication, not that local edits were published. */
   visibility: z.enum(["public", "unknown"]).optional(),
   status: z.enum(["pending", "loaded", "error", "missing", "disabled"]),
   lastLoadedAt: z.string().nullable().optional(),
@@ -64,6 +65,7 @@ export const projectExtensionInstanceSchema = z.object({
 });
 
 export const marketplaceExtensionSchema = z.object({
+  extensionPack: z.array(z.string()).optional(),
   installName: z.string(),
   extensionId: z.string().optional(),
   icon: z.string().optional(),
@@ -71,7 +73,7 @@ export const marketplaceExtensionSchema = z.object({
   description: z.string(),
   installed: z.boolean(),
   origin: z.object({
-    kind: z.literal("git"),
+    kind: z.enum(["git", "registry"]),
     url: z.string(),
     path: z.string(),
     ref: z.string(),

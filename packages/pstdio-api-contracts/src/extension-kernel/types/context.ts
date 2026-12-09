@@ -91,8 +91,8 @@ export interface ExtensionFilesApi {
 
 export interface ExtensionManagementApi {
   /** Installed instances and current catalog for this invocation's project. */
-  list(): Promise<ListProjectExtensionsResponse>;
-  /** Queue an explicit catalog selection for this project without waiting for installation. */
+  list(options?: { registryOrigins?: boolean }): Promise<ListProjectExtensionsResponse>;
+  /** Queue an explicit published full ID or catalog selection for this project without waiting for installation. */
   install(installNames: string[]): Promise<void>;
 }
 
@@ -261,7 +261,7 @@ export interface ExtensionContextBase<TSettings extends Record<string, unknown> 
   extensions?: ExtensionManagementApi;
   /** This device's Cloud account, its devices and each project's sync status. */
   account: ExtensionAccountApi;
-  /** Host process profiling for first-party extensions. Present in command, hook and event contexts. */
+  /** Host process profiling for verified extensions from the configured registry. Present in command, hook and event contexts. */
   diagnostics?: ExtensionDiagnosticsApi;
 }
 
