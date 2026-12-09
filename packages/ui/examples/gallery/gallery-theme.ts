@@ -4,7 +4,7 @@ import { chartForestTheme } from "@/theme/custom/chart-theme.canvas-fixture";
 import { canvasVsCodeThemes } from "@/theme/custom/vscode-theme.canvas-fixture";
 import { defaultThemePreferences, type ThemePreferenceOption } from "@/utils/apply-theme-preference";
 // Copies of the Prompt Studio Dev themes: `@pstdio/ui` may not depend on an extension package.
-// `gallery-theme.p1.test.ts` fails when they drift from `.pstdio/extensions/pstdio-dev/themes`.
+// `.pstdio/extensions/pstdio-dev/src/gallery-theme-copies.p1.test.ts` fails when they drift from the originals.
 import eightBit from "./retro-themes/8-bit-color-theme.json";
 import windows98 from "./retro-themes/windows-98-color-theme.json";
 

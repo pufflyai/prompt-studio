@@ -57,7 +57,7 @@ covers wide, narrow, and empty panes in its Width frame. Use these live previews
 ## Contributor Workflow
 
 1. Implement or update the component in `src/components`.
-2. Add or update Canvas examples next to the component to cover important user-visible states.
+2. Add or update Canvas examples in the gallery (`examples/gallery`, see `examples/README.md`) to cover important user-visible states.
 3. If the component is public, export it from `src/index.ts`, or from the entry that owns its heavy dependency.
 4. If you add a new package entrypoint, update `package.json#exports`.
 5. Run validations before opening a PR.

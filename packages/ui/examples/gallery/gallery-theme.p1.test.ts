@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
 import { resolveGalleryTheme } from "./gallery-theme";
 
 test("a retro theme keeps its palette, mode and geometry however its id arrives", () => {
@@ -17,11 +16,4 @@ test("other themes use the host's tokens, or this project's when the host sends 
   const custom = { id: "project.theme.custom", mode: "dark" as const, tokens: { "colors.bg": "#182030" } };
   expect(resolveGalleryTheme(custom)).toEqual(custom);
   expect(resolveGalleryTheme({ id: "charts-forest", mode: "light" }).tokens).toBeDefined();
-});
-
-test("the gallery's retro theme copies match the Prompt Studio Dev themes", () => {
-  for (const name of ["windows-98-color-theme.json", "8-bit-color-theme.json"]) {
-    const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
-    expect(read(`./retro-themes/${name}`)).toBe(read(`../../../../.pstdio/extensions/pstdio-dev/themes/${name}`));
-  }
 });

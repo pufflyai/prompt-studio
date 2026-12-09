@@ -8,7 +8,7 @@
 2. Use Chakra components directly when `psTheme` provides the recipe or token styling for that primitive.
 3. Verify props through Canvas descriptions, source types, or canvas examples before using them.
 4. Use canvas examples to inspect realistic states, then compose the smallest UI that matches the existing patterns.
-5. Add or update colocated canvas examples for user-visible UI changes.
+5. Add or update canvas examples in `packages/ui/examples/gallery` (see `packages/ui/examples/README.md`) for user-visible UI changes.
 
 ## Component sources
 
