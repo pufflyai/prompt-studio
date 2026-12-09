@@ -70,10 +70,7 @@ test("workspace cleanup retries a late write and stops if ownership changes", as
     const directory = await createWorkspaceProviderDirectory(deps, input)();
     let writer = "once";
     const deleting = spyOn(fs, "rm").mockImplementation(async (path, options) => {
-      if (
-        path !== join(root, "workspaces", input.workspaceId) ||
-        (writer === "once" && existsSync(join(directory.path, "late.txt")))
-      )
+      if (path !== directory.path || (writer === "once" && existsSync(join(directory.path, "late.txt"))))
         return remove(path, options);
       // A writer adds a file between the recursive sweep and the final rmdir.
       await fs.writeFile(join(directory.path, "late.txt"), "late");
@@ -89,6 +86,39 @@ test("workspace cleanup retries a late write and stops if ownership changes", as
       writer = "new-owner";
       await expectRejection(directory.remove()).toThrow(/does not own/);
       expect(await fs.readFile(join(directory.path, "late.txt"), "utf8")).toBe("late");
+    } finally {
+      deleting.mockRestore();
+    }
+  } finally {
+    if (previousHome === undefined) delete process.env.PSTDIO_HOME;
+    else process.env.PSTDIO_HOME = previousHome;
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("a retry cannot follow a redirected workspace root into another directory", async () => {
+  const root = await mkdtemp(join(tmpdir(), "provider-directory-redirect-"));
+  const previousHome = process.env.PSTDIO_HOME;
+  process.env.PSTDIO_HOME = root;
+  const input = { workspaceId: "workspace", projectId: "project", providerId: "provider" };
+  const workspace = { id: input.workspaceId, project_id: input.projectId, provider_id: input.providerId };
+  const deps = { workspaceService: { get: async () => workspace } } as unknown as WorkspacesRouteDeps;
+  const remove = fs.rm;
+  try {
+    const directory = await createWorkspaceProviderDirectory(deps, input)();
+    const outside = join(root, "outside", input.workspaceId);
+    await fs.mkdir(outside, { recursive: true });
+    await fs.writeFile(join(outside, "keep.txt"), "unrelated");
+    await directory.files.writeText("late.txt", "late");
+    const deleting = spyOn(fs, "rm").mockImplementation(async (path, options) => {
+      if (path !== directory.path || existsSync(join(root, "previous"))) return remove(path, options);
+      await fs.rename(join(root, "workspaces"), join(root, "previous"));
+      await fs.symlink(join(root, "outside"), join(root, "workspaces"), "junction");
+      await fs.rmdir(join(root, "previous", input.workspaceId));
+    });
+    try {
+      await expectRejection(directory.remove()).toThrow(/owned directory/);
+      expect(await fs.readFile(join(outside, "keep.txt"), "utf8")).toBe("unrelated");
     } finally {
       deleting.mockRestore();
     }

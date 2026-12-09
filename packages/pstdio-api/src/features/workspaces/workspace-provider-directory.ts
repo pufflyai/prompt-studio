@@ -63,9 +63,9 @@ export const createWorkspaceProviderDirectory = (
     await assertOwned();
     const root = resolve(managedWorkspacesRoot());
     const path = join(root, input.workspaceId);
-    const assertPath = async () => {
+    const assertPath = async (pinnedPath?: string) => {
       const expected = join(await canonicalWorkspacePath(root), input.workspaceId);
-      if ((await canonicalWorkspacePath(path)) !== expected)
+      if ((pinnedPath && pinnedPath !== expected) || (await canonicalWorkspacePath(path)) !== expected)
         throw new Error("Workspace path does not resolve to its owned directory.");
       ensureActive();
     };
@@ -99,9 +99,9 @@ export const createWorkspaceProviderDirectory = (
         // A late write can leave the directory nonempty after the recursive sweep.
         for (let attempt = 0; ; attempt++) {
           await assertOwned();
-          await assertPath();
+          await assertPath(canonicalPath);
           try {
-            await rm(path, { recursive: true, force: true });
+            await rm(canonicalPath, { recursive: true, force: true });
             return;
           } catch (error) {
             if ((error as NodeJS.ErrnoException).code !== "ENOTEMPTY" || attempt >= 3) throw error;
