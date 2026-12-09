@@ -1,5 +1,6 @@
 import { Box, Button, Group } from "@chakra-ui/react";
 import { useEffect, useState } from "react";
+import { useRovingFocus } from "@/utils/roving-focus";
 import type { SegmentedOption } from "../param-editor.types";
 import { ParamEditorControlItem } from "../param-editor-control-item";
 import { ParamEditorReadOnlyValue } from "../param-editor-read-only-value";
@@ -42,6 +43,13 @@ export const SegmentedInput = (props: SegmentedInputProps) => {
     onChange(id, next);
   };
 
+  const roving = useRovingFocus<HTMLButtonElement>({
+    ids: options.map((option) => option.id),
+    selectedId: value,
+    loop: true,
+    onMove: select,
+  });
+
   const selectedName = options.find((option) => option.id === value)?.name ?? value;
   const horizontal = presentation === "horizontal";
 
@@ -67,6 +75,8 @@ export const SegmentedInput = (props: SegmentedInputProps) => {
 
   const group = (
     <Group
+      role="radiogroup"
+      aria-label={name}
       attached
       width="full"
       borderWidth="1px"
@@ -87,7 +97,9 @@ export const SegmentedInput = (props: SegmentedInputProps) => {
             size="xs"
             variant={selected ? "subtle" : "ghost"}
             borderRadius="0"
-            aria-pressed={selected}
+            role="radio"
+            aria-checked={selected}
+            {...roving.getItemProps(option.id)}
             onClick={() => select(option.id)}
           >
             {variant === "dots" ? (

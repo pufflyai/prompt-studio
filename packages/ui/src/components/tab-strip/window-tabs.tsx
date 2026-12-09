@@ -1,4 +1,4 @@
-import { Box, createSlotRecipeContext, type HTMLChakraProps } from "@chakra-ui/react";
+import { Box, createSlotRecipeContext, type HTMLChakraProps, useLocaleContext } from "@chakra-ui/react";
 import {
   closestCenter,
   DndContext,
@@ -12,12 +12,13 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
 import { X } from "lucide-react";
-import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { type FocusEvent, type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { type ResourceContextAction, ResourceContextMenu } from "@/components/overlays/resource-context-menu";
 import { DropIndicator } from "@/components/primitives/drop-indicator";
 import { ScrollArea } from "@/components/primitives/scroll-area";
 import { Tooltip } from "@/components/primitives/tooltip";
 import { windowTabsRecipe as recipe } from "@/theme/recipes/window-title-bar";
+import { useRovingFocus } from "@/utils/roving-focus";
 
 const { withProvider, withContext } = createSlotRecipeContext({ recipe });
 const List = withProvider<HTMLDivElement, HTMLChakraProps<"div">>("div", "list");
@@ -46,16 +47,21 @@ export interface WindowTabsProps {
 interface WindowTabItemProps {
   tab: WindowTab;
   selected: boolean;
-  tabIndex: number;
   reorderable: boolean;
   dropEdge?: "before" | "after";
+  roving: {
+    ref: (element: HTMLButtonElement | null) => (() => void) | undefined;
+    tabIndex: number;
+    onFocus: () => void;
+    onBlur: (event: FocusEvent<HTMLElement>) => void;
+  };
   onSelect: () => void;
   onClose: () => void;
   onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => void;
 }
 
 const WindowTabItem = (props: WindowTabItemProps) => {
-  const { tab, selected, tabIndex, reorderable, dropEdge, onSelect, onClose, onKeyDown } = props;
+  const { tab, selected, reorderable, dropEdge, roving, onSelect, onClose, onKeyDown } = props;
   const labelRef = useRef<HTMLSpanElement>(null);
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging, isSorting } = useSortable({
     id: tab.id,
@@ -79,13 +85,22 @@ const WindowTabItem = (props: WindowTabItemProps) => {
           <Trigger
             {...(reorderable ? attributes : {})}
             {...listeners}
-            ref={setActivatorNodeRef}
+            ref={(element: HTMLButtonElement | null) => {
+              setActivatorNodeRef(element);
+              return roving.ref(element);
+            }}
             type="button"
             role="tab"
             aria-selected={selected}
             aria-label={tab.label}
-            aria-keyshortcuts={reorderable ? "Alt+ArrowLeft Alt+ArrowRight" : undefined}
-            tabIndex={tabIndex}
+            aria-keyshortcuts={
+              [reorderable && "Alt+ArrowLeft Alt+ArrowRight", tab.closable !== false && "Delete"]
+                .filter(Boolean)
+                .join(" ") || undefined
+            }
+            tabIndex={roving.tabIndex}
+            onFocus={roving.onFocus}
+            onBlur={roving.onBlur}
             onClick={onSelect}
             onKeyDown={(event) => {
               listeners?.onKeyDown?.(event);
@@ -97,7 +112,14 @@ const WindowTabItem = (props: WindowTabItemProps) => {
           </Trigger>
         </Tooltip>
         {tab.closable !== false ? (
-          <Close type="button" aria-label={`Close ${tab.label}`} title={`Close ${tab.label}`} onClick={onClose}>
+          // Delete closes the focused tab, so the strip keeps one Tab stop.
+          <Close
+            type="button"
+            tabIndex={-1}
+            aria-label={`Close ${tab.label}`}
+            title={`Close ${tab.label}`}
+            onClick={onClose}
+          >
             <X aria-hidden="true" />
           </Close>
         ) : null}
@@ -121,6 +143,13 @@ export const WindowTabs = (props: WindowTabsProps) => {
   const pointerX = useRef<number | undefined>(undefined);
   const [activeId, setActiveId] = useState<string>();
   const [drop, setDrop] = useState<{ id: string; targetId: string; edge: "before" | "after" }>();
+  const { dir } = useLocaleContext();
+  const roving = useRovingFocus<HTMLButtonElement>({
+    ids: tabs.map((tab) => tab.id),
+    selectedId,
+    loop: true,
+    onMove: onSelect,
+  });
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -159,34 +188,27 @@ export const WindowTabs = (props: WindowTabsProps) => {
 
   const closeTab = (index: number) => {
     if (tabs[index].closable === false) return;
-    const triggers = listRef.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]');
-    const neighbor = triggers?.[index + 1] ?? triggers?.[index - 1];
+    const neighbor = tabs[index + 1] ?? tabs[index - 1];
     onClose(tabs[index].id);
-    neighbor?.focus();
+    if (neighbor) roving.focusItem(neighbor.id);
   };
 
   const handleKey = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     if (event.altKey && onReorder && ["ArrowLeft", "ArrowRight"].includes(event.key)) {
       event.preventDefault();
-      const neighbor = tabs[index + (event.key === "ArrowLeft" ? -1 : 1)];
+      const forward = (event.key === "ArrowRight") !== (dir === "rtl");
+      const neighbor = tabs[index + (forward ? 1 : -1)];
       if (neighbor) onReorder(tabs[index].id, neighbor.id);
       const tab = event.currentTarget;
       requestAnimationFrame(() => tab.scrollIntoView({ block: "nearest", inline: "nearest" }));
       return;
     }
-    let next = index;
-    if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
-    else if (event.key === "ArrowLeft") next = (index - 1 + tabs.length) % tabs.length;
-    else if (event.key === "Home") next = 0;
-    else if (event.key === "End") next = tabs.length - 1;
-    else if (event.key === "Delete") {
+    if (event.key === "Delete") {
       event.preventDefault();
       closeTab(index);
       return;
-    } else return;
-    event.preventDefault();
-    listRef.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
-    onSelect(tabs[next].id);
+    }
+    roving.handleKeyDown(event, tabs[index].id);
   };
 
   return (
@@ -235,7 +257,7 @@ export const WindowTabs = (props: WindowTabsProps) => {
                 key={tab.id}
                 tab={tab}
                 selected={tab.id === selectedId}
-                tabIndex={tab.id === (selectedId ?? tabs[0]?.id) ? 0 : -1}
+                roving={roving.getItemProps(tab.id)}
                 reorderable={Boolean(onReorder)}
                 dropEdge={drop?.id === tab.id ? drop.edge : undefined}
                 onSelect={() => onSelect(tab.id)}
