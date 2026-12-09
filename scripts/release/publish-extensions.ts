@@ -1,9 +1,25 @@
 import { mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { createRegistryClient, packExtension, releaseBundleHost } from "pstdio-extensions/distribution";
+import {
+  createRegistryClient,
+  packageCatalogMetadata,
+  packExtension,
+  type RegistryRelease,
+  releaseBundleHost,
+} from "pstdio-extensions/distribution";
 import { buildRegistryReleaseArtifacts } from "../build/release-runtime-artifact";
 import { releasedApiBaselines } from "../verify/extension-api-baselines";
 import { publishedExtensionDirs, verifyPublishedExtension } from "../verify/verify-published-extensions";
+
+const currentCatalogMetadata = (existing: RegistryRelease | undefined, manifest: Record<string, unknown>) => {
+  const expected = packageCatalogMetadata(manifest);
+  return (
+    existing?.displayName === expected.displayName &&
+    existing.description === expected.description &&
+    existing.icon === expected.icon &&
+    JSON.stringify(existing.extensionPack ?? null) === JSON.stringify(expected.extensionPack)
+  );
+};
 
 const prepare = async (root: string, registry: string, output: string) => {
   const client = createRegistryClient(registry);
@@ -17,7 +33,8 @@ const prepare = async (root: string, registry: string, output: string) => {
     if (existing?.withdrawn) continue;
     const runtime = !existing?.bundles?.some((bundle) => bundle.host === releaseBundleHost());
     const preview = !existing?.preview;
-    if (existing && !runtime && !preview) {
+    const metadata = !currentCatalogMetadata(existing, manifest);
+    if (existing && !runtime && !preview && !metadata) {
       console.log(`${id}@${manifest.version} is already published.`);
       continue;
     }
@@ -26,12 +43,15 @@ const prepare = async (root: string, registry: string, output: string) => {
       console.log(`Skipping backfill for ${id}@${manifest.version}: the checkout differs from the published package.`);
       continue;
     }
-    await verifyPublishedExtension(root, dir, releases);
-    const artifacts = await buildRegistryReleaseArtifacts(
-      root,
-      { ...packed.manifest, bytes: packed.bytes, sha256: packed.sha256 },
-      { runtime, preview },
-    );
+    if (runtime || preview) await verifyPublishedExtension(root, dir, releases);
+    const artifacts =
+      runtime || preview
+        ? await buildRegistryReleaseArtifacts(
+            root,
+            { ...packed.manifest, bytes: packed.bytes, sha256: packed.sha256 },
+            { runtime, preview },
+          )
+        : { runtime: undefined, preview: undefined };
     const release = `${id}@${manifest.version}`;
     const destination = join(output, release);
     await mkdir(destination);

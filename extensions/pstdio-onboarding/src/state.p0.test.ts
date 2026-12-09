@@ -43,29 +43,18 @@ test("no harness and no work keep foundation defaults without optional tools", a
   const { context, state, selected } = fixture();
   await state.update(context, { step: "harnesses", harnesses: [] });
   await state.update(context, { step: "complete", workAreas: [] });
-  expect(selected).toEqual([[], ["base-themes", "skills"]]);
+  expect(selected).toEqual([[], []]);
   expect(await state.read(context)).toMatchObject({ completed: true, harnesses: [], workAreas: [] });
 });
 test("Coding installs Workspaces with its selected tools", async () => {
   const { context, state, selected } = fixture();
   await state.update(context, { step: "complete", workAreas: ["coding"] });
-  expect(selected).toEqual([
-    [
-      "workspaces",
-      "pstdio-terminal",
-      "planner",
-      "reports",
-      "artifacts",
-      "pstdio-skill-browser",
-      "base-themes",
-      "skills",
-    ],
-  ]);
+  expect(selected).toEqual([["pstdio.code"]]);
 });
 test("Project planning installs its selected tools", async () => {
   const { context, state, selected } = fixture();
   await state.update(context, { step: "complete", workAreas: ["planning"] });
-  expect(selected).toEqual([["planner", "notes", "reports", "base-themes", "skills"]]);
+  expect(selected).toEqual([["pstdio.planning"]]);
 });
 test("a failed durable selection leaves remembered choices editable for recovery", async () => {
   const { context, state } = fixture();
@@ -88,14 +77,10 @@ test("device preferences remain readable when catalog and harness detection are 
   expect(await commands.preferences.run(context as never, {})).toMatchObject({ hidden: true });
 });
 
-test("Coding completion survives a host catalog without the optional Skill Browser", async () => {
+test("work areas queue their published packs once, independent of embedded tool lists", async () => {
   const { context, state, selected } = fixture();
-  context.extensions!.list = async () => ({ extensions: [], marketplace: [] });
-  await state.update(context, { step: "complete", workAreas: ["coding"] });
-  expect(selected).toEqual([
-    ["workspaces", "pstdio-terminal", "planner", "reports", "artifacts", "base-themes", "skills"],
-  ]);
-  expect(await state.read(context)).toMatchObject({ completed: true, workAreas: ["coding"] });
+  await state.update(context, { step: "complete", workAreas: ["coding", "planning", "coding"] });
+  expect(selected).toEqual([["pstdio.code", "pstdio.planning"]]);
 });
 
 test("Coding install failures still leave completion editable", async () => {
@@ -107,27 +92,4 @@ test("Coding install failures still leave completion editable", async () => {
     "installation failed",
   );
   expect((await state.read(context)).completed).toBe(false);
-});
-
-test.each([
-  true,
-  false,
-])("Coding completes with an installed Skill Browser absent from the catalog (enabled=%s)", async (enabled) => {
-  const { context, state, selected } = fixture();
-  context.extensions!.list = async () =>
-    ({
-      extensions: [{ extensionId: "pstdio.pstdio-skill-browser", enabled }],
-      marketplace: [],
-    }) as never;
-  const install = context.extensions!.install;
-  context.extensions!.install = async (names) => {
-    // The host validates catalog names before accepting any of the installation batch.
-    if (names.includes("pstdio-skill-browser")) throw Error("Unknown catalog extension: pstdio-skill-browser");
-    await install(names);
-  };
-  await state.update(context, { step: "complete", workAreas: ["coding"] });
-  expect(selected).toEqual([
-    ["workspaces", "pstdio-terminal", "planner", "reports", "artifacts", "base-themes", "skills"],
-  ]);
-  expect(await state.read(context)).toMatchObject({ completed: true, workAreas: ["coding"] });
 });

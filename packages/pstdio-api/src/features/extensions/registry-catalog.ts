@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
 import {
   createRegistryClient,
   type ExtensionCatalog,
@@ -11,7 +12,7 @@ import { resolvePstdioHome } from "pstdio-paths";
 
 const catalogEntry = (
   registry: string,
-  item: { id: string; displayName: string; description: string; icon?: string | null },
+  item: { id: string; displayName: string; description: string; icon?: string | null; extensionPack?: string[] | null },
   recommendations: ExtensionCatalog,
 ) => {
   const previous = recommendations.extensions.find((entry) => entry.extensionId === item.id);
@@ -21,6 +22,7 @@ const catalogEntry = (
     publisher: item.id.split(".")[0],
     displayName: item.displayName.trim() || item.id,
     description: item.description,
+    ...(item.extensionPack ? { extensionPack: item.extensionPack } : {}),
     ...(item.icon && { icon: item.icon }),
     default: previous?.default ?? false,
     listed: previous?.listed,
@@ -41,7 +43,7 @@ export const loadRegistryCatalog = (registry: string, recommendations: Extension
       const cursors = new Set<string>();
       let cursor: string | undefined;
       do {
-        const page = await client.catalog(cursor);
+        const page = await client.catalog(cursor, undefined, EXTENSION_API_VERSION);
         entries.push(...page.items.map((item) => catalogEntry(registry, item, recommendations)));
         cursor = page.nextCursor ?? undefined;
         if (cursor && cursors.has(cursor)) throw new Error("Registry repeated a catalog page");

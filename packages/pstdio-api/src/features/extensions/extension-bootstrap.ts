@@ -1,10 +1,17 @@
 import { EXTENSION_API_VERSION, supportsExtensionApiVersion } from "pstdio-api-contracts/extension-kernel";
-import { createRegistryClient, ExtensionRegistryError } from "pstdio-extensions/distribution";
+import { createRegistryClient, ExtensionRegistryError, embeddedRegistryRelease } from "pstdio-extensions/distribution";
 
 declare const PSTDIO_BUILD_EXTENSION_BOOTSTRAP:
   | { registry: string; releases: Record<string, { version: string; sha256: string }> }
   | undefined;
 export const initialRegistryRelease = async (registry: string, id: string, signal?: AbortSignal) => {
+  const bundled = embeddedRegistryRelease(registry, id);
+  if (
+    bundled &&
+    !bundled.release.withdrawn &&
+    supportsExtensionApiVersion(bundled.release.enginesPstdio, EXTENSION_API_VERSION)
+  )
+    return bundled.release;
   if (typeof PSTDIO_BUILD_EXTENSION_BOOTSTRAP === "undefined" || PSTDIO_BUILD_EXTENSION_BOOTSTRAP.registry !== registry)
     return;
   const pinned = PSTDIO_BUILD_EXTENSION_BOOTSTRAP.releases[id];

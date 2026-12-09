@@ -1,4 +1,5 @@
 import { extensionBootstrap } from "./extension-bootstrap";
+import { bundledStarters, compiledStarterInputs } from "./bundled-starters";
 import { chmodSync, copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { $ } from "bun";
@@ -56,15 +57,26 @@ writeFileSync(
 );
 console.log(`  Generated embed manifest: ${EMBED_MANIFEST}`);
 
-// 4. Pin only immutable registry identities for initial tool installation.
+// 4. Bundle the selected starters and record their immutable registry identities.
 const registryRef = bakedExtensionReleaseRef();
-const bootstrap = await extensionBootstrap(process.cwd(), registryRef);
-const defines = [
-  "--define", `PSTDIO_BUILD_EXTENSION_BOOTSTRAP=${JSON.stringify(bootstrap)}`,
-  "--define", `PSTDIO_BUILD_EXTENSION_RELEASE_REF=${JSON.stringify(registryRef)}`,
-];
-const buildTargets = resolveBuildTargets(config.buildTargets);
+
+const published = ["stable", "nightly"].includes(process.env.PSTDIO_BUILD_RELEASE_CHANNEL ?? "");
+const nativePackage = `cli-${process.platform === "win32" ? "win" : process.platform}-${process.arch}`;
+const buildTargets = resolveBuildTargets(
+  config.buildTargets,
+  process.env.PSTDIO_BUILD_PLATFORM_PKG ?? (published ? undefined : nativePackage),
+);
 for (const { target, pkg, bin } of buildTargets) {
+  const seed = await bundledStarters(process.cwd(), registryRef, target);
+  const starter = compiledStarterInputs(process.cwd(), seed, target);
+  const bootstrap = await extensionBootstrap(process.cwd(), registryRef, seed);
+  writeFileSync(EMBED_MANIFEST, `// @ts-nocheck\n${imports}\n${starter.imports}\n`);
+  const defines = [
+    "--define", `PSTDIO_BUILD_EXTENSION_BOOTSTRAP=${JSON.stringify(bootstrap)}`,
+    "--define", `PSTDIO_BUILD_EXTENSION_RELEASE_REF=${JSON.stringify(registryRef)}`,
+    "--define", `PSTDIO_BUILD_EXTENSION_SEED=${JSON.stringify(starter.seed)}`,
+  ];
+
   const outDir = `./packages/pstdio/dist/platforms/${pkg}/bin`;
   mkdirSync(outDir, { recursive: true });
 

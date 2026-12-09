@@ -1,4 +1,4 @@
-import { boolean, foreignKey, integer, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, foreignKey, integer, jsonb, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
 
 export const publishers = pgTable("publishers", {
   namespace: text("namespace").primaryKey(),
@@ -27,6 +27,7 @@ export const extensionReleases = pgTable(
     displayName: text("display_name"),
     description: text("description"),
     icon: text("icon"),
+    extensionPack: jsonb("extension_pack").$type<string[]>(),
     withdrawn: boolean("withdrawn").notNull().default(false),
     publishedAt: timestamp("published_at", { withTimezone: true }).notNull().defaultNow(),
   },

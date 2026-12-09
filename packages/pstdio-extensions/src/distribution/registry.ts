@@ -5,6 +5,7 @@ import {
   MAX_CONTRIBUTION_PREVIEW_BYTES,
   readContributionPreview,
 } from "./contribution-preview";
+import { embeddedRegistryResponse } from "./embedded-releases";
 import { MAX_EXTENSION_PACKAGE_BYTES, packageSha256, unpackExtension } from "./package";
 import { type ExtensionReleaseBundle, extensionReleaseBundleSchema, releaseBundleHost } from "./release-bundle";
 
@@ -27,6 +28,10 @@ const releaseSchema = z.object({
   enginesPstdio: z.string(),
   sha256: z.string().regex(/^[a-f0-9]{64}$/),
   withdrawn: z.boolean(),
+  displayName: z.string().max(200).nullable().optional(),
+  description: z.string().max(4000).nullable().optional(),
+  icon: z.string().nullable().optional(),
+  extensionPack: z.array(identity).min(1).max(100).optional(),
   bundles: z.array(extensionReleaseBundleSchema).max(12).optional(),
   // Preview data can fail independently of an otherwise valid executable release.
   preview: z
@@ -66,6 +71,9 @@ export const createRegistryClient = (registry: string) => {
     throw new Error("PSX requires HTTPS (loopback HTTP is allowed for isolated tests)");
   }
   const request = async (path: string, signal?: AbortSignal) => {
+    signal?.throwIfAborted();
+    const embedded = embeddedRegistryResponse(base, path);
+    if (embedded) return embedded;
     let response: Response;
     const deadline = AbortSignal.timeout(10_000);
     try {
@@ -112,7 +120,13 @@ export const createRegistryClient = (registry: string) => {
   };
   const releasePath = (release: RegistryRelease) =>
     `/api/${idPath(release.id)}/${registryVersionSchema.parse(release.version)}`;
+  const downloadSource = async (release: RegistryRelease, signal?: AbortSignal) => {
+    const bytes = await download(await request(`${releasePath(release)}/file`, signal));
+    if (packageSha256(bytes) !== release.sha256) throw new ExtensionRegistryError("Extension package SHA-256 mismatch");
+    return bytes;
+  };
   return {
+    downloadSource,
     versions,
     latest,
     exact: async (id: string, version: string, hostApi: string, signal?: AbortSignal) => {
@@ -122,7 +136,7 @@ export const createRegistryClient = (registry: string) => {
         throw new ExtensionRegistryError(`No compatible released version ${id}@${version}.`);
       return release;
     },
-    catalog: async (cursor?: string, signal?: AbortSignal) =>
+    catalog: async (cursor?: string, signal?: AbortSignal, apiVersion?: string) =>
       z
         .object({
           items: z
@@ -132,6 +146,7 @@ export const createRegistryClient = (registry: string) => {
                 displayName: z.string().max(200),
                 description: z.string().max(4000),
                 icon: z.string().nullable().optional(),
+                extensionPack: z.array(identity).min(1).max(100).nullable().optional(),
               }),
             )
             .max(100),
@@ -139,7 +154,10 @@ export const createRegistryClient = (registry: string) => {
         })
         .parse(
           await (
-            await request(`/api/catalog?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, signal)
+            await request(
+              `/api/catalog?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}${apiVersion ? `&apiVersion=${encodeURIComponent(apiVersion)}` : ""}`,
+              signal,
+            )
           ).json(),
         ),
     preview: async (release: RegistryRelease, signal?: AbortSignal) => {
@@ -150,9 +168,14 @@ export const createRegistryClient = (registry: string) => {
         throw new ExtensionRegistryError("Contribution preview checksum mismatch.");
       return readContributionPreview(bytes, release).contributions;
     },
-    downloadBundle: async (release: RegistryRelease, descriptor: ExtensionReleaseBundle, signal?: AbortSignal) => {
+    downloadBundle: async (
+      release: RegistryRelease,
+      descriptor: ExtensionReleaseBundle,
+      signal?: AbortSignal,
+      expectedHost = releaseBundleHost(),
+    ) => {
       const bundle = extensionReleaseBundleSchema.parse(descriptor);
-      if (bundle.host !== releaseBundleHost() || bundle.sourceSha256 !== release.sha256)
+      if (bundle.host !== expectedHost || bundle.sourceSha256 !== release.sha256)
         throw new ExtensionRegistryError("Extension runtime bundle does not match the release and host.");
       const response = await request(`${releasePath(release)}/bundles/${bundle.sha256}`, signal);
       const bytes = await download(response, bundle.sizeBytes);
@@ -161,7 +184,7 @@ export const createRegistryClient = (registry: string) => {
       return bytes;
     },
     prepare: async (release: RegistryRelease, target: string, signal?: AbortSignal) => {
-      const bytes = await download(await request(`${releasePath(release)}/file`, signal));
+      const bytes = await downloadSource(release, signal);
       try {
         await unpackExtension(bytes, target, release);
       } catch (error) {

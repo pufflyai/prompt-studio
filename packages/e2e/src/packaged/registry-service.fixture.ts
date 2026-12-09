@@ -136,7 +136,7 @@ export const startRegistryService = async () => {
         if (!response.ok)
           throw new Error(`PSX runtime publication failed: ${response.status} ${await response.text()}`);
       },
-      publish: async (path: string) => {
+      publish: async (path: string, _metadata?: unknown) => {
         const response = await fetch(`${origin}/api/-/publish`, {
           method: "POST",
           headers: { authorization: `Bearer ${environment.PSX_PUBLISH_TOKEN}` },

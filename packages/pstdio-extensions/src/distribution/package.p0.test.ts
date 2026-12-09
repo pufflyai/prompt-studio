@@ -6,6 +6,20 @@ import { expectRejection } from "../test-utils/expect-rejection";
 import { packageMetadata, packageSha256, packExtension, readExtensionPackage, unpackExtension } from "./package";
 import { createPackageArchive } from "./package-archive";
 
+test("published extension packs retain validated publisher-qualified members", () => {
+  const raw = {
+    publisher: "alice",
+    name: "writing",
+    version: "1.0.0",
+    main: "extension.ts",
+    engines: { pstdio: "^0.6.0" },
+    extensionPack: ["pstdio.notes", "bob.reports"],
+  };
+  expect(packageMetadata(raw).extensionPack).toEqual(raw.extensionPack);
+  for (const members of [[], ["notes"], ["bob.reports", "bob.reports"], ["alice.writing"]])
+    expect(() => packageMetadata({ ...raw, extensionPack: members })).toThrow();
+});
+
 test("identical extension contents retain the released digest across publishing hosts", async () => {
   const encoder = new TextEncoder();
   const bytes = await createPackageArchive({

@@ -16,15 +16,31 @@ Use a full `publisher.name` ID; installation does not require membership in a
 host catalog. The Extensions view discovers published releases from the registry.
 Ordinary installs select the newest compatible stable release and skip withdrawn
 versions. Initial recommended tools use exact release versions and hashes recorded
-when the host was built. No extension code ships inside the host.
+when the host was built. Only Prompt Studio Skills, Home, Sessions and Onboarding ship with the host, using those same verified packages and the normal installer.
 
-First installation needs a network connection or an explicitly imported package.
+Those four starter tools work on first launch without downloading code. Other extensions need a network connection or an explicitly imported package.
 Failed installs preserve the working copy. Installed extensions work offline.
 Older shipped hosts retain their own release's distribution behavior.
 
 The Extensions Upgrade action uses the same update path. Each
 extension shows its own version. Explicitly selected Git origins and local
 development folders keep their chosen source.
+
+## Extension packs
+
+PSX packs group extensions under a normal versioned package. Install one through
+the same UI or command:
+
+~~~bash
+pst extensions add pstdio.code
+pst extensions add pstdio.planning
+~~~
+
+Before installing, the extension details show the pack's member IDs. Shared tools
+install once. Upgrading a pack installs newly added members; removing it keeps
+its members and their data. A failed member install can be retried.
+Publish your own pack with `pst extensions publish ./my-pack`; declare members
+in its [extensionPack manifest field](../extensions/0002-manifest-and-installation.md#extension-packs).
 
 ## Publish an extension
 

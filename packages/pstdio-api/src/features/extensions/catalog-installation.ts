@@ -5,13 +5,17 @@ import { createRegistryClient } from "pstdio-extensions/distribution";
 import type { ExtensionInstallations } from "../../services/extension-installations";
 import type { createExtensionService } from "../../services/extension-service";
 import type { createExtensionUpgradeService } from "../../services/extension-upgrade-service";
+import { withCatalogSourceInstallation } from "./catalog-source-installation";
 import { findExtensionCatalogEntry, selectExtensionCatalogEntry } from "./extension-catalog";
+import { installExtensionPack } from "./install-extension-pack";
 import { toExtensionEnableInput } from "./install-extension-source";
 import { getInstalledUserSources } from "./installed-user-extensions";
+import { compatibilityError } from "./project-extension-instance";
 
-export const createCatalogInstaller =
+export const createSingleCatalogInstaller =
   (input: {
     extensionService: ReturnType<typeof createExtensionService>;
+    afterInstall?: (id: string, projectId: string) => Promise<void>;
     installedExtensionSourcesService: Pick<ReturnType<typeof createInstalledExtensionSourcesDBService>, "list">;
     extensionUpgradeService: Pick<
       ReturnType<typeof createExtensionUpgradeService>,
@@ -23,37 +27,43 @@ export const createCatalogInstaller =
     const extensionId =
       entry?.extensionId ?? (/^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/.test(installName) ? installName : undefined);
     if (!entry && !extensionId) throw new Error(`Unknown extension: ${installName}`);
-    const matches = (await getInstalledUserSources(input.installedExtensionSourcesService)).filter((source) => {
-      if (extensionId) return source.extension_id === extensionId;
-      if (!entry || (entry.publisher && !source.extension_id.startsWith(`${entry.publisher}.`))) return false;
-      return (
-        source.extension_id.split(".")[1] === entry.installName ||
-        matchesExtensionInstallName(
-          { extensionId: source.extension_id, installName: source.install_name },
-          entry.installName,
-        )
-      );
-    });
-    if (new Set(matches.map((source) => source.extension_id)).size > 1)
-      throw new Error(`Extension install name is ambiguous: ${installName}. Use a publisher-qualified catalog entry.`);
-    const installed = matches[0];
-    const resolvedId = extensionId ?? installed?.extension_id;
     signal.throwIfAborted();
     let selected = (await input.extensionService.listProjectExtensionInstances(projectId)).find(
-      ({ installedSource }) => resolvedId !== undefined && installedSource.extension_id === resolvedId,
+      ({ installedSource }) => extensionId !== undefined && installedSource.extension_id === extensionId,
     );
-    if (!selected && !installed) {
-      const source = await input.extensionUpgradeService.installSource(projectId, {
-        source: { kind: "catalog", name: installName },
-      });
-      signal.throwIfAborted();
-      selected = await input.extensionService.enableInstalledSourceForProject({
-        projectId,
-        installName: source.installName,
-        ...toExtensionEnableInput(source),
-      });
-    }
-    if (!selected && installed) {
+    if (!selected) {
+      const installed = await withCatalogSourceInstallation(
+        input.extensionService,
+        extensionId ?? installName,
+        async () => {
+          signal.throwIfAborted();
+          const matches = (await getInstalledUserSources(input.installedExtensionSourcesService)).filter((source) => {
+            if (extensionId) return source.extension_id === extensionId;
+            if (!entry || (entry.publisher && !source.extension_id.startsWith(`${entry.publisher}.`))) return false;
+            return (
+              source.extension_id.split(".")[1] === entry.installName ||
+              matchesExtensionInstallName(
+                { extensionId: source.extension_id, installName: source.install_name },
+                entry.installName,
+              )
+            );
+          });
+          if (new Set(matches.map((source) => source.extension_id)).size > 1)
+            throw new Error(
+              `Extension install name is ambiguous: ${installName}. Use a publisher-qualified catalog entry.`,
+            );
+          if (matches[0]) return matches[0];
+          const source = await input.extensionUpgradeService.installSource(projectId, {
+            source: { kind: "catalog", name: installName },
+          });
+          return input.extensionService.registerInstalledSource({
+            installName: source.installName,
+            ...toExtensionEnableInput(source),
+          });
+        },
+      );
+      const incompatible = compatibilityError(installed);
+      if (incompatible) throw new Error(incompatible.message);
       selected =
         (await input.extensionService.attachRegisteredSourceForProject({
           projectId,
@@ -61,9 +71,20 @@ export const createCatalogInstaller =
         })) ?? undefined;
     }
     if (!selected) throw new Error(`Catalog extension is unavailable: ${installName}`);
+    const incompatible = compatibilityError(selected.installedSource);
+    if (incompatible) throw new Error(incompatible.message);
+    signal.throwIfAborted();
     if (!selected.instance.enabled) await input.extensionService.setProjectExtensionEnabled(selected.instance.id, true);
-    return selected.installedSource.extension_id;
+    await input.afterInstall?.(selected.installedSource.extension_id, projectId);
+    const manifest = selected.installedSource.manifest_json as { extensionPack?: string[] };
+    return { id: selected.installedSource.extension_id, extensionPack: manifest.extensionPack };
   };
+
+export const createCatalogInstaller = (input: Parameters<typeof createSingleCatalogInstaller>[0]) => {
+  const install = createSingleCatalogInstaller(input);
+  return (name: string, signal: AbortSignal, projectId: string) =>
+    installExtensionPack(name, (member) => install(member, signal, projectId));
+};
 
 /** Validates every name before accepting any, then returns once the selections are durable. */
 export const enqueueCatalogExtensions = async (

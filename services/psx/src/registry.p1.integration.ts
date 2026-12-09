@@ -2,10 +2,12 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { eq } from "drizzle-orm";
 import { createRegistryClient, packExtension, packExtensionReleaseBundle } from "pstdio-extensions/distribution";
 import { connectPsx, migratePsx } from "./database";
 import { createPackageObjects } from "./objects";
 import { provisionPublisher } from "./publishers";
+import { extensionReleases } from "./schema";
 import { createPsx } from "./service";
 
 const root = await mkdtemp(join(tmpdir(), "psx-integration-"));
@@ -230,4 +232,77 @@ test("a valid long package name cannot hide other publishers from discovery", as
   } finally {
     await server.stop();
   }
+});
+
+test("the owner can recover legacy pack discovery metadata with an identical public publication", async () => {
+  await writeFile(
+    join(root, "package.json"),
+    JSON.stringify({
+      publisher: "alice",
+      name: "writing",
+      version: "1.0.0",
+      displayName: "Writing tools",
+      main: "extension.ts",
+      engines: { pstdio: "^0.6.6" },
+      extensionPack: ["pstdio.notes"],
+    }),
+  );
+  await writeFile(join(root, "extension.ts"), "export default {};");
+  const packed = await packExtension(root);
+  expect((await publish(packed.bytes, true, "alice-publisher")).status).toBe(201);
+  // An older registry stored the same immutable bytes before these derived fields existed.
+  await connection.db
+    .update(extensionReleases)
+    .set({ displayName: null, extensionPack: null })
+    .where(eq(extensionReleases.extensionId, "alice.writing"));
+  expect((await publish(packed.bytes)).status).toBe(403);
+  expect((await publish(packed.bytes, true, "alice-publisher")).status).toBe(200);
+  const releases = await (await request("/api/alice/writing/versions")).json();
+  expect(releases.versions[0]).toMatchObject({
+    sha256: packed.sha256,
+    displayName: "Writing tools",
+    extensionPack: ["pstdio.notes"],
+  });
+  expect((await (await request("/api/catalog?limit=100")).json()).items).toContainEqual(
+    expect.objectContaining({ id: "alice.writing", extensionPack: ["pstdio.notes"] }),
+  );
+});
+
+test("pack discovery matches semantic version order and the requesting host API", async () => {
+  for (const [version, api, member] of [
+    ["3.0.0", "^0.7.0", "alice.future"],
+    ["2.0.0", "^0.6.6", "alice.current"],
+    ["1.5.0", "^0.6.6", "alice.historical"],
+  ]) {
+    await writeFile(
+      join(root, "package.json"),
+      JSON.stringify({
+        publisher: "alice",
+        name: "writing",
+        version,
+        displayName: `Writing ${version}`,
+        main: "extension.ts",
+        engines: { pstdio: api },
+        extensionPack: [member],
+      }),
+    );
+    await writeFile(join(root, "extension.ts"), "export default {};");
+    expect((await publish((await packExtension(root)).bytes, true, "alice-publisher")).status).toBe(201);
+  }
+  const compatible = await (await request("/api/catalog?apiVersion=0.6.6")).json();
+  expect(compatible.items).toContainEqual(
+    expect.objectContaining({
+      id: "alice.writing",
+      displayName: "Writing 2.0.0",
+      extensionPack: ["alice.current"],
+    }),
+  );
+  const latest = await (await request("/api/catalog")).json();
+  expect(latest.items).toContainEqual(
+    expect.objectContaining({
+      id: "alice.writing",
+      displayName: "Writing 3.0.0",
+      extensionPack: ["alice.future"],
+    }),
+  );
 });

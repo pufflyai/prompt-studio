@@ -100,6 +100,7 @@ export const listProjectExtensionInventory = async (
         extensionId: extension.extensionId,
         icon: await resolveCatalogIcon(extension),
         displayName: extension.displayName,
+        ...(extension.extensionPack ? { extensionPack: extension.extensionPack } : {}),
         description: extension.description,
         origin: {
           kind: extension.origin.kind,

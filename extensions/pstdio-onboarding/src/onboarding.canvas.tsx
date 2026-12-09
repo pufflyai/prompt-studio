@@ -16,7 +16,19 @@ const harnessIcons = Object.fromEntries(
 const info: OnboardingInfo = {
   platform: "darwin",
   detectedHarnesses: ["codex", "open-code"],
-  installedExtensions: ["pstdio.home", "pstdio.onboarding", "pstdio.base-themes", "pstdio.skills"],
+  installedExtensions: ["pstdio.home", "pstdio.onboarding", "pstdio.session-browser", "pstdio.skills"],
+  packs: {
+    coding: [
+      "pstdio.workspaces",
+      "pstdio.pstdio-terminal",
+      "pstdio.planner",
+      "pstdio.reports",
+      "pstdio.artifacts",
+      "pstdio.pstdio-skill-browser",
+      "pstdio.base-themes",
+    ],
+    planning: ["pstdio.planner", "pstdio.notes", "pstdio.reports", "pstdio.base-themes"],
+  },
   state: { completed: false, hidden: false, harnesses: null, workAreas: null },
 };
 

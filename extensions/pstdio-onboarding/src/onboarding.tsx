@@ -132,6 +132,7 @@ export const Onboarding = (props: OnboardingProps) => {
               />
             ) : (
               <WorkChoices
+                packs={info.packs}
                 choices={props.extensionChoices}
                 disabled={saving}
                 installed={info.installedExtensions}

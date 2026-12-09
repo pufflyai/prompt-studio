@@ -29,6 +29,7 @@ export const enableInstalledExtensionResponseSchema = z.object({
 });
 
 export const projectExtensionInstanceSchema = z.object({
+  extensionPack: z.array(z.string()).optional(),
   id: z.string(),
   projectId: z.string(),
   extensionId: z.string(),
@@ -64,6 +65,7 @@ export const projectExtensionInstanceSchema = z.object({
 });
 
 export const marketplaceExtensionSchema = z.object({
+  extensionPack: z.array(z.string()).optional(),
   installName: z.string(),
   extensionId: z.string().optional(),
   icon: z.string().optional(),

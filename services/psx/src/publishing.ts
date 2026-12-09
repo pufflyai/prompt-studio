@@ -1,4 +1,10 @@
-import { packageSha256, readExtensionPackage, registryVersionSchema } from "pstdio-extensions/distribution";
+import { and, eq } from "drizzle-orm";
+import {
+  packageCatalogMetadata,
+  packageSha256,
+  readExtensionPackage,
+  registryVersionSchema,
+} from "pstdio-extensions/distribution";
 import { requirePublisher } from "./publishers";
 import { getRelease, objectKey } from "./releases";
 import { extensionReleases } from "./schema";
@@ -25,13 +31,7 @@ export const publishPackage = async (options: PsxOptions, request: Request, name
     version: manifest.version,
     enginesPstdio: manifest.enginesPstdio,
     sha256: packageSha256(bytes),
-    displayName:
-      typeof metadata.displayName === "string" && metadata.displayName.trim()
-        ? metadata.displayName.slice(0, 200)
-        : manifest.name.slice(0, 200),
-    description: typeof metadata.description === "string" ? metadata.description.slice(0, 4000) : "",
-    icon:
-      typeof metadata.icon === "string" && /^[a-zA-Z][a-zA-Z0-9-]{0,100}$/.test(metadata.icon) ? metadata.icon : null,
+    ...packageCatalogMetadata(metadata, manifest),
   };
   const previous = await getRelease(options.database, manifest.id, manifest.version);
   if (previous && previous.sha256 !== release.sha256) {
@@ -44,6 +44,16 @@ export const publishPackage = async (options: PsxOptions, request: Request, name
   const saved = await getRelease(options.database, manifest.id, manifest.version);
   if (saved.sha256 !== release.sha256)
     return Response.json({ error: "Published versions cannot change" }, { status: 409 });
+  // Identical retries also recover derived catalog metadata after a registry schema upgrade.
+  await options.database
+    .update(extensionReleases)
+    .set({
+      displayName: release.displayName,
+      description: release.description,
+      icon: release.icon,
+      extensionPack: release.extensionPack,
+    })
+    .where(and(eq(extensionReleases.extensionId, manifest.id), eq(extensionReleases.version, manifest.version)));
   return Response.json(
     { id: saved.extensionId, version: saved.version, sha256: saved.sha256 },
     { status: previous ? 200 : 201 },

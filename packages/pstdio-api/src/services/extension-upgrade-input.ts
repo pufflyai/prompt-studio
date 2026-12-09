@@ -82,3 +82,23 @@ export const catalogUpgradeInput = (
     reuseInstalledDependencies: true,
   };
 };
+
+export const recordedOriginInput = (input: {
+  installName: string;
+  origin: { url: string; path: string };
+  hostReleaseRef: string;
+  identity: string;
+  destination: UpgradeDestination;
+}) =>
+  ({
+    source: input.installName,
+    installName: input.installName,
+    ...input.destination,
+    force: true,
+    retainBackup: true,
+    ref: input.hostReleaseRef,
+    hostReleaseRef: input.hostReleaseRef,
+    ...(input.origin.url.startsWith("https:") ? { expectedIdentity: input.identity } : {}),
+    originSource: { kind: "release", origin: { kind: "git", ...input.origin, ref: "{hostRelease}" } },
+    reuseInstalledDependencies: true,
+  }) satisfies InstallExtensionSourceInput;

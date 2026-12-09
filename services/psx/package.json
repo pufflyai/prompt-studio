@@ -20,7 +20,8 @@
     "jose": "^6.2.12",
     "pg": "^8.20.0",
     "pstdio-extensions": "workspace:*",
-    "zod": "^4.3.6"
+    "zod": "^4.3.6",
+    "pstdio-api-contracts": "workspace:*"
   },
   "devDependencies": {
     "@types/bun": "1.4.4",

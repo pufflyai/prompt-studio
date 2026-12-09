@@ -19,6 +19,7 @@ export const onboardingInfoSchema = z.object({
   detectedHarnesses: z.array(onboardingHarnessSchema),
   installedExtensions: z.array(z.string()),
   platform: z.string(),
+  packs: z.object({ coding: z.array(z.string()), planning: z.array(z.string()) }).optional(),
 });
 export type OnboardingHarness = z.infer<typeof onboardingHarnessSchema>;
 export type OnboardingWorkArea = z.infer<typeof onboardingWorkAreaSchema>;
@@ -26,14 +27,8 @@ export type OnboardingState = z.infer<typeof onboardingStateSchema>;
 export type OnboardingInfo = z.infer<typeof onboardingInfoSchema>;
 export type UpdateOnboarding = z.infer<typeof updateOnboardingSchema>;
 
-export const onboardingExtensions = (workAreas: readonly OnboardingWorkArea[]) => {
-  const extensions = new Set<string>();
-  if (workAreas.includes("coding")) {
-    for (const name of ["workspaces", "pstdio-terminal", "planner", "reports", "artifacts", "pstdio-skill-browser"])
-      extensions.add(name);
-  }
-  if (workAreas.includes("planning")) {
-    for (const name of ["planner", "notes", "reports"]) extensions.add(name);
-  }
-  return [...extensions, "base-themes", "skills"];
-};
+export const onboardingPacks = { coding: "pstdio.code", planning: "pstdio.planning" } as const;
+export const onboardingExtensions = (
+  workAreas: readonly OnboardingWorkArea[],
+  packs: OnboardingInfo["packs"] = { coding: [], planning: [] },
+) => [...new Set(workAreas.flatMap((area) => packs?.[area] ?? []))];

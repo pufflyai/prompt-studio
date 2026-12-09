@@ -1,4 +1,5 @@
 import { extensionBootstrap } from "./extension-bootstrap";
+import { bundledStarters, compiledStarterInputs } from "./bundled-starters";
 import { writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { $ } from "bun";
@@ -56,11 +57,17 @@ console.log(`  Generated embed manifest: ${EMBED_MANIFEST}`);
 const target = `bun-${process.platform === "win32" ? "windows" : process.platform}-${process.arch}`;
 const outfile = process.platform === "win32" ? "./dist/pstdio.exe" : "./dist/pstdio";
 const registryRef = bakedExtensionReleaseRef();
-const bootstrap = await extensionBootstrap(process.cwd(), registryRef);
-const defines = [
-  "--define", `PSTDIO_BUILD_EXTENSION_BOOTSTRAP=${JSON.stringify(bootstrap)}`,
-  "--define", `PSTDIO_BUILD_EXTENSION_RELEASE_REF=${JSON.stringify(registryRef)}`,
-];
+
+
+  const seed = await bundledStarters(process.cwd(), registryRef, target);
+  const starter = compiledStarterInputs(process.cwd(), seed, target);
+  const bootstrap = await extensionBootstrap(process.cwd(), registryRef, seed);
+  writeFileSync(EMBED_MANIFEST, `// @ts-nocheck\n${imports}\n${starter.imports}\n`);
+  const defines = [
+    "--define", `PSTDIO_BUILD_EXTENSION_BOOTSTRAP=${JSON.stringify(bootstrap)}`,
+    "--define", `PSTDIO_BUILD_EXTENSION_RELEASE_REF=${JSON.stringify(registryRef)}`,
+    "--define", `PSTDIO_BUILD_EXTENSION_SEED=${JSON.stringify(starter.seed)}`,
+  ];
 
 console.log(`\nCompiling for ${target}...`);
 await $`bun build ${CLI_ENTRY} ${PREPARATION_ENTRIES} --compile --splitting ${nativeMacBytecodeFlags(target)} --root . --external playwright-core --external "chromium-bidi/*" --target=${target} --asset-naming [dir]/[name].[ext] ${defines} ${workerDefines(target)} --outfile ${outfile}`;

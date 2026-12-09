@@ -36,16 +36,25 @@ RUN rm -rf /app/extensions /app/.pstdio /app/infra/local/extensions \
     /app/packages/e2e /app/packages/canvas-tests /app/packages/benchmarks /app/packages/workbench-fixture \
     /app/clients /app/scripts /app/bun.lock
 
+FROM source AS starters
+ARG PSTDIO_BUILD_RELEASE_CHANNEL
+ENV PSTDIO_BUILD_RELEASE_CHANNEL=${PSTDIO_BUILD_RELEASE_CHANNEL}
+RUN bun install --frozen-lockfile --ignore-scripts --filter pstdio-api
+COPY --from=sdk /app/packages/sdk/dist /app/packages/sdk/dist
+RUN bun scripts/build/container-starters.ts
+
 
 FROM oven/bun:1.4.4-slim AS runner
 
 WORKDIR /app
 
 COPY --from=deps /app /app
+COPY --from=starters /app/__test-tmp__/container-starters /app/extension-seed
 
 WORKDIR /app/packages/pstdio-api
 
 ENV NODE_ENV=production
+ENV PSTDIO_EXTENSION_SEED_MANIFEST=/app/extension-seed/manifest.json
 ENV PORT=3000
 
 EXPOSE 3000

@@ -124,5 +124,8 @@ export const toProjectExtensionInstance = (
       diskSourceHash && installedSource.source_hash && diskSourceHash !== installedSource.source_hash,
     ),
     ...(processEnvironment ? { processEnvironment } : {}),
+    ...(Array.isArray(manifest.extensionPack)
+      ? { extensionPack: manifest.extensionPack.filter((id): id is string => typeof id === "string") }
+      : {}),
   };
 };

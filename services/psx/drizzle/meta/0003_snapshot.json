@@ -1,5 +1,5 @@
 {
-  "id": "5709708b-9649-4342-a739-a643ae9d5dba",
+  "id": "b6d441ba-82fa-424d-a07c-3215683ed837",
   "prevId": "ea3fbf96-8134-4633-9f7c-ee48e6697112",
   "version": "7",
   "dialect": "postgresql",
@@ -111,6 +111,12 @@
         "icon": {
           "name": "icon",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "extension_pack": {
+          "name": "extension_pack",
+          "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         },

@@ -23,6 +23,7 @@ const createService = (overrides: Partial<ExtensionUpgradeServiceDeps> = {}) =>
     extensionService: {
       getInstalledSource: async () => null as never,
       listProjectExtensionInstances: async () => [],
+      installedSourceProjectIds: async () => [],
       getProjectExtensionInstance: async () =>
         ({ instance, installedSource: source("canvas", "d".repeat(40)) }) as never,
       assertInstalledSourceChoice: async () => {},

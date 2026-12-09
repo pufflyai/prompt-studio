@@ -16,4 +16,5 @@ CREATE TABLE "publishers" (
 ALTER TABLE "extension_releases" ADD COLUMN "display_name" text;--> statement-breakpoint
 ALTER TABLE "extension_releases" ADD COLUMN "description" text;--> statement-breakpoint
 ALTER TABLE "extension_releases" ADD COLUMN "icon" text;--> statement-breakpoint
+ALTER TABLE "extension_releases" ADD COLUMN "extension_pack" jsonb;--> statement-breakpoint
 ALTER TABLE "publisher_credentials" ADD CONSTRAINT "publisher_credentials_namespace_publishers_namespace_fk" FOREIGN KEY ("namespace") REFERENCES "public"."publishers"("namespace") ON DELETE no action ON UPDATE no action;

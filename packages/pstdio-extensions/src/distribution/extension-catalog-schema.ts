@@ -23,6 +23,11 @@ const extensionCatalogEntrySchema = z.object({
   displayName: z.string().min(1),
   icon: z.string().min(1).optional(),
   description: z.string(),
+  extensionPack: z
+    .array(z.string().regex(/^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/))
+    .min(1)
+    .max(100)
+    .optional(),
   origin: z.discriminatedUnion("kind", [gitOriginSchema, registryOriginSchema]),
   publisher: z.string().min(1).optional(),
   default: z.boolean(),

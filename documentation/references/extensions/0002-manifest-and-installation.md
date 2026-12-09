@@ -51,6 +51,29 @@ Optional fields:
   to pass to the children it starts, such as `["ANTHROPIC_API_KEY"]`. See
   [Host environment names](#host-environment-names).
 
+### Extension packs
+
+From extension API 0.6.6, a package can declare `extensionPack`, a nonempty array
+of up to 100 unique publisher-qualified extension IDs:
+
+```json
+"extensionPack": ["pstdio.planner", "pstdio.notes", "alice.reports"]
+```
+
+Publish the package with `pst extensions publish ./my-pack`, and install it with
+`pst extensions add alice.my-pack`. Its publisher owns the pack definition;
+members can come from any publisher. Versions, credentials, integrity checks,
+compatibility and withdrawal use the same PSX contracts as other extensions.
+Packs can also contribute ordinary extension functionality; a grouping-only
+package exports an empty extension from its entry file.
+
+Installation resolves compatible member releases and reuses installed tools.
+Nested packs are supported, shared members install once, and cycles are rejected.
+Removing a pack keeps its members and their data. An upgrade adds the new
+members without deleting tools removed from the pack definition. If a member
+fails, successful member installs remain available and the operation can be retried.
+
+
 Derived fields:
 
 - Extension id is always `${publisher}.${name}`.

@@ -103,7 +103,12 @@ export const expectPackagedGitFreeExtensions = async () => {
       PATH: isolatedPath,
       NPM_CONFIG_USERCONFIG: npmConfigPath,
       PSTDIO_EXTENSION_CATALOG: "",
-      PSTDIO_DEFAULT_EXTENSIONS: JSON.stringify([{ source: "pstdio-skills" }]),
+      PSTDIO_DEFAULT_EXTENSIONS: JSON.stringify([
+        "pstdio.skills",
+        "pstdio.home",
+        "pstdio.session-browser",
+        "pstdio.onboarding",
+      ]),
     });
     child = started.child;
     const projectFolder = join(root, "project");
@@ -120,8 +125,20 @@ export const expectPackagedGitFreeExtensions = async () => {
     const installed = await fetch(`${started.baseUrl}/v1/projects/${project.id}/extensions`, { headers });
     expect(installed.status).toBe(200);
     const body = (await installed.json()) as {
-      extensions: { installName: string; enabled: boolean; canUpgrade: boolean; sourcePath: string }[];
+      extensions: {
+        extensionId: string;
+        installName: string;
+        enabled: boolean;
+        canUpgrade: boolean;
+        sourcePath: string;
+      }[];
     };
+    expect(body.extensions.map((entry) => entry.extensionId).sort()).toEqual([
+      "pstdio.home",
+      "pstdio.onboarding",
+      "pstdio.session-browser",
+      "pstdio.skills",
+    ]);
     expect(body.extensions).toContainEqual(
       expect.objectContaining({ installName: "skills", enabled: true, canUpgrade: false }),
     );

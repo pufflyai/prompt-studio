@@ -8,7 +8,7 @@ export const harnessChoices: { id: OnboardingHarness; name: string }[] = [
   { id: "claude-code", name: "Claude Code" },
   { id: "pi", name: "Pi" },
 ];
-type HarnessIconEntry = { extensionId?: string; icon?: string | null; displayName?: string };
+type HarnessIconEntry = { extensionId?: string; icon?: string | null; displayName?: string; installName?: string };
 export const resolveHarnessIcons = (inventory?: {
   extensions: readonly HarnessIconEntry[];
   marketplace: readonly HarnessIconEntry[];
@@ -28,6 +28,7 @@ export const workChoices: { id: OnboardingWorkArea; key: string; icon: Component
 ];
 export const extensions: Record<string, { name: string; icon?: string }> = {
   home: { name: "Home" },
+  "session-browser": { name: "Sessions" },
   onboarding: { name: "Onboarding" },
   "base-themes": { name: "Themes" },
   skills: { name: "Prompt Studio Skills" },
@@ -40,17 +41,24 @@ export const extensions: Record<string, { name: string; icon?: string }> = {
   notes: { name: "Notes" },
 };
 export const resolveExtensionChoices = (inventory?: Parameters<typeof resolveHarnessIcons>[0]) =>
-  Object.fromEntries(
-    Object.entries(extensions).map(([name, fallback]) => {
+  Object.fromEntries([
+    ...Object.entries(extensions).flatMap(([name, fallback]) => {
       const id = `pstdio.${name}`;
       const installed = inventory?.extensions.find((entry) => entry.extensionId === id);
       const catalog = inventory?.marketplace.find((entry) => entry.extensionId === id);
+      const value = {
+        name: catalog?.displayName ?? installed?.displayName ?? fallback.name,
+        icon: installed?.icon || catalog?.icon || undefined,
+      };
       return [
-        name,
-        {
-          name: catalog?.displayName ?? installed?.displayName ?? fallback.name,
-          icon: installed?.icon || catalog?.icon || undefined,
-        },
+        [name, value],
+        [id, value],
       ];
     }),
-  );
+    ...(inventory?.marketplace ?? [])
+      .filter((entry) => entry.extensionId)
+      .map((entry) => [
+        entry.extensionId!,
+        { name: entry.displayName ?? entry.extensionId!, icon: entry.icon || undefined },
+      ]),
+  ]);

@@ -4,11 +4,23 @@ Core extensions have their own versions and changelogs. The host, SDK, UI,
 workbench and desktop keep their shared stable release policy. SDK and UI can
 also publish [packages-only previews](0014-sdk-ui-previews.md).
 
-Every extension uses PSX on stable, nightly and development hosts. None ships
-inside a CLI, desktop installer or host update. Builds record only initial tool
-IDs, exact compatible versions and hashes. First installation needs the network
-or an explicitly imported package; installed tools work offline. Local folders
-and explicitly selected Git sources retain their chosen origin.
+Every extension uses the same PSX publishing, installation and update contracts.
+The host bundles exactly four starter tools: Prompt Studio Skills, Home, Sessions
+and Onboarding. Release builds embed their verified published source archives and
+matching prepared runtimes, so first launch works offline. Every other extension
+is downloaded separately. Installed tools keep working offline. Explicit local
+folders and Git sources retain their chosen origins.
+
+Source and PR builds prepare those four tools from the selected checkout using
+the ordinary package/runtime preparation tools. `build:all` defaults to the native target for these builds; an explicit
+`PSTDIO_BUILD_PLATFORM_PKG` must also select the native target. Stable and nightly builds require qualified published PSX runtimes for
+each target and fail when they are missing. The API container uses the same seed
+format; its `PSTDIO_EXTENSION_SEED_MANIFEST` points to the four packaged archives.
+
+Code and Planning are normal published extension packs. Their `extensionPack`
+manifest lists are the source for onboarding's work-area selections. Other
+publishers can publish packs with the same public commands. See
+[extension packs](../../references/extensions/0002-manifest-and-installation.md#extension-packs).
 
 See the [public publishing and installation commands](../../references/cli/0011-extensions.md).
 The `pstdio` namespace uses those same commands and scoped credentials.

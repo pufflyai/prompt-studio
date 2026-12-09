@@ -6,6 +6,7 @@ import { parseExtensionApiDeclaration } from "pstdio-api-contracts/extension-ker
 import { extensionStorageDirectory } from "../artifacts/extension-storage-path";
 import { createExtensionIgnoreMatcher } from "../authoring/extension-ignore";
 import { MAX_EXTENSION_ICON_BYTES } from "../runtime/extension-icon";
+import { readExtensionPack } from "../runtime/extension-pack";
 import { extractFiles } from "./extract-files";
 import { createPackageArchive } from "./package-archive";
 
@@ -42,8 +43,28 @@ export const packageMetadata = (raw: Record<string, unknown>) => {
   ) {
     throw new Error("Invalid extension package identity, version, entry point or engines.pstdio");
   }
-  return { id: `${publisher}.${name}`, name, publisher, version, main, enginesPstdio: engines.pstdio };
+  const id = `${publisher}.${name}`;
+  const extensionPack = readExtensionPack(raw.extensionPack, id);
+  return {
+    id,
+    name,
+    publisher,
+    version,
+    main,
+    enginesPstdio: engines.pstdio,
+    ...(extensionPack ? { extensionPack } : {}),
+  };
 };
+
+export const packageCatalogMetadata = (raw: Record<string, unknown>, manifest = packageMetadata(raw)) => ({
+  displayName:
+    typeof raw.displayName === "string" && raw.displayName.trim()
+      ? raw.displayName.slice(0, 200)
+      : manifest.name.slice(0, 200),
+  description: typeof raw.description === "string" ? raw.description.slice(0, 4000) : "",
+  icon: typeof raw.icon === "string" && /^[a-zA-Z][a-zA-Z0-9-]{0,100}$/.test(raw.icon) ? raw.icon : null,
+  extensionPack: manifest.extensionPack ?? null,
+});
 
 export const readExtensionPackage = async (bytes: Uint8Array) => {
   if (bytes.byteLength > MAX_EXTENSION_PACKAGE_BYTES) throw new Error("Extension package is too large");

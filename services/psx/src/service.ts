@@ -32,6 +32,10 @@ const listVersions = async (database: PsxDatabase, id: string) => {
       enginesPstdio: row.enginesPstdio,
       sha256: row.sha256,
       withdrawn: row.withdrawn,
+      displayName: row.displayName,
+      description: row.description,
+      icon: row.icon,
+      ...(row.extensionPack ? { extensionPack: row.extensionPack } : {}),
       publishedAt: row.publishedAt.toISOString(),
       ...(row.previewSha256 ? { preview: { schemaVersion: 1, sha256: row.previewSha256 } } : {}),
       bundles: bundles

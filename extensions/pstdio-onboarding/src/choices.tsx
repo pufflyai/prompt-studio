@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { extensions, harnessChoices, workChoices } from "./catalog";
 import { ExtensionIcon } from "./extension-icon";
-import { type OnboardingHarness, type OnboardingWorkArea, onboardingExtensions } from "./types";
+import { type OnboardingHarness, type OnboardingInfo, type OnboardingWorkArea, onboardingExtensions } from "./types";
 
 interface ChoiceCardProps {
   label: string;
@@ -87,6 +87,7 @@ export const HarnessChoices = (props: HarnessChoicesProps) => {
 };
 
 export const WorkChoices = (props: {
+  packs?: OnboardingInfo["packs"];
   choices?: typeof extensions;
   selected: OnboardingWorkArea[];
   installed: string[];
@@ -97,8 +98,8 @@ export const WorkChoices = (props: {
   const { t } = useTranslation("common");
   const names = [
     ...new Set([
-      ...Object.keys(choices).filter((name) => installed.includes(`pstdio.${name}`)),
-      ...onboardingExtensions(selected),
+      ...installed.filter((name) => choices[name] ?? choices[name.replace(/^pstdio\./, "")]),
+      ...onboardingExtensions(selected, props.packs),
     ]),
   ];
   return (
@@ -121,7 +122,7 @@ export const WorkChoices = (props: {
       </Stack>
       <Stack gap="xs" role="region" aria-label={t("onboarding.extensions")}>
         {[true, false].map((existing) => {
-          const group = names.filter((name) => installed.includes(`pstdio.${name}`) === existing);
+          const group = names.filter((name) => installed.includes(name) === existing);
           if (!group.length) return null;
           return (
             <Stack key={String(existing)} gap="xs">
@@ -132,7 +133,7 @@ export const WorkChoices = (props: {
                 <SimpleCardBody>
                   <Stack gap="xs">
                     {group.map((name) => {
-                      const entry = choices[name];
+                      const entry = choices[name] ?? choices[name.replace(/^pstdio\./, "")] ?? { name };
                       return (
                         <HStack key={name} gap="xs">
                           <ExtensionIcon name={entry.icon} size="xs" />

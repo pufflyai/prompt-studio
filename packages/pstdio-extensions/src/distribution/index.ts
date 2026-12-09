@@ -1,4 +1,5 @@
 export * from "./contribution-preview";
+export * from "./embedded-releases";
 export {
   type ExtensionCatalog,
   type ExtensionCatalogEntry,

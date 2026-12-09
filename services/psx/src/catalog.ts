@@ -1,4 +1,5 @@
-import { and, asc, eq, gt, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, sql } from "drizzle-orm";
+import { supportsExtensionApiVersion } from "pstdio-api-contracts/extension-kernel";
 import type { PsxDatabase } from "./database";
 import { extensionReleases } from "./schema";
 
@@ -6,34 +7,67 @@ import { extensionReleases } from "./schema";
 export const catalogRequest = async (database: PsxDatabase, url: URL) => {
   const limit = Number(url.searchParams.get("limit") ?? 50);
   const cursor = url.searchParams.get("cursor") ?? "";
+  const apiVersion = url.searchParams.get("apiVersion");
   if (
     !Number.isInteger(limit) ||
     limit < 1 ||
     limit > 100 ||
+    (apiVersion !== null && !/^\d+\.\d+\.\d+$/.test(apiVersion)) ||
     (cursor && !/^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/.test(cursor))
   )
     return Response.json({ error: "Invalid catalog page" }, { status: 400 });
-  const rows = await database
-    .selectDistinctOn([extensionReleases.extensionId], {
+  const available = and(
+    gt(extensionReleases.extensionId, cursor),
+    eq(extensionReleases.withdrawn, false),
+    sql`${extensionReleases.version} !~ '-'`,
+  );
+  const identities = await database
+    .selectDistinctOn([extensionReleases.extensionId], { id: extensionReleases.extensionId })
+    .from(extensionReleases)
+    .where(available)
+    .orderBy(asc(extensionReleases.extensionId))
+    .limit(limit + 1);
+  const page = identities.slice(0, limit);
+  if (!page.length) return Response.json({ items: [], nextCursor: null });
+  const releases = await database
+    .select({
       id: extensionReleases.extensionId,
+      version: extensionReleases.version,
+      enginesPstdio: extensionReleases.enginesPstdio,
       displayName: extensionReleases.displayName,
       description: extensionReleases.description,
       icon: extensionReleases.icon,
+      extensionPack: extensionReleases.extensionPack,
     })
     .from(extensionReleases)
     .where(
       and(
-        gt(extensionReleases.extensionId, cursor),
-        eq(extensionReleases.withdrawn, false),
-        sql`${extensionReleases.version} !~ '-'`,
+        available,
+        inArray(
+          extensionReleases.extensionId,
+          page.map(({ id }) => id),
+        ),
       ),
-    )
-    .orderBy(asc(extensionReleases.extensionId), sql`${extensionReleases.publishedAt} desc`)
-    .limit(limit + 1);
-  const items = rows.slice(0, limit).map((row) => ({
-    ...row,
-    displayName: (row.displayName?.trim() || row.id).slice(0, 200),
-    description: row.description ?? "",
-  }));
-  return Response.json({ items, nextCursor: rows.length > limit ? items.at(-1)!.id : null });
+    );
+  // Publication time need not follow semver order; previews must describe the release installation selects.
+  const latest = new Map<string, (typeof releases)[number]>();
+  for (const release of releases) {
+    if (apiVersion && !supportsExtensionApiVersion(release.enginesPstdio, apiVersion)) continue;
+    const previous = latest.get(release.id);
+    if (!previous || Bun.semver.order(release.version, previous.version) > 0) latest.set(release.id, release);
+  }
+  const items = page.flatMap(({ id }) => {
+    const row = latest.get(id);
+    if (!row) return [];
+    return [
+      {
+        id,
+        displayName: (row.displayName?.trim() || id).slice(0, 200),
+        description: row.description ?? "",
+        icon: row.icon,
+        extensionPack: row.extensionPack,
+      },
+    ];
+  });
+  return Response.json({ items, nextCursor: identities.length > limit ? page.at(-1)!.id : null });
 };
