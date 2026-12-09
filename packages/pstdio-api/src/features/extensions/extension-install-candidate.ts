@@ -1,5 +1,7 @@
 import type { PreparedExtensionRevision } from "pstdio-extensions";
 import { retainPreparedRevision } from "pstdio-extensions/prepared-cache";
+import { redactSensitiveText } from "pstdio-logging";
+import { extensionInstallLogger } from "../../lib/logger";
 import { traceSetupPhase } from "../../lib/setup-phase";
 import { checkFailed } from "./extension-install-errors";
 import {
@@ -14,6 +16,19 @@ import { prepareInstallDependencies } from "./prepare-extension-dependencies";
 import { importPreparedReleaseBundle } from "./prepared-release-bundle";
 import type { resolveInstallSource } from "./resolve-install-source";
 import { validateExtensionWebviews } from "./validate-extension-webviews";
+
+// Every install, upgrade and default-extension install validates here. The staged folder and its
+// prepared copy are removed after a failure, and the error reaches only its caller, so the log
+// keeps the full report for diagnosis.
+const reportLimit = 16_384;
+const loggedCheckFailure = (check: Parameters<typeof checkFailed>[0]) => {
+  const failure = checkFailed(check);
+  // The report can quote bundler output, which can include an extension macro's output.
+  const report = redactSensitiveText(failure.message, [], reportLimit);
+  const truncated = failure.message.length > reportLimit;
+  extensionInstallLogger.warn({ event: "extension.install.invalid", report, truncated }, "Extension failed validation");
+  return failure;
+};
 
 export const validatePreparedInstall = async (
   installPath: string,
@@ -30,11 +45,11 @@ export const validatePreparedInstall = async (
       .filter((diagnostic) => diagnostic.severity === "error")
       .every((diagnostic) => diagnostic.code === "extension_manifest_unsupported_api_version");
   const keepForRecovery = allowUnsupportedApiVersion && unsupportedApiOnly;
-  if (check.errorCount > 0 && !keepForRecovery) throw checkFailed(check);
+  if (check.errorCount > 0 && !keepForRecovery) throw loggedCheckFailure(check);
 
   const loaded: LoadedExtension | null =
     compatibleSource ?? (keepForRecovery ? readExtensionSourceMetadata(installPath) : null);
-  if (!loaded) throw checkFailed(check);
+  if (!loaded) throw loggedCheckFailure(check);
 
   if (keepForRecovery && check.extensions.length === 0) {
     check.extensions.push({

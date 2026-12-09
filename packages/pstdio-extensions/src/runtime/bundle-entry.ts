@@ -7,6 +7,7 @@ import { isPackagedRuntime } from "pstdio-paths";
 import { runPreparationBundle } from "./preparation-command";
 import { createExtensionProcessEnvironment } from "./process-environment";
 import { type RevisionSnapshot, revisionSnapshotPath } from "./revision-snapshot-path";
+import { describeBuildFailure } from "./unresolved-import";
 
 const RUNTIME_BUNDLE_SUFFIX = ".pstdio-runtime-bundle.mjs";
 const sourceFilePattern = /\.(?:[cm]js|[jt]sx?)$/;
@@ -83,6 +84,8 @@ const frozenAbsoluteImportsPlugin = (snapshot: RevisionSnapshot) => ({
 // resolve an externally imported module's node_modules. Dependencies are treated uniformly.
 export interface BundleJob {
   entryPath: string;
+  /** The folder being bundled: its package.json explains imports that cannot be resolved. */
+  packagePath: string;
   outDir: string;
   bundlePath: string;
   preserveRoot: string;
@@ -90,7 +93,14 @@ export interface BundleJob {
 }
 
 /** Runs in the bundler child. Bun evaluates macros while it builds, so this never runs in the host. */
-export const buildEntryHere = async ({ entryPath, outDir, bundlePath, preserveRoot, snapshot }: BundleJob) => {
+export const buildEntryHere = async ({
+  entryPath,
+  packagePath,
+  outDir,
+  bundlePath,
+  preserveRoot,
+  snapshot,
+}: BundleJob) => {
   const result = await Bun.build({
     entrypoints: [entryPath],
     target: "bun",
@@ -103,11 +113,7 @@ export const buildEntryHere = async ({ entryPath, outDir, bundlePath, preserveRo
     plugins: [preserveImportMetaUrlPlugin(preserveRoot), ...(snapshot ? [frozenAbsoluteImportsPlugin(snapshot)] : [])],
   });
 
-  if (!result.success) {
-    throw new Error(
-      `Failed to bundle extension entry ${entryPath}: ${result.logs.map((log) => String(log)).join("; ")}`,
-    );
-  }
+  if (!result.success) throw new Error(describeBuildFailure(entryPath, packagePath, result.logs, snapshot));
 
   const entry = result.outputs.find((output) => output.kind === "entry-point" && extname(output.path) === ".js");
   if (!entry) throw new Error(`Extension bundle did not emit a JavaScript entry: ${entryPath}`);
@@ -144,7 +150,7 @@ export const bundleEntry = (entryPath: string, packagePath: string, outDir: stri
 
   // A build can expose its output before it finishes. Join the pending build before checking
   // the cache, so another loader cannot import an unfinished bundle.
-  const job = { entryPath, outDir, bundlePath, preserveRoot: snapshot?.root ?? packagePath, snapshot };
+  const job = { entryPath, packagePath, outDir, bundlePath, preserveRoot: snapshot?.root ?? packagePath, snapshot };
   const build = buildEntry(job).finally(() => {
     pendingBundles.delete(bundlePath);
   });

@@ -64,6 +64,8 @@ export const sessionLogger = forComponent("sessions");
 export const startupLogger = forComponent("startup", "info");
 // A setup stall needs its last entered step even when ordinary request logs are disabled.
 export const setupLogger = forComponent("setup", "info");
+// A failed extension install deletes its staged files, so its report must reach the log at every level.
+export const extensionInstallLogger = forComponent("extension-install", "info");
 
 // Shutdown stalls need the last entered step even when request logs are disabled.
 export const shutdownLogger = forComponent("shutdown", "info");

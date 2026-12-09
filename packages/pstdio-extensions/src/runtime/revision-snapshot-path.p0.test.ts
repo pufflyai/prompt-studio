@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { join, resolve } from "node:path";
-import { revisionSnapshot, revisionSnapshotLocation } from "./revision-snapshot-path";
+import { revisionSnapshot, revisionSnapshotLocation, revisionSnapshotSource } from "./revision-snapshot-path";
 
 const root = resolve("generation");
 const place = (...parts: string[]) => resolve("/", "installs", ...parts);
@@ -39,4 +39,13 @@ test.skipIf(process.platform !== "win32")("inputs on different drives have no sh
 test.skipIf(process.platform !== "win32")("Windows path spelling differences share one base", () => {
   const snapshot = revisionSnapshot(root, [String.raw`Q:\Installs\Ext`, String.raw`q:\installs\ext\node_modules\dep`]);
   expect(snapshot.base?.toLowerCase()).toBe(String.raw`q:\installs\ext`);
+});
+
+test("a location in the snapshot maps back to the path it was copied from", () => {
+  const snapshot = revisionSnapshot(root, [place("ext")]);
+  for (const original of [place("ext", "node_modules", "dep", "index.js"), place("shared", "tsconfig.json")])
+    expect(revisionSnapshotSource(snapshot, revisionSnapshotLocation(snapshot, original))?.toLowerCase()).toBe(
+      original.toLowerCase(),
+    );
+  expect(revisionSnapshotSource(snapshot, resolve("unrelated"))).toBeUndefined();
 });

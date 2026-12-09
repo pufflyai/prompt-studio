@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { resolveDefaultLogPath } from "pstdio-logging";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
 
@@ -304,6 +305,28 @@ describe("POST /v1/projects/:projectId/extensions/install", () => {
       body: JSON.stringify({ source: { kind: "project-folder", path: "../tool" } }),
     });
     expect(escaping.status).toBe(400);
+  });
+});
+
+describe("POST /v1/projects/:projectId/extensions/install diagnostics", () => {
+  test("records the full validation report of a rejected extension in the log", async () => {
+    const project = await createProject("Drop Logged Invalid Project");
+
+    const response = await addFolder(project.id, "logged-invalid", {
+      ...extensionFiles("logged-invalid"),
+      // A query string can carry a credential, and the report quotes each failed import.
+      "extension.ts":
+        'export { x } from "missing-runtime-package";\nexport { y } from "./settings.ts?token=logged-secret-value";\nexport default {};\n',
+    });
+
+    expect(response.status).toBe(422);
+    const logged = readFileSync(resolveDefaultLogPath(), "utf8")
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as { event?: string; report?: string })
+      .find((entry) => entry.event === "extension.install.invalid" && entry.report?.includes("logged-invalid"));
+    expect(logged?.report).toContain("missing-runtime-package");
+    expect(logged?.report).not.toContain("logged-secret-value");
   });
 });
 
