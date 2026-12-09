@@ -3,6 +3,7 @@ import { ListRow } from "@pstdio/ui";
 import { useExampleStore } from "../example-store";
 import { ExampleIcon } from "../icon";
 import type { PigeonThread } from "./pigeon-data";
+import { togglePigeonStar } from "./pigeon-messages";
 import { pigeonStore } from "./pigeon-state";
 
 interface PigeonInboxRowProps {
@@ -51,12 +52,7 @@ export const PigeonInboxRow = (props: PigeonInboxRowProps) => {
           id: "star",
           label: starred ? `Unstar ${thread.subject}` : `Star ${thread.subject}`,
           icon: <ExampleIcon name="Star" color={starred ? "fg.warning" : "fg.muted"} />,
-          onAction: () =>
-            pigeonStore.setState({
-              starredIds: starred
-                ? state.starredIds.filter((id) => id !== thread.id)
-                : [...state.starredIds, thread.id],
-            }),
+          onAction: () => togglePigeonStar(thread.id),
         },
       ]}
     />

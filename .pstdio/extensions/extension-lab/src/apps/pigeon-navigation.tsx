@@ -3,7 +3,7 @@ import { useExampleStore } from "../example-store";
 import { ExampleIcon } from "../icon";
 import type { ExampleHost } from "../view-context";
 import { BackToProject } from "./back-to-project";
-import { pigeonThreads } from "./pigeon-data";
+import { pigeonFolderMessages } from "./pigeon-messages";
 import { pigeonStore } from "./pigeon-state";
 
 export const PigeonNav = () => {
@@ -38,17 +38,15 @@ export const PigeonNav = () => {
   );
 };
 
-export const Folders = (_props: { host: ExampleHost }) => {
+export const Folders = (props: { host: ExampleHost }) => {
   const state = useExampleStore(pigeonStore);
-  const unread = pigeonThreads.filter(
-    (thread) => thread.unread && !state.readIds.includes(thread.id) && !state.archivedIds.includes(thread.id),
-  ).length;
+  const unread = pigeonFolderMessages(state, "Inbox").filter((thread) => thread.unread).length;
   const folders = [
     { icon: "Inbox", label: "Inbox", count: unread },
-    { icon: "Star", label: "Starred" },
+    { icon: "Star", label: "Starred", count: pigeonFolderMessages(state, "Starred").length },
     { icon: "Clock3", label: "Snoozed", disabled: true },
-    { icon: "Send", label: "Sent" },
-    { icon: "File", label: "Drafts", count: state.draft.body ? 1 : undefined },
+    { icon: "Send", label: "Sent", count: state.sent.length },
+    { icon: "File", label: "Drafts", count: Object.values(state.draft).some((value) => value.trim()) ? 1 : undefined },
     { icon: "Archive", label: "Archive", count: state.archivedIds.length || undefined },
   ];
   return (
@@ -65,7 +63,12 @@ export const Folders = (_props: { host: ExampleHost }) => {
             size="sm"
             disabled={folder.disabled}
             justifyContent="flex-start"
-            onClick={() => pigeonStore.setState({ folder: folder.label, composing: folder.label === "Drafts" })}
+            onClick={async () => {
+              await pigeonStore.setState({ folder: folder.label, query: "", composing: folder.label === "Drafts" });
+              await props.host.page.updateParams({
+                selection: pigeonFolderMessages(pigeonStore.getState())[0]?.id ?? null,
+              });
+            }}
           >
             <ExampleIcon name={folder.icon} />
             {folder.label}

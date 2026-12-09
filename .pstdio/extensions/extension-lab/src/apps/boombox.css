@@ -1,0 +1,85 @@
+.lab-record-poster,
+.lab-record-cover {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  aspect-ratio: 1;
+  flex: none;
+  container-type: inline-size;
+}
+.lab-record-poster {
+  width: clamp(96px, 27cqw, 210px);
+  background: #edb954;
+  color: #352549;
+  box-shadow: 0 6px 16px #0003;
+}
+.lab-record-poster i {
+  position: absolute;
+  inset: -12% -42% 0 23%;
+  background: repeating-radial-gradient(ellipse at 60% 50%, #d44657 0 4%, #f4956c 4.5% 7%, #563656 7.5% 10%);
+  transform: rotate(-25deg);
+}
+.lab-record-poster strong,
+.lab-record-poster small,
+.lab-record-cover b,
+.lab-record-cover small {
+  position: absolute;
+  left: 8%;
+  line-height: 0.85;
+}
+.lab-record-poster strong {
+  top: 9%;
+  background: #edb954;
+  padding: 2%;
+  font-size: 21cqw;
+  letter-spacing: -0.09em;
+}
+.lab-record-poster small,
+.lab-record-cover small {
+  bottom: 8%;
+  font: 600 5cqw monospace;
+  letter-spacing: 0.08em;
+}
+.lab-record-cover {
+  border-radius: 3px;
+  background: var(--paper);
+  color: var(--ink);
+}
+.lab-record-cover i {
+  position: absolute;
+  inset: -28% -15% 40% 5%;
+  transform: rotate(-24deg);
+  background: repeating-radial-gradient(ellipse at 50% 80%, transparent 0 5%, var(--ink) 5.5% 8%);
+  border-radius: 50%;
+}
+.lab-record-cover b {
+  bottom: 20%;
+  font-size: 18cqw;
+  letter-spacing: -0.08em;
+  max-width: 90%;
+  font-family: Georgia, serif;
+}
+.lab-record-cover[data-large] {
+  max-width: 330px;
+  box-shadow: 0 10px 24px #0002;
+}
+.lab-sleeve-0 {
+  --paper: #a2c6aa;
+  --ink: #15564f;
+}
+.lab-sleeve-1 {
+  --paper: #c7a6dd;
+  --ink: #562956;
+}
+.lab-sleeve-2 {
+  --paper: #e8bc83;
+  --ink: #ae4534;
+}
+.lab-sleeve-3 {
+  --paper: #adcfdb;
+  --ink: #224660;
+}
+.lab-sleeve-4 {
+  --paper: #f0bba9;
+  --ink: #973f56;
+}

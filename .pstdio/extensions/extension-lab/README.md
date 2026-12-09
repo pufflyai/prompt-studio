@@ -5,10 +5,10 @@ Extension Lab has six small, working tools built only with the public extension 
 | Example  | Resources     | Features                                                                |
 | -------- | ------------- | ----------------------------------------------------------------------- |
 | Scribble | Documents     | Editable Markdown, page search, favorites, new pages, saved edits       |
-| Boombox  | Tracks        | Playlist, player controls, likes, queue                                 |
-| Zipline  | Issues        | Kanban board, status changes, issue inspector                           |
-| Pigeon   | Mail threads  | Search, folders, stars, archive, compose, sent mail                     |
-| Kiln     | Scene objects | Three.js viewport, selection, visibility, transforms, animated timeline |
+| Boombox  | Tracks        | Synthesized audio, seeking, likes, ordered queue                                 |
+| Zipline  | Issues        | Board/list views, search and filters, new issues, release dashboard, issue inspector                           |
+| Pigeon   | Mail threads  | Search, folder-scoped reading, stars, archive/restore, accessible compose dialog, sent mail                     |
+| Kiln     | Scene objects | Three.js viewport, transforms, editable position keys, material color, timeline |
 | Marmalade | Layered documents | Drawing, editable type, transforms, image adjustments, groups, undo/redo, and layer controls |
 
 Each example adds its own page, mode, resource kind, views, sample data, and theme. A mode is a workbench layout with its own navigation, panels, and theme. A resource kind names an item type, such as a document or a track. Scribble and Zipline show how to open and link to those items through resource pages.
@@ -22,7 +22,7 @@ pst extensions add /absolute/path/to/prompt-studio/.pstdio/extensions/extension-
 pst extensions check --scope repo
 ```
 
-Open an example from the project's **Examples** group. You do not need a setup command or an external account. Boombox and Pigeon use local sample data. They do not play audio or send email.
+Open an example from the project's **Examples** group. You do not need a setup command or an external account. Boombox plays original, locally synthesized recordings; use Play to enable browser audio. Pigeon saves local sample messages and does not send email.
 
 ## State and resources
 
@@ -30,7 +30,7 @@ The samples are ready right away. Your changes are saved in the extension's stor
 
 Boombox, Pigeon and Kiln each have one tabless page. Their selected track, message or object lives in the page's declared `selection` parameter. Views subscribe with `client.page.subscribe` and change selection with `client.page.updateParams`. Selecting an item updates the existing views without opening a resource route, adding history entries or changing panel tabs. Scribble and Zipline demonstrate resource navigation instead. No view reads the host's database or internal registries.
 
-Scribble uses a native searchable navigation tree. Search matches page titles and saved content. Drag pages or use Alt+Up/Down to reorder them; the extension persists that order. Native groups support renaming, icons, and drag-and-drop membership. Existing pages open retained tabs. **New page** opens an unpinned draft editor without creating a note. **Save page** creates the note; later content edits save automatically. Use **Pin tab** to retain a tab. Draft text stays in the editing preview until Save and is discarded when its view is released or reloaded. Page titles and icons update the tree, tab, and breadcrumb. Project switching uses the shared Workbench header.
+Scribble uses a native searchable navigation tree. Search matches page titles and saved content. Drag pages or use Alt+Up/Down to reorder them; the extension persists that order. Native groups support renaming, icons, and drag-and-drop membership. Existing pages open retained tabs. **New page** opens an unpinned draft editor without creating a note. **Save page** creates the note; later content edits save automatically. Use **Pin tab** to retain a tab. Draft text stays in the editing preview until Save and is discarded when its view is released or reloaded. Page titles and icons update the tree, tab, and breadcrumb. Markdown links such as `[Field notes](#note/field-notes)` open the referenced note through public resource navigation. Linked notes and backlinks appear below the editor. Project switching uses the shared Workbench header.
 
 Read an example's data from a terminal:
 
@@ -38,6 +38,19 @@ Read an example's data from a terminal:
 pst extension-lab resources list --name scribble
 pst extension-lab state read --name kiln
 ```
+
+## Improvements from UI Core
+
+The examples adapt the reviewed [UI Core showcase designs from PR #2799](https://github.com/pufflyai/prompt-studio/pull/2799) at `94d870d133f93407c715e2a65988bdeaa208d04b`. Their host layout, saved records, editing sessions, and navigation continue to use the current public SDK and `@pstdio/ui`.
+
+- Boombox reuses the synthesized recordings and record-sleeve artwork. Seeking, pause/resume, queue order, repeated tracks, and automatic advance work in the player. Audio stops when the player is hidden or released. Browsers may require pressing Play before allowing sound.
+- Pigeon shares one folder/search result set between the inbox and previous/next actions. Starred includes archived and sent messages. Archive switches to the next visible message; Restore returns a message to Inbox. Compose validates email, subject and message, retains a closed draft, supports Escape, and shows saved messages in Sent.
+- Scribble renders linked notes and backlinks, and opens note links through resource navigation. Its native tree, retained tabs, drafts and slash commands already provide the corresponding showcase behavior.
+- Zipline retains the native board/list, filter and display controls. New issue creates a saved issue. Release dashboard shows completion, open work by assignee, and links to high-priority issues.
+- Kiln uses shared decimal steppers. Position edits after frame 1 create interpolated keys; Set position key retains the current pose. Reset transform clears those keys. Material color updates the viewport. The existing rotation and bounce tracks remain additive to the authored positions.
+- Marmalade already includes the showcase's drawing, text, transforms, layers, effects, undo/redo and shared numeric property editing; those implementations remain authoritative.
+
+Explore the imported controls in `src/apps/example-improvements.canvas.tsx`: `ComposeMail`, `RecordPlayer`, and `DecimalTransform`. Existing Marmalade property and editing frames cover its current behavior. No UI Core dependency or simulated nested workbench is added.
 
 ## Marmalade
 
@@ -75,4 +88,4 @@ The examples' layouts, data, and themes come from the workbench Showcase stories
 
 Example saves commit the complete field batch to one shared record. A failed batch leaves earlier saved values intact, and replacing a parent clears its older child patches. Existing example fields migrate once; Scribble keeps its native page records.
 
-*Updated at: 2026-10-29*
+*Updated at: 2026-12-10*

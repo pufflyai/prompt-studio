@@ -9,6 +9,7 @@ import { documentMarkdown } from "../state-defaults";
 import type { ExampleViewInput } from "../view-context";
 import { ScribbleDraftCanvas } from "./scribble-draft";
 import { ScribbleEditor } from "./scribble-editor";
+import { openScribbleLink, ScribbleLinks } from "./scribble-links";
 import { scribbleStore } from "./scribble-store";
 
 export const DocumentCanvas = (props: { input: ExampleViewInput }) => {
@@ -54,6 +55,11 @@ const SavedDocumentCanvas = (props: { input: ExampleViewInput }) => {
       icon={doc.icon}
       content={markdown}
       error={error}
+      onLink={(id) => {
+        const linked = state.documents.find((item) => item.id === id);
+        if (linked) void openScribbleLink(input.host, linked.id, linked.title);
+      }}
+      footer={<ScribbleLinks host={input.host} id={doc.id} content={markdown} />}
       onTitleChange={(title) => void update({ title })}
       onIconChange={(icon) => void update({ icon })}
       onContentChange={updateMarkdown}

@@ -44,6 +44,13 @@ export const queryResources = defineCommand({
       const state = await readExampleState(ctx.storage, "scribble");
       return state.documents.map((doc) => ({ type: "scribble.document", id: doc.id, label: doc.title }));
     }
+    if (name === "zipline") {
+      const state = await readExampleState(ctx.storage, "zipline");
+      return [
+        ...exampleResources.zipline,
+        ...Object.values(state.issues).map((issue) => ({ type: "zipline.issue", id: issue.id, label: issue.title })),
+      ];
+    }
     if (name === "pigeon") {
       const state = await readExampleState(ctx.storage, "pigeon");
       return [

@@ -1,24 +1,23 @@
+import "./boombox.css";
 import { Box, HStack, IconButton, Input, Stack, Text } from "@chakra-ui/react";
-import { createExampleStore, useExampleStore } from "../example-store";
+import { EmptyState } from "@pstdio/ui";
+import { useExampleStore } from "../example-store";
 import { ExampleIcon } from "../icon";
-import { exampleDefaults } from "../state-defaults";
 import { type ExampleHost, type ExampleViewInput, usePageSelection } from "../view-context";
 import { type BoomboxTrack, boomboxTracks } from "./boombox-data";
-
-export const boomboxStore = createExampleStore("boombox", exampleDefaults.boombox);
+import { boomboxStore } from "./boombox-state";
+import { BoomboxTransport } from "./boombox-transport";
 
 const Artwork = (props: { size?: string; track: BoomboxTrack }) => (
   <Box
+    aria-hidden="true"
+    className={`lab-record-cover lab-sleeve-${boomboxTracks.indexOf(props.track)}`}
     flexShrink={0}
     boxSize={props.size ?? "12"}
-    borderRadius="md"
-    bgGradient="to-br"
-    gradientFrom={`${props.track.tint}.500`}
-    gradientTo="bg.panel"
-    display="grid"
-    placeItems="center"
   >
-    <ExampleIcon name="AudioWaveform" color="white" size={20} />
+    <i />
+    <b>{props.track.album}</b>
+    <small>BB / 00{boomboxTracks.indexOf(props.track) + 1}</small>
   </Box>
 );
 
@@ -32,29 +31,34 @@ export const Playlist = (props: { input: ExampleViewInput }) => {
   );
   const activeId = usePageSelection(input.host) ?? boomboxTracks[0].id;
   const play = (track: BoomboxTrack) => {
-    boomboxStore.setState({ playing: true });
+    boomboxStore.setState({ playing: true, playbackStartedAt: Date.now() });
     void input.host.page.updateParams({ selection: track.id });
   };
   return (
     <Stack h="full" overflow="hidden" bg="bg" gap="0">
       <HStack p={{ base: "lg", md: "xl" }} align="end" bgGradient="to-b" gradientFrom="bg.muted" gradientTo="bg">
-        <Box
-          boxSize={{ base: "28", md: "40" }}
-          borderRadius="lg"
-          bgGradient="to-br"
-          gradientFrom="purple.500"
-          gradientTo="orange.500"
-          display="grid"
-          placeItems="center"
-          boxShadow="lg"
-        >
-          <ExampleIcon name="SunMedium" color="white" size={44} />
+        <Box className="lab-record-poster" aria-hidden="true">
+          <i />
+          <strong>
+            LAZY
+            <br />
+            SUNDAY
+          </strong>
+          <small>VOL. 01</small>
         </Box>
         <Stack gap="xs">
           <Text textStyle="label/XS">PLAYLIST</Text>
-          <Text textStyle="display/XL/semibold">Lazy Sunday</Text>
+          <Text textStyle="display/XL/semibold">{state.filter === "Liked songs" ? "Liked songs" : "Lazy Sunday"}</Text>
           <Text color="fg.muted">Warm electronics for a slow start.</Text>
-          <Text textStyle="paragraph/S/semibold">Ari Park · 5 songs · 19 min</Text>
+          <Text textStyle="paragraph/S/semibold">Ari Park · {tracks.length} tracks</Text>
+          <IconButton
+            aria-label="Play collection"
+            alignSelf="start"
+            disabled={!tracks.length}
+            onClick={() => play(tracks[0])}
+          >
+            <ExampleIcon name="Play" />
+          </IconButton>
         </Stack>
       </HStack>
       <Stack overflowY="auto" gap="xs" px={{ base: "md", md: "xl" }} py="lg">
@@ -74,6 +78,9 @@ export const Playlist = (props: { input: ExampleViewInput }) => {
             onChange={(event) => boomboxStore.setState({ query: event.target.value })}
           />
         ) : null}
+        {!tracks.length && (
+          <EmptyState title={state.filter === "Liked songs" ? "Like a track to add it here." : "No matching tracks."} />
+        )}
         {tracks.map((track) => {
           const active = activeId === track.id;
           return (
@@ -142,7 +149,7 @@ export const Playlist = (props: { input: ExampleViewInput }) => {
 export const Queue = (props: { host: ExampleHost }) => {
   const state = useExampleStore(boomboxStore);
   const activeId = usePageSelection(props.host) ?? boomboxTracks[0].id;
-  const queued = boomboxTracks.filter((track) => state.queueIds.includes(track.id));
+  const queued = state.queueIds.flatMap((id) => boomboxTracks.filter((track) => track.id === id));
   return (
     <Stack h="full" p="md" gap="lg">
       <Stack gap="xs">
@@ -168,8 +175,24 @@ export const Queue = (props: { host: ExampleHost }) => {
         <Text color="fg.muted" textStyle="paragraph/S/regular">
           Next up
         </Text>
-        {queued.map((track) => (
-          <HStack key={track.id}>
+        {!queued.length && <EmptyState title="The queue is empty." />}
+        {queued.map((track, index) => (
+          <HStack key={`${track.id}-${index}`}>
+            <IconButton
+              aria-label={`Play queued ${track.title}`}
+              size="xs"
+              variant="ghost"
+              onClick={async () => {
+                await boomboxStore.setState({
+                  playing: true,
+                  playbackStartedAt: Date.now(),
+                  queueIds: state.queueIds.slice(index + 1),
+                });
+                await props.host.page.updateParams({ selection: track.id });
+              }}
+            >
+              <ExampleIcon name="Play" />
+            </IconButton>
             <Artwork track={track} />
             <Stack gap="0" flex="1">
               <Text textStyle="paragraph/S/semibold">{track.title}</Text>
@@ -181,7 +204,9 @@ export const Queue = (props: { host: ExampleHost }) => {
               aria-label={`Remove ${track.title} from queue`}
               size="xs"
               variant="ghost"
-              onClick={() => boomboxStore.setState({ queueIds: state.queueIds.filter((id) => id !== track.id) })}
+              onClick={() =>
+                boomboxStore.setState({ queueIds: state.queueIds.filter((_id, position) => position !== index) })
+              }
             >
               <ExampleIcon name="X" />
             </IconButton>
@@ -192,84 +217,4 @@ export const Queue = (props: { host: ExampleHost }) => {
   );
 };
 
-export const Player = (props: { host: ExampleHost }) => {
-  const state = useExampleStore(boomboxStore);
-  const activeId = usePageSelection(props.host);
-  const track = boomboxTracks.find((item) => item.id === activeId) ?? boomboxTracks[0];
-  const liked = state.likedIds.includes(track.id);
-  return (
-    <HStack h="full" px="md" justify="space-between">
-      <HStack flex="1" minW="0">
-        <Artwork track={track} />
-        <Stack gap="0" minW="0">
-          <Text truncate textStyle="paragraph/S/semibold">
-            {track.title}
-          </Text>
-          <Text truncate color="fg.muted" textStyle="paragraph/XS/regular">
-            {track.artist}
-          </Text>
-        </Stack>
-        <IconButton
-          aria-label={liked ? "Unlike current track" : "Like current track"}
-          size="xs"
-          variant="ghost"
-          onClick={() =>
-            boomboxStore.setState({
-              likedIds: liked ? state.likedIds.filter((id) => id !== track.id) : [...state.likedIds, track.id],
-            })
-          }
-        >
-          <ExampleIcon name="Heart" color={liked ? "fg.success" : "fg.muted"} />
-        </IconButton>
-      </HStack>
-      <HStack flex="1" justify="center">
-        <IconButton
-          aria-label="Previous track"
-          variant="ghost"
-          onClick={() =>
-            props.host.page.updateParams({
-              selection:
-                boomboxTracks[(boomboxTracks.indexOf(track) - 1 + boomboxTracks.length) % boomboxTracks.length].id,
-            })
-          }
-        >
-          <ExampleIcon name="SkipBack" />
-        </IconButton>
-        <IconButton
-          aria-label={state.playing ? "Pause" : "Play"}
-          borderRadius="full"
-          bg="fg"
-          color="bg"
-          onClick={() => boomboxStore.setState({ playing: !state.playing })}
-        >
-          <ExampleIcon name={state.playing ? "Pause" : "Play"} />
-        </IconButton>
-        <IconButton
-          aria-label="Next track"
-          variant="ghost"
-          onClick={() =>
-            props.host.page.updateParams({
-              selection: boomboxTracks[(boomboxTracks.indexOf(track) + 1) % boomboxTracks.length].id,
-            })
-          }
-        >
-          <ExampleIcon name="SkipForward" />
-        </IconButton>
-      </HStack>
-      <HStack flex="1" justify="end">
-        <IconButton
-          aria-label="Add current track to queue"
-          variant="ghost"
-          onClick={() =>
-            boomboxStore.setState({
-              queueIds: state.queueIds.includes(track.id) ? state.queueIds : [...state.queueIds, track.id],
-            })
-          }
-        >
-          <ExampleIcon name="ListMusic" />
-        </IconButton>
-        <ExampleIcon name="Volume2" color="fg.muted" />
-      </HStack>
-    </HStack>
-  );
-};
+export const Player = (props: { host: ExampleHost }) => <BoomboxTransport host={props.host} />;

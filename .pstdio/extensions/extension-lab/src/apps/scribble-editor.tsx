@@ -9,6 +9,8 @@ interface ScribbleEditorProps {
   icon: string;
   content: string;
   action?: ReactNode;
+  footer?: ReactNode;
+  onLink?: (id: string) => void;
   error?: string;
   disabled?: boolean;
   onTitleChange(title: string): void;
@@ -17,10 +19,37 @@ interface ScribbleEditorProps {
 }
 
 export const ScribbleEditor = (props: ScribbleEditorProps) => {
-  const { id, title, icon, content, action, error, disabled, onTitleChange, onIconChange, onContentChange } = props;
+  const {
+    id,
+    title,
+    icon,
+    content,
+    action,
+    error,
+    disabled,
+    onTitleChange,
+    onIconChange,
+    onContentChange,
+    footer,
+    onLink,
+  } = props;
   return (
     <ScrollArea h="full" bg="bg">
-      <Stack maxW="3xl" mx="auto" px={{ base: "lg", md: "3xl" }} py="2xl" gap="xl">
+      <Stack
+        onClickCapture={(event) => {
+          const link = (event.target as HTMLElement).closest("a[href]");
+          const href = link?.getAttribute("href");
+          if (!onLink || !href?.startsWith("#note/")) return;
+          event.preventDefault();
+          event.stopPropagation();
+          onLink(href.slice(6));
+        }}
+        maxW="3xl"
+        mx="auto"
+        px={{ base: "lg", md: "3xl" }}
+        py="2xl"
+        gap="xl"
+      >
         <HStack justify="space-between" align="start">
           <Stack gap="xs" minW="0">
             <HStack align="center" gap="md">
@@ -49,6 +78,7 @@ export const ScribbleEditor = (props: ScribbleEditorProps) => {
         </HStack>
         {error ? <AlertMessage status="error" title={error} /> : null}
         <MarkdownEditor
+          ariaLabel={`Edit ${title}`}
           key={id}
           defaultState={content}
           fullWidth
@@ -57,6 +87,7 @@ export const ScribbleEditor = (props: ScribbleEditorProps) => {
           scrollable={false}
           onChange={onContentChange}
         />
+        {footer}
       </Stack>
     </ScrollArea>
   );

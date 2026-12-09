@@ -1,14 +1,12 @@
 import { Badge, Box, Button, HStack, Stack, Text } from "@chakra-ui/react";
-import type { PageRef, ResourceRef } from "@pstdio/sdk/extensions";
-import { createExampleStore, initials, useExampleStore } from "../example-store";
+import { initials, useExampleStore } from "../example-store";
 import { ExampleIcon } from "../icon";
-import { exampleDefaults } from "../state-defaults";
 import type { ExampleViewInput } from "../view-context";
-import { type IssueStatus, type ZiplineIssue, ziplineIssues } from "./zipline-data";
+import type { IssueStatus } from "./zipline-data";
+import { allZiplineIssues, ziplineStore } from "./zipline-state";
 
-const _page: PageRef = { extensionId: "pstdio.extension-lab", kind: "page", id: "zipline-resource" };
-const _resource = (issue: ZiplineIssue): ResourceRef => ({ type: "zipline.issue", id: issue.id, label: issue.title });
-export const ziplineStore = createExampleStore("zipline", exampleDefaults.zipline);
+export { ziplineStore } from "./zipline-state";
+
 const statusIcons: Record<IssueStatus, string> = {
   Backlog: "Circle",
   "In progress": "CircleDotDashed",
@@ -24,7 +22,7 @@ const nextStatuses: Record<IssueStatus, IssueStatus> = {
 export const IssueInspector = (props: { input: ExampleViewInput }) => {
   const { input } = props;
   const state = useExampleStore(ziplineStore);
-  const issue = ziplineIssues.find((item) => item.id === input.resource?.id);
+  const issue = allZiplineIssues(state).find((item) => item.id === input.resource?.id);
   if (!issue) return null;
   const status = state.statuses[issue.id];
   const nextStatus = nextStatuses[status];

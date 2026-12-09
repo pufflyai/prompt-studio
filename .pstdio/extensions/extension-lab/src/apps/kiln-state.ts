@@ -2,6 +2,7 @@ import { createExampleStore } from "../example-store";
 import { exampleDefaults } from "../state-defaults";
 import { kilnFrameRate, sampleKilnPlayback } from "./kiln-animation";
 import type { KilnVector } from "./kiln-data";
+import { kilnPositionAt } from "./kiln-position";
 
 const stateStore = createExampleStore("kiln", exampleDefaults.kiln);
 let snapshot = stateStore.getState();
@@ -49,13 +50,27 @@ export const updateKilnVector = (
   kilnStore.setState((state) => {
     const objectState = state.objectStates[objectId];
     if (!objectState) return state;
-    const vector = [...objectState[property]] as KilnVector;
+    const frame = snapshot.frame;
+    const vector = [
+      ...(property === "position" ? kilnPositionAt(objectState, frame) : objectState[property]),
+    ] as KilnVector;
     vector[axis] = value;
+    const animated = property === "position" && frame > 1;
     return {
       ...state,
+      frame,
+      playing: false,
       objectStates: {
         ...state.objectStates,
-        [objectId]: { ...objectState, [property]: vector },
+        [objectId]: animated
+          ? {
+              ...objectState,
+              positionKeys: [
+                ...(objectState.positionKeys ?? []).filter((key) => key.frame !== frame),
+                { frame, position: vector },
+              ].sort((a, b) => a.frame - b.frame),
+            }
+          : { ...objectState, [property]: vector },
       },
     };
   });

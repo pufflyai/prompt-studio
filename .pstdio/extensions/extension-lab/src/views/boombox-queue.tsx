@@ -1,5 +1,6 @@
 import { ScrollArea } from "@pstdio/ui";
-import { boomboxStore, Queue } from "../apps/boombox";
+import { Queue } from "../apps/boombox";
+import { boomboxStore } from "../apps/boombox-state";
 import { createExampleView, viewBackgrounds } from "../create-view";
 import type { ExampleViewInput } from "../view-context";
 

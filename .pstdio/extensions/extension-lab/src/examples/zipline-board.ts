@@ -4,10 +4,11 @@ import {
   type KanbanRendererSettings,
   l10n,
 } from "@pstdio/sdk/extensions";
-import { ziplineIssues } from "../apps/zipline-data";
+import { allZiplineIssues } from "../apps/zipline-issues";
 import { readExampleState } from "../example-state";
 import { updateState } from "../state-commands";
 import { examplesChanged } from "../state-events";
+import { createZiplineIssue } from "../zipline-commands";
 
 const boardAttributes: KanbanRendererAttributeDescriptor[] = [
   { id: "id", label: "ID", type: { kind: "string" }, displayable: true },
@@ -77,12 +78,22 @@ export const board = defineView({
   body: {
     kind: "kanban",
     attributes: boardAttributes,
+    createRow: {
+      command: createZiplineIssue.ref,
+      title: "New issue",
+      submitLabel: "Create issue",
+      attributesParam: "attributes",
+      params: {
+        title: { type: "text", label: "Title", required: true },
+        summary: { type: "text", label: "Description" },
+      },
+    },
     defaultSettings: boardSettings,
     refreshEvents: [examplesChanged],
     async query(ctx) {
       const state = await readExampleState(ctx.storage, "zipline");
       return {
-        rows: ziplineIssues.map((issue) => ({
+        rows: allZiplineIssues(state).map((issue) => ({
           id: issue.id,
           title: issue.title,
           resource: { type: "zipline.issue", id: issue.id, label: issue.title },

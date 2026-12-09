@@ -5,6 +5,7 @@ import { type ExampleHost, pageSelection } from "../view-context";
 import { createFrameRenderer } from "./frame-renderer";
 import { kilnTracks, sampleKilnTrack } from "./kiln-animation";
 import { kilnObjects } from "./kiln-data";
+import { kilnPositionAt } from "./kiln-position";
 import { kilnStore } from "./kiln-state";
 
 export const createKilnScene = (canvas: HTMLCanvasElement, host: ExampleHost) => {
@@ -118,7 +119,11 @@ export const createKilnScene = (canvas: HTMLCanvasElement, host: ExampleHost) =>
     visualState = nextVisualState;
     for (const [id, object] of objects) {
       const value = state.objectStates[id];
-      object.position.fromArray(value.position);
+      object.position.fromArray(kilnPositionAt(value, state.frame));
+      object.traverse((child) => {
+        if (value.color && child instanceof THREE.Mesh && child.material instanceof THREE.MeshStandardMaterial)
+          child.material.color.set(value.color);
+      });
       object.rotation.set(...(value.rotation.map(THREE.MathUtils.degToRad) as [number, number, number]));
       object.scale.fromArray(value.scale);
       object.visible = value.visible;

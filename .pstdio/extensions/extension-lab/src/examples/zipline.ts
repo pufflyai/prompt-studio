@@ -1,4 +1,4 @@
-import { defineExtension, defineStatusBarItem, workbenchSlots } from "@pstdio/sdk/extensions";
+import { defineExtension, definePage, defineStatusBarItem, workbenchSlots } from "@pstdio/sdk/extensions";
 import { defineExample, webview } from "../definition";
 import { board } from "./zipline-board";
 
@@ -6,6 +6,7 @@ const views = [
   webview("zipline-inspector", "Issue"),
   webview("zipline-workspace", "Workspace"),
   webview("zipline-rail", "Zipline"),
+  webview("zipline-dashboard", "Release dashboard"),
 ];
 views.push(webview("zipline-status", "Issue count"));
 const example = defineExample({
@@ -47,7 +48,18 @@ export default defineExtension({
   modes: [example.mode],
   themes: [example.theme],
   resourceKinds: [example.resourceKind],
-  pages: [example.homePage, example.page],
+  pages: [
+    example.homePage,
+    example.page,
+    definePage({
+      id: "zipline-dashboard",
+      slots: [],
+      path: "zipline-dashboard",
+      title: "Release dashboard",
+      mode: example.mode.ref,
+      main: { kind: "view", view: views[3].ref, cardinality: "one" },
+    }),
+  ],
   views: [board, ...views],
   navigationItems: [example.navigation],
 });

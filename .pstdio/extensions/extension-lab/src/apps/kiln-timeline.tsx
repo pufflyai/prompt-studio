@@ -1,4 +1,5 @@
-import { Box, Button, chakra, HStack, IconButton, Input, Stack, Text } from "@chakra-ui/react";
+import { Box, Button, chakra, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
+import { Slider } from "@pstdio/ui";
 import { useExampleStore } from "../example-store";
 import { ExampleIcon } from "../icon";
 import { type ExampleHost, usePageSelection } from "../view-context";
@@ -56,6 +57,23 @@ export const KilnTimeline = (props: { host: ExampleHost }) => {
   const { host } = props;
   const state = useExampleStore(kilnStore);
   const selectedId = usePageSelection(host);
+  const tracks = [
+    ...kilnTracks,
+    ...kilnObjects.flatMap((object) =>
+      state.objectStates[object.id].positionKeys?.length
+        ? [
+            {
+              objectId: object.id,
+              label: "Position",
+              keys: [
+                { frame: 1, position: state.objectStates[object.id].position },
+                ...(state.objectStates[object.id].positionKeys ?? []),
+              ].map((key) => ({ frame: key.frame, value: key.position.join(", ") })),
+            },
+          ]
+        : [],
+    ),
+  ];
   const timecode = `${String(Math.floor((state.frame - 1) / kilnFrameRate)).padStart(2, "0")}:${String((state.frame - 1) % kilnFrameRate).padStart(2, "0")}`;
 
   return (
@@ -76,14 +94,14 @@ export const KilnTimeline = (props: { host: ExampleHost }) => {
           </Text>
         </HStack>
       </HStack>
-      <HStack flex="1" minH="0" gap="0" align="stretch">
+      <HStack flex="1" minH="0" gap="0" align="stretch" overflowY="auto">
         <Stack w="44" flexShrink={0} gap="0" borderRightWidth="1px" borderColor="border.subtle">
           <HStack h="8" flexShrink={0} px="md" borderBottomWidth="1px" borderColor="border.subtle">
             <Text color="fg.muted" textStyle="label/XS">
               OBJECT / CHANNEL
             </Text>
           </HStack>
-          {kilnTracks.map((track) => {
+          {tracks.map((track) => {
             const object = kilnObjects.find((item) => item.id === track.objectId)!;
             return (
               <Button
@@ -136,23 +154,20 @@ export const KilnTimeline = (props: { host: ExampleHost }) => {
                   {tick}
                 </Text>
               ))}
-              <Input
-                aria-label="Animation frame"
-                type="range"
+              <Slider
+                aria-label={["Animation frame"]}
                 min={1}
                 max={kilnFrameCount}
-                value={state.frame}
-                onChange={(event) => seek(Number(event.target.value))}
+                step={1}
+                value={[state.frame]}
+                onValueChange={({ value }) => seek(value[0])}
                 position="absolute"
-                inset="0"
-                w="full"
-                h="full"
-                opacity="0"
-                cursor="ew-resize"
-                _focusVisible={{ opacity: "0.25" }}
+                insetX="0"
+                bottom="0"
+                h="3"
               />
             </Box>
-            {kilnTracks.map((track) => {
+            {tracks.map((track) => {
               const object = kilnObjects.find((item) => item.id === track.objectId)!;
               const active = selectedId === object.id;
               return (
@@ -234,7 +249,9 @@ export const KilnTimeline = (props: { host: ExampleHost }) => {
         color="fg.muted"
         flexShrink={0}
       >
-        <Text>2 animated objects · 10 keyframes</Text>
+        <Text>
+          {tracks.length} animation tracks · {tracks.reduce((count, track) => count + track.keys.length, 0)} keyframes
+        </Text>
         <Text>
           Frame {state.frame} / {kilnFrameCount}
         </Text>

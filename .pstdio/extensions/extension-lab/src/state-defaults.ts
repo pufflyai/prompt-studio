@@ -1,8 +1,8 @@
 import { boomboxTracks } from "./apps/boombox-data";
-import { kilnObjects } from "./apps/kiln-data";
+import { type KilnVector, kilnObjects } from "./apps/kiln-data";
 import { pigeonThreads } from "./apps/pigeon-data";
 import { scribbleDocuments } from "./apps/scribble-data";
-import { type IssueStatus, ziplineIssues } from "./apps/zipline-data";
+import { type IssueStatus, type ZiplineIssue, ziplineIssues } from "./apps/zipline-data";
 
 export const documentMarkdown = (document: (typeof scribbleDocuments)[number]) =>
   [
@@ -11,6 +11,9 @@ export const documentMarkdown = (document: (typeof scribbleDocuments)[number]) =
     ...document.sections.flatMap((section) => [`## ${section.title}`, "", section.body, ""]),
     "## Next steps",
     "",
+    ...(document.id === "north-star"
+      ? ["See [Field notes](#note/field-notes) for the research behind this plan.", ""]
+      : []),
     ...document.tasks.map((task, index) => `- [${document.id === "north-star" && index === 0 ? "x" : " "}] ${task}`),
   ].join("\n");
 
@@ -21,13 +24,15 @@ export const exampleDefaults = {
     contentById: Object.fromEntries(scribbleDocuments.map((document) => [document.id, documentMarkdown(document)])),
   },
   boombox: {
-    playing: true,
+    playing: false,
+    playbackStartedAt: 0,
     likedIds: ["paper-moon"],
     queueIds: ["afterimage", "still-life"],
     filter: "Your library",
     query: "",
   },
   zipline: {
+    issues: {} as Record<string, ZiplineIssue>,
     statuses: Object.fromEntries(ziplineIssues.map((issue) => [issue.id, issue.status])) as Record<string, IssueStatus>,
   },
   pigeon: {
@@ -47,7 +52,16 @@ export const exampleDefaults = {
     objectStates: Object.fromEntries(
       kilnObjects.map((object) => [
         object.id,
-        { position: object.position, rotation: object.rotation, scale: object.scale, visible: true },
+        {
+          position: object.position,
+          rotation: object.rotation,
+          scale: object.scale,
+          visible: true,
+          positionKeys: [] as { frame: number; position: KilnVector }[],
+          color: (
+            { blue: "#94acbd", orange: "#e5bc9b", purple: "#d58157", yellow: "#e7cf91" } as Record<string, string>
+          )[object.tint],
+        },
       ]),
     ),
   },

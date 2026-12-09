@@ -1,4 +1,5 @@
-import { boomboxStore, Player } from "../apps/boombox";
+import { Player } from "../apps/boombox";
+import { boomboxStore } from "../apps/boombox-state";
 import { createExampleView, viewBackgrounds } from "../create-view";
 import type { ExampleViewInput } from "../view-context";
 

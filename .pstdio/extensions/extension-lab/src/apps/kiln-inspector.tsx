@@ -1,8 +1,10 @@
 import { Badge, Box, Button, HStack, IconButton, Input, Stack, Text } from "@chakra-ui/react";
+import { NumberInputField, NumberInputRoot } from "@pstdio/ui";
 import { useExampleStore } from "../example-store";
 import { ExampleIcon } from "../icon";
 import { type ExampleViewInput, usePageSelection } from "../view-context";
 import { type KilnObject, type KilnVector, kilnObjects } from "./kiln-data";
+import { kilnPositionAt } from "./kiln-position";
 import { kilnStore, toggleKilnVisibility, updateKilnVector } from "./kiln-state";
 
 const axisColors = { X: "red.fg", Y: "green.fg", Z: "blue.fg" } as const;
@@ -17,24 +19,27 @@ const VectorEditor = (props: {
   return (
     <Stack gap="xs">
       <Text textStyle="paragraph/XS/semibold">{label}</Text>
-      <HStack gap="xs">
+      <Stack gap="xs">
         {(["X", "Y", "Z"] as const).map((axis, index) => (
           <HStack key={axis} flex="1" minW="0" gap="2xs">
             <Text color={axisColors[axis]} textStyle="paragraph/XS/semibold">
               {axis}
             </Text>
-            <Input
-              aria-label={`${object.name} ${label.toLowerCase()} ${axis}`}
-              type="number"
+            <NumberInputRoot
               size="xs"
               minW="0"
-              value={value[index]}
-              step={property === "rotation" ? 1 : 0.1}
-              onChange={(event) => updateKilnVector(object.id, property, index, Number(event.target.value))}
-            />
+              flex="1"
+              value={String(value[index])}
+              step={property === "rotation" ? 1 : 0.01}
+              onValueChange={({ valueAsNumber }) => {
+                if (Number.isFinite(valueAsNumber)) updateKilnVector(object.id, property, index, valueAsNumber);
+              }}
+            >
+              <NumberInputField aria-label={`${object.name} ${label.toLowerCase()} ${axis}`} minW="0" />
+            </NumberInputRoot>
           </HStack>
         ))}
-      </HStack>
+      </Stack>
     </Stack>
   );
 };
@@ -132,31 +137,51 @@ export const KilnInspector = (props: { input: ExampleViewInput }) => {
           <HStack justify="space-between">
             <HStack gap="xs">
               <ExampleIcon name="Move3d" />
-              <Text textStyle="label/XS">BASE TRANSFORM</Text>
+              <Text textStyle="label/XS">TRANSFORM</Text>
             </HStack>
             <IconButton
               aria-label="Reset transform"
               size="2xs"
               variant="ghost"
               onClick={() => {
-                updateKilnVector(object.id, "position", 0, object.position[0]);
-                updateKilnVector(object.id, "position", 1, object.position[1]);
-                updateKilnVector(object.id, "position", 2, object.position[2]);
-                updateKilnVector(object.id, "rotation", 0, object.rotation[0]);
-                updateKilnVector(object.id, "rotation", 1, object.rotation[1]);
-                updateKilnVector(object.id, "rotation", 2, object.rotation[2]);
-                updateKilnVector(object.id, "scale", 0, object.scale[0]);
-                updateKilnVector(object.id, "scale", 1, object.scale[1]);
-                updateKilnVector(object.id, "scale", 2, object.scale[2]);
+                kilnStore.setState((current) => ({
+                  ...current,
+                  playing: false,
+                  objectStates: {
+                    ...current.objectStates,
+                    [object.id]: {
+                      ...current.objectStates[object.id],
+                      position: object.position,
+                      rotation: object.rotation,
+                      scale: object.scale,
+                      positionKeys: [],
+                    },
+                  },
+                }));
               }}
             >
               <ExampleIcon name="RotateCcw" />
             </IconButton>
           </HStack>
-          <VectorEditor label="Position" object={object} property="position" value={objectState.position} />
+          <VectorEditor
+            label="Position"
+            object={object}
+            property="position"
+            value={kilnPositionAt(objectState, state.frame)}
+          />
           <VectorEditor label="Rotation" object={object} property="rotation" value={objectState.rotation} />
           <VectorEditor label="Scale" object={object} property="scale" value={objectState.scale} />
         </Stack>
+        <Button
+          size="xs"
+          variant="outline"
+          onClick={() => {
+            const position = kilnPositionAt(objectState, state.frame);
+            updateKilnVector(object.id, "position", 0, position[0]);
+          }}
+        >
+          <ExampleIcon name="Diamond" /> Set position key at frame {state.frame}
+        </Button>
         <Stack gap="sm" pt="md" borderTopWidth="1px" borderColor="border.subtle">
           <HStack gap="xs">
             <ExampleIcon name="Gem" />
@@ -167,8 +192,22 @@ export const KilnInspector = (props: { input: ExampleViewInput }) => {
               Surface
             </Text>
             <HStack gap="xs">
-              <Box boxSize="4" borderRadius="full" bg={`${object.tint}.500`} />
-              <Text textStyle="paragraph/S/semibold">Kiln Clay</Text>
+              <Input
+                type="color"
+                aria-label={`${object.name} material color`}
+                value={objectState.color}
+                w="12"
+                p="1"
+                onChange={(event) =>
+                  kilnStore.setState((state) => ({
+                    ...state,
+                    objectStates: {
+                      ...state.objectStates,
+                      [object.id]: { ...state.objectStates[object.id], color: event.target.value },
+                    },
+                  }))
+                }
+              />
             </HStack>
           </HStack>
           <HStack justify="space-between">
