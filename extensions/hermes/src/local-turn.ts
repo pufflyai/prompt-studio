@@ -40,7 +40,6 @@ export async function startLocal(ctx: HarnessContext, input: HarnessStartInput, 
   signal.throwIfAborted();
   const existing = await findHermes(ctx.process);
   signal.throwIfAborted();
-  if (!existing) onText("Installing Hermes Agent on this device…");
   const installation = existing ?? (await installHermes(ctx.process, signal));
   if (!existing) {
     if (!(await supportsLocalSessions(ctx.process, installation.executable)))

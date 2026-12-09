@@ -103,14 +103,16 @@ export async function downloadVerifiedInstaller(
     "--max-time",
     "25",
   ];
+  const rawUrl = `https://raw.githubusercontent.com/NousResearch/hermes-agent/${release}/scripts/${filename}`;
   const sources = [
-    [...curl, `https://raw.githubusercontent.com/NousResearch/hermes-agent/${release}/scripts/${filename}`],
+    [...curl, rawUrl],
     [
       ...curl,
       "--header",
       "Accept: application/vnd.github.raw+json",
       `https://api.github.com/repos/NousResearch/hermes-agent/contents/scripts/${filename}?ref=${release}`,
     ],
+    [...curl, "--retry", "1", "--retry-max-time", "25", rawUrl],
   ];
   let failure: unknown;
   for (const command of sources) {
@@ -127,14 +129,38 @@ export async function downloadVerifiedInstaller(
   throw failure;
 }
 
-let installing: Promise<HermesInstallation> | undefined;
-export const installHermes = (processApi: ExtensionProcessApi, signal: AbortSignal) =>
-  (installing ??= install(processApi, signal).finally(() => {
-    installing = undefined;
-  }));
+let installing: { owner: AbortSignal; result: Promise<HermesInstallation> } | undefined;
+
+export async function installHermes(processApi: ExtensionProcessApi, signal: AbortSignal) {
+  for (;;) {
+    signal.throwIfAborted();
+    const active = installing;
+    if (!active) {
+      const result = install(processApi, signal).finally(() => {
+        installing = undefined;
+      });
+      installing = { owner: signal, result };
+      return result;
+    }
+
+    const cancelled = Promise.withResolvers<never>();
+    const onCancel = () => cancelled.reject(signal.reason);
+    signal.addEventListener("abort", onCancel, { once: true });
+    try {
+      return await Promise.race([active.result, cancelled.promise]);
+    } catch (error) {
+      signal.throwIfAborted();
+      // The next caller takes over if the process owner stopped its request.
+      if (!active.owner.aborted) throw error;
+    } finally {
+      signal.removeEventListener("abort", onCancel);
+    }
+  }
+}
 
 async function install(processApi: ExtensionProcessApi, signal: AbortSignal) {
   const found = await findHermes(processApi);
+  signal.throwIfAborted();
   if (found) return found;
   const os = platform();
   if (!supportsLocalInstall(os)) throw new Error("Local Hermes setup is available on macOS, Linux, and Windows.");

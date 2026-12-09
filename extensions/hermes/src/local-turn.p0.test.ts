@@ -10,11 +10,9 @@ test("the first local turn starts provisioning if Hermes is missing", async () =
     process: { run: async () => ({ exitCode: 127, stdout: "", stderr: "" }), spawn },
   } as unknown as HarnessContext;
   const input = { prompt: "Hello", sessionId: "studio-123", cwd: "/project" } as HarnessStartInput;
-  const onText = mock();
 
-  await expect(startLocal(ctx, input, onText)).rejects.toThrow("Installer probe");
+  await expect(startLocal(ctx, input, () => {})).rejects.toThrow("Installer probe");
   expect(spawn).toHaveBeenCalled();
-  expect(onText).toHaveBeenCalledWith("Installing Hermes Agent on this device…");
 });
 
 test("resumes the saved ACP session and asks Hermes to cancel the admitted turn", async () => {
