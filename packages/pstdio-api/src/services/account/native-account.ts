@@ -134,11 +134,12 @@ export const createNativeAccount = (input: {
   let closed = false;
   const shutdown = new AbortController();
 
+  const readStoredLogin = (id?: string) => readDeviceLogin(store, input.environment, id);
   // A login saved by another database in the same folder belongs to another device.
   const { current, readLogin, cloudSignal, logout, paused, keepPending, ...cloudPreferences } =
     createAccountCloudPreferences({
       file: input.file,
-      storedLogin: (id) => readDeviceLogin(store, input.environment, id),
+      storedLogin: readStoredLogin,
       store,
       getEnvironment: input.environment.get,
       logins,
@@ -157,7 +158,7 @@ export const createNativeAccount = (input: {
     file: input.file,
     current,
     readLogin,
-    readStoredLogin: () => readDeviceLogin(store, input.environment),
+    readStoredLogin,
     copies,
     call,
     signal: shutdown.signal,
@@ -288,10 +289,10 @@ export const createNativeAccount = (input: {
     cancelLogin: logins.cancel,
     status,
     ...createNativeProjectReaders({
-      login: readLogin,
+      login: { active: readLogin, paused: async () => ((await paused()) ? readStoredLogin() : null) },
       exists: (id) => input.projects.get(id),
-      read: (id, login) =>
-        catalog.fenceLocalStatus(id, login, () => connectionSyncStatus(id, login, projectsFor, projectStatus, missing)),
+      catalog,
+      read: (id, login) => connectionSyncStatus(id, login, projectsFor, projectStatus, missing),
       away: (id) => away.status(id),
     }),
     resolveReturnedChanges: (id: string, action: ProjectReturnAction) =>

@@ -86,11 +86,32 @@ for (const legacy of [false, true])
       expect(await recovered.records.read("note")).toMatchObject({ value: { text }, asset });
       const downloaded = await reader.deps.assetTransferService.read(owner, asset);
       expect(await new Response(downloaded).text()).toBe(text);
+      const partial = await reader.deps.projectService.create({ name: "Partial download" });
+      await reader.deps.accountService.recordCloudDiscovery(
+        {
+          ...config,
+          workbenchId: partial.id,
+          environmentId,
+          renewalGrant: "reader",
+        },
+        partial.name,
+      );
       await reader.deps.accountService.updateCloudPreferences({ enabled: false });
       expect(await reader.deps.accountService.status()).toMatchObject({
         cloudPaused: true,
         login: { accountId: "owner" },
       });
+      expect(await reader.deps.accountService.projectSyncStatus(partial.id)).toMatchObject({
+        state: "first-download-incomplete",
+        offlineReady: false,
+      });
+      expect(await reader.deps.accountService.projectSyncStatus(authorProject.id)).toMatchObject({
+        state: "offline",
+        offlineReady: true,
+      });
+      const blocked = await reader.app.request(`/v1/projects/${partial.id}/open`, { method: "POST" });
+      expect((await blocked.json()).error).toContain("has not finished downloading");
+      await reader.deps.projectService.delete(partial.id);
       await reader.deps.projectInfoService.write(authorProject.id, { name: "Renamed during pause" });
       await records.commit({
         operationId: "added-while-paused",

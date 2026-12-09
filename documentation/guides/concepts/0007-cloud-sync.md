@@ -10,6 +10,8 @@ Turning Cloud off pauses this device and hides its Cloud status item. Turn it ba
 
 The optional **Prompt Studio Cloud** extension adds detailed diagnostics and team administration. An account without early access cannot download or publish Cloud projects.
 
+For a legacy project with an unpublished custom tool, sync once from an upgraded device where that tool is enabled. That device announces the tool’s data so a new device can download it.
+
 ## Sync a project
 
 To publish a local project, open **Settings → Cloud management** in the optional Prompt Studio Cloud extension and choose **Sync with Cloud**. The project keeps its local ID when it joins your account. Wait for **Synced** before relying on another computer's copy.

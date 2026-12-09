@@ -289,6 +289,14 @@ export const createProjectCloudCatalog = (input: CatalogInput) => {
       });
       if (!admitted) throw new AccountRequestError("This device removed its copy of the project");
     },
+    async pausedProjectStatus(id: string, login: DeviceLogin): Promise<ProjectSyncStatus> {
+      // The copy ledger is local. Pausing never turns a partially downloaded Cloud copy into a local project.
+      const scoped = (await input.projectLogin?.(login, id)) ?? login;
+      const choice = (await copies.forAccount(scoped)).find((row) => row.projectId === id);
+      if (choice?.phase === "downloading") return { state: "first-download-incomplete", offlineReady: false };
+      if ((await knownCloud(scoped))?.ids.includes(id)) return { state: "offline", offlineReady: true };
+      return { state: "local", offlineReady: false };
+    },
     async fenceLocalStatus(id: string, login: DeviceLogin | null, read: () => Promise<ProjectSyncStatus>) {
       const scoped = login && ((await input.projectLogin?.(login, id)) ?? login);
       return fenceCopySyncStatus(id, scoped, read, copies, retries);

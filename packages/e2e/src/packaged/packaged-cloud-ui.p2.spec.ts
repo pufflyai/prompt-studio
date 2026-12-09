@@ -70,7 +70,7 @@ test("Cloud settings respect early access and manage devices and project sync th
   await context.addInitScript(() => localStorage.setItem("onboarding-complete", "true"));
   await signInBrowser(page, first.host.descriptor, `/projects/${project.id}/`);
   // The settings dialog hides the footer from the accessibility tree while this test inspects it.
-  const status = page.locator('footer button[aria-label="Cloud sync"]');
+  const status = page.locator('footer [role="button"][aria-label="Cloud sync"]');
   const settings = page.frameLocator('iframe[title="Cloud management"]');
   const settingsFrame = page.locator('iframe[title="Cloud management"]');
   const openSettings = async () => {
@@ -167,6 +167,10 @@ test("Cloud settings respect early access and manage devices and project sync th
       })
       .toBe("synced");
   });
+  await expect(status).toHaveText("Synced");
+  await first.client.account.updateCloudPreferences({ enabled: false });
+  await expect(status).toHaveCount(0);
+  await first.client.account.updateCloudPreferences({ enabled: true });
   await expect(status).toHaveText("Synced");
 
   const second = await test.step("Start the cold second app and register its default tools", async () => {
