@@ -109,6 +109,7 @@ export const VirtualTreeList = (props: VirtualTreeListProps) => {
       position="relative"
       style={{ height: totalSize }}
       onKeyDown={keyboard.handleKeyDown}
+      onKeyDownCapture={keyboard.handleKeyDownCapture}
     >
       {virtualItems.map((virtualItem) => {
         const row = rows[virtualItem.index];
