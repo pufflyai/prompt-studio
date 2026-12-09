@@ -28,6 +28,25 @@ const isLinked = async (ctx: CommandContext, workspaceId: string, ticketId: stri
   return false;
 };
 
+// Read from the ticket's side: a ticket has few links, while the project folder may have many.
+const ticketLinksWorkspace = async (ctx: CommandContext, ticketId: string, workspaceId: string) => {
+  let cursor: string | undefined;
+  do {
+    const page = await ctx.resources.queryAnchors({
+      resource: { type: "ticket", id: ticketId, extensionId: ctx.extensionId, projectId: ctx.projectId },
+      direction: "both",
+      limit: 100,
+      cursor,
+    });
+    for (const { source, target } of page.items) {
+      const other = source.type === "ticket" && source.id === ticketId ? target : source;
+      if (other.type === "workspace" && other.id === workspaceId) return true;
+    }
+    cursor = page.nextCursor ?? undefined;
+  } while (cursor);
+  return false;
+};
+
 const existingWorkspace = async (
   ctx: CommandContext,
   ticket: { id: string; shorthand: string },
@@ -44,8 +63,7 @@ const existingWorkspace = async (
     ...(await resolveTicketAnchor(ctx, ticket.id)),
     workspace,
     inProjectFolder: home?.id === workspace.id,
-    claim: async () => {},
-    release: async () => {},
+    linkFolder: false,
   };
 };
 
@@ -59,7 +77,6 @@ export async function startWork(ctx: CommandContext, commandParams: ParamsOf<typ
     : await prepareTicketWorkspace(ctx, stored.id, commandParams.workspace);
   const { anchor, ticket, workspace } = target;
   const launch = async () => {
-    await requireReadyWorkspace(ctx, workspace);
     const session = await ctx.sessions.create({
       title: `Implement ticket: ${stored.shorthand}`,
       workspaceId: workspace.id,
@@ -73,24 +90,32 @@ export async function startWork(ctx: CommandContext, commandParams: ParamsOf<typ
     });
     return { ticket, workspace, session: { ...session, workspace_id: workspace.id }, warnings };
   };
-  if (!target.inProjectFolder) return launch();
-  // One project-folder start at a time, so two quick starts cannot both find the folder idle.
+  if (!target.inProjectFolder) {
+    await requireReadyWorkspace(ctx, workspace);
+    return launch();
+  }
+  // One project-folder start at a time, so two quick starts cannot both find the folder idle,
+  // and a start that fails removes only the link it added itself.
+  const folderRef = { type: "workspace", id: workspace.id, extensionId: "pstdio", projectId: ctx.projectId };
   const result = await withWriteGuard<Awaited<ReturnType<typeof launch>> | typeof busy>(
     ctx,
     "start-work-project-folder",
     async () => {
-      await requireIdleProjectFolder(ctx, workspace).catch(async (error: unknown) => {
-        await target.release();
+      await requireIdleProjectFolder(ctx, workspace);
+      await requireReadyWorkspace(ctx, workspace);
+      const adds = target.linkFolder && !(await ticketLinksWorkspace(ctx, ticket.id, workspace.id));
+      if (adds) await ctx.resources.addAnchors(folderRef, [{ ...anchor, role: "context" }]);
+      try {
+        return await launch();
+      } catch (error) {
+        if (adds) await ctx.resources.removeAnchors(folderRef, [{ type: "ticket", id: ticket.id }]);
         throw error;
-      });
-      await target.claim();
-      return launch();
+      }
     },
     () => busy,
   );
-  if (result !== busy) return result;
-  await target.release();
-  throw new Error("Another ticket is starting in the project folder. Retry when it has started.");
+  if (result === busy) throw new Error("Another ticket is starting in the project folder. Retry when it has started.");
+  return result;
 }
 
 const implementationLabel = l10n("kanbanRenderers.tickets.rowActions.runAttempt", "Implement ticket");

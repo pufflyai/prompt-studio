@@ -4,7 +4,14 @@ import { fixture } from "./project.fixture";
 import { requestReviewCommand } from "./review-requests";
 import { startWorkCommand } from "./start-work";
 
-const home = { id: "home", project_id: "proj-1", root_path: "/project", execution_kind: "local" };
+const home = {
+  id: "home",
+  project_id: "proj-1",
+  root_path: "/project",
+  execution_kind: "local",
+  provider_id: "pstdio.root",
+};
+const homeRef = { type: "workspace", id: "home", extensionId: "pstdio", projectId: "proj-1" };
 const promptTemplate = new URL("../../templates/prompts/implement-ticket.prompt.md", import.meta.url);
 
 async function setup({ worktrees = false } = {}) {
@@ -129,14 +136,17 @@ test("refuses the project folder chosen as an existing workspace while another s
   expect(f.sessions).toEqual([]);
 });
 
-// The first session launch waits until released; later launches go straight through.
+// The first launch in the project folder waits until released; other launches go straight through.
 const holdFirstLaunch = (f: Awaited<ReturnType<typeof setup>>) => {
   const { promise: release, resolve } = Promise.withResolvers<void>();
   const create = f.ctx.sessions.create;
-  let launches = 0;
-  f.ctx.sessions.create = (async (input: never) => {
-    if (++launches === 1) await release;
-    return create(input);
+  let held = false;
+  f.ctx.sessions.create = (async (input: { workspaceId?: string }) => {
+    if (input.workspaceId === "home" && !held) {
+      held = true;
+      await release;
+    }
+    return create(input as never);
   }) as never;
   return resolve;
 };
@@ -187,4 +197,43 @@ test("a provider that returns the busy project folder leaves no link behind", as
     startWorkCommand.run(f.ctx, { ticket: ticket.id, workspace: { providerId: "pstdio.root" } }),
   ).rejects.toThrow("Another session is running in the project folder");
   expect(await linkedTicketIds(f, "home")).toEqual([]);
+});
+
+const linkHome = (f: Awaited<ReturnType<typeof setup>>, ticketId: string) =>
+  f.ctx.resources.addAnchors(homeRef, [
+    { type: "ticket", id: ticketId, extensionId: f.ctx.extensionId, projectId: "proj-1", role: "context" },
+  ]);
+
+test("links the project folder only once it is ready and removes the link when the launch fails", async () => {
+  const f = await setup();
+  const ticket = await f.ticket("Folder");
+  f.ctx.workspaces.getDefault = (async () => ({ ...home, setup_error: "Folder is missing" })) as never;
+  await expect(startWorkCommand.run(f.ctx, { ticket: ticket.id })).rejects.toThrow("Folder is missing");
+  expect(await linkedTicketIds(f, "home")).toEqual([]);
+
+  f.ctx.workspaces.getDefault = (async () => home) as never;
+  f.ctx.sessions.create = (async () => {
+    throw new Error("Harness unavailable");
+  }) as never;
+  await expect(startWorkCommand.run(f.ctx, { ticket: ticket.id })).rejects.toThrow("Harness unavailable");
+  expect(await linkedTicketIds(f, "home")).toEqual([]);
+});
+
+test("choosing the project folder's provider keeps an existing link when the start fails", async () => {
+  const f = await setup();
+  const ticket = await f.ticket("Linked folder");
+  await linkHome(f, ticket.id);
+  f.ctx.sessions.query = (async () => ({ items: [{ id: "writer" }], nextCursor: null })) as never;
+  await expect(
+    startWorkCommand.run(f.ctx, { ticket: ticket.id, workspace: { providerId: "pstdio.root" } }),
+  ).rejects.toThrow("Another session is running in the project folder");
+  f.ctx.sessions.query = (async () => ({ items: [], nextCursor: null })) as never;
+  f.ctx.sessions.create = (async () => {
+    throw new Error("Harness unavailable");
+  }) as never;
+  await expect(
+    startWorkCommand.run(f.ctx, { ticket: ticket.id, workspace: { providerId: "pstdio.root" } }),
+  ).rejects.toThrow("Harness unavailable");
+  expect(await linkedTicketIds(f, "home")).toEqual([ticket.id]);
+  expect(f.created).toEqual([]);
 });

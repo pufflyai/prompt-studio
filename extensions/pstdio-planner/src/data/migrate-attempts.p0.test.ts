@@ -121,3 +121,35 @@ test("resumes a migration interrupted while deleting a ticket's attempts without
   expect(comments[0]!.body).toContain("WS-149 no submitted revision");
   expect(await attempts.get("ws-149")).toBeUndefined();
 });
+
+test("resumes after an interrupted delete when two tickets' attempts interleave", async () => {
+  const storage = createMemoryStorage();
+  const ctx = makeCommandContext({ storage, params: {}, overrides: { activity: createMemoryActivity() } });
+  const first = await createTicketCommand.run(ctx, { title: "First" });
+  const second = await createTicketCommand.run(ctx, { title: "Second" });
+  const attempts = storage.collection<Record<string, unknown>>("planner-attempts");
+  for (let index = 0; index < 150; index += 1) {
+    const id = String(index).padStart(4, "0");
+    await attempts.put(`ws-${id}-a`, { ticketId: first.id, workspaceShorthand: `A-${index}`, revisions: [] });
+    await attempts.put(`ws-${id}-b`, { ticketId: second.id, workspaceShorthand: `B-${index}`, revisions: [] });
+  }
+  const commit = storage.records.commit;
+  let deletes = 0;
+  storage.records.commit = (group) => {
+    if (group.edits.every((edit) => edit.deleted) && ++deletes === 2) throw new Error("Interrupted");
+    return commit(group);
+  };
+
+  await expect(migrateAttempts(ctx)).rejects.toThrow("Interrupted");
+  await migrateAttempts(ctx);
+
+  for (const [ticket, prefix] of [
+    [first, "A"],
+    [second, "B"],
+  ] as const) {
+    const comments = await commentsOn(ctx, ticket.id);
+    expect(comments).toHaveLength(1);
+    expect(comments[0]!.body).toContain(`${prefix}-149 no submitted revision`);
+  }
+  expect(await attempts.get("ws-0149-a")).toBeUndefined();
+});
