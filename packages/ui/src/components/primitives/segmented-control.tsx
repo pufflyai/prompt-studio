@@ -32,6 +32,8 @@ export const SegmentedControl = (props: SegmentedControlProps) => {
     ids: options.map((option) => option.value),
     selectedId: value,
     loop: true,
+    // A radio group moves with every arrow: Down and Right go forward, Up and Left go back.
+    orientation: "both",
     isDisabled: () => Boolean(disabled),
     onMove: onValueChange,
   });

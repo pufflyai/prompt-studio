@@ -1,6 +1,6 @@
 import { Box, Stack, Text, useLocaleContext, useSlotRecipe } from "@chakra-ui/react";
 import { defaultRangeExtractor } from "@tanstack/react-virtual";
-import { type DragEvent, type KeyboardEvent, useLayoutEffect, useRef, useState } from "react";
+import { type DragEvent, type FocusEvent, type KeyboardEvent, useLayoutEffect, useRef, useState } from "react";
 import { ScrollArea } from "@/components/primitives/scroll-area";
 import { findRecoveryTarget, getRovingTarget, ROVING_PAGE_SIZE } from "@/utils/roving-focus";
 import { useVirtualizer } from "@/utils/use-virtualizer";
@@ -74,7 +74,7 @@ export const BoardColumnCards = (props: BoardColumnCardsProps) => {
       return [...indexes].sort((a, b) => a - b);
     },
   });
-  // One Tab stop per column: the card last focused, else the selected card, else the first entry.
+  // One Tab stop per column: the focused card while focus is in the column, else the selected card, else the first.
   const entryKeys = entries.map((entry) => entry.key);
   const tabStopKey =
     [focusedKey, entries.find((entry) => entry.item && entry.item.id === selectedItemId)?.key].find(
@@ -153,6 +153,11 @@ export const BoardColumnCards = (props: BoardColumnCardsProps) => {
       viewportProps={{
         ...{ "data-board-column-viewport": column.id },
         "aria-label": column.label,
+        // Focus left the column: its Tab stop goes back to the selected card. A card that moved away leaves no
+        // related target, so focus recovery below still knows which card had focus.
+        onBlur: (event: FocusEvent<HTMLDivElement>) => {
+          if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget as Node)) setFocusedKey(null);
+        },
       }}
       verticalScrollbarProps={{ css: styles.scrollbar }}
     >

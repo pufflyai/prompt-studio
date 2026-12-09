@@ -93,16 +93,22 @@ export const KanbanRendererBoard = (props: KanbanRendererBoardProps) => {
   };
 
   const focusColumn = (fromId: string, direction: "previous" | "next") => {
-    const index = columns.findIndex((column) => column.id === fromId) + (direction === "next" ? 1 : -1);
-    const target = columns[index];
     const board = dragScroll.viewportRef.current;
-    if (!target || !board) return;
-    const cards = [...board.querySelectorAll<HTMLElement>("[data-board-column-viewport]")]
-      .find((element) => element.dataset.boardColumnViewport === target.id)
-      ?.querySelectorAll<HTMLElement>("[data-board-key]");
-    const entries = [...(cards ?? [])];
-    // The column's Tab stop, or its first rendered entry when a virtual column scrolled it away.
-    (entries.find((entry) => entry.tabIndex === 0) ?? entries[0])?.focus();
+    if (!board) return;
+    const step = direction === "next" ? 1 : -1;
+    const viewports = [...board.querySelectorAll<HTMLElement>("[data-board-column-viewport]")];
+    // Empty columns have nothing to focus; step over them to the next column that has a card.
+    for (let index = columns.findIndex((column) => column.id === fromId) + step; columns[index]; index += step) {
+      const id = columns[index]!.id;
+      const entries = [
+        ...(viewports
+          .find((element) => element.dataset.boardColumnViewport === id)
+          ?.querySelectorAll<HTMLElement>("[data-board-key]") ?? []),
+      ];
+      // The column's Tab stop, or its first rendered entry when a virtual column scrolled it away.
+      const entry = entries.find((candidate) => candidate.tabIndex === 0) ?? entries[0];
+      if (entry) return entry.focus();
+    }
   };
 
   const handleDragOver = (columnId: string) => (event: DragEvent<HTMLDivElement>) => {

@@ -47,6 +47,8 @@ export const SegmentedInput = (props: SegmentedInputProps) => {
     ids: options.map((option) => option.id),
     selectedId: value,
     loop: true,
+    // A radio group moves with every arrow: Down and Right go forward, Up and Left go back.
+    orientation: "both",
     onMove: select,
   });
 

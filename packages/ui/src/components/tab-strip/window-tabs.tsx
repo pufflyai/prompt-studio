@@ -94,7 +94,7 @@ const WindowTabItem = (props: WindowTabItemProps) => {
             aria-selected={selected}
             aria-label={tab.label}
             aria-keyshortcuts={
-              [reorderable && "Alt+ArrowLeft Alt+ArrowRight", tab.closable !== false && "Delete"]
+              [reorderable && "Alt+ArrowLeft Alt+ArrowRight", tab.closable !== false && "Delete Backspace"]
                 .filter(Boolean)
                 .join(" ") || undefined
             }
@@ -112,7 +112,7 @@ const WindowTabItem = (props: WindowTabItemProps) => {
           </Trigger>
         </Tooltip>
         {tab.closable !== false ? (
-          // Delete closes the focused tab, so the strip keeps one Tab stop.
+          // Delete (Backspace on a Mac) closes the focused tab, so the strip keeps one Tab stop.
           <Close
             type="button"
             tabIndex={-1}
@@ -203,7 +203,8 @@ export const WindowTabs = (props: WindowTabsProps) => {
       requestAnimationFrame(() => tab.scrollIntoView({ block: "nearest", inline: "nearest" }));
       return;
     }
-    if (event.key === "Delete") {
+    // A Mac keyboard's Delete key sends Backspace; forward Delete needs fn.
+    if (event.key === "Delete" || event.key === "Backspace") {
       event.preventDefault();
       closeTab(index);
       return;

@@ -133,13 +133,16 @@ export const findTypeaheadMatch = (
 /** Holds a type-ahead query across key presses. */
 export const useTypeahead = () => {
   const state = useRef<TypeaheadState>({ query: "", at: 0 });
-  return (event: TypeaheadKey) => {
+  const type = (event: TypeaheadKey) => {
     const now = Date.now();
     const current = now - state.current.at > TYPEAHEAD_TIMEOUT_MS ? "" : state.current.query;
     if (!isTypeaheadKey(event, current)) return undefined;
     state.current = appendTypeahead(state.current, event.key, now);
     return state.current.query;
   };
+  /** Whether a query is in progress, so a space would join it. */
+  const active = () => state.current.query !== "" && Date.now() - state.current.at <= TYPEAHEAD_TIMEOUT_MS;
+  return Object.assign(type, { active });
 };
 
 const focusLost = () => {
@@ -229,6 +232,8 @@ export const useRovingFocus = <T extends HTMLElement = HTMLElement>(options: Use
     });
     if (target === undefined && getLabel && !event.shiftKey) {
       const query = typeahead(event);
+      // A key that joined a query is the query's, even when focus stays: a space in "my d" must not press the item.
+      if (query !== undefined) event.preventDefault();
       if (query !== undefined)
         target = findTypeaheadMatch(
           ids.map((entry) => getLabel(entry)),
@@ -263,7 +268,10 @@ export const useRovingFocus = <T extends HTMLElement = HTMLElement>(options: Use
         setFocusedId(id);
       },
       onBlur: (event: FocusEvent<HTMLElement>) => {
-        if (event.relatedTarget) focusInside.current = false;
+        if (!event.relatedTarget) return;
+        focusInside.current = false;
+        // Focus left the group: the Tab stop goes back to the selected item, which may change while away.
+        if (![...elements.current.values()].includes(event.relatedTarget as T)) setFocusedId(undefined);
       },
       onKeyDown: (event: KeyboardEvent<HTMLElement>) => handleKeyDown(event, id),
     }),
