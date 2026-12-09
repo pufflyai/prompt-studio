@@ -22,12 +22,17 @@ API 0.6.4 adds `follow: true` to `ctx.sessions.stream` for conversation observer
 The host includes the observation identity in its `ready` event and sends run status
 through `/session_status` patches. The default stream still completes with the run.
 
-API 0.6.5, after 0.51.0, adds optional `availability.inconclusive` to agent
+API 0.6.5, released in 0.51.0, adds optional `availability.inconclusive` to agent
 information. It means the host received no availability result, such as when a
 backend is slow or restarting. Existing availability types remain supported.
 Publish the supporting SDK and host before independent consumers use this field.
 
-API 0.6.6 lets Activity `implementation` and `review` entries omit `revision`,
+API 0.6.6, after 0.51.0, adds the `device` scope to webview preferences. A value
+saved with `{ scope: "device" }` belongs to the active project in this Prompt Studio
+runtime and is never shared with other devices. Older hosts reject the scope, so extensions
+that use it must require `^0.6.6` and pin a supporting published SDK.
+
+API 0.6.6 also lets Activity `implementation` and `review` entries omit `revision`,
 so work without a Git commit can be handed in and reviewed. A given revision
 still names exact commit hashes, so older devices can read every synced entry.
 Extensions that publish outcomes without a revision should require `^0.6.6`.
