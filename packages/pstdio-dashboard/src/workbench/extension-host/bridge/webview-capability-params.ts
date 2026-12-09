@@ -57,7 +57,7 @@ const commandQuery = z.object({
 });
 const streamId = { streamId: identifier };
 const scope = z.object({
-  scope: z.enum(["default", "user", "project", "workspace", "extension", "session"]),
+  scope: z.enum(["default", "user", "project", "device", "workspace", "extension", "session"]),
   scopeId: z.string().optional(),
 });
 const preference = z.object({ name: identifier, scope: scope.optional() });

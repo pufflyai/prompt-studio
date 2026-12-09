@@ -608,7 +608,7 @@ On `main`, API 0.4.2 adds `client.preferences.query(name, scope?)` under `prefer
 
 An undeclared name belongs to the calling extension. Other extensions have separate values under the same name. Dashboard webviews store these values on the server, so browser reloads and Desktop restarts keep them, and other clients read the same values. `set` returns only after storage succeeds.
 
-The default scope is `user`, shared by clients of the runtime. `project` uses the active project when `scopeId` is omitted. `workspace` and `session` require `scopeId`. `extension` uses the calling extension's user scope. Scoped reads fall back to the user value. `default` is read only and has no value for an undeclared name. Writing it fails with `preference_scope_read_only`.
+The default scope is `user`, shared by clients of the runtime. `project` uses the active project when `scopeId` is omitted. `device` uses the active project, but its value stays in this Prompt Studio runtime and is never shared with your other devices or project members. A view can't read or write another project's `device` value. Every dashboard connected to the same runtime, such as a remote browser, sees the same value. Use it for view state such as a camera position, zoom or per-view theme. `workspace` and `session` require `scopeId`. `extension` uses the calling extension's user scope. Scoped reads fall back to the user value. `default` is read only and has no value for an undeclared name. Writing it fails with `preference_scope_read_only`.
 
 Each JSON value may contain 16 KiB. An extension may store 256 KiB across all scopes. Writes exceeding either limit fail with `preference_too_large` and preserve stored values. Removing an extension retains its preferences for a later reinstall.
 
@@ -619,7 +619,7 @@ Agents use the same authenticated API:
 - `GET /v1/projects/{projectId}/extensions/{instanceId}/preferences/{name}` reads `{ name, value? }`.
 - `PUT` to the same path writes a JSON body `{ "value": ... }` and returns `{ name, value }`.
 - Optional query keys are `scope` and `scopeId`.
-- Global views use `/v1/extensions/installed/{installName}/preferences/{name}`. Project, workspace, and session scopes need an explicit `scopeId` on this path.
+- Global views use `/v1/extensions/installed/{installName}/preferences/{name}`. Project, device, workspace, and session scopes need an explicit `scopeId` on this path.
 
 These routes store extension-owned values. Declared settings use the settings API. Theme and locale remain host appearance choices. Use `ctx.storage` for extension product data rather than view preferences.
 
