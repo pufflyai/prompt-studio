@@ -64,3 +64,11 @@ test("Stop awaits Hermes termination after the provider accepts the request", as
     ["GET", "/v1/runs/run_1"],
   ]);
 });
+
+test("Stop reports when the configured gateway is removed during cancellation", async () => {
+  const { connections } = gatewayConnection(({ method }) => {
+    if (method === "POST") return { status: "stopping" };
+    throw new Error("Connection is not configured: pstdio.hermes.connection.gateway");
+  });
+  await expect(stopRun(connections, "run_1")).rejects.toThrow("Connection is not configured");
+});

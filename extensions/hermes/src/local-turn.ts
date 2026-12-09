@@ -1,86 +1,131 @@
+import { homedir } from "node:os";
+import { setTimeout as delay } from "node:timers/promises";
+import {
+  client,
+  methods,
+  type NewSessionResponse,
+  ndJsonStream,
+  PROTOCOL_VERSION,
+  type PromptResponse,
+} from "@agentclientprotocol/sdk";
 import type { HarnessContext, HarnessStartInput, ProcessEvent } from "@pstdio/sdk/extensions";
 import { findHermes, setupMessage } from "./local-install";
 
-interface HermesEvent {
-  type?: string;
-  session_id?: string;
-  exit_code?: number;
-  text?: string;
-}
-
-export async function* hermesEvents(events: AsyncIterable<ProcessEvent>) {
-  const decoder = new TextDecoder();
-  let pending = "";
-  for await (const event of events) {
-    if (event.type !== "stdout") continue;
-    const records = (pending + decoder.decode(event.data, { stream: true })).split("\n");
-    pending = records.pop() ?? "";
-    for (const record of records) {
-      try {
-        const value = JSON.parse(record) as HermesEvent | null;
-        if (value?.type === "text" || value?.type === "result") yield value;
-      } catch {
-        // Hermes or a provider can print startup diagnostics before the JSON records.
+export function acpOutput(events: AsyncIterable<ProcessEvent>) {
+  const iterator = events[Symbol.asyncIterator]();
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      for (;;) {
+        const event = await iterator.next();
+        if (event.done) {
+          controller.close();
+          return;
+        }
+        if (event.value.type === "stdout") {
+          controller.enqueue(event.value.data);
+          return;
+        }
       }
-    }
-  }
+    },
+    async cancel() {
+      await iterator.return?.();
+    },
+  });
 }
-
-export const localArguments = (name: string, model?: string | null, nativeId?: string) => [
-  "chat",
-  "--query-file",
-  "-",
-  "--format",
-  "stream-json",
-  ...(nativeId ? ["--resume", nativeId] : ["--continue", name, "--create-if-missing"]),
-  ...(model ? ["--model", model] : []),
-];
 
 export async function startLocal(ctx: HarnessContext, input: HarnessStartInput, onText: (text: string) => void) {
   if (input.workspace?.executionTarget.kind === "remote")
     throw new Error("Choose a local workspace or configure a Hermes gateway for this project.");
   const installation = await findHermes(ctx.process);
   if (!installation) throw new Error(setupMessage);
+  const key = `acp-session:${input.sessionId}`;
+  const savedId = await ctx.state.get<string>(key);
+  const cwd = input.cwd ?? homedir();
   input.signal?.throwIfAborted();
-  const key = `native-session:${input.sessionId}`;
-  const nativeId = await ctx.state.get<string>(key);
-  const name = `pstdio-${input.sessionId}`;
   const child = ctx.process.spawn({
-    command: [installation.executable, ...localArguments(name, input.model, nativeId)],
-    cwd: input.cwd ?? undefined,
+    command: [installation.executable, "acp"],
+    cwd,
     workspaceId: input.workspace?.workspaceId,
     lifetime: "extension",
   });
-  const stop = () => child.kill("SIGINT");
-  const result = (async () => {
-    let output: HermesEvent | undefined;
-    let streamed = "";
-    const consume = (async () => {
-      for await (const event of hermesEvents(child.events())) {
-        if (event.type === "text" && typeof event.text === "string") {
-          streamed += event.text;
-          onText(streamed);
-        }
-        if (event.type === "result") output = event;
+  const stream = ndJsonStream(new WritableStream({ write: (data) => child.write(data) }), acpOutput(child.events()));
+  const host = methods.client.session;
+  const agent = methods.agent.session;
+  let text = "";
+  let sending = false;
+  let stopRequested = false;
+  let cancel: (() => Promise<void>) | undefined;
+  const connection = client({ name: "Prompt Studio" })
+    .onNotification(host.update, ({ params }) => {
+      if (!sending || stopRequested) return;
+      const update = params.update;
+      if (update.sessionUpdate === "agent_message_chunk" && update.content.type === "text") {
+        text += update.content.text;
+        onText(text);
       }
-    })();
-    try {
-      await child.started;
-      await child.write(input.prompt);
-      await child.end();
-      await consume;
-      const exit = await child.exited;
-      if (output?.session_id) await ctx.state.set(key, output.session_id);
-      if (exit.code !== 0 || output?.exit_code !== 0 || !output.text?.trim())
-        throw new Error(
-          "Hermes did not complete the turn. Use Configure Hermes model to check the provider and model.",
+    })
+    .onRequest(host.requestPermission, async ({ params }) => {
+      if (input.approvals && !stopRequested) {
+        const { decision } = await input.approvals.requestApproval({
+          id: crypto.randomUUID(),
+          toolUseId: params.toolCall.toolCallId,
+          toolName: params.toolCall.title ?? "Hermes tool",
+          toolInput: params.toolCall.rawInput,
+        });
+        const option = params.options.find(
+          ({ kind }) => kind === (decision === "approve" ? "allow_once" : "reject_once"),
         );
-      return output.text;
-    } catch (error) {
-      await stop().catch(() => {});
-      await consume.catch(() => {});
-      throw error;
-    }
-  })();
-  return { result, stop };
+        if (option) return { outcome: { outcome: "selected", optionId: option.optionId } };
+      }
+      return { outcome: { outcome: "cancelled" } };
+    });
+  const result = connection
+    .connectWith(stream, async (peer) => {
+      await child.started;
+      await peer.request(methods.agent.initialize, { protocolVersion: PROTOCOL_VERSION });
+      if (stopRequested) return undefined;
+      const request = { cwd, mcpServers: [] };
+      if (savedId) await peer.request(agent.load, { ...request, sessionId: savedId });
+      const sessionId = savedId ?? (await peer.request<NewSessionResponse>(agent.new, request)).sessionId;
+      if (!sessionId) throw new Error("Hermes did not return a session ID.");
+      if (!savedId) await ctx.state.set(key, sessionId);
+      if (input.model) {
+        await peer.request(agent.setConfigOption, { sessionId, configId: "model", value: input.model });
+      }
+      if (stopRequested) return undefined;
+      cancel = () => peer.notify(agent.cancel, { sessionId });
+      sending = true;
+      const response = await peer.request<PromptResponse>(agent.prompt, {
+        sessionId,
+        prompt: [{ type: "text", text: input.prompt }],
+      });
+      if (response.stopReason === "cancelled") return undefined;
+      if (!text.trim()) throw new Error("Hermes returned no reply. Check the provider in Configure Hermes model.");
+      return text;
+    })
+    .finally(async () => {
+      await child.kill().catch(() => {});
+    });
+  return {
+    result,
+    async stop() {
+      stopRequested = true;
+      if (!cancel) {
+        await child.kill().catch(() => {});
+        return;
+      }
+      const deadline = new AbortController();
+      try {
+        await cancel();
+        await Promise.race([
+          result,
+          delay(30_000, undefined, { signal: deadline.signal, ref: false }).then(() => {
+            throw new Error("Hermes did not confirm cancellation. Check the native Hermes session.");
+          }),
+        ]);
+      } finally {
+        deadline.abort();
+      }
+    },
+  };
 }

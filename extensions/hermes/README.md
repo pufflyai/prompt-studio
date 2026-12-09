@@ -13,6 +13,8 @@ The setup command is also available as `pst pstdio.hermes setup` from a linked p
 
 Hermes uses its standard installation path. Prompt Studio calls the installer only when it cannot find Hermes, and leaves an existing installation and its model settings in place. The command-line installer skips optional browser, desktop, and computer-use components. Hermes Agent provides separate setup documentation for macOS, Linux, and Windows. [Official installation guide](https://hermesagent.com/docs/getting-started/installation)
 
+Local sessions use Hermes's built-in ACP interface. The setup command checks that your installation supports it. [Hermes ACP guide](https://hermesagent.com/docs/user-guide/features/acp)
+
 ## Connect an existing gateway
 
 Open **Extensions → Hermes → Settings → Connections** and set the gateway origin and private API key. Use a Hermes Agent gateway with the native Runs API. **Set up Hermes** checks this connection when configured. [Hermes API server](https://hermesagent.com/docs/user-guide/features/api-server)

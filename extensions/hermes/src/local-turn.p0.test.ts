@@ -1,41 +1,65 @@
 import { expect, test } from "bun:test";
-import type { ProcessEvent } from "@pstdio/sdk/extensions";
-import { hermesEvents, localArguments } from "./local-turn";
+import type { HarnessContext, HarnessStartInput, ProcessEvent, ProcessHandle } from "@pstdio/sdk/extensions";
+import { startLocal } from "./local-turn";
 
-test("reads Hermes's native JSON events across byte boundaries, ignoring diagnostics", async () => {
+test("resumes the saved ACP session and asks Hermes to cancel the admitted turn", async () => {
+  const requests: { method: string; params?: unknown; id?: number }[] = [];
   const encoder = new TextEncoder();
-  async function* output(): AsyncIterable<ProcessEvent> {
-    yield { type: "stdout", data: encoder.encode('startup diagnostic\n{"type":"te') };
-    yield { type: "stderr", data: encoder.encode("a diagnostic") };
-    yield { type: "stdout", data: encoder.encode('xt","text":"Mercury"}\n{"type":"result","exit_code":0,') };
-    yield { type: "stdout", data: encoder.encode('"session_id":"local-42","text":"Mercury"}\n') };
-  }
-  expect(await Array.fromAsync(hermesEvents(output()))).toEqual([
-    { type: "text", text: "Mercury" },
-    { type: "result", exit_code: 0, session_id: "local-42", text: "Mercury" },
+  const decoder = new TextDecoder();
+  const { promise: prompted, resolve: onPrompt } = Promise.withResolvers<void>();
+  let close: (() => void) | undefined;
+  let write: ((message: object) => void) | undefined;
+  const stream = new ReadableStream<ProcessEvent>({
+    start(controller) {
+      close = () => controller.close();
+      write = (message) => controller.enqueue({ type: "stdout", data: encoder.encode(`${JSON.stringify(message)}\n`) });
+    },
+    cancel() {
+      close = undefined;
+    },
+  });
+  let promptId: number | undefined;
+  const child: ProcessHandle = {
+    id: "process",
+    started: Promise.resolve(),
+    exited: Promise.resolve({ code: 0, signal: null }),
+    events: () => stream,
+    end: async () => close?.(),
+    kill: async () => close?.(),
+    async write(bytes) {
+      const request = JSON.parse(
+        typeof bytes === "string" ? bytes : decoder.decode(bytes),
+      ) as (typeof requests)[number];
+      requests.push(request);
+      if (request.method === "session/prompt") {
+        promptId = request.id;
+        onPrompt();
+        return;
+      }
+      if (request.method === "session/cancel") {
+        write?.({ jsonrpc: "2.0", id: promptId, result: { stopReason: "cancelled" } });
+        return;
+      }
+      const result =
+        request.method === "initialize" ? { protocolVersion: 1, agentCapabilities: { loadSession: true } } : {};
+      write?.({ jsonrpc: "2.0", id: request.id, result });
+    },
+  };
+  const ctx = {
+    process: { run: async () => ({ exitCode: 0, stdout: "Hermes Agent v1.0.0", stderr: "" }), spawn: () => child },
+    state: { get: async () => "native-123" },
+  } as unknown as HarnessContext;
+  const input = { prompt: "Hello", sessionId: "studio-123", cwd: "/project" } as HarnessStartInput;
+  const run = await startLocal(ctx, input, () => {});
+  await prompted;
+  await run.stop();
+  await expect(run.result).resolves.toBeUndefined();
+  expect(requests.map(({ method }) => method)).toEqual([
+    "initialize",
+    "session/load",
+    "session/prompt",
+    "session/cancel",
   ]);
-});
-
-test("sends prompts on stdin and resumes the accepted Hermes session by ID", () => {
-  expect(localArguments("pstdio-session")).toEqual([
-    "chat",
-    "--query-file",
-    "-",
-    "--format",
-    "stream-json",
-    "--continue",
-    "pstdio-session",
-    "--create-if-missing",
-  ]);
-  expect(localArguments("pstdio-session", "hermes-model", "local-42")).toEqual([
-    "chat",
-    "--query-file",
-    "-",
-    "--format",
-    "stream-json",
-    "--resume",
-    "local-42",
-    "--model",
-    "hermes-model",
-  ]);
+  expect(requests[1]?.params).toEqual({ sessionId: "native-123", cwd: "/project", mcpServers: [] });
+  expect(requests[3]?.params).toEqual({ sessionId: "native-123" });
 });

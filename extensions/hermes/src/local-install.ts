@@ -6,7 +6,7 @@ import type { ExtensionProcessApi } from "@pstdio/sdk/extensions";
 const release = "2e0157dd930767521e3f9ed1a7f61a7b59a0576d"; // Hermes Agent v1.0.0
 const installers = {
   "install.sh": "834210f073bf44b46d7831cb909287a5582de9dcad322c76e8fd7a70339faa39",
-  "install.ps1": "f5a85b2d6e54b818e968798030d9a869c182a36c8bf4dbcc20f371e935072dac",
+  "install.ps1": "22b86db2382109b13bfd2de63e5c7c36c8e87a94dde6444f623ebd6570556ecc",
 };
 export const setupMessage = "Run Set up Hermes from the Prompt Studio command palette.";
 
@@ -22,7 +22,13 @@ export const findHermes = async (
 ): Promise<HermesInstallation | undefined> => {
   const fallbacks =
     os === "win32"
-      ? [join(process.env.HERMES_HOME ?? join(process.env.LOCALAPPDATA ?? join(home, "AppData", "Local"), "hermes"), "bin", "hermes.exe")]
+      ? [
+          join(
+            process.env.HERMES_HOME ?? join(process.env.LOCALAPPDATA ?? join(home, "AppData", "Local"), "hermes"),
+            "bin",
+            "hermes.exe",
+          ),
+        ]
       : [join(home, ".local", "bin", "hermes"), join(home, ".hermes", "hermes-agent", ".hermes", "bin", "hermes")];
   for (const executable of ["hermes", ...fallbacks]) {
     const result = await processApi.run({ command: [executable, "--version"], timeoutMs: 5000 }).catch(() => undefined);
@@ -32,19 +38,14 @@ export const findHermes = async (
 };
 
 export const supportsLocalSessions = async (processApi: Pick<ExtensionProcessApi, "run">, executable: string) => {
-  const result = await processApi.run({ command: [executable, "chat", "--help"], timeoutMs: 5000 });
-  return (
-    result.exitCode === 0 &&
-    result.stdout.includes("--query-file") &&
-    result.stdout.includes("stream-json") &&
-    result.stdout.includes("--create-if-missing")
-  );
+  const result = await processApi.run({ command: [executable, "acp", "--check"], timeoutMs: 15000 });
+  return result.exitCode === 0 && result.stdout.includes("Hermes ACP check OK");
 };
 
 export const readModel = async (processApi: Pick<ExtensionProcessApi, "run">, executable: string) => {
   const result = await processApi.run({ command: [executable, "status"], timeoutMs: 30000 }).catch(() => undefined);
   if (result?.exitCode !== 0) return undefined;
-  const status = result.stdout.replace(/\x1b\[[0-9;]*m/g, "");
+  const status = result.stdout.replaceAll(new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g"), "");
   const providers = status.match(/^\s*Providers:[ \t]+([^\r\n]+)/m)?.[1]?.trim();
   const model = status.match(/^\s*Model:[ \t]+([^\r\n]+)/m)?.[1]?.trim();
   return providers && providers !== "none connected" && providers !== "unknown" && model !== "(not set)"
@@ -122,8 +123,15 @@ async function install(processApi: ExtensionProcessApi, signal: AbortSignal) {
           `& ([scriptblock]::Create([Console]::In.ReadToEnd())) -Commit '${release}' -NonInteractive -NoGatewayService -SkipBrowser -SkipComputerUse`,
         ]
       : [
-          "bash", "-s", "--", "--commit", release,
-          "--non-interactive", "--no-gateway-service", "--skip-browser", "--skip-computer-use",
+          "bash",
+          "-s",
+          "--",
+          "--commit",
+          release,
+          "--non-interactive",
+          "--no-gateway-service",
+          "--skip-browser",
+          "--skip-computer-use",
         ];
   const child = processApi.spawn({ command });
   const cancelInstall = () => void child.kill().catch(() => {});

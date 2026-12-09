@@ -8,8 +8,8 @@ export const gateway = defineConnection({
   transport: "http",
   auth: { type: "bearer" },
   allowedMethods: ["GET", "POST"],
-  allowedPathPrefixes: ["/v1/models", "/v1/runs"],
-  check: { method: "GET", path: "/v1/models" },
+  allowedPathPrefixes: ["/v1/capabilities", "/v1/models", "/v1/runs"],
+  check: { method: "GET", path: "/v1/capabilities" },
 });
 
 export const defaultModelId = "hermes-agent";
@@ -26,15 +26,21 @@ export async function listModels(connections: ExtensionConnectionsApi) {
   return response.body.data.filter(({ id }) => typeof id === "string" && id);
 }
 
+const missingConnection = (error: unknown) =>
+  error instanceof Error &&
+  /^Connection is not configured: (?:pstdio\.hermes\.connection\.)?gateway\.?$/.test(error.message);
+
 export async function configuredGatewayModels(connections: ExtensionConnectionsApi) {
   try {
+    const { status, body } = await connections.request<{
+      platform?: string;
+      features?: { run_submission?: boolean };
+    }>(gateway.id, { method: "GET", path: "/v1/capabilities", timeoutMs: 4000 });
+    if (status !== 200 || body?.platform !== "hermes-agent" || body.features?.run_submission !== true)
+      throw new Error("The configured endpoint must be a Hermes gateway with the Runs API enabled.");
     return await listModels(connections);
   } catch (error) {
-    if (
-      error instanceof Error &&
-      /^Connection is not configured: (?:pstdio\.hermes\.connection\.)?gateway\.?$/.test(error.message)
-    )
-      return undefined;
+    if (missingConnection(error)) return undefined;
     throw error;
   }
 }
@@ -70,7 +76,7 @@ const activeStatuses = new Set(["queued", "running", "stopping", "waiting_for_ap
 const terminalStatuses = new Set(["completed", "failed", "cancelled", "interrupted"]);
 
 async function settledRun(connections: Connections, id: string, signal?: AbortSignal) {
-  // Detached Hermes runs own their lifetime. The request deadline only applies to each status read.
+  let consecutiveFailures = 0;
   for (;;) {
     signal?.throwIfAborted();
     const response = await connections
@@ -80,12 +86,17 @@ async function settledRun(connections: Connections, id: string, signal?: AbortSi
         timeoutMs: 5000,
         signal,
       })
-      .catch(() => undefined);
+      .catch((error: unknown) => {
+        if (missingConnection(error)) throw error;
+        return undefined;
+      });
     signal?.throwIfAborted();
     if (!response || response.status === 408 || response.status === 429 || response.status >= 500) {
+      if (++consecutiveFailures === 4) throw new Error("Lost contact with the Hermes gateway while tracking a run.");
       await delay(1000, undefined, { signal });
       continue;
     }
+    consecutiveFailures = 0;
     if (response.status !== 200) throw new Error(`The Hermes gateway returned HTTP ${response.status} for the run.`);
     const status = response.body?.status;
     if (status && terminalStatuses.has(status)) return response.body;
@@ -110,5 +121,6 @@ export async function stopRun(connections: Connections, id: string) {
     timeoutMs: 5000,
   });
   if (response.status !== 200) throw new Error(`Hermes did not accept Stop (HTTP ${response.status}).`);
-  if (!response.body?.status || !terminalStatuses.has(response.body.status)) await settledRun(connections, id);
+  if (!response.body?.status || !terminalStatuses.has(response.body.status))
+    await settledRun(connections, id, AbortSignal.timeout(30_000));
 }

@@ -19,6 +19,7 @@
     "test": "bun test"
   },
   "dependencies": {
+    "@agentclientprotocol/sdk": "2.13.2",
     "@pstdio/sdk": "0.51.0"
   },
   "devDependencies": {

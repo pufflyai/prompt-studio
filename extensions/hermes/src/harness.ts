@@ -125,7 +125,7 @@ export const harness = defineHarness({
   id: "hermes",
   label: l10n("hermes.title", "Hermes"),
   cwdRequirement: "optional",
-  capabilities: () => [],
+  capabilities: () => ["Approvals"],
   async detect(ctx) {
     try {
       const gateway = await getGateway(ctx);
@@ -138,7 +138,7 @@ export const harness = defineHarness({
       if (!(await supportsLocalSessions(ctx.process, installation.executable)))
         return {
           available: false,
-          reason: "Update Hermes Agent to use its local session protocol, then run Set up Hermes.",
+          reason: "Update Hermes Agent and run Set up Hermes to check its ACP support.",
         };
       return { available: true, version: installation.version };
     } catch {
