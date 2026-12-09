@@ -27,11 +27,10 @@ information. It means the host received no availability result, such as when a
 backend is slow or restarting. Existing availability types remain supported.
 Publish the supporting SDK and host before independent consumers use this field.
 
-API 0.6.6 accepts any non-empty revision identifier of up to 256 characters
-in Activity outcome `revision.headSha` and `revision.baseSha`, not only Git
-commit hashes. Values that validated before still validate. Extensions that
-publish other labels should require `^0.6.6`: older hosts reject them, and an
-older device that syncs such an entry cannot read it.
+API 0.6.6 lets Activity `implementation` and `review` entries omit `revision`,
+so work without a Git commit can be handed in and reviewed. A given revision
+still names exact commit hashes, so older devices can read every synced entry.
+Extensions that publish outcomes without a revision should require `^0.6.6`.
 
 An installed extension outside the host's supported API range keeps its identity
 and compatibility diagnostic, but contributes no commands, views, hooks, or other

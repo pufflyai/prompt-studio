@@ -279,6 +279,33 @@ test("Activity checks owner capabilities and permissions, preserves evidence, an
       verdict: "passed",
     }),
   ).toThrow("exact");
+  // Projects without Git hand in without a revision; the review names the hand-in without one too.
+  const implementer = createResourceActivityApi(app.deps, { projectId: project.id, sessionId: session.id });
+  const folderReviewer = createResourceActivityApi(app.deps, { projectId: project.id, sessionId: reviewer.id });
+  const folderHandIn = await implementer.publish(ref, {
+    key: "folder-implementation",
+    kind: "implementation",
+    body: "Done in the project folder",
+  });
+  expect(folderHandIn.author.id).toBe(session.id);
+  await expectRejection(
+    folderReviewer.publish(ref, {
+      key: "folder-review-with-commit",
+      kind: "review",
+      body: "Passed",
+      revision: { ...revision, sessionId: reviewer.id },
+      implementationId: folderHandIn.id,
+      verdict: "passed",
+    }),
+  ).toThrow("exact");
+  const folderReview = await folderReviewer.publish(ref, {
+    key: "folder-review",
+    kind: "review",
+    body: "Passed",
+    implementationId: folderHandIn.id,
+    verdict: "passed",
+  });
+  expect(folderReview.author.id).toBe(reviewer.id);
   const handoff = await api.publish(ref, {
     key: "handoff",
     kind: "comment",
@@ -304,7 +331,7 @@ test("Activity checks owner capabilities and permissions, preserves evidence, an
     body: JSON.stringify({ resource: ref }),
   });
   expect(response.status).toBe(200);
-  expect((await response.json()).items).toHaveLength(8);
+  expect((await response.json()).items).toHaveLength(10);
   const ready = Promise.withResolvers<void>();
   const updated = Promise.withResolvers<void>();
   let close = () => {};

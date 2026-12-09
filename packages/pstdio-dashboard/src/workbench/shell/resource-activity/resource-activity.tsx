@@ -5,7 +5,7 @@ import { X } from "lucide-react";
 import { useState } from "react";
 import type { WorkbenchCore } from "../../model";
 import type { ResourceActivityBinding } from "../../model/registries/resources/resource-activity";
-import { activityActor, activityChangeSummary, activityRevisionLabel, activityTime } from "./activity-presentation";
+import { activityActor, activityChangeSummary, activityTime } from "./activity-presentation";
 import { revealActivityPassage } from "./markdown-activity";
 import { ResourceActivityComposer, ResourceActivityReplyButton } from "./resource-activity-composer";
 import { useActivityHistory } from "./use-activity-history";
@@ -59,7 +59,7 @@ const EntryBody = (props: {
       {entry.body && <LazyRichMessage defaultState={entry.body} fullWidth />}
       {entry.revision && (
         <Text color="fg.muted">
-          Revision {entry.revision.revision} · {activityRevisionLabel(entry.revision.headSha)}
+          Revision {entry.revision.revision} · {entry.revision.headSha.slice(0, 8)}
         </Text>
       )}
       {entry.validation?.map((validation, index) => (

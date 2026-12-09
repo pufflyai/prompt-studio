@@ -14,13 +14,14 @@ export const activityAuthorSchema = z.object({
   name: z.string(),
   extensionId: z.string().optional(),
 });
-// Revision identifiers are opaque: a commit SHA, a branch at a commit, or any label the workspace uses.
-const revisionIdentifierSchema = z.string().min(1).max(256);
 export const activityRevisionSchema = z.object({
   workspaceId: z.string().min(1),
   sessionId: z.string().min(1),
-  headSha: revisionIdentifierSchema,
-  baseSha: revisionIdentifierSchema.optional(),
+  headSha: z.string().regex(/^[a-f0-9]{40,64}$/),
+  baseSha: z
+    .string()
+    .regex(/^[a-f0-9]{40,64}$/)
+    .optional(),
   revision: z.number().int().nonnegative(),
   attemptId: z.string().optional(),
 });
@@ -78,8 +79,6 @@ export const historicalResourceActivitySchema = z
     const issue = (message: string) => ctx.addIssue({ code: "custom", message });
     if (value.passage && (value.kind !== "comment" || value.replyToId || !value.quote?.trim()))
       issue("A Markdown passage requires a quoted root comment.");
-    if ((value.kind === "implementation" || value.kind === "review") && !value.revision)
-      issue("Outcomes require exact revision context.");
     if (value.kind === "review" && (!value.verdict || !value.implementationId))
       issue("Reviews require a verdict and implementation entry.");
     if (value.kind !== "comment" && (value.replyToId || value.target))
