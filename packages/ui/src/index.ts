@@ -140,6 +140,17 @@ export {
   useThemePreference,
 } from "@/utils/theme-preference";
 export { UnresolvedSubmission, UnresolvedSubmissionError } from "./components/primitives/unresolved-submission";
+export {
+  type SettingsControlProps,
+  SettingsGroup,
+  type SettingsGroupProps,
+  SettingsList,
+  type SettingsListField,
+  type SettingsListGroup,
+  type SettingsListProps,
+  SettingsRow,
+  type SettingsRowProps,
+} from "./components/settings/settings-list";
 export { SettingsContentSkeleton, SettingsNavigationSkeleton } from "./components/settings/settings-loading";
 export {
   SettingsActions,

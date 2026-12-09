@@ -10,7 +10,7 @@ the npm package.
 | --- | --- | --- |
 | `gallery/gallery/*.canvas.tsx` | `Design system/Gallery/<Family>` | One canvas per component family: Foundations, Forms, Feedback, Overlays, Folder picker, Navigation, Data display, Tree list, Data table, Layout, Media. |
 | `gallery/retro-themes.canvas.tsx` | `Design system/Gallery/Retro themes` | The core controls in the Windows 98 and 8-bit themes from Prompt Studio Dev, side by side. |
-| `gallery/recipes/*.canvas.tsx` | `Design system/Recipes/<Workflow>` | Workflows composed from several components: chat composer, panel, messages, questions, collection view, kanban, parameter editor, markdown editor, editors and diffs, dashboards. |
+| `gallery/recipes/*.canvas.tsx` | `Design system/Recipes/<Workflow>` | Workflows composed from several components: chat composer, panel, messages, questions, collection view, kanban, parameter editor, settings, markdown editor, editors and diffs, dashboards. |
 | `gallery/recipes/ui-canvas/*.canvas.tsx` | `Extensions/UI Canvas/...` | Fixtures that the Canvas extension and its browser checks open by id. Keep their paths, exports and sizes. |
 | `gallery/showcases/*.canvas.tsx` | `Design system/Showcases/<Name>` | Whole pages composed from many components. |
 | `gallery/<group>/<family>/*.tsx` | — | Example components and fixtures. They are not canvases. |
