@@ -41,18 +41,23 @@ export async function startLocal(ctx: HarnessContext, input: HarnessStartInput, 
   const existing = await findHermes(ctx.process);
   signal.throwIfAborted();
   const installation = existing ?? (await installHermes(ctx.process, signal));
+  signal.throwIfAborted();
   if (!existing) {
-    if (!(await supportsLocalSessions(ctx.process, installation.executable)))
+    const supported = await supportsLocalSessions(ctx.process, installation.executable);
+    signal.throwIfAborted();
+    if (!supported)
       throw new Error(
         "Hermes Agent is installed, but ACP is unavailable. Run Set up Hermes to check the installation.",
       );
-    if (!(await readModel(ctx.process, installation.executable)))
+    const model = await readModel(ctx.process, installation.executable);
+    signal.throwIfAborted();
+    if (!model)
       throw new Error("Hermes Agent is installed. Run Configure Hermes model from the command palette, then retry.");
   }
   const key = `acp-session:${input.sessionId}`;
   const savedId = await ctx.state.get<string>(key);
   const cwd = input.cwd ?? homedir();
-  input.signal?.throwIfAborted();
+  signal.throwIfAborted();
   const child = ctx.process.spawn({
     command: [installation.executable, "acp"],
     cwd,
