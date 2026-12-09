@@ -54,9 +54,10 @@ describe("collectThemeStyleRules", () => {
     const sizeQuery = rule("@container (min-width: 400px) { .y { } }", { conditionText: "(min-width: 400px)" });
     const plain = rule(".chakra-button { color: red }", { selectorText: ".chakra-button" });
     const layer = rule("@layer base { ... }", { cssRules: list(bevel, plain, sizeQuery) });
+    const order = rule("@layer reset, base, tokens, recipes;", { nameList: ["reset", "base", "tokens", "recipes"] });
     const doc = {
       styleSheets: [
-        { cssRules: list(layer, thick) },
+        { cssRules: list(order, layer, thick, order) },
         {
           get cssRules(): CSSRuleList {
             throw new Error("cross-origin");
@@ -65,6 +66,8 @@ describe("collectThemeStyleRules", () => {
       ],
     } as unknown as Document;
 
-    expect(collectThemeStyleRules(doc)).toBe(`@layer base {\n${bevel.cssText}\n}\n${thick.cssText}`);
+    // The host's layer order leads, so the copied `base` layer cannot move ahead of the webview's `reset`.
+    expect(collectThemeStyleRules(doc)).toBe(`${order.cssText}\n@layer base {\n${bevel.cssText}\n}\n${thick.cssText}`);
+    expect(collectThemeStyleRules({ styleSheets: [{ cssRules: list(order, plain) }] } as unknown as Document)).toBe("");
   });
 });

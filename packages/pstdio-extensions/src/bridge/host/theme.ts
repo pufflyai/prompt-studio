@@ -21,6 +21,9 @@ const isThemeStyleRule = (rule: CSSRule) =>
   typeof rule.conditionText === "string" &&
   /style\(\s*--chakra-(uiCore|pstdio)-/.test(rule.conditionText);
 
+/** A statement such as `@layer reset, base, tokens, recipes;` that fixes the order of layers. */
+const isLayerOrderRule = (rule: CSSRule) => "nameList" in rule && !("cssRules" in rule);
+
 /**
  * Theme rules, each kept inside its enclosing `@layer`, `@media` or `@supports` rule: Chakra puts global
  * CSS in `@layer base`, and without that layer a copied rule would beat the webview's own recipes.
@@ -47,14 +50,20 @@ export const collectThemeStyleRules = (doc?: Document) => {
   const target = doc ?? (typeof document === "undefined" ? undefined : document);
   if (!target) return "";
   const out: string[] = [];
+  const layerOrder: string[] = [];
   for (const sheet of Array.from(target.styleSheets)) {
     try {
+      for (const rule of Array.from(sheet.cssRules)) if (isLayerOrderRule(rule)) layerOrder.push(rule.cssText);
       collectRules(sheet.cssRules, out);
     } catch {
       // Cross-origin sheets cannot be read; theme rules come from the app's own sheets.
     }
   }
-  return out.join("\n");
+  if (out.length === 0) return "";
+  // A webview gets these rules before its own styles load, and layer order is fixed by the first time a
+  // name appears. Leading with the host's order statement (Chakra's `@layer reset, base, tokens, recipes;`)
+  // keeps `base` after `reset`, as it is in the host.
+  return [...new Set(layerOrder), ...out].join("\n");
 };
 
 export const resolveActiveTheme = (fallback: ThemePreference, root?: HTMLElement | null): ThemePreference => {
