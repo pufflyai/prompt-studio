@@ -9,7 +9,7 @@ import {
   type PromptResponse,
 } from "@agentclientprotocol/sdk";
 import type { HarnessContext, HarnessStartInput, ProcessEvent } from "@pstdio/sdk/extensions";
-import { findHermes, setupMessage } from "./local-install";
+import { findHermes, installHermes, readModel, supportsLocalSessions } from "./local-install";
 
 export function acpOutput(events: AsyncIterable<ProcessEvent>) {
   const iterator = events[Symbol.asyncIterator]();
@@ -36,8 +36,20 @@ export function acpOutput(events: AsyncIterable<ProcessEvent>) {
 export async function startLocal(ctx: HarnessContext, input: HarnessStartInput, onText: (text: string) => void) {
   if (input.workspace?.executionTarget.kind === "remote")
     throw new Error("Choose a local workspace or configure a Hermes gateway for this project.");
-  const installation = await findHermes(ctx.process);
-  if (!installation) throw new Error(setupMessage);
+  const signal = input.signal ?? new AbortController().signal;
+  signal.throwIfAborted();
+  const existing = await findHermes(ctx.process);
+  signal.throwIfAborted();
+  if (!existing) onText("Installing Hermes Agent on this device…");
+  const installation = existing ?? (await installHermes(ctx.process, signal));
+  if (!existing) {
+    if (!(await supportsLocalSessions(ctx.process, installation.executable)))
+      throw new Error(
+        "Hermes Agent is installed, but ACP is unavailable. Run Set up Hermes to check the installation.",
+      );
+    if (!(await readModel(ctx.process, installation.executable)))
+      throw new Error("Hermes Agent is installed. Run Configure Hermes model from the command palette, then retry.");
+  }
   const key = `acp-session:${input.sessionId}`;
   const savedId = await ctx.state.get<string>(key);
   const cwd = input.cwd ?? homedir();

@@ -1,6 +1,21 @@
-import { expect, test } from "bun:test";
+import { expect, mock, test } from "bun:test";
 import type { HarnessContext, HarnessStartInput, ProcessEvent, ProcessHandle } from "@pstdio/sdk/extensions";
 import { startLocal } from "./local-turn";
+
+test("the first local turn starts provisioning if Hermes is missing", async () => {
+  const spawn = mock(() => {
+    throw new Error("Installer probe");
+  });
+  const ctx = {
+    process: { run: async () => ({ exitCode: 127, stdout: "", stderr: "" }), spawn },
+  } as unknown as HarnessContext;
+  const input = { prompt: "Hello", sessionId: "studio-123", cwd: "/project" } as HarnessStartInput;
+  const onText = mock();
+
+  await expect(startLocal(ctx, input, onText)).rejects.toThrow("Installer probe");
+  expect(spawn).toHaveBeenCalled();
+  expect(onText).toHaveBeenCalledWith("Installing Hermes Agent on this device…");
+});
 
 test("resumes the saved ACP session and asks Hermes to cancel the admitted turn", async () => {
   const requests: { method: string; params?: unknown; id?: number }[] = [];

@@ -2,6 +2,18 @@ import { expect, mock, test } from "bun:test";
 import type { HarnessContext, HarnessStartInput } from "@pstdio/sdk/extensions";
 import { harness } from "./harness";
 
+test("offers Hermes on a fresh device without running an installer during detection", async () => {
+  const spawn = mock(() => {
+    throw new Error("Detection tried to install Hermes");
+  });
+  const ctx = {
+    process: { run: async () => ({ exitCode: 127, stdout: "", stderr: "" }), spawn },
+  } as unknown as HarnessContext;
+
+  await expect(harness.detect?.(ctx)).resolves.toEqual({ available: true });
+  expect(spawn).not.toHaveBeenCalled();
+});
+
 test("stopping before admission does not start local or gateway work", async () => {
   const state = Promise.withResolvers<undefined>();
   const request = mock(async () => {

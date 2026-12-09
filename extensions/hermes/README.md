@@ -5,9 +5,9 @@ Install this extension in Prompt Studio to run Hermes Agent on your device. It u
 ## Install on another device
 
 1. Find **Hermes** in Prompt Studio's **Extensions** catalog and install it, or install a Hermes package file with `pst extensions add ./pstdio.hermes-0.1.0.tgz`.
-2. Open a local project, open the command palette, and run **Set up Hermes**. This reuses a supported Hermes Agent installation or installs the official Hermes Agent v1.0.0 release on the device.
-3. If prompted, choose your provider and model in the Hermes terminal wizard. Hermes stores the credentials on the device. Run **Configure Hermes model** if you need to change them.
-4. Start a session and choose **Hermes**. Send a message, then send another in the same session to continue the conversation.
+2. Open a local project and choose **Hermes** for a session. The first turn reuses a supported Hermes Agent installation or installs the official Hermes Agent v1.0.0 release. To prepare it before starting a session, run **Set up Hermes** from the command palette.
+3. If Hermes asks for a model, run **Configure Hermes model** from the command palette and choose your provider and model in the Hermes terminal wizard. Hermes stores the credentials on this device.
+4. Send a message, then send another in the same session to continue the conversation.
 
 The setup command is also available as `pst pstdio.hermes setup` from a linked project. If it reports that a model needs configuration, run `hermes setup model` in your terminal. Use a provider you already have access to. With a local inference server, Hermes's model wizard accepts a custom endpoint.
 

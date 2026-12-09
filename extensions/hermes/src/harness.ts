@@ -16,7 +16,7 @@ import {
   stopRun,
   waitForRun,
 } from "./gateway";
-import { findHermes, setupMessage, supportsLocalSessions } from "./local-install";
+import { findHermes, supportsLocalInstall, supportsLocalSessions } from "./local-install";
 import { startLocal } from "./local-turn";
 
 type Transport = "gateway" | "local";
@@ -172,7 +172,10 @@ export const harness = defineHarness({
           ? { available: true, version: "gateway" }
           : { available: false, reason: "The Hermes gateway did not provide a model." };
       const installation = await findHermes(ctx.process);
-      if (!installation) return { available: false, reason: setupMessage };
+      if (!installation)
+        return supportsLocalInstall()
+          ? { available: true }
+          : { available: false, reason: "Local Hermes setup is available on macOS, Linux, and Windows." };
       if (!(await supportsLocalSessions(ctx.process, installation.executable)))
         return {
           available: false,

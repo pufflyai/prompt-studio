@@ -53,41 +53,15 @@ export const readModel = async (processApi: Pick<ExtensionProcessApi, "run">, ex
     : undefined;
 };
 
-const verifyInstaller = (script: Uint8Array, filename: keyof typeof installers) => {
-  if (createHash("sha256").update(script).digest("hex") !== installers[filename])
-    throw new Error("The Hermes installer did not match the verified release.");
-};
+export const supportsLocalInstall = (os = platform()) => os === "darwin" || os === "linux" || os === "win32";
 
-let installing: Promise<HermesInstallation> | undefined;
-export const installHermes = (processApi: ExtensionProcessApi, signal: AbortSignal) =>
-  (installing ??= install(processApi, signal).finally(() => {
-    installing = undefined;
-  }));
-
-async function install(processApi: ExtensionProcessApi, signal: AbortSignal) {
-  const found = await findHermes(processApi);
-  if (found) return found;
-  const os = platform();
-  if (os !== "darwin" && os !== "linux" && os !== "win32")
-    throw new Error("Local Hermes setup is available on macOS, Linux, and Windows.");
-
-  const filename = os === "win32" ? "install.ps1" : "install.sh";
-  const url = `https://raw.githubusercontent.com/NousResearch/hermes-agent/${release}/scripts/${filename}`;
-  // Windows PowerShell can change newlines on stdout. curl returns a base64-free byte stream.
-  const source = processApi.spawn({
-    command: [
-      os === "win32" ? "curl.exe" : "curl",
-      "--fail",
-      "--silent",
-      "--show-error",
-      "--location",
-      "--retry",
-      "2",
-      "--max-time",
-      "75",
-      url,
-    ],
-  });
+async function downloadInstaller(
+  processApi: Pick<ExtensionProcessApi, "spawn">,
+  signal: AbortSignal,
+  command: string[],
+) {
+  signal.throwIfAborted();
+  const source = processApi.spawn({ command });
   const chunks: Uint8Array[] = [];
   const diagnostics = new TextDecoder();
   let downloadError = "";
@@ -110,8 +84,62 @@ async function install(processApi: ExtensionProcessApi, signal: AbortSignal) {
     signal.removeEventListener("abort", cancelDownload);
     await source.kill().catch(() => {});
   }
-  const bytes = Buffer.concat(chunks);
-  verifyInstaller(bytes, filename);
+  return Buffer.concat(chunks);
+}
+
+export async function downloadVerifiedInstaller(
+  processApi: Pick<ExtensionProcessApi, "spawn">,
+  signal: AbortSignal,
+  filename: keyof typeof installers,
+  expectedHash = installers[filename],
+  os = platform(),
+) {
+  const curl = [
+    os === "win32" ? "curl.exe" : "curl",
+    "--fail",
+    "--silent",
+    "--show-error",
+    "--location",
+    "--max-time",
+    "25",
+  ];
+  const sources = [
+    [...curl, `https://raw.githubusercontent.com/NousResearch/hermes-agent/${release}/scripts/${filename}`],
+    [
+      ...curl,
+      "--header",
+      "Accept: application/vnd.github.raw+json",
+      `https://api.github.com/repos/NousResearch/hermes-agent/contents/scripts/${filename}?ref=${release}`,
+    ],
+  ];
+  let failure: unknown;
+  for (const command of sources) {
+    try {
+      const bytes = await downloadInstaller(processApi, signal, command);
+      if (createHash("sha256").update(bytes).digest("hex") !== expectedHash)
+        throw new Error("The downloaded Hermes installer did not match the verified release.");
+      return bytes;
+    } catch (error) {
+      signal.throwIfAborted();
+      failure = error;
+    }
+  }
+  throw failure;
+}
+
+let installing: Promise<HermesInstallation> | undefined;
+export const installHermes = (processApi: ExtensionProcessApi, signal: AbortSignal) =>
+  (installing ??= install(processApi, signal).finally(() => {
+    installing = undefined;
+  }));
+
+async function install(processApi: ExtensionProcessApi, signal: AbortSignal) {
+  const found = await findHermes(processApi);
+  if (found) return found;
+  const os = platform();
+  if (!supportsLocalInstall(os)) throw new Error("Local Hermes setup is available on macOS, Linux, and Windows.");
+  const filename = os === "win32" ? "install.ps1" : "install.sh";
+  const bytes = await downloadVerifiedInstaller(processApi, signal, filename);
 
   const command =
     os === "win32"
