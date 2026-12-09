@@ -1,3 +1,4 @@
+import { findTypeaheadMatch, ROVING_PAGE_SIZE } from "@/utils/roving-focus";
 import type { TreeListNode, TreeListSection } from "./tree-list.types";
 import type { TreeListPagination } from "./tree-list-page-boundary";
 
@@ -167,6 +168,20 @@ export const isFocusableRow = (row: VirtualRow): row is FocusableRow => {
 
 export const getFocusableRows = (rows: VirtualRow[]) => rows.filter(isFocusableRow);
 
+/** Text type-ahead matches: a node's string label or a section's label. */
+const rowLabel = (row: FocusableRow) => {
+  if (row.kind === "node") return typeof row.node.label === "string" ? row.node.label : undefined;
+  return row.section.label;
+};
+
+/** The next visible row whose label starts with a type-ahead query. */
+export const findTreeListTypeaheadRow = (rows: VirtualRow[], focusedRowId: string | undefined, query: string) => {
+  const focusable = getFocusableRows(rows);
+  const current = focusable.findIndex((row) => getRowFocusId(row) === focusedRowId);
+  const match = findTypeaheadMatch(focusable.map(rowLabel), query, current);
+  return match === undefined ? undefined : getRowFocusId(focusable[match]!);
+};
+
 export const resolveTreeListFocusRowId = (
   focusedRowId: string | undefined,
   activeNodeId: string | string[] | null | undefined,
@@ -246,8 +261,12 @@ export const resolveTreeListKeyboardNavigation = (input: {
   activeNodeId?: string | string[] | null;
   expandedNodeIds: string[];
   key: string;
+  /** In a right-to-left layout, Left opens and enters a branch and Right closes or leaves it. */
+  dir?: "ltr" | "rtl";
 }) => {
-  const { rows, focusedRowId, activeNodeId, expandedNodeIds, key } = input;
+  const { rows, focusedRowId, activeNodeId, expandedNodeIds, dir } = input;
+  const mirrored: Record<string, string> = { ArrowLeft: "ArrowRight", ArrowRight: "ArrowLeft" };
+  const key = dir === "rtl" ? (mirrored[input.key] ?? input.key) : input.key;
   const focusableRows = getFocusableRows(rows);
   if (focusableRows.length === 0) return null;
 
@@ -268,6 +287,8 @@ export const resolveTreeListKeyboardNavigation = (input: {
   if (key === "ArrowUp") return focusByIndex(currentIndex - 1);
   if (key === "Home") return focusByIndex(0);
   if (key === "End") return focusByIndex(focusableRows.length - 1);
+  if (key === "PageDown") return focusByIndex(currentIndex + ROVING_PAGE_SIZE);
+  if (key === "PageUp") return focusByIndex(currentIndex - ROVING_PAGE_SIZE);
 
   if (currentRow.kind === "section-header") {
     return resolveSectionHeaderNavigation({ row: currentRow, focusableRows, currentIndex, key });

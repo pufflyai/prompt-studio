@@ -3,6 +3,7 @@ import type { Table as TanStackTable } from "@tanstack/react-table";
 import { Fragment } from "react";
 import { ScrollArea } from "@/components/primitives/scroll-area";
 import { dataTableRecipe } from "@/theme/recipes/data-table";
+import { ROVING_PAGE_SIZE, useRovingFocus } from "@/utils/roving-focus";
 import { DataTableColumnDrag } from "./data-table-column-drag";
 import {
   type DataTableColumn,
@@ -66,6 +67,16 @@ export const DataTableGrid = (props: DataTableGridProps) => {
   const { selectedRecords } = props;
   const selected = new Set(selectedRecords);
   const shownSelected = data.filter((row) => selected.has(row)).length;
+  const isInteractive = (row: RowData) => Boolean(onRowClick) && (isRowInteractive?.(row) ?? true);
+  const rowFocus = useRovingFocus<HTMLTableRowElement>({
+    ids: entries.flatMap((entry) => {
+      const row = entry.kind === "group" ? undefined : tableRowsById.get(entry.row.id);
+      return row && isInteractive(row.original) ? [row.id] : [];
+    }),
+    selectedId: enableRowActivation ? activeRowId : undefined,
+    orientation: "vertical",
+    pageSize: ROVING_PAGE_SIZE,
+  });
 
   return (
     <Box position="relative" flex="1" minHeight="0">
@@ -128,7 +139,8 @@ export const DataTableGrid = (props: DataTableGridProps) => {
                     key={row.id}
                     row={row}
                     noBorder={noBorder}
-                    rowIsInteractive={onRowClick ? (isRowInteractive?.(row.original) ?? true) : false}
+                    rowIsInteractive={isInteractive(row.original)}
+                    focus={rowFocus.getItemProps(row.id)}
                     rowIsActive={shouldHighlightActiveRow({ enableRowActivation, activeRowId, rowId: row.id })}
                     rowIsSelected={row.getIsSelected()}
                     wrapRows={settings.wrapRows}
