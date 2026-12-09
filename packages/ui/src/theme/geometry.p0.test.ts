@@ -1,25 +1,18 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { createThemeTokens, type UiCoreGeometry } from "pstdio-theme";
 import { themeGeometryGlobalCss, themeGeometryTokens } from "./geometry";
 import system from "./theme";
 
-// The shape block of the bundled Windows 98 theme (`extensions/pstdio-base-themes`).
-const windows98: UiCoreGeometry = {
-  spacing: 3.5,
-  radius: 0,
-  borderWidth: 2,
-  focusWidth: 1,
-  fontFamily: ["Tahoma", "MS Sans Serif", "Arial", "sans-serif"],
-  monoFontFamily: ["Courier New", "monospace"],
-  buttonBorderStyle: "outset",
-  inputBorderStyle: "inset",
-  alertStyle: "framed",
-  scrollbarStyle: "beveled",
-  scrollbarSize: 16,
-  tabStyle: "beveled",
-  tabRadius: 2,
-  tabSelectedRise: 2,
-};
+// The shape block of the Windows 98 theme shipped by Prompt Studio Dev.
+const windows98 = (
+  JSON.parse(
+    readFileSync(
+      new URL("../../../../.pstdio/extensions/pstdio-dev/themes/windows-98-color-theme.json", import.meta.url),
+      "utf8",
+    ),
+  ) as { pstdio: { uiCore: UiCoreGeometry } }
+).pstdio.uiCore;
 
 const tokensFor = (uiCore?: UiCoreGeometry) => createThemeTokens("light", { pstdio: { uiCore } });
 
@@ -44,6 +37,7 @@ describe("themeGeometryTokens", () => {
     const out = themeGeometryTokens(tokensFor({ spacing: 6 }));
 
     expect(out["spacing.md"]).toBe("calc(1rem * 1.5)");
+    expect(out["spacing.3.5xl"]).toBeDefined();
     expect(out["spacing.none"]).toBeUndefined();
     expect(out["spacing.window-controls-mac"]).toBeUndefined();
     expect(themeGeometryTokens(tokensFor({ spacing: 4 }))["spacing.md"]).toBeUndefined();
@@ -55,7 +49,7 @@ describe("themeGeometryGlobalCss", () => {
     const tokens = tokensFor(windows98);
     const flags = Object.entries(tokens).filter(([name]) => /^uiCore\.\w+Style$/.test(name));
 
-    expect(flags.length).toBe(5);
+    expect(flags.length).toBe(7);
     for (const [name, value] of flags) {
       expect(themeGeometryGlobalCss).toHaveProperty([`@container style(--chakra-${name.replace(".", "-")}: ${value})`]);
     }

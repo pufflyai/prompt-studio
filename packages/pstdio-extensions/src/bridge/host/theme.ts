@@ -21,10 +21,21 @@ const isThemeStyleRule = (rule: CSSRule) =>
   typeof rule.conditionText === "string" &&
   /style\(\s*--chakra-(uiCore|pstdio)-/.test(rule.conditionText);
 
+/**
+ * Theme rules, each kept inside its enclosing `@layer`, `@media` or `@supports` rule: Chakra puts global
+ * CSS in `@layer base`, and without that layer a copied rule would beat the webview's own recipes.
+ */
 const collectRules = (rules: CSSRuleList, out: string[]) => {
   for (const rule of Array.from(rules)) {
-    if (isThemeStyleRule(rule)) out.push(rule.cssText);
-    else if ("cssRules" in rule && !("selectorText" in rule)) collectRules((rule as CSSGroupingRule).cssRules, out);
+    if (isThemeStyleRule(rule)) {
+      out.push(rule.cssText);
+    } else if ("cssRules" in rule && !("selectorText" in rule)) {
+      const inner: string[] = [];
+      collectRules((rule as CSSGroupingRule).cssRules, inner);
+      if (inner.length === 0) continue;
+      const prelude = rule.cssText.slice(0, rule.cssText.indexOf("{")).trim();
+      out.push(`${prelude} {\n${inner.join("\n")}\n}`);
+    }
   }
 };
 

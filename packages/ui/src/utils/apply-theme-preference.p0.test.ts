@@ -137,4 +137,17 @@ describe("applyThemePreference", () => {
       globalThis.document = previousDocument;
     }
   });
+
+  test("keeps the dot of half-step token names, as Chakra names those variables", () => {
+    const root = applyTheme({
+      id: "dotted",
+      title: "Dotted",
+      mode: "light",
+      tokens: { "spacing.3.5xl": "3rem", "spacing.0.5": "1px", "colors.gray.500": "#777" },
+    });
+
+    expect(root.style.getPropertyValue("--chakra-spacing-3.5xl")).toBe("3rem");
+    expect(root.style.getPropertyValue("--chakra-spacing-0.5")).toBe("1px");
+    expect(root.style.getPropertyValue("--chakra-colors-gray-500")).toBe("#777");
+  });
 });

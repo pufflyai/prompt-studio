@@ -86,6 +86,9 @@ const dark = v("colors-border-bevel-dark", v("colors-border"));
 const inputLight = v("colors-border-input-light", light);
 const inputDark = v("colors-border-input-dark", dark);
 const tabLight = v("colors-border-tab-light", light);
+const selectedBg = v("colors-bg-selected", v("colors-bg-accent-primary-default"));
+const selectedFg = v("colors-fg-selected", v("colors-fg-button-primary-default"));
+const titleFg = v("colors-fg-alert-title", v("colors-fg-button-primary-default"));
 const tabDark = v("colors-border-tab-dark", dark);
 
 /** Raised edge: light top and left, dark bottom and right. `sunken` swaps them. */
@@ -154,12 +157,20 @@ export const themeGeometryGlobalCss = {
         background: `${v("colors-bg-input-disabled", v("colors-bg-muted"))} !important`,
       },
       "&:is([aria-invalid=true], [data-invalid])": { borderColor: `${v("colors-fg-error")} !important` },
+      // The bevel replaces the recipes' focus border colour, so keyboard focus gets a dotted outline.
+      "&:is(:focus-visible, [data-focus-visible])": {
+        outline: `1px dotted ${v("colors-fg")} !important`,
+        outlineOffset: "1px !important",
+      },
     },
     [`${textFields}:not([disabled], [data-disabled], [readonly], [data-readonly])`]: {
       background: `${v("colors-bg-input", v("colors-bg"))} !important`,
       color: `${v("colors-fg-input", v("colors-fg"))} !important`,
-      // A sunken well marks the field and the caret marks focus, so no accent ring.
-      "&:is(:focus, :focus-visible, :focus-within)": { outline: "none !important" },
+      // A text field draws its focus rectangle inside the well, clear of the sunken edge.
+      "&:is(:focus, :focus-visible)": {
+        outline: `1px dotted ${v("colors-fg-input", v("colors-fg"))} !important`,
+        outlineOffset: "-4px !important",
+      },
     },
   },
   [flag("tabStyle", "beveled")]: {
@@ -197,11 +208,16 @@ export const themeGeometryGlobalCss = {
     // Text and icons inside a selected row read the fg tokens, so redefining them here turns every
     // label, muted caption and icon in the row to the selection text colour.
     [selectedRows]: {
-      background: `${v("colors-bg-selected", v("colors-bg-accent-primary-default"))} !important`,
-      color: `${v("colors-fg-selected", v("colors-fg-button-primary-default"))} !important`,
-      "--chakra-colors-fg": v("colors-fg-selected"),
-      "--chakra-colors-fg-muted": v("colors-fg-selected"),
-      "--chakra-colors-fg-subtle": v("colors-fg-selected"),
+      background: `${selectedBg} !important`,
+      color: `${selectedFg} !important`,
+      "--chakra-colors-fg": selectedFg,
+      "--chakra-colors-fg-muted": selectedFg,
+      "--chakra-colors-fg-subtle": selectedFg,
+    },
+    // Badges and tags keep a surface of their own, so they invert too instead of turning white on grey.
+    [`${selectedRows} :is(.chakra-badge, .chakra-tag__root, [data-scope=tag][data-part=root])`]: {
+      background: `${selectedFg} !important`,
+      color: `${selectedBg} !important`,
     },
   },
   [flag("alertStyle", "framed")]: {
@@ -217,7 +233,11 @@ export const themeGeometryGlobalCss = {
     ":is(.chakra-dialog__header, [data-scope=dialog][data-part=header]):not(:has(input, textarea, [contenteditable=true]))":
       {
         background: `${v("colors-bg-alert-title", v("colors-bg-accent-primary-default"))} !important`,
-        color: `${v("colors-fg-alert-title", v("colors-fg-button-primary-default"))} !important`,
+        color: `${titleFg} !important`,
+        // Descriptions and the close button read the fg tokens; point them at the title bar's text.
+        "--chakra-colors-fg": titleFg,
+        "--chakra-colors-fg-muted": titleFg,
+        "--chakra-colors-fg-subtle": titleFg,
       },
   },
   [flag("scrollbarStyle", "beveled")]: {
@@ -226,17 +246,22 @@ export const themeGeometryGlobalCss = {
       scrollbarWidth: "auto !important",
       scrollbarColor: "auto !important",
     },
-    // ScrollArea draws its own overlay rails. Hide them and let the viewport show native rails, so
-    // arrows, paging and dragging all use the same scroller (as ui-core does).
-    ":is(.chakra-scroll-area__scrollbar, .chakra-scroll-area__corner, [data-scope=scroll-area]:is([data-part=scrollbar], [data-part=corner]))":
-      { display: "none !important" },
-    ":is(.chakra-scroll-area__viewport, [data-scope=scroll-area][data-part=viewport])::-webkit-scrollbar": {
-      display: "block !important",
-    },
     "*::-webkit-scrollbar": {
       width: scrollbarSize,
       height: scrollbarSize,
     },
+    // ScrollArea draws its own overlay rails. Where it shows a vertical rail, hide it and let the
+    // viewport show the native one, so arrows, paging and dragging use the same scroller (as ui-core
+    // does). Horizontal rails stay overlays: strips such as panel tabs rely on them taking no height.
+    ":is(.chakra-scroll-area__scrollbar, [data-scope=scroll-area][data-part=scrollbar])[data-orientation=vertical], :is(.chakra-scroll-area__corner, [data-scope=scroll-area][data-part=corner])":
+      { display: "none !important" },
+    ":is(.chakra-scroll-area__viewport, [data-scope=scroll-area][data-part=viewport])::-webkit-scrollbar": {
+      display: "block !important",
+      width: "0 !important",
+      height: "0 !important",
+    },
+    ":is(.chakra-scroll-area__root, [data-scope=scroll-area][data-part=root]):has(> [data-part=scrollbar][data-orientation=vertical]) > :is(.chakra-scroll-area__viewport, [data-part=viewport])::-webkit-scrollbar":
+      { width: `${scrollbarSize} !important` },
     "*::-webkit-scrollbar-track, *::-webkit-scrollbar-corner": {
       background: v("colors-bg-scrollbar-track", v("colors-bg-muted")),
     },

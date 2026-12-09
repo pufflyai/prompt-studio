@@ -40,7 +40,10 @@ export const getThemePreferenceClassNames = (
 
 const THEME_TOKEN_PATHS_ATTRIBUTE = "data-pstdio-theme-token-paths";
 
-const getThemePreferenceCssVariableName = (tokenPath: string) => `--chakra-${tokenPath.replaceAll(".", "-")}`;
+// Path dots become dashes, but a dot inside a token name (`spacing.3.5xl`, `spacing.0.5`) stays: Chakra
+// declares those variables as `--chakra-spacing-3\.5xl`, the property `--chakra-spacing-3.5xl`.
+const getThemePreferenceCssVariableName = (tokenPath: string) =>
+  `--chakra-${tokenPath.replace(/\.(?!\d)|(?<!\d)\./g, "-")}`;
 
 // Pressed and selected controls use `bg.active`. Its default is tuned for the default surface, so a
 // theme that replaces the surface without its own pressed color can make pressed controls look

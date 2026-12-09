@@ -5,6 +5,7 @@ import type { HostApi, HostEventMessage, InitMessage, PropsUpdateMessage, ThemeU
 import { sizesToContentHeight } from "../contract";
 import { createWebviewHostProps } from "../contract/host-props";
 import { normalizeRuntimeError } from "../normalize-error";
+import { createThemeApplier } from "./apply-theme";
 import { createGuestHost, createPropsStore, type ExtensionViewModule } from "./define-extension-view";
 import { installEscapeForwarder } from "./escape-forwarder";
 import { availableKeyboardShortcuts } from "./keyboard-owner";
@@ -45,37 +46,10 @@ const installOpaqueOriginStorageFallbacks = () => {
   }
 };
 
-const applyThemeStyles = (styles: string | undefined) => {
-  if (styles === undefined) return;
-  let element = document.getElementById("pstdio-theme-styles");
-  if (!element) {
-    element = document.createElement("style");
-    element.id = "pstdio-theme-styles";
-    document.head.appendChild(element);
-  }
-  if (element.textContent !== styles) element.textContent = styles;
-};
-
-const appliedThemeVariables = new Set<string>();
-
-const applyTheme = (theme: string, variables: Record<string, string>, styles?: string) => {
-  applyThemeStyles(styles);
-  const docEl = document.documentElement;
-  const opposite = theme === "dark" ? "light" : "dark";
-  docEl.classList.remove(opposite);
-  docEl.classList.add(theme);
-  docEl.setAttribute("data-theme", theme);
-  docEl.style.colorScheme = theme;
-
-  // A variable the new theme leaves out must go too: a stale style flag (say `buttonBorderStyle: outset`)
-  // would keep the previous theme's bevels in this view.
-  for (const name of appliedThemeVariables) if (!(name in variables)) docEl.style.removeProperty(name);
-  appliedThemeVariables.clear();
-  for (const [name, value] of Object.entries(variables)) {
-    if (!name.startsWith("--")) continue;
-    docEl.style.setProperty(name, value);
-    appliedThemeVariables.add(name);
-  }
+let themeApplier: ReturnType<typeof createThemeApplier> | undefined;
+const applyTheme = (...args: Parameters<ReturnType<typeof createThemeApplier>>) => {
+  themeApplier ??= createThemeApplier(document);
+  themeApplier(...args);
 };
 
 const injectStyles = (urls: string[]) => {

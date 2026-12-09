@@ -65,6 +65,6 @@ describe("collectThemeStyleRules", () => {
       ],
     } as unknown as Document;
 
-    expect(collectThemeStyleRules(doc).split("\n")).toEqual([bevel.cssText, thick.cssText]);
+    expect(collectThemeStyleRules(doc)).toBe(`@layer base {\n${bevel.cssText}\n}\n${thick.cssText}`);
   });
 });
