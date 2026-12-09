@@ -82,15 +82,16 @@ export async function startLocal(ctx: HarnessContext, input: HarnessStartInput, 
   const result = connection
     .connectWith(stream, async (peer) => {
       await child.started;
-      await peer.request(methods.agent.initialize, { protocolVersion: PROTOCOL_VERSION });
+      const startup = { cancellationSignal: AbortSignal.timeout(30_000), stopWaitingOnCancel: true };
+      await peer.request(methods.agent.initialize, { protocolVersion: PROTOCOL_VERSION }, startup);
       if (stopRequested) return undefined;
       const request = { cwd, mcpServers: [] };
-      if (savedId) await peer.request(agent.load, { ...request, sessionId: savedId });
-      const sessionId = savedId ?? (await peer.request<NewSessionResponse>(agent.new, request)).sessionId;
+      if (savedId) await peer.request(agent.load, { ...request, sessionId: savedId }, startup);
+      const sessionId = savedId ?? (await peer.request<NewSessionResponse>(agent.new, request, startup)).sessionId;
       if (!sessionId) throw new Error("Hermes did not return a session ID.");
       if (!savedId) await ctx.state.set(key, sessionId);
       if (input.model) {
-        await peer.request(agent.setConfigOption, { sessionId, configId: "model", value: input.model });
+        await peer.request(agent.setConfigOption, { sessionId, configId: "model", value: input.model }, startup);
       }
       if (stopRequested) return undefined;
       cancel = () => peer.notify(agent.cancel, { sessionId });

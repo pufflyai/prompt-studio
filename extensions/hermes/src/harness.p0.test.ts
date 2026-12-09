@@ -56,3 +56,36 @@ test("releases an admitted gateway run if status polling is lost", async () => {
   await expect(run.done).resolves.toEqual({ status: "failed" });
   expect(request.mock.calls.at(-1)?.[1]).toMatchObject({ method: "POST", path: "/v1/runs/run-1/stop" });
 });
+
+test("does not report cancellation if both gateway admission receipts are lost", async () => {
+  const admissionStarted = Promise.withResolvers<void>();
+  const responseLost = Promise.withResolvers<void>();
+  const request = mock(async (_connectionId: string, input: { method: string; path: string }) => {
+    if (input.path === "/v1/capabilities")
+      return { status: 200, body: { platform: "hermes-agent", features: { run_submission: true } } };
+    if (input.path === "/v1/models") return { status: 200, body: { data: [{ id: "model" }] } };
+    admissionStarted.resolve();
+    await responseLost.promise;
+    throw new Error("Lost the gateway admission response");
+  });
+  const ctx = {
+    projectId: "project",
+    state: { get: async () => undefined },
+    connections: { request },
+  } as unknown as HarnessContext;
+  const push = mock(() => {});
+  const input = {
+    sessionId: "session",
+    prompt: "Hello",
+    events: { getMessages: () => [], push },
+  } as unknown as HarnessStartInput;
+
+  const run = await harness.start(ctx, input);
+  await admissionStarted.promise;
+  const stopped = run.stop();
+  responseLost.resolve();
+  await expect(stopped).rejects.toThrow("Could not confirm whether Hermes started the turn");
+  await expect(run.done).resolves.toEqual({ status: "failed" });
+  expect(JSON.stringify(push.mock.calls)).toContain("Check the gateway before retrying");
+  expect(request.mock.calls.filter(([, operation]) => operation.path === "/v1/runs")).toHaveLength(2);
+});

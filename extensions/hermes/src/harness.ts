@@ -8,7 +8,14 @@ import {
   reconcileMessageHistory,
   type SessionMessage,
 } from "@pstdio/sdk/extensions";
-import { beginRun, configuredGatewayModels, defaultModelId, stopRun, waitForRun } from "./gateway";
+import {
+  beginRun,
+  configuredGatewayModels,
+  defaultModelId,
+  GatewayAdmissionUncertainError,
+  stopRun,
+  waitForRun,
+} from "./gateway";
 import { findHermes, setupMessage, supportsLocalSessions } from "./local-install";
 import { startLocal } from "./local-turn";
 
@@ -70,8 +77,8 @@ function start(ctx: HarnessContext, input: HarnessStartInput) {
   messages.push(user);
   publishConversationChanges(input.events, messages);
   const answer = { id: crypto.randomUUID(), createdAt: Date.now(), role: "assistant" as const };
-  const publish = (text: string) => {
-    if (!signal.aborted)
+  const publish = (text: string, evenIfStopped = false) => {
+    if (evenIfStopped || !signal.aborted)
       publishConversationChanges(input.events, [...messages, { ...answer, parts: [{ type: "text", text }] }]);
   };
 
@@ -103,7 +110,9 @@ function start(ctx: HarnessContext, input: HarnessStartInput) {
     stopping ??= admission
       .then(
         (run) => run.stop(),
-        () => undefined,
+        (error) => {
+          if (error instanceof GatewayAdmissionUncertainError) throw error;
+        },
       )
       .catch((error) => {
         stopping = undefined;
@@ -121,6 +130,10 @@ function start(ctx: HarnessContext, input: HarnessStartInput) {
       publish(text);
       return { status: "completed" };
     } catch (error) {
+      if (error instanceof GatewayAdmissionUncertainError) {
+        publish(error.message, true);
+        return { status: "failed" };
+      }
       if (stopping || signal.aborted) {
         try {
           await stop();

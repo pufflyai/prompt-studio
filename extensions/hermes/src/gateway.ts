@@ -60,21 +60,36 @@ interface Turn {
 type Connections = Pick<ExtensionConnectionsApi, "request">;
 const runPath = (id: string) => `/v1/runs/${encodeURIComponent(id)}`;
 
+export class GatewayAdmissionUncertainError extends Error {
+  constructor(key: string) {
+    super(`Could not confirm whether Hermes started the turn. Check the gateway before retrying (request ${key}).`);
+  }
+}
+
 export async function beginRun(connections: Connections, turn: Turn) {
-  const admit = () =>
-    connections.request<{ run_id?: string }>(gateway.id, {
+  const admit = async () => {
+    const response = await connections.request<{ run_id?: string }>(gateway.id, {
       method: "POST",
       path: "/v1/runs",
       headers: { "Idempotency-Key": turn.key },
       body: { session_id: turn.sessionId, model: turn.model || defaultModelId, input: turn.message },
       timeoutMs: 15_000,
     });
+    if (response.status >= 500) throw new Error("The gateway could not confirm run admission.");
+    return response;
+  };
   // An admission response can be lost after Hermes created the run. Replay the same provider key.
-  const response = await admit().catch(admit);
+  let replayed = false;
+  const response = await admit().catch(() => {
+    replayed = true;
+    return admit().catch(() => {
+      throw new GatewayAdmissionUncertainError(turn.key);
+    });
+  });
   const id = response.body?.run_id;
-  if (response.status !== 202 || typeof id !== "string" || !id)
-    throw new Error(`The Hermes gateway could not start a run (HTTP ${response.status}).`);
-  return id;
+  if (response.status === 202 && typeof id === "string" && id) return id;
+  if (replayed || response.status === 202) throw new GatewayAdmissionUncertainError(turn.key);
+  throw new Error(`The Hermes gateway could not start a run (HTTP ${response.status}).`);
 }
 
 const activeStatuses = new Set(["queued", "running", "stopping", "waiting_for_approval"]);
