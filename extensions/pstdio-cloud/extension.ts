@@ -1,6 +1,7 @@
 import {
   defineExtension,
   defineSettingsPanel,
+  defineStatusBarItem,
   defineView,
   l10n,
   packageAsset,
@@ -30,7 +31,7 @@ const details = defineView({
 });
 const cloudSettings = defineView({
   id: "settings",
-  title: l10n("views.settings", "Cloud management"),
+  title: l10n("views.settings", "Cloud"),
   icon: "cloud",
   body: {
     kind: "webview",
@@ -64,13 +65,16 @@ export default defineExtension({
   translations: { fr: packageAsset("./l10n/fr.json", import.meta.url) },
   views: [status, details, cloudSettings, teamSettings, managedSettings],
   commands: Object.values(cloudCommands),
-  settingsPanels: [
-    defineSettingsPanel({
+  statusBarItems: [
+    defineStatusBarItem({
       id: "cloud",
-      view: cloudSettings.ref,
-      slot: workbenchSlots.globalSettings,
+      view: status.ref,
+      popover: details.ref,
+      slot: workbenchSlots.statusBarTrailing,
     }),
-    defineSettingsPanel({ id: "details", view: details.ref, slot: workbenchSlots.globalSettings }),
+  ],
+  settingsPanels: [
+    defineSettingsPanel({ id: "cloud", view: cloudSettings.ref, slot: workbenchSlots.globalSettings }),
     defineSettingsPanel({ id: "team", view: teamSettings.ref, slot: workbenchSlots.globalSettings }),
     defineSettingsPanel({ id: "managed-extensions", view: managedSettings.ref, slot: workbenchSlots.globalSettings }),
   ],

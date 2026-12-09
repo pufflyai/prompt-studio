@@ -100,14 +100,33 @@ const observeCatalogActivation = (
   });
 };
 
-// A retained legacy Cloud release can still declare the status item now owned by the host.
-const replaceLegacyCloudContributions = (metadata: ResolvedWorkbenchExtensionMetadata) => ({
-  ...metadata,
-  statusBarItems: metadata.statusBarItems.filter(({ id }) => id !== "pstdio.cloud.status-bar-item.cloud"),
-  views: metadata.views.map((view) =>
-    view.id === "pstdio.cloud.view.settings" && view.title === "Cloud" ? { ...view, title: "Cloud management" } : view,
-  ),
-});
+// Keep the installed Cloud extension's diagnostics available when core takes over the status item.
+const replaceLegacyCloudContributions = (metadata: ResolvedWorkbenchExtensionMetadata) => {
+  const legacy = metadata.statusBarItems.find(({ id }) => id === "pstdio.cloud.status-bar-item.cloud");
+  if (!legacy) return metadata;
+  const panel = metadata.settingsPanels.find(
+    ({ extensionId, view }) => extensionId === "pstdio.cloud" && view.id === "settings",
+  );
+  const details = legacy.popover;
+  const settingsPanels =
+    panel &&
+    details &&
+    !metadata.settingsPanels.some(
+      ({ view, extensionId }) => extensionId === panel.extensionId && view.id === details.id,
+    )
+      ? [...metadata.settingsPanels, { ...panel, id: "pstdio.cloud.settings-panel.cloud-details", view: details }]
+      : metadata.settingsPanels;
+  return {
+    ...metadata,
+    settingsPanels,
+    statusBarItems: metadata.statusBarItems.filter((item) => item !== legacy),
+    views: metadata.views.map((view) =>
+      view.id === "pstdio.cloud.view.settings" && view.title === "Cloud"
+        ? { ...view, title: "Cloud management" }
+        : view,
+    ),
+  };
+};
 
 export const createExtensionsModule = (input: CreateExtensionsModuleInput = {}) =>
   ({

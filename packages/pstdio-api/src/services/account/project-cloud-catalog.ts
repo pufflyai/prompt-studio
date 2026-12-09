@@ -291,11 +291,11 @@ export const createProjectCloudCatalog = (input: CatalogInput) => {
     },
     async pausedProjectStatus(id: string, login: DeviceLogin): Promise<ProjectSyncStatus> {
       // The copy ledger is local. Pausing never turns a partially downloaded Cloud copy into a local project.
+      if (await copies.downloadingOnDevice(login.deviceId, id))
+        return { state: "first-download-incomplete", offlineReady: false };
       const binding = (await copies.teamProjects()).find(({ projectId }) => projectId === id);
       if (binding && binding.managerOrigin !== login.managerOrigin) return { state: "local", offlineReady: false };
       const scoped = scopeDeviceLogin(login, binding?.accountId);
-      const choice = (await copies.forAccount(scoped)).find((row) => row.projectId === id);
-      if (choice?.phase === "downloading") return { state: "first-download-incomplete", offlineReady: false };
       if ((await knownCloud(scoped))?.ids.includes(id)) return { state: "offline", offlineReady: true };
       return { state: "local", offlineReady: false };
     },

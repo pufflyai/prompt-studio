@@ -98,7 +98,8 @@ for (const legacy of [false, true])
         partial.name,
       );
       const other = await reader.deps.projectService.create({ name: "Team project from another manager" });
-      await createProjectCopyStore(nativeAccountFile(":memory:", storageRoot)).bindTeamProject(
+      const copies = createProjectCopyStore(nativeAccountFile(":memory:", storageRoot));
+      await copies.bindTeamProject(
         { projectId: other.id, accountId: "other-team", managerOrigin: "https://other.example.test" },
         async () => true,
       );
@@ -118,6 +119,18 @@ for (const legacy of [false, true])
       const blocked = await reader.app.request(`/v1/projects/${partial.id}/open`, { method: "POST" });
       expect((await blocked.json()).error).toContain("has not finished downloading");
       expect(await reader.deps.accountService.projectSyncStatus(other.id)).toMatchObject({ state: "local" });
+      await copies.write({
+        projectId: other.id,
+        accountId: "other-team",
+        managerOrigin: "https://other.example.test",
+        deviceId: environmentId,
+        name: other.name,
+        phase: "downloading",
+      });
+      expect(await reader.deps.accountService.projectSyncStatus(other.id)).toMatchObject({
+        state: "first-download-incomplete",
+        offlineReady: false,
+      });
       await reader.deps.projectService.delete(partial.id);
       await reader.deps.projectService.delete(other.id);
       await reader.deps.projectInfoService.write(authorProject.id, { name: "Renamed during pause" });
