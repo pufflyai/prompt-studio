@@ -163,6 +163,7 @@ export const createAppCloser = (input: {
   startupAbort: AbortController;
   startupDone: Promise<void>;
   getStartupBackgroundDone: () => Promise<void>;
+  drainProjectSetups: () => Promise<void>;
   notificationWakeTimer: ReturnType<typeof setInterval>;
   stopDeadRowCleanup: () => Promise<void>;
   unsubscribeExtensionEvents: () => void;
@@ -188,6 +189,8 @@ export const createAppCloser = (input: {
       // A vacuum holds PGlite's only thread, so database cleanup stops before any other part waits on it.
       const deadRowCleanupStopped = traceShutdownPhase("dead_row_cleanup", () => input.stopDeadRowCleanup());
       deadRowCleanupStopped.catch(() => {});
+      const setupsStopped = traceShutdownPhase("project_setup", input.drainProjectSetups);
+      setupsStopped.catch(() => {});
       const hooksStopped = traceShutdownPhase("session_hooks", () => input.closeSessionHooks());
       // A session hook can wait for a child owned by its extension. Stop those children while hooks drain.
       const processesStopped = traceShutdownPhase("extension_processes", () => input.extensionProcessOwners.dispose());
@@ -241,6 +244,8 @@ export const createAppCloser = (input: {
         await processesStopped;
         // Workers call back into host storage, so they stop before the database closes.
         await stopBackendWorkers();
+        // Provisioning hooks may be waiting in a worker. Drain their project writes before closing storage.
+        await setupsStopped;
         await traceShutdownPhase("automation", () => input.automationService.close());
         await traceShutdownPhase("terminals", () => input.terminalSupervisor.dispose());
         await preparationStopped;
@@ -255,6 +260,7 @@ export const createAppCloser = (input: {
         await deadRowCleanupStopped.catch(recordFailure);
         await processesStopped.catch(recordFailure);
         await stopBackendWorkers().catch(recordFailure);
+        await setupsStopped.catch(recordFailure);
         // Final hook/worker writes still need managed-policy authority. Drain account
         // work after those writers, while its startup reads can still use the database.
         await traceShutdownPhase("account", input.closeAccount).catch(recordFailure);
@@ -338,6 +344,7 @@ export const startAppLifecycle = async (input: {
   input.deps.extensionInstallations.start();
   const close = createAppCloser({
     ...input,
+    drainProjectSetups: input.deps.projectService.stopSetups,
     closeBackendWorkers,
     closeAccount: () => input.deps.accountService.close(),
     // Imports stop while their session and file dependencies are still available.

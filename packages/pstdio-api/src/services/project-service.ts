@@ -13,7 +13,20 @@ export type ProjectServiceDeps = {
 export const createProjectService = (deps: ProjectServiceDeps) => {
   const db = deps.projectsDBService;
   const work = deps.work ?? createProjectWork();
-  const initializing = new Map<string, { published: boolean }>();
+  const initializing = new Map<string, { published: boolean; readyToJoin: boolean; done: Promise<void> }>();
+  const pendingSetups = new Set<Promise<unknown>>();
+  let acceptingSetups = true;
+  const trackSetup = <T>(run: () => Promise<T>) => {
+    if (!acceptingSetups) return undefined;
+    const task = run();
+    pendingSetups.add(task);
+    const cleanup = () => pendingSetups.delete(task);
+    void task.then(cleanup, cleanup);
+    return task;
+  };
+  const drainSetups = async () => {
+    await Promise.allSettled(pendingSetups);
+  };
   const get = async (id: string) => (!work.canRead(id) ? null : db.get(id));
   const publish = <T extends { id: string } | null>(project: T) => {
     if (project) {
@@ -25,23 +38,29 @@ export const createProjectService = (deps: ProjectServiceDeps) => {
   };
   const create = async (
     input: Parameters<typeof db.create>[0],
-    initialize?: (project: Awaited<ReturnType<typeof db.create>>) => Promise<void>,
+    initialize?: (project: Awaited<ReturnType<typeof db.create>>, publishProject: () => void) => Promise<void>,
   ) => {
     const id = input.id ?? crypto.randomUUID();
     return work.run(id, async (signal) => {
       // Hold explicit identities until initialization has either finished or rolled back.
       const project = await db.create({ ...input, id });
-      const creation = { published: false };
+      const settled = Promise.withResolvers<void>();
+      const creation = { published: false, readyToJoin: false, done: settled.promise };
       initializing.set(project.id, creation);
       try {
-        await initialize?.(project);
+        await initialize?.(project, () => {
+          signal.throwIfAborted();
+          creation.readyToJoin = true;
+          if (!creation.published) publish(project);
+        });
         signal.throwIfAborted();
-        return publish(project);
+        return creation.published ? project : publish(project);
       } catch (error) {
         await deleteProject(project.id, creation.published);
         throw error;
       } finally {
         initializing.delete(project.id);
+        settled.resolve();
       }
     });
   };
@@ -69,6 +88,18 @@ export const createProjectService = (deps: ProjectServiceDeps) => {
     update,
     setDefaults,
     delete: (id: string) => deleteProject(id),
+    trackSetup,
+    isSettingUp: (id: string) => initializing.has(id),
+    ongoingSetup: (id: string) => {
+      const setup = initializing.get(id);
+      // Cloud discovery can publish project metadata before its folder or files are ready.
+      return setup?.readyToJoin ? setup.done : undefined;
+    },
+    drainSetups,
+    stopSetups: () => {
+      acceptingSetups = false;
+      return drainSetups();
+    },
     work,
   };
 };

@@ -47,6 +47,52 @@ test("keeps a failed folder setup available for retry instead of opening it as r
   await expect(getProjectCreation().open("/notes/研究")).rejects.toThrow("Extension setup failed");
 });
 
+test("previews an acknowledged project for onboarding while preserving a later setup failure", async () => {
+  const originalFetch = globalThis.fetch;
+  const checkProject = Promise.withResolvers<Response>();
+  let checks = 0;
+  Object.defineProperty(globalThis, "__PSTDIO_CONFIG__", {
+    configurable: true,
+    value: { apiBaseUrl: "https://project-setup.test" },
+  });
+  globalThis.fetch = Object.assign(async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+    const request = new Request(input, init);
+    const { pathname } = new URL(request.url);
+    if (pathname === "/v1/account") return Response.json({ cloudProjects: [] });
+    if (request.method === "POST" && pathname === "/v1/projects") {
+      expect(request.headers.get("prefer")).toBe("respond-async");
+      return Response.json({ id: "project", name: "Notes", created: true, setupPending: true }, { status: 201 });
+    }
+    if (pathname === "/v1/projects/project") {
+      if (++checks === 1) return checkProject.promise;
+      return Response.json({ id: "project" });
+    }
+    if (pathname !== "/v1/workspaces") return new Response(null, { status: 404 });
+    return Response.json([{ is_default: true, setup_error: "Could not set up the folder", root_path: "/notes" }]);
+  }, originalFetch);
+  try {
+    const creation = getProjectCreation();
+    const available = Promise.withResolvers<unknown>();
+    const opening = creation.open("/notes", undefined, available.resolve);
+    expect(await Promise.race([available.promise, opening])).toMatchObject({
+      id: "project",
+      created: true,
+      setupPending: true,
+    });
+    expect(creation.read().pending[0]?.intent).toBe("/notes");
+    expect(creation.ownsProjectSetup("project")).toBe(true);
+    checkProject.resolve(Response.json({ id: "project", setupPending: true }));
+    await expect(opening).rejects.toThrow("Could not set up the folder");
+    expect(checks).toBe(2);
+    expect(creation.read().recovery[0]?.draft).toMatchObject({
+      project: { id: "project", created: false },
+      setupFailed: true,
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("retains the acknowledged project when its readiness read times out", async () => {
   const calls: string[] = [];
   let failRead = true;

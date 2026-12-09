@@ -84,11 +84,13 @@ const prepareFromBundle = async (candidate: InstallCandidate) => {
     "extension.import_bundle",
     { extension: candidate.installName, warmed: Boolean(source.preparedRelease) },
     async () => {
-      if (source.preparedRelease?.sourceHash === sourceHash) {
-        retainPreparedRevision(source.preparedRelease);
-        return source.preparedRelease;
-      }
-      if (source.runtimeBundle) return importPreparedReleaseBundle(source.runtimeBundle, installPath, sourceHash);
+      const prepared =
+        source.preparedRelease?.sourceHash === sourceHash
+          ? source.preparedRelease
+          : source.runtimeBundle &&
+            (await importPreparedReleaseBundle(source.runtimeBundle, installPath, sourceHash, true));
+      if (prepared) retainPreparedRevision(prepared);
+      return prepared;
     },
   );
   if (!revision) throw new Error("The cached runtime bundle does not match the extension source.");

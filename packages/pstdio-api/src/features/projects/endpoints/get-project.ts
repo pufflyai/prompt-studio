@@ -19,7 +19,9 @@ export const getProjectRoute = createRoute({
   responses: {
     200: {
       description: "Project found.",
-      content: { "application/json": { schema: projectResponseSchema } },
+      content: {
+        "application/json": { schema: projectResponseSchema.extend({ setupPending: z.boolean().optional() }) },
+      },
     },
     404: {
       description: "Project not found.",
@@ -37,6 +39,7 @@ export const getProjectHandler = (deps: ProjectsRouteDeps): AppRouteHandler<type
       return c.json({ error: "Project not found" }, 404);
     }
 
-    return c.json(toProjectResponse(project), 200);
+    const response = toProjectResponse(project);
+    return c.json(deps.projectService.isSettingUp(id) ? { ...response, setupPending: true } : response, 200);
   };
 };

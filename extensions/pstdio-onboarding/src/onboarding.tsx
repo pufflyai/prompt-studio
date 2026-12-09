@@ -4,7 +4,7 @@ import { useMutation } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, TriangleAlert } from "lucide-react";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { type extensions, harnessChoices } from "./catalog";
+import { harnessChoices, type WorkExtensionInventory } from "./catalog";
 import { HarnessChoices, WorkChoices } from "./choices";
 import type { OnboardingHarness, OnboardingInfo, OnboardingState, OnboardingWorkArea, UpdateOnboarding } from "./types";
 
@@ -49,9 +49,10 @@ export const OnboardingLoadError = (props: OnboardingLoadErrorProps) => {
 };
 
 interface OnboardingProps {
-  extensionChoices?: typeof extensions;
+  extensionInventory: WorkExtensionInventory;
   harnessIcons?: Partial<Record<OnboardingHarness, string>>;
   info: OnboardingInfo;
+  detectionPending?: boolean;
   update: (request: UpdateOnboarding) => Promise<OnboardingState>;
   onComplete: () => void;
 }
@@ -73,14 +74,15 @@ export const Onboarding = (props: OnboardingProps) => {
   const button = useRecipe({ recipe: psTheme.getRecipe("button") });
   const { t } = useTranslation("common");
   const [step, setStep] = useState<"harnesses" | "work">("harnesses");
-  const [harnesses, setHarnesses] = useState(
+  const [harnessSelection, setHarnesses] = useState<OnboardingHarness[]>();
+  const harnesses =
+    harnessSelection ??
     info.state.harnesses ??
-      harnessChoices
-        .filter(
-          ({ id }) => info.detectedHarnesses.includes(id) || info.installedExtensions.includes(`pstdio.harness-${id}`),
-        )
-        .map(({ id }) => id),
-  );
+    harnessChoices
+      .filter(
+        ({ id }) => info.detectedHarnesses.includes(id) || info.installedExtensions.includes(`pstdio.harness-${id}`),
+      )
+      .map(({ id }) => id);
   const [workAreas, setWorkAreas] = useState<OnboardingWorkArea[]>(info.state.workAreas ?? ["coding"]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>();
@@ -90,8 +92,10 @@ export const Onboarding = (props: OnboardingProps) => {
     setError(undefined);
     try {
       await update(request);
-      if (request.step === "harnesses") setStep("work");
-      else onComplete();
+      if (request.step === "harnesses") {
+        setHarnesses(request.harnesses);
+        setStep("work");
+      } else onComplete();
     } catch (error) {
       setError(error instanceof Error ? error.message : t("onboarding.saveError"));
     } finally {
@@ -115,26 +119,21 @@ export const Onboarding = (props: OnboardingProps) => {
       <Box flex="1" p="0" minH="0">
         <ScrollArea h="full" viewportRef={viewport}>
           <Stack p="md" gap="lg">
-            {step === "work" && (
-              <Text textStyle="paragraph/S/regular" color="fg.muted">
-                {t("onboarding.subtitle")}
-              </Text>
-            )}
             {step === "harnesses" ? (
               <HarnessChoices
                 icons={props.harnessIcons}
                 disabled={saving}
                 selected={harnesses}
                 detected={info.detectedHarnesses}
+                detectionPending={props.detectionPending}
                 installed={info.installedExtensions}
                 platform={info.platform}
                 onChange={setHarnesses}
               />
             ) : (
               <WorkChoices
-                choices={props.extensionChoices}
+                inventory={props.extensionInventory}
                 disabled={saving}
-                installed={info.installedExtensions}
                 selected={workAreas}
                 onChange={setWorkAreas}
               />
@@ -163,7 +162,7 @@ export const Onboarding = (props: OnboardingProps) => {
             {t("onboarding.back")}
           </Button>
         )}
-        {step === "harnesses" && !harnesses.length ? (
+        {step === "harnesses" && !props.detectionPending && !harnesses.length ? (
           <HStack role="alert" gap="xs" color="fg.warning" flex="1" minW="0" alignItems="flex-start">
             <Icon boxSize="icon-xs" flexShrink="0" mt="3xs">
               <TriangleAlert />

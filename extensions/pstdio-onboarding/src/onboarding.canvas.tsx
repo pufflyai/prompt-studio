@@ -16,7 +16,13 @@ const harnessIcons = Object.fromEntries(
 const info: OnboardingInfo = {
   platform: "darwin",
   detectedHarnesses: ["codex", "open-code"],
-  installedExtensions: ["pstdio.home", "pstdio.onboarding", "pstdio.base-themes", "pstdio.skills"],
+  installedExtensions: [
+    "pstdio.home",
+    "pstdio.session-browser",
+    "pstdio.onboarding",
+    "pstdio.base-themes",
+    "pstdio.skills",
+  ],
   state: { completed: false, hidden: false, harnesses: null, workAreas: null },
 };
 
@@ -73,17 +79,24 @@ export const CompactInstalledWork: Story = {
 
 export const CompactExtensionsToInstall: Story = {
   id: "onboarding-setup--compact-extensions-to-install",
-  description:
-    "Continue to see Home, Onboarding, Themes and Skills already installed, with Workspaces and Terminal selected for Coding.",
+  description: "Continue and clear both work areas to see the defaults in Extensions to add to this project.",
 };
 
 export const Planning: Story = {
-  description: "Continue to see Project planning selected, without Workspaces in the install list.",
-  args: { info: { ...info, state: { ...info.state, workAreas: ["planning"] } } },
+  description:
+    "With Project planning selected, Terminal and Workspaces are installed. Select Coding to move them into the extensions to add.",
+  args: {
+    info: {
+      ...info,
+      installedExtensions: [...info.installedExtensions, "pstdio.pstdio-terminal", "pstdio.workspaces"],
+      state: { ...info.state, workAreas: ["planning"] },
+    },
+  },
 };
 
 export const Opening: Story = {
   id: "onboarding-setup--opening",
-  description: "An eligible setup extension loads its own choices. Project creation and eligibility show no setup UI.",
+  description:
+    "The eligible setup extension opens after the folder is linked and loads its choices while the workspace finishes initializing.",
   args: { loading: true },
 };
