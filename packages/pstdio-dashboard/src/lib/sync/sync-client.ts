@@ -33,7 +33,9 @@ export const createDashboardSyncWriterProvider = (collections = getRuntimeCollec
             id: "preferences.changed",
             extensionId: row.extension_id,
             resourceIds: [row.name],
-            ...(row.scope_type === "project" && typeof row.scope_id === "string" ? { projectId: row.scope_id } : {}),
+            ...((row.scope_type === "project" || row.scope_type === "device") && typeof row.scope_id === "string"
+              ? { projectId: row.scope_id }
+              : {}),
           },
           collections,
         );

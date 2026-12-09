@@ -8,7 +8,15 @@ import {
 import { runWorkbenchEffect } from "../../shared/workbench-effect";
 import { createPreferenceWrites } from "./preference-writes";
 
-export type PreferenceScope = "default" | "user" | "project" | "repo" | "workspace" | "extension" | "session";
+export type PreferenceScope =
+  | "default"
+  | "user"
+  | "project"
+  | "device"
+  | "repo"
+  | "workspace"
+  | "extension"
+  | "session";
 export type PreferenceValue = boolean | number | string | string[] | number[] | boolean[] | Record<string, unknown>;
 
 export interface PreferencePropertySchema {

@@ -8,7 +8,7 @@ export interface PreferenceStorageEvents {
   removeEventListener(type: "storage", listener: (event: PreferenceStorageEvent) => void): void;
 }
 
-const scopes: readonly string[] = ["default", "user", "project", "repo", "workspace", "extension", "session"];
+const scopes: readonly string[] = ["default", "user", "project", "device", "repo", "workspace", "extension", "session"];
 const changesFromStorage = (event: PreferenceStorageEvent): PreferenceValueChange[] => {
   if (event.key === null) return [{}];
   try {

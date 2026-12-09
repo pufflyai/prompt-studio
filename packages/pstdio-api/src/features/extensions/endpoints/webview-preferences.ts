@@ -5,7 +5,7 @@ import type { ExtensionsRouteDeps } from "../deps";
 
 type PreferenceRouteDeps = Pick<ExtensionsRouteDeps, "extensionService" | "eventBus"> &
   Pick<RouteDeps, "webviewPreferencesDBService">;
-const scopeSchema = z.enum(["default", "user", "project", "workspace", "extension", "session"]);
+const scopeSchema = z.enum(["default", "user", "project", "device", "workspace", "extension", "session"]);
 const query = z.object({ scope: scopeSchema.optional(), scopeId: z.string().optional() }).strict();
 const value = z.union([
   z.boolean(),
@@ -44,7 +44,7 @@ export const setWebviewPreferenceRoute = createRoute({
 const keyFor = (extensionId: string, name: string, projectId: string, scope?: z.infer<typeof query>) => {
   const scopeType = scope?.scope === "extension" ? "user" : (scope?.scope ?? "user");
   let scopeId = scope?.scopeId ?? "";
-  if (scope?.scope === "project") scopeId = scope.scopeId ?? projectId;
+  if (scope?.scope === "project" || scope?.scope === "device") scopeId = scope.scopeId ?? projectId;
   if (scope?.scope === "extension") scopeId = "";
   return { extension_id: extensionId, name, scope_type: scopeType, scope_id: scopeId };
 };
@@ -114,7 +114,7 @@ export const getGlobalWebviewPreferenceHandler =
     const record = await deps.extensionService.getInstalledSource(installName);
     if (!record) return c.json({ error: "Installed extension not found" }, 404);
     const key = keyFor(record.extension_id, name, "", c.req.valid("query"));
-    if (["project", "workspace", "session"].includes(key.scope_type) && !key.scope_id)
+    if (["project", "device", "workspace", "session"].includes(key.scope_type) && !key.scope_id)
       return c.json({ error: "Scope requires scopeId", code: "preference_scope_invalid" }, 400);
     let stored = key.scope_type === "default" ? undefined : await deps.webviewPreferencesDBService.get(key);
     if (stored === undefined && key.scope_type !== "default" && !(key.scope_type === "user" && !key.scope_id))
@@ -131,7 +131,7 @@ export const setGlobalWebviewPreferenceHandler =
     if (key.scope_type === "default")
       return c.json({ error: "Default scope is read only", code: "preference_scope_read_only" }, 400);
     const body = c.req.valid("json");
-    if (["project", "workspace", "session"].includes(key.scope_type) && !key.scope_id)
+    if (["project", "device", "workspace", "session"].includes(key.scope_type) && !key.scope_id)
       return c.json({ error: "Scope requires scopeId", code: "preference_scope_invalid" }, 400);
     try {
       await deps.webviewPreferencesDBService.set({ ...key, value_json: body.value });

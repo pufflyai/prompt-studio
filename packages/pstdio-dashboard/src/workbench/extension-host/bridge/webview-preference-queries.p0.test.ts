@@ -200,3 +200,48 @@ test("an older held preference GET cannot overwrite a newer accepted presentatio
     await f.dispose();
   }
 });
+
+test("a device preference writes through the bridge and refreshes only on its own project's event", async () => {
+  let value = "before",
+    reads = 0;
+  const writes: unknown[] = [];
+  const f = fixture({
+    get: async (_name, scope) => {
+      expect(scope).toEqual({ scope: "device" });
+      reads++;
+      return value;
+    },
+    set: (_name, next, scope) => {
+      writes.push([next, scope]);
+    },
+  });
+  const frame = f.frame(),
+    query = frame.client.preferences.query("camera", { scope: "device" });
+  const stop = query.subscribe(() => {});
+  try {
+    expect((await query.read()).value).toBe("before");
+    await frame.client.preferences.set("camera", "zoomed", { scope: "device" });
+    expect(writes).toEqual([["zoomed", { scope: "device" }]]);
+    value = "elsewhere";
+    const changed = (projectId: string) =>
+      getWorkbenchQueries(f.core).invalidate({
+        type: "changed",
+        id: "preferences.changed",
+        projectId,
+        extensionId: "owned",
+        resourceIds: ["camera"],
+      });
+    await turn();
+    const baseline = reads;
+    changed("B");
+    await turn();
+    expect(reads).toBe(baseline);
+    changed("A");
+    await turn();
+    expect(reads).toBe(baseline + 1);
+    expect(query.getSnapshot().data?.value).toBe("elsewhere");
+  } finally {
+    stop();
+    await f.dispose();
+  }
+});

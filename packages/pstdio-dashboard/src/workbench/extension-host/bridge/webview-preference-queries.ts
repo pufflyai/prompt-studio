@@ -87,7 +87,10 @@ const createRoot = (core: WorkbenchCore) => {
           dependsOn: ["preferences.changed"],
           dependency: {
             resourceId: definition.name,
-            projectId: definition.scope.scope === "project" ? (definition.scope.scopeId ?? input.projectId) : undefined,
+            projectId:
+              definition.scope.scope === "project" || definition.scope.scope === "device"
+                ? (definition.scope.scopeId ?? input.projectId)
+                : undefined,
           },
           async read(signal) {
             for (;;) {
