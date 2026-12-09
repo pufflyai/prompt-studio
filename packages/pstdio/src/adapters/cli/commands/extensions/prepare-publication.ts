@@ -9,6 +9,6 @@ export const builder = (yargs: Argv) =>
 export const handler = async (argv: Arguments<{ archive: string; "out-dir": string }>) => {
   if (process.env.PSX_PUBLISH_TOKEN)
     throw new Error("Publication preparation must run without a publishing credential");
-  const { prepareRegistryPublication } = await import("pstdio-api/extension-publication");
+  const { prepareRegistryPublication } = await import("pstdio-api/runtime");
   await prepareRegistryPublication(resolve(argv.archive), resolve(argv["out-dir"]));
 };

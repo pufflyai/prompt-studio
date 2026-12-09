@@ -3,8 +3,9 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { stopExtensionPreparation } from "pstdio-extensions";
 import { packExtensionSource } from "pstdio-extensions/distribution";
-import { withResolvedDefaultEntries } from "./default-extension-entries";
+import { installDefaultExtensions } from "./default-extensions";
 
 test("registry bootstrap retains a distinct initial tool for every publisher", async () => {
   const root = await mkdtemp(join(tmpdir(), "registry-defaults-"));
@@ -41,13 +42,18 @@ test("registry bootstrap retains a distinct initial tool for every publisher", a
     },
   });
   try {
-    await withResolvedDefaultEntries(
-      { config: { defaultExtensions: ["pstdio.notes", "alice.notes"] }, releaseRef: `psx:${registry.url.origin}` },
-      async (entries) => {
-        expect(entries.map((entry) => entry.installName).sort()).toEqual(["alice.notes", "pstdio.notes"]);
+    const installed = await installDefaultExtensions({
+      env: {
+        ...process.env,
+        PSTDIO_HOME: join(root, "home"),
+        PSTDIO_DEFAULT_EXTENSIONS: JSON.stringify(["pstdio.notes", "alice.notes"]),
       },
-    );
+      releaseRef: `psx:${registry.url.origin}`,
+    });
+    expect(installed.map((source) => source.metadata.id).sort()).toEqual(["alice.notes", "pstdio.notes"]);
+    expect(new Set(installed.map((source) => source.targetPath)).size).toBe(2);
   } finally {
+    await stopExtensionPreparation();
     await registry.stop();
     await rm(root, { recursive: true, force: true });
   }

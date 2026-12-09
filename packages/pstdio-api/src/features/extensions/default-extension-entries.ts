@@ -41,8 +41,9 @@ export const sourceModeDefaultEntry = async (
   entry: DefaultExtensionEntry,
   force: boolean,
   catalog?: ExtensionCatalog,
+  releaseRef?: string,
 ): Promise<DefaultExtensionEntry> => {
-  if (typeof entry !== "string") return entry;
+  if (typeof entry !== "string" || releaseRef?.startsWith("psx:")) return entry;
 
   const catalogEntry =
     (catalog && selectExtensionCatalogEntry(catalog, entry)) ?? (await findExtensionCatalogEntry(entry));
@@ -153,7 +154,7 @@ export const withResolvedDefaultEntries = async <T>(
   const entries = input.sourceMode
     ? await Promise.all(
         input.config.defaultExtensions.map((entry) =>
-          sourceModeDefaultEntry(entry, input.forceSourceDefaults ?? true, input.catalog),
+          sourceModeDefaultEntry(entry, input.forceSourceDefaults ?? true, input.catalog, input.releaseRef),
         ),
       )
     : input.config.defaultExtensions;

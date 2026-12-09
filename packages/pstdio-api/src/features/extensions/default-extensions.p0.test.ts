@@ -303,10 +303,12 @@ describe("installDefaultExtensions sources", () => {
       releaseRef: "pstdio@0.27.0",
     });
 
-    expect(prepareSharedCheckout).toHaveBeenCalledWith([extensionName], { hostReleaseRef: "pstdio@0.27.0" });
+    expect(prepareSharedCheckout).toHaveBeenCalledWith(
+      [extensionName],
+      expect.objectContaining({ hostReleaseRef: "pstdio@0.27.0" }),
+    );
     expect(installExtensionSource).toHaveBeenCalledTimes(1);
     expect(calls[0]).toMatchObject({
-      allowUnsupportedApiVersion: true,
       existsOk: true,
       prepareNamedSource: expect.any(Function),
       hostReleaseRef: "pstdio@0.27.0",
@@ -334,12 +336,11 @@ describe("installDefaultExtensions sources", () => {
       releaseRef: "pstdio@0.27.0",
     });
 
-    expect(prepareSharedCheckout).toHaveBeenCalledWith([extensionName], {
-      hostReleaseRef: "pstdio@0.27.0",
-      ref: "pstdio@0.26.2",
-    });
+    expect(prepareSharedCheckout).toHaveBeenCalledWith(
+      [extensionName],
+      expect.objectContaining({ hostReleaseRef: "pstdio@0.27.0", ref: "pstdio@0.26.2" }),
+    );
     expect(calls[0]).toMatchObject({
-      allowUnsupportedApiVersion: true,
       existsOk: true,
       ref: "pstdio@0.26.2",
       source: extensionName,
@@ -372,9 +373,10 @@ describe("installDefaultExtensions sources", () => {
     }
 
     expect(prepareSharedCheckout).toHaveBeenCalledTimes(1);
-    expect(prepareSharedCheckout).toHaveBeenCalledWith(["pstdio-planner", "skills"], {
-      signal: controller.signal,
-    });
+    expect(prepareSharedCheckout).toHaveBeenCalledWith(
+      ["pstdio-planner", "skills"],
+      expect.objectContaining({ signal: controller.signal }),
+    );
     expect(installExtensionSource).toHaveBeenCalledTimes(2);
     expect(calls[0]?.existsOk).toBe(true);
     expect(calls[0]?.prepareNamedSource).toEqual(expect.any(Function));

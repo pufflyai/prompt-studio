@@ -125,9 +125,9 @@ variable "manager_secrets" {
 # Required only when services includes psx.
 variable "psx_secrets" {
   type = object({
-    S3_ACCESS_KEY_ID     = string
-    S3_SECRET_ACCESS_KEY = string
-    PSX_PUBLISH_TOKEN    = optional(string)
+    S3_ACCESS_KEY_ID        = string
+    S3_SECRET_ACCESS_KEY    = string
+    PSX_PUBLISH_TOKEN       = optional(string)
     PSX_PUBLISHER_BOOTSTRAP = optional(string)
   })
   sensitive = true

@@ -45,14 +45,8 @@
           "name": "extension_release_bundles_extension_id_version_extension_releases_extension_id_version_fk",
           "tableFrom": "extension_release_bundles",
           "tableTo": "extension_releases",
-          "columnsFrom": [
-            "extension_id",
-            "version"
-          ],
-          "columnsTo": [
-            "extension_id",
-            "version"
-          ],
+          "columnsFrom": ["extension_id", "version"],
+          "columnsTo": ["extension_id", "version"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -60,11 +54,7 @@
       "compositePrimaryKeys": {
         "extension_release_bundles_extension_id_version_host_pk": {
           "name": "extension_release_bundles_extension_id_version_host_pk",
-          "columns": [
-            "extension_id",
-            "version",
-            "host"
-          ]
+          "columns": ["extension_id", "version", "host"]
         }
       },
       "uniqueConstraints": {},
@@ -144,10 +134,7 @@
       "compositePrimaryKeys": {
         "extension_releases_extension_id_version_pk": {
           "name": "extension_releases_extension_id_version_pk",
-          "columns": [
-            "extension_id",
-            "version"
-          ]
+          "columns": ["extension_id", "version"]
         }
       },
       "uniqueConstraints": {},
@@ -197,12 +184,8 @@
           "name": "publisher_credentials_namespace_publishers_namespace_fk",
           "tableFrom": "publisher_credentials",
           "tableTo": "publishers",
-          "columnsFrom": [
-            "namespace"
-          ],
-          "columnsTo": [
-            "namespace"
-          ],
+          "columnsFrom": ["namespace"],
+          "columnsTo": ["namespace"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -212,9 +195,7 @@
         "publisher_credentials_digest_unique": {
           "name": "publisher_credentials_digest_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "digest"
-          ]
+          "columns": ["digest"]
         }
       },
       "policies": {},
