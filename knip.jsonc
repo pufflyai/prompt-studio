@@ -319,11 +319,19 @@
         "src/components/collection-view/model.ts",
         "src/components/diff-viewer/monaco-bundle.ts",
         "src/**/*.canvas.tsx",
+        "examples/gallery/**/*.canvas.tsx",
         "*.test.ts",
         "src/**/*.test.ts",
-        "src/**/*.test.tsx"
+        "src/**/*.test.tsx",
+        "examples/gallery/**/*.test.ts"
       ],
-      "project": ["*.ts", ".canvas/**/*.{ts,tsx}", "scripts/**/*.ts", "src/**/*.{ts,tsx}"],
+      "project": [
+        "*.ts",
+        ".canvas/**/*.{ts,tsx}",
+        "scripts/**/*.ts",
+        "src/**/*.{ts,tsx}",
+        "examples/gallery/**/*.{ts,tsx}"
+      ],
       "ignore": ["dist/**", "canvas-test-static/**"]
     },
     "packages/workbench-fixture": {

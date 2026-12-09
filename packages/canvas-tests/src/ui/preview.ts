@@ -28,6 +28,8 @@ export const openCanvasPreview = async (page: Page, id: string, example?: string
   if (example) {
     await preview.getByRole("button", { name: "Choose example", exact: true }).click();
     await preview.getByRole("menuitem", { name: example, exact: true }).click();
+    // The closing menu covers the top of the example until its exit animation ends.
+    await expect(preview.getByRole("menu", { name: "Choose example", exact: true })).toBeHidden();
   }
   return preview;
 };

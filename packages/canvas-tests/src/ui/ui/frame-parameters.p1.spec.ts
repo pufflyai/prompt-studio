@@ -36,7 +36,7 @@ test("frame parameters and playback stay independent across themes and movement"
         if (frame.contentWindow === source) frame.dataset.testNonce = data.nonce;
     }),
   );
-  await page.goto("/?canvas=packages%2Fui%2Fsrc%2Ffoundations%2Fframe-parameters.canvas.tsx");
+  await page.goto("/?canvas=packages%2Fui%2Fexamples%2Fgallery%2Frecipes%2Fui-canvas%2Fframe-parameters.canvas.tsx");
   const surface = (await (await page.locator("[data-verification-host]").elementHandle())!.contentFrame())!;
   const first = surface.locator('[data-canvas-item="First"]');
   const second = surface.locator('[data-canvas-item="Second"]');

@@ -28,7 +28,7 @@ test("selection gates input and preserves independent frame state", async ({ pag
 // Critical: a contained dialog must preserve draft state across themes and stay out of sibling frames.
 test("folder dialogs, themes, sibling frames, and camera gestures stay isolated", async ({ page }) => {
   await checkGroupedFolders(
-    await canvasSurface(page, "packages/ui/src/components/overlays/folder-picker-dialog.canvas.tsx"),
+    await canvasSurface(page, "packages/ui/examples/gallery/gallery/folder-picker.canvas.tsx"),
     page,
   );
 });

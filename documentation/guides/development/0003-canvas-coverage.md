@@ -1,6 +1,6 @@
 # Canvas coverage
 
-Canvas owns UI designs, component state examples, and prop usage. Put source examples beside their components in `*.canvas.tsx` files. Keep retained scenario IDs and exports stable. A canvas file's default export holds `title`, `component`, `args`, `description`, and `decorators`; each named export is one frame and can set `name`, `args`, `render`, `description`, `fullscreen`, and `defaultTheme`. Storybook fields such as `parameters`, `argTypes`, `tags`, and `play` are not supported. Each canvas file is one canvas.
+Canvas owns UI designs, component state examples, and prop usage. Put source examples beside their components in `*.canvas.tsx` files, except in `packages/ui`, which groups its examples in [`examples/gallery`](../../../packages/ui/examples/README.md). Keep retained scenario IDs and exports stable. A canvas file's default export holds `title`, `component`, `args`, `description`, and `decorators`; each named export is one frame and can set `name`, `args`, `render`, `description`, `fullscreen`, and `defaultTheme`. Storybook fields such as `parameters`, `argTypes`, `tags`, and `play` are not supported. Each canvas file is one canvas.
 
 ## Catalog organization
 

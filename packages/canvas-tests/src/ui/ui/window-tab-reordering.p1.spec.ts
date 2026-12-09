@@ -5,7 +5,8 @@ import { openCanvasPreview } from "../preview";
 test("reorders project tabs by pointer with only the active tab showing a close control", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/tab-strip/window-tabs.canvas.tsx#PointerReordering",
+    "packages/ui/examples/gallery/gallery/navigation.canvas.tsx#WindowTabs",
+    "Pointer reordering",
   );
   const tabs = preview.getByRole("tablist", { name: "Project tabs" }).getByRole("tab");
   const active = preview.getByRole("tab", { name: "Docs", exact: true });

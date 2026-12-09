@@ -3,7 +3,7 @@ import { openCanvasPreview } from "../preview";
 
 // Critical: consolidating frames must keep their examples reachable by keyboard.
 test("a single component frame exposes its disabled and interactive states", async ({ page }) => {
-  const preview = await openCanvasPreview(page, "packages/ui/src/components/primitives/switch.canvas.tsx#Default");
+  const preview = await openCanvasPreview(page, "packages/ui/examples/gallery/gallery/forms.canvas.tsx#Switch");
   const examples = preview.getByRole("button", { name: "Choose example", exact: true });
   await examples.focus();
   await examples.press("Enter");

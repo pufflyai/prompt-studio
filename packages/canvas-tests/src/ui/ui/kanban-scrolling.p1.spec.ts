@@ -3,10 +3,7 @@ import { openCanvasPreview } from "../preview";
 
 // Critical: a visible column can have matching cards even when the first page contains none of them.
 test("the board loads successive pages for an empty column and keeps focus during continuation", async ({ page }) => {
-  const preview = await openCanvasPreview(
-    page,
-    "packages/ui/src/components/kanban-renderer/paged-board.canvas.tsx#UnloadedColumn",
-  );
+  const preview = await openCanvasPreview(page, "packages/ui/examples/gallery/recipes/kanban.canvas.tsx#PagedBoard");
   const todo = preview.getByTestId("board-column-todo");
   const first = todo.getByRole("button", { name: "Card 175", exact: true });
   await expect(first).toBeVisible();
@@ -20,10 +17,7 @@ test("the board loads successive pages for an empty column and keeps focus durin
 });
 
 test("list continuation shows skeletons inside the group with unloaded rows", async ({ page }) => {
-  const preview = await openCanvasPreview(
-    page,
-    "packages/ui/src/components/kanban-renderer/paged-board.canvas.tsx#UnloadedColumn",
-  );
+  const preview = await openCanvasPreview(page, "packages/ui/examples/gallery/recipes/kanban.canvas.tsx#PagedBoard");
   const todo = preview.getByTestId("board-column-todo");
   await expect(todo.getByRole("button", { name: "Card 175", exact: true })).toBeVisible();
   const display = preview.getByRole("button", { name: "Display settings", exact: true });
@@ -46,7 +40,8 @@ test("list continuation shows skeletons inside the group with unloaded rows", as
 test("board keyboard navigation reaches the last card before and after resizing", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/kanban-renderer/kanban-renderer-scrolling.canvas.tsx#OverflowingCards",
+    "packages/ui/examples/gallery/recipes/kanban.canvas.tsx#ColumnScrolling",
+    "Overflowing cards",
   );
   const first = preview.getByRole("button", { name: /^Ticket 1\./ });
   const last = preview.getByRole("button", { name: /^Ticket 60\./ });
@@ -70,7 +65,8 @@ test("board keyboard navigation reaches the last card before and after resizing"
 test("dragging a clipped card supplies its full size and content to the browser", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/kanban-renderer/kanban-renderer-scrolling.canvas.tsx#OverflowingCards",
+    "packages/ui/examples/gallery/recipes/kanban.canvas.tsx#ColumnScrolling",
+    "Overflowing cards",
   );
   const card = preview.getByTestId("renderer-card").first();
   await expect(card).toBeVisible();

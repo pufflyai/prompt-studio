@@ -21,10 +21,11 @@ See [Canvas coverage](../../documentation/guides/development/0003-canvas-coverag
 
 ## Package Layout
 
-- `src/components/*`: components and colocated examples (`*.canvas.tsx`)
+- `src/components/*`: components
+- `examples/gallery/*`: canvas examples, grouped by family and workflow (see [examples/README.md](examples/README.md))
 - `src/theme/*`: theme, recipes, tokens, and theme helpers
 - `src/index.ts`: public exports for `@pstdio/ui`
-- `.canvas/*`: suite providers and test-only preview configuration
+- `.canvas/*`: the Chakra provider shared by every canvas
 
 The root entry holds the light, widely reused components. A feature that pulls a
 heavy dependency, such as the Lexical editor, Monaco, Mermaid, or the terminal,
@@ -50,8 +51,8 @@ column with a maximum width of `52rem`, defined by the `chat-content` size token
 and `chatContent` layer style. Narrow panes use their available width. Keep the
 scroll area at the full pane width so its scrollbar stays at the pane edge.
 
-The [chat width stories](src/components/chat-ui/components/chat-panel-width.canvas.tsx)
-cover wide, narrow, and empty panes. Use these live previews as the design reference.
+The [chat panel recipe](examples/gallery/recipes/chat-panel.canvas.tsx)
+covers wide, narrow, and empty panes in its Width frame. Use these live previews as the design reference.
 
 ## Contributor Workflow
 

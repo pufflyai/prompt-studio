@@ -1,8 +1,8 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { openCanvasPreview } from "../preview";
 
-const overview = "packages/ui/src/components/data-table/data-table.canvas.tsx#Default";
-const displays = "packages/ui/src/components/data-table/data-table-display.canvas.tsx#EnableStatistics";
+const overview = "packages/ui/examples/gallery/gallery/data-table.canvas.tsx#Overview";
+const displays = "packages/ui/examples/gallery/gallery/data-table.canvas.tsx#DisplaySettings";
 
 async function resizeColumn(page: Page, handle: Locator, delta: number) {
   await handle.hover();
@@ -72,7 +72,8 @@ test("editable table moves column data using the keyboard and keeps its resize a
 test("reordering a Markdown table preserves its row display settings", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/rich-text/shared/nodes/DataTableNode.canvas.tsx#IndependentTableViews",
+    "packages/ui/examples/gallery/recipes/chat-messages.canvas.tsx#DataTableNode",
+    "Independent table views",
   );
   const editor = preview.getByTestId("markdown-table-node").filter({ hasText: "Editor table" });
   const settings = editor.getByRole("button", { name: "Display settings" });

@@ -132,6 +132,7 @@
         "clients/desktop/src/e2e/**",
         "**/*.canvas.ts",
         "**/*.canvas.tsx",
+        "packages/*/examples/gallery/**",
         "**/*.css",
         "**/*.generated.*",
         "**/generated/**",
