@@ -77,10 +77,12 @@ const provisionDependencies = (source: string, revision: PreparedExtensionRevisi
 
 export const preparePrebuiltHarnessRuntime = (source: string, revision: PreparedExtensionRevision) => {
   const command = revision.manifest.pstdio?.runtimeCli;
-  if (!revision.prebuiltRelease || !command) return;
+  if (!revision.prebuiltRelease) return;
   let hasDependencies = false;
   const prepare = (cli: string | undefined) => {
-    if (!cli || Bun.which(cli, { PATH: process.env.PATH })) return;
+    if (cli && Bun.which(cli, { PATH: process.env.PATH })) return;
+    // Accepted harnesses can predate the CLI hint. Their private dependencies remain
+    // recoverable through the ordinary installer, without publisher-specific metadata.
     return provisionDependencies(source, revision).then(() => {
       hasDependencies = true;
     });

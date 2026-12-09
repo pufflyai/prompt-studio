@@ -1,5 +1,5 @@
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
-import { createRegistryClient } from "pstdio-extensions/distribution";
+import { EXTENSION_API_VERSION, supportsExtensionApiVersion } from "pstdio-api-contracts/extension-kernel";
+import { createRegistryClient, ExtensionRegistryError } from "pstdio-extensions/distribution";
 
 declare const PSTDIO_BUILD_EXTENSION_BOOTSTRAP:
   | { registry: string; releases: Record<string, { version: string; sha256: string }> }
@@ -9,7 +9,13 @@ export const initialRegistryRelease = async (registry: string, id: string, signa
     return;
   const pinned = PSTDIO_BUILD_EXTENSION_BOOTSTRAP.releases[id];
   if (!pinned) return;
-  const release = await createRegistryClient(registry).exact(id, pinned.version, EXTENSION_API_VERSION, signal);
+  const release = (await createRegistryClient(registry).versions(id, signal)).find(
+    (release) => release.version === pinned.version,
+  );
+  // Withdrawal invalidates this initial choice; the ordinary installer selects its replacement.
+  if (release?.withdrawn) return;
+  if (!release || !supportsExtensionApiVersion(release.enginesPstdio, EXTENSION_API_VERSION))
+    throw new ExtensionRegistryError(`No compatible released version ${id}@${pinned.version}.`);
   if (release.sha256 !== pinned.sha256)
     throw new Error("Initial extension release differs from the verified host bootstrap metadata");
   return release;
