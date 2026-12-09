@@ -211,6 +211,8 @@ export const ParameterEditor = (props: ParameterEditorProps) => {
       setDefaults(result.values);
       setName("");
       if (revision === edits.current) setValues((current) => ({ ...current, ...result.values }));
+      // A refresh that started before the save must not replace the saved version with the one it listed.
+      edits.current += 1;
       setVersions((await client.commands["parameters.versions"](target)).versions);
     } catch (error) {
       setError(String(error));
