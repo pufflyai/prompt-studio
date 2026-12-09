@@ -200,10 +200,10 @@ const ticketChanged = eventRef<{ ticketId?: string; deleted?: boolean }>({
   extensionId: planner,
   id: "tickets.changed",
 });
-const getTicket = commandRef<
-  { id: string },
-  { title: string; shorthand: string; statusId: string; updatedAt: string } | null
->({ extensionId: planner, id: "get-ticket" });
+const getTicket = commandRef<{ id: string }, { title: string; shorthand: string; statusId: string } | null>({
+  extensionId: planner,
+  id: "get-ticket",
+});
 const workflowStatuses = commandRef<Record<string, never>, { selections?: { completedStatusIds: string[] } }>({
   extensionId: planner,
   id: "workflow-statuses.read",
@@ -228,7 +228,7 @@ export const onTicketChanged = defineHook({
       (entry) => entry.kind === "change" && entry.changes?.some((field) => field.field === "statusId"),
     );
     const change = latest?.changes?.find((field) => field.field === "statusId");
-    if (!latest || !change || latest.createdAt < ticket.value.updatedAt) return;
+    if (!latest || !change) return;
     if (change.after !== ticket.value.statusId || completed.has(String(change.before))) return;
     await ctx.activity.publish(threadResource(ctx, projectActivity), {
       key: `ticket-completed:${latest.id}`,
