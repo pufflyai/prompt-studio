@@ -49,6 +49,27 @@ test("summarizes each ticket's attempts in Activity and removes attempt and Auto
   expect(await supervisor.collection("pull-request-notifications").get("ws-1")).toBeUndefined();
 });
 
+test("a project without attempts or Auto Build migrates without writing Planner records", async () => {
+  const storage = createMemoryStorage();
+  const ctx = makeCommandContext({ storage, params: {}, overrides: { activity: createMemoryActivity() } });
+  await createTicketCommand.run(ctx, { title: "Fresh" });
+  const commit = storage.records.commit;
+  let commits = 0;
+  storage.records.commit = (input) => {
+    commits += 1;
+    return commit(input);
+  };
+  const remove = storage.delete;
+  let deletes = 0;
+  storage.delete = (key) => {
+    deletes += 1;
+    return remove(key);
+  };
+
+  await migrateAttempts(ctx);
+  expect([commits, deletes]).toEqual([0, 0]);
+});
+
 const commentsOn = async (ctx: ReturnType<typeof makeCommandContext>, ticketId: string) => {
   const page = await ctx.activity.query({
     resource: { projectId: ctx.projectId, extensionId: ctx.extensionId, type: "ticket", id: ticketId },

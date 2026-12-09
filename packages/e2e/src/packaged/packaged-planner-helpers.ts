@@ -90,6 +90,7 @@ export async function configurePlannerWorkflow(execute: ReturnType<typeof comman
     completedStatusIds: [statusId("Done")],
     blockedStatusIds: [statusId("Blocked")],
     activeStatusIds: [statusId("In Progress")],
+    mergeTargetStatusId: statusId("Done"),
   };
   await execute("workflow-statuses.save", { selections });
   return { selections, statusId };

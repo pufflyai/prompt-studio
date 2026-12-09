@@ -110,6 +110,16 @@ const deletePage = async (ctx: MigrationContext, index: string) => {
   return true;
 };
 
+const legacyIndexes = [...legacyCollections.map(legacyIndex), autoBuildScopeIndex];
+
+// Projects that never had attempts or Auto Build skip the migration without writing anything to sync.
+const hasLegacyRecords = async (ctx: MigrationContext) => {
+  for (const index of legacyIndexes)
+    if ((await ctx.storage.records.query({ index, fields: [], limit: 1 })).records.length) return true;
+  for (const key of legacyAutoBuildKeys) if ((await ctx.storage.get(key)) !== undefined) return true;
+  return false;
+};
+
 // Two phases: publish every summary, then mark that done and delete. A crash during deletion
 // resumes deletion only, so no summary is rebuilt from a partial set of attempts.
 export const migrateAttempts = async (ctx: MigrationContext) => {
@@ -121,14 +131,14 @@ export const migrateAttempts = async (ctx: MigrationContext) => {
     const published = progress.records.id("summaries-published");
     const marker = await progress.records.read(published);
     if (!marker.exists || marker.deleted) {
+      if (!(await hasLegacyRecords(ctx))) return;
       await publishSummaries(ctx);
       await progress.records.commit({
         operationId: crypto.randomUUID(),
         edits: [{ recordId: published, replace: true, deleted: false }],
       });
     }
-    for (const index of [...legacyCollections.map(legacyIndex), autoBuildScopeIndex])
-      while (await deletePage(ctx, index));
+    for (const index of legacyIndexes) while (await deletePage(ctx, index));
     for (const key of legacyAutoBuildKeys) await ctx.storage.delete(key);
     await progress.records.commit({
       operationId: crypto.randomUUID(),
