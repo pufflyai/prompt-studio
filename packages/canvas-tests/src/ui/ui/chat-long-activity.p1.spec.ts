@@ -50,6 +50,21 @@ test("long activity stays virtualized within one reply", async ({ page }) => {
 });
 
 // A final-position assertion misses a blank frame while older rows are first measured.
+// Clicking message text leaves focus on the page, where the browser's animated Home used to stop short of the start.
+test("Home after clicking reply text reaches the start of a long reply", async ({ page }) => {
+  const preview = await openCanvasPreview(
+    page,
+    "packages/ui/src/components/chat-ui/components/chat-panel-long-activity.canvas.tsx#LongActivity",
+  );
+  const log = preview.getByRole("log");
+  const answer = log.getByText("The review is complete.", { exact: true });
+  await expect(answer).toBeInViewport();
+  await answer.click();
+  await page.keyboard.press("Home");
+  await expect(log.getByText(/^Reasoning step 1\./)).toBeInViewport();
+  await expect(answer).toHaveCount(0);
+});
+
 test("older activity stays visible and moves in scroll order on its first and second pass", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,

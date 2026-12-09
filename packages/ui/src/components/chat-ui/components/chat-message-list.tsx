@@ -3,6 +3,7 @@ import { defaultRangeExtractor, measureElement } from "@tanstack/react-virtual";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { useStickToBottomContext } from "use-stick-to-bottom";
 import { useVirtualizer } from "@/utils/use-virtualizer";
+import { shouldJumpToStart } from "./chat-home-key";
 import { useMessageAnimationKeys } from "./chat-message-animation";
 import { ChatMessageRowLayout } from "./chat-message-row-layout";
 import {
@@ -95,19 +96,28 @@ export const ChatMessageList = (props: ChatMessageListProps) => {
     if (!view) return;
     // The browser animates Home. Row corrections written during that animation are applied again
     // once it stops at the top, leaving the reader below the first rows. Jump to the start instead.
+    let pointerInViewport = false;
+    const trackPointer = (event: PointerEvent) => {
+      pointerInViewport = Boolean(scrollRef.current?.contains(event.target as Node | null));
+    };
     const scrollToStart = (event: KeyboardEvent) => {
       const element = scrollRef.current;
+      if (!element) return;
+      const { key, defaultPrevented, altKey, ctrlKey, metaKey, shiftKey } = event;
       const target = event.target as HTMLElement | null;
-      if (event.key !== "Home" || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
-      if (event.shiftKey || !element || !target || !element.contains(target)) return;
-      if (target.isContentEditable || target.closest("input, textarea, select")) return;
+      const home = { key, defaultPrevented, altKey, ctrlKey, metaKey, shiftKey, target };
+      if (!shouldJumpToStart(home, element, pointerInViewport)) return;
       event.preventDefault();
       stopScroll();
       virtualizer.scrollToOffset(0);
     };
     // Listen after React so a focused control inside a row can handle Home first.
+    view.addEventListener("pointerdown", trackPointer, true);
     view.addEventListener("keydown", scrollToStart);
-    return () => view.removeEventListener("keydown", scrollToStart);
+    return () => {
+      view.removeEventListener("pointerdown", trackPointer, true);
+      view.removeEventListener("keydown", scrollToStart);
+    };
   }, [scrollRef, stopScroll, virtualizer]);
 
   useTailReady({ onReady, scrollRef });
