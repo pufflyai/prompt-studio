@@ -9,7 +9,7 @@ const listTickets = commandRef<{ status: string; limit: number }, { total: numbe
 type PlannerContext = Pick<ExtensionContextBase, "commands">;
 const contextSeparator = "\n\nPrompt Studio Planner context for this turn: ";
 
-export async function readPlannerContext(ctx: PlannerContext) {
+async function readPlannerContext(ctx: PlannerContext) {
   const result = await ctx.commands
     .execute(listTickets, { params: { status: "backlog", limit: 1 } })
     .catch(() => undefined);

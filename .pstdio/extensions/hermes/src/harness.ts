@@ -7,9 +7,11 @@ import {
   reconcileMessageHistory,
   type SessionMessage,
 } from "@pstdio/sdk/extensions";
-import { complete, defaultModelId, listModels, setupMessage } from "./gateway";
+import { beginRun, defaultModelId, listModels, setupMessage, stopRun, waitForRun } from "./gateway";
 
 function start(ctx: HarnessContext, input: HarnessStartInput) {
+  if (input.attachments?.length) throw new Error("Hermes sessions currently accept text only.");
+  const agentSessionId = `pstdio-${input.sessionId}`;
   const controller = new AbortController();
   const signal = input.signal ? AbortSignal.any([controller.signal, input.signal]) : controller.signal;
   const previous = [...input.events.getMessages()];
@@ -21,25 +23,45 @@ function start(ctx: HarnessContext, input: HarnessStartInput) {
   };
   const conversation = [...previous, user];
   publishConversationChanges(input.events, conversation);
+  const admission = (async () => {
+    const model =
+      !input.model || input.model === defaultModelId ? (await listModels(ctx.connections))[0]?.id : input.model;
+    signal.throwIfAborted();
+    return beginRun(ctx.connections, { sessionId: agentSessionId, key: user.id, message: input.prompt, model });
+  })();
+  let stopRequest: Promise<void> | undefined;
+  const stop = () =>
+    (stopRequest ??= admission.then(
+      (id) => stopRun(ctx.connections, id),
+      () => undefined,
+    ));
   const done = (async (): Promise<HarnessExit> => {
+    let runId: string | undefined;
     try {
-      const model =
-        !input.model || input.model === defaultModelId ? (await listModels(ctx.connections))[0]?.id : input.model;
-      const text = await complete(ctx.connections, {
-        sessionId: input.sessionId,
-        key: user.id,
-        message: input.prompt,
-        model,
-        signal,
-      });
+      runId = await admission;
       signal.throwIfAborted();
+      const result = await waitForRun(ctx.connections, runId, signal);
+      signal.throwIfAborted();
+      if (result.status === "cancelled") return { status: "cancelled" };
       publishConversationChanges(input.events, [
         ...conversation,
-        { id: crypto.randomUUID(), role: "assistant", createdAt: Date.now(), parts: [{ type: "text", text }] },
+        {
+          id: crypto.randomUUID(),
+          role: "assistant",
+          createdAt: Date.now(),
+          parts: [{ type: "text", text: result.text }],
+        },
       ]);
       return { status: "completed" };
     } catch (error) {
-      if (signal.aborted) return { status: "cancelled" };
+      if (signal.aborted || runId) {
+        try {
+          await stop();
+          if (signal.aborted) return { status: "cancelled" };
+        } catch (stopError) {
+          ctx.logger.warn("Hermes gateway could not stop the run", { error: String(stopError) });
+        }
+      }
       publishConversationChanges(input.events, [
         ...conversation,
         {
@@ -54,9 +76,12 @@ function start(ctx: HarnessContext, input: HarnessStartInput) {
     }
   })();
   return {
-    agentSessionId: input.sessionId,
+    agentSessionId,
     done,
-    stop: () => controller.abort(),
+    stop: () => {
+      controller.abort();
+      return stop();
+    },
     timeoutStrategy: "provider" as const,
   };
 }

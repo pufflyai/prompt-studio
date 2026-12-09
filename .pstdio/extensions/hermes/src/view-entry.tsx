@@ -8,10 +8,10 @@ import {
   sessionEvents,
 } from "@pstdio/sdk/extensions";
 import { useWebviewCommandQuery, useWebviewScope } from "@pstdio/sdk/extensions/react";
-import { Activity, AlertMessage, ChakraProvider, psTheme } from "@pstdio/ui";
-import { useState } from "react";
+import { Activity, AlertMessage, ChakraProvider, EmptyState, psTheme } from "@pstdio/ui";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { changed } from "./shared";
+import { changed, harnessId } from "./shared";
 import type { supervisorCommands } from "./supervisor";
 import { CommentComposer, ConversationReply, formatTime, ProjectUpdate, SupervisorActivity } from "./supervisor-view";
 
@@ -79,7 +79,10 @@ function ProjectComment({
   toggle(): void;
 }) {
   const [busy, setBusy] = useState(false);
+  const [retrySessionId, setRetrySessionId] = useState<string>();
   const [error, setError] = useState<string>();
+  const sessionId = entry.sessionId ?? retrySessionId;
+  const needsSession = !sessionId && entry.target?.harnessId === harnessId;
   const openSession = async (id: string) => {
     setError(undefined);
     try {
@@ -97,7 +100,8 @@ function ProjectComment({
     setError(undefined);
     try {
       const result = await client.commands.retry({ entryId: entry.id });
-      if (result.sessionId && !expanded) toggle();
+      setRetrySessionId(result.sessionId);
+      if (!expanded) toggle();
     } catch (error) {
       setError(String(error));
     } finally {
@@ -110,24 +114,24 @@ function ProjectComment({
       timestamp={formatTime(entry.createdAt)}
       tone={entry.author.type === "user" ? "sent" : "default"}
       replies={
-        expanded && entry.sessionId ? (
-          <SessionThread key={entry.sessionId} client={client} entryId={entry.id} connected={connected} />
+        expanded && sessionId ? (
+          <SessionThread key={sessionId} client={client} entryId={entry.id} connected={connected} />
         ) : undefined
       }
       composer={
-        (entry.sessionId || entry.handoffError || error) && (
+        (sessionId || needsSession || error) && (
           <Box p="sm">
-            {entry.sessionId && (
+            {sessionId && (
               <HStack gap="xs" flexWrap="wrap">
                 <Button size="xs" variant="ghost" aria-expanded={expanded} onClick={toggle}>
                   {expanded ? "Hide replies" : "Show replies"}
                 </Button>
-                <Button size="xs" variant="ghost" onClick={() => void openSession(entry.sessionId!)}>
+                <Button size="xs" variant="ghost" onClick={() => void openSession(sessionId)}>
                   Open Hermes session
                 </Button>
               </HStack>
             )}
-            {entry.handoffError && (
+            {needsSession && (
               <AlertMessage
                 status="error"
                 title="Hermes session could not start"
@@ -137,7 +141,7 @@ function ProjectComment({
                   </Button>
                 }
               >
-                {entry.handoffError}
+                {entry.handoffError ?? "Retry to start a session for this comment."}
               </AlertMessage>
             )}
             {error && (
@@ -158,6 +162,30 @@ function App({ host }: { host: ExtensionViewRenderContext["host"] }) {
   const [client] = useState(() => createWebviewClient<typeof supervisorCommands>(host));
   const scope = useWebviewScope(client.queries);
   return <ScopedSupervisor key={scope} client={client} />;
+}
+
+function ActivityBoundary({ loading, load }: { loading: boolean; load(): void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const loadMore = useEffectEvent(load);
+  useEffect(() => {
+    if (!ref.current || loading) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) loadMore();
+      },
+      { rootMargin: "160px" },
+    );
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, [loading]);
+  return (
+    <Box
+      ref={ref}
+      minH="1px"
+      role={loading ? "status" : undefined}
+      aria-label={loading ? "Loading earlier activity" : undefined}
+    />
+  );
 }
 
 function ScopedSupervisor({ client }: { client: Client }) {
@@ -232,7 +260,10 @@ function ScopedSupervisor({ client }: { client: Client }) {
         </Text>
       )}
       {activity.data && !entries.length && (
-        <Text color="fg.muted">Leave a comment to start a conversation with Hermes.</Text>
+        <EmptyState
+          title="No project activity yet"
+          description="Leave a comment to start a conversation with Hermes."
+        />
       )}
       {entries.map((entry) =>
         entry.kind === "change" ? (
@@ -248,9 +279,10 @@ function ScopedSupervisor({ client }: { client: Client }) {
           />
         ),
       )}
-      {nextCursor && (
+      {nextCursor && !error && <ActivityBoundary loading={loadingOlder} load={() => void loadEarlier()} />}
+      {nextCursor && error && (
         <Button size="sm" variant="ghost" alignSelf="start" loading={loadingOlder} onClick={() => void loadEarlier()}>
-          Earlier activity
+          Retry loading activity
         </Button>
       )}
     </SupervisorActivity>

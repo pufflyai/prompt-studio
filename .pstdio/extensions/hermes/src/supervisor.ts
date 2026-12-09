@@ -6,14 +6,14 @@ import {
   type ExtensionContextBase,
   eventRef,
   params,
+  type ResourceActivityEntry,
   type ResourceRef,
   type ResourceResolution,
 } from "@pstdio/sdk/extensions";
 import { defaultModelId, listModels, setupMessage } from "./gateway";
-import { plannerId, readPlannerContext, withoutPlannerContext, withPlannerContext } from "./planner-context";
-import { changed, type SessionReply } from "./shared";
+import { plannerId, withoutPlannerContext, withPlannerContext } from "./planner-context";
+import { changed, harnessId, type SessionReply } from "./shared";
 
-const harnessId = "pstdio.hermes.harness.hermes";
 const activityResource = (ctx: Pick<ExtensionContextBase, "projectId" | "extensionId">): ResourceRef => ({
   projectId: ctx.projectId,
   extensionId: ctx.extensionId,
@@ -40,26 +40,12 @@ const resolveActivity = defineCommand({
   },
 });
 
-const activityContext = defineCommand({
-  id: "activity-context",
-  title: "Read Supervisor handoff context",
-  params: { resource: params.json<ResourceRef>() },
-  async run(ctx) {
-    return {
-      text: `You are the Hermes supervisor for this Prompt Studio project. Answer the requested work.
-
-${await readPlannerContext(ctx)}`,
-    };
-  },
-});
-
 export const activityKind = defineResourceKind({
   id: "supervisor-thread",
   label: "Project activity",
   icon: "message-square",
   resolveMany: resolveActivity.ref,
   activity: { comments: true, changes: true },
-  activityContext: activityContext.ref,
 });
 
 function messageBody(message: string) {
@@ -68,21 +54,78 @@ function messageBody(message: string) {
   return body;
 }
 
-async function startSession(ctx: ExtensionContextBase, resource: ResourceRef, entryId: string) {
+const commentResource = (ctx: Pick<ExtensionContextBase, "projectId" | "extensionId">, id: string): ResourceRef => ({
+  ...activityResource(ctx),
+  id,
+});
+
+type SessionContext = Pick<ExtensionContextBase, "projectId" | "extensionId" | "sessions">;
+
+async function sessionForComment(ctx: SessionContext, entry: ResourceActivityEntry) {
+  if (entry.target?.harnessId !== harnessId) return undefined;
+  if (entry.sessionId) return entry.sessionId;
+  const { items } = await ctx.sessions.query({
+    anchor: commentResource(ctx, entry.id),
+    agent: harnessId,
+    includeArchived: true,
+    limit: 1,
+  });
+  return items[0]?.id;
+}
+
+const starting = new Map<string, Promise<string>>();
+async function startSession(ctx: ExtensionContextBase, entry: ResourceActivityEntry) {
+  if (entry.target?.harnessId !== harnessId || entry.replyToId) throw new Error("Choose a comment sent to Hermes.");
+  const key = `${ctx.projectId}:${entry.id}`;
+  const running = starting.get(key);
+  if (running) return running;
+  const launch = (async () => {
+    const existing = await sessionForComment(ctx, entry);
+    if (existing) return existing;
+    const session = await ctx.sessions.create({
+      title: entry.body.replace(/\s+/g, " ").slice(0, 100),
+      prompt: await withPlannerContext(ctx, entry.body),
+      harness: { harnessId, model: entry.target?.modelId },
+      anchors: [{ ...commentResource(ctx, entry.id), role: "primary" }],
+      source: { type: "user" },
+    });
+    return session.id;
+  })();
+  starting.set(key, launch);
   try {
-    const entry = await ctx.activity.handoff(resource, entryId);
-    return { sessionId: entry.sessionId };
-  } catch (error) {
-    ctx.logger.warn("Hermes Supervisor could not start a session", { error: String(error) });
-    return { warning: "Your comment was saved. Use Retry to start Hermes again." };
+    return await launch;
   } finally {
+    starting.delete(key);
     await ctx.events.emit(changed, {});
   }
 }
 
+async function projectActivity(ctx: ExtensionContextBase, cursor?: string) {
+  const page = await ctx.activity.query({ resource: activityResource(ctx), cursor, limit: 30 });
+  const comments = page.items.filter((entry) => entry.target?.harnessId === harnessId && !entry.sessionId);
+  if (!comments.length) return page;
+  const { items } = await ctx.resources.queryAnchorsMany({
+    resources: comments.map(({ id }) => commentResource(ctx, id)),
+    direction: "incoming",
+    role: "primary",
+    limit: 100,
+  });
+  const sessions = new Map(
+    items
+      .filter(({ source }) => source.type === "session" && source.extensionId === "pstdio")
+      .map(({ source, target }) => [target.id, source.id]),
+  );
+  return {
+    ...page,
+    items: page.items.map((entry) => {
+      const sessionId = sessions.get(entry.id);
+      return sessionId ? { ...entry, sessionId, handoffError: undefined } : entry;
+    }),
+  };
+}
+
 export const supervisorCommands = {
   resolveActivity,
-  activityContext,
   status: defineCommand({
     id: "status",
     title: "Check the Hermes gateway",
@@ -98,7 +141,7 @@ export const supervisorCommands = {
     cli: true,
     params: { cursor: params.text() },
     run(ctx, { cursor }) {
-      return ctx.activity.query({ resource: activityResource(ctx), cursor, limit: 30 });
+      return projectActivity(ctx, cursor);
     },
   }),
   send: defineCommand({
@@ -117,7 +160,12 @@ export const supervisorCommands = {
         body,
         target: { harnessId, modelId: defaultModelId },
       });
-      return { entryId: entry.id, ...(await startSession(ctx, resource, entry.id)) };
+      try {
+        return { entryId: entry.id, sessionId: await startSession(ctx, entry) };
+      } catch (error) {
+        ctx.logger.warn("Hermes Supervisor could not start a session", { error: String(error) });
+        return { entryId: entry.id };
+      }
     },
   }),
   retry: defineCommand({
@@ -125,8 +173,9 @@ export const supervisorCommands = {
     title: "Retry starting Hermes",
     mutating: true,
     params: { entryId: params.text({ required: true }) },
-    run(ctx, { entryId }) {
-      return startSession(ctx, activityResource(ctx), entryId);
+    async run(ctx, { entryId }) {
+      const entry = await ctx.activity.get(activityResource(ctx), entryId);
+      return { sessionId: await startSession(ctx, entry) };
     },
   }),
   conversation: defineCommand({
@@ -135,10 +184,10 @@ export const supervisorCommands = {
     params: { entryId: params.text({ required: true }) },
     async run(ctx, { entryId }) {
       const entry = await ctx.activity.get(activityResource(ctx), entryId);
-      if (!entry.sessionId || entry.target?.harnessId !== harnessId)
-        throw new Error("This comment has no Hermes session.");
-      const { session, messages } = await ctx.sessions.getConversation(entry.sessionId);
-      // The first user turn is the Activity comment plus the host's handoff context.
+      const sessionId = await sessionForComment(ctx, entry);
+      if (!sessionId) throw new Error("This comment has no Hermes session.");
+      const { session, messages } = await ctx.sessions.getConversation(sessionId);
+      // The first user turn is already shown as the root Activity comment.
       const firstUser = messages.findIndex(({ role }) => role === "user");
       const replies = messages.flatMap<SessionReply>(({ id, role, parts, sender, createdAt }, index) => {
         if (index === firstUser || (role !== "user" && role !== "assistant")) return [];
@@ -158,10 +207,10 @@ export const supervisorCommands = {
     async run(ctx, { entryId, message }) {
       const body = messageBody(message);
       const entry = await ctx.activity.get(activityResource(ctx), entryId);
-      if (!entry.sessionId || entry.target?.harnessId !== harnessId)
-        throw new Error("This comment has no Hermes session.");
+      const sessionId = await sessionForComment(ctx, entry);
+      if (!sessionId) throw new Error("This comment has no Hermes session.");
       await ctx.sessions.followup({
-        sessionId: entry.sessionId,
+        sessionId,
         prompt: await withPlannerContext(ctx, body),
         harness: { harnessId, model: entry.target?.modelId },
       });

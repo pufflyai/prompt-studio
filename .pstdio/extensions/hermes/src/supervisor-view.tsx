@@ -82,6 +82,10 @@ export function CommentComposer({
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string>();
   const submit = async (value: string) => {
+    if (!ready) {
+      setError("Connect the Hermes gateway before sending.");
+      return;
+    }
     setSending(true);
     setError(undefined);
     try {
@@ -103,7 +107,7 @@ export function CommentComposer({
       <Activity.Composer
         variant="compact"
         value={message}
-        disabled={!ready || sending}
+        disabled={sending}
         onChange={setMessage}
         onSubmit={(value) => void submit(value)}
         placeholder={placeholder}
