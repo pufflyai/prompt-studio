@@ -6,6 +6,7 @@ import { chromium } from "@playwright/test";
 import type { TerminalWebSocketServerMessage } from "pstdio-api-contracts";
 import { logTestPhase } from "../scripts/log-test-phase";
 import { runTestCommand } from "../scripts/run-test-command";
+import { runSmokeCommand } from "./extension-smoke-command";
 import { writeSmokeExtension } from "./extension-smoke-fixtures";
 import { PROVISIONED_CHROMIUM } from "./packaged-chromium";
 import { buildBinary, PACKAGED_BINARY_PATH } from "./packaged-helpers";
@@ -42,7 +43,7 @@ for (const [behavior, code] of [
       const source = writeSmokeExtension(root, behavior);
       const original = readFileSync(join(source, "package.json"), "utf8");
       logTestPhase(`run packaged extension smoke: ${behavior}`);
-      const run = await runTestCommand(
+      const run = await runSmokeCommand(
         PACKAGED_BINARY_PATH,
         [
           "extensions",

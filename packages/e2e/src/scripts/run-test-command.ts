@@ -5,8 +5,8 @@ export class TestCommandError extends Error {
   constructor(
     readonly status: number | null,
     readonly signal: NodeJS.Signals | null,
-    stdout: string,
-    stderr: string,
+    readonly stdout: string,
+    readonly stderr: string,
   ) {
     super(`Test command exited with code ${status}, signal ${signal}\n${stdout}\n${stderr}`);
   }
@@ -35,15 +35,13 @@ export const runTestCommand = async (
   const done = Promise.withResolvers<{ status: number | null; signal: NodeJS.Signals | null }>();
   const onAbort = () => done.reject(lifetime.signal.reason);
   const onError = (error: Error) => done.reject(error);
-  const onExit = (status: number | null, signal: NodeJS.Signals | null) => {
+  const onClose = (status: number | null, signal: NodeJS.Signals | null) => {
     if (status !== expectedStatus || signal) {
       done.reject(new TestCommandError(status, signal, stdout, stderr));
-    }
+    } else done.resolve({ status, signal });
   };
-  const onClose = (status: number | null, signal: NodeJS.Signals | null) => done.resolve({ status, signal });
   lifetime.signal.addEventListener("abort", onAbort, { once: true });
   child.once("error", onError);
-  child.once("exit", onExit);
   child.once("close", onClose);
   try {
     return { ...(await done.promise), stdout, stderr };
@@ -51,7 +49,6 @@ export const runTestCommand = async (
     lifetime.finish();
     lifetime.signal.removeEventListener("abort", onAbort);
     child.off("error", onError);
-    child.off("exit", onExit);
     child.off("close", onClose);
     child.stdout.off("data", captureStdout);
     child.stderr.off("data", captureStderr);
