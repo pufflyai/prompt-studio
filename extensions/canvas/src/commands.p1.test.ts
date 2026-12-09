@@ -11,6 +11,22 @@ test("falls back to the first built canvas when the requested canvas was removed
   expect(result.canvas?.id).toBe(foundations);
 });
 
+test("opens a moved canvas by its source path and shares the saved layout with its original ID", async () => {
+  const manifest = testManifest();
+  const id = "src/folder-picker.canvas.tsx";
+  const source = "src/overlays/folder-picker.canvas.tsx";
+  Object.assign(manifest.canvases[1], { source });
+  const { ctx } = await testContext(manifest);
+
+  const opened = await commands.open.run(ctx, { canvas: id });
+  expect(await commands.open.run(ctx, { canvas: source })).toEqual(opened);
+  expect((await commands["canvas.read"].run(ctx, { canvas: source })).canvas?.items[0].preview.source).toBe(id);
+
+  const positions = { Default: { x: 120, y: 80 } };
+  await commands["layout.update"].run(ctx, { canvas: source, change: { positions } });
+  expect((await commands["layout.read"].run(ctx, { canvas: id })).positions).toEqual(positions);
+});
+
 test("resolves canvas resource names from the project's build", async () => {
   const { ctx } = await testContext();
   ctx.resource = { type: "canvas", id: foundations, label: "Previous name" };
