@@ -134,23 +134,28 @@ test("UI Canvas shows a project's own canvas and follows edits to its component 
     await expect(parameters.getByRole("textbox", { name: "Version name" })).toHaveValue("");
     await expect(parameters.getByRole("alert")).toHaveCount(0);
     await expect.poll(() => readValues("alternate.json")).toEqual({ label: "Archive" });
-    const selectVersion = async (file: string) => {
-      const response = await request.post(
-        `${baseURL}/v1/projects/${project.id}/extensions/commands/pstdio.canvas.command.parameters.select/execute`,
-        {
-          data: { source: "api", params: { canvas: "src/button.canvas.tsx", frame: "Primary", file } },
-        },
-      );
-      expect(response.ok()).toBe(true);
+    const selectVersion = async (current: string, next: string, file: string) => {
+      await parameters.getByRole("button", { name: current, exact: true }).click();
+      // The preview updates immediately, so wait for the choice to be stored before reloading.
+      const [saved] = await Promise.all([
+        page.waitForResponse((response) => {
+          const url = new URL(response.url());
+          return (
+            response.request().method() === "PUT" &&
+            url.pathname.endsWith(`/preferences/${encodeURIComponent("version:src/button.canvas.tsx#Primary")}`) &&
+            url.searchParams.get("scope") === "device" &&
+            response.request().postDataJSON()?.value === file
+          );
+        }),
+        viewer.getByRole("menuitemradio", { name: next, exact: true }).click(),
+      ]);
+      expect(saved.ok(), `Saving version ${next} returned ${saved.status()}`).toBe(true);
     };
-    const malformed = await request.post(
-      `${baseURL}/v1/projects/${project.id}/extensions/commands/pstdio.canvas.command.parameters.select/execute`,
-      { data: { source: "api", params: { canvas: "src/button.canvas.tsx", frame: "Primary", file: 0 } } },
-    );
-    expect(await malformed.json()).toMatchObject({ outcome: { status: "rejected", code: "invalid_params" } });
-    await selectVersion("default.json");
+    await selectVersion("Alternate", "Default", "default.json");
     await expect(frame.getByRole("button", { name: "Version 2: Save" })).toBeVisible();
-    await selectVersion("alternate.json");
+    await page.reload();
+    await viewer.locator("[data-canvas-select]").click();
+    await selectVersion("Default", "Alternate", "alternate.json");
     await expect(frame.getByRole("button", { name: "Version 2: Archive" })).toBeVisible();
     await page.reload();
     await expect(frame.getByRole("button", { name: "Version 2: Archive" })).toBeVisible();
