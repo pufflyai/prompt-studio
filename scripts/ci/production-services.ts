@@ -46,7 +46,7 @@ if (process.env.GITHUB_STEP_SUMMARY)
 const psx = Bun.spawn(
   ["bun", resolve(import.meta.dirname, "../../packages/e2e/src/packaged/registry-service.fixture.ts")],
   {
-    env: { ...process.env, PSTDIO_PSX_TEST_IMAGE: images.psx! },
+    env: { ...process.env, E2E_PSX_TEST_IMAGE: images.psx! },
     stdout: "inherit",
     stderr: "inherit",
   },

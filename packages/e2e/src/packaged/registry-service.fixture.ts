@@ -37,7 +37,7 @@ export const startRegistryService = async () => {
     PSX_PUBLISH_TOKEN: "psx-test-publisher",
     NO_PROXY: "database,objects,localhost,127.0.0.1",
   };
-  const image = process.env.PSTDIO_PSX_TEST_IMAGE ?? "pstdio-psx-smoke";
+  const image = process.env.E2E_PSX_TEST_IMAGE ?? "pstdio-psx-smoke";
   await writeFile(
     file,
     JSON.stringify({
@@ -74,7 +74,7 @@ export const startRegistryService = async () => {
         },
       },
       networks: {
-        default: { ipam: { config: [{ subnet: process.env.PSTDIO_PSX_TEST_SUBNET ?? "10.254.226.0/24" }] } },
+        default: { ipam: { config: [{ subnet: process.env.E2E_PSX_TEST_SUBNET ?? "10.254.226.0/24" }] } },
       },
     }),
   );
@@ -86,8 +86,7 @@ export const startRegistryService = async () => {
     }
   };
   try {
-    if (!process.env.PSTDIO_PSX_TEST_IMAGE)
-      await run(["docker", "build", "-f", "infra/psx/Dockerfile", "-t", image, "."]);
+    if (!process.env.E2E_PSX_TEST_IMAGE) await run(["docker", "build", "-f", "infra/psx/Dockerfile", "-t", image, "."]);
     await compose("up", "-d", "--wait", "database", "objects");
     await compose(
       "run",

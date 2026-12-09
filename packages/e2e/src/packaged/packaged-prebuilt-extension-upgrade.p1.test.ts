@@ -30,7 +30,7 @@ test("activates a prebuilt package through the same packaged upgrade API as a so
   const source = join(root, "notes");
   const repo = join(root, "project");
   const registry =
-    process.env.PSTDIO_PSX_REAL_SERVICE === "1" ? await startRegistryService() : await startRegistryWireFixture();
+    process.env.E2E_PSX_REAL_SERVICE === "1" ? await startRegistryService() : await startRegistryWireFixture();
   let host: Awaited<ReturnType<typeof startPackagedServe>> | undefined;
   try {
     await mkdir(home);

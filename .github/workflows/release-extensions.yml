@@ -30,6 +30,8 @@ jobs:
         with:
           node-version: "26.7.0"
       - run: bun install --frozen-lockfile
+      - name: Build host packages used by release preparation
+        run: bun run build -- --scope @pstdio/sdk --scope @pstdio/ui --include-dependencies
       - name: Prepare extension archives and public contribution previews
         run: bun scripts/release/publish-extensions.ts prepare "$RUNNER_TEMP/psx-releases"
       - uses: actions/upload-artifact@v4

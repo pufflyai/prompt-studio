@@ -4,7 +4,9 @@ Core extensions have their own versions and changelogs. The host, SDK, UI,
 workbench and desktop keep their shared stable release policy. SDK and UI can
 also publish [packages-only previews](0014-sdk-ui-previews.md).
 
-PSX is not deployed yet. Until it is, stable hosts include most catalog extension
+PSX is deployed at `https://base.prompt.studio/psx`. The public catalog and
+packaged-host pilot must pass qualification before stable hosts use it by default.
+Until then, stable hosts include most catalog extension
 sources and lockfiles as bundled packages, built from the host release checkout.
 Installing bundled entries does not require Git. Large optional catalogs such as
 UI Canvas set `bundleSource: false` and stay outside the core CLI. Install those
@@ -47,6 +49,12 @@ separate job publishes the artifacts and holds the publish credential. Run the
 workflow manually from main. A retry skips complete releases and can backfill a
 missing preview when the package digest still matches. Published package and
 preview bytes are immutable.
+
+Preparation builds the host SDK and UI packages before extracting previews or
+runtime bundles. A fresh checkout contains their source but not the distribution
+files used by the extractor. These builds and all extension verification stay in
+the preparation job, without the publishing credential. Publication starts only
+after every extension has been prepared successfully.
 
 PSX publishes only stable `major.minor.patch` versions. Nightly archives retain
 their snapshot versions for host bundling and local installation; PSX rejects
@@ -109,15 +117,22 @@ a broken release.
 ## Validate delivery
 
 ~~~bash
+bun run build -- --scope pstdio-dashboard --scope pstdio-api --include-dependencies
+bun run --cwd scripts build:host
 bun run --cwd services/psx test:integration
-bun run --cwd scripts verify:packages
+E2E_PSX_REAL_SERVICE=1 bun run --cwd packages/e2e test:packaged:cli src/packaged/packaged-independent-extensions-smoke.p2.test.ts src/packaged/packaged-prebuilt-extension-upgrade.p1.test.ts
+./dist/pstdio extensions install-browser
+E2E_PSX_REAL_SERVICE=1 bun run --cwd packages/e2e test:packaged:browser src/packaged/packaged-independent-extensions.p2.spec.ts
 ~~~
 
 The packaged smoke packs a Notes fixture with the compiled CLI, installs it,
 publishes a newer version, upgrades it and runs its full-ID command. The host
 binary and version stay unchanged. Its portable HTTP fixture checks the host
-contract; PSTDIO_PSX_REAL_SERVICE=1 runs that scenario against the production
-PSX image with isolated PostgreSQL and S3.
+contract; E2E_PSX_REAL_SERVICE=1 runs that scenario against the production
+PSX image with isolated PostgreSQL and S3. The `E2E_` options survive the
+unit-test preload, which removes runtime `PSTDIO_` settings. Set
+`E2E_PSX_TEST_IMAGE` to reuse a verified service image; otherwise the fixture
+builds it from the checkout.
 
 Before stable hosts switch, seed the registry with Release Extensions from
 main and verify catalog coverage against the intended host checkout:
@@ -131,5 +146,9 @@ with the runtime override. Include a bundled install with existing project data
 and settings. Confirm installed tools still work when the registry is
 unreachable. Record the registry address, image digest, publication run,
 catalog coverage, unchanged host version, and changed extension version.
+Keep the workflow run and pilot results in the rollout ticket's Activity.
+If preparation fails, no publication has taken place: repair the failure, merge
+the repair to main, then dispatch Release Extensions again. A healthy service or
+a passing isolated fixture does not qualify an empty deployed catalog.
 
 GitHub (`extensions/github`) is an internal extension. It stays out of public discovery, default installs, bundled sources, and registry publication until it is ready for public use.
