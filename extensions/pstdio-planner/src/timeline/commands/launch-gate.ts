@@ -7,9 +7,9 @@ import {
   type ResourceAnchor,
   sessionBrowser,
 } from "@pstdio/sdk/extensions";
-import { isLiveSession } from "../../commands/auto-build-sessions";
 import { findTicket } from "../../data/resolve";
 import { readWorkflowStatuses, usableWorkflowStatuses } from "../../data/workflow-statuses";
+import { isLiveSession } from "../../session-status";
 import type { PlanRow } from "../contracts";
 import { plannerExtensionId } from "../planner";
 import { gateLaunches, registerGate, releaseRefusedGateLaunch } from "./gate-store";

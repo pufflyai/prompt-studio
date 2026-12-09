@@ -1,14 +1,6 @@
-import type { ActorRef } from "./attempt-types";
+import type { ActorRef } from "./actors";
 
-export type ReviewRequestReason =
-  | "approved-revision"
-  | "ambiguous-dependency-attempt"
-  | "divergent-dependency-attempts"
-  | "dependency-cycle"
-  | "dependency-missing"
-  | "implementation-disconnected"
-  | "review-disconnected"
-  | "workspace-adoption-required";
+export type ReviewRequestReason = "dependency-missing" | "dependency-cycle";
 
 export interface ReviewOption {
   id: string;
@@ -39,11 +31,8 @@ export interface ReviewRequest {
   requestedAt: string;
   requestedBy: ActorRef;
   context: {
-    attemptId?: string;
-    affectedAction?: "implementation" | "merge";
     reason: ReviewRequestReason | null;
     workspaceId: string | null;
-    attemptRevision: number | null;
     sessionId: string | null;
     relatedSessionId: string | null;
   };

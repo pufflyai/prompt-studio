@@ -4,13 +4,12 @@ import { Header } from "@pstdio/ui";
 import type { CollectionViewsSource } from "@pstdio/ui/collection-view";
 import type { KanbanRendererSettings } from "@pstdio/ui/kanban-renderer";
 import { useState } from "react";
-import { AutoBuildDialogPreview } from "./auto-build-dialog.story-fixture";
 import { PlanHeader } from "./plan-header";
 import { TimelinePresentationProvider } from "./timeline-presentation";
 import { timelineInitialState } from "./timeline-query";
 
-function HeaderStory(props: { filtered?: boolean; running?: boolean; obsoleteProperties?: boolean }) {
-  const { filtered, running, obsoleteProperties } = props;
+function HeaderStory(props: { filtered?: boolean; obsoleteProperties?: boolean }) {
+  const { filtered, obsoleteProperties } = props;
   const [search, setSearch] = useState("");
   const [views, setViews] = useState<CollectionViewsSource<KanbanRendererSettings>["views"]>([
     {
@@ -54,15 +53,6 @@ function HeaderStory(props: { filtered?: boolean; running?: boolean; obsoletePro
         <Text flex="1" textStyle="label/S/medium">
           Project Timeline
         </Text>
-        <AutoBuildDialogPreview
-          enabled={running ?? false}
-          sessions={[]}
-          running={0}
-          capacity={2}
-          onOpenSession={() => {}}
-          onStop={async () => true}
-          t={(_key, fallback) => fallback ?? _key}
-        />
       </Header>
       <Flex direction="column">
         <PlanHeader
@@ -117,10 +107,6 @@ export const SavedViews: Story = {
 export const FilteredView: Story = {
   id: "extensions-planner-timeline-header--filtered-view",
   args: { filtered: true },
-};
-export const AutoBuildRunning: Story = {
-  id: "extensions-planner-timeline-header--auto-build-running",
-  args: { running: true },
 };
 export const RetiredDisplayProperties: Story = {
   id: "extensions-planner-timeline-header--retired-display-properties",

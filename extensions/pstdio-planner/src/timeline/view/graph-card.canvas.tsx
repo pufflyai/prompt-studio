@@ -92,7 +92,7 @@ const request: ReviewRequestView = {
   request: { kind: "task" },
   requestedAt: "2026-10-15T09:00:00.000Z",
   requestedBy: { type: "agent", id: "agent", displayName: "Agent" },
-  context: { reason: null, workspaceId: null, attemptRevision: null, sessionId: "session", relatedSessionId: null },
+  context: { reason: null, workspaceId: null, sessionId: "session", relatedSessionId: null },
   state: "open",
   outcome: null,
   outcomeText: null,

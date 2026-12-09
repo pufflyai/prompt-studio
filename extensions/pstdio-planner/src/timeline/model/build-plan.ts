@@ -1,6 +1,5 @@
 // Turn the resolved execution order into deadline sections with steps, tags, blockers, and risk flags.
 
-import type { AttemptRecord } from "../../data/attempt-types";
 import { withIndependentBlockers } from "../../data/dependency-blockers";
 import { hasPendingInput } from "../../data/review-request-storage";
 import type { TicketReviewRequests } from "../../data/review-request-types";
@@ -17,7 +16,7 @@ import { ticketState } from "./state";
 const dueSoonDays = 7;
 
 export interface PlanInput {
-  attempts?: Pick<AttemptRecord, "ticketId" | "createdAt">[];
+  attempts?: { ticketId: string; createdAt: string }[];
   now?: number;
   workflow?: WorkflowStatusSelections;
   requests?: Map<string, TicketReviewRequests>;

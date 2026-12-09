@@ -1,8 +1,9 @@
 // Settle review requests and notify readers to refresh pending input and request counts.
 import { type CommandContext, sessionBrowser } from "@pstdio/sdk/extensions";
 import { emitPlannerTicketsChanged } from "../events";
-import { actorFromSource } from "./attempt-actors";
+import { actorFromSource } from "./actors";
 import { ticketsCollection } from "./collections";
+import { publishRequestActivity } from "./request-activity";
 import { getReviewRequestSession } from "./review-request-session";
 import {
   deleteTicketReviewRequests,
@@ -55,7 +56,9 @@ const settle = async (ctx: CommandContext, request: ReviewRequestView, outcome: 
   }
   await keepOwnedRequest(ctx, request);
   await publishRequestChange(ctx, request.ticketId);
-  return (await readReviewRequest(ctx.storage, request.id)) as ReviewRequestView;
+  const settled = (await readReviewRequest(ctx.storage, request.id)) as ReviewRequestView;
+  if (request.state === "open") await publishRequestActivity(ctx, settled, "closed");
+  return settled;
 };
 
 export const answerReviewRequest = async (ctx: CommandContext, requestId: string, response: unknown) => {

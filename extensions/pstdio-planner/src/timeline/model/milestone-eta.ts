@@ -1,4 +1,3 @@
-import type { AttemptRecord } from "../../data/attempt-types";
 import { ticketTagAttributeId } from "../../data/mappers";
 import type { PlanPace, PlanRow, PlanTag } from "../contracts";
 
@@ -24,7 +23,7 @@ function complexityTotals(rows: EstimateRow[], tags: ComplexityTag[]) {
 export function projectPace(
   rows: EstimateRow[],
   tags: ComplexityTag[],
-  attempts: Pick<AttemptRecord, "ticketId" | "createdAt">[],
+  attempts: { ticketId: string; createdAt: string }[],
   now: number,
 ) {
   const { completedComplexity } = complexityTotals(rows, tags);

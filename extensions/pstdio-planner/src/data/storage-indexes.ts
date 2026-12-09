@@ -1,14 +1,10 @@
 import type { ExtensionStorageApi, StorageRecordIndex } from "@pstdio/sdk/extensions";
 import { placementIndexes } from "../timeline/commands/placement-indexes";
-import { attemptQueryIndexes } from "./attempt-queries";
-import { autoBuildDispatchIndex } from "./auto-build-dispatches";
-import { reviewRequestLinkIndexes } from "./auto-build-request-links";
 import { definitionIndexes, legacyCleanupIndexes } from "./definition-query";
-import { mergeTicketIndex } from "./merge-ticket-query";
+import { legacyAttemptIndexes } from "./migrate-attempts";
 import { migratePlannerStorage } from "./migrate-storage";
 import { plannerNavigationIndexes } from "./navigation-queries";
 import { reviewQueryIndexes } from "./review-query-indexes";
-import { reviewThreadIndex } from "./review-thread-page";
 import { TICKET_KEY_PREFIX, TICKETS_COLLECTION } from "./ticket-record-address";
 import { ticketSelectionIndexes } from "./ticket-selection";
 import { ticketViewIndex } from "./ticket-view-index";
@@ -25,16 +21,12 @@ const probe: StorageRecordIndex = {
 const indexes = () => [
   ...plannerNavigationIndexes,
   ...ticketSelectionIndexes,
-  ...attemptQueryIndexes,
+  ...legacyAttemptIndexes,
   ...reviewQueryIndexes,
   ...placementIndexes,
   ticketViewIndex,
   ...definitionIndexes,
   ...legacyCleanupIndexes,
-  mergeTicketIndex,
-  autoBuildDispatchIndex,
-  ...reviewRequestLinkIndexes,
-  reviewThreadIndex,
   probe,
 ];
 // Keep declarations identical for all handles for this owner. Native rows retain the

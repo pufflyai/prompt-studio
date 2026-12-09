@@ -4,7 +4,7 @@ import { useState, useSyncExternalStore } from "react";
 import { PlanRoot } from "./plan-root";
 import { createTimelineFixture } from "./plan-root.fixture";
 
-function TimelineStory(props: { failConfigure?: boolean; loading?: "tickets" | "preferences"; windowed?: boolean }) {
+function TimelineStory(props: { loading?: "tickets" | "preferences"; windowed?: boolean }) {
   const [fixture, setFixture] = useState(() => createTimelineFixture(props));
   useSyncExternalStore(fixture.subscribe, fixture.getSnapshot);
   return (
@@ -58,13 +58,6 @@ export const LoadingPreferences: Story = {
   id: "extensions-planner-timeline--loading-preferences",
   ...LoadingTickets,
   args: { loading: "preferences" },
-};
-export const SavedAutoBuildFailure: Story = {
-  id: "extensions-planner-timeline--saved-auto-build-failure",
-};
-export const ConfigureFailure: Story = {
-  id: "extensions-planner-timeline--configure-failure",
-  args: { failConfigure: true },
 };
 export const WindowedPlan: Story = {
   args: { windowed: true },

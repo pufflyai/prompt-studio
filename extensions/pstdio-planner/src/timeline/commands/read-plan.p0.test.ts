@@ -4,7 +4,6 @@ import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { makeCommandArgs } from "../../commands/command-context.fixture";
 import { createTicketCommand } from "../../commands/create-ticket";
 import { requestReviewCommand, reviewCommand } from "../../commands/review-requests";
-import { putAttempt } from "../../data/attempt-storage";
 import { statusesCollection } from "../../data/collections";
 import { selectedDocumentFromResource, TICKET_BODY_DOCUMENT } from "../../data/document-selection";
 import { migratePlannerStorage } from "../../data/migrate-storage";
@@ -137,7 +136,7 @@ test("the plan reads ticket projections without loading workspace session histor
   expect(sessionReads).toBe(0);
 });
 
-test("the plan query derives milestone ETA from saved complexity and observed attempt starts", async () => {
+test("the plan query derives milestone ETA from saved complexity and the oldest ticket", async () => {
   const storage = createMemoryStorage();
   const [ctx] = makeCommandArgs({ storage, params: {} });
   const done = await createTicketCommand.run(ctx, {
@@ -154,21 +153,8 @@ test("the plan query derives milestone ETA from saved complexity and observed at
   await moveTicketCommand.run(ctx, { ticket: done.id, deadline: deadline.id });
   await moveTicketCommand.run(ctx, { ticket: open.id, deadline: deadline.id });
   const startedAt = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
-  await putAttempt(storage, {
-    schemaVersion: 2,
-    workspaceId: "owner-workspace",
-    workspaceShorthand: "WS-1",
-    ticketId: done.id,
-    ticketShorthand: done.shorthand,
-    implementationSessionId: "owner",
-    base: { workspaceId: null, headSha: "base" },
-    revisions: [],
-    blocker: null,
-    implementationDisconnectRetries: 0,
-    reviewDisconnectRetries: 0,
-    createdAt: startedAt,
-    updatedAt: startedAt,
-  });
+  const tickets = ticketsCollection(storage);
+  await tickets.put(done.id, { ...(await tickets.get(done.id))!, createdAt: startedAt });
   const plan = await readPlanCommand.run(ctx, {});
   const section = plan.sections.find(({ deadline: milestone }) => milestone?.id === deadline.id)!;
   expect(section.eta).toMatchObject({ completedComplexity: 1, totalComplexity: 4, startedAt });

@@ -1,5 +1,4 @@
 import { defineCommand, l10n } from "@pstdio/sdk/extensions";
-import { savedTargetBranch } from "../data/implementation-targets";
 import { readWorkflowStatuses } from "../data/workflow-statuses";
 
 export const implementationPolicyCommand = defineCommand({
@@ -12,7 +11,7 @@ export const implementationPolicyCommand = defineCommand({
       workflow: await readWorkflowStatuses(ctx),
       adversarialReview: settings["implementation.adversarialReview"],
       openPr: settings["implementation.openPr"],
-      defaultTargetBranch: savedTargetBranch(settings) || null,
+      defaultTargetBranch: (settings["implementation.defaultTargetBranch"] as string | undefined) || null,
     };
   },
 });

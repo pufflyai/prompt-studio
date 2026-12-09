@@ -1,9 +1,6 @@
 // Start a request conversation only after the person opens it.
 import type { CommandContext, ResourceAnchor } from "@pstdio/sdk/extensions";
 import { emitPlannerTicketsChanged } from "../events";
-import { attemptId } from "./attempt-identity";
-import { readAttempt } from "./attempt-storage";
-import type { AttemptRecord } from "./attempt-types";
 import { findTicket } from "./resolve";
 import { reviewRequestsCollection } from "./review-request-storage";
 import type { ReviewRequest } from "./review-request-types";
@@ -12,33 +9,8 @@ import { withQueuedWriteGuard } from "./write-guard";
 
 type SessionRecord = { id: string; anchors_json?: ResourceAnchor[] };
 
-const sessionOwnsReview = (attempt: AttemptRecord, session: SessionRecord, revision: number | undefined) =>
-  attempt.revisions
-    .flatMap((candidate) => candidate.reviews)
-    .some(
-      (review) =>
-        review.sessionId === session.id &&
-        (session.anchors_json ?? []).some(
-          (anchor) =>
-            anchor.type === "planner-review" &&
-            anchor.metadata?.workspaceId === attempt.workspaceId &&
-            (revision === undefined || anchor.metadata.revision === revision),
-        ),
-    );
-
-const canReuseSession = (
-  session: SessionRecord,
-  ticketId: string,
-  attempt: AttemptRecord | null,
-  revision: number | undefined,
-) => {
-  const anchors = session.anchors_json ?? [];
-  if (!attempt) return anchors.some((anchor) => anchor.type === "ticket" && anchor.id === ticketId);
-  const ownsImplementation =
-    attempt.implementationSessionId === session.id &&
-    anchors.some((anchor) => anchor.type === "planner-attempt" && anchor.id === attemptId(attempt));
-  return ownsImplementation || sessionOwnsReview(attempt, session, revision);
-};
+const canReuseSession = (session: SessionRecord, ticketId: string) =>
+  (session.anchors_json ?? []).some((anchor) => anchor.type === "ticket" && anchor.id === ticketId);
 
 const sessionPrompt = (shorthand: string, input: Pick<ReviewRequest, "title" | "instructions">, requestId: string) =>
   [
@@ -62,8 +34,6 @@ const startReviewRequestSession = async (ctx: CommandContext, requestId: string)
   }
   const ticket = await findTicket(ctx, request.ticketId);
   if (!ticket) throw new Error("The ticket was removed.");
-  const id = request.context.attemptId ?? request.context.workspaceId;
-  const attempt = id ? await readAttempt(ctx.storage, id) : null;
   const requestAnchor: ResourceAnchor = {
     type: "planner-review-request",
     id: request.id,
@@ -77,10 +47,7 @@ const startReviewRequestSession = async (ctx: CommandContext, requestId: string)
   const relatedSession = request.context.relatedSessionId
     ? await ctx.sessions.get(request.context.relatedSessionId)
     : null;
-  const reusable =
-    relatedSession && canReuseSession(relatedSession, ticket.id, attempt, request.context.attemptRevision ?? undefined)
-      ? relatedSession
-      : null;
+  const reusable = relatedSession && canReuseSession(relatedSession, ticket.id) ? relatedSession : null;
   const session =
     reusable ??
     (await ctx.sessions.create({

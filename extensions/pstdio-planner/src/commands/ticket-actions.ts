@@ -9,7 +9,6 @@ import {
   sessionBrowser,
   type TemplateParam,
 } from "@pstdio/sdk/extensions";
-import { hasFolderWriter } from "../data/folder-writers";
 import { findTicket } from "../data/resolve";
 import { renderOwnedTemplate } from "../data/template-store";
 import { plannerOwnerFor, readTicketParentLookup, ticketResourceIdentity } from "../data/ticket-resource-hierarchy";
@@ -132,42 +131,32 @@ export const requireReadyWorkspace = async (ctx: Pick<CommandContext, "workspace
   }
 };
 
+// The provider decides how the workspace is made. Without a chosen provider, a project folder
+// that cannot host a worktree is used directly.
 export const createAnchoredWorkspace = async (
   ctx: Pick<
-    CommandContext<{
-      ticket?: string;
-      rowId?: string;
-    }>,
-    "extensionId" | "projectId" | "resource" | "attachment" | "storage" | "resources" | "workspaces" | "sessions"
+    CommandContext<{ ticket?: string; rowId?: string }>,
+    "extensionId" | "projectId" | "resource" | "attachment" | "storage" | "resources" | "workspaces" | "logger"
   >,
-  commandParams: {
-    ticket?: string;
-    rowId?: string;
-  },
-  base: string | null,
-  beforeDispatch?: () => Promise<void>,
+  commandParams: { ticket?: string; rowId?: string },
+  provider?: { providerId: string; params?: JsonObject },
 ) => {
-  const ticketRef = resolveTicket(ctx, commandParams);
-  const { anchor, shorthand, ticket } = await resolveTicketAnchor(ctx, ticketRef);
-  const attemptMode = base === null ? "folder" : "worktree";
-  await beforeDispatch?.();
-  const workspace =
-    base === null
-      ? await ctx.workspaces.getDefault()
-      : await ctx.workspaces.create({
-          project_id: ctx.projectId,
-          shorthand_base: shorthand,
-          anchors: [anchor],
-          provider_id: "pstdio.worktree",
-          params: { base },
+  const { anchor, shorthand, ticket } = await resolveTicketAnchor(ctx, resolveTicket(ctx, commandParams));
+  const create = (input: { providerId: string; params?: JsonObject }) =>
+    ctx.workspaces.create({ projectId: ctx.projectId, shorthandBase: shorthand, anchors: [anchor], ...input });
+  const workspace = provider
+    ? await create(provider)
+    : await create({ providerId: "pstdio.worktree" }).catch(async (error: unknown) => {
+        ctx.logger.info("Using the project folder because it cannot host a worktree", {
+          ticket: shorthand,
+          error: error instanceof Error ? error.message : String(error),
         });
-  if (!workspace || (base === null && workspace.project_id !== ctx.projectId))
-    throw new Error("Attach a project folder before running an attempt.");
+        const home = await ctx.workspaces.getDefault();
+        if (!home || home.project_id !== ctx.projectId) throw error;
+        return home;
+      });
   await requireReadyWorkspace(ctx, workspace);
-  if (base === null && (await hasFolderWriter(ctx, workspace.id)))
-    throw new Error("Another session is executing in this project folder. Wait for its handoff.");
-
-  return { anchor, mode: attemptMode, ticket, workspace };
+  return { anchor, ticket, workspace };
 };
 
 export const createWorkspaceCommand = defineCommand({

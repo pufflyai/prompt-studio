@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { fixture } from "../commands/auto-build.fixture";
+import { fixture } from "../commands/project.fixture";
 import { ticketsCollection } from "../data/ticket-context.fixture";
 
 import { dependencyBlockerHooks } from "./dependency-blockers";
