@@ -142,6 +142,17 @@ export {
 export { UnresolvedSubmission, UnresolvedSubmissionError } from "./components/primitives/unresolved-submission";
 export { SettingsContentSkeleton, SettingsNavigationSkeleton } from "./components/settings/settings-loading";
 export {
+  type SettingsControlProps,
+  SettingsGroup,
+  type SettingsGroupProps,
+  SettingsMenu,
+  type SettingsMenuField,
+  type SettingsMenuGroup,
+  type SettingsMenuProps,
+  SettingsRow,
+  type SettingsRowProps,
+} from "./components/settings/settings-menu";
+export {
   SettingsActions,
   type SettingsChanges,
   SettingsPage,
