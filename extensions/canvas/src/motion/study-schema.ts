@@ -45,4 +45,3 @@ export const studySchema = z
     if (new Set(study.params.map((p) => p.id)).size !== study.params.length)
       ctx.addIssue({ code: "custom", path: ["params"], message: "Param ids must be unique" });
   });
-export type StudyMetadata = z.infer<typeof studySchema> & { id: string };
