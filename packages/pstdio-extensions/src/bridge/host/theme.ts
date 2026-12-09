@@ -15,6 +15,37 @@ export const collectChakraThemeVariables = (root?: HTMLElement | null) => {
   return variables;
 };
 
+/** Rules whose container query reads a theme flag, such as `@container style(--chakra-uiCore-tabStyle: beveled)`. */
+const isThemeStyleRule = (rule: CSSRule) =>
+  "conditionText" in rule &&
+  typeof rule.conditionText === "string" &&
+  /style\(\s*--chakra-(uiCore|pstdio)-/.test(rule.conditionText);
+
+const collectRules = (rules: CSSRuleList, out: string[]) => {
+  for (const rule of Array.from(rules)) {
+    if (isThemeStyleRule(rule)) out.push(rule.cssText);
+    else if ("cssRules" in rule && !("selectorText" in rule)) collectRules((rule as CSSGroupingRule).cssRules, out);
+  }
+};
+
+/**
+ * The host's theme-driven control styles as CSS text. Webviews get these with the theme variables, so a
+ * theme's bevels, selection and scrollbars reach every view whichever `@pstdio/ui` version it was built with.
+ */
+export const collectThemeStyleRules = (doc?: Document) => {
+  const target = doc ?? (typeof document === "undefined" ? undefined : document);
+  if (!target) return "";
+  const out: string[] = [];
+  for (const sheet of Array.from(target.styleSheets)) {
+    try {
+      collectRules(sheet.cssRules, out);
+    } catch {
+      // Cross-origin sheets cannot be read; theme rules come from the app's own sheets.
+    }
+  }
+  return out.join("\n");
+};
+
 export const resolveActiveTheme = (fallback: ThemePreference, root?: HTMLElement | null): ThemePreference => {
   if (typeof document === "undefined") return fallback;
   const target = root ?? document.documentElement;
@@ -32,3 +63,10 @@ export const postThemeToFrame = (
 ) => {
   iframe?.contentWindow?.postMessage({ type: "pstdio.theme", theme, variables }, "*");
 };
+
+/** The theme fields of a webview's init message. */
+export const frameThemeInit = (preference: ThemePreference, root?: HTMLElement | null) => ({
+  theme: resolveActiveTheme(preference, root),
+  themeVariables: collectChakraThemeVariables(root),
+  themeStyles: collectThemeStyleRules(),
+});

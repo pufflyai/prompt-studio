@@ -1,6 +1,6 @@
 import { type RefObject, useEffect } from "react";
 import type { HostApi, ThemePreference } from "../contract";
-import { collectChakraThemeVariables, resolveActiveTheme } from "./theme";
+import { collectChakraThemeVariables, collectThemeStyleRules, resolveActiveTheme } from "./theme";
 
 export const useFrameTheme = (input: {
   theme: ThemePreference;
@@ -14,6 +14,7 @@ export const useFrameTheme = (input: {
     remote.current?.themeUpdate({
       theme: resolveActiveTheme(theme, themeRoot.current?.()),
       variables: collectChakraThemeVariables(themeRoot.current?.()),
+      styles: collectThemeStyleRules(),
     });
   }, [theme, themeRoot, initialized, remote]);
   useEffect(() => {
@@ -28,6 +29,7 @@ export const useFrameTheme = (input: {
         remote.current?.themeUpdate({
           theme: resolveActiveTheme(theme, root),
           variables: collectChakraThemeVariables(root),
+          styles: collectThemeStyleRules(),
         });
       });
     };

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { resolveActiveTheme } from "./theme";
+import { collectThemeStyleRules, resolveActiveTheme } from "./theme";
 
 const withDocumentElement = (attributes: Record<string, string>, run: () => void) => {
   const previousDocument = globalThis.document;
@@ -34,5 +34,37 @@ describe("resolveActiveTheme", () => {
     withDocumentElement({ "data-theme": "dark", "data-color-mode": "light" }, () => {
       expect(resolveActiveTheme("light")).toBe("dark");
     });
+  });
+});
+
+describe("collectThemeStyleRules", () => {
+  const rule = (cssText: string, extra: Record<string, unknown> = {}) => ({ cssText, ...extra });
+  const list = (...rules: unknown[]) => rules as unknown as CSSRuleList;
+
+  test("copies the rules that read a theme flag, including ones inside layers", () => {
+    const bevel = rule(
+      "@container style(--chakra-uiCore-buttonBorderStyle: outset) { .chakra-button { border-width: 2px } }",
+      {
+        conditionText: "style(--chakra-uiCore-buttonBorderStyle: outset)",
+      },
+    );
+    const thick = rule("@container style(--chakra-pstdio-thick-borders: on) { .x { } }", {
+      conditionText: "style(--chakra-pstdio-thick-borders: on)",
+    });
+    const sizeQuery = rule("@container (min-width: 400px) { .y { } }", { conditionText: "(min-width: 400px)" });
+    const plain = rule(".chakra-button { color: red }", { selectorText: ".chakra-button" });
+    const layer = rule("@layer base { ... }", { cssRules: list(bevel, plain, sizeQuery) });
+    const doc = {
+      styleSheets: [
+        { cssRules: list(layer, thick) },
+        {
+          get cssRules(): CSSRuleList {
+            throw new Error("cross-origin");
+          },
+        },
+      ],
+    } as unknown as Document;
+
+    expect(collectThemeStyleRules(doc).split("\n")).toEqual([bevel.cssText, thick.cssText]);
   });
 });

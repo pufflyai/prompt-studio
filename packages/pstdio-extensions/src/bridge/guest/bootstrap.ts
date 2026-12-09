@@ -45,7 +45,21 @@ const installOpaqueOriginStorageFallbacks = () => {
   }
 };
 
-const applyTheme = (theme: string, variables: Record<string, string>) => {
+const applyThemeStyles = (styles: string | undefined) => {
+  if (styles === undefined) return;
+  let element = document.getElementById("pstdio-theme-styles");
+  if (!element) {
+    element = document.createElement("style");
+    element.id = "pstdio-theme-styles";
+    document.head.appendChild(element);
+  }
+  if (element.textContent !== styles) element.textContent = styles;
+};
+
+const appliedThemeVariables = new Set<string>();
+
+const applyTheme = (theme: string, variables: Record<string, string>, styles?: string) => {
+  applyThemeStyles(styles);
   const docEl = document.documentElement;
   const opposite = theme === "dark" ? "light" : "dark";
   docEl.classList.remove(opposite);
@@ -53,8 +67,14 @@ const applyTheme = (theme: string, variables: Record<string, string>) => {
   docEl.setAttribute("data-theme", theme);
   docEl.style.colorScheme = theme;
 
+  // A variable the new theme leaves out must go too: a stale style flag (say `buttonBorderStyle: outset`)
+  // would keep the previous theme's bevels in this view.
+  for (const name of appliedThemeVariables) if (!(name in variables)) docEl.style.removeProperty(name);
+  appliedThemeVariables.clear();
   for (const [name, value] of Object.entries(variables)) {
-    if (name.startsWith("--")) docEl.style.setProperty(name, value);
+    if (!name.startsWith("--")) continue;
+    docEl.style.setProperty(name, value);
+    appliedThemeVariables.add(name);
   }
 };
 
@@ -173,7 +193,7 @@ const start = async () => {
       try {
         visibility.setVisible(message.visible ?? true);
         keyboardShortcuts = message.keyboardShortcuts ?? [];
-        applyTheme(message.theme, message.themeVariables);
+        applyTheme(message.theme, message.themeVariables, message.themeStyles);
         propsStore.set(message.props);
         await viewLifecycle.initialize(message);
 
@@ -218,7 +238,7 @@ const start = async () => {
       }
     },
     themeUpdate: (message: ThemeUpdateMessage) => {
-      applyTheme(message.theme, message.variables);
+      applyTheme(message.theme, message.variables, message.styles);
     },
     propsUpdate: (message: PropsUpdateMessage) => {
       propsStore.set(message.props);

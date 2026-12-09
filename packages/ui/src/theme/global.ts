@@ -1,4 +1,5 @@
 import { chatMessageRowLayoutCss } from "./chat-message-row-layout";
+import { themeGeometryGlobalCss } from "./geometry";
 
 export const globalCss = {
   "::highlight(markdown-find)": { backgroundColor: "bg.warning", color: "fg" },
@@ -8,6 +9,7 @@ export const globalCss = {
   },
   "::highlight(markdown-find-active)": { backgroundColor: "bg.accent-primary.default", color: "blacks.800" },
   ...chatMessageRowLayoutCss,
+  ...themeGeometryGlobalCss,
   "@property --split-size": { syntax: '"<length>"', inherits: "true", initialValue: "0px" },
   "@keyframes text-chunk": { from: { opacity: 0 }, to: { opacity: 1 } },
   "*::selection": {

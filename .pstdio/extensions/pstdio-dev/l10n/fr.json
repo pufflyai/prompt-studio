@@ -2,5 +2,9 @@
   "navigation.performance": "Performances",
   "views.newRun": "Nouvelle exécution",
   "navigation.diagnostics": "Diagnostics",
-  "insights.navigation.label": "Analyse des sessions"
+  "insights.navigation.label": "Analyse des sessions",
+  "themes.windows98.title": "Windows 98",
+  "themes.windows98.description": "Une palette claire avec des surfaces argentées, une sélection bleu marine et du bleu-vert de bureau.",
+  "themes.eightBit.title": "8 bits",
+  "themes.eightBit.description": "Une palette d'arcade sombre avec des surfaces violettes et des couleurs de sprites vives."
 }
