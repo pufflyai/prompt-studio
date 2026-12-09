@@ -59,10 +59,16 @@ const savedVersions = async (
   const client = createWebviewClient<typeof commands>(host);
   const [result, chosen] = await Promise.all([
     client.commands["parameters.versions"]({ canvas: item.preview.source, frame: item.preview.exportName }),
-    client.preferences.get(versionPreference(item), device).catch((error) => {
-      report(`The version chosen on this device is unavailable: ${String(error)}`);
-      return undefined;
-    }),
+    client.preferences.get(versionPreference(item), device).then(
+      (value) => {
+        report("");
+        return value;
+      },
+      (error) => {
+        report(`The version chosen on this device is unavailable: ${String(error)}`);
+        return undefined;
+      },
+    ),
   ]);
   const files = result.versions.map((version) => version.file);
   return { ...result, file: shownVersion(files, result.file, mine(), chosen) };
@@ -77,6 +83,8 @@ export const ParameterEditor = (props: ParameterEditorProps) => {
   const [file, setFile] = useState(item.preview.save?.file);
   const [name, setName] = useState("");
   const [error, setError] = useState("");
+  // Reading this device's choice can fail on its own; the next successful read clears it.
+  const [choiceError, setChoiceError] = useState("");
   const [saving, setSaving] = useState(false);
   const dirty = Object.keys(parameters.controls).some((key) => values[key] !== defaults[key]);
   const local = useRef({ dirty, file });
@@ -102,7 +110,7 @@ export const ParameterEditor = (props: ParameterEditorProps) => {
         host,
         item,
         () => chosen.current,
-        (message) => current() && setError(message),
+        (message) => current() && setChoiceError(message),
       ).then(
         (result) => {
           if (!current()) return;
@@ -193,15 +201,17 @@ export const ParameterEditor = (props: ParameterEditorProps) => {
         ...(newVersion ? { name } : {}),
       });
       chosen.current = result.file;
+      // A refresh that the save started must see the saved version, not the one before it.
+      local.current = { dirty: revision !== edits.current, file: result.file };
+      // The file is saved either way; only showing it on this device's next visit can fail.
+      void client.preferences
+        .set(versionPreference(item), result.file, device)
+        .catch((error) => setError(`This version could not be kept on this device: ${String(error)}`));
       setFile(result.file);
       setDefaults(result.values);
       setName("");
       if (revision === edits.current) setValues((current) => ({ ...current, ...result.values }));
       setVersions((await client.commands["parameters.versions"](target)).versions);
-      // The file is saved either way; only showing it on this device's next visit can fail.
-      void client.preferences
-        .set(versionPreference(item), result.file, device)
-        .catch((error) => setError(`This version could not be kept on this device: ${String(error)}`));
     } catch (error) {
       setError(String(error));
     } finally {
@@ -282,6 +292,11 @@ export const ParameterEditor = (props: ParameterEditorProps) => {
           <Text role="status" textStyle="paragraph/S/regular" color="fg.muted">
             {dirty ? "Temporary changes" : "Saved values"}
           </Text>
+          {choiceError && (
+            <Text role="alert" color="fg.error">
+              {choiceError}
+            </Text>
+          )}
           {error && (
             <Text role="alert" color="fg.error">
               {error}
