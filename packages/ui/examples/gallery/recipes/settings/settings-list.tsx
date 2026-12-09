@@ -1,14 +1,14 @@
 import { Box, CloseButton, Input } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
-import { SettingsGroup, SettingsMenu, type SettingsMenuGroup, SettingsRow } from "@/components/settings/settings-menu";
+import { SettingsGroup, SettingsList, type SettingsListGroup, SettingsRow } from "@/components/settings/settings-list";
 import { ScopedDialog as Dialog } from "@/utils/scoped-overlays";
 import { createExamples } from "../../create-examples";
 
 const themes = [
-  { id: "prompt-light", name: "Prompt Light", icon: "Sun" },
-  { id: "prompt-dark", name: "Prompt Dark", icon: "Moon" },
-  { id: "windows-98", name: "Windows 98", icon: "Monitor" },
+  { id: "prompt-light", name: "Prompt Light" },
+  { id: "prompt-dark", name: "Prompt Dark" },
+  { id: "windows-98", name: "Windows 98" },
 ];
 
 /** A settings screen with its own state, so switches and selections respond in the canvas. */
@@ -17,7 +17,7 @@ const ProjectSettings = (props: { width?: string }) => {
   const [notifications, setNotifications] = useState(true);
   const [tokens, setTokens] = useState(false);
   const [folder, setFolder] = useState("~/Projects/prompt-studio/workspaces/default");
-  const groups: SettingsMenuGroup[] = [
+  const groups: SettingsListGroup[] = [
     {
       id: "appearance",
       title: "Appearance",
@@ -74,7 +74,7 @@ const ProjectSettings = (props: { width?: string }) => {
   ];
   return (
     <Box w={props.width ?? "full"} maxW="3xl" p="lg">
-      <SettingsMenu groups={groups} />
+      <SettingsList groups={groups} />
     </Box>
   );
 };
@@ -88,7 +88,7 @@ const ComposedRows = () => {
         <SettingsRow label="Name" description="Up to 40 characters." wide>
           {(control) => <Input {...control} size="sm" value={name} onChange={(event) => setName(event.target.value)} />}
         </SettingsRow>
-        <SettingsRow label="Sync" description="Changes save as you make them." status="Saving…">
+        <SettingsRow label="Sync" description="Changes save as you make them." status="Saving…" disabled>
           <Box textStyle="label/S/regular" color="fg.muted">
             On
           </Box>
@@ -140,4 +140,4 @@ const InDialog: Story = {
   ],
 };
 
-export const SettingsMenuExamples = createExamples(meta, { Page, Narrow, Composed, InDialog });
+export const SettingsListExamples = createExamples(meta, { Page, Narrow, Composed, InDialog });

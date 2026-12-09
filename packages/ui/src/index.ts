@@ -140,18 +140,18 @@ export {
   useThemePreference,
 } from "@/utils/theme-preference";
 export { UnresolvedSubmission, UnresolvedSubmissionError } from "./components/primitives/unresolved-submission";
-export { SettingsContentSkeleton, SettingsNavigationSkeleton } from "./components/settings/settings-loading";
 export {
   type SettingsControlProps,
   SettingsGroup,
   type SettingsGroupProps,
-  SettingsMenu,
-  type SettingsMenuField,
-  type SettingsMenuGroup,
-  type SettingsMenuProps,
+  SettingsList,
+  type SettingsListField,
+  type SettingsListGroup,
+  type SettingsListProps,
   SettingsRow,
   type SettingsRowProps,
-} from "./components/settings/settings-menu";
+} from "./components/settings/settings-list";
+export { SettingsContentSkeleton, SettingsNavigationSkeleton } from "./components/settings/settings-loading";
 export {
   SettingsActions,
   type SettingsChanges,

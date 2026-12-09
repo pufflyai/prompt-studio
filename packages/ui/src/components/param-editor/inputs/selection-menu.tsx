@@ -37,6 +37,8 @@ export interface SelectionMenuProps {
   fullWidth?: boolean;
   triggerVariant?: "button" | "icon";
   triggerAriaLabel?: string;
+  /** Labelling for the button trigger when its text alone does not name the choice, such as a settings row's label. */
+  triggerProps?: { "aria-labelledby"?: string; "aria-describedby"?: string };
   size?: "xs" | "sm";
   onToggle: (optionId: string) => void;
   onGroupChange?: (optionId: string) => void;
@@ -95,6 +97,7 @@ export const SelectionMenu = (props: SelectionMenuProps) => {
     fullWidth,
     triggerVariant = "button",
     triggerAriaLabel,
+    triggerProps,
     size = "sm",
     onToggle,
     onGroupChange,
@@ -117,6 +120,7 @@ export const SelectionMenu = (props: SelectionMenuProps) => {
       </IconButton>
     ) : (
       <Button
+        {...triggerProps}
         size={size}
         borderWidth="1px"
         borderStyle="solid"

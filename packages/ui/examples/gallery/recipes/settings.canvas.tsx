@@ -1,6 +1,6 @@
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { Gallery } from "../gallery-frame";
-import { SettingsMenuExamples } from "./settings/settings-menu";
+import { SettingsListExamples } from "./settings/settings-list";
 
 export default {
   title: "Design system/Recipes/Settings",
@@ -9,5 +9,5 @@ export default {
 
 export const Settings = {
   fullscreen: true,
-  render: () => <Gallery fullscreen example={SettingsMenuExamples} />,
+  render: () => <Gallery fullscreen example={SettingsListExamples} />,
 } satisfies CanvasFrame;
