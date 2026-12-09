@@ -255,17 +255,17 @@ export const createCanvasRuntime = (
         shell.scrollTop = 0;
       });
     },
-    // Shows a layout from elsewhere. Unsaved changes stay on top; frames it leaves in place keep their grid spot, and
-    // a fit or reveal keeps following resized frames unless the camera changes.
+    // Shows a layout from elsewhere. Unsaved changes stay on top. Passing the current positions keeps grid frames
+    // arranged, and passing the current camera keeps a fit or reveal following resized frames.
     replace: (next: Layout) => {
-      const previous = layout.positions;
+      const kept = next.positions === layout.positions;
       if (next.camera !== layout.camera) framing = undefined;
       layout = updateLayout(next, changes, canvas.items);
       cameraDirty = true;
       for (const item of canvas.items) {
         moved.add(item.id);
         const point = layout.positions[item.id];
-        if (!samePoint(point, previous[item.id]) && !samePoint(point, item.position)) automatic.delete(item.id);
+        if (!kept && !samePoint(point, item.position)) automatic.delete(item.id);
       }
       if (automatic.size) arrangeGrid(canvas, layout, sizes, automatic, moved);
       schedule();

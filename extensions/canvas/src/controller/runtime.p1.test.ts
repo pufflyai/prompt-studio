@@ -209,6 +209,12 @@ test("grid rows keep following measured height after this device's camera and th
     tall.offsetHeight = 8000;
     runtime.measure();
     expect(runtime.get().camera.zoom).toBeLessThan(fitted.zoom);
+    // A position saved elsewhere pins the frame, even when it matches the frame's current grid spot.
+    const pinned = runtime.get().positions["frame-4"];
+    runtime.replace({ ...runtime.get(), positions: { ...readLayout(null, items).positions, "frame-4": pinned } });
+    tall.offsetHeight = 9000;
+    runtime.measure();
+    expect(runtime.get().positions["frame-4"]).toEqual(pinned);
   } finally {
     globalThis.requestAnimationFrame = original;
   }
