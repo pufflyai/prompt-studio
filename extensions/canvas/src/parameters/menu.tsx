@@ -9,9 +9,8 @@ import { parametersChanged } from "../events";
 import { FrameHostContext } from "../frames/frame-loader";
 import { shadersChanged } from "../shaders/events";
 import { FrameEditorVisible } from "./editor-outlet";
-import type { FrameParameters, Values } from "./model";
+import { editableValues, type FrameParameters, type Values } from "./model";
 import { Playback } from "./playback";
-import { editableValues, useMotionReview } from "./review";
 
 interface ParameterEditorProps {
   active: boolean;
@@ -46,15 +45,16 @@ const controlParams = (parameters: FrameParameters, values: Values): Param[] =>
     };
   });
 
-const savedVersions = async (host: Parameters<typeof createWebviewClient>[0], item: CanvasItem, shader?: string) => {
+// Which saved version a frame shows is this device's choice. The version files themselves are shared.
+const device = { scope: "device" } as const;
+const versionPreference = (item: CanvasItem) => `version:${item.preview.source}#${item.preview.exportName}`;
+const savedVersions = async (host: Parameters<typeof createWebviewClient>[0], item: CanvasItem) => {
   const client = createWebviewClient<typeof commands>(host);
-  const result = await client.commands["parameters.versions"]({
-    canvas: item.preview.source,
-    frame: item.preview.exportName,
-  });
-  if (result.restored || !shader || item.preview.exportName !== "Compare") return result;
-  const compared = await client.commands["compare.read"]({ shader });
-  return { ...result, file: compared.version ? `${compared.version}.json` : result.file };
+  const [result, chosen] = await Promise.all([
+    client.commands["parameters.versions"]({ canvas: item.preview.source, frame: item.preview.exportName }),
+    client.preferences.get(versionPreference(item), device),
+  ]);
+  return { ...result, file: result.versions.some((version) => version.file === chosen) ? String(chosen) : result.file };
 };
 export const ParameterEditor = (props: ParameterEditorProps) => {
   const { item, parameters, onChange } = props;
@@ -78,18 +78,6 @@ export const ParameterEditor = (props: ParameterEditorProps) => {
     send.current = onChange;
   }, [onChange]);
   const target = { canvas: item.preview.source, frame: item.preview.exportName };
-  const shader = /^design\/shaders\/([^/]+)\/shader\.canvas\.tsx$/.exec(item.preview.source)?.[1];
-  const playback = useMotionReview({
-    host,
-    item,
-    parameters,
-    untouched: () => edits.current === 0,
-    apply: (next) => {
-      setDefaults(next);
-      setValues((current) => ({ ...current, ...next }));
-      send.current(next);
-    },
-  });
   useEffect(() => {
     if (!host || !item.preview.save) return;
     let active = true;
@@ -98,7 +86,7 @@ export const ParameterEditor = (props: ParameterEditorProps) => {
       const revision = ++request;
       const generation = edits.current;
       const current = () => active && revision === request;
-      void savedVersions(host, item, shader).then(
+      void savedVersions(host, item).then(
         (result) => {
           if (!current()) return;
           setVersions(result.versions);
@@ -128,7 +116,7 @@ export const ParameterEditor = (props: ParameterEditorProps) => {
       active = false;
       for (const unsubscribe of stop) unsubscribe();
     };
-  }, [host, item, parameters, shader]);
+  }, [host, item, parameters]);
   const change = (next: Values) => {
     edits.current += 1;
     setValues((current) => ({ ...current, ...next }));
@@ -144,8 +132,8 @@ export const ParameterEditor = (props: ParameterEditorProps) => {
     onChange(next);
     if (host)
       void createWebviewClient<typeof commands>(host)
-        .commands["parameters.select"]({ ...target, file: version.file })
-        .catch((error) => setError(String(error)));
+        .preferences.set(versionPreference(item), version.file, device)
+        .catch((error) => setError(`This version could not be kept on this device: ${String(error)}`));
   };
   const manage = async (remove: boolean) => {
     if (!host || !file) return;
@@ -188,6 +176,7 @@ export const ParameterEditor = (props: ParameterEditorProps) => {
       });
       setFile(result.file);
       setDefaults(result.values);
+      await client.preferences.set(versionPreference(item), result.file, device);
       setName("");
       if (revision === edits.current) setValues((current) => ({ ...current, ...result.values }));
       setVersions((await client.commands["parameters.versions"](target)).versions);
@@ -299,7 +288,6 @@ export const ParameterEditor = (props: ParameterEditorProps) => {
           frameId={item.id}
           active={props.active}
           motion={parameters.motion}
-          restored={playback}
           onInteraction={() => {
             edits.current += 1;
           }}

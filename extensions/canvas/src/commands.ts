@@ -5,7 +5,7 @@ import { layoutChanged } from "./events";
 import { readFrameAssets } from "./frames/module-graph";
 import { object } from "./layout";
 import { loadLayout, saveLayout } from "./layout-store";
-import { motionCommands } from "./motion/review-commands";
+import { studyCommands } from "./motion/study-commands";
 import { canvasTarget, canvasUrl } from "./navigation";
 import { parameterCommands } from "./parameters/commands";
 import { resolveCanvasCommand } from "./resource";
@@ -22,7 +22,7 @@ const readCanvas = async (ctx: Parameters<typeof buildFiles>[0], id: string) => 
 
 export const commands = {
   ...parameterCommands,
-  ...motionCommands,
+  ...studyCommands,
   ...shaderCommands,
   "preview.assets": defineCommand({
     id: "preview.assets",
