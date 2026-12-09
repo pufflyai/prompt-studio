@@ -1,4 +1,5 @@
 import { checkAutoBuildCommand } from "../hooks/auto-build";
+import { readAdversarialReviewCommand, startAdversarialReviewCommand } from "./adversarial-review";
 import { applyTicketTemplateCommand } from "./apply-ticket-template";
 import { archiveTicketColumnActionCommand, archiveTicketCommand } from "./archive-ticket";
 import { attachTicketFileCommand, detachTicketFileCommand } from "./attach-ticket-file";
@@ -227,6 +228,8 @@ export const plannerCommands = [
   ticketWorktreesListCommand,
   ticketWorktreesRemoveAllCommand,
   workspaceActivityCommand,
+  startAdversarialReviewCommand,
+  readAdversarialReviewCommand,
   runReviewCommand,
   readTicketStatusesCommand,
   createTicketStatusCommand,

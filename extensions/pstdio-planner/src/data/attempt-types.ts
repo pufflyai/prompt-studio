@@ -1,4 +1,4 @@
-import type { JsonObject } from "@pstdio/sdk/extensions";
+import type { ExtensionHarnessInput, JsonObject } from "@pstdio/sdk/extensions";
 
 /** @deprecated Attempts have no lifecycle. Read ticket progress and revision evidence. */
 export type AttemptState =
@@ -31,6 +31,10 @@ export interface AttemptReview {
   startedAt: string;
   completedAt: string | null;
   supersedesReviewId: string | null;
+  /** The model requested when this review started. */
+  harness?: ExtensionHarnessInput;
+  /** The effective launch configuration, before any follow-ups change it. */
+  resolvedHarness?: ExtensionHarnessInput;
 }
 
 export interface AttemptRevision {

@@ -134,6 +134,8 @@ Extensions and agents drive attempts through Planner's commands. Each ID below i
 | `run-attempt`           | Creates the worktree and starts the implementation session.                      |
 | `submit-revision`       | Records a committed revision with its implementation Activity entry.                     |
 | `submit-change-request` | Deprecated. Use `submit-revision`. Its result includes an evidence-only state.   |
+| `start-adversarial-review` | Starts the reviewer before a revision is submitted.                          |
+| `read-adversarial-review` | Reads that reviewer's status and final findings.                              |
 | `run-review`            | Starts a review of the latest revision.                                          |
 | `submit-review`         | Records the reviewer's verdict and review threads.                               |
 | `list-variants`         | Lists the project's attempts.                                                    |

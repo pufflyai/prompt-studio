@@ -45,6 +45,25 @@ test("stop cancels linked supervisor and implementation sessions and leaves manu
   expect(await readAutoBuildMode(ctx)).toMatchObject({ state: "stopped", enabled: false });
 });
 
+test("stop cancels pre-revision reviewers linked to the attempt", async () => {
+  const { ctx, sessions, started, stopped } = await fixture();
+  const attempt = { type: "planner-attempt", id: started.variant.workspaceId };
+  for (const id of ["adversarial", "unrelated"]) {
+    sessions.set(
+      id,
+      sessionRecord({
+        id,
+        title: id,
+        status: "in_progress",
+        anchors_json: [attempt, { type: "planner-review", id, metadata: { purpose: id } }],
+      }),
+    );
+  }
+  await stopAutoBuildCommand.run(ctx, {});
+  expect(stopped).toContain("adversarial");
+  expect(stopped).not.toContain("unrelated");
+});
+
 test("stop waits for in-flight dispatch records before enumerating linked sessions", async () => {
   const { ctx, owner, stopped } = await fixture();
   const finish = Promise.withResolvers<void>();

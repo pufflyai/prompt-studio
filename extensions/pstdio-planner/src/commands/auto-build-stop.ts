@@ -8,6 +8,34 @@ import { readAutoBuildSupervisor } from "../data/auto-build-supervisor";
 import { withReviewRequestSession } from "../data/review-request-session";
 import { reviewRequestsCollection } from "../data/review-request-storage";
 import { withQueuedWriteGuard, withWriteGuard } from "../data/write-guard";
+import { activeAdversarialReviewPages } from "./adversarial-review";
+
+async function stopAttemptSessions(
+  ctx: CommandContext,
+  attemptId: string,
+  stop: (id: string | null | undefined) => Promise<void>,
+  failures: unknown[],
+) {
+  const attempt = await readAttempt(ctx.storage, attemptId);
+  await stop(attempt?.implementationSessionId);
+  // An implementation can request a review just before it acknowledges cancellation.
+  await withQueuedWriteGuard(ctx, `attempt:${attemptId}`, async () => {
+    const latest = await readAttempt(ctx.storage, attemptId);
+    for (const revision of latest?.revisions ?? []) {
+      for (const review of revision.reviews) await stop(review.sessionId);
+    }
+    try {
+      for await (const reviewers of activeAdversarialReviewPages(ctx, attemptId)) {
+        for (const reviewer of reviewers) await stop(reviewer.id);
+      }
+    } catch (reason) {
+      failures.push(reason);
+    }
+    for await (const ids of workspaceEventSessionPages(ctx.storage, [attemptId])) {
+      for (const id of ids) await stop(id);
+    }
+  });
+}
 
 async function stopLinkedSessions(ctx: CommandContext, supervisorId: string | undefined) {
   if (!supervisorId) return;
@@ -28,17 +56,7 @@ async function stopLinkedSessions(ctx: CommandContext, supervisorId: string | un
   for await (const dispatches of autoBuildDispatchPages(ctx, supervisorId))
     for (const { attemptId } of dispatches) {
       attemptIds.add(attemptId);
-      const attempt = await readAttempt(ctx.storage, attemptId);
-      await stop(attempt?.implementationSessionId);
-      // An implementation can have requested a review just before it acknowledged cancellation.
-      await withQueuedWriteGuard(ctx, `attempt:${attemptId}`, async () => {
-        const latest = await readAttempt(ctx.storage, attemptId);
-        for (const revision of latest?.revisions ?? []) {
-          for (const review of revision.reviews) await stop(review.sessionId);
-        }
-        for await (const ids of workspaceEventSessionPages(ctx.storage, [attemptId]))
-          for (const id of ids) await stop(id);
-      });
+      await stopAttemptSessions(ctx, attemptId, stop, failures);
     }
   // A supervisor or worker can ask for input before a workspace is attached to the request.
   const visited = new Set<string>();
