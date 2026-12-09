@@ -23,6 +23,7 @@ const catalogEntry = (
     description: item.description,
     ...(item.icon && { icon: item.icon }),
     default: previous?.default ?? false,
+    listed: previous?.listed,
     origin: { kind: "registry" as const, url: registry, path: item.id, ref: `psx:${registry}` },
   };
 };
