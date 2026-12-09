@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import type { CanvasDefinition } from "./canvas-model";
-import type { Layout } from "./layout";
+import type { Camera } from "./controller/geometry";
+import type { FrameTheme } from "./layout";
 import { createDeviceView, type DeviceView } from "./view-state";
 
 const canvas: CanvasDefinition = {
@@ -23,47 +24,54 @@ const devicePreferences = (initial?: unknown) => {
   let stored = initial;
   const listeners = new Set<() => void>();
   const writes: unknown[] = [];
-  let failing = false;
+  const state = { failRead: false, failWrite: false, hold: undefined as Promise<void> | undefined };
   return {
     writes,
-    fail: (value: boolean) => {
-      failing = value;
-    },
+    state,
     preferences: {
       query: (name: string, scope: { scope: "device" }) => {
         expect(name).toBe("view:src/button.canvas.tsx");
         expect(scope).toEqual({ scope: "device" });
         return {
-          getSnapshot: () => ({ data: { value: stored } }),
+          getSnapshot: () => ({ data: state.failRead ? undefined : { value: stored } }),
           subscribe: (listener: () => void) => {
             listeners.add(listener);
             return () => listeners.delete(listener);
           },
-          read: async () => ({ value: stored }),
+          read: async () => {
+            if (state.failRead) throw new Error("scope not supported");
+            return { value: stored };
+          },
         };
       },
-      set: async (_name: string, value: Record<string, unknown>) => {
-        if (failing) throw new Error("preference_too_large");
+      set: async (_name: string, value: Record<string, unknown>, scope: { scope: "device" }) => {
+        expect(scope).toEqual({ scope: "device" });
+        if (state.failWrite) throw new Error("preference_too_large");
         writes.push(value);
         stored = value;
         for (const listener of listeners) listener();
+        await state.hold;
         return value;
       },
     },
   };
 };
 
+// A view that, like the canvas runtime, ignores incoming views while it has unsaved changes.
 const openView = (device: ReturnType<typeof devicePreferences>) => {
-  let state: Pick<Layout, "camera" | "themes"> = { camera: { x: 24, y: 24, zoom: 1 }, themes: {} };
+  const shown = { camera: { x: 24, y: 24, zoom: 1 } as Camera, themes: {} as Record<string, FrameTheme> };
   const applied: DeviceView[] = [];
+  let busy = false;
   let error = "";
   const view = createDeviceView({
     canvas,
     preferences: device.preferences,
-    current: () => state,
+    camera: () => shown.camera,
     apply: (next) => {
       applied.push(next);
-      state = { camera: next.camera ?? state.camera, themes: next.themes };
+      if (busy) return;
+      if (next.camera) shown.camera = next.camera;
+      shown.themes = next.themes;
     },
     error: (message) => {
       error = message;
@@ -71,9 +79,18 @@ const openView = (device: ReturnType<typeof devicePreferences>) => {
   });
   return {
     view,
+    shown,
     applied,
-    set: (next: Partial<Pick<Layout, "camera" | "themes">>) => {
-      state = { ...state, ...next };
+    busy: (value: boolean) => {
+      busy = value;
+    },
+    pan: (camera: Camera) => {
+      shown.camera = camera;
+      return view.save({ camera });
+    },
+    theme: (id: string, theme: string) => {
+      shown.themes = { ...shown.themes, [id]: theme };
+      return view.save({ themes: { [id]: theme } });
     },
     error: () => error,
   };
@@ -86,43 +103,77 @@ test("a canvas opens with this device's camera and the themes of frames it still
   });
   const opened = openView(device);
   await turn();
-  expect(opened.applied.at(-1)).toEqual({ camera: { x: 7, y: 8, zoom: 3 }, themes: { Ghost: "dracula" } });
+  expect(opened.shown).toEqual({ camera: { x: 7, y: 8, zoom: 3 }, themes: { Ghost: "dracula" } });
+  // Only the first read offers the camera; later changes bring themes only.
+  expect(opened.applied.slice(1).every((view) => view.camera === undefined)).toBe(true);
   opened.view.dispose();
 });
 
-test("every save writes the whole current view, and a failed save is reported and replaced by the next one", async () => {
-  const device = devicePreferences();
+test("a pan before the stored view arrives waits for it and keeps the saved themes", async () => {
+  const device = devicePreferences({ camera: { x: 7, y: 8, zoom: 3 }, themes: { Ghost: "dracula" } });
+  const opened = openView(device);
+  void opened.pan({ x: 1, y: 2, zoom: 2 });
+  expect(device.writes).toEqual([]);
+  await turn();
+  await turn();
+  expect(device.writes.at(-1)).toEqual({ camera: { x: 7, y: 8, zoom: 3 }, themes: { Ghost: "dracula" } });
+  opened.view.dispose();
+});
+
+test("when the stored view can't be read, nothing overwrites it and the problem is shown", async () => {
+  const device = devicePreferences({ themes: { Ghost: "dracula" } });
+  device.state.failRead = true;
   const opened = openView(device);
   await turn();
-  device.fail(true);
-  opened.set({ themes: { Primary: "pstdio-dark" } });
-  await opened.view.save();
-  expect(opened.error()).toContain("preference_too_large");
-  device.fail(false);
-  opened.set({ camera: { x: 5, y: 6, zoom: 2 } });
-  // Two overlapping saves: the stored value is the latest whole view, not a merge of older ones.
-  const first = opened.view.save();
-  opened.set({ themes: { Primary: "pstdio-dark", Ghost: "dracula" } });
-  await Promise.all([first, opened.view.save()]);
-  expect(opened.error()).toBe("");
-  expect(device.writes.at(-1)).toEqual({
-    camera: { x: 5, y: 6, zoom: 2 },
-    themes: { Primary: "pstdio-dark", Ghost: "dracula" },
-  });
+  await opened.theme("Primary", "pstdio-dark");
+  await opened.pan({ x: 1, y: 2, zoom: 2 });
+  expect(device.writes).toEqual([]);
+  expect(opened.error()).toContain("unavailable");
   opened.view.dispose();
 });
 
-test("a theme set in another view of the same canvas on this device reaches this view", async () => {
+test("a theme set in another view is kept even when this view was busy and could not show it", async () => {
   const device = devicePreferences();
   const first = openView(device);
   const second = openView(device);
   await turn();
-  first.set({ themes: { Primary: "pstdio-dark" } });
-  await first.view.save();
-  expect(second.applied.at(-1)?.themes).toEqual({ Primary: "pstdio-dark" });
-  second.set({ camera: { x: 4, y: 4, zoom: 1 } });
-  await second.view.save();
+  second.busy(true);
+  await first.theme("Primary", "pstdio-dark");
+  expect(second.shown.themes).toEqual({});
+  second.busy(false);
+  await second.pan({ x: 4, y: 4, zoom: 1 });
   expect(device.writes.at(-1)).toEqual({ camera: { x: 4, y: 4, zoom: 1 }, themes: { Primary: "pstdio-dark" } });
+  expect(second.shown.themes).toEqual({ Primary: "pstdio-dark" });
   first.view.dispose();
   second.view.dispose();
+});
+
+test("an earlier save's echo does not undo a later choice, and a failed save is replaced by the next one", async () => {
+  const device = devicePreferences();
+  const opened = openView(device);
+  await turn();
+  let release = () => {};
+  device.state.hold = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const first = opened.theme("Primary", "pstdio-dark");
+  const second = opened.theme("Ghost", "dracula");
+  release();
+  await Promise.all([first, second]);
+  device.state.hold = undefined;
+  expect(device.writes.at(-1)).toEqual({
+    camera: { x: 24, y: 24, zoom: 1 },
+    themes: { Primary: "pstdio-dark", Ghost: "dracula" },
+  });
+  device.state.failWrite = true;
+  await opened.pan({ x: 9, y: 9, zoom: 1 });
+  expect(opened.error()).toContain("preference_too_large");
+  device.state.failWrite = false;
+  await opened.pan({ x: 10, y: 10, zoom: 1 });
+  expect(opened.error()).toBe("");
+  expect(device.writes.at(-1)).toEqual({
+    camera: { x: 10, y: 10, zoom: 1 },
+    themes: { Primary: "pstdio-dark", Ghost: "dracula" },
+  });
+  opened.view.dispose();
 });

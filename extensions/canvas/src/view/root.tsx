@@ -19,7 +19,7 @@ import { FrameHostContext } from "../frames/frame-loader";
 import { readLayout } from "../layout";
 import { createLayoutSession } from "../layout-session";
 import { canvasPage, canvasTarget, homePage } from "../navigation";
-import { createDeviceView } from "../view-state";
+import { createDeviceView, sameThemes } from "../view-state";
 import { BuildNotice, type BuildStatus } from "./build-notice";
 import { CanvasStage } from "./canvas-stage";
 import { CanvasThemeContext, CanvasThemeProvider, readCanvasTheme } from "./canvas-theme";
@@ -63,24 +63,21 @@ const ConnectedCanvas = (props: ConnectedCanvasProps) => {
       apply: (layout) => controller.replace({ ...controller.get(), positions: layout.positions }),
       error: setError,
     });
-    let viewLoaded = false;
     const device = createDeviceView({
       canvas: current,
       preferences: client.preferences,
-      current: () => controller.get(),
+      camera: () => controller.get().camera,
       apply: (view) => {
         const layout = controller.get();
-        // The first read restores this device's camera; later changes from another view only bring its themes.
-        const camera = !viewLoaded && view.camera ? view.camera : layout.camera;
-        viewLoaded = true;
-        if (camera === layout.camera && JSON.stringify(view.themes) === JSON.stringify(layout.themes)) return;
+        const camera = view.camera ?? layout.camera;
+        if (camera === layout.camera && sameThemes(view.themes, layout.themes)) return;
         controller.replace({ ...layout, camera, themes: view.themes });
       },
       error: setViewError,
     });
     const controller = createCanvasRuntime(current, readLayout(null, current.items), (change) => {
       if (change.positions && Object.keys(change.positions).length) void session.save({ positions: change.positions });
-      if (change.camera || (change.themes && Object.keys(change.themes).length)) void device.save();
+      if (change.camera || (change.themes && Object.keys(change.themes).length)) void device.save(change);
     });
     connection.current = session;
     setRuntime(controller);
