@@ -217,10 +217,7 @@ export const useRendererRead = <T>(options: RendererReadOptions<T>) => {
     refreshRef.current = refresh;
     // This read already uses the current refresh key, so the refresh effect below must not repeat it.
     lastRefreshKey.current = callbacks.current.refreshKey;
-    retryRef.current = () => {
-      setState((previous) => ({ ...previous, loading: previous.value === undefined, error: undefined }));
-      return refresh("retry");
-    };
+    retryRef.current = () => refresh("retry");
     refresh();
     return () => {
       clearReconnectTimer();
@@ -242,7 +239,8 @@ export const useRendererRead = <T>(options: RendererReadOptions<T>) => {
     visible: options.notice?.visible,
     failed: enabled && Boolean(current.error) && !connectionLost,
     waiting: Boolean(
-      options.notice?.waiting || (enabled && (connectionLost || (current.loading && current.value === undefined))),
+      options.notice?.waiting ||
+        (enabled && (connectionLost || (current.loading && current.acceptedKey === undefined))),
     ),
   });
   // A replacement read can still be waiting when a write updates the previously displayed snapshot.

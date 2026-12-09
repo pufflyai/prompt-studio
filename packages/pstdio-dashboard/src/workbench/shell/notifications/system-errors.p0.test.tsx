@@ -4,7 +4,7 @@ import { createScopedQueryClient } from "@pstdio/sdk/extensions";
 import { ScopedDialog as Dialog, ScopedPopover as Popover } from "@pstdio/ui";
 import type { ReactNode } from "react";
 import { act, create } from "react-test-renderer";
-import { createWorkbench } from "../../model";
+import { createWorkbench, type WorkbenchCore } from "../../model";
 import { getWorkbenchOperations } from "../../model/registries/mutations/operations";
 import { WorkbenchConnectionProvider } from "../../renderers/workbench-connection-provider";
 import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
@@ -13,6 +13,25 @@ import { OperationRecoveryItem } from "./operation-recovery";
 import { systemActivityItemId, useSystemActivityStatusItem } from "./system-errors";
 
 const recoverChangesCommandId = "workbench.system-activity.recover-changes";
+
+const recoveryDialogTree = (workbench: WorkbenchCore, root: Document) => {
+  const [opened] = workbench.layout.getLayout().regions.overlay.widgets;
+  const view = opened?.viewId && workbench.views.getView(opened.viewId);
+  if (!view || view.body.kind !== "react") throw new Error("Recover changes has no details view");
+  const content = view.body.render({
+    workbench,
+    panel: { id: view.id, title: view.title, region: "overlay", rendererId: view.id },
+    instance: { instanceId: opened.widgetId, panelId: view.id, closable: true },
+    refresh: () => {},
+  }) as ReactNode;
+  return create(
+    <EnvironmentProvider value={root}>
+      <WorkbenchThemeProvider>
+        <Dialog.Root>{content}</Dialog.Root>
+      </WorkbenchThemeProvider>
+    </EnvironmentProvider>,
+  );
+};
 
 test("System activity reports a sustained connection loss and clears on recovery", async () => {
   const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
@@ -229,22 +248,8 @@ test("clears failed upgrade alerts while keeping their recovery details availabl
     });
     const overlays = () => workbench.layout.getLayout().regions.overlay.widgets;
     const [opened] = overlays();
-    const reviewView = opened?.viewId && workbench.views.getView(opened.viewId);
-    if (!reviewView || reviewView.body.kind !== "react") throw new Error("Recover changes has no details view");
-    const reviewContent = reviewView.body.render({
-      workbench,
-      panel: { id: reviewView.id, title: reviewView.title, region: "overlay", rendererId: reviewView.id },
-      instance: { instanceId: opened.widgetId, panelId: reviewView.id, closable: true },
-      refresh: () => {},
-    }) as ReactNode;
     await act(async () => {
-      review = create(
-        <EnvironmentProvider value={root}>
-          <WorkbenchThemeProvider>
-            <Dialog.Root>{reviewContent}</Dialog.Root>
-          </WorkbenchThemeProvider>
-        </EnvironmentProvider>,
-      );
+      review = recoveryDialogTree(workbench, root);
     });
     const discardButtons = () =>
       review!.root.findAllByType("button").filter((button) => button.children.includes("Discard draft"));
@@ -267,7 +272,11 @@ test("clears failed upgrade alerts while keeping their recovery details availabl
 test("review stays open when confirming a change is inconclusive", async () => {
   const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
   const previous = environment.IS_REACT_ACT_ENVIRONMENT;
+  const previousFrame = globalThis.requestAnimationFrame;
+  const previousCancelFrame = globalThis.cancelAnimationFrame;
   environment.IS_REACT_ACT_ENVIRONMENT = true;
+  globalThis.requestAnimationFrame = () => 0;
+  globalThis.cancelAnimationFrame = () => {};
   const queries = createScopedQueryClient({ runtimeId: "desktop", extensionId: "pstdio" });
   const workbench = createWorkbench({ queries });
   const operations = getWorkbenchOperations(queries);
@@ -276,7 +285,13 @@ test("review stays open when confirming a change is inconclusive", async () => {
     useSystemActivityStatusItem(workbench, true);
     return null;
   };
+  const root = Object.assign(new EventTarget(), {
+    nodeType: 9,
+    getElementById: () => null,
+    defaultView: {},
+  }) as unknown as Document;
   let tree: ReturnType<typeof create> | undefined;
+  let review: ReturnType<typeof create> | undefined;
   try {
     const change = operations.submit({
       domain: "settings",
@@ -298,23 +313,30 @@ test("review stays open when confirming a change is inconclusive", async () => {
     const overlays = () => workbench.layout.getLayout().regions.overlay.widgets;
     const [opened] = overlays();
     expect(opened?.title).toBe("Recover changes");
-    let checking: ReturnType<typeof operations.check> | undefined;
     await act(async () => {
-      checking = operations.check(change.id);
+      review = recoveryDialogTree(workbench, root);
     });
+    const check = () => review!.root.findAllByType("button").find((button) => button.children.includes("Check again"));
+    await act(async () => check()!.props.onClick());
     expect(operations.getSnapshot().recovery).toHaveLength(0);
     expect(overlays()[0]?.widgetId).toBe(opened.widgetId);
-    await act(async () => {
-      reply.resolve({ status: "unknown" });
-      await checking;
-    });
+    expect(
+      review!.root
+        .findAllByProps({ role: "status" })
+        .some((status) => status.findAllByType("p").some((text) => text.children.includes("Checking the result…"))),
+    ).toBe(true);
+    await act(async () => reply.resolve({ status: "unknown" }));
     expect(overlays()[0]?.widgetId).toBe(opened.widgetId);
     expect(operations.getSnapshot().recovery[0]).toMatchObject({ draft: "Saved input", canCheck: true });
+    expect(check()).toBeDefined();
   } finally {
     reply.resolve({ status: "unknown" });
+    await act(async () => review?.unmount());
     await act(async () => tree?.unmount());
     await workbench.dispose();
     queries.dispose();
+    globalThis.requestAnimationFrame = previousFrame;
+    globalThis.cancelAnimationFrame = previousCancelFrame;
     environment.IS_REACT_ACT_ENVIRONMENT = previous;
   }
 });

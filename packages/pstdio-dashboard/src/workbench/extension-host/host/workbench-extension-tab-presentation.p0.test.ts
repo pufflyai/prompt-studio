@@ -152,7 +152,7 @@ test("a reused viewer queries its new resource and rejects an old resource's lat
   tab.dispose();
 });
 
-test("keeps the loaded tab title and actions while an autosave refresh is pending", async () => {
+test("keeps the loaded tab title and actions through a failed refresh and recovers on success", async () => {
   const requests: Array<ReturnType<typeof Promise.withResolvers<unknown>>> = [];
   const refreshedRead = Promise.withResolvers<void>();
   let refresh!: (event: { id: string }) => void;
@@ -184,7 +184,7 @@ test("keeps the loaded tab title and actions while an autosave refresh is pendin
     resource: { type: "note", id: "one", label: "New note" },
   };
   const updates: Array<ReturnType<typeof Promise.withResolvers<void>>> = [];
-  const subscription = tab.subscribe!(() => updates.shift()?.resolve());
+  const subscription = tab.subscribe!(() => updates.shift()?.resolve(), instance);
   const first = Promise.withResolvers<void>();
   updates.push(first);
   tab.getSnapshot(instance);
@@ -195,10 +195,16 @@ test("keeps the loaded tab title and actions while an autosave refresh is pendin
   refresh({ id: "notes.changed" });
   expect(tab.getSnapshot(instance)).toBe(saved);
   await refreshedRead.promise;
-  requests[1].resolve({ label: "Renamed note", menu: [{ id: "note", rows: [{ id: "delete", label: "Delete" }] }] });
+  requests[1].reject(new Error("The new tab presentation was unavailable."));
   await new Promise<void>((resolve) => setImmediate(resolve));
-  expect(tab.getSnapshot(instance)).toBe(saved);
-  expect(tab.getSnapshot(instance).label).toBe("Renamed note");
+  const failed = tab.getSnapshot(instance);
+  expect(failed).toEqual({ ...saved, loadState: "failed" });
+  expect(tab.getSnapshot(instance)).toBe(failed);
+  refresh({ id: "notes.changed" });
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  requests[2].resolve({ label: "Updated note", menu: [{ id: "note", rows: [{ id: "delete", label: "Delete" }] }] });
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  expect(tab.getSnapshot(instance)).toEqual({ ...saved, label: "Updated note" });
   if (typeof subscription === "function") subscription();
   else subscription.dispose();
 });

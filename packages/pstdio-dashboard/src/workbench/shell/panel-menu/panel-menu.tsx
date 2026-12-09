@@ -1,21 +1,25 @@
 import { AttachedMenu, ResizableSplitLayout } from "@pstdio/ui";
-import type { ReactNode } from "react";
+import { type ReactNode, useContext } from "react";
 import type { WorkbenchCore, WorkbenchPanelRegion } from "../../model";
 import { WorkbenchMenuHeaderLayout } from "../header/menu-header-layout";
+import { ViewActivityContext } from "../shared/view-activity-context";
 import { useFloatingMenu, WorkbenchMenuHeaderProvider } from "./floating-menu-context";
 import { WorkbenchPanelMenuSlot } from "./panel-menu-hosts";
 import { PANEL_CONTENT_MIN_SIZE_PX } from "./panel-menu-sizing";
 import { useWorkbenchPanelMenus, type WorkbenchPanelMenuView } from "./use-panel-menu";
 
-const WorkbenchPanelMenu = (props: { view: WorkbenchPanelMenuView }) => (
-  <AttachedMenu data-workbench-panel-menu={props.view.region}>
-    <WorkbenchPanelMenuSlot
-      region={props.view.region}
-      presentation="attached"
-      active={props.view.has && !props.view.collapsed && Boolean(props.view.canAttach)}
-    />
-  </AttachedMenu>
-);
+const WorkbenchPanelMenu = ({ view }: { view: WorkbenchPanelMenuView }) => {
+  const active = useContext(ViewActivityContext);
+  return (
+    <AttachedMenu data-workbench-panel-menu={view.region}>
+      <WorkbenchPanelMenuSlot
+        region={view.region}
+        presentation="attached"
+        active={active && view.has && !view.collapsed && Boolean(view.canAttach)}
+      />
+    </AttachedMenu>
+  );
+};
 const MenuSplit = (props: { workbench: WorkbenchCore; view: WorkbenchPanelMenuView; children: ReactNode }) => {
   const { workbench, view, children } = props;
   return (

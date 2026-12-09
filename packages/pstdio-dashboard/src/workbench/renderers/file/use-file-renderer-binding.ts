@@ -100,11 +100,11 @@ export const useFileRendererBinding = (input: {
           load: (signal) => contributionRef.current.load(resourceRef.current, signal, pageParamsRef.current),
           onValue: (next) => {
             if (cancelled || removed || retired) return;
+            setError(null);
             const updateLoaded = acceptFileRendererLoad(next, loadKey, controller);
             if (!updateLoaded) return;
             baseline = next;
             cache.store(cacheKey, next, scope);
-            setError(null);
             setLoaded(updateLoaded);
           },
           onError: (loadError) => {

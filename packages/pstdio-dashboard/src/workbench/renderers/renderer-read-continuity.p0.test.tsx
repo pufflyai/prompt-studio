@@ -20,7 +20,7 @@ afterEach(async () => {
   environment.IS_REACT_ACT_ENVIRONMENT = previousEnvironment;
 });
 
-test("a visible view reports a stalled read and clears the notice when data arrives", async () => {
+test("a visible view reports a stalled initial read even after receiving partial data", async () => {
   environment.IS_REACT_ACT_ENVIRONMENT = true;
   jest.useFakeTimers();
   const rows = Promise.withResolvers<string>();
@@ -30,7 +30,10 @@ test("a visible view reports a stalled read and clears the notice when data arri
       ownerKey: "board",
       queryKey: "board",
       notice: { title: "Tickets" },
-      load: () => rows.promise,
+      load: (_signal, publish) => {
+        publish("partial");
+        return rows.promise;
+      },
     });
     return null;
   };
@@ -115,10 +118,12 @@ test("dismissing a stalled view does not mute a different read in the same place
   }
 });
 
-test("a loaded view keeps its data and reports a transport failure across automatic retries", async () => {
+test("a loaded view keeps its data and reports a transport failure across automatic and explicit retries", async () => {
   environment.IS_REACT_ACT_ENVIRONMENT = true;
   jest.useFakeTimers();
   let unavailable = false;
+  const retryResult = Promise.withResolvers<string>();
+  let explicitRetry = false;
   let read: ReturnType<typeof useRendererRead<string>> | undefined;
   const Capture = () => {
     read = useRendererRead({
@@ -129,7 +134,7 @@ test("a loaded view keeps its data and reports a transport failure across automa
       notice: { title: "Tickets" },
       load: () => {
         if (unavailable) throw new PstdioConnectionError(new Error("Connection lost"));
-        return "loaded";
+        return explicitRetry ? retryResult.promise : "loaded";
       },
     });
     return null;
@@ -149,11 +154,17 @@ test("a loaded view keeps its data and reports a transport failure across automa
     expect(read?.error).toBeUndefined();
     expect(workbench.notifications.listNotifications()).toMatchObject([{ title: "Waiting for Tickets" }]);
     unavailable = false;
+    explicitRetry = true;
     await act(async () => {
-      jest.advanceTimersByTime(1_000);
+      void read?.retry();
+    });
+    expect(workbench.notifications.listNotifications()).toMatchObject([{ title: "Waiting for Tickets" }]);
+    await act(async () => {
+      retryResult.resolve("reloaded");
     });
     expect(workbench.notifications.listNotifications()).toHaveLength(0);
   } finally {
+    retryResult.resolve("reloaded");
     jest.useRealTimers();
   }
 });

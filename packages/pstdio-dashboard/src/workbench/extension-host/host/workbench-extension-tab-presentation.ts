@@ -105,10 +105,16 @@ export const createWorkbenchExtensionTabPresentation = (
   const empty: WorkbenchTabSnapshot = {};
   const pending: WorkbenchTabSnapshot = { loadState: "pending" };
   const failed: WorkbenchTabSnapshot = { loadState: "failed" };
+  const failedSnapshots = new WeakMap<WorkbenchTabSnapshot, WorkbenchTabSnapshot>();
   const presentation = (state: ScopedQuerySnapshot<WorkbenchTabSnapshot>) => {
-    if (state.data) return state.data;
-    if (state.error) return failed;
-    return state.fetching ? pending : empty;
+    if (!state.error) return state.data ?? (state.fetching ? pending : empty);
+    if (!state.data) return failed;
+    let snapshot = failedSnapshots.get(state.data);
+    if (!snapshot) {
+      snapshot = { ...state.data, loadState: "failed" };
+      failedSnapshots.set(state.data, snapshot);
+    }
+    return snapshot;
   };
   const observe = (query: ScopedQuery<WorkbenchTabSnapshot>, listener: () => void, includeLoadState = false) => {
     const read = () => {
