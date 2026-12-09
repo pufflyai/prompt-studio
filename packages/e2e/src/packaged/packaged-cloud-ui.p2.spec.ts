@@ -69,7 +69,8 @@ test("Cloud settings respect early access and manage devices and project sync th
   const project = await first.client.projects.create(folderProjectInput({ name: "Cloud UI acceptance" }, first.folder));
   await context.addInitScript(() => localStorage.setItem("onboarding-complete", "true"));
   await signInBrowser(page, first.host.descriptor, `/projects/${project.id}/`);
-  const status = page.locator("footer").getByRole("button", { name: "Cloud sync", exact: true });
+  // The settings dialog hides the footer from the accessibility tree while this test inspects it.
+  const status = page.locator('footer button[aria-label="Cloud sync"]');
   const settings = page.frameLocator('iframe[title="Cloud management"]');
   const settingsFrame = page.locator('iframe[title="Cloud management"]');
   const openSettings = async () => {
