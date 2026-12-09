@@ -25,6 +25,7 @@ const RESTART_BUDGET = { failures: 3, windowMs: 60_000, cooldownMs: 30_000 };
 
 interface WorkerEntry {
   starting: Promise<BackendWorker>;
+  stopStarting?: () => Promise<void>;
   lastUsed: number;
   worker?: BackendWorker;
 }
@@ -35,18 +36,26 @@ export const createBackendWorkerPool = (
 ) => {
   const workers = new Map<string, WorkerEntry>();
   const failures = new Map<string, number[]>();
-  const stopping = new Set<Promise<void>>();
+  const stopping = new Map<string, Set<Promise<void>>>();
   let closing: Promise<void> | undefined;
   let sweep: ReturnType<typeof setInterval> | undefined;
 
-  const trackCleanup = (completion: Promise<void>) => {
-    stopping.add(completion);
-    const forget = () => {
-      stopping.delete(completion);
-    };
-    void completion.then(forget, forget);
+  const trackCleanup = (key: string, completion: Promise<void>) => {
+    const pending = stopping.get(key) ?? new Set<Promise<void>>();
+    pending.add(completion);
+    stopping.set(key, pending);
+    // Failed cleanup remains evidence until the pool closes; a missing worker is not proof of a stop.
+    void completion.then(
+      () => {
+        pending.delete(completion);
+        if (!pending.size && stopping.get(key) === pending) stopping.delete(key);
+      },
+      () => {},
+    );
     return completion;
   };
+
+  const stopped = (key: string) => Promise.all(stopping.get(key) ?? []).then(() => {});
 
   const recordFailure = (key: string) => {
     const now = performance.now();
@@ -86,23 +95,39 @@ export const createBackendWorkerPool = (
           `The extension backend stopped unexpectedly ${restartBudget.failures} times; it can start again in ${Math.ceil(wait / 1000)} s.`,
         ),
       );
-    const starting = startBackendWorker({ command: backendWorkerCommand(), ...start(key) });
-    const entry: WorkerEntry = { starting, lastUsed: now };
+    const options = start(key);
+    let stopStarting: (() => Promise<void>) | undefined;
+    const starting = startBackendWorker({
+      command: backendWorkerCommand(),
+      ...options,
+      onStarting(stop) {
+        stopStarting = stop;
+        options.onStarting?.(stop);
+      },
+    });
+    const entry: WorkerEntry = { starting, stopStarting, lastUsed: now };
     workers.set(key, entry);
     const forget = () => {
       if (workers.get(key) !== entry) return;
       workers.delete(key);
       recordFailure(key);
     };
-    void starting.then((worker) => {
-      entry.worker = worker;
-      return worker.closed.then(() => {
-        if (workers.get(key) !== entry) return;
-        // Join bounded cleanup even when the process has yet to report its raw exit.
-        trackCleanup(worker.stop());
+    void starting.then(
+      (worker) => {
+        entry.worker = worker;
+        return worker.closed.then(() => {
+          if (workers.get(key) !== entry) return;
+          // Join bounded cleanup even when the process has yet to report its raw exit.
+          trackCleanup(key, worker.stop());
+          forget();
+        });
+      },
+      () => {
+        // Startup can reject after its forced stop failed. Preserve that stop before forgetting it.
+        if (stopStarting) trackCleanup(key, stopStarting());
         forget();
-      });
-    }, forget);
+      },
+    );
     if (!sweep) {
       sweep = setInterval(retireIdle, Math.max(1, Math.min(idleMs, 60_000)));
       sweep.unref?.();
@@ -113,14 +138,16 @@ export const createBackendWorkerPool = (
   /** Resolves once the worker has stopped. Await it before acquiring a changed generation's key. */
   const retire = (key: string) => {
     const entry = workers.get(key);
-    if (!entry) return Promise.resolve();
+    if (!entry) return stopped(key);
     workers.delete(key);
-    return trackCleanup(
+    trackCleanup(
+      key,
       entry.starting.then(
         (running) => running.stop(),
-        () => {},
+        () => entry.stopStarting?.(),
       ),
     );
+    return stopped(key);
   };
 
   /** Refuses new workers while it stops the running ones; the pool can be used again afterwards. */
@@ -131,12 +158,13 @@ export const createBackendWorkerPool = (
     }
     closing ??= Promise.resolve()
       .then(async () => {
-        for (const key of workers.keys()) void retire(key);
-        const results = await Promise.allSettled(stopping);
+        for (const key of workers.keys()) void retire(key).catch(() => {});
+        const results = await Promise.allSettled([...stopping.values()].flatMap((pending) => [...pending]));
         const failure = results.find((result) => result.status === "rejected");
         if (failure) throw failure.reason;
       })
       .finally(() => {
+        stopping.clear();
         closing = undefined;
       });
     return closing;

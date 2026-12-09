@@ -43,6 +43,8 @@ export interface ChatInputProps {
   attachedResources?: string[];
   onClearAttachments?: () => void;
   isDisabled?: boolean;
+  /** Keep typing while the composer actions are disabled, such as during an attachment upload. */
+  keepDraftEditableWhileDisabled?: boolean;
   /** Blocks ordinary messages while the editor stays usable. Pending questions and decisions stay available. */
   submitDisabled?: boolean;
   keepDraftVisibleForQuestion?: boolean;
@@ -94,6 +96,7 @@ export const ChatInput = (props: ChatInputProps) => {
     attachedResources = [],
     onClearAttachments,
     isDisabled = false,
+    keepDraftEditableWhileDisabled = false,
     submitDisabled = false,
     keepDraftVisibleForQuestion = false,
     questionSubmitDisabled = false,
@@ -129,7 +132,8 @@ export const ChatInput = (props: ChatInputProps) => {
   const editorContainer = useRef<HTMLDivElement>(null);
   const editableWhileSubmitting =
     keepDraftEditableWhileSubmitting && !retainTextUntilAcknowledged && !onClearAttachments;
-  const editingDisabled = isDisabled || occupied || (submitting && !editableWhileSubmitting);
+  const editingDisabled =
+    (isDisabled && !keepDraftEditableWhileDisabled) || occupied || (submitting && !editableWhileSubmitting);
 
   const history = useChatInputHistory({
     recentUserMessages,

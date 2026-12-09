@@ -20,6 +20,8 @@ The action runs on the runner's own Node 24, which strips the TypeScript types, 
 
 Jobs that used the runner's internal artifact service now call the REST API with `GITHUB_TOKEN`, so the `edited_tests` job gains `actions: read`.
 
+The first attempt of a job can download from the current run through Actions Results. A rerun can reuse a successful producer from an earlier attempt under the same public run ID. Its artifact can have a different Results backend run ID, as seen in [release run 48080830426](https://github.com/pufflyai/prompt-studio/actions/runs/48080830426/job/147559670847). Reruns use the exact-ID REST path, which verifies the public run and artifact IDs and requires a matching digest for reused same-run artifacts before extraction. Test-plan verification still compares the plan's source identity with the checkout. The release inventory also uses the public run on a rerun. It queries REST by each exact artifact name and passes IDs, expiry and upload digests to the existing certification and publication checks.
+
 ## Limitations
 
 The action extracts only stored and deflated entries, and refuses ZIP64 archives. Artifacts stay under 600 MB. Steps that download by `name` use a filtered lookup instead of the full listing, so this change leaves them unchanged. Same-run `pattern` downloads also stay on download-artifact: they list through the internal artifact service, which returned all 158–160 artifacts in the release run above. Cross-run `pattern` downloads read merge-queue runs that hold 35–74 artifacts. `production-desktop.yml`, `production-performance.yml` and `source-benchmarks.yml` belong to the frozen benchmark catalog. Their `artifact-ids` steps still use download-artifact until a benchmark-labeled PR converts them.

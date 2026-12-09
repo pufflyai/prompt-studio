@@ -1,6 +1,6 @@
 import { Box } from "@chakra-ui/react";
 import { defaultRangeExtractor, measureElement } from "@tanstack/react-virtual";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { useStickToBottomContext } from "use-stick-to-bottom";
 import { useVirtualizer } from "@/utils/use-virtualizer";
 import { useMessageAnimationKeys } from "./chat-message-animation";
@@ -71,6 +71,24 @@ export const ChatMessageList = (props: ChatMessageListProps) => {
       return indexes;
     },
   });
+
+  useLayoutEffect(() => {
+    if (state.isAtBottom || !virtualizer.isScrolling) return;
+    // During scrolling the virtualizer waits for ResizeObserver. Measure newly mounted
+    // history before paint so its scroll correction and row positions appear together.
+    const sizes = [];
+    for (const item of virtualItems) {
+      if (virtualizer.itemSizeCache.has(item.key)) continue;
+      const element = virtualizer.elementsCache.get(item.key);
+      if (element) {
+        const size = virtualizer.options.measureElement(element, undefined, virtualizer);
+        if (size !== item.size) sizes.push({ index: item.index, size });
+      }
+    }
+    // Read all sizes before writing scroll offsets. Correct rows nearest the reader first
+    // so a shorter earlier row cannot move a later one across the anchor mid-batch.
+    for (const { index, size } of sizes.reverse()) virtualizer.resizeItem(index, size);
+  }, [state, virtualItems, virtualizer]);
 
   useTailReady({ onReady, scrollRef });
   const visibleRows = props.onVisibleMessageIdsChange

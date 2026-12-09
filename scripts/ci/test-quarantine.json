@@ -857,6 +857,26 @@
   },
   {
     "runner": "packaged-bun",
+    "file": "packages/e2e/src/packaged/extension-smoke.p2.test.ts",
+    "name": "packaged extension smoke reports pass outside the checkout",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PSS-22",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/48247773783/job/148110687079",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/48247775792/job/148110666355",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/48249395221"
+    ],
+    "removalCriteria": "Diagnose and repair the Chromium 1223 startup SIGSEGV on Linux x64, then restore this exact case with first-attempt native evidence through the owning packaged CLI runner. At unchanged candidate bfae9e73759771e20d0e9b9e01471d633c4c8f7b the pass-mode case passed the regular PR job and failed the merge-queue profile after 2799.89 ms. The complete file also passed focused verification on unchanged main d0e35207dd7182cd1ba2c646d528cbb8416b2907 in run 48249395221. The product command exited 3 during browser-setup, before page load, with Received signal 11 SI_KERNEL and Possibly a General Protection Fault. Global fixture setup and browser provisioning passed; later cases launched successfully. PS-1461 already tracks this same signature in the distinct forged-diagnostic case. Keep the original success-report assertions, workload and 30000 ms allowance. Execute this case once in the separate lane; other cases and platforms, global setup, missing browsers, different crashes, other product errors, cleanup failures, skipped cases, retries and missing or incomplete execution remain blocking. Quarantine does not repair or certify the browser launch.",
+    "failureMessageIncludes": [
+      "Test command exited with code 3",
+      "\"phase\":\"browser-setup\"",
+      "Received signal 11 SI_KERNEL",
+      "Possibly a General Protection Fault"
+    ]
+  },
+  {
+    "runner": "packaged-bun",
     "file": "packages/e2e/src/packaged/runtime-lifecycle.p1.test.ts",
     "name": "packaged runtime lifecycle > shows readable automation activity and protects it until quit is confirmed",
     "platforms": ["darwin"],

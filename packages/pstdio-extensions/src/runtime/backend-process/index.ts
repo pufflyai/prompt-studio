@@ -9,7 +9,14 @@ export {
 export { uncoveredContextFunctions } from "./context-surface-coverage";
 export { prepareBackendHandler } from "./hydrate";
 export { backendWorkerCommand, createBackendWorkerPool } from "./pool";
-export { BACKEND_PROTOCOL_VERSION, type BackendHandlerRef, HANDLER_MARKER, isBackendHandlerRef } from "./protocol";
+export {
+  BACKEND_PROTOCOL_VERSION,
+  type BackendHandlerRef,
+  HANDLER_MARKER,
+  isBackendHandlerRef,
+  recordBackendStop,
+  waitForBackendStop,
+} from "./protocol";
 export { type BackendInvocation, BackendUnavailableError, type BackendWorker, startBackendWorker } from "./supervisor";
 export type { BackendSurface, SurfaceStep } from "./surface";
 export { SurfaceCallRejectedError } from "./surface";

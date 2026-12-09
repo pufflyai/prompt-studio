@@ -18,7 +18,7 @@ test("Upgrade installs an independently published Notes version while the packag
   const testInfo = test.info();
   const root = await mkdtemp(join(tmpdir(), "packaged-registry-ui-"));
   const registry =
-    process.env.PSTDIO_PSX_REAL_SERVICE === "1" ? await startRegistryService() : await startRegistryWireFixture();
+    process.env.E2E_PSX_REAL_SERVICE === "1" ? await startRegistryService() : await startRegistryWireFixture();
   let child: ChildProcess | undefined;
   let browser: Browser | undefined;
   try {

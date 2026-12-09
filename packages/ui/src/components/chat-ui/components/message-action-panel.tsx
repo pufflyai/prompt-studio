@@ -74,7 +74,7 @@ export const MessageActionPanel = (props: MessageActionPanelProps) => {
   if (!hasSender && !copyText && !timestampLabel) return null;
   return (
     <>
-      <HStack gap="xs" justify={message.role === "user" ? "end" : "start"} minH="6">
+      <HStack gap="xs" minH="6">
         <MessageSender sender={message.sender} />
         {unsent && timestampLabel ? <MessageTimestamp message={message} /> : null}
         {showTray ? (

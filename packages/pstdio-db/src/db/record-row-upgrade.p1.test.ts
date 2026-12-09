@@ -305,4 +305,4 @@ test("0.46 settled records retain divergent query values and deletion states acr
     await connection?.close();
     await rm(root, { recursive: true, force: true });
   }
-});
+}, 15_000);

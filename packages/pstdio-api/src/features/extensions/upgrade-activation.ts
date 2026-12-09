@@ -1,8 +1,10 @@
 import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
 import { z } from "zod";
 import { apiLogger } from "../../lib/logger";
+import { parseExtensionSourceRef } from "../../services/extension-source-ref";
 import { provisionProjectWorkspaces } from "../workspaces/provision-coordinator";
 import type { ExtensionsRouteDeps } from "./deps";
+import { compatibilityError } from "./project-extension-instance";
 import {
   ExtensionRuntimeLoadFailedError,
   type ProjectExtensionRuntimeSnapshot,
@@ -34,8 +36,18 @@ const parseRecord = (record: unknown) => activationRecord.safeParse(record).data
 
 const isPending = (current: Instance, record?: ActivationRecord) => {
   if (!current.instance.enabled || !record || refreshing.has(record.operation)) return false;
-  const source = extensionSourceKey(current.installedSource);
-  return record.stage === "registered" ? record.source === source : record.source !== source;
+  const installed = current.installedSource;
+  const source = extensionSourceKey(installed);
+  if (record.stage === "registered") return record.source === source;
+  if (record.source === source) return false;
+  // Discovery can fill in a missing hash for an incompatible Git source. An upgrade registers a compatible manifest.
+  if (
+    installed.source_kind !== "git" ||
+    !parseExtensionSourceRef(installed.source_ref) ||
+    !compatibilityError(installed)
+  )
+    return true;
+  return record.source !== extensionSourceKey({ ...installed, source_hash: null });
 };
 
 export const pendingUpgradeActivation = async (deps: ExtensionsRouteDeps, projectId: string, current: Instance) => {

@@ -47,7 +47,7 @@ test("a packaged host packs, installs and upgrades an independently published ex
   const root = await mkdtemp(join(tmpdir(), "packaged-independent-extensions-"));
   const home = join(root, "host");
   const registry =
-    process.env.PSTDIO_PSX_REAL_SERVICE === "1" ? await startRegistryService() : await startRegistryWireFixture();
+    process.env.E2E_PSX_REAL_SERVICE === "1" ? await startRegistryService() : await startRegistryWireFixture();
   let host: Awaited<ReturnType<typeof startPackagedServe>> | undefined;
   let registryClosed = false;
   try {

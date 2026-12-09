@@ -23,6 +23,7 @@ export const QueuedComposerInput = (props: QueuedComposerInputProps) => {
     composerDecision,
     chatInputCommands,
     inputDisabled,
+    keepDraftEditableWhileDisabled,
     keepDraftEditableWhileSubmitting,
     submitDisabled,
     readOnlyQueue,
@@ -85,6 +86,7 @@ export const QueuedComposerInput = (props: QueuedComposerInputProps) => {
         onClearAttachments={onClearAttachments}
         attachmentList={attachmentList}
         isDisabled={inputDisabled || queuedComposer.updating}
+        keepDraftEditableWhileDisabled={keepDraftEditableWhileDisabled && !queuedComposer.updating}
         // A degraded queue cannot accept another queued draft; keep text and Stop available.
         // Question/decision takeovers have their own response controls and remain enabled.
         submitDisabled={submitDisabled || (streaming && readOnlyQueue) || (editing && queuedComposer.stale)}

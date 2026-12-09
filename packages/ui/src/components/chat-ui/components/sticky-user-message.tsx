@@ -56,7 +56,7 @@ export function StickyUserMessage(props: StickyUserMessageProps) {
   }, [isExpanded]);
 
   const actions = (
-    <Flex align="center" justify="end" gap="xs">
+    <Flex align="center" gap="xs">
       <MessageOccurrences count={props.occurrences} />
       <MessageActionPanel message={message} />
     </Flex>

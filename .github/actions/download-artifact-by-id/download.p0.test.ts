@@ -85,6 +85,7 @@ const github = (
       return new Response(null, { status: 302, headers: { location: `${storage}/${id}?sig=${++signatures}` } });
     const digest = `sha256:${createHash("sha256").update(zip(artifact.files)).digest("hex")}`;
     return Response.json({
+      id: Number(id),
       name: artifact.name,
       expired: artifact.expired ?? false,
       expires_at: "2026-11-01T00:00:00Z",
@@ -223,6 +224,58 @@ test.each([
   await expect(downloadArtifacts(options(fetcher, { artifactIds: "200", runId: "7", results }))).rejects.toThrow(
     "Actions Results returned an unexpected identity for artifact 200",
   );
+});
+
+test("a failed-job rerun downloads the earlier attempt's exact artifact from the same public run", async () => {
+  const { fetcher, requests, authorized } = github(
+    { ...artifacts, "200": { ...artifacts["200"], name: "test-plan-attempt-1" } },
+    (url) =>
+      url === `${service}/ListArtifacts`
+        ? Response.json({
+            artifacts: [
+              {
+                database_id: "200",
+                workflow_run_backend_id: "prior-attempt-backend",
+                workflow_job_run_backend_id: "upload-job",
+                name: "test-plan-attempt-1",
+              },
+            ],
+          })
+        : undefined,
+  );
+  await downloadArtifacts(options(fetcher, { artifactIds: "200", runId: "7", runAttempt: "2", results }));
+
+  const metadata = `${api}/repos/owner/repo/actions/artifacts/200`;
+  expect(requests).toEqual([metadata, `${metadata}/zip`, `${storage}/200?sig=1`]);
+  expect(authorized).toEqual([metadata, `${metadata}/zip`]);
+  expect(await tree(directory)).toEqual({
+    "test-plan-attempt-1/plan.json": '{"jobs":[]}',
+    "test-plan-attempt-1/nested/a.txt": "a",
+  });
+});
+
+test.each([
+  ["ID", { id: 300 }, "REST returned an unexpected ID for artifact 200"],
+  ["run", { workflow_run: { id: 8 } }, "belongs to run 8, not 7"],
+  ["digest", { digest: undefined }, "does not provide a digest"],
+  ["archive", { digest: `sha256:${"0".repeat(64)}` }, "digest validation failed"],
+] as const)("a failed-job rerun rejects a mismatched artifact %s", async (_field, override, error) => {
+  const metadata = `${api}/repos/owner/repo/actions/artifacts/200`;
+  const { fetcher } = github(artifacts, (url) =>
+    url === metadata
+      ? Response.json({
+          id: 200,
+          name: "test-plan-attempt-1",
+          workflow_run: { id: 7 },
+          ...override,
+        })
+      : undefined,
+  );
+
+  await expect(
+    downloadArtifacts(options(fetcher, { artifactIds: "200", runId: "7", runAttempt: "2", currentRunId: "7" })),
+  ).rejects.toThrow(error);
+  expect(await tree(directory)).toEqual({});
 });
 
 test("cross-run and cross-repository downloads still use REST when Actions Results is available", async () => {

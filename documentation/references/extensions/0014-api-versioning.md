@@ -22,6 +22,11 @@ API 0.6.4 adds `follow: true` to `ctx.sessions.stream` for conversation observer
 The host includes the observation identity in its `ready` event and sends run status
 through `/session_status` patches. The default stream still completes with the run.
 
+API 0.6.5, after 0.51.0, adds optional `availability.inconclusive` to agent
+information. It means the host received no availability result, such as when a
+backend is slow or restarting. Existing availability types remain supported.
+Publish the supporting SDK and host before independent consumers use this field.
+
 An installed extension outside the host's supported API range keeps its identity
 and compatibility diagnostic, but contributes no commands, views, hooks, or other
 runtime capabilities. The host does not import its entry module or build its
