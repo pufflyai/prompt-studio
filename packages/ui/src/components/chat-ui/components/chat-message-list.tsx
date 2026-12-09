@@ -1,6 +1,6 @@
 import { Box } from "@chakra-ui/react";
 import { defaultRangeExtractor, measureElement } from "@tanstack/react-virtual";
-import { useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { useStickToBottomContext } from "use-stick-to-bottom";
 import { useVirtualizer } from "@/utils/use-virtualizer";
 import { useMessageAnimationKeys } from "./chat-message-animation";
@@ -89,6 +89,26 @@ export const ChatMessageList = (props: ChatMessageListProps) => {
     // so a shorter earlier row cannot move a later one across the anchor mid-batch.
     for (const { index, size } of sizes.reverse()) virtualizer.resizeItem(index, size);
   }, [state, virtualItems, virtualizer]);
+
+  useEffect(() => {
+    const view = scrollRef.current?.ownerDocument.defaultView;
+    if (!view) return;
+    // The browser animates Home. Row corrections written during that animation are applied again
+    // once it stops at the top, leaving the reader below the first rows. Jump to the start instead.
+    const scrollToStart = (event: KeyboardEvent) => {
+      const element = scrollRef.current;
+      const target = event.target as HTMLElement | null;
+      if (event.key !== "Home" || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.shiftKey || !element || !target || !element.contains(target)) return;
+      if (target.isContentEditable || target.closest("input, textarea, select")) return;
+      event.preventDefault();
+      stopScroll();
+      virtualizer.scrollToOffset(0);
+    };
+    // Listen after React so a focused control inside a row can handle Home first.
+    view.addEventListener("keydown", scrollToStart);
+    return () => view.removeEventListener("keydown", scrollToStart);
+  }, [scrollRef, stopScroll, virtualizer]);
 
   useTailReady({ onReady, scrollRef });
   const visibleRows = props.onVisibleMessageIdsChange
