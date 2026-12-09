@@ -99,13 +99,20 @@ interface RunStatus {
   status?: string;
   output?: string;
   approval?: { request_id?: string; command?: string; description?: string };
+  pending_controls?: {
+    kind: string;
+    prompt_id: string;
+    execution_generation: number;
+    command?: string;
+    description?: string;
+  }[];
 }
 
 async function settledRun(
   connections: Connections,
   id: string,
   signal?: AbortSignal,
-  onApproval?: (approval: RunStatus["approval"]) => Promise<void>,
+  onApproval?: (run: RunStatus) => Promise<void>,
 ) {
   let consecutiveFailures = 0;
   for (;;) {
@@ -132,7 +139,7 @@ async function settledRun(
     const status = response.body?.status;
     if (status && terminalStatuses.has(status)) return response.body;
     if (!status || !activeStatuses.has(status)) throw new Error(`The Hermes gateway returned run status ${status}.`);
-    if (status === "waiting_for_approval") await onApproval?.(response.body.approval);
+    if (status === "waiting_for_approval") await onApproval?.(response.body);
     await delay(1000, undefined, { signal });
   }
 }
@@ -144,20 +151,26 @@ export async function waitForRun(
   approvals?: HarnessApprovalChannel,
 ) {
   const resolved = new Set<string>();
-  const run = await settledRun(connections, id, signal, async (approval) => {
-    const requestId = approval?.request_id;
+  const run = await settledRun(connections, id, signal, async (status) => {
+    const control = status.pending_controls?.find(({ kind }) => kind === "approval");
+    const approval = control ?? status.approval;
+    const requestId = control?.prompt_id ?? status.approval?.request_id;
     if (!requestId || resolved.has(requestId)) return;
     const choice = await approvals?.requestApproval({
       id: requestId,
       toolUseId: requestId,
       toolName: "Hermes",
-      toolInput: { command: approval.command, description: approval.description },
+      toolInput: { command: approval?.command, description: approval?.description },
     });
     signal.throwIfAborted();
     const response = await connections.request(gateway.id, {
       method: "POST",
       path: `${runPath(id)}/approval`,
-      body: { request_id: requestId, choice: choice?.decision === "approve" ? "once" : "deny" },
+      body: {
+        request_id: requestId,
+        ...(control ? { execution_generation: control.execution_generation } : {}),
+        choice: choice?.decision === "approve" ? "once" : "deny",
+      },
       timeoutMs: 5000,
       signal,
     });

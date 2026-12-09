@@ -94,3 +94,24 @@ test("asks for the exact gateway approval and sends the user's one-time choice t
     body: { request_id: "approval-1", choice: "once" },
   });
 });
+
+test("responds to authority-owned approvals with the native execution generation", async () => {
+  let approved = false;
+  const { connections, requests } = gatewayConnection(({ method }) => {
+    if (method === "POST") approved = true;
+    return approved
+      ? { status: "completed", output: "Hello" }
+      : {
+          status: "waiting_for_approval",
+          pending_controls: [{ kind: "approval", prompt_id: "approval-1", execution_generation: 3 }],
+        };
+  });
+  await waitForRun(connections, "run_1", new AbortController().signal, {
+    requestApproval: async ({ id }) => ({ id, decision: "approve" }),
+  });
+  expect(requests[1]).toMatchObject({
+    method: "POST",
+    path: "/v1/runs/run_1/approval",
+    body: { request_id: "approval-1", execution_generation: 3, choice: "once" },
+  });
+});
