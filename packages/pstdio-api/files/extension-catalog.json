@@ -144,6 +144,21 @@
       "icon": "./assets/icon.svg"
     },
     {
+      "installName": "hermes",
+      "extensionId": "pstdio.hermes",
+      "displayName": "Hermes",
+      "description": "Set up Hermes Agent on this device and run Hermes sessions in Prompt Studio.",
+      "icon": "./assets/hermes.svg",
+      "origin": {
+        "kind": "git",
+        "url": "https://github.com/pufflyai/prompt-studio",
+        "path": "extensions/hermes",
+        "ref": "{hostRelease}"
+      },
+      "publisher": "pstdio",
+      "default": false
+    },
+    {
       "installName": "base-themes",
       "displayName": "Themes",
       "description": "Color themes and the Seti file icon theme.",

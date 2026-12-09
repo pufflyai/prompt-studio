@@ -29,7 +29,6 @@
     "pstdio-paths",
     "dev",
     "relay-monitor",
-    "hermes",
     "pstdio-scripts",
     "pstdio-storage",
     "pstdio-sync",

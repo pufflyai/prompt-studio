@@ -1,9 +1,9 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { defineConnection, type ExtensionConnectionsApi } from "@pstdio/sdk/extensions";
+import { defineConnection, type ExtensionConnectionsApi, l10n } from "@pstdio/sdk/extensions";
 
 export const gateway = defineConnection({
   id: "gateway",
-  label: "Hermes gateway",
+  label: l10n("hermes.gateway.label", "Hermes gateway"),
   scope: "project",
   transport: "http",
   auth: { type: "bearer" },
@@ -24,6 +24,19 @@ export async function listModels(connections: ExtensionConnectionsApi) {
   });
   if (response.status !== 200 || !Array.isArray(response.body?.data)) throw new Error(setupMessage);
   return response.body.data.filter(({ id }) => typeof id === "string" && id);
+}
+
+export async function configuredGatewayModels(connections: ExtensionConnectionsApi) {
+  try {
+    return await listModels(connections);
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      /^Connection is not configured: (?:pstdio\.hermes\.connection\.)?gateway\.?$/.test(error.message)
+    )
+      return undefined;
+    throw error;
+  }
 }
 
 interface Turn {

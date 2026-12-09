@@ -1,0 +1,29 @@
+{
+  "name": "hermes",
+  "version": "0.1.0",
+  "displayName": "Hermes",
+  "description": "Set up Hermes Agent on this device and run Hermes sessions in Prompt Studio.",
+  "publisher": "pstdio",
+  "main": "./extension.ts",
+  "engines": {
+    "pstdio": "^0.6.3"
+  },
+  "pstdio": {
+    "scope": "user",
+    "runtimeCli": "hermes"
+  },
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "bun check",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@pstdio/sdk": "0.51.0"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.4",
+    "typescript": "6.0.2"
+  },
+  "icon": "./assets/hermes.svg"
+}

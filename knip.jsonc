@@ -389,11 +389,6 @@
       ],
       "project": ["*.ts", "src/**/*.{ts,tsx}"]
     },
-    ".pstdio/extensions/hermes": {
-      "entry": ["package.json", "extension.ts", "src/view-entry.tsx", "src/**/*.canvas.tsx"],
-      "project": ["src/**/*.{ts,tsx}"],
-      "ignoreDependencies": ["@tanstack/react-query"]
-    },
     ".pstdio/extensions/pstdio-requirement-book": {
       "entry": ["package.json", "extension.ts", "src/**/*.test.ts", "src/**/*.canvas.tsx", "src/view.tsx"],
       "project": ["*.ts", "src/**/*.{ts,tsx}"]
