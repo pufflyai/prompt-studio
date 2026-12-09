@@ -74,9 +74,9 @@ pst canvas layout read --canvas src/button.canvas.tsx
 
 Project frames can advertise number, toggle, and choice controls. Select a frame to see its parameters and saved versions in the **Frame editor** menu on the right. Clearing selection hides both panels; selecting another frame preserves each frame’s temporary edits and playback state. Edits stay local across themes, moves, and camera gestures. Reset parameters restores its saved values. A `motion` declaration adds Play/Pause, Restart, precise time, speed, markers, and a loop range. Each frame starts paused and owns its clock.
 
-A literal `save: { file: "default.json", key: "values" }` declaration enables selection, explicit saving, and named JSON versions beside the canvas. The menu can rename or delete versions, while protecting the source's imported version. Errors preserve edits for retry. Agents use `pst canvas parameters <action> --help` for the same actions.
+A literal `save: { file: "default.json", key: "values" }` declaration enables selection, explicit saving, and named JSON versions beside the canvas. The menu can rename or delete versions, while protecting the source's imported version. Errors preserve edits for retry. Version files are shared; the version a frame shows is a choice on each device. Agents use `pst canvas parameters <action> --help` to read, save, rename, and delete versions, but cannot choose which version a person sees.
 
-UI Canvas owns motion and shader study commands, saved reviews, and comparison choices. The project builder compiles their canvas files.
+UI Canvas owns motion and shader study commands. The project builder compiles their canvas files.
 
 ## How frames load
 

@@ -9,7 +9,7 @@ import { parametersChanged } from "../events";
 import { FrameHostContext } from "../frames/frame-loader";
 import { shadersChanged } from "../shaders/events";
 import { FrameEditorVisible } from "./editor-outlet";
-import { editableValues, type FrameParameters, type Values } from "./model";
+import { editableValues, type FrameParameters, shownVersion, type Values } from "./model";
 import { Playback } from "./playback";
 
 interface ParameterEditorProps {
@@ -48,13 +48,24 @@ const controlParams = (parameters: FrameParameters, values: Values): Param[] =>
 // Which saved version a frame shows is this device's choice. The version files themselves are shared.
 const device = { scope: "device" } as const;
 const versionPreference = (item: CanvasItem) => `version:${item.preview.source}#${item.preview.exportName}`;
-const savedVersions = async (host: Parameters<typeof createWebviewClient>[0], item: CanvasItem) => {
+// A failed read of this device's choice still lists the shared versions and shows the authored one.
+// `mine` is this view's latest choice. It wins over a stored choice read before it was saved.
+const savedVersions = async (
+  host: Parameters<typeof createWebviewClient>[0],
+  item: CanvasItem,
+  mine: () => string | undefined,
+  report: (message: string) => void,
+) => {
   const client = createWebviewClient<typeof commands>(host);
   const [result, chosen] = await Promise.all([
     client.commands["parameters.versions"]({ canvas: item.preview.source, frame: item.preview.exportName }),
-    client.preferences.get(versionPreference(item), device),
+    client.preferences.get(versionPreference(item), device).catch((error) => {
+      report(`The version chosen on this device is unavailable: ${String(error)}`);
+      return undefined;
+    }),
   ]);
-  return { ...result, file: result.versions.some((version) => version.file === chosen) ? String(chosen) : result.file };
+  const files = result.versions.map((version) => version.file);
+  return { ...result, file: shownVersion(files, result.file, mine(), chosen) };
 };
 export const ParameterEditor = (props: ParameterEditorProps) => {
   const { item, parameters, onChange } = props;
@@ -69,6 +80,7 @@ export const ParameterEditor = (props: ParameterEditorProps) => {
   const [saving, setSaving] = useState(false);
   const dirty = Object.keys(parameters.controls).some((key) => values[key] !== defaults[key]);
   const local = useRef({ dirty, file });
+  const chosen = useRef<string | undefined>(undefined);
   useEffect(() => {
     local.current = { dirty, file };
   }, [dirty, file]);
@@ -86,7 +98,12 @@ export const ParameterEditor = (props: ParameterEditorProps) => {
       const revision = ++request;
       const generation = edits.current;
       const current = () => active && revision === request;
-      void savedVersions(host, item).then(
+      void savedVersions(
+        host,
+        item,
+        () => chosen.current,
+        (message) => current() && setError(message),
+      ).then(
         (result) => {
           if (!current()) return;
           setVersions(result.versions);
@@ -126,6 +143,7 @@ export const ParameterEditor = (props: ParameterEditorProps) => {
     edits.current += 1;
     const next = editableValues(parameters, version.values);
     setFile(version.file);
+    chosen.current = version.file;
     setDefaults(next);
     setValues((current) => ({ ...current, ...next }));
     setError("");
@@ -174,12 +192,16 @@ export const ParameterEditor = (props: ParameterEditorProps) => {
         values: selected,
         ...(newVersion ? { name } : {}),
       });
+      chosen.current = result.file;
       setFile(result.file);
       setDefaults(result.values);
-      await client.preferences.set(versionPreference(item), result.file, device);
       setName("");
       if (revision === edits.current) setValues((current) => ({ ...current, ...result.values }));
       setVersions((await client.commands["parameters.versions"](target)).versions);
+      // The file is saved either way; only showing it on this device's next visit can fail.
+      void client.preferences
+        .set(versionPreference(item), result.file, device)
+        .catch((error) => setError(`This version could not be kept on this device: ${String(error)}`));
     } catch (error) {
       setError(String(error));
     } finally {
