@@ -76,6 +76,23 @@ function* snapshotInputs(sourcePath: string, dependencies: ReturnType<typeof col
     yield* revisionCompilerPaths(input);
   }
 }
+const changedWhilePreparing = "Extension changed while preparing its revision.";
+
+/**
+ * A change made while preparing leaves the copy unlike the folder, so an explanation of the
+ * failure would compare the two and blame the copy. Such a failure is reported as the change.
+ */
+export const preparationFailure = async (
+  error: unknown,
+  sourcePath: string,
+  inspectedId: string,
+  apiProvider?: ExtensionApiProvider,
+) => {
+  if (error instanceof Error && error.message === changedWhilePreparing) return error;
+  const current = await inspectRevisionInputsAsync(sourcePath, apiProvider).catch(() => undefined);
+  return current && current.id !== inspectedId ? new Error(changedWhilePreparing, { cause: error }) : error;
+};
+
 export const prepareRevision = async (
   sourcePath: string,
   apiProvider?: ExtensionApiProvider,
@@ -109,7 +126,7 @@ export const prepareRevision = async (
       snapshot,
     );
     const after = await inspectRevisionInputsAsync(sourcePath, apiProvider);
-    if (after.id !== inputs.id) throw new Error("Extension changed while preparing its revision.");
+    if (after.id !== inputs.id) throw new Error(changedWhilePreparing);
     const revision: PreparedExtensionRevision = {
       id: inputs.id,
       host: preparationHostIdentity(),
@@ -128,7 +145,7 @@ export const prepareRevision = async (
     return revision;
   } catch (error) {
     rmSync(generationRoot, { recursive: true, force: true });
-    throw error;
+    throw await preparationFailure(error, sourcePath, inputs.id, apiProvider);
   }
 };
 const completesSameRevision = (current: PreparedExtensionRevision | null, incoming: PreparedExtensionRevision) =>

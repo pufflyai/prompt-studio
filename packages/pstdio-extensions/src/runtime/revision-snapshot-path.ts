@@ -56,3 +56,13 @@ export const revisionSnapshotLocation = ({ root, base }: RevisionSnapshot, sourc
   const volume = Buffer.from(process.platform === "win32" ? volumeRoot.toLowerCase() : volumeRoot).toString("hex");
   return join(root, "fs", volume, relative(volumeRoot, canonical));
 };
+
+/** Where a path inside a revision's copy came from: the inverse of `revisionSnapshotLocation`. */
+export const revisionSnapshotSource = ({ root, base }: RevisionSnapshot, location: string) => {
+  const tree = join(root, "tree");
+  if (base && isInside(tree, location)) return join(base, relative(tree, location));
+  const fs = join(root, "fs");
+  if (!isInside(fs, location) || resolve(location) === resolve(fs)) return undefined;
+  const [volume = "", ...rest] = relative(fs, location).split(sep);
+  return join(Buffer.from(volume, "hex").toString(), ...rest);
+};
