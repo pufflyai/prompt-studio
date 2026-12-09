@@ -1,12 +1,16 @@
 import { Stack } from "@chakra-ui/react";
 import { useQuery } from "@tanstack/react-query";
-import { resolveExtensionChoices, resolveHarnessIcons } from "./catalog";
+import { resolveHarnessIcons } from "./catalog";
 import { createSetupView, type SetupClient } from "./create-view";
 import { Onboarding, OnboardingLoadError } from "./onboarding";
 import { SetupLoading } from "./setup-loading";
 
 const Setup = ({ client }: { client: SetupClient }) => {
-  const query = useQuery({ queryKey: ["setup"], queryFn: () => client.commands.read() });
+  const query = useQuery({
+    queryKey: ["setup"],
+    queryFn: () => client.commands.read(),
+    refetchInterval: (current) => (current.state.data?.detectionPending ? 500 : false),
+  });
   const close = () => {
     void client.placement.close();
   };
@@ -25,8 +29,9 @@ const Setup = ({ client }: { client: SetupClient }) => {
     content = (
       <Onboarding
         info={query.data.info}
+        detectionPending={query.data.detectionPending}
         harnessIcons={resolveHarnessIcons(query.data.inventory)}
-        extensionChoices={resolveExtensionChoices(query.data.inventory)}
+        extensionInventory={query.data.inventory}
         update={(request) => client.commands.update({ request })}
         onComplete={close}
       />
