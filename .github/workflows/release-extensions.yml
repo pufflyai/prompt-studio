@@ -17,9 +17,33 @@ env:
 jobs:
   prepare:
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux-x64
+            runner: ubuntu-24.04
+          - target: linux-arm64
+            runner: ubuntu-24.04-arm
+          - target: darwin-arm64
+            runner: macos-15
+          - target: darwin-x64
+            runner: macos-15-intel
+          - target: win32-x64
+            runner: windows-2025
+          - target: win32-arm64
+            runner: windows-11-arm
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v5
+        # Every native runtime variant must refer to identical immutable source bytes.
+        env:
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: core.autocrlf
+          GIT_CONFIG_VALUE_0: "false"
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -36,12 +60,16 @@ jobs:
         run: bun scripts/release/publish-extensions.ts prepare "$RUNNER_TEMP/psx-releases"
       - uses: actions/upload-artifact@v4
         with:
-          name: psx-releases
+          name: psx-releases-${{ matrix.target }}
           path: ${{ runner.temp }}/psx-releases
           if-no-files-found: error
   publish:
     needs: prepare
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [linux-x64, linux-arm64, darwin-arm64, darwin-x64, win32-x64, win32-arm64]
     steps:
       - uses: actions/checkout@v5
         with:
@@ -52,7 +80,7 @@ jobs:
       - run: bun install --frozen-lockfile --ignore-scripts
       - uses: actions/download-artifact@v4
         with:
-          name: psx-releases
+          name: psx-releases-${{ matrix.target }}
           path: ${{ runner.temp }}/psx-releases
       - name: Build the public publishing CLI dependencies without credentials
         run: bun run build -- --scope @pstdio/sdk --include-dependencies

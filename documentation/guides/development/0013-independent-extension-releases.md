@@ -45,7 +45,10 @@ versioned JSON Contributions preview from the typed extension declaration. A
 separate job publishes the artifacts and holds the publish credential. Run the
 workflow manually from main. A retry skips complete releases and can backfill a
 missing preview when the package digest still matches. Published package and
-preview bytes are immutable.
+preview bytes are immutable. Preparation runs natively for every CLI platform in
+`scripts/embed.json`, including both Linux and Windows architectures. Each runner
+publishes its runtime variant through the same public CLI. The matrix uses
+[GitHub's supported runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
 
 Preparation builds the host SDK and UI packages before extracting previews or
 runtime bundles. A fresh checkout contains their source but not the distribution
@@ -141,6 +144,12 @@ main and verify catalog coverage against the intended host checkout:
 ~~~bash
 bun scripts/release/verify-psx-catalog.ts https://base.prompt.studio/psx
 ~~~
+
+Qualification requires a runtime variant for every initial tool on every CLI
+platform, and verifies native runtime downloads. Source-only bootstrap can fetch
+large dependency trees. Include the installer, host, source archives, runtimes and
+any remaining dependency downloads when proving the RB 14.A.2 download limit;
+moving bytes out of the host does not waive it.
 
 Repeat the packaged UI and CLI install and upgrade checks against deployed PSX
 with the runtime override. Include an existing registry install with existing project data
