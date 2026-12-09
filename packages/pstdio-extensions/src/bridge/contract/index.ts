@@ -23,6 +23,8 @@ export type InitMessage = {
   props: WebviewHostProps;
   theme: ThemePreference;
   themeVariables: Record<string, string>;
+  /** CSS for theme-driven control styles (bevels, selection, scrollbars); see `collectThemeStyleRules`. */
+  themeStyles?: string;
   /** Id of the extension that owns the view; exposed to the guest as `host.extensionId`. */
   extensionId: string;
 };
@@ -30,6 +32,7 @@ export type InitMessage = {
 export type ThemeUpdateMessage = {
   theme: ThemePreference;
   variables: Record<string, string>;
+  styles?: string;
 };
 
 export type PropsUpdateMessage = {
