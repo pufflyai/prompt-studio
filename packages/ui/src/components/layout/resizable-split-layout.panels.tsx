@@ -5,9 +5,10 @@ import type {
   PointerEvent as ReactPointerEvent,
   RefObject,
 } from "react";
-import { useLayoutEffect } from "react";
+import { use, useLayoutEffect } from "react";
 import type { getResizableSplitAxis } from "@/components/layout/resizable-split-layout.geometry";
 import { type ResizableSplitSeparator, ResizeHandle } from "@/components/layout/resizable-split-layout.handle";
+import { SplitClosedEdgeContext } from "./split-closed-edge-context";
 import { SplitPanelMotionContext } from "./split-panel-motion-context";
 
 interface ResizableSplitPanelsProps {
@@ -62,6 +63,9 @@ export const ResizableSplitPanels = (props: ResizableSplitPanelsProps) => {
     onResizeKeyDown,
     onResizeStart,
   } = props;
+  const atClosedEdge = collapsed && reopenOnDrag && resizable && !spaceConstrained;
+  const closedEdges = use(SplitClosedEdgeContext);
+  const contentClosedEdges = atClosedEdge ? { ...closedEdges, [axis.side]: closedEdges[axis.side] + 1 } : closedEdges;
   useLayoutEffect(() => {
     const root = rootRef.current;
     const panel = resizablePanelRef.current;
@@ -97,7 +101,7 @@ export const ResizableSplitPanels = (props: ResizableSplitPanelsProps) => {
   );
   const contentPanelNode = (
     <Box key="content-panel" id={contentPanelId} ref={contentPanelRef} css={styles.contentPanel}>
-      {contentPanel}
+      <SplitClosedEdgeContext value={contentClosedEdges}>{contentPanel}</SplitClosedEdgeContext>
     </Box>
   );
   const resizeTrigger = resizable ? (
@@ -113,6 +117,7 @@ export const ResizableSplitPanels = (props: ResizableSplitPanelsProps) => {
       resizablePanelId={resizablePanelId}
       dragging={dragging}
       atClosedEdge={collapsed && reopenOnDrag}
+      closedEdgeDepth={closedEdges[axis.side]}
       resizeLabel={resizeLabel}
       resolvedPanelSize={resolvedPanelSize}
       separator={separator}

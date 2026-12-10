@@ -22,18 +22,24 @@ export const verifyPanelInsertionTargets = async (page: Page) => {
     await page.mouse.move(source.x + 3, source.y + source.height / 2);
     await page.mouse.down();
     await page.mouse.move(source.x + 15, source.y + source.height / 2, { steps: 3 });
-    const target = page.locator(`[data-workbench-edge-drop="panel-${edge}"]`);
-    await expect(target).toBeVisible();
-    const slot = (await target.boundingBox())!;
+    await expect(page.locator(`[data-workbench-edge-hit="panel-${edge}"]`)).toBeVisible();
+    await expect(page.locator('[data-workbench-edge-hit^="panel-"]')).toHaveCount(1);
+    // Edges reserve no space until targeted.
+    await expect(page.locator("[data-workbench-edge-drop]")).toHaveCount(0);
     const content = (await main.boundingBox())!;
-    if (region === "side") expect(slot.x + slot.width).toBeLessThanOrEqual(content.x);
-    else expect(slot.y + slot.height).toBeLessThanOrEqual(content.y);
-    await expect(page.locator('[data-workbench-edge-drop^="panel-"]')).toHaveCount(1);
     await page.mouse.move(content.x + content.width / 3, content.y + content.height / 3, { steps: 6 });
+    const target = page.locator(`[data-workbench-edge-drop="panel-${edge}"]`);
     await expect(target).toHaveAttribute("data-drop-active", "true");
-    await expect(target).toBeEmpty();
-    const fill = await target.evaluate((element) => getComputedStyle(element, "::after").backgroundColor);
-    expect(fill).not.toBe("rgba(0, 0, 0, 0)");
+    // The targeted edge previews the panel at its docked size and moves the content aside.
+    await expect
+      .poll(async () => {
+        const slot = (await target.boundingBox())!;
+        const shifted = (await main.boundingBox())!;
+        return region === "side" ? slot.x + slot.width <= shifted.x : slot.y + slot.height <= shifted.y;
+      })
+      .toBe(true);
+    const border = await target.evaluate((element) => getComputedStyle(element.firstElementChild!).borderTopColor);
+    expect(border).not.toBe("rgba(0, 0, 0, 0)");
     await page.mouse.up();
     await expect
       .poll(async () => {

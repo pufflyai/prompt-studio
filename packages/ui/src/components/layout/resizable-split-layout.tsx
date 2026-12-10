@@ -184,6 +184,7 @@ export const ResizableSplitLayout = (props: ResizableSplitLayoutProps) => {
       {...rest}
       style={sizeStyle}
       data-collapsed={collapsed}
+      data-closed-edge={(collapsed && canReopen && resizable) || undefined}
       data-dragging={dragging}
     >
       <ResizableSplitPanels
