@@ -24,9 +24,18 @@ const editBesideResolvedLink = async (page: Page, composer: Locator) => {
   expect(repeatedLinks).toEqual([]);
 };
 
+const runConversationOperation = async (page: Page, main: Locator, name: string) => {
+  // The fixture's many controls move into this popover when the Side panel narrows Main.
+  await main.getByRole("button", { name: "Chat settings", exact: true }).click();
+  const settings = page.getByRole("dialog", { name: "Chat settings", exact: true });
+  await settings.getByRole("button", { name, exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect(settings).toBeHidden();
+};
+
 // Critical risk: a tool approval must take over the composer as the same question form agents use.
-const allowOperationInQuestionForm = async (main: Locator) => {
-  await main.getByRole("button", { name: "Request approval", exact: true }).click();
+const allowOperationInQuestionForm = async (page: Page, main: Locator) => {
+  await runConversationOperation(page, main, "Request approval");
   await main.getByRole("radiogroup").getByText("Allow operation", { exact: true }).click();
   await main.getByRole("button", { name: "Send answer", exact: true }).click();
   await expect(main.getByText("Operation approved", { exact: true })).toBeVisible();
@@ -130,7 +139,7 @@ test("independent native chat paints and accepts input before history, then reta
     const side = page.locator('[data-workbench-region="side"]');
     await page.getByRole("button", { name: "Show Side Panel", exact: true }).click();
     await expect(side.locator('[data-testid="content-editable"][contenteditable="true"]')).toBeVisible();
-    await allowOperationInQuestionForm(main);
+    await allowOperationInQuestionForm(page, main);
     const chooser = page.waitForEvent("filechooser");
     await main.getByRole("button", { name: "Attach files", exact: true }).click();
     await (await chooser).setFiles({
@@ -191,7 +200,7 @@ test("independent native chat paints and accepts input before history, then reta
     await expect(composer).toContainText("Unsent native draft");
     await expect(main.getByRole("button", { name: "Remove draft.txt" })).toBeVisible();
     // Critical risk: answering a question must not send or consume the saved message draft.
-    await main.getByRole("button", { name: "Ask a question", exact: true }).click();
+    await runConversationOperation(page, main, "Ask a question");
     await main.getByRole("radiogroup").getByText("Browser", { exact: true }).click();
     await main.getByRole("button", { name: "Send answer", exact: true }).click();
     await expect(main.getByText("Question answered", { exact: true })).toBeVisible();
@@ -204,7 +213,7 @@ test("independent native chat paints and accepts input before history, then reta
       authenticatedModels.push(model);
       await route.fulfill({ json: { status: model === "B" ? "not_required" : "signed_out", providers: [] } });
     });
-    await main.getByRole("button", { name: "Show saved queue", exact: true }).click();
+    await runConversationOperation(page, main, "Show saved queue");
     await expect.poll(() => authenticatedModels.includes("A")).toBe(true);
     // The transcript follows the queue to the bottom; bring this lazy image's paragraph back into view.
     await main.getByRole("link", { name: "Provider document" }).scrollIntoViewIfNeeded();
@@ -220,7 +229,7 @@ test("independent native chat paints and accepts input before history, then reta
     await main.getByRole("button", { name: "Update", exact: true }).click();
     await expect(main.getByText("Queue update kept B", { exact: true })).toBeVisible();
     // Critical risk: later streaming must not disable forks of completed earlier replies.
-    await main.getByRole("button", { name: "Show running replies", exact: true }).click();
+    await runConversationOperation(page, main, "Show running replies");
     const fork = main.getByRole("button", { name: "Fork conversation", exact: true });
     await expect(fork).toHaveCount(1);
     await main.locator('[data-chat-message-id="completed-reply"]').hover();
@@ -228,16 +237,16 @@ test("independent native chat paints and accepts input before history, then reta
     await expect(main.getByText("Earlier reply forked while work continues", { exact: true })).toBeVisible();
     await expect(main.getByText("Still working", { exact: true })).toBeVisible();
     // Critical risk: polling must not undo Skip/Cancel/approval or dismiss another pending mode.
-    await main.getByRole("button", { name: "Show pending decisions", exact: true }).click();
+    await runConversationOperation(page, main, "Show pending decisions");
     await main.getByRole("button", { name: "Skip", exact: true }).click();
     await main.getByRole("button", { name: "Cancel", exact: true }).click();
-    await main.getByRole("button", { name: "Refresh pending decisions", exact: true }).click();
+    await runConversationOperation(page, main, "Refresh pending decisions");
     await expect(main.getByRole("button", { name: "Skip", exact: true })).toHaveCount(0);
-    await main.getByRole("button", { name: "Reopen goal decision", exact: true }).click();
+    await runConversationOperation(page, main, "Reopen goal decision");
     await main.getByRole("button", { name: "Approve native decision", exact: true }).click();
-    await main.getByRole("button", { name: "Refresh pending decisions", exact: true }).click();
+    await runConversationOperation(page, main, "Refresh pending decisions");
     await expect(main.getByRole("button", { name: "Skip", exact: true })).toHaveCount(0);
-    await main.getByRole("button", { name: "Revise plan decision", exact: true }).click();
+    await runConversationOperation(page, main, "Revise plan decision");
     await main.getByRole("button", { name: "Skip", exact: true }).click();
     await expect(main.getByRole("button", { name: "Skip", exact: true })).toHaveCount(0);
     await expect(composer).toContainText("Typing beside a resolved link");

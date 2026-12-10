@@ -14,7 +14,8 @@ test("long activity stays virtualized within one reply", async ({ page }) => {
   const viewport = log.locator(':scope > [data-scope="scroll-area"] > [data-part="viewport"]');
   const answer = log.getByText("The review is complete.", { exact: true });
   const first = log.getByText(/^Reasoning step 1\./);
-  const prompt = log.getByText("Review the workspace.", { exact: true });
+  // The transcript keeps the original prompt while its pinned copy stays beside the active reply.
+  const prompt = log.locator("[data-chat-sticky-user-message]").getByText("Review the workspace.", { exact: true });
   const editors = log.locator("[data-lexical-editor]");
   const tools = log.getByText(/^ls src\/step-\d+$/);
   const lastTool = log.getByText("ls src/step-200", { exact: true });
