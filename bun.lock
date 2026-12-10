@@ -715,6 +715,7 @@
         "@playwright/test": "^1.60.0",
         "@pstdio/ui": "workspace:*",
         "pstdio-dashboard": "workspace:*",
+        "pstdio-scripts": "workspace:*",
       },
     },
     "packages/e2e": {

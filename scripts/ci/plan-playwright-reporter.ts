@@ -21,7 +21,7 @@ export default class PlanReporter {
     this.shard = config.shard ? `${config.shard.current}/${config.shard.total}` : "1/1";
     if (this.shard !== process.env.CI_PLAN_SHARD) this.errors.push("Unexpected Playwright shard");
   }
-  onTestEnd(test: Case, result: { status: string; retry: number; errors?: { message?: string }[] }) {
+  onTestEnd(test: Case, result: { status: string; retry: number; errors?: { message?: string; stack?: string }[] }) {
     if (this.finished.has(test.id)) this.errors.push(`Repeated case: ${test.id}`);
     this.finished.set(test.id, {
       id: test.id,
@@ -29,7 +29,9 @@ export default class PlanReporter {
       file: relative(process.env.CI_TEST_ROOT!, test.location.file).replaceAll("\\", "/"),
       outcome: result.status,
       retry: result.retry,
-      errorMessages: (result.errors ?? []).map((error) => error.message ?? "Unknown Playwright case error"),
+      errorMessages: (result.errors ?? []).map(
+        (error) => error.stack ?? error.message ?? "Unknown Playwright case error",
+      ),
     });
   }
   onError(error: { message?: string }) {

@@ -75,6 +75,8 @@ export const createCiTestPlan = (
     add(
       `component-${row.package}-${row.priority}`,
       (JSON.parse(row.files) as string[]).map((file) => `packages/canvas-tests/${file}`),
+      // Share the build and job, while executing registered cases once in their separate lane.
+      { lane: undefined },
     );
   for (const row of scope.appMatrix) {
     const job = `app-${row.priority}-${row.shard}`;

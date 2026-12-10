@@ -85,7 +85,13 @@ interface BrowserSuite {
   specs?: {
     title: string;
     file: string;
-    tests: { results: { status: string; error?: { message?: string }; errors?: { message?: string }[] }[] }[];
+    tests: {
+      results: {
+        status: string;
+        error?: { message?: string; stack?: string };
+        errors?: { message?: string; stack?: string }[];
+      }[];
+    }[];
   }[];
 }
 export const verifyPlaywrightQuarantineReport = (
@@ -108,7 +114,7 @@ export const verifyPlaywrightQuarantineReport = (
       file: relative(root, resolve(report.config.rootDir, entry.file)).replaceAll("\\", "/"),
       title: entry.title,
       outcome: results[0]!.status === "passed" ? "success" : "failure",
-      errorMessages: errors.map((error) => error?.message ?? "Unknown Playwright case error"),
+      errorMessages: errors.map((error) => error?.stack ?? error?.message ?? "Unknown Playwright case error"),
     };
   });
   return verifyBunQuarantineCases(records, expected);

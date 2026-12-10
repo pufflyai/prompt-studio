@@ -5,7 +5,7 @@ import type { PlannedRun, TestPlan } from "./test-plan";
 import { matchesPlatform, quarantineRegistry, quarantineRunnerForTest } from "./test-quarantine";
 
 export const needsBrowserQuarantineInventory = (run: PlannedRun) =>
-  run.runner === "app" && run.lane === "stable" && run.quarantineIds.length > 0;
+  ["app", "component"].includes(run.runner) && run.lane === "stable" && run.quarantineIds.length > 0;
 
 export const discoverBrowserQuarantineInventory = async (
   root: string,

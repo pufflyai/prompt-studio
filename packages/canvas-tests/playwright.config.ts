@@ -1,12 +1,18 @@
 import { defineConfig, devices } from "@playwright/test";
+import { playwrightQuarantineSelection } from "pstdio-scripts/testing";
 
 const previewUrl = `http://127.0.0.1:${process.env.CANVAS_PREVIEW_PORT ?? 43187}`;
+const quarantine = process.env.E2E_TEST_LANE === "quarantine";
+const discovery = process.env.CI_PLAN_BROWSER_DISCOVERY === "1";
 
 export default defineConfig({
   testDir: "./src/ui",
   testMatch:
     process.env.TEST_PRIORITIES?.split(",").map((priority) => `**/*.${priority.toLowerCase()}.spec.ts`) ??
     "**/*.spec.ts",
+  ...(discovery
+    ? {}
+    : playwrightQuarantineSelection("playwright-component", "packages/canvas-tests/src/ui", quarantine)),
   expect: { timeout: 5_000 },
   fullyParallel: false,
   workers: 1,
@@ -22,6 +28,7 @@ export default defineConfig({
     ...(process.env.CI_PLAN_REPORTER ? [[process.env.CI_PLAN_REPORTER] as [string]] : []),
     ["html", { open: "never", outputFolder: "playwright-report" }],
     ["list"],
+    ...(quarantine ? [["json", { outputFile: "test-results/component-quarantine/results.json" }] as const] : []),
   ],
   use: {
     baseURL: previewUrl,

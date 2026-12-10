@@ -1,5 +1,24 @@
 [
   {
+    "runner": "playwright-component",
+    "file": "packages/canvas-tests/src/ui/pstdio-dashboard/session-reopen.p1.spec.ts",
+    "name": "preserves reading position when hidden during a keyboard scroll",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-1494",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/48647187559/job/149526104094",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/48510877359/job/149041626086",
+      "https://github.com/pufflyai/prompt-studio/issues/2863"
+    ],
+    "removalCriteria": "Repair the hidden-log observation race in PS-1494, then restore this unchanged case to stable execution after first-attempt Linux x64 Chromium evidence preserving the in-flight PageUp hide, recorded reading-row restoration, jump control, latest-reply assertions and original 30000 ms allowance. The original failing candidate also passed this complete case in 7.6 seconds on its first owning-runner diagnostic, 2ce0ca64-9de9-4955-a76c-49db912ee3bb. Until restoration, execute the complete unchanged case once in quarantine. Only the exact post-hide viewport evaluation timeout at line 79 is known; other assertions, earlier readiness, setup, cleanup, different failures, retries, skipped cases and missing or incomplete execution remain blocking.",
+    "failureMessageIncludes": [
+      "locator.evaluate: Test timeout of 30000ms exceeded.",
+      "getByRole('log').locator(':scope > [data-scope=\"scroll-area\"] > [data-part=\"viewport\"]')",
+      "src/ui/pstdio-dashboard/session-reopen.p1.spec.ts:79:37"
+    ]
+  },
+  {
     "runner": "playwright-ui",
     "file": "packages/e2e/src/ui/notification-status-feedback.p2.spec.ts",
     "name": "dismissing a notification updates the inbox immediately and restores it on rejection",
