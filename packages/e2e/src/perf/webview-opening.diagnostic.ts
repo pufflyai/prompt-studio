@@ -87,6 +87,7 @@ const defaults = [...profile, { installName: "opening-fixture", source }];
 let app: Awaited<ReturnType<typeof launchOpeningDesktop>> | undefined;
 const results: { kind: string; scenario: string; useful: number; fresh?: number; snapshot: boolean }[] = [];
 const browserErrors: { kind: string; message: string }[] = [];
+const workerCosts: Record<string, unknown>[] = [];
 const rememberError = (kind: string, message: string) => {
   browserErrors.push({ kind, message: message.replace(/[A-Za-z0-9_-]{32,}/g, "[redacted]") });
   if (browserErrors.length > 100) browserErrors.shift();
@@ -98,8 +99,21 @@ const attach = async (browser: Browser) => {
   const foreground = async (page: Page) => {
     page.on("pageerror", (error) => rememberError("page", error.message));
     page.on("response", (response) => {
-      if (URL.parse(response.url())?.pathname.endsWith("/extensions/prewarm"))
-        rememberError("prewarm-http", String(response.status()));
+      if (!URL.parse(response.url())?.pathname.endsWith("/extensions/prewarm")) return;
+      rememberError("prewarm-http", String(response.status()));
+      if (response.ok())
+        void response
+          .json()
+          .then((cost) => {
+            if ([cost.workers, cost.workerRssBytes, cost.rssDelta].every(Number.isFinite))
+              workerCosts.push({
+                event: "extension.webview.prewarm",
+                workers: cost.workers,
+                workerRssBytes: cost.workerRssBytes,
+                hostRssDelta: cost.rssDelta,
+              });
+          })
+          .catch(() => undefined);
     });
     page.on("requestfailed", (request) => {
       if (URL.parse(request.url())?.pathname.endsWith("/extensions/prewarm"))
@@ -359,6 +373,6 @@ try {
           }
         })
     : [];
-  writeFileSync(join(output, "startup-and-prewarm.json"), JSON.stringify(observations, null, 2));
+  writeFileSync(join(output, "startup-and-prewarm.json"), JSON.stringify([...observations, ...workerCosts], null, 2));
   await app?.close();
 }
