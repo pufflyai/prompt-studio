@@ -106,6 +106,12 @@ interface Device {
   live?: ReturnType<typeof createLiveConnection>;
   link?: RelayTransport;
 }
+interface Baseline {
+  sha256: string;
+  sequence: number;
+  epoch: number;
+  manifest: string;
+}
 interface HttpObservation {
   method: string;
   path: string;
@@ -132,6 +138,7 @@ let directory: string | undefined;
 let phaseName = "initializing";
 let seedMs: number | undefined;
 let foundMs: number | undefined;
+let baseline: Baseline | undefined;
 let inFlight = 0;
 let peakInFlight = 0;
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -214,6 +221,30 @@ const fingerprint = (label: string, device: Device, index: number) => {
   };
   snapshots.push(snapshot);
   return snapshot;
+};
+
+const complete = (device: Device, expected?: Baseline) => {
+  const replica = device.replica;
+  const meta = replica.meta();
+  const headMatches = expected
+    ? meta.appliedSeq === expected.sequence && meta.epoch === expected.epoch && meta.manifest === expected.manifest
+    : meta.epoch > 0 && meta.manifest !== null && meta.appliedSeq === meta.manifestUpTo;
+  return (
+    replica.online &&
+    meta.joined &&
+    headMatches &&
+    !meta.quarantined.length &&
+    replica.pendingCount() === 0 &&
+    replica.store.count() === workload.items
+  );
+};
+const waitComplete = async (device: Device, expected?: Baseline) => {
+  // Observing readiness must not reconnect or force a fresh empty replica to adopt on a second attempt.
+  while (!complete(device, expected)) {
+    lifetime.signal.throwIfAborted();
+    await delay(5, undefined, { signal: lifetime.signal });
+  }
+  await device.replica.store.durable();
 };
 
 const createDevice = async () => {
@@ -329,23 +360,55 @@ try {
     if (seeded % 10_000 === 0) phase("seed", { records: seeded });
   }
   seedMs = performance.now() - at;
+  const seededFingerprint = fingerprint("seeded", source, 0);
   phase("found");
   at = performance.now();
   await connect(source, relay.url.origin);
+  await waitComplete(source);
+  await source.link!.synchronize();
+  await waitComplete(source);
+  const founded = fingerprint("founded", source, 0);
+  if (founded.sha256 !== seededFingerprint.sha256)
+    throw new Error("Founded replica fingerprint differs from the seeded fixture");
+  const head = source.replica.meta();
+  baseline = {
+    sha256: seededFingerprint.sha256,
+    sequence: head.appliedSeq,
+    epoch: head.epoch,
+    manifest: head.manifest!,
+  };
   foundMs = performance.now() - at;
-  fingerprint("founded", source, 0);
   proxy = latencyProxy(relay.url.origin);
   for (let index = 1; index < 3; index++) {
     phase("bootstrap", { device: index, httpRttMs: 50 });
     at = performance.now();
-    const device = await createDevice();
-    await connect(device, proxy.url.origin);
-    const ms = performance.now() - at;
-    const verification = fingerprint("bootstrap", device, index);
-    bootstrap.push({ device: index, ms, httpRttMs: 50, verification });
+    const observation: Record<string, unknown> = { device: index, ms: null, httpRttMs: 50, verified: false };
+    bootstrap.push(observation);
+    try {
+      const device = await createDevice();
+      await connect(device, proxy.url.origin);
+      observation.transportAdmissionMs = performance.now() - at;
+      await waitComplete(device, baseline);
+      observation.dataReadyMs = performance.now() - at;
+      await device.link!.synchronize();
+      await waitComplete(device, baseline);
+      const verification = fingerprint("bootstrap", device, index);
+      observation.verification = verification;
+      if (verification.sha256 !== baseline.sha256)
+        throw new Error("Bootstrap fingerprint differs from the full seeded fixture");
+      observation.verified = true;
+      observation.ms = performance.now() - at;
+    } finally {
+      observation.elapsedMs = performance.now() - at;
+    }
   }
   phase("visibility-direct");
-  for (const device of devices) await connect(device, relay.url.origin);
+  for (const device of devices) {
+    await connect(device, relay.url.origin);
+    await waitComplete(device, baseline);
+    await device.link!.synchronize();
+    await waitComplete(device, baseline);
+  }
   const random = rng(5);
   for (let index = 0; index < workload.samples; index++) {
     const extension = pick(random());
@@ -415,6 +478,9 @@ try {
       elapsedMs: performance.now() - started,
       seedMs,
       foundMs,
+      baseline,
+      bootstrapTiming:
+        "creation + initial connect + durable complete head/manifest/100k rows + real catch-up drain + full fingerprint verification; readiness polling issues no requests or reconnects",
       recordsPerExtension: idsBy.map((ids) => ids.length),
       activePerExtension: activeBy.map((ids) => ids.length),
       bootstrap,
