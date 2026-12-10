@@ -12,7 +12,16 @@ import { launchOpeningDesktop } from "./webview-opening-desktop";
 import { prepareOpeningFixture } from "./webview-opening-fixture";
 import { prepareOpeningProfile } from "./webview-opening-profile";
 
-type Paint = { kind: string; at: number; fresh: boolean; dataAt?: number; snapshot?: boolean };
+type Paint = {
+  kind: string;
+  at: number;
+  fresh: boolean;
+  dataAt?: number;
+  snapshot?: boolean;
+  documentAt?: number;
+  moduleAt?: number;
+  componentAt?: number;
+};
 const installRecorder = () => {
   const state = window as typeof window & { openingPaints: Paint[] };
   try {
@@ -32,6 +41,9 @@ const installRecorder = () => {
       at: event.data.at,
       fresh: event.data.fresh,
       dataAt: event.data.dataAt,
+      documentAt: event.data.documentAt,
+      moduleAt: event.data.moduleAt,
+      componentAt: event.data.componentAt,
     });
   });
   const snapshots = new WeakSet<HTMLIFrameElement>();
@@ -115,6 +127,12 @@ const after = async (page: Page, kind: string, scenario: string, start: number, 
     useful: useful.at - start,
     fresh: fresh && fresh.at - start,
     snapshot: Boolean(useful.snapshot),
+    phases: {
+      document: useful.documentAt && useful.documentAt - start,
+      module: useful.moduleAt && useful.moduleAt - start,
+      component: useful.componentAt && useful.componentAt - start,
+      backend: useful.dataAt && useful.dataAt - start,
+    },
   };
   results.push(result);
   writeFileSync(
@@ -145,6 +163,8 @@ try {
   await selectProject(page, project.name);
   for (const kind of ["typical", "large"]) {
     const click = async () => {
+      // Sessions opens a nested navigation level; return to project navigation before opening the view.
+      await page.getByRole("tab", { name: project.name, exact: true }).click();
       await page.evaluate(() => {
         document.addEventListener(
           "click",
