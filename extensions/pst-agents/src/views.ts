@@ -9,8 +9,9 @@ import {
   viewDataEvents,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
-import { agentsChanged, create, ownedAgent, wake, wakePrompt } from "./commands";
+import { create, ownedAgent, wake, wakePrompt } from "./commands";
 import { openIdentity, openMemory, openSettings, runPage } from "./editors";
+import { agentsChanged } from "./events";
 import { agentIndex, runIndex } from "./indexes";
 import { agentsPageReference } from "./navigation";
 import { agentKind, agentRef, requireLocalProject } from "./profiles";

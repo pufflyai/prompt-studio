@@ -1,6 +1,7 @@
 import type { CommandContext, ExtensionContextBase } from "@pstdio/sdk/extensions";
-import { defineCommand, eventRef, l10n, params } from "@pstdio/sdk/extensions";
+import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
 import { z } from "zod";
+import { changed } from "./events";
 import { applyMemory, readMemory, rollbackMemory } from "./memory";
 import {
   agentKind,
@@ -14,12 +15,6 @@ import {
 } from "./profiles";
 import { openRunSession, readRun, reconcileRun, wakeAgent } from "./runs";
 import { readRecordPage } from "./storage";
-
-export const agentsChanged = eventRef<{ agentId: string }>({ extensionId: "pstdio.agents", id: "changed" });
-
-export async function changed(ctx: ExtensionContextBase, agentId: string) {
-  await ctx.events.emit(agentsChanged, { agentId }, { refresh: { resourceIds: [agentId], membership: true } });
-}
 
 export async function ownedAgent(ctx: ExtensionContextBase, agentId: string) {
   const { agent } = await loadAgent(ctx.storage, agentId);
@@ -277,12 +272,24 @@ const runsShow = defineCommand({
 });
 
 const decision = z.enum(["adopt", "abandon"]);
+export const reconciliationChoices = {
+  adopt: {
+    value: "adopt",
+    label: "Link the matching session",
+    localizedLabel: l10n("agents.adoptRun", "Link the matching session"),
+  },
+  abandon: {
+    value: "abandon",
+    label: "Abandon the unsubmitted wake",
+    localizedLabel: l10n("agents.abandonRun", "Abandon the unsubmitted wake"),
+  },
+};
 export const runsReconcile = defineCommand({
   id: "runs.reconcile",
   title: l10n("agents.runsReconcile", "Resolve uncertain run"),
   description: l10n(
     "agents.runsReconcileDescription",
-    "Adopt the uniquely linked session, or abandon a wake with no matching session after checking Sessions.",
+    "Link the uniquely matching session, or abandon a wake saved before submission started.",
   ),
   cli: true,
   params: {
@@ -290,10 +297,7 @@ export const runsReconcile = defineCommand({
     decision: params.select({
       required: true,
       label: l10n("agents.decision", "Resolution"),
-      options: [
-        { value: "adopt", label: "Link the matching session" },
-        { value: "abandon", label: "Abandon this wake" },
-      ],
+      options: Object.values(reconciliationChoices),
     }),
   },
   async run(ctx, input) {

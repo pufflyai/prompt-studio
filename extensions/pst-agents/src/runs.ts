@@ -1,9 +1,10 @@
 import type { CommandContext, ExtensionContextBase, ExtensionStorageApi, ResourceRef } from "@pstdio/sdk/extensions";
 import { sessionBrowser } from "@pstdio/sdk/extensions";
 import { z } from "zod";
+import { changed } from "./events";
 import { readMemory } from "./memory";
 import { agentRef, loadAgent, readIdentity, requireDevice, requireExecutionWorkspace } from "./profiles";
-import { normalizeMarkdown, runKey, StaleRevision, saveRecords } from "./storage";
+import { normalizeMarkdown, requireSaved, runKey, StaleRevision, saveRecords } from "./storage";
 
 export const runKind = "persistent-agent-run";
 const inFlight = new Set<string>();
@@ -29,6 +30,7 @@ const runSchema = z.strictObject({
   memoryRevision: z.string(),
   status: z.enum(["submitting", "submitted", "uncertain", "refused", "abandoned"]),
   sessionId: z.string().nullable(),
+  submissionStarted: z.boolean().optional(),
   reason: z.string().optional(),
 });
 export type AgentRun = z.infer<typeof runSchema>;
@@ -82,6 +84,26 @@ async function ensureAvailable(ctx: ExtensionContextBase, activeRunId: string | 
 
 type AdmissionResult = { status: "submitted"; sessionId: string } | { status: "refused"; reason: string };
 
+async function beginSubmission(storage: ExtensionStorageApi, id: string) {
+  const saved = await loadRun(storage, id);
+  if (!saved || saved.run.status !== "uncertain" || saved.run.submissionStarted !== false) {
+    throw new Error("The wake receipt changed before submission.");
+  }
+  // Compare the whole receipt, since abandoning also changes its status.
+  requireSaved(
+    await storage.records.commitIfCurrent({
+      operationId: crypto.randomUUID(),
+      edits: [
+        {
+          recordId: saved.record.recordId,
+          expectedRevision: saved.record.revision,
+          set: { "/submissionStarted": true },
+        },
+      ],
+    }),
+  );
+}
+
 async function finishRun(ctx: ExtensionContextBase, id: string, result: AdmissionResult) {
   const saved = await loadRun(ctx.storage, id);
   if (!saved || saved.run.status !== "uncertain") throw new Error("The wake receipt changed during submission.");
@@ -99,11 +121,12 @@ async function finishRun(ctx: ExtensionContextBase, id: string, result: Admissio
 async function unknownSubmission(ctx: ExtensionContextBase, receipt: AgentRun): Promise<AgentRun> {
   try {
     const saved = await loadRun(ctx.storage, receipt.id);
-    if (saved && saved.run.status !== "uncertain") return saved.run;
+    if (saved) return saved.run;
   } catch {
     // The intent remains durable even when cancellation or a lost response prevents a reread.
   }
-  return { ...receipt, status: "uncertain" };
+  const { submissionStarted: _unconfirmed, ...known } = receipt;
+  return { ...known, status: "uncertain" };
 }
 
 async function resolveSubmissionError(ctx: CommandContext, receipt: AgentRun, attempted: boolean, error: unknown) {
@@ -158,6 +181,7 @@ export async function wakeAgent(ctx: CommandContext, input: z.input<typeof wakeS
     memoryRevision: memory.revision,
     status: "uncertain",
     sessionId: null,
+    submissionStarted: false,
   };
   const flight = flightId(receipt.projectId, receipt.id);
   if (inFlight.has(flight)) throw new Error("This wake is already being submitted. Check the run before retrying.");
@@ -177,9 +201,12 @@ export async function wakeAgent(ctx: CommandContext, input: z.input<typeof wakeS
       throw error;
     }
 
+    await changed(ctx, agent.id).catch(() => undefined);
     let attempted = false;
     try {
       await requireDevice(ctx, agent);
+      ctx.signal.throwIfAborted();
+      await beginSubmission(ctx.storage, id);
       ctx.signal.throwIfAborted();
       attempted = true;
       const session = await ctx.sessions.create({
@@ -227,20 +254,33 @@ export async function reconcileRun(ctx: CommandContext, id: string, decision: "a
     throw new Error("The linked session is ambiguous. Verify the run in Sessions before resolving it.");
   }
   if (decision === "adopt" && !result) throw new Error("No matching session was found.");
-  if (decision === "abandon" && result) throw new Error("A matching session was found. Adopt it before waking again.");
+  if (decision === "abandon") {
+    if (result) throw new Error("A matching session was found. Adopt it before waking again.");
+    // Older receipts carry no fence and may have already entered the host.
+    if (run.submissionStarted !== false) {
+      throw new Error(
+        "Prompt Studio may still create a session for this wake. Link its matching session when it appears.",
+      );
+    }
+  }
   const updated = {
     ...run,
     status: result ? "submitted" : "abandoned",
     sessionId: result?.id ?? null,
   } satisfies AgentRun;
-  await saveRecords(ctx.storage, [
-    {
-      recordId: profile.recordId,
-      expectedRevision: profile.revision,
-      set: { "/activeRunId": result ? id : null },
-    },
-    { recordId: record.recordId, expectedRevision: record.revision, replace: updated },
-  ]);
+  requireSaved(
+    await ctx.storage.records.commitIfCurrent({
+      operationId: crypto.randomUUID(),
+      edits: [
+        {
+          recordId: profile.recordId,
+          expectedRevision: profile.revision,
+          set: { "/activeRunId": result ? id : null },
+        },
+        { recordId: record.recordId, expectedRevision: record.revision, replace: updated },
+      ],
+    }),
+  );
   return updated;
 }
 

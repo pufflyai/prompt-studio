@@ -28,7 +28,7 @@ The optional `--workspace-id` accepts a workspace ID or shorthand. Creation defa
 
 ## Project memory
 
-Keep project facts in MEMORY.md. It fits up to 2,200 Unicode code points in NFC-normalized Markdown, including blank lines between entries, with up to 128 entries. Save a whole batch against the current revision. An overflowing or stale batch leaves the approved document unchanged. In a stale editor, compare your draft with the latest saved memory and select that revision before reapplying your edits.
+Keep project facts in MEMORY.md. It fits up to 2,200 Unicode code points in NFC-normalized Markdown, including blank lines between entries, with up to 128 entries. Save a whole batch against the current revision. An overflowing or stale batch leaves the approved document unchanged. In a stale editor, compare your draft with the latest saved memory and select that revision before reapplying your edits. If another editor deleted an entry whose text you changed, choose whether to restore it with your draft or keep the deletion. Clearing an entry that was already deleted requires no further change.
 
 ```sh
 pst pstdio.agents memory read --agent-id <agent-id>
@@ -42,7 +42,7 @@ Use a stable entry ID to replace or remove an entry. Restoring memory creates a 
 
 ## Uncertain wakes
 
-Prompt Studio can lose the response after creating a session. A confirmed refusal includes its reason so you can repair the configuration and wake with a new key. An uncertain run blocks a new wake for that agent until you reconcile it. Reusing the same key with the same task returns the original receipt. A different task requires a different key. Review the run, then link the matching session or abandon the wake after checking Sessions. Abandoning a wake does not create another session.
+Prompt Studio can lose the response after creating a session. A confirmed refusal includes its reason so you can repair the configuration and wake with a new key. An uncertain run blocks a new wake for that agent until you reconcile it. Reusing the same key with the same task returns the original receipt. A different task requires a different key. Review the run, then link the uniquely matching session when it appears. You can abandon a wake only when the saved receipt confirms that submission never began. Once submission may have reached the host, the run stays blocked until a matching session can be linked.
 
 ```sh
 pst pstdio.agents runs show --run-id <run-id>

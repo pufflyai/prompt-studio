@@ -43,6 +43,8 @@ const operationsSchema = z
   .min(1)
   .max(maxEntries);
 
+export type MemoryOperation = z.infer<typeof operationsSchema>[number];
+
 const revisionSchema = z.strictObject({
   agentId: z.string(),
   revision: z.string(),

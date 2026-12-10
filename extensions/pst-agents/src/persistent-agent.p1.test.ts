@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { DEFAULT_DATA_TABLE_SETTINGS, type ExtensionSession } from "@pstdio/sdk/extensions";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { memoryApply, wake } from "./commands";
+import { editorViews } from "./editors";
 import { agentIndex, memoryIndex, runIndex } from "./indexes";
 import { applyMemory, readMemory, rollbackMemory } from "./memory";
 import { agentRef, configureAgent, createAgent } from "./profiles";
@@ -107,6 +109,61 @@ describe("approved project knowledge", () => {
     expect(rolledBack.revision).not.toBe(agent.memoryRevision);
     expect((await readMemory(ctx.storage, agent.id, current.revision)).markdown).toBe(current.markdown);
   });
+
+  test("reapplies edits to a reviewed revision when another editor deleted touched entries", async () => {
+    const { ctx, agent } = await fixture();
+    const opened = await applyMemory(ctx.storage, agent.id, agent.memoryRevision, [
+      { kind: "add", entryId: "edited", content: "Opening edited entry", provenance },
+      { kind: "add", entryId: "removed", content: "Opening removed entry", provenance },
+      { kind: "add", entryId: "retained", content: "Opening retained entry", provenance },
+    ]);
+    const latest = await applyMemory(ctx.storage, agent.id, opened.revision, [
+      { kind: "remove", entryId: "edited" },
+      { kind: "remove", entryId: "removed" },
+      { kind: "replace", entryId: "retained", content: "Current retained entry", provenance },
+    ]);
+    const editor = editorViews.find(({ id }) => id === "agent-memory")?.body;
+    if (editor?.kind !== "controls" || !editor.onApply) throw new Error("Project memory editor is missing");
+    const renderer = {
+      rendererId: "agent-memory",
+      resource: { ...agentRef(ctx, agent), metadata: { revision: opened.revision } },
+    };
+    ctx.commands.execute = async (command, input) => {
+      if (command.id !== memoryApply.id) throw new Error("Unexpected command");
+      return { ok: true, status: "success", value: (await memoryApply.run(ctx, input.params as never)) as never };
+    };
+    const values = {
+      reviewedRevision: latest.revision,
+      "entry:edited": "Restored draft content",
+      "entry:removed": "",
+      "entry:retained": "Opening retained entry",
+    };
+    await expect(editor.onApply(ctx, { renderer, values })).rejects.toThrow("Choose whether to restore");
+    expect(await readMemory(ctx.storage, agent.id)).toEqual(latest);
+
+    const query = await editor.query(ctx, { renderer });
+    expect(query.params?.find(({ id }) => id === "deleted:edited")).toMatchObject({
+      type: "selection",
+      options: [expect.objectContaining({ id: "restore" }), expect.objectContaining({ id: "keep-deleted" })],
+    });
+    await editor.onApply(ctx, { renderer, values: { ...values, "deleted:edited": "restore" } });
+
+    expect((await readMemory(ctx.storage, agent.id)).entries).toEqual([
+      { entryId: "retained", content: "Current retained entry", provenance },
+      { entryId: "edited", content: "Restored draft content", provenance },
+    ]);
+
+    const restored = await readMemory(ctx.storage, agent.id);
+    await editor.onApply(ctx, {
+      renderer,
+      values: {
+        reviewedRevision: restored.revision,
+        "entry:removed": "A draft the owner chooses to drop",
+        "deleted:removed": "keep-deleted",
+      },
+    });
+    expect(await readMemory(ctx.storage, agent.id)).toEqual(restored);
+  });
 });
 
 describe("manual wakes", () => {
@@ -154,9 +211,8 @@ describe("manual wakes", () => {
     await expect(wakeAgent(ctx, { ...request, prompt: "Different prompt" })).rejects.toThrow("already been used");
     await expect(wakeAgent(ctx, { ...request, key: "new" })).rejects.toThrow("resolve");
     expect(submitted).toHaveLength(1);
-    const result = await reconcileRun(ctx, uncertain.id, "abandon");
-    expect(result.status).toBe("abandoned");
-    expect((await wakeAgent(ctx, request)).status).toBe("abandoned");
+    await expect(reconcileRun(ctx, uncertain.id, "abandon")).rejects.toThrow("may still create");
+    expect((await wakeAgent(ctx, request)).status).toBe("uncertain");
     expect(submitted).toHaveLength(1);
   });
 
@@ -257,5 +313,139 @@ describe("manual wakes", () => {
       admit.resolve();
       await pending;
     }
+  });
+});
+
+describe("wake recovery across workers", () => {
+  test("a reloaded worker cannot abandon a wake while the host may still admit it", async () => {
+    const { ctx, agent, submitted } = await fixture();
+    const entering = Promise.withResolvers<string>();
+    const admit = Promise.withResolvers<void>();
+    const createSession = ctx.sessions.create;
+    ctx.sessions.create = async (input) => {
+      const run = input.anchors?.find(({ type }) => type === "persistent-agent-run");
+      if (!run) throw new Error("Wake omitted its run anchor");
+      entering.resolve(run.id);
+      await admit.promise;
+      return createSession(input);
+    };
+
+    const pending = wakeAgent(ctx, { agentId: agent.id, key: "first-worker", prompt: "Review" });
+    try {
+      const id = await entering.promise;
+      const reloaded: typeof import("./runs") = await import(`./runs.ts?worker=${crypto.randomUUID()}`);
+      expect((await reloaded.readRun(ctx.storage, id)).status).toBe("uncertain");
+      await expect(reloaded.reconcileRun(ctx, id, "abandon")).rejects.toThrow("may still create");
+      await expect(
+        reloaded.wakeAgent(ctx, { agentId: agent.id, key: "second-worker", prompt: "Review again" }),
+      ).rejects.toThrow("resolve");
+    } finally {
+      admit.resolve();
+      await pending;
+    }
+    expect(submitted).toHaveLength(1);
+  });
+
+  test("abandoning an unsubmitted reservation fences the original worker before it enters the host", async () => {
+    const { ctx, agent, submitted } = await fixture();
+    const dispatching = Promise.withResolvers<string>();
+    const unblock = Promise.withResolvers<void>();
+    const commitIfCurrent = ctx.storage.records.commitIfCurrent;
+    ctx.storage.records.commitIfCurrent = async (group) => {
+      const transition = group.edits.find((edit) => edit.set?.["/submissionStarted"] === true);
+      if (transition) {
+        const run = await ctx.storage.records.read(transition.recordId);
+        dispatching.resolve((run.value as { id: string }).id);
+        await unblock.promise;
+      }
+      return commitIfCurrent(group);
+    };
+    const pending = wakeAgent(ctx, { agentId: agent.id, key: "reserved", prompt: "Review" });
+    try {
+      const id = await dispatching.promise;
+      const reloaded: typeof import("./runs") = await import(`./runs.ts?worker=${crypto.randomUUID()}`);
+      expect((await reloaded.reconcileRun(ctx, id, "abandon")).status).toBe("abandoned");
+    } finally {
+      unblock.resolve();
+      expect((await pending).status).toBe("abandoned");
+    }
+    expect(submitted).toHaveLength(0);
+    expect((await wakeAgent(ctx, { agentId: agent.id, key: "new", prompt: "Review" })).status).toBe("submitted");
+  });
+
+  test("a recovery decision cannot abandon a wake that began while it checked for sessions", async () => {
+    const { ctx, agent, submitted } = await fixture();
+    const reserved = Promise.withResolvers<string>();
+    const begin = Promise.withResolvers<void>();
+    const finding = Promise.withResolvers<void>();
+    const checked = Promise.withResolvers<void>();
+    const entering = Promise.withResolvers<void>();
+    const admit = Promise.withResolvers<void>();
+    const createSession = ctx.sessions.create;
+    ctx.events.emit = async () => {
+      const results = await ctx.storage.records.query({ index: "agent-runs", fields: ["id"] });
+      reserved.resolve(String(results.records[0]?.fields.id));
+      await begin.promise;
+      return { delivered: 1 };
+    };
+    ctx.sessions.query = async () => {
+      finding.resolve();
+      await checked.promise;
+      return { items: [], nextCursor: null };
+    };
+    ctx.sessions.create = async (input) => {
+      entering.resolve();
+      await admit.promise;
+      return createSession(input);
+    };
+
+    const pending = wakeAgent(ctx, { agentId: agent.id, key: "before-lookup", prompt: "Review" });
+    try {
+      const id = await reserved.promise;
+      const reloaded: typeof import("./runs") = await import(`./runs.ts?worker=${crypto.randomUUID()}`);
+      const recovery = reloaded.reconcileRun(ctx, id, "abandon");
+      await finding.promise;
+      begin.resolve();
+      await entering.promise;
+      checked.resolve();
+      await expect(recovery).rejects.toThrow("saved revision changed");
+      expect((await reloaded.readRun(ctx.storage, id)).status).toBe("uncertain");
+    } finally {
+      begin.resolve();
+      checked.resolve();
+      admit.resolve();
+      await pending;
+    }
+    expect(submitted).toHaveLength(1);
+  });
+});
+
+describe("run history updates", () => {
+  test("refreshes open run history before entering the host session call", async () => {
+    const { ctx, agent } = await fixture();
+    const displayed: string[] = [];
+    const table = views.find(({ id }) => id === "agent-runs")?.body;
+    if (table?.kind !== "dataTable") throw new Error("Run history table is missing");
+    ctx.events.emit = async () => {
+      const result = await table.query(ctx, {
+        renderer: { rendererId: "agent-runs", resource: agentRef(ctx, agent) },
+        page: { limit: 50, offset: 0, search: "", fields: ["id", "status"] },
+        filter: { conjunction: "and", rules: [] },
+        sorts: [],
+        settings: DEFAULT_DATA_TABLE_SETTINGS,
+      });
+      displayed.push(String((result.rows[0]?.values as Record<string, unknown> | undefined)?.status));
+      return { delivered: 1 };
+    };
+    const createSession = ctx.sessions.create;
+    const whenSubmitting: string[][] = [];
+    ctx.sessions.create = async (input) => {
+      whenSubmitting.push([...displayed]);
+      return createSession(input);
+    };
+    const result = await wake.run(ctx, { agentId: agent.id, key: "notification", prompt: "Review" });
+    expect(result.status).toBe("submitted");
+    expect(whenSubmitting).toEqual([["Starting session"]]);
+    expect(displayed).toHaveLength(2);
   });
 });

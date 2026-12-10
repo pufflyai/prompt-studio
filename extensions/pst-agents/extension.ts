@@ -5,6 +5,7 @@ import { agentIndex, memoryIndex, runIndex } from "./src/indexes";
 import { agentResource, agentsNavigation, agentsPage, pages, runResource, views } from "./src/views";
 
 export default defineExtension({
+  translations: { fr: packageAsset("./l10n/fr.json", import.meta.url) },
   commands: [...commands, ...editorCommands],
   storageIndexes: [agentIndex, memoryIndex, runIndex],
   resourceKinds: [agentResource, runResource],

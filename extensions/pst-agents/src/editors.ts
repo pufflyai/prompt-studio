@@ -13,10 +13,11 @@ import {
   localWorkspaces,
   memoryApply,
   ownedAgent,
+  reconciliationChoices,
   runsReconcile,
   selectedAgentId,
 } from "./commands";
-import { memoryLimit, readMemory } from "./memory";
+import { type MemoryOperation, memoryLimit, readMemory } from "./memory";
 import { agentsPageReference } from "./navigation";
 import { agentKind, agentRef, readIdentity, settingsSchema } from "./profiles";
 import { readRun, runKind } from "./runs";
@@ -117,6 +118,7 @@ const identityView = defineView({
 });
 
 const entryField = (id: string) => `entry:${id}`;
+const deletedEntryChoice = (id: string) => `deleted:${id}`;
 const newEntry = "newEntry";
 const reviewedRevision = "reviewedRevision";
 
@@ -151,13 +153,31 @@ const memoryView = defineView({
             },
           ]
         : [];
-      const fields: ControlParam[] = memory.entries.map(({ entryId, content, provenance }) => ({
-        type: "markdown",
-        id: entryField(entryId),
-        name: "Approved entry",
-        description: `Source: ${provenance.map(({ kind }) => kind.replaceAll("-", " ")).join(", ")}. Clear the entry to remove it.`,
-        defaultValue: content,
-      }));
+      const latestIds = new Set(latest?.entries.map(({ entryId }) => entryId));
+      const fields = memory.entries.flatMap(({ entryId, content, provenance }): ControlParam[] => {
+        const field: ControlParam = {
+          type: "markdown",
+          id: entryField(entryId),
+          name: "Approved entry",
+          description: `Source: ${provenance.map(({ kind }) => kind.replaceAll("-", " ")).join(", ")}. Clear the entry to remove it.`,
+          defaultValue: content,
+        };
+        if (!latest || latestIds.has(entryId)) return [field];
+        return [
+          field,
+          {
+            type: "selection",
+            id: deletedEntryChoice(entryId),
+            name: "Deleted entry",
+            description: "The latest saved revision deleted this entry. Choose what to do if you edited its text.",
+            options: [
+              { id: "restore", name: "Restore with my edited text" },
+              { id: "keep-deleted", name: "Keep it deleted" },
+            ],
+            defaultValue: "",
+          },
+        ];
+      });
       return {
         params: [
           {
@@ -180,22 +200,31 @@ const memoryView = defineView({
       const expectedRevision = typeof selected === "string" && selected ? selected : openedRevision;
       if (expectedRevision !== agent.memoryRevision) throw new StaleRevision();
       const prior = await readMemory(ctx.storage, agent.id, openedRevision);
-      const provenance = [{ kind: "user-authored" }];
-      const operations = prior.entries.flatMap(({ entryId, content }) => {
+      const current =
+        openedRevision === expectedRevision ? prior : await readMemory(ctx.storage, agent.id, expectedRevision);
+      const currentIds = new Set(current.entries.map(({ entryId }) => entryId));
+      const provenance = [{ kind: "user-authored" as const }];
+      const operations = prior.entries.flatMap<MemoryOperation>(({ entryId, content }) => {
         const edited = values[entryField(entryId)];
         if (typeof edited !== "string" || edited === content) return [];
-        return [
-          edited.trim() ? { kind: "replace", entryId, content: edited, provenance } : { kind: "remove", entryId },
-        ];
+        const exists = currentIds.has(entryId);
+        if (!edited.trim()) return exists ? [{ kind: "remove", entryId }] : [];
+        if (exists) return [{ kind: "replace", entryId, content: edited, provenance }];
+        const choice = values[deletedEntryChoice(entryId)];
+        if (choice === "keep-deleted") return [];
+        if (choice === "restore") return [{ kind: "add", entryId, content: edited, provenance }];
+        throw new Error("Choose whether to restore edited entries that were deleted.");
       });
       const added = values[newEntry];
       if (typeof added === "string" && added.trim()) {
         operations.push({ kind: "add", entryId: crypto.randomUUID(), content: added, provenance });
       }
-      if (!operations.length) return;
-      const saved = commandValue(
-        await ctx.commands.execute(memoryApply.ref, { params: { agentId, expectedRevision, operations } }),
-      );
+      if (!operations.length && openedRevision === expectedRevision) return;
+      const saved = operations.length
+        ? commandValue(
+            await ctx.commands.execute(memoryApply.ref, { params: { agentId, expectedRevision, operations } }),
+          )
+        : current;
       presentEditor(ctx, memoryPageId, agentRef(ctx, agent), saved.revision);
     },
   },
@@ -209,6 +238,11 @@ const runView = defineView({
     async query(ctx, { renderer }) {
       const run = await readRun(ctx.storage, resourceId(renderer));
       await ownedAgent(ctx, run.agentId);
+      const canAbandon = run.submissionStarted === false;
+      const decision = canAbandon ? reconciliationChoices.abandon : reconciliationChoices.adopt;
+      const uncertainMessage = canAbandon
+        ? "This wake was saved before it reached the session service."
+        : "Prompt Studio could not confirm submission. Link the matching session when it appears.";
       return {
         readOnly: run.status !== "uncertain",
         params: [
@@ -216,11 +250,7 @@ const runView = defineView({
             id: "admission",
             type: "readOnly",
             name: "Session creation",
-            value:
-              run.reason ??
-              (run.status === "uncertain"
-                ? "Prompt Studio could not confirm whether it created a session."
-                : run.status),
+            value: run.reason ?? (run.status === "uncertain" ? uncertainMessage : run.status),
           },
           ...(run.status === "uncertain"
             ? [
@@ -228,11 +258,8 @@ const runView = defineView({
                   id: "decision",
                   type: "selection" as const,
                   name: "Resolution",
-                  options: [
-                    { id: "adopt", name: "Link the matching session" },
-                    { id: "abandon", name: "Abandon this wake after checking Sessions" },
-                  ],
-                  defaultValue: "adopt",
+                  options: [{ id: decision.value, name: decision.label }],
+                  defaultValue: decision.value,
                 },
               ]
             : []),
