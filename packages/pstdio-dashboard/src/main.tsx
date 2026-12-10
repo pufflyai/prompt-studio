@@ -4,15 +4,16 @@ import "@pstdio/ui/style.css";
 import { PstdioApiError } from "@pstdio/sdk/client";
 import { HostStorageProvider } from "@pstdio/ui";
 import { StrictMode } from "react";
-import { createRoot } from "react-dom/client";
+import { flushSync } from "react-dom";
+import { createRoot, type Root } from "react-dom/client";
 import { getApiClient } from "@/lib/api";
 import {
   clearBrowserSession,
   readBrowserSession,
   storeBrowserSession,
-  takeBrowserLoginCode,
-  waitForBrowserLoginLink,
+  type takeBrowserLoginCode,
 } from "@/lib/browser-session";
+import { connectDashboardLogin } from "@/lib/dashboard-login";
 import { connectDesktopCommands } from "@/lib/desktop-commands";
 import { resolveDesktopLifecycleBridge } from "@/lib/desktop-lifecycle-bridge";
 import { createDesktopProjectTabs } from "@/lib/desktop-project-tabs-bridge";
@@ -79,20 +80,42 @@ const renderDashboard = async () => {
   const root = createRoot(document.getElementById("root")!, {
     onUncaughtError: (error, info) => showDashboardFailure(error, info.componentStack),
   });
-  const initialLink = takeBrowserLoginCode(window.location.hash);
   const url = new URL(window.location.href);
   const preparingDesktop = Boolean(window.promptStudioDesktop) && url.searchParams.has("desktop-startup");
   if (preparingDesktop) {
     url.searchParams.delete("desktop-startup");
     window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
   }
-  const login =
-    preparingDesktop && !initialLink.code && !readBrowserSession() ? await waitForBrowserLoginLink() : initialLink;
-  // After the initial native link arrives, later links restart an already loading or mounted dashboard.
-  window.addEventListener("hashchange", () => {
-    if (takeBrowserLoginCode(window.location.hash).code) window.location.reload();
+  // Native launch state is consumed once, even when the initial login replaces a cached connection.
+  const native = connectNativeDashboard();
+  await connectDashboardLogin({
+    target: window,
+    preparingDesktop,
+    hasSession: Boolean(readBrowserSession()),
+    claim: signInFromLoginLink,
+    mount: (awaitingLogin) => mountDashboard(root, native, awaitingLogin),
+    reload: () => window.location.reload(),
   });
-  await signInFromLoginLink(login);
+};
+
+const connectNativeDashboard = async () => {
+  const [windows, sharedStorage] = await Promise.all([
+    connectDesktopWindows(window.promptStudioDesktop),
+    createDesktopWorkbenchStorage(window.promptStudioDesktop),
+  ]);
+  const launch = windows?.launch;
+  const storage =
+    launch && sharedStorage
+      ? scopeDesktopWorkbenchStorage(sharedStorage, window.sessionStorage, launch.projectState)
+      : sharedStorage;
+  return { windows, storage };
+};
+
+const mountDashboard = async (
+  root: Root,
+  native: ReturnType<typeof connectNativeDashboard>,
+  awaitingLogin: boolean,
+) => {
   const hasSession = Boolean(readBrowserSession());
   if (!hasSession && (await isBrowserSignedOut())) {
     root.render(
@@ -102,27 +125,24 @@ const renderDashboard = async () => {
         </WorkbenchThemeProvider>
       </StrictMode>,
     );
-    return;
+    return async () => {};
   }
 
-  if (hasSession && !preparingDesktop)
+  let disposed = false;
+  if (hasSession && !awaitingLogin)
     void isBrowserSignedOut().then((signedOut) => {
-      if (signedOut) {
+      if (signedOut && !disposed) {
         clearBrowserSession();
         window.location.reload();
       }
     });
-  await getRuntimePaintCache(getRuntimeCollections()).ready;
-  const [windows, projectTabs, sharedStorage] = await Promise.all([
-    connectDesktopWindows(window.promptStudioDesktop),
+  const owner = getRuntimeCollections();
+  await getRuntimePaintCache(owner).ready;
+  const [{ windows, storage }, projectTabs] = await Promise.all([
+    native,
     createDesktopProjectTabs(window.promptStudioDesktop),
-    createDesktopWorkbenchStorage(window.promptStudioDesktop),
   ]);
   const launch = windows?.launch;
-  const storage =
-    launch && sharedStorage
-      ? scopeDesktopWorkbenchStorage(sharedStorage, window.sessionStorage, launch.projectState)
-      : sharedStorage;
   keepDashboardChatDraftsIn(storage);
   const desktopLifecycle = resolveDesktopLifecycleBridge(window.promptStudioDesktop);
   const desktopWorkbenches = projectTabs
@@ -139,16 +159,23 @@ const renderDashboard = async () => {
     projectTabs?.controller.subscribeState,
     desktopUpgrade?.update,
   );
-  if (stopDesktopCommands) window.addEventListener("pagehide", stopDesktopCommands, { once: true });
-  if (stopDesktopUpdateNotices) window.addEventListener("pagehide", stopDesktopUpdateNotices, { once: true });
   // E2E specs and the packaged launch benchmark drive the visible workbench.
   Object.defineProperty(window, "__pstdioDashboardWorkbench", { configurable: true, get: workbenches.getActive });
 
-  window.addEventListener("pagehide", (event) => {
-    if (event.persisted) return;
-    root.unmount();
+  const dispose = async () => {
+    if (disposed) return;
+    disposed = true;
+    window.removeEventListener("pagehide", pageHide);
+    stopDesktopCommands?.();
+    stopDesktopUpdateNotices?.();
+    flushSync(() => root.render(null));
     workbenches.dispose();
-  });
+    await owner.dispose();
+  };
+  const pageHide = (event: PageTransitionEvent) => {
+    if (!event.persisted) void dispose();
+  };
+  window.addEventListener("pagehide", pageHide);
   const renderWindow = () => {
     if (projectTabs && launch?.tab)
       return (
@@ -210,6 +237,7 @@ const renderDashboard = async () => {
       </HostStorageProvider>
     </StrictMode>,
   );
+  return dispose;
 };
 
 const startBrowserWorkbench = (storage: WorkbenchStorageLike | undefined) => {

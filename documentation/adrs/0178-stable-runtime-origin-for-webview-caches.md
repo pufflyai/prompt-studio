@@ -37,6 +37,13 @@ IndexedDB bytes survive app quit. Origin-scoped browser credentials remain subje
 to the per-process invalidation in ADR 0057. The replacement runtime still supplies
 a fresh login link; cached values never authenticate that runtime.
 
+The prepared dashboard may render cached content before that initial native link
+arrives. It consumes the link within the same document, stops the previous
+workbench and connection owners, then creates the authenticated workbench under
+the replacement credential. Native window-launch state is consumed once. Later
+login links still reload the document; an initial credential rotation does not
+discard already parsed dashboard code or turn cached values into live data.
+
 A validated current workbench renderer can reveal useful cached presentation while
 its owned runtime is starting, or while an additional window prepares against a
 ready owned runtime. The controller still requires a live, non-aborted preparation.
