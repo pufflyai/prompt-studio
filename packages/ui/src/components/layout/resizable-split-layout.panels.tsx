@@ -28,6 +28,7 @@ interface ResizableSplitPanelsProps {
   resizablePanelRef: RefObject<HTMLDivElement | null>;
   rootRef: RefObject<HTMLDivElement | null>;
   dragging: boolean;
+  opening: boolean;
   resizeLabel: string;
   resolvedPanelSize: number;
   separator: ResizableSplitSeparator;
@@ -55,6 +56,7 @@ export const ResizableSplitPanels = (props: ResizableSplitPanelsProps) => {
     resizablePanelRef,
     rootRef,
     dragging,
+    opening,
     resizeLabel,
     resolvedPanelSize,
     separator,
@@ -116,6 +118,7 @@ export const ResizableSplitPanels = (props: ResizableSplitPanelsProps) => {
       contentPanelId={contentPanelId}
       resizablePanelId={resizablePanelId}
       dragging={dragging}
+      opening={opening}
       atClosedEdge={collapsed && reopenOnDrag}
       closedEdgeDepth={closedEdges[axis.side]}
       resizeLabel={resizeLabel}

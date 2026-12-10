@@ -73,6 +73,7 @@ export const ResizableSplitLayout = (props: ResizableSplitLayoutProps) => {
   const [panelSize, setPanelSize] = useState(defaultSizePx);
   const [internalCollapsed, setInternalCollapsed] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [opening, setOpening] = useState(false);
   const collapsed = controlledCollapsed ?? internalCollapsed;
   const bounds = resolveResizableBounds({
     rootSize,
@@ -105,6 +106,7 @@ export const ResizableSplitLayout = (props: ResizableSplitLayoutProps) => {
     cleanupDragRef.current();
     rootRef.current?.style.setProperty("--split-size", `${resolvedPanelSize}px`);
     setDragging(false);
+    setOpening(false);
   }, [collapsed, collapsible, canReopen, resizable, resizableSide, resolvedPanelSize, bounds.minSize, bounds.maxSize]);
 
   const applyPanelSize = (size: number) => {
@@ -157,6 +159,7 @@ export const ResizableSplitLayout = (props: ResizableSplitLayoutProps) => {
     commitPanelSize,
     setCollapsed,
     setDragging,
+    setOpening,
     onReopenPreview,
   });
 
@@ -184,7 +187,7 @@ export const ResizableSplitLayout = (props: ResizableSplitLayoutProps) => {
       {...rest}
       style={sizeStyle}
       data-collapsed={collapsed}
-      data-closed-edge={(collapsed && canReopen && resizable && !dragging) || undefined}
+      data-closed-edge={(collapsed && canReopen && resizable && !opening) || undefined}
       data-dragging={dragging}
     >
       <ResizableSplitPanels
@@ -204,6 +207,7 @@ export const ResizableSplitLayout = (props: ResizableSplitLayoutProps) => {
         resizablePanelRef={resizablePanelRef}
         rootRef={rootRef}
         dragging={dragging}
+        opening={opening}
         resizeLabel={resizeLabel}
         resolvedPanelSize={resolvedPanelSize}
         separator={separator}

@@ -94,6 +94,7 @@ interface ResizeHandleProps {
   collapsible: boolean;
   contentPanelId: string;
   dragging: boolean;
+  opening: boolean;
   atClosedEdge: boolean;
   closedEdgeDepth: number;
   resizablePanelId: string;
@@ -116,6 +117,7 @@ export const ResizeHandle = (props: ResizeHandleProps) => {
     collapsible,
     contentPanelId,
     dragging,
+    opening,
     atClosedEdge,
     closedEdgeDepth,
     resizablePanelId,
@@ -136,8 +138,8 @@ export const ResizeHandle = (props: ResizeHandleProps) => {
   const visibility = hidden ? { "aria-hidden": true, tabIndex: -1 } : { tabIndex: 0 };
   // A closed divider overlays the content edge instead of reserving space beside it.
   // Dividers of enclosing splits closed on the same edge sit outside this one.
-  // While dragging open it rejoins the layout as the gap beside the previewed panel.
-  const closedStrip = atClosedEdge && !dragging;
+  // Once a drag starts opening the panel it rejoins the layout as the gap beside it.
+  const closedStrip = atClosedEdge && !opening;
   const closedEdgeStyle = closedStrip
     ? ({
         position: "absolute",
