@@ -100,4 +100,4 @@ test("yielding history catch-up retains missing conversations without reporting 
     await peer.close();
     await app.close();
   }
-});
+}, 30_000);

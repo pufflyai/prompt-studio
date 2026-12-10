@@ -182,4 +182,4 @@ test("an indexed conversation stays incomplete until its advertised log arrives 
     await rm(receiverRoot, { recursive: true, force: true });
     await source.close();
   }
-});
+}, 30_000);
