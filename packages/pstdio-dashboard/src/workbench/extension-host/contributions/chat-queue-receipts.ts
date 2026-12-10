@@ -14,16 +14,22 @@ const contentKey = (item: ChatQueuedRequest, compareParams = true) =>
   ]);
 
 export const createQueueReceipt = (action: QueueAction, result: unknown, previous: QueueReceipt): QueueReceipt => {
-  if (action.operation === "create" || action.operation === "move") return previous;
+  if (action.operation === "create") return previous;
+  const queue = chatRendererActionResultSchema.safeParse(result).data?.snapshot?.queuedFollowUps;
+  if (action.operation === "move") {
+    if (!queue) return previous;
+    return (item) => {
+      const address = previous(item);
+      if (!address?.revision) return address;
+      const [moved, duplicate] = queue.filter((row) => row.revision === address.revision);
+      return moved && !duplicate ? moved : address;
+    };
+  }
   const edited = action.operation === "combine" ? action.target : action.item;
   const savesRevision = action.operation === "combine" || action.operation === "update";
   // A move preserves the payload revision. An edit or combine can only change its revision
   // through the verified acknowledgement, never through an unrelated watch snapshot.
-  const saved = savesRevision
-    ? chatRendererActionResultSchema
-        .safeParse(result)
-        .data?.snapshot?.queuedFollowUps?.find((row) => row.position === edited?.position)
-    : undefined;
+  const saved = savesRevision ? queue?.find((row) => row.position === edited?.position) : undefined;
 
   return (item) => {
     const address = previous(item);
@@ -39,13 +45,13 @@ export const rebaseQueueAction = (action: QueueAction, queue: readonly ChatQueue
   if (action.operation === "create") return action;
   const resolve = (item: ChatQueuedRequest) => {
     const address = receipt(item);
-    const acknowledged = address?.revision && address.revision !== item.revision;
     const visible = address?.revision && queue.find((row) => row.revision === address.revision);
     // An intervening watch can be newer than the start of the write yet precede its acknowledgement.
-    // The verified receipt still supplies the exact revision the server must check on the next write.
-    const saved = visible || (acknowledged ? address : undefined);
+    // The unacknowledged address preserves the captured object. A receipt supplies the server's row.
+    const acknowledged = address?.revision && address !== item;
+    const saved = acknowledged && (!visible || visible.position !== address.position) ? address : visible;
     // Reordering an acknowledged row is independent of model defaults filled in during its save.
-    const compareParams = !(acknowledged && action.operation === "move");
+    const compareParams = !(acknowledged && address.revision !== item.revision && action.operation === "move");
     if (saved && contentKey(saved, compareParams) === contentKey(item, compareParams)) return saved;
     if (address && !queue.length && address.revision === item.revision) return item;
     throw new Error("The queue changed. Try again.");

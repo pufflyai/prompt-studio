@@ -14,7 +14,13 @@ import { AlertMessage } from "@/components/primitives/alert";
 import { ScrollArea } from "@/components/primitives/scroll-area";
 import { queuedFollowUpRecipe } from "@/theme/recipes/queued-follow-up";
 import type { QueuedFollowUp } from "./message-types";
-import { QueueDropMeasurements, QueueSendNow, queueKeyboardCoordinates } from "./queued-follow-up-drag";
+import {
+  type QueueDrop,
+  QueueDropMeasurements,
+  QueueSendNow,
+  queueKeyboardCoordinates,
+  resolveKeyboardQueueDropId,
+} from "./queued-follow-up-drag";
 import {
   type QueuedFollowUpMoveDirection,
   queuedFollowUpSettingsKey,
@@ -65,7 +71,7 @@ export const QueuedFollowUpList = (props: QueuedFollowUpListProps) => {
     onCombine,
   } = props;
   const styles = useSlotRecipe({ recipe: queuedFollowUpRecipe })();
-  const [keyboardTarget, setKeyboardTarget] = useState<string | number | null>(null);
+  const [keyboardTarget, setKeyboardTarget] = useState<QueueDrop | null>(null);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, {
@@ -109,7 +115,7 @@ export const QueuedFollowUpList = (props: QueuedFollowUpListProps) => {
       placement: kind === "after" ? "after" : "before",
     });
   };
-  const performDrop = (captured: QueuedFollowUp, target: { kind: string; item?: QueuedFollowUp }) => {
+  const performDrop = (captured: QueuedFollowUp, target: QueueDrop) => {
     const selected = resolveQueuedFollowUp(items, captured);
     if (readOnly || !selected || selected.sending || selected.steeringDelivery) {
       setError("The queue changed. Try again.");
@@ -124,8 +130,11 @@ export const QueuedFollowUpList = (props: QueuedFollowUpListProps) => {
       setError(steerReason);
       return;
     }
-    const destination = target.item && resolveQueuedFollowUp(items, target.item);
-    if (!destination) return;
+    const destination = resolveQueuedFollowUp(items, target.item);
+    if (!destination) {
+      setError("The queue changed. Try again.");
+      return;
+    }
     if (target.kind === "combine") {
       if (!combineReason(destination)) return onCombine?.(selected, destination);
       return;
@@ -136,7 +145,10 @@ export const QueuedFollowUpList = (props: QueuedFollowUpListProps) => {
     <DndContext
       sensors={sensors}
       collisionDetection={(args) => {
-        if (!args.pointerCoordinates && keyboardTarget !== null) return [{ id: keyboardTarget }];
+        if (!args.pointerCoordinates && keyboardTarget) {
+          const id = resolveKeyboardQueueDropId(items, keyboardTarget);
+          return id ? [{ id }] : [];
+        }
         const pointer = pointerWithin(args);
         return pointer.length ? pointer : rectIntersection(args);
       }}
@@ -156,7 +168,8 @@ export const QueuedFollowUpList = (props: QueuedFollowUpListProps) => {
       }}
       onDragEnd={(event) => {
         const selected = source;
-        const target = event.over?.data.current as { kind: string; item?: QueuedFollowUp } | undefined;
+        const target = keyboardTarget ?? (event.over?.data.current as QueueDrop | undefined);
+        setKeyboardTarget(null);
         setSource(null);
         setDestination(null);
         if (!selected || !target || steering) return;

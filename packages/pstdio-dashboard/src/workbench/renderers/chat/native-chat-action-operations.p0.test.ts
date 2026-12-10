@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { PstdioConnectionError } from "@pstdio/sdk/client";
 import { type ChatRendererAction, createScopedQueryClient } from "@pstdio/sdk/extensions";
 import { createChatActionOperations } from "../../extension-host/contributions/chat-action-operations";
+import { createChatSession } from "../../extension-host/contributions/chat-session";
 import { getWorkbenchOperations } from "../../model/registries/mutations/operations";
 import { projectQueuedFollowUps } from "./native-chat-queue";
 
@@ -10,6 +11,60 @@ const queue = [
   { id: "position-2", position: 2, revision: "r2", prompt: "Second" },
 ];
 const session = { type: "session", extensionId: "pstdio", projectId: "project", id: "session" };
+
+test("another drag uses the first move receipt when the watch still shows the old order", async () => {
+  const queries = createScopedQueryClient({ runtimeId: "dashboard", extensionId: "pstdio" });
+  const [first, second] = queue;
+  const third = { id: "position-3", position: 3, revision: "r3", prompt: "Third" };
+  const original = [first, second, third];
+  const moved = [
+    { ...second, id: first.id, position: first.position },
+    { ...first, id: second.id, position: second.position },
+    third,
+  ];
+  const started = Promise.withResolvers<void>();
+  const response = Promise.withResolvers<{ snapshot: { queuedFollowUps: typeof original } }>();
+  const chat = createChatSession({
+    initial: { queuedFollowUps: original },
+    query: async () => ({}),
+    actionOperations: createChatActionOperations(queries, session, "project"),
+    action: async (action) => {
+      if (action.type !== "queue") throw new Error("Expected a queue move");
+      if (action.item.revision === second.revision) {
+        started.resolve();
+        return response.promise;
+      }
+      expect(action.item).toEqual(moved[1]);
+      expect(action.target).toEqual(third);
+      return {};
+    },
+  });
+  const move = {
+    type: "queue" as const,
+    operation: "move" as const,
+    values: {},
+    attachments: [],
+  };
+  const firstDrop = chat.run({ ...move, item: second, target: first, placement: "before", direction: "up" });
+  try {
+    await started.promise;
+    const secondDrop = chat.run({
+      ...move,
+      item: first,
+      target: third,
+      placement: "after",
+      direction: "down",
+    });
+    chat.accept({ revision: 1, snapshot: { queuedFollowUps: original } });
+    response.resolve({ snapshot: { queuedFollowUps: moved } });
+    await firstDrop;
+    await secondDrop;
+  } finally {
+    response.resolve({ snapshot: { queuedFollowUps: moved } });
+    await chat.dispose();
+    queries.dispose();
+  }
+});
 
 test("queue reordering shares its immediate display and restores the acknowledged rows after a lost response", async () => {
   const queries = createScopedQueryClient({ runtimeId: "dashboard", extensionId: "pstdio" });

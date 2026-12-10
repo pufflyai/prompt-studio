@@ -18,6 +18,12 @@ export const findQueuedChatRequest = (items: ChatQueuedRequest[] | undefined, id
   return item;
 };
 
+export const resolveQueuedChatUpdate = (items: ChatQueuedRequest[] | undefined, captured: ChatQueuedRequest) => {
+  if (!captured.revision) return captured;
+  const [current, duplicate] = items?.filter((item) => item.revision === captured.revision) ?? [];
+  return current && !duplicate ? current : captured;
+};
+
 type QueueAction = Extract<ChatRendererAction, { type: "queue" }>;
 export type NativeQueueMutation = (
   operation: QueueAction["operation"],

@@ -55,7 +55,7 @@ export const QueuedComposerInput = (props: QueuedComposerInputProps) => {
       }}
     >
       <ChatInput
-        key={`${conversationKey ?? ""}:${queuedComposer.editingItemId ?? "draft"}`}
+        key={`${conversationKey ?? ""}:${queuedComposer.editorKey}`}
         recentUserMessages={recentUserMessages}
         placeholder={chatInputPlaceholder}
         defaultState={queuedComposer.editorState ?? createSerializedPromptState(queuedComposer.inputValue)}

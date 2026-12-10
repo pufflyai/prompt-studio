@@ -44,11 +44,17 @@ export const claimSubmittedChatMessages = (
     const echo = messages.find((message) => message.role === "user" && message.id === item.deliveryId);
     if (echo) claims.set(chatMessageIdentity(echo), item.message.id);
   }
+  // The canonical stream can deliver a direct send before its response supplies the delivery ID.
+  const unidentifiedDirect = pending.filter((item) => item.direct && !item.deliveryId);
   for (const item of pending) {
     if (item.direct || (item.queue && !item.accepted && !item.echoed && !item.failure)) continue;
     const echo = messages.find((message) => {
       const owner = claims.get(chatMessageIdentity(message));
-      return (!owner || owner === item.message.id) && matchesSubmittedChatMessage(item, message);
+      return (
+        (!owner || owner === item.message.id) &&
+        matchesSubmittedChatMessage(item, message) &&
+        !unidentifiedDirect.some((direct) => matchesSubmittedChatMessage(direct, message))
+      );
     });
     if (echo) claims.set(chatMessageIdentity(echo), item.message.id);
   }

@@ -29,6 +29,7 @@ import {
   projectQueuedFollowUps,
   queuedChatDraft,
   queuedChatGestures,
+  resolveQueuedChatUpdate,
 } from "./native-chat-queue";
 import { NativeChatComposerHeader, NativeChatNotices } from "./native-chat-status";
 import { NativeChatWorkspace } from "./native-chat-workspace";
@@ -67,6 +68,8 @@ const nativeChatAttachmentHandlers = (readOnly: boolean | undefined, upload: (fi
       };
 
 const PassthroughChatHost = ({ children }: NativeChatHostProps) => children({});
+
+const queueEditKey = (item: ChatQueuedRequest) => (item.revision ? `revision:${item.revision}` : `item:${item.id}`);
 
 export const NativeChatView = (props: NativeChatViewProps) => (
   <Box position="relative" h="full" minH="0" minW="0" overflow="hidden">
@@ -131,16 +134,24 @@ const NativeChatConversation = (props: NativeChatViewProps & { reading: boolean;
   const [edits, setEdits] = useState<Record<string, { values: typeof draft.values; attachments: ChatAttachment[] }>>(
     {},
   );
-  const activeDraft = selected && edits[selected.id] ? { ...draft, ...edits[selected.id] } : draft;
+  const selectedKey = selected && queueEditKey(selected);
+  const activeDraft = selectedKey && edits[selectedKey] ? { ...draft, ...edits[selectedKey] } : draft;
   const values = activeDraft.values;
   const attachments = visibleChatDraftAttachments(activeDraft.attachments, selected ? undefined : pending);
+  const clearSelectedEdit = () => {
+    if (!selectedKey) return;
+    setEdits((current) => {
+      const { [selectedKey]: _discarded, ...rest } = current;
+      return rest;
+    });
+  };
   const changeActive = (update: Partial<typeof activeDraft>) => {
-    if (selected) setEdits((current) => ({ ...current, [selected.id]: { values, attachments, ...update } }));
+    if (selectedKey) setEdits((current) => ({ ...current, [selectedKey]: { values, attachments, ...update } }));
     else session.changeDraft(update);
   };
   const upload = async (files: File[]) => {
     setUploading((count) => count + files.length);
-    const target = selected?.id;
+    const target = selectedKey;
     try {
       await uploadNativeChatAttachments(files, run, (attachment) => {
         if (target)
@@ -295,36 +306,31 @@ const NativeChatConversation = (props: NativeChatViewProps & { reading: boolean;
             queuedFollowUps={projectQueuedFollowUps(queuedFollowUps, pendingActions.queue)}
             onQueuedFollowUpSelect={(item) => {
               setSelected(item);
-              if (item)
-                setEdits((current) =>
-                  current[item.id]
-                    ? current
-                    : {
-                        ...current,
-                        [item.id]: queuedChatDraft(draft, item),
-                      },
-                );
+              if (!item) return;
+              const key = queueEditKey(item);
+              setEdits((current) => (current[key] ? current : { ...current, [key]: queuedChatDraft(draft, item) }));
             }}
-            onQueuedFollowUpDiscard={(id) => {
-              setEdits((current) => {
-                const { [id]: _discarded, ...rest } = current;
-                return rest;
-              });
-            }}
+            onQueuedFollowUpDiscard={clearSelectedEdit}
             onQueuedFollowUpUpdate={(id, prompt) =>
-              submitWithNativeChatAccount(host.account, prompt, () =>
-                queue("update", selected?.id === id ? selected : find(id), { prompt }),
-              )
+              submitWithNativeChatAccount(host.account, prompt, () => {
+                const captured = selected?.id === id ? selected : find(id);
+                return queue("update", resolveQueuedChatUpdate(conversation.queuedFollowUps, captured), {
+                  prompt,
+                }).then(clearSelectedEdit);
+              })
             }
             onQueuedFollowUpCreate={(id, prompt) =>
               submitWithNativeChatAccount(host.account, prompt, () =>
-                queue("create", selected?.id === id ? selected : find(id), { prompt }),
+                queue("create", selected?.id === id ? selected : find(id), { prompt }).then(clearSelectedEdit),
               )
             }
             canRestoreQueuedEditToDraft={!draft.attachments.length && !uploading}
-            onQueuedFollowUpRestoreDraft={(id) => {
-              const saved = edits[id];
-              if (saved) session.changeDraft(saved);
+            onQueuedFollowUpRestoreDraft={() => {
+              const saved = selectedKey ? edits[selectedKey] : undefined;
+              if (saved) {
+                session.changeDraft(saved);
+                clearSelectedEdit();
+              }
             }}
             {...queuedChatGestures(conversation.queuedFollowUps, queue, session.reportError)}
           />
