@@ -169,7 +169,10 @@ export class DesktopProjectTabsController {
     const results = await Promise.allSettled([...this.#closing.values()].map(({ pending }) => pending));
     const errors = results.flatMap((result) => (result.status === "rejected" ? [result.reason] : []));
     if (errors.length === 1) throw errors[0];
-    if (errors.length) throw new AggregateError(errors, "Project workbenches did not finish closing");
+    if (errors.length)
+      throw Object.assign(new AggregateError(errors, "Project workbenches did not finish closing"), {
+        retryable: errors.some((error) => error?.retryable === true),
+      });
   }
 
   #disposeWorkbench(entry: DesktopProjectWorkbench) {

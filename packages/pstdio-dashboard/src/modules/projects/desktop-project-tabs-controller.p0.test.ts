@@ -369,3 +369,31 @@ test("a project tab's settings action opens settings in that project's retained 
   expect(opened).toEqual(["second:second"]);
   expect(getDashboardSelectedProjectId(first)).toBe("first");
 });
+
+test("multiple interrupted workbench cleanups retain explicit retryability", async () => {
+  const { tabs, workbenchOf } = setup({ selected: "first", openIds: ["first", "second"] });
+  tabs.select("second");
+  let attempts = 0;
+  for (const id of ["first", "second"]) {
+    const workbench = workbenchOf(id)!;
+    const dispose = workbench.dispose;
+    let interrupted = true;
+    workbench.dispose = () => {
+      attempts++;
+      if (interrupted) {
+        interrupted = false;
+        return Promise.reject(Object.assign(new Error("Text disconnect interrupted"), { retryable: true }));
+      }
+      return dispose();
+    };
+  }
+  try {
+    const error = await tabs.dispose().catch((error: unknown) => error);
+    expect(error).toBeInstanceOf(AggregateError);
+    expect((error as Error & { retryable?: boolean }).retryable).toBe(true);
+    expect(attempts).toBe(2);
+  } finally {
+    await tabs.dispose();
+  }
+  expect(attempts).toBe(4);
+});
