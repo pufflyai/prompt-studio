@@ -21,16 +21,18 @@ type Paint = {
   documentAt?: number;
   moduleAt?: number;
   componentAt?: number;
+  hostDocumentAt?: number;
 };
 const installRecorder = () => {
-  const state = window as typeof window & { openingPaints: Paint[] };
+  const state = window as typeof window & { openingPaints: Paint[]; openingRootObservedAt?: number };
+  state.openingRootObservedAt = undefined;
   try {
     state.openingPaints = JSON.parse(sessionStorage.getItem("opening-paint-history") ?? "[]");
   } catch {
     state.openingPaints = [];
   }
   const remember = (paint: Paint) => {
-    state.openingPaints.push(paint);
+    state.openingPaints.push({ ...paint, hostDocumentAt: performance.timeOrigin });
     state.openingPaints = state.openingPaints.slice(-100);
     sessionStorage.setItem("opening-paint-history", JSON.stringify(state.openingPaints));
   };
@@ -50,6 +52,8 @@ const installRecorder = () => {
   });
   const snapshots = new WeakSet<HTMLIFrameElement>();
   const observe = () => {
+    if (!state.openingRootObservedAt && document.querySelector("#root")?.firstChild)
+      state.openingRootObservedAt = performance.timeOrigin + performance.now();
     for (const frame of document.querySelectorAll<HTMLIFrameElement>('iframe[title="Previous view content"]')) {
       if (snapshots.has(frame)) continue;
       snapshots.add(frame);
@@ -97,7 +101,7 @@ const defaults = [...profile, { installName: "opening-fixture", source }];
 let app: Awaited<ReturnType<typeof launchOpeningDesktop>> | undefined;
 const results: { kind: string; scenario: string; useful: number; fresh?: number; snapshot: boolean }[] = [];
 const browserErrors: { kind: string; message: string }[] = [];
-const workerCosts: Record<string, unknown>[] = [];
+const viewObservations: Record<string, unknown>[] = [];
 const rememberError = (kind: string, message: string) => {
   browserErrors.push({ kind, message: message.replace(/[A-Za-z0-9_-]{32,}/g, "[redacted]") });
   if (browserErrors.length > 100) browserErrors.shift();
@@ -109,6 +113,20 @@ const attach = async (browser: Browser) => {
   const foreground = async (page: Page) => {
     page.on("pageerror", (error) => rememberError("page", error.message));
     page.on("response", (response) => {
+      if (URL.parse(response.url())?.pathname.endsWith("/extensions/ui") && response.ok())
+        void response
+          .body()
+          .then((body) => {
+            const timing = response.request().timing();
+            viewObservations.push({
+              event: "extension.metadata.read",
+              bytes: body.byteLength,
+              start: timing.startTime,
+              duration: timing.responseEnd,
+              status: response.status(),
+            });
+          })
+          .catch(() => undefined);
       if (!URL.parse(response.url())?.pathname.endsWith("/extensions/prewarm")) return;
       rememberError("prewarm-http", String(response.status()));
       if (response.ok())
@@ -116,7 +134,7 @@ const attach = async (browser: Browser) => {
           .json()
           .then((cost) => {
             if ([cost.workers, cost.workerRssBytes, cost.rssDelta].every(Number.isFinite))
-              workerCosts.push({
+              viewObservations.push({
                 event: "extension.webview.prewarm",
                 workers: cost.workers,
                 workerRssBytes: cost.workerRssBytes,
@@ -170,43 +188,55 @@ const launch = async () => {
   return workbench(app.browser, app.runtime, signal);
 };
 const after = async (page: Page, kind: string, scenario: string, start: number, requireFresh: boolean) => {
+  const newDocument = ["reload", "new-window", "restart"].includes(scenario);
   await page.waitForFunction(
-    ({ kind, start }) =>
+    ({ kind, start, newDocument }) =>
       (window as typeof window & { openingPaints?: Paint[] }).openingPaints?.some(
-        (paint) => paint.kind === kind && paint.at >= start,
+        (paint) => paint.kind === kind && paint.at >= start && (!newDocument || (paint.hostDocumentAt ?? 0) >= start),
       ),
-    { kind, start },
+    { kind, start, newDocument },
     { timeout: 30_000 },
   );
   if (requireFresh)
     await page.waitForFunction(
-      ({ kind, start }) =>
+      ({ kind, start, newDocument }) =>
         (window as typeof window & { openingPaints?: Paint[] }).openingPaints?.some(
-          (paint) => paint.kind === kind && paint.at >= start && paint.fresh && (paint.dataAt ?? 0) >= start,
+          (paint) =>
+            paint.kind === kind &&
+            paint.at >= start &&
+            (!newDocument || (paint.hostDocumentAt ?? 0) >= start) &&
+            paint.fresh &&
+            (paint.dataAt ?? 0) >= start,
         ),
-      { kind, start },
+      { kind, start, newDocument },
       { timeout: 30_000 },
     );
   const paints = await page.evaluate(
-    ({ kind, start }) =>
+    ({ kind, start, newDocument }) =>
       ((window as typeof window & { openingPaints?: Paint[] }).openingPaints ?? []).filter(
-        (paint) => paint.kind === kind && paint.at >= start,
+        (paint) => paint.kind === kind && paint.at >= start && (!newDocument || (paint.hostDocumentAt ?? 0) >= start),
       ),
-    { kind, start },
+    { kind, start, newDocument },
   );
   const useful = paints[0]!;
   const fresh = paints.find((paint) => paint.fresh && (paint.dataAt ?? 0) >= start);
   const result = {
     kind,
     scenario,
+    start,
     useful: useful.at - start,
     fresh: fresh && fresh.at - start,
     snapshot: Boolean(useful.snapshot),
-    host: await page.evaluate(() => {
+    host: await page.evaluate((kind) => {
       const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming;
       const at = (time: number) => (time ? performance.timeOrigin + time : undefined);
       return {
         document: performance.timeOrigin,
+        rootObserved: (window as typeof window & { openingRootObservedAt?: number }).openingRootObservedAt,
+        viewports: [...document.querySelectorAll<HTMLIFrameElement>(`iframe[title="${kind}"]`)].map((frame) => {
+          const { width, height } = frame.getBoundingClientRect();
+          return { width, height };
+        }),
         response: at(navigation.responseEnd),
         interactive: at(navigation.domInteractive),
         contentLoaded: at(navigation.domContentLoadedEventEnd),
@@ -220,7 +250,7 @@ const after = async (page: Page, kind: string, scenario: string, start: number, 
             transferred: (entry as PerformanceResourceTiming).transferSize,
           })),
       };
-    }),
+    }, kind),
     phases: {
       document: useful.documentAt && useful.documentAt - start,
       module: useful.moduleAt && useful.moduleAt - start,
@@ -234,6 +264,9 @@ const after = async (page: Page, kind: string, scenario: string, start: number, 
     JSON.stringify(
       {
         revision: execFileSync("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8" }).trim(),
+        platform: process.platform,
+        arch: process.arch,
+        chromium: app!.browser.version(),
         baseline: process.env.WEBVIEW_OPEN_BASELINE === "1",
         profile: defaults.map(({ installName }) => installName),
         results,
@@ -333,6 +366,55 @@ try {
     await after(page, kind, "restart", restartStart, false);
     await selectProject(page, project.name);
   }
+  // Inspect retention only after every measured action; this never warms a following scenario.
+  const cacheState = await page.evaluate(async () => {
+    if (!(await indexedDB.databases()).some((database) => database.name === "pstdio.first-paint.v1")) return [];
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const opening = indexedDB.open("pstdio.first-paint.v1");
+      opening.onsuccess = () => resolve(opening.result);
+      opening.onerror = () => reject(opening.error);
+    });
+    try {
+      const records = await new Promise<
+        Array<{
+          authority: string;
+          key: string;
+          bytes: number;
+          time: number;
+          value: { width?: number; height?: number; rects?: unknown[] };
+        }>
+      >((resolve, reject) => {
+        const reading = db.transaction("entries", "readonly").objectStore("entries").getAll();
+        reading.onsuccess = () => resolve(reading.result);
+        reading.onerror = () => reject(reading.error);
+      });
+      const authority = localStorage.getItem("pstdio.browserSession.paint-cache");
+      return records.map((entry) => {
+        let type = "query";
+        let view: string | undefined;
+        try {
+          const key = JSON.parse(entry.key);
+          if (key[0] === "metadata" || key[0] === "snapshot") type = key[0];
+          if (type === "snapshot") view = /(?:typical|large)$/.exec(String(key[2]))?.[0];
+        } catch {
+          if (entry.key === "project-presentation") type = "project";
+        }
+        return {
+          type,
+          view,
+          active: entry.authority === authority,
+          bytes: entry.bytes,
+          at: entry.time,
+          width: entry.value?.width,
+          height: entry.value?.height,
+          rects: entry.value?.rects?.length,
+        };
+      });
+    } finally {
+      db.close();
+    }
+  });
+  viewObservations.push({ event: "paint.cache.summary", entries: cacheState });
   const over = results.filter(
     (result) =>
       result.useful > 500 || (result.scenario === "reload" && (result.fresh ?? Number.POSITIVE_INFINITY) > 500),
@@ -386,6 +468,7 @@ try {
               return [
                 {
                   event: entry.event,
+                  at: entry.time,
                   phase: entry.phase,
                   task: entry.task,
                   state: entry.state,
@@ -399,6 +482,9 @@ try {
           }
         })
     : [];
-  writeFileSync(join(output, "startup-and-prewarm.json"), JSON.stringify([...observations, ...workerCosts], null, 2));
+  writeFileSync(
+    join(output, "startup-and-prewarm.json"),
+    JSON.stringify([...observations, ...viewObservations], null, 2),
+  );
   await app?.close();
 }
