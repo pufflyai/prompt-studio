@@ -130,6 +130,12 @@ export const createPersonalReaders = (
       deps.personalHistoryService.messageReceived(sessionId, { index, message, live: false });
     },
   });
+  const verifyReceivedHead = async (id: string, heads: Map<string, number>) => {
+    // Reaching the relay's current end does not prove that the advertised history arrived.
+    // Keep this source incomplete and use its normal retry when a log trails its index.
+    if ((await receiver.behind([id], heads)).length)
+      throw new Error("Session history has not reached its published head");
+  };
 
   const requested = new Map<string, { format?: "append-log-v1" }>();
   // Logs a read left for local changes, and the heads it compared them with.
@@ -197,6 +203,7 @@ export const createPersonalReaders = (
             unread = { heads, ids: reading.slice(index) };
             return;
           }
+          await verifyReceivedHead(id, heads);
           progress.received(id);
           statusChanged?.();
         }
