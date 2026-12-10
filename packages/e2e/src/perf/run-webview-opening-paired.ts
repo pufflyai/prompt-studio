@@ -73,10 +73,10 @@ for (const [label, checkout] of [
     cpSync(join(import.meta.dirname, name), join(checkout, "packages/e2e/src/perf", name));
   assert.equal(await run(label, checkout, "prepare"), 0, `${label} preparation failed`);
 }
-// Ten A/B pairs per condition: five with prewarm enabled and five disabled. Keep revisions
+// Five A/B pairs per condition, with prewarm disabled as requested. Keep revisions
 // alternating throughout; reverse condition order every pair to distribute temporal drift.
-for (let pair = 0; pair < 10; pair++) {
-  const prewarm = pair % 2 ? "off" : "on";
+for (let pair = 0; pair < 5; pair++) {
+  const prewarm = "off";
   const conditions = pair % 2 ? ["settled", "during-startup"] : ["during-startup", "settled"];
   for (const condition of conditions) {
     for (const [label, checkout] of [
@@ -93,11 +93,11 @@ for (let pair = 0; pair < 10; pair++) {
     }
   }
 }
-assert.equal(results.length, 40, "Every requested sample must be recorded");
+assert.equal(results.length, 20, "Every requested sample must be recorded");
 assert.equal(failures.length, 0, JSON.stringify(failures));
 for (const revision of ["baseline", "candidate"])
   for (const condition of ["during-startup", "settled"])
-    for (const prewarm of ["on", "off"])
+    for (const prewarm of ["off"])
       assert.equal(
         results.filter(
           (result) =>

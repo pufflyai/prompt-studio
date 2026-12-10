@@ -196,6 +196,94 @@ const attach = async (browser: Browser) => {
     await page.evaluate(recorder).catch(() => {});
   }
 };
+// Worker termination can leave trace spans without terminal records. Preserve those spans;
+// external quiescence is evidence of settling, never proof that every preparation task completed.
+type CpuSample = { at: number; processes: Map<number, { started: string; seconds: number }> };
+const cpuSamples: CpuSample[] = [];
+let cpuTimer: ReturnType<typeof setInterval> | undefined;
+let cpuError: unknown;
+const startCpuProbe = (pid: number) => {
+  if (action !== "sample") return;
+  const sample = () => {
+    try {
+      const rows = execFileSync("/bin/ps", ["-axo", "pid=,ppid=,pgid=,lstart=,time="], { encoding: "utf8" })
+        .trim()
+        .split("\n")
+        .map((line) => {
+          const fields = line.trim().split(/\s+/);
+          const [id, parent, group] = fields;
+          const time = fields[8];
+          const started = fields.slice(3, 8).join(" ");
+          assert(
+            fields.length === 9 && id && parent && group && time && started,
+            "Incomplete owned-process CPU observation",
+          );
+          const seconds = time.split(":").reduce((total, part) => total * 60 + Number(part), 0);
+          assert(Number.isFinite(seconds));
+          return { id: Number(id), parent: Number(parent), group: Number(group), started, seconds };
+        });
+      assert(
+        rows.some((row) => row.id === pid),
+        "Owned desktop disappeared during CPU observation",
+      );
+      const owned = new Set([pid, ...rows.filter((row) => row.group === pid).map((row) => row.id)]);
+      let previous = 0;
+      while (previous !== owned.size) {
+        previous = owned.size;
+        for (const row of rows) if (owned.has(row.parent)) owned.add(row.id);
+      }
+      cpuSamples.push({
+        at: Date.now(),
+        processes: new Map(
+          rows
+            .filter((row) => owned.has(row.id))
+            .map((row) => [row.id, { started: row.started, seconds: row.seconds }]),
+        ),
+      });
+    } catch (error) {
+      cpuError = error;
+    }
+  };
+  sample();
+  cpuTimer = setInterval(sample, 500);
+  cpuTimer.unref();
+};
+const cpuAt = (at = Date.now()) => {
+  if (cpuError) throw cpuError;
+  const end = cpuSamples.findLastIndex((sample) => sample.at <= at);
+  const last = cpuSamples[end];
+  const start = cpuSamples.findLastIndex((sample) => last && sample.at <= last.at - 2_000);
+  const first = cpuSamples[start];
+  if (!last || !first || at - last.at > 1_000) return { quiet: false, available: false };
+  const window = cpuSamples.slice(start, end + 1);
+  const stable = window.every((sample, index) => {
+    const previous = window[Math.max(0, index - 1)]!;
+    return (
+      sample.processes.size === first.processes.size &&
+      [...first.processes].every(([pid, process]) => {
+        const current = sample.processes.get(pid);
+        const before = previous.processes.get(pid);
+        return current?.started === process.started && before && current.seconds >= before.seconds;
+      })
+    );
+  });
+  const cpuSeconds = stable
+    ? [...first.processes].reduce(
+        (total, [pid, process]) => total + last.processes.get(pid)!.seconds - process.seconds,
+        0,
+      )
+    : null;
+  const wallMs = last.at - first.at;
+  return {
+    available: true,
+    quiet: stable && cpuSeconds !== null && cpuSeconds >= 0 && cpuSeconds / (wallMs / 1_000) <= 0.1,
+    stable,
+    cpuSeconds,
+    wallMs,
+    sampledAt: last.at,
+    processes: last.processes.size,
+  };
+};
 let app: Awaited<ReturnType<typeof launchOpeningDesktop>> | undefined;
 const launchAt = Date.now();
 try {
@@ -205,7 +293,7 @@ try {
     profile,
     signal,
     cleanupSignal,
-    () => {},
+    startCpuProbe,
     attach,
     action === "prepare",
   );
@@ -233,7 +321,7 @@ try {
       .poll(
         () => {
           const state = preparation();
-          return state.ready && !state.active && state.quietMs >= 2_000 && !pendingPrewarm;
+          return state.ready && state.quietMs >= 2_000 && !pendingPrewarm && cpuAt().quiet;
         },
         { timeout: 120_000 },
       )
@@ -286,10 +374,13 @@ try {
         Number(entry.start) <= clickAt &&
         (entry.end === null || Number(entry.end) >= clickAt),
     ).length;
-    let observedCondition = "quiescing";
-    if (!stateAtClick.ready || stateAtClick.active > 0 || pendingPrewarmAtClick > 0)
+    const cpuAtClick = cpuAt(clickAt);
+    // Open spans are retained as unresolved evidence; silence does not close them.
+    let observedCondition = "busy-unattributed";
+    if (!stateAtClick.ready || stateAtClick.quietMs < 2_000 || pendingPrewarmAtClick > 0)
       observedCondition = "during-startup";
-    else if (stateAtClick.quietMs >= 2_000) observedCondition = "settled";
+    else if (!cpuAtClick.available) observedCondition = "insufficient-evidence";
+    else if (cpuAtClick.quiet) observedCondition = "settled";
     const result = {
       revision: execFileSync("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8" }).trim(),
       condition,
@@ -301,6 +392,10 @@ try {
       phasesFromLaunch: relative(launchAt),
       phasesFromClick: relative(clickAt),
       preparationAtClick: stateAtClick,
+      cpuAtClick,
+      settlingDefinition:
+        "observed-quiescence: ready, trace/prewarm quiet >=2s, stable owned tree CPU <=10% of one core over >=2s",
+      allObservedTraceSpansClosed: stateAtClick.active === 0,
       pendingPrewarmAtClick,
       observedCondition,
       network,
@@ -311,6 +406,19 @@ try {
     console.log(JSON.stringify(result));
   }
 } finally {
+  clearInterval(cpuTimer);
+  if (action === "sample")
+    writeFileSync(
+      join(samplePath!, "cpu.json"),
+      JSON.stringify(
+        {
+          error: cpuError ? String(cpuError) : null,
+          samples: cpuSamples.map((sample) => ({ at: sample.at, processes: [...sample.processes] })),
+        },
+        null,
+        2,
+      ),
+    );
   const evidence = journal().filter((entry) =>
     [
       "runtime.startup.phase",
