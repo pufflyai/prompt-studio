@@ -10,6 +10,7 @@ import { createTestApp } from "../../test-utils/create-test-app";
 import { createSessionLogFiles, historyNamespace } from "../personal-history/log-files";
 import { genericSessionLogName } from "../personal-history/log-stream";
 import { startRelayPersonalHistory } from "./personal";
+import { createPersonalContext } from "./personal-context";
 
 const until = async (condition: () => boolean | Promise<boolean>) => {
   const end = Date.now() + 5000;
@@ -34,20 +35,26 @@ test("an indexed conversation stays incomplete until its advertised log arrives 
   try {
     const project = await source.deps.projectService.create({ name: "Existing history recovery" });
     await receiver.deps.projectService.create({ id: project.id, name: project.name });
-    const session = await source.deps.sessionService.create({
-      project_id: project.id,
-      title: "Previously saved conversation",
-      status: "in_progress",
-      agent: "unavailable",
-    });
+    const sessions = [];
+    for (let index = 0; index < 2; index++)
+      sessions.push(
+        await source.deps.sessionService.create({
+          project_id: project.id,
+          title: `Previously saved conversation ${index}`,
+          status: "in_progress",
+          agent: "unavailable",
+        }),
+      );
     const messages = Array.from({ length: 5 }, (_, index) => ({
       id: `existing-${index}`,
       role: "assistant" as const,
       parts: [{ type: "text" as const, text: `Saved reply ${index}` }],
     }));
-    const conversation = await source.deps.sessionService.store.create(session.id, inertSessionChannelHooks)
-      .conversationReady;
-    conversation.push({ op: "replace", path: "/messages", value: messages });
+    for (const session of sessions) {
+      const conversation = await source.deps.sessionService.store.create(session.id, inertSessionChannelHooks)
+        .conversationReady;
+      conversation.push({ op: "replace", path: "/messages", value: messages });
+    }
     const config = {
       accountId: "owner",
       workbenchId: project.id,
@@ -80,6 +87,12 @@ test("an indexed conversation stays incomplete until its advertised log arrives 
     await until(async () => (await sourceSync.status()).downloaded && !(await sourceSync.status()).busy);
     sourceSync.close();
     await sourceSync.done;
+    const sourceId = (await source.deps.environmentService.get()).environmentId;
+    const { history } = createPersonalContext({ ...config, environmentId: sourceId }, source.deps);
+    const [first, second] = await history.readRecords("sessions");
+    const session = sessions.find(({ id }) => id === first!.id)!;
+    const healthy = sessions.find(({ id }) => id === second!.id)!;
+    const conversation = source.deps.sessionService.store.get(session.id)!.conversation!;
     const sourceRow = await source.deps.sessionService.get(session.id);
     const space = await createSyncSpace({
       projectId: project.id,
@@ -102,6 +115,7 @@ test("an indexed conversation stays incomplete until its advertised log arrives 
     expect(await receiver.deps.personalHistoryService.getSession(session.id)).not.toBeNull();
     expect(await receiver.deps.personalHistoryService.logs.read(namespace, session.id)).toEqual([]);
     expect(await receiverSync.status()).toMatchObject({ downloaded: false, firstDownloaded: false });
+    expect(await receiver.deps.personalHistoryService.logs.read(namespace, healthy.id)).toEqual(messages.slice(0, -1));
 
     const frames: { event: string; data: unknown }[] = [];
     reading = streamPersonalSession(session.id, receiver.deps, {
@@ -117,7 +131,7 @@ test("an indexed conversation stays incomplete until its advertised log arrives 
     await until(() => frames.some(({ event }) => event === "patch"));
     peer.documents.set(logId, saved);
     peer.states.set(logId, savedState);
-    receiverSync.retry();
+    // The failed source's scheduled retry must recover without a source edit or a manual reset.
     await until(async () => (await receiverSync.status()).downloaded);
     const expected = messages.slice(0, -1);
     const exported = await receiver.app.request(`/v1/sessions/${session.id}/conversation`);
