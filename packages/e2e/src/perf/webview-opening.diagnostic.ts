@@ -3,13 +3,14 @@
 // WEBVIEW_OPEN_BASELINE=1 records baseline failures without qualifying the revision.
 import { strict as assert } from "node:assert";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { Browser, Page } from "@playwright/test";
 import { selectProject, workbench } from "./critical/desktop-project";
-import { memoryRequest, prepareMemoryExtensions } from "./desktop-memory-app";
+import { memoryRequest } from "./desktop-memory-app";
 import { launchOpeningDesktop } from "./webview-opening-desktop";
 import { prepareOpeningFixture } from "./webview-opening-fixture";
+import { prepareOpeningProfile } from "./webview-opening-profile";
 
 type Paint = { kind: string; at: number; fresh: boolean; dataAt?: number; snapshot?: boolean };
 const installRecorder = () => {
@@ -68,8 +69,8 @@ mkdirSync(output, { recursive: true });
 const home = mkdtempSync(join(output, "home-"));
 const signal = AbortSignal.timeout(10 * 60 * 1000);
 const source = await prepareOpeningFixture(home);
-const profile = await prepareMemoryExtensions(join(home, "default-sources"), signal, false);
-const defaults = [...profile.sources, { installName: "opening-fixture", source }];
+const profile = await prepareOpeningProfile(home, signal);
+const defaults = [...profile, { installName: "opening-fixture", source }];
 let app: Awaited<ReturnType<typeof launchOpeningDesktop>> | undefined;
 const results: { kind: string; scenario: string; useful: number; fresh?: number; snapshot: boolean }[] = [];
 const attach = async (browser: Browser) => {
@@ -122,6 +123,7 @@ const after = async (page: Page, kind: string, scenario: string, start: number, 
       {
         revision: execFileSync("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8" }).trim(),
         baseline: process.env.WEBVIEW_OPEN_BASELINE === "1",
+        profile: defaults.map(({ installName }) => installName),
         results,
       },
       null,
@@ -215,5 +217,39 @@ try {
   }
   throw error;
 } finally {
+  const log = join(home, "logs.jsonl");
+  const observations = existsSync(log)
+    ? readFileSync(log, "utf8")
+        .split("\n")
+        .flatMap<Record<string, unknown>>((line) => {
+          try {
+            const entry = JSON.parse(line);
+            if (entry.event === "extension.webview.prewarm")
+              return [
+                {
+                  event: entry.event,
+                  workers: entry.workers,
+                  workerRssBytes: entry.workerRssBytes,
+                  hostRssDelta: entry.rssDelta,
+                },
+              ];
+            if (entry.event === "runtime.startup.phase" || entry.event === "runtime.setup.phase")
+              return [
+                {
+                  event: entry.event,
+                  phase: entry.phase,
+                  task: entry.task,
+                  state: entry.state,
+                  elapsedMs: entry.elapsedMs,
+                  durationMs: entry.duration_ms,
+                },
+              ];
+            return [];
+          } catch {
+            return [];
+          }
+        })
+    : [];
+  writeFileSync(join(output, "startup-and-prewarm.json"), JSON.stringify(observations, null, 2));
   await app?.close();
 }

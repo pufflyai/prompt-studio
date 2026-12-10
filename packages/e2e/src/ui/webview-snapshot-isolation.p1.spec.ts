@@ -5,7 +5,6 @@ test("capture omits private state and text outside nested visible viewports", as
   const built = await Bun.build({
     entrypoints: [resolve(import.meta.dirname, "../../../pstdio-extensions/src/bridge/guest/paint-snapshot.ts")],
     target: "browser",
-    write: false,
   });
   expect(built.success).toBe(true);
   const url = `data:text/javascript;base64,${Buffer.from(await built.outputs[0]!.text()).toString("base64")}`;

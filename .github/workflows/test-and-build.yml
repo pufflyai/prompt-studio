@@ -1797,7 +1797,11 @@ jobs:
         if: always()
         with:
           name: webview-opening-${{ matrix.phase }}
-          path: test-results/webview-opening/
+          path: |
+            test-results/webview-opening/results.json
+            test-results/webview-opening/startup-and-prewarm.json
+            test-results/webview-opening/failure-*.png
+            test-results/webview-opening/failure-*.txt
           if-no-files-found: warn
 
 permissions:

@@ -710,4 +710,4 @@ provides shared measured-row positioning for specialized lists, including the
 host's tree lists. Virtualization bounds mounted DOM; keep backend queries paged
 as well. The Canvas Layout / Virtual list example exercises 5,000 rows.
 
-_Updated at: 2026-12-10_
+*Updated at: 2026-12-10*

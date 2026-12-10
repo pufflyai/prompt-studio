@@ -11,6 +11,7 @@ export const usePaintSnapshot = (input: Pick<ExtensionFrameProps, "view" | "prop
   const { projectId, resource, pageParams, locale, queryScope } = input.props;
   const key = JSON.stringify([
     "snapshot",
+    projectId,
     input.view.id,
     input.view.webview.moduleUrl,
     queryScope?.accountId,
