@@ -21,7 +21,9 @@ export const findQueuedChatRequest = (items: ChatQueuedRequest[] | undefined, id
 export const resolveQueuedChatUpdate = (items: ChatQueuedRequest[] | undefined, captured: ChatQueuedRequest) => {
   if (!captured.revision) return captured;
   const [current, duplicate] = items?.filter((item) => item.revision === captured.revision) ?? [];
-  return current && !duplicate ? current : captured;
+  return current && !duplicate && current.id !== captured.id
+    ? { ...captured, id: current.id, position: current.position }
+    : captured;
 };
 
 type QueueAction = Extract<ChatRendererAction, { type: "queue" }>;

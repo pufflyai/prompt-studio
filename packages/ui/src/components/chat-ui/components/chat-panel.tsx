@@ -105,7 +105,7 @@ export interface ChatPanelProps extends ChatLinkProps {
   onQueuedFollowUpRestoreDraft?: (itemId: string) => void;
   /** Allow recovery only when the normal draft has no files or uploads and the host can transfer the edit. */
   canRestoreQueuedEditToDraft?: boolean;
-  onQueuedFollowUpSelect?: (item: QueuedFollowUp | null) => void;
+  onQueuedFollowUpSelect?: (item: QueuedFollowUp | null, editKey?: string) => void;
   onQueuedFollowUpDiscard?: (itemId: string) => void;
   onQueuedFollowUpSteer?: (item: QueuedFollowUp) => void | Promise<void>;
   onQueuedFollowUpCombine?: (source: QueuedFollowUp, target: QueuedFollowUp) => void | Promise<void>;

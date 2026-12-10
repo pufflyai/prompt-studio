@@ -11,7 +11,7 @@ const reordered = [
   { ...first, id: second.id, position: second.position },
 ];
 
-test("an unsaved edit follows the moved request and stays separate from the replacement", async () => {
+const mountEditor = async () => {
   let composer!: ReturnType<typeof useQueuedFollowUpComposer>;
   let renderer!: ReactTestRenderer;
   function Editor({ items }: { items: QueuedFollowUp[] }) {
@@ -21,20 +21,67 @@ test("an unsaved edit follows the moved request and stays separate from the repl
   await act(() => {
     renderer = create(<Editor items={[first, second]} />);
   });
+  return {
+    read: () => composer,
+    update: (items: QueuedFollowUp[]) => act(() => renderer.update(<Editor items={items} />)),
+    close: () => act(() => renderer.unmount()),
+  };
+};
+
+test("an unsaved edit follows the moved request and stays separate from the replacement", async () => {
+  const editor = await mountEditor();
+  const read = editor.read;
   try {
-    await act(() => composer.edit(first));
-    await act(() => composer.change("Unsaved edit"));
-    await act(() => renderer.update(<Editor items={reordered} />));
-    expect(composer.editingItemId).toBe(second.id);
-    expect(composer.inputValue).toBe("Unsaved edit");
-    expect(composer.stale).toBe(false);
-    expect(composer.dirtyItemIds).toEqual([second.id]);
-    await act(() => composer.edit(reordered[0]));
-    expect(composer.inputValue).toBe(second.prompt);
-    await act(() => composer.edit(reordered[1]));
-    expect(composer.inputValue).toBe("Unsaved edit");
+    await act(() => read().edit(first));
+    await act(() => read().change("Unsaved edit"));
+    await editor.update(reordered);
+    expect(read().editingItemId).toBe(second.id);
+    expect(read().inputValue).toBe("Unsaved edit");
+    expect(read().stale).toBe(false);
+    expect(read().dirtyItemIds).toEqual([second.id]);
+    await act(() => read().edit(reordered[0]));
+    expect(read().inputValue).toBe(second.prompt);
+    await act(() => read().edit(reordered[1]));
+    expect(read().inputValue).toBe("Unsaved edit");
   } finally {
-    await act(() => renderer.unmount());
+    await editor.close();
+  }
+});
+
+test("reselecting a stale saved request keeps its unsaved text and editor identity", async () => {
+  const editor = await mountEditor();
+  const read = editor.read;
+  const changed = { ...first, prompt: "Saved elsewhere", revision: "changed-revision" };
+  try {
+    await act(() => read().edit(first));
+    const key = read().editorKey;
+    await act(() => read().change("Unsaved edit"));
+    await editor.update([changed, second]);
+    expect(read().stale).toBe(true);
+    await act(() => read().selectDraft());
+    await act(() => read().edit(changed));
+    expect(read().stale).toBe(false);
+    expect(read().editorKey).toBe(key);
+    expect(read().inputValue).toBe("Unsaved edit");
+  } finally {
+    await editor.close();
+  }
+});
+
+test("an edited request dispatched after moving can be created again", async () => {
+  const editor = await mountEditor();
+  const read = editor.read;
+  try {
+    await act(() => read().edit(first));
+    await act(() => read().change("Unsaved edit"));
+    await editor.update(reordered);
+    expect(read().editingItemId).toBe(second.id);
+    await editor.update([reordered[0]]);
+    expect(read().createNew).toBe(true);
+    expect(read().stale).toBe(false);
+    expect(read().inputValue).toBe("Unsaved edit");
+  } finally {
+    await editor.close();
   }
 });
 

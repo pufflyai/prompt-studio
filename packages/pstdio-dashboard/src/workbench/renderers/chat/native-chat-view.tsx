@@ -69,8 +69,6 @@ const nativeChatAttachmentHandlers = (readOnly: boolean | undefined, upload: (fi
 
 const PassthroughChatHost = ({ children }: NativeChatHostProps) => children({});
 
-const queueEditKey = (item: ChatQueuedRequest) => (item.revision ? `revision:${item.revision}` : `item:${item.id}`);
-
 export const NativeChatView = (props: NativeChatViewProps) => (
   <Box position="relative" h="full" minH="0" minW="0" overflow="hidden">
     {/* Chat owns its viewport; transcript height must not grow the outer region. */}
@@ -130,11 +128,12 @@ const NativeChatConversation = (props: NativeChatViewProps & { reading: boolean;
   const pendingActions = useNativeChatActions(session, conversation);
   const run: ChatSession["run"] = (action) => runNativeChatAction(session, action, props.action, Boolean(selected));
   const [uploading, setUploading] = useState(0);
-  const [selected, setSelected] = useState<ChatQueuedRequest | null>(null);
+  const [selection, setSelection] = useState<{ item: ChatQueuedRequest; editKey: string } | null>(null);
   const [edits, setEdits] = useState<Record<string, { values: typeof draft.values; attachments: ChatAttachment[] }>>(
     {},
   );
-  const selectedKey = selected && queueEditKey(selected);
+  const selected = selection?.item;
+  const selectedKey = selection?.editKey;
   const activeDraft = selectedKey && edits[selectedKey] ? { ...draft, ...edits[selectedKey] } : draft;
   const values = activeDraft.values;
   const attachments = visibleChatDraftAttachments(activeDraft.attachments, selected ? undefined : pending);
@@ -304,10 +303,13 @@ const NativeChatConversation = (props: NativeChatViewProps & { reading: boolean;
               ) : undefined
             }
             queuedFollowUps={projectQueuedFollowUps(queuedFollowUps, pendingActions.queue)}
-            onQueuedFollowUpSelect={(item) => {
-              setSelected(item);
-              if (!item) return;
-              const key = queueEditKey(item);
+            onQueuedFollowUpSelect={(item, editKey) => {
+              if (!item) {
+                setSelection(null);
+                return;
+              }
+              const key = editKey ?? item.id;
+              setSelection({ item, editKey: key });
               setEdits((current) => (current[key] ? current : { ...current, [key]: queuedChatDraft(draft, item) }));
             }}
             onQueuedFollowUpDiscard={clearSelectedEdit}

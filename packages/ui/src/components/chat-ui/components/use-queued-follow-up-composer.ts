@@ -3,9 +3,7 @@ import type { PromptSelectionSnapshot } from "../../rich-text/prompt-input/plugi
 import { createSerializedPromptState } from "../utils/editor-state";
 import type { ChatInputQuestionResponse } from "./chat-input-question-prompt";
 import type { QueuedFollowUp } from "./message-types";
-import { resolveQueuedFollowUp } from "./queued-follow-up-list-state";
-
-const queueEditKey = (item: QueuedFollowUp) => (item.revision ? `revision:${item.revision}` : `item:${item.id}`);
+import { type QueuedEditIdentity, reconcileQueuedEditIdentities } from "./queued-follow-up-edit-identity";
 
 interface QueuedFollowUpComposerInput {
   queuedFollowUps: QueuedFollowUp[];
@@ -21,7 +19,7 @@ interface QueuedFollowUpComposerInput {
   onRestoreDraft?: (itemId: string) => void;
   canRestoreDraft?: boolean;
   disabled?: boolean;
-  onSelect?: (item: QueuedFollowUp | null) => void;
+  onSelect?: (item: QueuedFollowUp | null, editKey?: string) => void;
   onDiscard?: (itemId: string) => void;
 }
 
@@ -39,7 +37,14 @@ export const useQueuedFollowUpComposer = (input: QueuedFollowUpComposerInput) =>
     onSelect,
     onDiscard,
   } = input;
-  const [editingItem, setEditingItem] = useState<QueuedFollowUp | null>(null);
+  const [editing, setEditing] = useState<QueuedEditIdentity | null>(null);
+  const [identities, setIdentities] = useState(() => reconcileQueuedEditIdentities(queuedFollowUps, []));
+  if (
+    identities.length !== queuedFollowUps.length ||
+    identities.some((entry, index) => entry.item !== queuedFollowUps[index])
+  ) {
+    setIdentities(reconcileQueuedEditIdentities(queuedFollowUps, identities));
+  }
   const [edits, setEdits] = useState<Record<string, { text: string; state: string }>>({});
   const [draftState, setDraftState] = useState<{ text: string; state: string } | null>(null);
   const [focusSignal, setFocusSignal] = useState(0);
@@ -48,11 +53,9 @@ export const useQueuedFollowUpComposer = (input: QueuedFollowUpComposerInput) =>
   const [updating, setUpdating] = useState(false);
   const [recoveredEdit, setRecoveredEdit] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const editKey = editingItem && queueEditKey(editingItem);
-  const savedItem = editingItem
-    ? (resolveQueuedFollowUp(queuedFollowUps, editingItem) ??
-      queuedFollowUps.find((item) => item.id === editingItem.id))
-    : undefined;
+  const editingItem = editing?.item;
+  const editKey = editing?.key;
+  const savedItem = editKey ? identities.find((entry) => entry.key === editKey)?.item : undefined;
   const createNew = Boolean(editingItem && !savedItem);
   const stale = Boolean(
     editingItem && savedItem && editingItem.revision && editingItem.revision !== savedItem.revision,
@@ -60,11 +63,11 @@ export const useQueuedFollowUpComposer = (input: QueuedFollowUpComposerInput) =>
   const inputValue = editingItem && editKey ? (edits[editKey]?.text ?? editingItem.prompt) : defaultValue;
   const savedDraftState = draftState?.text === defaultValue ? draftState.state : undefined;
   const editorState = editKey ? edits[editKey]?.state : savedDraftState;
-  const select = (item: QueuedFollowUp | null) => {
-    setEditingItem(item);
+  const select = (entry: QueuedEditIdentity | null) => {
+    setEditing(entry);
     setError(null);
     setNotice(null);
-    onSelect?.(item);
+    onSelect?.(entry?.item ?? null, entry?.key);
     setFocusSignal((signal) => signal + 1);
   };
   useEffect(() => {
@@ -84,7 +87,7 @@ export const useQueuedFollowUpComposer = (input: QueuedFollowUpComposerInput) =>
       delete next[editKey];
       return next;
     });
-    setEditingItem(null);
+    setEditing(null);
     setError(null);
     onSelect?.(null);
     setFocusSignal((signal) => signal + 1);
@@ -165,13 +168,14 @@ export const useQueuedFollowUpComposer = (input: QueuedFollowUpComposerInput) =>
     change,
     changeState,
     edit: (item: QueuedFollowUp) => {
-      if (!updating) select(item);
+      const entry = identities.find((entry) => entry.item.id === item.id && entry.item.revision === item.revision);
+      if (!updating && entry) select(entry);
     },
     selectDraft: () => {
       if (!updating) select(null);
     },
     discard,
-    editingItem,
+    editingItem: editingItem ?? null,
     editingItemId: savedItem?.id ?? editingItem?.id ?? null,
     editorKey: selectionKey,
     focusSignal,
@@ -184,11 +188,11 @@ export const useQueuedFollowUpComposer = (input: QueuedFollowUpComposerInput) =>
     createNew,
     updating,
     stale,
-    dirtyItemIds: queuedFollowUps
-      .filter((item) => {
-        const edit = edits[queueEditKey(item)];
+    dirtyItemIds: identities
+      .filter(({ item, key }) => {
+        const edit = edits[key];
         return edit && edit.text !== item.prompt;
       })
-      .map((item) => item.id),
+      .map(({ item }) => item.id),
   };
 };
