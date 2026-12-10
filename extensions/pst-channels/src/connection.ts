@@ -1,4 +1,3 @@
-import { fileURLToPath } from "node:url";
 import {
   type CommandContext,
   defineCommand,
@@ -9,7 +8,8 @@ import {
   params,
   projectEvents,
 } from "@pstdio/sdk/extensions";
-import { gatewayFrameReader, slackTeamId, slackTokenVariable } from "./gateway-protocol";
+import { runGateway } from "./gateway-process";
+import { slackTeamId } from "./gateway-protocol";
 import {
   type Connection,
   channelsChanged,
@@ -22,15 +22,19 @@ import {
 const supervisorCommandId = "pstdio.channels.command.supervise";
 const connectionChanged = (ctx: ExtensionContextBase) => ctx.events.emit(channelsChanged, { section: "connections" });
 
+const localWorkspace = async (ctx: ExtensionContextBase) => {
+  const workspace = (await ctx.workspaces.list()).find((item) => item.isDefault || item.is_default);
+  if (!workspace?.rootPath || (workspace.executionKind ?? workspace.execution_kind) !== "local") return;
+  return { workspaceId: workspace.id, rootPath: workspace.rootPath };
+};
+
 const executor = async (ctx: ExtensionContextBase) => {
   const sync = await ctx.account.projectSyncStatus();
   if (sync.state !== "local") throw new Error("Slack connections require a local project on this device.");
-  const workspace = (await ctx.workspaces.list()).find((item) => item.isDefault || item.is_default);
-  if (!workspace?.rootPath || (workspace.executionKind ?? workspace.execution_kind) !== "local") {
-    throw new Error("Slack connections require a local project folder.");
-  }
+  const workspace = await localWorkspace(ctx);
+  if (!workspace) throw new Error("Slack connections require a local project folder.");
   const { deviceId } = await ctx.workspaces.getCapacity();
-  return { deviceId, workspaceId: workspace.id, rootPath: workspace.rootPath };
+  return { deviceId, ...workspace };
 };
 
 const onAssignedDevice = async (ctx: ExtensionContextBase, connection: Connection) => {
@@ -39,6 +43,12 @@ const onAssignedDevice = async (ctx: ExtensionContextBase, connection: Connectio
     throw new Error("Open this connection on its assigned project device.");
   }
   return current.rootPath;
+};
+
+const assignedRoot = async (ctx: ExtensionContextBase, connection: Connection) => {
+  if ((await ctx.account.projectSyncStatus()).state !== "local") return;
+  const workspace = await localWorkspace(ctx);
+  if (workspace?.workspaceId === connection.workspaceId) return workspace.rootPath;
 };
 
 const needConnection = async (ctx: ExtensionContextBase) => {
@@ -127,7 +137,7 @@ const stop = async (ctx: ExtensionContextBase, expectedRevision?: string) => {
 const supervisor = async (ctx: CommandContext, generation: number) => {
   const existing = (await readConnection(ctx.storage)).value;
   if (ctx.source !== "automation" || !existing?.desired || existing.generation !== generation) return;
-  const rootPath = await onAssignedDevice(ctx, existing);
+  if ((await ctx.workspaces.getCapacity()).deviceId !== existing.deviceId) return;
   // The worker can beat enqueue's caller. Persist the run handle before starting any child.
   const current = existing.runId ? existing : await queue(ctx, existing);
   if (!current?.desired || current.generation !== generation || !current.runId) return;
@@ -135,60 +145,15 @@ const supervisor = async (ctx: CommandContext, generation: number) => {
     value.desired && value.health === "queued" && value.runId === current.runId ? { health: "starting" } : undefined,
   );
   if (!running) return;
-  return runGateway(ctx, running, rootPath);
-};
-
-const runGateway = async (ctx: CommandContext, running: Connection, rootPath: string) => {
-  const { generation } = running;
-  const child = ctx.process.spawn({
-    command: [
-      process.execPath,
-      "--no-env-file",
-      "--no-install",
-      fileURLToPath(new URL("./gateway.ts", import.meta.url)),
-      running.teamId,
-      String(generation),
-    ],
-    env: { BUN_BE_BUN: "1" },
-    envFromHost: [slackTokenVariable],
-    workspaceId: running.workspaceId,
-    cwd: rootPath,
-    lifetime: "extension",
-  });
-  const checkFrame = gatewayFrameReader(running.teamId, generation);
-  let health: Health = "offline";
-  const requestStop = () => {
-    void child.kill().catch(() => undefined);
-  };
-  ctx.signal.addEventListener("abort", requestStop, { once: true });
-  const timeout = setTimeout(requestStop, 15_000);
-  if (ctx.signal.aborted) requestStop();
-  try {
-    await child.started;
-    for await (const event of child.events()) {
-      if (event.type !== "stdout") continue;
-      const frame = checkFrame(event.data);
-      if (!frame) continue;
-      clearTimeout(timeout);
-      health = frame.health;
-      const saved = await changeGeneration(ctx, generation, (value) => (value.desired ? { health } : undefined));
-      if (!saved) break;
-    }
-  } catch (error) {
-    const code = error && typeof error === "object" && "code" in error ? error.code : "";
-    health = typeof code === "string" && code.startsWith("process_environment") ? "credential_unavailable" : "offline";
-  } finally {
-    clearTimeout(timeout);
-    ctx.signal.removeEventListener("abort", requestStop);
-    await child.kill();
-    await child.treeExited;
+  const report = (health: Health) =>
+    changeGeneration(ctx, generation, (value) => (value.desired ? { health } : undefined));
+  const rootPath = await assignedRoot(ctx, running);
+  ctx.signal.throwIfAborted();
+  if (!rootPath) {
+    await report("workspace_unavailable");
+    return { health: "workspace_unavailable" };
   }
-  // Verified is a live state. Unexpected child exit cannot continue to show it.
-  if (health === "verified") health = "offline";
-  if (!ctx.signal.aborted) {
-    await changeGeneration(ctx, generation, (value) => (value.desired ? { health } : undefined));
-  }
-  return { health };
+  return runGateway(ctx, running, rootPath, report);
 };
 
 export const connectionCreateParams = {
@@ -311,13 +276,25 @@ const reconcileConnection = async (ctx: ExtensionContextBase) => {
     if (value.desired || value.runId || value.health !== "stopped") await stop(ctx, record.revision);
     return;
   }
-  if (!value.runId) {
-    await queue(ctx, value);
+  if (
+    value.health === "credential_unavailable" ||
+    value.health === "wrong_workspace" ||
+    value.health === "workspace_unavailable"
+  )
     return;
-  }
-  const run = await ctx.automation.get(value.runId);
+
+  const run = value.runId ? await ctx.automation.get(value.runId) : undefined;
   if (run?.status === "queued" || run?.status === "running") return;
-  if (!run || run.status === "cancelled" || run.error?.code === "host_restarted" || value.health === "offline") {
+  // A backend crash can settle the host run without letting its handler replace
+  // a persisted starting/verified value. The host owns cleanup of that invocation.
+  if (!run || run.status === "cancelled" || run.status === "failed" || value.health === "offline") {
+    const workspace = await localWorkspace(ctx);
+    if (workspace?.workspaceId !== value.workspaceId) {
+      await changeGeneration(ctx, value.generation, (current) =>
+        current.desired ? { health: "workspace_unavailable" } : undefined,
+      );
+      return;
+    }
     await begin(ctx, record.revision);
   }
 };

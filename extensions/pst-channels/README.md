@@ -29,6 +29,8 @@ All configuration and inspection commands use the `pst pstdio.channels` namespac
 
 ## Delivery and recovery
 
+An unexpected supervisor exit can leave the last connection status visible until the next reconciliation. Prompt Studio cleans up the old gateway, and Channels starts a fresh generation on the assigned device. If a credential or workspace needs attention, fix the setup and choose **Verify and start Slack**.
+
 Production `send`, `test`, and `deliveries retry` report that verified task authorization is unavailable. The extension records only file references, target IDs and receipt metadata for deliveries. A delivery is pinned to the original workspace, channel and generation.
 
 A lost response after a post is uncertain. Check the original Slack destination before recording a disposition under **Deliveries**. Use **Resolve uncertain delivery** and enter the delivery ID and revision. Confirm the Slack message timestamp if you find the post, or abandon the delivery. There is no automatic resend for uncertain outcomes. A definitive rate limit can become retryable after its provider delay.

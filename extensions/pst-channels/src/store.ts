@@ -17,6 +17,7 @@ export type Health =
   | "verified"
   | "credential_unavailable"
   | "wrong_workspace"
+  | "workspace_unavailable"
   | "offline";
 
 export type Connection = {
