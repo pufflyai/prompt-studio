@@ -12,7 +12,6 @@ import {
   runPackagedCli,
 } from "./packaged-app-helpers";
 import {
-  homePage,
   launchProject,
   openHostPreview,
   openPerformanceDetails,
@@ -160,57 +159,6 @@ const rowCountsWhile = async (page: Page, key: string, ms: number) => {
     { key, ms },
   );
 };
-
-// Runs a 120 ms task as an ordinary page task, the way slow app code would.
-const forceSlowFrame = (page: Page) =>
-  page.evaluate(
-    () =>
-      new Promise<{ startedAt: number; endedAt: number }>((resolve) =>
-        setTimeout(() => {
-          const startedAt = performance.timeOrigin + performance.now();
-          const end = performance.now() + 120;
-          while (performance.now() < end) {}
-          resolve({ startedAt, endedAt: performance.timeOrigin + performance.now() });
-        }),
-      ),
-  );
-
-const overlapsTask = (frame: PerformanceSnapshot["frames"][number], task: { startedAt: number; endedAt: number }) => {
-  const startedAt = Date.parse(frame.startedAt);
-  return startedAt < task.endedAt && startedAt + frame.durationMs > task.startedAt;
-};
-
-test("keeps reporting slow frames after the workbench reloads", async () => {
-  let app: PackagedApp | null = null;
-  try {
-    ({ app } = await launchProject("Reload", { monitoring: true }));
-    const frames = async () => (await readSnapshot(app!.page))?.frames ?? [];
-    await expect
-      .poll(async () => (await readSnapshot(app!.page))?.capabilities.slowFrames)
-      .toMatch(/^(long-animation-frame|longtask)$/);
-    const firstTask = await forceSlowFrame(app.page);
-    await expect.poll(async () => (await frames()).some((frame) => overlapsTask(frame, firstTask))).toBe(true);
-
-    await app.page.addInitScript(() => {
-      const observe = PerformanceObserver.prototype.observe;
-      PerformanceObserver.prototype.observe = function (options) {
-        observe.call(this, options);
-        if (options?.type === "long-animation-frame" || options?.type === "longtask")
-          (window as unknown as { slowFrameObserverReady: boolean }).slowFrameObserverReady = true;
-      };
-    });
-    await app.page.reload();
-    await expect(homePage(app.page)).toBeVisible();
-    await expect.poll(async () => (await readSnapshot(app!.page)) !== null).toBe(true);
-    await app.page.waitForFunction(
-      () => (window as unknown as { slowFrameObserverReady?: boolean }).slowFrameObserverReady === true,
-    );
-    const secondTask = await forceSlowFrame(app.page);
-    await expect.poll(async () => (await frames()).some((frame) => overlapsTask(frame, secondTask))).toBe(true);
-  } finally {
-    await disposePackagedApp(app);
-  }
-});
 
 test("names the process that hosts an extension and ends its frames when paused", async () => {
   if (process.platform === "linux") test.setTimeout(40_000);

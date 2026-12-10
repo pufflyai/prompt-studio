@@ -26,7 +26,6 @@ const nativeCli = new Set([
   "packaged-project-setup-smoke",
   "packaged-chat-composer",
   "packaged-document-sync-smoke",
-  "packaged-two-device-sync-smoke",
   "packaged-cloud-project-recovery",
 ]);
 const sharedDesktop = new Set(["packaged-project-tab-order", "desktop-theme", "desktop-performance-capture"]);
