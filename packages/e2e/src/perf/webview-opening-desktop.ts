@@ -1,4 +1,4 @@
-import { spawn, spawnSync } from "node:child_process";
+import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { type Browser, chromium } from "@playwright/test";
@@ -31,7 +31,7 @@ export const launchOpeningDesktop = async (
   let stderr = "";
   child.stdout.resume();
   child.stderr.on("data", (chunk) => {
-    stderr += String(chunk);
+    stderr = (stderr + String(chunk)).slice(-1024 * 1024);
     const address = /DevTools listening on (ws:\/\/\S+)/.exec(stderr)?.[1];
     if (address) endpoint.resolve(address);
   });
@@ -39,16 +39,9 @@ export const launchOpeningDesktop = async (
   child.once("exit", (code) => endpoint.reject(new Error(`Desktop exited with ${code}`)));
   void endpoint.promise.catch(() => {});
   let browser: Awaited<ReturnType<typeof chromium.connectOverCDP>> | undefined;
-  const close = async () => {
-    if (child.exitCode === null && child.signalCode === null) {
-      const exited = new Promise<void>((done) => child.once("close", () => done()));
-      if (process.platform === "win32") {
-        const killed = spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" });
-        if (killed.status !== 0 && child.exitCode === null)
-          throw new Error("Could not stop the owned desktop process tree");
-      } else process.kill(-child.pid!, "SIGKILL");
-      await exited;
-    }
+  let closing: Promise<void> | undefined;
+  const stop = async () => {
+    await stopOpeningProcess(child);
     const runtime = readMemoryRuntime(home);
     if (runtime) {
       try {
@@ -59,8 +52,9 @@ export const launchOpeningDesktop = async (
     }
     await browser?.close();
   };
+  const close = () => (closing ??= stop());
   const abort = () => {
-    void close();
+    void close().catch((error) => console.error(`Owned desktop cleanup failed: ${String(error)}`));
   };
   signal.addEventListener("abort", abort, { once: true });
   try {
@@ -98,7 +92,18 @@ export const launchOpeningDesktop = async (
     };
   } catch (error) {
     signal.removeEventListener("abort", abort);
-    await close();
+    console.error(
+      JSON.stringify({
+        event: "opening.setup.failed",
+        error: String(error),
+        stderr: stderr.slice(-2000).replace(/[A-Za-z0-9_-]{32,}/g, "[redacted]"),
+      }),
+    );
+    try {
+      await close();
+    } catch (cleanup) {
+      throw new AggregateError([error, cleanup], "Desktop setup and cleanup failed");
+    }
     throw error;
   }
 };
@@ -106,24 +111,93 @@ export const launchOpeningDesktop = async (
 const waitForOpeningWorkbench = async (browser: Browser, signal: AbortSignal, exited: () => boolean) => {
   // HTTP readiness can precede cold first-party tool setup. Use the existing overall
   // deadline for native readiness; restart paint timestamps were captured before this wait.
+  const aborted = Promise.withResolvers<never>();
+  void aborted.promise.catch(() => undefined);
+  const onAbort = () => aborted.reject(signal.reason);
+  signal.addEventListener("abort", onAbort, { once: true });
+  console.log(
+    JSON.stringify({
+      event: "opening.native.targets",
+      targets: browser
+        .contexts()
+        .flatMap((context) => context.pages())
+        .map((page) => {
+          const url = URL.parse(page.url());
+          return `${url?.protocol}//${url?.host}${url?.pathname}`.replace(/[A-Za-z0-9_-]{32,}/g, "[redacted]");
+        }),
+    }),
+  );
+  let previousState: string | undefined;
   let workbenchReady = false;
-  while (!workbenchReady) {
-    signal.throwIfAborted();
-    if (exited()) throw new Error("Owned desktop exited during setup");
-    for (const page of browser.contexts().flatMap((context) => context.pages())) {
-      const state = await page
-        .evaluate(async () => {
-          const bridge = (
-            window as typeof window & {
-              promptStudioDesktop?: { getStartupState(): Promise<{ kind: string; error?: { code: string } }> };
-            }
-          ).promptStudioDesktop;
-          return bridge?.getStartupState();
-        })
-        .catch(() => undefined);
-      if (state?.kind === "recovery") throw new Error(`Desktop setup failed: ${state.error?.code}`);
-      if (state?.kind === "workbench") workbenchReady = true;
+  try {
+    while (!workbenchReady) {
+      signal.throwIfAborted();
+      if (exited()) throw new Error("Owned desktop exited during setup");
+      // Auxiliary Electron targets can have no execution context. Only the lifecycle
+      // renderer owns this readiness API; probing every target can block forever.
+      const page = browser
+        .contexts()
+        .flatMap((context) => context.pages())
+        .find((candidate) => candidate.url().startsWith("pstdio://lifecycle/"));
+      if (page) {
+        const state = await Promise.race([
+          page
+            .evaluate(async () => {
+              const bridge = (
+                window as typeof window & {
+                  promptStudioDesktop?: {
+                    getStartupState(): Promise<{ kind: string; phase?: string; error?: { code: string } }>;
+                  };
+                }
+              ).promptStudioDesktop;
+              return bridge?.getStartupState();
+            })
+            .catch(() => undefined),
+          aborted.promise,
+        ]);
+        const observed = JSON.stringify({ kind: state?.kind, phase: state?.phase, error: state?.error?.code });
+        if (observed !== previousState) {
+          previousState = observed;
+          console.log(JSON.stringify({ event: "opening.native.state", state: JSON.parse(observed) }));
+        }
+        if (state?.kind === "recovery") throw new Error(`Desktop setup failed: ${state.error?.code}`);
+        if (state?.kind === "workbench") workbenchReady = true;
+      }
+      if (!workbenchReady) await Bun.sleep(100);
     }
-    if (!workbenchReady) await Bun.sleep(100);
+  } finally {
+    signal.removeEventListener("abort", onAbort);
   }
+};
+
+const processGroupAlive = (pid: number) => {
+  try {
+    process.kill(-pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "EPERM";
+  }
+};
+
+const stopOpeningProcess = async (child: ChildProcess) => {
+  if (child.exitCode !== null || child.signalCode !== null) return;
+  const pid = child.pid;
+  if (!pid) throw new Error("Owned desktop has no process identity");
+  const exited = new Promise<void>((done) => child.once("close", () => done()));
+  if (process.platform === "win32") {
+    const killed = spawnSync("taskkill", ["/pid", String(pid), "/T", "/F"], { stdio: "ignore" });
+    if (killed.status !== 0 && child.exitCode === null)
+      throw new Error("Could not stop the owned desktop process tree");
+  } else {
+    try {
+      process.kill(-pid, "SIGKILL");
+    } catch (error) {
+      if (process.platform !== "darwin" || (error as NodeJS.ErrnoException).code !== "EPERM") throw error;
+      // Same exiting-group fallback as the repository's packaged desktop runner.
+      child.kill("SIGKILL");
+      await exited;
+      while (processGroupAlive(pid)) await Bun.sleep(10);
+    }
+  }
+  await exited;
 };

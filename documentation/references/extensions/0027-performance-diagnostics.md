@@ -73,10 +73,8 @@ Mac, run it through CI rather than opening native windows in the active desktop.
 
 The Test and Build dispatch inputs `webview_opening=true` and
 `webview_opening_base=<revision>` run the same diagnostic against baseline and
-candidate builds. Set `webview_opening_base` to an empty string after a complete
-baseline has been recorded to run only the repaired candidate; retain the earlier
-baseline revision and evidence. Baseline mode records over-budget observations
-without qualifying the revision. Candidate and nightly production desktop performance
+candidate builds. Baseline mode records over-budget observations without
+qualifying the revision. Candidate and nightly production desktop performance
 runs fail if useful paint exceeds 500 ms in any scenario, or fresh data after a
 reload exceeds 500 ms. Freshness uses the backend's returned timestamp, so a
 cached result cannot satisfy the fresh-data measurement. Each run preserves
