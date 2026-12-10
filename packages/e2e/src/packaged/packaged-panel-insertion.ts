@@ -150,15 +150,19 @@ const verifyNearbyTabTargets = async (page: Page) => {
       await expect(page.locator("[data-workbench-edge-drop], [data-workbench-tab-drop][data-drop-active]")).toHaveCount(
         1,
       );
-      const slot = (await target.boundingBox())!;
+      // The preview grows in, so compare Main with the slot once both have settled.
       await expect
-        .poll(() => main.boundingBox())
-        .toEqual({
-          x: bounds.x + (edge === "left" ? slot.width : 0),
-          y: bounds.y + (edge === "top" ? slot.height : 0),
-          width: bounds.width - (region === "side" ? slot.width : 0),
-          height: bounds.height - (region === "secondary" ? slot.height : 0),
-        });
+        .poll(async () => {
+          const slot = (await target.boundingBox())!;
+          const content = (await main.boundingBox())!;
+          return {
+            x: content.x - (edge === "left" ? slot.width : 0),
+            y: content.y - (edge === "top" ? slot.height : 0),
+            width: content.width + (region === "side" ? slot.width : 0),
+            height: content.height + (region === "secondary" ? slot.height : 0),
+          };
+        })
+        .toEqual(bounds);
     }
     await page.keyboard.press("Escape");
     await page.mouse.up();
@@ -229,15 +233,19 @@ const verifyLastTabPanelMove = async (page: Page, region: string, position: stri
     await expect(page.locator("[data-workbench-edge-drop], [data-workbench-tab-drop][data-drop-active]")).toHaveCount(
       1,
     );
-    const slot = (await page.locator(`[data-workbench-edge-drop="${region}"]`).boundingBox())!;
+    const target = page.locator(`[data-workbench-edge-drop="${region}"]`);
     await expect
-      .poll(() => main.boundingBox())
-      .toEqual({
-        x: bounds.x + (position === "left" ? slot.width : 0),
-        y: bounds.y + (position === "top" ? slot.height : 0),
-        width: bounds.width - (region === "side" ? slot.width : 0),
-        height: bounds.height - (region === "secondary" ? slot.height : 0),
-      });
+      .poll(async () => {
+        const slot = (await target.boundingBox())!;
+        const content = (await main.boundingBox())!;
+        return {
+          x: content.x - (position === "left" ? slot.width : 0),
+          y: content.y - (position === "top" ? slot.height : 0),
+          width: content.width + (region === "side" ? slot.width : 0),
+          height: content.height + (region === "secondary" ? slot.height : 0),
+        };
+      })
+      .toEqual(bounds);
     if (cancel) await page.keyboard.press("Escape");
     await page.mouse.up();
     if (cancel) await expect.poll(() => panel.boundingBox()).toEqual(before);
