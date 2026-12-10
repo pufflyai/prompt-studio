@@ -22,38 +22,36 @@ interface ChatInputActionRowProps {
 }
 
 /**
- * Whether the controls no longer fit their row. While they are shown, their natural width is measured against the
- * room they have; once collapsed, the row must grow back to the width they last needed before they return.
+ * Whether the controls no longer fit the room left beside the attachment and send buttons. That room does not depend
+ * on what fills it, so the controls return once it is as wide as they last needed.
  */
 const useCollapsedControls = (hasActions: boolean) => {
-  const rowRef = useRef<HTMLDivElement>(null);
   const slotRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
-  const neededRowWidth = useRef(0);
+  const neededWidth = useRef(0);
   const [collapsed, setCollapsed] = useState(false);
 
   useLayoutEffect(() => {
-    const row = rowRef.current;
-    if (!row || !hasActions) return;
+    const slot = slotRef.current;
+    if (!slot || !hasActions) return;
     const content = contentRef.current;
     const measure = () => {
       if (collapsed) {
-        if (row.clientWidth >= neededRowWidth.current) setCollapsed(false);
+        if (slot.clientWidth >= neededWidth.current) setCollapsed(false);
         return;
       }
-      const overflow = content!.offsetWidth - slotRef.current!.clientWidth;
-      if (overflow <= 0) return;
-      neededRowWidth.current = row.clientWidth + overflow;
+      if (content!.offsetWidth <= slot.clientWidth) return;
+      neededWidth.current = content!.offsetWidth;
       setCollapsed(true);
     };
     measure();
     const observer = new ResizeObserver(measure);
-    observer.observe(row);
+    observer.observe(slot);
     if (!collapsed) observer.observe(content!);
     return () => observer.disconnect();
   }, [collapsed, hasActions]);
 
-  return { rowRef, slotRef, contentRef, collapsed: collapsed && hasActions };
+  return { slotRef, contentRef, collapsed: collapsed && hasActions };
 };
 
 /** On narrow rows the controls move behind one button, so the message keeps the row's full width. */
@@ -68,8 +66,8 @@ const CollapsedControls = ({ children }: { children: ReactNode }) => (
     </Tooltip>
     <Portal>
       <Popover.Positioner>
-        <Popover.Content width="auto" maxW="calc(100vw - 2rem)">
-          <Stack p="2xs" gap="2xs" align="flex-start" aria-label="Chat settings">
+        <Popover.Content width="auto" maxW="calc(100vw - 2rem)" aria-label="Chat settings">
+          <Stack p="2xs" gap="2xs" align="flex-start">
             {children}
           </Stack>
         </Popover.Content>
@@ -81,7 +79,7 @@ const CollapsedControls = ({ children }: { children: ReactNode }) => (
 /** Attachments, model controls and sending share one row under the message. */
 export const ChatInputActionRow = (props: ChatInputActionRowProps) => {
   const { buttonAction, submitLabel, submitTitle, messageTitle, runAction } = props;
-  const { rowRef, slotRef, contentRef, collapsed } = useCollapsedControls(Boolean(props.actions));
+  const { slotRef, contentRef, collapsed } = useCollapsedControls(Boolean(props.actions));
   const interrupt = buttonAction === "interrupt";
   const submitButton =
     submitLabel && !interrupt ? (
@@ -99,7 +97,7 @@ export const ChatInputActionRow = (props: ChatInputActionRowProps) => {
     );
 
   return (
-    <Flex ref={rowRef} align="center" gap="2xs" minH={COMPOSER_CONTROL_HEIGHT} mt="xs">
+    <Flex align="center" gap="2xs" minH={COMPOSER_CONTROL_HEIGHT} mt="xs">
       {props.attachmentActions}
       <Flex ref={slotRef} className="ps-chat-composer__controls" css={props.controlsCss}>
         {collapsed ? (

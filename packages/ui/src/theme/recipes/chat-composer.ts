@@ -32,8 +32,6 @@ export const chatComposerRecipe = defineSlotRecipe({
       mx: "xs",
       mb: "xs",
       transition: "background-color 0.2s ease-in-out",
-      // Narrow panels give the space around the box to the box itself.
-      "@container (max-width: 30rem)": { mx: "0", mb: "0" },
     },
   },
   variants: {
@@ -48,6 +46,8 @@ export const chatComposerRecipe = defineSlotRecipe({
           // Match the panels around the chat; the input inside keeps a smaller radius to follow the curve.
           borderRadius: "sm",
           bg: "var(--composer-workspace-bg)",
+          // Narrow panels give the space around the box to the box itself.
+          "@container (max-width: 30rem)": { mx: "0", mb: "0" },
           // Typing in the input lights up the whole workspace box instead of outlining the input.
           "&:has(.ps-chat-composer__input:focus-within)": {
             bg: "color-mix(in srgb, var(--composer-workspace-bg), var(--chakra-colors-fg) 3%)",
