@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { createServer, type ServerResponse } from "node:http";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -7,6 +7,11 @@ import { join, resolve } from "node:path";
 import { type ElectronApplication, _electron as electron, expect, type Page, test } from "@playwright/test";
 import type { RuntimeDescriptor } from "pstdio/runtime";
 import { removeTestDirectory } from "../testing/remove-test-directory";
+import {
+  expectCachedPresentation,
+  expectDisplayCacheAfterRestart,
+  saveDisplayCache,
+} from "./cached-presentation-helpers";
 import { expectClipboardPermissions } from "./clipboard-permissions";
 import { waitForLifecyclePage, waitForWorkbenchPage } from "./desktop-pages";
 import { startElectronTrace } from "./electron-trace";
@@ -74,6 +79,7 @@ const desktopPublicMethods = [
   "setStartupAppearance",
   "setUpdateChannel",
   "setWorkbenchItem",
+  "showCachedPresentation",
   "takeUpdateNotice",
   "takeWindowLaunch",
 ];
@@ -198,7 +204,6 @@ test("loads the existing runtime in a sandboxed window and detaches on quit", as
   const address = server.address();
   if (!address || typeof address === "string") throw new Error("Electron test runtime did not bind a port");
   const home = createHome();
-  mkdirSync(home, { recursive: true });
   const descriptor: RuntimeDescriptor = {
     schemaVersion: 1,
     protocolVersion: 1,
@@ -213,20 +218,18 @@ test("loads the existing runtime in a sandboxed window and detaches on quit", as
   writeFileSync(join(home, "runtime.json"), JSON.stringify(descriptor));
 
   const launchEnvironment = environment({ PSTDIO_HOME: home });
-  const electronApp = await electron.launch({
-    executablePath: electronPath,
-    args: [appPath, `--user-data-dir=${join(home, "electron-user-data")}`],
-    env: launchEnvironment,
-  });
+  const launch = () =>
+    electron.launch({
+      executablePath: electronPath,
+      args: [appPath, `--user-data-dir=${join(home, "electron-user-data")}`],
+      env: launchEnvironment,
+    });
+  const electronApp = await launch();
   const finishTrace = await startElectronTrace(electronApp.context(), "attached-runtime");
   try {
     const lifecycle = await waitForLifecyclePage(electronApp.context());
     await dashboardRequested.promise;
-    expect(
-      await lifecycle.evaluate(() => (globalThis as unknown as Window).promptStudioDesktop.getStartupState()),
-    ).toMatchObject({
-      kind: "starting",
-    });
+    await expectCachedPresentation(electronApp, lifecycle, descriptor.origin);
     dashboardResponse.resolve();
     const window = await test.step("accepts the workbench browser-login fragment", async () => {
       const workbench = await waitForWorkbenchPage(lifecycle, descriptor.origin);
@@ -336,10 +339,12 @@ test("loads the existing runtime in a sandboxed window and detaches on quit", as
       false,
     );
 
+    await saveDisplayCache(window);
     await finishTrace();
     const closed = electronApp.waitForEvent("close");
     await electronApp.evaluate(({ app }) => app.quit());
     await closed;
+    await expectDisplayCacheAfterRestart(launch, descriptor.origin);
     expect(
       (
         await fetch(`${descriptor.origin}/runtime/ready`, {

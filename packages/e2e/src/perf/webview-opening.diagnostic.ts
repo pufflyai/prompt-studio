@@ -104,7 +104,9 @@ const attach = async (browser: Browser) => {
       const runtime = readMemoryRuntime(home);
       if (runtime && URL.parse(page.url())?.origin === runtime.origin) void page.bringToFront().catch(() => undefined);
     };
-    page.on("framenavigated", focusWorkbench);
+    page.on("framenavigated", (frame) => {
+      if (frame === page.mainFrame()) focusWorkbench();
+    });
     focusWorkbench();
   };
   context.on("page", (page) => {
@@ -117,11 +119,13 @@ const attach = async (browser: Browser) => {
 };
 const launch = async () => {
   app = await launchOpeningDesktop(executable, home, defaults, signal, () => {}, attach);
-  const page = app.browser
-    .contexts()[0]!
-    .pages()
-    .find((page) => page.url().startsWith(app!.runtime.origin));
-  assert(page, "Electron workbench page must exist");
+  const findPage = () =>
+    app!.browser
+      .contexts()[0]!
+      .pages()
+      .find((page) => URL.parse(page.url())?.origin === app!.runtime.origin);
+  await expect.poll(findPage, { timeout: 30_000 }).toBeDefined();
+  const page = findPage()!;
   // Initial profile setup can outlast the shared helper's assertion allowance.
   // Restart timestamps still start before launch and the recorder preserves earlier paints.
   await page.waitForFunction(() => Boolean(document.querySelector("#root")?.childNodes.length), undefined, {

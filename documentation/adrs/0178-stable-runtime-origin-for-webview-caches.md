@@ -24,6 +24,17 @@ display hints; all live operations retain runtime authentication and bridge chec
 
 ## Consequences
 
+Electron uses the persistent `persist:pstdio-workbench` partition so HTTP/V8 and
+IndexedDB bytes survive app quit. Origin-scoped browser credentials remain subject
+to the per-process invalidation in ADR 0057. The replacement runtime still supplies
+a fresh login link; cached values never authenticate that runtime.
+
+A validated current workbench renderer can reveal useful cached presentation while
+its owned runtime is starting. This only reveals the view: lifecycle state,
+readiness promises and authenticated command checks remain unchanged. The IPC
+rejects child/stale web contents, and an aborted preparation or recovery prevents a
+late reveal. Recovery and quit retain their native lifecycle surfaces.
+
 Normal restarts retain HTTP/V8 and IndexedDB caches. A port collision gives a cold
 cache in the replacement origin. An unrelated local process binding an unused port
 still receives no browser bearer token automatically. Cached asset capabilities

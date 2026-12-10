@@ -7,8 +7,8 @@ import {
 } from "./window-security";
 
 describe("desktop window security", () => {
-  test("uses the hardened BrowserWindow baseline and an ephemeral partition", () => {
-    const options = createSecureWindowOptions("/app/preload.cjs", "pstdio-workbench");
+  test("uses the hardened BrowserWindow baseline for the supplied session partition", () => {
+    const options = createSecureWindowOptions("/app/preload.cjs", "persist:pstdio-workbench");
 
     expect(options.webPreferences).toMatchObject({
       sandbox: true,
@@ -17,9 +17,8 @@ describe("desktop window security", () => {
       webSecurity: true,
       webviewTag: false,
       preload: "/app/preload.cjs",
-      partition: "pstdio-workbench",
+      partition: "persist:pstdio-workbench",
     });
-    expect(options.webPreferences.partition).not.toStartWith("persist:");
   });
 
   test("allows only exact runtime navigation and validated website links", () => {

@@ -79,6 +79,7 @@ export interface PromptStudioDesktopApi {
   openWindow: (launch: DesktopWindowLaunch) => Promise<void>;
   takeWindowLaunch: () => Promise<DesktopWindowLaunch | null>;
   confirmProjectWindow: () => Promise<void>;
+  showCachedPresentation: () => Promise<void>;
   getWorkbenchState: () => Promise<DesktopWorkbenchState>;
   getProjectTabs: () => Promise<DesktopProjectTabsState>;
   setProjectTabs: (state: DesktopProjectTabsState) => Promise<void>;
@@ -126,6 +127,7 @@ export const DESKTOP_CHANNELS = {
   openWindow: "pstdio:desktop:open-window",
   takeWindowLaunch: "pstdio:desktop:take-window-launch",
   confirmProjectWindow: "pstdio:desktop:confirm-project-window",
+  showCachedPresentation: "pstdio:desktop:show-cached-presentation",
   getWorkbenchState: "pstdio:desktop:get-workbench-state",
   getProjectTabs: "pstdio:desktop:get-project-tabs",
   setProjectTabs: "pstdio:desktop:set-project-tabs",

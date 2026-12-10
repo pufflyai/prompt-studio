@@ -11,6 +11,7 @@ interface DesktopWorkbenchStorage extends WorkbenchStorageLike {
 
 export interface DesktopWorkbenchStorageBridge {
   getWorkbenchState: () => Promise<DesktopWorkbenchState>;
+  showCachedPresentation?: () => Promise<void>;
   setWorkbenchItem: (key: string, value: string | null, changedProperty?: string) => Promise<void>;
   onWorkbenchItemChanged?: (listener: (key: string, value: string | null) => void) => () => void;
 }
@@ -21,8 +22,8 @@ declare global {
   }
 }
 
-// Desktop discards browser storage on quit. Everything the dashboard saves, including
-// unsent chat drafts, survives a restart through Electron.
+// Electron owns workbench state independently of the browser display cache, including
+// unsent chat drafts and project layouts.
 export const createDesktopWorkbenchStorage = async (bridge: DesktopWorkbenchStorageBridge | undefined) => {
   if (!bridge) return undefined;
   const pending = new Map<string, string | null>();

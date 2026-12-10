@@ -4,16 +4,16 @@ import type { RuntimeDescriptor } from "pstdio/runtime";
 import { createLogger } from "pstdio-logging";
 import { DESKTOP_CHANNELS, type DesktopStartupAppearance } from "../desktop-api";
 import type { DesktopState } from "../lifecycle/lifecycle-machine";
-import type { OwnedFrame } from "../performance/process-attribution";
 import { secureSession, secureWebContents } from "../security/apply-window-security";
 import { createRuntimeLoginUrl } from "../security/runtime-session";
 import { createSecureWindowOptions } from "../security/window-security";
 import { LIFECYCLE_SCHEME, LIFECYCLE_URL, readLifecycleAsset } from "./lifecycle-protocol";
+import { ownedFrames } from "./owned-frames";
 import { createStartupDocument, waitForStartupReadiness } from "./startup-document";
 import type { TitleBarAppearance } from "./title-bar-appearance";
 import { prepareWorkbenchDocument } from "./workbench-loading";
 
-const WORKBENCH_PARTITION = "pstdio-workbench";
+const WORKBENCH_PARTITION = "persist:pstdio-workbench";
 const logger = createLogger({ component: "desktop", level: "info", service: "pstdio-desktop", sync: true });
 
 export type WorkbenchLoadFailure = { reason: string; exitCode?: number; errorCode?: number };
@@ -91,7 +91,7 @@ export class DesktopWindowController {
     onWorkbenchFailure?: (failure: WorkbenchLoadFailure) => void,
   ) {
     const rendererRoot = join(import.meta.dirname, "renderer");
-    // The partition is memory-only; the lifecycle renderer stays mounted in the window.
+    // Persist origin-scoped display/HTTP/code caches across app restarts (ADR 0178).
     const workbenchSession = session.fromPartition(WORKBENCH_PARTITION, { cache: true });
     await workbenchSession.protocol.handle(LIFECYCLE_SCHEME, (request) =>
       readLifecycleAsset(request.url, rendererRoot, startupAppearance()),
@@ -119,21 +119,7 @@ export class DesktopWindowController {
       { owner: "startup" as const, contents: this.window.webContents },
       ...(this.#workbench ? [{ owner: "workbench" as const, contents: this.#workbench.webContents }] : []),
     ];
-    return owners.flatMap(({ owner, contents }) => {
-      if (contents.isDestroyed()) return [];
-      const mainFrame = contents.mainFrame;
-      // Frames replaced by a navigation stay in the tree until their unload ends.
-      return mainFrame.framesInSubtree
-        .filter((frame) => !frame.detached)
-        .map(
-          (frame): OwnedFrame => ({
-            owner,
-            isMainFrame: frame === mainFrame,
-            osProcessId: frame.osProcessId,
-            url: frame.url,
-          }),
-        );
-    });
+    return ownedFrames(owners);
   }
 
   updateState(state: DesktopState) {
@@ -221,6 +207,14 @@ export class DesktopWindowController {
     this.window.contentView.addChildView(view);
     this.resizeWorkbench();
     return view;
+  }
+
+  showCachedPresentation() {
+    // Presentation does not satisfy runtime readiness. Abort/recovery invalidates this reveal.
+    if (!this.#workbenchStartup || this.#workbenchStartup.signal.aborted || this.#workbenchFailed) return;
+    if (this.window.isDestroyed() || !this.#workbench) return;
+    this.#workbench.setVisible(true);
+    this.syncLifecycleThrottling();
   }
 
   async showQuitConfirmation(descriptor: RuntimeDescriptor) {

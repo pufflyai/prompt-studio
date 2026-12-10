@@ -132,6 +132,11 @@ export const registerDesktopIpc = (options: DesktopIpcOptions) => {
     const controller = windowForSender(event, options);
     if (event.sender !== controller.window.webContents) options.confirmProjectWindow(controller);
   });
+  options.ipcMain.handle(DESKTOP_CHANNELS.showCachedPresentation, (event) => {
+    const controller = windowForSender(event, options);
+    if (options.getState().kind === "starting" && event.sender !== controller.window.webContents)
+      controller.showCachedPresentation();
+  });
   handle(DESKTOP_CHANNELS.getWorkbenchState, options.getWorkbenchState);
   handleWindow(DESKTOP_CHANNELS.getProjectTabs, options.getProjectTabs);
   handleWindow(DESKTOP_CHANNELS.setProjectTabs, options.setProjectTabs);

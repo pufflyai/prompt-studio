@@ -26,7 +26,7 @@ Status: Accepted in PS-513. Consolidates ADR 0054's browser-session decision and
 
 - Tabs on one origin share their session; different runtime ports stay separate. A replacement runtime on the same port replaces the stored secret after sign-in.
 - Same-origin script can copy the secret. Extension webviews remain sandboxed without `allow-same-origin`, so they cannot read dashboard storage.
-- The desktop's in-memory partition loses its secret when the app quits. Older cookie-based desktop clients cannot attach to newer runtimes; desktop and CLI ship together.
+- PS-1478 uses a persistent desktop partition for origin-scoped presentation and HTTP/code caches (ADR 0178). A stored browser secret remains invalid after its issuing runtime exits; the replacement runtime supplies a new single-use login code. Persistence never establishes authentication. Older cookie-based desktop clients cannot attach to newer runtimes; desktop and CLI ship together.
 - Tokenless standalone servers still have no runtime sign-in routes.
 
 ## Rejected alternatives

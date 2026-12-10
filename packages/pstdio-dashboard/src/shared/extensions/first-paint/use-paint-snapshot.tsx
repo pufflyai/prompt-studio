@@ -58,6 +58,7 @@ export const usePaintSnapshot = (input: Pick<ExtensionFrameProps, "view" | "prop
         !snapshot.rects.some((rect) => rect.text.trim())
       )
         return;
+      void globalThis.window?.promptStudioDesktop?.showCachedPresentation?.().catch(() => undefined);
       setPainted(key);
       if (snapshot.fresh && projectId) saver.current.write(snapshot);
     },
@@ -86,6 +87,7 @@ export const PaintSnapshot = (props: { html: string | null }) =>
     >
       <iframe
         title="Previous view content"
+        onLoad={() => void globalThis.window?.promptStudioDesktop?.showCachedPresentation?.().catch(() => undefined)}
         sandbox=""
         srcDoc={props.html}
         referrerPolicy="no-referrer"
