@@ -3,12 +3,13 @@ import { defineSlotRecipe } from "@chakra-ui/react";
 const previewContentHeight = "calc({sizes.chat-user-preview} - {sizes.chat-user-footer})";
 
 export const stickyUserMessageRecipe = defineSlotRecipe({
-  slots: ["root", "viewport", "body", "preview", "footer", "actions"],
+  slots: ["root", "viewport", "body", "preview", "sentinel", "footer", "actions"],
   base: {
-    actions: { px: "xs", pb: "xs" },
+    actions: { display: "flex", justifyContent: "flex-end", pt: "2xs" },
     root: { position: "relative", padding: "0", gap: "0", overflow: "hidden" },
-    viewport: { maxHeight: previewContentHeight, overflowY: "hidden", minHeight: "0" },
-    body: { display: "flex", flexDirection: "column", gap: "2xs", padding: "xs", paddingBottom: "0" },
+    // Clip rather than hide so a collapsed message never scrolls, including by text selection or focus.
+    viewport: { maxHeight: previewContentHeight, overflow: "clip", minHeight: "0" },
+    body: { display: "flex", flexDirection: "column", gap: "sm", padding: "xs" },
     // Measure the space for text, excluding the footer, using the same theme sizes as the viewport.
     preview: {
       position: "absolute",
@@ -17,6 +18,8 @@ export const stickyUserMessageRecipe = defineSlotRecipe({
       visibility: "hidden",
       pointerEvents: "none",
     },
+    // Marks where the message sits in the transcript; once it passes the top, the pinned copy shows.
+    sentinel: { position: "absolute", top: "0", height: "1px", width: "1px", pointerEvents: "none" },
     footer: {
       position: "relative",
       flexShrink: "0",
@@ -42,7 +45,11 @@ export const stickyUserMessageRecipe = defineSlotRecipe({
   variants: {
     expanded: {
       true: {
-        viewport: { maxHeight: "calc({sizes.chat-user-expanded} - {sizes.chat-user-footer})", overflowY: "auto" },
+        viewport: {
+          maxHeight: "calc({sizes.chat-user-expanded} - {sizes.chat-user-footer})",
+          overflowX: "hidden",
+          overflowY: "auto",
+        },
         footer: { _before: { display: "none" } },
       },
     },

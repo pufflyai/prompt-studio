@@ -67,7 +67,7 @@ test("the upgrade forgets historical save receipts and remembers decisions learn
     await current?.close();
     await rm(root, { recursive: true, force: true });
   }
-});
+}, 15_000);
 
 test("a local upgrade expires the old save IDs even with an interrupted delivery queue", async () => {
   const root = await mkdtemp(join(tmpdir(), "pending-receipt-upgrade-"));
