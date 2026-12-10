@@ -268,17 +268,20 @@ export const ChatInput = (props: ChatInputProps) => {
               />
             </Flex>
           </ScrollArea>
-          <ChatInputActionRow
-            attachmentActions={attachmentActions}
-            actions={actions}
-            controlsCss={styles.controls}
-            submitActions={submitActions}
-            buttonAction={buttonAction}
-            submitLabel={submitLabel}
-            submitTitle={submitTitle}
-            messageTitle={messageTitle}
-            runAction={runAction}
-          />
+          {/* A takeover unmounts the row so an open settings popover or menu closes with it. */}
+          {!occupied && (
+            <ChatInputActionRow
+              attachmentActions={attachmentActions}
+              actions={actions}
+              controlsCss={styles.controls}
+              submitActions={submitActions}
+              buttonAction={buttonAction}
+              submitLabel={submitLabel}
+              submitTitle={submitTitle}
+              messageTitle={messageTitle}
+              runAction={runAction}
+            />
+          )}
         </Box>
       </Flex>
     </Box>

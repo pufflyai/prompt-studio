@@ -61,7 +61,8 @@ export function StickyUserMessage(props: StickyUserMessageProps) {
     const sentinel = sentinelRef.current!;
     if (!root) return;
     const isAbove = (top: number, rootTop: number) => top < rootTop;
-    setStuck(isAbove(sentinel.getBoundingClientRect().top, root.getBoundingClientRect().top));
+    const update = () => setStuck(isAbove(sentinel.getBoundingClientRect().top, root.getBoundingClientRect().top));
+    update();
     const observer = new IntersectionObserver(
       ([entry]) => {
         setStuck(!entry.isIntersecting && isAbove(entry.boundingClientRect.top, entry.rootBounds?.top ?? 0));
@@ -69,7 +70,13 @@ export function StickyUserMessage(props: StickyUserMessageProps) {
       { root },
     );
     observer.observe(sentinel);
-    return () => observer.disconnect();
+    // A fast scroll can carry the sentinel from below the viewport to above it without ever intersecting, which the
+    // observer does not report, so scrolling rechecks its side too.
+    root.addEventListener("scroll", update, { passive: true });
+    return () => {
+      observer.disconnect();
+      root.removeEventListener("scroll", update);
+    };
   }, [scrollRef]);
 
   const actions = (
@@ -83,9 +90,10 @@ export function StickyUserMessage(props: StickyUserMessageProps) {
   const parts = <MessagePartsRenderer message={message} />;
 
   // The time and copy actions sit under the message in the transcript, so the pinned copy shows only text.
-  // Its text repeats the transcript, so assistive technology reads the message once; the toggle stays reachable.
+  // Its text repeats the transcript, so it is inert: assistive technology and Tab reach the message once, in the
+  // transcript, while the toggle beside it stays reachable.
   const pinnedBody = (
-    <Box css={styles.body} aria-hidden="true">
+    <Box css={styles.body} inert>
       {parts}
     </Box>
   );

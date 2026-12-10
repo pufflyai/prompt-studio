@@ -12,6 +12,9 @@ export const chatComposerRecipe = defineSlotRecipe({
       padding: "xs",
       bg: "bg",
       borderRadius: "xs",
+      transition: "background-color 0.2s ease-in-out",
+      // Without a workspace box around it, the input itself lights up when focused.
+      _focusWithin: { bg: "color-mix(in srgb, var(--chakra-colors-bg), var(--chakra-colors-fg) 2%)" },
     },
     // Model and harness settings sit in the row under the message, after the attachment button; when they no longer
     // fit, they move behind one button. Hosts render them with different menus, so the composer drops their chevrons
@@ -48,20 +51,14 @@ export const chatComposerRecipe = defineSlotRecipe({
           bg: "var(--composer-workspace-bg)",
           // Narrow panels give the space around the box to the box itself.
           "@container (max-width: 30rem)": { mx: "0", mb: "0" },
-          // Typing in the input lights up the whole workspace box instead of outlining the input.
+          // Typing in the input lights up the whole workspace box instead of the input itself.
           "&:has(.ps-chat-composer__input:focus-within)": {
             bg: "color-mix(in srgb, var(--composer-workspace-bg), var(--chakra-colors-fg) 3%)",
           },
+          "& .ps-chat-composer__input:focus-within": { bg: "bg" },
         },
       },
-      // Without a workspace box the input itself lights up.
-      false: {
-        workspace: {
-          "& .ps-chat-composer__input:focus-within": {
-            bg: "color-mix(in srgb, var(--chakra-colors-bg), var(--chakra-colors-fg) 2%)",
-          },
-        },
-      },
+      false: {},
     },
   },
 });

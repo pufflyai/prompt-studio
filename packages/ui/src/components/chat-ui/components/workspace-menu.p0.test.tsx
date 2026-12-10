@@ -44,3 +44,11 @@ test("the workspace button names its device to assistive technology", () => {
   expect(markup).toContain(`id="${describedBy}" data-testid="session-device"`);
   expect(markup).toMatch(new RegExp(`id="${describedBy}"[^>]*>Laptop<`));
 });
+
+test("an offline device and no workspaces leave nothing to choose", () => {
+  const markup = render([
+    { id: "", name: "This device", current: true },
+    { id: "laptop", name: "Laptop", disabled: true },
+  ]);
+  expect(buttonTag(markup)).toContain("disabled");
+});

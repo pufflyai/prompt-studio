@@ -149,7 +149,8 @@ export const ChatWorkspaceMenu = (props: ChatWorkspaceMenuProps) => {
   const selectedLabel = selectedWorkspaceLabel || "Select workspace";
   const deviceName = showsDevice(device) ? deviceLabel(device) : undefined;
   const items = buildMenuItems(props);
-  const hasChoices = items.some((item) => !item.isDisabled);
+  // The current device is listed for context, but choosing it changes nothing.
+  const hasChoices = items.some((item) => !item.isDisabled && !(item.group === "Device" && item.isSelected));
   const menuTitle = device && device.devices.length > 1 ? "Select device and workspace" : "Select workspace";
 
   if (isDisabled) {
