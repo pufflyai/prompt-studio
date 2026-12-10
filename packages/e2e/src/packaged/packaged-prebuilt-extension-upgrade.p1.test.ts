@@ -120,6 +120,8 @@ test("a packaged Planner install serves its compiled views and runs a real comma
       ],
       root,
       { PSTDIO_HOME: home, PSX_PUBLISH_TOKEN: registry.publisherTokens.pstdio },
+      // Cold public publication installs dependencies, validates Planner and compiles every view.
+      90_000,
     );
     host = await startPackagedServe(home, { PSTDIO_EXTENSION_RELEASE_REF: `psx:${registry.origin}` });
     const { baseUrl, descriptor } = host;
@@ -156,4 +158,4 @@ test("a packaged Planner install serves its compiled views and runs a real comma
     await rm(root, { recursive: true, force: true });
   }
   // Includes a cold service-image build, database/object-store startup and public CLI preparation.
-}, 120_000);
+}, 180_000);
