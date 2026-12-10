@@ -13,10 +13,12 @@ test.each([
   { publisher: "alice", explicitIdentity: true, ambiguous: false },
   { publisher: "alice", explicitIdentity: false, ambiguous: false },
   { publisher: "alice", explicitIdentity: false, ambiguous: true },
+  { publisher: "alice", explicitIdentity: false, ambiguous: false, repoScoped: true },
 ])("public catalog selection resolves installed publishers without privileging aliases: %j", async ({
   publisher,
   explicitIdentity,
   ambiguous,
+  repoScoped = false,
 }) => {
   const root = await mkdtemp(join(tmpdir(), "catalog-selection-"));
   const previous = {
@@ -27,7 +29,7 @@ test.each([
   process.env.PSTDIO_HOME = join(root, "home");
   process.env.PSTDIO_DEFAULT_EXTENSIONS = "[]";
   process.env.PSTDIO_EXTENSION_CATALOG = join(root, "catalog.json");
-  const tool = join(root, "home/extensions/tool-alias");
+  const tool = join(root, repoScoped ? "repo/.pstdio/extensions/tool-alias" : "home/extensions/tool-alias");
   writeExtension(tool, "tool");
   const manifestPath = join(tool, "package.json");
   await writeFile(manifestPath, JSON.stringify({ ...JSON.parse(await readFile(manifestPath, "utf8")), publisher }));
@@ -68,9 +70,10 @@ test.each([
     const { app, deps } = handle;
     const project = await deps.projectService.create({ name: "Selected" });
     const peer = await deps.projectService.create({ name: "Other" });
+    const projectFolder = repoScoped ? join(root, "repo") : join(root, project.id);
     for (const current of [project, peer]) {
-      const path = join(root, current.id);
-      await mkdir(path);
+      const path = current.id === project.id ? projectFolder : join(root, current.id);
+      await mkdir(path, { recursive: true });
       await deps.workspaceService.ensureDefault({ project_id: current.id, root_path: path, name: "Project folder" });
       await setupProjectExtensions(deps, current.id, false);
     }
@@ -95,16 +98,16 @@ test.each([
       .find((job) => job.installName === "tool" && job.projectId === project.id)!;
     if (ambiguous) {
       await expectRejection(deps.extensionInstallations.wait(job.id)).toThrow("ambiguous");
-      expect(await Bun.file(join(root, project.id, "selected-tool.txt")).exists()).toBe(false);
+      expect(await Bun.file(join(projectFolder, "selected-tool.txt")).exists()).toBe(false);
       return;
     }
     await deps.extensionInstallations.wait(job.id);
-    expect(await readFile(join(root, project.id, "selected-tool.txt"), "utf8")).toBe(project.id);
+    expect(await readFile(join(projectFolder, "selected-tool.txt"), "utf8")).toBe(project.id);
     expect(await Bun.file(join(root, peer.id, "selected-tool.txt")).exists()).toBe(false);
     expect(
       (await deps.extensionService.listProjectExtensionInstances(peer.id)).find(
         ({ installedSource }) => installedSource.extension_id === `${publisher}.tool`,
-      )?.instance.enabled,
+      )?.instance.enabled ?? false,
     ).toBe(false);
   } finally {
     await handle.close();

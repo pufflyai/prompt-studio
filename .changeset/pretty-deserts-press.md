@@ -1,6 +1,5 @@
 ---
 "pstdio": minor
-"@pstdio/sdk": minor
 "onboarding": minor
 "code": minor
 "planning": minor

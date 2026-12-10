@@ -12,6 +12,11 @@ import { toExtensionEnableInput } from "./install-extension-source";
 import { getInstalledUserSources } from "./installed-user-extensions";
 import { compatibilityError } from "./project-extension-instance";
 
+const assertCompatibleCatalogSource = (source: Parameters<typeof compatibilityError>[0]) => {
+  const incompatible = compatibilityError(source);
+  if (incompatible) throw new Error(incompatible.message);
+};
+
 export const createSingleCatalogInstaller =
   (input: {
     extensionService: ReturnType<typeof createExtensionService>;
@@ -27,27 +32,33 @@ export const createSingleCatalogInstaller =
     const extensionId =
       entry?.extensionId ?? (/^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/.test(installName) ? installName : undefined);
     if (!entry && !extensionId) throw new Error(`Unknown extension: ${installName}`);
+    const matchesSource = (source: { extension_id: string; install_name: string }) => {
+      if (extensionId) return source.extension_id === extensionId;
+      if (!entry || (entry.publisher && !source.extension_id.startsWith(`${entry.publisher}.`))) return false;
+      return (
+        source.extension_id.split(".")[1] === entry.installName ||
+        matchesExtensionInstallName(
+          { extensionId: source.extension_id, installName: source.install_name },
+          entry.installName,
+        )
+      );
+    };
     signal.throwIfAborted();
-    let selected = (await input.extensionService.listProjectExtensionInstances(projectId)).find(
-      ({ installedSource }) => extensionId !== undefined && installedSource.extension_id === extensionId,
-    );
+    const instances = await input.extensionService.listProjectExtensionInstances(projectId);
+    const known = [
+      ...instances.map(({ installedSource }) => installedSource),
+      ...(await getInstalledUserSources(input.installedExtensionSourcesService)),
+    ].filter(matchesSource);
+    if (new Set(known.map((source) => source.extension_id)).size > 1)
+      throw new Error(`Extension install name is ambiguous: ${installName}. Use a publisher-qualified catalog entry.`);
+    let selected = instances.find(({ installedSource }) => matchesSource(installedSource));
     if (!selected) {
       const installed = await withCatalogSourceInstallation(
         input.extensionService,
         extensionId ?? installName,
         async () => {
           signal.throwIfAborted();
-          const matches = (await getInstalledUserSources(input.installedExtensionSourcesService)).filter((source) => {
-            if (extensionId) return source.extension_id === extensionId;
-            if (!entry || (entry.publisher && !source.extension_id.startsWith(`${entry.publisher}.`))) return false;
-            return (
-              source.extension_id.split(".")[1] === entry.installName ||
-              matchesExtensionInstallName(
-                { extensionId: source.extension_id, installName: source.install_name },
-                entry.installName,
-              )
-            );
-          });
+          const matches = (await getInstalledUserSources(input.installedExtensionSourcesService)).filter(matchesSource);
           if (new Set(matches.map((source) => source.extension_id)).size > 1)
             throw new Error(
               `Extension install name is ambiguous: ${installName}. Use a publisher-qualified catalog entry.`,
@@ -62,8 +73,7 @@ export const createSingleCatalogInstaller =
           });
         },
       );
-      const incompatible = compatibilityError(installed);
-      if (incompatible) throw new Error(incompatible.message);
+      assertCompatibleCatalogSource(installed);
       selected =
         (await input.extensionService.attachRegisteredSourceForProject({
           projectId,
@@ -71,8 +81,7 @@ export const createSingleCatalogInstaller =
         })) ?? undefined;
     }
     if (!selected) throw new Error(`Catalog extension is unavailable: ${installName}`);
-    const incompatible = compatibilityError(selected.installedSource);
-    if (incompatible) throw new Error(incompatible.message);
+    assertCompatibleCatalogSource(selected.installedSource);
     signal.throwIfAborted();
     if (!selected.instance.enabled) await input.extensionService.setProjectExtensionEnabled(selected.instance.id, true);
     await input.afterInstall?.(selected.installedSource.extension_id, projectId);
