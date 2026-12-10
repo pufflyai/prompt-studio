@@ -20,7 +20,12 @@ export const launchOpeningDesktop = async (
   const logStart = existsSync(logPath) ? statSync(logPath).size : 0;
   const child = spawn(
     executable,
-    ["--remote-debugging-port=0", `--user-data-dir=${join(home, "electron-user-data")}`],
+    [
+      // Match Electron's unsigned macOS test setup without changing background policy (ADR 0178).
+      ...(process.platform === "darwin" ? ["--use-mock-keychain"] : []),
+      "--remote-debugging-port=0",
+      `--user-data-dir=${join(home, "electron-user-data")}`,
+    ],
     {
       cwd: home,
       env,

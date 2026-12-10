@@ -43,3 +43,21 @@ Normal restarts retain HTTP/V8 and IndexedDB caches. A port collision gives a co
 cache in the replacement origin. An unrelated local process binding an unused port
 still receives no browser bearer token automatically. Cached asset capabilities
 remain narrow read-only credentials, under ADR 0008.
+
+## Unattended macOS qualification
+
+The unsigned packaged Electron diagnostic uses `--use-mock-keychain` on macOS,
+identically for its baseline, candidate and every restart. A persistent partition
+initializes Chromium's cookie encryption even though this workload keeps its
+runtime credential in origin-scoped browser storage. An unsigned app can otherwise
+wait for a native Keychain permission prompt. Electron uses the same test-only
+switch for its [raw-spawn tests](https://github.com/electron/electron/pull/53790).
+Playwright's Electron launcher already supplies it to the native functional tests.
+
+This controls the unattended test environment; production launch settings and the
+cookie-encryption fuse remain unchanged. The diagnostic retains its persistent
+partition, fresh profile, payload, rows, scenarios and timing limits. Its results
+qualify display-cache behavior, not real Keychain access or application signing.
+Replace this test-only backend when the runner provides an isolated, unattended
+Keychain for a consistently signed candidate. Earlier setup failures remain failed
+observations; the switch alone does not establish their cause or qualify a result.
