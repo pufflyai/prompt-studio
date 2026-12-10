@@ -1,0 +1,165 @@
+import {
+  type AssetReference,
+  type ExtensionStorageApi,
+  eventRef,
+  type StorageRecord,
+  type StorageRecordIndex,
+} from "@pstdio/sdk/extensions";
+import type { Delivery, DeliveryJournal } from "./delivery";
+
+export const channelsExtensionId = "pstdio.channels";
+export const channelsChanged = eventRef<{ section: string }>({ extensionId: channelsExtensionId, id: "changed" });
+
+export type Health =
+  | "stopped"
+  | "queued"
+  | "starting"
+  | "verified"
+  | "credential_unavailable"
+  | "wrong_workspace"
+  | "offline";
+
+export type Connection = {
+  schema: 1;
+  teamId: string;
+  deviceId: string;
+  workspaceId: string;
+  desired: boolean;
+  generation: number;
+  health: Health;
+  runId: string | null;
+};
+
+export type Destination = {
+  schema: 1;
+  alias: string;
+  teamId: string;
+  channelId: string;
+};
+
+type StoredDelivery = Delivery & { schema: 1; payload: AssetReference; payloadDigest: string };
+
+export const channelIndexes: StorageRecordIndex[] = [
+  {
+    name: "destinations",
+    keyPrefix: "destination/",
+    fields: {
+      alias: { path: ["alias"], type: "string" },
+      channelId: { path: ["channelId"], type: "string" },
+      teamId: { path: ["teamId"], type: "string" },
+    },
+  },
+  {
+    name: "deliveries",
+    keyPrefix: "delivery/",
+    fields: {
+      id: { path: ["id"], type: "string" },
+      destination: { path: ["destination"], type: "string" },
+      revision: { path: ["revision"], type: "number" },
+      status: { path: ["status"], type: "string" },
+      receipt: { path: ["receipt"], type: "string" },
+      error: { path: ["error"], type: "string" },
+      retryAt: { path: ["retryAt"], type: "number" },
+      createdAt: { path: ["createdAt"], type: "number" },
+    },
+  },
+];
+
+const schemaValue = <T>(record: StorageRecord) =>
+  record.exists &&
+  !record.deleted &&
+  record.value &&
+  typeof record.value === "object" &&
+  "schema" in record.value &&
+  record.value.schema === 1
+    ? (record.value as T)
+    : undefined;
+
+const save = async (storage: ExtensionStorageApi, record: StorageRecord, next: NonNullable<StorageRecord["value"]>) => {
+  const operationId = storage.ids.create();
+  const edit = { recordId: record.recordId, expectedRevision: record.revision, replace: next };
+  const outcome = record.exists
+    ? await storage.records.commitIfCurrent({ operationId, edits: [edit] })
+    : await storage.records.commit({ operationId, edits: [edit] });
+  return outcome !== null && outcome.state !== "refused" && outcome.state !== "needs-attention";
+};
+
+export const readConnection = async (storage: ExtensionStorageApi) => {
+  const record = await storage.records.read(storage.records.id("slack-connection"));
+  return { record, value: schemaValue<Connection>(record) };
+};
+
+export const writeConnection = (storage: ExtensionStorageApi, observed: StorageRecord, next: Connection) =>
+  save(storage, observed, next);
+
+export const readDestination = async (storage: ExtensionStorageApi, alias: string) => {
+  const record = await storage.records.read(storage.records.id(`destination/${alias}`));
+  return { record, value: schemaValue<Destination>(record) };
+};
+
+export const writeDestination = (storage: ExtensionStorageApi, observed: StorageRecord, next: Destination) =>
+  save(storage, observed, next);
+
+export const listDestinations = (storage: ExtensionStorageApi) =>
+  storage.records.query({ index: "destinations", orderBy: [{ field: "alias", direction: "asc" }], limit: 50 });
+
+export const listDeliveries = (storage: ExtensionStorageApi, cursor?: string) =>
+  storage.records.query({
+    index: "deliveries",
+    orderBy: [{ field: "createdAt", direction: "desc" }],
+    limit: 50,
+    cursor,
+  });
+
+const readDelivery = async (storage: ExtensionStorageApi, id: string) => {
+  const record = await storage.records.read(storage.records.id(`delivery/${id}`));
+  return { record, value: schemaValue<StoredDelivery>(record) };
+};
+
+export const deliveryJournal = (storage: ExtensionStorageApi): DeliveryJournal => ({
+  async read(id) {
+    return (await readDelivery(storage, id)).value;
+  },
+  async save(previous, next) {
+    const { record, value } = await readDelivery(storage, previous.id);
+    return value?.revision === previous.revision && save(storage, record, { ...value, ...next });
+  },
+});
+
+export const stageDelivery = async (storage: ExtensionStorageApi, delivery: Delivery, text: string) => {
+  if (!text.trim() || text.length > 3000) throw new Error("Enter a Slack message with at most 3,000 characters.");
+  const payloadDigest = Bun.CryptoHasher.hash("sha256", text, "hex");
+  const checkReplay = (value: StoredDelivery) => {
+    if (
+      value.payloadDigest !== payloadDigest ||
+      value.grantId !== delivery.grantId ||
+      value.destination !== delivery.destination ||
+      value.target.channelId !== delivery.target.channelId ||
+      value.target.teamId !== delivery.target.teamId ||
+      value.target.generation !== delivery.target.generation
+    ) {
+      throw new Error("This delivery key already belongs to a different message, destination, or grant.");
+    }
+    return value;
+  };
+
+  const current = await readDelivery(storage, delivery.id);
+  if (current.value) return checkReplay(current.value);
+  const payload = await storage.assets.stage({
+    operationId: storage.ids.create(),
+    source: new Blob([text], { type: "text/markdown" }),
+  });
+  await storage.assets.verifyComplete([payload]);
+  const next: StoredDelivery = { ...delivery, schema: 1, payload, payloadDigest };
+  if (await save(storage, current.record, next)) return next;
+  const winner = (await readDelivery(storage, delivery.id)).value;
+  if (winner) return checkReplay(winner);
+  throw new Error("The delivery receipt could not be saved.");
+};
+
+export const readDeliveryText = async (storage: ExtensionStorageApi, delivery: Delivery) => {
+  const { value } = await readDelivery(storage, delivery.id);
+  if (!value) throw new Error("The delivery payload is unavailable.");
+  const source = await storage.assets.read(value.payload);
+  return new Response(source).text();
+};
