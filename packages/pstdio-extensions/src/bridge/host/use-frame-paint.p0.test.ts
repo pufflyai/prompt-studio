@@ -15,3 +15,17 @@ test("a queued old capture cannot populate a new resource while the frame stays 
   owner.receive({ generation: next } as WebviewPaintSnapshot);
   expect(accepted).toEqual([next]);
 });
+
+test("capture owners remain distinct when a browser has no secure-context UUID API", () => {
+  const previous = crypto.randomUUID;
+  Object.defineProperty(crypto, "randomUUID", { configurable: true, value: undefined });
+  try {
+    const first = createFramePaintOwner();
+    const second = createFramePaintOwner();
+    first.update("same props", () => {});
+    second.update("same props", () => {});
+    expect(first.generation()).not.toBe(second.generation());
+  } finally {
+    Object.defineProperty(crypto, "randomUUID", { configurable: true, value: previous });
+  }
+});

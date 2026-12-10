@@ -1,4 +1,8 @@
-import { browserPaintCacheIdentity, browserSessionStorageKey } from "@/lib/browser-session";
+import {
+  browserPaintCacheIdentity,
+  browserSessionStorageKey,
+  rotateBrowserPaintCacheIdentity,
+} from "@/lib/browser-session";
 import { createRuntimeState } from "@/lib/sync/runtime-state";
 import { createPaintCache } from "./paint-cache";
 
@@ -39,8 +43,7 @@ export const getRuntimePaintCache = createRuntimeState((owner) => {
     retire() {
       // Rotating the namespace makes old disk bytes unreachable, including a peer's delayed writes.
       // Normal cache pruning still bounds and expires unreachable namespaces.
-      const identity = crypto.randomUUID();
-      globalThis.localStorage?.setItem(storageKey, identity);
+      const identity = rotateBrowserPaintCacheIdentity(owner.connection.baseUrl);
       replace(identity);
     },
     clearProject(project: string) {

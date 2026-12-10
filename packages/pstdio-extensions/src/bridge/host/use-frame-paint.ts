@@ -2,6 +2,8 @@ import { useRef } from "react";
 import type { WebviewPaintSnapshot } from "../contract";
 import type { ExtensionFrameProps } from "./extension-frame";
 
+let nextCaptureGeneration = 0;
+
 /** A capture belongs to the props it painted, even when the iframe connection stays alive. */
 export const createFramePaintOwner = () => {
   let key = "";
@@ -11,7 +13,7 @@ export const createFramePaintOwner = () => {
     update(nextKey: string, next: ExtensionFrameProps["onPaintSnapshot"]) {
       if (nextKey !== key) {
         key = nextKey;
-        generation = crypto.randomUUID();
+        generation = String(++nextCaptureGeneration);
       }
       callback = next;
     },

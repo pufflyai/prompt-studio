@@ -22,6 +22,7 @@ export const prepareOpeningFixture = async (root: string) => {
         "@pstdio/ui": "workspace:*",
         "@chakra-ui/react": "3.32.0",
         "@emotion/react": "11.14.0",
+        "@tanstack/react-query": "5.90.21",
         react: "19.2.4",
         "react-dom": "19.2.4",
       },

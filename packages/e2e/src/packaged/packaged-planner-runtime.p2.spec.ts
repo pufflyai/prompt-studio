@@ -134,7 +134,7 @@ const moduleStatus = async (host: Host, projectId: string, localId: string) => {
 
 const openTimeline = async (page: Page, host: Host, projectId: string) => {
   await page.goto(`${host.baseUrl}/projects/${projectId}/extensions/pstdio.planner/ticket-timeline`);
-  return page.locator('[data-workbench-region="main"]').frameLocator("iframe");
+  return page.locator('[data-workbench-region="main"]').frameLocator('iframe[sandbox~="allow-scripts"]');
 };
 
 const expectTimelineStyles = async (timeline: FrameLocator) => {

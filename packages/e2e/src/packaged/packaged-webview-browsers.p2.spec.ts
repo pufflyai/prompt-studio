@@ -225,10 +225,14 @@ const verifyPackagedBehavior = async (browserCase: (typeof webviewBrowsers)[numb
       const quotaButton = page.locator("footer").getByRole("button", { name: "Agent quotas", exact: true });
       const quotaPopover = page.getByRole("dialog", { name: "Agent quotas", exact: true });
       // Wait for the status widget itself to load so the project has finished registering its extensions.
-      await expect(quotaButton.frameLocator("iframe").getByText(/Quotas/)).toBeVisible({ timeout: 30_000 });
+      await expect(quotaButton.frameLocator('iframe[sandbox~="allow-scripts"]').getByText(/Quotas/)).toBeVisible({
+        timeout: 30_000,
+      });
       await expect(async () => {
         if (!(await quotaPopover.isVisible())) await quotaButton.click();
-        await expect(quotaPopover.frameLocator("iframe").getByText("No enabled harnesses report quotas")).toBeVisible({
+        await expect(
+          quotaPopover.frameLocator('iframe[sandbox~="allow-scripts"]').getByText("No enabled harnesses report quotas"),
+        ).toBeVisible({
           timeout: 10_000,
         });
       }).toPass({ timeout: 45_000 });

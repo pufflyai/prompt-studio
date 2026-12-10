@@ -39,7 +39,7 @@ test("opens an installed skill browser with native menus and preserves files acr
   await page.getByRole("option", { name: "Skills", exact: true }).click();
   await expect(page).toHaveURL(/extensions\/pstdio.pstdio-skill-browser\/skill\?/);
   const menu = page.getByRole("region", { name: "Main right menu", exact: true });
-  const menuContent = menu.frameLocator("iframe");
+  const menuContent = menu.frameLocator('iframe[sandbox~="allow-scripts"]');
   await expect(menuContent.getByText(first.name, { exact: true })).toBeVisible();
   // Critical: Back must leave Skills rather than trigger automatic selection again.
   const initialSkillUrl = page.url();

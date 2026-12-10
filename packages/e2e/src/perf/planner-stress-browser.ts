@@ -93,7 +93,7 @@ export async function checkPlannerStress(
     expect(plan.ticketRows.length).toBeLessThanOrEqual(200);
     expect(plan.sections.flatMap(({ rows }) => rows)).toHaveLength(plan.ticketRows.length);
     expect(plan.sections.flatMap(({ rows }) => rows).every(({ instructions }) => instructions === "")).toBe(true);
-    const timeline = page.locator('[data-workbench-region="main"]').frameLocator("iframe");
+    const timeline = page.locator('[data-workbench-region="main"]').frameLocator('iframe[sandbox~="allow-scripts"]');
     const focus = timeline.getByRole("tab", { name: fixture.viewTitle, exact: true });
     // A person may have left the persistent stack on All before running this check again.
     await focus.click();

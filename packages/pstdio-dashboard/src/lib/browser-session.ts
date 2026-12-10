@@ -20,15 +20,17 @@ export const browserSessionStorageKey = (apiUrl: string, pageUrl = globalThis.lo
 export const readBrowserSession = (apiUrl = resolveApiBaseUrl()) =>
   globalThis.localStorage?.getItem(browserSessionStorageKey(apiUrl)) ?? undefined;
 
+export const rotateBrowserPaintCacheIdentity = (apiUrl = resolveApiBaseUrl()) => {
+  // getRandomValues is available on HTTP origins too; this is a display namespace.
+  const id = [...crypto.getRandomValues(new Uint32Array(4))].join("-");
+  globalThis.localStorage?.setItem(`${browserSessionStorageKey(apiUrl)}.paint-cache`, id);
+  return id;
+};
+
 export const browserPaintCacheIdentity = (apiUrl = resolveApiBaseUrl()) => {
   const key = `${browserSessionStorageKey(apiUrl)}.paint-cache`;
   const storage = globalThis.localStorage;
-  let id = storage?.getItem(key);
-  if (!id) {
-    id = crypto.randomUUID();
-    storage?.setItem(key, id);
-  }
-  return id;
+  return storage?.getItem(key) || rotateBrowserPaintCacheIdentity(apiUrl);
 };
 export const clearBrowserSession = () => {
   const identity = globalThis.localStorage?.getItem(`${browserSessionStorageKey(resolveApiBaseUrl())}.paint-cache`);

@@ -1,10 +1,23 @@
 import { describe, expect, it } from "bun:test";
 import {
+  browserPaintCacheIdentity,
   browserSessionStorageKey,
   browserSessionWebSocketProtocols,
   takeBrowserLoginCode,
   waitForBrowserLoginLink,
 } from "./browser-session";
+
+it("creates isolated paint namespaces without a secure-context UUID API", () => {
+  const previous = crypto.randomUUID;
+  Object.defineProperty(crypto, "randomUUID", { configurable: true, value: undefined });
+  try {
+    const first = browserPaintCacheIdentity("http://http-fixture.invalid");
+    expect(first.length).toBeGreaterThan(0);
+    expect(browserPaintCacheIdentity("http://other-fixture.invalid")).not.toBe(first);
+  } finally {
+    Object.defineProperty(crypto, "randomUUID", { configurable: true, value: previous });
+  }
+});
 
 it("scopes credentials to the selected API runtime, including its port", () => {
   const page = "http://localhost:19840/projects";

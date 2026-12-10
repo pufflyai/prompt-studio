@@ -1,13 +1,17 @@
+import { execFile } from "node:child_process";
+import { resolve } from "node:path";
+import { promisify } from "node:util";
 import { expect, test } from "@playwright/test";
 import { renderPaintSnapshot } from "pstdio-extensions/bridge/contract";
 
 test("capture omits private state and text outside nested visible viewports", async ({ page }) => {
-  const built = await Bun.build({
-    entrypoints: [resolve(import.meta.dirname, "../../../pstdio-extensions/src/bridge/guest/paint-snapshot.ts")],
-    target: "browser",
-  });
-  expect(built.success).toBe(true);
-  const url = `data:text/javascript;base64,${Buffer.from(await built.outputs[0]!.text()).toString("base64")}`;
+  const { stdout } = await promisify(execFile)("bun", [
+    "build",
+    resolve(import.meta.dirname, "../../../pstdio-extensions/src/bridge/guest/paint-snapshot.ts"),
+    "--target=browser",
+    "--format=esm",
+  ]);
+  const url = `data:text/javascript;base64,${Buffer.from(stdout).toString("base64")}`;
   await page.setContent(`<main id="capture">
     <p>Visible useful content</p>
     <input value="private input"><p data-private>Private text</p>
@@ -62,5 +66,3 @@ test("cached snapshot text paints in an opaque sandbox with no active elements o
   await expect(frame.locator("script, img, link, a, form, object, embed")).toHaveCount(0);
   expect(requests).toEqual([]);
 });
-
-import { resolve } from "node:path";

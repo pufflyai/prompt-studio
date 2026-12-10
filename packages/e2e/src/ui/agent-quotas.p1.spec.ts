@@ -57,7 +57,7 @@ test("the quota popover refreshes automatically and keeps its expanded list in a
   const trigger = page.locator("footer").getByRole("button", { name: "Agent quotas", exact: true });
   await trigger.click();
   const popover = page.getByRole("dialog", { name: "Agent quotas", exact: true });
-  const frame = popover.frameLocator("iframe");
+  const frame = popover.frameLocator('iframe[sandbox~="allow-scripts"]');
   const codex = frame.getByRole("listitem", { name: "Codex" });
   const claude = frame.getByRole("listitem", { name: "Claude Code" });
   const reading = codex.getByRole("progressbar", { name: "5-hour window" });
@@ -198,7 +198,9 @@ test("switching sessions keeps the last quota reading and a stable status widget
   expect(await meterFrame.evaluate((frame, initial) => frame === initial, initialFrame)).toBe(true);
 
   await page.locator("footer").getByRole("button", { name: "Agent quotas", exact: true }).click();
-  const popover = page.getByRole("dialog", { name: "Agent quotas", exact: true }).frameLocator("iframe");
+  const popover = page
+    .getByRole("dialog", { name: "Agent quotas", exact: true })
+    .frameLocator('iframe[sandbox~="allow-scripts"]');
   await expect(popover.getByRole("listitem")).toHaveCount(1);
   await expect(popover.getByRole("listitem", { name: "OpenCode" })).toBeVisible();
 });
