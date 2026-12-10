@@ -60,13 +60,6 @@ export function conflicts(state: RecordState | undefined, change: Change, save: 
   return out;
 }
 
-export interface ApplyResult {
-  /** Undefined when a change to a missing record created nothing. */
-  state: RecordState | undefined;
-  dropped: string[];
-  changed: boolean;
-}
-
 /**
  * Apply one change of a relay-ordered save to canonical state. Deterministic: every device
  * applying the same ordered stream to the same base gets the same result.
