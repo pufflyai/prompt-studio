@@ -86,7 +86,11 @@ const repo = resolve(import.meta.dirname, "../../../..");
 const output = join(repo, "test-results", "webview-opening");
 mkdirSync(output, { recursive: true });
 const home = mkdtempSync(join(output, "home-"));
-const signal = AbortSignal.timeout(10 * 60 * 1000);
+// Keep the original ten-minute total, reserving its final five seconds for owned
+// process cleanup. A work cutoff or unfinished cleanup fails the diagnostic.
+const totalAllowanceMs = 10 * 60 * 1000;
+const cleanupSignal = AbortSignal.timeout(totalAllowanceMs);
+const signal = AbortSignal.timeout(totalAllowanceMs - 5_000);
 const source = await prepareOpeningFixture(home);
 const profile = await prepareOpeningProfile(home, signal);
 const defaults = [...profile, { installName: "opening-fixture", source }];
@@ -150,7 +154,7 @@ const attach = async (browser: Browser) => {
   }
 };
 const launch = async () => {
-  app = await launchOpeningDesktop(executable, home, defaults, signal, () => {}, attach);
+  app = await launchOpeningDesktop(executable, home, defaults, signal, cleanupSignal, () => {}, attach);
   const findPage = () =>
     app!.browser
       .contexts()[0]!

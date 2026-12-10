@@ -10,6 +10,7 @@ export const launchOpeningDesktop = async (
   home: string,
   defaults: { installName: string; source: string }[] | undefined,
   signal: AbortSignal,
+  cleanupSignal: AbortSignal,
   launched: (pid: number) => void,
   onBrowser?: (browser: Awaited<ReturnType<typeof chromium.connectOverCDP>>) => Promise<void>,
 ) => {
@@ -44,8 +45,8 @@ export const launchOpeningDesktop = async (
   const stop = async () => {
     // The spawned process group is our only termination authority. A descriptor
     // on disk can belong to an earlier launch whose PID has since been reused.
-    await stopOpeningProcess(child, childClosed, signal);
-    if (browser) await withinOpeningDeadline(browser.close(), signal);
+    await stopOpeningProcess(child, childClosed, cleanupSignal);
+    if (browser) await withinOpeningDeadline(browser.close(), cleanupSignal);
   };
   const close = () => (closing ??= stop());
   const abort = () => {
