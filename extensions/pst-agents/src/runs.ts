@@ -27,8 +27,9 @@ const runSchema = z.strictObject({
   configRevision: z.string(),
   identityRevision: z.string(),
   memoryRevision: z.string(),
-  status: z.enum(["submitting", "submitted", "uncertain", "abandoned"]),
+  status: z.enum(["submitting", "submitted", "uncertain", "refused", "abandoned"]),
   sessionId: z.string().nullable(),
+  reason: z.string().optional(),
 });
 export type AgentRun = z.infer<typeof runSchema>;
 
@@ -75,27 +76,42 @@ async function ensureAvailable(ctx: ExtensionContextBase, activeRunId: string | 
   }
 }
 
-async function finishRun(ctx: ExtensionContextBase, id: string, sessionId: string) {
+type AdmissionResult = { status: "submitted"; sessionId: string } | { status: "refused"; reason: string };
+
+async function finishRun(ctx: ExtensionContextBase, id: string, result: AdmissionResult) {
   const saved = await loadRun(ctx.storage, id);
   if (!saved || saved.run.status !== "uncertain") throw new Error("The wake receipt changed during submission.");
+  const updated = { ...saved.run, ...result };
   await saveRecords(ctx.storage, [
     {
       recordId: saved.record.recordId,
       expectedRevision: saved.record.revision,
-      set: { "/status": "submitted", "/sessionId": sessionId },
+      replace: updated,
     },
   ]);
-  return { ...saved.run, status: "submitted", sessionId } satisfies AgentRun;
+  return updated;
 }
 
 async function unknownSubmission(ctx: ExtensionContextBase, receipt: AgentRun): Promise<AgentRun> {
   try {
     const saved = await loadRun(ctx.storage, receipt.id);
-    if (saved?.run.status === "submitted") return saved.run;
+    if (saved && saved.run.status !== "uncertain") return saved.run;
   } catch {
     // The intent remains durable even when cancellation or a lost response prevents a reread.
   }
   return { ...receipt, status: "uncertain" };
+}
+
+async function resolveSubmissionError(ctx: CommandContext, receipt: AgentRun, attempted: boolean, error: unknown) {
+  // The host gives this error name only for a refusal before session creation.
+  if (error instanceof Error && (!attempted || error.name === "SessionCreateRefused")) {
+    try {
+      return await finishRun(ctx, receipt.id, { status: "refused", reason: error.message.slice(0, 512) });
+    } catch {
+      return unknownSubmission(ctx, receipt);
+    }
+  }
+  return unknownSubmission(ctx, receipt);
 }
 
 const quote = (markdown: string) =>
@@ -157,9 +173,11 @@ export async function wakeAgent(ctx: CommandContext, input: z.input<typeof wakeS
       throw error;
     }
 
+    let attempted = false;
     try {
       await requireDevice(ctx, agent);
       ctx.signal.throwIfAborted();
+      attempted = true;
       const session = await ctx.sessions.create({
         title: agent.name,
         prompt: [
@@ -175,9 +193,9 @@ export async function wakeAgent(ctx: CommandContext, input: z.input<typeof wakeS
           { ...runRef(ctx, receipt), role: "context" },
         ],
       });
-      return await finishRun(ctx, id, session.id);
-    } catch {
-      return await unknownSubmission(ctx, receipt);
+      return await finishRun(ctx, id, { status: "submitted", sessionId: session.id });
+    } catch (error) {
+      return await resolveSubmissionError(ctx, receipt, attempted, error);
     }
   } finally {
     inFlight.delete(flight);
@@ -195,7 +213,13 @@ export async function reconcileRun(ctx: CommandContext, id: string, decision: "a
   }
   const { items, nextCursor } = await ctx.sessions.query({ anchor: runRef(ctx, run), limit: 2, includeArchived: true });
   const result = items[0];
-  if (items.length > 1 || nextCursor || (result && result.workspaceId !== run.workspaceId)) {
+  const failedBeforeWorkspaceLink =
+    result && !result.workspaceId && (result.status === "failed" || result.status === "cancelled");
+  if (
+    items.length > 1 ||
+    nextCursor ||
+    (result && result.workspaceId !== run.workspaceId && !failedBeforeWorkspaceLink)
+  ) {
     throw new Error("The linked session is ambiguous. Verify the run in Sessions before resolving it.");
   }
   if (decision === "adopt" && !result) throw new Error("No matching session was found.");

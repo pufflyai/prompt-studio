@@ -86,6 +86,7 @@ const statusLabels = {
   submitting: "Starting session",
   uncertain: "Needs resolution",
   abandoned: "Abandoned",
+  refused: "Wake refused",
   submitted: "Session created",
   queued: "Queued",
   in_progress: "Running",
@@ -145,10 +146,13 @@ const agentRuns = defineView({
       const sessionIds = result.records.flatMap(({ fields }) =>
         typeof fields.sessionId === "string" ? [fields.sessionId] : [],
       );
-      const sessions = sessionIds.length
-        ? await ctx.sessions.query({ ids: sessionIds, limit: sessionIds.length, includeArchived: true })
-        : { items: [] };
-      const byId = new Map(sessions.items.map((session) => [session.id, session]));
+      const sessionPages = [];
+      for (let start = 0; start < sessionIds.length; start += 50) {
+        const ids = sessionIds.slice(start, start + 50);
+        sessionPages.push(ctx.sessions.query({ ids, limit: ids.length, includeArchived: true }));
+      }
+      const sessions = (await Promise.all(sessionPages)).flatMap(({ items }) => items);
+      const byId = new Map(sessions.map((session) => [session.id, session]));
       const rows = result.records.map(({ fields }) => {
         const session = typeof fields.sessionId === "string" ? byId.get(fields.sessionId) : undefined;
         const status = session?.status ?? String(fields.status);
@@ -167,7 +171,7 @@ const agentRuns = defineView({
       const run = await readRun(ctx.storage, row.id);
       await ownedAgent(ctx, run.agentId);
       if (run.sessionId) await openRunSession(ctx, run);
-      else if (run.status === "uncertain") {
+      else if (run.status === "uncertain" || run.status === "refused") {
         ctx.navigation.open({
           kind: "dialog",
           page: runPage.ref,

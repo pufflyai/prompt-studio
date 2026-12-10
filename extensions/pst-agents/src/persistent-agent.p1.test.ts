@@ -1,10 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import type { ExtensionSession } from "@pstdio/sdk/extensions";
+import { DEFAULT_DATA_TABLE_SETTINGS, type ExtensionSession } from "@pstdio/sdk/extensions";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { agentIndex, memoryIndex, runIndex } from "./indexes";
 import { applyMemory, readMemory, rollbackMemory } from "./memory";
-import { configureAgent, createAgent } from "./profiles";
+import { agentRef, configureAgent, createAgent } from "./profiles";
 import { readRun, reconcileRun, wakeAgent } from "./runs";
+import { views } from "./views";
 
 const codex = { harnessId: "pstdio.harness-codex.harness.codex" };
 const claude = { harnessId: "pstdio.harness-claude-code.harness.claude-code" };
@@ -155,5 +156,64 @@ describe("manual wakes", () => {
     expect(result.status).toBe("abandoned");
     expect((await wakeAgent(ctx, request)).status).toBe("abandoned");
     expect(submitted).toHaveLength(1);
+  });
+
+  test("links a uniquely anchored failed session whose workspace setup never completed", async () => {
+    const { ctx, agent, submitted, loseResponse } = await fixture();
+    loseResponse();
+    const uncertain = await wakeAgent(ctx, { agentId: agent.id, key: "failed", prompt: "Try a wake" });
+    ctx.sessions.query = async ({ anchor } = {}) => {
+      expect(anchor?.id).toBe(uncertain.id);
+      return {
+        items: [{ id: "incomplete-session", workspaceId: null, status: "failed" } as never],
+        nextCursor: null,
+      };
+    };
+    const resolution = await reconcileRun(ctx, uncertain.id, "adopt");
+    expect(resolution).toMatchObject({ status: "submitted", sessionId: "incomplete-session" });
+    expect(submitted).toHaveLength(1);
+  });
+
+  test("records the reason for a known pre-admission refusal and allows another wake", async () => {
+    const { ctx, agent, submitted } = await fixture();
+    const createSession = ctx.sessions.create;
+    ctx.sessions.create = async () => {
+      const error = new Error("Enable the selected harness in Extensions.");
+      error.name = "SessionCreateRefused";
+      throw error;
+    };
+    const request = { agentId: agent.id, key: "refused", prompt: "Try a wake" };
+    const refused = await wakeAgent(ctx, request);
+    expect(refused).toMatchObject({ status: "refused", reason: "Enable the selected harness in Extensions." });
+    expect(await wakeAgent(ctx, request)).toEqual(refused);
+    expect(submitted).toHaveLength(0);
+    ctx.sessions.create = createSession;
+    expect((await wakeAgent(ctx, { ...request, key: "new" })).status).toBe("submitted");
+    expect(submitted).toHaveLength(1);
+  });
+
+  test("opens a run-history page containing more than 50 linked sessions", async () => {
+    const { ctx, agent, endSession } = await fixture();
+    endSession();
+    for (let index = 0; index < 51; index++) {
+      await wakeAgent(ctx, { agentId: agent.id, key: `run-${index}`, prompt: "Review" });
+    }
+    const lookedUp = new Set<string>();
+    ctx.sessions.query = async ({ ids = [] } = {}) => {
+      if (ids.length > 50) throw new Error("Too many selected session IDs");
+      for (const id of ids) lookedUp.add(id);
+      return { items: ids.map((id) => ({ id, status: "completed" }) as never), nextCursor: null };
+    };
+    const table = views.find(({ id }) => id === "agent-runs")?.body;
+    if (table?.kind !== "dataTable") throw new Error("Run history table is missing");
+    const result = await table.query(ctx, {
+      renderer: { rendererId: "agent-runs", resource: agentRef(ctx, agent) },
+      page: { limit: 100, offset: 0, search: "", fields: ["id", "status"] },
+      filter: { conjunction: "and", rules: [] },
+      sorts: [],
+      settings: DEFAULT_DATA_TABLE_SETTINGS,
+    });
+    expect(result.rows).toHaveLength(51);
+    expect(lookedUp.size).toBe(51);
   });
 });

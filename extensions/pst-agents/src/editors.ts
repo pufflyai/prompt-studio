@@ -1,23 +1,51 @@
-import type { CommandOutcome, ControlParam, RendererContext } from "@pstdio/sdk/extensions";
+import type {
+  CommandOutcome,
+  ControlParam,
+  ExtensionContextBase,
+  RendererContext,
+  ResourceRef,
+} from "@pstdio/sdk/extensions";
 import { defineCommand, definePage, defineView, l10n, params, workbenchModes } from "@pstdio/sdk/extensions";
 import { z } from "zod";
-import { configure, identityUpdate, localWorkspaces, memoryApply, ownedAgent, runsReconcile } from "./commands";
+import {
+  configure,
+  identityUpdate,
+  localWorkspaces,
+  memoryApply,
+  ownedAgent,
+  runsReconcile,
+  selectedAgentId,
+} from "./commands";
 import { memoryLimit, readMemory } from "./memory";
 import { agentsPageReference } from "./navigation";
 import { agentKind, agentRef, readIdentity, settingsSchema } from "./profiles";
 import { readRun, runKind } from "./runs";
 import { StaleRevision } from "./storage";
 
-function assertCommand(outcome: CommandOutcome) {
+function commandValue<T>(outcome: CommandOutcome<T>) {
   if (!outcome.ok) throw new Error(outcome.reason);
+  return outcome.value;
 }
 
-const agentParam = params.text({ required: true, resolvedFrom: "resource" });
+function presentEditor(ctx: ExtensionContextBase, pageId: string, resource: ResourceRef, revision: string) {
+  ctx.navigation.open({
+    kind: "dialog",
+    page: { kind: "page", id: pageId, extensionId: ctx.extensionId },
+    params: { revision },
+    resource: { ...resource, metadata: { revision } },
+  });
+}
+
+const settingsPageId = "agent-settings";
+const identityPageId = "agent-identity";
+const memoryPageId = "agent-memory";
+
+const agentParam = params.text({ resolvedFrom: "resource" });
 const currentRevision = (renderer: RendererContext) => z.string().parse(renderer.resource?.metadata?.revision);
 const resourceId = (renderer: RendererContext) => z.string().parse(renderer.resource?.id);
 
 const settingsView = defineView({
-  id: "agent-settings",
+  id: settingsPageId,
   title: l10n("agents.settings", "Agent settings"),
   body: {
     kind: "controls",
@@ -46,17 +74,18 @@ const settingsView = defineView({
     },
     async onApply(ctx, { renderer, values }) {
       const input = settingsSchema.parse(values);
-      assertCommand(
+      const saved = commandValue(
         await ctx.commands.execute(configure.ref, {
           params: { ...input, agentId: resourceId(renderer), expectedRevision: currentRevision(renderer) },
         }),
       );
+      presentEditor(ctx, settingsPageId, agentRef(ctx, saved), saved.configRevision);
     },
   },
 });
 
 const identityView = defineView({
-  id: "agent-identity",
+  id: identityPageId,
   title: l10n("agents.identity", "Identity (SOUL.md)"),
   body: {
     kind: "controls",
@@ -70,7 +99,8 @@ const identityView = defineView({
       };
     },
     async onApply(ctx, { renderer, values }) {
-      assertCommand(
+      const agent = await ownedAgent(ctx, resourceId(renderer));
+      const saved = commandValue(
         await ctx.commands.execute(identityUpdate.ref, {
           params: {
             agentId: resourceId(renderer),
@@ -79,6 +109,7 @@ const identityView = defineView({
           },
         }),
       );
+      presentEditor(ctx, identityPageId, agentRef(ctx, agent), saved.revision);
     },
   },
 });
@@ -87,7 +118,7 @@ const entryField = (id: string) => `entry:${id}`;
 const newEntry = "newEntry";
 
 const memoryView = defineView({
-  id: "agent-memory",
+  id: memoryPageId,
   title: l10n("agents.memory", "Project memory (MEMORY.md)"),
   body: {
     kind: "controls",
@@ -127,14 +158,17 @@ const memoryView = defineView({
         operations.push({ kind: "add", entryId: crypto.randomUUID(), content: added, provenance });
       }
       if (!operations.length) return;
-      assertCommand(await ctx.commands.execute(memoryApply.ref, { params: { agentId, expectedRevision, operations } }));
+      const saved = commandValue(
+        await ctx.commands.execute(memoryApply.ref, { params: { agentId, expectedRevision, operations } }),
+      );
+      presentEditor(ctx, memoryPageId, agentRef(ctx, agent), saved.revision);
     },
   },
 });
 
 const runView = defineView({
   id: "run-reconciliation",
-  title: l10n("agents.runsReconcile", "Resolve uncertain run"),
+  title: l10n("agents.runDetails", "Run details"),
   body: {
     kind: "controls",
     async query(ctx, { renderer }) {
@@ -148,23 +182,30 @@ const runView = defineView({
             type: "readOnly",
             name: "Session creation",
             value:
-              run.status === "uncertain" ? "Prompt Studio could not confirm whether it created a session." : run.status,
+              run.reason ??
+              (run.status === "uncertain"
+                ? "Prompt Studio could not confirm whether it created a session."
+                : run.status),
           },
-          {
-            id: "decision",
-            type: "selection",
-            name: "Resolution",
-            options: [
-              { id: "adopt", name: "Link the matching session" },
-              { id: "abandon", name: "Abandon this wake after checking Sessions" },
-            ],
-            defaultValue: "adopt",
-          },
+          ...(run.status === "uncertain"
+            ? [
+                {
+                  id: "decision",
+                  type: "selection" as const,
+                  name: "Resolution",
+                  options: [
+                    { id: "adopt", name: "Link the matching session" },
+                    { id: "abandon", name: "Abandon this wake after checking Sessions" },
+                  ],
+                  defaultValue: "adopt",
+                },
+              ]
+            : []),
         ],
       };
     },
     async onApply(ctx, { renderer, values }) {
-      assertCommand(
+      commandValue(
         await ctx.commands.execute(runsReconcile.ref, {
           params: {
             runId: resourceId(renderer),
@@ -188,13 +229,14 @@ const editorPage = (
     mode: workbenchModes.project,
     parent: agentsPageReference,
     resource: { kinds: [{ kind: "resource-kind", id: resourceKind }] },
+    params: { revision: { type: "string" } },
     main: { kind: "view", view: view.ref, cardinality: "one", presentation: "page" },
     slots: [],
   });
 
-const settingsPage = editorPage("agent-settings", settingsView);
-const identityPage = editorPage("agent-identity", identityView);
-const memoryPage = editorPage("agent-memory", memoryView);
+const settingsPage = editorPage(settingsPageId, settingsView);
+const identityPage = editorPage(identityPageId, identityView);
+const memoryPage = editorPage(memoryPageId, memoryView);
 export const runPage = editorPage("run-reconciliation", runView, runKind);
 
 const openEditor = (
@@ -207,12 +249,8 @@ const openEditor = (
     title: page.title,
     params: { agentId: agentParam },
     async run(ctx, { agentId }) {
-      const agent = await ownedAgent(ctx, agentId);
-      ctx.navigation.open({
-        kind: "dialog",
-        page: page.ref,
-        resource: { ...agentRef(ctx, agent), metadata: { revision: agent[revisionField] } },
-      });
+      const agent = await ownedAgent(ctx, selectedAgentId(ctx, agentId));
+      presentEditor(ctx, page.id, agentRef(ctx, agent), agent[revisionField]);
     },
   });
 

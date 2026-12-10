@@ -1,8 +1,9 @@
-import type { ExtensionContextBase } from "@pstdio/sdk/extensions";
+import type { CommandContext, ExtensionContextBase } from "@pstdio/sdk/extensions";
 import { defineCommand, eventRef, l10n, params } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { applyMemory, readMemory, rollbackMemory } from "./memory";
 import {
+  agentKind,
   configureAgent,
   createAgent,
   loadAgent,
@@ -52,6 +53,12 @@ const workspaceChoices = defineCommand({
 });
 
 const agentId = params.text({ required: true, resolvedFrom: "resource", label: l10n("agents.agent", "Agent") });
+export function selectedAgentId(ctx: CommandContext, id?: string) {
+  const agentId = id || (ctx.resource?.type === agentKind ? ctx.resource.id : undefined);
+  if (!agentId) throw new Error("Open an agent or provide --agent-id.");
+  return agentId;
+}
+
 const runId = params.text({ required: true, resolvedFrom: "resource", label: l10n("agents.run", "Run") });
 const revision = params.text({ required: true, label: l10n("agents.expectedRevision", "Current revision") });
 const page = {
@@ -158,7 +165,10 @@ const memoryRead = defineCommand({
 export const memoryApply = defineCommand({
   id: "memory.apply",
   title: l10n("agents.memoryApply", "Save project memory"),
-  description: l10n("agents.memoryApplyDescription", "Apply an entire batch to the expected project-memory revision."),
+  description: l10n(
+    "agents.memoryApplyDescription",
+    "Apply an entire batch to the current local MEMORY.md revision. The saved document fits 2,200 Unicode characters, including separators.",
+  ),
   cli: true,
   params: {
     agentId,
@@ -216,18 +226,19 @@ export const wake = defineCommand({
   title: l10n("agents.wake", "Wake agent"),
   description: l10n(
     "agents.wakeDescription",
-    "Start a new session with the current approved identity and project memory. Use the same key to check a prior wake.",
+    "Start a session on the local agent’s device with its approved identity and project memory. Use the same key and task to check a prior wake.",
   ),
   cli: true,
   params: {
-    agentId,
+    agentId: params.text({ resolvedFrom: "resource", label: l10n("agents.agent", "Agent") }),
     prompt: wakePrompt,
     key: params.text({ label: l10n("agents.wakeKey", "Request key") }),
   },
   async run(ctx, input) {
     if (!input.key && ctx.invocation.source === "cli") throw new Error("Provide a request key with --key.");
-    const result = await wakeAgent(ctx, { ...input, key: input.key ?? ctx.invocationId });
-    await changed(ctx, input.agentId);
+    const id = selectedAgentId(ctx, input.agentId);
+    const result = await wakeAgent(ctx, { agentId: id, prompt: input.prompt, key: input.key ?? ctx.invocationId });
+    await changed(ctx, id);
     if (result.status === "submitted") await openRunSession(ctx, result).catch(() => undefined);
     return result;
   },
@@ -268,6 +279,10 @@ const decision = z.enum(["adopt", "abandon"]);
 export const runsReconcile = defineCommand({
   id: "runs.reconcile",
   title: l10n("agents.runsReconcile", "Resolve uncertain run"),
+  description: l10n(
+    "agents.runsReconcileDescription",
+    "Adopt the uniquely linked session, or abandon a wake with no matching session after checking Sessions.",
+  ),
   cli: true,
   params: {
     runId,

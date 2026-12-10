@@ -38,11 +38,11 @@ pst pstdio.agents memory history --agent-id <agent-id>
 pst pstdio.agents memory rollback --agent-id <agent-id> --expected-revision <revision> --from-revision <older-revision>
 ```
 
-Use a stable entry ID to replace or remove an entry. Restoring memory creates a new revision and preserves the earlier source references. Markdown versions and run receipts are retained in the extension's storage. Session history remains with the host. Store only project knowledge suitable for project storage. Private USER.md requires a host guarantee that protects private data during conversion to a synced project and is disabled in this increment.
+Use a stable entry ID to replace or remove an entry. Restoring memory creates a new revision and preserves the earlier source references. This increment retains all approved Markdown versions, run receipts, and their referenced assets in the extension’s storage. It has no automatic expiry or per-agent erase. Qualifying retention and deletion requires a public asset-deletion or reachability-collection capability so cleanup can preserve the versions pinned by runs. Session history remains with the host. Store only project knowledge suitable for project storage. Private USER.md requires a host guarantee that protects private data during conversion to a synced project and is disabled in this increment.
 
 ## Uncertain wakes
 
-Prompt Studio can lose the response after creating a session. An uncertain run blocks a new wake for that agent until you reconcile it. Reusing the same key with the same task returns the original receipt. A different task requires a different key. Review the run, then link the matching session or abandon the wake after checking Sessions. Abandoning a wake does not create another session.
+Prompt Studio can lose the response after creating a session. A confirmed refusal includes its reason so you can repair the configuration and wake with a new key. An uncertain run blocks a new wake for that agent until you reconcile it. Reusing the same key with the same task returns the original receipt. A different task requires a different key. Review the run, then link the matching session or abandon the wake after checking Sessions. Abandoning a wake does not create another session.
 
 ```sh
 pst pstdio.agents runs show --run-id <run-id>
