@@ -103,10 +103,12 @@ const watch = (page: Page) => {
     const url = new URL(request.url());
     if (url.pathname.endsWith("/extensions/prewarm")) pendingPrewarm--;
     const timing = request.timing();
+    const timingAvailable = timing.startTime >= 0 && timing.responseEnd >= 0;
     Object.assign(entry, {
-      start: timing.startTime,
-      end: timing.startTime + timing.responseEnd,
-      duration: timing.responseEnd,
+      start: timing.startTime >= 0 ? timing.startTime : entry.start,
+      end: timingAvailable ? timing.startTime + timing.responseEnd : Date.now(),
+      duration: timingAvailable ? timing.responseEnd : null,
+      timingAvailable,
       failed: request.failure()?.errorText,
     });
   };
