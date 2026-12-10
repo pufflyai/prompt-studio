@@ -1,11 +1,18 @@
 import { describe, expect, test } from "bun:test";
-import { applyCanonical, conflicts, fold } from "./merge";
+import { applyCanonical, applyVisible, conflicts, fold } from "./merge";
 import { diff, flatten } from "./paths";
 import { between } from "./positions";
 import { mergeText, textEdit } from "./text";
-import { type Change, pos, type RecordState, type Save } from "./types";
+import { type Change, type JsonObject, pos, type RecordState, type Save } from "./types";
 
-const mk = (device: string, base: number, changes: Change[], extra: Partial<Save> = {}) => ({ id: `${device}:${Math.random()}`, device, base, changes, at: 0, ...extra });
+const mk = (device: string, base: number, changes: Change[], extra: Partial<Save> = {}) => ({
+  id: `${device}:${Math.random()}`,
+  device,
+  base,
+  changes,
+  at: 0,
+  ...extra,
+});
 
 /** Apply saves in relay order, starting at seq 1. */
 function run(saves: Save[], start?: RecordState) {
@@ -27,28 +34,44 @@ function run(saves: Save[], start?: RecordState) {
 }
 
 const P1 = pos(1, 0);
-const create = (device: string, val: object) => mk(device, 0, [{ id: "r", kind: "k", set: flatten(val as any) }]);
+const create = (device: string, val: JsonObject) => mk(device, 0, [{ id: "r", kind: "k", set: flatten(val) }]);
 
 describe("relay order and per-field base", () => {
   test("concurrent edits of different fields both survive", () => {
-    const { s } = run([create("A", { a: 1, b: 1 }), mk("A", P1, [{ id: "r", kind: "k", set: { "/a": 2 } }]), mk("B", P1, [{ id: "r", kind: "k", set: { "/b": 3 } }])]);
+    const { s } = run([
+      create("A", { a: 1, b: 1 }),
+      mk("A", P1, [{ id: "r", kind: "k", set: { "/a": 2 } }]),
+      mk("B", P1, [{ id: "r", kind: "k", set: { "/b": 3 } }]),
+    ]);
     expect(s.val).toEqual({ a: 2, b: 3 });
   });
 
   test("a device that was away never overrides a change made after its base", () => {
     // B edits /a at seq 2. A (base seq 1, away) edits /a later in relay order: A loses.
-    const { s, dropped } = run([create("A", { a: 1 }), mk("B", P1, [{ id: "r", kind: "k", set: { "/a": "B" } }]), mk("A", P1, [{ id: "r", kind: "k", set: { "/a": "A" } }])]);
+    const { s, dropped } = run([
+      create("A", { a: 1 }),
+      mk("B", P1, [{ id: "r", kind: "k", set: { "/a": "B" } }]),
+      mk("A", P1, [{ id: "r", kind: "k", set: { "/a": "A" } }]),
+    ]);
     expect(s.val.a).toBe("B");
     expect(dropped[2]).toEqual(["/a"]);
   });
 
   test("a device's own sequential saves do not conflict with each other", () => {
-    const { s } = run([create("A", { a: 1 }), mk("A", P1, [{ id: "r", kind: "k", set: { "/a": 2 } }]), mk("A", P1, [{ id: "r", kind: "k", set: { "/a": 3 } }])]);
+    const { s } = run([
+      create("A", { a: 1 }),
+      mk("A", P1, [{ id: "r", kind: "k", set: { "/a": 2 } }]),
+      mk("A", P1, [{ id: "r", kind: "k", set: { "/a": 3 } }]),
+    ]);
     expect(s.val.a).toBe(3);
   });
 
   test("a save that saw the latest change wins", () => {
-    const { s } = run([create("A", { a: 1 }), mk("B", P1, [{ id: "r", kind: "k", set: { "/a": "B" } }]), mk("A", pos(2, 0), [{ id: "r", kind: "k", set: { "/a": "A" } }])]);
+    const { s } = run([
+      create("A", { a: 1 }),
+      mk("B", P1, [{ id: "r", kind: "k", set: { "/a": "B" } }]),
+      mk("A", pos(2, 0), [{ id: "r", kind: "k", set: { "/a": "A" } }]),
+    ]);
     expect(s.val.a).toBe("A");
   });
 
@@ -63,7 +86,11 @@ describe("relay order and per-field base", () => {
   });
 
   test("arrays and strings are whole values", () => {
-    const { s } = run([create("A", { l: [1, 2], t: "x" }), mk("A", P1, [{ id: "r", kind: "k", set: { "/l": [1, 2, 3] } }]), mk("B", P1, [{ id: "r", kind: "k", set: { "/l": [0] } }])]);
+    const { s } = run([
+      create("A", { l: [1, 2], t: "x" }),
+      mk("A", P1, [{ id: "r", kind: "k", set: { "/l": [1, 2, 3] } }]),
+      mk("B", P1, [{ id: "r", kind: "k", set: { "/l": [0] } }]),
+    ]);
     expect(s.val.l).toEqual([1, 2, 3]);
   });
 
@@ -79,11 +106,19 @@ describe("relay order and per-field base", () => {
 
 describe("delete wins", () => {
   test("an edit ordered after a delete cannot revive it", () => {
-    const { s } = run([create("A", { a: 1 }), mk("A", P1, [{ id: "r", kind: "k", del: true }]), mk("B", P1, [{ id: "r", kind: "k", set: { "/a": 9 } }])]);
+    const { s } = run([
+      create("A", { a: 1 }),
+      mk("A", P1, [{ id: "r", kind: "k", del: true }]),
+      mk("B", P1, [{ id: "r", kind: "k", set: { "/a": 9 } }]),
+    ]);
     expect(s.deleted).toBe(true);
   });
   test("a delete ordered after a concurrent edit still deletes", () => {
-    const { s } = run([create("A", { a: 1 }), mk("B", P1, [{ id: "r", kind: "k", set: { "/a": 9 } }]), mk("A", P1, [{ id: "r", kind: "k", del: true }])]);
+    const { s } = run([
+      create("A", { a: 1 }),
+      mk("B", P1, [{ id: "r", kind: "k", set: { "/a": 9 } }]),
+      mk("A", P1, [{ id: "r", kind: "k", del: true }]),
+    ]);
     expect(s.deleted).toBe(true);
   });
 });
@@ -107,7 +142,11 @@ describe("conditional groups", () => {
     expect(s.val).toEqual({ a: "A", b: "A", c: "B" });
   });
   test("a conditional save on a deleted record is refused", () => {
-    const { dropped } = run([create("A", { a: 1 }), mk("B", P1, [{ id: "r", kind: "k", del: true }]), mk("A", P1, [{ id: "r", kind: "k", set: { "/a": 2 } }], { conditional: true })]);
+    const { dropped } = run([
+      create("A", { a: 1 }),
+      mk("B", P1, [{ id: "r", kind: "k", del: true }]),
+      mk("A", P1, [{ id: "r", kind: "k", set: { "/a": 2 } }], { conditional: true }),
+    ]);
     expect(dropped[2]).toEqual(["REFUSED"]);
   });
 });
@@ -162,7 +201,10 @@ describe("positions", () => {
 
   test("random inserts anywhere stay ordered; concurrent inserts at one spot stay distinct", () => {
     let seed = 7;
-    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const rnd = () => {
+      seed = (seed * 16807) % 2147483647;
+      return seed / 2147483647;
+    };
     const keys = [between(null, null, "A", 0)];
     for (let i = 1; i < 3000; i++) {
       const at = Math.floor(rnd() * (keys.length + 1));
@@ -187,7 +229,8 @@ describe("folding", () => {
     const saves = [
       mk("A", 10, [{ id: "r1", kind: "k", set: { "/a": 1 } }]),
       mk("A", 20, [{ id: "r1", kind: "k", set: { "/b": 1 } }]),
-      mk("A", 30, [{ id: "r1", kind: "k", set: { "/a": 2 } }, { id: "r2", kind: "k", set: { "/x": 1 } }]),
+      mk("A", 30, [{ id: "r1", kind: "k", set: { "/a": 2 } }]),
+      mk("A", 30, [{ id: "r2", kind: "k", set: { "/x": 1 } }]),
       mk("A", 40, [{ id: "r3", kind: "k", set: { "/y": 1 } }], { conditional: true }),
     ];
     let n = 0;
@@ -199,6 +242,56 @@ describe("folding", () => {
     expect(out[out.length - 1].conditional).toBe(true);
   });
   test("diff produces leaf sets and unsets", () => {
-    expect(diff({ a: 1, m: { x: 1, y: 2 } }, { a: 1, m: { x: 2 }, n: [1] })).toEqual({ set: { "/m/x": 2, "/n": [1] }, unset: ["/m/y"] });
+    expect(diff({ a: 1, m: { x: 1, y: 2 } }, { a: 1, m: { x: 2 }, n: [1] })).toEqual({
+      set: { "/m/x": 2, "/n": [1] },
+      unset: ["/m/y"],
+    });
   });
+
+  test("conditional and multi-record groups keep their original sequence and boundary", () => {
+    const first = mk("A", 0, [{ id: "r", kind: "k", set: { "/a": 1 } }]);
+    const conditional = mk("A", 0, [{ id: "r", kind: "k", set: { "/a": 2 } }], { conditional: true });
+    const group = mk("A", 0, [
+      { id: "r", kind: "k", set: { "/a": 3 } },
+      { id: "s", kind: "k", set: { "/a": 1 } },
+    ]);
+    let n = 0;
+    const output = fold([first, conditional, group], "A", () => `A:f${n++}`);
+    expect(output[1]).toEqual(conditional);
+    expect(output[2]).toEqual(group);
+  });
+
+  test("folding shape changes keeps the same visible value as sequential edits", () => {
+    for (const after of [{ unset: ["/m/y"] }, { set: { "/m/y": 2 } }]) {
+      const saves = [
+        mk("A", 0, [{ id: "r", kind: "k", set: { "/m": 1 } }]),
+        mk("A", 0, [{ id: "r", kind: "k", ...after }]),
+      ];
+      let n = 0;
+      const folded = fold(saves, "A", () => `A:f${n++}`);
+      const apply = (input: Save[]) =>
+        input.reduce((value, save) => save.changes.reduce((val, change) => applyVisible(val, change, {}), value), {
+          m: { old: 1 },
+        } as JsonObject);
+      expect(apply(folded)).toEqual(apply(saves));
+    }
+  });
+});
+
+test("escaped object keys remain data through a shape merge", () => {
+  const { s } = run([create("A", JSON.parse('{"__proto__":{"polluted":true},"a/b":{"~key":1}}'))]);
+  expect(s.val).toEqual(JSON.parse('{"__proto__":{"polluted":true},"a/b":{"~key":1}}'));
+  expect(Object.hasOwn({}, "polluted")).toBe(false);
+});
+
+test("real existing Planner positions remain sortable neighbours", () => {
+  // Captured from Planner ticket positions, including the old long hexadecimal prefix.
+  const positions = [
+    "ffffffffffffffffffffffffffffffffffffffc33623d833623130313734362d663462662d346433362d383465312d376462656536613336383238061d79bb5d49f2fa6c63b15d225e646731",
+    "ffffffffffffffffffffffffffffffffffffffc33623d933623130313734362d663462662d346433362d383465312d37646265653661333638323800ce13d67a668bab9b75ed4fc60976a1f1",
+  ];
+  const middle = between(positions[0], positions[1], "new-device", 1);
+  expect(positions[0] < middle && middle < positions[1]).toBe(true);
+  expect(between(null, positions[0], "new-device", 2) < positions[0]).toBe(true);
+  expect(between(positions[1], null, "new-device", 3) > positions[1]).toBe(true);
 });

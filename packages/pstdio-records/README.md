@@ -1,7 +1,59 @@
 # pstdio-records
 
-Local SQLite records engine and merge rules. Phase 1 implementation follows ADR 0178.
+Local SQLite records engine and merge rules, staged under [ADR 0178](../../documentation/adrs/0178-records-on-items-per-space.md).
+The supported runtime has no consumer of this package. Opening or converting existing homes belongs to later PS-1476 phases.
 
-This package is staged for PS-1476 and has no runtime consumers in Phase 0.
-The repository package checks discover its build and lint scripts automatically.
-Existing homes and the released extension API are unchanged at this stage.
+Each space has one SQLite file with an `items` table, durable pending saves, bounded refused/dropped
+outcomes, kind declarations, reference indexes, asset staging metadata, and engine metadata. WAL and
+`synchronous=FULL` are always enabled. A persistent SQLite lock file enforces one writer per records
+file and releases its OS lock when its process dies. Asset bytes remain files.
+
+```ts
+import { LocalOrderer, openStore, Replica } from "pstdio-records";
+
+const schema = { "example.tasks/task": { indexes: [["status", "updatedAt"]] } };
+const store = openStore({ path: "/empty-home/records/project/project.db", schema });
+const replica = new Replica({ store, device: "device-a", schema });
+replica.orderer = new LocalOrderer();
+const save = replica.save([
+  { id: "example.tasks|task:1", kind: "example.tasks/task", set: { "/status": "todo", "/updatedAt": 1 } },
+]);
+await store.durable();
+await replica.outcome(save.id);
+store.close();
+```
+
+Group commit is on by default. `save()` updates the local view synchronously; callers must await
+`store.durable()` before acknowledging a save. Live events, outcomes, and uploads wait for that
+durability boundary. A disk commit failure rejects durability and prevents further writes. Failed
+individual saves roll back to their savepoint without discarding earlier same-tick saves.
+
+Kinds are owner-qualified (`core/preference`, `pstdio.planner/ticket`). Declarations survive restart;
+changing a declaration replaces its partial indexes and rebuilds its declared references atomically.
+Unchanged declarations do no collection scan at open. Index and reference paths accept dotted,
+`$.nested.path`, and JSON-pointer forms. Windows have a 1–1,000 row limit and stable seek cursors,
+including null sort values. Assets contribute `asset` references alongside declared link maps.
+
+Only declared text pointers accept Yjs updates. `saveValue()` diffs a replacement against the visible
+record and authors the corresponding text updates. Values are limited to 256 KiB of materialized
+UTF-8 JSON, including text; one atomic save may write at most 4 MiB of values. Deletions do not count
+toward that limit. Refused or partly dropped outcomes retain the latest 10,000 entries. Tombstones
+are retained without pruning.
+
+The sync package supplies an `Orderer`. Batches are contiguous relay sequences and device counters
+are deduplicated independently of relay retention. At most one upload is outstanding per replica.
+Offline folding preserves conditional and multi-record group boundaries, per-path bases, actors,
+and source outcome identities through `Save.supersedes`. Upload batches target at most 4 MiB of
+serialized saves; a single supported atomic save stays intact even if its envelope is larger.
+An unknown or expired outcome resolves to `undefined`, including a save summarized in an adopted
+state whose result this device never observed. A summarized device counter proves delivery, not
+whether every field applied. Actual no-op calls retain a known success only in the current session.
+
+Before a local-only replica adopts an existing stream, call `prepareJoin()` and await durability.
+It atomically turns local canonical data and unsent edits into a base-zero pending queue; it returns
+no changes to re-save. `adopt()` replaces the selected canonical buckets, replays that durable queue,
+and clears quarantined positions covered by the adopted state.
+
+The maintained tests port the merge and SQLite storage contracts and bug classes 4, 6, and 8.
+The ticket's 100k-item open, window, disk, and memory thresholds require separate evidence on the
+specified runner. These unit checks do not qualify those performance gates.

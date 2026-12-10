@@ -3,8 +3,8 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { RecordState, Schema, WindowQuery } from "../core/types";
 import { LocalOrderer, Replica } from "../engine/replica";
-import type { RecordState, Schema } from "../core/types";
 import { openStore, type Store } from "./store";
 
 const schema: Schema = {
@@ -54,6 +54,30 @@ describe("one writer per SQLite file (bug class 4)", () => {
     open(dir, { path: join(dir, "project.db") });
     open(dir, { path: join(dir, "private-user.db") });
   });
+
+  test("a crashed writer releases its OS lock without removing the lock file", async () => {
+    const dir = root();
+    const module = new URL("./store.ts", import.meta.url).href;
+    const child = Bun.spawn(
+      [
+        process.execPath,
+        "-e",
+        `import { openStore } from ${JSON.stringify(module)}; openStore({ dir: ${JSON.stringify(dir)}, schema: {} }); console.log('ready'); setInterval(() => {}, 1000);`,
+      ],
+      { stdout: "pipe", stderr: "pipe" },
+    );
+    try {
+      const reader = child.stdout.getReader();
+      const first = await reader.read();
+      expect(new TextDecoder().decode(first.value)).toContain("ready");
+      reader.releaseLock();
+      expect(() => openStore({ dir, schema })).toThrow(/already open/);
+    } finally {
+      child.kill("SIGKILL");
+      await child.exited;
+    }
+    open(dir).close();
+  });
 });
 
 describe("durability and commit boundary (bug class 8)", () => {
@@ -74,7 +98,9 @@ describe("durability and commit boundary (bug class 8)", () => {
     });
     const save = r.save([{ id: "ticket:1", kind: "pstdio.planner/ticket", set: { "/title": "x" } }]);
     let settled = false;
-    const outcome = r.outcome(save.id).then(() => { settled = true; });
+    const outcome = r.outcome(save.id).then(() => {
+      settled = true;
+    });
     expect(seen).toEqual([]);
     expect(settled).toBe(false);
     expect(reader.query("SELECT 1 FROM items").get()).toBeNull();
@@ -105,11 +131,13 @@ describe("durability and commit boundary (bug class 8)", () => {
     const r = replica(store);
     r.save([{ id: "first", kind: "pstdio.planner/ticket", set: { "/title": "kept" } }]);
     const before = store.meta();
-    expect(() => store.commit({
-      puts: [store.get("first")!, { ...store.get("first")!, id: "wrong", kind: "unqualified" }],
-      meta: { counter: 999 },
-      stagedAdd: [{ owner: "pstdio.planner", operation: "upload", expected: ["abc"] }],
-    })).toThrow();
+    expect(() =>
+      store.commit({
+        puts: [store.get("first")!, { ...store.get("first")!, id: "wrong", kind: "unqualified" }],
+        meta: { counter: 999 },
+        stagedAdd: [{ owner: "pstdio.planner", operation: "upload", expected: ["abc"] }],
+      }),
+    ).toThrow();
     expect(store.meta()).toEqual(before);
     expect(store.get("wrong")).toBeUndefined();
     expect(store.staged("pstdio.planner", "upload")).toBeUndefined();
@@ -130,13 +158,44 @@ describe("durability and commit boundary (bug class 8)", () => {
     expect(r.pendingCount()).toBe(0);
     expect(events).toBe(0);
   });
+
+  test("a real commit failure rejects durability and outcomes without publishing live data", async () => {
+    const store = open();
+    store.idx.db.exec(
+      "CREATE TABLE durable_parent (id INTEGER PRIMARY KEY); CREATE TABLE durable_child (parent INTEGER REFERENCES durable_parent(id) DEFERRABLE INITIALLY DEFERRED)",
+    );
+    const r = replica(store);
+    let events = 0;
+    r.on(() => events++);
+    const save = r.save([{ id: "r", kind: "pstdio.planner/ticket", set: { "/title": "uncommitted" } }]);
+    store.idx.db.exec("INSERT INTO durable_child VALUES (123)");
+    const durability = store.durable();
+    const outcome = r.outcome(save.id);
+    const results = await Promise.allSettled([durability, outcome]);
+    expect(results.map((result) => result.status)).toEqual(["rejected", "rejected"]);
+    for (const result of results) {
+      if (result.status === "rejected") expect(result.reason.message).toMatch(/FOREIGN KEY/);
+    }
+    expect(store.get("r")).toBeUndefined();
+    expect(events).toBe(0);
+    expect(() => r.save([{ id: "next", kind: "pstdio.planner/ticket", set: { "/title": "refused" } }])).toThrow(
+      /FOREIGN KEY/,
+    );
+  });
 });
 
 describe("indexed bounded windows (bug class 6)", () => {
   test("all declared windows use indexes without sorting the collection", () => {
     const store = open();
-    const queries = [
-      { kind: "pstdio.planner/ticket", where: { status: "todo" }, orderBy: "updatedAt", desc: true, limit: 50, count: true },
+    const queries: WindowQuery[] = [
+      {
+        kind: "pstdio.planner/ticket",
+        where: { status: "todo" },
+        orderBy: "updatedAt",
+        desc: true,
+        limit: 50,
+        count: true,
+      },
       { kind: "pstdio.planner/ticket", where: { assignee: "u" }, orderBy: "updatedAt", limit: 50 },
       { kind: "pstdio.planner/ticket", where: { project: "p" }, orderBy: "pos", limit: 50 },
       { kind: "pstdio.planner/ticket", orderBy: "nested.rank", limit: 50 },
@@ -152,7 +211,12 @@ describe("indexed bounded windows (bug class 6)", () => {
   test("seek handles equal values, nested fields, nulls and descending order", () => {
     const store = open();
     const r = replica(store);
-    for (const [id, rank] of [["a", null], ["b", 1], ["c", 1], ["d", 2]] as const) {
+    for (const [id, rank] of [
+      ["a", null],
+      ["b", 1],
+      ["c", 1],
+      ["d", 2],
+    ] as const) {
       r.save([{ id, kind: "pstdio.planner/ticket", set: { "/nested/rank": rank } }]);
     }
     const q = { kind: "pstdio.planner/ticket", orderBy: "nested.rank", limit: 2, count: true };
@@ -174,10 +238,16 @@ describe("kind and reference registry", () => {
     const store = open(dir);
     const r = replica(store);
     const sha256 = "a".repeat(64);
-    r.save([{ id: "r", kind: "pstdio.planner/ticket", set: {
-      "/links/related:target": true,
-      "/attachment": { $asset: { sha256, byteLength: 3, mediaType: "text/plain" } },
-    } }]);
+    r.save([
+      {
+        id: "r",
+        kind: "pstdio.planner/ticket",
+        set: {
+          "/links/related:target": true,
+          "/attachment": { $asset: { sha256, byteLength: 3, mediaType: "text/plain" } },
+        },
+      },
+    ]);
     expect(store.refs("r", "out")).toEqual([
       { src: "r", role: "asset", dst: `sha256:${sha256}` },
       { src: "r", role: "related", dst: "target" },
@@ -204,11 +274,55 @@ describe("kind and reference registry", () => {
 test("compressed stamps and text survive storage exactly", async () => {
   const store = open();
   const row: RecordState = {
-    id: "r", kind: "pstdio.planner/ticket", val: { a: 1 }, canon: null,
-    stamps: { "/a": [4096, "A"], "/removed": [8192, "B"] }, texts: { "/description": "AAE=" },
-    rev: 8192, deleted: false, vdeleted: false,
+    id: "r",
+    kind: "pstdio.planner/ticket",
+    val: { a: 1 },
+    canon: null,
+    stamps: { "/a": [4096, "A"], "/removed": [8192, "B"] },
+    texts: { "/description": "AAE=" },
+    rev: 8192,
+    deleted: false,
+    vdeleted: false,
   };
   store.commit({ puts: [row] });
   await store.durable();
   expect(store.get("r")).toEqual(row);
+});
+
+test("only the latest 10,000 refused or dropped outcomes survive", async () => {
+  const store = open();
+  store.commit({
+    outcomes: Array.from({ length: 10_002 }, (_, index) => ({
+      save: `A:${index}`,
+      status: "refused",
+      detail: { index },
+    })),
+  });
+  store.commit({ outcomes: [{ save: "A:2", status: "refused", detail: { index: "updated" } }] });
+  await store.durable();
+  expect(store.outcome("A:0")).toBeUndefined();
+  expect(store.outcome("A:1")).toBeUndefined();
+  expect(store.outcome("A:2")?.detail).toEqual({ index: "updated" });
+  expect(store.outcome("A:10001")?.detail).toEqual({ index: 10_001 });
+  expect(store.idx.db.query("SELECT count(*) AS n FROM outcomes").get()).toEqual({ n: 10_000 });
+});
+
+test("asset staging and its record publication share one durable transaction", async () => {
+  const store = open();
+  store.commit({ stagedAdd: [{ owner: "pstdio.planner", operation: "upload", expected: ["sha256:abc"] }] });
+  const row: RecordState = {
+    id: "r",
+    kind: "pstdio.planner/ticket",
+    val: { title: "ready" },
+    canon: null,
+    stamps: {},
+    texts: {},
+    rev: 1,
+    deleted: false,
+    vdeleted: false,
+  };
+  store.commit({ puts: [row], stagedRemove: [{ owner: "pstdio.planner", operation: "upload" }] });
+  await store.durable();
+  expect(store.staged("pstdio.planner", "upload")).toBeUndefined();
+  expect(store.get("r")?.val.title).toBe("ready");
 });

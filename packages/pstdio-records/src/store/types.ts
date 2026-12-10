@@ -1,0 +1,73 @@
+import type { RecordState, Save } from "../core/types";
+
+export const BUCKETS = 256;
+export interface Meta {
+  appliedPos: number;
+  appliedSeq: number;
+  epoch: number;
+  saveN: number;
+  counter: number;
+  manifest: string | null;
+  manifestUpTo: number;
+  dirty: number[];
+  pages: Record<string, string>;
+  devices: Record<string, number>;
+  quarantined: number[];
+  joined: boolean;
+  relayStateId: string | null;
+  format: 2;
+  legacy: Record<string, unknown> | null;
+}
+export const defaultMeta = () => {
+  const meta: Meta = {
+    appliedPos: 0,
+    appliedSeq: 0,
+    epoch: 0,
+    saveN: 0,
+    counter: 0,
+    manifest: null,
+    manifestUpTo: 0,
+    dirty: [],
+    pages: {},
+    devices: {},
+    quarantined: [],
+    joined: false,
+    relayStateId: null,
+    format: 2,
+    legacy: null,
+  };
+  return meta;
+};
+
+export interface PendingEntry {
+  save: Save;
+  batch: number | null;
+}
+
+/** Asset identities only; bytes remain in file storage. */
+export interface StagedEntry {
+  owner: string;
+  operation: string;
+  expected: string[];
+  cancelled?: number | null;
+  at?: number;
+}
+
+export interface CommitBatch {
+  clearBuckets?: number[];
+  puts?: RecordState[];
+  pendingAdd?: Save[];
+  pendingRemove?: string[];
+  pendingAssign?: { ids: string[]; counter: number };
+  pendingReplace?: PendingEntry[];
+  outcomes?: { save: string; status: string; detail: unknown }[];
+  meta?: Partial<Meta>;
+  stagedAdd?: StagedEntry[];
+  stagedRemove?: { owner: string; operation: string }[];
+}
+
+export interface RefRow {
+  src: string;
+  role: string;
+  dst: string;
+}
