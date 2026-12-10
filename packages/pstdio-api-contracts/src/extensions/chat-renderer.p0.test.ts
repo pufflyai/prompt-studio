@@ -3,18 +3,18 @@ import { chatRendererActionSchema, chatRendererEventSchema } from "./chat-render
 
 test("queue moves preserve optional drop placement and the legacy direction", () => {
   const action = {
-    type: "queue",
-    operation: "move",
+    type: "queue" as const,
+    operation: "move" as const,
     item: { id: "source", prompt: "First", position: 0, revision: "first-revision" },
     target: { id: "target", prompt: "Second", position: 1, revision: "second-revision" },
-    direction: "down",
+    direction: "down" as const,
     steps: 1,
     values: {},
     attachments: [],
   };
 
   expect(chatRendererActionSchema.parse(action)).toEqual(action);
-  for (const placement of ["before", "after"]) {
+  for (const placement of ["before", "after"] as const) {
     const placed = { ...action, placement };
     expect(chatRendererActionSchema.parse(placed)).toEqual(placed);
   }
