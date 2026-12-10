@@ -13,6 +13,7 @@ export const launchOpeningDesktop = async (
   cleanupSignal: AbortSignal,
   launched: (pid: number) => void,
   onBrowser?: (browser: Awaited<ReturnType<typeof chromium.connectOverCDP>>) => Promise<void>,
+  waitForWorkbench = true,
 ) => {
   mkdirSync(home, { recursive: true });
   const env = memoryEnvironment(home, defaults);
@@ -89,13 +90,14 @@ export const launchOpeningDesktop = async (
       chromium.connectOverCDP(await withinOpeningDeadline(endpoint.promise, signal)),
       signal,
     );
-    await waitForOpeningWorkbench(
-      browser,
-      logPath,
-      logStart,
-      signal,
-      () => child.exitCode !== null || child.signalCode !== null,
-    );
+    if (waitForWorkbench)
+      await waitForOpeningWorkbench(
+        browser,
+        logPath,
+        logStart,
+        signal,
+        () => child.exitCode !== null || child.signalCode !== null,
+      );
     return {
       browser,
       runtime,

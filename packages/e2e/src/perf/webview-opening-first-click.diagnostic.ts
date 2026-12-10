@@ -1,0 +1,285 @@
+// Temporary PS-1478 attribution experiment, separate from the unchanged 500 ms regression gate.
+import { strict as assert } from "node:assert";
+import { execFileSync } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { basename, join, resolve } from "node:path";
+import { type Browser, expect, type Page, type Request } from "@playwright/test";
+import { selectProject, workbench } from "./critical/desktop-project";
+import { memoryRequest } from "./desktop-memory-app";
+import { launchOpeningDesktop } from "./webview-opening-desktop";
+import { prepareOpeningFixture } from "./webview-opening-fixture";
+import { prepareOpeningProfile } from "./webview-opening-profile";
+
+const [action, directory, condition = "during-startup", prewarm = "on"] = process.argv.slice(2);
+assert(action === "prepare" || action === "sample");
+assert(directory);
+assert(condition === "during-startup" || condition === "settled");
+assert(prewarm === "on" || prewarm === "off");
+const output = resolve(directory);
+mkdirSync(output, { recursive: true });
+const repo = resolve(import.meta.dirname, "../../../..");
+const executable = process.env.PSTDIO_DESKTOP_EXECUTABLE;
+assert(executable);
+// Every preparation or sample retains the original ten-minute allowance and owned cleanup reserve.
+const cleanupSignal = AbortSignal.timeout(600_000);
+const signal = AbortSignal.timeout(595_000);
+const profilePath = join(output, "profile.json");
+const profile =
+  action === "prepare"
+    ? [
+        ...(await prepareOpeningProfile(join(output, "sources"), signal)),
+        { installName: "opening-fixture", source: await prepareOpeningFixture(join(output, "fixture")) },
+      ]
+    : JSON.parse(readFileSync(profilePath, "utf8")).defaults;
+const snapshot = join(output, "snapshot");
+const samplePath = process.env.WEBVIEW_OPEN_SAMPLE_OUTPUT;
+assert(action === "prepare" || samplePath);
+// Installed rows contain absolute source paths. Restore at this exact path for every serial sample.
+const home = join(output, "home");
+if (action === "sample") {
+  mkdirSync(samplePath!, { recursive: true });
+  // A prepared project avoids repeating installation in every observation. Each sample has an empty
+  // browser profile, no query seeds/snapshots/HTTP cache, its own DB copy and its own native processes.
+  rmSync(home, { recursive: true, force: true });
+  cpSync(snapshot, home, {
+    recursive: true,
+    filter: (path) => !["electron-user-data", "logs.jsonl", "runtime.json"].includes(basename(path)),
+  });
+}
+const journal = () =>
+  existsSync(join(home, "logs.jsonl"))
+    ? readFileSync(join(home, "logs.jsonl"), "utf8")
+        .split("\n")
+        .flatMap<{ event: string; time: string; phase?: string; state?: string; span_id: string }>((line) => {
+          try {
+            return [JSON.parse(line)];
+          } catch {
+            return [];
+          }
+        })
+    : [];
+const preparation = (at = Infinity) => {
+  const entries = journal().filter((entry) => Date.parse(entry.time) <= at);
+  const spans = new Set<string>();
+  let last = 0;
+  for (const entry of entries) {
+    if (entry.event !== "runtime.setup.phase") continue;
+    last = Math.max(last, Date.parse(entry.time));
+    if (entry.state === "started") spans.add(entry.span_id);
+    else spans.delete(entry.span_id);
+  }
+  return {
+    active: spans.size,
+    quietMs: (Number.isFinite(at) ? at : Date.now()) - last,
+    ready: ["app_ready", "extensions_ready"].every((phase) =>
+      entries.some((entry) => entry.event === "runtime.startup.phase" && entry.phase === phase),
+    ),
+  };
+};
+let pendingPrewarm = 0;
+const network: Record<string, unknown>[] = [];
+const watch = (page: Page) => {
+  const observed = new Map<Request, Record<string, unknown>>();
+  const relevant = (request: Request) => /\/extensions\/(?:prewarm|webviews\/)/.test(request.url());
+  page.on("request", (request) => {
+    if (!relevant(request)) return;
+    const url = new URL(request.url());
+    const entry = {
+      kind: url.pathname.endsWith("/prewarm") ? "prewarm" : "asset",
+      file: url.pathname.split("/").at(-1),
+      revision: url.pathname.includes("/revisions/"),
+      start: Date.now(),
+      end: null,
+      blocked: prewarm === "off" && url.pathname.endsWith("/prewarm"),
+    };
+    observed.set(request, entry);
+    network.push(entry);
+    if (request.url().endsWith("/extensions/prewarm")) pendingPrewarm++;
+  });
+  const finished = (request: Request) => {
+    const entry = observed.get(request);
+    if (!entry) return;
+    observed.delete(request);
+    const url = new URL(request.url());
+    if (url.pathname.endsWith("/extensions/prewarm")) pendingPrewarm--;
+    const timing = request.timing();
+    Object.assign(entry, {
+      start: timing.startTime,
+      end: timing.startTime + timing.responseEnd,
+      duration: timing.responseEnd,
+      failed: request.failure()?.errorText,
+    });
+  };
+  page.on("requestfinished", finished);
+  page.on("requestfailed", finished);
+  page.on("framenavigated", (frame) => {
+    if (frame === page.mainFrame() && !page.url().startsWith("about:")) void page.bringToFront().catch(() => {});
+  });
+};
+type Paint = { at: number; documentAt: number; moduleAt: number; fresh: boolean; dataAt: number };
+type Observation = { rootObserved?: number; late: boolean; paints: Paint[] };
+type ObservedWindow = typeof window & { openingFirstClick: Observation };
+const recorder = () => {
+  const state = window as ObservedWindow;
+  if (state.openingFirstClick) return;
+  const record: Observation = { late: Boolean(document.querySelector("#root")?.firstChild), paints: [] };
+  state.openingFirstClick = record;
+  const root = () => {
+    if (!record.rootObserved && document.querySelector("#root")?.firstChild)
+      record.rootObserved = performance.timeOrigin + performance.now();
+  };
+  new MutationObserver(root).observe(document, { childList: true, subtree: true });
+  root();
+  window.addEventListener("message", (event) => {
+    if (event.data?.openingPaint !== "typical" || event.data.visible === false) return;
+    const frame = [...document.querySelectorAll("iframe")].find((frame) => frame.contentWindow === event.source);
+    if (frame?.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) record.paints.push(event.data);
+  });
+};
+const attach = async (browser: Browser) => {
+  const context = browser.contexts()[0]!;
+  await context.addInitScript(recorder);
+  // Routing changes Chromium caching, so install the identical route in all arms. These are cold
+  // first-click samples. The off arm prevents the HTTP request from reaching the runtime at all.
+  await context.route("**/extensions/prewarm", (route) =>
+    prewarm === "off" ? route.fulfill({ json: { workers: 0, rssDelta: 0, workerRssBytes: 0 } }) : route.continue(),
+  );
+  context.on("page", watch);
+  for (const page of context.pages()) {
+    watch(page);
+    await page.evaluate(recorder).catch(() => {});
+  }
+};
+let app: Awaited<ReturnType<typeof launchOpeningDesktop>> | undefined;
+const launchAt = Date.now();
+try {
+  app = await launchOpeningDesktop(
+    executable,
+    home,
+    profile,
+    signal,
+    cleanupSignal,
+    () => {},
+    attach,
+    action === "prepare",
+  );
+  const page = await workbench(app.browser, app.runtime, signal);
+  if (action === "prepare") mkdirSync(join(output, "project"), { recursive: true });
+  const project =
+    action === "prepare"
+      ? await memoryRequest(app.runtime, "/projects", {
+          name: "Webview opening",
+          initial_workspace: { provider_id: "pstdio.root", params: { path: join(output, "project") } },
+        })
+      : JSON.parse(readFileSync(profilePath, "utf8")).project;
+  if (action === "prepare") {
+    assert.equal(project.extension_warnings?.length ?? 0, 0);
+    writeFileSync(profilePath, JSON.stringify({ defaults: profile, project }));
+  } else {
+    await selectProject(page, project.name);
+    await page.getByRole("tab", { name: project.name, exact: true }).click();
+    await page.getByRole("option", { name: "Opening typical", exact: true }).waitFor({ state: "visible" });
+  }
+  if (action === "prepare" || condition === "settled") {
+    await expect
+      .poll(
+        () => {
+          const state = preparation();
+          return state.ready && !state.active && state.quietMs >= 2_000 && !pendingPrewarm;
+        },
+        { timeout: 120_000 },
+      )
+      .toBe(true);
+  }
+  if (action === "sample") {
+    await page.bringToFront();
+    assert.equal(await page.evaluate(() => document.visibilityState), "visible");
+    await page.evaluate(() =>
+      document.addEventListener(
+        "click",
+        () => {
+          (window as typeof window & { openingClickAt: number }).openingClickAt =
+            performance.timeOrigin + performance.now();
+        },
+        { once: true, capture: true },
+      ),
+    );
+    await page.getByRole("option", { name: "Opening typical", exact: true }).click();
+    const clickAt = await page.evaluate(() => (window as typeof window & { openingClickAt: number }).openingClickAt);
+    await page.waitForFunction(
+      (click) =>
+        (window as ObservedWindow).openingFirstClick?.paints.some(
+          (paint: Paint) => paint.at >= click && paint.fresh && paint.dataAt >= click,
+        ),
+      clickAt,
+      { timeout: 30_000 },
+    );
+    const observation = await page.evaluate(() => ({
+      document: performance.timeOrigin,
+      ...(window as ObservedWindow).openingFirstClick,
+    }));
+    assert(!observation.late, "Root observer attached after root content; sample is incomplete");
+    const paint = observation.paints.find((paint: Paint) => paint.at >= clickAt) as Paint;
+    assert(paint?.documentAt && paint.moduleAt && observation.rootObserved);
+    const phases = {
+      document: observation.document,
+      rootObserved: observation.rootObserved,
+      webviewDocument: paint.documentAt,
+      module: paint.moduleAt,
+      paint: paint.at,
+    };
+    const relative = (start: number) =>
+      Object.fromEntries(Object.entries(phases).map(([key, at]) => [key, at - start]));
+    const stateAtClick = preparation(clickAt);
+    const pendingPrewarmAtClick = network.filter(
+      (entry) =>
+        entry.kind === "prewarm" &&
+        !entry.blocked &&
+        Number(entry.start) <= clickAt &&
+        (entry.end === null || Number(entry.end) >= clickAt),
+    ).length;
+    let observedCondition = "quiescing";
+    if (!stateAtClick.ready || stateAtClick.active > 0 || pendingPrewarmAtClick > 0)
+      observedCondition = "during-startup";
+    else if (stateAtClick.quietMs >= 2_000) observedCondition = "settled";
+    const result = {
+      revision: execFileSync("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8" }).trim(),
+      condition,
+      prewarm,
+      chromium: app.browser.version(),
+      launchAt,
+      clickAt,
+      clickAfterLaunch: clickAt - launchAt,
+      phasesFromLaunch: relative(launchAt),
+      phasesFromClick: relative(clickAt),
+      preparationAtClick: stateAtClick,
+      pendingPrewarmAtClick,
+      observedCondition,
+      network,
+      over500: paint.at - clickAt > 500,
+    };
+    writeFileSync(join(samplePath!, "result.json"), JSON.stringify(result, null, 2));
+    console.log(JSON.stringify(result));
+  }
+} finally {
+  const evidence = journal().filter((entry) =>
+    [
+      "runtime.startup.phase",
+      "runtime.setup.phase",
+      "desktop.workbench.startup",
+      "extension.webview.prewarm",
+      "extension.webview.asset.completed",
+    ].includes(entry.event),
+  );
+  writeFileSync(
+    join(action === "prepare" ? output : samplePath!, "startup-and-prewarm.json"),
+    JSON.stringify(evidence, null, 2),
+  );
+  await app?.close();
+  if (action === "prepare")
+    cpSync(home, snapshot, {
+      recursive: true,
+      filter: (path) => !["electron-user-data", "logs.jsonl", "runtime.json"].includes(basename(path)),
+    });
+  rmSync(home, { recursive: true, force: true });
+}
