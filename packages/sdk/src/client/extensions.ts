@@ -63,6 +63,10 @@ export type ExtensionClient = ReturnType<typeof createExtensionControlsClient> &
       projectId: string,
       options?: { signal?: AbortSignal; registryOrigins?: RegistryOrigins },
     ): Promise<ListProjectExtensionsResponse<RegistryOrigins>>;
+    listProject(
+      projectId: string,
+      options?: { signal?: AbortSignal; registryOrigins?: false },
+    ): Promise<ListProjectExtensionsResponse>;
     upgradeProject(projectId: string, instanceId: string): Promise<UpgradeProjectExtensionResponse>;
     listConnections(projectId: string): Promise<ListExtensionConnectionsResponse>;
     configureConnection(

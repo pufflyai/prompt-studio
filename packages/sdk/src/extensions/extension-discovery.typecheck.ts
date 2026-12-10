@@ -22,3 +22,13 @@ export const registryExtensionDiscovery = async (api: ExtensionManagementApi, cl
     void legacy;
   }
 };
+
+export const legacyDiscoveryReturnTypes = (
+  management: Awaited<ReturnType<ExtensionManagementApi["list"]>>,
+  client: Awaited<ReturnType<ExtensionClient["listProject"]>>,
+) => {
+  for (const row of [...management.marketplace, ...client.marketplace]) {
+    const kind: "git" = row.origin.kind;
+    void kind;
+  }
+};
