@@ -1,4 +1,4 @@
-import { type ChildProcess, spawn, spawnSync } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { type Browser, chromium } from "@playwright/test";
@@ -27,6 +27,7 @@ export const launchOpeningDesktop = async (
   );
   if (!child.pid) throw new Error("Desktop did not start");
   launched(child.pid);
+  const childClosed = new Promise<void>((done) => child.once("close", () => done()));
   const endpoint = Promise.withResolvers<string>();
   let stderr = "";
   child.stdout.resume();
@@ -41,16 +42,10 @@ export const launchOpeningDesktop = async (
   let browser: Awaited<ReturnType<typeof chromium.connectOverCDP>> | undefined;
   let closing: Promise<void> | undefined;
   const stop = async () => {
-    await stopOpeningProcess(child);
-    const runtime = readMemoryRuntime(home);
-    if (runtime) {
-      try {
-        process.kill(runtime.pid, "SIGKILL");
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
-      }
-    }
-    await browser?.close();
+    // The spawned process group is our only termination authority. A descriptor
+    // on disk can belong to an earlier launch whose PID has since been reused.
+    await stopOpeningProcess(child, childClosed, signal);
+    if (browser) await withinOpeningDeadline(browser.close(), signal);
   };
   const close = () => (closing ??= stop());
   const abort = () => {
@@ -59,8 +54,11 @@ export const launchOpeningDesktop = async (
   signal.addEventListener("abort", abort, { once: true });
   try {
     if (onBrowser) {
-      browser = await chromium.connectOverCDP(await endpoint.promise);
-      await onBrowser(browser);
+      browser = await withinOpeningDeadline(
+        chromium.connectOverCDP(await withinOpeningDeadline(endpoint.promise, signal)),
+        signal,
+      );
+      await withinOpeningDeadline(onBrowser(browser), signal);
     }
     let runtime: RuntimeDescriptor | undefined;
     while (!runtime) {
@@ -79,7 +77,10 @@ export const launchOpeningDesktop = async (
       }
       if (!runtime) await Bun.sleep(100);
     }
-    browser ??= await chromium.connectOverCDP(await endpoint.promise);
+    browser ??= await withinOpeningDeadline(
+      chromium.connectOverCDP(await withinOpeningDeadline(endpoint.promise, signal)),
+      signal,
+    );
     await waitForOpeningWorkbench(browser, signal, () => child.exitCode !== null || child.signalCode !== null);
     return {
       browser,
@@ -179,25 +180,63 @@ const processGroupAlive = (pid: number) => {
   }
 };
 
-const stopOpeningProcess = async (child: ChildProcess) => {
+const withinOpeningDeadline = async <T>(operation: Promise<T>, signal: AbortSignal) => {
+  const aborted = Promise.withResolvers<never>();
+  const onAbort = () => aborted.reject(signal.reason);
+  signal.addEventListener("abort", onAbort, { once: true });
+  if (signal.aborted) onAbort();
+  try {
+    return await Promise.race([operation, aborted.promise]);
+  } finally {
+    signal.removeEventListener("abort", onAbort);
+  }
+};
+
+const stopOpeningProcess = async (child: ChildProcess, closed: Promise<void>, signal: AbortSignal) => {
   if (child.exitCode !== null || child.signalCode !== null) return;
   const pid = child.pid;
   if (!pid) throw new Error("Owned desktop has no process identity");
-  const exited = new Promise<void>((done) => child.once("close", () => done()));
-  if (process.platform === "win32") {
-    const killed = spawnSync("taskkill", ["/pid", String(pid), "/T", "/F"], { stdio: "ignore" });
-    if (killed.status !== 0 && child.exitCode === null)
-      throw new Error("Could not stop the owned desktop process tree");
-  } else {
-    try {
-      process.kill(-pid, "SIGKILL");
-    } catch (error) {
-      if (process.platform !== "darwin" || (error as NodeJS.ErrnoException).code !== "EPERM") throw error;
-      // Same exiting-group fallback as the repository's packaged desktop runner.
-      child.kill("SIGKILL");
-      await exited;
-      while (processGroupAlive(pid)) await Bun.sleep(10);
+  try {
+    await terminateOpeningProcess(child, pid, signal);
+    await withinOpeningDeadline(closed, signal);
+    while (process.platform !== "win32" && processGroupAlive(pid)) {
+      signal.throwIfAborted();
+      await Bun.sleep(10);
     }
+  } catch (error) {
+    throw new Error(
+      `Owned desktop cleanup incomplete: ${JSON.stringify({
+        pid,
+        exitCode: child.exitCode,
+        signalCode: child.signalCode,
+        groupAlive: process.platform === "win32" ? "unknown" : processGroupAlive(pid),
+      })}`,
+      { cause: error },
+    );
   }
-  await exited;
+};
+
+const terminateOpeningProcess = async (child: ChildProcess, pid: number, signal: AbortSignal) => {
+  if (process.platform === "win32") {
+    const killer = spawn("taskkill", ["/pid", String(pid), "/T", "/F"], { stdio: "ignore" });
+    const killed = new Promise<number | null>((resolve, reject) => {
+      killer.once("error", reject);
+      killer.once("close", resolve);
+    });
+    try {
+      if ((await withinOpeningDeadline(killed, signal)) !== 0 && child.exitCode === null)
+        throw new Error("Could not stop the owned desktop process tree");
+    } finally {
+      if (killer.exitCode === null) killer.kill("SIGKILL");
+    }
+    return;
+  }
+  try {
+    process.kill(-pid, "SIGKILL");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ESRCH") return;
+    if (process.platform !== "darwin" || (error as NodeJS.ErrnoException).code !== "EPERM") throw error;
+    // Same exiting-group fallback as the repository's packaged desktop runner.
+    child.kill("SIGKILL");
+  }
 };
