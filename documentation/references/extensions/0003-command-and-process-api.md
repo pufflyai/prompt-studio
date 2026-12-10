@@ -385,6 +385,14 @@ export default defineExtension({
 
 Connection requests must use a relative path. The host rejects undeclared methods, paths outside the declared prefixes, cross-origin redirects, oversized bodies, and non-HTTPS URLs outside loopback development. It replaces caller authentication with the stored credential. A declared `check` gives the settings UI, SDK, and `pst connections check` a fixed safe health probe.
 
+For a token-based HTTP connection, set `baseUrl` to an HTTPS server origin
+(or a loopback HTTP origin in development) to let users configure it with just
+a token. Prompt Studio masks a saved token and applies it only at the declared
+origin. Set `auth.valuePrefix` on custom header authentication when the
+provider expects a prefix such as `token=`. The host accepts previously saved
+credentials that already include that prefix. Both options require extension API
+`0.6.6` or later.
+
 Connections use project scope by default. Set `scope: "global"` in `defineConnection`
 to share one connection and credential across local projects on the same device.
 Configure, check, or revoke it through any project that enables the extension.

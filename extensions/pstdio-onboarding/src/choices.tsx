@@ -2,9 +2,9 @@ import { HStack, Icon, Stack, Text } from "@chakra-ui/react";
 import { Checkbox, SimpleCard, SimpleCardBody } from "@pstdio/ui";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { extensions, harnessChoices, workChoices } from "./catalog";
+import { harnessChoices, resolveWorkExtensionSections, type WorkExtensionInventory, workChoices } from "./catalog";
 import { ExtensionIcon } from "./extension-icon";
-import { type OnboardingHarness, type OnboardingInfo, type OnboardingWorkArea, onboardingExtensions } from "./types";
+import type { OnboardingHarness, OnboardingInfo, OnboardingWorkArea } from "./types";
 
 interface ChoiceCardProps {
   label: string;
@@ -46,6 +46,7 @@ interface HarnessChoicesProps {
   icons?: Partial<Record<OnboardingHarness, string>>;
   selected: OnboardingHarness[];
   detected: OnboardingHarness[];
+  detectionPending?: boolean;
   platform: string;
   installed: string[];
   disabled?: boolean;
@@ -63,7 +64,7 @@ export const HarnessChoices = (props: HarnessChoicesProps) => {
         if (!choices.length) return null;
         let label = t("onboarding.onThisDevice");
         if (platform === "darwin") label = t("onboarding.onThisMac");
-        if (!existing) label = t("onboarding.available");
+        if (!existing) label = t(props.detectionPending ? "onboarding.loading" : "onboarding.available");
         return (
           <Stack key={String(existing)} gap="xs" role="group" aria-label={label}>
             <Text textStyle="label/S/medium" color="fg.muted">
@@ -87,21 +88,15 @@ export const HarnessChoices = (props: HarnessChoicesProps) => {
 };
 
 export const WorkChoices = (props: {
+  inventory: WorkExtensionInventory;
   packs?: OnboardingInfo["packs"];
-  choices?: typeof extensions;
   selected: OnboardingWorkArea[];
-  installed: string[];
   disabled?: boolean;
   onChange: (selected: OnboardingWorkArea[]) => void;
 }) => {
-  const { selected, installed, disabled, onChange, choices = extensions } = props;
+  const { selected, inventory, disabled, onChange } = props;
   const { t } = useTranslation("common");
-  const names = [
-    ...new Set([
-      ...installed.filter((name) => choices[name] ?? choices[name.replace(/^pstdio\./, "")]),
-      ...onboardingExtensions(selected, props.packs),
-    ]),
-  ];
+  const sections = resolveWorkExtensionSections(selected, inventory, props.packs);
   return (
     <Stack gap="xl">
       <Stack gap="xs" role="group" aria-label={t("onboarding.workAreas")}>
@@ -120,27 +115,28 @@ export const WorkChoices = (props: {
           />
         ))}
       </Stack>
-      <Stack gap="xs" role="region" aria-label={t("onboarding.extensions")}>
-        {[true, false].map((existing) => {
-          const group = names.filter((name) => installed.includes(name) === existing);
-          if (!group.length) return null;
+      <Stack gap="md">
+        {Object.entries(sections).map(([section, entries]) => {
+          const label = t(`onboarding.${section}`);
           return (
-            <Stack key={String(existing)} gap="xs">
-              <Text textStyle="label/S/medium" color="fg.muted">
-                {t(existing ? "onboarding.installed" : "onboarding.extensions")}
+            <Stack key={section} as="section" aria-label={label} gap="xs">
+              <Text as="h2" textStyle="label/S/medium" color="fg.muted">
+                {label}
               </Text>
               <SimpleCard>
                 <SimpleCardBody>
                   <Stack gap="xs">
-                    {group.map((name) => {
-                      const entry = choices[name] ?? choices[name.replace(/^pstdio\./, "")] ?? { name };
-                      return (
-                        <HStack key={name} gap="xs">
-                          <ExtensionIcon name={entry.icon} size="xs" />
-                          <Text textStyle="label/S/regular">{entry.name}</Text>
-                        </HStack>
-                      );
-                    })}
+                    {entries.map(({ key, name, icon }) => (
+                      <HStack key={key} gap="xs">
+                        <ExtensionIcon name={icon ?? undefined} size="xs" />
+                        <Text textStyle="label/S/regular">{name}</Text>
+                      </HStack>
+                    ))}
+                    {!entries.length && (
+                      <Text textStyle="label/S/regular" color="fg.muted">
+                        {t("onboarding.noExtensions")}
+                      </Text>
+                    )}
                   </Stack>
                 </SimpleCardBody>
               </SimpleCard>

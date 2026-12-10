@@ -1,4 +1,5 @@
 import {
+  type CommandContext,
   defineCommand,
   l10n,
   params,
@@ -23,6 +24,21 @@ const workspaceIdFrom = (
   if (ctx.resource?.type !== "workspace") throw new Error("Workspace is required.");
   const metadataId = ctx.resource.metadata?.workspaceId;
   return typeof metadataId === "string" ? metadataId : ctx.resource.id;
+};
+
+const readReviewLaunchHarness = async (
+  ctx: CommandContext,
+  session: Awaited<ReturnType<CommandContext["sessions"]["create"]>>,
+  requested: AttemptReview["harness"],
+) => {
+  if (!session.agent) return undefined;
+  const started = await ctx.sessions.get(session.id).catch(() => null);
+  const sameSelection = started?.agent === session.agent && started.lastSelectedModel === session.lastSelectedModel;
+  return {
+    harnessId: session.agent,
+    model: session.lastSelectedModel ?? requested?.model,
+    params: (sameSelection ? started.params : undefined) ?? requested?.params,
+  };
 };
 
 export const runReviewCommand = defineCommand({
@@ -77,6 +93,7 @@ export const runReviewCommand = defineCommand({
         startedAt: timestamp,
         completedAt: null,
         supersedesReviewId: null,
+        ...(commandParams.harness ? { harness: commandParams.harness } : {}),
       };
       const anchors: ResourceAnchor[] = [
         {
@@ -120,6 +137,7 @@ export const runReviewCommand = defineCommand({
           }),
         });
         review.sessionId = session.id;
+        review.resolvedHarness = await readReviewLaunchHarness(ctx, session, commandParams.harness);
         const revisions = attempt.revisions.map((candidate) =>
           candidate.revision === revision.revision
             ? { ...candidate, reviews: [...candidate.reviews, review] }

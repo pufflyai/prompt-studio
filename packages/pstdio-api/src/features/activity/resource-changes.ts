@@ -1,7 +1,7 @@
 import { changeHeadSchema, changeStampSchema, extensionResourceRefSchema } from "pstdio-api-contracts";
 import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
 import { type ResourceRef, resourceKey } from "pstdio-api-contracts/extension-kernel";
-import { resourceChangeProviders } from "pstdio-extensions";
+import { type ExtensionRuntime, navigationChangeProvider, resourceChangeProviders } from "pstdio-extensions";
 import { z } from "zod";
 import { resolveResources } from "../extensions/command-environment/resource-resolution";
 import type { ExtensionsRouteDeps } from "../extensions/deps";
@@ -11,14 +11,25 @@ import { admitChangeResource } from "./change-resource";
 import { openSeenStore, seenOwnerId } from "./resource-seen";
 
 const batch = z.array(extensionResourceRefSchema).max(50);
+const navigationHeadsPage = z.object({ heads: z.array(changeHeadSchema).max(50), nextCursor: z.string().nullable() });
 export const createResourceChanges = (deps: ExtensionsRouteDeps, projectId: string, signal?: AbortSignal) => {
   const principal = async () => seenOwnerId((await deps.accountService.status()).login);
-  const run = async (commandId: string, params: Record<string, unknown>, resource?: ResourceRef) => {
+  const run = async (
+    commandId: string,
+    params: Record<string, unknown>,
+    options?: { resource?: ResourceRef; expectedRuntime?: ExtensionRuntime },
+  ) => {
     const result = await executeProjectExtensionCommand(deps, {
       projectId,
       commandId,
       signal,
-      body: { source: "api", resource, params },
+      expectedRuntime: options?.expectedRuntime,
+      body: {
+        source: "api",
+        params,
+        resource: options?.resource,
+        requireReadOnly: options?.expectedRuntime ? true : undefined,
+      },
     });
     if (!result.outcome.ok) throw new Error(result.outcome.reason);
     return result.outcome.value;
@@ -75,6 +86,41 @@ export const createResourceChanges = (deps: ExtensionsRouteDeps, projectId: stri
     return results.flat();
   };
   return {
+    async forNavigationItem(itemId: string) {
+      const { runtime } = await deps.extensionRuntimeCatalog.get(projectId);
+      const provider = navigationChangeProvider(runtime, itemId);
+      if (!provider) return false;
+      const store = await openSeenStore(deps, projectId);
+      let cursor: string | null = null;
+      let changed = false;
+      // A repeated cursor would walk the same pages forever.
+      const visited = new Set<string>();
+      do {
+        if (cursor !== null) {
+          if (visited.has(cursor)) throw new Error("Navigation activity provider repeated a cursor.");
+          visited.add(cursor);
+        }
+        signal?.throwIfAborted();
+        const page = navigationHeadsPage.parse(
+          await run(provider.browseHeads, cursor === null ? {} : { cursor }, { expectedRuntime: runtime }),
+        );
+        const heads = page.heads.flatMap((head) => {
+          const { resource } = head;
+          return resource.projectId === projectId &&
+            resource.extensionId === provider.extensionId &&
+            resource.type === provider.type
+            ? [{ ...head, provider: provider.heads }]
+            : [];
+        });
+        changed = heads.length > 0 && (await store.query(heads)).some((head) => head.changedSinceSeen);
+        cursor = page.nextCursor;
+      } while (!changed && cursor !== null);
+      signal?.throwIfAborted();
+      if (store.principal !== (await principal())) throw new Error("Reader changed.");
+      if ((await deps.extensionRuntimeCatalog.get(projectId)).runtime !== runtime)
+        throw new Error("Resource provider changed during the read.");
+      return changed;
+    },
     async query(refs: ResourceRef[]) {
       const store = await openSeenStore(deps, projectId);
       const result = await store.query(await resolve(refs));
@@ -87,7 +133,7 @@ export const createResourceChanges = (deps: ExtensionsRouteDeps, projectId: stri
       if (!group?.refs[0]) throw new Error("Resource is unavailable.");
       const result = z
         .object({ content: z.json(), stamp: changeStampSchema })
-        .parse(await run(group.read, {}, group.refs[0]));
+        .parse(await run(group.read, {}, { resource: group.refs[0] }));
       if (store.principal !== (await principal())) throw new Error("Reader changed.");
       if ((await deps.extensionRuntimeCatalog.get(projectId)).runtime !== group.runtime)
         throw new Error("Resource provider changed during the read.");

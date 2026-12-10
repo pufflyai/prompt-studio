@@ -1,5 +1,5 @@
 import { type ConditionalValue, Flex, type FlexProps, useSlotRecipe } from "@chakra-ui/react";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
   FALLBACK_ROOT_SIZE,
   getResizableSplitAxis,
@@ -22,11 +22,14 @@ interface ResizableSplitLayoutProps extends Omit<FlexProps, "children" | "onResi
   contentMinSizePx?: number;
   collapsed?: boolean;
   collapsible?: boolean;
+  /** Keep the divider available so it can be dragged inward from the closed edge. */
+  reopenOnDrag?: boolean;
   resizable?: boolean;
   resizeLabel?: string;
   separator?: ResizableSplitSeparator;
   layout?: ConditionalValue<"split" | "stacked" | "stacked-reverse" | "content">;
   onSizeChange?: (size: number) => void;
+  onReopenPreview?: () => (() => void) | undefined;
   onCollapsedChange?: (collapsed: boolean) => void;
 }
 
@@ -46,11 +49,13 @@ export const ResizableSplitLayout = (props: ResizableSplitLayoutProps) => {
     contentMinSizePx = 0,
     collapsed: controlledCollapsed,
     collapsible = true,
+    reopenOnDrag = false,
     resizable = true,
     resizeLabel = "Resize panel",
     separator = "gap",
     layout = "split",
     onSizeChange,
+    onReopenPreview,
     onCollapsedChange,
     ...rest
   } = props;
@@ -77,6 +82,7 @@ export const ResizableSplitLayout = (props: ResizableSplitLayoutProps) => {
     contentMinSize: contentMinSizePx,
     separatorSize,
   });
+  const canReopen = reopenOnDrag && bounds.maxSize > 0;
   const resolvedPanelSize = collapsed ? 0 : clamp(panelSize, bounds.minSize, bounds.maxSize);
   const contentPanelId = `${id}-content`;
   const resizablePanelId = `${id}-resizable`;
@@ -92,6 +98,14 @@ export const ResizableSplitLayout = (props: ResizableSplitLayoutProps) => {
   }, [defaultSizePx]);
 
   useEffect(() => () => cleanupDragRef.current?.(), []);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Eligibility or geometry changes invalidate the active gesture.
+  useLayoutEffect(() => {
+    if (!cleanupDragRef.current) return;
+    cleanupDragRef.current();
+    rootRef.current?.style.setProperty("--split-size", `${resolvedPanelSize}px`);
+    setDragging(false);
+  }, [collapsed, collapsible, canReopen, resizable, resizableSide, resolvedPanelSize, bounds.minSize, bounds.maxSize]);
 
   const applyPanelSize = (size: number) => {
     // Keep the retained size owned by React so dragging closed cannot overwrite it.
@@ -128,6 +142,7 @@ export const ResizableSplitLayout = (props: ResizableSplitLayoutProps) => {
     resizableSide,
     collapsed,
     collapsible,
+    reopenOnDrag: canReopen,
     resolvedPanelSize,
     minSizePx,
     maxSizePx,
@@ -142,6 +157,7 @@ export const ResizableSplitLayout = (props: ResizableSplitLayoutProps) => {
     commitPanelSize,
     setCollapsed,
     setDragging,
+    onReopenPreview,
   });
 
   const handleCollapse = () => {
@@ -153,6 +169,7 @@ export const ResizableSplitLayout = (props: ResizableSplitLayoutProps) => {
     deltaDirection: axis.deltaDirection,
     collapsed,
     collapsible,
+    reopenOnDrag: canReopen,
     minSize: bounds.minSize,
     maxSize: bounds.maxSize,
     getSize: () => lastSizeRef.current,
@@ -176,6 +193,8 @@ export const ResizableSplitLayout = (props: ResizableSplitLayoutProps) => {
         bounds={bounds}
         collapsed={collapsed}
         collapsible={collapsible}
+        reopenOnDrag={reopenOnDrag}
+        spaceConstrained={collapsed && reopenOnDrag && !canReopen}
         contentPanel={contentPanel}
         contentPanelId={contentPanelId}
         contentPanelRef={contentPanelRef}

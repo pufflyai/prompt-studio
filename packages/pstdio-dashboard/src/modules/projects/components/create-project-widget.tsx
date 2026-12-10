@@ -7,7 +7,7 @@ import { dashboardCommandIds } from "@/shared/app/commands";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
 import { FolderPicker } from "@/shared/filesystem/folder-picker";
 import type { WorkbenchPanelRenderInput } from "@/workbench/public/react";
-import { getProjectCreation, projectCreationPresentation } from "../data/project-creation";
+import { getProjectCreation, type ProjectReceipt, projectCreationPresentation } from "../data/project-creation";
 
 interface CreateProjectWidgetProps {
   input: WorkbenchPanelRenderInput;
@@ -30,17 +30,22 @@ export const CreateProjectWidget = (props: CreateProjectWidgetProps) => {
   const openProject = async (path: string) => {
     setOpenError(undefined);
     const initialProjectId = getDashboardSelectedProjectId(input.workbench);
-    const creating = creation.open(path, teamAccountId ? { teamAccountId, name: teamName.trim() } : undefined);
-    // Track the expected project before creation; setup waits for enabled contributions.
-    const setup = onProjectOpening?.(creating);
+    const available = onProjectOpening ? Promise.withResolvers<ProjectReceipt>() : undefined;
+    const creating = creation.open(
+      path,
+      teamAccountId ? { teamAccountId, name: teamName.trim() } : undefined,
+      available?.resolve,
+    );
+    const opened = available ? Promise.race([creating, available.promise]) : creating;
+    const setup = onProjectOpening?.(opened);
     try {
-      const project = await creating;
+      const project = await opened;
       if (getDashboardSelectedProjectId(input.workbench) !== initialProjectId) return;
       await input.workbench.commands.executeCommand(dashboardCommandIds.selectProject, {
         project: { id: project.id, name: project.name },
       });
       input.workbench.layout.removeWidgetPlacement(input.instance.instanceId);
-      await setup;
+      await Promise.all([setup, creating]);
     } catch (error) {
       setOpenError(error instanceof Error ? error.message : undefined);
     }

@@ -1,6 +1,7 @@
 import type { ControlParam, ControlsQueryResult, ControlValueMap, ExtensionContextBase } from "@pstdio/sdk/extensions";
 import { saveWorkflowStatusSelections } from "../commands/workflow-statuses";
 import { readImplementationTargets } from "../data/implementation-targets";
+import { reviewHarnessSetting, savedReviewHarness, unselectedHarness } from "../data/review-harness";
 import { readWorkflowStatuses } from "../data/workflow-statuses";
 
 export const workflowSettingsControls = (input: Awaited<ReturnType<typeof readWorkflowStatuses>>) => {
@@ -99,6 +100,19 @@ export const queryWorkflowSettings = async (ctx: ExtensionContextBase) => {
       placeholder: "Repository default",
     };
   });
+  const reviewHarness = savedReviewHarness(settings);
+  values[reviewHarnessSetting] = { ...reviewHarness };
+  params.splice(params.findIndex(({ id }) => id === "implementation.adversarialReview") + 1, 0, {
+    id: reviewHarnessSetting,
+    name: reviewHarness.harnessId ? "Reviewer model" : "Reviewer model (Runtime default)",
+    description: "Uses the Runtime default until you select a model. Turning off Adversarial review resets it.",
+    type: "harness",
+    // Opening this page must not select a model or drop a saved one that is unavailable right now.
+    preserveSettings: true,
+    // Saving with the review off resets the model, so a selection made then would be lost.
+    readOnly: values["implementation.adversarialReview"] === false,
+    defaultValue: reviewHarness,
+  });
   return {
     groups: [
       {
@@ -126,4 +140,8 @@ export const saveWorkflowSettings = async (ctx: ExtensionContextBase, values: Co
   for (const field of automationFields) {
     if (values[field.id] !== undefined) await ctx.settings.set(field.id, values[field.id]);
   }
+  // The shared picker cannot clear a selection, so turning the review off returns to the Runtime default.
+  const reviewHarness =
+    values["implementation.adversarialReview"] === false ? { ...unselectedHarness } : values[reviewHarnessSetting];
+  if (reviewHarness !== undefined) await ctx.settings.set(reviewHarnessSetting, reviewHarness);
 };

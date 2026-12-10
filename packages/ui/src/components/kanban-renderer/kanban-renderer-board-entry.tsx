@@ -17,6 +17,8 @@ interface BoardEntryProps {
   selectedItemId: string | null;
   collapsed: boolean;
   dropTarget: boolean;
+  /** 0 for the column's one Tab stop, -1 for the rest. */
+  tabIndex: number;
   onToggle: () => void;
   onFocus: () => void;
   onKeyboard: (event: KeyboardEvent<HTMLDivElement>, index: number) => void;
@@ -40,6 +42,7 @@ export const BoardEntry = (props: BoardEntryProps) => {
     selectedItemId,
     collapsed,
     dropTarget,
+    tabIndex,
     onToggle,
     onFocus,
     onKeyboard,
@@ -53,7 +56,7 @@ export const BoardEntry = (props: BoardEntryProps) => {
     return (
       <HStack
         role="button"
-        tabIndex={0}
+        tabIndex={tabIndex}
         aria-expanded={!collapsed}
         data-board-key={entry.key}
         data-board-pan-ignore
@@ -97,7 +100,7 @@ export const BoardEntry = (props: BoardEntryProps) => {
     <ResourceContextMenu actions={contextMenuActions}>
       <Box
         data-board-key={entry.key}
-        tabIndex={0}
+        tabIndex={tabIndex}
         role="button"
         aria-label={cardProps.title}
         onFocusCapture={onFocus}

@@ -4,7 +4,8 @@ import { openCanvasPreview } from "../preview";
 test("keeps the preceding tool call visible when a queued message is sent mid-turn", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/chat-ui/components/queued-conversation.canvas.tsx#InlineEditor",
+    "packages/ui/examples/gallery/recipes/chat-questions.canvas.tsx#QueuedConversation",
+    "Inline editor",
   );
   const transcript = preview.getByRole("log");
   await transcript.getByRole("button", { name: "Show tool details", exact: true }).click();

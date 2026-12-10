@@ -49,6 +49,7 @@ Install the optional **Artifacts** extension from Extensions to use prototypes. 
 Open Settings → Project Planner → Workflow & automation, to configure the `implement-ticket` workflow:
 
 - **Adversarial review** runs a review automatically before the final commit and handoff.
+- **Reviewer model** selects the provider, model and options for that review, which runs in its own session. Until you select one, it uses **Default agent and model** from Runtime settings. Saving with **Adversarial review** off returns it to the default and locks it until you save with the review on. It does not affect `run-review`. If the reviewer cannot run, the agent reports that in its handoff; the review does not block the ticket.
 - **Open PR** opens a draft pull request after validation and links it to the ticket.
 - **Default target branch** selects a remote branch from the project's Git folder. Clear the selection to use the repository's default branch.
 - **Maximum in-progress tickets** limits how many tickets run an implementation at once. Implement ticket does not start another ticket at this limit, whether automation or a person runs it.

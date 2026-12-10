@@ -5,7 +5,8 @@ import { openCanvasPreview } from "../preview";
 test("scrub, move, add and delete animation keys through the shared timeline", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/keyframe-timeline/keyframe-timeline.canvas.tsx#Animation",
+    "packages/ui/examples/gallery/gallery/media.canvas.tsx#KeyframeTimeline",
+    "Animation",
   );
   const ruler = preview.getByRole("slider", { name: "Timeline playhead" });
   await ruler.focus();
@@ -75,7 +76,8 @@ test("scrub, move, add and delete animation keys through the shared timeline", a
 test("drag the playhead from track space and along its full height", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/keyframe-timeline/keyframe-timeline.canvas.tsx#Animation",
+    "packages/ui/examples/gallery/gallery/media.canvas.tsx#KeyframeTimeline",
+    "Animation",
   );
   const playhead = preview.getByRole("slider", { name: "Timeline playhead", exact: true });
   const row = await preview.getByRole("button", { name: "Opacity", exact: true }).boundingBox();
@@ -108,7 +110,8 @@ test("drag the playhead from track space and along its full height", async ({ pa
 test("ruler and marker positions align with the full-height playhead", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/keyframe-timeline/keyframe-timeline.canvas.tsx#Animation",
+    "packages/ui/examples/gallery/gallery/media.canvas.tsx#KeyframeTimeline",
+    "Animation",
   );
   const ruler = preview.getByRole("slider", { name: "Timeline playhead", exact: true });
   const tracks = preview.getByRole("group", { name: "Animation tracks", exact: true });
@@ -145,7 +148,8 @@ test("ruler and marker positions align with the full-height playhead", async ({ 
 test("collapsed groups keep their track selection and leave keyboard navigation", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/keyframe-timeline/keyframe-timeline.canvas.tsx#Animation",
+    "packages/ui/examples/gallery/gallery/media.canvas.tsx#KeyframeTimeline",
+    "Animation",
   );
   const group = preview.getByRole("button", { name: "Bullet 2", exact: true });
   const key = preview.getByRole("button", { name: "Opacity keyframe 0:01:00", exact: true });
@@ -168,7 +172,8 @@ test("collapsed groups keep their track selection and leave keyboard navigation"
 test("group labels stay fixed while long tracks scroll horizontally", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/keyframe-timeline/keyframe-timeline.canvas.tsx#Long",
+    "packages/ui/examples/gallery/gallery/media.canvas.tsx#KeyframeTimeline",
+    "Long",
   );
   const label = preview.getByRole("button", { name: "Opacity", exact: true });
   const time = preview.getByRole("button", { name: "Time", exact: true });
@@ -190,7 +195,8 @@ test("group labels stay fixed while long tracks scroll horizontally", async ({ p
 test("keyframe context menus target the clicked track and position", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/keyframe-timeline/keyframe-timeline.canvas.tsx#Animation",
+    "packages/ui/examples/gallery/gallery/media.canvas.tsx#KeyframeTimeline",
+    "Animation",
   );
   const top = preview.getByRole("group", { name: "Bullet 1 / Top track", exact: true });
   const opacity = preview.getByRole("group", { name: "Bullet 2 / Opacity track", exact: true });
@@ -235,7 +241,8 @@ test("keyframe context menus target the clicked track and position", async ({ pa
 test("clock overrun keeps playheads and context insertion bounded", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/keyframe-timeline/keyframe-timeline.canvas.tsx#Overrun",
+    "packages/ui/examples/gallery/gallery/media.canvas.tsx#KeyframeTimeline",
+    "Overrun",
   );
   const ruler = preview.getByRole("slider", { name: "Timeline playhead", exact: true });
   const rulerLine = (await ruler.locator(":scope > div").last().boundingBox())!;
@@ -265,7 +272,8 @@ test("clock overrun keeps playheads and context insertion bounded", async ({ pag
 test("Ctrl wheel zooms the timeline ruler around its pointer", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/keyframe-timeline/keyframe-timeline.canvas.tsx#Animation",
+    "packages/ui/examples/gallery/gallery/media.canvas.tsx#KeyframeTimeline",
+    "Animation",
   );
   const ruler = preview.getByRole("slider", { name: "Timeline playhead", exact: true });
   const viewport = preview
@@ -352,7 +360,8 @@ test("Ctrl wheel zooms the timeline ruler around its pointer", async ({ page }) 
   ).toBeHidden();
   const long = await openCanvasPreview(
     page,
-    "packages/ui/src/components/keyframe-timeline/keyframe-timeline.canvas.tsx#Long",
+    "packages/ui/examples/gallery/gallery/media.canvas.tsx#KeyframeTimeline",
+    "Long",
   );
   const longRuler = long.getByRole("slider", { name: "Timeline playhead", exact: true });
   const longViewport = long
@@ -382,7 +391,8 @@ test("Ctrl wheel zooms the timeline ruler around its pointer", async ({ page }) 
 test("zoom limits preserve the user's subsequent horizontal pan", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/keyframe-timeline/keyframe-timeline.canvas.tsx#Animation",
+    "packages/ui/examples/gallery/gallery/media.canvas.tsx#KeyframeTimeline",
+    "Animation",
   );
   const ruler = preview.getByRole("slider", { name: "Timeline playhead", exact: true });
   const viewport = preview

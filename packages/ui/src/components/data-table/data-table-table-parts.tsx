@@ -2,6 +2,7 @@ import { Icon as ChakraIcon, Flex, IconButton, Table, Text } from "@chakra-ui/re
 import type { ViewSortDirection } from "@pstdio/sdk/extensions";
 import { type Cell, flexRender, type Header, type Row } from "@tanstack/react-table";
 import { ArrowDownWideNarrow, ArrowUpNarrowWide, ChevronsUpDown, EyeOff, ListFilter } from "lucide-react";
+import type { FocusEvent, KeyboardEvent } from "react";
 import { ResourceContextMenu } from "@/components/overlays/resource-context-menu";
 import { Tooltip } from "@/components/primitives/tooltip";
 import { ScopedMenu as Menu } from "@/utils/scoped-overlays";
@@ -211,6 +212,14 @@ interface DataTableBodyRowProps {
   wrapRows: boolean;
   onRowClick?: DataTableProps["onRowClick"];
   getCellContextMenuActions?: DataTableProps["getCellContextMenuActions"];
+  /** Roving focus for interactive rows: one Tab stop, arrows between rows. */
+  focus?: {
+    ref: (element: HTMLTableRowElement | null) => (() => void) | undefined;
+    tabIndex: number;
+    onFocus: () => void;
+    onBlur: (event: FocusEvent<HTMLElement>) => void;
+    onKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
+  };
 }
 
 export const DataTableBodyRow = (props: DataTableBodyRowProps) => {
@@ -223,11 +232,31 @@ export const DataTableBodyRow = (props: DataTableBodyRowProps) => {
     wrapRows,
     onRowClick,
     getCellContextMenuActions,
+    focus,
   } = props;
+  const rowFocus = rowIsInteractive && focus;
 
   return (
     <Table.Row
       key={row.id}
+      ref={rowFocus ? focus.ref : undefined}
+      tabIndex={rowFocus ? focus.tabIndex : undefined}
+      onFocus={rowFocus ? focus.onFocus : undefined}
+      onBlur={rowFocus ? focus.onBlur : undefined}
+      onKeyDown={
+        rowFocus
+          ? (event: KeyboardEvent<HTMLTableRowElement>) => {
+              // Controls inside cells keep their own keys.
+              if (event.target !== event.currentTarget) return;
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                onRowClick?.(row.original);
+                return;
+              }
+              focus.onKeyDown(event);
+            }
+          : undefined
+      }
       data-active={rowIsActive ? "true" : undefined}
       data-selected={rowIsSelected ? "true" : undefined}
       aria-selected={rowIsSelected ? "true" : undefined}

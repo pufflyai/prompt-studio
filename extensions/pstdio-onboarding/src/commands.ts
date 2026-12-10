@@ -17,9 +17,11 @@ export const commands = {
     title: l10n("commands.read", "Read onboarding choices"),
     run: async (ctx) => {
       if (!ctx.extensions) throw new Error("This host does not support extension management.");
+      const home = await ctx.workspaces.getDefault();
+      const detectionPending = home?.initializing === true;
       const [saved, detectedHarnesses, inventory] = await Promise.all([
         state.read(ctx),
-        detectHarnesses(ctx.process),
+        detectionPending ? [] : detectHarnesses(ctx.process),
         ctx.extensions.list(),
       ]);
       return {
@@ -37,6 +39,7 @@ export const commands = {
           ) as { coding: string[]; planning: string[] },
         },
         inventory,
+        detectionPending,
       };
     },
   }),

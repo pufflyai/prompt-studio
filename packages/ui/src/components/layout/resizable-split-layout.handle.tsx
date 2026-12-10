@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 import type { getResizableSplitAxis } from "@/components/layout/resizable-split-layout.geometry";
+import { Tooltip } from "@/components/primitives/tooltip";
 
 // Two separators share one behaviour. The "gap" separator sits between panel
 // cards: it is as wide as the panel gap and shows a grip of three dots. The
@@ -19,6 +20,10 @@ export type ResizableSplitSeparator = "gap" | "line";
 
 const HOVER_DELAY_MS = 250;
 const GRIP_DOTS = [0, 1, 2];
+const inwardDirection = {
+  width: { 1: "right", "-1": "left" },
+  height: { 1: "down", "-1": "up" },
+} as const;
 
 const resolveHandleLayout = (vertical: boolean) => {
   if (vertical) {
@@ -82,10 +87,12 @@ interface ResizeHandleProps {
   css: SystemStyleObject;
   axis: ReturnType<typeof getResizableSplitAxis>;
   bounds: { minSize: number; maxSize: number };
-  collapsed: boolean;
+  hidden: boolean;
+  spaceConstrained: boolean;
   collapsible: boolean;
   contentPanelId: string;
   dragging: boolean;
+  atClosedEdge: boolean;
   resizablePanelId: string;
   resizeLabel: string;
   resolvedPanelSize: number;
@@ -101,10 +108,12 @@ export const ResizeHandle = (props: ResizeHandleProps) => {
     css,
     axis,
     bounds,
-    collapsed,
+    hidden,
+    spaceConstrained,
     collapsible,
     contentPanelId,
     dragging,
+    atClosedEdge,
     resizablePanelId,
     resizeLabel,
     resolvedPanelSize,
@@ -119,8 +128,8 @@ export const ResizeHandle = (props: ResizeHandleProps) => {
   const [hovered, setHovered] = useState(false);
   const hoverTimerRef = useRef(0);
   const active = hovered || dragging;
-  // A collapsed panel hides its separator; the nav chrome owns reopening.
-  const visibility = collapsed ? { "aria-hidden": true, tabIndex: -1 } : { tabIndex: 0 };
+  const openHint = `Drag ${inwardDirection[axis.dimension][axis.deltaDirection]} to open`;
+  const visibility = hidden ? { "aria-hidden": true, tabIndex: -1 } : { tabIndex: 0 };
 
   useEffect(() => () => window.clearTimeout(hoverTimerRef.current), []);
 
@@ -133,17 +142,21 @@ export const ResizeHandle = (props: ResizeHandleProps) => {
     setHovered(false);
   };
 
-  return (
+  const handle = (
     <Box
       css={css}
       ref={separatorRef}
-      data-collapsed={collapsed}
-      inert={collapsed}
+      data-collapsed={hidden && !spaceConstrained}
+      data-closed-edge={atClosedEdge || undefined}
+      inert={hidden}
+      // Measure the closed grip even when it cannot fit, without reserving space in the split.
+      style={spaceConstrained ? { position: "absolute", visibility: "hidden", pointerEvents: "none" } : undefined}
       role="separator"
       aria-label={resizeLabel}
+      aria-description={atClosedEdge ? openHint : undefined}
       aria-orientation={axis.separatorOrientation}
       aria-controls={`${resizablePanelId} ${contentPanelId}`}
-      aria-valuemin={collapsible ? 0 : Math.round(bounds.minSize)}
+      aria-valuemin={collapsible || resolvedPanelSize === 0 ? 0 : Math.round(bounds.minSize)}
       aria-valuemax={Math.round(bounds.maxSize)}
       aria-valuenow={Math.round(resolvedPanelSize)}
       {...visibility}
@@ -156,7 +169,7 @@ export const ResizeHandle = (props: ResizeHandleProps) => {
       cursor={axis.cursor}
       touchAction="none"
       outline="none"
-      _before={{ content: '""', position: "absolute", ...layout.hitArea }}
+      _before={atClosedEdge ? undefined : { content: '""', position: "absolute", ...layout.hitArea }}
       _focusVisible={{ "& [data-part=bar]": { opacity: 1 }, "& [data-part=grip]": { opacity: 0 } }}
       onPointerEnter={handlePointerEnter}
       onPointerLeave={handlePointerLeave}
@@ -167,5 +180,14 @@ export const ResizeHandle = (props: ResizeHandleProps) => {
       {line ? null : <ResizeHandleGrip active={active} layout={layout} />}
       <ResizeHandleBar active={active} layout={layout} />
     </Box>
+  );
+  return (
+    <Tooltip
+      content={`${resizeLabel}. ${openHint}.`}
+      open={atClosedEdge ? undefined : false}
+      portalled={atClosedEdge && typeof document !== "undefined"}
+    >
+      {handle}
+    </Tooltip>
   );
 };

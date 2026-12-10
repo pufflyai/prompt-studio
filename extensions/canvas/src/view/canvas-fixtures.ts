@@ -22,7 +22,7 @@ const frame = (input: FrameInput): CanvasItem => {
   };
 };
 
-const previews = "packages/ui/src/foundations/interactive-previews.canvas.tsx";
+const previews = "packages/ui/examples/gallery/recipes/ui-canvas/interactive-frames.canvas.tsx";
 
 export const interactionFixture: CanvasDefinition = {
   id: "playground",
@@ -58,7 +58,7 @@ export const documentationFixture: CanvasDefinition = {
     frame({
       id: "long-documentation",
       name: "Long documentation · intrinsic height",
-      source: "packages/ui/src/foundations/documentation.canvas.tsx",
+      source: "packages/ui/examples/gallery/recipes/ui-canvas/documentation.canvas.tsx",
       exportName: "LongDocumentation",
       x: 0,
       width: 640,

@@ -1,13 +1,16 @@
+import { createRequest } from "@pstdio/sdk/client";
+import type { CreateProjectInput } from "pstdio-api-contracts";
 import { getRuntimeApiClient } from "@/lib/api";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { createRuntimeState } from "@/lib/sync/runtime-state";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { classifyApiWrite, getWorkbenchOperations, operationSubject } from "@/workbench/public/index";
 
-interface ProjectReceipt {
+export interface ProjectReceipt {
   id: string;
   name: string;
   created?: boolean;
+  setupPending?: boolean;
 }
 
 interface TeamProjectInput {
@@ -26,14 +29,38 @@ const domain = "project.open-folder";
 
 export const getProjectCreation = createRuntimeState((owner) => {
   const api = getRuntimeApiClient(owner);
+  const request = createRequest(owner.connection);
   const queries = getDashboardScopedQueries(owner);
   const operations = getWorkbenchOperations(queries);
   let authorityGeneration = 0;
+  const earlyProjects = new Set<string>();
+
   queries.subscribeScopeRetirement((scope) => {
-    if (!Object.keys(scope).length) authorityGeneration++;
+    if (!Object.keys(scope).length) {
+      authorityGeneration++;
+      earlyProjects.clear();
+    }
   });
 
-  const open = async (path: string, team?: TeamProjectInput): Promise<ProjectReceipt> => {
+  // Workspace provisioning can finish before the project-opened hooks complete.
+  const waitForProjectSetup = async (id: string, signal: AbortSignal) => {
+    const deadline = Date.now() + 60_000;
+    for (;;) {
+      const status = await request<Pick<ProjectReceipt, "setupPending">>(`/v1/projects/${encodeURIComponent(id)}`, {
+        signal,
+      });
+      signal.throwIfAborted();
+      if (!status.setupPending) return;
+      if (Date.now() >= deadline) throw new Error("The project folder is not ready. Open it again to retry setup.");
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+  };
+
+  const open = async (
+    path: string,
+    team?: TeamProjectInput,
+    onSetupAvailable?: (project: ProjectReceipt) => void,
+  ): Promise<ProjectReceipt> => {
     const subject = operationSubject("project", "open-folder", path);
     const snapshot = operations.getSnapshot();
     if (snapshot.pending.some((entry) => entry.subjects.includes(subject) && activeStatuses.has(entry.status))) {
@@ -56,48 +83,74 @@ export const getProjectCreation = createRuntimeState((owner) => {
       if (!moved || generation !== authorityGeneration) throw new Error("The original authority is no longer active.");
     }
 
-    return operations.submit({
-      domain,
-      subjects: [subject],
-      sourceCommand: {
-        id: dashboardCommandIds.createProject,
-        ...(draft.team && { args: { teamAccountId: draft.team.teamAccountId } }),
-      },
-      title: "Open project folder",
-      intent: path,
-      draft,
-      releaseOnDiscard: true,
-      classify: classifyApiWrite,
-      async write(signal) {
-        if (draft.project) {
-          if (draft.setupFailed) await api.projects.retrySetup(draft.project.id, { signal });
-          return draft.project;
-        }
+    return operations
+      .submit({
+        domain,
+        subjects: [subject],
+        sourceCommand: {
+          id: dashboardCommandIds.createProject,
+          ...(draft.team && { args: { teamAccountId: draft.team.teamAccountId } }),
+        },
+        title: "Open project folder",
+        intent: path,
+        draft,
+        releaseOnDiscard: true,
+        classify: classifyApiWrite,
+        async write(signal) {
+          if (draft.project) {
+            if (draft.setupFailed) await api.projects.retrySetup(draft.project.id, { signal });
+            return draft.project;
+          }
 
-        // The server serializes by canonical folder path and opens the same project for a repeated explicit selection.
-        const { id, name, created } = await api.projects.create(
-          { ...draft.team, initial_workspace: { provider_id: "pstdio.root", params: { path } } },
-          { signal },
-        );
-        signal.throwIfAborted();
-        draft.project = { id, name, created };
-        return draft.project;
-      },
-      async reconcile(project, signal) {
-        const workspaces = await api.workspaces.list(project.id, { signal });
-        signal.throwIfAborted();
-        const home = workspaces.find((workspace) => workspace.is_default);
-        draft.setupFailed = Boolean(
-          home?.setup_error || home?.provider_state === "failed" || home?.provider_state === "provider_missing",
-        );
-        if (home?.setup_error) throw new Error(home.setup_error);
-        if (!home?.root_path || home.initializing || home.provider_state !== "ready")
-          throw new Error("The project folder is not ready. Open it again to retry setup.");
-      },
-    }).result;
+          // The server serializes by canonical folder path and opens the same project for a repeated explicit selection.
+          const body: CreateProjectInput = {
+            ...draft.team,
+            initial_workspace: { provider_id: "pstdio.root", params: { path } },
+          };
+          const { id, name, created, setupPending } = await request<ProjectReceipt>("/v1/projects", {
+            method: "POST",
+            body,
+            signal,
+            headers: onSetupAvailable && !draft.team ? { prefer: "respond-async" } : undefined,
+          });
+          signal.throwIfAborted();
+          const project = { id, name, created, ...(setupPending && { setupPending }) };
+          draft.project = project;
+          if (created && setupPending && onSetupAvailable) {
+            // A retry can recover the same folder without replaying its onboarding.
+            draft.project = { ...project, created: false };
+            earlyProjects.add(project.id);
+            onSetupAvailable(project);
+          }
+          return project;
+        },
+        async reconcile(project, signal) {
+          if (project.setupPending) await waitForProjectSetup(project.id, signal);
+          const workspaces = await api.workspaces.list(project.id, { signal });
+          signal.throwIfAborted();
+          const home = workspaces.find((workspace) => workspace.is_default);
+          draft.setupFailed = Boolean(
+            home?.setup_error || home?.provider_state === "failed" || home?.provider_state === "provider_missing",
+          );
+          if (home?.setup_error) throw new Error(home.setup_error);
+          if (!home?.root_path || home.initializing || home.provider_state !== "ready")
+            throw new Error("The project folder is not ready. Open it again to retry setup.");
+        },
+      })
+      .result.finally(() => {
+        if (draft.project?.setupPending) earlyProjects.delete(draft.project.id);
+      });
   };
 
-  return { open, read: operations.getSnapshot, subscribe: operations.subscribe };
+  const ownsProjectSetup = (projectId: string) => {
+    if (earlyProjects.has(projectId)) return true;
+    return operations.getSnapshot().recovery.some((entry) => {
+      if (entry.domain !== domain) return false;
+      const project = (entry.draft as FolderDraft | undefined)?.project;
+      return project?.id === projectId && project.setupPending === true;
+    });
+  };
+  return { open, ownsProjectSetup, read: operations.getSnapshot, subscribe: operations.subscribe };
 });
 
 const activeStatuses: ReadonlySet<string> = new Set(["queued", "writing", "reconciling"]);

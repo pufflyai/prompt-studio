@@ -5,7 +5,7 @@ import { openCanvasPreview } from "../preview";
 test("inline charts stay readable when table rows change height", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/data-table/data-table-charts.canvas.tsx#Performance",
+    "packages/ui/examples/gallery/gallery/data-table.canvas.tsx#InlineCharts",
   );
   const sparkline = preview.getByRole("img", { name: /^History: Run 1: 5,400 ms/ });
   const comparison = preview.getByRole("img", { name: "Base and head: Base: 4,800 ms, Head: 5,300 ms", exact: true });
@@ -28,7 +28,7 @@ test("inline charts stay readable when table rows change height", async ({ page 
 test("inline chart tooltips expose individual measurements and keyboard summaries", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/data-table/data-table-charts.canvas.tsx#Performance",
+    "packages/ui/examples/gallery/gallery/data-table.canvas.tsx#InlineCharts",
   );
   const comparison = preview.getByRole("img", { name: "Base and head: Base: 4,800 ms, Head: 5,300 ms", exact: true });
   const tooltip = preview.locator('[role="tooltip"][data-state="open"]');

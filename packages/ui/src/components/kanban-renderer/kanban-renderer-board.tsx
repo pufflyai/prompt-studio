@@ -92,6 +92,25 @@ export const KanbanRendererBoard = (props: KanbanRendererBoardProps) => {
     setDraggedKey(null);
   };
 
+  const focusColumn = (fromId: string, direction: "previous" | "next") => {
+    const board = dragScroll.viewportRef.current;
+    if (!board) return;
+    const step = direction === "next" ? 1 : -1;
+    const viewports = [...board.querySelectorAll<HTMLElement>("[data-board-column-viewport]")];
+    // Empty columns have nothing to focus; step over them to the next column that has a card.
+    for (let index = columns.findIndex((column) => column.id === fromId) + step; columns[index]; index += step) {
+      const id = columns[index]!.id;
+      const entries = [
+        ...(viewports
+          .find((element) => element.dataset.boardColumnViewport === id)
+          ?.querySelectorAll<HTMLElement>("[data-board-key]") ?? []),
+      ];
+      // The column's Tab stop, or its first rendered entry when a virtual column scrolled it away.
+      const entry = entries.find((candidate) => candidate.tabIndex === 0) ?? entries[0];
+      if (entry) return entry.focus();
+    }
+  };
+
   const handleDragOver = (columnId: string) => (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault();
     event.dataTransfer.dropEffect = "move";
@@ -168,6 +187,7 @@ export const KanbanRendererBoard = (props: KanbanRendererBoardProps) => {
             onDragStart={handleDragStart}
             onDragEnd={handleDragEnd}
             onDragTarget={() => setActiveColumn(column.id)}
+            onLeaveColumn={(direction) => focusColumn(column.id, direction)}
             onDrop={(event, beforeItemId, targetGroupKey) => {
               event.preventDefault();
               event.stopPropagation();

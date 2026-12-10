@@ -5,7 +5,7 @@ import { openCanvasPreview } from "../preview";
 test("a noninteractive tooltip allows a nearby action underneath its positioner", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/primitives/tooltip.canvas.tsx#Default",
+    "packages/ui/examples/gallery/gallery/overlays.canvas.tsx#Tooltip",
     "Pointer through",
   );
   await expect(preview.getByRole("tooltip")).toBeVisible();
@@ -16,7 +16,7 @@ test("a noninteractive tooltip allows a nearby action underneath its positioner"
 test("an interactive tooltip retains its own action", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/primitives/tooltip.canvas.tsx#Default",
+    "packages/ui/examples/gallery/gallery/overlays.canvas.tsx#Tooltip",
     "Interactive",
   );
   await preview.getByRole("button", { name: "Tooltip action", exact: true }).click();

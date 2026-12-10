@@ -208,8 +208,8 @@ export const CollectionViewTabs = <TSettings,>(props: CollectionViewTabsProps<TS
                   reorderable={reorderable}
                   dropEdge={drop?.id === view.id ? drop.edge : undefined}
                   onMove={(direction) => {
-                    const neighbor = views[index + (direction === "left" ? -1 : 1)];
-                    if (neighbor) reorder(view.id, neighbor.id, direction === "left" ? "before" : "after");
+                    const neighbor = views[index + (direction === "previous" ? -1 : 1)];
+                    if (neighbor) reorder(view.id, neighbor.id, direction === "previous" ? "before" : "after");
                   }}
                 />
               ))}
