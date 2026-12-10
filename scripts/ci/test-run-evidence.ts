@@ -144,12 +144,16 @@ export const collectRunEvidence = (
       if (!expected.length || expected.length !== run.quarantineIds.length)
         throw new Error("Unregistered quarantine selection");
       quarantine = verifyBunQuarantineCases(cases, expected);
-    } else if (run.lane === "stable" && run.runner === "packaged-browser" && run.quarantineIds.length) {
+    } else if (
+      run.lane === "stable" &&
+      ["packaged-browser", "component"].includes(run.runner) &&
+      run.quarantineIds.length
+    ) {
       const expected = quarantineRegistry.filter(
         (entry) => reportedFiles.includes(entry.file) && run.quarantineIds.includes(`${entry.file}:${entry.name}`),
       );
-      // A packaged browser shard selects whole files. Report its registered cases even when skipped.
-      assertStableQuarantineExclusions(cases, expected, true);
+      // Packaged browser fixtures report skipped cases; component grep excludes them from discovery.
+      assertStableQuarantineExclusions(cases, expected, run.runner === "packaged-browser");
     }
     if (!complete) reason = "Runner evidence is incomplete or does not match the selected plan";
   } catch (error) {
