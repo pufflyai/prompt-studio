@@ -24,7 +24,9 @@ import { fetchWithInactivity } from "./inactivity-response";
 import type { SubscribeDocument } from "./live";
 
 const requestDirection = (route: SyncRoute) =>
-  route.kind === "part" || (route.kind === "document" && route.operation !== "read") ? "upload" : "download";
+  route.kind === "part" || route.kind === "blob-put" || (route.kind === "document" && route.operation !== "read")
+    ? "upload"
+    : "download";
 
 export const createDocumentRelay = (input: {
   subscribe?: SubscribeDocument;
@@ -34,6 +36,7 @@ export const createDocumentRelay = (input: {
   token: () => Promise<string>;
   signal: AbortSignal;
   inactivityMs?: number;
+  protocolVersion?: 1 | 2;
   progress?: (event: { phase: string; direction: "upload" | "download"; bytes?: number; blobId?: string }) => void;
 }) => {
   input.subscribe?.(input.space.spaceOwner, input.documentId);
@@ -47,7 +50,7 @@ export const createDocumentRelay = (input: {
       const blobId = "blobId" in route ? route.blobId : undefined;
       input.progress?.({ phase: "authorizing", direction, blobId });
       headers.set("authorization", `Bearer ${await input.token()}`);
-      headers.set(syncProtocolHeader, String(syncProtocolVersion));
+      headers.set(syncProtocolHeader, String(input.protocolVersion ?? syncProtocolVersion));
       input.progress?.({ phase: "waiting-for-response", direction, blobId });
       const response = await fetchWithInactivity(
         serviceUrl(address, syncPath(route)),
@@ -87,6 +90,21 @@ export const createDocumentRelay = (input: {
     progress?: (completedBytes: number) => void,
   ) => {
     const sha256 = (bytes: Uint8Array) => new Bun.CryptoHasher("sha256").update(bytes).digest("hex");
+    if (input.protocolVersion === 2 && operation === "begin" && bytes.length <= 8 * 1024 * 1024) {
+      const response = await checked(
+        await request(
+          { kind: "blob-put", ...space, blobId },
+          {
+            method: "PUT",
+            body: bytes as Uint8Array<ArrayBuffer>,
+            headers: { "pstdio-sha256": sha256(bytes), "content-length": String(bytes.length) },
+          },
+        ),
+      );
+      await response.body?.cancel();
+      progress?.(bytes.length);
+      return;
+    }
     const status = blobStatusSchema.parse(
       await (
         await checked(

@@ -19,6 +19,7 @@ import {
   readResultSchema,
   type SyncRoute,
   stateResultSchema,
+  supportedSyncProtocolVersions,
   syncErrorSchema,
   syncPath,
   syncProtocolHeader,
@@ -184,7 +185,7 @@ test("a client on another protocol version gets a clear update message", async (
     expect(response.status).toBe(426);
     expect(syncErrorSchema.parse(await response.json())).toMatchObject({
       error: "protocol-unsupported",
-      supported: [syncProtocolVersion],
+      supported: [...supportedSyncProtocolVersions],
     });
   } finally {
     await relay.close();

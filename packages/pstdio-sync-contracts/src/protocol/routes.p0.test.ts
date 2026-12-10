@@ -29,10 +29,16 @@ test("opaque identities never become path segments", () => {
 
 test("a flat blob can be uploaded directly in either project space", () => {
   expect(syncRoute(`/sync/projects/~p/blobs/~${blobId}`)).toEqual({
-    kind: "blob-put", projectId: "p", spaceOwner: null, blobId,
+    kind: "blob-put",
+    projectId: "p",
+    spaceOwner: null,
+    blobId,
   });
   expect(syncRoute(`/sync/projects/~p/spaces/~u/blobs/~${blobId}`)).toEqual({
-    kind: "blob-put", projectId: "p", spaceOwner: "u", blobId,
+    kind: "blob-put",
+    projectId: "p",
+    spaceOwner: "u",
+    blobId,
   });
 });
 

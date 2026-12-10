@@ -4,6 +4,7 @@ import {
   liveProtocolVersion,
   type SyncError,
   type SyncRoute,
+  supportedSyncProtocolVersions,
   syncProtocolHeader,
   syncProtocolVersion,
   syncRoute,
@@ -26,7 +27,7 @@ export const syncFailure = (
 const denied = () => syncFailure(401, "unauthorized", { "www-authenticate": 'Bearer realm="relay"' });
 
 const methodFor = (route: SyncRoute) => {
-  if (route.kind === "part") return "PUT";
+  if (route.kind === "part" || route.kind === "blob-put") return "PUT";
   if (route.kind === "state" || route.kind === "live" || route.kind === "capabilities") return "GET";
   return "POST";
 };
@@ -45,13 +46,16 @@ const transportFailure = (
 };
 
 const isWrite = (route: SyncRoute) =>
-  route.kind === "part" || ((route.kind === "blob" || route.kind === "document") && route.operation !== "read");
+  route.kind === "part" ||
+  route.kind === "blob-put" ||
+  ((route.kind === "blob" || route.kind === "document") && route.operation !== "read");
 
 const failures: Record<SyncRoute["kind"], Parameters<ReportFailure>[0]> = {
   document: "sync_document_failed",
   state: "sync_document_failed",
   blob: "asset_operation_failed",
   part: "asset_operation_failed",
+  "blob-put": "asset_operation_failed",
   live: "sync_subscription_failed",
   capabilities: "sync_document_failed",
 };
@@ -89,11 +93,11 @@ export const handleSyncRequest = async (
   const route = syncRoute(url.pathname);
   if (!route) return syncFailure(404, "not-found");
   if (url.search) return syncFailure(400, "invalid-request");
-  if (request.headers.get(syncProtocolHeader) !== String(syncProtocolVersion))
+  if (!supportedSyncProtocolVersions.some((version) => request.headers.get(syncProtocolHeader) === String(version)))
     return relayResponse(
       {
         error: "protocol-unsupported",
-        supported: [syncProtocolVersion],
+        supported: [...supportedSyncProtocolVersions],
         message: "This Prompt Studio version cannot sync with this relay. Update Prompt Studio or the relay.",
       },
       426,

@@ -10,8 +10,8 @@ export const sealUpdate = async (
   documentId: string,
   update: Uint8Array,
   blobIds: string[],
+  updateId = createSyncId(),
 ): Promise<UpdateEnvelope> => {
-  const updateId = createSyncId();
   const payload = encodeBytes(await seal(space, ["update", documentId, updateId], update));
   return { updateId, payload, blobIds };
 };
