@@ -13,7 +13,7 @@ import { WorkbenchTabDropTarget } from "../region/tab-drag-context";
 import { usePanelPolicy } from "../shared/use-panel-policy";
 import { useWorkbenchModeRegionSettings } from "../shared/use-workbench-mode-region-settings";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
-import { ViewActivityContext } from "../shared/view-activity-context";
+import { usePanelResizePreview, ViewActivityContext, ViewPreviewContext } from "../shared/view-activity-context";
 import { workbenchBackgrounds } from "../theme/workbench-theme-background";
 import { useWorkbenchMainPanels } from "./use-workbench-main-panels";
 import { WorkbenchSecondaryPanel } from "./workbench-secondary-panel";
@@ -41,6 +41,7 @@ const resolveRegionSize = (
 export const WorkbenchBody = (props: WorkbenchBodyProps) => {
   const { workbench, hasNav, panelControls, fullscreenControlsInTitleBar } = props;
   const active = useContext(ViewActivityContext);
+  const secondaryPreview = usePanelResizePreview(active);
   const position = useWorkbenchStore(workbench.layout.store, () => workbench.shell.getArrangement().secondary);
   const policy = usePanelPolicy(workbench, "secondary");
   const fullscreen = useWorkbenchStore(workbench.fullscreen.store, (state) => state.active);
@@ -123,17 +124,21 @@ export const WorkbenchBody = (props: WorkbenchBodyProps) => {
         contentPanel={mainContent}
         resizablePanel={
           <ViewActivityContext value={active && secondaryVisible}>
-            <WorkbenchSecondaryPanel workbench={workbench} hasSecondaryHeader={secondaryPanel.hasHeader} />
+            <ViewPreviewContext value={secondaryPreview.previewing}>
+              <WorkbenchSecondaryPanel workbench={workbench} hasSecondaryHeader={secondaryPanel.hasHeader} />
+            </ViewPreviewContext>
           </ViewActivityContext>
         }
         collapsed={!secondaryVisible}
         resizable={policy.resizable}
         collapsible={policy.canClose && secondaryPanel.collapsible}
+        reopenOnDrag={!fullscreen && secondaryPanel.has && policy.canOpen}
         defaultSizePx={secondaryPanelSize.defaultPx}
         minSizePx={secondaryPanelSize.minPx}
         maxSizePx={secondaryPanelSize.maxPx}
         contentMinSizePx={SECONDARY_PANEL_CONTENT_MIN_SIZE_PX}
         resizeLabel="Resize Secondary Panel"
+        onReopenPreview={() => secondaryPreview.beginPreview()}
         onSizeChange={(height) => workbench.shell.setRegionSize("secondary", height)}
         onCollapsedChange={secondaryPanel.onCollapsedChange}
       />

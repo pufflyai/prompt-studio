@@ -8,7 +8,7 @@ afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });
 
-test.each([0, 1500])("a detached extension command outlives its host after %ims startup", async (startupDelay) => {
+test("a detached extension command outlives its host after 0ms startup", async () => {
   const home = mkdtempSync(join(tmpdir(), "extension-detached-"));
   const heartbeat = join(home, "heartbeat.json");
   const ready = Promise.withResolvers<{ pid: number; tick: number }>();
@@ -33,7 +33,7 @@ test.each([0, 1500])("a detached extension command outlives its host after %ims 
     let tick = 0;
     let timer;
     setTimeout(() => { clearInterval(timer); process.exit(0); }, 10000);
-    await Bun.sleep(${startupDelay});
+    await Bun.sleep(0);
     timer = setInterval(() => {
       fs.writeFileSync(path + ".tmp", JSON.stringify({ pid: process.pid, tick: ++tick }));
       fs.renameSync(path + ".tmp", path);

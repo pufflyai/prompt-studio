@@ -3,6 +3,7 @@ import type { RouteDeps } from "../features/deps";
 import { adoptWorkspacesTool, combinedWorkspacesSource } from "../features/extensions/adopt-workspaces-tool";
 import { needsBuiltInGitRecovery } from "../features/extensions/built-in-git-workspaces";
 import {
+  type DefaultExtensionEntry,
   installDefaultExtensions,
   registerInstalledExtensionSources,
   syncInstalledExtensionsForProjects,
@@ -84,71 +85,85 @@ const provisionRecoveredWorkspaces = (deps: RouteDeps, projectIds: string[], sig
     }),
   ).then(() => undefined);
 
+const installName = (entry: DefaultExtensionEntry) =>
+  typeof entry === "string" ? basename(entry) : (entry.installName ?? basename(entry.source));
+
+const findRecoveryEntry = (name: "pstdio-terminal" | "workspaces", defaultExtensions: DefaultExtensionEntry[]) => {
+  const configured = defaultExtensions.filter((entry) => installName(entry) === name).at(-1);
+  // Recover against the bundled catalog or the operator's explicitly configured defaults.
+  if (
+    configured ||
+    process.env.PSTDIO_DEFAULT_EXTENSIONS ||
+    process.env.PSTDIO_SIGNED_EXTENSION_CATALOG?.trim() ||
+    process.env.PSTDIO_EXTENSION_CATALOG?.trim()
+  )
+    return configured;
+  return name;
+};
+
+const findWorkspaceRecoveryEntry = async (
+  deps: RouteDeps,
+  projectIds: string[],
+  defaultExtensions: DefaultExtensionEntry[],
+  signal?: AbortSignal,
+) => {
+  const workspaceSource = await deps.extensionService.getInstalledSource("pstdio.workspaces");
+  if (workspaceSource && (await combinedWorkspacesSource(workspaceSource.source_path).catch(() => false))) return;
+  const needsWorkspaceUpgrade = (
+    await Promise.all(
+      projectIds.map((projectId) =>
+        recoverProjectWorkspaces(projectId, signal, async () => {
+          const records = await deps.extensionService.listProjectExtensionInstances(projectId);
+          return (
+            records.some(
+              ({ instance, installedSource }) =>
+                instance.enabled && installedSource.extension_id === "pstdio.git-workspaces",
+            ) || (await needsBuiltInGitRecovery(deps, projectId, records))
+          );
+        }),
+      ),
+    )
+  ).some(Boolean);
+
+  if (!needsWorkspaceUpgrade) return;
+  const workspace = findRecoveryEntry("workspaces", defaultExtensions);
+  if (workspace)
+    return (await canRefreshWorkspacesTool(workspaceSource)) ? refreshingWorkspacesEntry(workspace) : workspace;
+};
+
 const ensureDefaultExtensionsInstalled = async (deps: RouteDeps, signal?: AbortSignal) => {
   const sourceMode = process.env.PSTDIO_DISABLE_EMBED_MANIFEST === "1";
   const projects = await deps.projectService.list();
-  const existingProjects = !sourceMode && projects.length > 0;
-  const workspaceSource = await deps.extensionService.getInstalledSource("pstdio.workspaces");
-  const hasCombinedWorkspaces = workspaceSource
-    ? await combinedWorkspacesSource(workspaceSource.source_path).catch(() => false)
-    : false;
-  const terminalChosen = (
-    await Promise.all(
-      projects.map(({ id }) => deps.extensionService.hasDefaultSourceChoice(id, "pstdio.pstdio-terminal")),
-    )
-  ).every(Boolean);
-  const needsWorkspaceUpgrade =
-    existingProjects &&
-    !hasCombinedWorkspaces &&
-    (
-      await Promise.all(
-        projects.map(({ id }) =>
-          recoverProjectWorkspaces(id, signal, async () => {
-            const records = await deps.extensionService.listProjectExtensionInstances(id);
-            return (
-              records.some(
-                ({ instance, installedSource }) =>
-                  instance.enabled && installedSource.extension_id === "pstdio.git-workspaces",
-              ) || (await needsBuiltInGitRecovery(deps, id, records))
-            );
-          }),
-        ),
-      )
-    ).some(Boolean);
-
-  const refreshWorkspaces = needsWorkspaceUpgrade && (await canRefreshWorkspacesTool(workspaceSource));
-
   try {
-    if (existingProjects && !needsWorkspaceUpgrade && terminalChosen) return;
+    let env = process.env;
+    if (projects.length) {
+      const { defaultExtensions } = await resolveDefaultExtensionsConfig();
+      const recovery: DefaultExtensionEntry[] = [];
+      const terminalChoices = await Promise.all(
+        projects.map(({ id }) => deps.extensionService.hasDefaultSourceChoice(id, "pstdio.pstdio-terminal")),
+      );
+      if (!terminalChoices.every(Boolean)) {
+        const terminal = findRecoveryEntry("pstdio-terminal", defaultExtensions);
+        if (terminal) recovery.push(terminal);
+      }
+      const workspace = await findWorkspaceRecoveryEntry(
+        deps,
+        projects.map(({ id }) => id),
+        defaultExtensions,
+        signal,
+      );
+      if (workspace) recovery.push(workspace);
+      const entries = sourceMode
+        ? [
+            ...defaultExtensions.filter((entry) => !recovery.some((tool) => installName(tool) === installName(entry))),
+            ...recovery,
+          ]
+        : recovery;
+      if (!entries.length) return [];
+      env = { ...process.env, PSTDIO_DEFAULT_EXTENSIONS: JSON.stringify(entries) };
+    }
     return await installDefaultExtensions({
-      ...(existingProjects
-        ? {
-            env: {
-              ...process.env,
-              PSTDIO_DEFAULT_EXTENSIONS: JSON.stringify(
-                (await resolveDefaultExtensionsConfig()).defaultExtensions
-                  .filter(
-                    (entry) =>
-                      (!terminalChosen &&
-                        (typeof entry === "string"
-                          ? basename(entry)
-                          : (entry.installName ?? basename(entry.source))) === "pstdio-terminal") ||
-                      (needsWorkspaceUpgrade &&
-                        (typeof entry === "string"
-                          ? basename(entry)
-                          : (entry.installName ?? basename(entry.source))) === "workspaces"),
-                  )
-                  .map((entry) =>
-                    refreshWorkspaces &&
-                    (typeof entry === "string" ? basename(entry) : (entry.installName ?? basename(entry.source))) ===
-                      "workspaces"
-                      ? refreshingWorkspacesEntry(entry)
-                      : entry,
-                  ),
-              ),
-            },
-          }
-        : {}),
+      env,
       registerInstalledSources: (installed) =>
         traceSetupPhase("default_extensions.register", {}, () =>
           registerInstalledExtensionSources(deps.extensionService, installed),
@@ -170,11 +185,12 @@ const ensureDefaultExtensionsInstalled = async (deps: RouteDeps, signal?: AbortS
       signal,
     });
   } catch (err) {
-    if (signal?.aborted) return;
-    apiLogger.warn(
-      { err, event: "startup.default_extension_install.error" },
-      "Default extension install failed during startup",
-    );
+    if (!signal?.aborted)
+      apiLogger.warn(
+        { err, event: "startup.default_extension_install.error" },
+        "Default extension install failed during startup",
+      );
+    return [];
   }
 };
 
@@ -185,7 +201,7 @@ export const runStartupTasks = async (deps: RouteDeps, signal?: AbortSignal, opt
       await options.prepareDefaultExtensions(signal);
       return [];
     }
-    return (await ensureDefaultExtensionsInstalled(deps, signal)) ?? [];
+    return ensureDefaultExtensionsInstalled(deps, signal);
   })();
   registerBackgroundTask(
     defaultExtensionPreparation.then(() => undefined),

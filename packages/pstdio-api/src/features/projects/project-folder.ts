@@ -77,6 +77,7 @@ interface WorkspaceSetupOptions {
   /** The folder came from a recovered copy: its own `.pstdio/extensions` stay disabled until a person enables them. */
   restored?: boolean;
   onlyWhenNeeded?: boolean;
+  onSetupAvailable?: () => void;
 }
 
 const initializeLocalProjectWorkspace = async (
@@ -123,6 +124,8 @@ const initializeLocalProjectWorkspace = async (
       await deps.workspaceService.updateProviderProjection(workspace.id, { provider_params_json: params });
     }
     deps.extensionRuntimeCatalog.invalidate({ projectId, reason: "runtime_refresh" });
+    // Onboarding reads its foundation inventory and Home as soon as the project is published.
+    options.onSetupAvailable?.();
     await traceSetupPhase("project.files", context, () => restoreProjectArtifacts(deps, projectId, workspace.id));
     const provisioned = await traceSetupPhase("project.provision", context, () =>
       runWorkspaceProvisioning(deps, { projectId, workspace, repoPath: rootPath }),
@@ -193,7 +196,7 @@ const initializeWorkspace = async (
     workspace,
     workspace.root_path,
     initial.provider_id === rootProviderId ? setupExtensions : undefined,
-    { restored },
+    { ...options, restored },
   );
 };
 

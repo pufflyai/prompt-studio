@@ -8,6 +8,12 @@ export const previewExtensions = [
   },
   { installName: "home", extensionId: "pstdio.home", displayName: "Home", icon: "house" },
   {
+    installName: "session-browser",
+    extensionId: "pstdio.session-browser",
+    displayName: "Sessions",
+    icon: "messages-circle",
+  },
+  {
     installName: "onboarding",
     extensionId: "pstdio.onboarding",
     displayName: "Onboarding",

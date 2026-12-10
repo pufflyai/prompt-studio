@@ -108,20 +108,11 @@ describe("extension catalog", () => {
     }
   });
 
-  test("ships onboarding and platform defaults so projects choose their own harnesses", () => {
+  test("enables only foundation extensions before projects choose their tools", () => {
     const defaults = packagedExtensionCatalog.extensions
       .filter((catalogEntry) => catalogEntry.default)
       .map((catalogEntry) => catalogEntry.installName);
 
-    expect(defaults).toEqual([
-      "home",
-      "session-browser",
-      "onboarding",
-      "workspaces",
-      "base-themes",
-      "skills",
-      "agent-quotas",
-      "pstdio-terminal",
-    ]);
+    expect(defaults).toEqual(["home", "session-browser", "onboarding", "base-themes", "skills"]);
   });
 });

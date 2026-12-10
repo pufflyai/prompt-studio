@@ -8,6 +8,7 @@ import {
 import type { ProjectSetupRequests } from "@/shared/projects/project-setup-requests";
 import { isProjectWorkspaceAttached, isProjectWorkspaceReady } from "@/shared/workspaces/workspace-state";
 import type { WorkbenchModuleContext } from "@/workbench/public/index";
+import { getProjectCreation } from "./data/project-creation";
 import { createProjectPreparation } from "./project-preparation";
 
 /** Cloud owns download progress. Preparing the local folder must not block navigation. */
@@ -20,7 +21,7 @@ export const registerProjectOpening = (
   const asked = new Set<string>();
   const preparation = createProjectPreparation({
     selected: () => getDashboardSelectedProjectId(ctx),
-    ready: isProjectWorkspaceReady,
+    ready: (id) => isProjectWorkspaceReady(id) || getProjectCreation().ownsProjectSetup(id),
     status: (id) => getApiClient().account.projectSyncStatus(id),
     open: async (id, status) => {
       // A Cloud copy without a folder here asks where its files go, once, instead of getting a managed folder.

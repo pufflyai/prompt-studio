@@ -22,7 +22,11 @@ const defaultHooks = (): WorkspaceProvisioningHooks => ({
 });
 
 type ProvisionWorkspace = { id: string; root_path: string | null; execution_kind: string; provider_id: string };
-type ProvisionInput<W extends ProvisionWorkspace> = { projectId: string; workspace: W; repoPath: string };
+type ProvisionInput<W extends ProvisionWorkspace> = {
+  projectId: string;
+  workspace: W;
+  repoPath: string;
+};
 const isReadyLocalWorkspace = (
   workspace: ProvisionWorkspace & { provider_state: string; deleted_at?: string | null },
 ) =>

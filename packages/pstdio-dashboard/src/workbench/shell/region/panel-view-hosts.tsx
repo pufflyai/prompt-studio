@@ -32,7 +32,7 @@ import { resolvePageContent } from "../../model/registries/pages/page-content";
 import { resolvePanelMenuRegionState } from "../panel-menu/panel-menu-placements";
 import { useOpenPlacementIds } from "../shared/use-open-placement-ids";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
-import { ViewActivityContext } from "../shared/view-activity-context";
+import { ViewActivityContext, ViewPreviewContext } from "../shared/view-activity-context";
 import { movePanelHost } from "./move-panel-host";
 import { RegionScrollArea } from "./region-scroll-area";
 import { useRetainedViewPlacements } from "./use-retained-view-placements";
@@ -47,7 +47,12 @@ const isPanel = (region: ViewRegion): region is WorkbenchPanelRegion =>
   workbenchPanelRegions.includes(region as WorkbenchPanelRegion);
 
 type HeaderSurface = "content" | "header" | "page-header";
-type ViewSlot = { node: HTMLDivElement; active: boolean; sizing?: WorkbenchPanelRenderInput["sizing"] };
+type ViewSlot = {
+  node: HTMLDivElement;
+  active: boolean;
+  preview: boolean;
+  sizing?: WorkbenchPanelRenderInput["sizing"];
+};
 type ViewSlots = Record<HeaderSurface, Partial<Record<ViewRegion, ViewSlot>>>;
 interface PanelViewSlots {
   park(node: HTMLElement): void;
@@ -56,6 +61,7 @@ interface PanelViewSlots {
     node: HTMLDivElement | null,
     surface: HeaderSurface,
     active: boolean,
+    preview: boolean,
     sizing?: WorkbenchPanelRenderInput["sizing"],
   ): void;
 }
@@ -67,6 +73,7 @@ export const usePanelViewSlot = (
 ) => {
   const registry = useContext(PanelViewContext);
   const active = useContext(ViewActivityContext);
+  const preview = useContext(ViewPreviewContext);
   const [node, setNode] = useState<HTMLDivElement | null>(null);
   const current = useRef<HTMLDivElement | null>(null);
   // The registry is fixed by the host; the ref owns this slot's mounted DOM lifetime.
@@ -77,9 +84,9 @@ export const usePanelViewSlot = (
   });
   useLayoutEffect(() => {
     if (!region) return;
-    registry?.register(region, node, surface, active, sizing);
-    return () => registry?.register(region, null, surface, false);
-  }, [registry, region, node, surface, active, sizing]);
+    registry?.register(region, node, surface, active, preview, sizing);
+    return () => registry?.register(region, null, surface, false, false);
+  }, [registry, region, node, surface, active, preview, sizing]);
   return { enabled: Boolean(registry && region), ref };
 };
 
@@ -117,10 +124,11 @@ const PanelViewPortal = (props: {
   sizing?: WorkbenchPanelRenderInput["sizing"];
   region?: ViewRegion;
   active: boolean;
+  preview: boolean;
   placementOpen: boolean;
   placementSelected: boolean;
 }) => {
-  const { workbench, placement, slot, headerSlot, headerActive, region, active } = props;
+  const { workbench, placement, slot, headerSlot, headerActive, region, active, preview } = props;
   const view = useWorkbenchStore(workbench.views.store, () =>
     placement.viewId ? workbench.views.getView(placement.viewId) : undefined,
   );
@@ -172,7 +180,7 @@ const PanelViewPortal = (props: {
   const content = createPortal(
     <Box
       data-workbench-instance={placement.widgetId}
-      display={active ? "flex" : "none"}
+      display={active || preview ? "flex" : "none"}
       inert={!active}
       flex="1"
       minW="0"
@@ -190,16 +198,18 @@ const PanelViewPortal = (props: {
       <UiScopeActivity active={active}>
         <RegionScrollArea>
           {/* Preserve collection state while deferring updates and reads for hidden pages. */}
-          <Activity mode={active || !collection ? "visible" : "hidden"}>
-            <WorkbenchWidgetHost
-              workbench={workbench}
-              placement={placement}
-              region={region}
-              visible={active}
-              placementOpen={props.placementOpen}
-              placementSelected={props.placementSelected}
-              sizing={props.sizing}
-            />
+          <Activity mode={active || preview || !collection ? "visible" : "hidden"}>
+            <ViewPreviewContext value={preview && !active}>
+              <WorkbenchWidgetHost
+                workbench={workbench}
+                placement={placement}
+                region={region}
+                visible={active}
+                placementOpen={props.placementOpen}
+                placementSelected={props.placementSelected}
+                sizing={props.sizing}
+              />
+            </ViewPreviewContext>
           </Activity>
         </RegionScrollArea>
       </UiScopeActivity>
@@ -305,6 +315,7 @@ const ProjectViewHosts = (props: { workbench: WorkbenchCore; slots: ViewSlots })
             headerSlot={region && isPanel(region) ? slots[headerSurface][region]?.node : undefined}
             headerActive={Boolean(region && isPanel(region) && slots[headerSurface][region]?.active)}
             active={placementSelected && (!region || slots.content[region]?.active !== false)}
+            preview={placementSelected && Boolean(region && slots.content[region]?.preview)}
           />
         );
       })}
@@ -324,17 +335,17 @@ export const WorkbenchPanelViewHosts = (props: { workbench: WorkbenchCore; child
           movePanelHost(child, parking.current);
       }
     },
-    register: (region, node, surface, active, sizing) =>
+    register: (region, node, surface, active, preview, sizing) =>
       setSlots((previous) => {
         const current = previous[surface][region];
         if (
           current?.node === (node ?? undefined) &&
-          (!node || (current?.active === active && current?.sizing === sizing))
+          (!node || (current?.active === active && current?.preview === preview && current?.sizing === sizing))
         )
           return previous;
         return {
           ...previous,
-          [surface]: { ...previous[surface], [region]: node ? { node, active, sizing } : undefined },
+          [surface]: { ...previous[surface], [region]: node ? { node, active, preview, sizing } : undefined },
         };
       }),
   }));

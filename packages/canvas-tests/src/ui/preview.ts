@@ -4,7 +4,8 @@ export const openCanvasPreview = async (page: Page, id: string, example?: string
   await page.goto(`/?frame=${encodeURIComponent(id)}`);
   const shell = page.frameLocator("[data-verification-host]");
   const panel = shell.locator(`[data-canvas-item="${id}"]`);
-  await expect(panel.locator("iframe")).toHaveAttribute("data-frame-ready", "true");
+  // Cold production frames can compile hundreds of modules before reporting readiness.
+  await expect(panel.locator("iframe")).toHaveAttribute("data-frame-ready", "true", { timeout: 30_000 });
   await panel.getByRole("button", { name: /^Select / }).click();
   // Selecting a frame may open its editor through the normal split-panel motion. Fit only after
   // that layout completes; otherwise each geometry read can observe a different camera position.

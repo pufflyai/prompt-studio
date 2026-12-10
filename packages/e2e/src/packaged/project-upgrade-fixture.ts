@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readdir, readFile, realpath } from "node:fs/promises";
-import { dirname, isAbsolute, join, relative, sep } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { pathToFileURL } from "node:url";
 import { expect } from "@playwright/test";
 import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
+import { createRegistryClient } from "pstdio-extensions/distribution";
 import {
   createStackApi,
   importedSessionId,
@@ -71,11 +73,40 @@ export const installedProjectTools = async (api: StackApi, project: string) => {
 
 // Read candidate releases independently of the runtime's canUpgrade response.
 export const candidateToolVersions = async (root: string) => {
+  // The trusted fixture can be newer than a stable-line patch candidate.
+  const { EXTENSION_API_VERSION: apiVersion }: { EXTENSION_API_VERSION: unknown } = await import(
+    pathToFileURL(resolve(root, "packages/pstdio-api-contracts/src/extension-kernel/types/extension.ts")).href
+  );
+  assert(typeof apiVersion === "string", "Candidate extension API version must be a string");
   const versions = new Map<string, string>();
   for (const dir of ["pstdio-home", "pstdio-planner", "pstdio-session-browser", "pstdio-workspaces", "harness-codex"]) {
     const manifest = await Bun.file(join(root, "extensions", dir, "package.json")).json();
     assert.equal(typeof manifest.version, "string");
     versions.set(canonicalExtensionId(`pstdio.${dir}`), manifest.version);
+  }
+  return { versions, apiVersion };
+};
+
+export const availableProjectToolVersions = async (
+  api: StackApi,
+  project: string,
+  candidate: Awaited<ReturnType<typeof candidateToolVersions>> | undefined,
+) => {
+  if (!candidate) return undefined;
+  const { marketplace } = await api.get<{
+    marketplace: { extensionId?: string; registry?: { url: string; extensionId: string } }[];
+  }>(`/projects/${project}/extensions`);
+  const versions = new Map(candidate.versions);
+  // Stable hosts select independently published PSX releases, which can differ from
+  // this checkout's unpublished versions. Check availability independently of canUpgrade.
+  for (const entry of marketplace) {
+    const id = entry.extensionId && canonicalExtensionId(entry.extensionId);
+    if (!id || !versions.has(id) || !entry.registry) continue;
+    const release = await createRegistryClient(entry.registry.url).latest(
+      entry.registry.extensionId,
+      candidate.apiVersion,
+    );
+    versions.set(id, release.version);
   }
   return versions;
 };
@@ -114,7 +145,7 @@ export const assertProjectToolsRetained = async (
     if (tool.enabled && expected)
       assert(
         tool.version && Bun.semver.order(tool.version, expected) >= 0,
-        `${tool.extensionId} stayed at ${tool.version} with ${expected} available in the candidate`,
+        `${tool.extensionId} stayed at ${tool.version} with ${expected} available from its upgrade source`,
       );
   }
 };

@@ -180,6 +180,7 @@ export const chatRendererActionSchema = z.discriminatedUnion("type", [
     target: chatQueuedRequestSchema.optional(),
     prompt: z.string().optional(),
     direction: z.enum(["up", "down"]).optional(),
+    placement: z.enum(["before", "after"]).optional(),
     steps: z.number().int().positive().optional(),
     values: controlValuesSchema,
     attachments: z.array(chatAttachmentSchema),

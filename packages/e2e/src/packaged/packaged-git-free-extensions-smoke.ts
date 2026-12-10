@@ -104,7 +104,7 @@ export const expectPackagedGitFreeExtensions = async () => {
       NPM_CONFIG_USERCONFIG: npmConfigPath,
       PSTDIO_EXTENSION_CATALOG: "",
       PSTDIO_BUILD_EXTENSION_SOURCE_COMMIT: "0".repeat(40),
-      PSTDIO_DEFAULT_EXTENSIONS: JSON.stringify([{ source: "pstdio-skills" }]),
+      PSTDIO_DEFAULT_EXTENSIONS: JSON.stringify(["home", { source: "pstdio-skills" }]),
     });
     child = started.child;
     const projectFolder = join(root, "project");

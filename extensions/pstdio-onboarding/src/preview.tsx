@@ -1,6 +1,5 @@
 import { Box, Text } from "@chakra-ui/react";
 import { useState } from "react";
-import { resolveExtensionChoices } from "./catalog";
 import { Onboarding, OnboardingLoadError } from "./onboarding";
 import { previewExtensions } from "./preview-inventory";
 import { SetupProvider } from "./provider";
@@ -8,6 +7,8 @@ import { SetupLoading } from "./setup-loading";
 import type { OnboardingInfo } from "./types";
 
 export type { OnboardingInfo } from "./types";
+
+const previewDefaults = new Set(["home", "session-browser", "onboarding", "base-themes", "skills"]);
 export const OnboardingPreview = (props: {
   info: OnboardingInfo;
   harnessIcons: Parameters<typeof Onboarding>[0]["harnessIcons"];
@@ -43,7 +44,12 @@ export const OnboardingPreview = (props: {
           <Onboarding
             info={props.info}
             harnessIcons={props.harnessIcons}
-            extensionChoices={resolveExtensionChoices({ extensions: [], marketplace: previewExtensions })}
+            extensionInventory={{
+              extensions: previewExtensions
+                .filter(({ extensionId }) => props.info.installedExtensions.includes(extensionId))
+                .map((entry) => ({ ...entry, enabled: previewDefaults.has(entry.installName) })),
+              marketplace: previewExtensions,
+            }}
             update={async (request) => {
               if (props.pending) await new Promise(() => {});
               return {

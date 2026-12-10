@@ -68,7 +68,7 @@
         "path": "extensions/pstdio-workspaces",
         "ref": "{hostRelease}"
       },
-      "default": true,
+      "default": false,
       "extensionId": "pstdio.workspaces"
     },
     {
@@ -266,7 +266,7 @@
         "path": "extensions/pstdio-agent-quotas",
         "ref": "{hostRelease}"
       },
-      "default": true,
+      "default": false,
       "icon": "Hourglass"
     },
     {
@@ -326,7 +326,7 @@
         "path": "extensions/pstdio-terminal",
         "ref": "{hostRelease}"
       },
-      "default": true,
+      "default": false,
       "icon": "square-terminal"
     }
   ]

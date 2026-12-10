@@ -54,5 +54,14 @@ const requireReady = (
   return workspace;
 };
 
-export const openProject = (deps: ProjectsRouteDeps, id: string) =>
-  deps.projectService.work.run(id, () => open(deps, id));
+export const openProject = (deps: ProjectsRouteDeps, id: string) => {
+  const setup = deps.projectService.ongoingSetup(id);
+  return deps.projectService.work.run(id, async () => {
+    if (!setup) return open(deps, id);
+    // Selecting a project acknowledged during creation joins the original setup.
+    await setup;
+    const workspace = await deps.workspaceService.getDefault(id);
+    if (!workspace) throw new Error("Project setup did not create an available workspace.");
+    return requireReady(workspace);
+  });
+};
