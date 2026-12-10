@@ -199,7 +199,7 @@ const run = async (
     from: string;
     candidate: string;
     candidateRef: string;
-    expectedVersions?: Map<string, string>;
+    expectedVersions?: Awaited<ReturnType<typeof candidateToolVersions>>;
     baseline: string;
   },
 ) => {
@@ -218,6 +218,7 @@ const run = async (
     from: pair.from,
     candidateVersion,
     candidateRef: pair.candidateRef,
+    extensionApiVersion: pair.expectedVersions?.apiVersion,
     profile: input.profile,
     baselineDigest: baselineIdentity.payloadDigest,
     candidateDigest: candidateIdentity.payloadDigest,
