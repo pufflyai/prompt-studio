@@ -4,6 +4,8 @@ import { readdir, readFile, realpath } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { expect } from "@playwright/test";
 import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
+import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { createRegistryClient } from "pstdio-extensions/distribution";
 import {
   createStackApi,
   importedSessionId,
@@ -80,6 +82,30 @@ export const candidateToolVersions = async (root: string) => {
   return versions;
 };
 
+export const availableProjectToolVersions = async (
+  api: StackApi,
+  project: string,
+  candidateVersions: Map<string, string> | undefined,
+) => {
+  if (!candidateVersions) return undefined;
+  const { marketplace } = await api.get<{
+    marketplace: { extensionId?: string; registry?: { url: string; extensionId: string } }[];
+  }>(`/projects/${project}/extensions`);
+  const versions = new Map(candidateVersions);
+  // Stable hosts select independently published PSX releases, which can differ from
+  // this checkout's unpublished versions. Check availability independently of canUpgrade.
+  for (const entry of marketplace) {
+    const id = entry.extensionId && canonicalExtensionId(entry.extensionId);
+    if (!id || !versions.has(id) || !entry.registry) continue;
+    const release = await createRegistryClient(entry.registry.url).latest(
+      entry.registry.extensionId,
+      EXTENSION_API_VERSION,
+    );
+    versions.set(id, release.version);
+  }
+  return versions;
+};
+
 export const assertProjectToolsRetained = async (
   api: StackApi,
   project: string,
@@ -114,7 +140,7 @@ export const assertProjectToolsRetained = async (
     if (tool.enabled && expected)
       assert(
         tool.version && Bun.semver.order(tool.version, expected) >= 0,
-        `${tool.extensionId} stayed at ${tool.version} with ${expected} available in the candidate`,
+        `${tool.extensionId} stayed at ${tool.version} with ${expected} available from its upgrade source`,
       );
   }
 };
