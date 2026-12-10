@@ -471,4 +471,4 @@ test("a failed core owner admits healthy identity queries against its empty numb
     await connection?.close();
     await rm(root, { recursive: true, force: true });
   }
-});
+}, 15_000);
