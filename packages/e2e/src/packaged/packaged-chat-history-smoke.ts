@@ -23,8 +23,10 @@ export const expectPackagedChatHistory = async (
   await expect
     .poll(() =>
       viewport.evaluate((element) => {
-        const user = element.querySelector('[data-chat-message-list-item="user"]')!;
-        return Math.abs(user.getBoundingClientRect().top - element.getBoundingClientRect().top);
+        // The turn's prompt stays in view as a pinned copy while its reply scrolls underneath.
+        const pinned = [...element.querySelectorAll("[data-chat-sticky-user-message]")];
+        const top = element.getBoundingClientRect().top;
+        return Math.min(...pinned.map((node) => Math.abs(node.getBoundingClientRect().top - top)));
       }),
     )
     .toBeLessThan(20);
@@ -34,8 +36,9 @@ export const expectPackagedChatHistory = async (
       for (let frame = 0; frame < 20; frame++) {
         await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
         element.scrollTop += direction * 4;
-        const user = element.querySelector('[data-chat-message-list-item="user"]')!;
-        values.push(Math.abs(user.getBoundingClientRect().top - element.getBoundingClientRect().top));
+        const pinned = [...element.querySelectorAll("[data-chat-sticky-user-message]")];
+        const top = element.getBoundingClientRect().top;
+        values.push(Math.min(...pinned.map((node) => Math.abs(node.getBoundingClientRect().top - top))));
       }
     return values;
   });
@@ -65,10 +68,9 @@ export const expectPackagedChatHistory = async (
     await expect
       .poll(() =>
         viewport.evaluate((element) => {
-          const user = element.querySelector('[data-chat-message-list-item="user"]');
-          return user
-            ? Math.abs(user.getBoundingClientRect().top - element.getBoundingClientRect().top)
-            : Number.POSITIVE_INFINITY;
+          const pinned = [...element.querySelectorAll("[data-chat-sticky-user-message]")];
+          const top = element.getBoundingClientRect().top;
+          return Math.min(...pinned.map((node) => Math.abs(node.getBoundingClientRect().top - top)));
         }),
       )
       .toBeLessThan(20);

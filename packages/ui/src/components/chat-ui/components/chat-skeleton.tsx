@@ -21,7 +21,7 @@ export const ChatSkeleton = () => {
   return (
     <Stack layerStyle="chatContent" minH="full" py="xs" gap="0">
       <ChatMessage.Root from="user">
-        <ChatMessage.Content from="user">
+        <ChatMessage.Content from="user" width="70%">
           <SkeletonLines widths={["72%", "46%"]} />
         </ChatMessage.Content>
       </ChatMessage.Root>
