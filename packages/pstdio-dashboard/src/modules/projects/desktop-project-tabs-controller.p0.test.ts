@@ -5,7 +5,6 @@ import { join } from "node:path";
 import { getWriter, markInitialCollectionsSyncComplete } from "@/lib/sync/collections";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
-import { registerWorkbenchRequiredWork } from "@/workbench/model/workbench-required-work";
 import { createWorkbench, type WorkbenchCore } from "@/workbench/public/index";
 import { openProjectTabSettings } from "./components/desktop-project-tabs";
 import { DesktopProjectTabsController } from "./desktop-project-tabs-controller";
@@ -82,7 +81,10 @@ const setup = (input: {
 test("window teardown drains required work from both current and previously released project tabs", async () => {
   const { tabs, render, workbenchOf } = setup({ selected: "first", openIds: ["first", "second"] });
   const held = Promise.withResolvers<void>();
-  registerWorkbenchRequiredWork(workbenchOf("first")!, () => held.promise);
+  const preferences = workbenchOf("first")!.preferences;
+  preferences.registerSchema({ properties: { retained: { type: "boolean", scope: "user" } } });
+  preferences.registerValueAdapter("retained", { get: () => false, set: () => held.promise });
+  const write = preferences.setValue("retained", true, { scope: "user" });
   tabs.select("second");
   tabs.close("first");
   render();
@@ -95,6 +97,7 @@ test("window teardown drains required work from both current and previously rele
     expect(drained).toBe(false);
   } finally {
     held.resolve();
+    await write;
     await closing;
   }
   expect(drained).toBe(true);
@@ -106,11 +109,19 @@ test("window teardown reports required-work failure instead of allowing an autho
     selected: "first",
     onWorkbenchError: (_project, error) => errors.push(error),
   });
-  const failure = new Error("Required document write failed");
-  registerWorkbenchRequiredWork(workbenchOf("first")!, () => Promise.reject(failure));
+  const failure = new Error("Required preference write failed");
+  const held = Promise.withResolvers<void>();
+  const preferences = workbenchOf("first")!.preferences;
+  preferences.registerSchema({ properties: { retained: { type: "boolean", scope: "user" } } });
+  preferences.registerValueAdapter("retained", { get: () => false, set: () => held.promise });
+  const write = Promise.resolve(preferences.setValue("retained", true, { scope: "user" }));
+  void write.catch(() => {});
   // Assert the expected close failure here instead of repeating it in afterEach.
   disposals.splice(disposals.indexOf(dispose), 1);
-  await expect(dispose()).rejects.toBe(failure);
+  const closing = dispose();
+  held.reject(failure);
+  await expect(closing).rejects.toBe(failure);
+  await expect(write).rejects.toBe(failure);
   expect(errors).toEqual([]);
 });
 
