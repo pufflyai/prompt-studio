@@ -402,15 +402,16 @@ try {
         } catch {
           if (entry.key === "project-presentation") type = "project";
         }
+        const geometry = type === "snapshot" ? entry.value : undefined;
         return {
           type,
           view,
           active: entry.authority === authority,
           bytes: entry.bytes,
           at: entry.time,
-          width: entry.value?.width,
-          height: entry.value?.height,
-          rects: entry.value?.rects?.length,
+          width: typeof geometry?.width === "number" ? geometry.width : undefined,
+          height: typeof geometry?.height === "number" ? geometry.height : undefined,
+          rects: Array.isArray(geometry?.rects) ? geometry.rects.length : undefined,
         };
       });
     } finally {
