@@ -95,3 +95,21 @@ test("preserves the host conflict code for replacement controls", async () => {
     expect((error as PstdioApiError).code).toBe("extension_already_installed");
   }
 });
+
+test("registry discovery is explicit and retains cancellation", async () => {
+  const calls: Request[] = [];
+  const client = createClient({
+    baseUrl: "http://host",
+    fetch: (async (url, init) => {
+      calls.push(new Request(url, init));
+      return Response.json({ extensions: [], marketplace: [] });
+    }) as typeof fetch,
+  }).extensions;
+  await client.listProject("project");
+  const controller = new AbortController();
+  await client.listProject("project", { registryOrigins: true, signal: controller.signal });
+  expect(calls[0]!.headers.get("x-pstdio-catalog-origins")).toBeNull();
+  expect(calls[1]!.headers.get("x-pstdio-catalog-origins")).toBe("registry");
+  controller.abort();
+  expect(calls[1]!.signal.aborted).toBe(true);
+});

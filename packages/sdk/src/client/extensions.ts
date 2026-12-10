@@ -59,7 +59,10 @@ export type ExtensionClient = ReturnType<typeof createExtensionControlsClient> &
     ): Promise<EnableInstalledExtensionResponse>;
     listAppearance(projectId: string, options?: { signal?: AbortSignal }): Promise<ListExtensionAppearanceResponse>;
     listCommands(projectId: string): Promise<ListExtensionCommandsResponse>;
-    listProject(projectId: string, options?: { signal?: AbortSignal }): Promise<ListProjectExtensionsResponse>;
+    listProject<RegistryOrigins extends boolean = false>(
+      projectId: string,
+      options?: { signal?: AbortSignal; registryOrigins?: RegistryOrigins },
+    ): Promise<ListProjectExtensionsResponse<RegistryOrigins>>;
     upgradeProject(projectId: string, instanceId: string): Promise<UpgradeProjectExtensionResponse>;
     listConnections(projectId: string): Promise<ListExtensionConnectionsResponse>;
     configureConnection(
@@ -122,8 +125,8 @@ export const createExtensionClient = (
   listCommands: (projectId) => request(`/v1/projects/${projectId}/extensions/commands`),
   listProject: (projectId, options) =>
     request(`/v1/projects/${projectId}/extensions`, {
-      ...options,
-      headers: { "x-pstdio-catalog-origins": "registry" },
+      signal: options?.signal,
+      ...(options?.registryOrigins && { headers: { "x-pstdio-catalog-origins": "registry" } }),
     }),
   upgradeProject: (projectId, instanceId) =>
     request(`/v1/projects/${projectId}/extensions/${encodeURIComponent(instanceId)}/upgrade`, { method: "POST" }),
