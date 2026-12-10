@@ -1,0 +1,217 @@
+import { readCollectionViewPage } from "@pstdio/sdk/data";
+import type { DataTableRendererRowActivationHandler } from "@pstdio/sdk/extensions";
+import {
+  defineNavigationItem,
+  definePage,
+  defineResourceKind,
+  defineView,
+  l10n,
+  viewDataEvents,
+  workbenchModes,
+} from "@pstdio/sdk/extensions";
+import { agentsChanged, create, ownedAgent, wake, wakePrompt } from "./commands";
+import { openIdentity, openMemory, openSettings, runPage } from "./editors";
+import { agentIndex, runIndex } from "./indexes";
+import { agentsPageReference } from "./navigation";
+import { agentKind, agentRef, requireLocalProject } from "./profiles";
+import { openRunSession, readRun, runKind } from "./runs";
+
+export const agentResource = defineResourceKind({ id: agentKind, label: l10n("agents.agent", "Agent"), icon: "bot" });
+export const runResource = defineResourceKind({ id: runKind, label: l10n("agents.run", "Run") });
+const title = l10n("agents.title", "Persistent Agents");
+const newAgentAction = {
+  id: "new-agent",
+  label: create.title,
+  icon: "plus",
+  presentation: "primary" as const,
+  command: create.ref,
+  input: create.params,
+  submitLabel: "Add agent",
+};
+
+const openAgent: DataTableRendererRowActivationHandler = async (ctx, { row }) => {
+  const agent = await ownedAgent(ctx, row.id);
+  ctx.navigation.open({ kind: "page", page: agentPage.ref, resource: agentRef(ctx, agent) });
+};
+
+const agentTable = defineView({
+  id: "agents",
+  title,
+  body: {
+    kind: "dataTable",
+    queryMode: "paged",
+    initialPageSize: 50,
+    pageSizeOptions: [25, 50, 100, 200],
+    refreshEvents: [agentsChanged],
+    emptyTitle: l10n("agents.emptyTitle", "No persistent agents"),
+    emptyDescription: l10n(
+      "agents.emptyDescription",
+      "Add an agent to keep its identity and memory across new sessions.",
+    ),
+    columns: [
+      { id: "name", label: l10n("agents.name", "Name") },
+      { id: "harness", label: l10n("agents.model", "Harness and model") },
+    ],
+    toolbarActions: [newAgentAction],
+    async query(ctx, { page, filter, sorts }) {
+      await requireLocalProject(ctx);
+      const { deviceId } = await ctx.workspaces.getCapacity();
+      const result = await readCollectionViewPage(ctx.storage, {
+        index: agentIndex.name,
+        fields: {
+          name: { field: "name", kind: "string", sortable: true },
+          harness: { field: "harness", kind: "string" },
+        },
+        select: ["id", "name", "harness"],
+        where: { field: "deviceId", op: "eq", value: deviceId },
+        orderBy: agentIndex.orderBy,
+        filter,
+        sorts,
+        page,
+      });
+      return {
+        page: result.page,
+        rows: result.records.map(({ fields }) => ({
+          id: String(fields.id),
+          resource: agentRef(ctx, { id: String(fields.id), name: String(fields.name) }),
+          values: { name: fields.name, harness: fields.harness },
+        })),
+      };
+    },
+    onRowActivate: openAgent,
+  },
+});
+
+const statusLabels = {
+  submitting: "Starting session",
+  uncertain: "Needs resolution",
+  abandoned: "Abandoned",
+  submitted: "Session created",
+  queued: "Queued",
+  in_progress: "Running",
+  awaiting_input: "Awaiting input",
+  completed: "Completed",
+  failed: "Failed",
+  cancelled: "Stopped",
+  disconnected: "Disconnected",
+};
+
+const agentRuns = defineView({
+  id: "agent-runs",
+  title: l10n("agents.runs", "Runs"),
+  body: {
+    kind: "dataTable",
+    queryMode: "paged",
+    initialPageSize: 50,
+    pageSizeOptions: [25, 50, 100, 200],
+    refreshEvents: [agentsChanged, viewDataEvents.sessionsChanged, viewDataEvents.workspacesChanged],
+    emptyTitle: l10n("agents.emptyRunsTitle", "This agent has no runs"),
+    emptyDescription: l10n("agents.emptyRunsDescription", "Wake it with a task to start a new session."),
+    columns: [
+      { id: "createdAt", type: "date", label: l10n("agents.started", "Created") },
+      { id: "harness", label: l10n("agents.model", "Harness and model") },
+      { id: "status", label: l10n("agents.status", "Status"), filterable: false },
+    ],
+    toolbarActions: [
+      {
+        id: "wake",
+        label: wake.title,
+        command: wake.ref,
+        icon: "play",
+        presentation: "primary",
+        input: { prompt: wakePrompt },
+        submitLabel: "Wake agent",
+      },
+      { id: "settings", label: openSettings.title, command: openSettings.ref, icon: "settings" },
+      { id: "identity", label: openIdentity.title, command: openIdentity.ref, icon: "file-text" },
+      { id: "memory", label: openMemory.title, command: openMemory.ref, icon: "book-open" },
+    ],
+    async query(ctx, { renderer, page, filter, sorts }) {
+      if (!renderer.resource) throw new Error("Open an agent to see its runs.");
+      const agent = await ownedAgent(ctx, renderer.resource.id);
+      const result = await readCollectionViewPage(ctx.storage, {
+        index: runIndex.name,
+        fields: {
+          createdAt: { field: "createdAt", kind: "date", sortable: true },
+          harness: { field: "harness", kind: "string", sortable: true },
+        },
+        where: { field: "agentId", op: "eq", value: agent.id },
+        orderBy: runIndex.orderBy,
+        select: ["id", "createdAt", "status", "harness", "sessionId"],
+        page,
+        filter,
+        sorts,
+      });
+      const sessionIds = result.records.flatMap(({ fields }) =>
+        typeof fields.sessionId === "string" ? [fields.sessionId] : [],
+      );
+      const sessions = sessionIds.length
+        ? await ctx.sessions.query({ ids: sessionIds, limit: sessionIds.length, includeArchived: true })
+        : { items: [] };
+      const byId = new Map(sessions.items.map((session) => [session.id, session]));
+      const rows = result.records.map(({ fields }) => {
+        const session = typeof fields.sessionId === "string" ? byId.get(fields.sessionId) : undefined;
+        const status = session?.status ?? String(fields.status);
+        return {
+          id: String(fields.id),
+          values: {
+            createdAt: fields.createdAt,
+            harness: fields.harness,
+            status: statusLabels[status as keyof typeof statusLabels] ?? status,
+          },
+        };
+      });
+      return { rows, page: result.page };
+    },
+    async onRowActivate(ctx, { row }) {
+      const run = await readRun(ctx.storage, row.id);
+      await ownedAgent(ctx, run.agentId);
+      if (run.sessionId) await openRunSession(ctx, run);
+      else if (run.status === "uncertain") {
+        ctx.navigation.open({
+          kind: "dialog",
+          page: runPage.ref,
+          resource: {
+            id: run.id,
+            type: runKind,
+            projectId: ctx.projectId,
+            extensionId: ctx.extensionId,
+          },
+        });
+      }
+    },
+  },
+});
+
+const agentPage = definePage({
+  id: "agent",
+  title,
+  path: "agent",
+  mode: workbenchModes.project,
+  parent: agentsPageReference,
+  resource: { kinds: [agentResource.ref] },
+  main: { kind: "view", view: agentRuns.ref, cardinality: "one", presentation: "page" },
+  slots: [],
+});
+
+export const agentsPage = definePage({
+  id: agentsPageReference.id,
+  title,
+  path: "persistent-agents",
+  icon: "bot",
+  mode: workbenchModes.project,
+  main: { kind: "view", view: agentTable.ref, cardinality: "one", presentation: "page" },
+  slots: [],
+});
+
+export const agentsNavigation = defineNavigationItem({
+  id: "agents",
+  owner: workbenchModes.project,
+  slot: "header",
+  label: title,
+  icon: "bot",
+  action: { kind: "page", page: agentsPage.ref },
+});
+
+export const views = [agentTable, agentRuns];
+export const pages = [agentsPage, agentPage];

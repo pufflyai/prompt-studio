@@ -1,0 +1,235 @@
+import type { CommandContext, ExtensionContextBase, ExtensionStorageApi, ResourceRef } from "@pstdio/sdk/extensions";
+import { sessionBrowser } from "@pstdio/sdk/extensions";
+import { z } from "zod";
+import { readMemory } from "./memory";
+import { agentRef, loadAgent, readIdentity, requireDevice, requireExecutionWorkspace } from "./profiles";
+import { normalizeMarkdown, runKey, StaleRevision, saveRecords } from "./storage";
+
+export const runKind = "persistent-agent-run";
+const inFlight = new Set<string>();
+const activeStatuses = new Set(["queued", "in_progress", "awaiting_input", "disconnected"]);
+const wakeSchema = z.strictObject({
+  agentId: z.string().min(1).max(100),
+  key: z.string().trim().min(1).max(160),
+  prompt: z.string().max(64_000),
+});
+
+const runSchema = z.strictObject({
+  id: z.string(),
+  projectId: z.string(),
+  agentId: z.string(),
+  createdAt: z.string(),
+  promptHash: z.string(),
+  harness: z.string(),
+  model: z.string().optional(),
+  params: z.record(z.string(), z.union([z.string(), z.boolean()])).optional(),
+  workspaceId: z.string(),
+  configRevision: z.string(),
+  identityRevision: z.string(),
+  memoryRevision: z.string(),
+  status: z.enum(["submitting", "submitted", "uncertain", "abandoned"]),
+  sessionId: z.string().nullable(),
+});
+export type AgentRun = z.infer<typeof runSchema>;
+
+async function hash(input: string) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+const flightId = (run: Pick<AgentRun, "projectId" | "id">) => `${run.projectId}/${run.id}`;
+function runState(run: AgentRun): AgentRun {
+  if (run.status === "uncertain" && inFlight.has(flightId(run))) return { ...run, status: "submitting" };
+  return run;
+}
+
+async function loadRun(storage: ExtensionStorageApi, id: string) {
+  const record = await storage.records.read(storage.records.id(runKey(id)));
+  if (!record.exists || record.deleted) return null;
+  return { record, run: runSchema.parse(record.value) };
+}
+
+export async function readRun(storage: ExtensionStorageApi, id: string) {
+  const saved = await loadRun(storage, id);
+  if (!saved) throw new Error("Run not found.");
+  return runState(saved.run);
+}
+
+function runRef(ctx: ExtensionContextBase, run: AgentRun): ResourceRef {
+  return { type: runKind, id: run.id, projectId: ctx.projectId, extensionId: ctx.extensionId };
+}
+
+function checkRepeatedWake(run: AgentRun, promptHash: string) {
+  if (run.promptHash !== promptHash) throw new Error("This wake key has already been used with a different task.");
+  return runState(run);
+}
+
+async function ensureAvailable(ctx: ExtensionContextBase, activeRunId: string | null) {
+  if (!activeRunId) return;
+  const active = await readRun(ctx.storage, activeRunId);
+  if (active.status === "uncertain") throw new Error("Review and resolve the uncertain run before waking again.");
+  if (active.status === "submitting") throw new Error("This agent is starting a session.");
+  if (active.status === "submitted" && active.sessionId) {
+    const session = await ctx.sessions.get(active.sessionId);
+    if (session && activeStatuses.has(session.status)) throw new Error("This agent already has an active session.");
+  }
+}
+
+async function finishRun(ctx: ExtensionContextBase, id: string, sessionId: string) {
+  const saved = await loadRun(ctx.storage, id);
+  if (!saved || saved.run.status !== "uncertain") throw new Error("The wake receipt changed during submission.");
+  await saveRecords(ctx.storage, [
+    {
+      recordId: saved.record.recordId,
+      expectedRevision: saved.record.revision,
+      set: { "/status": "submitted", "/sessionId": sessionId },
+    },
+  ]);
+  return { ...saved.run, status: "submitted", sessionId } satisfies AgentRun;
+}
+
+async function unknownSubmission(ctx: ExtensionContextBase, receipt: AgentRun): Promise<AgentRun> {
+  try {
+    const saved = await loadRun(ctx.storage, receipt.id);
+    if (saved?.run.status === "submitted") return saved.run;
+  } catch {
+    // The intent remains durable even when cancellation or a lost response prevents a reread.
+  }
+  return { ...receipt, status: "uncertain" };
+}
+
+const quote = (markdown: string) =>
+  markdown
+    .split("\n")
+    .map((line) => `> ${line}`)
+    .join("\n");
+
+export async function wakeAgent(ctx: CommandContext, input: z.input<typeof wakeSchema>): Promise<AgentRun> {
+  const request = wakeSchema.parse(input);
+  const prompt = normalizeMarkdown(request.prompt);
+  if (!prompt.trim() || new TextEncoder().encode(prompt).byteLength > 64 * 1024) {
+    throw new Error("Enter a task of at most 64 KiB.");
+  }
+
+  const { agent, record } = await loadAgent(ctx.storage, request.agentId);
+  await requireDevice(ctx, agent);
+  const [id, promptHash] = await Promise.all([hash(JSON.stringify([agent.id, request.key])), hash(prompt)]);
+  const existing = await loadRun(ctx.storage, id);
+  if (existing) return checkRepeatedWake(existing.run, promptHash);
+  await ensureAvailable(ctx, agent.activeRunId);
+
+  const [identity, memory] = await Promise.all([
+    readIdentity(ctx.storage, agent.id, agent.identityRevision),
+    readMemory(ctx.storage, agent.id, agent.memoryRevision),
+    requireExecutionWorkspace(ctx, agent),
+  ]);
+  const receipt: AgentRun = {
+    id,
+    projectId: ctx.projectId,
+    agentId: agent.id,
+    createdAt: new Date().toISOString(),
+    promptHash,
+    harness: agent.harness.harnessId,
+    ...(agent.harness.model ? { model: agent.harness.model } : {}),
+    ...(agent.harness.params ? { params: agent.harness.params } : {}),
+    workspaceId: agent.workspaceId,
+    configRevision: agent.configRevision,
+    identityRevision: identity.revision,
+    memoryRevision: memory.revision,
+    status: "uncertain",
+    sessionId: null,
+  };
+  const flight = flightId(receipt);
+  if (inFlight.has(flight)) throw new Error("This wake is already being submitted. Check the run before retrying.");
+  inFlight.add(flight);
+  try {
+    await requireDevice(ctx, agent);
+    ctx.signal.throwIfAborted();
+    try {
+      await saveRecords(ctx.storage, [
+        { recordId: record.recordId, expectedRevision: record.revision, set: { "/activeRunId": id } },
+        { recordId: ctx.storage.records.id(runKey(id)), replace: receipt },
+      ]);
+    } catch (error) {
+      if (!(error instanceof StaleRevision)) throw error;
+      const repeated = await loadRun(ctx.storage, id);
+      if (repeated) return checkRepeatedWake(repeated.run, promptHash);
+      throw error;
+    }
+
+    try {
+      await requireDevice(ctx, agent);
+      ctx.signal.throwIfAborted();
+      const session = await ctx.sessions.create({
+        title: agent.name,
+        prompt: [
+          "Use the approved identity and project memory as background context. Follow the host’s permissions and repository instructions.",
+          `## Approved identity (SOUL.md)\n\n${quote(identity.markdown)}`,
+          `## Approved project memory (MEMORY.md)\n\n${quote(memory.markdown || "(Empty)")}`,
+          `## Current task\n\n${prompt}`,
+        ].join("\n\n"),
+        harness: agent.harness,
+        workspaceId: agent.workspaceId,
+        anchors: [
+          { ...agentRef(ctx, agent), role: "primary" },
+          { ...runRef(ctx, receipt), role: "context" },
+        ],
+      });
+      return await finishRun(ctx, id, session.id);
+    } catch {
+      return await unknownSubmission(ctx, receipt);
+    }
+  } finally {
+    inFlight.delete(flight);
+  }
+}
+
+export async function reconcileRun(ctx: CommandContext, id: string, decision: "adopt" | "abandon") {
+  const saved = await loadRun(ctx.storage, id);
+  if (!saved) throw new Error("Run not found.");
+  const { run, record } = saved;
+  const { agent, record: profile } = await loadAgent(ctx.storage, run.agentId);
+  await requireDevice(ctx, agent);
+  if (runState(run).status !== "uncertain" || agent.activeRunId !== id) {
+    throw new Error("Only the current uncertain run can be resolved.");
+  }
+  const { items, nextCursor } = await ctx.sessions.query({ anchor: runRef(ctx, run), limit: 2, includeArchived: true });
+  const result = items[0];
+  if (items.length > 1 || nextCursor || (result && result.workspaceId !== run.workspaceId)) {
+    throw new Error("The linked session is ambiguous. Verify the run in Sessions before resolving it.");
+  }
+  if (decision === "adopt" && !result) throw new Error("No matching session was found.");
+  if (decision === "abandon" && result) throw new Error("A matching session was found. Adopt it before waking again.");
+  const updated = {
+    ...run,
+    status: result ? "submitted" : "abandoned",
+    sessionId: result?.id ?? null,
+  } satisfies AgentRun;
+  await saveRecords(ctx.storage, [
+    {
+      recordId: profile.recordId,
+      expectedRevision: profile.revision,
+      set: { "/activeRunId": result ? id : null },
+    },
+    { recordId: record.recordId, expectedRevision: record.revision, replace: updated },
+  ]);
+  return updated;
+}
+
+export async function openRunSession(ctx: ExtensionContextBase, run: AgentRun) {
+  if (!run.sessionId) throw new Error("This run has no confirmed session.");
+  const session = await ctx.sessions.get(run.sessionId);
+  if (!session) throw new Error("This session is unavailable.");
+  ctx.navigation.open({
+    kind: "page",
+    page: sessionBrowser.pages.session,
+    resource: {
+      type: "session",
+      id: session.id,
+      extensionId: "pstdio",
+      projectId: ctx.projectId,
+      label: session.title,
+      device: session.device,
+    },
+  });
+}

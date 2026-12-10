@@ -1,0 +1,41 @@
+import type { StorageRecordIndex } from "@pstdio/sdk/extensions";
+
+export const agentIndex = {
+  name: "agents",
+  keyPrefix: "agent:",
+  fields: {
+    id: { path: ["id"], type: "string" },
+    name: { path: ["name"], type: "string" },
+    deviceId: { path: ["deviceId"], type: "string" },
+    workspaceId: { path: ["workspaceId"], type: "string" },
+    harness: { path: ["harness", "harnessId"], type: "string" },
+  },
+  equality: ["deviceId"],
+  orderBy: [{ field: "name", direction: "asc" }],
+} satisfies StorageRecordIndex;
+
+export const runIndex = {
+  name: "agent-runs",
+  keyPrefix: "run:",
+  fields: {
+    id: { path: ["id"], type: "string" },
+    agentId: { path: ["agentId"], type: "string" },
+    createdAt: { path: ["createdAt"], type: "string" },
+    status: { path: ["status"], type: "string" },
+    sessionId: { path: ["sessionId"], type: "string" },
+    harness: { path: ["harness"], type: "string" },
+  },
+  equality: ["agentId"],
+  orderBy: [{ field: "createdAt", direction: "desc" }],
+} satisfies StorageRecordIndex;
+
+export const memoryIndex = {
+  name: "memory-revisions",
+  keyPrefix: "memory:",
+  fields: {
+    agentId: { path: ["agentId"], type: "string" },
+    createdAt: { path: ["createdAt"], type: "string" },
+  },
+  equality: ["agentId"],
+  orderBy: [{ field: "createdAt", direction: "desc" }],
+} satisfies StorageRecordIndex;

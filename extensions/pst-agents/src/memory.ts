@@ -1,0 +1,156 @@
+import type { ExtensionStorageApi } from "@pstdio/sdk/extensions";
+import { z } from "zod";
+import { loadAgent } from "./profiles";
+import {
+  memoryKey,
+  normalizeMarkdown,
+  readMarkdown,
+  requireRecord,
+  StaleRevision,
+  saveRecords,
+  stageMarkdown,
+} from "./storage";
+
+export const memoryLimit = 2200;
+const maxEntries = 128;
+const entryId = z.string().regex(/^[A-Za-z0-9_-]{1,80}$/);
+const source = z
+  .strictObject({
+    kind: z.enum(["user-authored", "correction", "verified-fact"]),
+    sessionId: z.string().min(1).max(100).optional(),
+    requestId: z.string().min(1).max(100).optional(),
+    messageId: z.string().min(1).max(100).optional(),
+  })
+  .refine(
+    ({ sessionId, requestId, messageId }) => (!requestId || !!sessionId) && (!messageId || !!requestId),
+    "A request needs a session and a message needs a request.",
+  );
+
+const entryInfo = z.strictObject({
+  entryId,
+  provenance: z.array(source).min(1).max(4),
+  length: z.number().int().positive(),
+});
+const entryInput = entryInfo.omit({ length: true }).extend({ content: z.string().min(1).max(20_000) });
+const operationsSchema = z
+  .array(
+    z.discriminatedUnion("kind", [
+      entryInput.extend({ kind: z.literal("add") }),
+      entryInput.extend({ kind: z.literal("replace") }),
+      z.strictObject({ kind: z.literal("remove"), entryId }),
+    ]),
+  )
+  .min(1)
+  .max(maxEntries);
+
+const revisionSchema = z.strictObject({
+  agentId: z.string(),
+  revision: z.string(),
+  createdAt: z.string(),
+  used: z.number().int().nonnegative(),
+  entries: z.array(entryInfo),
+  previousRevision: z.string().optional(),
+  restoredFrom: z.string().optional(),
+});
+type Entry = z.infer<typeof entryInput>;
+
+export async function readMemory(storage: ExtensionStorageApi, agentId: string, revision?: string) {
+  const selected = revision ?? (await loadAgent(storage, agentId)).agent.memoryRevision;
+  const record = requireRecord(
+    await storage.records.read(storage.records.id(memoryKey(selected))),
+    "Memory revision not found.",
+  );
+  const metadata = revisionSchema.parse(record.value);
+  if (metadata.agentId !== agentId) throw new Error("Memory revision not found.");
+  const markdown = await readMarkdown(storage, record.asset);
+  let start = 0;
+  const entries = metadata.entries.map(({ length, ...entry }) => {
+    const content = markdown.slice(start, start + length);
+    start += length + 2;
+    return { ...entry, content };
+  });
+  return { ...metadata, entries, markdown, limit: memoryLimit };
+}
+
+async function publishMemory(
+  storage: ExtensionStorageApi,
+  observed: Awaited<ReturnType<typeof loadAgent>>,
+  entries: Entry[],
+  restoredFrom?: string,
+  verifyAdmission?: () => Promise<void>,
+) {
+  if (entries.length > maxEntries) throw new Error(`Keep at most ${maxEntries} memory entries.`);
+  const markdown = entries.map(({ content }) => content).join("\n\n");
+  const used = Array.from(markdown).length;
+  if (used > memoryLimit) {
+    throw new Error(
+      `MEMORY.md uses ${used}/${memoryLimit} characters. Shorten it to free ${used - memoryLimit} characters.`,
+    );
+  }
+  if (new Set(entries.map(({ content }) => content)).size !== entries.length) {
+    throw new Error("Project memory already contains identical text.");
+  }
+
+  const { agent, record } = observed;
+  const asset = await stageMarkdown(storage, markdown);
+  await verifyAdmission?.();
+  const revision = crypto.randomUUID();
+  const metadata = {
+    agentId: agent.id,
+    revision,
+    createdAt: new Date().toISOString(),
+    used,
+    entries: entries.map(({ content, ...entry }) => ({ ...entry, length: content.length })),
+    previousRevision: agent.memoryRevision,
+    ...(restoredFrom ? { restoredFrom } : {}),
+  };
+  await saveRecords(storage, [
+    { recordId: record.recordId, expectedRevision: record.revision, set: { "/memoryRevision": revision } },
+    { recordId: storage.records.id(memoryKey(revision)), replace: metadata, asset },
+  ]);
+  return { ...metadata, entries, markdown, limit: memoryLimit };
+}
+
+export async function applyMemory(
+  storage: ExtensionStorageApi,
+  agentId: string,
+  expectedRevision: string,
+  input: unknown,
+  verifyAdmission?: () => Promise<void>,
+) {
+  const operations = operationsSchema.parse(input);
+  const observed = await loadAgent(storage, agentId);
+  if (observed.agent.memoryRevision !== expectedRevision) throw new StaleRevision();
+  const current = await readMemory(storage, agentId, expectedRevision);
+  const entries = new Map(current.entries.map((entry) => [entry.entryId, entry]));
+  const edited = new Set<string>();
+  for (const operation of operations) {
+    const { entryId, kind } = operation;
+    if (edited.has(entryId)) throw new Error("A memory batch can change each entry only once.");
+    edited.add(entryId);
+    if (kind === "add" ? entries.has(entryId) : !entries.has(entryId)) {
+      throw new Error(`Memory entry ${entryId} ${kind === "add" ? "already exists" : "was not found"}.`);
+    }
+    if (kind === "remove") {
+      entries.delete(entryId);
+    } else {
+      const content = normalizeMarkdown(operation.content);
+      if (!content.trim()) throw new Error("Memory entries need text.");
+      entries.set(entryId, { entryId, content, provenance: operation.provenance });
+    }
+  }
+  return publishMemory(storage, observed, [...entries.values()], undefined, verifyAdmission);
+}
+
+export async function rollbackMemory(
+  storage: ExtensionStorageApi,
+  agentId: string,
+  expectedRevision: string,
+  fromRevision: string,
+  verifyAdmission?: () => Promise<void>,
+) {
+  const observed = await loadAgent(storage, agentId);
+  if (observed.agent.memoryRevision !== expectedRevision) throw new StaleRevision();
+  const prior = await readMemory(storage, agentId, fromRevision);
+  return publishMemory(storage, observed, prior.entries, fromRevision, verifyAdmission);
+}
