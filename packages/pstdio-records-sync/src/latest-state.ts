@@ -80,7 +80,7 @@ const uploadPages = async (
   return { pages, records };
 };
 
-/** Compare-and-swap a complete canonical copy. Dirty buckets are restored on every failed publish. */
+/** Publish a complete copy before retiring any durable dirty-page metadata. */
 export const publishLatestState = async (input: StateInput, baseStateId: string | null, reset = false) => {
   const { replica, space, documentId, relay } = input;
   await replica.store.durable();
@@ -88,50 +88,49 @@ export const publishLatestState = async (input: StateInput, baseStateId: string 
   if (meta.quarantined.length) return false;
   if (!reset && meta.appliedSeq <= meta.manifestUpTo) return false;
   const dirty = reset || !meta.manifest ? buckets : [...meta.dirty];
-  replica.store.commit({ meta: { dirty: [] } });
-  await replica.store.durable();
-  let published = false;
-  try {
-    // Capture all page contents before yielding: their positions must match this manifest.
-    const snapshot = new Map(dirty.map((bucket) => [bucket, replica.pageRecords(bucket)]));
-    const { pages, records } = await uploadPages(input, dirty, reset, snapshot, meta.pages);
-    const manifest: Manifest = {
-      format: 2,
-      epoch: reset ? meta.epoch + 1 : meta.epoch,
-      upToSeq: reset ? 0 : meta.appliedSeq,
-      upToPos: reset ? 0 : meta.appliedPos,
-      devices: reset ? {} : { ...meta.devices },
-      pages,
-    };
-    const { pages: _pages, upToPos: _position, ...summary } = manifest;
-    const envelope = await sealState(space, documentId, {
-      baseStateId,
-      through: manifest.upToSeq,
-      state: encode(manifest),
-      summary: encode(summary),
-      blobIds: Object.values(pages),
+  // Capture all page contents before yielding: their positions must match this manifest.
+  const snapshot = new Map(dirty.map((bucket) => [bucket, replica.pageRecords(bucket)]));
+  const { pages, records } = await uploadPages(input, dirty, reset, snapshot, meta.pages);
+  const manifest: Manifest = {
+    format: 2,
+    epoch: reset ? meta.epoch + 1 : meta.epoch,
+    upToSeq: reset ? 0 : meta.appliedSeq,
+    upToPos: reset ? 0 : meta.appliedPos,
+    devices: reset ? {} : { ...meta.devices },
+    pages,
+  };
+  const { pages: _pages, upToPos: _position, ...summary } = manifest;
+  const envelope = await sealState(space, documentId, {
+    baseStateId,
+    through: manifest.upToSeq,
+    state: encode(manifest),
+    summary: encode(summary),
+    blobIds: Object.values(pages),
+  });
+  if (!(await relay.replace(envelope))) return false;
+  if (reset)
+    replica.adopt({
+      ...manifest,
+      buckets,
+      records,
+      manifest: envelope.stateId,
+      relayStateId: envelope.stateId,
+      refound: true,
     });
-    if (!(await relay.replace(envelope))) return false;
-    if (reset)
-      replica.adopt({
-        ...manifest,
-        buckets,
-        records,
+  else
+    replica.store.commit({
+      meta: {
         manifest: envelope.stateId,
         relayStateId: envelope.stateId,
-        refound: true,
-      });
-    else
-      replica.store.commit({
-        meta: { manifest: envelope.stateId, relayStateId: envelope.stateId, manifestUpTo: manifest.upToSeq, pages },
-      });
-    await replica.store.durable();
-    published = true;
-    return true;
-  } finally {
-    if (!published) {
-      replica.store.commit({ meta: { dirty: [...new Set([...replica.meta().dirty, ...dirty])] } });
-      await replica.store.durable();
-    }
-  }
+        manifestUpTo: manifest.upToSeq,
+        pages,
+        // A concurrent canonical apply must retain all its dirty buckets for the next snapshot.
+        dirty:
+          replica.meta().appliedSeq === meta.appliedSeq && replica.meta().epoch === meta.epoch
+            ? []
+            : replica.meta().dirty,
+      },
+    });
+  await replica.store.durable();
+  return true;
 };
