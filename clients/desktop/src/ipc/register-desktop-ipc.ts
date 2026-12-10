@@ -134,7 +134,10 @@ export const registerDesktopIpc = (options: DesktopIpcOptions) => {
   });
   options.ipcMain.handle(DESKTOP_CHANNELS.showCachedPresentation, (event) => {
     const controller = windowForSender(event, options);
-    if (options.getState().kind === "starting" && event.sender !== controller.window.webContents)
+    const state = options.getState().kind;
+    // Additional windows prepare against an already-ready runtime. The controller
+    // still requires its own live preparation before revealing cached content.
+    if ((state === "starting" || state === "workbench") && event.sender !== controller.window.webContents)
       controller.showCachedPresentation();
   });
   handle(DESKTOP_CHANNELS.getWorkbenchState, options.getWorkbenchState);

@@ -38,7 +38,9 @@ to the per-process invalidation in ADR 0057. The replacement runtime still suppl
 a fresh login link; cached values never authenticate that runtime.
 
 A validated current workbench renderer can reveal useful cached presentation while
-its owned runtime is starting. This only reveals the view: lifecycle state,
+its owned runtime is starting, or while an additional window prepares against a
+ready owned runtime. The controller still requires a live, non-aborted preparation.
+This only reveals the view: lifecycle state,
 readiness promises and authenticated command checks remain unchanged. The IPC
 rejects child/stale web contents, and an aborted preparation or recovery prevents a
 late reveal. Recovery and quit retain their native lifecycle surfaces.

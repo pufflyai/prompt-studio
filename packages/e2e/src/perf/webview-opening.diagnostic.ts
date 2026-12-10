@@ -22,6 +22,7 @@ type Paint = {
   moduleAt?: number;
   componentAt?: number;
   hostDocumentAt?: number;
+  resources?: { file: string; start: number; duration: number }[];
 };
 const installRecorder = () => {
   const state = window as typeof window & { openingPaints: Paint[]; openingRootObservedAt?: number };
@@ -48,6 +49,7 @@ const installRecorder = () => {
       documentAt: event.data.documentAt,
       moduleAt: event.data.moduleAt,
       componentAt: event.data.componentAt,
+      resources: event.data.resources,
     });
   });
   const snapshots = new WeakSet<HTMLIFrameElement>();
@@ -227,6 +229,7 @@ const after = async (page: Page, kind: string, scenario: string, start: number, 
     useful: useful.at - start,
     fresh: fresh && fresh.at - start,
     snapshot: Boolean(useful.snapshot),
+    resources: (fresh ?? useful).resources,
     host: await page.evaluate((kind) => {
       const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming;
       const at = (time: number) => (time ? performance.timeOrigin + time : undefined);
