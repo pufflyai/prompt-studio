@@ -49,13 +49,14 @@ const views = ['typical', 'large'].map(id => defineView({ id, title: id, body: {
 const pages = views.map(view => definePage({ id: view.id, title: view.id, path: view.id, mode: workbenchModes.project, main: { kind: 'view', view: view.ref, cardinality: 'one' }, slots: [] }));
 export default defineExtension({ commands: [read], views, pages, navigationItems: pages.map(page => defineNavigationItem({ id: page.id, label: 'Opening ' + page.id, icon: 'house', owner: workbenchModes.project, action: { kind: 'page', page: page.ref } })) });`,
   );
+  // Named imports preserve tree shaking; only VirtualList needs a baseline-compatible namespace lookup.
   for (const kind of ["typical", "large"]) {
     writeFileSync(
       join(source, `${kind}.tsx`),
       `import '@pstdio/ui/style.css';
 import { createWebviewClient, defineExtensionView } from '@pstdio/sdk/extensions';
 import { useWebviewCommandQuery } from '@pstdio/sdk/extensions/react';
-import * as Ui from '@pstdio/ui'; const { ChakraProvider, psTheme, ScrollArea } = Ui; const VirtualList = Ui.VirtualList ?? (({items, children}) => <>{items.map(children)}</>);
+import { ChakraProvider, psTheme, ScrollArea } from '@pstdio/ui'; import * as Ui from '@pstdio/ui'; const VirtualList = Ui.VirtualList ?? (({items, children}) => <>{items.map(children)}</>);
 import { useEffect, useRef, useState } from 'react'; import { createRoot } from 'react-dom/client';
 ${kind === "large" ? "import { payload } from './large-payload';" : "const payload = [];"}
 const moduleAt = performance.timeOrigin + performance.now();

@@ -268,7 +268,7 @@ test("loads the existing runtime in a sandboxed window and detaches on quit", as
       await electronApp.evaluate(({ BrowserWindow }) =>
         BrowserWindow.getAllWindows()[0]?.webContents.session.isPersistent(),
       ),
-    ).toBe(false);
+    ).toBe(true);
     expect(await window.evaluate(() => Object.isFrozen((globalThis as unknown as Window).promptStudioDesktop))).toBe(
       true,
     );

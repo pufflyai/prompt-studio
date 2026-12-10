@@ -97,6 +97,14 @@ const attach = async (browser: Browser) => {
   // Native CI windows must be foreground presentations, including during runtime startup.
   const foreground = async (page: Page) => {
     page.on("pageerror", (error) => rememberError("page", error.message));
+    page.on("response", (response) => {
+      if (URL.parse(response.url())?.pathname.endsWith("/extensions/prewarm"))
+        rememberError("prewarm-http", String(response.status()));
+    });
+    page.on("requestfailed", (request) => {
+      if (URL.parse(request.url())?.pathname.endsWith("/extensions/prewarm"))
+        rememberError("prewarm-request", request.failure()?.errorText ?? "failed");
+    });
     page.on("console", (message) => {
       if (message.type() === "error") rememberError("console", message.text());
     });
@@ -166,6 +174,25 @@ const after = async (page: Page, kind: string, scenario: string, start: number, 
     useful: useful.at - start,
     fresh: fresh && fresh.at - start,
     snapshot: Boolean(useful.snapshot),
+    host: await page.evaluate(() => {
+      const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming;
+      const at = (time: number) => (time ? performance.timeOrigin + time : undefined);
+      return {
+        document: performance.timeOrigin,
+        response: at(navigation.responseEnd),
+        interactive: at(navigation.domInteractive),
+        contentLoaded: at(navigation.domContentLoadedEventEnd),
+        resources: (performance.getEntriesByType("resource") as PerformanceResourceTiming[])
+          .filter((entry) => entry.initiatorType === "script" || entry.initiatorType === "link")
+          .map((entry) => ({
+            kind: entry.initiatorType,
+            start: at(entry.startTime),
+            duration: entry.duration,
+            bytes: (entry as PerformanceResourceTiming).decodedBodySize,
+            transferred: (entry as PerformanceResourceTiming).transferSize,
+          })),
+      };
+    }),
     phases: {
       document: useful.documentAt && useful.documentAt - start,
       module: useful.moduleAt && useful.moduleAt - start,
