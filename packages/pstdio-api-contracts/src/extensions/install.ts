@@ -73,7 +73,7 @@ export const marketplaceExtensionSchema = z.object({
   description: z.string(),
   installed: z.boolean(),
   origin: z.object({
-    kind: z.enum(["git", "registry"]),
+    kind: z.literal("git"),
     url: z.string(),
     path: z.string(),
     ref: z.string(),
@@ -85,11 +85,20 @@ export const marketplaceExtensionSchema = z.object({
   registry: z.object({ url: z.string(), extensionId: z.string() }).optional(),
 });
 
+/** Opt-in catalog discovery includes publisher-owned PSX origins. */
+export const registryMarketplaceExtensionSchema = marketplaceExtensionSchema.extend({
+  origin: marketplaceExtensionSchema.shape.origin.extend({ kind: z.enum(["git", "registry"]) }),
+});
+
 export const listProjectExtensionsResponseSchema = z.object({
   extensions: z.array(projectExtensionInstanceSchema),
   marketplace: z.array(marketplaceExtensionSchema),
   /** Number of independent upgrades the API host can run concurrently. */
   upgradeConcurrency: z.number().int().min(1).max(4).optional(),
+});
+
+export const registryListProjectExtensionsResponseSchema = listProjectExtensionsResponseSchema.extend({
+  marketplace: z.array(registryMarketplaceExtensionSchema),
 });
 
 export const setProjectExtensionEnabledRequestSchema = z.object({
@@ -143,8 +152,18 @@ export const setupProjectExtensionResponseSchema = z.object({
 export type EnableInstalledExtensionRequest = z.infer<typeof enableInstalledExtensionRequestSchema>;
 export type EnableInstalledExtensionResponse = z.infer<typeof enableInstalledExtensionResponseSchema>;
 export type ProjectExtensionInstance = z.infer<typeof projectExtensionInstanceSchema>;
-export type MarketplaceExtension = z.infer<typeof marketplaceExtensionSchema>;
-export type ListProjectExtensionsResponse = z.infer<typeof listProjectExtensionsResponseSchema>;
+export type MarketplaceExtension<RegistryOrigins extends boolean = false> = Omit<
+  z.infer<typeof registryMarketplaceExtensionSchema>,
+  "origin"
+> & {
+  origin: Omit<z.infer<typeof marketplaceExtensionSchema>["origin"], "kind"> & {
+    kind: RegistryOrigins extends true ? "git" | "registry" : "git";
+  };
+};
+export type ListProjectExtensionsResponse<RegistryOrigins extends boolean = false> = Omit<
+  z.infer<typeof listProjectExtensionsResponseSchema>,
+  "marketplace"
+> & { marketplace: MarketplaceExtension<RegistryOrigins>[] };
 export type SetProjectExtensionEnabledRequest = z.infer<typeof setProjectExtensionEnabledRequestSchema>;
 export type SetExtensionAutomationEnabledRequest = z.infer<typeof setExtensionAutomationEnabledRequestSchema>;
 export type UpgradeProjectExtensionResponse = z.infer<typeof upgradeProjectExtensionResponseSchema>;

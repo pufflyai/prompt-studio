@@ -6,7 +6,7 @@ import {
   registryVersionSchema,
 } from "pstdio-extensions/distribution";
 import { requirePublisher } from "./publishers";
-import { getRelease, objectKey } from "./releases";
+import { getRelease, iconObjectKey, objectKey } from "./releases";
 import { extensionReleases } from "./schema";
 import type { PsxOptions } from "./service";
 
@@ -14,11 +14,14 @@ export const publishPackage = async (options: PsxOptions, request: Request, name
   let bytes: Uint8Array;
   let manifest: Awaited<ReturnType<typeof readExtensionPackage>>["manifest"];
   let metadata: Record<string, unknown>;
+  let icon: Uint8Array | undefined;
   try {
     bytes = new Uint8Array(await request.arrayBuffer());
     const contents = await readExtensionPackage(bytes);
     manifest = contents.manifest;
     metadata = await contents.files.get("package.json")!.json();
+    if (typeof metadata.icon === "string" && metadata.icon.startsWith("./"))
+      icon = new Uint8Array(await contents.files.get(metadata.icon.slice(2))!.arrayBuffer());
   } catch {
     return Response.json({ error: "Invalid extension package" }, { status: 400 });
   }
@@ -37,6 +40,7 @@ export const publishPackage = async (options: PsxOptions, request: Request, name
   if (previous && previous.sha256 !== release.sha256) {
     return Response.json({ error: "Published versions cannot change" }, { status: 409 });
   }
+  if (icon) await options.objects.put(iconObjectKey(release), icon, "image/svg+xml");
   if (!previous) {
     await options.objects.put(objectKey(release), bytes);
     await options.database.insert(extensionReleases).values(release).onConflictDoNothing();

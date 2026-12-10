@@ -11,7 +11,7 @@ import {
   requirePublisher,
 } from "./publishers";
 import { publishPackage } from "./publishing";
-import { getRelease, objectKey } from "./releases";
+import { getRelease, iconObjectKey, objectKey } from "./releases";
 import { downloadRuntimeBundle, listRuntimeBundles, publishRuntimeBundle } from "./runtime-bundles";
 import { extensionReleases } from "./schema";
 
@@ -58,6 +58,16 @@ const releaseRequest = async (options: PsxOptions, request: Request, match: RegE
   if (request.method === "GET" && version === "versions" && !action) return listVersions(options.database, id);
   const release = await getRelease(options.database, id, version);
   if (!release) return Response.json({ error: "Release not found" }, { status: 404 });
+  if (request.method === "GET" && action === "icon" && release.icon?.startsWith("./"))
+    return new Response(new Uint8Array(await options.objects.get(iconObjectKey(release))), {
+      headers: {
+        "content-type": "image/svg+xml",
+        "cache-control": "public, max-age=31536000, immutable",
+        "content-security-policy": "default-src 'none'; sandbox",
+        "x-content-type-options": "nosniff",
+        etag: `"${release.sha256}"`,
+      },
+    });
   if (action === "preview") return contributionPreviewRequest(options, release, request, hash);
   if (action === "bundles") {
     if (request.method === "GET" && hash) return downloadRuntimeBundle(options, release, hash);
@@ -104,7 +114,7 @@ export const createPsx = (options: PsxOptions) => {
       const publicResponse = await publicRequest(options, request, path);
       if (publicResponse) return publicResponse;
       const match =
-        /^\/api\/([a-z][a-z0-9-]*)\/([a-z][a-z0-9-]*)\/(versions|[0-9][0-9A-Za-z.-]*)(?:\/(file|withdraw|bundles|preview)(?:\/([a-f0-9]{64}))?)?$/.exec(
+        /^\/api\/([a-z][a-z0-9-]*)\/([a-z][a-z0-9-]*)\/(versions|[0-9][0-9A-Za-z.-]*)(?:\/(file|withdraw|bundles|preview|icon)(?:\/([a-f0-9]{64}))?)?$/.exec(
           path,
         );
       if (!match) return Response.json({ error: "Not found" }, { status: 404 });

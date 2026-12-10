@@ -306,3 +306,22 @@ test("pack discovery matches semantic version order and the requesting host API"
     }),
   );
 });
+
+test("independent publishers retain their packaged SVG icons in public discovery", async () => {
+  await pack("export default {};", "1.0.0", "alice", "icon-tool");
+  const path = join(root, "package.json");
+  await writeFile(path, JSON.stringify({ ...(await Bun.file(path).json()), icon: "./icon.svg" }));
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0h8v8z"/></svg>';
+  await writeFile(join(root, "icon.svg"), svg);
+  const packed = await packExtension(root);
+  expect((await publish(packed.bytes, true, "alice-publisher")).status).toBe(201);
+  const page = await (await request("/api/catalog?limit=100")).json();
+  const row = page.items.find((item: { id: string }) => item.id === "alice.icon-tool");
+  expect(row.icon).toBe("./api/alice/icon-tool/1.0.0/icon");
+  const icon = await request(row.icon.slice(1));
+  expect(icon.headers.get("content-type")).toBe("image/svg+xml");
+  expect(icon.headers.get("cache-control")).toContain("immutable");
+  expect(await icon.text()).toBe(svg);
+  expect((await publish(packed.bytes, true, "alice-publisher")).status).toBe(200);
+  expect(await (await request(row.icon.slice(1))).text()).toBe(svg);
+});

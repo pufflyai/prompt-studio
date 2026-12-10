@@ -1,5 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
-import { listProjectExtensionsResponseSchema } from "pstdio-api-contracts";
+import { registryListProjectExtensionsResponseSchema } from "pstdio-api-contracts";
 import { ProjectNotFoundError } from "../../../services/extension-service";
 import type { AppRouteHandler } from "../../../types";
 import type { ExtensionsRouteDeps } from "../deps";
@@ -18,7 +18,7 @@ export const listProjectExtensionsRoute = createRoute({
   responses: {
     200: {
       description: "Project extension instances.",
-      content: { "application/json": { schema: listProjectExtensionsResponseSchema } },
+      content: { "application/json": { schema: registryListProjectExtensionsResponseSchema } },
     },
     404: {
       description: "Project not found.",

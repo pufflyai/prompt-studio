@@ -3,6 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseExtensionCatalog } from "pstdio-extensions/distribution";
+import { resolveCatalogIcon } from "./catalog-icon";
 import { loadRegistryCatalog } from "./registry-catalog";
 
 test("registry discovery preserves configured listing choices for every publisher", async () => {
@@ -41,5 +42,29 @@ test("registry discovery preserves configured listing choices for every publishe
     if (previousHome === undefined) delete process.env.PSTDIO_HOME;
     else process.env.PSTDIO_HOME = previousHome;
     await rm(home, { recursive: true, force: true });
+  }
+});
+
+test("PSX discovery renders packaged SVG bytes without accepting a local filesystem path", async () => {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg"/>';
+  const server = Bun.serve({
+    port: 0,
+    fetch: () => new Response(svg, { headers: { "content-type": "image/svg+xml" } }),
+  });
+  try {
+    const origin = server.url.origin;
+    const entry = {
+      installName: "alice.tool",
+      extensionId: "alice.tool",
+      displayName: "Tool",
+      description: "",
+      icon: `${origin}/api/alice/tool/1.0.0/icon`,
+      default: false,
+      origin: { kind: "registry" as const, url: origin, path: "alice.tool", ref: `psx:${origin}` },
+    };
+    expect(await resolveCatalogIcon(entry)).toBe(`data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`);
+    expect(await resolveCatalogIcon({ ...entry, icon: "./private.svg" })).toBeUndefined();
+  } finally {
+    await server.stop();
   }
 });

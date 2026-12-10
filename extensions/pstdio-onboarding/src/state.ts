@@ -25,7 +25,7 @@ export const createSetupState = () => {
       } else if (request.step === "complete") {
         const workAreas = [...new Set(request.workAreas)];
         state = { ...current, completed: true, workAreas };
-        names = workAreas.map((area) => onboardingPacks[area]);
+        names = workAreas.length ? workAreas.map((area) => onboardingPacks[area]) : ["pstdio.base-themes"];
       } else state = { ...current, completed: true };
       if (names) {
         if (!ctx.extensions) throw new Error("This host does not support extension installation.");

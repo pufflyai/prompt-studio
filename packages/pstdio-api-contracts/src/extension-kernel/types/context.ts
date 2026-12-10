@@ -91,7 +91,10 @@ export interface ExtensionFilesApi {
 
 export interface ExtensionManagementApi {
   /** Installed instances and current catalog for this invocation's project. */
-  list(options?: { registryOrigins?: boolean }): Promise<ListProjectExtensionsResponse>;
+  list<RegistryOrigins extends boolean = false>(options?: {
+    registryOrigins?: RegistryOrigins;
+  }): Promise<ListProjectExtensionsResponse<RegistryOrigins>>;
+  list(options?: { registryOrigins?: false }): Promise<ListProjectExtensionsResponse>;
   /** Queue an explicit published full ID or catalog selection for this project without waiting for installation. */
   install(installNames: string[]): Promise<void>;
 }

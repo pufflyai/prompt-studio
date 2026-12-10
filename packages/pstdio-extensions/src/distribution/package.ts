@@ -62,7 +62,12 @@ export const packageCatalogMetadata = (raw: Record<string, unknown>, manifest = 
       ? raw.displayName.slice(0, 200)
       : manifest.name.slice(0, 200),
   description: typeof raw.description === "string" ? raw.description.slice(0, 4000) : "",
-  icon: typeof raw.icon === "string" && /^[a-zA-Z][a-zA-Z0-9-]{0,100}$/.test(raw.icon) ? raw.icon : null,
+  icon:
+    typeof raw.icon === "string" &&
+    (/^[a-zA-Z][a-zA-Z0-9-]{0,100}$/.test(raw.icon) ||
+      (raw.icon.startsWith("./") && raw.icon.endsWith(".svg") && safePath(raw.icon.slice(2))))
+      ? raw.icon
+      : null,
   extensionPack: manifest.extensionPack ?? null,
 });
 

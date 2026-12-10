@@ -13,7 +13,7 @@ import { ExtensionAuthorBadge } from "./extension-labels";
 import { ExtensionPackMembers } from "./extension-pack-members";
 
 interface AvailableExtensionDetailProps {
-  extension: MarketplaceExtension & { extensionPack?: readonly string[] };
+  extension: MarketplaceExtension<true> & { extensionPack?: readonly string[] };
   metadata: MarketplaceExtensionMetadata | undefined;
   contributionsError?: string;
   loadingContributions: boolean;

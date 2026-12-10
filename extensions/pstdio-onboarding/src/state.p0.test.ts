@@ -43,7 +43,7 @@ test("no harness and no work keep foundation defaults without optional tools", a
   const { context, state, selected } = fixture();
   await state.update(context, { step: "harnesses", harnesses: [] });
   await state.update(context, { step: "complete", workAreas: [] });
-  expect(selected).toEqual([[], []]);
+  expect(selected).toEqual([[], ["pstdio.base-themes"]]);
   expect(await state.read(context)).toMatchObject({ completed: true, harnesses: [], workAreas: [] });
 });
 test("Coding installs Workspaces with its selected tools", async () => {

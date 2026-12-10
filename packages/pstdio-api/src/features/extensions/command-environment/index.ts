@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { join, resolve } from "node:path";
-import type { ExtensionProjectContext } from "pstdio-api-contracts/extension-kernel";
+import type { ExtensionManagementApi, ExtensionProjectContext } from "pstdio-api-contracts/extension-kernel";
 import { workspaceEvents } from "pstdio-api-contracts/extension-kernel";
 import {
   type CommandRunnerEnvironment,
@@ -194,10 +194,10 @@ export const createCommandEnvironment = (
         scope,
       ),
       extensions: {
-        list: (options?: { registryOrigins?: boolean }) =>
+        list: ((options?: { registryOrigins?: boolean }) =>
           createReadBoundary(signal)(() =>
             listProjectExtensionInventory(deps, input.projectId, signal, options?.registryOrigins),
-          ),
+          )) as ExtensionManagementApi["list"],
         // Accepted selections continue after the command ends, so cancellation applies only before acceptance.
         install: async (names: string[]) => {
           signal?.throwIfAborted();

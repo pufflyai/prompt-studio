@@ -23,7 +23,9 @@ const catalogEntry = (
     displayName: item.displayName.trim() || item.id,
     description: item.description,
     ...(item.extensionPack ? { extensionPack: item.extensionPack } : {}),
-    ...(item.icon && { icon: item.icon }),
+    ...(item.icon && {
+      icon: item.icon.startsWith("./api/") ? new URL(item.icon, `${registry.replace(/\/$/, "")}/`).href : item.icon,
+    }),
     default: previous?.default ?? false,
     listed: previous?.listed,
     origin: { kind: "registry" as const, url: registry, path: item.id, ref: `psx:${registry}` },

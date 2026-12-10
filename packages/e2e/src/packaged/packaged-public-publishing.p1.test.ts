@@ -134,7 +134,8 @@ test("extension packs publish, share members, upgrade and recover through the pu
     await registry.close();
     await rm(root, { recursive: true, force: true });
   }
-});
+  // Includes multiple publisher preparations, three project bootstraps and retry recovery.
+}, 120_000);
 
 test("every publisher uses the public CLI and unknown full IDs install from registry discovery", async () => {
   const root = await mkdtemp(join(tmpdir(), "public-extension-publishing-"));
