@@ -1,7 +1,7 @@
 import type { ChatRendererAction, ExtensionSessionsApi } from "@pstdio/sdk/extensions";
 import { selectedHarness } from "./selection";
 
-type QueueAction = Extract<ChatRendererAction, { type: "queue" }> & { placement?: "before" | "after" };
+type QueueAction = Extract<ChatRendererAction, { type: "queue" }>;
 type QueueApi = Partial<
   Pick<
     ExtensionSessionsApi,
