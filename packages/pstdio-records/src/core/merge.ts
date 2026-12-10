@@ -21,6 +21,12 @@ export function emptyRecord(id: string, kind: string) {
 
 export const canonValue = (r: RecordState) => r.canon ?? r.val;
 
+const markEmptyCreation = (state: RecordState, previous: RecordState | undefined, position: Pos, device: string) => {
+  if (previous || Object.keys(state.stamps).length) return;
+  // Later own conditional saves must recognize the author even without field stamps.
+  state.stamps["#exists"] = [position, device];
+};
+
 /** Is `path` (or an ancestor or descendant) changed by another device after `base`? */
 function changedSince(stamps: Stamps, path: string, base: Pos, device: string) {
   const hit = (k: string) => {
@@ -128,6 +134,7 @@ export function applyCanonical(prev: RecordState | undefined, change: Change, sa
     changed = true;
   }
   if (!prev && !changed) return { state: undefined, dropped, changed: false };
+  markEmptyCreation(state, prev, p, save.device);
   state.val = unflatten(flat);
   state.vdeleted = false;
   if (changed) state.rev = p;

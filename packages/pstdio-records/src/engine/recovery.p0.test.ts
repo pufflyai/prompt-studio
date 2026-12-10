@@ -32,6 +32,34 @@ afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
+test("empty creates keep their author across separately ordered conditional deletes and restart", async () => {
+  const a = make("A");
+  const created = a.saveValue("empty", "test/item", {})!;
+  const removed = a.save([{ id: "empty", kind: "test/item", del: true }], { conditional: true });
+  a.applyBatches([frame(1, "A", 1, [created])]);
+  await a.store.durable();
+  const b = make("B");
+  b.adopt({
+    buckets,
+    records: pages(a),
+    upToSeq: 1,
+    upToPos: pos(1, 0),
+    epoch: 1,
+    manifest: "created",
+    pages: {},
+    devices: { A: 1 },
+  });
+  const foreign = b.save([{ id: "empty", kind: "test/item", del: true }], { conditional: true, base: 0 });
+  b.applyBatches([frame(2, "B", 1, [foreign])]);
+  expect((await b.outcome(foreign.id))?.status).toBe("refused");
+  const dir = a.store.opts.dir!;
+  a.store.close();
+  const restarted = make("A", dir);
+  restarted.applyBatches([frame(2, "A", 2, [removed])]);
+  expect(await restarted.outcome(removed.id)).toEqual({ status: "synced" });
+  expect(restarted.store.get("empty")?.deleted).toBe(true);
+});
+
 test("empty canonical identity survives pending refusal, restart and zero-position rebuild", async () => {
   const r = make("A");
   r.adopt({
