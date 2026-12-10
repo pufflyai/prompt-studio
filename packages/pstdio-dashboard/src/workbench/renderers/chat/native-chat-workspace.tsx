@@ -1,4 +1,3 @@
-import { HStack } from "@chakra-ui/react";
 import type { ChatDraft, ChatRendererSnapshot, ControlValueMap, SelectionControl } from "@pstdio/sdk/extensions";
 import { ChatDeviceMenu, ChatWorkspaceHub, ChatWorkspaceMenu } from "@pstdio/ui/chat-ui";
 import type { ChatSession } from "../../extension-host/contributions/chat-session";
@@ -52,38 +51,41 @@ export const NativeChatWorkspace = (props: NativeChatWorkspaceProps) => {
   const selectedId =
     workspace?.type === "selection" ? (draft.values[workspace.id] ?? workspace.defaultValue) : undefined;
   const openId = selectedWorkspaceId(workspace, selectedId, binding.openResourceId);
+  const deviceChoice =
+    device?.type === "selection"
+      ? {
+          devices: device.options.map((option) => ({ ...option, current: option.id === "" })),
+          selectedDeviceId: String(draft.values[device.id] ?? device.defaultValue ?? ""),
+          isDisabled: locked || Boolean(device.readOnly || device.disabled),
+          onSelectDevice: (value: string) => change(device.id, value),
+        }
+      : undefined;
+  // One menu browses both device and workspace; before a workspace choice exists, the device stands alone.
+  const workspaceControl =
+    workspace?.type === "selection" ? (
+      <ChatWorkspaceMenu
+        device={deviceChoice}
+        workspaces={workspace.options.map((option) => ({
+          id: option.id,
+          title: option.name,
+          shorthand: option.description,
+          disabled: option.disabled,
+        }))}
+        selectedWorkspaceId={typeof selectedId === "string" ? selectedId : ""}
+        selectedWorkspaceLabel={workspaceLabel(workspace, selectedId)}
+        isDisabled={locked || Boolean(workspace.readOnly || workspace.disabled)}
+        onSelectWorkspace={(value) => change(workspace.id, value)}
+        onOpenWorkspace={
+          openId ? () => void run({ type: "openResource", id: openId }).catch(() => undefined) : undefined
+        }
+      />
+    ) : (
+      deviceChoice && <ChatDeviceMenu {...deviceChoice} />
+    );
   return (
     <>
       <ChatWorkspaceHub
-        workspaceControl={
-          <HStack gap="2xs" minW="0">
-            {device?.type === "selection" && (
-              <ChatDeviceMenu
-                devices={device.options.map((option) => ({ ...option, current: option.id === "" }))}
-                selectedDeviceId={String(draft.values[device.id] ?? device.defaultValue ?? "")}
-                isDisabled={locked || Boolean(device.readOnly || device.disabled)}
-                onSelectDevice={(value) => change(device.id, value)}
-              />
-            )}
-            {workspace?.type === "selection" && (
-              <ChatWorkspaceMenu
-                workspaces={workspace.options.map((option) => ({
-                  id: option.id,
-                  title: option.name,
-                  shorthand: option.description,
-                  disabled: option.disabled,
-                }))}
-                selectedWorkspaceId={typeof selectedId === "string" ? selectedId : ""}
-                selectedWorkspaceLabel={workspaceLabel(workspace, selectedId)}
-                isDisabled={locked || Boolean(workspace.readOnly || workspace.disabled)}
-                onSelectWorkspace={(value) => change(workspace.id, value)}
-                onOpenWorkspace={
-                  openId ? () => void run({ type: "openResource", id: openId }).catch(() => undefined) : undefined
-                }
-              />
-            )}
-          </HStack>
-        }
+        workspaceControl={workspaceControl}
         additions={binding.additions ?? 0}
         deletions={binding.deletions ?? 0}
         status={binding.status}
