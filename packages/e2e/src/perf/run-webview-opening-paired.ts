@@ -7,6 +7,7 @@ const [baselinePath, candidatePath] = process.argv.slice(2);
 assert(baselinePath && candidatePath);
 const root = resolve(import.meta.dirname, "../../../..");
 const output = join(root, "test-results/webview-opening-paired");
+const fixtures = join(root, "__test-tmp__/webview-opening-paired-fixtures");
 mkdirSync(output, { recursive: true });
 const results: { condition: string; observedCondition: string; prewarm: string; name: string }[] = [];
 const failures: unknown[] = [];
@@ -18,7 +19,7 @@ const run = async (
   prewarm?: string,
   name?: string,
 ) => {
-  const directory = join(output, revision);
+  const directory = join(fixtures, revision);
   mkdirSync(directory, { recursive: true });
   const sample = name ? join(output, name) : undefined;
   const packageRoot = join(checkout, "clients/desktop/out/Prompt Studio-darwin-arm64/Prompt Studio.app/Contents");
@@ -45,6 +46,11 @@ const run = async (
     },
   );
   const code = await child.exited;
+  if (action === "prepare" && existsSync(join(directory, "startup-and-prewarm.json"))) {
+    const evidence = join(output, `prepare-${revision}`);
+    mkdirSync(evidence, { recursive: true });
+    cpSync(join(directory, "startup-and-prewarm.json"), join(evidence, "startup-and-prewarm.json"));
+  }
   if (code !== 0) failures.push({ name: name ?? `${revision}-prepare`, code });
   if (sample && existsSync(join(sample, "result.json")))
     results.push({ name, ...JSON.parse(readFileSync(join(sample, "result.json"), "utf8")), exitCode: code });

@@ -1849,8 +1849,8 @@ jobs:
           name: webview-opening-paired
           path: |
             test-results/webview-opening-paired/results.json
-            test-results/webview-opening-paired/**/result.json
-            test-results/webview-opening-paired/**/startup-and-prewarm.json
+            test-results/webview-opening-paired/*/result.json
+            test-results/webview-opening-paired/*/startup-and-prewarm.json
           if-no-files-found: warn
 
 permissions:
