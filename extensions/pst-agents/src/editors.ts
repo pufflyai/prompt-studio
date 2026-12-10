@@ -64,9 +64,11 @@ const settingsView = defineView({
           {
             type: "selection",
             name: "Workspace",
+            description: "Choose from recent workspaces or enter a workspace ID or shorthand.",
             id: "workspaceId",
             options: workspaces.map(({ id, label }) => ({ id, name: label })),
             defaultValue: agent.workspaceId,
+            allowCustomValues: true,
             searchable: true,
           },
         ],
@@ -116,6 +118,7 @@ const identityView = defineView({
 
 const entryField = (id: string) => `entry:${id}`;
 const newEntry = "newEntry";
+const reviewedRevision = "reviewedRevision";
 
 const memoryView = defineView({
   id: memoryPageId,
@@ -124,7 +127,30 @@ const memoryView = defineView({
     kind: "controls",
     async query(ctx, { renderer }) {
       const agent = await ownedAgent(ctx, resourceId(renderer));
-      const memory = await readMemory(ctx.storage, agent.id, currentRevision(renderer));
+      const revision = currentRevision(renderer);
+      const memory = await readMemory(ctx.storage, agent.id, revision);
+      const latest =
+        agent.memoryRevision === revision ? undefined : await readMemory(ctx.storage, agent.id, agent.memoryRevision);
+      const review: ControlParam[] = latest
+        ? [
+            {
+              type: "markdown",
+              id: "latestMemory",
+              name: "Latest saved project memory",
+              readOnly: true,
+              defaultValue: latest.markdown,
+            },
+            {
+              type: "selection",
+              id: reviewedRevision,
+              name: "Resolve competing edit",
+              description: "Review the latest saved memory before applying the changes in your draft.",
+              options: [{ id: latest.revision, name: "Apply my drafted changes to this saved revision" }],
+              defaultValue: "",
+              clearable: true,
+            },
+          ]
+        : [];
       const fields: ControlParam[] = memory.entries.map(({ entryId, content, provenance }) => ({
         type: "markdown",
         id: entryField(entryId),
@@ -134,7 +160,13 @@ const memoryView = defineView({
       }));
       return {
         params: [
-          { type: "readOnly", id: "capacity", name: "Saved characters", value: `${memory.used} / ${memoryLimit}` },
+          {
+            type: "readOnly",
+            id: "capacity",
+            name: "Saved characters",
+            value: `${(latest ?? memory).used} / ${memoryLimit}`,
+          },
+          ...review,
           ...fields,
           { type: "markdown", id: newEntry, name: "Add an entry", defaultValue: "" },
         ],
@@ -142,9 +174,12 @@ const memoryView = defineView({
     },
     async onApply(ctx, { renderer, values }) {
       const agentId = resourceId(renderer);
-      const expectedRevision = currentRevision(renderer);
+      const openedRevision = currentRevision(renderer);
       const agent = await ownedAgent(ctx, agentId);
-      const prior = await readMemory(ctx.storage, agent.id, expectedRevision);
+      const selected = values[reviewedRevision];
+      const expectedRevision = typeof selected === "string" && selected ? selected : openedRevision;
+      if (expectedRevision !== agent.memoryRevision) throw new StaleRevision();
+      const prior = await readMemory(ctx.storage, agent.id, openedRevision);
       const provenance = [{ kind: "user-authored" }];
       const operations = prior.entries.flatMap(({ entryId, content }) => {
         const edited = values[entryField(entryId)];

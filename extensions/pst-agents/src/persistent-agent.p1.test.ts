@@ -7,7 +7,7 @@ import { agentRef, configureAgent, createAgent } from "./profiles";
 import { readRun, reconcileRun, wakeAgent } from "./runs";
 import { views } from "./views";
 
-const codex = { harnessId: "pstdio.harness-codex.harness.codex" };
+const codex = { harnessId: "pstdio.harness-codex.harness.codex", model: "test-codex-model" };
 const claude = { harnessId: "pstdio.harness-claude-code.harness.claude-code" };
 const workspace = { id: "workspace-1", projectId: "test-project", rootPath: "/workspace" };
 const provenance = [{ kind: "user-authored" as const }];
@@ -53,8 +53,8 @@ async function fixture() {
     loseResponse: () => {
       fail = true;
     },
-    endSession: () => {
-      status = "completed";
+    endSession: (terminal: ExtensionSession["status"] = "completed") => {
+      status = terminal;
     },
   };
 }
@@ -65,9 +65,11 @@ describe("approved project knowledge", () => {
     const profiles = await ctx.storage.records.query({
       index: "agents",
       where: { field: "deviceId", op: "eq", value: agent.deviceId },
-      fields: ["id", "harness"],
+      fields: ["id", "harness", "model"],
     });
-    expect(profiles.records.map(({ fields }) => fields)).toEqual([{ id: agent.id, harness: codex.harnessId }]);
+    expect(profiles.records.map(({ fields }) => fields)).toEqual([
+      { id: agent.id, harness: codex.harnessId, model: codex.model },
+    ]);
     const revisions = await ctx.storage.records.query({
       index: "memory-revisions",
       where: { field: "agentId", op: "eq", value: agent.id },
@@ -215,5 +217,14 @@ describe("manual wakes", () => {
     });
     expect(result.rows).toHaveLength(51);
     expect(lookedUp.size).toBe(51);
+  });
+
+  test("starts a fresh wake when startup recovery has disconnected the prior session", async () => {
+    const { ctx, agent, endSession } = await fixture();
+    const first = await wakeAgent(ctx, { agentId: agent.id, key: "before-restart", prompt: "Review" });
+    expect(first.status).toBe("submitted");
+    endSession("disconnected");
+    const next = await wakeAgent(ctx, { agentId: agent.id, key: "after-restart", prompt: "Review again" });
+    expect(next).toMatchObject({ status: "submitted", sessionId: "session-2" });
   });
 });

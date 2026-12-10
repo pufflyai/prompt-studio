@@ -8,7 +8,7 @@ Install the extension from the project directory with the path to this package.
 pst extensions add /path/to/extensions/pst-agents
 ```
 
-Open **Persistent Agents** in the project navigation and choose **Add agent**. Give the profile a name, choose a harness and workspace, and write its responsibility and preferences in **Identity (SOUL.md)**. Open the agent to edit its settings, identity, or project memory. **Wake agent** starts a session with the saved profile and the task you enter. Select a past run to open its conversation in **Sessions**.
+Open **Persistent Agents** in the project navigation and choose **Add agent**. Give the profile a name, choose a harness and workspace, and write its responsibility and preferences in **Identity (SOUL.md)**. Enter a workspace ID or shorthand to select a workspace outside the recent choices. Open the agent to edit its settings, identity, or project memory. **Wake agent** starts a session with the saved profile and the task you enter. Select a past run to open its conversation in **Sessions**.
 
 Each wake freezes its harness settings, SOUL.md, and MEMORY.md revisions. Select another harness in **Agent settings** to use it on the next wake. Earlier sessions retain their own harness and context. Prompt Studio applies its usual workspace permissions and repository instructions.
 
@@ -28,7 +28,7 @@ The optional `--workspace-id` accepts a workspace ID or shorthand. Creation defa
 
 ## Project memory
 
-Keep project facts in MEMORY.md. It fits up to 2,200 Unicode code points in NFC-normalized Markdown, including blank lines between entries, with up to 128 entries. Save a whole batch against the current revision. An overflowing or stale batch leaves the approved document unchanged.
+Keep project facts in MEMORY.md. It fits up to 2,200 Unicode code points in NFC-normalized Markdown, including blank lines between entries, with up to 128 entries. Save a whole batch against the current revision. An overflowing or stale batch leaves the approved document unchanged. In a stale editor, compare your draft with the latest saved memory and select that revision before reapplying your edits.
 
 ```sh
 pst pstdio.agents memory read --agent-id <agent-id>

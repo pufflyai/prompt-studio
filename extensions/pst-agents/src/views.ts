@@ -50,7 +50,8 @@ const agentTable = defineView({
     ),
     columns: [
       { id: "name", label: l10n("agents.name", "Name") },
-      { id: "harness", label: l10n("agents.model", "Harness and model") },
+      { id: "harness", label: l10n("agents.harnessColumn", "Harness") },
+      { id: "model", label: l10n("agents.modelColumn", "Model") },
     ],
     toolbarActions: [newAgentAction],
     async query(ctx, { page, filter, sorts }) {
@@ -61,8 +62,9 @@ const agentTable = defineView({
         fields: {
           name: { field: "name", kind: "string", sortable: true },
           harness: { field: "harness", kind: "string" },
+          model: { field: "model", kind: "string" },
         },
-        select: ["id", "name", "harness"],
+        select: ["id", "name", "harness", "model"],
         where: { field: "deviceId", op: "eq", value: deviceId },
         orderBy: agentIndex.orderBy,
         filter,
@@ -74,7 +76,7 @@ const agentTable = defineView({
         rows: result.records.map(({ fields }) => ({
           id: String(fields.id),
           resource: agentRef(ctx, { id: String(fields.id), name: String(fields.name) }),
-          values: { name: fields.name, harness: fields.harness },
+          values: { name: fields.name, harness: fields.harness, model: fields.model ?? "Harness default" },
         })),
       };
     },
@@ -110,7 +112,8 @@ const agentRuns = defineView({
     emptyDescription: l10n("agents.emptyRunsDescription", "Wake it with a task to start a new session."),
     columns: [
       { id: "createdAt", type: "date", label: l10n("agents.started", "Created") },
-      { id: "harness", label: l10n("agents.model", "Harness and model") },
+      { id: "harness", label: l10n("agents.harnessColumn", "Harness") },
+      { id: "model", label: l10n("agents.modelColumn", "Model"), filterable: false },
       { id: "status", label: l10n("agents.status", "Status"), filterable: false },
     ],
     toolbarActions: [
@@ -138,7 +141,7 @@ const agentRuns = defineView({
         },
         where: { field: "agentId", op: "eq", value: agent.id },
         orderBy: runIndex.orderBy,
-        select: ["id", "createdAt", "status", "harness", "sessionId"],
+        select: ["id", "createdAt", "status", "harness", "model", "sessionId"],
         page,
         filter,
         sorts,
@@ -161,6 +164,7 @@ const agentRuns = defineView({
           values: {
             createdAt: fields.createdAt,
             harness: fields.harness,
+            model: session?.lastSelectedModel ?? fields.model ?? "Harness default",
             status: statusLabels[status as keyof typeof statusLabels] ?? status,
           },
         };

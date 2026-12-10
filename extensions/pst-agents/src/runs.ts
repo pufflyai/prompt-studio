@@ -7,7 +7,7 @@ import { normalizeMarkdown, runKey, StaleRevision, saveRecords } from "./storage
 
 export const runKind = "persistent-agent-run";
 const inFlight = new Set<string>();
-const activeStatuses = new Set(["queued", "in_progress", "awaiting_input", "disconnected"]);
+const activeStatuses = new Set(["queued", "in_progress", "awaiting_input"]);
 const wakeSchema = z.strictObject({
   agentId: z.string().min(1).max(100),
   key: z.string().trim().min(1).max(160),

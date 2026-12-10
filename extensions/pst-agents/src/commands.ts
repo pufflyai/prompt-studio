@@ -70,8 +70,9 @@ const agentSettings = {
   harness: params.harness({ required: true, label: l10n("agents.model", "Harness and model") }),
   workspaceId: params.select({
     label: l10n("agents.workspace", "Workspace"),
-    description: l10n("agents.defaultWorkspace", "Leave empty to use the project’s default workspace."),
+    description: l10n("agents.workspaceChoice", "Choose from recent workspaces or enter a workspace ID or shorthand."),
     options: { command: workspaceChoices.ref, valueField: "id", labelField: "label" },
+    allowCustomValues: true,
   }),
 };
 
