@@ -169,7 +169,7 @@ const mountDashboard = async (
     stopDesktopCommands?.();
     stopDesktopUpdateNotices?.();
     flushSync(() => root.render(null));
-    workbenches.dispose();
+    await workbenches.dispose();
     await owner.dispose();
   };
   const pageHide = (event: PageTransitionEvent) => {
@@ -243,7 +243,7 @@ const mountDashboard = async (
 const startBrowserWorkbench = (storage: WorkbenchStorageLike | undefined) => {
   // Send native layout writes before a following Quit request can close the renderer.
   const workbench = createDashboardWorkbench({ storage, layoutDebounceMs: storage ? 0 : undefined });
-  return { getActive: () => workbench, dispose: () => void workbench.dispose() };
+  return { getActive: () => workbench, dispose: () => workbench.dispose() };
 };
 
 // Each visited desktop tab keeps its own workbench. They share the window's navigation,
@@ -292,10 +292,13 @@ const startDesktopProjectWorkbenches = (
   return {
     tab,
     getActive: controller.getActiveWorkbench,
-    dispose: () => {
+    dispose: async () => {
       connection.dispose();
-      controller.dispose();
-      performance.dispose();
+      try {
+        await controller.dispose();
+      } finally {
+        performance.dispose();
+      }
     },
   };
 };

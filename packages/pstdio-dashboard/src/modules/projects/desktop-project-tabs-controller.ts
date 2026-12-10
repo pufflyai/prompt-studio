@@ -45,6 +45,7 @@ export class DesktopProjectTabsController {
   readonly #moving = new Map<string, symbol>();
   // Released workbenches are disposed after React stops rendering them.
   #released: DesktopProjectWorkbench[] = [];
+  readonly #closing = new Map<WorkbenchCore, { entry: DesktopProjectWorkbench; pending: Promise<void> }>();
 
   constructor(projectIds: string[], persist: (state: { projectIds: string[] }) => Promise<void>) {
     this.#store.setState({ projectIds: [...projectIds] });
@@ -151,18 +152,38 @@ export class DesktopProjectTabsController {
 
   /** Disposes the workbenches that are no longer rendered. */
   disposeReleased() {
-    for (const { workbench, projectId } of this.#released.splice(0)) {
-      void workbench?.dispose().catch((error) => this.#start?.onWorkbenchError?.(projectId, error));
-    }
+    for (const entry of this.#released.splice(0)) this.#disposeWorkbench(entry);
   }
 
-  dispose() {
+  async dispose() {
+    // Include a previously released tab whose required document work is still draining.
+    // Calling dispose again preserves the workbench's explicit retry contract.
+    const previous = [...this.#closing.values()];
     this.#moving.clear();
     this.#stopWaiting?.();
     this.#stopWaiting = undefined;
     for (const entry of this.#store.getState().workbenches) this.#queueRelease(entry);
     this.#store.setState({ workbenches: [], active: undefined }, false, "disposeProjectTabs");
+    for (const { entry } of previous) this.#disposeWorkbench(entry);
     this.disposeReleased();
+    const results = await Promise.allSettled([...this.#closing.values()].map(({ pending }) => pending));
+    const errors = results.flatMap((result) => (result.status === "rejected" ? [result.reason] : []));
+    if (errors.length === 1) throw errors[0];
+    if (errors.length) throw new AggregateError(errors, "Project workbenches did not finish closing");
+  }
+
+  #disposeWorkbench(entry: DesktopProjectWorkbench) {
+    const { workbench, projectId } = entry;
+    if (!workbench) return;
+    const pending = workbench.dispose();
+    if (this.#closing.get(workbench)?.pending === pending) return;
+    this.#closing.set(workbench, { entry, pending });
+    void pending.then(
+      () => {
+        if (this.#closing.get(workbench)?.pending === pending) this.#closing.delete(workbench);
+      },
+      (error) => this.#start?.onWorkbenchError?.(projectId, error),
+    );
   }
 
   #create(projectId: string | undefined, active: boolean): DesktopProjectWorkbench {
