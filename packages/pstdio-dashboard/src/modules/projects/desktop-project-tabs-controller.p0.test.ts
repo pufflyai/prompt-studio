@@ -111,7 +111,7 @@ test("window teardown reports required-work failure instead of allowing an autho
   // Assert the expected close failure here instead of repeating it in afterEach.
   disposals.splice(disposals.indexOf(dispose), 1);
   await expect(dispose()).rejects.toBe(failure);
-  expect(errors).toContain(failure);
+  expect(errors).toEqual([]);
 });
 
 test("keeps each visited tab's workbench loaded and shows it again without recreating it", () => {

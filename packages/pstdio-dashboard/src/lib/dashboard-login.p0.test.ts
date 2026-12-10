@@ -22,6 +22,9 @@ it("keeps the prepared document while replacing a cached desktop connection with
         events.push("dispose");
       };
     },
+    recover: async (error) => {
+      throw error;
+    },
     reload: () => {
       events.push("reload");
     },
@@ -51,6 +54,9 @@ it("waits for authentication before creating a first-launch workbench", async ()
     mount: async () => {
       events.push("mount");
       return async () => {};
+    },
+    recover: async (error) => {
+      throw error;
     },
     reload: () => {
       events.push("reload");
@@ -109,6 +115,9 @@ it("keeps display hints across the handoff while fencing the previous connection
         }
         return () => owner.dispose();
       },
+      recover: async (error) => {
+        throw error;
+      },
       reload: () => {
         throw new Error("Initial native login must keep the prepared document");
       },
@@ -129,4 +138,51 @@ it("keeps display hints across the handoff while fencing the previous connection
     if (previousStorage) Object.defineProperty(globalThis, "localStorage", previousStorage);
     else Reflect.deleteProperty(globalThis, "localStorage");
   }
+});
+
+it("retains failed cleanup for explicit retry before claiming the initial replacement credential", async () => {
+  const target = Object.assign(new EventTarget(), { location: { hash: "" } });
+  const mounted = Promise.withResolvers<void>();
+  const recovery = Promise.withResolvers<() => Promise<void>>();
+  const recovered = Promise.withResolvers<void>();
+  let attempts = 0;
+  let claimed = false;
+  const connected = connectDashboardLogin({
+    target,
+    preparingDesktop: true,
+    hasSession: true,
+    claim: async () => {
+      claimed = true;
+    },
+    mount: async (awaitingLogin) => {
+      mounted.resolve();
+      return async () => {
+        if (awaitingLogin && ++attempts === 1)
+          throw Object.assign(new Error("Text disconnect interrupted"), { retryable: true });
+      };
+    },
+    recover: async (_error: unknown, retry: () => Promise<void>) => {
+      recovery.resolve(retry);
+      await recovered.promise;
+    },
+    reload: () => {
+      throw new Error("Cleanup recovery must retain this document");
+    },
+  });
+  const outcome = connected.then(
+    () => "connected",
+    () => "rejected",
+  );
+  await mounted.promise;
+  target.location.hash = "#browser-login=replacement";
+  target.dispatchEvent(new Event("hashchange"));
+  expect(await Promise.race([recovery.promise.then(() => "retry available"), outcome])).toBe("retry available");
+  expect(claimed).toBe(false);
+  expect(attempts).toBe(1);
+  await (await recovery.promise)();
+  recovered.resolve();
+  const dispose = await connected;
+  expect(claimed).toBe(true);
+  expect(attempts).toBe(2);
+  await dispose();
 });

@@ -39,6 +39,7 @@ import { dashboardWorkbenchStorageNamespace } from "@/shared/app/dashboard-workb
 import { createDashboardPageLocationBrowser, readPageUrlProjectId } from "@/shared/app/page-location-browser";
 import { createDashboardProjectSelectionPersistence } from "@/shared/app/project-selection-persistence";
 import { BrowserSignInRequired } from "@/shared/components/browser-sign-in-required";
+import { recoverDashboardLogin } from "@/shared/components/dashboard-login-recovery";
 import { getRuntimePaintCache } from "@/shared/extensions/first-paint/runtime-paint-cache";
 import { DashboardWorkbenchView } from "@/shared/workbench/dashboard-workbench-view";
 import { WorkbenchThemeProvider } from "@/workbench/public/react";
@@ -94,6 +95,7 @@ const renderDashboard = async () => {
     hasSession: Boolean(readBrowserSession()),
     claim: signInFromLoginLink,
     mount: (awaitingLogin) => mountDashboard(root, native, awaitingLogin),
+    recover: (_error, retry) => recoverDashboardLogin(root, retry),
     reload: () => window.location.reload(),
   });
 };
@@ -162,15 +164,26 @@ const mountDashboard = async (
   // E2E specs and the packaged launch benchmark drive the visible workbench.
   Object.defineProperty(window, "__pstdioDashboardWorkbench", { configurable: true, get: workbenches.getActive });
 
-  const dispose = async () => {
-    if (disposed) return;
-    disposed = true;
-    window.removeEventListener("pagehide", pageHide);
-    stopDesktopCommands?.();
-    stopDesktopUpdateNotices?.();
-    flushSync(() => root.render(null));
-    await workbenches.dispose();
-    await owner.dispose();
+  let disposal: Promise<void> | undefined;
+  const dispose = () => {
+    if (!disposed) {
+      disposed = true;
+      window.removeEventListener("pagehide", pageHide);
+      stopDesktopCommands?.();
+      stopDesktopUpdateNotices?.();
+      flushSync(() => root.render(null));
+    }
+    disposal ??= (async () => {
+      try {
+        await workbenches.dispose();
+        await owner.dispose();
+      } catch (error) {
+        // Required native text cleanup can explicitly retry against its retained owner.
+        if (error instanceof Error && "retryable" in error && error.retryable === true) disposal = undefined;
+        throw error;
+      }
+    })();
+    return disposal;
   };
   const pageHide = (event: PageTransitionEvent) => {
     if (!event.persisted) void dispose();

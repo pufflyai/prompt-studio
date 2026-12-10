@@ -6,6 +6,7 @@ interface DashboardLogin {
   hasSession: boolean;
   claim: (login: ReturnType<typeof takeBrowserLoginCode>) => Promise<void>;
   mount: (awaitingLogin: boolean) => Promise<() => Promise<void>>;
+  recover: (error: unknown, retry: () => Promise<void>) => Promise<void>;
   reload: () => void;
 }
 
@@ -27,7 +28,13 @@ export const connectDashboardLogin = async (input: DashboardLogin) => {
     if (login.code) {
       // Workbenches and transports capture their connection. Retire that owner before claiming
       // the replacement credential, retaining only the separate display cache namespace.
-      await dispose?.();
+      if (dispose) {
+        try {
+          await dispose();
+        } catch (error) {
+          await input.recover(error, dispose);
+        }
+      }
       dispose = undefined;
       await input.claim(login);
     }

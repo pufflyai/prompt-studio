@@ -182,7 +182,10 @@ export class DesktopProjectTabsController {
       () => {
         if (this.#closing.get(workbench)?.pending === pending) this.#closing.delete(workbench);
       },
-      (error) => this.#start?.onWorkbenchError?.(projectId, error),
+      (error) => {
+        // Full teardown propagates errors to its awaiting owner; there is no project UI to recover.
+        if (this.#store.getState().active) this.#start?.onWorkbenchError?.(projectId, error);
+      },
     );
   }
 
