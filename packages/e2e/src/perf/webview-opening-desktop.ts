@@ -1,7 +1,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { chromium } from "@playwright/test";
+import { type Browser, chromium } from "@playwright/test";
 import { type RuntimeDescriptor, runtimeAuthorization } from "../packaged/packaged-serve-helpers";
 import { memoryEnvironment, readMemoryRuntime } from "./desktop-memory-app";
 
@@ -86,6 +86,7 @@ export const launchOpeningDesktop = async (
       if (!runtime) await Bun.sleep(100);
     }
     browser ??= await chromium.connectOverCDP(await endpoint.promise);
+    await waitForOpeningWorkbench(browser, signal, () => child.exitCode !== null || child.signalCode !== null);
     return {
       browser,
       runtime,
@@ -99,5 +100,30 @@ export const launchOpeningDesktop = async (
     signal.removeEventListener("abort", abort);
     await close();
     throw error;
+  }
+};
+
+const waitForOpeningWorkbench = async (browser: Browser, signal: AbortSignal, exited: () => boolean) => {
+  // HTTP readiness can precede cold first-party tool setup. Use the existing overall
+  // deadline for native readiness; restart paint timestamps were captured before this wait.
+  let workbenchReady = false;
+  while (!workbenchReady) {
+    signal.throwIfAborted();
+    if (exited()) throw new Error("Owned desktop exited during setup");
+    for (const page of browser.contexts().flatMap((context) => context.pages())) {
+      const state = await page
+        .evaluate(async () => {
+          const bridge = (
+            window as typeof window & {
+              promptStudioDesktop?: { getStartupState(): Promise<{ kind: string; error?: { code: string } }> };
+            }
+          ).promptStudioDesktop;
+          return bridge?.getStartupState();
+        })
+        .catch(() => undefined);
+      if (state?.kind === "recovery") throw new Error(`Desktop setup failed: ${state.error?.code}`);
+      if (state?.kind === "workbench") workbenchReady = true;
+    }
+    if (!workbenchReady) await Bun.sleep(100);
   }
 };

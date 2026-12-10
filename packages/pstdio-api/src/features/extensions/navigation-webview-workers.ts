@@ -18,6 +18,11 @@ export const navigationWebviewOwners = (metadata: Metadata) => {
     const placement = metadata.placements.find((candidate) => candidate.id === id);
     if (placement) visitItem(placement.item);
   };
+  const visitPlaceholder = (
+    empty: Extract<Metadata["pages"][number]["main"], { kind: "view" | "panels" }>["empty"],
+  ) => {
+    if (empty) visitView(contributionRefId("view" in empty ? empty.view : empty));
+  };
   const visitPage = (id: string) => {
     if (pages.has(id)) return;
     pages.add(id);
@@ -30,9 +35,10 @@ export const navigationWebviewOwners = (metadata: Metadata) => {
         break;
       case "view":
         visitView(contributionRefId(main.view));
+        visitPlaceholder(main.empty);
         break;
       case "panels":
-        if (main.empty) visitView(contributionRefId("view" in main.empty ? main.empty.view : main.empty));
+        visitPlaceholder(main.empty);
         if (typeof main.landing === "object") visitPlacement(contributionRefId(main.landing));
         break;
     }
@@ -50,7 +56,8 @@ export const navigationWebviewOwners = (metadata: Metadata) => {
         const slot = page?.slots.find((candidate) => candidate.id === panel.id);
         if (slot) visitItem(slot.item);
       }
-    } else if (target.kind === "page") visitPage(contributionRefId(target.page));
+    } else if (target.kind === "page" || target.kind === "dialog") visitPage(contributionRefId(target.page));
+    else if (target.kind === "viewer" && target.page) visitPage(contributionRefId(target.page));
   };
   for (const item of metadata.navigationItems) visit(item.action);
   return owners;

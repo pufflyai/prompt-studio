@@ -133,7 +133,12 @@ const createRequestHandler = (
 
   const serveAsset = (assetPath: string, blob: Blob) => {
     const mimeType = deps.resolveMimeType(assetPath);
-    return mimeType === "text/html" ? serveHtml(blob) : new Response(blob, { headers: { "Content-Type": mimeType } });
+    if (mimeType === "text/html") return serveHtml(blob);
+    const headers: Record<string, string> = { "Content-Type": mimeType };
+    // Vite content hashes change with the bytes; cache the host's JS/CSS like pinned webview assets.
+    if (/^assets\/[^/]+-[A-Za-z0-9_-]{8}\.(?:js|css)$/.test(assetPath))
+      headers["Cache-Control"] = "public, max-age=31536000, immutable";
+    return new Response(blob, { headers });
   };
 
   return async (request: Request, server: object) => {

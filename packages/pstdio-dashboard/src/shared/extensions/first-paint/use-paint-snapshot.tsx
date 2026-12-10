@@ -46,7 +46,7 @@ export const usePaintSnapshot = (input: Pick<ExtensionFrameProps, "view" | "prop
   }, []);
   const saved = hydrated && projectId ? (cache.get(projectId, key) as WebviewPaintSnapshot | undefined) : undefined;
   const fits = saved && Math.abs(saved.width - size.width) <= 2 && Math.abs(saved.height - size.height) <= 2;
-  const html = fits && painted !== key ? renderPaintSnapshot(saved) : null;
+  const html = input.visible !== false && fits && painted !== key ? renderPaintSnapshot(saved) : null;
   return {
     container,
     html,

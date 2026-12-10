@@ -24,6 +24,10 @@ display hints; all live operations retain runtime authentication and bridge chec
 
 ## Consequences
 
+Content-hashed dashboard JavaScript and CSS assets are immutable too. Mutable
+HTML and unversioned files retain their normal freshness checks. This lets the
+parent renderer reuse its compiled code as well as the guest frame.
+
 Electron uses the persistent `persist:pstdio-workbench` partition so HTTP/V8 and
 IndexedDB bytes survive app quit. Origin-scoped browser credentials remain subject
 to the per-process invalidation in ADR 0057. The replacement runtime still supplies

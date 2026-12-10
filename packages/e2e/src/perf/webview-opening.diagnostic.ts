@@ -36,6 +36,8 @@ const installRecorder = () => {
   };
   window.addEventListener("message", (event) => {
     if (!event.data?.openingPaint || typeof event.data.at !== "number" || event.data.visible === false) return;
+    const source = [...document.querySelectorAll("iframe")].find((frame) => frame.contentWindow === event.source);
+    if (!source?.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) return;
     remember({
       kind: event.data.openingPaint,
       at: event.data.at,
@@ -58,7 +60,11 @@ const installRecorder = () => {
         () =>
           requestAnimationFrame(() =>
             requestAnimationFrame(() => {
-              if (document.visibilityState !== "visible") return;
+              if (
+                document.visibilityState !== "visible" ||
+                !frame.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })
+              )
+                return;
               remember({
                 kind,
                 at: performance.timeOrigin + performance.now(),
@@ -261,6 +267,14 @@ try {
       return page.evaluate(() => (window as typeof window & { openingClickStart: number }).openingClickStart);
     };
     await after(page, kind, "first-click", await click(), true);
+    assert.equal(
+      await page
+        .frameLocator(`iframe[title="${kind}"]`)
+        .locator(`[data-opening-useful="${kind}"]`)
+        .getAttribute("data-payload-bytes"),
+      kind === "large" ? "5400000" : "0",
+      "Retain the fixed synthetic payload",
+    );
     // Leave the view, then re-show its retained iframe. A visible paint must be measured again.
     await page.getByRole("option", { name: "Sessions", exact: true }).click();
     const reopen = await click();

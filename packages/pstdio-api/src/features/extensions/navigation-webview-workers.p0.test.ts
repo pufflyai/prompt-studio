@@ -91,4 +91,26 @@ test("navigation follows page defaults, placement panels and page slots to their
     navigate({ kind: "panel", panel: { kind: "page-slot", page: ref("home", "page"), id: "detail" } }),
   ];
   expect([...navigationWebviewOwners(metadata)]).toEqual(["example.detail"]);
+  metadata.pages[1]!.main = {
+    kind: "view",
+    view: ref("main", "view"),
+    cardinality: "one",
+    empty: ref("empty", "view", "example.empty"),
+  };
+  metadata.views.push(view("empty", "example.empty"));
+  metadata.navigationItems = [navigate({ kind: "dialog", page: ref("home", "page") })];
+  expect([...navigationWebviewOwners(metadata)].sort()).toEqual(
+    ["example.tool", "example.empty", "example.detail"].sort(),
+  );
+  metadata.navigationItems = [
+    navigate({
+      kind: "viewer",
+      operation: "replace",
+      page: ref("home", "page"),
+      resource: { projectId: "project", extensionId: "example.tool", type: "document", id: "one" },
+    }),
+  ];
+  expect([...navigationWebviewOwners(metadata)].sort()).toEqual(
+    ["example.tool", "example.empty", "example.detail"].sort(),
+  );
 });

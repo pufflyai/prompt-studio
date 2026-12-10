@@ -439,3 +439,39 @@ describe("DesktopRuntimeManager after the runtime stops", () => {
     expect(manager.runtime).toBeNull();
   });
 });
+
+test("announces the owned runtime when its descriptor appears during the first readiness probe", async () => {
+  const root = mkdtempSync(join(tmpdir(), "desktop-starting-announcement-"));
+  const descriptorPath = join(root, "runtime.json");
+  const child = new RuntimeChild();
+  const announced: string[] = [];
+  const manager = new DesktopRuntimeManager(
+    {
+      descriptorPath,
+      resolveSidecarPath: () => "/app/pstdio",
+      onPhase() {},
+      onIntentionalShutdown() {},
+      onUnexpectedExit() {},
+    },
+    {
+      discoverRuntime: async (_path, options) => {
+        if (!options?.expectedRuntime) return { state: "missing" };
+        writeFileSync(descriptorPath, JSON.stringify(descriptor));
+        return { state: "healthy", descriptor };
+      },
+      isRuntimePidAlive: () => true,
+      resolveEnvironment: async () => ({}),
+      existsSync: () => true,
+      createInstanceId: () => descriptor.instanceId,
+      spawn: () => Object.assign(child, { pid: descriptor.pid }),
+      observeRuntimeShutdown: async () => {},
+    },
+  );
+  try {
+    await manager.start((runtime) => announced.push(runtime.instanceId));
+    expect(announced).toEqual([descriptor.instanceId]);
+  } finally {
+    await manager.detach();
+    rmSync(root, { recursive: true, force: true });
+  }
+});

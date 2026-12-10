@@ -28,8 +28,8 @@ test("a retained view keeps each project's snapshot across project switches", as
   const cache = getRuntimePaintCache(owner);
   let paint!: ReturnType<typeof usePaintSnapshot>;
   const view = { id: "shared-view", webview: { moduleUrl: "/same-revision/module.js" } } as ExtensionFrameProps["view"];
-  const Probe = ({ projectId }: { projectId: string }) => {
-    paint = usePaintSnapshot({ view, props: { projectId }, theme: "light", visible: true });
+  const Probe = ({ projectId, visible = true }: { projectId: string; visible?: boolean }) => {
+    paint = usePaintSnapshot({ view, props: { projectId }, theme: "light", visible });
     return <div ref={paint.container} />;
   };
   const snapshot = (text: string): WebviewPaintSnapshot => ({
@@ -79,6 +79,10 @@ test("a retained view keeps each project's snapshot across project switches", as
       renderer!.update(<Probe projectId="project-b" />);
       paint.restart();
     });
+    expect(paint.html).toContain("Project B text");
+    await act(async () => renderer!.update(<Probe projectId="project-b" visible={false} />));
+    expect(paint.html).toBeNull();
+    await act(async () => renderer!.update(<Probe projectId="project-b" />));
     expect(paint.html).toContain("Project B text");
   } finally {
     await act(async () => renderer?.unmount());

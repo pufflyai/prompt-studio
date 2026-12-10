@@ -31,7 +31,7 @@ the presentation namespace and fences all writers issued by the previous owner;
 delayed writes remain unreachable, including across windows. Normal pruning bounds
 and expires old namespaces.
 Cache limits are 10 projects, 16 MiB total, 2 MiB per value and seven days; all
-sessions share the disk bound. Storage errors fall back to live loading.
+presentation namespaces within that browser origin share the disk bound. Storage errors fall back to live loading.
 
 ## Review conditions
 

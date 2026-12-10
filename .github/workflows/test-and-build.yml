@@ -19,7 +19,7 @@ on:
       webview_opening_base:
         type: string
         default: main
-        description: Baseline revision for the Electron opening diagnostic
+        description: Baseline revision for the Electron opening diagnostic; empty reuses previously recorded baseline evidence
       review:
         type: boolean
         default: false
@@ -1764,7 +1764,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        phase: [baseline, candidate]
+        phase: ${{ fromJSON(inputs.webview_opening_base != '' && '["baseline","candidate"]' || '["candidate"]') }}
     steps:
       - uses: actions/checkout@v5
         with:

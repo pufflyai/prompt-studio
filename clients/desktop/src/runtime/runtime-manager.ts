@@ -23,6 +23,7 @@ import {
 } from "./runtime-controller";
 import { resolveRuntimeEnvironment } from "./runtime-environment";
 import { spawnRuntimeProcess, terminateRuntimeProcess } from "./runtime-process";
+import { createStartingRuntimeDiscovery } from "./runtime-starting-discovery";
 import { observeRuntimeStartup } from "./runtime-startup-progress";
 
 export type ManagedRuntime = {
@@ -179,27 +180,13 @@ export class DesktopRuntimeManager {
 
     await this.#waitForPreviousShutdown(signal);
     const initialShutdown = readRuntimeShutdown(this.#options.descriptorPath);
-    let announced = false;
-    const discover = async (path: string, expectedRuntime?: Pick<RuntimeDescriptor, "pid" | "instanceId">) => {
-      signal.throwIfAborted();
-      if (expectedRuntime && !announced) {
-        const candidate = this.#deps.readRuntimeDescriptor(path);
-        if (
-          candidate?.pid === expectedRuntime.pid &&
-          candidate.instanceId === expectedRuntime.instanceId &&
-          this.#deps.isRuntimePidAlive(candidate.pid)
-        ) {
-          announced = true;
-          onStarting?.(candidate);
-        }
-      }
-      const discovery = await this.#deps.discoverRuntime(path, {
-        signal,
-        ...(expectedRuntime ? { expectedRuntime } : {}),
-      });
-      signal.throwIfAborted();
-      return discovery;
-    };
+    const discover = createStartingRuntimeDiscovery({
+      signal,
+      onStarting,
+      readRuntimeDescriptor: this.#deps.readRuntimeDescriptor,
+      discoverRuntime: this.#deps.discoverRuntime,
+      isRuntimePidAlive: this.#deps.isRuntimePidAlive,
+    });
     const discovery = await discover(this.#options.descriptorPath);
     if (discovery.state === "healthy") return this.#attach(discovery.descriptor, false, { initialShutdown });
     if (discovery.state === "unsafe") {
