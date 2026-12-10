@@ -1,3 +1,4 @@
+export { supportsExtensionApiVersion } from "pstdio-api-contracts/extension-kernel";
 export * from "./contribution-preview";
 export * from "./embedded-releases";
 export {

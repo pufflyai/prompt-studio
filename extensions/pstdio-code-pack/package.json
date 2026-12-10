@@ -18,5 +18,6 @@
     "pstdio.base-themes"
   ],
   "private": true,
-  "type": "module"
+  "type": "module",
+  "icon": "Package"
 }

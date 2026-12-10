@@ -260,15 +260,7 @@ describe("installDefaultExtensions sources", () => {
     });
 
     expect(prepareSharedCheckout).not.toHaveBeenCalled();
-    expect(calls.map((call) => call.installName)).toEqual([
-      "session-browser",
-      "onboarding",
-      "workspaces",
-      "base-themes",
-      "skills",
-      "agent-quotas",
-      "pstdio-terminal",
-    ]);
+    expect(calls.map((call) => call.installName)).toEqual(["session-browser", "onboarding", "skills"]);
     expect(
       calls.every(
         (call) =>

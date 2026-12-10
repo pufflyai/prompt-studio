@@ -1,5 +1,5 @@
 import { and, asc, eq, gt, inArray, sql } from "drizzle-orm";
-import { supportsExtensionApiVersion } from "pstdio-api-contracts/extension-kernel";
+import { supportsExtensionApiVersion } from "pstdio-extensions/distribution";
 import type { PsxDatabase } from "./database";
 import { extensionReleases } from "./schema";
 
