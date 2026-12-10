@@ -143,11 +143,11 @@ const waitForOpeningWorkbench = async (
   while (true) {
     signal.throwIfAborted();
     if (exited()) throw new Error("Owned desktop exited during setup");
-    for (const state of readStates()) {
-      console.log(JSON.stringify({ event: "opening.native.state", state }));
-      if (state === "recovery") throw new Error("Desktop entered native startup recovery");
-      if (state === "workbench") return;
-    }
+    const states = readStates();
+    for (const state of states) console.log(JSON.stringify({ event: "opening.native.state", state }));
+    const failed = states.find((state) => ["recovery", "closing", "detached"].includes(state));
+    if (failed) throw new Error(`Desktop entered ${failed} during startup`);
+    if (states.at(-1) === "workbench") return;
     await Bun.sleep(100);
   }
 };
@@ -161,13 +161,20 @@ const createOpeningStateReader = (logPath: string, logStart: number) => {
     let bytes: number;
     const buffer = Buffer.alloc(64 * 1024);
     try {
-      if (statSync(logPath).size < cursor) throw new Error("Owned desktop startup log was truncated");
-      bytes = readSync(fd, buffer, 0, buffer.length, cursor);
+      const end = statSync(logPath).size;
+      if (end < cursor) throw new Error("Owned desktop startup log was truncated");
+      const chunks: Buffer[] = [];
+      while (cursor < end) {
+        bytes = readSync(fd, buffer, 0, Math.min(buffer.length, end - cursor), cursor);
+        if (bytes === 0) throw new Error("Owned desktop startup log changed during read");
+        chunks.push(Buffer.from(buffer.subarray(0, bytes)));
+        cursor += bytes;
+      }
+      partial += Buffer.concat(chunks).toString("utf8");
     } finally {
       closeSync(fd);
     }
-    cursor += bytes;
-    const lines = (partial + buffer.toString("utf8", 0, bytes)).split("\n");
+    const lines = partial.split("\n");
     partial = lines.pop()!;
     return lines.flatMap<string>((line) => {
       try {
