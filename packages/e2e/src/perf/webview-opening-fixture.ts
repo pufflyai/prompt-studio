@@ -41,10 +41,11 @@ export const prepareOpeningFixture = async (root: string) => {
     join(source, "large-payload.ts"),
     `${imports.join("\n")}\nexport const payload = [${Array.from({ length: 200 }, (_, index) => `p${index}`).join(",")}];`,
   );
+  // The pure query declares read-only execution so the host may retain its accepted display seed.
   writeFileSync(
     join(source, "extension.ts"),
     `import { defineExtension, defineCommand, defineView, definePage, defineNavigationItem, packageAsset, workbenchModes } from '@pstdio/sdk/extensions';
-const read = defineCommand({ id: 'read', title: 'Read opening fixture', run: () => ({ at: Date.now(), rows: Array.from({ length: 5000 }, (_, index) => ({ id: String(index), label: 'Useful row ' + index })) }) });
+const read = defineCommand({ id: 'read', title: 'Read opening fixture', readOnly: true, run: () => ({ at: Date.now(), rows: Array.from({ length: 5000 }, (_, index) => ({ id: String(index), label: 'Useful row ' + index })) }) });
 const views = ['typical', 'large'].map(id => defineView({ id, title: id, body: { kind: 'webview', entry: packageAsset('./' + id + '.tsx', import.meta.url), capabilities: ['commands.query'] } }));
 const pages = views.map(view => definePage({ id: view.id, title: view.id, path: view.id, mode: workbenchModes.project, main: { kind: 'view', view: view.ref, cardinality: 'one' }, slots: [] }));
 export default defineExtension({ commands: [read], views, pages, navigationItems: pages.map(page => defineNavigationItem({ id: page.id, label: 'Opening ' + page.id, icon: 'house', owner: workbenchModes.project, action: { kind: 'page', page: page.ref } })) });`,
