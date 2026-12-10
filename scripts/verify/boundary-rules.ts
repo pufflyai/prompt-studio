@@ -35,7 +35,7 @@ export const ALLOWED_WORKSPACE_DEPS: Record<string, string[]> = {
   "pstdio-theme": [],
   "pstdio-paths": [],
   "pstdio-logging": ["pstdio-paths"],
-  "pstdio-db": ["pstdio-legacy-import", "pstdio-api-contracts", "pstdio-paths"],
+  "pstdio-db": ["pstdio-legacy-import", "pstdio-api-contracts", "pstdio-benchmarks", "storage-scale-fixture"],
   "pstdio-wt": ["pstdio-file-types"],
   "pstdio-storage": ["pstdio-paths", "pstdio-sync-contracts"],
   "@pstdio/sdk": ["pstdio-api-contracts", "pstdio-sync", "pstdio-sync-contracts"],

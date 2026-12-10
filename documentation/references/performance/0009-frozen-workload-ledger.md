@@ -80,3 +80,13 @@ The user explicitly instructed: â€œwe should benchmark ms not read write countsâ
 The user then explicitly accepted B6 target failures for now and instructed that they must not block release. B6 version2 marks its six millisecond targets advisory. Completed measurements retain actual values, target values and every advisory miss in raw evidence and logs; missing measurements, action failures and failed correctness checks still fail benchmark qualification. The release publication policy continues to treat performance outcomes as advisory. This accepts B6 timing misses under the new contract without rewriting historical results.
 
 *Updated at: 2026-11-19*
+
+## B7 legacy harness relocation
+
+PS-1476 Phase 3 moves the supported PostgreSQL implementation into
+`pstdio-legacy-import`. B7 keeps its frozen entry path, fixture values, measurements,
+limits, platform matrix and workload revision. Its entry imports the unchanged
+legacy engine and fixture adapters. The source contract follows those adapters
+and the moved fixture so future workload changes remain guarded. This is a
+harness-only repair under 005.10.3, not new workload authorization. PR #2861 is
+labelled `benchmark` and requires human review and merge.

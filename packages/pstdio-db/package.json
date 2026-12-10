@@ -31,12 +31,13 @@
   "dependencies": {
     "drizzle-orm": "^0.45.2",
     "pstdio-legacy-import": "workspace:*",
-    "pstdio-api-contracts": "workspace:*",
-    "pstdio-paths": "workspace:*"
+    "pstdio-api-contracts": "workspace:*"
   },
   "devDependencies": {
     "@types/bun": "1.4.4",
     "drizzle-kit": "^0.31.9",
-    "typescript": "6.0.2"
+    "typescript": "6.0.2",
+    "pstdio-benchmarks": "workspace:*",
+    "storage-scale-fixture": "workspace:*"
   }
 }
