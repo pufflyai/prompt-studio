@@ -8,6 +8,9 @@ const expectedRevision = (value: unknown) => {
   return value;
 };
 
+// Raw record revisions can be larger than the host's dialog parameter limit.
+const snapshot = (revision: string) => Bun.CryptoHasher.hash("sha256", revision, "hex");
+
 const workspaceEditor = defineView({
   id: "workspace-editor",
   title: l10n("connections.configure", "Change Slack workspace"),
@@ -15,7 +18,7 @@ const workspaceEditor = defineView({
     kind: "controls",
     async query(ctx, { renderer }) {
       const current = await readConnection(ctx.storage);
-      if (!current.value || current.record.revision !== expectedRevision(renderer.pageParams?.revision)) {
+      if (!current.value || snapshot(current.record.revision) !== renderer.pageParams?.revision) {
         throw new Error("The connection changed. Close this editor and reopen it.");
       }
       return {
@@ -29,6 +32,11 @@ const workspaceEditor = defineView({
         params: { teamId: String(values.teamId ?? ""), revision: expectedRevision(values.revision) },
       });
       if (!outcome.ok) throw new Error(outcome.reason);
+      ctx.navigation.open({
+        kind: "dialog",
+        page: workspaceDialog.ref,
+        params: { revision: snapshot(outcome.value.revision) },
+      });
     },
   },
 });
@@ -41,7 +49,7 @@ const destinationEditor = defineView({
     async query(ctx, { renderer }) {
       const alias = String(renderer.pageParams?.alias ?? "");
       const current = await readDestination(ctx.storage, alias);
-      if (!current.value || current.record.revision !== expectedRevision(renderer.pageParams?.revision)) {
+      if (!current.value || snapshot(current.record.revision) !== renderer.pageParams?.revision) {
         throw new Error("The destination changed. Close this editor and reopen it.");
       }
       return {
@@ -58,6 +66,11 @@ const destinationEditor = defineView({
         },
       });
       if (!outcome.ok) throw new Error(outcome.reason);
+      ctx.navigation.open({
+        kind: "dialog",
+        page: destinationDialog.ref,
+        params: { alias: String(values.alias ?? ""), revision: snapshot(outcome.value.revision) },
+      });
     },
   },
 });
@@ -89,7 +102,7 @@ const editWorkspace = defineCommand({
     const { record, value } = await readConnection(ctx.storage);
     if (!value) throw new Error("Add a Slack connection first.");
     if (value.desired || value.runId) throw new Error("Stop the Slack connection before changing the workspace.");
-    ctx.navigation.open({ kind: "dialog", page: workspaceDialog.ref, params: { revision: record.revision } });
+    ctx.navigation.open({ kind: "dialog", page: workspaceDialog.ref, params: { revision: snapshot(record.revision) } });
   },
 });
 
@@ -103,7 +116,7 @@ const editDestination = defineCommand({
     ctx.navigation.open({
       kind: "dialog",
       page: destinationDialog.ref,
-      params: { alias: value.alias, revision: record.revision },
+      params: { alias: value.alias, revision: snapshot(record.revision) },
     });
   },
 });

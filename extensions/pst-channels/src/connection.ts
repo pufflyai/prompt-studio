@@ -249,8 +249,9 @@ const configureConnection = defineCommand({
     if (record.revision !== revision || !(await writeConnection(ctx.storage, record, { ...value, teamId }))) {
       throw new Error("The connection changed. Reload it before editing.");
     }
+    const saved = await needConnection(ctx);
     await connectionChanged(ctx);
-    return { ...value, teamId };
+    return { ...saved.value, revision: saved.record.revision };
   },
 });
 
