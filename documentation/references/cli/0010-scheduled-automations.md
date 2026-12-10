@@ -1,10 +1,5 @@
 # Scheduled automations
 
-The experimental SQLite scheduler retains one latest occurrence and status per schedule on its
-executing device, rather than a durable occurrence history. Commands receive a stable
-`ctx.schedule.occurrence` and `ctx.run.id` so they can derive effect IDs and keep their own history.
-See the [gated automation contract](../architecture/0016-remote-execution-and-automation.md#experimental-sqlite-automation).
-
 Assign a cloud project's automation to one device. Other devices keep its definition but never run it.
 
 ## Assign a device

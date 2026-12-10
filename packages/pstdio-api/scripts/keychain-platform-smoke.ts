@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createConnectionSecretStore } from "../../packages/pstdio-api/src/features/extensions/default-connection-secret-store";
+import { createConnectionSecretStore } from "../src/features/extensions/default-connection-secret-store";
 
 // Invoke only from isolated platform CI: never ask for access to a developer's real keychain.
 if (process.env.CI !== "true") throw new Error("Keychain platform smoke requires isolated CI.");

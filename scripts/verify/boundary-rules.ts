@@ -19,14 +19,7 @@ export const ALLOWED_WORKSPACE_DEPS: Record<string, string[]> = {
   "pstdio-sync-contracts": [],
   "pstdio-records": [],
   "pstdio-records-sync": [],
-  "pstdio-legacy-import": [],
-  "storage-scale-fixture": [],
-  "pstdio-sync": ["pstdio-sync-contracts", "storage-scale-fixture"],
-  "pstdio-file-types": [],
-  "pstdio-theme": [],
-  "pstdio-paths": [],
-  "pstdio-logging": ["pstdio-paths"],
-  "pstdio-db": [
+  "pstdio-legacy-import": [
     "@pstdio/sdk",
     "pstdio-diagnostics",
     "pstdio-api-contracts",
@@ -36,6 +29,13 @@ export const ALLOWED_WORKSPACE_DEPS: Record<string, string[]> = {
     "pstdio-benchmarks",
     "storage-scale-fixture",
   ],
+  "storage-scale-fixture": [],
+  "pstdio-sync": ["pstdio-sync-contracts", "storage-scale-fixture"],
+  "pstdio-file-types": [],
+  "pstdio-theme": [],
+  "pstdio-paths": [],
+  "pstdio-logging": ["pstdio-paths"],
+  "pstdio-db": ["pstdio-legacy-import", "pstdio-api-contracts", "pstdio-paths"],
   "pstdio-wt": ["pstdio-file-types"],
   "pstdio-storage": ["pstdio-paths", "pstdio-sync-contracts"],
   "@pstdio/sdk": ["pstdio-api-contracts", "pstdio-sync", "pstdio-sync-contracts"],
@@ -125,6 +125,7 @@ export const ALLOWED_WORKSPACE_DEPS: Record<string, string[]> = {
     "pstdio-benchmarks",
     "storage-scale-fixture",
     "pstdio-scripts",
+    "pstdio-legacy-import",
   ],
   "canvas-tests": ["@pstdio/ui", "pstdio-dashboard"],
   "pstdio-scripts": ["pstdio-api-contracts", "pstdio-extensions", "pstdio-benchmarks"],
@@ -183,6 +184,10 @@ export const PRIVATE_EXPORT_LIMITS: Record<string, number> = {
   "pstdio-account-manager": 3,
   // Root, records, text, relay, encryption, presence and append-only logs.
   "pstdio-sync": 7,
+  // ADR0177: supported facade, SQLite core/provider, and legacy fixture entry.
+  "pstdio-db": 4,
+  // Legacy runtime, fixtures, frozen workload adapter, and engine assets.
+  "pstdio-legacy-import": 4,
   // ADR0147 adds the pure compiled input inspector alongside app and runtime routes.
   "pstdio-api": 4,
   "pstdio-api-contracts": 7,
@@ -192,7 +197,7 @@ export const PRIVATE_EXPORT_LIMITS: Record<string, number> = {
 
 // These edges support test infrastructure, never packaged runtime imports.
 export const DEVELOPMENT_ONLY_WORKSPACE_DEPS: Record<string, string[]> = {
-  "pstdio-db": ["@pstdio/sdk"],
+  "pstdio-legacy-import": ["@pstdio/sdk"],
   "pstdio-api": ["pstdio-scripts"],
   "@pstdio/desktop": ["pstdio-terminal"],
 };

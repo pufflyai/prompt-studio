@@ -332,3 +332,11 @@ has no runtime wiring. See [ADR 0177](../../adrs/0177-local-data-on-sqlite.md) a
 [ADR 0178](../../adrs/0178-records-on-items-per-space.md). The normal package-check
 CI job discovers their build and lint scripts; test discovery will select their
 priority-labelled product tests as implementation arrives.
+
+The Phase 3 port moves the supported legacy database implementation into
+`pstdio-legacy-import`. The `pstdio-db` root temporarily forwards to it; its
+`/sqlite` export contains only the fourteen-table SQLite core and never imports
+PGlite. The dependency points from `pstdio-db` to the importer, never back.
+Full application SQLite selection is explicitly refused until Phase 4 replaces
+legacy record and core-kind callers. The importer keeps legacy migration assets
+and build helpers until the later upgrade and deletion phases retire them.
