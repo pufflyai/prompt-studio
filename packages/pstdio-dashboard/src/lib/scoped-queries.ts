@@ -6,6 +6,7 @@ import {
   subscribeToExtensionEventFeed,
   subscribeToExtensionEventReset,
 } from "@/shared/extensions/extension-webview-broadcast";
+import { getRuntimePaintCache } from "@/shared/extensions/first-paint/runtime-paint-cache";
 import { getWorkbenchOperations } from "@/workbench/public/index";
 import { getRuntimeApiClient } from "./api";
 import { subscribeExtensionCatalogChanges } from "./extension-catalog-events";
@@ -38,6 +39,7 @@ const runtimeQueries = createRuntimeState(
       // The packaged transition workload exceeds the standalone SDK's 128 slots.
       { client, maxInactive: 512 },
     );
+    const stopPaintRetirement = queries.subscribeScopeRetirement(() => getRuntimePaintCache(owner).retire());
     // The identity source survives account changes; it never owns project/document data.
     const authority = createScopedQueryClient(
       { runtimeId: String(owner.id), extensionId: "pstdio.account" },
@@ -110,6 +112,7 @@ const runtimeQueries = createRuntimeState(
       queries,
       account,
       dispose() {
+        stopPaintRetirement();
         stopRows();
         stopCatalog();
         stopEvents();

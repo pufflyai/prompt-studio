@@ -78,12 +78,15 @@ const serveRevisionRequest = async (
   authorized: Extract<AuthorizedExtensionWebviewRequest, { kind: "asset" | "stylesheet" }> & { revision: string },
 ) => {
   const { installedExtensionId, webviewId } = authorized;
-  const entry = await resolveRevisionWebviewAsset(deps, {
+  const input = {
     installedExtensionId,
     webviewId,
     assetPath: authorized.kind === "stylesheet" ? "module.js" : authorized.assetPath,
     revision: authorized.revision,
-  });
+  };
+  const entry = await resolveRevisionWebviewAsset(deps, input, () =>
+    deps.ensureExtensionWebviews(installedExtensionId, webviewId),
+  );
   if (!entry) return notFound(c);
   if (authorized.kind === "stylesheet") {
     const [style] = readWebviewEntryStyles(dirname(entry.filePath));

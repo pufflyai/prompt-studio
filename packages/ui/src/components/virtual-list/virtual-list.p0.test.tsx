@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { ChakraProvider } from "@chakra-ui/react";
 import { renderToString } from "react-dom/server";
-import { psTheme } from "@/theme/theme";
+import { psTheme } from "@/theme";
 import { VirtualList } from "./virtual-list";
 
 test("a 5000-row first paint mounts only visible rows and the bounded overscan", () => {
@@ -15,7 +15,7 @@ test("a 5000-row first paint mounts only visible rows and the bounded overscan",
         estimateSize={32}
         initialRect={{ width: 800, height: 600 }}
       >
-        {(row) => <span>Row {row.id}</span>}
+        {(row) => <span>{`Row ${row.id}`}</span>}
       </VirtualList>
     </ChakraProvider>,
   );

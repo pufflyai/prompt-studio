@@ -90,9 +90,6 @@ export const assembleWorkbenchMetadata = async (
   const installedExtensionIdsByExtensionId = new Map(
     sources.map(({ installedSource }) => [installedSource.extension_id, installedSource.id]),
   );
-  const assetRevisionsByExtensionId = new Map(
-    sources.map(({ installedSource }) => [installedSource.extension_id, installedSource.loaded_revision]),
-  );
   const extensionInstanceIdsByExtensionId = new Map(
     sources.map(({ installedSource, instance }) => [installedSource.extension_id, instance.id]),
   );
@@ -104,7 +101,6 @@ export const assembleWorkbenchMetadata = async (
     installedExtensionIdsByExtensionId,
     installNamesByExtensionId,
     runtime,
-    assetRevisionsByExtensionId,
     webviewUrlIssuer: deps.extensionWebviewAccess,
     webviewCacheRoot,
   });

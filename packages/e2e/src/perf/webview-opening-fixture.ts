@@ -46,7 +46,7 @@ export const prepareOpeningFixture = async (root: string) => {
 const read = defineCommand({ id: 'read', title: 'Read opening fixture', run: () => ({ at: Date.now(), rows: Array.from({ length: 5000 }, (_, index) => ({ id: String(index), label: 'Useful row ' + index })) }) });
 const views = ['typical', 'large'].map(id => defineView({ id, title: id, body: { kind: 'webview', entry: packageAsset('./' + id + '.tsx', import.meta.url), capabilities: ['commands.query'] } }));
 const pages = views.map(view => definePage({ id: view.id, title: view.id, path: view.id, mode: workbenchModes.project, main: { kind: 'view', view: view.ref, cardinality: 'one' }, slots: [] }));
-export default defineExtension({ commands: [read], views, pages, navigationItems: pages.map(page => defineNavigationItem({ id: page.id, label: 'Opening ' + page.id, icon: 'house', owner: workbenchModes.project, slot: 'header', action: { kind: 'page', page: page.ref } })) });`,
+export default defineExtension({ commands: [read], views, pages, navigationItems: pages.map(page => defineNavigationItem({ id: page.id, label: 'Opening ' + page.id, icon: 'house', owner: workbenchModes.project, action: { kind: 'page', page: page.ref } })) });`,
   );
   for (const kind of ["typical", "large"]) {
     writeFileSync(

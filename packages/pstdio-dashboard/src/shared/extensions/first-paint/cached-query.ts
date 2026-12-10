@@ -2,7 +2,13 @@ import type { ScopedQuery } from "@pstdio/sdk/extensions";
 import type { PaintCache } from "./paint-cache";
 
 /** A cached display projection never accepts data into the live query's freshness ledger. */
-export const cachedQuery = <T>(query: ScopedQuery<T>, cache: PaintCache, project: string, key: string) => {
+export const cachedQuery = <T>(
+  query: ScopedQuery<T>,
+  cache: Pick<PaintCache, "ready" | "get" | "writer">,
+  project: string,
+  key: string,
+) => {
+  const remember = cache.writer(project, key);
   let cached = cache.get(project, key) as T | undefined;
   let accepted: T | undefined;
   let retired = false;
@@ -20,7 +26,7 @@ export const cachedQuery = <T>(query: ScopedQuery<T>, cache: PaintCache, project
       cached = undefined;
       if (!query.inspect().stale && !value.fetching && !value.error && accepted !== value.data) {
         accepted = value.data;
-        cache.put(project, key, value.data);
+        remember(value.data);
       }
     }
     if (value.data !== undefined || cached === undefined || retired) return value;

@@ -87,13 +87,12 @@ test("a changed frontend is announced only with its published URL and bytes", as
   const viewId = "test.prepared-install.view.page";
   const cacheRoot = join(root, "webviews");
   const module = join(cacheRoot, row.id, viewId, "dist/module.js");
-  const revisions = new Map([["test.prepared-install", "initial"]]);
   const metadataUrl = () => {
     const view = buildWorkbenchExtensionMetadata({
       runtime,
       webviewUrlIssuer: createExtensionWebviewAccess({ signingKey: Buffer.from("publication-test") }),
       installedExtensionIdsByExtensionId: new Map([["test.prepared-install", row.id]]),
-      assetRevisionsByExtensionId: revisions,
+
       installNamesByExtensionId: new Map(),
       webviewCacheRoot: cacheRoot,
     }).views[0]!;
@@ -107,7 +106,6 @@ test("a changed frontend is announced only with its published URL and bytes", as
   const manager = createExtensionWebviewBuildManager({
     listInstalledSources: async () => [row],
     reportBuildSuccess: async () => {
-      revisions.set("test.prepared-install", crypto.randomUUID());
       if (pause) {
         pause = false;
         reporting.resolve();

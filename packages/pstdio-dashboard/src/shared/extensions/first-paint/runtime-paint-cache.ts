@@ -1,34 +1,53 @@
-import { browserPaintCacheIdentity } from "@/lib/browser-session";
+import { browserPaintCacheIdentity, browserSessionStorageKey } from "@/lib/browser-session";
 import { createRuntimeState } from "@/lib/sync/runtime-state";
-import { createPaintCache, type PaintCache } from "./paint-cache";
+import { createPaintCache } from "./paint-cache";
 
-// Presentation identity survives runtime credential rotation. Tokens never reach IndexedDB.
+// Presentation identity survives runtime credential rotation, but never authority retirement.
 export const getRuntimePaintCache = createRuntimeState((owner) => {
-  let current: PaintCache | undefined;
-  const ready = (async () => {
-    const authority = browserPaintCacheIdentity(owner.connection.baseUrl);
-    if (owner.isDisposed()) return;
-    current = createPaintCache(globalThis.indexedDB, authority);
-    await current.ready;
-  })().catch(() => undefined);
-  owner.onDispose(() => current?.close());
+  const storageKey = `${browserSessionStorageKey(owner.connection.baseUrl)}.paint-cache`;
+  let generation = 0;
+  let current = createPaintCache(globalThis.indexedDB, browserPaintCacheIdentity(owner.connection.baseUrl));
+  const replace = (identity: string) => {
+    generation++;
+    current.close();
+    current = createPaintCache(globalThis.indexedDB, identity);
+  };
+  const changed = (event: StorageEvent) => {
+    if (event.key === storageKey && event.newValue) replace(event.newValue);
+  };
+  globalThis.window?.addEventListener("storage", changed);
+  owner.onDispose(() => {
+    current.close();
+    globalThis.window?.removeEventListener("storage", changed);
+  });
+  const writer = (project: string, key: string) => {
+    const issued = generation;
+    const target = current;
+    return (value: unknown) => {
+      void target.ready.then(() => {
+        if (!owner.isDisposed() && generation === issued) target.put(project, key, value);
+      });
+    };
+  };
   return {
-    ready,
-    get: (project: string, key: string) => current?.get(project, key),
-    put: (project: string, key: string, value: unknown) => {
-      void ready.then(() => {
-        if (!owner.isDisposed()) current?.put(project, key, value);
-      });
+    get ready() {
+      return current.ready;
     },
-    clearProject: (project: string) => {
-      void ready.then(() => {
-        if (!owner.isDisposed()) current?.clearProject(project);
-      });
+    get: (project: string, key: string) => current.get(project, key),
+    put: (project: string, key: string, value: unknown) => writer(project, key)(value),
+    writer,
+    retire() {
+      // Rotating the namespace makes old disk bytes unreachable, including a peer's delayed writes.
+      // Normal cache pruning still bounds and expires unreachable namespaces.
+      const identity = crypto.randomUUID();
+      globalThis.localStorage?.setItem(storageKey, identity);
+      replace(identity);
     },
-    flush: async () => {
-      await ready;
-      await current?.flush();
+    clearProject(project: string) {
+      generation++;
+      current.clearProject(project);
     },
-    close: () => current?.close(),
+    flush: () => current.flush(),
+    close: () => current.close(),
   };
 });

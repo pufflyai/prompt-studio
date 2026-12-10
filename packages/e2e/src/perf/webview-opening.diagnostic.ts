@@ -7,16 +7,26 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { Browser, Page } from "@playwright/test";
 import { selectProject, workbench } from "./critical/desktop-project";
-import { launchMemoryDesktop, memoryRequest, prepareMemoryExtensions } from "./desktop-memory-app";
+import { memoryRequest, prepareMemoryExtensions } from "./desktop-memory-app";
+import { launchOpeningDesktop } from "./webview-opening-desktop";
 import { prepareOpeningFixture } from "./webview-opening-fixture";
 
 type Paint = { kind: string; at: number; fresh: boolean; dataAt?: number; snapshot?: boolean };
 const installRecorder = () => {
   const state = window as typeof window & { openingPaints: Paint[] };
-  state.openingPaints = [];
+  try {
+    state.openingPaints = JSON.parse(sessionStorage.getItem("opening-paint-history") ?? "[]");
+  } catch {
+    state.openingPaints = [];
+  }
+  const remember = (paint: Paint) => {
+    state.openingPaints.push(paint);
+    state.openingPaints = state.openingPaints.slice(-100);
+    sessionStorage.setItem("opening-paint-history", JSON.stringify(state.openingPaints));
+  };
   window.addEventListener("message", (event) => {
     if (!event.data?.openingPaint || typeof event.data.at !== "number") return;
-    state.openingPaints.push({
+    remember({
       kind: event.data.openingPaint,
       at: event.data.at,
       fresh: event.data.fresh,
@@ -35,7 +45,7 @@ const installRecorder = () => {
         () =>
           requestAnimationFrame(() =>
             requestAnimationFrame(() => {
-              state.openingPaints.push({
+              remember({
                 kind,
                 at: performance.timeOrigin + performance.now(),
                 fresh: false,
@@ -60,7 +70,7 @@ const signal = AbortSignal.timeout(10 * 60 * 1000);
 const source = await prepareOpeningFixture(home);
 const profile = await prepareMemoryExtensions(join(home, "default-sources"), signal, false);
 const defaults = [...profile.sources, { installName: "opening-fixture", source }];
-let app: Awaited<ReturnType<typeof launchMemoryDesktop>> | undefined;
+let app: Awaited<ReturnType<typeof launchOpeningDesktop>> | undefined;
 const results: { kind: string; scenario: string; useful: number; fresh?: number; snapshot: boolean }[] = [];
 const attach = async (browser: Browser) => {
   const context = browser.contexts()[0]!;
@@ -68,7 +78,7 @@ const attach = async (browser: Browser) => {
   for (const page of context.pages()) await page.evaluate(installRecorder).catch(() => undefined);
 };
 const launch = async () => {
-  app = await launchMemoryDesktop(executable, home, defaults, signal, () => {}, attach);
+  app = await launchOpeningDesktop(executable, home, defaults, signal, () => {}, attach);
   return workbench(app.browser, app.runtime, signal);
 };
 const after = async (page: Page, kind: string, scenario: string, start: number, requireFresh: boolean) => {
@@ -129,17 +139,26 @@ try {
     name: "Webview opening",
     initial_workspace: { provider_id: "pstdio.root", params: { path: projectPath } },
   });
+  assert.equal(project.extension_warnings?.length ?? 0, 0, JSON.stringify(project.extension_warnings));
   await selectProject(page, project.name);
   for (const kind of ["typical", "large"]) {
     const click = async () => {
-      const start = await epoch(page);
+      await page.evaluate(() => {
+        document.addEventListener(
+          "click",
+          () => {
+            (window as typeof window & { openingClickStart: number }).openingClickStart =
+              performance.timeOrigin + performance.now();
+          },
+          { once: true, capture: true },
+        );
+      });
       await page.getByRole("option", { name: `Opening ${kind}`, exact: true }).click();
-      return start;
+      return page.evaluate(() => (window as typeof window & { openingClickStart: number }).openingClickStart);
     };
     await after(page, kind, "first-click", await click(), true);
     // Leave the view, then re-show its retained iframe. A visible paint must be measured again.
-    const alternate = kind === "large" ? "typical" : "large";
-    await page.getByRole("option", { name: `Opening ${alternate}`, exact: true }).click();
+    await page.getByRole("option", { name: "Sessions", exact: true }).click();
     const reopen = await click();
     const frame = page.frames().find((frame) => frame.url().includes(`view.${kind}/`));
     assert(frame, "Retained webview frame must exist");
@@ -162,6 +181,7 @@ try {
     await page.reload();
     await after(page, kind, "reload", reload, true);
     // A real additional Electron window uses the same profile and saved project state.
+    const newWindowStart = await epoch(page);
     const popupPromise = app!.browser.contexts()[0]!.waitForEvent("page");
     await page.evaluate(
       (projectId) =>
@@ -172,12 +192,13 @@ try {
     );
     const popup = await popupPromise;
     await popup.waitForLoadState("domcontentloaded");
-    await after(popup, kind, "new-window", await popup.evaluate(() => performance.timeOrigin), true);
+    await after(popup, kind, "new-window", newWindowStart, true);
     await popup.close();
     await app!.close();
     app = undefined;
+    const restartStart = Date.now();
     page = await launch();
-    await after(page, kind, "restart", await page.evaluate(() => performance.timeOrigin), false);
+    await after(page, kind, "restart", restartStart, false);
     await selectProject(page, project.name);
   }
   const over = results.filter(
@@ -186,6 +207,13 @@ try {
   );
   if (process.env.WEBVIEW_OPEN_BASELINE !== "1")
     assert.equal(over.length, 0, `500 ms limit exceeded: ${JSON.stringify(over)}`);
+} catch (error) {
+  const pages = app?.browser.contexts()[0]?.pages() ?? [];
+  for (const [index, page] of pages.entries()) {
+    await page.screenshot({ path: join(output, `failure-${index}.png`) }).catch(() => undefined);
+    writeFileSync(join(output, `failure-${index}.txt`), await page.locator("body").innerText().catch(String));
+  }
+  throw error;
 } finally {
   await app?.close();
 }

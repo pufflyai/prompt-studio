@@ -152,13 +152,7 @@ export const createExtensionWebviewAccess = (input: CreateExtensionWebviewAccess
     if (!parsed) return null;
 
     if (parsed.resource === "artifacts") return authorizeArtifact(parsed.capability, parsed.scope, parsed.rest);
-    if (parsed.resource === "revisions") {
-      const [encodedRevision, resource, ...rest] = parsed.rest;
-      const revision = encodedRevision && decodeExtensionWebviewSegment(encodedRevision);
-      if (!revision || !resource) return null;
-      return authorizeAsset(parsed.capability, parsed.scope, resource, rest, revision);
-    }
-    return authorizeAsset(parsed.capability, parsed.scope, parsed.resource, parsed.rest);
+    return authorizeAsset(parsed.capability, parsed.scope, parsed.resource, parsed.rest, parsed.revision);
   };
 
   return {

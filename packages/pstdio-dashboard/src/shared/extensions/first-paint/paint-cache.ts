@@ -40,6 +40,7 @@ export const createPaintCache = (factory: IDBFactory | undefined, authority: str
   const cleared = new Set<string>();
   let closed = false;
   let order = 0;
+  let generation = 0;
   let database: IDBDatabase | undefined;
   let writes = Promise.resolve();
   const id = (project: string, key: string) => JSON.stringify([authority, project, key]);
@@ -115,39 +116,47 @@ export const createPaintCache = (factory: IDBFactory | undefined, authority: str
     const values = [...entries.values()].filter((entry) => changed.has(entry.id));
     writes = writes.then(() => writeChanges(changed, projects, values)).catch(() => undefined);
   };
+  const put = (project: string, key: string, value: unknown) => {
+    if (closed) return;
+    const keyId = id(project, key);
+    touched.add(keyId);
+    entries.delete(keyId);
+    try {
+      const json = JSON.stringify(value);
+      const bytes = new TextEncoder().encode(JSON.stringify([authority, project, key, value])).byteLength;
+      if (json !== undefined && bytes <= maxEntryBytes)
+        entries.set(keyId, {
+          id: keyId,
+          authority,
+          project,
+          key,
+          value: JSON.parse(json),
+          bytes,
+          time: now(),
+          order: ++order,
+        });
+    } catch {
+      /* Non-JSON query values are never retained. */
+    }
+    trimMemory();
+    void ready.then(persist);
+  };
   return {
     ready,
     get(project: string, key: string): unknown {
       trimMemory();
       return entries.get(id(project, key))?.value;
     },
-    put(project: string, key: string, value: unknown) {
-      if (closed) return;
-      const keyId = id(project, key);
-      touched.add(keyId);
-      entries.delete(keyId);
-      try {
-        const json = JSON.stringify(value);
-        const bytes = new TextEncoder().encode(JSON.stringify([authority, project, key, value])).byteLength;
-        if (json !== undefined && bytes <= maxEntryBytes)
-          entries.set(keyId, {
-            id: keyId,
-            authority,
-            project,
-            key,
-            value: JSON.parse(json),
-            bytes,
-            time: now(),
-            order: ++order,
-          });
-      } catch {
-        /* Non-JSON query values are never retained. */
-      }
-      trimMemory();
-      void ready.then(persist);
+    put,
+    writer(project: string, key: string) {
+      const issued = generation;
+      return (value: unknown) => {
+        if (issued === generation) put(project, key, value);
+      };
     },
     clearProject(project: string) {
       if (closed) return;
+      generation++;
       cleared.add(project);
       for (const [key, entry] of entries)
         if (entry.project === project) {
@@ -163,6 +172,7 @@ export const createPaintCache = (factory: IDBFactory | undefined, authority: str
     },
     close() {
       closed = true;
+      generation++;
       entries.clear();
       database?.close();
     },

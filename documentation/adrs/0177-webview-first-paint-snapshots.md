@@ -26,7 +26,10 @@ messages across project, account, resource, locale and theme changes. Snapshots 
 IndexedDB is scoped to the browser origin and a stable browser presentation identity
 that survives runtime browser-secret rotation (ADR 0178). Keys include project, account, view, immutable module URL,
 resource, page parameters, theme and viewport. Different revisions do not reuse
-snapshots. Project deletion and authority retirement clear the relevant cache.
+snapshots. Project deletion clears its values. Account/project authority retirement rotates
+the presentation namespace and fences all writers issued by the previous owner;
+delayed writes remain unreachable, including across windows. Normal pruning bounds
+and expires old namespaces.
 Cache limits are 10 projects, 16 MiB total, 2 MiB per value and seven days; all
 sessions share the disk bound. Storage errors fall back to live loading.
 

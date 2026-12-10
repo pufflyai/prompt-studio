@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
+import { readPublishedWebviewRevision } from "pstdio-extensions/prepared-cache";
 import { withFileMutationLock } from "pstdio-paths";
 import { resolveWebviewAssetFile } from "./extension-webview-assets";
-import { resolveManagedWebviewPaths } from "./extension-webviews";
+import { classifyWebviewEntry, resolveManagedWebviewPaths } from "./extension-webviews";
 
 type Deps = Parameters<typeof resolveWebviewAssetFile>[0];
 type Input = Parameters<typeof resolveWebviewAssetFile>[1] & { revision: string };
@@ -22,9 +23,12 @@ const pruneRetainedRevisions = (directory: string) => {
 };
 
 /** A published revision owns its bytes even if a replacement is published during a chunk import. */
-export const resolveRevisionWebviewAsset = async (deps: Deps, input: Input) => {
-  const current = await resolveWebviewAssetFile(deps, { ...input, assetPath: "module.js" });
-  if (!current) return null;
+export const resolveRevisionWebviewAsset = async (deps: Deps, input: Input, repair?: () => Promise<void>) => {
+  const source = await deps.extensionService.getInstalledSourceById(input.installedExtensionId);
+  if (!source) return null;
+  const webview = await deps.extensionRuntimeCatalog.getSourceWebview(source, input.webviewId);
+  if (!webview || classifyWebviewEntry(webview.entry).kind !== "managed") return null;
+  input = { ...input, webviewId: webview.id };
   const { distDir } = resolveManagedWebviewPaths({
     ...input,
     webviewCacheRoot:
@@ -32,7 +36,12 @@ export const resolveRevisionWebviewAsset = async (deps: Deps, input: Input) => {
   });
   const directory = join(distDir, "..", "retained", revisionKey(input.revision));
   if (!existsSync(join(directory, "module.js"))) {
-    if (current.revision !== input.revision) return null;
+    let current = await resolveWebviewAssetFile(deps, { ...input, assetPath: "module.js" }, source);
+    if (!current && repair && readPublishedWebviewRevision(distDir) === input.revision) {
+      await repair();
+      current = await resolveWebviewAssetFile(deps, { ...input, assetPath: "module.js" }, source);
+    }
+    if (!current || current.revision !== input.revision) return null;
     mkdirSync(join(directory, ".."), { recursive: true });
     withFileMutationLock(directory, () => {
       if (existsSync(join(directory, "module.js"))) return;

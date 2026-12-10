@@ -186,7 +186,7 @@ describe("runtime authentication", () => {
     expect(foreign.status).toBe(403);
   });
 
-  test("invalidates webview capabilities when the runtime is replaced", async () => {
+  test("preserves read-only webview capabilities when the runtime is replaced", async () => {
     const previous = await createTestApp();
     let staleRuntimeUrl: string;
     try {
@@ -201,7 +201,7 @@ describe("runtime authentication", () => {
       headers: { origin: "null" },
     });
 
-    expect(response.status).toBe(404);
+    expect(response.status).toBe(200);
   });
 
   test("rejects arbitrary origins and unauthenticated WebSocket handshakes", async () => {

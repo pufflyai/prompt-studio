@@ -1,6 +1,30 @@
 import { expect, test } from "@playwright/test";
 import { renderPaintSnapshot } from "pstdio-extensions/bridge/contract";
 
+test("capture omits private state and text outside nested visible viewports", async ({ page }) => {
+  const built = await Bun.build({
+    entrypoints: [resolve(import.meta.dirname, "../../../pstdio-extensions/src/bridge/guest/paint-snapshot.ts")],
+    target: "browser",
+    write: false,
+  });
+  expect(built.success).toBe(true);
+  const url = `data:text/javascript;base64,${Buffer.from(await built.outputs[0]!.text()).toString("base64")}`;
+  await page.setContent(`<main id="capture">
+    <p>Visible useful content</p>
+    <input value="private input"><p data-private>Private text</p>
+    <div style="opacity:0"><p>Invisible text</p></div>
+    <div style="height:40px;overflow:hidden"><p>Clipped visible text</p>
+      <p style="margin-top:100px">Offscreen nested text</p></div>
+  </main>`);
+  const snapshot = await page.evaluate(async (url) => {
+    const { capturePaintSnapshot } = await import(url);
+    return capturePaintSnapshot(document.querySelector("main")!, true, true, "capture");
+  }, url);
+  const text = snapshot.rects.map((rect: { text: string }) => rect.text).join(" ");
+  expect(text).toContain("Visible useful content");
+  expect(text).not.toMatch(/private input|Private text|Invisible text|Offscreen nested text/);
+});
+
 test("cached snapshot text paints in an opaque sandbox with no active elements or network loads", async ({ page }) => {
   const html = renderPaintSnapshot({
     generation: "capture",
@@ -39,3 +63,5 @@ test("cached snapshot text paints in an opaque sandbox with no active elements o
   await expect(frame.locator("script, img, link, a, form, object, embed")).toHaveCount(0);
   expect(requests).toEqual([]);
 });
+
+import { resolve } from "node:path";

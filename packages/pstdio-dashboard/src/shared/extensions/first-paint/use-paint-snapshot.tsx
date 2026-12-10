@@ -20,6 +20,8 @@ export const usePaintSnapshot = (input: Pick<ExtensionFrameProps, "view" | "prop
     locale,
     input.theme,
   ]);
+  const saver = useRef({ key: "", write: (_value: unknown) => {} });
+  if (saver.current.key !== key) saver.current = { key, write: projectId ? cache.writer(projectId, key) : () => {} };
   const [hydrated, setHydrated] = useState(false);
   const [painted, setPainted] = useState<string>();
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -56,7 +58,7 @@ export const usePaintSnapshot = (input: Pick<ExtensionFrameProps, "view" | "prop
       )
         return;
       setPainted(key);
-      if (snapshot.fresh && projectId) cache.put(projectId, key, snapshot);
+      if (snapshot.fresh && projectId) saver.current.write(snapshot);
     },
     restart() {
       setPainted(undefined);

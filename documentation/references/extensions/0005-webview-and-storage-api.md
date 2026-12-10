@@ -10,7 +10,10 @@ settings contribution. Import both as types only, so no server code enters the w
 bundle.
 
 ```tsx
-import { createWebviewClient, defineExtensionView } from "@pstdio/sdk/extensions";
+import {
+  createWebviewClient,
+  defineExtensionView,
+} from "@pstdio/sdk/extensions";
 import type { commands } from "../commands";
 import type { settings } from "../settings";
 
@@ -50,16 +53,16 @@ export default defineExtensionView({
 
 `render` receives one context object. These parts are in 0.43.x and `main`, except `page`:
 
-| Member | What it does |
-| --- | --- |
-| `mount` | The DOM element the view renders into. |
-| `host.call(method, params?)` | Calls a host capability that the webview declared. |
-| `host.onEvent(scope, handler)` | Listens to host messages on one scope and returns an unsubscribe function. The webview events client uses the `extension.events` scope; prefer it for extension events. |
-| `files` | Picks local files and stores extension-owned files. See [Webview files](#webview-files). |
-| `propsStore.get()` | Returns the current props the host passed to the view. |
-| `propsStore.subscribe(listener)` | Calls `listener` with new props whenever the host changes them. Returns an unsubscribe function. |
-| `page` | Reads and updates page params. On `main` only; it ships in the release after 0.43.x. See [Page params](#page-params). |
-| `locale`, `t` | The active locale and a translation helper. |
+| Member                           | What it does                                                                                                                                                            |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mount`                          | The DOM element the view renders into.                                                                                                                                  |
+| `host.call(method, params?)`     | Calls a host capability that the webview declared.                                                                                                                      |
+| `host.onEvent(scope, handler)`   | Listens to host messages on one scope and returns an unsubscribe function. The webview events client uses the `extension.events` scope; prefer it for extension events. |
+| `files`                          | Picks local files and stores extension-owned files. See [Webview files](#webview-files).                                                                                |
+| `propsStore.get()`               | Returns the current props the host passed to the view.                                                                                                                  |
+| `propsStore.subscribe(listener)` | Calls `listener` with new props whenever the host changes them. Returns an unsubscribe function.                                                                        |
+| `page`                           | Reads and updates page params. On `main` only; it ships in the release after 0.43.x. See [Page params](#page-params).                                                   |
+| `locale`, `t`                    | The active locale and a translation helper.                                                                                                                             |
 
 ### Webview files
 
@@ -80,14 +83,14 @@ const imports = defineView({
 });
 ```
 
-| Method | Declaration | Input | Result |
-| --- | --- | --- | --- |
-| `files.pick(options?)` | None | `{ accept?, multiple? }` | Browser `File[]`; an empty array means the user cancelled. |
-| `files.upload(input)` | `files.upload` | `{ name, data, mimeType?, scope? }` | The stored `ExtensionBlobRef`. `data` accepts `Uint8Array` or `ArrayBuffer`. |
-| `files.download(input)` | `files.download` | `{ name, data, mimeType? }` | Starts a download on the user's device. `data` accepts `Uint8Array` or `ArrayBuffer`; `name` is a filename, without a directory. |
-| `files.save(input)` | `files.save` | `{ name, data, mimeType? }` | Desktop Save as returns `{ status: "saved" }` after the write or `{ status: "cancelled" }`. A browser returns `{ status: "initiated" }` after handing off to its download UI. |
-| `files.list(input?)` | `files.list` | `{ scope? }` | `ExtensionBlobRef[]` for the exact scope. |
-| `files.delete(id)` | `files.delete` | A file id returned by upload or list. | Resolves after the host deletes the owned file. |
+| Method                  | Declaration      | Input                                 | Result                                                                                                                                                                        |
+| ----------------------- | ---------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `files.pick(options?)`  | None             | `{ accept?, multiple? }`              | Browser `File[]`; an empty array means the user cancelled.                                                                                                                    |
+| `files.upload(input)`   | `files.upload`   | `{ name, data, mimeType?, scope? }`   | The stored `ExtensionBlobRef`. `data` accepts `Uint8Array` or `ArrayBuffer`.                                                                                                  |
+| `files.download(input)` | `files.download` | `{ name, data, mimeType? }`           | Starts a download on the user's device. `data` accepts `Uint8Array` or `ArrayBuffer`; `name` is a filename, without a directory.                                              |
+| `files.save(input)`     | `files.save`     | `{ name, data, mimeType? }`           | Desktop Save as returns `{ status: "saved" }` after the write or `{ status: "cancelled" }`. A browser returns `{ status: "initiated" }` after handing off to its download UI. |
+| `files.list(input?)`    | `files.list`     | `{ scope? }`                          | `ExtensionBlobRef[]` for the exact scope.                                                                                                                                     |
+| `files.delete(id)`      | `files.delete`   | A file id returned by upload or list. | Resolves after the host deletes the owned file.                                                                                                                               |
 
 On `main`, the API 0.5.0 host and SDK add `client.files.download`. Read or generate
 the bytes through the extension's existing commands, then pass them to this
@@ -111,7 +114,10 @@ rejects with update guidance instead of silently reporting a native save.
 Publish the supporting host and SDK before independently releasing a consumer.
 
 ```ts
-import { createWebviewClient, defineExtensionView } from "@pstdio/sdk/extensions";
+import {
+  createWebviewClient,
+  defineExtensionView,
+} from "@pstdio/sdk/extensions";
 
 export default defineExtensionView({
   async render({ host, mount }) {
@@ -137,11 +143,11 @@ The host, not the guest, selects the active project and extension instance. A we
 cannot use a request field to read or write another extension's files. The optional
 scope only groups files inside that owner boundary:
 
-| Scope | Webview value | Meaning |
-| --- | --- | --- |
-| Project | Omit `scope` or use `{ type: "project" }` | Files shared by this extension across the active project. |
-| Resource | `{ type: "resource", id: resourceId }` | Files grouped under one resource id. |
-| Extension-defined | `{ type: "import", id: importId }` | Files grouped by a type and id chosen by the extension. Include the id when a command must access the scope. |
+| Scope             | Webview value                             | Meaning                                                                                                      |
+| ----------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Project           | Omit `scope` or use `{ type: "project" }` | Files shared by this extension across the active project.                                                    |
+| Resource          | `{ type: "resource", id: resourceId }`    | Files grouped under one resource id.                                                                         |
+| Extension-defined | `{ type: "import", id: importId }`        | Files grouped by a type and id chosen by the extension. Include the id when a command must access the scope. |
 
 Upload and list must use the same scope to find the same files. The default project
 scope matches `ctx.storage.files` in commands. A command can read the bytes without a
@@ -154,11 +160,11 @@ const contents = await ctx.storage.files.getBytes(params.fileId);
 The command storage API names the same scopes with runtime objects, not the webview
 `{ type, id }` shape:
 
-| Webview scope | Matching command storage |
-| --- | --- |
-| Omitted or `{ type: "project" }` | `ctx.storage.files` |
+| Webview scope                           | Matching command storage                                                                                                        |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Omitted or `{ type: "project" }`        | `ctx.storage.files`                                                                                                             |
 | `{ type: "resource", id: resource.id }` | `ctx.storage.scope({ type: "resource", resource }).files`, where `resource` is the full `{ type, id, ... }` resource reference. |
-| `{ type: "import", id: importId }` | `ctx.storage.scope({ type: "import", id: importId }).files` |
+| `{ type: "import", id: importId }`      | `ctx.storage.scope({ type: "import", id: importId }).files`                                                                     |
 
 Resource scopes use a full resource reference. Extension-defined command scopes
 require an id. The upload limit is 25 MiB. The
@@ -196,17 +202,28 @@ Disconnect removes the action and rejects pending invocations. Invocations are
 never queued for a later frame. Declare `files.download` separately to export.
 
 ```ts
-import { createWebviewClient, registerWebviewResourceAction } from "@pstdio/sdk/extensions";
+import {
+  createWebviewClient,
+  registerWebviewResourceAction,
+} from "@pstdio/sdk/extensions";
 
-const action = registerWebviewResourceAction(host, {
-  resource,
-  label: "Export report",
-  icon: "download",
-}, async (signal) => {
-  const data = new TextEncoder().encode("Report contents");
-  signal.throwIfAborted();
-  await createWebviewClient(host).files.download({ name: "report.txt", data, mimeType: "text/plain" });
-});
+const action = registerWebviewResourceAction(
+  host,
+  {
+    resource,
+    label: "Export report",
+    icon: "download",
+  },
+  async (signal) => {
+    const data = new TextEncoder().encode("Report contents");
+    signal.throwIfAborted();
+    await createWebviewClient(host).files.download({
+      name: "report.txt",
+      data,
+      mimeType: "text/plain",
+    });
+  },
+);
 await action.ready;
 // Dispose when this reader's owner changes or unmounts.
 await action.dispose();
@@ -288,12 +305,12 @@ QueryClientProvider contract below.
 
 The webview query client also provides these lifetime methods:
 
-| Method | Purpose |
-| --- | --- |
-| `client.queries.getScope()` | Read a stable serialized key for the selected runtime, account/origin and project, suitable for external-store snapshot comparison. |
-| `client.queries.subscribeScope(listener)` | Observe host scope updates; the returned function detaches the listener. Compare `getScope()` to ignore unrelated host props. |
-| `client.queries.inspect()` | Read active query and total retained-owner counts for lifecycle diagnostics. |
-| `client.queries.dispose()` | Retire this guest host's shared query root and release its subscriptions. Reserve this for the owning host's teardown, since peer views share that root. |
+| Method                                    | Purpose                                                                                                                                                  |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `client.queries.getScope()`               | Read a stable serialized key for the selected runtime, account/origin and project, suitable for external-store snapshot comparison.                      |
+| `client.queries.subscribeScope(listener)` | Observe host scope updates; the returned function detaches the listener. Compare `getScope()` to ignore unrelated host props.                            |
+| `client.queries.inspect()`                | Read active query and total retained-owner counts for lifecycle diagnostics.                                                                             |
+| `client.queries.dispose()`                | Retire this guest host's shared query root and release its subscriptions. Reserve this for the owning host's teardown, since peer views share that root. |
 
 `ctx.storage.observe(changed, { recordIds?, signal? })` observes committed structured
 records in the calling project and extension, including local signed-out commits.
@@ -307,7 +324,10 @@ Await installation before the baseline reads and close the returned handle or
 abort the signal when optional observation ends.
 
 ```tsx
-import { useCommandMutation, useCommandQuery } from "@pstdio/sdk/extensions/react";
+import {
+  useCommandMutation,
+  useCommandQuery,
+} from "@pstdio/sdk/extensions/react";
 
 const statuses = useCommandQuery({
   queryKey: ["ticket-statuses"],
@@ -359,6 +379,7 @@ Use `packageAsset()` for files shipped inside the extension package.
 Template files are extension defaults, not host records. If users can edit them, declare a template type with `list`, `read`, `save`, and `delete` command refs. Keep overrides in `ctx.storage` and read untouched defaults through `ctx.packageFiles`. The dashboard discovers the type and calls those commands; it does not know the extension's storage format.
 
 The command values use these shapes:
+
 - `list`: returns `{ name, title, type }[]`.
 - `read`: accepts `{ name }` and returns `{ name, title, type, content } | null`.
 - `save`: accepts `{ name, title?, type, content }` and returns the saved item.
@@ -366,7 +387,11 @@ The command values use these shapes:
 
 ```ts
 import { defineTemplate } from "@pstdio/sdk/extensions";
-import { defineExtension, defineView, packageAsset } from "@pstdio/sdk/extensions";
+import {
+  defineExtension,
+  defineView,
+  packageAsset,
+} from "@pstdio/sdk/extensions";
 
 export default defineExtension({
   templates: [
@@ -431,7 +456,10 @@ Declare the `commands.stream` webview capability to read a command that declares
 
 ```ts
 const controller = new AbortController();
-const stream = client.streams["logs.tail"]({ source: "build" }, { signal: controller.signal });
+const stream = client.streams["logs.tail"](
+  { source: "build" },
+  { signal: controller.signal },
+);
 for await (const line of stream) {
   appendLine(line);
 }
@@ -479,7 +507,9 @@ const session = await client.editing.open({
     params: { documentId },
   },
 });
-const unsubscribe = session.subscribe(() => showDocument(session.getSnapshot().value));
+const unsubscribe = session.subscribe(() =>
+  showDocument(session.getSnapshot().value),
+);
 await session.commit([{ path: ["title"], value: "New title" }]);
 ```
 
@@ -623,8 +653,6 @@ Agents use the same authenticated API:
 
 These routes store extension-owned values. Declared settings use the settings API. Theme and locale remain host appearance choices. Use `ctx.storage` for extension product data rather than view preferences.
 
-*Updated at: 2026-11-22*
-
 ## Cached first paint and large lists
 
 The host can show the last accepted query values or an inert snapshot before a
@@ -681,3 +709,5 @@ stay mounted, and `retainedKeys` can retain a selection or drag source. `Virtual
 provides shared measured-row positioning for specialized lists, including the
 host's tree lists. Virtualization bounds mounted DOM; keep backend queries paged
 as well. The Canvas Layout / Virtual list example exercises 5,000 rows.
+
+_Updated at: 2026-12-10_

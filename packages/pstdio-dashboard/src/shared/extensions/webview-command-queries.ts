@@ -78,6 +78,7 @@ export const createDashboardWebviewCommandQueries = (input: {
     resource,
     input.source,
   ]);
+  const save = cache.writer(projectId, cacheKey);
   const remembered = new Map<string, unknown>();
   const cached = () => (cache.get(projectId, cacheKey) as WebviewCommandQuerySeed[] | undefined) ?? [];
   return createWebviewCommandQueryAdapter({
@@ -95,9 +96,7 @@ export const createDashboardWebviewCommandQueries = (input: {
         remembered.set(key, seed.snapshot);
         void cache.ready.then(() => {
           if (runtime.isDisposed() || queries.isDisposed() || !input.isBackgroundRead?.(seed.command.commandId)) return;
-          cache.put(
-            projectId,
-            cacheKey,
+          save(
             [...cached().filter((entry) => JSON.stringify(entry.command) !== JSON.stringify(seed.command)), seed].slice(
               -128,
             ),

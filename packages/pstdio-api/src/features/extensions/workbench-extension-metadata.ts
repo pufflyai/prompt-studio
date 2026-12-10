@@ -1,7 +1,9 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import type { WorkbenchExtensionMetadata } from "pstdio-api-contracts";
 import type { PackageAssetDescriptor } from "pstdio-api-contracts/extension-kernel";
 import type { ExtensionRuntime } from "pstdio-extensions";
-import { readPublishedWebviewRevision } from "pstdio-extensions/prepared-cache";
+import { readPublishedWebview } from "pstdio-extensions/prepared-cache";
 import { createWorkbenchExtensionMetadata, type ResolveWorkbenchExtensionWebview } from "pstdio-extensions/workbench";
 import type { ExtensionWebviewUrlIssuer } from "./extension-webview-access";
 import { readWebviewBuildSignature } from "./extension-webview-build-cache";
@@ -9,7 +11,6 @@ import { classifyWebviewEntry, resolveManagedWebviewPaths } from "./extension-we
 
 type ExtensionIdMap = Map<string, string>;
 type InstallNameMap = Map<string, string>;
-type AssetRevisionMap = Map<string, string | null | undefined>;
 type ExtensionWebviewRecord = Extract<
   WorkbenchExtensionMetadata["views"][number]["body"],
   { kind: "webview" }
@@ -18,7 +19,6 @@ type ExtensionWebviewRecord = Extract<
 interface WebviewAssets {
   urlIssuer?: ExtensionWebviewUrlIssuer;
   installedExtensionIdsByExtensionId?: ExtensionIdMap;
-  assetRevisionsByExtensionId?: AssetRevisionMap;
   webviewCacheRoot: string;
 }
 
@@ -38,10 +38,12 @@ const createResolveWebview = (assets: WebviewAssets): ResolveWorkbenchExtensionW
       webviewCacheRoot: assets.webviewCacheRoot,
       webviewId: id,
     });
-    const assetRevision =
-      readPublishedWebviewRevision(distDir) ??
-      readWebviewBuildSignature(distDir) ??
-      assets.assetRevisionsByExtensionId?.get(extensionId);
+    const published = readPublishedWebview(distDir);
+    // Only actual published bytes have an immutable view revision. Installed source
+    // revisions cannot identify a bundle; first use must still prepare missing output.
+    const assetRevision = existsSync(join(published?.distDir ?? distDir, "module.js"))
+      ? (published?.revision ?? readWebviewBuildSignature(distDir))
+      : null;
     const scope = { installedExtensionId, webviewId: id };
     return {
       ...webview,
@@ -59,8 +61,6 @@ export interface BuildWorkbenchExtensionMetadataInput {
   /** Maps an extensionId to its installed source row; webview asset URLs and build caches belong to that row. */
   installedExtensionIdsByExtensionId?: ExtensionIdMap;
   installNamesByExtensionId: InstallNameMap;
-  /** Maps an extensionId to the most recent completed webview build revision for asset cache busting. */
-  assetRevisionsByExtensionId?: AssetRevisionMap;
   /** Root cache directory the build manager writes built webview assets into. */
   webviewCacheRoot: string;
 }
@@ -71,7 +71,6 @@ export const buildWorkbenchExtensionMetadata = (
   const metadata = createWorkbenchExtensionMetadata({
     runtime: input.runtime,
     resolveWebview: createResolveWebview({
-      assetRevisionsByExtensionId: input.assetRevisionsByExtensionId,
       installedExtensionIdsByExtensionId: input.installedExtensionIdsByExtensionId,
       urlIssuer: input.webviewUrlIssuer,
       webviewCacheRoot: input.webviewCacheRoot,

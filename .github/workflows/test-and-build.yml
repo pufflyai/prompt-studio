@@ -44,7 +44,14 @@ on:
         description: Optional test file or JSON array of files; runs their owning runners instead of a full profile
       test_os:
         type: choice
-        options: [ubuntu-24.04, ubuntu-latest, windows-latest, macos-15, macos-15-intel]
+        options:
+          [
+            ubuntu-24.04,
+            ubuntu-latest,
+            windows-latest,
+            macos-15,
+            macos-15-intel,
+          ]
         default: windows-latest
         description: Host for a single-file owning-runner diagnostic
       prebuilt_desktop:
@@ -705,7 +712,8 @@ jobs:
         uses: ./.github/actions/setup-ci-cache
       - uses: ./.github/actions/use-shared-build
       - name: "[phase:build] Build ${{ matrix.package }} and its dependencies"
-        run: bun "$GITHUB_WORKSPACE/scripts/ci/run-ci-checks.ts" --priority "$CI_PRIORITY" --observe-peers -- bash -eo pipefail -c
+        run:
+          bun "$GITHUB_WORKSPACE/scripts/ci/run-ci-checks.ts" --priority "$CI_PRIORITY" --observe-peers -- bash -eo pipefail -c
           "$CI_CHECK_COMMAND"
         env:
           CI_CHECK_COMMAND: bun run build -- --scope ${{ matrix.package }} --include-dependencies
@@ -751,7 +759,8 @@ jobs:
         with:
           bun-version-file: package.json
       - name: Check extensions against published SDK and UI packages
-        run: bun "$GITHUB_WORKSPACE/scripts/ci/run-ci-checks.ts" --priority "$CI_PRIORITY" --observe-peers -- bash -eo pipefail -c
+        run:
+          bun "$GITHUB_WORKSPACE/scripts/ci/run-ci-checks.ts" --priority "$CI_PRIORITY" --observe-peers -- bash -eo pipefail -c
           "$CI_CHECK_COMMAND"
         env:
           GH_TOKEN: ${{ github.token }}
@@ -779,7 +788,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [process-security, filesystem-storage-1, filesystem-storage-2, filesystem-storage-3]
+        group:
+          [
+            process-security,
+            filesystem-storage-1,
+            filesystem-storage-2,
+            filesystem-storage-3,
+          ]
     env:
       CI_PROFILE: production
       CI_PRIORITY: P2
@@ -992,7 +1007,8 @@ jobs:
         with:
           profile: playwright
       - name: "[phase:build] Build end-to-end dependencies"
-        run: bun "$GITHUB_WORKSPACE/scripts/ci/run-ci-checks.ts" --priority "$CI_PRIORITY" --observe-peers -- bash -eo pipefail -c
+        run:
+          bun "$GITHUB_WORKSPACE/scripts/ci/run-ci-checks.ts" --priority "$CI_PRIORITY" --observe-peers -- bash -eo pipefail -c
           "$CI_CHECK_COMMAND"
         env:
           CI_CHECK_COMMAND: bun run build -- --scope e2e --scope pstdio-dashboard --include-dependencies
@@ -1048,7 +1064,8 @@ jobs:
         with:
           profile: playwright
       - name: "[phase:build] Build end-to-end dependencies"
-        run: bun "$GITHUB_WORKSPACE/scripts/ci/run-ci-checks.ts" --priority "$CI_PRIORITY" --observe-peers -- bash -eo pipefail -c
+        run:
+          bun "$GITHUB_WORKSPACE/scripts/ci/run-ci-checks.ts" --priority "$CI_PRIORITY" --observe-peers -- bash -eo pipefail -c
           "$CI_CHECK_COMMAND"
         env:
           CI_CHECK_COMMAND: bun run build -- --scope e2e --scope pstdio-dashboard --include-dependencies
@@ -1103,7 +1120,8 @@ jobs:
         with:
           profile: playwright
       - name: "[phase:build] Build packaged and Vite test dependencies"
-        run: bun "$GITHUB_WORKSPACE/scripts/ci/run-ci-checks.ts" --priority "$CI_PRIORITY" --observe-peers -- bash -eo pipefail -c
+        run:
+          bun "$GITHUB_WORKSPACE/scripts/ci/run-ci-checks.ts" --priority "$CI_PRIORITY" --observe-peers -- bash -eo pipefail -c
           "$CI_CHECK_COMMAND"
         env:
           CI_CHECK_COMMAND: bun run build -- --scope e2e --scope pstdio-dashboard --include-dependencies
@@ -1119,7 +1137,8 @@ jobs:
       - name: "[phase:build] Compile the packaged test CLI once"
         id: packaged_cli
         if: matrix.suite != 'vite'
-        run: bun "$GITHUB_WORKSPACE/scripts/ci/run-ci-checks.ts" --priority "$CI_PRIORITY" --observe-peers -- bash -eo pipefail -c
+        run:
+          bun "$GITHUB_WORKSPACE/scripts/ci/run-ci-checks.ts" --priority "$CI_PRIORITY" --observe-peers -- bash -eo pipefail -c
           "$CI_CHECK_COMMAND"
         env:
           CI_CHECK_COMMAND: bun run --cwd scripts build:host
@@ -1382,21 +1401,24 @@ jobs:
           display: "false"
       - name: "[phase:build] Build monorepo"
         if: needs.scope.outputs.production == 'true' && matrix.platform == 'linux'
-        run: bun "$GITHUB_WORKSPACE/scripts/ci/run-ci-checks.ts" --priority "$CI_PRIORITY" --observe-peers -- bash -eo pipefail -c
+        run:
+          bun "$GITHUB_WORKSPACE/scripts/ci/run-ci-checks.ts" --priority "$CI_PRIORITY" --observe-peers -- bash -eo pipefail -c
           "$CI_CHECK_COMMAND"
         env:
           CI_CHECK_COMMAND: bun run build
         shell: bash
       - name: "[phase:build] Compile the Linux gate runtime or production binaries"
         if: needs.scope.outputs.production == 'true' && matrix.platform == 'linux'
-        run: bun "$GITHUB_WORKSPACE/scripts/ci/run-ci-checks.ts" --priority "$CI_PRIORITY" --observe-peers -- bash -eo pipefail -c
+        run:
+          bun "$GITHUB_WORKSPACE/scripts/ci/run-ci-checks.ts" --priority "$CI_PRIORITY" --observe-peers -- bash -eo pipefail -c
           "$CI_CHECK_COMMAND"
         env:
           CI_CHECK_COMMAND: ${{ needs.scope.outputs.production == 'true' && 'bun run --cwd scripts build:all' || 'bun run --cwd scripts build:host' }}
         shell: bash
       - name: Scaffold platform packages
         if: needs.scope.outputs.production == 'true' && matrix.platform == 'linux'
-        run: bun "$GITHUB_WORKSPACE/scripts/ci/run-ci-checks.ts" --priority "$CI_PRIORITY" --observe-peers -- bash -eo pipefail -c
+        run:
+          bun "$GITHUB_WORKSPACE/scripts/ci/run-ci-checks.ts" --priority "$CI_PRIORITY" --observe-peers -- bash -eo pipefail -c
           "$CI_CHECK_COMMAND"
         env:
           CI_CHECK_COMMAND: bun run --cwd scripts release:platforms:scaffold
@@ -1409,7 +1431,8 @@ jobs:
         env:
           DEBUG: electron-installer-dmg
           CI_CHECK_COMMAND: bun run --cwd clients/desktop package -- --arch=${{ matrix.arch }}
-        run: bun "$GITHUB_WORKSPACE/scripts/ci/run-ci-checks.ts" --priority "$CI_PRIORITY" --observe-peers -- bash -eo pipefail -c
+        run:
+          bun "$GITHUB_WORKSPACE/scripts/ci/run-ci-checks.ts" --priority "$CI_PRIORITY" --observe-peers -- bash -eo pipefail -c
           "$CI_CHECK_COMMAND"
         shell: bash
       - name: Record disk images after a failed macOS desktop build
@@ -1417,7 +1440,8 @@ jobs:
         run: hdiutil info -plist
       - name: Configure the Linux Chromium sandboxes
         if: matrix.platform == 'linux'
-        run: bun "$GITHUB_WORKSPACE/scripts/ci/run-ci-checks.ts" --priority "$CI_PRIORITY" --observe-peers -- bash -eo pipefail -c
+        run:
+          bun "$GITHUB_WORKSPACE/scripts/ci/run-ci-checks.ts" --priority "$CI_PRIORITY" --observe-peers -- bash -eo pipefail -c
           "$CI_CHECK_COMMAND"
         env:
           CI_CHECK_COMMAND: >
@@ -1545,7 +1569,7 @@ jobs:
       - name: Download measured source producers from this attempt
         uses: actions/download-artifact@v4
         with:
-          pattern: '{package_checks,bun-contract-results,database_tests,windows_test_and_build,windows_database_tests}-*-attempt-${{ github.run_attempt }}'
+          pattern: "{package_checks,bun-contract-results,database_tests,windows_test_and_build,windows_database_tests}-*-attempt-${{ github.run_attempt }}"
           path: test-results/coverage-inputs
       - name: Require matching complete source evidence and merge line hits
         env:
@@ -1560,7 +1584,7 @@ jobs:
           path: test-results/coverage/*.json
           if-no-files-found: error
   ci_passed:
-    if: ${{ !cancelled() && inputs.test_file == '' && !inputs.review }}
+    if: ${{ !cancelled() && inputs.test_file == '' && !inputs.review && !inputs.webview_opening }}
     needs:
       - scope
       - validation_results
@@ -1637,7 +1661,8 @@ jobs:
       - *a1
       - uses: ./.github/actions/setup-ci-cache
       - name: Compare public APIs with last release
-        run: bun "$GITHUB_WORKSPACE/scripts/ci/run-ci-checks.ts" --priority "$CI_PRIORITY" --observe-peers -- bash -eo pipefail -c
+        run:
+          bun "$GITHUB_WORKSPACE/scripts/ci/run-ci-checks.ts" --priority "$CI_PRIORITY" --observe-peers -- bash -eo pipefail -c
           "$CI_CHECK_COMMAND"
         env:
           CI_CHECK_COMMAND: bun run verify:extension-api-report
@@ -1682,7 +1707,7 @@ jobs:
       - packaged_toolchain
       - source_coverage
       - sdk_api_report
-    if: ${{ !cancelled() && inputs.test_file == '' && !inputs.review }}
+    if: ${{ !cancelled() && inputs.test_file == '' && !inputs.review && !inputs.webview_opening }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
@@ -1748,7 +1773,7 @@ jobs:
       - name: Retain the same diagnostic for both revisions
         run: |
           mkdir -p "$RUNNER_TEMP/webview-diagnostic"
-          cp packages/e2e/src/perf/webview-opening* packages/e2e/src/perf/run-webview-opening.ts packages/e2e/src/perf/desktop-memory-app.ts "$RUNNER_TEMP/webview-diagnostic/"
+          cp packages/e2e/src/perf/webview-opening* packages/e2e/src/perf/run-webview-opening.ts "$RUNNER_TEMP/webview-diagnostic/"
       - uses: actions/checkout@v5
         with:
           ref: ${{ matrix.phase == 'baseline' && inputs.webview_opening_base || inputs.source_sha || github.sha }}
@@ -1772,7 +1797,7 @@ jobs:
         if: always()
         with:
           name: webview-opening-${{ matrix.phase }}
-          path: test-results/webview-opening/results.json
+          path: test-results/webview-opening/
           if-no-files-found: warn
 
 permissions:

@@ -22,5 +22,11 @@ export const parseExtensionWebviewPath = (path: string) => {
   const webviewId = decodeExtensionWebviewSegment(encodedWebviewId);
   if (!installedExtensionId || !webviewId) return null;
 
+  if (resource === "revisions") {
+    const [encodedRevision, resource, ...segments] = rest;
+    const revision = encodedRevision && decodeExtensionWebviewSegment(encodedRevision);
+    if (!revision || !resource) return null;
+    return { capability, resource, rest: segments, scope: { installedExtensionId, webviewId }, revision };
+  }
   return { capability, resource, rest, scope: { installedExtensionId, webviewId } };
 };

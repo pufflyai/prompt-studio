@@ -105,12 +105,11 @@ describe("buildWorkbenchExtensionMetadata", () => {
     mkdirSync(dist, { recursive: true });
     writeFileSync(join(dist, "module.js"), 'console.log("published A");');
     writeFileSync(join(dist, "build-signature.txt"), "prepared:artifact-a");
-    const revisions = new Map([["pstdio.lab", "reported-a"]]);
     const metadata = () => {
       const view = buildWorkbenchExtensionMetadata({
         installedExtensionIdsByExtensionId: new Map([["pstdio.lab", "installed-lab"]]),
         installNamesByExtensionId: new Map(),
-        assetRevisionsByExtensionId: revisions,
+
         runtime: webviewRuntime("./src/main.tsx"),
         webviewCacheRoot: root,
       }).views[0]!;
@@ -120,7 +119,6 @@ describe("buildWorkbenchExtensionMetadata", () => {
     try {
       const published = metadata();
       // The guarded success report precedes the final input guard and publication.
-      revisions.set("pstdio.lab", "validated-b");
       expect(metadata()).toBe(published);
       prepareWebviewBuildCache(dist, new Set());
       expect(metadata()).toBe(published);
@@ -196,7 +194,6 @@ describe("buildWorkbenchExtensionMetadata", () => {
 
   test("adds signed bridge URLs and preserves capabilities on managed webview bodies", () => {
     const metadata = buildWorkbenchExtensionMetadata({
-      assetRevisionsByExtensionId: new Map([["pstdio.lab", "build-2"]]),
       installedExtensionIdsByExtensionId: new Map([["pstdio.lab", "installed-lab"]]),
       installNamesByExtensionId: new Map([["pstdio.lab", "extension-lab"]]),
       runtime: webviewRuntime("./src/main.tsx", ["commands.execute", "preferences.set@1"]),
@@ -208,16 +205,12 @@ describe("buildWorkbenchExtensionMetadata", () => {
     expect(view?.body.kind).toBe("webview");
     if (view?.body.kind !== "webview") throw new Error("Expected a webview body");
     expect(view.body.webview.runtimeUrl).toBe(
-      webviewUrlIssuer.runtimeUrl(
-        { installedExtensionId: "installed-lab", webviewId: "pstdio.lab.view.page" },
-        "build-2",
-      ),
+      webviewUrlIssuer.runtimeUrl({ installedExtensionId: "installed-lab", webviewId: "pstdio.lab.view.page" }),
     );
     expect(view.body.webview.moduleUrl).toBe(
       webviewUrlIssuer.assetUrl(
         { installedExtensionId: "installed-lab", webviewId: "pstdio.lab.view.page" },
         "module.js",
-        "build-2",
       ),
     );
     expect(view.body.webview.capabilities).toEqual(["commands.execute", "preferences.set@1"]);
