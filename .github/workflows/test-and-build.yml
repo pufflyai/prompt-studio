@@ -1851,6 +1851,7 @@ jobs:
             test-results/webview-opening-paired/results.json
             test-results/webview-opening-paired/*/result.json
             test-results/webview-opening-paired/*/startup-and-prewarm.json
+            test-results/webview-opening-paired/*/immutable-inputs.json
           if-no-files-found: warn
 
 permissions:

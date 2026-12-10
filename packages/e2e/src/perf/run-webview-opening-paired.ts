@@ -50,6 +50,8 @@ const run = async (
     const evidence = join(output, `prepare-${revision}`);
     mkdirSync(evidence, { recursive: true });
     cpSync(join(directory, "startup-and-prewarm.json"), join(evidence, "startup-and-prewarm.json"));
+    if (existsSync(join(directory, "immutable-inputs.json")))
+      cpSync(join(directory, "immutable-inputs.json"), join(evidence, "immutable-inputs.json"));
   }
   if (code !== 0) failures.push({ name: name ?? `${revision}-prepare`, code });
   if (sample && existsSync(join(sample, "result.json")))

@@ -1,8 +1,8 @@
 // Temporary PS-1478 attribution experiment, separate from the unchanged 500 ms regression gate.
 import { strict as assert } from "node:assert";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join, relative, resolve } from "node:path";
 import { type Browser, expect, type Page, type Request } from "@playwright/test";
 import { selectProject, workbench } from "./critical/desktop-project";
 import { memoryRequest } from "./desktop-memory-app";
@@ -17,14 +17,19 @@ assert(condition === "during-startup" || condition === "settled");
 assert(prewarm === "on" || prewarm === "off");
 assert.equal(process.platform, "darwin", "This attribution experiment owns one macOS CI desktop");
 const removeFixture = (path: string) => execFileSync("/bin/rm", ["-rf", "--", path]);
-const copyFixture = (source: string, destination: string) => {
+const copyFixture = (source: string, destination: string, inputs: string[]) => {
   const started = Date.now();
-  // APFS clones isolate writes while retaining the complete accepted tree and its timestamps.
-  execFileSync("/bin/cp", ["-cRPp", source, destination]);
+  // Retain only inventoried setup inputs, never a wildcard protecting newly generated directories.
+  const exclusions = inputs.map((path) => `--exclude=/${path.replace(/[\\*?[\]]/g, "\\$&")}`);
+  // --ignore-times forces restoration even when a short-lived write kept the same size/mtime.
+  execFileSync("/usr/bin/rsync", ["-a", "--ignore-times", "--delete", ...exclusions, `${source}/`, `${destination}/`]);
   console.log(JSON.stringify({ event: "opening.fixture.copy", duration: Date.now() - started }));
 };
 const output = resolve(directory);
 mkdirSync(output, { recursive: true });
+const home = join(output, "home");
+// Compilation state remains in the reset image, separate from the managed package-download cache.
+process.env.BUN_RUNTIME_TRANSPILER_CACHE_PATH = join(home, "runtime-transpiler-cache");
 const repo = resolve(import.meta.dirname, "../../../..");
 const executable = process.env.PSTDIO_DESKTOP_EXECUTABLE;
 assert(executable);
@@ -40,16 +45,43 @@ const profile =
       ]
     : JSON.parse(readFileSync(profilePath, "utf8")).defaults;
 const snapshot = join(output, "snapshot");
+const inputsPath = join(output, "immutable-inputs.json");
+const inventoryInputs = () => {
+  const inputs: string[] = [];
+  const add = (path: string) => {
+    if (existsSync(path)) inputs.push(relative(home, path));
+  };
+  const packages = (directory: string) => {
+    if (!existsSync(directory)) return;
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      const path = join(directory, entry.name);
+      if (entry.name === "node_modules") add(path);
+      else if (entry.isDirectory()) packages(path);
+    }
+  };
+  packages(join(home, "extensions"));
+  add(join(home, "cache/extension-bun-install"));
+  const accepted = join(home, "cache/extension-revisions/accepted");
+  if (existsSync(accepted))
+    for (const name of readdirSync(accepted).filter((name) => name.endsWith(".json"))) {
+      const revision = JSON.parse(readFileSync(join(accepted, name), "utf8"));
+      assert(/^[a-f0-9]{16}$/.test(revision.id), "Prepared local revision identity is invalid");
+      // Accepted revision source/dependencies are immutable; pointers, leases, staging and new revisions reset.
+      add(join(home, "cache/extension-revisions/revisions", revision.id));
+    }
+  return [...new Set(inputs)].sort();
+};
 const samplePath = process.env.WEBVIEW_OPEN_SAMPLE_OUTPUT;
 assert(action === "prepare" || samplePath);
 // Installed rows contain absolute source paths. Restore at this exact path for every serial sample.
-const home = join(output, "home");
 if (action === "sample") {
   mkdirSync(samplePath!, { recursive: true });
   // A prepared project avoids repeating installation in every observation. Each sample has an empty
   // browser profile, no query seeds/snapshots/HTTP cache, its own DB copy and its own native processes.
-  removeFixture(home);
-  copyFixture(snapshot, home);
+  const inputs: string[] = JSON.parse(readFileSync(inputsPath, "utf8"));
+  for (const path of inputs) assert(existsSync(join(home, path)), `Immutable fixture input disappeared: ${path}`);
+  copyFixture(snapshot, home, inputs);
+  for (const path of inputs) assert(existsSync(join(home, path)), `Immutable fixture input was deleted: ${path}`);
 }
 const journal = () =>
   existsSync(join(home, "logs.jsonl"))
@@ -293,11 +325,12 @@ try {
     JSON.stringify(evidence, null, 2),
   );
   await app?.close();
+  for (const name of ["electron-user-data", "logs.jsonl", "runtime.json"]) removeFixture(join(home, name));
   if (action === "prepare") {
-    for (const name of ["electron-user-data", "logs.jsonl", "runtime.json"]) removeFixture(join(home, name));
-    copyFixture(home, snapshot);
+    const inputs = inventoryInputs();
+    writeFileSync(inputsPath, JSON.stringify(inputs, null, 2));
+    copyFixture(home, snapshot, inputs);
   }
-  removeFixture(home);
 }
 // Every owned native process and synchronous evidence write has settled. Do not retain the
 // Playwright driver's incidental handles between this serial experiment's subprocesses.
