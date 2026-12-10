@@ -194,11 +194,16 @@ const withinOpeningDeadline = async <T>(operation: Promise<T>, signal: AbortSign
 };
 
 const stopOpeningProcess = async (child: ChildProcess, closed: Promise<void>, signal: AbortSignal) => {
-  if (child.exitCode !== null || child.signalCode !== null) return;
   const pid = child.pid;
   if (!pid) throw new Error("Owned desktop has no process identity");
   try {
-    await terminateOpeningProcess(child, pid, signal);
+    if (child.exitCode === null && child.signalCode === null) {
+      await terminateOpeningProcess(child, pid, signal);
+    } else if (process.platform === "win32" || processGroupAlive(pid)) {
+      // A dead leader no longer authorizes killing a potentially reused identity.
+      // Nor does its exit prove that its descendants stopped.
+      throw new Error("Desktop leader exited before owned tree cleanup could be established");
+    }
     await withinOpeningDeadline(closed, signal);
     while (process.platform !== "win32" && processGroupAlive(pid)) {
       signal.throwIfAborted();
@@ -225,7 +230,7 @@ const terminateOpeningProcess = async (child: ChildProcess, pid: number, signal:
       killer.once("close", resolve);
     });
     try {
-      if ((await withinOpeningDeadline(killed, signal)) !== 0 && child.exitCode === null)
+      if ((await withinOpeningDeadline(killed, signal)) !== 0)
         throw new Error("Could not stop the owned desktop process tree");
     } finally {
       if (killer.exitCode === null) killer.kill("SIGKILL");
