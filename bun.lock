@@ -992,6 +992,13 @@
         "typescript": "6.0.2",
       },
     },
+    "packages/pstdio-legacy-import": {
+      "name": "pstdio-legacy-import",
+      "devDependencies": {
+        "@types/bun": "1.4.4",
+        "typescript": "6.0.2",
+      },
+    },
     "packages/pstdio-logging": {
       "name": "pstdio-logging",
       "dependencies": {
@@ -1005,6 +1012,20 @@
     },
     "packages/pstdio-paths": {
       "name": "pstdio-paths",
+      "devDependencies": {
+        "@types/bun": "1.4.4",
+        "typescript": "6.0.2",
+      },
+    },
+    "packages/pstdio-records": {
+      "name": "pstdio-records",
+      "devDependencies": {
+        "@types/bun": "1.4.4",
+        "typescript": "6.0.2",
+      },
+    },
+    "packages/pstdio-records-sync": {
+      "name": "pstdio-records-sync",
       "devDependencies": {
         "@types/bun": "1.4.4",
         "typescript": "6.0.2",
@@ -4558,11 +4579,17 @@
 
     "pstdio-file-types": ["pstdio-file-types@workspace:packages/pstdio-file-types"],
 
+    "pstdio-legacy-import": ["pstdio-legacy-import@workspace:packages/pstdio-legacy-import"],
+
     "pstdio-logging": ["pstdio-logging@workspace:packages/pstdio-logging"],
 
     "pstdio-paths": ["pstdio-paths@workspace:packages/pstdio-paths"],
 
     "pstdio-psx": ["pstdio-psx@workspace:services/psx"],
+
+    "pstdio-records": ["pstdio-records@workspace:packages/pstdio-records"],
+
+    "pstdio-records-sync": ["pstdio-records-sync@workspace:packages/pstdio-records-sync"],
 
     "pstdio-relay": ["pstdio-relay@workspace:services/relay"],
 
