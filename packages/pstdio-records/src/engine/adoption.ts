@@ -5,6 +5,7 @@ import type { Change, Json, RecordState, Save } from "../core/types";
 import { ownerOf } from "../store/registry";
 import type { Store } from "../store/store";
 import { BUCKETS, type Meta, type PendingEntry } from "../store/types";
+import { unconfirmedOutcomes } from "./history";
 import { canonicalOf, type PageRecord, pendingIndex, visible } from "./state";
 
 export interface Adoption {
@@ -46,6 +47,7 @@ const visiblePuts = (records: Map<string, RecordState>, pending: PendingEntry[],
   const index = pendingIndex(pending.map((entry) => entry.save));
   const kinds = new Map([...records].map(([id, record]) => [id, record.kind]));
   for (const [id, list] of index) {
+    if (records.has(id)) continue;
     if (!buckets || buckets.includes(bucketOf(id, BUCKETS)))
       kinds.set(id, list[0].changes.find((change) => change.id === id)!.kind);
   }
@@ -91,15 +93,16 @@ export const planAdoption = (store: Store, device: string, input: Adoption, pend
   const remaining = input.refound
     ? pending.map((entry) => ({ save: { ...rebase(entry.save, input.upToPos), conditional: undefined }, batch: null }))
     : pending.filter((entry) => entry.batch === null || entry.batch > mine);
+  const retained = new Set(remaining.map((entry) => entry.save.id));
   const records = new Map<string, RecordState>();
   for (const record of input.records) {
     ownerOf(record.kind);
     if (!input.buckets.includes(bucketOf(record.id, BUCKETS))) throw new Error("Record outside adopted buckets");
-    const previous = store.get(record.id);
+    const previous = canonicalOf(store.get(record.id));
     if (previous && previous.kind !== record.kind) throw new Error(`Record kind cannot change: ${record.id}`);
     const canonical: RecordState = { ...record, canon: null, vdeleted: record.deleted };
     checkLimits([canonical]);
-    records.set(record.id, canonical);
+    records.set(record.id, canonicalOf(canonical)!);
   }
   return {
     remaining,
@@ -107,6 +110,10 @@ export const planAdoption = (store: Store, device: string, input: Adoption, pend
       clearBuckets: input.buckets,
       puts: visiblePuts(records, remaining, input.buckets),
       pendingReplace: remaining,
+      outcomes: unconfirmedOutcomes(
+        store,
+        pending.filter((entry) => !retained.has(entry.save.id)),
+      ),
       meta: {
         appliedSeq: input.upToSeq,
         appliedPos: input.upToPos,
@@ -116,7 +123,7 @@ export const planAdoption = (store: Store, device: string, input: Adoption, pend
         pages: input.pages,
         devices: input.devices,
         dirty: [],
-        quarantined: store.meta().quarantined.filter((sequence) => sequence > input.upToSeq),
+        quarantined: input.refound ? [] : store.meta().quarantined.filter((sequence) => sequence > input.upToSeq),
         ...(input.relayStateId === undefined ? {} : { relayStateId: input.relayStateId }),
         ...(input.refound ? { counter: 0 } : {}),
       },

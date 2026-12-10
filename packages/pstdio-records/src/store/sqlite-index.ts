@@ -1,4 +1,5 @@
 import { Database, type SQLQueryBindings, type Statement } from "bun:sqlite";
+import { canonicalOf } from "../core/identity";
 import { bucketOf } from "../core/ids";
 import { valueAt } from "../core/paths";
 import type { Cursor, RecordState, Schema, WindowQuery, WindowResult } from "../core/types";
@@ -45,6 +46,16 @@ const fromRow = (row: ItemRow) => {
     vdeleted: !!row.vdel,
   };
   return record;
+};
+
+const latestOutcomes = (entries: NonNullable<CommitBatch["outcomes"]>) => {
+  const latest = new Map<string, (typeof entries)[number]>();
+  for (const entry of entries) {
+    latest.delete(entry.save);
+    latest.set(entry.save, entry);
+    if (latest.size > 10000) latest.delete(latest.keys().next().value!);
+  }
+  return [...latest.values()];
 };
 
 /** Durable truth and query indexes share this SQLite file. */
@@ -137,7 +148,8 @@ export class SqliteIndex {
   private put(record: RecordState) {
     const owner = ownerOf(record.kind);
     const previous = this.kindOf(record.id);
-    if (previous && previous !== record.kind) throw new Error(`Record kind cannot change: ${record.id}`);
+    if (previous && previous !== record.kind && canonicalOf(this.get(record.id)))
+      throw new Error(`Record kind cannot change: ${record.id}`);
     this.stmt("INSERT OR REPLACE INTO items VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(
       record.id,
       owner,
@@ -159,7 +171,8 @@ export class SqliteIndex {
     if (batch.clearBuckets?.length) this.clearBuckets(batch.clearBuckets);
     for (const record of batch.puts ?? []) this.put(record);
     this.applyPending(batch);
-    for (const outcome of batch.outcomes ?? []) {
+    const outcomes = latestOutcomes(batch.outcomes ?? []);
+    for (const outcome of outcomes) {
       this.stmt("INSERT OR REPLACE INTO outcomes (save, status, detail, at) VALUES (?, ?, ?, ?)").run(
         outcome.save,
         outcome.status,
@@ -167,7 +180,7 @@ export class SqliteIndex {
         Date.now(),
       );
     }
-    if (batch.outcomes?.length)
+    if (outcomes.length)
       this.stmt(
         "DELETE FROM outcomes WHERE n < COALESCE((SELECT n FROM outcomes ORDER BY n DESC LIMIT 1 OFFSET 9999), 0)",
       ).run();
@@ -245,7 +258,17 @@ export class SqliteIndex {
 
   query(query: WindowQuery) {
     const plan = windowSql(query);
-    const found = this.stmt(plan.sql).all(...plan.params) as Pick<ItemRow, "id" | "val" | "rev">[];
+    const found: Pick<ItemRow, "id" | "val" | "rev">[] = [];
+    for (const range of plan.ranges) {
+      found.push(
+        ...(this.stmt(range.sql).all(
+          ...range.params,
+          query.limit + 1 - found.length,
+          query.after ? 0 : (query.offset ?? 0),
+        ) as typeof found),
+      );
+      if (found.length > query.limit) break;
+    }
     const hasMore = found.length > query.limit;
     const rows = found.slice(0, query.limit).map((row) => {
       return { id: row.id, val: JSON.parse(row.val), rev: row.rev };
@@ -264,7 +287,12 @@ export class SqliteIndex {
     const plan = windowSql(query);
     const explain = (sql: string, params: SQLQueryBindings[]) =>
       (this.db.query(`EXPLAIN QUERY PLAN ${sql}`).all(...params) as { detail: string }[]).map((row) => row.detail);
-    return [...explain(plan.sql, plan.params), ...(query.count ? explain(plan.countSql, plan.filters) : [])];
+    return [
+      ...plan.ranges.flatMap((range) =>
+        explain(range.sql, [...range.params, query.limit + 1, query.after ? 0 : (query.offset ?? 0)]),
+      ),
+      ...(query.count ? explain(plan.countSql, plan.filters) : []),
+    ];
   }
 
   refs(id: string, dir: "out" | "in", limit = 100, role?: string) {

@@ -4,6 +4,8 @@ import type { Change, JsonObject, OrderedBatch, Save, Schema } from "../core/typ
 import type { Store } from "../store/store";
 import type { Meta, PendingEntry } from "../store/types";
 import { type Adoption, planAdoption, planJoin } from "./adoption";
+import { completeTexts, validateKinds } from "./authoring";
+import { retainedOutcome } from "./history";
 import { planBatches } from "./ordered";
 import {
   batchPending,
@@ -11,6 +13,7 @@ import {
   canonicalOf,
   type Orderer,
   pendingIndex,
+  pendingTextUpdatesOf,
   type SaveOutcome,
   textStateOf,
   valueChange,
@@ -98,10 +101,8 @@ export class Replica {
     validateChanges(input, this.schema);
     let changes = structuredClone(input);
     const current = this.store.getMany(changes.map((change) => ({ id: change.id })));
-    for (const change of changes) {
-      if (current.has(change.id) && current.get(change.id)!.kind !== change.kind)
-        throw new Error(`Record kind cannot change: ${change.id}`);
-    }
+    validateKinds(changes, current);
+    completeTexts(changes, (id, path) => this.textState(id, path));
     if (!options.conditional) changes = withoutNoops(changes, current);
     const meta = this.store.meta();
     if (
@@ -148,7 +149,7 @@ export class Replica {
   }
 
   outcome(saveId: string) {
-    const done = this.outcomes.get(saveId) ?? (this.store.outcome(saveId)?.detail as SaveOutcome | undefined);
+    const done = this.outcomes.get(saveId) ?? retainedOutcome(this.store, saveId);
     if (done) return this.store.durable().then(() => done);
     if (!this.pendingList.some((entry) => entry.save.id === saveId || entry.save.supersedes?.includes(saveId)))
       return Promise.resolve<SaveOutcome | undefined>(undefined);
@@ -167,9 +168,7 @@ export class Replica {
   }
 
   pendingTextUpdates(id: string, path: string) {
-    return (this.pendingByRecord.get(id) ?? []).flatMap((save) =>
-      save.changes.flatMap((change) => (change.id === id && change.text?.[path] ? [change.text[path]] : [])),
-    );
+    return pendingTextUpdatesOf(this.store.get(id), this.pendingByRecord.get(id) ?? [], id, path);
   }
 
   textState(id: string, path: string) {
@@ -248,18 +247,20 @@ export class Replica {
     const plan = planBatches(this.store, this.device, batches, this.pendingList, extraMeta);
     if (!plan) return;
     this.store.commit(plan.batch);
+    // Same-tick bulk imports must not retain every record value until the shared fsync.
+    const outcomes = plan.outcomes;
     this.pendingList = plan.remaining;
     this.pendingByRecord = plan.byRecord;
     for (const [id, outcome] of plan.outcomes) this.outcomes.set(id, outcome);
     if (batches.some((batch) => batch.device === this.device && batch.counter === this.inflight)) this.inflight = null;
     void this.store
       .durable()
-      .then(() => this.settle(plan.outcomes))
+      .then(() => this.settle(outcomes))
       .catch(() => {});
     if (plan.keys.size)
       this.emit({
         ids: [...plan.keys.keys()],
-        kinds: [...new Set(plan.keys.values())],
+        kinds: [...plan.kinds],
         origin,
         seq: plan.batch.meta.appliedSeq,
       });
@@ -312,7 +313,7 @@ export class Replica {
         .filter((entry) => !retained.has(entry.save.id))
         .flatMap((entry) =>
           [entry.save.id, ...(entry.save.supersedes ?? [])].map(
-            (id) => [id, this.outcomes.get(id) ?? this.store.outcome(id)?.detail] as [string, SaveOutcome | undefined],
+            (id) => [id, this.outcomes.get(id) ?? retainedOutcome(this.store, id)] as [string, SaveOutcome | undefined],
           ),
         ),
     );

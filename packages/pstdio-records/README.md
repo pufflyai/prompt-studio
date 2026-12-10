@@ -35,7 +35,10 @@ Unchanged declarations do no collection scan at open. Index and reference paths 
 including null sort values. Assets contribute `asset` references alongside declared link maps.
 
 Only declared text pointers accept Yjs updates. `saveValue()` diffs a replacement against the visible
-record and authors the corresponding text updates. Values are limited to 256 KiB of materialized
+record and authors the corresponding text updates. Declared text values must be strings; clear an
+existing text field with `""`. Removing it or replacing it with `null` is refused explicitly. Queued
+text edits carry their complete authored Yjs state so a later edit remains independent of a refused
+conditional predecessor. Values are limited to 256 KiB of materialized
 UTF-8 JSON, including text; one atomic save may write at most 4 MiB of values. Deletions do not count
 toward that limit. Refused or partly dropped outcomes retain the latest 10,000 entries. Tombstones
 are retained without pruning.
@@ -47,12 +50,18 @@ and source outcome identities through `Save.supersedes`. Upload batches target a
 serialized saves; a single supported atomic save stays intact even if its envelope is larger.
 An unknown or expired outcome resolves to `undefined`, including a save summarized in an adopted
 state whose result this device never observed. A summarized device counter proves delivery, not
-whether every field applied. Actual no-op calls retain a known success only in the current session.
+whether every field applied. Those summarized drafts remain in the bounded durable outcomes table
+with internal status `unconfirmed`, available through `store.outcome(id)` for recovery. Actual no-op
+calls retain a known success only in the current session.
 
 Before a local-only replica adopts an existing stream, call `prepareJoin()` and await durability.
 It atomically turns local canonical data and unsent edits into a base-zero pending queue; it returns
 no changes to re-save. `adopt()` replaces the selected canonical buckets, replays that durable queue,
 and clears quarantined positions covered by the adopted state.
+An adopted new epoch clears all old-epoch quarantine positions. Empty canonical records retain
+their identity through zero-position rebuilds and pending edits. If two offline creates choose the
+same ID under different kinds, the first canonical kind wins; the conflicting atomic group is
+refused with a recoverable draft, and later batches continue.
 
 The maintained tests port the merge and SQLite storage contracts and bug classes 4, 6, and 8.
 The ticket's 100k-item open, window, disk, and memory thresholds require separate evidence on the

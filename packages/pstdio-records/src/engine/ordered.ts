@@ -1,13 +1,29 @@
 import { bucketOf } from "../core/ids";
 import { checkLimits, StorageLimitError, validateChanges } from "../core/limits";
 import { applyCanonical, conflicts } from "../core/merge";
-import { type OrderedBatch, POS_SLOTS, pos, type RecordState, type Save } from "../core/types";
+import { type Change, type OrderedBatch, POS_SLOTS, pos, type RecordState, type Save } from "../core/types";
 import type { Store } from "../store/store";
 import { BUCKETS, type Meta, type PendingEntry } from "../store/types";
 import { canonicalOf, pendingIndex, type SaveOutcome, visible } from "./state";
 
+const kindConflicts = (save: Save, canon: Map<string, RecordState | undefined>) => {
+  const kinds = new Map<string, string>();
+  const hits: { id: string; path: string }[] = [];
+  for (const change of save.changes) {
+    const previous = kinds.get(change.id) ?? canon.get(change.id)?.kind;
+    if (previous && previous !== change.kind) hits.push({ id: change.id, path: "#kind" });
+    kinds.set(change.id, previous ?? change.kind);
+  }
+  return hits;
+};
+
 const applySave = (save: Save, position: number, canon: Map<string, RecordState | undefined>, dirty: Set<number>) => {
   const outcome: SaveOutcome = { status: "synced" };
+  const kinds = kindConflicts(save, canon);
+  if (kinds.length) {
+    const refused: SaveOutcome = { status: "refused", code: "kind_conflict", conflicts: kinds };
+    return refused;
+  }
   if (save.conditional) {
     const hits = save.changes.flatMap((change) =>
       conflicts(canon.get(change.id), change, save).map((path) => ({ id: change.id, path })),
@@ -21,7 +37,6 @@ const applySave = (save: Save, position: number, canon: Map<string, RecordState 
   const changed: string[] = [];
   for (const change of save.changes) {
     const before = next.has(change.id) ? next.get(change.id) : canon.get(change.id);
-    if (before && before.kind !== change.kind) throw new Error(`Record kind cannot change: ${change.id}`);
     const result = applyCanonical(before, change, save, position);
     next.set(change.id, result.state);
     if (result.changed) changed.push(change.id);
@@ -47,25 +62,39 @@ interface OrderedContext {
   device: string;
   canon: Map<string, RecordState | undefined>;
   keys: Map<string, string>;
+  kinds: Set<string>;
   dirty: Set<number>;
   outcomes: Map<string, SaveOutcome>;
-  durableOutcomes: { save: string; status: string; detail: unknown }[];
+  durableOutcomes: Map<string, { save: string; status: string; detail: unknown }>;
 }
+
+const loadRecords = (context: OrderedContext, changes: Change[]) => {
+  for (const change of changes) {
+    context.keys.set(change.id, change.kind);
+    context.kinds.add(change.kind);
+    if (!context.canon.has(change.id)) {
+      const previous = context.store.get(change.id);
+      if (previous) context.kinds.add(previous.kind);
+      context.canon.set(change.id, canonicalOf(previous));
+    }
+  }
+};
 
 const applyBatch = (context: OrderedContext, batch: OrderedBatch) => {
   for (const [index, save] of batch.saves.entries()) {
     validateChanges(save.changes, context.store.schema, false);
-    for (const change of save.changes) {
-      context.keys.set(change.id, change.kind);
-      if (!context.canon.has(change.id)) context.canon.set(change.id, canonicalOf(context.store.get(change.id)));
-    }
+    loadRecords(context, save.changes);
     const outcome = applySave(save, pos(batch.seq, index), context.canon, context.dirty);
     if (save.device !== context.device) continue;
-    for (const id of [save.id, ...(save.supersedes ?? [])]) {
-      context.outcomes.set(id, outcome);
-      if (outcome.status === "refused" || outcome.dropped?.length) {
-        context.durableOutcomes.push({ save: id, status: outcome.status, detail: { ...outcome, save } });
-      }
+    const ids = [save.id, ...(save.supersedes ?? [])];
+    for (const id of ids) context.outcomes.set(id, outcome);
+    if (outcome.status === "synced" && !outcome.dropped?.length) continue;
+    const draft = { ...save, supersedes: undefined };
+    for (const id of ids) {
+      context.durableOutcomes.delete(id);
+      context.durableOutcomes.set(id, { save: id, status: outcome.status, detail: { ...outcome, save: draft } });
+      if (context.durableOutcomes.size > 10000)
+        context.durableOutcomes.delete(context.durableOutcomes.keys().next().value!);
     }
   }
 };
@@ -93,10 +122,11 @@ export const planBatches = (
   if (!batches.length) return undefined;
   const canon = new Map<string, RecordState | undefined>();
   const keys = new Map<string, string>();
+  const kinds = new Set<string>();
   const devices = { ...meta.devices };
   const dirty = new Set(meta.dirty);
   const outcomes = new Map<string, SaveOutcome>();
-  const durableOutcomes: { save: string; status: string; detail: unknown }[] = [];
+  const durableOutcomes: OrderedContext["durableOutcomes"] = new Map();
   let sequence = meta.appliedSeq;
   let position = meta.appliedPos;
   for (const batch of batches) {
@@ -106,16 +136,18 @@ export const planBatches = (
     // A compacted relay may accept the same counter again under a fresh sequence.
     if (batch.counter <= (devices[batch.device] ?? 0)) continue;
     devices[batch.device] = batch.counter;
-    applyBatch({ store, device, canon, keys, dirty, outcomes, durableOutcomes }, batch);
+    applyBatch({ store, device, canon, keys, kinds, dirty, outcomes, durableOutcomes }, batch);
   }
   const remaining = pending.filter((entry) => !outcomes.has(entry.save.id));
   const byRecord = pendingIndex(remaining.map((entry) => entry.save));
   const puts: RecordState[] = [];
-  for (const [id, kind] of keys) {
+  for (const [id, requestedKind] of keys) {
+    const previous = store.get(id);
+    const kind = canon.get(id)?.kind ?? previous?.kind ?? requestedKind;
+    kinds.add(kind);
     const record = visible(id, kind, canon.get(id), byRecord.get(id));
     if (record) puts.push(record);
     else {
-      const previous = store.get(id);
       if (previous) puts.push({ ...previous, val: {}, canon: null, vdeleted: true, rev: 0, stamps: {} });
     }
   }
@@ -124,10 +156,11 @@ export const planBatches = (
     byRecord,
     outcomes,
     keys,
+    kinds,
     batch: {
       puts,
       pendingRemove: [...outcomes.keys()],
-      outcomes: durableOutcomes,
+      outcomes: [...durableOutcomes.values()],
       meta: { appliedPos: position, appliedSeq: sequence, devices, dirty: [...dirty], ...extraMeta },
     },
   };

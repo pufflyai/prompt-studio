@@ -7,23 +7,30 @@ const scalar = (value: Json) => {
   return typeof value === "boolean" ? Number(value) : value;
 };
 
-const seek = (query: WindowQuery, order: string, params: SQLQueryBindings[]) => {
-  if (!query.after) return "";
+interface Seek {
+  condition: string;
+  values: SQLQueryBindings[];
+  order: string;
+}
+const seek = (query: WindowQuery, order: string) => {
+  const branches: Seek[] = [];
+  if (!query.after) return [{ condition: "", values: [], order }];
   const [value, id] = query.after;
   const compare = query.desc ? "<" : ">";
-  if (order === "id") {
-    params.push(id);
-    return ` AND id ${compare} ?`;
-  }
-  // SQLite tuple comparisons with NULL are unknown, so handle its ordering explicitly.
+  if (order === "id") return [{ condition: ` AND id ${compare} ?`, values: [id], order }];
   if (value === null) {
-    params.push(id);
-    const same = `(${order} IS NULL AND id ${compare} ?)`;
-    return ` AND (${same}${query.desc ? "" : ` OR ${order} IS NOT NULL`})`;
+    branches.push({ condition: ` AND ${order} IS NULL AND id ${compare} ?`, values: [id], order: "id" });
+    if (!query.desc) branches.push({ condition: ` AND ${order} IS NOT NULL`, values: [], order });
+  } else {
+    branches.push({
+      condition: ` AND ${order} = ? AND id ${compare} ?`,
+      values: [scalar(value), id],
+      order: "id",
+    });
+    branches.push({ condition: ` AND ${order} ${compare} ?`, values: [scalar(value)], order });
+    if (query.desc) branches.push({ condition: ` AND ${order} IS NULL`, values: [], order: "id" });
   }
-  params.push(scalar(value), id);
-  const tuple = `(${order}, id) ${compare} (?, ?)`;
-  return ` AND (${tuple}${query.desc ? ` OR ${order} IS NULL` : ""})`;
+  return branches;
 };
 
 export const windowSql = (query: WindowQuery) => {
@@ -45,13 +52,16 @@ export const windowSql = (query: WindowQuery) => {
   const order = query.orderBy ? jsonField(query.orderBy) : "id";
   const direction = query.desc ? "DESC" : "ASC";
   const where = conditions.join(" AND ");
-  const params = [...filters];
-  const cursor = seek(query, order, params);
-  const orderSql = order === "id" ? `id ${direction}` : `${order} ${direction}, id ${direction}`;
-  params.push(query.limit + 1, query.after ? 0 : (query.offset ?? 0));
+  // Scalar ranges preserve index seeks for expression indexes, ties and SQLite's NULL ordering.
+  const ranges = seek(query, order).map((branch) => {
+    const orderSql = branch.order === "id" ? `id ${direction}` : `${branch.order} ${direction}, id ${direction}`;
+    return {
+      sql: `SELECT id, val, rev FROM items WHERE ${where}${branch.condition} ORDER BY ${orderSql} LIMIT ? OFFSET ?`,
+      params: [...filters, ...branch.values],
+    };
+  });
   return {
-    sql: `SELECT id, val, rev FROM items WHERE ${where}${cursor} ORDER BY ${orderSql} LIMIT ? OFFSET ?`,
-    params,
+    ranges,
     countSql: `SELECT count(*) AS n FROM items WHERE ${where}`,
     filters,
   };

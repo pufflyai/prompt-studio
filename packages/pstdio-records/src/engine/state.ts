@@ -5,12 +5,14 @@ import { mergeText, textEdit } from "../core/text";
 import type { Change, Json, JsonObject, RecordState, Save, Schema } from "../core/types";
 import type { PendingEntry } from "../store/types";
 
+export { canonicalOf } from "../core/identity";
+
 export type SaveState = "saved-locally" | "waiting" | "synced" | "refused";
 export interface SaveOutcome {
   status: "synced" | "refused";
   dropped?: { id: string; path: string }[];
   conflicts?: { id: string; path: string }[];
-  code?: "storage_limit_exceeded";
+  code?: "storage_limit_exceeded" | "kind_conflict";
 }
 export interface ChangeEvent {
   ids: string[];
@@ -28,11 +30,6 @@ export class LocalOrderer implements Orderer {
 }
 export type PageRecord = Pick<RecordState, "id" | "kind" | "stamps" | "texts" | "rev" | "deleted"> & {
   val: JsonObject;
-};
-
-export const canonicalOf = (record: RecordState | undefined) => {
-  if (!record || (record.rev === 0 && !record.deleted && Object.keys(record.stamps).length === 0)) return undefined;
-  return { ...record, val: record.canon ?? record.val, canon: null, vdeleted: record.deleted };
 };
 
 export const pendingIndex = (saves: Save[]) => {
@@ -54,7 +51,7 @@ export const visible = (id: string, kind: string, canon: RecordState | undefined
   let exists = !!canon;
   let deleted = false;
   const texts = { ...(canon?.texts ?? {}) };
-  const changes = pending.flatMap((save) => save.changes.filter((change) => change.id === id));
+  const changes = pending.flatMap((save) => save.changes.filter((change) => change.id === id && change.kind === kind));
   for (const change of changes) {
     if (change.del) {
       deleted = true;
@@ -125,6 +122,9 @@ export const valueChange = (
   for (const path of texts) {
     const before = current ? valueAt(current.val, path) : undefined;
     const after = valueAt(next, path);
+    if (typeof after !== "string" && (before !== undefined || after !== undefined)) {
+      throw new Error(`Declared text field ${path} requires a string; clear it with an empty string`);
+    }
     if (typeof after === "string" && before !== after) {
       change.text ??= {};
       change.text[path] = textEdit(textState(path), after);
@@ -133,10 +133,15 @@ export const valueChange = (
   return change.set || change.unset || change.text ? change : null;
 };
 
-export const textStateOf = (current: RecordState | undefined, pending: Save[], id: string, path: string) => {
-  const updates = pending.flatMap((save) =>
-    save.changes.flatMap((change) => (change.id === id && change.text?.[path] ? [change.text[path]] : [])),
+export const pendingTextUpdatesOf = (current: RecordState | undefined, pending: Save[], id: string, path: string) =>
+  pending.flatMap((save) =>
+    save.changes.flatMap((change) =>
+      change.id === id && (!current || change.kind === current.kind) && change.text?.[path] ? [change.text[path]] : [],
+    ),
   );
+
+export const textStateOf = (current: RecordState | undefined, pending: Save[], id: string, path: string) => {
+  const updates = pendingTextUpdatesOf(current, pending, id, path);
   if (!current?.texts?.[path] && !updates.length) return undefined;
   return mergeText([current?.texts?.[path], ...updates]).state;
 };

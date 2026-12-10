@@ -80,6 +80,35 @@ test("adopting a summarized own save settles its unknown outcome without fabrica
   expect(await restarted.outcome(save.id)).toBeUndefined();
 });
 
+test("state adoption clears covered quarantines and a re-founded epoch clears all old positions", async () => {
+  const r = open();
+  r.store.commit({ meta: { epoch: 1, appliedSeq: 10, appliedPos: pos(10, 0), quarantined: [3, 12] } });
+  r.adopt({
+    buckets: allBuckets,
+    records: [],
+    upToSeq: 10,
+    upToPos: pos(10, 0),
+    epoch: 1,
+    manifest: "same-epoch",
+    pages: {},
+    devices: {},
+  });
+  expect(r.meta().quarantined).toEqual([12]);
+  r.adopt({
+    buckets: allBuckets,
+    records: [],
+    upToSeq: 0,
+    upToPos: 0,
+    epoch: 2,
+    manifest: "new-epoch",
+    pages: {},
+    devices: {},
+    refound: true,
+  });
+  await r.store.durable();
+  expect(r.meta().quarantined).toEqual([]);
+});
+
 describe("ordered merge and durable outcomes", () => {
   test("a conditional group refuses every record and text update together", async () => {
     const r = open(undefined, "B");

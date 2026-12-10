@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { RecordState, Schema, WindowQuery } from "../core/types";
+import type { Cursor, RecordState, Schema, WindowQuery } from "../core/types";
 import { LocalOrderer, Replica } from "../engine/replica";
 import { openStore, type Store } from "./store";
 
@@ -200,6 +200,15 @@ describe("indexed bounded windows (bug class 6)", () => {
       { kind: "pstdio.planner/ticket", where: { project: "p" }, orderBy: "pos", limit: 50 },
       { kind: "pstdio.planner/ticket", orderBy: "nested.rank", limit: 50 },
       { kind: "pstdio.notes/note", orderBy: "updatedAt", limit: 50 },
+      {
+        kind: "pstdio.planner/ticket",
+        where: { status: "todo" },
+        orderBy: "updatedAt",
+        desc: true,
+        limit: 50,
+        after: [5, "x"],
+      },
+      { kind: "pstdio.planner/ticket", orderBy: "nested.rank", limit: 50, after: [null, "a"] },
     ];
     for (const q of queries) {
       const plans = store.idx.explain(q).join(" | ");
@@ -211,24 +220,44 @@ describe("indexed bounded windows (bug class 6)", () => {
   test("seek handles equal values, nested fields, nulls and descending order", () => {
     const store = open();
     const r = replica(store);
-    for (const [id, rank] of [
+    const items = [
       ["a", null],
-      ["b", 1],
+      ["b", null],
       ["c", 1],
-      ["d", 2],
-    ] as const) {
-      r.save([{ id, kind: "pstdio.planner/ticket", set: { "/nested/rank": rank } }]);
+      ["d", 1],
+      ["e", 1],
+      ["f", 1],
+      ["g", 2],
+      ["h", 2],
+      ["i", 3],
+    ] as const;
+    for (const [id, rank] of items) r.save([{ id, kind: "pstdio.planner/ticket", set: { "/nested/rank": rank } }]);
+    const query = { kind: "pstdio.planner/ticket", orderBy: "nested.rank", limit: 2, count: true };
+    const first = store.query(query);
+    expect(first.rows.map((row) => row.id)).toEqual(["a", "b"]);
+    expect(first.total).toBe(9);
+    expect(first.next).toEqual([null, "b"]);
+    expect(store.query({ ...query, after: first.next! }).rows.map((row) => row.id)).toEqual(["c", "d"]);
+    const collect = (q: WindowQuery) => {
+      let after: Cursor | undefined;
+      const ids: string[] = [];
+      for (let pageNumber = 0; pageNumber < 20; pageNumber++) {
+        const page = store.query({ ...q, after });
+        expect(page.rows.length).toBeGreaterThan(0);
+        expect(page.total).toBe(9);
+        ids.push(...page.rows.map((row) => row.id));
+        if (!page.next) return ids;
+        after = page.next;
+      }
+      throw new Error("Cursor did not reach the end of the bounded collection");
+    };
+    const ascending = items.map(([id]) => id);
+    for (const limit of [1, 2, 3]) {
+      expect(collect({ ...query, limit })).toEqual(ascending);
+      expect(collect({ ...query, limit, desc: true })).toEqual([...ascending].reverse());
     }
-    const q = { kind: "pstdio.planner/ticket", orderBy: "nested.rank", limit: 2, count: true };
-    const first = store.query(q);
-    expect(first.rows.map((v) => v.id)).toEqual(["a", "b"]);
-    expect(first.total).toBe(4);
-    expect(first.next).toEqual([1, "b"]);
-    expect(store.query({ ...q, after: first.next! }).rows.map((v) => v.id)).toEqual(["c", "d"]);
-    expect(store.query({ ...q, after: [null, "a"] }).rows.map((v) => v.id)).toEqual(["b", "c"]);
-    const desc = store.query({ ...q, desc: true, limit: 3 });
-    expect(desc.rows.map((v) => v.id)).toEqual(["d", "c", "b"]);
-    expect(store.query({ ...q, desc: true, after: desc.next! }).rows.map((v) => v.id)).toEqual(["a"]);
+    expect(collect({ kind: query.kind, limit: 2, count: true })).toEqual(ascending);
+    expect(collect({ kind: query.kind, limit: 2, desc: true, count: true })).toEqual([...ascending].reverse());
   });
 });
 
@@ -325,4 +354,19 @@ test("asset staging and its record publication share one durable transaction", a
   await store.durable();
   expect(store.staged("pstdio.planner", "upload")).toBeUndefined();
   expect(store.get("r")?.val.title).toBe("ready");
+});
+
+test("outcome retention counts unique saves and keeps a later update to an older save", async () => {
+  const store = open();
+  store.commit({
+    outcomes: [
+      ...Array.from({ length: 10_001 }, (_, index) => ({ save: `A:${index}`, status: "refused", detail: { index } })),
+      { save: "A:0", status: "refused", detail: { index: "updated" } },
+    ],
+  });
+  await store.durable();
+  expect(store.outcome("A:0")?.detail).toEqual({ index: "updated" });
+  expect(store.outcome("A:1")).toBeUndefined();
+  expect(store.outcome("A:2")?.detail).toEqual({ index: 2 });
+  expect(store.idx.db.query("SELECT count(*) AS n FROM outcomes").get()).toEqual({ n: 10_000 });
 });
