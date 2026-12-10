@@ -252,6 +252,7 @@ jobs:
           name: webview-opening-${{ matrix.target }}-attempt-${{ github.run_attempt }}
           path: |
             test-results/webview-opening/results.json
+            test-results/webview-opening/browser-errors.json
             test-results/webview-opening/startup-and-prewarm.json
             test-results/webview-opening/failure-*.png
             test-results/webview-opening/failure-*.txt

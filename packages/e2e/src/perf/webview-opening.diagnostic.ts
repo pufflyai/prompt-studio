@@ -5,9 +5,9 @@ import { strict as assert } from "node:assert";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import type { Browser, Page } from "@playwright/test";
+import { type Browser, expect, type Page } from "@playwright/test";
 import { selectProject, workbench } from "./critical/desktop-project";
-import { memoryRequest } from "./desktop-memory-app";
+import { memoryRequest, readMemoryRuntime } from "./desktop-memory-app";
 import { launchOpeningDesktop } from "./webview-opening-desktop";
 import { prepareOpeningFixture } from "./webview-opening-fixture";
 import { prepareOpeningProfile } from "./webview-opening-profile";
@@ -35,7 +35,7 @@ const installRecorder = () => {
     sessionStorage.setItem("opening-paint-history", JSON.stringify(state.openingPaints));
   };
   window.addEventListener("message", (event) => {
-    if (!event.data?.openingPaint || typeof event.data.at !== "number") return;
+    if (!event.data?.openingPaint || typeof event.data.at !== "number" || event.data.visible === false) return;
     remember({
       kind: event.data.openingPaint,
       at: event.data.at,
@@ -58,6 +58,7 @@ const installRecorder = () => {
         () =>
           requestAnimationFrame(() =>
             requestAnimationFrame(() => {
+              if (document.visibilityState !== "visible") return;
               remember({
                 kind,
                 at: performance.timeOrigin + performance.now(),
@@ -85,13 +86,47 @@ const profile = await prepareOpeningProfile(home, signal);
 const defaults = [...profile, { installName: "opening-fixture", source }];
 let app: Awaited<ReturnType<typeof launchOpeningDesktop>> | undefined;
 const results: { kind: string; scenario: string; useful: number; fresh?: number; snapshot: boolean }[] = [];
+const browserErrors: { kind: string; message: string }[] = [];
+const rememberError = (kind: string, message: string) => {
+  browserErrors.push({ kind, message: message.replace(/[A-Za-z0-9_-]{32,}/g, "[redacted]") });
+  if (browserErrors.length > 100) browserErrors.shift();
+};
 const attach = async (browser: Browser) => {
   const context = browser.contexts()[0]!;
   await context.addInitScript(installRecorder);
-  for (const page of context.pages()) await page.evaluate(installRecorder).catch(() => undefined);
+  // Native CI windows must be foreground presentations, including during runtime startup.
+  const foreground = async (page: Page) => {
+    page.on("pageerror", (error) => rememberError("page", error.message));
+    page.on("console", (message) => {
+      if (message.type() === "error") rememberError("console", message.text());
+    });
+    const focusWorkbench = () => {
+      const runtime = readMemoryRuntime(home);
+      if (runtime && URL.parse(page.url())?.origin === runtime.origin) void page.bringToFront().catch(() => undefined);
+    };
+    page.on("framenavigated", focusWorkbench);
+    focusWorkbench();
+  };
+  context.on("page", (page) => {
+    void foreground(page);
+  });
+  for (const page of context.pages()) {
+    await foreground(page);
+    await page.evaluate(installRecorder).catch(() => undefined);
+  }
 };
 const launch = async () => {
   app = await launchOpeningDesktop(executable, home, defaults, signal, () => {}, attach);
+  const page = app.browser
+    .contexts()[0]!
+    .pages()
+    .find((page) => page.url().startsWith(app!.runtime.origin));
+  assert(page, "Electron workbench page must exist");
+  // Initial profile setup can outlast the shared helper's assertion allowance.
+  // Restart timestamps still start before launch and the recorder preserves earlier paints.
+  await page.waitForFunction(() => Boolean(document.querySelector("#root")?.childNodes.length), undefined, {
+    timeout: 30_000,
+  });
   return workbench(app.browser, app.runtime, signal);
 };
 const after = async (page: Page, kind: string, scenario: string, start: number, requireFresh: boolean) => {
@@ -163,6 +198,8 @@ try {
   await selectProject(page, project.name);
   for (const kind of ["typical", "large"]) {
     const click = async () => {
+      await page.bringToFront();
+      assert.equal(await page.evaluate(() => document.visibilityState), "visible", "Measure a visible Electron window");
       // Sessions opens a nested navigation level; return to project navigation before opening the view.
       await page.getByRole("tab", { name: project.name, exact: true }).click();
       await page.evaluate(() => {
@@ -204,10 +241,18 @@ try {
     await after(page, kind, "reload", reload, true);
     // Use the project move action so the additional window receives the same saved view state.
     await page.getByRole("tab", { name: project.name, exact: true }).click({ button: "right" });
-    const popupPromise = app!.browser.contexts()[0]!.waitForEvent("page");
+    const context = app!.browser.contexts()[0]!;
+    const existing = new Set(context.pages());
     const newWindowStart = await epoch(page);
     await page.getByRole("menuitem", { name: "Open in new window", exact: true }).click();
-    const popup = await popupPromise;
+    // Electron creates a lifecycle renderer before the separate workbench renderer.
+    const findPopup = () =>
+      context
+        .pages()
+        .find((candidate) => !existing.has(candidate) && URL.parse(candidate.url())?.origin === app!.runtime.origin);
+    await expect.poll(findPopup, { timeout: 30_000 }).toBeDefined();
+    const popup = findPopup()!;
+    await popup.bringToFront();
     await popup.waitForLoadState("domcontentloaded");
     await after(popup, kind, "new-window", newWindowStart, true);
     await popup.close();
@@ -231,10 +276,25 @@ try {
   const pages = app?.browser.contexts()[0]?.pages() ?? [];
   for (const [index, page] of pages.entries()) {
     await page.screenshot({ path: join(output, `failure-${index}.png`) }).catch(() => undefined);
-    writeFileSync(join(output, `failure-${index}.txt`), await page.locator("body").innerText().catch(String));
+    writeFileSync(
+      join(output, `failure-${index}.txt`),
+      JSON.stringify(
+        {
+          origin: URL.parse(page.url())?.origin,
+          pathname: URL.parse(page.url())?.pathname,
+          text: await page.locator("body").innerText().catch(String),
+          paints: await page
+            .evaluate(() => (window as typeof window & { openingPaints?: Paint[] }).openingPaints)
+            .catch(() => []),
+        },
+        null,
+        2,
+      ),
+    );
   }
   throw error;
 } finally {
+  writeFileSync(join(output, "browser-errors.json"), JSON.stringify(browserErrors, null, 2));
   const log = join(home, "logs.jsonl");
   const observations = existsSync(log)
     ? readFileSync(log, "utf8")
