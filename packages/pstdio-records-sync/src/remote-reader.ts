@@ -46,7 +46,9 @@ const alignState = async (input: StateInput, result: ReadResult) => {
   if (!result.state) return false;
   const summary = summarySchema.parse(decode(await openSummary(input.space, input.documentId, result.state)));
   if (summary.upToSeq !== result.state.through) throw new Error("State summary position mismatch");
-  const refound = meta.joined && summary.epoch !== meta.epoch;
+  // The join-intent marker can survive an interrupted initial download. Only a
+  // previously accepted canonical position/epoch can be rebased as an old stream.
+  const refound = meta.joined && (meta.epoch > 0 || meta.appliedSeq > 0) && summary.epoch !== meta.epoch;
   const repairsQuarantine = meta.quarantined.some((sequence) => sequence <= result.state!.through);
   // A founded state can contain every record at sequence zero. A fresh replica at
   // zero still needs that epoch's pages before it can consider itself caught up.
@@ -76,13 +78,14 @@ const applyUpdate = async (input: StateInput, update: StoredUpdate, onError?: (e
   } catch (error) {
     if (!(error instanceof UnreadableRecordsUpdate)) throw error;
     replica.store.commit({
-      meta: { appliedSeq: update.sequence, quarantined: [...current.quarantined, update.sequence] },
+      meta: { joined: true, appliedSeq: update.sequence, quarantined: [...current.quarantined, update.sequence] },
     });
     await replica.store.durable();
     onError?.(error);
     return 0;
   }
-  replica.applyBatches([batch], "remote");
+  // Each durable cursor advance belongs to this stream, including a partial read.
+  replica.applyBatches([batch], "remote", { joined: true });
   await replica.store.durable();
   return (update.payload.length * 3) / 4;
 };
