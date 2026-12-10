@@ -3,6 +3,7 @@ import {
   browserPaintCacheIdentity,
   browserSessionStorageKey,
   browserSessionWebSocketProtocols,
+  clearBrowserSession,
   takeBrowserLoginCode,
   waitForBrowserLoginLink,
 } from "./browser-session";
@@ -67,4 +68,37 @@ it("waits for the initial native login link without accepting unrelated fragment
   target.location.hash = "#panel=files&browser-login=one-time";
   target.dispatchEvent(new Event("hashchange"));
   expect(await login).toEqual({ code: "one-time", hash: "#panel=files" });
+});
+
+it("a rejected old session cannot retire another window's replacement credential and display namespace", () => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  const values = new Map<string, string>();
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
+      removeItem: (key: string) => values.delete(key),
+    },
+  });
+  const origin = "http://replacement-session.invalid:19840";
+  const key = browserSessionStorageKey(origin);
+  values.set(key, "replacement");
+  values.set(`${key}.paint-cache`, "replacement-namespace");
+  values.set("pstdio.paint-account:replacement-namespace", "replacement-account");
+  values.set(browserSessionStorageKey("http://other-runtime.invalid"), "other-secret");
+  try {
+    expect(clearBrowserSession("previous", origin)).toBe(false);
+    expect(values.get(key)).toBe("replacement");
+    expect(values.get(`${key}.paint-cache`)).toBe("replacement-namespace");
+    expect(values.get("pstdio.paint-account:replacement-namespace")).toBe("replacement-account");
+    expect(clearBrowserSession("replacement", origin)).toBe(true);
+    expect(values.has(key)).toBe(false);
+    expect(values.has(`${key}.paint-cache`)).toBe(false);
+    expect(values.has("pstdio.paint-account:replacement-namespace")).toBe(false);
+    expect(values.get(browserSessionStorageKey("http://other-runtime.invalid"))).toBe("other-secret");
+  } finally {
+    if (previous) Object.defineProperty(globalThis, "localStorage", previous);
+    else Reflect.deleteProperty(globalThis, "localStorage");
+  }
 });

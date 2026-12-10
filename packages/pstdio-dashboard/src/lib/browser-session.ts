@@ -32,11 +32,15 @@ export const browserPaintCacheIdentity = (apiUrl = resolveApiBaseUrl()) => {
   const storage = globalThis.localStorage;
   return storage?.getItem(key) || rotateBrowserPaintCacheIdentity(apiUrl);
 };
-export const clearBrowserSession = () => {
-  const identity = globalThis.localStorage?.getItem(`${browserSessionStorageKey(resolveApiBaseUrl())}.paint-cache`);
+export const clearBrowserSession = (expected?: string, apiUrl = resolveApiBaseUrl()) => {
+  const key = browserSessionStorageKey(apiUrl);
+  // A delayed rejection from another window must not retire a freshly claimed session.
+  if (expected !== undefined && globalThis.localStorage?.getItem(key) !== expected) return false;
+  const identity = globalThis.localStorage?.getItem(`${key}.paint-cache`);
   if (identity) globalThis.localStorage?.removeItem(`pstdio.paint-account:${identity}`);
-  globalThis.localStorage?.removeItem(browserSessionStorageKey(resolveApiBaseUrl()));
-  globalThis.localStorage?.removeItem(`${browserSessionStorageKey(resolveApiBaseUrl())}.paint-cache`);
+  globalThis.localStorage?.removeItem(key);
+  globalThis.localStorage?.removeItem(`${key}.paint-cache`);
+  return true;
 };
 
 export const storeBrowserSession = (secret: string) =>

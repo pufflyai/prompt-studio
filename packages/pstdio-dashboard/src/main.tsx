@@ -6,7 +6,7 @@ import { HostStorageProvider } from "@pstdio/ui";
 import { StrictMode } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
-import { getApiClient } from "@/lib/api";
+import { apiClientOptions, getApiClient } from "@/lib/api";
 import {
   clearBrowserSession,
   readBrowserSession,
@@ -64,9 +64,9 @@ const signInFromLoginLink = async ({ code, hash }: ReturnType<typeof takeBrowser
 
 // A runtime accepts a browser only with the session that `pst` or the desktop app gives it.
 // A server without auth has no runtime routes and answers 404.
-const isBrowserSignedOut = async () => {
+const isBrowserSignedOut = async (connection = apiClientOptions()) => {
   try {
-    await getApiClient().runtime.ready();
+    await getApiClient(connection).runtime.ready();
     return false;
   } catch (error) {
     return error instanceof PstdioApiError && error.status === 401;
@@ -118,8 +118,9 @@ const mountDashboard = async (
   native: ReturnType<typeof connectNativeDashboard>,
   awaitingLogin: boolean,
 ) => {
-  const hasSession = Boolean(readBrowserSession());
-  if (!hasSession && (await isBrowserSignedOut())) {
+  const connection = apiClientOptions();
+  const hasSession = Boolean(connection.token);
+  if (!hasSession && (await isBrowserSignedOut(connection))) {
     root.render(
       <StrictMode>
         <WorkbenchThemeProvider>
@@ -132,9 +133,9 @@ const mountDashboard = async (
 
   let disposed = false;
   if (hasSession && !awaitingLogin)
-    void isBrowserSignedOut().then((signedOut) => {
+    void isBrowserSignedOut(connection).then((signedOut) => {
       if (signedOut && !disposed) {
-        clearBrowserSession();
+        clearBrowserSession(connection.token, connection.baseUrl);
         window.location.reload();
       }
     });
