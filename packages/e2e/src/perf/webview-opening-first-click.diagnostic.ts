@@ -1,8 +1,8 @@
 // Temporary PS-1478 attribution experiment, separate from the unchanged 500 ms regression gate.
 import { strict as assert } from "node:assert";
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { basename, join, resolve } from "node:path";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { type Browser, expect, type Page, type Request } from "@playwright/test";
 import { selectProject, workbench } from "./critical/desktop-project";
 import { memoryRequest } from "./desktop-memory-app";
@@ -15,6 +15,14 @@ assert(action === "prepare" || action === "sample");
 assert(directory);
 assert(condition === "during-startup" || condition === "settled");
 assert(prewarm === "on" || prewarm === "off");
+assert.equal(process.platform, "darwin", "This attribution experiment owns one macOS CI desktop");
+const removeFixture = (path: string) => execFileSync("/bin/rm", ["-rf", "--", path]);
+const copyFixture = (source: string, destination: string) => {
+  const started = Date.now();
+  // APFS clones isolate writes while retaining the complete accepted tree and its timestamps.
+  execFileSync("/bin/cp", ["-cRPp", source, destination]);
+  console.log(JSON.stringify({ event: "opening.fixture.copy", duration: Date.now() - started }));
+};
 const output = resolve(directory);
 mkdirSync(output, { recursive: true });
 const repo = resolve(import.meta.dirname, "../../../..");
@@ -40,11 +48,8 @@ if (action === "sample") {
   mkdirSync(samplePath!, { recursive: true });
   // A prepared project avoids repeating installation in every observation. Each sample has an empty
   // browser profile, no query seeds/snapshots/HTTP cache, its own DB copy and its own native processes.
-  rmSync(home, { recursive: true, force: true });
-  cpSync(snapshot, home, {
-    recursive: true,
-    filter: (path) => !["electron-user-data", "logs.jsonl", "runtime.json"].includes(basename(path)),
-  });
+  removeFixture(home);
+  copyFixture(snapshot, home);
 }
 const journal = () =>
   existsSync(join(home, "logs.jsonl"))
@@ -118,7 +123,14 @@ const watch = (page: Page) => {
     if (frame === page.mainFrame() && !page.url().startsWith("about:")) void page.bringToFront().catch(() => {});
   });
 };
-type Paint = { at: number; documentAt: number; moduleAt: number; fresh: boolean; dataAt: number };
+type Paint = {
+  at: number;
+  documentAt: number;
+  moduleAt: number;
+  fresh: boolean;
+  dataAt: number;
+  resources?: { file: string; start: number; duration: number }[];
+};
 type Observation = { rootObserved?: number; late: boolean; paints: Paint[] };
 type ObservedWindow = typeof window & { openingFirstClick: Observation };
 const recorder = () => {
@@ -260,6 +272,7 @@ try {
       pendingPrewarmAtClick,
       observedCondition,
       network,
+      resources: paint.resources,
       over500: paint.at - clickAt > 500,
     };
     writeFileSync(join(samplePath!, "result.json"), JSON.stringify(result, null, 2));
@@ -280,10 +293,12 @@ try {
     JSON.stringify(evidence, null, 2),
   );
   await app?.close();
-  if (action === "prepare")
-    cpSync(home, snapshot, {
-      recursive: true,
-      filter: (path) => !["electron-user-data", "logs.jsonl", "runtime.json"].includes(basename(path)),
-    });
-  rmSync(home, { recursive: true, force: true });
+  if (action === "prepare") {
+    for (const name of ["electron-user-data", "logs.jsonl", "runtime.json"]) removeFixture(join(home, name));
+    copyFixture(home, snapshot);
+  }
+  removeFixture(home);
 }
+// Every owned native process and synchronous evidence write has settled. Do not retain the
+// Playwright driver's incidental handles between this serial experiment's subprocesses.
+process.exit(0);
