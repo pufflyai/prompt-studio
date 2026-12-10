@@ -52,7 +52,7 @@ files are removed only after complete keychain readback. A mode-0600 inventory c
 never secret bytes, because Bun cannot enumerate keychain entries. Cleanup touches only that home.
 Copying a home to another location creates a new keychain identity; missing secrets require sign-in.
 
-Platform CI can run `CI=true bun scripts/ci/keychain-platform-smoke.ts keychain` on macOS, Windows,
+Platform CI can run `CI=true bun packages/pstdio-api/scripts/keychain-platform-smoke.ts keychain` on macOS, Windows,
 and Linux with Secret Service, or pass `file` on Linux without it. This smoke owns a temporary home
 and its entries, round-trips a Unicode secret over 6 KB, reopens it and cleans up. Ordinary unit tests
 inject a provider and never call the real OS keychain. Platform smoke and packaged signing remain
