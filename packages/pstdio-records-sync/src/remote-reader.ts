@@ -48,7 +48,14 @@ const alignState = async (input: StateInput, result: ReadResult) => {
   if (summary.upToSeq !== result.state.through) throw new Error("State summary position mismatch");
   const refound = meta.joined && summary.epoch !== meta.epoch;
   const repairsQuarantine = meta.quarantined.some((sequence) => sequence <= result.state!.through);
-  if (!refound && !repairsQuarantine && result.status !== "state-required" && meta.appliedSeq >= result.state.through)
+  // A founded state can contain every record at sequence zero. A fresh replica at
+  // zero still needs that epoch's pages before it can consider itself caught up.
+  if (
+    summary.epoch === meta.epoch &&
+    !repairsQuarantine &&
+    result.status !== "state-required" &&
+    meta.appliedSeq >= result.state.through
+  )
     return false;
   // Persist the target-stream identity before adopting its canonical data. Otherwise the next
   // read mistakes that adopted state for local-only data and repeatedly imports it.
