@@ -22,7 +22,7 @@ export const commands = {
       const [saved, detectedHarnesses, inventory] = await Promise.all([
         state.read(ctx),
         detectionPending ? [] : detectHarnesses(ctx.process),
-        ctx.extensions.list(),
+        ctx.extensions.list({ registryOrigins: true }),
       ]);
       return {
         info: {

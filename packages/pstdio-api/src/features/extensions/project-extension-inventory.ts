@@ -85,42 +85,49 @@ export const listProjectExtensionInventory = async (
   const legacy = registryOrigins ? undefined : await getExtensionCatalog();
   const entries = registryOrigins
     ? catalog.extensions
-    : catalog.extensions.flatMap((entry) => {
-        if (entry.origin.kind === "git") return [entry];
-        const recorded = legacy!.extensions.find(
-          (old) => old.extensionId === entry.extensionId && old.origin.kind === "git",
-        );
-        return recorded ? [{ ...entry, origin: recorded.origin }] : [];
-      });
+    : catalog.extensions.filter(
+        (entry) =>
+          entry.origin.kind === "git" ||
+          legacy!.extensions.some((old) => old.extensionId === entry.extensionId && old.origin.kind === "git"),
+      );
   const marketplace = await Promise.all(
     entries
       .filter((extension) => extension.listed !== false)
-      .map(async (extension) => ({
-        installName: extension.installName,
-        extensionId: extension.extensionId,
-        icon: await resolveCatalogIcon(extension),
-        displayName: extension.displayName,
-        ...(extension.extensionPack ? { extensionPack: extension.extensionPack } : {}),
-        description: extension.description,
-        origin: {
-          kind: extension.origin.kind,
-          path: extension.origin.path,
-          // Catalog entries that follow the host release show the release they install.
-          ref: extension.origin.ref === "{hostRelease}" ? (releaseRef ?? extension.origin.ref) : extension.origin.ref,
-          url: extension.origin.url,
-        },
-        publisher: extension.extensionId?.split(".")[0] ?? extension.publisher,
-        author:
-          extension.extensionId || extension.publisher
-            ? { kind: "publisher" as const, publisher: extension.extensionId?.split(".")[0] ?? extension.publisher! }
-            : undefined,
-        visibility:
-          extension.origin.kind === "registry" ? ("public" as const) : publicExtensionVisibility(extension.extensionId),
-        registry: catalogRegistry(extension, deps.extensionUpgradeService?.registry),
-        installed:
-          installedNames.has(extension.installName) ||
-          Boolean(extension.extensionId && installedIds.has(extension.extensionId)),
-      })),
+      .map(async (extension) => {
+        // Resolve display bytes against their real provenance before shaping the legacy origin.
+        const recorded = legacy?.extensions.find(
+          (old) => old.extensionId === extension.extensionId && old.origin.kind === "git",
+        );
+        const origin = extension.origin.kind === "registry" && recorded ? recorded.origin : extension.origin;
+        return {
+          installName: extension.installName,
+          extensionId: extension.extensionId,
+          icon: await resolveCatalogIcon(extension),
+          displayName: extension.displayName,
+          ...(extension.extensionPack ? { extensionPack: extension.extensionPack } : {}),
+          description: extension.description,
+          origin: {
+            kind: origin.kind,
+            path: origin.path,
+            // Catalog entries that follow the host release show the release they install.
+            ref: origin.ref === "{hostRelease}" ? (releaseRef ?? origin.ref) : origin.ref,
+            url: origin.url,
+          },
+          publisher: extension.extensionId?.split(".")[0] ?? extension.publisher,
+          author:
+            extension.extensionId || extension.publisher
+              ? { kind: "publisher" as const, publisher: extension.extensionId?.split(".")[0] ?? extension.publisher! }
+              : undefined,
+          visibility:
+            extension.origin.kind === "registry"
+              ? ("public" as const)
+              : publicExtensionVisibility(extension.extensionId),
+          registry: catalogRegistry(extension, deps.extensionUpgradeService?.registry),
+          installed:
+            installedNames.has(extension.installName) ||
+            Boolean(extension.extensionId && installedIds.has(extension.extensionId)),
+        };
+      }),
   );
   return { extensions, marketplace, upgradeConcurrency: extensionUpgradeConcurrency };
 };
