@@ -85,6 +85,41 @@ test("an edited request dispatched after moving can be created again", async () 
   }
 });
 
+test("rows with the same provider revision keep separate drafts", async () => {
+  const editor = await mountEditor();
+  const read = editor.read;
+  const sharedRevision = { ...second, revision: first.revision };
+  try {
+    await editor.update([first, sharedRevision]);
+    await act(() => read().edit(first));
+    await act(() => read().change("Unsaved edit"));
+    await act(() => read().edit(sharedRevision));
+    expect(read().editingItemId).toBe(second.id);
+    expect(read().inputValue).toBe(second.prompt);
+  } finally {
+    await editor.close();
+  }
+});
+
+test("a coalesced reorder and removal cannot attach the removed request edit to the surviving row", async () => {
+  const editor = await mountEditor();
+  const read = editor.read;
+  const third = { id: "slot-3", position: 3, prompt: "Third", revision: "third-revision" };
+  const survivor = { ...first, prompt: "Second\n\nFirst", revision: "combined-revision" };
+  try {
+    await editor.update([first, second, third]);
+    await act(() => read().edit(first));
+    await act(() => read().change("Unsaved edit"));
+    await editor.update([survivor, third]);
+    expect(read().createNew).toBe(true);
+    expect(read().inputValue).toBe("Unsaved edit");
+    await act(() => read().edit(survivor));
+    expect(read().inputValue).toBe(survivor.prompt);
+  } finally {
+    await editor.close();
+  }
+});
+
 test("a keyboard drop preserves the chosen edge when the target moves to a different slot", () => {
   const drop = { kind: "before", item: first } as const;
   expect(resolveKeyboardQueueDropId([first, second], drop)).toBe("slot-1:before");

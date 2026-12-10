@@ -5,6 +5,14 @@ type QueueAction = Extract<ChatRendererAction, { type: "queue" }>;
 type QueueReceipt = (item: ChatQueuedRequest) => ChatQueuedRequest | undefined;
 export const unchangedQueueAddress: QueueReceipt = (item) => item;
 
+const sameAddress = (left: ChatQueuedRequest, right?: ChatQueuedRequest) =>
+  right !== undefined && left.id === right.id && left.revision === right.revision;
+
+const uniqueRevision = (queue: readonly ChatQueuedRequest[], revision: string) => {
+  const [matching, duplicate] = queue.filter((row) => row.revision === revision);
+  return duplicate ? undefined : matching;
+};
+
 const contentKey = (item: ChatQueuedRequest, compareParams = true) =>
   JSON.stringify([
     item.prompt,
@@ -13,7 +21,12 @@ const contentKey = (item: ChatQueuedRequest, compareParams = true) =>
     (item.attachments ?? []).map((file) => file.id),
   ]);
 
-export const createQueueReceipt = (action: QueueAction, result: unknown, previous: QueueReceipt): QueueReceipt => {
+export const createQueueReceipt = (
+  action: QueueAction,
+  result: unknown,
+  previous: QueueReceipt,
+  before: readonly ChatQueuedRequest[],
+): QueueReceipt => {
   if (action.operation === "create") return previous;
   const queue = chatRendererActionResultSchema.safeParse(result).data?.snapshot?.queuedFollowUps;
   if (action.operation === "move") {
@@ -21,8 +34,7 @@ export const createQueueReceipt = (action: QueueAction, result: unknown, previou
     return (item) => {
       const address = previous(item);
       if (!address?.revision) return address;
-      const [moved, duplicate] = queue.filter((row) => row.revision === address.revision);
-      return moved && !duplicate ? moved : address;
+      return uniqueRevision(queue, address.revision) ?? address;
     };
   }
   const edited = action.operation === "combine" ? action.target : action.item;
@@ -30,12 +42,15 @@ export const createQueueReceipt = (action: QueueAction, result: unknown, previou
   // A move preserves the payload revision. An edit or combine can only change its revision
   // through the verified acknowledgement, never through an unrelated watch snapshot.
   const saved = savesRevision ? queue?.find((row) => row.position === edited?.position) : undefined;
+  const isEdited = (address: ChatQueuedRequest, captured?: ChatQueuedRequest) =>
+    sameAddress(address, captured) ||
+    Boolean(address.revision && captured && sameAddress(captured, uniqueRevision(before, address.revision)));
 
   return (item) => {
     const address = previous(item);
     if (!address) return undefined;
-    if (action.operation === "combine" && address.revision === action.item.revision) return undefined;
-    if (address.revision !== edited?.revision) return address;
+    if (action.operation === "combine" && isEdited(address, action.item)) return undefined;
+    if (!isEdited(address, edited)) return address;
     if (!saved?.revision) return undefined;
     return saved;
   };
@@ -45,7 +60,9 @@ export const rebaseQueueAction = (action: QueueAction, queue: readonly ChatQueue
   if (action.operation === "create") return action;
   const resolve = (item: ChatQueuedRequest) => {
     const address = receipt(item);
-    const visible = address?.revision && queue.find((row) => row.revision === address.revision);
+    const visible = address?.revision
+      ? (queue.find((row) => sameAddress(row, address)) ?? uniqueRevision(queue, address.revision))
+      : undefined;
     // An intervening watch can be newer than the start of the write yet precede its acknowledgement.
     // The unacknowledged address preserves the captured object. A receipt supplies the server's row.
     const acknowledged = address?.revision && address !== item;

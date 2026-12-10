@@ -99,7 +99,7 @@ export const createChatActionOperations = (queries: ScopedQueryClient, source: R
               const next = waiting ? rebaseQueueAction(action, before, previous) : action;
               if (next !== action) submitted.updateIntent({ ...intent, action: next });
               const result = await execute(next);
-              receipt = createQueueReceipt(next, result, previous);
+              receipt = createQueueReceipt(next, result, previous, before);
               return result;
             },
           });
