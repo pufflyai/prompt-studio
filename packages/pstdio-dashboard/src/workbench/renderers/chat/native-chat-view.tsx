@@ -5,7 +5,7 @@ import { type ComponentProps, type ComponentType, useCallback, useState, useSync
 import { visibleChatDraftAttachments } from "../../extension-host/contributions/chat-pending-submission";
 import type { ChatSession } from "../../extension-host/contributions/chat-session";
 import type { CommandParamFieldRenderer } from "../../shell/command-palette/command-param-field";
-import { nativeChatInputHandler, submitWithNativeChatAccount } from "./native-chat-account-submit";
+import { submitWithNativeChatAccount } from "./native-chat-account-submit";
 import { runNativeChatAction } from "./native-chat-action";
 import {
   NativeChatAttachmentActions,
@@ -21,8 +21,15 @@ import {
   nativeChatCommands,
   nativeChatDecision,
 } from "./native-chat-controls";
+import { nativeChatSendHandlers } from "./native-chat-direct-send";
 import type { NativeChatHostProps, NativeChatHostServices } from "./native-chat-host";
-import { findQueuedChatRequest, projectQueuedFollowUps, queuedChatDraft } from "./native-chat-queue";
+import {
+  findQueuedChatRequest,
+  type NativeQueueMutation,
+  projectQueuedFollowUps,
+  queuedChatDraft,
+  queuedChatGestures,
+} from "./native-chat-queue";
 import { NativeChatComposerHeader, NativeChatNotices } from "./native-chat-status";
 import { NativeChatWorkspace } from "./native-chat-workspace";
 import { useNativeChatActions } from "./use-native-chat-actions";
@@ -112,9 +119,6 @@ const useUnresolvedSubmission = (session: ChatSession) => {
   return useSyncExternalStore(subscribe, session.hasUnresolvedSubmission, session.hasUnresolvedSubmission);
 };
 
-const runQueueGesture = (work: () => Promise<unknown>, report: (error: unknown) => void) =>
-  void Promise.resolve().then(work).catch(report);
-
 const NativeChatConversation = (props: NativeChatViewProps & { reading: boolean; unresolved: boolean }) => {
   const { session, conversationKey, renderParamField, unresolved, sourceRegion, sourcePlacement } = props;
   const state = useSyncExternalStore(session.subscribeToView, session.getSnapshot, session.getSnapshot);
@@ -155,11 +159,8 @@ const NativeChatConversation = (props: NativeChatViewProps & { reading: boolean;
       setUploading((count) => count - files.length);
     }
   };
-  const queue = (
-    operation: "update" | "create" | "remove" | "move" | "combine" | "steer",
-    item: ChatQueuedRequest,
-    extra: { prompt?: string; direction?: "up" | "down"; steps?: number; target?: ChatQueuedRequest } = {},
-  ) => run({ type: "queue", operation, item, ...extra, values, attachments }).then(() => undefined);
+  const queue: NativeQueueMutation = (operation, item, extra = {}) =>
+    run({ type: "queue", operation, item, ...extra, values, attachments }).then(() => undefined);
   const find = (id: string) => findQueuedChatRequest(conversation.queuedFollowUps, id);
   const forkMessage = conversation.fork
     ? (messageId: string) => run({ type: "fork", messageId }).then(() => undefined)
@@ -229,21 +230,22 @@ const NativeChatConversation = (props: NativeChatViewProps & { reading: boolean;
             readOnlyQueue={conversation.readOnly || conversation.queueReadOnly}
             agentQuestionSubmitDisabled={availability.agentQuestionSubmitDisabled || Boolean(pendingActions.approval)}
             queueSteeringUnavailableReason={conversation.queueSteeringUnavailableReason}
-            onSubmitMessage={(text, files, questionResponse) =>
-              approval && questionResponse && questionResponse.callId === approval.prompt.callId
-                ? approval.answer(questionResponse)
-                : nativeChatInputHandler({
-                    account: host.account,
-                    session,
-                    run,
-                    draft: { attachments, values },
-                    restoreFailedDraft: availability.keepDraftEditableWhileSubmitting,
-                  })(text, files, questionResponse)
-            }
+            {...nativeChatSendHandlers({
+              host,
+              session,
+              conversation,
+              resource: props.resource,
+              draft: { attachments, values },
+              restoreFailedDraft: availability.keepDraftEditableWhileSubmitting,
+              run,
+              approval,
+            })}
             onInterrupt={interrupt}
             chatInputQuestionPrompt={approval?.prompt}
             chatInputCommands={
-              availability.composerRequestsDisabled ? [] : nativeChatCommands(conversation, host.account, run, values)
+              availability.composerRequestsDisabled || unresolved
+                ? []
+                : nativeChatCommands(conversation, host.account, run, values)
             }
             composerDecision={nativeChatDecision(
               conversation,
@@ -264,7 +266,14 @@ const NativeChatConversation = (props: NativeChatViewProps & { reading: boolean;
               />
             }
             actions={<NativeChatControls {...controlProps} />}
-            composerHeader={<NativeChatComposerHeader state={state} session={session} />}
+            composerHeader={
+              <NativeChatComposerHeader
+                state={state}
+                session={session}
+                unresolved={unresolved}
+                startingSession={props.resource?.type === "session-draft"}
+              />
+            }
             conversationNotices={<NativeChatNotices host={host} state={state} />}
             {...nativeChatAttachmentHandlers(conversation.readOnly, upload)}
             attachmentActions={
@@ -317,15 +326,7 @@ const NativeChatConversation = (props: NativeChatViewProps & { reading: boolean;
               const saved = edits[id];
               if (saved) session.changeDraft(saved);
             }}
-            onQueuedFollowUpRemove={(id) => runQueueGesture(() => queue("remove", find(id)), session.reportError)}
-            onQueuedFollowUpMove={(id, direction, steps, selection) =>
-              runQueueGesture(
-                () => queue("move", selection?.source ?? find(id), { direction, steps }),
-                session.reportError,
-              )
-            }
-            onQueuedFollowUpCombine={(source, target) => queue("combine", source, { target })}
-            onQueuedFollowUpSteer={(item) => queue("steer", item)}
+            {...queuedChatGestures(conversation.queuedFollowUps, queue, session.reportError)}
           />
         );
       }}

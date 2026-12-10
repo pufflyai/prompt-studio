@@ -32,7 +32,8 @@ test("queue reordering shares its immediate display and restores the acknowledge
   };
   try {
     const attempted = first.run(move, undefined, execute);
-    expect(projectQueuedFollowUps(queue, peer.getSnapshot())).toEqual([queue[1], queue[0]]);
+    const saving = { id: "pending", prompt: "Next", sending: true };
+    expect(projectQueuedFollowUps([...queue, saving], peer.getSnapshot())).toEqual([queue[1], queue[0], saving]);
     expect(other.getSnapshot()).toEqual([]);
     const newer = [queue[0]!, { ...queue[1]!, revision: "newer" }];
     expect(projectQueuedFollowUps(newer, peer.getSnapshot())).toBe(newer);
@@ -129,10 +130,10 @@ test("a second change to a moved message is sent against the queue the move retu
       undefined,
       async (action) => {
         sent.push(action);
-        // The runtime renumbers both rows and issues new revisions.
+        // Moving a request changes its position and preserves the payload revision.
         confirmed = [
-          { ...queue[1]!, position: 1, revision: "r3" },
-          { ...queue[0]!, position: 2, revision: "r4" },
+          { ...queue[1]!, id: "position-1", position: 1 },
+          { ...queue[0]!, id: "position-2", position: 2 },
         ];
       },
       () => confirmed,
@@ -144,7 +145,7 @@ test("a second change to a moved message is sent against the queue the move retu
       () => confirmed,
     );
     await Promise.all([moving, removing]);
-    expect(sent[1]).toMatchObject({ operation: "remove", item: { prompt: "Second", position: 1, revision: "r3" } });
+    expect(sent[1]).toMatchObject({ operation: "remove", item: { prompt: "Second", position: 1, revision: "r2" } });
   } finally {
     queries.dispose();
   }
@@ -214,6 +215,172 @@ test("creating a queue item from a message that has left the queue is sent as is
     held.resolve();
     await Promise.all([first, creating]);
     expect(sent).toEqual([create]);
+  } finally {
+    queries.dispose();
+  }
+});
+
+test("combining queued messages previews the saved order and attachments and rolls back a rejected write", async () => {
+  const queries = createScopedQueryClient({ runtimeId: "dashboard", extensionId: "pstdio" });
+  const actions = createChatActionOperations(queries, session, "project");
+  const shared = { id: "shared", name: "Shared" };
+  const file = { id: "file", name: "File" };
+  const first = { ...queue[0]!, attachments: [shared, file] };
+  const second = { ...queue[1]!, attachments: [shared] };
+  const saved = [first, second];
+  const held = Promise.withResolvers<never>();
+  const request = actions.run(
+    { type: "queue", operation: "combine", item: first, target: second, attachments: [], values: {} },
+    undefined,
+    () => held.promise,
+  );
+  try {
+    expect(projectQueuedFollowUps(saved, actions.getSnapshot())).toEqual([
+      { ...second, prompt: "First\n\nSecond", attachments: [shared, file] },
+    ]);
+    const confirmed = [{ ...second, prompt: "First\n\nSecond", attachments: [shared, file], revision: "combined" }];
+    expect(projectQueuedFollowUps(confirmed, actions.getSnapshot())).toBe(confirmed);
+    const changedTarget = [first, { ...second, revision: "changed" }];
+    expect(projectQueuedFollowUps(changedTarget, actions.getSnapshot())).toBe(changedTarget);
+  } finally {
+    held.reject(new Error("Queue changed"));
+    await expect(request).rejects.toThrow("Queue changed");
+    expect(projectQueuedFollowUps(saved, actions.getSnapshot())).toEqual(saved);
+    queries.dispose();
+  }
+});
+
+test("a stale removal waiting behind a combine cannot delete an identical surviving request", async () => {
+  const queries = createScopedQueryClient({ runtimeId: "dashboard", extensionId: "pstdio" });
+  const actions = createChatActionOperations(queries, session, "project");
+  const [first, second] = queue;
+  const duplicate = { ...second!, id: "position-3", position: 3, revision: "duplicate" };
+  let saved = [...queue, duplicate];
+  try {
+    const combining = actions.run(
+      { type: "queue", operation: "combine", item: first!, target: second!, attachments: [], values: {} },
+      undefined,
+      async () => {
+        saved = [{ ...second!, prompt: "First\n\nSecond", revision: "combined" }, duplicate];
+      },
+      () => saved,
+    );
+    let removed = false;
+    const removing = actions.run(
+      { type: "queue", operation: "remove", item: second!, attachments: [], values: {} },
+      undefined,
+      async () => {
+        removed = true;
+      },
+      () => saved,
+    );
+    await combining;
+    await expect(removing).rejects.toThrow("The queue changed");
+    expect(removed).toBe(false);
+  } finally {
+    queries.dispose();
+  }
+});
+
+test("removal of a projected merge target uses the acknowledged revision even with identical rows", async () => {
+  const queries = createScopedQueryClient({ runtimeId: "dashboard", extensionId: "pstdio" });
+  const actions = createChatActionOperations(queries, session, "project");
+  const [first, second] = queue;
+  const duplicate = { ...second!, id: "position-3", position: 3, revision: "duplicate" };
+  const projected = { ...second!, prompt: "First\n\nSecond" };
+  const combined = { ...projected, revision: "combined" };
+  let saved = [...queue, duplicate];
+  const removingStarted = Promise.withResolvers<ChatRendererAction>();
+  const keepRemoving = Promise.withResolvers<void>();
+  try {
+    const combining = actions.run(
+      { type: "queue", operation: "combine", item: first!, target: second!, attachments: [], values: {} },
+      undefined,
+      async () => {
+        saved = [combined, duplicate];
+        return { snapshot: { queuedFollowUps: saved } };
+      },
+      () => saved,
+    );
+    const removing = actions.run(
+      { type: "queue", operation: "remove", item: projected, attachments: [], values: {} },
+      undefined,
+      async (action) => {
+        removingStarted.resolve(action);
+        await keepRemoving.promise;
+        return action;
+      },
+      () => saved,
+    );
+    await combining;
+    try {
+      expect(await removingStarted.promise).toMatchObject({ type: "queue", operation: "remove", item: combined });
+      expect(projectQueuedFollowUps(saved, actions.getSnapshot())).toEqual([duplicate]);
+    } finally {
+      keepRemoving.resolve();
+      await removing;
+    }
+  } finally {
+    queries.dispose();
+  }
+});
+
+test("an interleaved move follows the original revision across identical requests", async () => {
+  const queries = createScopedQueryClient({ runtimeId: "dashboard", extensionId: "pstdio" });
+  const actions = createChatActionOperations(queries, session, "project");
+  const rows = [1, 2, 3].map((position) => ({
+    id: String(position),
+    position,
+    revision: `original-${position}`,
+    prompt: "Same",
+  }));
+  const [first, second, third] = rows;
+  let saved = rows;
+  try {
+    const moving = actions.run(
+      { type: "queue", operation: "move", item: first!, direction: "down", attachments: [], values: {} },
+      undefined,
+      async () => {
+        // Another client moved the third request into the locally predicted slot before our read.
+        saved = [second!, third!, first!].map((row, i) => ({ ...row, id: String(i + 1), position: i + 1 }));
+      },
+      () => saved,
+    );
+    const removing = actions.run(
+      { type: "queue", operation: "remove", item: first!, attachments: [], values: {} },
+      undefined,
+      async (action) => action,
+      () => saved,
+    );
+    await moving;
+    expect(await removing).toMatchObject({ operation: "remove", item: { position: 3, revision: first!.revision } });
+  } finally {
+    queries.dispose();
+  }
+});
+
+test("a deferred steer keeps the captured run when a new response starts", async () => {
+  const queries = createScopedQueryClient({ runtimeId: "dashboard", extensionId: "pstdio" });
+  const actions = createChatActionOperations(queries, session, "project");
+  const item = { ...queue[1]!, activeRunStartedAt: "first-run" };
+  let saved = [item, { ...queue[0]!, activeRunStartedAt: "first-run" }];
+  try {
+    const removing = actions.run(
+      { type: "queue", operation: "remove", item: queue[0]!, attachments: [], values: {} },
+      undefined,
+      async () => {
+        saved = [{ ...item, activeRunStartedAt: "second-run" }];
+      },
+      () => saved,
+    );
+    const steering = actions.run(
+      { type: "queue", operation: "steer", item, attachments: [], values: {} },
+      undefined,
+      async (action) => action,
+      () => saved,
+    );
+    await removing;
+    expect(await steering).toMatchObject({ operation: "steer", item: { activeRunStartedAt: "first-run" } });
   } finally {
     queries.dispose();
   }

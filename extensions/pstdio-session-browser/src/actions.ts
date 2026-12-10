@@ -9,7 +9,7 @@ import { nativeAction } from "./native-actions";
 import { queueAction } from "./queue";
 import { sessionId, sessionResource } from "./resource";
 import { resourceLinkTarget } from "./resource-link-target";
-import { readSnapshot } from "./snapshot";
+import { readQueueSnapshot, readSnapshot } from "./snapshot";
 import { submitMessage } from "./submit-message";
 import { submitNativeDraft } from "./submit-native";
 
@@ -93,9 +93,13 @@ export const act = async (
       if (action.choice !== "approve" && action.choice !== "deny") throw new Error("Choose Allow or Deny.");
       await ctx.sessions.approve(requireSession(id), { id: action.id, decision: action.choice });
       return { snapshot: { approval: null } };
-    case "queue":
-      await queueAction(ctx.sessions, requireSession(id), action);
-      break;
+    case "queue": {
+      const session = requireSession(id);
+      const saved = await queueAction(ctx.sessions, session, action);
+      // A new turn or live delivery also changes the conversation itself.
+      if (action.operation === "create" || action.operation === "steer") break;
+      return { snapshot: await readQueueSnapshot(ctx, session, saved) };
+    }
     case "operation":
       if (action.id !== "refresh-queue") throw new Error("This conversation control is unavailable.");
       break;

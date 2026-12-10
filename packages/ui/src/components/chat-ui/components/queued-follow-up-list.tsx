@@ -14,8 +14,12 @@ import { AlertMessage } from "@/components/primitives/alert";
 import { ScrollArea } from "@/components/primitives/scroll-area";
 import { queuedFollowUpRecipe } from "@/theme/recipes/queued-follow-up";
 import type { QueuedFollowUp } from "./message-types";
-import { QueueSendNow, queueKeyboardCoordinates } from "./queued-follow-up-drag";
-import type { QueuedFollowUpMoveDirection } from "./queued-follow-up-list-state";
+import { QueueDropMeasurements, QueueSendNow, queueKeyboardCoordinates } from "./queued-follow-up-drag";
+import {
+  type QueuedFollowUpMoveDirection,
+  queuedFollowUpSettingsKey,
+  resolveQueuedFollowUp,
+} from "./queued-follow-up-list-state";
 import { QueuedFollowUpRow } from "./queued-follow-up-row";
 
 interface QueuedFollowUpListProps {
@@ -29,18 +33,21 @@ interface QueuedFollowUpListProps {
   /** Show the queue without editing, removing, reordering or sending its requests. */
   readOnly?: boolean;
   onEdit?: (item: QueuedFollowUp) => void;
-  onRemove?: (itemId: string) => void;
+  onRemove?: (itemId: string, item: QueuedFollowUp) => void;
   onMove?: (
     itemId: string,
     direction: QueuedFollowUpMoveDirection,
     steps?: number,
-    selection?: { source: QueuedFollowUp; items: QueuedFollowUp[] },
+    selection?: {
+      source: QueuedFollowUp;
+      items: QueuedFollowUp[];
+      target?: QueuedFollowUp;
+      placement?: "before" | "after";
+    },
   ) => void | Promise<void>;
   onSteer?: (item: QueuedFollowUp) => void | Promise<void>;
   onCombine?: (source: QueuedFollowUp, target: QueuedFollowUp) => void | Promise<void>;
 }
-const settingsKey = (item: QueuedFollowUp) =>
-  JSON.stringify([item.model, Object.entries(item.params ?? {}).sort(([a], [b]) => a.localeCompare(b))]);
 export const QueuedFollowUpList = (props: QueuedFollowUpListProps) => {
   const {
     items,
@@ -66,28 +73,29 @@ export const QueuedFollowUpList = (props: QueuedFollowUpListProps) => {
     }),
   );
   const [source, setSource] = useState<QueuedFollowUp | null>(null);
-  const [dragItems, setDragItems] = useState<QueuedFollowUp[]>([]);
   const [destination, setDestination] = useState<{ kind: string; item?: QueuedFollowUp } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
+  const [steering, setSteering] = useState(false);
   if (!items.length && !retainedEditor) return null;
   const retainedIndex = getRetainedEditorIndex(items, retainedEditorPosition);
+  const currentSource = source ? resolveQueuedFollowUp(items, source) : undefined;
   const steerReason =
-    source?.steeringUnavailableReason ??
+    currentSource?.steeringUnavailableReason ??
     steeringUnavailableReason ??
-    (source && dirtyItemIds.includes(source.id) ? "Update or Cancel this edit before sending." : null) ??
+    (currentSource && dirtyItemIds.includes(currentSource.id) ? "Update or Cancel this edit before sending." : null) ??
     (onSteer ? null : "This conversation cannot accept live input.");
   const showSendNow = Boolean(source && onSteer && !steeringUnavailableReason);
   const combineReason = (target: QueuedFollowUp) => {
-    if (!source || source.id === target.id) return "Choose another request.";
-    if (dirtyItemIds.includes(source.id) || dirtyItemIds.includes(target.id))
+    if (!currentSource || currentSource.id === target.id) return "Choose another request.";
+    if (dirtyItemIds.includes(currentSource.id) || dirtyItemIds.includes(target.id))
       return "Update or Cancel the edits first.";
-    if (settingsKey(source) !== settingsKey(target)) return "Model and thinking settings must match.";
+    if (queuedFollowUpSettingsKey(currentSource) !== queuedFollowUpSettingsKey(target))
+      return "Model and thinking settings must match.";
     if (target.steeringDelivery) return "Delivery is still being confirmed.";
     return null;
   };
   const reorder = (selected: QueuedFollowUp, target: QueuedFollowUp, kind: string) => {
-    const eligible = dragItems.filter((item) => !item.sending && !item.steeringDelivery);
+    const eligible = items.filter((item) => !item.sending && !item.steeringDelivery);
     const start = eligible.findIndex((item) => item.id === selected.id);
     const end = eligible.findIndex((item) => item.id === target.id);
     if (start < 0 || end < 0 || start === end) return;
@@ -96,21 +104,33 @@ export const QueuedFollowUpList = (props: QueuedFollowUpListProps) => {
     if (next === start) return;
     return onMove?.(selected.id, next < start ? "up" : "down", Math.abs(next - start), {
       source: selected,
-      items: dragItems,
+      items,
+      target,
+      placement: kind === "after" ? "after" : "before",
     });
   };
-  const performDrop = (selected: QueuedFollowUp, target: { kind: string; item?: QueuedFollowUp }) => {
+  const performDrop = (captured: QueuedFollowUp, target: { kind: string; item?: QueuedFollowUp }) => {
+    const selected = resolveQueuedFollowUp(items, captured);
+    if (readOnly || !selected || selected.sending || selected.steeringDelivery) {
+      setError("The queue changed. Try again.");
+      return;
+    }
     if (target.kind === "steer") {
+      if (captured.activeRunStartedAt !== selected.activeRunStartedAt) {
+        setError("The active response changed. Try again.");
+        return;
+      }
       if (!steerReason) return onSteer?.(selected);
       setError(steerReason);
       return;
     }
-    if (!target.item) return;
+    const destination = target.item && resolveQueuedFollowUp(items, target.item);
+    if (!destination) return;
     if (target.kind === "combine") {
-      if (!combineReason(target.item)) return onCombine?.(selected, target.item);
+      if (!combineReason(destination)) return onCombine?.(selected, destination);
       return;
     }
-    return reorder(selected, target.item, target.kind);
+    return reorder(selected, destination, target.kind);
   };
   return (
     <DndContext
@@ -124,7 +144,6 @@ export const QueuedFollowUpList = (props: QueuedFollowUpListProps) => {
       onDragStart={(event) => {
         setKeyboardTarget(null);
         setSource(event.active.data.current?.item ?? null);
-        setDragItems(items);
         setError(null);
       }}
       onDragOver={(event) =>
@@ -137,25 +156,29 @@ export const QueuedFollowUpList = (props: QueuedFollowUpListProps) => {
       }}
       onDragEnd={(event) => {
         const selected = source;
-        const target = event.over?.data.current;
+        const target = event.over?.data.current as { kind: string; item?: QueuedFollowUp } | undefined;
         setSource(null);
         setDestination(null);
-        if (!selected || !target || pending) return;
-        setPending(true);
+        if (!selected || !target || steering) return;
+        const sendsNow = target.kind === "steer";
+        if (sendsNow) setSteering(true);
         void Promise.resolve()
-          .then(() => performDrop(selected, target as { kind: string; item?: QueuedFollowUp }))
+          .then(() => performDrop(selected, target))
           .catch((failure) =>
             setError(failure instanceof Error ? failure.message : "Could not change the queue. Saved input is kept."),
           )
-          .finally(() => setPending(false));
+          .finally(() => {
+            if (sendsNow) setSteering(false);
+          });
       }}
     >
+      {source ? <QueueDropMeasurements order={items.map((item) => item.id).join("\n")} /> : null}
       <Box
         position="relative"
         css={styles.root}
         data-send-now-visible={showSendNow}
         data-read-only={readOnly || undefined}
-        aria-busy={pending}
+        aria-busy={steering}
       >
         <QueueSendNow visible={showSendNow} targeted={destination?.kind === "steer"} reason={steerReason} />
         <ScrollArea maxH="queue-viewport" minH="0" viewportProps={{ maxH: "queue-viewport" }}>
@@ -165,7 +188,7 @@ export const QueuedFollowUpList = (props: QueuedFollowUpListProps) => {
               <QueuedFollowUpRow
                 item={item}
                 index={index}
-                source={source?.id === item.id}
+                source={currentSource?.id === item.id}
                 destination={destination?.item?.id === item.id ? destination.kind : undefined}
                 unavailableReason={destination?.kind === "combine" ? combineReason(item) : null}
                 editing={editingItemId === item.id}

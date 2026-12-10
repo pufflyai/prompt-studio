@@ -61,6 +61,7 @@ export const QueuedComposerInput = (props: QueuedComposerInputProps) => {
         defaultState={queuedComposer.editorState ?? createSerializedPromptState(queuedComposer.inputValue)}
         streaming={editing ? false : streaming}
         onSubmit={queuedComposer.submit}
+        onSubmitNow={editing ? undefined : props.onSubmitNow}
         onInterrupt={editing ? undefined : onInterrupt}
         onAttachFiles={onAttachFiles}
         onAttachText={onAttachText}

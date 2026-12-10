@@ -199,8 +199,7 @@ const watchSavedConversation = async (ctx: CommandContext, id: string, draftClie
     if (next === messages) return;
     messages = next;
     if (data.path === "/messages") hasTranscript = true;
-    // The native owner already holds history. Forward indexes only while queue projection leaves
-    // the transcript unchanged; reconnect snapshots and projected/reordered queues re-establish it.
+    // Index patches cannot represent a change to the queue and transcript in the same frame.
     const displayed = display();
     if (
       data.path !== "/messages" &&
