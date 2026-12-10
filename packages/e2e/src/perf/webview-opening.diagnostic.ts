@@ -142,7 +142,11 @@ const attach = async (browser: Browser) => {
   });
   for (const page of context.pages()) {
     await foreground(page);
-    await page.evaluate(installRecorder).catch(() => undefined);
+    const runtime = readMemoryRuntime(home);
+    // Existing auxiliary Electron targets can have no execution context. Future
+    // documents get the init script; only an already-loaded workbench needs it now.
+    if (runtime && URL.parse(page.url())?.origin === runtime.origin)
+      await page.evaluate(installRecorder).catch(() => undefined);
   }
 };
 const launch = async () => {
