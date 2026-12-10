@@ -13,6 +13,7 @@ import {
   storeBrowserSession,
   type takeBrowserLoginCode,
 } from "@/lib/browser-session";
+import { createDashboardDisposal } from "@/lib/dashboard-disposal";
 import { connectDashboardLogin } from "@/lib/dashboard-login";
 import { connectDesktopCommands } from "@/lib/desktop-commands";
 import { resolveDesktopLifecycleBridge } from "@/lib/desktop-lifecycle-bridge";
@@ -131,15 +132,15 @@ const mountDashboard = async (
     return async () => {};
   }
 
-  let disposed = false;
+  let lifetime: ReturnType<typeof createDashboardDisposal> | undefined;
   if (hasSession && !awaitingLogin)
     void isBrowserSignedOut(connection).then((signedOut) => {
-      if (signedOut && !disposed) {
+      if (signedOut && !lifetime?.isRetiring()) {
         clearBrowserSession(connection.token, connection.baseUrl);
         window.location.reload();
       }
     });
-  const owner = getRuntimeCollections();
+  const owner = getRuntimeCollections(connection);
   await getRuntimePaintCache(owner).ready;
   const [{ windows, storage }, projectTabs] = await Promise.all([
     native,
@@ -165,29 +166,18 @@ const mountDashboard = async (
   // E2E specs and the packaged launch benchmark drive the visible workbench.
   Object.defineProperty(window, "__pstdioDashboardWorkbench", { configurable: true, get: workbenches.getActive });
 
-  let disposal: Promise<void> | undefined;
-  const dispose = () => {
-    if (!disposed) {
-      disposed = true;
+  lifetime = createDashboardDisposal({
+    connection,
+    detach: () => {
       window.removeEventListener("pagehide", pageHide);
       stopDesktopCommands?.();
       stopDesktopUpdateNotices?.();
       flushSync(() => root.render(null));
-    }
-    disposal ??= (async () => {
-      try {
-        await workbenches.dispose();
-        await owner.dispose();
-      } catch (error) {
-        // Required native text cleanup can explicitly retry against its retained owner.
-        if (error instanceof Error && "retryable" in error && error.retryable === true) disposal = undefined;
-        throw error;
-      }
-    })();
-    return disposal;
-  };
+    },
+    disposeWorkbench: () => workbenches.dispose(),
+  });
   const pageHide = (event: PageTransitionEvent) => {
-    if (!event.persisted) void dispose();
+    if (!event.persisted) void lifetime?.dispose();
   };
   window.addEventListener("pagehide", pageHide);
   const renderWindow = () => {
@@ -251,7 +241,7 @@ const mountDashboard = async (
       </HostStorageProvider>
     </StrictMode>,
   );
-  return dispose;
+  return lifetime.dispose;
 };
 
 const startBrowserWorkbench = (storage: WorkbenchStorageLike | undefined) => {
