@@ -12,7 +12,7 @@ interface Seek {
   values: SQLQueryBindings[];
   order: string;
 }
-const seek = (query: WindowQuery, order: string) => {
+const seek = (query: WindowQuery, order: string, where: string, filters: SQLQueryBindings[]) => {
   const branches: Seek[] = [];
   if (!query.after) return [{ condition: "", values: [], order }];
   const [value, id] = query.after;
@@ -20,7 +20,13 @@ const seek = (query: WindowQuery, order: string) => {
   if (order === "id") return [{ condition: ` AND id ${compare} ?`, values: [id], order }];
   if (value === null) {
     branches.push({ condition: ` AND ${order} IS NULL AND id ${compare} ?`, values: [id], order: "id" });
-    if (!query.desc) branches.push({ condition: ` AND ${order} IS NOT NULL`, values: [], order });
+    // MIN skips the NULL index prefix; IS NOT NULL alone scans that prefix.
+    if (!query.desc)
+      branches.push({
+        condition: ` AND ${order} >= (SELECT min(${order}) FROM items WHERE ${where})`,
+        values: filters,
+        order,
+      });
   } else {
     branches.push({
       condition: ` AND ${order} = ? AND id ${compare} ?`,
@@ -53,7 +59,7 @@ export const windowSql = (query: WindowQuery) => {
   const direction = query.desc ? "DESC" : "ASC";
   const where = conditions.join(" AND ");
   // Scalar ranges preserve index seeks for expression indexes, ties and SQLite's NULL ordering.
-  const ranges = seek(query, order).map((branch) => {
+  const ranges = seek(query, order, where, filters).map((branch) => {
     const orderSql = branch.order === "id" ? `id ${direction}` : `${branch.order} ${direction}, id ${direction}`;
     return {
       sql: `SELECT id, val, rev FROM items WHERE ${where}${branch.condition} ORDER BY ${orderSql} LIMIT ? OFFSET ?`,

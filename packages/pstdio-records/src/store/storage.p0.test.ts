@@ -259,6 +259,45 @@ describe("indexed bounded windows (bug class 6)", () => {
     expect(collect({ kind: query.kind, limit: 2, count: true })).toEqual(ascending);
     expect(collect({ kind: query.kind, limit: 2, desc: true, count: true })).toEqual([...ascending].reverse());
   });
+
+  test("NULL-heavy windows seek to the first scalar and preserve scalar ties", () => {
+    const store = open();
+    const r = replica(store);
+    r.save(
+      Array.from({ length: 128 }, (_, i) => ({
+        id: `null-${i.toString().padStart(3, "0")}`,
+        kind: "pstdio.planner/ticket",
+        set: { "/status": "todo", "/updatedAt": null },
+      })),
+    );
+    for (const [id, value] of [
+      ["false", false],
+      ["zero", 0],
+      ["number", 1],
+      ["text", "a"],
+    ] as const)
+      r.save([{ id, kind: "pstdio.planner/ticket", set: { "/status": "todo", "/updatedAt": value } }]);
+    const query: WindowQuery = {
+      kind: "pstdio.planner/ticket",
+      where: { status: "todo" },
+      orderBy: "updatedAt",
+      after: [null, "null-126"],
+      limit: 2,
+      count: true,
+    };
+    const first = store.query(query);
+    expect(first.rows.map((row) => row.id)).toEqual(["null-127", "false"]);
+    expect(first.next).toEqual([false, "false"]);
+    expect(first.total).toBe(132);
+    const second = store.query({ ...query, after: first.next! });
+    expect(second.rows.map((row) => row.id)).toEqual(["zero", "number"]);
+    const last = store.query({ ...query, after: second.next! });
+    expect(last.rows.map((row) => row.id)).toEqual(["text"]);
+    expect(last.next).toBeNull();
+    const plans = store.idx.explain(query);
+    expect(plans.some((plan) => /USING INDEX .*<expr>>\?/.test(plan))).toBe(true);
+    expect(plans.join(" | ")).not.toMatch(/USE TEMP B-TREE|SCAN items(?! USING)/);
+  });
 });
 
 describe("kind and reference registry", () => {
