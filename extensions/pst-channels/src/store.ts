@@ -5,7 +5,7 @@ import {
   type StorageRecord,
   type StorageRecordIndex,
 } from "@pstdio/sdk/extensions";
-import type { Delivery, DeliveryJournal } from "./delivery";
+import { type Delivery, type DeliveryJournal, recoverDelivery } from "./delivery";
 
 export const channelsExtensionId = "pstdio.channels";
 export const channelsChanged = eventRef<{ section: string }>({ extensionId: channelsExtensionId, id: "changed" });
@@ -37,12 +37,13 @@ export type Destination = {
   channelId: string;
 };
 
-type StoredDelivery = Delivery & { schema: 1; payload: AssetReference; payloadDigest: string };
+type StoredDelivery = Delivery & { schema: 1; payloadDigest: string };
 
 export const channelIndexes: StorageRecordIndex[] = [
   {
     name: "destinations",
     keyPrefix: "destination/",
+    orderBy: [{ field: "alias", direction: "asc" }],
     fields: {
       alias: { path: ["alias"], type: "string" },
       channelId: { path: ["channelId"], type: "string" },
@@ -52,6 +53,8 @@ export const channelIndexes: StorageRecordIndex[] = [
   {
     name: "deliveries",
     keyPrefix: "delivery/",
+    orderBy: [{ field: "createdAt", direction: "desc" }],
+    equality: ["status"],
     fields: {
       id: { path: ["id"], type: "string" },
       destination: { path: ["destination"], type: "string" },
@@ -65,19 +68,28 @@ export const channelIndexes: StorageRecordIndex[] = [
   },
 ];
 
-const schemaValue = <T>(record: StorageRecord) =>
-  record.exists &&
-  !record.deleted &&
-  record.value &&
-  typeof record.value === "object" &&
-  "schema" in record.value &&
-  record.value.schema === 1
-    ? (record.value as T)
-    : undefined;
+const schemaValue = <T>(record: StorageRecord) => {
+  if (!record.exists || record.deleted) return;
+  const { value } = record;
+  if (!value || typeof value !== "object" || !("schema" in value) || value.schema !== 1) {
+    throw new Error("This Channels record belongs to an unsupported storage version.");
+  }
+  return value as T;
+};
 
-const save = async (storage: ExtensionStorageApi, record: StorageRecord, next: NonNullable<StorageRecord["value"]>) => {
+const save = async (
+  storage: ExtensionStorageApi,
+  record: StorageRecord,
+  next: NonNullable<StorageRecord["value"]>,
+  asset?: AssetReference,
+) => {
   const operationId = storage.ids.create();
-  const edit = { recordId: record.recordId, expectedRevision: record.revision, replace: next };
+  const edit = {
+    recordId: record.recordId,
+    expectedRevision: record.revision,
+    replace: next,
+    ...(asset ? { asset } : {}),
+  };
   const outcome = record.exists
     ? await storage.records.commitIfCurrent({ operationId, edits: [edit] })
     : await storage.records.commit({ operationId, edits: [edit] });
@@ -100,8 +112,8 @@ export const readDestination = async (storage: ExtensionStorageApi, alias: strin
 export const writeDestination = (storage: ExtensionStorageApi, observed: StorageRecord, next: Destination) =>
   save(storage, observed, next);
 
-export const listDestinations = (storage: ExtensionStorageApi) =>
-  storage.records.query({ index: "destinations", orderBy: [{ field: "alias", direction: "asc" }], limit: 50 });
+export const listDestinations = (storage: ExtensionStorageApi, cursor?: string) =>
+  storage.records.query({ index: "destinations", limit: 50, cursor });
 
 export const listDeliveries = (storage: ExtensionStorageApi, cursor?: string) =>
   storage.records.query({
@@ -150,16 +162,34 @@ export const stageDelivery = async (storage: ExtensionStorageApi, delivery: Deli
     source: new Blob([text], { type: "text/markdown" }),
   });
   await storage.assets.verifyComplete([payload]);
-  const next: StoredDelivery = { ...delivery, schema: 1, payload, payloadDigest };
-  if (await save(storage, current.record, next)) return next;
+  const next: StoredDelivery = { ...delivery, schema: 1, payloadDigest };
+  if (await save(storage, current.record, next, payload)) return next;
   const winner = (await readDelivery(storage, delivery.id)).value;
   if (winner) return checkReplay(winner);
   throw new Error("The delivery receipt could not be saved.");
 };
 
 export const readDeliveryText = async (storage: ExtensionStorageApi, delivery: Delivery) => {
-  const { value } = await readDelivery(storage, delivery.id);
-  if (!value) throw new Error("The delivery payload is unavailable.");
-  const source = await storage.assets.read(value.payload);
+  const { record, value } = await readDelivery(storage, delivery.id);
+  if (!value || !record.asset) throw new Error("The delivery payload is unavailable.");
+  const source = await storage.assets.read(record.asset);
   return new Response(source).text();
+};
+
+// No live delivery worker can run before G2. Before enabling one, fence recovery to
+// receipts whose recorded worker completed or lost its lease.
+export const reconcileInterruptedDeliveries = async (storage: ExtensionStorageApi) => {
+  const { records } = await storage.records.query({
+    index: "deliveries",
+    where: { field: "status", op: "eq", value: "sending" },
+    fields: ["id"],
+    limit: 50,
+  });
+  let changed = false;
+  const journal = deliveryJournal(storage);
+  for (const { fields } of records) {
+    if (typeof fields.id !== "string") continue;
+    if (await recoverDelivery(journal, fields.id)) changed = true;
+  }
+  return changed;
 };

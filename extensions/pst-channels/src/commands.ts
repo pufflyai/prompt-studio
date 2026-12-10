@@ -44,8 +44,9 @@ const createDestination = defineCommand({
     if (value) throw new Error("This destination alias already exists.");
     const next = { schema: 1 as const, alias, channelId, teamId: connection.teamId };
     if (!(await writeDestination(ctx.storage, record, next))) throw new Error("This destination alias already exists.");
+    const saved = await readDestination(ctx.storage, alias);
     await ctx.events.emit(channelsChanged, { section: "destinations" });
-    return { ...next, revision: (await readDestination(ctx.storage, alias)).record.revision };
+    return { ...saved.value, revision: saved.record.revision };
   },
 });
 
@@ -68,8 +69,9 @@ const configureDestination = defineCommand({
     if (!(await writeDestination(ctx.storage, record, next))) {
       throw new Error("The destination changed. Reload it before editing.");
     }
+    const saved = await readDestination(ctx.storage, alias);
     await ctx.events.emit(channelsChanged, { section: "destinations" });
-    return { ...next, revision: (await readDestination(ctx.storage, alias)).record.revision };
+    return { ...saved.value, revision: saved.record.revision };
   },
 });
 
@@ -77,9 +79,10 @@ const destinations = defineCommand({
   id: "destinations-list",
   title: l10n("destinations.list", "List Slack destinations"),
   cli: { path: ["destinations", "list"] },
-  async run(ctx) {
-    const { records } = await listDestinations(ctx.storage);
-    return records.map(({ fields, revision }) => ({ ...fields, revision }));
+  params: { cursor: params.text({ label: l10n("destinations.cursor", "Page cursor") }) },
+  async run(ctx, { cursor }) {
+    const { records, cursor: nextCursor } = await listDestinations(ctx.storage, cursor);
+    return { items: records.map(({ fields, revision }) => ({ ...fields, revision })), nextCursor };
   },
 });
 
@@ -162,6 +165,9 @@ const resolve = defineCommand({
   cli: { path: ["deliveries", "resolve"] },
   params: resolveParams,
   async run(ctx, { id, revision, decision, messageId }) {
+    if (decision !== "confirm" && decision !== "abandon") {
+      throw new Error("Choose whether to confirm the Slack message or abandon the delivery.");
+    }
     const resolution =
       decision === "confirm" ? { kind: "confirm" as const, messageId: messageId ?? "" } : { kind: "abandon" as const };
     const delivery = await resolveDelivery(deliveryJournal(ctx.storage), id, revision, resolution);

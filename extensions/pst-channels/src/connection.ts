@@ -10,7 +10,14 @@ import {
   projectEvents,
 } from "@pstdio/sdk/extensions";
 import { gatewayFrameReader, slackTeamId, slackTokenVariable } from "./gateway-protocol";
-import { type Connection, channelsChanged, type Health, readConnection, writeConnection } from "./store";
+import {
+  type Connection,
+  channelsChanged,
+  type Health,
+  readConnection,
+  reconcileInterruptedDeliveries,
+  writeConnection,
+} from "./store";
 
 const supervisorCommandId = "pstdio.channels.command.supervise";
 const connectionChanged = (ctx: ExtensionContextBase) => ctx.events.emit(channelsChanged, { section: "connections" });
@@ -72,20 +79,17 @@ const queue = async (ctx: ExtensionContextBase, connection: Connection) => {
   return current ?? (await readConnection(ctx.storage)).value;
 };
 
-const begin = async (ctx: ExtensionContextBase, expectedRevision?: string, recover?: boolean) => {
+const begin = async (ctx: ExtensionContextBase, expectedRevision?: string) => {
   const { record, value } = await needConnection(ctx);
   await onAssignedDevice(ctx, value);
   if (expectedRevision && expectedRevision !== record.revision) {
     throw new Error("The connection changed. Reload it before starting.");
   }
-  if (value.desired && !recover) {
-    return value.runId === null ? queue(ctx, value) : value;
-  }
-  if (value.runId) {
-    const run = await ctx.automation.get(value.runId);
-    if (run?.status === "queued" || run?.status === "running") {
-      throw new Error("Wait for the previous connection process to finish stopping.");
-    }
+  if (value.desired && !value.runId) return queue(ctx, value);
+  const run = value.runId ? await ctx.automation.get(value.runId) : undefined;
+  if (run?.status === "queued" || run?.status === "running") {
+    if (value.desired) return value;
+    throw new Error("Wait for the previous connection process to finish stopping.");
   }
   const next = { ...value, desired: true, health: "queued" as const, generation: value.generation + 1, runId: null };
   if (!(await writeConnection(ctx.storage, record, next))) {
@@ -124,8 +128,7 @@ const supervisor = async (ctx: CommandContext, generation: number) => {
   const existing = (await readConnection(ctx.storage)).value;
   if (ctx.source !== "automation" || !existing?.desired || existing.generation !== generation) return;
   const rootPath = await onAssignedDevice(ctx, existing);
-  // The host may start the worker before enqueue returns to the caller. Persist its known run
-  // handle before any child can start, so a concurrent stop can always cancel and await it.
+  // The worker can beat enqueue's caller. Persist the run handle before starting any child.
   const current = existing.runId ? existing : await queue(ctx, existing);
   if (!current?.desired || current.generation !== generation || !current.runId) return;
   const running = await changeGeneration(ctx, generation, (value) =>
@@ -298,9 +301,13 @@ const supervise = defineCommand({
 
 const reconcileConnection = async (ctx: ExtensionContextBase) => {
   const { record, value } = await readConnection(ctx.storage);
-  if (!value?.desired || (await ctx.workspaces.getCapacity()).deviceId !== value.deviceId) return;
-  if ((await ctx.account.projectSyncStatus()).state !== "local") {
-    await stop(ctx, record.revision);
+  if (!value || (await ctx.workspaces.getCapacity()).deviceId !== value.deviceId) return;
+  const local = (await ctx.account.projectSyncStatus()).state === "local";
+  if (local && (await reconcileInterruptedDeliveries(ctx.storage))) {
+    await ctx.events.emit(channelsChanged, { section: "deliveries" });
+  }
+  if (!value.desired || !local) {
+    if (value.desired || value.runId || value.health !== "stopped") await stop(ctx, record.revision);
     return;
   }
   if (!value.runId) {
@@ -308,8 +315,9 @@ const reconcileConnection = async (ctx: ExtensionContextBase) => {
     return;
   }
   const run = await ctx.automation.get(value.runId);
-  if (!run || run.status === "cancelled" || run.error?.code === "host_restarted") {
-    await begin(ctx, record.revision, true);
+  if (run?.status === "queued" || run?.status === "running") return;
+  if (!run || run.status === "cancelled" || run.error?.code === "host_restarted" || value.health === "offline") {
+    await begin(ctx, record.revision);
   }
 };
 

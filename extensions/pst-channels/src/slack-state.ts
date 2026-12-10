@@ -1,5 +1,5 @@
 import { Database } from "bun:sqlite";
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type Lock, Message, type QueueEntry, type StateAdapter } from "chat";
 
@@ -7,6 +7,7 @@ type CachedFile = { file: string; bytes: number };
 type SavedQueueEntry = Omit<QueueEntry, "message"> & { message: ReturnType<Message["toJSON"]> };
 const valueLimit = 1024 * 1024;
 const stateLimit = 64 * valueLimit;
+const valueFileName = /^[0-9a-f-]{36}\.json$/;
 
 export class SlackState implements StateAdapter {
   private database?: Database;
@@ -18,8 +19,15 @@ export class SlackState implements StateAdapter {
 
   async connect() {
     if (this.database) return;
-    mkdirSync(join(this.root, "values"), { recursive: true, mode: 0o700 });
-    const db = new Database(join(this.root, "state.sqlite"), { strict: true });
+    const valuesDir = join(this.root, "values");
+    mkdirSync(valuesDir, { recursive: true, mode: 0o700 });
+    if (!lstatSync(valuesDir).isDirectory()) throw new Error("Slack cache requires a local directory.");
+    const dbPath = join(this.root, "state.sqlite");
+    for (const path of [dbPath, `${dbPath}-wal`, `${dbPath}-shm`]) {
+      const file = lstatSync(path, { throwIfNoEntry: false });
+      if (file && !file.isFile()) throw new Error("Slack state requires local database files.");
+    }
+    const db = new Database(dbPath, { strict: true });
     try {
       db.exec(`
         PRAGMA journal_mode = WAL;
@@ -45,7 +53,7 @@ export class SlackState implements StateAdapter {
             .map(({ file }) => file),
         );
         for (const file of readdirSync(join(this.root, "values"))) {
-          if (/^[0-9a-f-]{36}\.json$/.test(file) && !retained.has(file)) this.deleteFile(file);
+          if (valueFileName.test(file) && !retained.has(file)) this.deleteFile(file);
         }
       }).immediate();
       this.database = db;
@@ -112,12 +120,19 @@ export class SlackState implements StateAdapter {
       .get(namespace, key, now);
   }
 
+  private pathFor(file: string) {
+    if (!valueFileName.test(file)) throw new Error("Invalid Slack cache file reference.");
+    return join(this.root, "values", file);
+  }
+
   private deleteFile(file: string) {
-    rmSync(join(this.root, "values", file), { force: true });
+    rmSync(this.pathFor(file), { force: true });
   }
 
   private readFile(file: string): unknown {
-    return JSON.parse(readFileSync(join(this.root, "values", file), "utf8"));
+    const path = this.pathFor(file);
+    if (!lstatSync(path).isFile()) throw new Error("Slack cache requires local value files.");
+    return JSON.parse(readFileSync(path, "utf8"));
   }
 
   private read(namespace: "value" | "queue", key: string): unknown {

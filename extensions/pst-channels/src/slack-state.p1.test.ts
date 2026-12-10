@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Message, type QueueEntry } from "chat";
@@ -85,6 +85,21 @@ test("expired values and expired lock tokens cannot replace current state", asyn
     expect(await state.acquireLock("thread", 10)).toBeNull();
     await state.forceReleaseLock("thread");
     expect(await state.acquireLock("thread", 10)).not.toBeNull();
+  } finally {
+    await state.disconnect();
+  }
+});
+
+test("does not clean up cache files through a linked values directory", async () => {
+  const root = directory();
+  const outside = directory();
+  const retained = join(outside, "00000000-0000-0000-0000-000000000001.json");
+  writeFileSync(retained, "preserve");
+  symlinkSync(outside, join(root, "values"), "junction");
+  const state = new SlackState(root);
+  try {
+    await expect(state.connect()).rejects.toThrow("local directory");
+    expect(readFileSync(retained, "utf8")).toBe("preserve");
   } finally {
     await state.disconnect();
   }

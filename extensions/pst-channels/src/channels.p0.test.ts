@@ -2,7 +2,18 @@ import { expect, test } from "bun:test";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { channelCommands } from "./commands";
 import type { Delivery } from "./delivery";
-import { channelIndexes, deliveryJournal, listDeliveries, readDeliveryText, stageDelivery } from "./store";
+import {
+  type Connection,
+  channelIndexes,
+  deliveryJournal,
+  listDeliveries,
+  readConnection,
+  readDeliveryText,
+  readDestination,
+  stageDelivery,
+  writeConnection,
+  writeDestination,
+} from "./store";
 
 const pending: Delivery = {
   id: "idem-1",
@@ -28,6 +39,8 @@ test("a delivery publishes a file reference and keeps its original payload and t
   expect(records).toHaveLength(1);
   expect(records[0]?.fields).toMatchObject({ destination: "updates", status: "queued" });
   expect(JSON.stringify(await deliveryJournal(storage).read(pending.id))).not.toContain("original text");
+  const record = await storage.records.read(storage.records.id(`delivery/${pending.id}`));
+  expect(record.asset).not.toBeNull();
   expect(await readDeliveryText(storage, pending)).toBe("original text");
   await expect(stageDelivery(storage, pending, "edited text")).rejects.toThrow("delivery key");
   await expect(
@@ -58,4 +71,62 @@ test("qualified commands deny production sends, test posts, and retries before t
     expect.objectContaining(unavailable),
   );
   expect((await listDeliveries(storage)).records).toHaveLength(0);
+});
+
+test("an unsupported storage version remains intact when this version reads it", async () => {
+  const storage = createMemoryStorage({ indexes: channelIndexes });
+  const recordId = storage.records.id(`delivery/${pending.id}`);
+  const original = { schema: 2, newField: "preserve" };
+  await storage.records.commit({ operationId: storage.ids.create(), edits: [{ recordId, replace: original }] });
+  await expect(stageDelivery(storage, pending, "original text")).rejects.toThrow("unsupported storage");
+  expect((await storage.records.read(recordId)).value).toEqual(original);
+});
+
+test("destination listing continues past the first fifty aliases", async () => {
+  const storage = createMemoryStorage({ indexes: channelIndexes });
+  const ctx = makeCommandContext({ storage, params: {} });
+  for (let index = 0; index < 51; index++) {
+    const alias = `destination-${String(index).padStart(2, "0")}`;
+    const { record } = await readDestination(storage, alias);
+    await writeDestination(storage, record, { schema: 1, alias, teamId: "T123", channelId: "C123" });
+  }
+  const first = await channelCommands.destinations.run(ctx, {});
+  expect(first.items).toHaveLength(50);
+  expect(first.nextCursor).not.toBeNull();
+  const second = await channelCommands.destinations.run(ctx, { cursor: first.nextCursor! });
+  expect(second.items).toMatchObject([{ alias: "destination-50" }]);
+  expect(second.nextCursor).toBeNull();
+});
+
+test("a destination response keeps its original revision when another edit follows the change event", async () => {
+  const storage = createMemoryStorage({ indexes: channelIndexes });
+  const connection: Connection = {
+    schema: 1,
+    teamId: "T123",
+    workspaceId: "local",
+    deviceId: "local",
+    desired: false,
+    generation: 1,
+    health: "stopped",
+    runId: null,
+  };
+  await writeConnection(storage, (await readConnection(storage)).record, connection);
+  const ctx = makeCommandContext({
+    storage,
+    params: {},
+    overrides: {
+      events: {
+        async emit() {
+          const { record, value } = await readDestination(storage, "updates");
+          await writeDestination(storage, record, { ...value!, channelId: "C456" });
+          return { delivered: 0, failed: 0 };
+        },
+      },
+    },
+  });
+  const created = await channelCommands.createDestination.run(ctx, { alias: "updates", channelId: "C123" });
+  const current = await readDestination(storage, "updates");
+  expect(created.channelId).toBe("C123");
+  expect(current.value?.channelId).toBe("C456");
+  expect(created.revision).not.toBe(current.record.revision);
 });

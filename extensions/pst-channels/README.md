@@ -11,8 +11,8 @@ In a linked local project, install this package with `pst extensions add /absolu
 1. Install a bot for a single Slack workspace. For future sends, grant `chat:write` and invite the bot to the intended channel. Use a workspace-level bot token. Keep the token in the Prompt Studio launch environment as `CHANNELS_SLACK_BOT_TOKEN`.
 2. In Extensions, find Channels and allow that variable for the project and source. When you change the environment, restart Prompt Studio. Paste the token only into your environment configuration.
 3. Open **Channels**, then **Add Slack connection**, and enter the Slack workspace ID beginning with `T`. The current device and project folder own the connection.
-4. Choose **Verify and start Slack** on the connection row. **Verified** means Slack accepted the token and confirmed its workspace. Stop or restart from the same row. The verification gateway runs while the local host and extension are active.
-5. Under **Destinations**, add a lowercase alias and the exact Slack channel or DM ID. Check who can see that destination before saving it.
+4. Choose **Verify and start Slack** on the connection row. **Verified** means Slack accepted the token and confirmed its workspace. Stop or restart from the same row. To correct the workspace ID, stop first and choose **Change Slack workspace**. The verification gateway runs while the local host and extension are active.
+5. Under **Destinations**, add a lowercase alias and the exact Slack channel or DM ID. Check who can see that destination before saving it. Use **Change Slack destination** to correct its channel ID.
 
 The gateway comes up with an outbound-only Slack adapter. Socket Mode and incoming Slack events are deferred until the adapter can acknowledge persisted ingress. Stop the connection before changing its Slack workspace or revoking the credentials in Slack. Removing the project extension stops its host-owned gateway. Source updates require a new environment grant.
 
@@ -25,7 +25,7 @@ pst pstdio.channels destinations list
 pst pstdio.channels connections stop
 ```
 
-All configuration and inspection commands use the `pst pstdio.channels` namespace. Use `--help` for their input and expected revision fields.
+All configuration and inspection commands use the `pst pstdio.channels` namespace. Use `--help` for their input and expected revision fields. Pass a list result’s `nextCursor` as `--cursor` to continue browsing.
 
 ## Delivery and recovery
 

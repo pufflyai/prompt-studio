@@ -1,15 +1,20 @@
 import { defineExtension, defineSkill, l10n, packageAsset } from "@pstdio/sdk/extensions";
 import { channelCommands } from "./src/commands";
+import { configurationCommands, configurationPages, configurationViews } from "./src/configuration";
 import { connectionCommands, connectionOpened, connectionSchedule } from "./src/connection";
 import { channelIndexes } from "./src/store";
 import { channelNavigation, channelPages, channelViews } from "./src/views";
 
 export default defineExtension({
-  commands: [...Object.values(connectionCommands), ...Object.values(channelCommands)],
+  commands: [
+    ...Object.values(connectionCommands),
+    ...Object.values(channelCommands),
+    ...Object.values(configurationCommands),
+  ],
   hooks: [connectionOpened],
   schedules: [connectionSchedule],
-  views: channelViews,
-  pages: channelPages,
+  views: [...channelViews, ...configurationViews],
+  pages: [...channelPages, ...configurationPages],
   navigationItems: channelNavigation,
   storageIndexes: channelIndexes,
   skills: [

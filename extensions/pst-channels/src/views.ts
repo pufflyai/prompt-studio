@@ -1,7 +1,9 @@
+import { readCollectionPage } from "@pstdio/sdk/data";
 import { defineNavigationItem, definePage, defineView, l10n, workbenchModes } from "@pstdio/sdk/extensions";
 import { channelCommands, destinationParams, resolveParams } from "./commands";
+import { configurationCommands } from "./configuration";
 import { connectionCommands, connectionCreateParams } from "./connection";
-import { channelsChanged, listDeliveries, listDestinations, readConnection } from "./store";
+import { channelsChanged, listDeliveries, readConnection } from "./store";
 
 const connectionsTitle = l10n("views.connections", "Connections");
 const destinationTitle = l10n("views.destinations", "Destinations");
@@ -32,6 +34,12 @@ const connectionView = defineView({
       },
     ],
     rowActions: [
+      {
+        id: "configure",
+        label: l10n("connections.configure", "Change Slack workspace"),
+        icon: "pencil",
+        command: configurationCommands.editWorkspace.ref,
+      },
       {
         id: "start",
         label: l10n("connections.start", "Verify and start Slack"),
@@ -77,12 +85,13 @@ const destinations = defineView({
   title: destinationTitle,
   body: {
     kind: "dataTable",
-    queryMode: "static",
-    maxRows: 50,
+    queryMode: "paged",
+    initialPageSize: 50,
+    pageSizeOptions: [25, 50, 100, 200],
     columns: [
-      { id: "alias", label: l10n("destinations.alias", "Destination alias") },
-      { id: "channelId", label: l10n("destinations.channel", "Slack channel ID") },
-      { id: "teamId", label: l10n("connections.team", "Slack workspace ID") },
+      { id: "alias", label: l10n("destinations.alias", "Destination alias"), filterable: false },
+      { id: "channelId", label: l10n("destinations.channel", "Slack channel ID"), filterable: false },
+      { id: "teamId", label: l10n("connections.team", "Slack workspace ID"), filterable: false },
     ],
     refreshEvents: [channelsChanged],
     toolbarActions: [
@@ -95,9 +104,33 @@ const destinations = defineView({
         input: destinationParams,
       },
     ],
-    async query(ctx) {
-      const { records } = await listDestinations(ctx.storage);
-      return { rows: records.map(({ recordId, fields }) => ({ id: recordId, values: fields })) };
+    rowActions: [
+      {
+        id: "configure",
+        label: l10n("destinations.configure", "Change Slack destination"),
+        icon: "pencil",
+        command: configurationCommands.editDestination.ref,
+      },
+    ],
+    async query(ctx, { page, sorts }) {
+      const fields = ["alias", "channelId", "teamId"];
+      const search = page?.search
+        ? { any: fields.map((field) => ({ field, op: "textContains" as const, value: page.search })) }
+        : undefined;
+      const orderBy = sorts
+        .filter(({ attributeId }) => fields.includes(attributeId))
+        .map(({ attributeId, direction }) => ({ field: attributeId, direction }));
+      const result = await readCollectionPage(ctx.storage, {
+        index: "destinations",
+        fields,
+        orderBy: orderBy.length ? orderBy : [{ field: "alias", direction: "asc" }],
+        page,
+        search,
+      });
+      return {
+        rows: result.records.map(({ fields }) => ({ id: String(fields.alias), values: fields })),
+        page: result.page,
+      };
     },
   },
 });
@@ -133,34 +166,22 @@ const deliveries = defineView({
   },
 });
 
-const connectionsPage = definePage({
-  id: "connections",
+const channelViews = [connectionView, destinations, deliveries];
+
+const channelsPage = definePage({
+  id: "channels",
   title: l10n("views.title", "Channels"),
   path: "channels",
   icon: "message-square",
   mode: workbenchModes.project,
-  main: { kind: "view", view: connectionView.ref, cardinality: "one", presentation: "page" },
-  slots: [],
-});
-
-const destinationsPage = definePage({
-  id: "destinations",
-  title: destinationTitle,
-  path: "channel-destinations",
-  parent: connectionsPage.ref,
-  mode: workbenchModes.project,
-  main: { kind: "view", view: destinations.ref, cardinality: "one", presentation: "page" },
-  slots: [],
-});
-
-const deliveriesPage = definePage({
-  id: "deliveries",
-  title: deliveriesTitle,
-  path: "channel-deliveries",
-  parent: connectionsPage.ref,
-  mode: workbenchModes.project,
-  main: { kind: "view", view: deliveries.ref, cardinality: "one", presentation: "page" },
-  slots: [],
+  main: { kind: "panels", landing: connectionView.id, fixedTabs: true },
+  slots: channelViews.map((view, order) => ({
+    id: view.id,
+    region: "main" as const,
+    order,
+    tab: { query: () => ({ label: view.title }) },
+    item: { kind: "view" as const, view: view.ref, presence: "open" as const },
+  })),
 });
 
 const navigation = defineNavigationItem({
@@ -168,21 +189,9 @@ const navigation = defineNavigationItem({
   label: l10n("views.title", "Channels"),
   icon: "message-square",
   owner: workbenchModes.project,
-  action: { kind: "page", page: connectionsPage.ref },
-});
-const destinationsNavigation = defineNavigationItem({
-  id: "destinations",
-  label: destinationTitle,
-  owner: connectionsPage.ref,
-  action: { kind: "page", page: destinationsPage.ref },
-});
-const deliveriesNavigation = defineNavigationItem({
-  id: "deliveries",
-  label: deliveriesTitle,
-  owner: connectionsPage.ref,
-  action: { kind: "page", page: deliveriesPage.ref },
+  action: { kind: "page", page: channelsPage.ref },
 });
 
-export const channelViews = [connectionView, destinations, deliveries];
-export const channelPages = [connectionsPage, destinationsPage, deliveriesPage];
-export const channelNavigation = [navigation, destinationsNavigation, deliveriesNavigation];
+export { channelViews };
+export const channelPages = [channelsPage];
+export const channelNavigation = [navigation];
