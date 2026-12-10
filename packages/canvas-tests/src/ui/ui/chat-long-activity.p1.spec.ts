@@ -14,8 +14,12 @@ test("long activity stays virtualized within one reply", async ({ page }) => {
   const viewport = log.locator(':scope > [data-scope="scroll-area"] > [data-part="viewport"]');
   const answer = log.getByText("The review is complete.", { exact: true });
   const first = log.getByText(/^Reasoning step 1\./);
-  // The transcript keeps the original prompt while its pinned copy stays beside the active reply.
-  const prompt = log.locator("[data-chat-sticky-user-message]").getByText("Review the workspace.", { exact: true });
+  const prompt = log
+    .locator('[data-chat-message-list-item="user"]')
+    .getByText("Review the workspace.", { exact: true });
+  const pinnedPrompt = log
+    .locator("[data-chat-sticky-user-message]")
+    .getByText("Review the workspace.", { exact: true });
   const editors = log.locator("[data-lexical-editor]");
   const tools = log.getByText(/^ls src\/step-\d+$/);
   const lastTool = log.getByText("ls src/step-200", { exact: true });
@@ -24,7 +28,9 @@ test("long activity stays virtualized within one reply", async ({ page }) => {
 
   const checkTranscript = async () => {
     await expect(answer).toBeInViewport();
-    await expect(prompt).toBeInViewport();
+    await expect(pinnedPrompt).toBeInViewport();
+    await expect(prompt).toHaveCount(1);
+    await expect(prompt).not.toBeInViewport();
     await expect.poll(() => editors.count()).toBeLessThan(30);
     await expect.poll(() => tools.count()).toBeLessThan(30);
     await expect(first).toHaveCount(0);
@@ -32,6 +38,8 @@ test("long activity stays virtualized within one reply", async ({ page }) => {
     await expect(lastToolOutput).toBeInViewport();
 
     await viewport.press("Home");
+    await expect(prompt).toBeInViewport();
+    await expect(pinnedPrompt).toHaveCount(0);
     await expect(first).toBeInViewport();
     await expect(log.getByText(/ls src\/step-1$/)).toBeInViewport();
     await expect(answer).toHaveCount(0);
