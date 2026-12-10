@@ -182,20 +182,18 @@ try {
     const reload = await epoch(page);
     await page.reload();
     await after(page, kind, "reload", reload, true);
-    // A real additional Electron window uses the same profile and saved project state.
-    const newWindowStart = await epoch(page);
+    // Use the project move action so the additional window receives the same saved view state.
+    await page.getByRole("tab", { name: project.name, exact: true }).click({ button: "right" });
     const popupPromise = app!.browser.contexts()[0]!.waitForEvent("page");
-    await page.evaluate(
-      (projectId) =>
-        (
-          window as unknown as { promptStudioDesktop: { openWindow(input: { projectId: string }): Promise<void> } }
-        ).promptStudioDesktop.openWindow({ projectId }),
-      project.id,
-    );
+    const newWindowStart = await epoch(page);
+    await page.getByRole("menuitem", { name: "Open in new window", exact: true }).click();
     const popup = await popupPromise;
     await popup.waitForLoadState("domcontentloaded");
     await after(popup, kind, "new-window", newWindowStart, true);
     await popup.close();
+    // Moving the project closed its source tab. Restore it before testing restart restoration.
+    await selectProject(page, project.name);
+    await page.frameLocator(`iframe[title="${kind}"]`).locator(`[data-opening-useful="${kind}"]`).waitFor();
     await app!.close();
     app = undefined;
     const restartStart = Date.now();

@@ -80,13 +80,6 @@ pst pocketcoder.remote-testing templates branch --kind tests --path /path/to/wor
 
 Enable **Kito API key** in Remote Testing settings on a configured Kito deployment. The **PocketCoder remote tests** connection publishes approved branch templates, signs run-specific source and log URLs, and opens previews. Host credentials stay outside cloud workspaces.
 
-The approved preview template embeds its asset proxy. After changing webview URL
-routes, the operator must regenerate that template with
-`operator/prepare-template.ts` before launching a branch preview. The proxy accepts
-read-only revision runtime, stylesheet and asset paths, forwards immutable cache
-headers and same-origin asset redirects, and strips dashboard credentials. A
-branch source upload alone does not replace an older embedded proxy.
-
 Each preview gets its own HTTPS hostname, cookie, dashboard login and application data. Run and open previews independently; there is no configured preview-count limit. Capacity depends on the deployment's compute, Gateway and certificate quotas. Opening the same workspace again creates a fresh one-use invitation without extending its existing session deadline. A new hostname can take several minutes to provision its certificate; `preview open` waits for verified HTTPS readiness and supports cancellation.
 
 `preview run` returns `runId`, `workspaceId` and `template`. `preview open` returns `workspaceId`, `url` and `expiresAt`. Keep complete invitation URLs in private task evidence and share them only with the intended viewer. Invitation fragments disappear on sign-in. Session access ends at its recorded deadline or when its workspace stops. Kubernetes removes workspace-owned routes, Services and policies with the Pod; a durable certificate sweep also removes expired ingress and certificates after service restarts. Stop only an owned preview with `runs cancel --run-id <runId>` or `environments stop --environment <workspaceId>`.
