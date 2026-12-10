@@ -29,6 +29,37 @@ const definition: DeviceAutomation = {
 };
 
 describe("latest device schedule occurrence", () => {
+  test("preserves a completed or failed daily status across ticks without another occurrence", async () => {
+    for (const status of ["completed", "failed"] as const) {
+      const { cursors, journal } = setup();
+      const id = await journal().claim(definition, "0 12 * * *", new Date("2026-12-10T12:00:00Z"));
+      await journal().finish(id, status);
+      // A new journal represents first admission after the host restarts at 12:01.
+      await journal().skipThrough(definition, "0 12 * * *", new Date("2026-12-10T12:01:00Z"));
+      expect(cursors.get("project-a", definition.scheduleId)).toMatchObject({
+        occurrence: "2026-12-10T12:00:00.000Z",
+        status,
+      });
+      expect(await journal().claim(definition, "0 12 * * *", new Date("2026-12-10T12:00:00Z"))).toBeNull();
+      expect(await journal().claim(definition, "0 12 * * *", new Date("2026-12-10T12:01:00Z"))).toBeNull();
+      await journal().skipThrough(definition, "0 12 * * *", new Date("2026-12-11T11:59:00Z"));
+      expect(cursors.get("project-a", definition.scheduleId)).toMatchObject({
+        occurrence: "2026-12-10T12:00:00.000Z",
+        status,
+      });
+      expect(cursors.list("project-a")).toHaveLength(1);
+      expect(await journal().claim(definition, "0 12 * * *", new Date("2026-12-11T12:00:00Z"))).not.toBeNull();
+    }
+  });
+
+  test("a late startup skips the latest actual daily occurrence", async () => {
+    const { cursors, journal } = setup();
+    await journal().skipThrough(definition, "0 12 * * *", new Date("2026-12-10T12:01:00Z"));
+    expect(cursors.get("project-a", definition.scheduleId)).toMatchObject({
+      occurrence: "2026-12-10T12:00:00.000Z",
+      status: "skipped",
+    });
+  });
   test("retains one latest occurrence, refuses duplicate dispatch and guards late completion", async () => {
     const { cursors, journal } = setup();
     const first = await journal().claim(definition, "* * * * *", new Date("2026-12-10T12:00:00Z"));

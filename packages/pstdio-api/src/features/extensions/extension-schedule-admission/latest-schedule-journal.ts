@@ -11,6 +11,23 @@ export interface ScheduleCursorStore {
 
 const minute = (date: Date) => new Date(Math.floor(date.getTime() / 60_000) * 60_000);
 
+const latestOccurrence = (cron: string, from: Date, through: Date) => {
+  let latest = Bun.cron.parse(cron, from);
+  if (!latest || latest > through) return null;
+  let lower = from.getTime();
+  let upper = through.getTime();
+  // The next occurrence is monotonic. Seek its final position without enumerating years of minutes.
+  while (upper - lower > 1) {
+    const midpoint = Math.floor((lower + upper) / 2);
+    const next = Bun.cron.parse(cron, new Date(midpoint));
+    if (next && next <= through) {
+      latest = next;
+      lower = midpoint;
+    } else upper = midpoint;
+  }
+  return latest;
+};
+
 export const createLatestScheduleJournal = (input: {
   projectId: string;
   cursors: ScheduleCursorStore;
@@ -34,12 +51,13 @@ export const createLatestScheduleJournal = (input: {
     const end = minute(through);
     if (from >= end) return null;
     // Only the latest occurrence belongs in core, even after a long offline interval.
-    const due = Bun.cron.parse(cron, new Date(end.getTime() - 60_000));
-    const execute = dispatch && due?.getTime() === end.getTime();
+    const latest = latestOccurrence(cron, from, end);
+    if (!latest) return null;
+    const execute = dispatch && latest.getTime() === end.getTime();
     const claimed = input.cursors.claim({
       projectId: input.projectId,
       scheduleId: timelineId,
-      occurrence: end.toISOString(),
+      occurrence: latest.toISOString(),
       status: execute ? "started" : "skipped",
     });
     return claimed && execute ? automationRunId(input.projectId, timelineId, end.toISOString()) : null;

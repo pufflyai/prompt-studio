@@ -8,13 +8,15 @@ import {
 } from "./keychain-connection-secret-store";
 
 const migrateFiles = async (file: ConnectionSecretStore, keychain: ConnectionSecretStore) => {
+  const verified: string[] = [];
   for (const ref of await file.listRefs()) {
     const value = await file.get(ref);
     if (value === null) continue;
     await keychain.set(value, ref);
     if ((await keychain.get(ref)) !== value) throw new Error("Secret damaged. File migration was not verified.");
-    await file.delete(ref);
+    verified.push(ref);
   }
+  return verified;
 };
 
 export const createConnectionSecretStore = async (input: {
@@ -51,10 +53,12 @@ export const createConnectionSecretStore = async (input: {
       const provider = input.provider ?? Bun.secrets;
       if (await probeKeychain(provider, metadata.state.homeId)) {
         const keychain = createKeychainConnectionSecretStore({ provider, metadata });
-        await migrateFiles(file, keychain);
+        const verified = await migrateFiles(file, keychain);
         active = keychain;
         mode = "keychain";
         reason = undefined;
+        // Keep all files readable until every credential has verified in the next active store.
+        for (const ref of verified) await file.delete(ref);
         return;
       }
       reason = "keychain_unavailable";

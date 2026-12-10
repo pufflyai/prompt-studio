@@ -33,6 +33,33 @@ const provider = () => {
 };
 
 describe("keychain connection credentials", () => {
+  test("a partially failed refresh leaves every file credential readable until migration completes", async () => {
+    const backend = provider();
+    const read = backend.api.get;
+    backend.api.get = async () => null;
+    const path = await root();
+    const store = await createConnectionSecretStore({ storageRoot: path, experimental: true, provider: backend.api });
+    const first = await store.set("first-migration-canary");
+    const second = await store.set("second-migration-canary");
+    backend.api.get = read;
+    const write = backend.api.set;
+    const attempted = new Set<string>();
+    backend.api.set = async (input) => {
+      if (input.name.includes("#")) {
+        attempted.add(input.name.split(":")[1]!.split("#")[0]!);
+        if (attempted.size === 2) throw new Error("migration interrupted");
+      }
+      await write(input);
+    };
+    await expect(store.refresh!()).rejects.toThrow("migration interrupted");
+    expect(await store.get(first)).toBe("first-migration-canary");
+    expect(await store.get(second)).toBe("second-migration-canary");
+    backend.api.set = write;
+    await store.refresh?.();
+    expect(await store.get(first)).toBe("first-migration-canary");
+    expect(await store.get(second)).toBe("second-migration-canary");
+    expect(await createFileConnectionSecretStore(path).listRefs()).toEqual([]);
+  });
   test("round-trips an empty credential when the platform treats empty writes as deletion", async () => {
     const backend = provider();
     const write = backend.api.set;
