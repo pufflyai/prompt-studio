@@ -26,7 +26,11 @@ display hints; all live operations retain runtime authentication and bridge chec
 
 Content-hashed dashboard JavaScript and CSS assets are immutable too. Mutable
 HTML and unversioned files retain their normal freshness checks. This lets the
-parent renderer reuse its compiled code as well as the guest frame.
+parent renderer reuse its compiled code. Guest compiled-code reuse remains browser
+controlled: opaque and origin-restricted sandbox process locks can exclude it from
+[Chromium's code cache](https://chromium.googlesource.com/chromium/src/+/refs/tags/152.0.7977.169/content/browser/renderer_host/code_cache_host_impl.cc).
+Stable URLs remove URL churn; they do not prove guest V8 cache hits. Keep the
+iframe isolation boundary and verify the actual packaged runtime.
 
 Electron uses the persistent `persist:pstdio-workbench` partition so HTTP/V8 and
 IndexedDB bytes survive app quit. Origin-scoped browser credentials remain subject
@@ -39,8 +43,9 @@ readiness promises and authenticated command checks remain unchanged. The IPC
 rejects child/stale web contents, and an aborted preparation or recovery prevents a
 late reveal. Recovery and quit retain their native lifecycle surfaces.
 
-Normal restarts retain HTTP/V8 and IndexedDB caches. A port collision gives a cold
-cache in the replacement origin. An unrelated local process binding an unused port
+Normal restarts retain the persistent browser partition and IndexedDB values;
+HTTP and compiled-code reuse also depend on Chromium's cache policy. A port
+collision gives a cold cache in the replacement origin. An unrelated local process binding an unused port
 still receives no browser bearer token automatically. Cached asset capabilities
 remain narrow read-only credentials, under ADR 0008.
 
