@@ -1,6 +1,7 @@
 import type { RuntimeDescriptor } from "pstdio/runtime";
 import type { DesktopRuntimeManager } from "../runtime/runtime-manager";
 import type { DesktopWindowController } from "../windows/window-controller";
+import { traceWorkbenchStartup } from "../windows/workbench-loading";
 
 export const startWorkbench = async (
   window: Pick<DesktopWindowController, "showLifecycle" | "prepareWorkbench" | "showWorkbench">,
@@ -9,9 +10,9 @@ export const startWorkbench = async (
   const preparationFailure = Promise.withResolvers<never>();
   let readiness: ReturnType<typeof runtimeManager.start> | undefined;
   try {
-    const lifecycle = window.showLifecycle();
+    const lifecycle = traceWorkbenchStartup("lifecycle", window.showLifecycle());
     const announced = Promise.withResolvers<RuntimeDescriptor>();
-    const ready = runtimeManager.start(announced.resolve);
+    const ready = traceWorkbenchStartup("runtime", runtimeManager.start(announced.resolve));
     readiness = ready;
     void announced.promise
       .then((descriptor) => window.prepareWorkbench(descriptor, ready))
@@ -24,7 +25,7 @@ export const startWorkbench = async (
     const [, runtime] = await Promise.all([
       lifecycle,
       Promise.race([readiness, preparationFailure.promise]).then(async (runtime) => {
-        await window.showWorkbench(runtime.descriptor);
+        await traceWorkbenchStartup("presentation", window.showWorkbench(runtime.descriptor));
         return runtime;
       }),
     ]);

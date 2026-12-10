@@ -378,7 +378,11 @@ try {
                   hostRssDelta: entry.rssDelta,
                 },
               ];
-            if (entry.event === "runtime.startup.phase" || entry.event === "runtime.setup.phase")
+            if (
+              entry.event === "runtime.startup.phase" ||
+              entry.event === "runtime.setup.phase" ||
+              entry.event === "desktop.workbench.startup"
+            )
               return [
                 {
                   event: entry.event,

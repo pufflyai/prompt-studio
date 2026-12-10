@@ -179,6 +179,8 @@ const createOpeningStateReader = (logPath: string, logStart: number) => {
     return lines.flatMap<string>((line) => {
       try {
         const entry = JSON.parse(line);
+        if (entry.event === "desktop.workbench.startup")
+          console.log(JSON.stringify({ event: "opening.native.phase", phase: entry.phase, state: entry.state }));
         return entry.event === "desktop.state.changed" && typeof entry.state === "string" ? [entry.state] : [];
       } catch {
         return [];
