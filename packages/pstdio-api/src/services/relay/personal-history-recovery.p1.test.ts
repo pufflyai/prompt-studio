@@ -10,7 +10,7 @@ import { createTestApp } from "../../test-utils/create-test-app";
 import { createSessionLogFiles, historyNamespace } from "../personal-history/log-files";
 import { genericSessionLogName } from "../personal-history/log-stream";
 import { startRelayPersonalHistory } from "./personal";
-import { createPersonalContext } from "./personal-context";
+import { personalReadSliceMs } from "./personal-context";
 
 const until = async (condition: () => boolean | Promise<boolean>) => {
   const end = Date.now() + 5000;
@@ -26,7 +26,21 @@ test("an indexed conversation stays incomplete until its advertised log arrives 
   const source = await createTestApp();
   const receiverRoot = await mkdtemp(join(tmpdir(), "personal-history-recovery-"));
   const receiver = await createTestApp({ storageRoot: receiverRoot });
-  const peer = documentPeer();
+  const receiverId = (await receiver.deps.environmentService.get()).environmentId;
+  const withhold = new Map<string, () => void>();
+  const firstRead = Promise.withResolvers<void>();
+  const releaseRead = Promise.withResolvers<void>();
+  let missingLog: string | undefined;
+  const peer = documentPeer([], {
+    beforeRead: async (deviceId, logId) => {
+      if (deviceId !== receiverId || missingLog || !withhold.has(logId)) return;
+      // Withhold the first log the receiver actually selects; SQL row order is not a contract.
+      missingLog = logId;
+      withhold.get(logId)!();
+      firstRead.resolve();
+      await releaseRead.promise;
+    },
+  });
   const controller = new AbortController();
   const syncs: ReturnType<typeof startRelayPersonalHistory>[] = [];
   let reading: Promise<boolean> | undefined;
@@ -87,31 +101,44 @@ test("an indexed conversation stays incomplete until its advertised log arrives 
     await until(async () => (await sourceSync.status()).downloaded && !(await sourceSync.status()).busy);
     sourceSync.close();
     await sourceSync.done;
-    const sourceId = (await source.deps.environmentService.get()).environmentId;
-    const { history } = createPersonalContext({ ...config, environmentId: sourceId }, source.deps);
-    const [first, second] = await history.readRecords("sessions");
-    const session = sessions.find(({ id }) => id === first!.id)!;
-    const healthy = sessions.find(({ id }) => id === second!.id)!;
-    const conversation = source.deps.sessionService.store.get(session.id)!.conversation!;
-    const sourceRow = await source.deps.sessionService.get(session.id);
     const space = await createSyncSpace({
       projectId: project.id,
       spaceOwner: config.accountId,
       keys: [{ generation: 1, secret: "B".repeat(43) }],
     });
     const writerId = await source.deps.extensionStorageService.logs.writerId();
-    const logId = `~${await space.documentId(genericSessionLogName(session.id, writerId))}`;
-    const saved = peer.documents.get(logId)!;
-    const savedState = peer.states.get(logId)!;
-    expect(saved.length).toBeGreaterThan(0);
-    // The durable index is available before its conversation log. No source device runs during recovery.
-    peer.documents.delete(logId);
-    peer.states.delete(logId);
+    const logs = [];
+    for (const session of sessions) {
+      const logId = `~${await space.documentId(genericSessionLogName(session.id, writerId))}`;
+      const saved = [...peer.documents.get(logId)!];
+      expect(saved.length).toBeGreaterThan(0);
+      logs.push({ session, logId, saved, savedState: peer.states.get(logId)! });
+      withhold.set(logId, () => {
+        // The peer captures this array before beforeRead; clear it while preserving the encrypted snapshot.
+        peer.documents.get(logId)!.splice(0);
+        peer.states.delete(logId);
+      });
+    }
+    const sourceRows = await Promise.all(sessions.map(({ id }) => source.deps.sessionService.get(id)));
+    // The durable index is available before its first conversation log. The source stays stopped.
     const receiverSync = await start(receiver);
+    await firstRead.promise;
+    // Local work yields the receive pass. Its resume must retain an already-attempted missing log.
+    await receiver.deps.sessionService.create({
+      project_id: project.id,
+      title: "Local work during catch-up",
+      status: "completed",
+      agent: "unavailable",
+    });
+    await Bun.sleep(personalReadSliceMs + 100);
+    releaseRead.resolve();
     await until(async () => {
       const status = await receiverSync.status();
       return Boolean(status.startedAt) && !status.busy;
     });
+    const { session, logId, saved, savedState } = logs.find(({ logId }) => logId === missingLog)!;
+    const healthy = sessions.find(({ id }) => id !== session.id)!;
+    const conversation = source.deps.sessionService.store.get(session.id)!.conversation!;
     expect(await receiver.deps.personalHistoryService.getSession(session.id)).not.toBeNull();
     expect(await receiver.deps.personalHistoryService.logs.read(namespace, session.id)).toEqual([]);
     expect(await receiverSync.status()).toMatchObject({ downloaded: false, firstDownloaded: false });
@@ -138,11 +165,12 @@ test("an indexed conversation stays incomplete until its advertised log arrives 
     expect(exported.status).toBe(200);
     expect((await exported.json()).messages).toEqual(expected);
     await until(() => JSON.stringify(frames).includes("Saved reply 3"));
-    // A restarted receiver reads the same durable pages, independent of previews or provider access.
+    // A fresh file reader sees the durable pages, independent of previews or provider access.
     expect(await createSessionLogFiles(receiverRoot).read(namespace, session.id)).toEqual(expected);
-    expect(await source.deps.sessionService.get(session.id)).toEqual(sourceRow);
+    expect(await Promise.all(sessions.map(({ id }) => source.deps.sessionService.get(id)))).toEqual(sourceRows);
     expect(conversation.getMessages()).toEqual(messages);
   } finally {
+    releaseRead.resolve();
     aborted = true;
     wake();
     await reading;

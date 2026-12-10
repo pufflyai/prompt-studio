@@ -133,12 +133,16 @@ export const createPersonalReaders = (
   const verifyReceivedHeads = async (ids: string[], heads: Map<string, number>) => {
     // Reaching the relay's current end does not prove that the advertised history arrived.
     // Keep this source incomplete and use its normal retry when a log trails its index.
-    if ((await receiver.behind(ids, heads)).length)
-      throw new Error("Session history has not reached its published head");
+    const behind = new Set(await receiver.behind(ids, heads));
+    for (const id of ids) if (!behind.has(id)) progress.received(id);
+    statusChanged?.();
+    if (behind.size) throw new Error("Session history has not reached its published head");
   };
   const received = async (id: string, heads: Map<string, number>) => {
-    if (!(await receiver.behind([id], heads)).length) progress.received(id);
+    const behind = await receiver.behind([id], heads);
+    if (!behind.length) progress.received(id);
     statusChanged?.();
+    return behind;
   };
 
   const requested = new Map<string, { format?: "append-log-v1" }>();
@@ -199,15 +203,17 @@ export const createPersonalReaders = (
             ]
           : await receiver.behind(remote, heads);
         const reading = [...new Set([...requested.keys(), ...behind])];
+        const incomplete: string[] = [];
         progress.receive(own, remote, new Set(reading));
         statusChanged?.();
         started ??= performance.now();
         for (const [index, id] of reading.entries()) {
           if ((index > 0 && stop()) || !(await catchUp(id, personal, relay, requested.get(id)?.format, stop))) {
-            unread = { heads, ids: reading.slice(index) };
+            // Unread logs get their turn before retrying earlier gaps; neither may vanish from progress.
+            unread = { heads, ids: [...reading.slice(index), ...incomplete] };
             return;
           }
-          await received(id, heads);
+          incomplete.push(...(await received(id, heads)));
         }
         await verifyReceivedHeads(reading, heads);
         unread = undefined;
