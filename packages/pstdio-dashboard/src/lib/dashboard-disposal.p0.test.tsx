@@ -2,7 +2,9 @@ import { expect, test } from "bun:test";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { createWorkbench } from "@/workbench/public/index";
 import { apiClientOptions } from "./api";
+import { storeBrowserSession } from "./browser-session";
 import { createDashboardDisposal } from "./dashboard-disposal";
+import { retainRuntimeConnection } from "./runtime-connection";
 import { getRuntimeCollections, releaseRuntimeCollections, retainRuntimeCollections } from "./sync/collections";
 import { SyncProvider } from "./sync/sync-provider";
 
@@ -11,12 +13,23 @@ test("React unmount does not retire the dashboard connection before accepted pre
   const previousAct = environment.IS_REACT_ACT_ENVIRONMENT;
   environment.IS_REACT_ACT_ENVIRONMENT = true;
   const previous = Object.getOwnPropertyDescriptor(globalThis, "__PSTDIO_CONFIG__");
+  const previousStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  const values = new Map<string, string>();
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
+    },
+  });
   const server = Bun.serve({ port: 0, fetch: () => new Response(null, { status: 503 }) });
   Object.defineProperty(globalThis, "__PSTDIO_CONFIG__", {
     configurable: true,
     value: { apiBaseUrl: server.url.origin },
   });
+  storeBrowserSession("previous");
   const connection = apiClientOptions();
+  const releaseConnection = retainRuntimeConnection(connection);
   const owner = getRuntimeCollections(connection);
   const workbench = createWorkbench();
   const held = Promise.withResolvers<void>();
@@ -26,6 +39,8 @@ test("React unmount does not retire the dashboard connection before accepted pre
   let renderer: ReactTestRenderer | undefined;
   let closing: Promise<void> | undefined;
   try {
+    // Another window claims a fresh session while this document awaits native/cache setup.
+    storeBrowserSession("replacement");
     await act(async () => {
       renderer = create(
         <SyncProvider>
@@ -33,10 +48,14 @@ test("React unmount does not retire the dashboard connection before accepted pre
         </SyncProvider>,
       );
     });
+    expect(getRuntimeCollections()).toBe(owner);
     const lifetime = createDashboardDisposal({
       connection,
       detach: () => renderer!.unmount(),
-      disposeWorkbench: () => workbench.dispose(),
+      disposeWorkbench: async () => {
+        await workbench.dispose();
+        releaseConnection();
+      },
     });
     await act(async () => {
       closing = lifetime.dispose();
@@ -48,6 +67,7 @@ test("React unmount does not retire the dashboard connection before accepted pre
     await write;
     await closing;
     expect(owner.isDisposed()).toBe(true);
+    expect(apiClientOptions().token).toBe("replacement");
   } finally {
     held.resolve();
     await write;
@@ -56,6 +76,9 @@ test("React unmount does not retire the dashboard connection before accepted pre
     await workbench.dispose();
     await owner.dispose();
     await server.stop(true);
+    releaseConnection();
+    if (previousStorage) Object.defineProperty(globalThis, "localStorage", previousStorage);
+    else Reflect.deleteProperty(globalThis, "localStorage");
     if (previous) Object.defineProperty(globalThis, "__PSTDIO_CONFIG__", previous);
     else Reflect.deleteProperty(globalThis, "__PSTDIO_CONFIG__");
     environment.IS_REACT_ACT_ENVIRONMENT = previousAct;
@@ -108,5 +131,20 @@ test("a failed runtime retirement does not release a replacement owner's hold on
   } finally {
     await releaseRuntimeCollections(connection);
     await owner.dispose();
+  }
+});
+
+test("retiring an earlier dashboard cannot restore its connection after a newer owner closes", () => {
+  const initial = apiClientOptions();
+  const first = retainRuntimeConnection({ baseUrl: "http://first-owner.invalid", token: "first" });
+  const second = retainRuntimeConnection({ baseUrl: "http://second-owner.invalid", token: "second" });
+  try {
+    first();
+    expect(apiClientOptions().token).toBe("second");
+    second();
+    expect(apiClientOptions()).toEqual(initial);
+  } finally {
+    first();
+    second();
   }
 });

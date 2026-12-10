@@ -25,6 +25,7 @@ import {
   createDesktopWorkbenchStorage,
   scopeDesktopWorkbenchStorage,
 } from "@/lib/desktop-workbench-storage";
+import { retainRuntimeConnection } from "@/lib/runtime-connection";
 import { getRuntimeCollections } from "@/lib/sync/collections";
 import { SyncProvider } from "@/lib/sync/sync-provider";
 import { reportWorkbenchError } from "@/lib/workbench-error-report";
@@ -120,8 +121,25 @@ const mountDashboard = async (
   awaitingLogin: boolean,
 ) => {
   const connection = apiClientOptions();
+  const releaseConnection = retainRuntimeConnection(connection);
+  try {
+    return await mountDashboardConnection(root, native, awaitingLogin, connection, releaseConnection);
+  } catch (error) {
+    releaseConnection();
+    throw error;
+  }
+};
+
+const mountDashboardConnection = async (
+  root: Root,
+  native: ReturnType<typeof connectNativeDashboard>,
+  awaitingLogin: boolean,
+  connection: ReturnType<typeof apiClientOptions>,
+  releaseConnection: () => void,
+) => {
   const hasSession = Boolean(connection.token);
   if (!hasSession && (await isBrowserSignedOut(connection))) {
+    releaseConnection();
     root.render(
       <StrictMode>
         <WorkbenchThemeProvider>
@@ -174,7 +192,10 @@ const mountDashboard = async (
       stopDesktopUpdateNotices?.();
       flushSync(() => root.render(null));
     },
-    disposeWorkbench: () => workbenches.dispose(),
+    disposeWorkbench: async () => {
+      await workbenches.dispose();
+      releaseConnection();
+    },
   });
   const pageHide = (event: PageTransitionEvent) => {
     if (!event.persisted) void lifetime?.dispose();

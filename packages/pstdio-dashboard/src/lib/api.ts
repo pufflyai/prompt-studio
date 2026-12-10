@@ -1,6 +1,7 @@
 import { createClient, type PstdioClient } from "@pstdio/sdk/client";
 import { readBrowserSession } from "./browser-session";
 import { resolveApiBaseUrl } from "./runtime-config";
+import { readRuntimeConnection } from "./runtime-connection";
 import { getRuntimeCollections, type RuntimeCollections } from "./sync/collections";
 
 export type { PstdioConfig } from "./runtime-config";
@@ -47,7 +48,8 @@ export const buildAbsoluteApiUrl = (path: string, baseHref = globalThis.location
 };
 
 // The browser session secret is a bearer credential. A server without auth ignores it.
-export const apiClientOptions = () => ({ baseUrl: resolveApiBaseUrl(), token: readBrowserSession() ?? "" });
+export const apiClientOptions = () =>
+  readRuntimeConnection() ?? { baseUrl: resolveApiBaseUrl(), token: readBrowserSession() ?? "" };
 
 const plannerBoardMove =
   /\/extensions\/commands\/(?:pstdio\.planner|pstdio\.pstdio-planner)\.view\.tickets\.kanban\.onMove\/execute$/;

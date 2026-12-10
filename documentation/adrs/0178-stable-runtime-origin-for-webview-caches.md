@@ -43,6 +43,10 @@ workbench and connection owners, then creates the authenticated workbench under
 the replacement credential. Native window-launch state is consumed once. Later
 login links still reload the document; an initial credential rotation does not
 discard already parsed dashboard code or turn cached values into live data.
+The dashboard binds one API connection through asynchronous setup, rendering and
+required cleanup. Another window's storage change cannot retarget that work.
+Its separate connection hold survives React unmount and cleanup retries, then
+releases after required work drains.
 
 A validated current workbench renderer can reveal useful cached presentation while
 its owned runtime is starting, or while an additional window prepares against a
