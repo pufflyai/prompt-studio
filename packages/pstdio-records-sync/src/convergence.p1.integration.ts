@@ -150,14 +150,21 @@ test("seeded three-device edits converge after reconnect with every accepted ato
     for (let index = 0; index < 15; index++)
       cluster.devices[0]!.replica.saveValue(`item-${index}`, "test/ticket", { left: 0, right: 0 });
     await cluster.settle();
-    await cluster.devices[2]!.link.disconnect();
-    for (let index = 0; index < 200; index++) {
-      const replica = cluster.devices[random() % 3]!.replica;
-      const id = `item-${random() % 15}`;
-      const field = random() % 2 ? "/left" : "/right";
-      replica.save([{ id, kind: "test/ticket", set: { [field]: index } }]);
+    for (let round = 0; round < 8; round++) {
+      const offline = round % 3;
+      await cluster.devices[offline]!.link.disconnect();
+      for (let index = 0; index < 80; index++) {
+        const replica = cluster.devices[random() % 3]!.replica;
+        const id = `item-${random() % 15}`;
+        const field = random() % 2 ? "/left" : "/right";
+        replica.save([{ id, kind: "test/ticket", set: { [field]: round * 80 + index } }]);
+        if (index === 40) await Bun.sleep(0);
+      }
+      if (round % 2) await cluster.restart(offline);
+      else await cluster.devices[offline]!.link.connect();
+      await cluster.settle();
+      if (round % 3 === 0) await cluster.devices[(offline + 1) % 3]!.link.buildLatestState();
     }
-    await cluster.devices[2]!.link.connect();
     await cluster.settle();
     await until(() => cluster.devices.every(({ replica }) => replica.pendingCount() === 0));
     for (let index = 0; index < 15; index++) {

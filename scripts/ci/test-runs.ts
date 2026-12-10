@@ -1,6 +1,6 @@
 import { dirname, relative } from "node:path";
 import { canvasTestOwner } from "./canvas-test-owner";
-import { runnerCommand, type TestPackage } from "./runner-profiles";
+import { isIsolatedIntegrationOwner, runnerCommand, type TestPackage } from "./runner-profiles";
 import { selectPriorityTests, testRunner } from "./test-discovery";
 import type { TestPriority } from "./test-policy";
 
@@ -43,7 +43,7 @@ const groupRuns = (id: string, group: TestGroup, priority: TestPriority) => {
   };
   if (group.runner !== "integration")
     return [{ ...base, command: runnerCommand(group.runner, group.files, group.owner, group.componentOwner) }];
-  if (["pstdio-account-manager", "pstdio-relay", "pstdio-relay-monitoring", "pstdio-psx"].includes(group.owner.name))
+  if (isIsolatedIntegrationOwner(group.owner.name))
     return [{ ...base, command: runnerCommand(group.runner, group.files, group.owner) }];
   return group.files.map((file) => ({
     ...base,

@@ -46,7 +46,7 @@ test("killing a state uploader preserves dirty canonical pages for a later devic
     }, "previous_state_id");
   `;
   const child = Bun.spawn([process.execPath, "--eval", source], {
-    cwd: process.cwd(),
+    cwd: join(import.meta.dir, ".."),
     stdout: "pipe",
     stderr: "inherit",
   });

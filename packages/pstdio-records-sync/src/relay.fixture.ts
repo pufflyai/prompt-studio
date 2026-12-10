@@ -89,5 +89,35 @@ export const openCluster = async (fixture: ReturnType<typeof recordsFixture>, co
       await database.end();
     }
   };
-  return { devices, errors, close, settle, add, context, server, space, wipeDocuments };
+  const restart = async (index: number) => {
+    const device = devices[index]!;
+    const options = device.link.options;
+    const path = device.replica.store.path;
+    const id = device.replica.device;
+    await device.link.disconnect();
+    device.replica.store.close();
+    const store = openStore({ path, schema });
+    device.replica = new Replica({ store, device: id, schema, foldThreshold: 100 });
+    device.link = new RelayTransport(device.replica, options);
+    await device.link.connect();
+  };
+  const relayHistory = async () => {
+    const database = new Client({ connectionString: fixture.relayDatabaseUrl });
+    const id = await space.documentId("records-v2");
+    try {
+      await database.connect();
+      const states = await database.query(
+        'SELECT count(*)::int AS count FROM relay_sync_states WHERE "documentId" = $1',
+        [id],
+      );
+      const updates = await database.query(
+        'SELECT count(*)::int AS count FROM relay_sync_updates WHERE "documentId" = $1',
+        [id],
+      );
+      return { states: states.rows[0].count as number, updates: updates.rows[0].count as number };
+    } finally {
+      await database.end();
+    }
+  };
+  return { devices, errors, close, settle, add, context, server, space, wipeDocuments, restart, relayHistory };
 };
