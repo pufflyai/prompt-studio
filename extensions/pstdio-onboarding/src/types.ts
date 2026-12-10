@@ -31,4 +31,4 @@ export const onboardingPacks = { coding: "pstdio.code", planning: "pstdio.planni
 export const onboardingExtensions = (
   workAreas: readonly OnboardingWorkArea[],
   packs: OnboardingInfo["packs"] = { coding: [], planning: [] },
-) => [...new Set(workAreas.flatMap((area) => packs?.[area] ?? []))];
+) => (workAreas.length ? [...new Set(workAreas.flatMap((area) => packs?.[area] ?? []))] : ["pstdio.base-themes"]);

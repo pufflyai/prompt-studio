@@ -55,6 +55,8 @@ test("shows the project defaults with no work areas selected", () => {
   );
   expect(rows(markup, "Installed extensions")).not.toContain(">Home</p>");
   expect(rows(markup, "Installed extensions")).toContain(">Terminal</p>");
+  expect(rows(markup, "Extensions to add to this project")).toContain(">Themes</p>");
+  expect(rows(markup, "Available extensions")).not.toContain(">Themes</p>");
   expect(rows(markup, "Available extensions")).toContain(">Notes</p>");
 });
 
