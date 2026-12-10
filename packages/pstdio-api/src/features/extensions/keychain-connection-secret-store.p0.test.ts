@@ -33,6 +33,26 @@ const provider = () => {
 };
 
 describe("keychain connection credentials", () => {
+  test("round-trips an empty credential when the platform treats empty writes as deletion", async () => {
+    const backend = provider();
+    const write = backend.api.set;
+    backend.api.set = async (input) => {
+      if (input.value === "") {
+        await backend.api.delete(input);
+        return;
+      }
+      await write(input);
+    };
+    const store = await createConnectionSecretStore({
+      storageRoot: await root(),
+      experimental: true,
+      provider: backend.api,
+    });
+    const ref = await store.set("");
+    expect(await store.get(ref)).toBe("");
+    await store.delete(ref);
+    expect(await store.get(ref)).toBeNull();
+  });
   test("a copied home cannot read the original home's keychain credentials", async () => {
     const backend = provider();
     const firstRoot = await root();

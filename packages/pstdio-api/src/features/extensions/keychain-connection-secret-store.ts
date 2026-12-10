@@ -21,6 +21,15 @@ const CHUNK_BYTES = 1800;
 const hash = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 class SecretDamagedError extends Error {}
 const damaged = () => new SecretDamagedError("Secret damaged. Sign in again.");
+const decodeChunk = (serialized: string | null) => {
+  try {
+    const value: unknown = JSON.parse(serialized ?? "null");
+    if (typeof value !== "string" || !/^[A-Za-z0-9+/]*={0,2}$/.test(value)) throw damaged();
+    return Buffer.from(value, "base64");
+  } catch {
+    throw damaged();
+  }
+};
 
 export const createKeychainConnectionSecretStore = (input: {
   provider: KeychainProvider;
@@ -46,8 +55,7 @@ export const createKeychainConnectionSecretStore = (input: {
     const chunks: Buffer[] = [];
     for (let index = 0; index < head.chunks; index++) {
       const value = await provider.get(chunkEntry(ref, head.generation, index));
-      if (value === null || !/^[A-Za-z0-9+/]*={0,2}$/.test(value)) throw damaged();
-      chunks.push(Buffer.from(value, "base64"));
+      chunks.push(decodeChunk(value));
     }
     const bytes = Buffer.concat(chunks);
     if (hash(bytes) !== head.sha256) throw damaged();
@@ -98,7 +106,8 @@ export const createKeychainConnectionSecretStore = (input: {
         for (let index = 0; index < head.chunks; index++) {
           await provider.set({
             ...chunkEntry(ref, head.generation, index),
-            value: bytes.subarray(index * CHUNK_BYTES, (index + 1) * CHUNK_BYTES).toString("base64"),
+            // Bun treats an empty Windows credential as deletion. JSON keeps even an empty chunk nonempty.
+            value: JSON.stringify(bytes.subarray(index * CHUNK_BYTES, (index + 1) * CHUNK_BYTES).toString("base64")),
             persist: "local",
           });
         }
