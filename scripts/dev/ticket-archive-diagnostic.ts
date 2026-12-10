@@ -21,7 +21,7 @@ if (process.env.PSTDIO_TICKET_ARCHIVE_BENCH_CHILD !== "1") {
   process.exit(code);
 }
 const { createExtensionStorageFixture } = await import(
-  join(workspace, "packages/pstdio-db/src/services/extension-storage/extension-storage.fixture.ts")
+  join(workspace, "packages/pstdio-legacy-import/src/services/extension-storage/extension-storage.fixture.ts")
 );
 const { storageRecordId } = await import(join(workspace, "packages/pstdio-sync/src/records/namespaces.ts"));
 const { createMemoryStorage, makeCommandContext } = await import(join(workspace, "packages/sdk/dist/testing/index.js"));

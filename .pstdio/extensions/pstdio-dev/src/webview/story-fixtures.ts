@@ -100,7 +100,7 @@ const series: SeriesDefinition[] = [
 const suites = [
   { id: "desktop", label: "Desktop app", source: "clients/desktop/src/e2e/packaged-*.bench.ts" },
   { id: "workbench", label: "Workbench interactions", source: "packages/e2e/src/perf/*.perf.ts" },
-  { id: "storage", label: "Storage", source: "packages/pstdio-db/src/services/**/*.bench.ts" },
+  { id: "storage", label: "Storage", source: "packages/pstdio-legacy-import/src/services/**/*.bench.ts" },
 ];
 
 const seeded = (seed: number) => {

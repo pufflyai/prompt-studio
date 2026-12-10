@@ -338,8 +338,8 @@ copies the closed fixture before its fresh worker and unchanged 60-second watchd
 The standalone database commands use the same boundary:
 
 ```sh
-bun packages/pstdio-db/src/services/extension-storage/document-scale.diagnostic.ts small 100000 /absolute/disposable/owner-fixture prepare
-bun packages/pstdio-db/src/services/extension-storage/document-scale.diagnostic.ts small 100000 /absolute/disposable/owner-sample-01 sample /absolute/disposable/owner-fixture
+bun packages/pstdio-legacy-import/src/services/extension-storage/document-scale.diagnostic.ts small 100000 /absolute/disposable/owner-fixture prepare
+bun packages/pstdio-legacy-import/src/services/extension-storage/document-scale.diagnostic.ts small 100000 /absolute/disposable/owner-sample-01 sample /absolute/disposable/owner-fixture
 ```
 
 Add `churn` to both commands for the separate create/edit/delete variant. Repeat
@@ -361,8 +361,8 @@ receives the contract's write rate, and views while a 100-row write and a compac
 hold the database. Every read reports the projection rows Postgres visited.
 
 ```sh
-bun packages/pstdio-db/src/services/extension-storage/record-read-scale.diagnostic.ts small 100000 /absolute/disposable/read-fixture prepare
-PSTDIO_SCALE_READ_COLD=view bun packages/pstdio-db/src/services/extension-storage/record-read-scale.diagnostic.ts small 100000 /absolute/disposable/read-sample-01 sample /absolute/disposable/read-fixture
+bun packages/pstdio-legacy-import/src/services/extension-storage/record-read-scale.diagnostic.ts small 100000 /absolute/disposable/read-fixture prepare
+PSTDIO_SCALE_READ_COLD=view bun packages/pstdio-legacy-import/src/services/extension-storage/record-read-scale.diagnostic.ts small 100000 /absolute/disposable/read-sample-01 sample /absolute/disposable/read-fixture
 ```
 Preparation duration and memory are separate from sample measurements. A failed
 preparation cannot create the completion manifest, and mutable sample copies cannot

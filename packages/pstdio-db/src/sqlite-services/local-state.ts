@@ -1,0 +1,123 @@
+import { and, eq } from "drizzle-orm";
+import {
+  schedule_cursors as cursors,
+  meta,
+  device_preferences as preferences,
+  projections,
+} from "../db/schemas.sqlite";
+import { type CoreClient, now } from "./client";
+
+type PreferenceKey = Pick<typeof preferences.$inferInsert, "scope" | "scope_id" | "key"> & {
+  extension_id?: string;
+  project_id?: string | null;
+};
+const preferenceCondition = (key: PreferenceKey) =>
+  and(
+    eq(preferences.scope, key.scope),
+    eq(preferences.scope_id, key.scope_id),
+    eq(preferences.extension_id, key.extension_id ?? ""),
+    eq(preferences.key, key.key),
+  );
+export const createSqlitePreferencesService = (db: CoreClient) => ({
+  get: (key: PreferenceKey) => db.select().from(preferences).where(preferenceCondition(key)).get() ?? null,
+  set: (key: PreferenceKey, value: unknown) =>
+    db
+      .insert(preferences)
+      .values({ ...key, value, updated_at: now() })
+      .onConflictDoUpdate({
+        target: [preferences.scope, preferences.scope_id, preferences.extension_id, preferences.key],
+        set: { value, updated_at: now() },
+      })
+      .returning()
+      .get()!,
+  remove: (key: PreferenceKey) => db.delete(preferences).where(preferenceCondition(key)).returning().get() ?? null,
+});
+
+export const createSqliteProjectionsService = (db: CoreClient) => ({
+  get: (projectId: string, itemId: string) =>
+    db
+      .select()
+      .from(projections)
+      .where(and(eq(projections.project_id, projectId), eq(projections.item_id, itemId)))
+      .get() ?? null,
+  put: (input: typeof projections.$inferInsert) =>
+    db
+      .insert(projections)
+      .values(input)
+      .onConflictDoUpdate({
+        target: [projections.project_id, projections.item_id],
+        set: {
+          path: input.path,
+          root: input.root,
+          baseline_sha256: input.baseline_sha256 ?? null,
+          pending_sha256: input.pending_sha256 ?? null,
+        },
+      })
+      .returning()
+      .get()!,
+  remove: (projectId: string, itemId: string) =>
+    db
+      .delete(projections)
+      .where(and(eq(projections.project_id, projectId), eq(projections.item_id, itemId)))
+      .returning()
+      .get() ?? null,
+});
+
+type ScheduleKey = { projectId: string; scheduleId: string };
+const scheduleCondition = (key: ScheduleKey) =>
+  and(eq(cursors.project_id, key.projectId), eq(cursors.schedule_id, key.scheduleId));
+const canonicalOccurrence = (occurrence: string) => {
+  const value = Date.parse(occurrence);
+  if (!Number.isFinite(value)) throw new Error("Schedule occurrence must be a valid timestamp");
+  return new Date(value).toISOString();
+};
+export const createSqliteScheduleCursorsService = (db: CoreClient) => ({
+  get: (projectId: string, scheduleId: string) =>
+    db.select().from(cursors).where(scheduleCondition({ projectId, scheduleId })).get() ?? null,
+  list: (projectId: string) =>
+    db.select().from(cursors).where(eq(cursors.project_id, projectId)).orderBy(cursors.schedule_id).all(),
+  claim(input: ScheduleKey & { occurrence: string; status?: typeof cursors.$inferSelect.status }) {
+    return db.transaction(
+      (tx) => {
+        const occurrence = canonicalOccurrence(input.occurrence);
+        const existing = tx.select().from(cursors).where(scheduleCondition(input)).get();
+        if (existing && existing.occurrence >= occurrence) return false;
+        tx.insert(cursors)
+          .values({
+            project_id: input.projectId,
+            schedule_id: input.scheduleId,
+            occurrence,
+            status: input.status ?? "started",
+            at: now(),
+          })
+          .onConflictDoUpdate({
+            target: [cursors.project_id, cursors.schedule_id],
+            set: { occurrence, status: input.status ?? "started", at: now() },
+          })
+          .run();
+        return true;
+      },
+      { behavior: "immediate" },
+    );
+  },
+  finish: (input: ScheduleKey & { occurrence: string; status: typeof cursors.$inferSelect.status }) =>
+    !!db
+      .update(cursors)
+      .set({ status: input.status, at: now() })
+      .where(and(scheduleCondition(input), eq(cursors.occurrence, canonicalOccurrence(input.occurrence))))
+      .returning()
+      .get(),
+  remove: (projectId: string, scheduleId?: string) =>
+    db
+      .delete(cursors)
+      .where(and(eq(cursors.project_id, projectId), scheduleId ? eq(cursors.schedule_id, scheduleId) : undefined))
+      .returning()
+      .all(),
+});
+
+export const createSqliteMetaService = (db: CoreClient) => ({
+  get: (key: string) => db.select().from(meta).where(eq(meta.key, key)).get()?.value ?? null,
+  set: (key: string, value: unknown) =>
+    db.insert(meta).values({ key, value }).onConflictDoUpdate({ target: meta.key, set: { value } }).run(),
+  remove: (key: string) => db.delete(meta).where(eq(meta.key, key)).run(),
+});

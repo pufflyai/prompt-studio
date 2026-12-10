@@ -67,7 +67,7 @@ interface Snapshot {
 // would compete with its exclusive lock, and file sizes cannot establish columns or keys.
 export const readDatabaseSchema = async (projectRoot: string | null) => {
   if (!projectRoot) throw new Error("The schema browser needs a project workspace.");
-  const folder = "packages/pstdio-db/drizzle/meta";
+  const folder = "packages/pstdio-legacy-import/drizzle/meta";
   const snapshots = (await readdir(join(projectRoot, folder)))
     .filter((name) => /^\d+_snapshot\.json$/.test(name))
     .sort((a, b) => Number.parseInt(a, 10) - Number.parseInt(b, 10));

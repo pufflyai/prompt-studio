@@ -1,7 +1,7 @@
 import type { DatabaseSchema } from "../diagnostics/schema";
 
 export const schemaFixture: DatabaseSchema = {
-  source: "packages/pstdio-db/drizzle/meta/0004_snapshot.json",
+  source: "packages/pstdio-legacy-import/drizzle/meta/0004_snapshot.json",
   tables: [
     {
       id: "public.projects",

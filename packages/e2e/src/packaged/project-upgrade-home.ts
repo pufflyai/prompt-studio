@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { access } from "node:fs/promises";
-import { dirname, join } from "node:path";
-import { PGlite } from "@electric-sql/pglite";
+import { join } from "node:path";
 import { openClosedDocumentStorage, readClosedDocumentText } from "pstdio-db/test-fixtures";
+import { legacyIcuArchivePath, PGlite } from "pstdio-legacy-import/engine";
 import type { StackApi } from "pstdio-scripts/testing";
 import * as Y from "yjs";
 import savedQuota from "./fixtures/home-quota-047.json";
@@ -249,7 +249,7 @@ const seedDocumentText = async (
 export const checkHomeHistory = async (input: ProjectUpgradeInput, project: string, before?: HomeHistory) => {
   const path = join(input.home, "pstdio.db");
   await access(join(path, "PG_VERSION"));
-  const icu = join(dirname(require.resolve("@electric-sql/pglite-icu-full")), "icu.76.tgz");
+  const icu = legacyIcuArchivePath();
   const db = new PGlite(path, { database: "template1", username: "postgres", icuDataDir: Bun.file(icu) });
   try {
     const source = await enabledHomeSources(db, project);

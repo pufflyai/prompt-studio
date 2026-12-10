@@ -167,7 +167,7 @@ packages/pstdio/files/extension-sources/
 /production-evidence/
 
 # Vendored PGlite runtime assets (regenerated from @electric-sql/pglite)
-packages/pstdio-db/vendor
+packages/pstdio-legacy-import/vendor
 
 # e2e
 playwright-report

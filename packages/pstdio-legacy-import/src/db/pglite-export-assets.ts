@@ -15,7 +15,7 @@ const required = [
 
 export const resolveExportWorker = async (embedded: readonly EmbeddedEngineFile[]) => {
   const files = embedded.flatMap((file) => {
-    const relative = relativeEmbeddedFileName(file.name, "pstdio-db/vendor");
+    const relative = relativeEmbeddedFileName(file.name, "pstdio-legacy-import/vendor");
     return relative === undefined ? [] : [{ file, relative }];
   });
   if (!files.length)

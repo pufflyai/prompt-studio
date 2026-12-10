@@ -143,7 +143,7 @@ Archive and delete close only the affected session's saved views and selection. 
 
 A queued prompt is durable accepted work. Queue claims and status transitions must preserve run identity across retries. Queue position distinguishes identical prompts; session ID is not the queue's primary key.
 
-The [session response schema](../../../packages/pstdio-api-contracts/src/sessions.ts) defines returned fields. Workspace information comes from workspace records and `sessions.workspace_id`. The public `workspace_sessions` sync rows are projections of that reference, with the session ID as their link ID. Planner ticket data remains extension-owned. See the [queue schema](../../../packages/pstdio-db/src/db/schemas/session-queue-entries.ts).
+The [session response schema](../../../packages/pstdio-api-contracts/src/sessions.ts) defines returned fields. Workspace information comes from workspace records and `sessions.workspace_id`. The public `workspace_sessions` sync rows are projections of that reference, with the session ID as their link ID. Planner ticket data remains extension-owned. See the [queue schema](../../../packages/pstdio-legacy-import/src/db/schemas/session-queue-entries.ts).
 
 ## Session lifecycle
 

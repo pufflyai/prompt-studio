@@ -141,7 +141,7 @@ const onceMetrics: OnceDefinition[] = [
 ];
 
 const onceSuites = [
-  { id: "storage", label: "Storage", source: "packages/pstdio-db/src/services/**/*.bench.ts" },
+  { id: "storage", label: "Storage", source: "packages/pstdio-legacy-import/src/services/**/*.bench.ts" },
   { id: "runtime", label: "Runtime", source: "packages/pstdio-api/src/**/*.bench.ts" },
 ];
 

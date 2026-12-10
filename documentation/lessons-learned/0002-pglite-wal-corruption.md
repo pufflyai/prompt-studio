@@ -19,6 +19,6 @@
 
 ## 4. Evidence
 
-- [Database lock](../../packages/pstdio-db/src/db/pglite-lock.ts)
+- [Database lock](../../packages/pstdio-legacy-import/src/db/pglite-lock.ts)
 - [Backend reload decision](../adrs/0005-no-watch-backend-dev-server.md)
 - Consolidates lesson 0011's reload failure.

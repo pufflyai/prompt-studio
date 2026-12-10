@@ -33,8 +33,8 @@ Each family runs one workload at a time on its runner. It streams errors, comple
 The full rich/small storage-scale track is explicitly diagnostic under [the maintained contract](0005-storage-scale-diagnostic.md). Its controller returns failure for incomplete or layer-only acceptance. These entrypoints cannot be promoted into a passing release gate by calling workers with missing arguments or treating layer measurements as full user-visible acceptance:
 
 - `packages/pstdio-sync/src/relay/document-scale.diagnostic.ts`
-- `packages/pstdio-db/src/services/extension-storage/document-scale.diagnostic.ts`
-- `packages/pstdio-db/src/services/extension-storage/record-read-scale.diagnostic.ts`
+- `packages/pstdio-legacy-import/src/services/extension-storage/document-scale.diagnostic.ts`
+- `packages/pstdio-legacy-import/src/services/extension-storage/record-read-scale.diagnostic.ts`
 - `packages/e2e/src/perf/storage-scale.diagnostic.ts`, its preparation, sample and constrained-runtime controllers
 
 Use the isolated measurement setup described in that contract, build the compiled runtime before timing, then use the maintained supervisor for **every** frozen layer workload: rich 1,000 and 10,000 rows; small 1,000, 10,000 and 100,000 rows; sync and database layers; the contract's distinct churn variants. Do not reduce rows or sample counts. For each combination:
@@ -47,8 +47,8 @@ bun packages/e2e/src/perf/storage-scale.diagnostic.ts --fixture rich --output /a
 The database supervisor prepares the complete closed fixture, copies it before fresh sample workers and retains all ten samples. The read diagnostic has its own maintained preparation/sample controller:
 
 ```sh
-bun packages/pstdio-db/src/services/extension-storage/record-read-scale.diagnostic.ts small 100000 /absolute/disposable/read-fixture prepare
-PSTDIO_SCALE_READ_COLD=view bun packages/pstdio-db/src/services/extension-storage/record-read-scale.diagnostic.ts small 100000 /absolute/disposable/read-sample-01 sample /absolute/disposable/read-fixture
+bun packages/pstdio-legacy-import/src/services/extension-storage/record-read-scale.diagnostic.ts small 100000 /absolute/disposable/read-fixture prepare
+PSTDIO_SCALE_READ_COLD=view bun packages/pstdio-legacy-import/src/services/extension-storage/record-read-scale.diagnostic.ts small 100000 /absolute/disposable/read-sample-01 sample /absolute/disposable/read-fixture
 ```
 
 Repeat fresh samples for every maintained cold operation and full frozen workload described in the diagnostic contract. These results do not grant production release acceptance. PS-909 owns the later full release contract. P3's production report describes only its enabled measurement workloads and does not claim that these diagnostic families have become release certification.

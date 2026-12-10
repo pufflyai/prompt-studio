@@ -47,7 +47,7 @@ export const resolveMigrationsFolder = async (
   // Schema snapshots belong to migration generation; extracting them delays packaged startup.
   const directory = options.released ? "drizzle-0.46" : "drizzle";
   const embedded = embeddedSource.flatMap((file) => {
-    const relativePath = relativeEmbeddedFileName(file.name, `pstdio-db/${directory}`);
+    const relativePath = relativeEmbeddedFileName(file.name, `pstdio-legacy-import/${directory}`);
     return relativePath !== undefined && (relativePath.endsWith(".sql") || relativePath === "meta/_journal.json")
       ? [{ file, relativePath }]
       : [];

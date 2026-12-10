@@ -12,7 +12,7 @@ import { assertCoreBinarySize } from "./core-binary-size";
 process.chdir(join(import.meta.dirname, "..", ".."));
 
 const CLI_ENTRY = "./packages/pstdio/src/index.ts";
-const DATABASE_WORKER = join(process.cwd(), "packages/pstdio-db/src/db/database-worker/worker.ts");
+const DATABASE_WORKER = join(process.cwd(), "packages/pstdio-legacy-import/src/db/database-worker/worker.ts");
 const PREPARATION_ENTRIES = [
   join(process.cwd(), "packages/pstdio-api/src/features/extensions/extension-preparation-worker.ts"),
   join(process.cwd(), "packages/pstdio-extensions/src/runtime/preparation-worker.ts"),
@@ -22,7 +22,7 @@ const PREPARATION_ENTRIES = [
 const workerDefines = (target: string) => [
   "--define",
   `PSTDIO_BUILD_DATABASE_WORKER=${JSON.stringify(
-    `${target.includes("windows") ? "B:/~BUN/root/" : "/$bunfs/root/"}packages/pstdio-db/src/db/database-worker/worker.js`,
+    `${target.includes("windows") ? "B:/~BUN/root/" : "/$bunfs/root/"}packages/pstdio-legacy-import/src/db/database-worker/worker.js`,
   )}`,
 ];
 const EMBED_MANIFEST = "./packages/pstdio/src/_embed-manifest.generated.ts";
@@ -33,8 +33,8 @@ buildPackageArtifacts();
 
 // 1b. Vendor PGlite runtime assets locally so the embedded imports do not reach
 //     into node_modules. Idempotent: skipped when files are already up to date.
-console.log("Vendoring PGlite runtime assets into packages/pstdio-db/vendor...");
-await $`bun run --cwd packages/pstdio-db vendor:pglite`;
+console.log("Vendoring PGlite runtime assets into packages/pstdio-legacy-import/vendor...");
+await $`bun run --cwd packages/pstdio-legacy-import vendor:pglite`;
 
 // 2. Resolve files to embed from the checked-in allowlist
 console.log("Resolving embed manifest from scripts/embed.json...");

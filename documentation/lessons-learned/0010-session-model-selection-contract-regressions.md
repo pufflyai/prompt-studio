@@ -19,6 +19,6 @@
 
 ## 4. Evidence
 
-- [Session schema](../../packages/pstdio-db/src/db/schemas/sessions.ts)
+- [Session schema](../../packages/pstdio-legacy-import/src/db/schemas/sessions.ts)
 - [Creation defaults](../../packages/pstdio-api/src/features/sessions/endpoints/resolve-create-session.ts)
 - [OpenCode model conversion](../../extensions/harness-open-code/src/opencode-service.ts)

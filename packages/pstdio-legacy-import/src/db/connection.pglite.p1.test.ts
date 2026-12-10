@@ -168,10 +168,13 @@ describe("resolvePgliteOptions", () => {
   });
 
   it("loads the embedded engine and initial database image", async () => {
-    const wasmFile = toEmbedded("../../pstdio-db/vendor/pglite/pglite.wasm", EMPTY_WASM);
-    const dataFile = toEmbedded("../../pstdio-db/vendor/pglite/pglite.data", new Uint8Array([1, 2, 3]));
-    const initialDatabase = toEmbedded("../../pstdio-db/vendor/pglite/initial-database.tar.gz", new Uint8Array([4]));
-    const icu = toEmbedded("../../pstdio-db/vendor/pglite/icudt76l.dat.zst", new Uint8Array([5]));
+    const wasmFile = toEmbedded("../../pstdio-legacy-import/vendor/pglite/pglite.wasm", EMPTY_WASM);
+    const dataFile = toEmbedded("../../pstdio-legacy-import/vendor/pglite/pglite.data", new Uint8Array([1, 2, 3]));
+    const initialDatabase = toEmbedded(
+      "../../pstdio-legacy-import/vendor/pglite/initial-database.tar.gz",
+      new Uint8Array([4]),
+    );
+    const icu = toEmbedded("../../pstdio-legacy-import/vendor/pglite/icudt76l.dat.zst", new Uint8Array([5]));
 
     const opts = (await resolvePgliteOptions([
       wasmFile as never,
@@ -190,13 +193,13 @@ describe("resolvePgliteOptions", () => {
   });
 
   it("recognizes Windows-style embedded PGlite asset names", async () => {
-    const wasmFile = toEmbedded("..\\..\\pstdio-db\\vendor\\pglite\\pglite.wasm", EMPTY_WASM);
-    const dataFile = toEmbedded("..\\..\\pstdio-db\\vendor\\pglite\\pglite.data", new Uint8Array([1, 2, 3]));
+    const wasmFile = toEmbedded("..\\..\\pstdio-legacy-import\\vendor\\pglite\\pglite.wasm", EMPTY_WASM);
+    const dataFile = toEmbedded("..\\..\\pstdio-legacy-import\\vendor\\pglite\\pglite.data", new Uint8Array([1, 2, 3]));
     const initialDatabase = toEmbedded(
-      "..\\..\\pstdio-db\\vendor\\pglite\\initial-database.tar.gz",
+      "..\\..\\pstdio-legacy-import\\vendor\\pglite\\initial-database.tar.gz",
       new Uint8Array([4]),
     );
-    const icu = toEmbedded("..\\..\\pstdio-db\\vendor\\pglite\\icudt76l.dat.zst", new Uint8Array([5]));
+    const icu = toEmbedded("..\\..\\pstdio-legacy-import\\vendor\\pglite\\icudt76l.dat.zst", new Uint8Array([5]));
 
     const opts = (await resolvePgliteOptions([
       wasmFile as never,
@@ -215,7 +218,7 @@ describe("resolvePgliteOptions", () => {
   });
 
   it("rejects an incomplete embedded database runtime", async () => {
-    const wasmFile = toEmbedded("../../pstdio-db/vendor/pglite/pglite.wasm", EMPTY_WASM);
+    const wasmFile = toEmbedded("../../pstdio-legacy-import/vendor/pglite/pglite.wasm", EMPTY_WASM);
     await expect(resolvePgliteOptions([wasmFile as never])).rejects.toThrow(/Partial PGlite embed/);
   });
 });

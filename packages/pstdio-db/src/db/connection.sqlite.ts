@@ -1,0 +1,49 @@
+import { Database } from "bun:sqlite";
+import { chmodSync } from "node:fs";
+import { join } from "node:path";
+import { type BunSQLiteDatabase, drizzle } from "drizzle-orm/bun-sqlite";
+import { migrate } from "drizzle-orm/bun-sqlite/migrator";
+import { isExperimentalSqliteEnabled } from "../provider";
+import * as schema from "./schemas.sqlite";
+import { admitSqliteHome, canonicalSqliteHome, inspectSqliteHome, lockSqliteHome } from "./sqlite-home";
+
+export type SqliteDbClient = BunSQLiteDatabase<typeof schema>;
+
+export const openSqliteDatabase = (options: { home: string; experimental?: boolean }) => {
+  if (!(options.experimental ?? isExperimentalSqliteEnabled()))
+    throw new Error("Experimental SQLite is disabled; explicitly opt in on an empty home.");
+  const home = canonicalSqliteHome(options.home);
+  inspectSqliteHome(home);
+  const release = lockSqliteHome(home);
+  let sqlite: Database | undefined;
+  try {
+    admitSqliteHome(home);
+    const path = home === ":memory:" ? home : join(home, "app.db");
+    sqlite = new Database(path, { create: true, strict: true });
+    sqlite.exec(
+      "PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 0",
+    );
+    const db = drizzle(sqlite, { schema });
+    migrate(db, { migrationsFolder: join(import.meta.dirname, "../../drizzle") });
+    if (path !== ":memory:") chmodSync(path, 0o600);
+    const opened = sqlite;
+    let closed = false;
+    const close = () => {
+      if (closed) return;
+      closed = true;
+      try {
+        opened.close();
+      } finally {
+        release();
+      }
+    };
+    return { home, path, sqlite: opened, db, close };
+  } catch (error) {
+    try {
+      sqlite?.close();
+    } finally {
+      release();
+    }
+    throw error;
+  }
+};

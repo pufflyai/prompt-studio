@@ -1,4 +1,4 @@
-import type { PGlite } from "@electric-sql/pglite";
+import type { PGlite } from "pstdio-legacy-import/engine";
 
 // Counts from the November 25 upgrade. Every identity and payload below is synthetic.
 export const storageScale = {
