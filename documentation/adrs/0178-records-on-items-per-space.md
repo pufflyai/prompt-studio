@@ -49,8 +49,12 @@ an encrypted device-counter summary and a contiguous tail position. Dirty bucket
 alone are rebuilt. Across all replicas, at most 16 object requests to a relay may
 be in flight. Existing shared live transport carries change notices.
 
-Phase 2 adds protocol 2 acceptance and single-request blob PUT up to 8 MiB, and
-removes the manifest-graph feature. Flat state blob references protect pages.
+Phase 2 adds protocol 2 acceptance and single-request blob PUT up to 8 MiB.
+Protocol 2 uses flat state blob references to protect pages. Keep the v1
+`blob-references-v1` capability, manifest routes and descendant reachability while
+v1 clients remain supported. Remove the graph only after every affected project
+has cut over and its 30-day v1 read window has ended: unchanged v1 clients negotiate
+that capability even to read, and old states still need their descendants retained.
 Changes to `/live` payloads require evidence that notice-then-read misses the
 visibility gate. The forced per-project cutover and HTTP 426 belong to Phase 6.
 
