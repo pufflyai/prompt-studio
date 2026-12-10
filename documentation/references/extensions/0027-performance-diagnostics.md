@@ -62,7 +62,6 @@ The event has `kind`, `startedAt` in UTC, and `durationMs`. Host database events
 
 Subscribers must bound their own retention and handle malformed events without throwing. Host captures retain the latest 60 seconds subject to a 1,000-event and 512 KiB limit and export the dropped-event count. Raw backend evidence can include source paths and runtime identifiers and stays in its protected local capture store. See the [armed recording commands](../../../extensions/pstdio-performance/README.md#for-agents) for collecting and exporting a spike.
 
-*Updated at: 2026-11-23*
 
 ## Webview opening in Electron
 
@@ -81,7 +80,13 @@ reload exceeds 500 ms. Freshness uses the backend's returned timestamp, so a
 cached result cannot satisfy the fresh-data measurement. Each run preserves
 `test-results/webview-opening/results.json`, including the exact revision.
 
-The isolated profile installs the normal default extensions alongside both
-synthetic views. It retains that home for reload and restart, including normal
-runtime and background preparation costs. Results from this profile do not
-qualify every real user home or substitute for missing Electron observations.
+The isolated persistent profile installs the normal defaults plus Planner, Notes,
+Artifacts, Canvas, GitHub and Performance alongside both synthetic views. It uses
+real PGlite startup and installed-source preparation paths across restarts.
+`startup-and-prewarm.json` records actual startup/preparation timings and worker
+RSS observations. Uploads include only these result files and failure screenshots
+or visible text; runtime homes, credentials and browser profiles stay private.
+Results from this representative profile do not qualify every user home or
+substitute for missing Electron observations.
+
+*Updated at: 2026-12-10*

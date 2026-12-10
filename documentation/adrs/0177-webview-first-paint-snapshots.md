@@ -2,7 +2,7 @@
 
 Proposed: 2026-12-10
 
-Status: Proposed; PS-1478 requires independent security approval before shipping.
+Status: Accepted after independent security review of `41ce5221816eae5ece453a1172a9b17d133b1e48`; evidence is recorded in PS-1478 Activity `c63dea0161aa82445a0d131f618cf67f663e7270ebc03734cfb59c06fdb3e5a7`. Performance qualification remains a separate release condition.
 
 ## Decision
 
