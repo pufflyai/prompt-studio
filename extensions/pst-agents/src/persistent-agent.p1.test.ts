@@ -227,4 +227,35 @@ describe("manual wakes", () => {
     const next = await wakeAgent(ctx, { agentId: agent.id, key: "after-restart", prompt: "Review again" });
     expect(next).toMatchObject({ status: "submitted", sessionId: "session-2" });
   });
+
+  test("shows an in-flight wake as starting in its run history", async () => {
+    const { ctx, agent } = await fixture();
+    const createSession = ctx.sessions.create;
+    const starting = Promise.withResolvers<void>();
+    const admit = Promise.withResolvers<void>();
+    ctx.sessions.create = async (input) => {
+      starting.resolve();
+      await admit.promise;
+      return createSession(input);
+    };
+    const pending = wakeAgent(ctx, { agentId: agent.id, key: "slow", prompt: "Review" });
+    try {
+      await starting.promise;
+      const table = views.find(({ id }) => id === "agent-runs")?.body;
+      if (table?.kind !== "dataTable") throw new Error("Run history table is missing");
+      const result = await table.query(ctx, {
+        renderer: { rendererId: "agent-runs", resource: agentRef(ctx, agent) },
+        page: { limit: 50, offset: 0, search: "", fields: ["id", "status"] },
+        filter: { conjunction: "and", rules: [] },
+        sorts: [],
+        settings: DEFAULT_DATA_TABLE_SETTINGS,
+      });
+      const row = result.rows[0]!;
+      expect((await readRun(ctx.storage, row.id)).status).toBe("submitting");
+      expect(row.values).toMatchObject({ status: "Starting session" });
+    } finally {
+      admit.resolve();
+      await pending;
+    }
+  });
 });

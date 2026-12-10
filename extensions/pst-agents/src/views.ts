@@ -14,7 +14,7 @@ import { openIdentity, openMemory, openSettings, runPage } from "./editors";
 import { agentIndex, runIndex } from "./indexes";
 import { agentsPageReference } from "./navigation";
 import { agentKind, agentRef, requireLocalProject } from "./profiles";
-import { openRunSession, readRun, runKind } from "./runs";
+import { openRunSession, projectRunStatus, readRun, runKind } from "./runs";
 
 export const agentResource = defineResourceKind({ id: agentKind, label: l10n("agents.agent", "Agent"), icon: "bot" });
 export const runResource = defineResourceKind({ id: runKind, label: l10n("agents.run", "Run") });
@@ -158,9 +158,10 @@ const agentRuns = defineView({
       const byId = new Map(sessions.map((session) => [session.id, session]));
       const rows = result.records.map(({ fields }) => {
         const session = typeof fields.sessionId === "string" ? byId.get(fields.sessionId) : undefined;
-        const status = session?.status ?? String(fields.status);
+        const id = String(fields.id);
+        const status = session?.status ?? projectRunStatus(ctx.projectId, id, String(fields.status));
         return {
-          id: String(fields.id),
+          id,
           values: {
             createdAt: fields.createdAt,
             harness: fields.harness,

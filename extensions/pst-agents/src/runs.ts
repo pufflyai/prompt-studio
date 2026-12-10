@@ -38,10 +38,14 @@ async function hash(input: string) {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-const flightId = (run: Pick<AgentRun, "projectId" | "id">) => `${run.projectId}/${run.id}`;
+const flightId = (projectId: string, id: string) => `${projectId}/${id}`;
+
+export function projectRunStatus<T extends string>(projectId: string, id: string, status: T) {
+  return status === "uncertain" && inFlight.has(flightId(projectId, id)) ? "submitting" : status;
+}
+
 function runState(run: AgentRun): AgentRun {
-  if (run.status === "uncertain" && inFlight.has(flightId(run))) return { ...run, status: "submitting" };
-  return run;
+  return { ...run, status: projectRunStatus(run.projectId, run.id, run.status) };
 }
 
 async function loadRun(storage: ExtensionStorageApi, id: string) {
@@ -155,7 +159,7 @@ export async function wakeAgent(ctx: CommandContext, input: z.input<typeof wakeS
     status: "uncertain",
     sessionId: null,
   };
-  const flight = flightId(receipt);
+  const flight = flightId(receipt.projectId, receipt.id);
   if (inFlight.has(flight)) throw new Error("This wake is already being submitted. Check the run before retrying.");
   inFlight.add(flight);
   try {
