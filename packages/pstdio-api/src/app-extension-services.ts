@@ -11,7 +11,7 @@ import {
 import type { AppConfig } from "./app-config";
 import type { AppDependencies } from "./app-contracts";
 import { createCatalogInstaller } from "./features/extensions/catalog-installation";
-import { createFileConnectionSecretStore } from "./features/extensions/connection-secret-store";
+import { createConnectionSecretStore } from "./features/extensions/default-connection-secret-store";
 import {
   createExtensionConnectionService,
   createExtensionConnectionsApi,
@@ -67,6 +67,16 @@ export const productionAppDependencies: AppDependencies = {
   createHarnessRegistry: createHarnessRegistryService,
   installExtensionSource,
 };
+
+const reportFileSecretFallback = (reason: string) =>
+  apiLogger.warn(
+    { event: "extension.secrets.file_fallback", reason },
+    "Connection secrets are stored in mode-0600 files on this machine.",
+  );
+
+const connectionSecrets = async (input: WireExtensionServicesInput) =>
+  input.dependencies.connectionSecretStore ??
+  createConnectionSecretStore({ storageRoot: input.storageRoot, onFallback: reportFileSecretFallback });
 
 const publishOAuthGrantChange = (
   eventBus: WireExtensionServicesInput["eventBus"],
@@ -132,7 +142,7 @@ export const wireAppExtensionServices = async (input: WireExtensionServicesInput
   });
   const extensionConnectionService = createExtensionConnectionService({
     connectionsDBService: input.extensionConnectionsDBService,
-    secretStore: input.dependencies.connectionSecretStore ?? createFileConnectionSecretStore(input.storageRoot),
+    secretStore: await connectionSecrets(input),
     onOAuthGrantChanged: (key) => publishOAuthGrantChange(input.eventBus, key),
     oauthOwner: async () => {
       const { login, signInRequired } = await input.accountService.status();

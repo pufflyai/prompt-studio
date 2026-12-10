@@ -1,4 +1,4 @@
-// Waiting runs stay queued in the database; only their wake-up timers are local.
+// Run storage owns queued state; only wake-up timers live here.
 export const createDelayedExecution = (execute: (id: string) => void) => {
   const waiting = new Map<string, ReturnType<typeof setTimeout>>();
   let closed = false;

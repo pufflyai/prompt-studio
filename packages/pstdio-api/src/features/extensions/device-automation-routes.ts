@@ -1,8 +1,9 @@
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
+import { isExperimentalSqliteEnabled } from "pstdio-db/provider";
 import type { AppBindings } from "../../types";
 import type { ExtensionsRouteDeps } from "./deps";
 import { assignDeviceAutomation, deviceAutomationSchema, listDeviceAutomations } from "./device-automations";
-import { automationRunSchema, openAutomationRuns } from "./extension-schedule-admission/runs";
+import { automationRunId, automationRunSchema, openAutomationRuns } from "./extension-schedule-admission/runs";
 
 const params = z.object({ projectId: z.string().min(1) });
 const base = "/projects/{projectId}/extensions/automations";
@@ -74,6 +75,23 @@ export const createDeviceAutomationRoutes = (deps: ExtensionsRouteDeps) => {
     }
   });
   routes.openapi(runsRoute, async (c) => {
+    if (isExperimentalSqliteEnabled()) {
+      if (!deps.scheduleCursors) throw new Error("sqlite_schedule_cursors_required");
+      const projectId = c.req.valid("param").projectId;
+      const { environmentId: deviceId } = await deps.environmentService.get();
+      return c.json(
+        deps.scheduleCursors.list(projectId).map((cursor) =>
+          automationRunSchema.parse({
+            runId: automationRunId(projectId, cursor.schedule_id, cursor.occurrence),
+            scheduleId: cursor.schedule_id,
+            scheduledFor: cursor.occurrence,
+            status: cursor.status,
+            deviceId,
+          }),
+        ),
+        200,
+      );
+    }
     const storage = await openAutomationRuns(deps, c.req.valid("param").projectId);
     return c.json(
       (await storage.records.list("run:")).map((record) => automationRunSchema.parse(record.value)),

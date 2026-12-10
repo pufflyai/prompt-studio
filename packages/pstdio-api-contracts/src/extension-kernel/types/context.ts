@@ -277,6 +277,10 @@ export interface CommandContext<
   stream: CommandStreamWriter<TChunk>;
   commandId: string;
   invocationId: string;
+  /** Stable effect identity for automation retries; otherwise identifies this command invocation. */
+  run: { readonly id: string };
+  /** Present for scheduled commands. Use this occurrence identity to record extension-owned history. */
+  schedule?: { readonly occurrence: string };
   /** Aborts when the host cancels this command run. Handlers must stop external side effects when it fires. */
   signal: AbortSignal;
   invocation: {

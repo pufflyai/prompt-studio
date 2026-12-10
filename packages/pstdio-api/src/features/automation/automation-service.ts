@@ -1,5 +1,5 @@
-import { randomBytes } from "node:crypto";
 import type { CreateAutomationRunInput, IssueAutomationTokenInput } from "pstdio-api-contracts";
+import { isExperimentalSqliteEnabled } from "pstdio-db/provider";
 import { canonicalRuntimeId } from "pstdio-extensions";
 import { apiLogger } from "../../lib/logger";
 import type { createProjectWork } from "../../services/project-work";
@@ -10,23 +10,20 @@ import { createAutomationRunExecutor } from "./automation-execution";
 import {
   type AutomationPolicyDeps,
   AutomationRequestError,
-  authenticateAutomationToken,
   authorizeAutomationToken,
   automationTextEncoder,
   canonicalJson,
   DEFAULT_RUNS_PER_MINUTE,
   DEFAULT_SHUTDOWN_GRACE_MS,
-  digestTokenSecret,
   MAX_IDEMPOTENCY_KEY_LENGTH,
   MAX_INPUT_BYTES,
   recordRunActivity,
   toRunRecord,
-  toTokenRecord,
 } from "./automation-policy";
+import { createAutomationTokenService } from "./automation-token-service";
 import { createDelayedExecution } from "./delayed-execution";
 import { createExtensionAutomationService } from "./extension-automation-service";
-
-const TOKEN_PREFIX = "pst_at";
+import { createMemoryAutomationRuns } from "./memory-automation-runs";
 
 type AutomationServiceDeps = AutomationPolicyDeps & {
   maxRunsPerMinute?: number;
@@ -56,13 +53,6 @@ const createAuthAttemptConsumer = (maxAttemptsPerMinute: number) => {
   };
 };
 
-const listCanonicalTokens = async (deps: AutomationServiceDeps, projectId: string) => {
-  const { runtime } = await deps.getCommandDeps().extensionRuntimeCatalog.get(projectId);
-  return (await deps.automationDBService.listTokens(projectId)).map((row) => ({
-    ...toTokenRecord(row)!,
-    commandScopes: row.token.command_scopes_json.map((id) => canonicalRuntimeId(runtime, id)),
-  }));
-};
 const canonicalRun = async (deps: AutomationServiceDeps, row: Parameters<typeof toRunRecord>[0]) => {
   const record = toRunRecord(row);
   const { runtime } = await deps.getCommandDeps().extensionRuntimeCatalog.get(row.project_id);
@@ -92,7 +82,19 @@ const waitForExecutions = async (executions: Promise<void>[], shutdownGraceMs: n
   }
 };
 
-export const createAutomationService = (deps: AutomationServiceDeps) => {
+export const createAutomationService = (input: AutomationServiceDeps) => {
+  const experimental = input.experimental ?? isExperimentalSqliteEnabled();
+  const deps = {
+    ...input,
+    experimental,
+    automationDBService: experimental
+      ? { ...input.automationDBService, ...createMemoryAutomationRuns({ assertOpen: () => assertOpen() }) }
+      : input.automationDBService,
+  };
+  let closing = false;
+  const assertOpen = () => {
+    if (closing) throw new AutomationRequestError("automation_host_stopping", "The automation host is stopping.", 409);
+  };
   const delayed = createDelayedExecution((runId) => executeNow(runId));
   const activeRuns = new Map<
     string,
@@ -124,57 +126,7 @@ export const createAutomationService = (deps: AutomationServiceDeps) => {
     }
   };
 
-  const issueToken = async (input: IssueAutomationTokenInput) => {
-    const commandDeps = deps.getCommandDeps();
-    const snapshot = await commandDeps.extensionRuntimeCatalog.get(input.projectId);
-    input = { ...input, commandScopes: input.commandScopes.map((id) => canonicalRuntimeId(snapshot.runtime, id)) };
-    const allowedCommands = new Set(
-      snapshot.runtime.commands.filter((command) => command.automation).map((command) => command.id),
-    );
-    const invalidScope = input.commandScopes.find((scope) => !allowedCommands.has(scope));
-    if (invalidScope) {
-      throw new AutomationRequestError(
-        "command_not_automation_enabled",
-        `Command is not exposed to automation: ${invalidScope}`,
-        400,
-      );
-    }
-
-    const tokenId = crypto.randomUUID();
-    const secret = randomBytes(32).toString("base64url");
-    const rawToken = `${TOKEN_PREFIX}_${tokenId}_${secret}`;
-    const stored = await deps.automationDBService.createToken({
-      name: input.name,
-      createdBy: "local-user",
-      tokenId,
-      tokenPrefix: `${TOKEN_PREFIX}_${tokenId}`,
-      tokenDigest: digestTokenSecret(secret, randomBytes(16).toString("base64url")),
-      projectId: input.projectId,
-      commandScopes: [...new Set(input.commandScopes)],
-      expiresAt: new Date(Date.now() + input.expiresInSeconds * 1000).toISOString(),
-    });
-    return { ...toTokenRecord(stored)!, token: rawToken };
-  };
-
-  const auditDeniedRoute = async (rawToken: string | null, path: string) => {
-    const auth = await authenticateAutomationToken(policyDeps, rawToken);
-    await deps.getCommandDeps().activityEventsService.create({
-      projectId: auth.token.project_id,
-      resourceType: "automation_principal",
-      resourceId: auth.principal.id,
-      eventType: "automation.route_denied",
-      actorType: "system",
-      actorId: auth.principal.id,
-      source: "api",
-      summary: "Machine token route denied",
-      payloadJson: { requestedPath: path },
-    });
-  };
-
-  const revokeToken = async (tokenId: string) => {
-    const token = await deps.automationDBService.revokeToken(tokenId);
-    if (!token) throw new AutomationRequestError("machine_token_not_found", "Machine token not found.", 404);
-  };
+  const tokenService = createAutomationTokenService(policyDeps);
 
   const executeNow = (runId: string) => {
     if (activeRuns.has(runId)) return;
@@ -204,6 +156,7 @@ export const createAutomationService = (deps: AutomationServiceDeps) => {
     idempotencyKey: string | null;
     body: CreateAutomationRunInput;
   }) => {
+    assertOpen();
     if (!input.idempotencyKey || input.idempotencyKey.length > MAX_IDEMPOTENCY_KEY_LENGTH) {
       throw new AutomationRequestError("invalid_idempotency_key", "A valid Idempotency-Key header is required.", 400);
     }
@@ -214,7 +167,7 @@ export const createAutomationService = (deps: AutomationServiceDeps) => {
     const admissionKey = `${auth.principal.id}:${input.projectId}`;
     return withAdmissionLock(admissionKey, () =>
       admitAutomationRun({
-        deps,
+        deps: policyDeps,
         auth,
         projectId: input.projectId,
         idempotencyKey: input.idempotencyKey!,
@@ -236,7 +189,11 @@ export const createAutomationService = (deps: AutomationServiceDeps) => {
         (id) => canonicalRuntimeId(runtime, id) === canonicalRuntimeId(runtime, run.command_id),
       )
     ) {
-      throw new AutomationRequestError("automation_run_not_found", "Automation run not found.", 404);
+      throw new AutomationRequestError(
+        experimental ? "run_unknown" : "automation_run_not_found",
+        "Automation run not found.",
+        404,
+      );
     }
     return run;
   };
@@ -281,12 +238,20 @@ export const createAutomationService = (deps: AutomationServiceDeps) => {
 
   const cancelOwnedRun = async (runId: string) => {
     const settled = await stopExecution(runId);
-    if (!settled) throw new AutomationRequestError("automation_run_not_found", "Automation run not found.", 404);
+    if (!settled)
+      throw new AutomationRequestError(
+        experimental ? "run_unknown" : "automation_run_not_found",
+        "Automation run not found.",
+        404,
+      );
     return canonicalRun(deps, settled);
   };
 
   const close = async () => {
+    closing = true;
     delayed.close();
+    if (experimental)
+      for (const run of await deps.automationDBService.listQueuedRuns()) await runExecutor.cancelStoredRun(run.id);
     const active = [...activeRuns.values()];
     if (active.length === 0) return;
     for (const run of active) run.controller.abort(new DOMException("Prompt Studio is shutting down.", "AbortError"));
@@ -294,11 +259,19 @@ export const createAutomationService = (deps: AutomationServiceDeps) => {
       active.map((run) => run.execution),
       shutdownGraceMs,
     );
+    if (experimental) for (const [runId] of activeRuns) await runExecutor.cancelStoredRun(runId);
   };
 
   return {
-    ...createExtensionAutomationService({ deps, withAdmissionLock, maxRunsPerMinute, startExecution, cancelOwnedRun }),
-    auditDeniedRoute,
+    ...createExtensionAutomationService({
+      deps,
+      withAdmissionLock,
+      maxRunsPerMinute,
+      startExecution,
+      cancelOwnedRun,
+      assertOpen,
+    }),
+    auditDeniedRoute: tokenService.auditDeniedRoute,
     cancelRun,
     async cancelProjectRuns(projectId: string) {
       for (const run of await deps.automationDBService.listActiveProjectRuns(projectId)) await stopExecution(run.id);
@@ -306,12 +279,16 @@ export const createAutomationService = (deps: AutomationServiceDeps) => {
     close,
     createRun: (input: Parameters<typeof createRun>[0]) => admitProjectWork(input.projectId, () => createRun(input)),
     getRun,
-    issueToken: (input: IssueAutomationTokenInput) => admitProjectWork(input.projectId, () => issueToken(input)),
+    issueToken: (input: IssueAutomationTokenInput) =>
+      admitProjectWork(input.projectId, () => tokenService.issueToken(input)),
     listRunEvents,
-    listTokens: (projectId: string) => listCanonicalTokens(deps, projectId),
+    listTokens: tokenService.listTokens,
     recoverInterruptedRuns: () =>
-      deps.automationDBService.recoverInterruptedRuns((run) => recordRunActivity(deps, run)),
-    recoverQueuedRuns: () => recoverQueuedRuns(deps.automationDBService, startExecution),
-    revokeToken,
+      experimental
+        ? Promise.resolve(0)
+        : deps.automationDBService.recoverInterruptedRuns((run) => recordRunActivity(deps, run)),
+    recoverQueuedRuns: () =>
+      experimental ? Promise.resolve(0) : recoverQueuedRuns(deps.automationDBService, startExecution),
+    revokeToken: tokenService.revokeToken,
   };
 };

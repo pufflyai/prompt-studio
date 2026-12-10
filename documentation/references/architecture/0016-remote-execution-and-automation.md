@@ -42,6 +42,22 @@ configuration's origin or the sole saved shared sign-in for that contribution.
 
 The default desktop implementation uses the temporary file store documented in [ADR 0034](../../adrs/0034-temporary-file-connection-secret-store.md). Hosted deployments should inject their deployment secret provider through the same interface.
 
+The gated [SQLite design](../../adrs/0177-local-data-on-sqlite.md) adds an OS keychain provider using
+[Bun.secrets](https://bun.sh/docs/runtime/secrets). It probes write/read/delete before selection and
+uses mode-0600 files when the keychain is unavailable or the runtime is unsigned. The connections
+view reports file mode. An injected signed-runtime identity or explicit `PSTDIO_SECRET_STORE=keychain`
+selects the keychain attempt; `PSTDIO_SECRET_STORE=file` forces files. Credentials use service `pstdio`
+and a persistent, home-scoped account prefix. Verified chunks fit Windows's 2,560-byte limit, and
+files are removed only after complete keychain readback. A mode-0600 inventory contains entry names,
+never secret bytes, because Bun cannot enumerate keychain entries. Cleanup touches only that home.
+Copying a home to another location creates a new keychain identity; missing secrets require sign-in.
+
+Platform CI can run `CI=true bun scripts/ci/keychain-platform-smoke.ts keychain` on macOS, Windows,
+and Linux with Secret Service, or pass `file` on Linux without it. This smoke owns a temporary home
+and its entries, round-trips a Unicode secret over 6 KB, reopens it and cleans up. Ordinary unit tests
+inject a provider and never call the real OS keychain. Platform smoke and packaged signing remain
+release gates; injected tests alone do not qualify them.
+
 ## Machine request flow
 
 1. A runtime-authenticated user issues a token for one project and exact automation-enabled command ids.
@@ -60,6 +76,26 @@ Queued work starts again after restart. An idempotent retry also restarts an exi
 Cancellation aborts the command environment before the run becomes terminal. The signal reaches workspace creation, session scheduling, harness work, and connection requests. If a remote provider accepts a workspace after cancellation, the host calls the provider's `cancel` or `delete` method before it marks the workspace cancelled. Public cancellation and shutdown both stop waiting after a bounded grace period when extension code ignores the signal. A timed-out public cancellation returns `409 automation_cancellation_pending` and leaves the durable run nonterminal until execution cleanup settles.
 
 Terminal runs, validated inputs, bounded results, and their events are retained for 30 days. The host prunes them at startup. Token records remain available for revocation and audit until their project is deleted.
+
+## Experimental SQLite automation
+
+The preceding durable-run behavior remains the released default. Under `PSTDIO_EXPERIMENTAL_SQLITE=1`,
+the Phase 3 service primitives use a process-owned registry instead of run tables. The full API refuses
+this opt-in until Phase 4 supplies its records services; the flag does not upgrade existing homes.
+
+Run IDs are the SHA-256 of principal, project, canonical command and idempotency key. A retained run
+with the same input is returned; changed input returns `409 idempotency_conflict`. The registry holds
+at most 1,000 runs, evicts the oldest terminal entries for capacity, and expires terminal entries
+after 24 hours. Active runs are retained; admission refuses when all 1,000 slots are active. Rate
+counting survives result eviction. Shutdown cancels queued and running work, and restart recovers
+nothing. Unknown run, event and cancellation reads return `404 run_unknown` after restart or eviction.
+
+Commands receive `ctx.run.id`, and scheduled commands also receive `ctx.schedule.occurrence`. These
+are identities for derived effect IDs, not an exactly-once guarantee. A retry after restart or
+eviction executes again, and changed input is no longer detected. Appends, messages and external
+service effects can repeat. Phase 4 adds the records ID helper and migrates first-party effects.
+Schedule cursors persist only the latest local occurrence and status per schedule; occurrence history
+belongs to the extension. Valid-token denied attempts and run lifecycle transitions use runtime logs.
 
 ## Deployment and threat model
 

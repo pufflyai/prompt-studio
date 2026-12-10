@@ -53,6 +53,7 @@ export const createAutomationRunExecutor = (deps: AutomationExecutionDeps) => {
         commandId: running.command_id,
         body: { ...request.input, source: "automation" } as CommandExecuteBody,
         signal,
+        runId: running.id,
       });
       if (signal.aborted) return void (await cancelStoredRun(running.id));
       await settleResponse(running.id, response);

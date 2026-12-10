@@ -62,6 +62,12 @@ const savedExtensionSignInSchema = z.object({
 export const listExtensionConnectionsResponseSchema = z.object({
   connections: z.array(extensionConnectionRecordSchema),
   savedSignIns: z.array(savedExtensionSignInSchema).optional(),
+  secretStorage: z
+    .object({
+      mode: z.enum(["keychain", "file"]),
+      reason: z.enum(["unsigned_runtime", "keychain_unavailable", "configured_file"]).optional(),
+    })
+    .optional(),
 });
 
 export type ExtensionConnectionRecord = z.infer<typeof extensionConnectionRecordSchema>;

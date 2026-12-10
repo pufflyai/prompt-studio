@@ -66,6 +66,8 @@ export const createCommandEnvironment = (
     name: string;
     project: ExtensionProjectContext;
     projectId: string;
+    runId?: string;
+    scheduleOccurrence?: string;
     resourceLinksReadOnly?: boolean;
     settings?: RuntimeExtensionSettingRecord[];
     workspaceDir?: string;
@@ -217,6 +219,8 @@ export const createCommandEnvironment = (
     workspaceId: input.workspaceId,
     ...hostApis,
     views: createViewsApi(deps, input),
+    run: input.runId ? { id: input.runId } : undefined,
+    schedule: input.scheduleOccurrence ? { occurrence: input.scheduleOccurrence } : undefined,
     activity: createActivityApi(deps, { projectId: input.projectId, enabledSource }),
     activityForInvocation: (source) => createActivityApi(deps, { projectId: input.projectId, enabledSource, source }),
     notify: createNotifyApi(deps, { projectId: input.projectId, enabledSource }),

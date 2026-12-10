@@ -50,4 +50,12 @@ List and revoke credentials with `pst auth tokens list --project project-id` and
 
 The host accepts at most 60 new runs per principal and project each minute by default. Set `PSTDIO_AUTOMATION_RUNS_PER_MINUTE` to change the limit. Idempotent retries do not consume another run. Accepted runs are stored before execution. Queued runs resume after a host restart. A run that was executing when the host stopped fails with a retryable `host_restarted` error, because extension commands cannot resume halfway. Terminal runs and their events are retained for 30 days and pruned at startup and during new-run admission.
 
+The gated [SQLite automation primitives](../architecture/0016-remote-execution-and-automation.md#experimental-sqlite-automation)
+replace this recovery contract with a process-owned registry capped at 1,000 runs and 24 hours of
+terminal results. Shutdown cancels queued and active runs. After restart or eviction, status, events
+and cancellation return `404 run_unknown`; retry the original request with its stable idempotency key.
+The command receives the same `ctx.run.id` for deriving effect IDs. Changed input is rejected only
+while the prior run is retained. External effects can repeat. This behavior is experimental and the
+full API refuses the SQLite opt-in until its Phase 4 records integration exists.
+
 *Updated at: 2026-10-06*

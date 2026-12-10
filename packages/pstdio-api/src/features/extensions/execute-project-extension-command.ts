@@ -79,6 +79,7 @@ const executeCommand = async (
     commandId: string;
     body: CommandExecuteBody;
     signal?: AbortSignal;
+    runId?: string;
     resourceLinksReadOnly?: boolean;
     expectedRuntime?: ExtensionRuntime;
     onChunk?: (chunk: JsonValue) => Promise<void>;
@@ -140,6 +141,7 @@ const executeCommand = async (
     buildEnvironment: (environment) =>
       createCommandEnvironment(deps, snapshot.enabledSources, {
         ...environment,
+        runId: input.runId,
         resourceLinksReadOnly: input.resourceLinksReadOnly,
         workbenchOrigin:
           body.source === "dashboard" &&

@@ -1,5 +1,6 @@
 import type { ExtensionTerminalApi } from "pstdio-api-contracts/extension-kernel";
 import type { RouteDeps } from "../deps";
+import type { ScheduleCursorStore } from "./extension-schedule-admission/latest-schedule-journal";
 import type { ExtensionWebviewUrlIssuer } from "./extension-webview-access";
 
 export type ExtensionsRouteDeps = Pick<
@@ -44,6 +45,8 @@ export type ExtensionsRouteDeps = Pick<
   sessionService: RouteDeps["sessionService"];
   workspaceService: RouteDeps["workspaceService"];
   webviewCacheRoot?: string;
+  /** Required by the experimental SQLite scheduler; one latest occurrence per schedule and device. */
+  scheduleCursors?: ScheduleCursorStore;
   extensionUpgradeService?: RouteDeps["extensionUpgradeService"];
   /** Host PTY supervisor api; owned by the app runtime, disposed on app close. */
   terminal?: ExtensionTerminalApi;

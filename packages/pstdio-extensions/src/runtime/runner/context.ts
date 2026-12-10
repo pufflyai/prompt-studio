@@ -281,6 +281,8 @@ export const createContextFactory = (
       stream: { write: async () => {} },
       commandId,
       invocationId,
+      run: env.run ?? { id: invocationId },
+      schedule: env.schedule,
       signal: scope.signal,
       invocation: {
         source,

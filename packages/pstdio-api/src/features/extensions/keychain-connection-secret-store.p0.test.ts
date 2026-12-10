@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
+import { copyFile, mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createFileConnectionSecretStore } from "./connection-secret-store";
@@ -33,19 +33,99 @@ const provider = () => {
 };
 
 describe("keychain connection credentials", () => {
+  test("a copied home cannot read the original home's keychain credentials", async () => {
+    const backend = provider();
+    const firstRoot = await root();
+    const first = await createConnectionSecretStore({
+      storageRoot: firstRoot,
+      experimental: true,
+      provider: backend.api,
+    });
+    const ref = await first.set("source-home-canary");
+    const copiedRoot = await root();
+    await copyFile(
+      join(firstRoot, "connection-secret-keychain.json"),
+      join(copiedRoot, "connection-secret-keychain.json"),
+    );
+    const copied = await createConnectionSecretStore({
+      storageRoot: copiedRoot,
+      experimental: true,
+      provider: backend.api,
+    });
+    expect(await copied.get(ref)).toBeNull();
+    expect(await copied.listRefs()).toEqual([]);
+    expect(await first.get(ref)).toBe("source-home-canary");
+  });
+
+  test("reconciliation removes unpublished chunks while preserving the previous verified value", async () => {
+    const backend = provider();
+    const store = await createConnectionSecretStore({
+      storageRoot: await root(),
+      experimental: true,
+      provider: backend.api,
+    });
+    const ref = await store.set("original-secret");
+    const entriesBefore = new Map(backend.entries);
+    const write = backend.api.set;
+    backend.api.set = async (input) => {
+      await write(input);
+      if (input.name.includes("#")) throw new Error("keychain write interrupted");
+    };
+    await expect(store.set("replacement".repeat(800), ref)).rejects.toThrow("interrupted");
+    backend.api.set = write;
+    expect(await store.get(ref)).toBe("original-secret");
+    expect(await store.listRefs()).toEqual([ref]);
+    expect(backend.entries).toEqual(entriesBefore);
+  });
+
+  test("opening connections can retry the probe and migrate a file fallback", async () => {
+    const backend = provider();
+    const read = backend.api.get;
+    backend.api.get = async () => null;
+    const path = await root();
+    let notices = 0;
+    const store = await createConnectionSecretStore({
+      storageRoot: path,
+      experimental: true,
+      provider: backend.api,
+      onFallback: () => {
+        notices++;
+      },
+    });
+    const ref = await store.set("unlock-canary");
+    await store.refresh?.();
+    expect(notices).toBe(1);
+    backend.api.get = read;
+    await store.refresh?.();
+    expect(await store.status?.()).toEqual({ mode: "keychain" });
+    expect(await store.get(ref)).toBe("unlock-canary");
+    expect(await createFileConnectionSecretStore(path).get(ref)).toBeNull();
+  });
   test("probes and round-trips a 6KB Unicode secret with verified chunks and home isolation", async () => {
     const backend = provider();
     const firstRoot = await root();
-    const first = await createConnectionSecretStore({ storageRoot: firstRoot, experimental: true, provider: backend.api });
+    const first = await createConnectionSecretStore({
+      storageRoot: firstRoot,
+      experimental: true,
+      provider: backend.api,
+    });
     const value = "雪🔐".repeat(900);
     const ref = await first.set(value);
     expect(await first.get(ref)).toBe(value);
     expect(await first.status?.()).toEqual({ mode: "keychain" });
     expect(backend.writes.every((write) => write.persist === "local")).toBe(true);
     expect([...backend.entries.keys()].some((key) => key.includes("probe:"))).toBe(false);
-    const reopened = await createConnectionSecretStore({ storageRoot: firstRoot, experimental: true, provider: backend.api });
+    const reopened = await createConnectionSecretStore({
+      storageRoot: firstRoot,
+      experimental: true,
+      provider: backend.api,
+    });
     expect(await reopened.get(ref)).toBe(value);
-    const second = await createConnectionSecretStore({ storageRoot: await root(), experimental: true, provider: backend.api });
+    const second = await createConnectionSecretStore({
+      storageRoot: await root(),
+      experimental: true,
+      provider: backend.api,
+    });
     expect(await second.get(ref)).toBeNull();
     await second.set("other-home", ref);
     await first.delete(ref);
@@ -56,7 +136,11 @@ describe("keychain connection credentials", () => {
 
   test("refuses damaged or missing chunks instead of exposing a partial secret", async () => {
     const backend = provider();
-    const store = await createConnectionSecretStore({ storageRoot: await root(), experimental: true, provider: backend.api });
+    const store = await createConnectionSecretStore({
+      storageRoot: await root(),
+      experimental: true,
+      provider: backend.api,
+    });
     const ref = await store.set("secret".repeat(1100));
     const chunk = [...backend.entries.keys()].find((key) => key.includes(`${ref}#`))!;
     backend.entries.set(chunk, "damaged");
@@ -73,7 +157,8 @@ describe("keychain connection credentials", () => {
     expect(await store.status?.()).toEqual({ mode: "file", reason: "keychain_unavailable" });
     const ref = await store.set("fallback-canary");
     expect(await store.get(ref)).toBe("fallback-canary");
-    if (process.platform !== "win32") expect((await stat(join(path, "extension-connection-secrets", `${ref}.secret`))).mode & 0o777).toBe(0o600);
+    if (process.platform !== "win32")
+      expect((await stat(join(path, "extension-connection-secrets", `${ref}.secret`))).mode & 0o777).toBe(0o600);
     expect(backend.entries.size).toBe(0);
   });
 
@@ -83,8 +168,10 @@ describe("keychain connection credentials", () => {
     const ref = await file.set("migrate-canary".repeat(600));
     const backend = provider();
     const read = backend.api.get;
-    backend.api.get = async (input) => input.name.includes(ref) ? null : read(input);
-    await expect(createConnectionSecretStore({ storageRoot: path, experimental: true, provider: backend.api })).rejects.toThrow("Secret damaged");
+    backend.api.get = async (input) => (input.name.includes(ref) ? null : read(input));
+    await expect(
+      createConnectionSecretStore({ storageRoot: path, experimental: true, provider: backend.api }),
+    ).rejects.toThrow("Secret damaged");
     expect(await file.get(ref)).toBe("migrate-canary".repeat(600));
     backend.api.get = read;
     const store = await createConnectionSecretStore({ storageRoot: path, experimental: true, provider: backend.api });
@@ -96,9 +183,18 @@ describe("keychain connection credentials", () => {
 
   test("unsigned development and default runtime never contact the OS keychain", async () => {
     const backend = provider();
-    const released = await createConnectionSecretStore({ storageRoot: await root(), experimental: false, provider: backend.api });
+    const released = await createConnectionSecretStore({
+      storageRoot: await root(),
+      experimental: false,
+      provider: backend.api,
+    });
     expect(await released.status?.()).toBeUndefined();
-    const development = await createConnectionSecretStore({ storageRoot: await root(), experimental: true, signedRuntime: false, provider: backend.api });
+    const development = await createConnectionSecretStore({
+      storageRoot: await root(),
+      experimental: true,
+      signedRuntime: false,
+      provider: backend.api,
+    });
     expect(await development.status?.()).toEqual({ mode: "file", reason: "unsigned_runtime" });
     expect(backend.writes).toEqual([]);
   });
