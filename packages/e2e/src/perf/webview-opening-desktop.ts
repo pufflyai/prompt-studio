@@ -1,5 +1,5 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { type Browser, chromium } from "@playwright/test";
 import { type RuntimeDescriptor, runtimeAuthorization } from "../packaged/packaged-serve-helpers";
@@ -16,6 +16,8 @@ export const launchOpeningDesktop = async (
 ) => {
   mkdirSync(home, { recursive: true });
   const env = memoryEnvironment(home, defaults);
+  const logPath = join(home, "logs.jsonl");
+  const logStart = existsSync(logPath) ? statSync(logPath).size : 0;
   const child = spawn(
     executable,
     ["--remote-debugging-port=0", `--user-data-dir=${join(home, "electron-user-data")}`],
@@ -82,7 +84,13 @@ export const launchOpeningDesktop = async (
       chromium.connectOverCDP(await withinOpeningDeadline(endpoint.promise, signal)),
       signal,
     );
-    await waitForOpeningWorkbench(browser, signal, () => child.exitCode !== null || child.signalCode !== null);
+    await waitForOpeningWorkbench(
+      browser,
+      logPath,
+      logStart,
+      signal,
+      () => child.exitCode !== null || child.signalCode !== null,
+    );
     return {
       browser,
       runtime,
@@ -110,13 +118,16 @@ export const launchOpeningDesktop = async (
   }
 };
 
-const waitForOpeningWorkbench = async (browser: Browser, signal: AbortSignal, exited: () => boolean) => {
-  // HTTP readiness can precede cold first-party tool setup. Use the existing overall
-  // deadline for native readiness; restart paint timestamps were captured before this wait.
-  const aborted = Promise.withResolvers<never>();
-  void aborted.promise.catch(() => undefined);
-  const onAbort = () => aborted.reject(signal.reason);
-  signal.addEventListener("abort", onAbort, { once: true });
+const waitForOpeningWorkbench = async (
+  browser: Browser,
+  logPath: string,
+  logStart: number,
+  signal: AbortSignal,
+  exited: () => boolean,
+) => {
+  // Native lifecycle events remain authoritative when Chromium suspends a hidden
+  // lifecycle renderer. Read only this launch's appended records, never prior readiness.
+  const readStates = createOpeningStateReader(logPath, logStart);
   console.log(
     JSON.stringify({
       event: "opening.native.targets",
@@ -129,47 +140,44 @@ const waitForOpeningWorkbench = async (browser: Browser, signal: AbortSignal, ex
         }),
     }),
   );
-  let previousState: string | undefined;
-  let workbenchReady = false;
-  try {
-    while (!workbenchReady) {
-      signal.throwIfAborted();
-      if (exited()) throw new Error("Owned desktop exited during setup");
-      // Auxiliary Electron targets can have no execution context. Only the lifecycle
-      // renderer owns this readiness API; probing every target can block forever.
-      const page = browser
-        .contexts()
-        .flatMap((context) => context.pages())
-        .find((candidate) => candidate.url().startsWith("pstdio://lifecycle/"));
-      if (page) {
-        const state = await Promise.race([
-          page
-            .evaluate(async () => {
-              const bridge = (
-                window as typeof window & {
-                  promptStudioDesktop?: {
-                    getStartupState(): Promise<{ kind: string; phase?: string; error?: { code: string } }>;
-                  };
-                }
-              ).promptStudioDesktop;
-              return bridge?.getStartupState();
-            })
-            .catch(() => undefined),
-          aborted.promise,
-        ]);
-        const observed = JSON.stringify({ kind: state?.kind, phase: state?.phase, error: state?.error?.code });
-        if (observed !== previousState) {
-          previousState = observed;
-          console.log(JSON.stringify({ event: "opening.native.state", state: JSON.parse(observed) }));
-        }
-        if (state?.kind === "recovery") throw new Error(`Desktop setup failed: ${state.error?.code}`);
-        if (state?.kind === "workbench") workbenchReady = true;
-      }
-      if (!workbenchReady) await Bun.sleep(100);
+  while (true) {
+    signal.throwIfAborted();
+    if (exited()) throw new Error("Owned desktop exited during setup");
+    for (const state of readStates()) {
+      console.log(JSON.stringify({ event: "opening.native.state", state }));
+      if (state === "recovery") throw new Error("Desktop entered native startup recovery");
+      if (state === "workbench") return;
     }
-  } finally {
-    signal.removeEventListener("abort", onAbort);
+    await Bun.sleep(100);
   }
+};
+
+const createOpeningStateReader = (logPath: string, logStart: number) => {
+  let cursor = logStart;
+  let partial = "";
+  return () => {
+    if (!existsSync(logPath)) return [];
+    const fd = openSync(logPath, "r");
+    let bytes: number;
+    const buffer = Buffer.alloc(64 * 1024);
+    try {
+      if (statSync(logPath).size < cursor) throw new Error("Owned desktop startup log was truncated");
+      bytes = readSync(fd, buffer, 0, buffer.length, cursor);
+    } finally {
+      closeSync(fd);
+    }
+    cursor += bytes;
+    const lines = (partial + buffer.toString("utf8", 0, bytes)).split("\n");
+    partial = lines.pop()!;
+    return lines.flatMap<string>((line) => {
+      try {
+        const entry = JSON.parse(line);
+        return entry.event === "desktop.state.changed" && typeof entry.state === "string" ? [entry.state] : [];
+      } catch {
+        return [];
+      }
+    });
+  };
 };
 
 const processGroupAlive = (pid: number) => {
