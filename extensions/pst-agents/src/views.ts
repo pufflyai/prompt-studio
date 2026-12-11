@@ -8,8 +8,9 @@ import {
   viewDataEvents,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
+import { agentHeader, agentSetupPage, agentSetupView, agentStateView, openProjectAgent } from "./agent-directory";
 import { setAgentEnabled, showAgentState } from "./agent-state";
-import { create, ownedAgent, wake, wakePrompt } from "./commands";
+import { ownedAgent, wake, wakePrompt } from "./commands";
 import { openIdentity, openMemory, openSettings, runPage } from "./editors";
 import { agentsChanged } from "./events";
 import { agentIndex, runIndex } from "./indexes";
@@ -21,20 +22,12 @@ import { openRunSession, projectRunStatus, readRun, runKind } from "./runs";
 
 export const agentResource = defineResourceKind({ id: agentKind, label: l10n("agents.agent", "Agent"), icon: "bot" });
 export const runResource = defineResourceKind({ id: runKind, label: l10n("agents.run", "Run") });
-const title = l10n("agents.title", "Persistent Agents");
-const newAgentAction = {
-  id: "new-agent",
-  label: create.title,
-  icon: "plus",
-  presentation: "primary" as const,
-  command: create.ref,
-  input: create.params,
-  submitLabel: "Add agent",
-};
+const title = l10n("agents.title", "Agent");
 
 const agentTable = defineView({
   id: "agents",
   title,
+  header: { view: agentHeader.ref },
   body: {
     kind: "resourceList",
     queryMode: "paged",
@@ -69,7 +62,11 @@ const agentTable = defineView({
         editable: true,
       },
     ],
-    toolbarActions: [newAgentAction],
+    emptyTitle: l10n("agents.emptyTitle", "Your project agent"),
+    emptyDescription: l10n(
+      "agents.emptyDescription",
+      "Set up one agent for this project. An existing agent stays on the device that owns it.",
+    ),
     async query(ctx, { page, filter, sorts }) {
       await requireLocalProject(ctx);
       const { deviceId } = await ctx.workspaces.getCapacity();
@@ -137,6 +134,7 @@ const statusLabels = {
 const agentRuns = defineView({
   id: "agent-runs",
   title: l10n("agents.runs", "Runs"),
+  header: { view: agentStateView.ref },
   body: {
     kind: "dataTable",
     queryMode: "paged",
@@ -247,7 +245,7 @@ const agentPage = definePage({
   slots: [],
 });
 
-export const agentsPage = definePage({
+const agentsPage = definePage({
   id: agentsPageReference.id,
   title,
   path: "persistent-agents",
@@ -263,8 +261,8 @@ export const agentsNavigation = defineNavigationItem({
   slot: "header",
   label: title,
   icon: "bot",
-  action: { kind: "page", page: agentsPage.ref },
+  action: { kind: "command", target: { command: openProjectAgent.ref } },
 });
 
-export const views = [agentTable, agentRuns];
-export const pages = [agentsPage, agentPage];
+export const views = [agentHeader, agentSetupView, agentStateView, agentTable, agentRuns];
+export const pages = [agentsPage, agentSetupPage, agentPage];

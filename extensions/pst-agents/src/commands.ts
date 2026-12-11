@@ -75,10 +75,9 @@ const agentSettings = {
 
 export const create = defineCommand({
   id: "create",
-  title: l10n("agents.create", "Add agent"),
+  title: l10n("agents.create", "Set up agent"),
   description: l10n("agents.createDescription", "Create a persistent agent on this device with an approved SOUL.md."),
   cli: true,
-  palette: [{ group: "Persistent Agents", icon: "bot" }],
   params: {
     ...agentSettings,
     identity: params.markdown({ required: true, label: l10n("agents.identity", "Instructions (SOUL.md)") }),

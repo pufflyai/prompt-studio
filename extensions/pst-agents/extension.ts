@@ -1,5 +1,6 @@
 import { defineExtension, defineKeybinding, defineSkill, l10n, packageAsset } from "@pstdio/sdk/extensions";
-import { commands, create } from "./src/commands";
+import { openProjectAgent } from "./src/agent-directory";
+import { commands } from "./src/commands";
 import { editorCommands, editorPages, editorViews } from "./src/editors";
 import { historyCommands } from "./src/history-commands";
 import { agentIndex, memoryIndex, runIndex } from "./src/indexes";
@@ -10,11 +11,12 @@ import { learningPages, learningResource, learningViewCommands, learningViews } 
 import { routineCommands, routineSchedule } from "./src/routine-commands";
 import { occurrenceIndex, routineIndex } from "./src/routine-indexes";
 import { routinePages, routineResources, routineViewCommands, routineViews } from "./src/routine-views";
-import { agentResource, agentsNavigation, agentsPage, pages, runResource, views } from "./src/views";
+import { agentResource, agentsNavigation, pages, runResource, views } from "./src/views";
 
 export default defineExtension({
   translations: { fr: packageAsset("./l10n/fr.json", import.meta.url) },
   commands: [
+    openProjectAgent,
     ...commands,
     ...editorCommands,
     ...routineCommands,
@@ -36,20 +38,20 @@ export default defineExtension({
       id: "create-agent",
       layer: "create",
       key: "P",
-      action: { kind: "command", target: { command: create.ref } },
+      action: { kind: "command", target: { command: openProjectAgent.ref } },
     }),
     defineKeybinding({
       id: "go-agents",
       layer: "go",
       key: "P",
       sticky: true,
-      action: { kind: "page", page: agentsPage.ref },
+      action: { kind: "command", target: { command: openProjectAgent.ref } },
     }),
   ],
   skills: [
     defineSkill({
       id: "persistent-agents",
-      title: l10n("agents.skill", "Use persistent agents"),
+      title: l10n("agents.skill", "Use the project agent"),
       source: packageAsset("./skills/persistent-agents", import.meta.url),
     }),
   ],

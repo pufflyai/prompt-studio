@@ -1,6 +1,6 @@
-# Persistent Agents
+# Persistent Agent
 
-Persistent Agents keeps an approved instructions and project memory as you start new Prompt Studio sessions. Use it in a local, single-owner project with an installed, authenticated harness and a ready local workspace. The agent stays on the device where you create it.
+Persistent Agent keeps approved instructions and project memory as you start new Prompt Studio sessions. Use it in a local, single-owner project with an installed, authenticated harness and a ready local workspace. The agent stays on the device where you create it.
 
 Install the extension from the project directory with the path to this package.
 
@@ -8,7 +8,7 @@ Install the extension from the project directory with the path to this package.
 pst extensions add /path/to/extensions/pst-agents
 ```
 
-Open **Persistent Agents** in the project navigation and choose **Add agent**. Give the profile a name, choose a harness and workspace, and write its responsibility and preferences in **Instructions (SOUL.md)**. Enter a workspace ID or shorthand to select a workspace outside the recent choices. Open the agent to edit its settings, instructions, or project memory. **Wake agent** starts a session with the saved profile and the task you enter. Select a past run to open its conversation in **Sessions**.
+Open **Agent** in the project navigation. If this project has no agent, choose **Set up agent**. Give the profile a name, choose a harness and workspace, and write its responsibility and preferences in **Instructions (SOUL.md)**. Enter a workspace ID or shorthand to select a workspace outside the recent choices. The saved agent opens directly from navigation; edit its settings, instructions, or project memory there. **Wake agent** starts a session with the saved profile and the task you enter. Select a past run to open its conversation in **Sessions**.
 
 Each wake freezes its harness settings, SOUL.md, and MEMORY.md revisions. The task is submitted verbatim. The host supplies the approved instructions and project memory as separate agent-scoped context outside the project tree; repository AGENTS.md discovery and normal permissions still apply. Choose a harness advertising native instruction-file support; unsupported hosts/providers refuse new work before model admission. Select another harness in **Agent settings** to use it on the next wake. Earlier sessions retain their own harness and context. Prompt Studio applies its usual workspace permissions and repository instructions.
 
@@ -18,6 +18,8 @@ Instructions (SOUL.md), MEMORY.md, run history or sessions. Accepted requests an
 reviews may finish and their receipts remain readable. Turn the agent On to resume
 new work; missed routine times are skipped. The switch changes only operational
 state, preserving the saved configuration and document revisions.
+
+Each project can create one agent. Further creation is refused even while Off or assigned to another device. Earlier multiple profiles, their document revisions and runs remain available through their existing permitted list; none is automatically selected, merged or removed.
 
 ## Commands
 
