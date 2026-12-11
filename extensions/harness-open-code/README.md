@@ -15,7 +15,7 @@ Prompt Studio installs a private OpenCode CLI with this extension. It uses an ex
 
 Cancelling sign-in stops its native worker. The CLI stores its own credentials; Prompt Studio does not copy them into extension settings. Installing the CLI does not sign you in automatically. The session background asks you to sign in and sending stays disabled when the native CLI reports that you are signed out. Use `/logout` to remove stored credentials; OpenCode asks which provider to disconnect. Credentials supplied by the runtime environment must be changed there. OpenCode lets you choose which model provider to connect.
 
-Prompt Studio supports OpenCode 2.2.5 and newer. The extension bundles `@opencode/cli` 2.2.5. OpenCode 1 is no longer supported. An older CLI on PATH shows as unavailable with its version and the minimum required version. Update that CLI, or remove it from PATH to use the private installation. Private CLI versions update with the extension.
+Prompt Studio supports OpenCode 2.2.5 and newer. The extension bundles `@opencode/cli` 2.5.1. OpenCode 1 is no longer supported. An older CLI on PATH shows as unavailable with its version and the minimum required version. Update that CLI, or remove it from PATH to use the private installation. Private CLI versions update with the extension.
 
 If you removed the extension, install it again from **Settings → Project → Extensions** or run `pst extensions add harness-open-code`.
 
