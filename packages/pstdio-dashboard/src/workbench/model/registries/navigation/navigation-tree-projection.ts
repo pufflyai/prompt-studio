@@ -1,4 +1,4 @@
-import type { TreeNode, TreeViewSection } from "../renderers/tree-renderer-types";
+import type { TreeAction, TreeNode, TreeViewSection } from "../renderers/tree-renderer-types";
 import { setNavigationTreeNodeSource, setNavigationTreeSectionResource } from "./navigation-tree-node-source";
 import { projectNavigationTreePage } from "./navigation-tree-pages";
 import type {
@@ -18,6 +18,15 @@ export const ownerId = (owner: NavigationTreeOwner) => `${owner.kind}:${owner.ex
 
 export const scopedId = (scope: string | undefined, id: string) => (scope ? `${scope}:${id}` : id);
 
+const projectActions = (actions: TreeAction[] | undefined, scope: string | undefined) => {
+  if (!scope) return actions;
+  return actions?.map((action) => {
+    const input = action.inlineInput;
+    if (!input?.nodeId) return action;
+    return { ...action, inlineInput: { ...input, nodeId: scopedId(scope, input.nodeId) } };
+  });
+};
+
 export const createNavigationTreeProjection = (
   registryToken: object,
   assertCurrent: (contribution: NavigationTreeContribution) => void,
@@ -31,6 +40,8 @@ export const createNavigationTreeProjection = (
     const projected: TreeNode = {
       ...node,
       id: scopedId(contribution.idScope, node.id),
+      actions: projectActions(node.actions, contribution.idScope),
+      contextMenuActions: projectActions(node.contextMenuActions, contribution.idScope),
       moveScope,
       // Mode rows are navigation links users may hide and arrange; page-owned level rows are data such as notes
       // or sessions, which keep the order their owner gives them unless a row opts in.
@@ -65,6 +76,7 @@ export const createNavigationTreeProjection = (
         contribution.sourceExtensionId !== owner.extensionId && !section.label
           ? navigationSlotRootSectionId(contribution.slot)
           : scopedId(contribution.idScope, section.id),
+      actions: projectActions(section.actions, contribution.idScope),
       moveScope: ownerId(owner),
       canHide: section.canHide ?? true,
       canReorder: section.canReorder ?? true,

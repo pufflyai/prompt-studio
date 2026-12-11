@@ -27,6 +27,7 @@ import type {
   WorkbenchExtensionMenuSlotConfig,
   WorkbenchExtensionMenuWhenBuilder,
 } from "../contributions/extension-contributions";
+import type { RegisterWorkbenchExtensionFileRenderersInput } from "../contributions/file-renderer-contributions";
 import type { WorkbenchExtensionKanbanRendererAdapter } from "../contributions/kanban-renderer-adapter";
 import type { TerminalRendererOwners } from "../contributions/terminal-renderer-contributions";
 import type { RegisterWorkbenchExtensionTreeRenderersInput } from "../contributions/tree-renderer-contributions";
@@ -64,6 +65,7 @@ export interface RegisterWorkbenchExtensionContributionsInput extends ChatComman
   dataTableAdapter?: WorkbenchExtensionDataTableRendererAdapter;
   nativeDocuments?: NativeDocumentsClient;
   textEditing?: TextEditingTransportClient;
+  createDocumentImageFiles?: RegisterWorkbenchExtensionFileRenderersInput["createDocumentImageFiles"];
   menuSlotsById?: ReadonlyMap<string, WorkbenchExtensionMenuSlotConfig>;
   menuTargetsById?: ReadonlyMap<string, WorkbenchExtensionMenuSlotConfig>;
   menuRegistrations?: readonly WorkbenchExtensionHostMenuRegistration[];
