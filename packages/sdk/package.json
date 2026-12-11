@@ -57,6 +57,10 @@
       "types": "./dist/testing.d.ts",
       "import": "./dist/testing/index.js"
     },
+    "./testing/bun": {
+      "types": "./dist/testing-bun.d.ts",
+      "import": "./dist/testing/bun/index.js"
+    },
     "./data": {
       "types": "./dist/data.d.ts",
       "import": "./dist/data/index.js"
@@ -64,7 +68,9 @@
   },
   "scripts": {
     "build": "rm -rf ./dist && bun run build:js && bun run build:types && bun ../../scripts/release/stage-sdk-package.ts .",
-    "build:js": "bun build ./src/api/index.ts ./src/client/index.ts ./src/extensions/index.ts ./src/extensions/keyboard/index.ts ./src/extensions/react/index.ts ./src/prompts/index.ts ./src/hooks/index.ts ./src/resources/index.ts ./src/testing/index.ts ./src/data/index.ts --outdir ./dist --root ./src --target browser --format esm --external mustache --external react --external @tanstack/react-query --external @tanstack/query-core --splitting --no-module-preload --external yjs",
+    "build:js": "bun run build:js:browser && bun run build:js:bun",
+    "build:js:browser": "bun build ./src/api/index.ts ./src/client/index.ts ./src/extensions/index.ts ./src/extensions/keyboard/index.ts ./src/extensions/react/index.ts ./src/prompts/index.ts ./src/hooks/index.ts ./src/resources/index.ts ./src/testing/index.ts ./src/data/index.ts --outdir ./dist --root ./src --target browser --format esm --external mustache --external react --external @tanstack/react-query --external @tanstack/query-core --splitting --no-module-preload --external yjs",
+    "build:js:bun": "bun build ./src/testing/bun/index.ts --outdir ./dist --root ./src --target bun --format esm --external yjs",
     "build:api-report": "rm -rf ./.api-report && rolldown -c rolldown.api-report.config.ts",
     "build:types": "rolldown -c rolldown.types.config.ts && bun ../../scripts/build/mark-dts-modules.ts dist",
     "prepack": "bun run build",
@@ -100,6 +106,7 @@
     "@types/react": "^19.2.0",
     "@types/react-test-renderer": "^19.1.0",
     "pstdio-api-contracts": "workspace:*",
+    "pstdio-records": "workspace:*",
     "pstdio-sync": "workspace:*",
     "pstdio-sync-contracts": "workspace:*",
     "react": "19.2.4",

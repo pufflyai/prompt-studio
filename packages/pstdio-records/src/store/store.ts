@@ -34,13 +34,16 @@ export class Store {
 
   constructor(options: StoreOptions) {
     if (!options.path && !options.dir) throw new Error("A records file path is required");
-    const file = resolve(options.path ?? join(options.dir!, "state.db"));
-    mkdirSync(dirname(file), { recursive: true });
-    this.path = existsSync(file)
-      ? realpathSync(file)
-      : join(realpathSync(dirname(file)), file.slice(dirname(file).length + 1));
+    if (options.path === ":memory:") this.path = ":memory:";
+    else {
+      const file = resolve(options.path ?? join(options.dir!, "state.db"));
+      mkdirSync(dirname(file), { recursive: true });
+      this.path = existsSync(file)
+        ? realpathSync(file)
+        : join(realpathSync(dirname(file)), file.slice(dirname(file).length + 1));
+    }
     this.opts = { ...options, groupCommit: options.groupCommit ?? true };
-    this.release = acquireWriter(this.path);
+    this.release = this.path === ":memory:" ? () => {} : acquireWriter(this.path);
     try {
       this.idx = new SqliteIndex(this.path, options.schema);
     } catch (error) {

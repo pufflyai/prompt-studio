@@ -1,0 +1,178 @@
+import { createStorageId, createStorageMigration } from "pstdio-api-contracts";
+import { type RecordsContextData, recordsContextData } from "pstdio-api-contracts/extension-host";
+import type {
+  RecordKindDeclarations,
+  RecordOutcome,
+  Records,
+  RecordsStorageApi,
+} from "pstdio-api-contracts/extension-kernel";
+import { between, LocalOrderer, openStore, Replica, type SaveOutcome } from "pstdio-records";
+import { LocalObservations } from "pstdio-records/local-observations";
+import { assertQueryShape } from "pstdio-records/query-shape";
+import { createMemoryAssets } from "../memory-assets";
+import { createMemoryFiles } from "./memory-files";
+import { createMemoryRecordCommit } from "./memory-records-commit";
+import { createMemoryRecordReads } from "./memory-records-reads";
+import { memoryFingerprint, memorySchema } from "./memory-records-values";
+import { createMemoryRecordWatch } from "./memory-records-watch";
+
+export interface MemoryRecordsOptions {
+  kinds: RecordKindDeclarations;
+  projectId?: string;
+  ownerId?: string;
+  deviceId?: string;
+  runId?: string;
+}
+export interface MemoryRecordsFixture {
+  records: Records;
+  storage: RecordsStorageApi;
+  close(): Promise<void>;
+}
+
+/** Bun-only fixture: the production Replica over independent :memory: SQLite and LocalOrderer. */
+export const createMemoryRecords = (options: MemoryRecordsOptions) => {
+  const kinds = structuredClone(options.kinds);
+  const owner = options.ownerId ?? "test.extension",
+    device = options.deviceId ?? crypto.randomUUID();
+  const namespace = JSON.stringify([options.projectId ?? "proj-1", "project", null]);
+  const scope = `${namespace}:${owner}`,
+    instance = crypto.randomUUID();
+  const schema = { ...memorySchema(owner, kinds), "core/migration": {} };
+  const store = openStore({ path: ":memory:", schema });
+  const replica = new Replica({ store, device, schema });
+  replica.orderer = new LocalOrderer();
+  const assets = createMemoryAssets(),
+    files = createMemoryFiles();
+  let closed = false,
+    tail = Promise.resolve(),
+    migrations = Promise.resolve(),
+    positionCounter = 0;
+  const stops = new Set<() => void>();
+  const observations = new LocalObservations();
+  const ready = async () => {
+    if (closed) throw new Error("Memory Records are closed");
+    await store.durable();
+    if (closed) throw new Error("Memory Records are closed");
+  };
+  const serial = <T>(run: () => Promise<T>) => {
+    const result = tail.then(run);
+    tail = result.then(
+      () => {},
+      () => {},
+    );
+    return result;
+  };
+  const operation = (id: string) => {
+    if (typeof id !== "string" || !id) throw new Error("Operation ID must be nonempty text");
+    return `${device}:operation:${memoryFingerprint([owner, id])}`;
+  };
+  const outcome = (operationId: string) => {
+    const stored = store.outcome(operation(operationId));
+    if (!stored || stored.status === "unconfirmed" || stored.status === "authored") return undefined;
+    const result = stored.detail as SaveOutcome;
+    return result.status === "refused"
+      ? ({
+          operationId,
+          state: "refused",
+          conflicts: (result.conflicts ?? []).map((path) => ({ ...path, id: local(path.id) })),
+        } satisfies RecordOutcome)
+      : ({ operationId, state: "saved-locally" } satisfies RecordOutcome);
+  };
+  const { qualified, local, observed, view, kindName, query } = createMemoryRecordReads({
+    owner,
+    scope,
+    instance,
+    kinds,
+    store,
+    observations,
+    ready,
+  });
+  const records: Records = {
+    ids: {
+      create: createStorageId,
+      derive(key) {
+        if (!options.runId) throw new Error("ids.derive requires a run context");
+        if (typeof key === "number" && !Number.isFinite(key)) throw new Error("Invalid derived ID key");
+        return createStorageMigration([scope, options.runId]).id(JSON.stringify(key));
+      },
+    },
+    positions: { between: (before, after) => between(before, after, device, ++positionCounter) },
+    async get(id) {
+      await ready();
+      return view(store.get(qualified(id)));
+    },
+    async getMany(ids) {
+      await ready();
+      if (!Array.isArray(ids) || ids.length > 100) throw new Error("getMany accepts at most 100 IDs");
+      return ids.map((id) => view(store.get(qualified(id))));
+    },
+    query,
+    async count(input) {
+      await ready();
+      const kind = kindName(input.kind);
+      assertQueryShape(store.schema[kind]!, input);
+      const where = { ...input.where };
+      if (typeof where.id === "string") where.id = qualified(where.id);
+      return store.countMatching({ ...input, kind, where });
+    },
+    async refs(id, input) {
+      await ready();
+      return store
+        .refs(qualified(id), input.dir, input.limit, input.role, owner)
+        .map((row) => ({ ...row, src: local(row.src), dst: local(row.dst) }));
+    },
+    commit: createMemoryRecordCommit({
+      replica,
+      device,
+      owner,
+      kinds,
+      assets,
+      observations,
+      ready,
+      serial,
+      operation,
+      observed,
+      outcome,
+    }),
+    async outcome(id) {
+      await ready();
+      return outcome(id);
+    },
+    watch: createMemoryRecordWatch({ replica, owner, query, isClosed: () => closed, stops }),
+    migrate(version, run) {
+      const result = migrations.then(async () => {
+        await ready();
+        if (!Number.isSafeInteger(version) || version < 0) throw new Error("Invalid migration version");
+        const id = `core:migration:${owner}`,
+          previous = Number(store.get(id)?.val.version ?? 0);
+        if (previous >= version) return;
+        await run(previous, createStorageMigration([namespace, owner, version]));
+        await ready();
+        replica.saveValue(id, "core/migration", { owner, version });
+        await store.durable();
+      });
+      migrations = result.catch(() => {});
+      return result;
+    },
+  };
+  Object.defineProperty(records, recordsContextData, {
+    value: {
+      namespace: [namespace, owner],
+      deriveNamespace: options.runId ? [scope, options.runId] : undefined,
+      positionDevice: device,
+    } satisfies RecordsContextData,
+  });
+  const fixture: MemoryRecordsFixture = {
+    records,
+    storage: { records, assets, files },
+    async close() {
+      closed = true;
+      for (const stop of stops) stop();
+      await tail;
+      await migrations;
+      await store.durable();
+      store.close();
+    },
+  };
+  return fixture;
+};

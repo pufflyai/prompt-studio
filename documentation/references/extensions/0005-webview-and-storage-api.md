@@ -396,6 +396,49 @@ Command and hook handlers can read other packaged files through `ctx.packageFile
 
 Set `pstdio.projectFiles.tracked` in the package manifest to control the allocated `ctx.extensionFiles` repo mount. From 0.46 it is rooted at `.pstdio/extension-storage/<publisher>.<name>/`, the same folder as the extension's artifact mounts. In 0.44 and 0.45 it is rooted at `.pstdio/extension-storage/<package-name>/.publishers/<publisher>/`. 0.46 does not move or read that folder. In 0.43.x it is rooted at `.pstdio/ext/<publisher>.<name>/`. Publishers with the same package name keep separate files and ignore rules. Unless `tracked` is true, the host adds an ignore entry for the extension's full-ID folder on the first `ctx.extensionFiles` write, which also covers its artifact mounts. A write through an artifact mount alone does not add this entry.
 
+## Records tests (0.7, unreleased)
+
+Bun tests can use the production Records engine without a running host. Import the
+fixture from the Bun-only testing entry and declare the same kinds and indexes as
+the extension:
+
+```ts
+import { createMemoryRecords } from "@pstdio/sdk/testing/bun";
+
+const fixture = createMemoryRecords({
+  kinds: { task: { indexes: [{ equality: ["status"], orderBy: ["title"] }] } },
+  projectId: "project-1",
+  ownerId: "example.tasks",
+  runId: "test-run",
+});
+try {
+  await fixture.records.commit({
+    operationId: "create-task",
+    edits: [{
+      id: fixture.records.ids.derive(0),
+      kind: "task",
+      replace: { title: "First task", status: "open" },
+    }],
+  });
+  const page = await fixture.records.query({
+    kind: "task", where: { status: "open" }, orderBy: "title", limit: 20,
+  });
+  // Assert the command's resulting records in page.rows.
+} finally {
+  await fixture.close();
+}
+```
+
+Each fixture owns an independent in-memory SQLite database and a `Replica` using
+`LocalOrderer`. Conditional writes, tombstones, text, indexed windows, retries and
+outcomes use the real engine. `fixture.storage` supplies the records, asset and file
+capabilities for `makeCommandContext` from `@pstdio/sdk/testing`; pass the resource
+service being tested as its required `resources` input. Host permissions, readable
+number allocation and relay behavior belong in their owning integration tests.
+
+The default `@pstdio/sdk/testing` entry accepts supplied capabilities and builds for
+browsers. Keep the Bun-only entry in test code.
+
 ## Artifact mounts and storage
 
 See [artifact mounts and storage](0021-artifact-mounts-and-storage.md) for records, assets,

@@ -36,7 +36,6 @@ import type {
   WorkspaceTypeProvider,
 } from "pstdio-api-contracts/extension-kernel";
 import { defineSlot, validatePageParamDefinitions } from "pstdio-api-contracts/extension-kernel";
-import { collectionQueryIndex } from "./collection-view";
 
 const defineContribution =
   <Kind extends ContributionKind>(_kind: Kind) =>
@@ -78,8 +77,7 @@ const createView = (definition: ViewDefinition) => {
     return defineContribution("view")(definition);
   if (body.queryMode === "static" && (!Number.isInteger(body.maxRows) || body.maxRows! < 1 || body.maxRows! > 500))
     throw new Error("Static collection views require maxRows between 1 and 500");
-  const queryMode = body.queryMode ?? (collectionQueryIndex(body.query) ? "paged" : undefined);
-  return defineContribution("view")({ ...definition, body: { ...body, ...(queryMode ? { queryMode } : {}) } });
+  return defineContribution("view")(definition);
 };
 export const defineView = createView as <const Definition extends ViewDefinition>(
   definition: NoExtraFields<Definition, ViewDefinition>,

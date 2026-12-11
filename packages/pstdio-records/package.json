@@ -3,7 +3,10 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./positions": "./src/core/positions.ts",
+    "./query-shape": "./src/core/query-shape.ts",
+    "./local-observations": "./src/core/local-observations.ts"
   },
   "scripts": {
     "build": "bun build ./src/index.ts --outdir ./dist --target bun",

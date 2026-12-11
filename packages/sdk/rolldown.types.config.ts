@@ -12,6 +12,7 @@ const entries = [
   "prompts",
   "resources",
   "testing",
+  "testing/bun",
   "data",
 ];
 
@@ -29,6 +30,7 @@ export default defineConfig({
     !isAbsolute(id) &&
     !id.startsWith("@/") &&
     !id.startsWith("pstdio-api-contracts") &&
+    !id.startsWith("pstdio-records") &&
     !id.startsWith("pstdio-sync-contracts"),
   // Type files have no runtime, so imports kept only for side effects (such as CSS) must not survive.
   treeshake: { moduleSideEffects: "no-external" },
