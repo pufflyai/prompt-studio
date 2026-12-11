@@ -35,6 +35,12 @@ pst sessions create --prompt "Review this repository" \
 
 If neither CLI installation can run, Codex shows as unavailable in the model menu.
 
+## Session instruction files
+
+Codex continues to discover its existing global and workspace `AGENTS.md` files. The supported public app-server APIs in Codex 0.157.0 and the bundled 0.169.0 do not expose an additive per-thread instruction-file path. This harness therefore does not report `SessionInstructionFile`; sessions that require frozen Agent Instructions and memory must use a harness that supports that capability.
+
+The native `project_doc_fallback_filenames` setting accepts filenames only and does not add a file beside an existing `AGENTS.md`. Additional runtime workspace roots do not add instruction sources, and the same local environment cannot be selected twice with different working directories. Prompt Studio does not replace native configuration, change `CODEX_HOME`, write Agent context into the workspace, or prepend it to the task. The inert installed-CLI discovery test covers both supported versions without authentication or model requests.
+
 ## Models, speed and reasoning effort
 
 Prompt Studio asks Codex for its list of models, so the menu shows what your Codex account can use.
