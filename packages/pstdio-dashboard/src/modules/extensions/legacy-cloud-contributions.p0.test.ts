@@ -25,3 +25,24 @@ test("the optional Cloud extension's Teams joins the core Cloud settings group",
   expect(next.settingsPanels.map(({ id }) => id)).toEqual([`${owner}.settings-panel.team`]);
   expect(next.settingsSections).toEqual([]);
 });
+
+test("an older Cloud extension retains the management panel containing its project grants", () => {
+  const owner = "pstdio.cloud";
+  const input = {
+    ...metadata,
+    views: [{ ...metadata.views[0]!, id: `${owner}.view.settings`, extensionId: owner, title: "Cloud" }],
+    settingsPanels: ["cloud", "team"].map((id) => ({
+      id: `${owner}.settings-panel.${id}`,
+      extensionId: owner,
+      view: { extensionId: owner, kind: "view" as const, id: id === "cloud" ? "settings" : "team-settings" },
+      slot: { id: "global.settingsPanels" },
+    })),
+  } satisfies ResolvedWorkbenchExtensionMetadata;
+  const next = replaceLegacyCloudContributions(input);
+  expect(next.settingsPanels.find(({ id }) => id === `${owner}.settings-panel.cloud`)?.section).toEqual({
+    extensionId: "pstdio",
+    kind: "settings-section",
+    id: "cloud",
+  });
+  expect(next.views[0]?.title).toBe("Cloud management");
+});

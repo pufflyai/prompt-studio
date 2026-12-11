@@ -4,7 +4,9 @@ Cloud sign-in, sync, recovery, devices and the status widget are built into the 
 Open **Settings → Cloud → Cloud settings** to manage them, including before opening
 a local project. The optional **Prompt Studio Cloud** extension supplies **Teams**
 in the same Cloud group. Its legacy account and status contributions remain available
-on older compatible hosts; a core-Cloud host replaces them with its built-in controls.
+on older compatible hosts; a core-Cloud host replaces them with its built-in controls. Older independently
+installed extension versions keep Cloud management until their project-grant controls
+are available in the consolidated Teams interface.
 
 Cloud syncs a project's `.pstdio` folder: notes, boards and other extension data.
 Other files in the project folder, such as source code, stay on each device and are
