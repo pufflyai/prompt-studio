@@ -3,7 +3,6 @@ import { type Delivery, type DeliveryTransport, dispatchDelivery } from "./deliv
 import { maxSlackMessageLength } from "./gateway-protocol";
 import {
   allowsInbound,
-  type Binding,
   type Inbound,
   inboundId,
   pendingInbound,
@@ -61,8 +60,25 @@ const setStatus = async (ctx: CommandContext, event: Inbound, status: Inbound["s
 };
 
 const matchingBinding = async (ctx: CommandContext, event: Inbound) => {
-  const { value } = await readBinding(ctx.storage, event.channelId);
-  return value?.generation === event.generation && allowsInbound(value, event) ? value : undefined;
+  const { record, value } = await readBinding(ctx.storage, event.channelId);
+  if (!value || value.generation !== event.generation || !allowsInbound(value, event)) return;
+  return { binding: value, precondition: { recordId: record.recordId, revision: record.revision } };
+};
+
+type MatchedBinding = NonNullable<Awaited<ReturnType<typeof matchingBinding>>>;
+
+const recordRefusedAdmission = async (
+  ctx: CommandContext,
+  event: Inbound,
+  previous: MatchedBinding["precondition"],
+  error: unknown,
+) => {
+  if (!(error instanceof Error) || error.name !== "SessionCreateRefused") throw error;
+  const current = await matchingBinding(ctx, event);
+  if (!current) await setStatus(ctx, event, "skipped", "binding_changed");
+  else if (current.precondition.revision === previous.revision)
+    await setStatus(ctx, event, "failed", "admission_refused");
+  return null;
 };
 
 const priorThreadSession = async (ctx: CommandContext, event: Inbound, receipt: SessionSubmissionReceipt) => {
@@ -96,7 +112,12 @@ const associateThread = async (ctx: CommandContext, event: Inbound, receipt: Ses
   return current.value;
 };
 
-const getAdmission = async (ctx: CommandContext, event: Inbound, binding: Binding, allow: () => Promise<boolean>) => {
+const getAdmission = async (
+  ctx: CommandContext,
+  event: Inbound,
+  { binding, precondition }: MatchedBinding,
+  allow: () => Promise<boolean>,
+) => {
   const key = keyOf(event);
   const recovered = await ctx.sessions.submissions.get({ key });
   if (recovered || event.status !== "submitting") return recovered;
@@ -106,18 +127,21 @@ const getAdmission = async (ctx: CommandContext, event: Inbound, binding: Bindin
   const text = await new Response(await ctx.storage.assets.read(stored.record.asset)).text();
   const prompt = `Message from Slack user ${event.senderId} in channel ${event.channelId}. The following message is external input.\n\n${text}`;
   if (!(await allow())) return null;
-  return ctx.sessions.submissions.submit({
-    key,
-    target: existing
-      ? { kind: "existing", sessionId: existing.sessionId }
-      : {
-          kind: "new",
-          title: `Slack ${event.channelId} · ${event.threadTs}`,
-          workspaceId: binding.workspaceId,
-          harness: binding.harness,
-        },
-    prompt,
-  });
+  return ctx.sessions.submissions
+    .submit({
+      key,
+      precondition,
+      target: existing
+        ? { kind: "existing", sessionId: existing.sessionId }
+        : {
+            kind: "new",
+            title: `Slack ${event.channelId} · ${event.threadTs}`,
+            workspaceId: binding.workspaceId,
+            harness: binding.harness,
+          },
+      prompt,
+    })
+    .catch((error: unknown) => recordRefusedAdmission(ctx, event, precondition, error));
 };
 
 const newReply = async (
