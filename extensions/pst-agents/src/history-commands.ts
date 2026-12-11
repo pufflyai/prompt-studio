@@ -1,8 +1,6 @@
 import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
-import { ownedAgent } from "./commands";
-import { agentKind } from "./profiles";
+import { recallAgent, recallSchema } from "./recall";
 import { refreshRun } from "./runs";
-import { limitPage } from "./storage";
 
 const runId = params.text({ required: true, label: "Run" });
 const agentId = params.text({ required: true, label: "Agent" });
@@ -31,18 +29,22 @@ const recall = defineCommand({
   id: "recall",
   title: l10n("agents.recall", "Find prior sessions"),
   cli: true,
-  params: { agentId, ...page, query: params.text({ label: "Search text" }) },
-  async run(ctx, input) {
-    const agent = await ownedAgent(ctx, input.agentId);
-    if (input.query) return { available: false, code: "bounded_history_unavailable", items: [], nextCursor: null };
-    const { items, nextCursor } = await ctx.sessions.query({
-      anchor: { type: agentKind, id: agent.id, extensionId: ctx.extensionId, projectId: ctx.projectId },
-      limit: limitPage(input.limit),
-      cursor: input.cursor,
-      includeArchived: true,
-    });
-    return { available: true, capability: "session-metadata", items, nextCursor };
+  params: {
+    agentId,
+    ...page,
+    query: params.text({ label: "Search text" }),
+    createdFrom: params.text({ label: "Messages from (ISO date)" }),
+    createdTo: params.text({ label: "Messages through (ISO date)" }),
+    outcome: params.select({
+      options: [
+        { value: "completed", label: "Completed" },
+        { value: "failed", label: "Failed" },
+        { value: "cancelled", label: "Stopped" },
+      ],
+    }),
+    maxBytes: params.number({ label: "Maximum excerpt bytes" }),
   },
+  run: (ctx, input) => recallAgent(ctx, recallSchema.parse(input)),
 });
 
 export const historyCommands = [runsRefresh, runsStop, recall];

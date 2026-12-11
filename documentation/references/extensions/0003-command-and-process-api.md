@@ -1056,7 +1056,11 @@ const recovered = await ctx.sessions.submissions.get({ key: request.key });
 
 For a continuation, set `target` to `{ kind: "existing", sessionId, expectedRun? }`. The optional guard contains `status`, `startedAt` and `endedAt` from the observed session. A first submission checks the guard atomically with queue admission; an identical retry recovers the admitted request without reapplying a stale guard. An existing target executes on this host. Remote forwarding and exclusive session reservations are outside this capability.
 
-The host scopes keys to its authenticated owner, invoking extension and project. A supplied identity cannot change that scope. Input object keys are canonicalized before hashing; changing the submitted input under an admitted key throws `idempotency_conflict`. Save and reuse the exact input and key. Receipt reads recheck project/session access and cancellation. The session, queued request, receipt identity and initial workspace association are durable before execution starts. Caller cancellation after admission does not retract the saved work.
+A caller can include `precondition: { recordId, revision }` with the revision of a saved record in its own extension storage. The host checks that record inside the queue-admission transaction. A changed or removed record refuses a fresh request. Repeating an accepted key recovers its existing receipt, even if the record has changed.
+
+To bind approved instructions to a new session, stage the frozen Markdown as an extension asset and pass its reference in `target.instructions`. The host verifies the asset in the caller's scope and materializes an `AGENTS.md` for the exact local session outside the shared project tree. The harness must declare `SessionInstructionFile` and load that file through native discovery with the original working directory and permissions. The host sends `prompt` verbatim as the user task and reuses the saved instruction revision across continuations and recovery. A harness without this capability refuses admission before a session is created.
+
+The host scopes keys to its authenticated owner, invoking extension and project. A supplied identity cannot change that scope. Input object keys are canonicalized before hashing; changing the task or target under an admitted key throws `idempotency_conflict`. Save and reuse the exact input and key. Receipt reads recheck project/session access and cancellation. The session, queued request, receipt identity and initial workspace association are durable before execution starts. Caller cancellation after admission does not retract the saved work.
 
 A receipt supplies `projectId`, `deviceId`, `sessionId`, `requestId`, `status`, `assistantMessageIds` and, on termination, `exitCause`. The device identity matches local workspace capacity, including when signed out. Status is `queued`, `running`, `awaiting-input`, `completed`, `failed` or `cancelled`; `accepted` is reserved for admission acknowledgement. Read assistant messages through the existing conversation API and select only the receipt's IDs. These IDs exclude user, tool-role and unrelated request messages. Assistant messages retain their normal parts, so consumers deliver only the supported assistant text parts. A completed request can have no output. Terminal receipts survive queue cleanup.
 
@@ -1077,5 +1081,45 @@ Call `submit` with `contractVersion: 1`, a durable `key`, `title`, `workspaceId`
 `source({ sessionId, requestId, maxBytes })` reads at most 128 KiB of plain text from one successful request belonging to the current owner, device, extension and project. It returns message IDs for provenance and excludes tool and reasoning parts. `output` selects only the restricted receipt's assistant IDs. Both use authoritative host checkpoints, verify the stored hash and current file revision, and fail closed on missing, changed or oversized history. Checkpoint scanning is capped at 4 MiB, each parsed message at 256 KiB and selected messages at 256; the host never loads an unbounded native transcript or silently truncates source.
 
 Core restriction metadata contains identities, limits and cancellation fences, without another output cache. It remains while its session exists; metadata for absent sessions and pre-admission fences expires after 90 days through bounded opportunistic cleanup. Project erasure removes project-scoped metadata. Old keys are not a permanent application deduplication ledger: consumers must apply their own retention and source-age policy.
+
+## Bounded saved-history reads
+
+`ctx.sessions.history.search(input)` searches a selection of at most 50 authorized
+session IDs. `ctx.sessions.history.read({sessionId,messageId?,cursor?,limit?,maxBytes?})`
+reads source messages from the named message onward. These additive methods need
+the host and SDK containing `SessionHistoryApi`; publish both before adopting them
+in an independently released extension. Existing conversation reads are unchanged.
+
+```ts
+const page = await ctx.sessions.history.search({
+  selection: { sessionIds: [sessionId] },
+  query: "approved change",
+  limit: 50,
+  maxBytes: 65536,
+});
+// Repeat the same selection and filters with page.nextCursor for the next page.
+```
+
+Each call scans at most 256 KiB of host-owned checkpoint bytes and returns at most
+200 hits with at most 64 KiB of UTF-8 excerpt text. Each excerpt is at most 4 KiB.
+Only user and assistant text parts are returned; reasoning, tools and attachments
+are excluded. Hits retain original session/message IDs. `requestId` is included
+only where the saved source explicitly records it; absence is unknown correlation,
+never a guessed request. Optional date filters apply to message timestamps;
+`outcome` selects the session's current completed, failed or cancelled state.
+
+The host does not read every transcript or call an unbounded native-history
+backend. Saved messages larger than 64 KiB are skipped within the scan budget and
+reported as `coverage: partial` with `oversized_message`. A local session without
+a readable checkpoint, or a remote/native-only source without a bounded backend,
+returns `coverage: unavailable` and an explicit per-session reason. Consumers must
+keep these limits visible and must not present partial coverage as complete recall.
+No transcript index, cache or duplicate content authority is created.
+
+Continuation cursors contain only authenticated parser/snapshot metadata, scoped
+to the invoking extension, project, selection and filters. Snapshot replacement,
+forgery, query changes or host restart cause `stale_history_cursor`; restart the
+bounded query. Every page rechecks session access and snapshot identity before
+returning text. Closing or cancelling an invocation stops its reads.
 
 *Updated at: 2026-12-11*

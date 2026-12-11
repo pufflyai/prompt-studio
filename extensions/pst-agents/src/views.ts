@@ -1,5 +1,4 @@
 import { readCollectionViewPage } from "@pstdio/sdk/data";
-import type { DataTableRendererRowActivationHandler } from "@pstdio/sdk/extensions";
 import {
   defineNavigationItem,
   definePage,
@@ -9,6 +8,7 @@ import {
   viewDataEvents,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
+import { setAgentEnabled, showAgentState } from "./agent-state";
 import { create, ownedAgent, wake, wakePrompt } from "./commands";
 import { openIdentity, openMemory, openSettings, runPage } from "./editors";
 import { agentsChanged } from "./events";
@@ -31,29 +31,42 @@ const newAgentAction = {
   submitLabel: "Add agent",
 };
 
-const openAgent: DataTableRendererRowActivationHandler = async (ctx, { row }) => {
-  const agent = await ownedAgent(ctx, row.id);
-  ctx.navigation.open({ kind: "page", page: agentPage.ref, resource: agentRef(ctx, agent) });
-};
-
 const agentTable = defineView({
   id: "agents",
   title,
   body: {
-    kind: "dataTable",
+    kind: "resourceList",
     queryMode: "paged",
     initialPageSize: 50,
-    pageSizeOptions: [25, 50, 100, 200],
     refreshEvents: [agentsChanged],
-    emptyTitle: l10n("agents.emptyTitle", "No persistent agents"),
-    emptyDescription: l10n(
-      "agents.emptyDescription",
-      "Add an agent to keep its identity and memory across new sessions.",
-    ),
-    columns: [
-      { id: "name", label: l10n("agents.name", "Name") },
-      { id: "harness", label: l10n("agents.harnessColumn", "Harness") },
-      { id: "model", label: l10n("agents.modelColumn", "Model") },
+    defaultSettings: {
+      columnGrouping: "none",
+      displayProperties: ["harness", "model", "enabled"],
+      showChildren: false,
+    },
+    attributes: [
+      { id: "name", label: l10n("agents.name", "Name"), type: { kind: "string" }, sortable: true, filterable: true },
+      {
+        id: "harness",
+        label: l10n("agents.harnessColumn", "Harness"),
+        type: { kind: "string" },
+        displayable: true,
+        filterable: true,
+      },
+      {
+        id: "model",
+        label: l10n("agents.modelColumn", "Model"),
+        type: { kind: "string" },
+        displayable: true,
+        filterable: true,
+      },
+      {
+        id: "enabled",
+        label: l10n("agents.enabled", "Agent On"),
+        type: { kind: "boolean" },
+        displayable: true,
+        editable: true,
+      },
     ],
     toolbarActions: [newAgentAction],
     async query(ctx, { page, filter, sorts }) {
@@ -66,7 +79,7 @@ const agentTable = defineView({
           harness: { field: "harness", kind: "string" },
           model: { field: "model", kind: "string" },
         },
-        select: ["id", "name", "harness", "model"],
+        select: ["id", "name", "harness", "model", "enabled"],
         where: { field: "deviceId", op: "eq", value: deviceId },
         orderBy: agentIndex.orderBy,
         filter,
@@ -75,14 +88,29 @@ const agentTable = defineView({
       });
       return {
         page: result.page,
-        rows: result.records.map(({ fields }) => ({
-          id: String(fields.id),
-          resource: agentRef(ctx, { id: String(fields.id), name: String(fields.name) }),
-          values: { name: fields.name, harness: fields.harness, model: fields.model ?? "Harness default" },
-        })),
+        rows: result.records.map(({ fields }) => {
+          const resource = agentRef(ctx, { id: String(fields.id), name: String(fields.name) });
+          return {
+            id: resource.id,
+            title: String(fields.name),
+            icon: "bot",
+            resource,
+            target: { kind: "page" as const, page: agentPage.ref, resource },
+            attributes: {
+              name: fields.name,
+              harness: fields.harness,
+              model: fields.model ?? "Harness default",
+              enabled: fields.enabled ?? true,
+            },
+          };
+        }),
       };
     },
-    onRowActivate: openAgent,
+    async onAttributeChange(ctx, { rowId, attributeId, value }) {
+      if (attributeId !== "enabled" || typeof value !== "boolean") throw new Error("Choose the agent On/Off switch.");
+      const state = await showAgentState(ctx, rowId);
+      return setAgentEnabled(ctx, rowId, value, state.revision);
+    },
   },
 });
 

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { assetReferenceSchema } from "pstdio-api-contracts";
 import type {
   SessionSubmissionInput,
   SessionSubmissionReceipt,
@@ -33,6 +34,7 @@ const inputSchema = z
               params: z.record(z.string(), z.union([z.string(), z.boolean()])).optional(),
             })
             .strict(),
+          instructions: assetReferenceSchema.optional(),
           anchors: z
             .array(
               z
@@ -180,7 +182,7 @@ export const createSessionSubmissionsApi = (
             {
               kind: "extension",
               signal: scope.signal,
-              submission,
+              submission: { ...submission, instructions: target.instructions },
               reservedSessionId: prepared?.sessionId,
               workbenchOrigin: () => scope.workbenchOrigin,
             },

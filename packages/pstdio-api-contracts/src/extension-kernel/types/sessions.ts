@@ -12,6 +12,7 @@ import type { SessionAttachmentRef, SessionDetails, SessionFollowUpRequest, Sess
 import type { ResourceAnchor, ResourceRef } from "./resources";
 import type { RestrictedSessionsApi } from "./restricted-sessions";
 import type { ExtensionSessionControlsApi } from "./session-controls";
+import type { SessionHistoryApi } from "./session-history";
 
 export type SessionExitCause =
   | "completed"
@@ -141,7 +142,15 @@ export interface SessionSubmissionInput {
   /** Stable caller key, scoped by the host to owner, extension and project. */
   key: string;
   target:
-    | { kind: "new"; title: string; workspaceId: string; harness: ExtensionHarnessInput; anchors?: ResourceAnchor[] }
+    | {
+        kind: "new";
+        title: string;
+        workspaceId: string;
+        harness: ExtensionHarnessInput;
+        anchors?: ResourceAnchor[];
+        /** This extension's frozen AGENTS.md asset. The host requires native instruction-file support. */
+        instructions?: import("../../assets").AssetReference;
+      }
     | { kind: "existing"; sessionId: string; expectedRun?: SessionRunSnapshot };
   /** Compare this extension's saved record revision in the admission transaction before enqueueing. */
   precondition?: { recordId: string; revision: string };
@@ -170,6 +179,7 @@ export interface ExtensionSessionsApi extends ExtensionSessionControlsApi {
   submissions: SessionSubmissionsApi;
   /** Qualified prompt-only inference. Missing means unsupported; never downgrade. */
   restricted?: RestrictedSessionsApi;
+  history: SessionHistoryApi;
   getQueuedFollowUps(sessionId: string): Promise<PendingQueuedFollowUpsResponse>;
   updateQueuedFollowUp(
     sessionId: string,

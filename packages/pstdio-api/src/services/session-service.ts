@@ -22,6 +22,7 @@ type HookSessionRecord = { id: string; project_id: string; status: string; origi
 export type CapacityAvailableInput = { releasedSessionId?: string };
 
 export type SessionServiceDeps = {
+  removeInstructionFiles?: (projectId: string, sessionId: string) => Promise<void>;
   sessionsDb: ReturnType<typeof createSessionsDBService>;
   eventBus: EventBus;
   validateCreatedAnchors?: (source: ResourceRef & { projectId: string }, anchors: ResourceAnchor[]) => Promise<void>;

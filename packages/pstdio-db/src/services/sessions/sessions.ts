@@ -3,7 +3,12 @@ import type { ResourceAnchor } from "pstdio-api-contracts/extension-kernel";
 import type { DbClient } from "../../db/connection.pglite";
 import { session_queue_entries, sessions } from "../../db/schemas.pg";
 import { createLegacyAnchorMutations, sessionColumns, writeLegacyResourceLinks } from "../legacy-resource-links";
-import { recordQueuedSubmission, type SubmissionAdmission } from "../session-queue-entries/submissions";
+import {
+  bindSessionInstructions,
+  recordQueuedSubmission,
+  type SessionInstructionBinding,
+  type SubmissionAdmission,
+} from "../session-queue-entries/submissions";
 import { createSessionImportOperations } from "./session-import";
 import { createSessionQuery } from "./session-query";
 import { createSessionRead } from "./session-read";
@@ -40,6 +45,7 @@ type CreateInput = {
   params_json?: HarnessParamsJson;
   anchors?: ResourceAnchor[];
   status?: SessionStatus;
+  instructionBinding?: SessionInstructionBinding;
 };
 
 type CreateQueuedInput = Omit<CreateInput, "status"> & {
@@ -188,6 +194,7 @@ export const createSessionsDBService = (db: DbClient) => {
     await beforeInsert?.(record);
     const created = await db.transaction(async (tx) => {
       await tx.insert(sessions).values(record);
+      if (input.instructionBinding) await bindSessionInstructions(tx, record.id, input.instructionBinding);
       await writeLegacyResourceLinks(tx, "session", record, input.anchors ?? []);
       const [row] = await tx.select(sessionColumns).from(sessions).where(eq(sessions.id, record.id));
       return row!;

@@ -2,6 +2,7 @@ import { Badge, Icon } from "@chakra-ui/react";
 import { Check, ChevronDown } from "lucide-react";
 import { ListRow } from "@/components/list-row/list-row";
 import { getIconComponent } from "@/components/primitives/icon-options";
+import { Switch } from "@/components/primitives/switch";
 import { ScopedMenu as Menu } from "@/utils/scoped-overlays";
 import { Portal } from "@/utils/ui-scope";
 import type { AttributeBadge } from "./kanban-renderer-helpers";
@@ -15,7 +16,7 @@ const stopRowActivation = (event: { stopPropagation: () => void }) => event.stop
 
 const getSelectedValues = (badge: AttributeBadge) => {
   if (Array.isArray(badge.value)) return badge.value;
-  return badge.value ? [badge.value] : [];
+  return typeof badge.value === "string" && badge.value ? [badge.value] : [];
 };
 
 const toggleMultiValue = (values: string[], optionValue: string) =>
@@ -25,6 +26,21 @@ const getBadgeIconColor = (badge: AttributeBadge) => (badge.color ? `${badge.col
 
 export const KanbanRendererAttributeBadge = (props: KanbanRendererAttributeBadgeProps) => {
   const { badge, onChange } = props;
+  if (typeof badge.value === "boolean" && badge.isEditable && onChange) {
+    return (
+      <Switch
+        size="xs"
+        checked={badge.value}
+        inputProps={{ "aria-label": badge.attributeLabel ?? badge.attributeId, role: "switch" }}
+        onCheckedChange={({ checked }) => onChange(badge.attributeId, checked)}
+        onClick={stopRowActivation}
+        onPointerDown={stopRowActivation}
+        onKeyDown={stopRowActivation}
+      >
+        {badge.label}
+      </Switch>
+    );
+  }
   const options = badge.options ?? [];
   const canEdit = Boolean(onChange && badge.isEditable && options.length > 0);
   const isMultiValue = Array.isArray(badge.value);

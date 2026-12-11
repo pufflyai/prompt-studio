@@ -206,7 +206,7 @@ export interface HarnessProvider extends ContributionDefinition<"harness"> {
    * A later start/resume or command must recreate resources as needed. Active runs,
    * pending answers and in-flight commands keep their host ownership throughout.
    */
-  releaseSession?(ctx: HarnessContext, input: { sessionId: string }): MaybePromise<boolean>;
+  releaseSession?(ctx: HarnessContext, input: { sessionId: string; instructionsPath?: string }): MaybePromise<boolean>;
   /**
    * Release workers and connections owned by this provider in ctx.projectId's scope
    * (or the host scope when projectId is absent). The host starts cleanup on source
