@@ -2,11 +2,15 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypt
 import { z } from "zod";
 import type { CheckpointCursor } from "./checkpoint-page";
 
+const historyDate = z.iso.datetime().refine((value) => !/\.\d{4}/.test(value), {
+  message: "History date filters support at most three fractional second digits.",
+});
+
 export const historyQuery = z.strictObject({
   selection: z.strictObject({ sessionIds: z.array(z.string().min(1).max(200)).min(1).max(50) }),
   query: z.string().max(1000).optional(),
-  createdFrom: z.iso.datetime().optional(),
-  createdTo: z.iso.datetime().optional(),
+  createdFrom: historyDate.optional(),
+  createdTo: historyDate.optional(),
   outcome: z.enum(["completed", "failed", "cancelled"]).optional(),
   limit: z.number().int().min(1).max(200).default(50),
   maxBytes: z.number().int().min(1).max(65536).default(65536),
