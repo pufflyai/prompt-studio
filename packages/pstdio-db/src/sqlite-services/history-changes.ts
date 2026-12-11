@@ -1,5 +1,5 @@
-import { and, asc, eq, gt, gte, lt, sql } from "drizzle-orm";
-import { meta, sessions, workspaces } from "../db/schemas.sqlite";
+import { and, asc, eq, gt, gte, isNull, lt, sql } from "drizzle-orm";
+import { meta, projects, sessions, workspaces } from "../db/schemas.sqlite";
 import type { CoreClient } from "./client";
 import {
   claimHistorySource,
@@ -71,6 +71,24 @@ export const markHistoryChange = (db: CoreClient, kind: Kind, id: string, previo
 };
 
 export const createSqliteHistoryChangesService = (db: CoreClient) => ({
+  claim(kind: Kind, id: string, projectId: string, owner: HistorySourceOwner) {
+    return db.transaction(
+      (tx) => {
+        const project = tx
+          .select({ id: projects.id })
+          .from(projects)
+          .where(and(eq(projects.id, projectId), isNull(projects.deleted_at)))
+          .get();
+        if (!project) throw new Error("History source project not found");
+        const table = kind === "session" ? sessions : workspaces;
+        const source = tx.select({ projectId: table.project_id }).from(table).where(eq(table.id, id)).get();
+        if (source && source.projectId !== projectId) throw new Error("History source belongs to another project");
+        // Admission can precede insertion or fail afterward. The project still owns claim retirement.
+        return claimHistorySource(tx, { kind, id, projectId }, owner);
+      },
+      { behavior: "immediate" },
+    );
+  },
   pending(limit = 200, after?: Pick<HistoryChange, "kind" | "id">) {
     if (!Number.isInteger(limit) || limit < 1 || limit > 200) throw new Error("Invalid local history page");
     // The primary-key range and order stop at the requested page, without sorting/scanning all metadata.

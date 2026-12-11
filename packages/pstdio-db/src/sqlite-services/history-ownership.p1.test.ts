@@ -8,6 +8,52 @@ import { createSqliteCoreServices } from "./core-services";
 const alice = { managerOrigin: "https://manager.example", accountId: "alice" };
 const bob = { ...alice, accountId: "bob" };
 
+test("pre-insert source claims keep never-published session and workspace changes with their admitted account after reopen", () => {
+  const home = mkdtempSync(join(tmpdir(), "sqlite-history-admission-"));
+  let connection = openSqliteDatabase({ home, experimental: true });
+  try {
+    let local = createSqliteCoreServices(connection.db);
+    local.projects.create({ id: "p", name: "Project" });
+    expect(local.history.claim("session", "s", "p", alice)).toBe(true);
+    expect(local.history.claim("workspace", "w", "p", alice)).toBe(true);
+    expect(local.history.pending()).toEqual([]);
+    connection.close();
+    connection = openSqliteDatabase({ home, experimental: true });
+    local = createSqliteCoreServices(connection.db);
+    expect(local.history.claim("session", "s", "p", bob)).toBe(false);
+    expect(local.history.claim("workspace", "w", "p", bob)).toBe(false);
+    local.sessions.create({ id: "s", project_id: "p", title: "Admitted source" });
+    local.workspaces.create({ id: "w", project_id: "p", name: "Admitted workspace", workspace_shorthand: "WS-1" });
+    for (const change of local.history.pending()) {
+      expect(local.history.capture(change.kind, change.id, change.revision, bob)).toBeNull();
+      expect(local.history.ack(change.kind, change.id, change.revision, bob)).toBe(false);
+      expect(local.history.capture(change.kind, change.id, change.revision, alice)?.row?.id).toBe(change.id);
+    }
+  } finally {
+    connection.close();
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("source admission keeps its exact project scope and failed-insert claims retire with project teardown", () => {
+  const connection = openSqliteDatabase({ home: ":memory:", experimental: true });
+  try {
+    const local = createSqliteCoreServices(connection.db);
+    local.projects.create({ id: "p", name: "First project" });
+    local.projects.create({ id: "other", name: "Other project" });
+    expect(local.history.claim("session", "failed-insert", "p", alice)).toBe(true);
+    expect(local.history.claim("session", "failed-insert", "other", alice)).toBe(false);
+    expect(local.history.claim("session", "failed-insert", "p", bob)).toBe(false);
+    expect(() => local.history.claim("workspace", "missing", "missing-project", alice)).toThrow("project");
+    local.sessions.create({ id: "existing", project_id: "other", title: "Scoped source" });
+    expect(() => local.history.claim("session", "existing", "p", alice)).toThrow("project");
+    local.projects.hardDelete("p");
+    expect(local.history.claim("session", "failed-insert", "other", bob)).toBe(true);
+  } finally {
+    connection.close();
+  }
+});
+
 test("a private source claim survives failed publication, mutation, acknowledgement, deletion and restart", () => {
   const home = mkdtempSync(join(tmpdir(), "sqlite-history-owner-"));
   let connection = openSqliteDatabase({ home, experimental: true });

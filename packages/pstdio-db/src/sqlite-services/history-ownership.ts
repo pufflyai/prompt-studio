@@ -21,34 +21,47 @@ const identity = (owner: HistorySourceOwner) => {
   return JSON.stringify([owner.managerOrigin, owner.accountId]);
 };
 
-export const isHistorySourceOwner = (
-  db: CoreClient,
-  kind: HistoryChange["kind"],
-  id: string,
-  owner: HistorySourceOwner,
-) => {
-  const expected = identity(owner);
+const sourceClaim = (db: CoreClient, kind: HistoryChange["kind"], id: string) => {
   const claim = db
     .select({ value: meta.value })
     .from(meta)
     .where(eq(meta.key, claimKey(kind, id)))
     .get()?.value;
-  if (claim === undefined) return false;
-  if (!claim || typeof claim !== "object" || !("identity" in claim) || typeof claim.identity !== "string")
+  if (claim === undefined) return undefined;
+  if (
+    !claim ||
+    typeof claim !== "object" ||
+    !("identity" in claim) ||
+    typeof claim.identity !== "string" ||
+    !("projectId" in claim) ||
+    typeof claim.projectId !== "string"
+  )
     throw new Error("Invalid history source owner metadata");
-  return claim.identity === expected;
+  return { identity: claim.identity, projectId: claim.projectId };
 };
+
+export const isHistorySourceOwner = (
+  db: CoreClient,
+  kind: HistoryChange["kind"],
+  id: string,
+  owner: HistorySourceOwner,
+) => sourceClaim(db, kind, id)?.identity === identity(owner);
 
 // A source ID has one durable account claim even after publication/deletion. Only its project teardown
 // removes the claim, so a failed publication or a new login cannot adopt another account's history.
-export const claimHistorySource = (db: CoreClient, change: HistoryChange, owner: HistorySourceOwner) => {
+export const claimHistorySource = (
+  db: CoreClient,
+  change: Pick<HistoryChange, "kind" | "id" | "projectId">,
+  owner: HistorySourceOwner,
+) => {
   const claimed = identity(owner);
   if (!change.projectId) return false;
   db.insert(meta)
     .values({ key: claimKey(change.kind, change.id), value: { identity: claimed, projectId: change.projectId } })
     .onConflictDoNothing()
     .run();
-  return isHistorySourceOwner(db, change.kind, change.id, owner);
+  const saved = sourceClaim(db, change.kind, change.id);
+  return saved?.identity === claimed && saved.projectId === change.projectId;
 };
 
 export const dropProjectHistoryOwners = (db: CoreClient, projectId: string) =>
