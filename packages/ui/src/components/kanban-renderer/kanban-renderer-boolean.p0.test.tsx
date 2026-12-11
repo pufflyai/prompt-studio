@@ -19,6 +19,8 @@ test("editable boolean attributes render an accessible checked or unchecked swit
     );
     expect(html).toContain('role="switch"');
     expect(html).toContain('aria-label="Agent On"');
+    const input = html.match(/<input\b[^>]*role="switch"[^>]*>/)?.[0];
+    expect(input).not.toMatch(/aria-labelledby="[^"]+"/);
     expect(html).toContain(`data-state="${enabled ? "checked" : "unchecked"}"`);
   }
 });
