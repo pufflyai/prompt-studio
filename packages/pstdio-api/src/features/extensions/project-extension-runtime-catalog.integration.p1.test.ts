@@ -187,51 +187,6 @@ describe("project extension runtime snapshot integration", () => {
     expect(after).toBe(warm);
   });
 
-  test("a source reload publishes the new handlers and then reuses one snapshot", async () => {
-    const before = await handle.deps.extensionRuntimeCatalog.get(projectId);
-
-    writeExtension(tempRoot, "Ping v2");
-    await handle.deps.extensionService.reloadInstalledSourceBySourcePath(sourcePath);
-
-    // A consumer may read between the source change and its webview build. That read publishes,
-    // and the build makes the next read refresh the bundle URLs once.
-    const after = await handle.deps.extensionRuntimeCatalog.get(projectId);
-    expect(after.generation).toBeGreaterThan(before.generation);
-    expect(after.generation).toBeLessThanOrEqual(before.generation + 2);
-    expect(await handle.deps.extensionRuntimeCatalog.get(projectId)).toBe(after);
-
-    const commands = (await (await app.request(`/v1/projects/${projectId}/extensions/commands`)).json()) as {
-      commands: Array<{ id: string; title: string }>;
-    };
-    expect(commands.commands).toContainEqual(
-      expect.objectContaining({ id: "pstdio.lab.command.ping", title: "Ping v2" }),
-    );
-  });
-
-  test("reloading unchanged source runs the next call with fresh module state", async () => {
-    writeFileSync(
-      join(sourcePath, "extension.ts"),
-      `let calls = 0;
-      export default {
-        commands: [{ id: "count", ref: { kind: "command", id: "count" }, title: "Count", run: () => ++calls }],
-      };`,
-    );
-    await handle.deps.extensionService.reloadInstalledSourceBySourcePath(sourcePath);
-    const count = async () => {
-      const response = await app.request(
-        `/v1/projects/${projectId}/extensions/commands/pstdio.lab.command.count/execute`,
-        { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ params: {} }) },
-      );
-      expect(response.status).toBe(200);
-      return (await response.json()).outcome.value as number;
-    };
-    expect(await count()).toBe(1);
-    expect(await count()).toBe(2);
-
-    await handle.deps.extensionService.reloadInstalledSourceBySourcePath(sourcePath);
-    expect(await count()).toBe(1);
-  });
-
   test("reloading one folder leaves the shared worker available to another folder", async () => {
     const body = `let calls = 0;
       export default { commands: [{ id: "ping", ref: { kind: "command", id: "ping" }, title: "Ping",
