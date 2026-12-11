@@ -69,6 +69,7 @@ export type {
   HarnessSteeringResult,
   HarnessTurnChannel,
   JsonPatch,
+  PromptOnlySessionRestriction,
   QuestionResponse,
   TimeoutStrategy,
 } from "../../harness";

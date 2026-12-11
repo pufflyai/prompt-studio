@@ -6,12 +6,11 @@ import type {
 } from "pstdio-api-contracts/extension-kernel";
 import { createReadBoundary } from "pstdio-extensions";
 import { z } from "zod";
-import { sessionLogger } from "../../lib/logger";
 import { createSessionAccess, type SessionApiScope } from "../extensions/command-environment/session-access";
 import type { ExtensionsRouteDeps } from "../extensions/deps";
 import { createLocalSession } from "./create-local-session";
 import { sendSessionFollowUp } from "./send-session-followup";
-import { createSessionQueueDrain } from "./session-queue-drain";
+import { scheduleAdmittedSessionDispatch } from "./session-queue-drain";
 import { submittedRequestId } from "./submitted-message-identity";
 
 const runSchema = z
@@ -58,19 +57,19 @@ const inputSchema = z
       .optional(),
   })
   .strict();
-const canonical = (value: unknown): unknown => {
-  if (Array.isArray(value)) return value.map(canonical);
+export const canonicalSubmission = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(canonicalSubmission);
   if (value && typeof value === "object")
     return Object.fromEntries(
       Object.entries(value)
         .filter(([, v]) => v !== undefined)
         .sort(([a], [b]) => a.localeCompare(b))
-        .map(([k, v]) => [k, canonical(v)]),
+        .map(([k, v]) => [k, canonicalSubmission(v)]),
     );
   return value;
 };
 let admissions = Promise.resolve();
-const withAdmissionLock = async <T>(operation: () => Promise<T>) => {
+export const withAdmissionLock = async <T>(operation: () => Promise<T>) => {
   const previous = admissions;
   const gate = Promise.withResolvers<void>();
   admissions = previous.then(() => gate.promise);
@@ -82,27 +81,36 @@ const withAdmissionLock = async <T>(operation: () => Promise<T>) => {
   }
 };
 
+export const resolveSubmissionIdentity = async (deps: ExtensionsRouteDeps, scope: SessionApiScope, key: string) => {
+  const read = createReadBoundary(scope.signal);
+  scope.signal?.throwIfAborted();
+  if (!scope.extensionId) throw new Error("Session submissions require an extension identity.");
+  if (!(await read(() => deps.projectService.get(scope.projectId)))) throw new Error("Project not found.");
+  const status = await read(() => deps.accountService.status());
+  if (status.signInRequired) throw new Error("Sign in before reading session submissions.");
+  const login = status.login;
+  return {
+    project_id: scope.projectId,
+    owner_id: login ? JSON.stringify([login.managerOrigin, login.accountId]) : "local",
+    extension_id: scope.extensionId,
+    key,
+    device_id: deps.workspaceCapacityService.deviceId,
+  };
+};
+
 export const createSessionSubmissionsApi = (
   deps: ExtensionsRouteDeps,
   scope: SessionApiScope,
+  options?: {
+    prepare: (
+      identity: Awaited<ReturnType<typeof resolveSubmissionIdentity>>,
+      input: SessionSubmissionInput,
+    ) => Promise<{ sessionId: string; restriction: unknown }>;
+  },
 ): SessionSubmissionsApi => {
   const read = createReadBoundary(scope.signal);
   const access = createSessionAccess(deps, scope);
-  const identity = async (key: string) => {
-    scope.signal?.throwIfAborted();
-    if (!scope.extensionId) throw new Error("Session submissions require an extension identity.");
-    if (!(await read(() => deps.projectService.get(scope.projectId)))) throw new Error("Project not found.");
-    const status = await read(() => deps.accountService.status());
-    if (status.signInRequired) throw new Error("Sign in before reading session submissions.");
-    const login = status.login;
-    return {
-      project_id: scope.projectId,
-      owner_id: login ? JSON.stringify([login.managerOrigin, login.accountId]) : "local",
-      extension_id: scope.extensionId,
-      key,
-      device_id: deps.workspaceCapacityService.deviceId,
-    };
-  };
+  const identity = (key: string) => resolveSubmissionIdentity(deps, scope, key);
   const receipt = async (
     row: NonNullable<Awaited<ReturnType<ExtensionsRouteDeps["sessionQueueEntriesService"]["getSubmission"]>>>,
   ): Promise<SessionSubmissionReceipt> => {
@@ -122,20 +130,11 @@ export const createSessionSubmissionsApi = (
       ...(row.exit_cause ? { exitCause: row.exit_cause } : {}),
     };
   };
-  const scheduleDispatch = () => {
-    // Admission belongs to the host after commit; lost caller acknowledgements cannot cancel it.
-    void createSessionQueueDrain(deps)().catch((err) =>
-      sessionLogger.error(
-        { err, event: "session.submission.dispatch_failed" },
-        "Session submission remains durable after dispatch failure",
-      ),
-    );
-  };
   const reuse = async (saved: Parameters<typeof receipt>[0], fingerprint: string) => {
     if (saved.deleted_at) throw new Error("expired_submission_key");
     if (saved.fingerprint !== fingerprint) throw new Error("idempotency_conflict");
     const recovered = await receipt(saved);
-    if (recovered.status === "queued") scheduleDispatch();
+    if (recovered.status === "queued") scheduleAdmittedSessionDispatch(deps);
     return recovered;
   };
   const get = async ({ key }: { key: string }) => {
@@ -150,8 +149,9 @@ export const createSessionSubmissionsApi = (
       withAdmissionLock(async () => {
         const input = inputSchema.parse(raw) as SessionSubmissionInput;
         const owner = await identity(input.key);
+        const prepared = await options?.prepare(owner, input);
         const fingerprint = createHash("sha256")
-          .update(JSON.stringify(canonical(input)))
+          .update(JSON.stringify(canonicalSubmission(prepared ? { input, restriction: prepared.restriction } : input)))
           .digest("hex");
         const saved = await read(() => deps.sessionQueueEntriesService.getSubmission(owner));
         if (saved) return reuse(saved, fingerprint);
@@ -175,7 +175,13 @@ export const createSessionSubmissionsApi = (
               attachments: input.attachments,
               source: { type: "user" },
             },
-            { kind: "extension", signal: scope.signal, submission, workbenchOrigin: () => scope.workbenchOrigin },
+            {
+              kind: "extension",
+              signal: scope.signal,
+              submission,
+              reservedSessionId: prepared?.sessionId,
+              workbenchOrigin: () => scope.workbenchOrigin,
+            },
           );
         } else {
           const session = await read(() => access.requireProjectSession(target.sessionId));
@@ -190,8 +196,8 @@ export const createSessionSubmissionsApi = (
               workbenchOrigin: scope.workbenchOrigin,
             },
           );
+          scheduleAdmittedSessionDispatch(deps);
         }
-        scheduleDispatch();
         const row = await deps.sessionQueueEntriesService.getSubmission(owner);
         if (!row) throw new Error("Session admission was not persisted.");
         return receipt(row);

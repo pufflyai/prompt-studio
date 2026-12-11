@@ -11,6 +11,7 @@ import type { SessionMessageSource } from "../../session-messages";
 import type { SessionAttachmentRef, SessionDetails, SessionFollowUpRequest, SessionStatus } from "../../sessions";
 import type { RestrictedSessionsApi } from "./restricted-sessions";
 import type { ResourceAnchor, ResourceRef } from "./resources";
+import type { RestrictedSessionsApi } from "./restricted-sessions";
 import type { ExtensionSessionControlsApi } from "./session-controls";
 
 export type SessionExitCause =
@@ -168,6 +169,8 @@ export interface ExtensionSessionsApi extends ExtensionSessionControlsApi {
   /** Qualified prompt-only inference. Missing means unsupported; never downgrade. */
   restricted?: RestrictedSessionsApi;
   submissions: SessionSubmissionsApi;
+  /** Qualified prompt-only inference. Missing means unsupported; never downgrade. */
+  restricted?: RestrictedSessionsApi;
   getQueuedFollowUps(sessionId: string): Promise<PendingQueuedFollowUpsResponse>;
   updateQueuedFollowUp(
     sessionId: string,
