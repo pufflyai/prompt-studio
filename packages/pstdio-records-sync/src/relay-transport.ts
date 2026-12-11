@@ -69,6 +69,23 @@ export class RelayTransport implements Orderer {
       },
       acceptsChange: (event) =>
         event.spaceOwner === this.options.space.spaceOwner && event.documentId === this.documentId,
+      synchronizeChanged: (change, attemptSignal) =>
+        this.enqueue(async () => {
+          attemptSignal.throwIfAborted();
+          // A receipt may already be queued when its notice arrives. Compare the durable result.
+          await this.replica.store.durable();
+          attemptSignal.throwIfAborted();
+          const meta = this.replica.meta();
+          // Subscription admission's 0/null marker does not identify a known relay head.
+          return (
+            (change.lastSequence > 0 || change.stateId !== null) &&
+            this.replica.online &&
+            meta.joined &&
+            !meta.quarantined.length &&
+            meta.appliedSeq === change.lastSequence &&
+            meta.relayStateId === change.stateId
+          );
+        }),
       synchronize: (attemptSignal, subscribe) => {
         subscribe(this.options.space.spaceOwner, this.documentId);
         this.currentSignal = attemptSignal;
@@ -86,9 +103,12 @@ export class RelayTransport implements Orderer {
     await this.connection.resume();
   }
 
-  private enqueue(work: () => Promise<void>) {
+  private enqueue<T>(work: () => Promise<T>) {
     const result = this.queued.then(work);
-    this.queued = result.catch(() => {});
+    this.queued = result.then(
+      () => {},
+      () => {},
+    );
     return result;
   }
 
