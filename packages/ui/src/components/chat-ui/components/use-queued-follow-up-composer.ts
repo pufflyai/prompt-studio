@@ -8,6 +8,7 @@ import { type QueuedEditIdentity, reconcileQueuedEditIdentities } from "./queued
 interface QueuedFollowUpComposerInput {
   queuedFollowUps: QueuedFollowUp[];
   defaultValue: string;
+  unsavedEditKeys?: string[];
   onChange?: (text: string) => void;
   onSubmit?: (
     text: string,
@@ -27,6 +28,7 @@ export const useQueuedFollowUpComposer = (input: QueuedFollowUpComposerInput) =>
   const {
     queuedFollowUps,
     defaultValue,
+    unsavedEditKeys,
     onChange,
     onSubmit,
     onUpdate,
@@ -65,7 +67,8 @@ export const useQueuedFollowUpComposer = (input: QueuedFollowUpComposerInput) =>
   const savedDraftState = draftState?.text === defaultValue ? draftState.state : undefined;
   const editorState = editKey ? edits[editKey]?.state : savedDraftState;
   const select = (entry: QueuedEditIdentity | null, retainCurrent = true) => {
-    if (retainCurrent && editing && entry?.key !== editing.key && (createNew || edits[editing.key])) {
+    const hasEdits = editing && (edits[editing.key] || unsavedEditKeys?.includes(editing.key));
+    if (retainCurrent && editing && entry?.key !== editing.key && (createNew || hasEdits)) {
       setRetainedEdits((current) => ({ ...current, [editing.key]: editing }));
     }
     setEditing(entry);
@@ -213,7 +216,7 @@ export const useQueuedFollowUpComposer = (input: QueuedFollowUpComposerInput) =>
     dirtyItemIds: identities
       .filter(({ item, key }) => {
         const edit = edits[key];
-        return edit && edit.text !== item.prompt;
+        return (edit && edit.text !== item.prompt) || unsavedEditKeys?.includes(key);
       })
       .map(({ item }) => item.id),
   };

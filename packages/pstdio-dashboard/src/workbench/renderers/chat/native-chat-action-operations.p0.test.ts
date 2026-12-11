@@ -76,8 +76,10 @@ test("another drag uses the first move receipt when the watch still shows the ol
 
 test("a queue acknowledgement advances an unchanged watch but preserves a newer queue", async () => {
   const moved = [queue[1]!, queue[0]!];
+  const unchanged = [...queue];
   const newer = [{ ...queue[0]!, prompt: "Edited elsewhere", revision: "newer" }, queue[1]!];
-  for (const watched of [[...queue], newer]) {
+  const withDelivery = [queue[0]!, { ...queue[1]!, steeringDelivery: { id: "held", runStartedAt: "run" } }];
+  for (const watched of [unchanged, newer, withDelivery]) {
     const response = Promise.withResolvers<{ snapshot: { queuedFollowUps: typeof queue } }>();
     const started = Promise.withResolvers<void>();
     const chat = createChatSession({
@@ -103,7 +105,7 @@ test("a queue acknowledgement advances an unchanged watch but preserves a newer 
       chat.accept({ revision: 1, snapshot: { queuedFollowUps: watched } });
       response.resolve({ snapshot: { queuedFollowUps: moved } });
       await move;
-      expect(chat.getSnapshot().queuedFollowUps).toEqual(watched === newer ? newer : moved);
+      expect(chat.getSnapshot().queuedFollowUps).toEqual(watched === unchanged ? moved : watched);
     } finally {
       response.resolve({ snapshot: { queuedFollowUps: moved } });
       await chat.dispose();

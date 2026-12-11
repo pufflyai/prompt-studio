@@ -111,6 +111,8 @@ export interface ChatPanelProps extends ChatLinkProps {
   onQueuedFollowUpCombine?: (source: QueuedFollowUp, target: QueuedFollowUp) => void | Promise<void>;
   queueSteeringUnavailableReason?: string | null;
   unsavedQueueItemIds?: string[];
+  /** Edit keys from onQueuedFollowUpSelect with unsaved settings or attachments. */
+  unsavedQueueEditKeys?: string[];
 
   onQueuedFollowUpRemove?: (itemId: string, item?: QueuedFollowUp) => void;
   onQueuedFollowUpMove?: (
@@ -189,9 +191,6 @@ export const ChatPanel = (props: ChatPanelProps) => {
     onQueuedFollowUpUpdate,
     onQueuedFollowUpCreate,
     onQueuedFollowUpRestoreDraft,
-    canRestoreQueuedEditToDraft,
-    onQueuedFollowUpSelect,
-    onQueuedFollowUpDiscard,
     onQueuedFollowUpSteer,
     onQueuedFollowUpCombine,
     queueSteeringUnavailableReason,
@@ -243,15 +242,16 @@ export const ChatPanel = (props: ChatPanelProps) => {
   const queuedComposer = useQueuedFollowUpComposer({
     queuedFollowUps,
     defaultValue: chatInputDefaultValue,
+    unsavedEditKeys: props.unsavedQueueEditKeys,
     onChange: onChatInputChange,
     onSubmit: onSubmitMessage,
     onUpdate: onQueuedFollowUpUpdate,
     onCreate: onQueuedFollowUpCreate,
     onRestoreDraft: onQueuedFollowUpRestoreDraft,
-    canRestoreDraft: canRestoreQueuedEditToDraft,
+    canRestoreDraft: props.canRestoreQueuedEditToDraft,
     disabled: inputDisabled,
-    onSelect: onQueuedFollowUpSelect,
-    onDiscard: onQueuedFollowUpDiscard,
+    onSelect: props.onQueuedFollowUpSelect,
+    onDiscard: props.onQueuedFollowUpDiscard,
   });
   const toggleStickyMessageExpanded = (rowKey: string) =>
     setExpandedStickyMessageKeys((current) => {

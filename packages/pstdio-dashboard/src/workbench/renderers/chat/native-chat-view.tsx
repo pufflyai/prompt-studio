@@ -1,5 +1,5 @@
 import { Box } from "@chakra-ui/react";
-import type { ChatAttachment, ChatQueuedRequest } from "@pstdio/sdk/extensions";
+import type { ChatAttachment, ChatDraft, ChatQueuedRequest } from "@pstdio/sdk/extensions";
 import { type ChatLinkHandler, ChatPanel } from "@pstdio/ui/chat-ui";
 import { type ComponentProps, type ComponentType, useCallback, useState, useSyncExternalStore } from "react";
 import { visibleChatDraftAttachments } from "../../extension-host/contributions/chat-pending-submission";
@@ -120,6 +120,8 @@ const useUnresolvedSubmission = (session: ChatSession) => {
   return useSyncExternalStore(subscribe, session.hasUnresolvedSubmission, session.hasUnresolvedSubmission);
 };
 
+type QueueDraftEdit = { values: ChatDraft["values"]; attachments: ChatAttachment[]; dirty?: boolean };
+
 const NativeChatConversation = (props: NativeChatViewProps & { reading: boolean; unresolved: boolean }) => {
   const { session, conversationKey, renderParamField, unresolved, sourceRegion, sourcePlacement } = props;
   const state = useSyncExternalStore(session.subscribeToView, session.getSnapshot, session.getSnapshot);
@@ -129,9 +131,7 @@ const NativeChatConversation = (props: NativeChatViewProps & { reading: boolean;
   const run: ChatSession["run"] = (action) => runNativeChatAction(session, action, props.action, Boolean(selected));
   const [uploading, setUploading] = useState(0);
   const [selection, setSelection] = useState<{ item: ChatQueuedRequest; editKey: string } | null>(null);
-  const [edits, setEdits] = useState<Record<string, { values: typeof draft.values; attachments: ChatAttachment[] }>>(
-    {},
-  );
+  const [edits, setEdits] = useState<Record<string, QueueDraftEdit>>({});
   const selected = selection?.item;
   const selectedKey = selection?.editKey;
   const activeDraft = selectedKey && edits[selectedKey] ? { ...draft, ...edits[selectedKey] } : draft;
@@ -145,8 +145,8 @@ const NativeChatConversation = (props: NativeChatViewProps & { reading: boolean;
     });
   };
   const changeActive = (update: Partial<typeof activeDraft>) => {
-    if (selectedKey) setEdits((current) => ({ ...current, [selectedKey]: { values, attachments, ...update } }));
-    else session.changeDraft(update);
+    if (!selectedKey) return session.changeDraft(update);
+    setEdits((current) => ({ ...current, [selectedKey]: { values, attachments, ...update, dirty: true } }));
   };
   const upload = async (files: File[]) => {
     setUploading((count) => count + files.length);
@@ -158,7 +158,7 @@ const NativeChatConversation = (props: NativeChatViewProps & { reading: boolean;
             const currentDraft = current[target] ?? { values, attachments: [] };
             return {
               ...current,
-              [target]: { ...currentDraft, attachments: [...currentDraft.attachments, attachment] },
+              [target]: { ...currentDraft, attachments: [...currentDraft.attachments, attachment], dirty: true },
             };
           });
         else session.changeDraft({ attachments: [...session.getSnapshot().draft.attachments, attachment] });
@@ -303,6 +303,7 @@ const NativeChatConversation = (props: NativeChatViewProps & { reading: boolean;
               ) : undefined
             }
             queuedFollowUps={projectQueuedFollowUps(queuedFollowUps, pendingActions.queue)}
+            unsavedQueueEditKeys={Object.keys(edits).filter((key) => edits[key]?.dirty)}
             onQueuedFollowUpSelect={(item, editKey) => {
               if (!item) {
                 setSelection(null);
@@ -330,7 +331,7 @@ const NativeChatConversation = (props: NativeChatViewProps & { reading: boolean;
             onQueuedFollowUpRestoreDraft={() => {
               const saved = selectedKey ? edits[selectedKey] : undefined;
               if (saved) {
-                session.changeDraft(saved);
+                session.changeDraft({ values: saved.values, attachments: saved.attachments });
                 clearSelectedEdit();
               }
             }}

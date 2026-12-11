@@ -14,8 +14,8 @@ const reordered = [
 const mountEditor = async () => {
   let composer!: ReturnType<typeof useQueuedFollowUpComposer>;
   let renderer!: ReactTestRenderer;
-  function Editor({ items }: { items: QueuedFollowUp[] }) {
-    composer = useQueuedFollowUpComposer({ queuedFollowUps: items, defaultValue: "" });
+  function Editor({ items, unsavedEditKeys }: { items: QueuedFollowUp[]; unsavedEditKeys?: string[] }) {
+    composer = useQueuedFollowUpComposer({ queuedFollowUps: items, defaultValue: "", unsavedEditKeys });
     return null;
   }
   await act(() => {
@@ -23,7 +23,8 @@ const mountEditor = async () => {
   });
   return {
     read: () => composer,
-    update: (items: QueuedFollowUp[]) => act(() => renderer.update(<Editor items={items} />)),
+    update: (items: QueuedFollowUp[], unsavedEditKeys?: string[]) =>
+      act(() => renderer.update(<Editor items={items} unsavedEditKeys={unsavedEditKeys} />)),
     close: () => act(() => renderer.unmount()),
   };
 };
@@ -145,6 +146,24 @@ test("an unsaved edit remains available when its row disappears after switching 
     expect(read().retainedEdits).toEqual([{ key, text: "Unsaved edit" }]);
     await act(() => read().resumeEdit(key));
     expect(read().inputValue).toBe("Unsaved edit");
+    expect(read().createNew).toBe(true);
+  } finally {
+    await editor.close();
+  }
+});
+
+test("settings and attachment edits survive a row disappearing after switching editors", async () => {
+  const editor = await mountEditor();
+  const read = editor.read;
+  try {
+    await act(() => read().edit(first));
+    const key = read().editorKey;
+    await editor.update([first, second], [key]);
+    await act(() => read().edit(second));
+    await editor.update([second], [key]);
+    expect(read().retainedEdits).toEqual([{ key, text: first.prompt }]);
+    await act(() => read().resumeEdit(key));
+    expect(read().editorKey).toBe(key);
     expect(read().createNew).toBe(true);
   } finally {
     await editor.close();

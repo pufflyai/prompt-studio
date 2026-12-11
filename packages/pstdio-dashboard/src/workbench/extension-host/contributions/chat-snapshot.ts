@@ -9,8 +9,8 @@ const sameSavedQueue = (before: SavedQueue, current: SavedQueue) =>
   (before.length === current.length &&
     before.every((row, index) => {
       const saved = current[index]!;
-      if (row.id !== saved.id || row.revision !== saved.revision) return false;
-      return Boolean(row.revision) || JSON.stringify(row) === JSON.stringify(saved);
+      // Delivery holds change without advancing the payload revision.
+      return row === saved || JSON.stringify(row) === JSON.stringify(saved);
     }));
 
 const latestChatFields = (
