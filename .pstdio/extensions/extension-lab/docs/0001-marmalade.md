@@ -10,7 +10,7 @@ Use **Document actions** at the end of the tool rail for Undo, Redo, Duplicate s
 
 - Select a layer on the canvas or in Layers. Use Ctrl/Cmd-click to toggle several rows, or Shift-click and Shift+Up/Down to select a range of visible enabled rows.
 - Use Move to drag selected layers. Arrow keys move focused layers by one document pixel; Shift moves ten. Edit name, X/Y, dimensions, rotation, and opacity in Properties.
-- Click with Text to create editable type, or select existing type. Change text, font family, size, weight, alignment, and color in Properties.
+- Click with Text to create editable type, or select existing type. Change text, typeface, size, weight, alignment, and color in Properties.
 - Drag with Rectangle or Ellipse to add a shape. Draw with Brush to add a stroke, then change its color and width in Properties. Each shape or stroke becomes an editable layer.
 - Use the Layers toolbar to duplicate, delete, group, or ungroup a selection. Groups carry their descendants. Grouping requires sibling layers; ungrouping preserves inherited visibility and opacity.
 - Select an image to change brightness, contrast, saturation, and blur. Adjustments stay editable and leave the bundled original image unchanged. Reset adjustments restores neutral values.
@@ -98,4 +98,4 @@ For this inspector composition, use `ResizableSplitLayout` with a bottom panel, 
 
 The bundled [Great Wave image](../assets/great-wave.jpg) is Katsushika Hokusai's *Under the Wave off Kanagawa*, ca. 1830–32, Metropolitan Museum of Art, accession JP1847, [collection object 45434](https://www.metmuseum.org/art/collection/search/45434). The museum marks it public domain. Its Open Access image is bundled so editing does not require network access.
 
-*Updated at: 2026-11-22*
+*Updated at: 2026-12-11*

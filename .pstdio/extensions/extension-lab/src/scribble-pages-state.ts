@@ -35,7 +35,7 @@ export const createScribbleDocument = (state: ScribbleState, id: string) => {
     id,
     title: "Untitled page",
     icon: "FileText",
-    eyebrow: "",
+    book: "Studio",
     intro: "",
     sections: [],
     tasks: [],

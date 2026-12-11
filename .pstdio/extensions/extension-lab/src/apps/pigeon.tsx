@@ -1,79 +1,79 @@
-import { Badge, Box, Button, HStack, IconButton, Input, Stack, Text, Textarea } from "@chakra-ui/react";
-import { ScrollArea } from "@pstdio/ui";
+import { Box, Button, HStack, IconButton, Input, InputGroup, Separator, Stack, Text } from "@chakra-ui/react";
+import { EmptyState, ScrollArea } from "@pstdio/ui";
 import { useEffect } from "react";
 import { initials, useExampleStore } from "../example-store";
 import { ExampleIcon } from "../icon";
 import { pigeonReader } from "../pigeon-refs";
 import { type ExampleViewInput, usePageSelection } from "../view-context";
-import { pigeonThreads } from "./pigeon-data";
+import { Composer } from "./pigeon-composer";
 import { PigeonInboxRow } from "./pigeon-inbox-row";
+import { pigeonMessages, togglePigeonStar, visiblePigeonMessages } from "./pigeon-messages";
 import { pigeonStore } from "./pigeon-state";
 
-export const Inbox = (props: { input: ExampleViewInput }) => {
-  const selectedId = usePageSelection(props.input.host);
+export const Avatar = (props: { name: string }) => (
+  <Box
+    aria-hidden="true"
+    boxSize="8"
+    flexShrink={0}
+    borderRadius="full"
+    bg="bg.muted"
+    color="fg.muted"
+    display="grid"
+    placeItems="center"
+    fontSize="xs"
+    fontWeight="medium"
+  >
+    {initials(props.name)}
+  </Box>
+);
+
+const useActiveThread = (input: ExampleViewInput) => {
+  const selectedId = usePageSelection(input.host);
   const state = useExampleStore(pigeonStore);
-  const select = async (id: string) => {
-    await props.input.host.page.updateParams({ selection: id });
-    await props.input.host.navigate({ kind: "panel", panel: pigeonReader });
+  const threads = visiblePigeonMessages(state);
+  return { state, threads, activeId: selectedId === undefined ? threads[0]?.id : selectedId };
+};
+
+export const Inbox = (props: { input: ExampleViewInput }) => {
+  const { input } = props;
+  const { state, threads, activeId } = useActiveThread(input);
+  const open = async (id: string) => {
+    await input.host.page.updateParams({ selection: id });
+    await input.host.navigate({ kind: "panel", panel: pigeonReader });
   };
-  const messages =
-    state.folder === "Sent"
-      ? state.sent.map((message) => ({
-          id: message.id,
-          sender: message.to,
-          subject: message.subject,
-          preview: message.body,
-          body: [message.body],
-          time: "Just now",
-          unread: false,
-          starred: false,
-        }))
-      : pigeonThreads.map((thread) => ({ ...thread, unread: thread.unread && !state.readIds.includes(thread.id) }));
-  const threads = messages.filter(
-    (thread) =>
-      (state.folder === "Archive" ? state.archivedIds.includes(thread.id) : !state.archivedIds.includes(thread.id)) &&
-      (state.folder !== "Starred" || state.starredIds.includes(thread.id)) &&
-      `${thread.sender} ${thread.subject} ${thread.preview}`.toLowerCase().includes(state.query.toLowerCase()),
-  );
+  // The showcase opens with its reading pane visible; reveal it once when the inbox mounts.
+  useEffect(() => {
+    void input.host.navigate({ kind: "panel", panel: pigeonReader });
+  }, [input.host]);
   return (
-    <Stack h="full" position="relative" overflow="hidden" gap="0" bg="bg">
-      <HStack px="lg" py="md" justify="space-between" borderBottomWidth="1px" borderColor="border.subtle">
-        <Stack gap="0">
-          <Text textStyle="heading/M/semibold">{state.folder}</Text>
-          <Text color="fg.muted" textStyle="paragraph/S/regular">
-            {threads.length} conversations
-          </Text>
-        </Stack>
-        <HStack>
-          <IconButton aria-label="Refresh inbox" disabled size="sm" variant="ghost">
-            <ExampleIcon name="RefreshCw" />
-          </IconButton>
-          <IconButton aria-label="More inbox actions" disabled size="sm" variant="ghost">
-            <ExampleIcon name="EllipsisVertical" />
-          </IconButton>
-        </HStack>
-      </HStack>
-      {state.composing ? (
-        <Box position="absolute" inset="0" zIndex="modal" bg="bg.overlay" display="grid" placeItems="center">
-          <Composer />
-        </Box>
-      ) : null}
+    <Stack h="full" gap="0" fontFamily="heading">
+      <Stack gap="comfortable" p="sm" flexShrink={0}>
+        <Text as="h1" fontFamily="display" fontSize={{ base: "3xl", md: "4xl" }} lineHeight="1" letterSpacing="tight">
+          {state.folder}
+        </Text>
+        <InputGroup startElement={<ExampleIcon name="Search" size={14} color="fg.muted" />}>
+          <Input
+            aria-label="Search mail"
+            placeholder="Search mail"
+            size="xs"
+            bg="bg.subtle"
+            value={state.query}
+            onChange={(event) => pigeonStore.setState({ query: event.target.value })}
+          />
+        </InputGroup>
+      </Stack>
+      <Composer host={input.host} />
       <ScrollArea flex="1" minH="0">
-        <Stack gap="0" role="list" aria-label="Mail conversations">
+        <Stack gap="0" aria-label="Mail conversations">
           {threads.map((thread) => (
             <PigeonInboxRow
               key={thread.id}
               thread={thread}
-              selected={selectedId === thread.id}
-              onOpen={() => select(thread.id)}
+              selected={activeId === thread.id}
+              onOpen={() => void open(thread.id)}
             />
           ))}
-          {threads.length === 0 ? (
-            <Stack align="center" py="3xl">
-              <ExampleIcon name="Inbox" size={30} color="fg.muted" />
-              <Text color="fg.muted">Your inbox is clear.</Text>
-            </Stack>
-          ) : null}
+          {!threads.length && <EmptyState title="No messages in this view." />}
         </Stack>
       </ScrollArea>
     </Stack>
@@ -82,208 +82,85 @@ export const Inbox = (props: { input: ExampleViewInput }) => {
 
 export const ReadingPane = (props: { input: ExampleViewInput }) => {
   const { input } = props;
-  const state = useExampleStore(pigeonStore);
-  const selectedId = usePageSelection(input.host);
-  const thread = [
-    ...pigeonThreads,
-    ...state.sent.map((message) => ({
-      id: message.id,
-      sender: message.to,
-      subject: message.subject,
-      preview: message.body,
-      body: [message.body],
-      time: "Just now",
-      unread: false,
-      starred: false,
-    })),
-  ].find((item) => item.id === selectedId);
+  const { state, threads, activeId } = useActiveThread(input);
+  const thread = pigeonMessages(state).find((item) => item.id === activeId);
   useEffect(() => {
     if (thread?.unread && !state.readIds.includes(thread.id)) {
-      pigeonStore.setState({ readIds: [...state.readIds, thread.id] });
+      pigeonStore.setState((current) => ({ ...current, readIds: [...new Set([...current.readIds, thread.id])] }));
     }
   }, [thread?.id, thread?.unread, state.readIds]);
-  if (!thread) return null;
-  const archive = () => {
-    pigeonStore.setState({ archivedIds: [...state.archivedIds, thread.id] });
-    void input.host.page.updateParams({ selection: null });
+  if (!thread) return <EmptyState title="Select a message to read it." />;
+  const archived = state.archivedIds.includes(thread.id);
+  const starred = state.starredIds.includes(thread.id);
+  const archive = async () => {
+    await pigeonStore.setState((current) => ({
+      ...current,
+      archivedIds: archived
+        ? current.archivedIds.filter((id) => id !== thread.id)
+        : [...current.archivedIds, thread.id],
+    }));
+    await input.host.page.updateParams({ selection: threads.find((item) => item.id !== thread.id)?.id ?? null });
   };
   return (
-    <Stack h="full" overflowY="auto" gap="lg" p="lg">
-      <HStack justify="space-between">
-        <HStack>
-          <IconButton
-            aria-label="Close message"
-            size="sm"
-            variant="ghost"
-            onClick={() => input.host.bridge.call("placement.close", {})}
-          >
-            <ExampleIcon name="X" />
-          </IconButton>
-          <IconButton aria-label="Archive thread" size="sm" variant="ghost" onClick={archive}>
-            <ExampleIcon name="Archive" />
-          </IconButton>
-        </HStack>
-        <HStack>
-          <IconButton
-            aria-label="Previous thread"
-            onClick={() =>
-              input.host.page.updateParams({
-                selection:
-                  pigeonThreads[
-                    (pigeonThreads.findIndex((item) => item.id === thread.id) + pigeonThreads.length - 1) %
-                      pigeonThreads.length
-                  ].id,
-              })
-            }
-            size="sm"
-            variant="ghost"
-          >
-            <ExampleIcon name="ChevronLeft" />
-          </IconButton>
-          <IconButton
-            aria-label="Next thread"
-            onClick={() =>
-              input.host.page.updateParams({
-                selection:
-                  pigeonThreads[(pigeonThreads.findIndex((item) => item.id === thread.id) + 1) % pigeonThreads.length]
-                    .id,
-              })
-            }
-            size="sm"
-            variant="ghost"
-          >
-            <ExampleIcon name="ChevronRight" />
-          </IconButton>
-        </HStack>
-      </HStack>
-      <Stack gap="sm">
-        <HStack align="start">
-          <Text flex="1" textStyle="heading/L/semibold">
-            {thread.subject}
-          </Text>
-          <Badge colorPalette="blue">{state.folder}</Badge>
-        </HStack>
-        <HStack>
-          <Box boxSize="10" borderRadius="full" bg="bg.muted" display="grid" placeItems="center">
-            <Text textStyle="paragraph/XS/semibold">{initials(thread.sender)}</Text>
-          </Box>
-          <Stack gap="0" flex="1">
-            <Text textStyle="paragraph/S/semibold">{thread.sender}</Text>
-            <Text color="fg.muted" textStyle="paragraph/XS/regular">
-              to me
+    <ScrollArea h="full">
+      <Stack as="article" gap="5" p="sm" fontFamily="heading">
+        <Text as="h1" fontFamily="display" fontSize={{ base: "3xl", md: "4xl" }} lineHeight="1.1" letterSpacing="tight">
+          {thread.subject}
+        </Text>
+        <HStack gap="xs">
+          <Avatar name={thread.sender} />
+          <Stack gap="0">
+            <Text fontWeight="bold">{thread.sender}</Text>
+            <Text fontSize="xs" color="fg.muted">
+              {thread.sent ? `To ${thread.email}` : "To Ari Park"} · {thread.time}
             </Text>
           </Stack>
-          <Text color="fg.muted" textStyle="paragraph/XS/regular">
-            {thread.time}
-          </Text>
         </HStack>
-      </Stack>
-      <Stack gap="md">
+        <Separator />
         {thread.body.map((paragraph) => (
-          <Text key={paragraph} textStyle="paragraph/M/regular" lineHeight="tall">
+          <Text key={paragraph} fontFamily="display" fontSize="lg" lineHeight="1.7">
             {paragraph}
           </Text>
         ))}
-      </Stack>
-      <HStack>
-        <Button
-          variant="outline"
-          onClick={() =>
-            pigeonStore.setState({
-              composing: true,
-              draft: { to: thread.sender, subject: `Re: ${thread.subject}`, body: "" },
-            })
-          }
-        >
-          <ExampleIcon name="Reply" />
-          Reply
-        </Button>
-        <Button
-          variant="outline"
-          onClick={() =>
-            pigeonStore.setState({
-              composing: true,
-              draft: { to: "", subject: `Fwd: ${thread.subject}`, body: thread.body.join("\n\n") },
-            })
-          }
-        >
-          <ExampleIcon name="Forward" />
-          Forward
-        </Button>
-      </HStack>
-    </Stack>
-  );
-};
-
-export const Composer = () => {
-  const state = useExampleStore(pigeonStore);
-  const close = () => pigeonStore.setState({ composing: false });
-  return (
-    <Stack
-      w={{ base: "calc(100vw - 2rem)", md: "xl" }}
-      maxH="80dvh"
-      bg="bg.panel"
-      borderRadius="xl"
-      overflow="hidden"
-      boxShadow="2xl"
-      gap="0"
-    >
-      <HStack px="md" py="sm" bg="bg.muted" justify="space-between">
-        <Text textStyle="paragraph/S/semibold">New message</Text>
-        <IconButton aria-label="Close composer" size="xs" variant="ghost" onClick={close}>
-          <ExampleIcon name="X" />
-        </IconButton>
-      </HStack>
-      <Stack p="md" gap="sm">
-        <Input
-          aria-label="To"
-          variant="flushed"
-          placeholder="To"
-          value={state.draft.to}
-          onChange={(event) => pigeonStore.setState({ draft: { ...state.draft, to: event.target.value } })}
-        />
-        <Input
-          aria-label="Subject"
-          variant="flushed"
-          placeholder="Subject"
-          value={state.draft.subject}
-          onChange={(event) => pigeonStore.setState({ draft: { ...state.draft, subject: event.target.value } })}
-        />
-        <Textarea
-          aria-label="Message body"
-          minH="48"
-          border="0"
-          resize="none"
-          placeholder="Write a message"
-          value={state.draft.body}
-          onChange={(event) => pigeonStore.setState({ draft: { ...state.draft, body: event.target.value } })}
-        />
-        <HStack justify="space-between">
+        <HStack gap="xs">
           <Button
-            disabled={!state.draft.to || !state.draft.subject || !state.draft.body}
+            variant="outline"
+            size="sm"
             onClick={() =>
               pigeonStore.setState({
-                sent: [...state.sent, { id: crypto.randomUUID(), ...state.draft }],
-                draft: { to: "", subject: "", body: "" },
-                composing: false,
+                composing: true,
+                draft: {
+                  to: thread.email,
+                  subject: thread.subject.startsWith("Re:") ? thread.subject : `Re: ${thread.subject}`,
+                  body: "",
+                },
               })
             }
           >
-            <ExampleIcon name="Send" />
-            Send
+            <ExampleIcon name="Reply" size={14} /> Reply
           </Button>
           <IconButton
-            aria-label="Discard draft"
+            aria-label="Star message"
+            aria-pressed={starred}
             variant="ghost"
-            onClick={() => {
-              pigeonStore.setState({ draft: { to: "", subject: "", body: "" } });
-              close();
-            }}
+            size="sm"
+            color={starred ? "border.accent" : "fg"}
+            onClick={() => togglePigeonStar(thread.id)}
           >
-            <ExampleIcon name="Trash2" />
+            <ExampleIcon name="Star" />
           </IconButton>
+          {!thread.sent && (
+            <IconButton
+              aria-label={archived ? "Restore to inbox" : "Archive message"}
+              variant="ghost"
+              size="sm"
+              onClick={() => void archive()}
+            >
+              <ExampleIcon name={archived ? "ArchiveRestore" : "Archive"} />
+            </IconButton>
+          )}
         </HStack>
       </Stack>
-    </Stack>
+    </ScrollArea>
   );
 };

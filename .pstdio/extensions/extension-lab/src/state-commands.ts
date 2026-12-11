@@ -1,8 +1,8 @@
 import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
+import { allZiplineIssues } from "./apps/zipline-issues";
 import { readExampleState, writeExampleState } from "./example-state";
 import type { StateChange } from "./state-changes";
 import { type ExampleName, exampleNames, exampleResources } from "./state-defaults";
-
 import { examplesChanged } from "./state-events";
 
 const nameParam = () =>
@@ -43,6 +43,11 @@ export const queryResources = defineCommand({
     if (name === "scribble") {
       const state = await readExampleState(ctx.storage, "scribble");
       return state.documents.map((doc) => ({ type: "scribble.document", id: doc.id, label: doc.title }));
+    }
+    if (name === "zipline") {
+      const state = await readExampleState(ctx.storage, "zipline");
+      // Saved edits replace their sample issue, so each issue is listed once with its current title.
+      return allZiplineIssues(state).map((issue) => ({ type: "zipline.issue", id: issue.id, label: issue.title }));
     }
     if (name === "pigeon") {
       const state = await readExampleState(ctx.storage, "pigeon");

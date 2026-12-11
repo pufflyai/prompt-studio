@@ -46,7 +46,7 @@ For a native editor, choose a view body with `kind: "file"`. Its `load` callback
 
 The [compiled controls example](../../../extensions/pstdio-skills/skills/create-pstdio-extension/references/examples/controls.ts) shows every required text and read-only field. Use `params.text(...)` for command parameters; renderer controls use their serializable control types.
 
-Use `ctx.storage` for extension-owned data. The [Lab state commands](../../../.pstdio/extensions/extension-lab/src/state-commands.ts) save changes, emit the declared `examplesChanged` event, and return the saved result. The [native Zipline board](../../../.pstdio/extensions/extension-lab/src/examples/zipline-board.ts) declares `refreshEvents` and queries that same saved data. Native views refresh after saves and matching events, so you do not keep a second copy of the data for the view.
+Use `ctx.storage` for extension-owned data. The [Lab state commands](../../../.pstdio/extensions/extension-lab/src/state-commands.ts) save changes, emit the declared `examplesChanged` event, and return the saved result. The [Scribble notebook tree](../../../.pstdio/extensions/extension-lab/src/scribble-tree.ts) declares `refreshEvents` and queries that same saved data. Native views refresh after saves and matching events, so you do not keep a second copy of the data for the view.
 
 Open resource pages with `open: "preview"` for replaceable tabs or `open: "pin"` for retained tabs. Reopening the same resource reuses its instance. The default tab title is the resource label, falling back to the view title. A tab query can supply an explicit label, icon, or indicator.
 

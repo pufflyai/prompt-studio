@@ -28,6 +28,7 @@ export const ScribbleDraftCanvas = (props: { input: ExampleViewInput }) => {
     <ScribbleEditor
       id={id}
       {...draft.value}
+      book="Studio"
       disabled={!draft.ready || saving}
       error={error ?? draft.error}
       onTitleChange={(title) => draft.update({ title })}

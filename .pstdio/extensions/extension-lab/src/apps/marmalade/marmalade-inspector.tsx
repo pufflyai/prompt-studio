@@ -37,7 +37,16 @@ const layerNodes = (state: MarmaladeState, dispatch: (action: MarmaladeAction) =
       canDrag: !marmaladeLocked(state, layer),
       canDrop: !layer.disabled,
       children: layer.kind === "group" ? layerNodes(state, dispatch, layer.id) : undefined,
-      actionsVisibility: "always",
+      // As in the showcase, rows only show a locked or hidden state; their controls appear on hover and focus.
+      endContent: (layer.locked || !layer.visible) && (
+        <ExampleIcon
+          name={layer.locked ? "Lock" : "EyeOff"}
+          size={14}
+          color="fg.muted"
+          aria-label={layer.locked ? "Locked" : "Hidden"}
+        />
+      ),
+      actionsVisibility: "hover",
       actions: [
         {
           id: "visibility",
@@ -64,13 +73,19 @@ const layerNodes = (state: MarmaladeState, dispatch: (action: MarmaladeAction) =
 export const MarmaladeInspector = ({ input }: { input: ExampleViewInput }) => {
   const visible = useWebviewVisibility();
   // Retained host views stay mounted offscreen. Retire transient controls when their view leaves.
-  return visible ? <MarmaladeInspectorContent input={input} /> : null;
+  return visible ? <PreferenceSizedInspector input={input} /> : null;
 };
+
+const PreferenceSizedInspector = ({ input }: { input: ExampleViewInput }) => (
+  <MarmaladeInspectorPanel layout={useMarmaladeInspectorSize(input)} />
+);
 
 const isResizeHandle = (target: EventTarget) => target instanceof Element && target.closest('[role="separator"]');
 
-const MarmaladeInspectorContent = ({ input }: { input: ExampleViewInput }) => {
-  const layout = useMarmaladeInspectorSize(input);
+export type MarmaladeInspectorLayout = ReturnType<typeof useMarmaladeInspectorSize>;
+
+/** The inspector body. Its caller decides where the layers group's size is stored. */
+export const MarmaladeInspectorPanel = ({ layout }: { layout: MarmaladeInspectorLayout }) => {
   const resizePointer = useRef<number | undefined>(undefined);
   const keyboardResize = useRef(false);
   const state = useMarmalade((projection) => projection.state);

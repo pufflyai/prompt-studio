@@ -1,275 +1,132 @@
-import { Box, HStack, IconButton, Input, Stack, Text } from "@chakra-ui/react";
-import { createExampleStore, useExampleStore } from "../example-store";
+import { Box, Button, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
+import { EmptyState, ScrollArea } from "@pstdio/ui";
+import { useExampleStore } from "../example-store";
 import { ExampleIcon } from "../icon";
-import { exampleDefaults } from "../state-defaults";
-import { type ExampleHost, type ExampleViewInput, usePageSelection } from "../view-context";
+import { type ExampleViewInput, usePageSelection } from "../view-context";
+import { RecordPoster, RecordSleeve } from "./boombox-artwork";
 import { type BoomboxTrack, boomboxTracks } from "./boombox-data";
+import { boomboxStore, isLikedFilter, playBoombox } from "./boombox-state";
+import { RowButton } from "./row-button";
 
-export const boomboxStore = createExampleStore("boombox", exampleDefaults.boombox);
+interface CoverProps {
+  track: BoomboxTrack;
+  size?: string;
+}
 
-const Artwork = (props: { size?: string; track: BoomboxTrack }) => (
-  <Box
-    flexShrink={0}
-    boxSize={props.size ?? "12"}
-    borderRadius="md"
-    bgGradient="to-br"
-    gradientFrom={`${props.track.tint}.500`}
-    gradientTo="bg.panel"
-    display="grid"
-    placeItems="center"
-  >
-    <ExampleIcon name="AudioWaveform" color="white" size={20} />
-  </Box>
-);
+export const Cover = (props: CoverProps) => {
+  const { track, size = "10" } = props;
+  return (
+    <Box flexShrink={0} w={size} aspectRatio="1" borderRadius="xs" overflow="hidden">
+      <RecordSleeve index={boomboxTracks.indexOf(track)} album={track.album} />
+    </Box>
+  );
+};
+
+interface TrackRowProps {
+  track: BoomboxTrack;
+  current: boolean;
+  liked: boolean;
+  onPlay(): void;
+}
+
+const TrackRow = (props: TrackRowProps) => {
+  const { track, current, liked, onPlay } = props;
+  const position = String(boomboxTracks.indexOf(track) + 1).padStart(2, "0");
+  return (
+    <HStack gap="sm" py="compact" px="1.5" borderBottomWidth="1px" borderColor="border.subtle">
+      <RowButton flex="1" aria-label={`Play ${track.title} by ${track.artist}`} onClick={onPlay}>
+        <Box w="5" color={current ? "border.accent" : "fg.muted"} fontFamily="mono" fontSize="2xs" textAlign="center">
+          {current ? <ExampleIcon name="AudioLines" size={14} /> : position}
+        </Box>
+        <Cover track={track} />
+        <Stack gap="0" minW="0" textAlign="start">
+          <Text truncate fontWeight="bold" fontSize="md" color={current ? "border.accent" : "fg"}>
+            {track.title}
+          </Text>
+          <Text truncate fontSize="xs" color="fg.muted" fontWeight="medium">
+            {track.artist}
+          </Text>
+        </Stack>
+      </RowButton>
+      <Text display={{ base: "none", sm: "block" }} fontSize="sm" color="fg.muted">
+        {track.album}
+      </Text>
+      <IconButton
+        aria-label={`${liked ? "Unlike" : "Like"} ${track.title}`}
+        aria-pressed={liked}
+        size="sm"
+        variant="ghost"
+        color={liked ? "border.accent" : "fg"}
+        onClick={() =>
+          boomboxStore.setState((state) => ({
+            ...state,
+            likedIds: state.likedIds.includes(track.id)
+              ? state.likedIds.filter((id) => id !== track.id)
+              : [...state.likedIds, track.id],
+          }))
+        }
+      >
+        <ExampleIcon name="Heart" />
+      </IconButton>
+      <Text fontFamily="mono" fontSize="2xs" color="fg.muted">
+        {track.duration}
+      </Text>
+    </HStack>
+  );
+};
 
 export const Playlist = (props: { input: ExampleViewInput }) => {
   const { input } = props;
   const state = useExampleStore(boomboxStore);
-  const tracks = boomboxTracks.filter(
-    (track) =>
-      (state.filter !== "Liked songs" || state.likedIds.includes(track.id)) &&
-      `${track.title} ${track.artist}`.toLowerCase().includes(state.query.toLowerCase()),
-  );
+  const liked = isLikedFilter(state.filter);
+  const tracks = boomboxTracks.filter((track) => !liked || state.likedIds.includes(track.id));
   const activeId = usePageSelection(input.host) ?? boomboxTracks[0].id;
-  const play = (track: BoomboxTrack) => {
-    boomboxStore.setState({ playing: true });
-    void input.host.page.updateParams({ selection: track.id });
-  };
   return (
-    <Stack h="full" overflow="hidden" bg="bg" gap="0">
-      <HStack p={{ base: "lg", md: "xl" }} align="end" bgGradient="to-b" gradientFrom="bg.muted" gradientTo="bg">
-        <Box
-          boxSize={{ base: "28", md: "40" }}
-          borderRadius="lg"
-          bgGradient="to-br"
-          gradientFrom="purple.500"
-          gradientTo="orange.500"
-          display="grid"
-          placeItems="center"
-          boxShadow="lg"
-        >
-          <ExampleIcon name="SunMedium" color="white" size={44} />
+    <ScrollArea h="full">
+      <HStack
+        align={{ base: "center", sm: "end" }}
+        gap={{ base: "md", md: "2xl" }}
+        p={{ base: "lg", md: "2xl" }}
+        bgGradient="to-b"
+        gradientFrom="bg.accent-subtle"
+        gradientTo="bg"
+      >
+        <Box w={{ base: "24", sm: "40", md: "52" }} flexShrink={0} boxShadow="md">
+          <RecordPoster />
         </Box>
-        <Stack gap="xs">
-          <Text textStyle="label/XS">PLAYLIST</Text>
-          <Text textStyle="display/XL/semibold">Lazy Sunday</Text>
-          <Text color="fg.muted">Warm electronics for a slow start.</Text>
-          <Text textStyle="paragraph/S/semibold">Ari Park · 5 songs · 19 min</Text>
+        <Stack gap="xs" minW="0">
+          <Text fontSize="2xs" fontWeight="semibold" textTransform="uppercase" letterSpacing="widest" color="fg.muted">
+            Ari Park’s playlist
+          </Text>
+          <Text as="h1" fontSize={{ base: "4xl", md: "6xl" }} fontWeight="bold" letterSpacing="tighter" lineHeight="1">
+            {liked ? "Liked songs" : "Lazy Sunday"}
+          </Text>
+          <Text color="fg.muted" fontSize="md">
+            {tracks.length} tracks · Warm electronics
+          </Text>
+          <Button
+            alignSelf="start"
+            variant="outline"
+            size="sm"
+            disabled={!tracks.length}
+            onClick={() => void playBoombox(input.host, tracks[0].id)}
+          >
+            <ExampleIcon name="Play" size={14} /> Play collection
+          </Button>
         </Stack>
       </HStack>
-      <Stack overflowY="auto" gap="xs" px={{ base: "md", md: "xl" }} py="lg">
-        <HStack px="sm" color="fg.muted" textStyle="label/XS">
-          <Text w="8">#</Text>
-          <Text flex="1">TITLE</Text>
-          <Text display={{ base: "none", lg: "block" }} flex="1">
-            ALBUM
-          </Text>
-          <ExampleIcon name="Clock3" />
-        </HStack>
-        {state.filter === "Search" ? (
-          <Input
-            aria-label="Search tracks"
-            placeholder="Search tracks"
-            value={state.query}
-            onChange={(event) => boomboxStore.setState({ query: event.target.value })}
+      <Stack gap="0" px={{ base: "compact", md: "xl" }} py="xs">
+        {tracks.map((track) => (
+          <TrackRow
+            key={track.id}
+            track={track}
+            current={track.id === activeId}
+            liked={state.likedIds.includes(track.id)}
+            onPlay={() => void playBoombox(input.host, track.id)}
           />
-        ) : null}
-        {tracks.map((track) => {
-          const active = activeId === track.id;
-          return (
-            <HStack
-              key={track.id}
-              p="sm"
-              borderRadius="md"
-              bg={active ? "bg.active" : undefined}
-              _hover={{ bg: "bg.hover" }}
-              cursor="pointer"
-              onClick={() => play(track)}
-            >
-              <IconButton
-                aria-label={`Play ${track.title} by ${track.artist}`}
-                size="xs"
-                variant="ghost"
-                color={active ? "fg.success" : "fg.muted"}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  play(track);
-                }}
-              >
-                <ExampleIcon name={active && state.playing ? "AudioLines" : "Play"} />
-              </IconButton>
-              <HStack flex="1" minW="0">
-                <Artwork track={track} />
-                <Stack gap="0" minW="0">
-                  <Text truncate color={active ? "fg.success" : "fg"} textStyle="paragraph/S/semibold">
-                    {track.title}
-                  </Text>
-                  <Text truncate color="fg.muted" textStyle="paragraph/XS/regular">
-                    {track.artist}
-                  </Text>
-                </Stack>
-              </HStack>
-              <Text display={{ base: "none", lg: "block" }} flex="1" color="fg.muted" textStyle="paragraph/S/regular">
-                {track.album}
-              </Text>
-              <IconButton
-                aria-label={state.likedIds.includes(track.id) ? `Unlike ${track.title}` : `Like ${track.title}`}
-                size="xs"
-                variant="ghost"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  boomboxStore.setState((current) => ({
-                    ...current,
-                    likedIds: current.likedIds.includes(track.id)
-                      ? current.likedIds.filter((id) => id !== track.id)
-                      : [...current.likedIds, track.id],
-                  }));
-                }}
-              >
-                <ExampleIcon name="Heart" color={state.likedIds.includes(track.id) ? "fg.success" : "fg.muted"} />
-              </IconButton>
-              <Text w="10" color="fg.muted" textStyle="paragraph/S/regular">
-                {track.duration}
-              </Text>
-            </HStack>
-          );
-        })}
-      </Stack>
-    </Stack>
-  );
-};
-
-export const Queue = (props: { host: ExampleHost }) => {
-  const state = useExampleStore(boomboxStore);
-  const activeId = usePageSelection(props.host) ?? boomboxTracks[0].id;
-  const queued = boomboxTracks.filter((track) => state.queueIds.includes(track.id));
-  return (
-    <Stack h="full" p="md" gap="lg">
-      <Stack gap="xs">
-        <Text textStyle="heading/S/semibold">Queue</Text>
-        <Text color="fg.muted" textStyle="paragraph/S/regular">
-          Playing now
-        </Text>
-        {boomboxTracks
-          .filter((track) => track.id === activeId)
-          .map((track) => (
-            <HStack key={track.id}>
-              <Artwork track={track} />
-              <Stack gap="0">
-                <Text textStyle="paragraph/S/semibold">{track.title}</Text>
-                <Text color="fg.muted" textStyle="paragraph/XS/regular">
-                  {track.artist}
-                </Text>
-              </Stack>
-            </HStack>
-          ))}
-      </Stack>
-      <Stack gap="sm">
-        <Text color="fg.muted" textStyle="paragraph/S/regular">
-          Next up
-        </Text>
-        {queued.map((track) => (
-          <HStack key={track.id}>
-            <Artwork track={track} />
-            <Stack gap="0" flex="1">
-              <Text textStyle="paragraph/S/semibold">{track.title}</Text>
-              <Text color="fg.muted" textStyle="paragraph/XS/regular">
-                {track.artist}
-              </Text>
-            </Stack>
-            <IconButton
-              aria-label={`Remove ${track.title} from queue`}
-              size="xs"
-              variant="ghost"
-              onClick={() => boomboxStore.setState({ queueIds: state.queueIds.filter((id) => id !== track.id) })}
-            >
-              <ExampleIcon name="X" />
-            </IconButton>
-          </HStack>
         ))}
+        {!tracks.length && <EmptyState title="Like a track to add it here." />}
       </Stack>
-    </Stack>
-  );
-};
-
-export const Player = (props: { host: ExampleHost }) => {
-  const state = useExampleStore(boomboxStore);
-  const activeId = usePageSelection(props.host);
-  const track = boomboxTracks.find((item) => item.id === activeId) ?? boomboxTracks[0];
-  const liked = state.likedIds.includes(track.id);
-  return (
-    <HStack h="full" px="md" justify="space-between">
-      <HStack flex="1" minW="0">
-        <Artwork track={track} />
-        <Stack gap="0" minW="0">
-          <Text truncate textStyle="paragraph/S/semibold">
-            {track.title}
-          </Text>
-          <Text truncate color="fg.muted" textStyle="paragraph/XS/regular">
-            {track.artist}
-          </Text>
-        </Stack>
-        <IconButton
-          aria-label={liked ? "Unlike current track" : "Like current track"}
-          size="xs"
-          variant="ghost"
-          onClick={() =>
-            boomboxStore.setState({
-              likedIds: liked ? state.likedIds.filter((id) => id !== track.id) : [...state.likedIds, track.id],
-            })
-          }
-        >
-          <ExampleIcon name="Heart" color={liked ? "fg.success" : "fg.muted"} />
-        </IconButton>
-      </HStack>
-      <HStack flex="1" justify="center">
-        <IconButton
-          aria-label="Previous track"
-          variant="ghost"
-          onClick={() =>
-            props.host.page.updateParams({
-              selection:
-                boomboxTracks[(boomboxTracks.indexOf(track) - 1 + boomboxTracks.length) % boomboxTracks.length].id,
-            })
-          }
-        >
-          <ExampleIcon name="SkipBack" />
-        </IconButton>
-        <IconButton
-          aria-label={state.playing ? "Pause" : "Play"}
-          borderRadius="full"
-          bg="fg"
-          color="bg"
-          onClick={() => boomboxStore.setState({ playing: !state.playing })}
-        >
-          <ExampleIcon name={state.playing ? "Pause" : "Play"} />
-        </IconButton>
-        <IconButton
-          aria-label="Next track"
-          variant="ghost"
-          onClick={() =>
-            props.host.page.updateParams({
-              selection: boomboxTracks[(boomboxTracks.indexOf(track) + 1) % boomboxTracks.length].id,
-            })
-          }
-        >
-          <ExampleIcon name="SkipForward" />
-        </IconButton>
-      </HStack>
-      <HStack flex="1" justify="end">
-        <IconButton
-          aria-label="Add current track to queue"
-          variant="ghost"
-          onClick={() =>
-            boomboxStore.setState({
-              queueIds: state.queueIds.includes(track.id) ? state.queueIds : [...state.queueIds, track.id],
-            })
-          }
-        >
-          <ExampleIcon name="ListMusic" />
-        </IconButton>
-        <ExampleIcon name="Volume2" color="fg.muted" />
-      </HStack>
-    </HStack>
+    </ScrollArea>
   );
 };

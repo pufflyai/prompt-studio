@@ -1,8 +1,8 @@
 import { boomboxTracks } from "./apps/boombox-data";
-import { kilnObjects } from "./apps/kiln-data";
+import { type KilnObject, kilnObjects } from "./apps/kiln-data";
 import { pigeonThreads } from "./apps/pigeon-data";
 import { scribbleDocuments } from "./apps/scribble-data";
-import { type IssueStatus, ziplineIssues } from "./apps/zipline-data";
+import { type IssueStatus, type ZiplineIssue, ziplineIssues } from "./apps/zipline-data";
 
 export const documentMarkdown = (document: (typeof scribbleDocuments)[number]) =>
   [
@@ -11,7 +11,10 @@ export const documentMarkdown = (document: (typeof scribbleDocuments)[number]) =
     ...document.sections.flatMap((section) => [`## ${section.title}`, "", section.body, ""]),
     "## Next steps",
     "",
-    ...document.tasks.map((task, index) => `- [${document.id === "north-star" && index === 0 ? "x" : " "}] ${task}`),
+    ...document.tasks.map((task) => `- ${task}`),
+    ...(document.id === "north-star"
+      ? ["", "See [Field notes](#note/field-notes) for the research behind this plan."]
+      : []),
   ].join("\n");
 
 export const exampleDefaults = {
@@ -21,35 +24,37 @@ export const exampleDefaults = {
     contentById: Object.fromEntries(scribbleDocuments.map((document) => [document.id, documentMarkdown(document)])),
   },
   boombox: {
-    playing: true,
+    playing: false,
+    playbackStartedAt: 0,
     likedIds: ["paper-moon"],
-    queueIds: ["afterimage", "still-life"],
-    filter: "Your library",
+    queueIds: [] as string[],
+    filter: "Playlist",
     query: "",
   },
   zipline: {
+    issues: {} as Record<string, ZiplineIssue>,
     statuses: Object.fromEntries(ziplineIssues.map((issue) => [issue.id, issue.status])) as Record<string, IssueStatus>,
+    comments: {} as Record<string, string[]>,
   },
   pigeon: {
     query: "",
     archivedIds: [] as string[],
     starredIds: pigeonThreads.filter((thread) => thread.starred).map((thread) => thread.id),
-    readIds: [] as string[],
+    readIds: [pigeonThreads[0].id],
     folder: "Inbox",
+    notice: "",
     composing: false,
     sent: [] as { id: string; to: string; subject: string; body: string }[],
     draft: { to: "", subject: "", body: "" },
   },
   kiln: {
-    frame: 42,
+    frame: 1,
     playing: false,
     playbackStartedAt: 0,
-    objectStates: Object.fromEntries(
-      kilnObjects.map((object) => [
-        object.id,
-        { position: object.position, rotation: object.rotation, scale: object.scale, visible: true },
-      ]),
-    ),
+    // Saved before the still-life scene, `objectStates` held a different set of objects; this key starts fresh.
+    objects: Object.fromEntries(
+      kilnObjects.map(({ id, color, position, positionKeys }) => [id, { color, position, positionKeys }]),
+    ) as Record<string, Pick<KilnObject, "color" | "position" | "positionKeys">>,
   },
 };
 

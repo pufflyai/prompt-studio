@@ -12,12 +12,12 @@ import pigeon from "./src/examples/pigeon";
 import scribble from "./src/examples/scribble";
 import zipline from "./src/examples/zipline";
 import { commands } from "./src/state-commands";
+import { createZiplineIssue } from "./src/zipline-commands";
 
 const examples = [scribble, boombox, zipline, pigeon, kiln, marmalade];
 export default defineExtension({
   defaultLocale: "en",
-  commands: [...Object.values(commands), ...Object.values(marmaladeCommands), ...scribble.commands],
-  statusBarItems: [...scribble.statusBarItems, ...zipline.statusBarItems, ...kiln.statusBarItems],
+  commands: [createZiplineIssue, ...Object.values(commands), ...Object.values(marmaladeCommands), ...scribble.commands],
   modes: examples.flatMap((example) => example.modes),
   placements: [...scribble.placements, ...boombox.placements, ...kiln.placements],
   themes: examples.flatMap((example) => example.themes),

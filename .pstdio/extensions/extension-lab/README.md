@@ -2,16 +2,16 @@
 
 Extension Lab has six small, working tools built only with the public extension API. Try them, then copy their code when you build your own.
 
-| Example  | Resources     | Features                                                                |
-| -------- | ------------- | ----------------------------------------------------------------------- |
-| Scribble | Documents     | Editable Markdown, page search, favorites, new pages, saved edits       |
-| Boombox  | Tracks        | Playlist, player controls, likes, queue                                 |
-| Zipline  | Issues        | Kanban board, status changes, issue inspector                           |
-| Pigeon   | Mail threads  | Search, folders, stars, archive, compose, sent mail                     |
-| Kiln     | Scene objects | Three.js viewport, selection, visibility, transforms, animated timeline |
-| Marmalade | Layered documents | Drawing, editable type, transforms, image adjustments, groups, undo/redo, and layer controls |
+| Example   | Resources         | Features                                                                                      |
+| --------- | ----------------- | --------------------------------------------------------------------------------------------- |
+| Scribble  | Notes             | Notebook tree, Markdown editing, note search, linked notes, favorites, new pages, saved edits |
+| Boombox   | Tracks            | Synthesized audio, seeking, likes, ordered queue                                              |
+| Zipline   | Issues            | Release board, release dashboard, new issues, issue inspector with discussion                 |
+| Pigeon    | Mail threads      | Search, folder-scoped reading, stars, archive/restore, accessible compose dialog, sent mail   |
+| Kiln      | Scene objects     | Three.js still life, position steppers, position keys, material color, dope sheet             |
+| Marmalade | Layered documents | Drawing, editable type, transforms, image adjustments, groups, undo/redo, and layer controls  |
 
-Each example adds its own page, mode, resource kind, views, sample data, and theme. A mode is a workbench layout with its own navigation, panels, and theme. A resource kind names an item type, such as a document or a track. Scribble and Zipline show how to open and link to those items through resource pages.
+Each example adds its own page, mode, resource kind, views, sample data, and theme. A mode is a workbench layout with its own navigation, panels, and theme. A resource kind names an item type, such as a document or a track. Scribble shows how to open and link to those items through resource pages.
 
 ## Install
 
@@ -22,15 +22,15 @@ pst extensions add /absolute/path/to/prompt-studio/.pstdio/extensions/extension-
 pst extensions check --scope repo
 ```
 
-Open an example from the project's **Examples** group. You do not need a setup command or an external account. Boombox and Pigeon use local sample data. They do not play audio or send email.
+Open an example from the project's **Examples** group. You do not need a setup command or an external account. Boombox plays original, locally synthesized recordings; use Play to enable browser audio. Pigeon saves local sample messages and does not send email.
 
 ## State and resources
 
 The samples are ready right away. Your changes are saved in the extension's storage for the project. Views use the public editing-session API to share edits immediately across panels, while its save command persists changed fields. Storage events refresh that shared session after external changes. Kiln derives its playback frame from one saved start frame and time, so newly opened views stay in sync. Marmalade retains serialized document edits and saves history with each change.
 
-Boombox, Pigeon and Kiln each have one tabless page. Their selected track, message or object lives in the page's declared `selection` parameter. Views subscribe with `client.page.subscribe` and change selection with `client.page.updateParams`. Selecting an item updates the existing views without opening a resource route, adding history entries or changing panel tabs. Scribble and Zipline demonstrate resource navigation instead. No view reads the host's database or internal registries.
+Boombox, Pigeon, Kiln and Zipline each have one tabless page. Their selected track, message, object or issue lives in the page's declared `selection` parameter. Views subscribe with `client.page.subscribe` and change selection with `client.page.updateParams`. Selecting an item updates the existing views without opening a resource route, adding history entries or changing panel tabs. Pigeon and Zipline open their reading pane and issue inspector by navigating to a page-slot panel after setting the selection. Scribble demonstrates resource navigation instead. No view reads the host's database or internal registries.
 
-Scribble uses a native searchable navigation tree. Search matches page titles and saved content. Drag pages or use Alt+Up/Down to reorder them; the extension persists that order. Native groups support renaming, icons, and drag-and-drop membership. Existing pages open retained tabs. **New page** opens an unpinned draft editor without creating a note. **Save page** creates the note; later content edits save automatically. Use **Pin tab** to retain a tab. Draft text stays in the editing preview until Save and is discarded when its view is released or reloaded. Page titles and icons update the tree, tab, and breadcrumb. Project switching uses the shared Workbench header.
+Scribble uses a native searchable navigation tree with Studio and Personal notebooks. Search matches note titles and saved content. Drag notes or use Alt+Up/Down to reorder them, and drop a note on another notebook to move it; the extension persists both. Existing notes open retained tabs. The tab bar's **+** opens an unpinned draft editor without creating a note. **Save page** creates the note; later content edits save automatically. Use **Pin tab** to retain a tab. Draft text stays in the editing preview until Save and is discarded when its view is released or reloaded. Page titles and icons update the tree, tab, and breadcrumb. Markdown links such as `[Field notes](#note/field-notes)` open the referenced note through public resource navigation. Linked notes and backlinks appear below the editor. Project switching uses the shared Workbench header.
 
 Read an example's data from a terminal:
 
@@ -38,6 +38,31 @@ Read an example's data from a terminal:
 pst extension-lab resources list --name scribble
 pst extension-lab state read --name kiln
 ```
+
+## Matching the UI Core showcases
+
+The six examples reproduce the [UI Core showcases from PR #2799](https://github.com/pufflyai/prompt-studio/pull/2799) at `94d870d133f93407c715e2a65988bdeaa208d04b` (`packages/ui-core/examples/gallery/showcases`): their palettes, typefaces, layouts, sample data and copy. The host layout, saved records, editing sessions and navigation still use the current public SDK and `@pstdio/ui`; no UI Core dependency is added.
+
+| Example   | Showcase source | Extension Lab views                                                                    |
+| --------- | --------------- | -------------------------------------------------------------------------------------- |
+| Boombox   | `boombox.tsx`   | `boombox-rail`, `boombox-nav`, `boombox-playlist`, `boombox-details`, `boombox-player` |
+| Pigeon    | `pigeon.tsx`    | `pigeon-folders`, `pigeon-inbox`, `pigeon-reader`, `pigeon-status`                     |
+| Zipline   | `zipline.tsx`   | `zipline-board`, `zipline-inspector`                                                   |
+| Kiln      | `kiln.tsx`      | `kiln-nav`, `kiln-viewport`, `kiln-inspector`, `kiln-timeline`                         |
+| Marmalade | `marmalade.tsx` | `marmalade-nav`, `marmalade-canvas`, `marmalade-inspector`, `marmalade-status`         |
+| Scribble  | `scribble.tsx`  | Native notebook tree, `scribble-document`                                              |
+
+Some differences remain because the host, not the example, draws them:
+
+- The host sizes sidebars and side panels and remembers sizes people choose, so widths can differ from the showcase.
+- With `nav: false`, the host still reserves its header row, and it draws its own tab bars, such as Scribble's note tabs.
+- Pressed buttons, such as Boombox and Pigeon's like and star, use the shared pressed background.
+- Zipline's board uses the shared kanban, so its saved-views tab appears beside Issues and Dashboard, and its cards follow the shared card style. The kanban keeps its search and filters internal, so the dashboard has its own search and board filters do not narrow it.
+- The Zipline inspector is closed with the host panel's own control, because webviews cannot close panels.
+- Scribble's rich text editor uses the theme's display serif (Playfair Display) and the shared heading weights.
+- Marmalade keeps its layer groups, rotation, blend mode and layer toolbar, which the showcase does not have. The showcase's transform handles and text effects are not ported: Marmalade's canvas has no resize handles, and effects would need new document data and export support.
+
+`src/apps/example-apps.canvas.tsx` shows each example's real views in its own theme and sample data, laid out as the host arranges them. `src/apps/example-improvements.canvas.tsx` covers the compose dialog, record player and decimal transform controls. Canvas frames never save records.
 
 ## Marmalade
 
@@ -47,7 +72,7 @@ Open **Examples → Marmalade** to edit the Great Wave sample. Its canvas, tools
 
 `defineMode({ defaultTheme: theme.ref })` gives a mode its theme. The theme applies while the user has not picked another theme for that mode. A user's pick applies only to that mode. Leaving the mode brings back the global theme.
 
-`chrome` replaces mode navigation, sidenav, or activity content. Status views contribute `statusBarItems` with a mode condition, keeping host status items visible. Set a region to `false` to hide it. Leave a region out to keep the host's default. Declare only the panels a mode uses in `regions`. Scribble and Pigeon use Main and Side. Boombox’s Queue uses Side and its player uses Bottom; both panels set `canClose: false`. Put sizing, tab acceptance, floating, and close permissions in `regionSettings`. Set `showHeader: false` on a docked panel when the example draws its own controls, as Boombox does for its player.
+`chrome` replaces mode navigation, sidenav, activity, or status content, as Pigeon and Marmalade do for their status bars. Set a region to `false` to hide it. Leave a region out to keep the host's default. Declare only the panels a mode uses in `regions`. Scribble, Pigeon and Zipline use Main and Side. Boombox’s Queue uses Side and its player uses Bottom; both panels set `canClose: false`. Put sizing, tab acceptance, floating, and close permissions in `regionSettings`. Set `showHeader: false` on a docked panel when the example draws its own controls, as Boombox does for its player.
 
 Start with [the example definitions](src/examples), [view mounting](src/create-view.tsx), and [state commands](src/state-commands.ts). See [Modes and layout](../../../documentation/references/extensions/0009-modes-and-layout.md) for the host API.
 
@@ -71,8 +96,8 @@ docker exec -w /workspace/project extension-dev-prompt-studio-1 \
 
 Use the checkout's absolute path on macOS and Linux, or `/workspace/prompt-studio` on Windows. Use `extensions dev` with the same path to watch edits.
 
-The examples' layouts, data, and themes come from the workbench Showcase stories. Host contract fixtures, including the fake agent and the webview that fails on purpose, live in `packages/workbench-fixture`.
+The examples' layouts, data, and themes come from the UI Core showcases. Host contract fixtures, including the fake agent and the webview that fails on purpose, live in `packages/workbench-fixture`.
 
 Example saves commit the complete field batch to one shared record. A failed batch leaves earlier saved values intact, and replacing a parent clears its older child patches. Existing example fields migrate once; Scribble keeps its native page records.
 
-*Updated at: 2026-10-29*
+*Updated at: 2026-12-11*
