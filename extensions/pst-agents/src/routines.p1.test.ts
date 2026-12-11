@@ -181,3 +181,18 @@ test("a proven admission refusal fails its occurrence and releases the routine f
     "submitted",
   );
 });
+
+test("Off skips new scheduled and manual occurrences without checks or checkpoint changes", async () => {
+  const f = await fixture();
+  const { setAgentEnabled, showAgentState } = await import("./agent-state");
+  const state = await showAgentState(f.ctx, f.agent.id);
+  await setAgentEnabled(f.ctx, f.agent.id, false, state.revision);
+  for (const manual of [true, false]) {
+    const due = new Date(Math.floor(Date.now() / 60_000) * 60_000 + (manual ? 0 : 1)).toISOString();
+    const occurrence = await dispatchOccurrence(f.ctx, f.routine.id, due, { manual });
+    expect(occurrence).toMatchObject({ status: "skipped", reason: "agent_off" });
+  }
+  expect(f.checks()).toBe(0);
+  expect(f.inputs).toHaveLength(0);
+  expect((await readRoutine(f.ctx, f.routine.id)).successfulCheckpoint).toBeNull();
+});

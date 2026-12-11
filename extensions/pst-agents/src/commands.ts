@@ -1,6 +1,7 @@
 import type { CommandContext, ExtensionContextBase } from "@pstdio/sdk/extensions";
 import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
 import { z } from "zod";
+import { setAgentEnabled, showAgentState } from "./agent-state";
 import { changed } from "./events";
 import { applyMemory, readMemory, rollbackMemory } from "./memory";
 import {
@@ -106,6 +107,22 @@ const show = defineCommand({
   cli: true,
   params: { agentId },
   run: (ctx, input) => ownedAgent(ctx, input.agentId),
+});
+
+const stateShow = defineCommand({
+  id: "state.show",
+  title: "Show agent On/Off state",
+  cli: true,
+  params: { agentId },
+  run: (ctx, input) => showAgentState(ctx, input.agentId),
+});
+
+const stateSetEnabled = defineCommand({
+  id: "state.set-enabled",
+  title: "Set agent On/Off state",
+  cli: true,
+  params: { agentId, enabled: params.boolean({ required: true, label: "On" }), expectedRevision: revision },
+  run: (ctx, input) => setAgentEnabled(ctx, input.agentId, input.enabled, input.expectedRevision),
 });
 
 const list = defineCommand({
@@ -321,6 +338,8 @@ const runsOpen = defineCommand({
 });
 
 export const commands = [
+  stateShow,
+  stateSetEnabled,
   workspaceChoices,
   create,
   configure,

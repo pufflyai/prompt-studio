@@ -7,6 +7,7 @@ import type {
 } from "@pstdio/sdk/extensions";
 import { sessionBrowser } from "@pstdio/sdk/extensions";
 import { z } from "zod";
+import { AgentOff, requireEnabledAgent, withEnabledAgent } from "./agent-state";
 import { changed } from "./events";
 import { readMemory } from "./memory";
 import { agentRef, loadAgent, readIdentity, requireDevice, requireExecutionWorkspace } from "./profiles";
@@ -178,6 +179,7 @@ function admitSavedRun(ctx: CommandContext, saved: NonNullable<Awaited<ReturnTyp
 async function performAdmission(ctx: CommandContext, saved: NonNullable<Awaited<ReturnType<typeof loadRun>>>) {
   const { run } = saved;
   if (!run.admissionKey || run.status === "refused" || run.status === "abandoned") return runState(run);
+  const key = run.admissionKey;
   const { agent } = await loadAgent(ctx.storage, run.agentId);
   await requireDevice(ctx, agent);
   ctx.signal.throwIfAborted();
@@ -186,27 +188,31 @@ async function performAdmission(ctx: CommandContext, saved: NonNullable<Awaited<
     if (prior) return await saveReceipt(ctx, saved, prior);
     // Prompt and harness were frozen before admission; retries never use current memory/configuration.
     const prompt = await readMarkdown(ctx.storage, saved.record.asset);
-    const receipt = await ctx.sessions.submissions.submit({
-      key: run.admissionKey,
-      prompt,
-      target: {
-        kind: "new",
-        title: "Persistent agent",
-        workspaceId: run.workspaceId,
-        harness: {
-          harnessId: run.harness,
-          ...(run.model ? { model: run.model } : {}),
-          ...(run.params ? { params: run.params } : {}),
+    const receipt = await withEnabledAgent(ctx, run.agentId, async ({ record }) => {
+      const input = {
+        key,
+        precondition: { recordId: record.recordId, revision: record.revision },
+        prompt,
+        target: {
+          kind: "new" as const,
+          title: "Persistent agent",
+          workspaceId: run.workspaceId,
+          harness: {
+            harnessId: run.harness,
+            ...(run.model ? { model: run.model } : {}),
+            ...(run.params ? { params: run.params } : {}),
+          },
+          anchors: [
+            { ...agentRef(ctx, { ...agent, name: run.agentName ?? agent.name }), role: "primary" as const },
+            { ...runRef(ctx, run), role: "context" as const },
+          ],
         },
-        anchors: [
-          { ...agentRef(ctx, { ...agent, name: run.agentName ?? agent.name }), role: "primary" },
-          { ...runRef(ctx, run), role: "context" },
-        ],
-      },
+      };
+      return ctx.sessions.submissions.submit(input);
     });
     return await saveReceipt(ctx, saved, receipt);
   } catch (error) {
-    if (error instanceof Error && error.name === "SessionCreateRefused") {
+    if (error instanceof AgentOff || (error instanceof Error && error.name === "SessionCreateRefused")) {
       try {
         await saveRecords(ctx.storage, [
           {
@@ -241,6 +247,7 @@ export async function wakeAgent(
     checkRepeatedWake(existing.run, promptHash);
     return admitSavedRun(ctx, existing);
   }
+  await requireEnabledAgent(ctx, agent.id);
   await ensureAvailable(ctx, agent.activeRunId);
   const [identity, memory] = await Promise.all([
     readIdentity(ctx.storage, agent.id, agent.identityRevision),

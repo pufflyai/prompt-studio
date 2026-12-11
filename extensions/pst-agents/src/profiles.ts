@@ -39,6 +39,7 @@ const agentSchema = settingsSchema.extend({
   deviceId: z.string(),
   createdAt: z.string(),
   activeRunId: z.string().nullable(),
+  enabled: z.boolean().default(true),
 });
 
 export type Agent = z.infer<typeof agentSchema>;
@@ -125,6 +126,7 @@ export async function createAgent(ctx: ExtensionContextBase, input: AgentSetting
     identityRevision,
     memoryRevision,
     activeRunId: null,
+    enabled: true,
   };
   const { records } = ctx.storage;
   await saveRecords(ctx.storage, [
