@@ -2,7 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "pg";
-import { openStore, Replica } from "pstdio-records";
+import { openStore, Replica, type Schema } from "pstdio-records";
 import { createTransportFixture, startRelay } from "pstdio-relay/testing";
 import { createSyncSpace } from "pstdio-sync/encryption";
 import { RelayTransport } from "./relay-transport";
@@ -19,7 +19,7 @@ export const until = async (condition: () => boolean, label = "replicas to conve
 };
 
 export const recordsFixture = createTransportFixture;
-export const openCluster = async (fixture: ReturnType<typeof recordsFixture>, count = 3) => {
+export const openCluster = async (fixture: ReturnType<typeof recordsFixture>, count = 3, kinds: Schema = schema) => {
   const context = await fixture.context({ accessLifetimeSeconds: 300 });
   const server = startRelay({ hostname: "127.0.0.1", port: 0 }, context);
   const directory = await mkdtemp(join(tmpdir(), "records-relay-"));
@@ -46,8 +46,8 @@ export const openCluster = async (fixture: ReturnType<typeof recordsFixture>, co
       platform: "linux",
     });
     const access = await context.issue(device.token);
-    const store = openStore({ dir: join(directory, id), schema });
-    const replica = new Replica({ store, device: id, schema, foldThreshold: 100 });
+    const store = openStore({ dir: join(directory, id), schema: kinds });
+    const replica = new Replica({ store, device: id, schema: kinds, foldThreshold: 100 });
     const link = new RelayTransport(replica, {
       origin: server.url.origin,
       space,
@@ -70,7 +70,7 @@ export const openCluster = async (fixture: ReturnType<typeof recordsFixture>, co
     await Promise.all(devices.map((device) => device.link.synchronize()));
     await until(
       () =>
-        devices.every(({ replica }) => replica.pendingCount() === 0) &&
+        devices.every(({ replica }) => replica.online && replica.pendingCount() === 0) &&
         new Set(devices.map(({ replica }) => replica.meta().appliedSeq)).size === 1,
     );
   };
@@ -96,8 +96,8 @@ export const openCluster = async (fixture: ReturnType<typeof recordsFixture>, co
     const id = device.replica.device;
     await device.link.disconnect();
     device.replica.store.close();
-    const store = openStore({ path, schema });
-    device.replica = new Replica({ store, device: id, schema, foldThreshold: 100 });
+    const store = openStore({ path, schema: kinds });
+    device.replica = new Replica({ store, device: id, schema: kinds, foldThreshold: 100 });
     device.link = new RelayTransport(device.replica, options);
     await device.link.connect();
   };

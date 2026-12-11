@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { readdirSync, statSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { Client } from "pg";
+import { statSync } from "node:fs";
+import { bucketOf } from "pstdio-records";
 import { sealUpdate } from "pstdio-sync/encryption";
 import { createDocumentRelay } from "pstdio-sync/relay";
 import { syncPath, syncProtocolHeader } from "pstdio-sync-contracts";
@@ -12,88 +11,97 @@ const fixture = recordsFixture();
 beforeAll(() => fixture.initialize());
 afterAll(() => fixture.close());
 
-test("twenty thousand edits over five hundred records bound relay metadata history", async () => {
-  const cluster = await openCluster(fixture, 2);
-  const started = performance.now();
-  const observe = async (label: string, readCurrentPages = false) => {
-    const database = new Client({ connectionString: fixture.relayDatabaseUrl });
-    try {
-      const localAllocatedBytesAfterCheckpoint = cluster.devices.map(({ replica }) => {
-        replica.store.checkpoint();
-        const directory = dirname(replica.store.path);
-        return readdirSync(directory).reduce((bytes, name) => bytes + statSync(join(directory, name)).blocks * 512, 0);
-      });
-      await database.connect();
-      const project = await database.query<{ projectKey: string }>(
-        'SELECT "projectKey" FROM relay_sync_projects WHERE "accountId" = $1',
-        [cluster.context.scope.accountId],
-      );
-      const projectKey = project.rows[0]!.projectKey;
-      const documentId = await cluster.space.documentId("records-v2");
-      const blobs = await database.query<{ objects: number; bytes: string }>(
-        'SELECT count(*)::int AS objects, coalesce(sum("byteLength"), 0)::text AS bytes FROM relay_sync_blobs WHERE "projectKey" = $1',
-        [projectKey],
-      );
-      const current = await database.query<{ stateId: string; blobIds: string[] }>(
-        'SELECT s."stateId", s."blobIds" FROM relay_sync_documents d JOIN relay_sync_states s ON s."projectKey" = d."projectKey" AND s."documentId" = d."documentId" AND s."stateId" = d."stateId" WHERE d."projectKey" = $1 AND d."documentId" = $2',
-        [projectKey, documentId],
-      );
-      const state = current.rows[0]!;
-      const actual = readCurrentPages
-        ? { currentPageObjectsRead: 0, currentPageBytesRead: 0, currentStateBytesRead: 0 }
-        : undefined;
-      if (actual) {
-        const address = { projectKey, spaceOwner: null, documentId };
-        const payload = await cluster.context.sync.documents.readState(address, state.stateId);
-        actual.currentStateBytesRead = (await new Response(payload!.body).arrayBuffer()).byteLength;
-        for (const blobId of state.blobIds) {
-          const page = await cluster.context.sync.blobs.read({ projectKey, spaceOwner: null, blobId }, 0);
-          actual.currentPageBytesRead += (await new Response(page.body).arrayBuffer()).byteLength;
-          actual.currentPageObjectsRead++;
-        }
-      }
-      console.info(
-        JSON.stringify({
-          recordsHistoryObservation: label,
-          elapsedMs: performance.now() - started,
-          gracePeriodMs: cluster.context.limits.gracePeriodMs,
-          localAllocatedBytesAfterCheckpoint,
-          recordedRetainedBlobObjects: blobs.rows[0]!.objects,
-          recordedRetainedBlobBytes: Number(blobs.rows[0]!.bytes),
-          currentStatePageReferences: state.blobIds.length,
-          ...actual,
-        }),
-      );
-    } catch (error) {
-      console.info(
-        JSON.stringify({
-          recordsHistoryObservation: label,
-          observationError: error instanceof Error ? error.message : String(error),
-        }),
-      );
-    } finally {
-      await database.end();
-    }
+test("twenty thousand edits over five hundred records keep local storage and the relay tail bounded", async () => {
+  const cluster = await openCluster(fixture, 2, {
+    "test/ticket": {
+      indexes: [["status", "updatedAt"], ["assignee", "updatedAt"], ["project", "pos"], ["updatedAt"]],
+      text: ["/body"],
+      refs: "links",
+    },
+  });
+  const source = cluster.devices[0]!;
+  const size = () => {
+    source.replica.store.checkpoint();
+    return statSync(source.replica.store.path).size;
   };
   try {
-    for (let round = 0; round < 20; round++) {
-      for (let index = 0; index < 1000; index++)
-        cluster.devices[0]!.replica.save([
-          { id: `item-${index % 500}`, kind: "test/ticket", set: { "/value": round * 1000 + index } },
-        ]);
-      await cluster.settle();
-      expect(await cluster.devices[0]!.link.buildLatestState()).toBe(true);
-      if (round === 0) await observe("after-1000-edits");
+    const ids = Array.from({ length: 500 }, (_, index) => `t_${index}`);
+    for (let index = 0; index < 500; index += 100)
+      source.replica.save(
+        ids.slice(index, index + 100).map((id) => ({
+          id,
+          kind: "test/ticket",
+          set: { "/title": id, "/status": "todo", "/updatedAt": 0 },
+        })),
+      );
+    await cluster.settle();
+    const before = size();
+    let lastPublication = 0;
+    let publications = 0;
+    for (let index = 0; index < 20000; index++) {
+      source.replica.save([
+        { id: ids[index % 500]!, kind: "test/ticket", set: { "/priority": index, "/updatedAt": index } },
+      ]);
+      if (index % 1000 === 999) {
+        await cluster.settle();
+        // The reference compaction threshold counts accepted wire batches, not authored saves.
+        if (source.replica.meta().appliedSeq - lastPublication >= 200 && (await source.link.buildLatestState())) {
+          lastPublication = source.replica.meta().appliedSeq;
+          publications++;
+        }
+      }
     }
+    await cluster.settle();
+    await Bun.sleep(300);
+    const after = size();
+    const history = await cluster.relayHistory();
+    console.info({
+      recordsReferenceHistory: {
+        before,
+        after,
+        wireUpdates: source.replica.meta().appliedSeq,
+        threshold: 200,
+        publications,
+        retainedUpdates: history.updates,
+      },
+    });
+    // These are the original class-5 bounds, before any extra maintenance can mask them.
+    expect(after).toBeLessThan(before * 2.5);
+    expect(history.updates).toBeLessThan(400);
+    for (const device of cluster.devices)
+      for (let index = 0; index < 500; index++)
+        expect(device.replica.store.get(ids[index]!)?.val).toMatchObject({
+          priority: 19500 + index,
+          updatedAt: 19500 + index,
+        });
+    expect(cluster.errors).toEqual([]);
+    // Physical peak bytes are qualified separately by retained CI measurements at 08842244c0.
+  } finally {
+    await cluster.close();
+  }
+}, 120_000);
+
+test("successive multi-wave publications retain only current and previous relay states", async () => {
+  const cluster = await openCluster(fixture, 2);
+  try {
+    const ids = new Map<number, string>();
+    for (let index = 0; ids.size < 17; index++) {
+      const id = `publication-${index}`;
+      ids.set(bucketOf(id, 256), id);
+    }
+    const selected = [...ids.values()];
+    const source = cluster.devices[0]!;
+    for (let round = 0; round < 20; round++) {
+      source.replica.save(selected.map((id) => ({ id, kind: "test/ticket", set: { "/value": round } })));
+      await cluster.settle();
+      expect(await source.link.buildLatestState()).toBe(true);
+    }
+    expect(Object.keys(source.replica.meta().pages)).toHaveLength(17);
     const history = await cluster.relayHistory();
     expect(history.states).toBeLessThanOrEqual(2);
-    expect(history.updates).toBeLessThanOrEqual(1000);
-    for (let index = 0; index < 500; index++)
-      expect(cluster.devices[1]!.replica.store.get(`item-${index}`)?.val.value).toBe(19500 + index);
-    await observe("after-20000-edits-before-sweep");
-    // Keep the production grace period: old page blobs are still protected at real current time.
-    await cluster.context.sync.cleanup();
-    await observe("after-20000-edits-production-grace-sweep", true);
+    expect(history.updates).toBeLessThanOrEqual(1);
+    for (const device of cluster.devices)
+      for (const id of selected) expect(device.replica.store.get(id)?.val.value).toBe(19);
     expect(cluster.errors).toEqual([]);
   } finally {
     await cluster.close();

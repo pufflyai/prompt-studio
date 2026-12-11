@@ -280,6 +280,7 @@ const connect = async (device: Device, origin: string) => {
   device.connection = new AbortController();
   const signal = AbortSignal.any([lifetime.signal, device.connection.signal]);
   device.live = createLiveConnection({
+    protocolVersion: 3,
     origin: relay!.url.origin,
     projectId: context!.scope.workbenchId,
     access: device.access,
@@ -460,6 +461,8 @@ try {
         share: "1/(extension+1)^1.2",
         skippedProjectRows: 50,
         seedCommit: "500-record durable groups; safe groupCommit enabled",
+        liveProtocolVersion: 3,
+        dataReadyBoundary: "matches reference Workspace.open completion before window/fingerprint verification",
       },
       runtime: {
         bun: Bun.version,
