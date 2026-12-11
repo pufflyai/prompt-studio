@@ -12,6 +12,7 @@ import {
   withStartupCleanup,
 } from "./session-request-cancellation";
 import type { ActiveSession } from "./session-store";
+import { markSubmittedAttachments, submittedAttachmentFileIds } from "./submitted-attachments";
 import { submittedMessageSender } from "./submitted-message-identity";
 import { prepareSubmittedSender } from "./submitted-message-sender";
 import { trackHarnessSession } from "./track-harness-session";
@@ -50,15 +51,6 @@ const resolveHarness = async (deps: SpawnDeps, agentId: string, projectId?: stri
     throw new Error(`Harness not enabled for this project: ${agentId}`);
   }
   throw new Error(`Harness not found: ${agentId}`);
-};
-
-const markSubmittedAttachments = (
-  entry: ReturnType<SpawnDeps["sessionService"]["store"]["create"]>,
-  attachments: HarnessAttachment[] | undefined,
-) => {
-  for (const attachment of attachments ?? []) {
-    entry.submittedAttachmentFileIds.add(attachment.fileId);
-  }
 };
 
 const executionCwd = (workspace: Awaited<ReturnType<typeof resolveHarnessWorkspace>>, fallback?: string) => {
@@ -350,6 +342,3 @@ export const reattachAgentSession = async (input: ReattachInput, deps: SpawnDeps
 
   return session;
 };
-
-const submittedAttachmentFileIds = (attachments: HarnessAttachment[] | undefined) =>
-  attachments?.map((attachment) => attachment.fileId) ?? [];
