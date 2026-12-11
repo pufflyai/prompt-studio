@@ -6,12 +6,11 @@ import type {
 } from "pstdio-api-contracts/extension-kernel";
 import { createReadBoundary } from "pstdio-extensions";
 import { z } from "zod";
-import { sessionLogger } from "../../lib/logger";
 import { createSessionAccess, type SessionApiScope } from "../extensions/command-environment/session-access";
 import type { ExtensionsRouteDeps } from "../extensions/deps";
 import { createLocalSession } from "./create-local-session";
 import { sendSessionFollowUp } from "./send-session-followup";
-import { createSessionQueueDrain } from "./session-queue-drain";
+import { scheduleAdmittedSessionDispatch } from "./session-queue-drain";
 import { submittedRequestId } from "./submitted-message-identity";
 
 const runSchema = z
@@ -122,20 +121,11 @@ export const createSessionSubmissionsApi = (
       ...(row.exit_cause ? { exitCause: row.exit_cause } : {}),
     };
   };
-  const scheduleDispatch = () => {
-    // Admission belongs to the host after commit; lost caller acknowledgements cannot cancel it.
-    void createSessionQueueDrain(deps)().catch((err) =>
-      sessionLogger.error(
-        { err, event: "session.submission.dispatch_failed" },
-        "Session submission remains durable after dispatch failure",
-      ),
-    );
-  };
   const reuse = async (saved: Parameters<typeof receipt>[0], fingerprint: string) => {
     if (saved.deleted_at) throw new Error("expired_submission_key");
     if (saved.fingerprint !== fingerprint) throw new Error("idempotency_conflict");
     const recovered = await receipt(saved);
-    if (recovered.status === "queued") scheduleDispatch();
+    if (recovered.status === "queued") scheduleAdmittedSessionDispatch(deps);
     return recovered;
   };
   const get = async ({ key }: { key: string }) => {
@@ -190,8 +180,8 @@ export const createSessionSubmissionsApi = (
               workbenchOrigin: scope.workbenchOrigin,
             },
           );
+          scheduleAdmittedSessionDispatch(deps);
         }
-        scheduleDispatch();
         const row = await deps.sessionQueueEntriesService.getSubmission(owner);
         if (!row) throw new Error("Session admission was not persisted.");
         return receipt(row);
