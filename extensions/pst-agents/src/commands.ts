@@ -6,6 +6,7 @@ import { changed } from "./events";
 import { applyMemory, readMemory, rollbackMemory } from "./memory";
 import {
   agentKind,
+  agentSchema,
   configureAgent,
   createAgent,
   loadAgent,
@@ -133,7 +134,11 @@ const list = defineCommand({
   async run(ctx, input) {
     await requireLocalProject(ctx);
     const { deviceId } = await ctx.workspaces.getCapacity();
-    return readRecordPage(ctx.storage, "agents", { ...input, where: { field: "deviceId", op: "eq", value: deviceId } });
+    const result = await readRecordPage(ctx.storage, "agents", {
+      ...input,
+      where: { field: "deviceId", op: "eq", value: deviceId },
+    });
+    return { ...result, items: result.items.map((item) => agentSchema.parse(item)) };
   },
 });
 

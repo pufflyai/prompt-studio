@@ -30,7 +30,7 @@ export const settingsSchema = z.object({
 });
 type AgentSettings = z.input<typeof settingsSchema>;
 
-const agentSchema = settingsSchema.extend({
+export const agentSchema = settingsSchema.extend({
   workspaceId: workspaceParam,
   id: z.string(),
   configRevision: z.string(),
