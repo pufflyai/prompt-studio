@@ -10,15 +10,7 @@ import { z } from "zod";
 import { changed } from "./events";
 import { readMemory } from "./memory";
 import { agentRef, loadAgent, readIdentity, requireDevice, requireExecutionWorkspace } from "./profiles";
-import {
-  normalizeMarkdown,
-  readMarkdown,
-  requireSaved,
-  runKey,
-  StaleRevision,
-  saveRecords,
-  stageMarkdown,
-} from "./storage";
+import { normalizeMarkdown, readMarkdown, runKey, StaleRevision, saveRecords, stageMarkdown } from "./storage";
 
 export const runKind = "persistent-agent-run";
 const inFlight = new Set<string>();
@@ -145,6 +137,8 @@ async function saveReceipt(
 
 async function ensureAvailable(ctx: ExtensionContextBase, activeRunId: string | null) {
   if (!activeRunId) return;
+  const saved = await readRun(ctx.storage, activeRunId);
+  if (isTerminalRequest(saved) || saved.status === "refused" || saved.status === "abandoned") return;
   const active = await refreshRun(ctx, activeRunId);
   if (active.admissionKey) {
     if (!isTerminalRequest(active)) throw new Error("This agent already has an active request.");
@@ -166,7 +160,7 @@ const quote = (markdown: string) =>
 
 async function admitSavedRun(ctx: CommandContext, saved: NonNullable<Awaited<ReturnType<typeof loadRun>>>) {
   const { run } = saved;
-  if (!run.admissionKey) return runState(run);
+  if (!run.admissionKey || run.status === "refused" || run.status === "abandoned") return runState(run);
   const { agent } = await loadAgent(ctx.storage, run.agentId);
   await requireDevice(ctx, agent);
   ctx.signal.throwIfAborted();
@@ -194,7 +188,20 @@ async function admitSavedRun(ctx: CommandContext, saved: NonNullable<Awaited<Ret
       },
     });
     return await saveReceipt(ctx, saved, receipt);
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && error.name === "SessionCreateRefused") {
+      try {
+        await saveRecords(ctx.storage, [
+          {
+            recordId: saved.record.recordId,
+            expectedRevision: saved.record.revision,
+            replace: { ...run, status: "refused", reason: error.message.slice(0, 512) },
+          },
+        ]);
+      } catch {
+        /* Another worker may have saved the same exact receipt. */
+      }
+    }
     // A lost response remains recoverable through the durable host key, including after reload.
     return (await loadRun(ctx.storage, run.id))?.run ?? run;
   }
@@ -273,57 +280,7 @@ export async function wakeAgent(
   return admitSavedRun(ctx, saved);
 }
 
-export async function reconcileRun(ctx: CommandContext, id: string, decision: "adopt" | "abandon") {
-  const saved = await loadRun(ctx.storage, id);
-  if (!saved) throw new Error("Run not found.");
-  if (saved.run.admissionKey) throw new Error("Use runs refresh for durable submission receipts.");
-  const { run, record } = saved;
-  const { agent, record: profile } = await loadAgent(ctx.storage, run.agentId);
-  await requireDevice(ctx, agent);
-  if (runState(run).status !== "uncertain" || agent.activeRunId !== id) {
-    throw new Error("Only the current uncertain run can be resolved.");
-  }
-  const { items, nextCursor } = await ctx.sessions.query({ anchor: runRef(ctx, run), limit: 2, includeArchived: true });
-  const result = items[0];
-  const failedBeforeWorkspaceLink =
-    result && !result.workspaceId && (result.status === "failed" || result.status === "cancelled");
-  if (
-    items.length > 1 ||
-    nextCursor ||
-    (result && result.workspaceId !== run.workspaceId && !failedBeforeWorkspaceLink)
-  ) {
-    throw new Error("The linked session is ambiguous. Verify the run in Sessions before resolving it.");
-  }
-  if (decision === "adopt" && !result) throw new Error("No matching session was found.");
-  if (decision === "abandon") {
-    if (result) throw new Error("A matching session was found. Adopt it before waking again.");
-    // Older receipts carry no fence and may have already entered the host.
-    if (run.submissionStarted !== false) {
-      throw new Error(
-        "Prompt Studio may still create a session for this wake. Link its matching session when it appears.",
-      );
-    }
-  }
-  const updated = {
-    ...run,
-    status: result ? "submitted" : "abandoned",
-    sessionId: result?.id ?? null,
-  } satisfies AgentRun;
-  requireSaved(
-    await ctx.storage.records.commitIfCurrent({
-      operationId: crypto.randomUUID(),
-      edits: [
-        {
-          recordId: profile.recordId,
-          expectedRevision: profile.revision,
-          set: { "/activeRunId": result ? id : null },
-        },
-        { recordId: record.recordId, expectedRevision: record.revision, replace: updated },
-      ],
-    }),
-  );
-  return updated;
-}
+export { reconcileRun } from "./legacy-runs";
 
 export async function openRunSession(ctx: ExtensionContextBase, run: AgentRun) {
   if (!run.sessionId) throw new Error("This run has no confirmed session.");

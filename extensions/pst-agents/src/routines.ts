@@ -187,6 +187,7 @@ export async function reconcileRoutine(ctx: CommandContext, id: string) {
   }
   if (["checking", "ready", "submitted"].includes(saved.occurrence.status)) return current.routine;
   current = await loadRoutine(ctx, id);
+  if (current.routine.activeOccurrenceId !== saved.occurrence.id) return current.routine;
   const pending = current.routine.pendingOccurrenceId
     ? await loadOccurrence(ctx, current.routine.pendingOccurrenceId)
     : null;
