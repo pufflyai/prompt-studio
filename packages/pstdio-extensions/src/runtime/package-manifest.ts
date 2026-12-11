@@ -8,6 +8,7 @@ import {
 } from "pstdio-api-contracts/extension-kernel";
 import type { ExtensionDiagnostic } from "../types/runtime";
 import { createDiagnostic } from "./diagnostics";
+import { readExtensionPack } from "./extension-pack";
 import { parseProcessEnvironmentDeclaration } from "./process-environment-declaration";
 
 const ID_SEGMENT_PATTERN = /^[a-z][a-z0-9-]*$/;
@@ -27,6 +28,7 @@ export interface PackageManifest {
   publisher: string;
   main: string;
   enginesPstdio: string;
+  extensionPack?: string[];
   pstdio?: {
     scope?: ExtensionLoadScope;
     /** A CLI the host checks before provisioning a prebuilt harness's dependencies. */
@@ -281,6 +283,20 @@ export const readPackageManifestMetadata = (packageDir: string): ReadPackageMani
 
   if (!ok) return { manifest: null, entryPath: null, diagnostics };
 
+  let extensionPack: string[] | undefined;
+  try {
+    extensionPack = readExtensionPack(raw.extensionPack, `${publisher}.${name}`);
+  } catch (error) {
+    diagnostics.push(
+      createDiagnostic({
+        code: "extension_manifest_invalid_value",
+        message: (error as Error).message,
+        sourcePath: packagePath,
+      }),
+    );
+    return { manifest: null, entryPath: null, diagnostics };
+  }
+
   let icon = optionalString(raw.icon);
   try {
     readExtensionIcon(packageDir, icon);
@@ -308,6 +324,7 @@ export const readPackageManifestMetadata = (packageDir: string): ReadPackageMani
     publisher: publisher as string,
     main: main as string,
     enginesPstdio: enginesPstdio as string,
+    ...(extensionPack ? { extensionPack } : {}),
     ...(pstdio ? { pstdio } : {}),
     id: `${publisher as string}.${name as string}`,
   };

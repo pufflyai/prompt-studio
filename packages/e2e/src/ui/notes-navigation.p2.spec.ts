@@ -175,6 +175,76 @@ test("opens notes in the project Sidenav tree and follows the active note throug
     await form.getByRole("button", { name: "Run", exact: true }).click();
     await expectOpenNote(page, "Page action note");
     await expect(nativePublicTextEditor(page)).toBeFocused();
+
+    const notes = sidebar.getByRole("option", { name: "Notes", exact: true });
+    await notes.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "New folder", exact: true }).click();
+    const folderName = sidebar.getByRole("textbox", { name: "Folder name", exact: true });
+    await expect(folderName).toBeFocused();
+    await folderName.press("Enter");
+    const folderError = page.getByRole("alert").filter({ hasText: "Folder name is required" });
+    await expect(folderError).toBeVisible();
+    await expect(folderName).toHaveAccessibleDescription("Folder name is required");
+    await expect(folderName).toBeFocused();
+    await folderName.press("Tab");
+    const dismissError = page.getByRole("button", { name: "Dismiss error" });
+    await expect(dismissError).toBeFocused();
+    await dismissError.press("Enter");
+    await expect(folderName).toBeFocused();
+    await expect(folderError).toHaveCount(0);
+    await folderName.press("Enter");
+    await expect(folderError).toBeVisible();
+    await dismissError.click();
+    await expect(folderName).toBeFocused();
+    await expect(folderError).toHaveCount(0);
+    await folderName.press("Enter");
+    await expect(folderError).toBeVisible();
+    await folderName.press("Escape");
+    await expect(folderName).toHaveCount(0);
+    await expect(notes).toBeFocused();
+
+    await notes.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "New folder", exact: true }).click();
+    await folderName.fill("Discarded folder");
+    await folderName.press("Escape");
+    await expect(folderName).toHaveCount(0);
+    await expect(sidebar.getByRole("option", { name: "Discarded folder", exact: true })).toHaveCount(0);
+
+    await notes.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "New folder", exact: true }).click();
+    await folderName.fill("Drafts");
+    await folderName.press("Enter");
+    const drafts = sidebar.getByRole("option", { name: "Drafts", exact: true });
+    await expect(notes).toBeFocused();
+    await drafts.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Rename folder", exact: true }).click();
+    await expect(folderName).toHaveValue("Drafts");
+    await folderName.fill("Ideas");
+    await folderName.press("Enter");
+    const ideas = sidebar.getByRole("option", { name: "Ideas", exact: true });
+    await expect(ideas).toHaveAttribute("aria-expanded", "false");
+    await ideas.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "New note", exact: true }).click();
+    const noteTitle = sidebar.getByRole("textbox", { name: "Title", exact: true });
+    await expect(noteTitle).toBeFocused();
+    // Enter first confirms an input method candidate, then saves the finished title.
+    await noteTitle.fill("アイデア");
+    const compositionKeysAccepted = await noteTitle.evaluate((input) =>
+      [
+        { key: "Enter", isComposing: true },
+        { key: "Enter", keyCode: 229 },
+        { key: "Escape", isComposing: true },
+      ].every((key) => input.dispatchEvent(new KeyboardEvent("keydown", { ...key, bubbles: true, cancelable: true }))),
+    );
+    expect(compositionKeysAccepted).toBe(true);
+    await expect(noteTitle).toBeFocused();
+    await noteTitle.fill("Ideas checklist");
+    await noteTitle.press("Enter");
+    await expectOpenNote(page, "Ideas checklist");
+    await expect(sidebar.getByRole("option", { name: "Ideas checklist", exact: true })).toHaveAttribute(
+      "aria-level",
+      "3",
+    );
   } finally {
     await request.delete(`${uiOrigin}/v1/projects/${project.id}`);
     rmSync(repoRoot, { recursive: true, force: true });
@@ -322,10 +392,14 @@ test("keeps note titles independent of the body and renames them through the con
 
     await row.click({ button: "right" });
     await page.getByRole("menuitem", { name: "Rename note", exact: true }).click();
-    const dialog = page.getByRole("dialog");
-    await expect(dialog.getByRole("textbox")).toHaveValue(note.title);
-    await expect(dialog.getByRole("textbox")).toBeFocused();
-    await dialog.getByRole("textbox").fill("Renamed title");
+    const title = sidebar.getByRole("textbox", { name: "Title", exact: true });
+    await expect(title).toHaveValue(note.title);
+    await expect(title).toBeFocused();
+    await title.press("Escape");
+    await expect(row).toBeFocused();
+    await row.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Rename note", exact: true }).click();
+    await title.fill("Renamed title");
     const renameRoute = "**/extensions/commands/pstdio.notes.command.notes.rename/execute";
     const releaseRename = Promise.withResolvers<void>();
     const heldRename = Promise.withResolvers<void>();
@@ -349,11 +423,16 @@ test("keeps note titles independent of the body and renames them through the con
     );
     const renamed = sidebar.getByRole("option", { name: "Renamed title", exact: true });
     try {
-      await dialog.getByRole("button", { name: "Rename", exact: true }).click();
+      await title.press("Enter");
       await heldRename.promise;
-      await expect(dialog).toBeHidden();
+      await expect(title).toHaveCount(0);
       await expect(renamed).toHaveAttribute("aria-selected", "true");
+      await expect(renamed).toBeFocused();
       await expectOpenNote(page, "Renamed title");
+      await renamed.click({ button: "right" });
+      await page.getByRole("menuitem", { name: "Rename note", exact: true }).click();
+      await expect(title).toHaveValue("Renamed title");
+      await title.press("Escape");
     } finally {
       releaseRename.resolve();
     }

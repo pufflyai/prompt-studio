@@ -178,3 +178,11 @@ export const createRuntimeRoutes = (deps: RuntimeRouteDeps) => {
 
 export * from "../../lib/pglite-recovery-hint";
 export * from "../extensions/extension-request-timeout";
+
+/** Publication preparation is a local runtime operation; load it only on the explicit CLI path. */
+export const prepareRegistryPublication = async (
+  ...args: Parameters<typeof import("../extensions/prepare-registry-publication").prepareRegistryPublication>
+) => {
+  const publication = await import("../extensions/prepare-registry-publication");
+  return publication.prepareRegistryPublication(...args);
+};

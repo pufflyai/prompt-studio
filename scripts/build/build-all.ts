@@ -1,3 +1,5 @@
+import { extensionBootstrap } from "./extension-bootstrap";
+import { bundledStarters, compiledStarterInputs } from "./bundled-starters";
 import { chmodSync, copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { $ } from "bun";
@@ -5,7 +7,6 @@ import { nativeMacBytecodeFlags, resolveBuildTargets } from "./build-targets";
 import { loadEmbedConfig, resolveEmbedFiles } from "./embed-manifest";
 import { buildPackageArtifacts } from "./package-artifacts";
 import { bakedExtensionReleaseRef } from "./baked-extension-release";
-import { bundleExtensionSources } from "./bundle-extension-sources";
 import { assertCoreBinarySize } from "./core-binary-size";
 
 // Ensure we run from the repo root regardless of where the script is invoked
@@ -39,7 +40,6 @@ await $`bun run --cwd packages/pstdio-legacy-import vendor:pglite`;
 // 2. Resolve files to embed from the checked-in allowlist
 console.log("Resolving embed manifest from scripts/embed.json...");
 const config = loadEmbedConfig();
-const extensionSources = await bundleExtensionSources(process.cwd());
 const allFiles = resolveEmbedFiles(config);
 console.log(
   `  Resolved ${allFiles.length} files to embed (${config.files.length} explicit + ${allFiles.length - config.files.length} from globs)`,
@@ -57,13 +57,26 @@ writeFileSync(
 );
 console.log(`  Generated embed manifest: ${EMBED_MANIFEST}`);
 
-// 4. The bundled Git revision stays pinned even when the binary defaults to the registry.
-const defines = [
-  "--define", `PSTDIO_BUILD_EXTENSION_RELEASE_REF=${JSON.stringify(bakedExtensionReleaseRef(extensionSources.ref))}`,
-  "--define", `PSTDIO_BUILD_EXTENSION_SOURCE_COMMIT=${JSON.stringify(extensionSources.commit)}`,
-];
-const buildTargets = resolveBuildTargets(config.buildTargets);
+// 4. Bundle the selected starters and record their immutable registry identities.
+const registryRef = bakedExtensionReleaseRef();
+
+const published = ["stable", "nightly"].includes(process.env.PSTDIO_BUILD_RELEASE_CHANNEL ?? "");
+const nativePackage = `cli-${process.platform === "win32" ? "win" : process.platform}-${process.arch}`;
+const buildTargets = resolveBuildTargets(
+  config.buildTargets,
+  process.env.PSTDIO_BUILD_PLATFORM_PKG ?? (published ? undefined : nativePackage),
+);
 for (const { target, pkg, bin } of buildTargets) {
+  const seed = await bundledStarters(process.cwd(), registryRef, target);
+  const starter = compiledStarterInputs(process.cwd(), seed, target);
+  const bootstrap = await extensionBootstrap(process.cwd(), registryRef, seed);
+  writeFileSync(EMBED_MANIFEST, `// @ts-nocheck\n${imports}\n${starter.imports}\n`);
+  const defines = [
+    "--define", `PSTDIO_BUILD_EXTENSION_BOOTSTRAP=${JSON.stringify(bootstrap)}`,
+    "--define", `PSTDIO_BUILD_EXTENSION_RELEASE_REF=${JSON.stringify(registryRef)}`,
+    "--define", `PSTDIO_BUILD_EXTENSION_SEED=${JSON.stringify(starter.seed)}`,
+  ];
+
   const outDir = `./packages/pstdio/dist/platforms/${pkg}/bin`;
   mkdirSync(outDir, { recursive: true });
 

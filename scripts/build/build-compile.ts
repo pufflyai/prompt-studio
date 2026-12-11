@@ -1,10 +1,11 @@
+import { extensionBootstrap } from "./extension-bootstrap";
+import { bundledStarters, compiledStarterInputs } from "./bundled-starters";
 import { writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { $ } from "bun";
 import { nativeMacBytecodeFlags } from "./build-targets";
 import { loadEmbedConfig, resolveEmbedFiles } from "./embed-manifest";
 import { bakedExtensionReleaseRef } from "./baked-extension-release";
-import { bundleExtensionSources } from "./bundle-extension-sources";
 import { assertCoreBinarySize } from "./core-binary-size";
 
 // Ensure we run from the repo root regardless of where the script is invoked
@@ -34,7 +35,6 @@ await $`bun run --cwd packages/pstdio-legacy-import vendor:pglite`;
 // 1. Resolve files to embed from the checked-in allowlist
 console.log("Resolving embed manifest from scripts/embed.json...");
 const config = loadEmbedConfig();
-const extensionSources = await bundleExtensionSources(process.cwd());
 const allFiles = resolveEmbedFiles(config);
 console.log(
   `  Resolved ${allFiles.length} files to embed (${config.files.length} explicit + ${allFiles.length - config.files.length} from globs)`,
@@ -56,10 +56,18 @@ console.log(`  Generated embed manifest: ${EMBED_MANIFEST}`);
 // 3. Compile for local platform. This is the Bun-compiled pstdio executable used by packaged smoke tests.
 const target = `bun-${process.platform === "win32" ? "windows" : process.platform}-${process.arch}`;
 const outfile = process.platform === "win32" ? "./dist/pstdio.exe" : "./dist/pstdio";
-const defines = [
-  "--define", `PSTDIO_BUILD_EXTENSION_RELEASE_REF=${JSON.stringify(bakedExtensionReleaseRef(extensionSources.ref))}`,
-  "--define", `PSTDIO_BUILD_EXTENSION_SOURCE_COMMIT=${JSON.stringify(extensionSources.commit)}`,
-];
+const registryRef = bakedExtensionReleaseRef();
+
+
+  const seed = await bundledStarters(process.cwd(), registryRef, target);
+  const starter = compiledStarterInputs(process.cwd(), seed, target);
+  const bootstrap = await extensionBootstrap(process.cwd(), registryRef, seed);
+  writeFileSync(EMBED_MANIFEST, `// @ts-nocheck\n${imports}\n${starter.imports}\n`);
+  const defines = [
+    "--define", `PSTDIO_BUILD_EXTENSION_BOOTSTRAP=${JSON.stringify(bootstrap)}`,
+    "--define", `PSTDIO_BUILD_EXTENSION_RELEASE_REF=${JSON.stringify(registryRef)}`,
+    "--define", `PSTDIO_BUILD_EXTENSION_SEED=${JSON.stringify(starter.seed)}`,
+  ];
 
 console.log(`\nCompiling for ${target}...`);
 await $`bun build ${CLI_ENTRY} ${PREPARATION_ENTRIES} --compile --splitting ${nativeMacBytecodeFlags(target)} --root . --external playwright-core --external "chromium-bidi/*" --target=${target} --asset-naming [dir]/[name].[ext] ${defines} ${workerDefines(target)} --outfile ${outfile}`;

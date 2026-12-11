@@ -20,6 +20,8 @@ export type ResizableSplitSeparator = "gap" | "line";
 
 const HOVER_DELAY_MS = 250;
 const GRIP_DOTS = [0, 1, 2];
+// Matches the closed separator thickness in the resizable split layout recipe.
+const CLOSED_EDGE_STRIP_PX = 4;
 const inwardDirection = {
   width: { 1: "right", "-1": "left" },
   height: { 1: "down", "-1": "up" },
@@ -92,7 +94,9 @@ interface ResizeHandleProps {
   collapsible: boolean;
   contentPanelId: string;
   dragging: boolean;
+  opening: boolean;
   atClosedEdge: boolean;
+  closedEdgeDepth: number;
   resizablePanelId: string;
   resizeLabel: string;
   resolvedPanelSize: number;
@@ -113,7 +117,9 @@ export const ResizeHandle = (props: ResizeHandleProps) => {
     collapsible,
     contentPanelId,
     dragging,
+    opening,
     atClosedEdge,
+    closedEdgeDepth,
     resizablePanelId,
     resizeLabel,
     resolvedPanelSize,
@@ -130,6 +136,17 @@ export const ResizeHandle = (props: ResizeHandleProps) => {
   const active = hovered || dragging;
   const openHint = `Drag ${inwardDirection[axis.dimension][axis.deltaDirection]} to open`;
   const visibility = hidden ? { "aria-hidden": true, tabIndex: -1 } : { tabIndex: 0 };
+  // A closed divider overlays the content edge instead of reserving space beside it.
+  // Dividers of enclosing splits closed on the same edge sit outside this one.
+  // Once a drag starts opening the panel it rejoins the layout as the gap beside it.
+  const closedStrip = atClosedEdge && !opening;
+  const closedEdgeStyle = closedStrip
+    ? ({
+        position: "absolute",
+        ...(axis.dimension === "width" ? { top: 0, bottom: 0 } : { left: 0, right: 0 }),
+        [axis.side]: closedEdgeDepth * CLOSED_EDGE_STRIP_PX,
+      } as const)
+    : undefined;
 
   useEffect(() => () => window.clearTimeout(hoverTimerRef.current), []);
 
@@ -147,10 +164,10 @@ export const ResizeHandle = (props: ResizeHandleProps) => {
       css={css}
       ref={separatorRef}
       data-collapsed={hidden && !spaceConstrained}
-      data-closed-edge={atClosedEdge || undefined}
+      data-closed-edge={closedStrip || undefined}
       inert={hidden}
       // Measure the closed grip even when it cannot fit, without reserving space in the split.
-      style={spaceConstrained ? { position: "absolute", visibility: "hidden", pointerEvents: "none" } : undefined}
+      style={spaceConstrained ? { position: "absolute", visibility: "hidden", pointerEvents: "none" } : closedEdgeStyle}
       role="separator"
       aria-label={resizeLabel}
       aria-description={atClosedEdge ? openHint : undefined}
@@ -177,7 +194,7 @@ export const ResizeHandle = (props: ResizeHandleProps) => {
       onDoubleClick={collapsible ? onCollapse : undefined}
       onKeyDown={onResizeKeyDown}
     >
-      {line ? null : <ResizeHandleGrip active={active} layout={layout} />}
+      {line || closedStrip ? null : <ResizeHandleGrip active={active} layout={layout} />}
       <ResizeHandleBar active={active} layout={layout} />
     </Box>
   );

@@ -4,8 +4,7 @@
     "packages/pstdio-dashboard/dist/**",
     "packages/pstdio-legacy-import/drizzle/**",
     "packages/pstdio-legacy-import/drizzle-0.46/**",
-    "packages/pstdio-legacy-import/vendor/**",
-    "packages/pstdio/files/extension-sources/**"
+    "packages/pstdio-legacy-import/vendor/**"
   ],
   "files": [],
   "noStraysIn": [],
