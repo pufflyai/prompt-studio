@@ -78,6 +78,11 @@ const fixture = async () => {
     fetch: (request) => {
       const path = new URL(request.url).pathname;
       requests.push(path);
+      if (path === "/api/catalog")
+        return Response.json({
+          items: [{ id: "pstdio.notes", displayName: "Notes", description: "" }],
+          nextCursor: null,
+        });
       if (path === "/api/pstdio/notes/versions") return Response.json({ versions: releases });
       const bundleId = /\/bundles\/([a-f0-9]{64})$/.exec(path)?.[1];
       if (bundleId) {
@@ -169,7 +174,7 @@ test("upgrades the extension on an unchanged host to its newest compatible relea
   expect(await f.registry.canUpgrade(recorded)).toBe(true);
   f.requests.length = 0;
   const upgraded = await f.upgrade(recorded);
-  expect(f.requests).toEqual(["/api/pstdio/notes/versions", "/api/pstdio/notes/0.45.2/file"]);
+  expect(f.requests).toEqual(["/api/catalog", "/api/pstdio/notes/versions", "/api/pstdio/notes/0.45.2/file"]);
   expect(upgraded.version).toBe("0.45.2");
   expect(await readFile(join(upgraded.source_path, "extension.ts"), "utf8")).toContain('return "0.45.2"');
 });
@@ -204,7 +209,7 @@ test("preserves local edits even after they are reflected in the installed sourc
   f.requests.length = 0;
 
   await expectRejection(f.upgrade(recorded)).toThrow("has local changes");
-  expect(f.requests).toEqual(["/api/pstdio/notes/versions"]);
+  expect(f.requests).toEqual(["/api/catalog", "/api/pstdio/notes/versions"]);
   expect(await readFile(file, "utf8")).toBe(edited);
 });
 
@@ -379,7 +384,7 @@ test("prefetches source and runtime without installing, then reuses the exact ve
   f.requests.length = 0;
   const upgraded = await f.upgrade(recorded);
   expect(upgraded.version).toBe("0.45.2");
-  expect(f.requests).toEqual(["/api/pstdio/notes/versions"]);
+  expect(f.requests).toEqual(["/api/catalog", "/api/pstdio/notes/versions"]);
   expect(await readFile(join(upgraded.source_path, "extension.ts"), "utf8")).toContain('return "0.45.2"');
 });
 

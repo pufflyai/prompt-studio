@@ -310,3 +310,46 @@ test("places trailing utility contributions after extension tools", async () => 
   const sections = await registry.getSections(project, "footer");
   expect(sections.flatMap((section) => section.nodes.map((node) => node.id))).toEqual(["help", "skills", "settings"]);
 });
+
+test("projects inline editors to their visible rows while preserving command arguments", async () => {
+  const registry = createNavigationTreeRegistry();
+  registry.registerContribution({
+    id: "note-list",
+    idScope: "note-list",
+    owner: project,
+    sourceExtensionId: "pstdio.notes",
+    declarationIndex: 0,
+    getSections: () => [
+      {
+        id: "notes",
+        nodes: [
+          {
+            id: "notes",
+            label: "Notes",
+            actions: [{ id: "add", inlineInput: { field: "title", placement: "child", nodeId: "notes" } }],
+            children: [
+              {
+                id: "n1",
+                label: "N1",
+                contextMenuActions: [
+                  {
+                    id: "rename",
+                    args: { noteId: "n1" },
+                    inlineInput: { field: "title", placement: "replace", nodeId: "n1" },
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+  const [section] = await registry.getSections(project, "content");
+  const [notes] = section.nodes;
+  expect(notes.actions?.[0]?.inlineInput?.nodeId).toBe("note-list:notes");
+  expect(notes.children?.[0]?.contextMenuActions?.[0]).toMatchObject({
+    args: { noteId: "n1" },
+    inlineInput: { nodeId: "note-list:n1" },
+  });
+});

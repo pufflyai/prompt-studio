@@ -1,6 +1,8 @@
 import { defineCommand, defineSchedule, l10n, params } from "@pstdio/sdk/extensions";
 import { ownedAgent, selectedAgentId } from "./commands";
 import { requireLocalProject } from "./profiles";
+import { routineSettings } from "./routine-config";
+import { readRoutinePrompt } from "./routine-store";
 import {
   configureRoutine,
   createRoutine,
@@ -14,10 +16,8 @@ import { readRecordPage } from "./storage";
 const routineId = params.text({ required: true, label: "Routine" });
 const expectedRevision = params.text({ required: true, label: "Current revision" });
 const page = { limit: params.number({ label: "Page size" }), cursor: params.text({ label: "Page cursor" }) };
-const config = params.json({ required: true, label: "Routine configuration" });
 const settings = {
-  agentId: params.text({ resolvedFrom: "resource", label: "Agent" }),
-  name: params.text({ required: true, label: "Name" }),
+  name: params.text({ label: "Name" }),
   time: params.text({ required: true, label: "Daily time (HH:mm)" }),
   timezone: params.text({
     required: true,
@@ -25,33 +25,41 @@ const settings = {
     description: "IANA timezone, for example Europe/Stockholm.",
   }),
   overlap: params.select({
-    required: true,
     label: "While a run is active",
     options: [
       { value: "skip", label: "Skip" },
       { value: "coalesce", label: "Keep one continuation" },
     ],
   }),
-  prompt: params.longText({ required: true, label: "Task" }),
-  check: params.json({
-    required: true,
-    label: "Deterministic check",
-    description: 'Fixed executable and arguments: {"command":["check-tool"],"timeoutMs":10000}.',
-  }),
+  prompt: params.markdown({ required: true, label: l10n("routines.prompt", "Prompt") }),
 };
 export const create = defineCommand({
   id: "routines.create",
   title: l10n("routines.create", "Add routine"),
   cli: true,
-  params: settings,
-  run: (ctx, input) => createRoutine(ctx, { ...input, agentId: selectedAgentId(ctx, input.agentId) } as never),
+  params: { agentId: params.text({ resolvedFrom: "resource", label: "Agent" }), ...settings },
+  run: (ctx, input) =>
+    createRoutine(ctx, routineSettings.parse({ ...input, agentId: selectedAgentId(ctx, input.agentId) })),
 });
-const configure = defineCommand({
+export const configure = defineCommand({
   id: "routines.configure",
   title: l10n("routines.configure", "Configure routine"),
   cli: true,
-  params: { routineId, expectedRevision, config },
-  run: (ctx, input) => configureRoutine(ctx, input.routineId, input.expectedRevision, input.config as never),
+  params: { routineId, expectedRevision, ...settings },
+  async run(ctx, { routineId, expectedRevision, ...input }) {
+    const { routine } = await loadRoutine(ctx, routineId);
+    return configureRoutine(
+      ctx,
+      routineId,
+      expectedRevision,
+      routineSettings.parse({
+        ...input,
+        agentId: routine.agentId,
+        name: input.name ?? routine.name,
+        overlap: input.overlap ?? routine.overlap,
+      }),
+    );
+  },
 });
 const list = defineCommand({
   id: "routines.list",
@@ -66,16 +74,19 @@ const list = defineCommand({
     });
   },
 });
-const show = defineCommand({
+export const show = defineCommand({
   id: "routines.show",
   title: l10n("routines.show", "Show routine"),
   cli: true,
   params: { routineId },
-  run: async (ctx, input) => (await loadRoutine(ctx, input.routineId)).routine,
+  async run(ctx, input) {
+    const { routine, record } = await loadRoutine(ctx, input.routineId);
+    return { ...routine, prompt: await readRoutinePrompt(ctx.storage, record.asset) };
+  },
 });
-const pause = defineCommand({
+export const pause = defineCommand({
   id: "routines.pause",
-  title: l10n("routines.pause", "Pause routine"),
+  title: l10n("routines.pauseCommand", "Pause routine"),
   cli: true,
   params: { routineId, expectedRevision, enabled: params.boolean({ label: "Enabled" }) },
   run: (ctx, input) => pauseRoutine(ctx, input.routineId, input.expectedRevision, input.enabled ?? false),

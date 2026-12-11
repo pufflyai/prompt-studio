@@ -106,7 +106,7 @@ test("installed and available extensions are listed alphabetically by display na
     canUpgrade: false,
     updateAvailable: false,
   });
-  const availableExtension = (installName: string, displayName: string): MarketplaceExtension => ({
+  const availableExtension = (installName: string, displayName: string): MarketplaceExtension<true> => ({
     installName,
     displayName,
     description: `${displayName} description`,

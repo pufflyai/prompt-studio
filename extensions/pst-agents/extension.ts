@@ -1,5 +1,6 @@
 import { defineExtension, defineKeybinding, defineSkill, l10n, packageAsset } from "@pstdio/sdk/extensions";
 import { openProjectAgent } from "./src/agent-directory";
+import { uiCommands } from "./src/agent-ui";
 import { commands } from "./src/commands";
 import { editorCommands, editorPages, editorViews } from "./src/editors";
 import { historyCommands } from "./src/history-commands";
@@ -13,6 +14,7 @@ export default defineExtension({
   translations: { fr: packageAsset("./l10n/fr.json", import.meta.url) },
   commands: [
     openProjectAgent,
+    ...uiCommands,
     ...commands,
     ...editorCommands,
     ...routineCommands,

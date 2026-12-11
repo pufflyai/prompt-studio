@@ -26,6 +26,7 @@ export const runSchema = z.strictObject({
   exitCause: z.string().optional(),
   triggerKind: z.enum(["manual", "routine", "learning"]).optional(),
   routineId: z.string().optional(),
+  routineRevision: z.string().optional(),
   reason: z.string().optional(),
 });
 export type AgentRun = z.infer<typeof runSchema>;

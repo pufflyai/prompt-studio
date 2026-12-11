@@ -1,4 +1,4 @@
-import { Box, Image, Text } from "@chakra-ui/react";
+import { Box, Button, Image, Text } from "@chakra-ui/react";
 import {
   $applyNodeReplacement,
   $getNodeByKey,
@@ -17,6 +17,7 @@ import type { ChatLinkHandler } from "@/components/chat-ui/links/chat-link";
 import { useChatLinkHandler } from "@/components/chat-ui/links/chat-link-context";
 import { resolveMarkdownUrl } from "../markdown-url";
 import { useMarkdownUrlResolver } from "../markdown-url-context";
+import { useMarkdownFileImage } from "../use-markdown-file-image";
 
 export type SerializedMarkdownImageNode = Spread<
   { source: string; alt: string; title: string | null },
@@ -30,6 +31,58 @@ interface MarkdownImageProps {
   onLoad?: () => void;
 }
 
+interface MarkdownImageFallbackProps {
+  alt: string;
+  unreadable: boolean;
+  retry?: () => void;
+  retrying: boolean;
+}
+
+const MarkdownImageFallback = ({ alt, unreadable, retry, retrying }: MarkdownImageFallbackProps) => {
+  const name = alt || "Image";
+  const characters = Array.from(name);
+  const shortened = (retry || unreadable) && characters.length > 40;
+  const label = shortened ? `${characters.slice(0, 23).join("")}…${characters.slice(-16).join("")}` : name;
+  return (
+    <Box
+      as="span"
+      display="inline-block"
+      maxWidth="full"
+      paddingX="xs"
+      paddingY="2xs"
+      background="bg.muted"
+      borderRadius="sm"
+    >
+      <Text
+        as="span"
+        textStyle="label/S/regular"
+        color="fg.muted"
+        overflowWrap="anywhere"
+        title={shortened ? name : undefined}
+      >
+        {label}
+        {unreadable ? " (unavailable)" : ""}
+      </Text>
+      {retry ? (
+        <Button
+          size="xs"
+          variant="ghost"
+          marginStart="xs"
+          onKeyDownCapture={(event) => {
+            // Keep the editor from consuming the button's activation keys.
+            if (event.key === "Enter" || event.key === " ") event.stopPropagation();
+          }}
+          onClick={retrying ? undefined : retry}
+          aria-disabled={retrying || undefined}
+          aria-label={`Retry loading ${alt || "image"}`}
+        >
+          Retry
+        </Button>
+      ) : null}
+    </Box>
+  );
+};
+
 export const MarkdownImage = (props: MarkdownImageProps) => {
   const { source, alt, title, onLoad } = props;
   const resolver = useMarkdownUrlResolver();
@@ -37,13 +90,16 @@ export const MarkdownImage = (props: MarkdownImageProps) => {
   const captured = capturedChatImageSource(useChatImageSources(), source, handler);
   const [loaded, setLoaded] = useState<{ source: string; handler: ChatLinkHandler; value: string | null }>();
   const direct = captured ?? resolveMarkdownUrl(source, "image", resolver);
+  const { url: file, retry, retrying } = useMarkdownFileImage(source, direct);
+  const [unreadableFile, setUnreadableFile] = useState<string>();
   const resolved =
     direct ??
+    file ??
     (loaded?.source === source && loaded.handler === handler && loaded.value
       ? resolveMarkdownUrl(loaded.value, "image")
       : null);
   useEffect(() => {
-    if (direct || !handler?.resolveImageSource) return;
+    if (direct || file || !handler?.resolveImageSource) return;
     let current = true;
     void handler
       .resolveImageSource(source)
@@ -54,16 +110,11 @@ export const MarkdownImage = (props: MarkdownImageProps) => {
     return () => {
       current = false;
     };
-  }, [direct, source, handler]);
+  }, [direct, file, source, handler]);
 
-  if (!resolved) {
-    return (
-      <Box as="span" display="inline-block" paddingX="xs" paddingY="2xs" background="bg.muted" borderRadius="sm">
-        <Text as="span" textStyle="label/S/regular" color="fg.muted">
-          {alt || "Image"}
-        </Text>
-      </Box>
-    );
+  const unreadable = Boolean(file && unreadableFile === file);
+  if (!resolved || unreadable) {
+    return <MarkdownImageFallback alt={alt} unreadable={unreadable} retry={retry} retrying={retrying} />;
   }
 
   return (
@@ -73,7 +124,8 @@ export const MarkdownImage = (props: MarkdownImageProps) => {
       title={title ?? undefined}
       loading="lazy"
       referrerPolicy="no-referrer"
-      onLoad={onLoad}
+      onLoad={file ? undefined : onLoad}
+      onError={file ? () => setUnreadableFile(file) : undefined}
     />
   );
 };

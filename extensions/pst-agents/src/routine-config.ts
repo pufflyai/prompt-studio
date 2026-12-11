@@ -1,8 +1,14 @@
 import { z } from "zod";
 
+export const routinePrompt = z
+  .string()
+  .max(32_000)
+  .refine((value) => value.trim().length > 0, "Enter a prompt.")
+  .refine((value) => new TextEncoder().encode(value).byteLength <= 32 * 1024, "Keep the prompt within 32 KiB.");
+
 export const routineSettings = z.strictObject({
   agentId: z.string().min(1).max(100),
-  name: z.string().trim().min(1).max(100),
+  name: z.string().trim().min(1).max(100).default("Routine"),
   time: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
   timezone: z
     .string()
@@ -16,23 +22,10 @@ export const routineSettings = z.strictObject({
         return false;
       }
     }, "Choose an IANA timezone."),
-  overlap: z.enum(["skip", "coalesce"]),
-  prompt: z
-    .string()
-    .max(32_000)
-    .refine((value) => value.trim().length > 0, "Enter a task.")
-    .refine((value) => new TextEncoder().encode(value).byteLength <= 32 * 1024, "Keep the task within 32 KiB."),
-  check: z.strictObject({
-    command: z.array(z.string().min(1).max(1024)).min(1).max(32),
-    timeoutMs: z.number().int().min(100).max(30_000).default(10_000),
-  }),
+  overlap: z.enum(["skip", "coalesce"]).default("skip"),
+  prompt: routinePrompt,
 });
-export const checkResult = z.strictObject({
-  wakeAgent: z.boolean(),
-  context: z.unknown().optional(),
-  checkpointCandidate: z.string().max(4096).optional(),
-});
-export const routineSchema = routineSettings.omit({ prompt: true, check: true }).extend({
+export const routineSchema = routineSettings.omit({ prompt: true }).extend({
   id: z.string(),
   deviceId: z.string(),
   revision: z.string(),

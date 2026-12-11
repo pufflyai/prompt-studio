@@ -36,6 +36,7 @@ export const MarkdownFileContent = (props: MarkdownFileContentProps) => {
         <PublicMarkdownFileEditor
           key={editorKey}
           connect={connectText}
+          imageFiles={content.imageFiles}
           focusOnOpen={focusOnOpen}
           open={open}
           placeholder={content.placeholder ?? "Write…"}

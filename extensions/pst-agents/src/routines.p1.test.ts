@@ -8,26 +8,14 @@ import { nextOccurrence } from "./routine-config";
 import { occurrenceIndex, routineIndex } from "./routine-indexes";
 import { createRoutine, dispatchOccurrence, readRoutine, reconcileRoutine } from "./routines";
 
-async function fixture(result: unknown = { wakeAgent: true, checkpointCandidate: "cursor-2" }) {
+async function fixture() {
   const f = await routineFixture();
   await f.ctx.storage.records.defineIndexes([routineIndex, occurrenceIndex]);
-  let checks = 0;
-  f.ctx.process.spawn = () => ({
-    id: "check",
-    started: Promise.resolve(),
-    exited: Promise.resolve({ code: 0, signal: null }),
-    write: async () => {},
-    end: async () => {},
-    kill: async () => {},
-    async *events() {
-      checks++;
-      yield {
-        type: "stdout",
-        data: new TextEncoder().encode(typeof result === "string" ? result : JSON.stringify(result)),
-      };
-      yield { type: "exit", exit: { code: 0, signal: null } };
-    },
-  });
+  let processes = 0;
+  f.ctx.process.spawn = () => {
+    processes++;
+    throw new Error("Prompt routines cannot run a process");
+  };
   const routine = await createRoutine(f.ctx, {
     agentId: f.agent.id,
     name: "Review",
@@ -35,33 +23,24 @@ async function fixture(result: unknown = { wakeAgent: true, checkpointCandidate:
     timezone: "Europe/Stockholm",
     overlap: "coalesce",
     prompt: "Review",
-    check: { command: ["check"] },
   });
-  return { ...f, routine, checks: () => checks };
+  return { ...f, routine, processes: () => processes };
 }
 
-test("skips false and malformed checks without starting model work or advancing a checkpoint", async () => {
-  for (const result of [{ wakeAgent: false, checkpointCandidate: "ignored" }, "not json"]) {
-    const f = await fixture(result);
-    const occurrence = await dispatchOccurrence(f.ctx, f.routine.id, "2026-12-11T08:00:00.000Z", { manual: true });
-    expect(occurrence.status).toBe(result === "not json" ? "failed" : "skipped");
-    expect(f.inputs).toHaveLength(0);
-    expect((await readRoutine(f.ctx, f.routine.id)).successfulCheckpoint).toBeNull();
-  }
-});
-
-test("duplicates share admission and checkpoint waits for the exact successful request", async () => {
+test("duplicates share admission and only exact completion settles a prompt occurrence", async () => {
   const f = await fixture();
   const first = await dispatchOccurrence(f.ctx, f.routine.id, "2026-12-11T08:00:00.000Z", { manual: true });
   await dispatchOccurrence(f.ctx, f.routine.id, "2026-12-11T08:00:00.000Z", { manual: true });
   expect(f.inputs).toHaveLength(1);
-  expect(f.checks()).toBe(1);
+  expect(f.processes()).toBe(0);
   expect((await readRoutine(f.ctx, f.routine.id)).successfulCheckpoint).toBeNull();
+  await reconcileRoutine(f.ctx, f.routine.id);
+  expect((await readRoutine(f.ctx, f.routine.id)).active).toBe(true);
   const receipt = [...f.receipts.values()][0];
   receipt.status = "completed";
   receipt.exitCause = "completed";
   await reconcileRoutine(f.ctx, f.routine.id);
-  expect((await readRoutine(f.ctx, f.routine.id)).successfulCheckpoint).toBe("cursor-2");
+  expect((await readRoutine(f.ctx, f.routine.id)).successfulCheckpoint).toBeNull();
   expect(first.runId).toBeTruthy();
 });
 
@@ -99,7 +78,7 @@ test("uses UTC occurrence identities through IANA timezone DST transitions", () 
   );
 });
 
-test("recovers host admission after a lost response without rerunning the deterministic check", async () => {
+test("recovers host admission after a lost response without resubmitting its frozen prompt", async () => {
   const f = await fixture();
   f.loseResponse();
   const first = await dispatchOccurrence(f.ctx, f.routine.id, "2026-12-11T08:00:00.000Z", { manual: true });
@@ -107,33 +86,73 @@ test("recovers host admission after a lost response without rerunning the determ
   const reloaded: typeof import("./routines") = await import(`./routines.ts?worker=${crypto.randomUUID()}`);
   await reloaded.reconcileRoutine(f.ctx, f.routine.id);
   expect(f.inputs).toHaveLength(1);
-  expect(f.checks()).toBe(1);
+  expect(f.processes()).toBe(0);
 });
 
-test("pausing during a check stops model admission and discards coalesced work", async () => {
+test("pausing before prompt admission cancels unsubmitted and coalesced work", async () => {
   const f = await fixture();
   const started = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
-  f.ctx.process.spawn = () => ({
-    id: "check",
-    started: Promise.resolve(),
-    exited: Promise.resolve({ code: 0, signal: null }),
-    write: async () => {},
-    end: async () => {},
-    kill: async () => {},
-    async *events() {
-      started.resolve();
-      await release.promise;
-      yield { type: "stdout", data: new TextEncoder().encode('{"wakeAgent":true}') };
-      yield { type: "exit", exit: { code: 0, signal: null } };
-    },
-  });
+  const read = f.ctx.storage.assets.read;
+  f.ctx.storage.assets.read = async (asset) => {
+    started.resolve();
+    await release.promise;
+    return read(asset);
+  };
   const running = dispatchOccurrence(f.ctx, f.routine.id, "2026-12-11T08:00:00.000Z", { manual: true });
   await started.promise;
+  const pending = await dispatchOccurrence(f.ctx, f.routine.id, "2026-12-12T08:00:00.000Z", { manual: true });
+  expect(pending.status).toBe("coalesced");
   const { pauseRoutine } = await import("./routines");
   await pauseRoutine(f.ctx, f.routine.id, f.routine.revision, false);
   release.resolve();
   expect((await running).status).toBe("cancelled");
+  expect(f.inputs).toHaveLength(0);
+  expect((await f.ctx.storage.records.read(f.ctx.storage.records.id(`occurrence:${pending.id}`))).value).toMatchObject({
+    status: "cancelled",
+  });
+  expect(f.processes()).toBe(0);
+});
+
+test("a completed pause fences a suspended host admission without starting a request", async () => {
+  const f = await fixture();
+  const held = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const submit = f.ctx.sessions.submissions.submit;
+  f.ctx.sessions.submissions.submit = async (input) => {
+    held.resolve();
+    await release.promise;
+    return submit(input);
+  };
+  const running = dispatchOccurrence(f.ctx, f.routine.id, "2026-12-11T08:00:00.000Z", { manual: true });
+  await held.promise;
+  const { pauseRoutine } = await import("./routines");
+  await pauseRoutine(f.ctx, f.routine.id, f.routine.revision, false);
+  release.resolve();
+  expect((await running).status).toBe("failed");
+  expect(f.inputs).toHaveLength(0);
+  expect(f.receipts.size).toBe(0);
+  expect(f.processes()).toBe(0);
+  await reconcileRoutine(f.ctx, f.routine.id);
+  expect(await readRoutine(f.ctx, f.routine.id)).toMatchObject({ enabled: false, active: false });
+});
+
+test("an unaccepted saved routine intent cannot resume after pause changes its frozen revision", async () => {
+  const f = await fixture();
+  const submit = f.ctx.sessions.submissions.submit;
+  f.ctx.sessions.submissions.submit = async () => {
+    throw new Error("Interrupted before host admission");
+  };
+  const occurrence = await dispatchOccurrence(f.ctx, f.routine.id, "2026-12-11T08:00:00.000Z", { manual: true });
+  expect(occurrence.status).toBe("ready");
+  const { pauseRoutine } = await import("./routines");
+  const paused = await pauseRoutine(f.ctx, f.routine.id, f.routine.revision, false);
+  await pauseRoutine(f.ctx, f.routine.id, paused.revision, true);
+  f.ctx.sessions.submissions.submit = submit;
+  const { wakeAgent } = await import("./runs");
+  expect(
+    await wakeAgent(f.ctx, { agentId: f.agent.id, key: `routine:${occurrence.id}`, prompt: "Review" }),
+  ).toMatchObject({ status: "refused" });
   expect(f.inputs).toHaveLength(0);
 });
 
@@ -186,7 +205,7 @@ test("a proven admission refusal fails its occurrence and releases the routine f
   );
 });
 
-test("Off skips new scheduled and manual occurrences without checks or checkpoint changes", async () => {
+test("Off skips new scheduled and manual prompt occurrences without admission or checkpoint changes", async () => {
   const f = await fixture();
   const { setAgentEnabled, showAgentState } = await import("./agent-state");
   const state = await showAgentState(f.ctx, f.agent.id);
@@ -196,13 +215,13 @@ test("Off skips new scheduled and manual occurrences without checks or checkpoin
     const occurrence = await dispatchOccurrence(f.ctx, f.routine.id, due, { manual });
     expect(occurrence).toMatchObject({ status: "skipped", reason: "agent_off" });
   }
-  expect(f.checks()).toBe(0);
+  expect(f.processes()).toBe(0);
   expect(f.inputs).toHaveLength(0);
   expect((await readRoutine(f.ctx, f.routine.id)).successfulCheckpoint).toBeNull();
 });
 
-test("routine tasks retain configured bytes without check-context prompt scaffolding", async () => {
-  const f = await fixture({ wakeAgent: true, context: { untrusted: "data" } });
+test("routine tasks retain configured bytes without prompt scaffolding", async () => {
+  const f = await fixture();
   const task = "  Review\r\nwork  \n";
   const routine = await createRoutine(f.ctx, {
     agentId: f.agent.id,
@@ -211,13 +230,12 @@ test("routine tasks retain configured bytes without check-context prompt scaffol
     timezone: "UTC",
     overlap: "skip",
     prompt: task,
-    check: { command: ["check"] },
   });
   await dispatchOccurrence(f.ctx, routine.id, "2026-12-11T08:00:00.000Z", { manual: true });
   expect(f.inputs[0]?.prompt).toBe(task);
 });
 
-test("accepted routine recovery survives a lost occurrence link and a fresh generation while Off", async () => {
+test("accepted legacy checkpoint recovery survives a lost occurrence link and a fresh generation while Off", async () => {
   const f = await fixture();
   const commit = f.ctx.storage.records.commit;
   let interrupt = true;
@@ -250,7 +268,19 @@ test("accepted routine recovery survives a lost occurrence link and a fresh gene
   const { setAgentEnabled, showAgentState } = await import("./agent-state");
   const state = await showAgentState(f.ctx, f.agent.id);
   await setAgentEnabled(f.ctx, f.agent.id, false, state.revision);
+  const { pauseRoutine } = await import("./routines");
+  await pauseRoutine(f.ctx, f.routine.id, f.routine.revision, false);
   const active = (await readRoutine(f.ctx, f.routine.id)).activeOccurrenceId!;
+  // Earlier accepted work can retain its historical checkpoint candidate; no new check runs.
+  await f.ctx.storage.records.commit({
+    operationId: crypto.randomUUID(),
+    edits: [
+      { recordId: f.ctx.storage.records.id(`occurrence:${active}`), set: { "/checkpointCandidate": "cursor-2" } },
+    ],
+  });
+  f.ctx.storage.assets.read = async () => {
+    throw new Error("Accepted receipt recovery must not read the routine payload");
+  };
   // Bun aliases query-string imports; a separate module file gives recovery fresh local state.
   const directory = await mkdtemp(join(tmpdir(), "pstdio-routine-generation-"));
   try {
@@ -273,5 +303,5 @@ test("accepted routine recovery survives a lost occurrence link and a fresh gene
   await reconcileRoutine(f.ctx, f.routine.id);
   expect(await readRoutine(f.ctx, f.routine.id)).toMatchObject({ successfulCheckpoint: "cursor-2", active: false });
   expect(f.inputs).toHaveLength(1);
-  expect(f.checks()).toBe(1);
+  expect(f.processes()).toBe(0);
 });

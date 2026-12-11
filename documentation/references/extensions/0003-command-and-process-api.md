@@ -183,12 +183,11 @@ await ctx.diagnostics.capture({
   rejects with the abort reason.
 - One recording uses the host profiler at a time. An overlapping recording rejects with `diagnostics_busy`. Invalid input or a
   duration above the limit rejects with `diagnostics_invalid_input`.
-- Only first-party extensions may capture: an id with the `pstdio.` publisher that is listed in
-  the packaged extension catalog. It must run from the host's checkout or an adopted revision the installer
-  verified from the catalog's Git release, the host's release registry, or the host's checkout. Update or
-  reinstall a catalog extension whose current revision predates install verification before using this API.
-  Other sources reject with `diagnostics_forbidden`. Profiles contain host source paths, call stacks and
-  runtime identifiers, so keep them in extension-owned local storage.
+- All publishers use the same permission rule: capture requires the active accepted
+  revision of a verified install from the host's configured registry. A manifest
+  publisher name, a checkout or an arbitrary folder cannot grant access. Other
+  sources reject with `diagnostics_forbidden`. Profiles expose host source paths,
+  call stacks and runtime identifiers.
 
 ## Host environment values
 
@@ -1025,9 +1024,9 @@ Use `workbenchCommands.openWorkspaceTerminal` with a workspace resource to open 
 
 ## Project extension management (API 0.3.1 on main)
 
-`ctx.extensions.list()` returns the invoking project's installed instances, including disabled ones, and the configured catalog with resolved icons.
+`ctx.extensions.list()` returns the invoking project's installed instances, including disabled ones, and the configured catalog with resolved icons. On hosts implementing registry discovery, use `ctx.extensions.list({ registryOrigins: true })` to include every publisher's PSX tools and registry origins. Calls without this option retain the older Git-origin response shape.
 
-`ctx.extensions.install(installNames)` accepts catalog extensions for the invoking project and returns once the selection is saved, without waiting for installation. It rejects the whole call if any name is not in the catalog. The host installs each source once, reuses an installed source, enables it only in this project, and provisions the project's workspaces when the extension needs it. Other projects keep their own choices.
+`ctx.extensions.install(installNames)` accepts catalog extensions for the invoking project and returns once the selection is saved, without waiting for installation. It also accepts published full IDs such as `alice.notes` without a compiled catalog entry. It validates every name before saving any selection and rejects the whole call if any selection cannot resolve. The host installs each source once, reuses an installed source, enables it only in this project, and provisions the project's workspaces when the extension needs it. Other projects keep their own choices.
 
 Installation continues in the background and survives a runtime restart. Selecting an extension again while it is pending has no effect. Selecting it again after it finished re-enables it in this project; after it failed, it runs again. Restarting the runtime does not replay finished work or retry failures on its own. Use `ctx.extensions.list()` to see which extensions the project has enabled.
 
@@ -1056,7 +1055,7 @@ const recovered = await ctx.sessions.submissions.get({ key: request.key });
 
 For a continuation, set `target` to `{ kind: "existing", sessionId, expectedRun? }`. The optional guard contains `status`, `startedAt` and `endedAt` from the observed session. A first submission checks the guard atomically with queue admission; an identical retry recovers the admitted request without reapplying a stale guard. An existing target executes on this host. Remote forwarding and exclusive session reservations are outside this capability.
 
-A caller can include `precondition: { recordId, revision }` with the revision of a saved record in its own extension storage. The host checks that record inside the queue-admission transaction. A changed or removed record refuses a fresh request. Repeating an accepted key recovers its existing receipt, even if the record has changed.
+For admission that depends on extension storage, pass `precondition: { recordId, revision }` or `preconditions: [{ recordId, revision }, ...]` (1–32 entries). When both are present every guard applies. Guards only address records owned by the invoking extension and project. The host checks all revisions under the storage owner lock inside the queue-admission transaction; a missing, deleted or changed record refuses new work. Guards are excluded from the request fingerprint, so an accepted receipt remains recoverable after those records change.
 
 To bind approved instructions to a new session, pass the frozen Markdown in `target.instructions`. The host checks both the owning project and the execution workspace before it stores any approved Markdown. It materializes an `AGENTS.md` for the exact local session in host-managed storage outside those trees. The harness must declare `SessionInstructionFile` and load that file through native discovery with the original working directory and permissions. The host sends `prompt` verbatim as the user task and reuses the saved instruction revision across continuations and recovery. A harness without this capability refuses admission before a session is created.
 

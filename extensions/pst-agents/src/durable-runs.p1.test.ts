@@ -1,6 +1,31 @@
 import { expect, test } from "bun:test";
+import { setAgentEnabled, showAgentState } from "./agent-state";
+import { activityOpen, activitySubmit } from "./agent-ui";
 import { routineFixture } from "./routine.test-fixture";
 import { refreshRun, wakeAgent } from "./runs";
+
+test("Activity admission returns its receipt without navigating away from a later task draft", async () => {
+  const f = await routineFixture();
+  const held = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const submit = f.ctx.sessions.submissions.submit;
+  f.ctx.sessions.submissions.submit = async (input) => {
+    held.resolve();
+    await release.promise;
+    return submit(input);
+  };
+  const opened: unknown[] = [];
+  f.ctx.navigation.open = (target) => {
+    opened.push(target);
+  };
+  const prompt = " \tReview only this task.\r\n ";
+  const pending = activitySubmit.run(f.ctx, { agentId: f.agent.id, key: "activity-submit", prompt });
+  await held.promise;
+  release.resolve();
+  expect(await pending).toMatchObject({ status: "submitted", requestId: "r1" });
+  expect(f.inputs[0]?.prompt).toBe(prompt);
+  expect(opened).toEqual([]);
+});
 
 test("recovers a lost durable admission response without creating another request", async () => {
   const f = await routineFixture();
@@ -11,6 +36,37 @@ test("recovers a lost durable admission response without creating another reques
   expect(repeated).toMatchObject({ status: "submitted", requestId: "r1", deviceId: "device" });
   expect(f.inputs).toHaveLength(1);
   await expect(wakeAgent(f.ctx, { agentId: f.agent.id, key: "same", prompt: "Other work" })).rejects.toThrow();
+});
+
+test("Activity opens a lost-response receipt while Off, never the legacy reconciliation dialog", async () => {
+  const f = await routineFixture();
+  f.loseResponse();
+  const run = await wakeAgent(f.ctx, { agentId: f.agent.id, key: "open-recovery", prompt: "Check work" });
+  expect(run.sessionId).toBeNull();
+  const state = await showAgentState(f.ctx, f.agent.id);
+  await setAgentEnabled(f.ctx, f.agent.id, false, state.revision);
+  const opened: unknown[] = [];
+  f.ctx.navigation.open = (target) => {
+    opened.push(target);
+  };
+  f.ctx.sessions.get = async (id) => ({ id, title: "Recovered task" }) as never;
+  await activityOpen.run(f.ctx, { agentId: f.agent.id, itemId: run.id });
+  expect(opened).toMatchObject([{ kind: "page", resource: { id: "s1", type: "session" } }]);
+  expect(f.inputs).toHaveLength(1);
+});
+
+test("Activity keeps unresolved durable submissions out of legacy adoption", async () => {
+  const f = await routineFixture();
+  f.ctx.sessions.submissions.submit = async () => {
+    throw new Error("Transport unavailable");
+  };
+  const run = await wakeAgent(f.ctx, { agentId: f.agent.id, key: "unconfirmed", prompt: "Exact task" });
+  const opened: unknown[] = [];
+  f.ctx.navigation.open = (target) => {
+    opened.push(target);
+  };
+  await expect(activityOpen.run(f.ctx, { agentId: f.agent.id, itemId: run.id })).rejects.toThrow("same task");
+  expect(opened).toEqual([]);
 });
 
 test("reads terminal evidence for the exact request rather than the latest session", async () => {
