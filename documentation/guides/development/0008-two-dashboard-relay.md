@@ -45,7 +45,7 @@ docker stop relay-local-relay-relay-1
 docker start relay-local-relay-relay-1
 ```
 
-After reconnect, saved document updates should reach the other app. The client uses bounded reconnect backoff and retains local changes while disconnected. Its access cache remains usable through the original token expiry. Only renewal needs the manager. The fixture issues five-second access tokens so normal use also exercises expiry and renewal.
+After reconnect, saved document updates should reach the other app. The client uses bounded reconnect backoff and retains local changes while disconnected. Its access cache remains usable through the original token expiry. Only renewal needs the manager. The interactive fixture issues five-minute access tokens so source builds can finish before renewal. Integration tests keep five-second tokens to exercise expiry and renewal.
 
 Restart one app to verify that its environment and saved state survive:
 
