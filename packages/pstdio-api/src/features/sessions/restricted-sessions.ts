@@ -9,13 +9,14 @@ import {
   collectRestrictionMetadata,
   policyRecordKey,
   requireRestrictionSave,
+  reservedRestrictedSession,
   restrictedAdmissionSchema,
   restrictedNativeKey,
   restrictedScopeKey,
   restrictionRecords,
   restrictionRetentionDate,
 } from "./restricted-session-policy";
-import { createQualifiedTargetQuery, requireSelectedRestrictedTarget } from "./restricted-targets";
+import { createQualifiedTargetQueries, requireSelectedRestrictedTarget } from "./restricted-targets";
 import {
   canonicalSubmission,
   createSessionSubmissionsApi,
@@ -89,7 +90,7 @@ export const createRestrictedSessionsApi = (
   };
   return {
     capability,
-    qualifiedTarget: createQualifiedTargetQuery(deps, scope.projectId, () =>
+    ...createQualifiedTargetQueries(deps, scope.projectId, () =>
       resolveSubmissionIdentity(deps, scope, "qualified-target"),
     ),
     get,
@@ -104,12 +105,15 @@ export const createRestrictedSessionsApi = (
           // cannot expire between recovery and durable session creation.
           await collectRestrictionMetadata(deps, scope.projectId);
           const saved = await readAdmission(input.key);
+          const reserved = reservedRestrictedSession(saved.value);
           if (saved.value?.cancelledAt) throw new Error("restricted_session_cancelled");
           if (saved.value?.fingerprint && saved.value.fingerprint !== expected) throw new Error("idempotency_conflict");
-          if (saved.value?.sessionId && saved.value.restriction)
-            return { sessionId: saved.value.sessionId, restriction: saved.value.restriction };
+          if (reserved && (await get({ key: input.key }))) return reserved;
           if (!(await capability(input.harness)).supported) throw new Error("restricted_execution_unavailable");
           const qualifiedTarget = await requireSelectedRestrictedTarget(deps, scope.projectId, saved.owner, input);
+          // A failed G1 guard may leave only a reservation. Fresh target consent
+          // is still required before that reservation can become an admission.
+          if (reserved) return reserved;
           const value = {
             projectId: scope.projectId,
             ownerId: saved.owner.owner_id,
