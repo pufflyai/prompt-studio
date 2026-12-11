@@ -53,6 +53,11 @@ const inputSchema = z
     ]),
     prompt: z.string().min(1).max(2_000_000),
     precondition: z.strictObject({ recordId: z.string().min(1), revision: z.string().min(1) }).optional(),
+    preconditions: z
+      .array(z.strictObject({ recordId: z.string().min(1), revision: z.string().min(1) }))
+      .min(1)
+      .max(32)
+      .optional(),
     attachments: z
       .array(z.object({ file_id: z.string().min(1) }).strict())
       .max(100)
@@ -140,14 +145,14 @@ export const createSessionSubmissionsApi = (
     get,
     submit: async (raw: SessionSubmissionInput) =>
       withAdmissionLock(async () => {
-        const { precondition, ...input } = inputSchema.parse(raw) as SessionSubmissionInput;
+        const { precondition, preconditions, ...input } = inputSchema.parse(raw) as SessionSubmissionInput;
         const owner = await identity(input.key);
         const fingerprint = createHash("sha256")
           .update(JSON.stringify(canonical(input)))
           .digest("hex");
         const saved = await read(() => deps.sessionQueueEntriesService.getSubmission(owner));
         if (saved) return reuse(saved, fingerprint);
-        const submission = { ...owner, fingerprint, precondition };
+        const submission = { ...owner, fingerprint, precondition, preconditions };
         const target = input.target;
         if (target.kind === "new") {
           const workspace = await read(() => access.requireProjectWorkspace(target.workspaceId));

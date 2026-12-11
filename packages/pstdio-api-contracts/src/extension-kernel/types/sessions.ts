@@ -144,6 +144,9 @@ export interface SessionSubmissionInput {
     | { kind: "existing"; sessionId: string; expectedRun?: SessionRunSnapshot };
   /** Compare this extension's saved record revision in the admission transaction before enqueueing. */
   precondition?: { recordId: string; revision: string };
+  /** Compare 1–32 more records from this extension in the same admission transaction.
+   * All guards must match for new work; accepted receipts recover regardless of guards. */
+  preconditions?: { recordId: string; revision: string }[];
   prompt: string;
   attachments?: SessionAttachmentRef[];
 }
