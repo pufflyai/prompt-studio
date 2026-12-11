@@ -1,4 +1,5 @@
 import { type CommandContext, defineCommand, l10n, params } from "@pstdio/sdk/extensions";
+import { resolveAgentApproval } from "./agent-target";
 import { channelError, ownerPrincipal, requireTaskAuthority } from "./authorization";
 import { slackChannelId } from "./gateway-protocol";
 import { type Binding, readBinding, writeBinding } from "./inbound-store";
@@ -17,8 +18,25 @@ export const bindingParams = {
       "Separate exact member IDs with spaces or commas. Everyone in the thread can read replies.",
     ),
   }),
-  harnessId: params.text({ required: true, label: l10n("bindings.harness", "Harness ID") }),
+  harnessId: params.text({ label: l10n("bindings.harness", "Harness ID") }),
+  agentId: params.text({ label: l10n("bindings.agent", "Approved persistent agent ID") }),
   model: params.text({ label: l10n("bindings.model", "Model ID") }),
+  replyMode: params.select({
+    label: l10n("bindings.replyMode", "Reply delivery"),
+    options: [
+      { value: "final", label: "One final message", localizedLabel: l10n("bindings.replyFinal", "One final message") },
+      {
+        value: "multipart",
+        label: "Multiple messages",
+        localizedLabel: l10n("bindings.replyMultipart", "Multiple messages"),
+      },
+      {
+        value: "stream",
+        label: "Slack streaming",
+        localizedLabel: l10n("bindings.replyStream", "Slack streaming"),
+      },
+    ],
+  }),
   generation: expectedGeneration,
 };
 export const inboundAppParams = {
@@ -60,7 +78,7 @@ const configureBinding = defineCommand({
   title: l10n("bindings.configure", "Save Slack binding"),
   cli: { path: ["bindings", "configure"] },
   params: bindingParams,
-  async run(ctx, { channelId, senderIds, harnessId, model, generation }) {
+  async run(ctx, { channelId, senderIds, harnessId, agentId, model, generation, replyMode }) {
     const { value: connection } = await ownerConnection(ctx);
     if (!connection.inboundAppId) throw new Error("Configure a Slack Socket Mode app before creating a binding.");
     const allowed = [...new Set(senderIds.split(/[\s,]+/).filter(Boolean))].sort();
@@ -74,6 +92,19 @@ const configureBinding = defineCommand({
     }
     const observed = await readBinding(ctx.storage, channelId);
     if (observed.value?.generation !== generation) throw new Error("The binding changed. Use its current generation.");
+    if (Boolean(harnessId) === Boolean(agentId) || (agentId && model)) {
+      throw new Error("Choose one harness or one approved persistent agent.");
+    }
+    const target = agentId
+      ? {
+          agentTarget: await resolveAgentApproval(ctx, {
+            agentId,
+            channelId,
+            teamId: connection.teamId,
+            appId: connection.inboundAppId,
+          }),
+        }
+      : { harness: { harnessId: harnessId!, ...(model ? { model } : {}) } };
     const next: Binding = {
       schema: 1,
       generation: (generation ?? 0) + 1,
@@ -83,7 +114,8 @@ const configureBinding = defineCommand({
       channelId,
       senderIds: allowed,
       workspaceId: connection.workspaceId,
-      harness: { harnessId, ...(model ? { model } : {}) },
+      ...target,
+      ...(replyMode === "multipart" || replyMode === "stream" ? { replyMode } : {}),
     };
     if (!(await writeBinding(ctx.storage, next, observed.record)))
       throw new Error("The binding changed. Reload it first.");

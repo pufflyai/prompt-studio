@@ -12,6 +12,7 @@ import {
 import { create, ownedAgent, wake, wakePrompt } from "./commands";
 import { openIdentity, openMemory, openSettings, runPage } from "./editors";
 import { agentsChanged } from "./events";
+import { approveExternal, externalApprovalParams } from "./external-targets";
 import { agentIndex, runIndex } from "./indexes";
 import { agentsPageReference } from "./navigation";
 import { agentKind, agentRef, requireLocalProject } from "./profiles";
@@ -129,6 +130,13 @@ const agentRuns = defineView({
         submitLabel: "Wake agent",
       },
       { id: "routines", label: openRoutines.title, command: openRoutines.ref, icon: "clock" },
+      {
+        id: "external-approval",
+        label: approveExternal.title,
+        command: approveExternal.ref,
+        icon: "link",
+        input: externalApprovalParams,
+      },
       { id: "settings", label: openSettings.title, command: openSettings.ref, icon: "settings" },
       { id: "identity", label: openIdentity.title, command: openIdentity.ref, icon: "file-text" },
       { id: "memory", label: openMemory.title, command: openMemory.ref, icon: "book-open" },

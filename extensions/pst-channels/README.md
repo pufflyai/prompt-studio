@@ -49,12 +49,26 @@ The adapter state stores expiry, subscription, lock and queue metadata in local 
 
 1. Enable Socket Mode and event subscriptions in the same Slack app. Give its app-level token the `connections:write` scope. Set `CHANNELS_SLACK_APP_TOKEN` in the Prompt Studio launch environment and grant it for this project and extension source.
 2. Subscribe to `app_mention` and the message events for conversations the bot will handle, such as `message.channels`, `message.groups` or `message.im`. Give the bot the corresponding read scopes and invite it to the authorized channels. Use the same app installation for both tokens.
-3. Stop the connection, set the exact Slack App ID through **Configure Slack inbound**, and restart. In **Bindings**, choose the exact channel or DM, allowed Slack member IDs, and installed harness and model. All members who can see that thread can see the assistant's replies.
+3. Stop the connection, set the exact Slack App ID through **Configure Slack inbound**, and restart. In **Bindings**, choose the exact channel or DM, allowed Slack member IDs, and either an installed harness or an approved persistent agent. All members who can see that thread can see the assistant's replies.
 4. Mention the bot in a new channel message to start a conversation. An authorized member can reply in that same thread without another mention. In an allowed DM, a top-level message starts a conversation.
 
 The first accepted message creates a dedicated native session. Replies wait for their own thread's earlier requests and reuse that session after a local restart. Other threads use other sessions. Changing the binding starts a new session generation and preserves the prior session ID for inspection. Disable a binding to stop future execution and replies from its old generation.
 
 Incoming payloads are staged before Slack receives an acknowledgement. Queue pressure leaves the event for Slack to retry. Slack Connect and bot messages are ignored. Assistant replies include the correlated final text, capped at 3,000 characters, and are addressed to the original thread. Session failures, missing final text and uncertain Slack deliveries remain visible in Channels.
+
+## Use an approved persistent agent
+
+Open the agent’s **Runs** page and choose **Approve an agent for a Slack channel**. Enter the exact App ID, Slack workspace ID and channel ID, then enable the approval. The approval includes the current identity and project memory. Review both before sharing them with everyone who can see that Slack thread. Private user memory is outside this integration.
+
+In **Channels**, select the approved agent ID in the binding and leave the harness and model blank. A thread stays on that agent and its dedicated session. Changing the binding or the approved agent revision requires a renewed approval and binding. A missing or incompatible Agents extension stops the route and shows an unavailable target. Harness-only bindings work with Channels installed by itself.
+
+The version 1 command contract uses the public Agents references `external-policy`, `external-start`, `external-continue`, and `external-receipt`. Approval lookup requires the host-verified project owner. Session operations require the original Channels supervisor automation on the assigned device. Requests pin the approval revision, Slack installation, channel, thread and binding generation. A different audience creates a different session partition.
+
+## Choose a reply format
+
+- **One final message** sends up to 3,000 characters to the original thread.
+- **Multiple messages** sends a longer final reply in bounded segments. Confirmed segments survive a worker restart.
+- **Slack streaming** uses Slack’s start, append and stop methods to deliver up to 12,000 characters of the completed request’s final text. Tool output and reasoning stay out of these replies. Use this mode on a Slack installation that supports streaming. If a response is lost, the operation stays uncertain and Channels stops without posting a replacement.
 
 ## Verify the package
 

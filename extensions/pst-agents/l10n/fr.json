@@ -50,5 +50,15 @@
   "agents.wakeKey": "Clé de la demande",
   "agents.workspace": "Espace de travail",
   "agents.workspaceChoice": "Choisissez un espace de travail récent ou saisissez son identifiant ou son raccourci.",
-  "agents.workspaceChoices": "Espaces de travail disponibles"
+  "agents.workspaceChoices": "Espaces de travail disponibles",
+  "external.agent": "Identifiant de l’agent",
+  "external.app": "Identifiant de l’application Slack",
+  "external.approve": "Autoriser un agent pour un canal Slack",
+  "external.channel": "Identifiant du canal Slack",
+  "external.continue": "Poursuivre une session externe approuvée",
+  "external.enabled": "Autoriser ce canal",
+  "external.policy": "Lire la cible Slack approuvée",
+  "external.receipt": "Lire le reçu d’une demande externe approuvée",
+  "external.start": "Démarrer une session externe approuvée",
+  "external.team": "Identifiant de l’espace Slack"
 }

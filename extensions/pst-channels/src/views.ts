@@ -230,6 +230,7 @@ const bindings = defineView({
       { id: "channelId", label: l10n("destinations.channel", "Slack channel ID"), filterable: false },
       { id: "harnessId", label: l10n("bindings.harness", "Harness ID"), filterable: false },
       { id: "model", label: l10n("bindings.model", "Model ID"), filterable: false },
+      { id: "agentId", label: l10n("bindings.agent", "Approved persistent agent ID"), filterable: false },
       { id: "enabled", label: l10n("views.desired", "Enabled"), type: "boolean", filterable: false },
       {
         id: "generation",

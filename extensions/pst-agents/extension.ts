@@ -1,6 +1,7 @@
 import { defineExtension, defineKeybinding, defineSkill, l10n, packageAsset } from "@pstdio/sdk/extensions";
 import { commands, create } from "./src/commands";
 import { editorCommands, editorPages, editorViews } from "./src/editors";
+import { externalTargetCommands } from "./src/external-targets";
 import { historyCommands } from "./src/history-commands";
 import { agentIndex, memoryIndex, runIndex } from "./src/indexes";
 import { routineCommands, routineSchedule } from "./src/routine-commands";
@@ -10,7 +11,14 @@ import { agentResource, agentsNavigation, agentsPage, pages, runResource, views 
 
 export default defineExtension({
   translations: { fr: packageAsset("./l10n/fr.json", import.meta.url) },
-  commands: [...commands, ...editorCommands, ...routineCommands, ...historyCommands, ...routineViewCommands],
+  commands: [
+    ...commands,
+    ...editorCommands,
+    ...routineCommands,
+    ...historyCommands,
+    ...routineViewCommands,
+    ...externalTargetCommands,
+  ],
   schedules: [routineSchedule],
   storageIndexes: [agentIndex, memoryIndex, runIndex, routineIndex, occurrenceIndex],
   resourceKinds: [agentResource, runResource, ...routineResources],

@@ -77,6 +77,31 @@ export const openSlackOutbound = async ({
   return {
     botUserId: auth.user_id,
     close: () => chat.shutdown(),
+    async stream({ target, action }): Promise<PostResult> {
+      const { channelId: channel, threadTs } = target;
+      if (target.teamId !== teamId || !slackChannelId.test(channel) || !threadTs || !slackMessageId.test(threadTs))
+        return { kind: "rejected" };
+      try {
+        if (action.kind === "start") {
+          const result = await client.chat.startStream({
+            channel,
+            thread_ts: threadTs,
+            recipient_team_id: teamId,
+            recipient_user_id: action.recipientId,
+            markdown_text: action.text,
+          });
+          return result.ts && slackMessageId.test(result.ts)
+            ? { kind: "delivered", messageId: result.ts }
+            : { kind: "uncertain" };
+        }
+        const { messageId: ts } = action;
+        if (action.kind === "append") await client.chat.appendStream({ channel, ts, markdown_text: action.text });
+        else await client.chat.stopStream({ channel, ts });
+        return { kind: "delivered", messageId: ts };
+      } catch (error) {
+        return postFailure(error);
+      }
+    },
     async post({ target, text }): Promise<PostResult> {
       if (
         target.teamId !== teamId ||

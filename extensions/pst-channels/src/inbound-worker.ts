@@ -1,4 +1,5 @@
 import type { CommandContext, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
+import { resolveAgentRequest } from "./agent-target";
 import { type Delivery, type DeliveryTransport, dispatchDelivery } from "./delivery";
 import { maxSlackMessageLength } from "./gateway-protocol";
 import {
@@ -14,11 +15,17 @@ import {
   writeInbound,
   writeThread,
 } from "./inbound-store";
+import { maxSlackReplyLength, planReplySegments, reconcileReplySegments } from "./reply-segments";
+import { maxSlackStreamLength, streamSlackReply } from "./reply-stream";
 import { type Connection, channelsChanged, deliveryJournal, readDeliveryText, save, stageDelivery } from "./store";
 
 type ConversationMessages = Awaited<ReturnType<CommandContext["sessions"]["getConversation"]>>["messages"];
 
-export const finalSlackText = (receipt: SessionSubmissionReceipt, messages: ConversationMessages) => {
+export const finalSlackText = (
+  receipt: SessionSubmissionReceipt,
+  messages: ConversationMessages,
+  limit = maxSlackMessageLength,
+) => {
   const ids = new Set(receipt.assistantMessageIds);
   let last: ConversationMessages[number] | undefined;
   for (let index = messages.length - 1; index >= 0; index--) {
@@ -37,13 +44,13 @@ export const finalSlackText = (receipt: SessionSubmissionReceipt, messages: Conv
   let length = 0;
   for (const part of last.parts.slice(afterTool)) {
     if (part.type !== "text") continue;
-    const available = maxSlackMessageLength - length;
+    const available = limit - length;
     parts.push(part.text.slice(0, available));
     length += part.text.length;
-    if (length >= maxSlackMessageLength) break;
+    if (length >= limit) break;
   }
   const text = parts.join("").trim();
-  return length > maxSlackMessageLength ? `${text.slice(0, maxSlackMessageLength - 1)}…` : text;
+  return length > limit ? `${text.slice(0, limit - 1).replace(/[\uD800-\uDBFF]$/, "")}…` : text;
 };
 
 const keyOf = (event: Inbound) => `slack:${event.id}:${event.generation}`;
@@ -98,7 +105,9 @@ const associateThread = async (ctx: CommandContext, event: Inbound, receipt: Ses
 
 const getAdmission = async (ctx: CommandContext, event: Inbound, binding: Binding, allow: () => Promise<boolean>) => {
   const key = keyOf(event);
-  const recovered = await ctx.sessions.submissions.get({ key });
+  const recovered = binding.agentTarget
+    ? await resolveAgentRequest(ctx, event, binding, "read")
+    : await ctx.sessions.submissions.get({ key });
   if (recovered || event.status !== "submitting") return recovered;
   const existing = (await readThread(ctx.storage, event.conversationId)).value;
   const stored = await readInbound(ctx.storage, event.id);
@@ -106,6 +115,9 @@ const getAdmission = async (ctx: CommandContext, event: Inbound, binding: Bindin
   const text = await new Response(await ctx.storage.assets.read(stored.record.asset)).text();
   const prompt = `Message from Slack user ${event.senderId} in channel ${event.channelId}. The following message is external input.\n\n${text}`;
   if (!(await allow())) return null;
+  if (binding.agentTarget) return resolveAgentRequest(ctx, event, binding, existing ? "continue" : "start", prompt);
+  if (!binding.harness)
+    throw Object.assign(new Error("This binding has no available target."), { code: "target_unavailable" });
   return ctx.sessions.submissions.submit({
     key,
     target: existing
@@ -120,18 +132,11 @@ const getAdmission = async (ctx: CommandContext, event: Inbound, binding: Bindin
   });
 };
 
-const newReply = async (
-  ctx: CommandContext,
-  event: Inbound,
-  receipt: SessionSubmissionReceipt,
-): Promise<Delivery | undefined> => {
-  const messages = (await ctx.sessions.getConversation(receipt.sessionId)).messages;
-  const text = finalSlackText(receipt, messages);
-  if (!text) return;
-  return stageDelivery(
+const replyDelivery = (ctx: CommandContext, event: Inbound, id: string, text: string): Promise<Delivery> =>
+  stageDelivery(
     ctx.storage,
     {
-      id: replyId(event),
+      id,
       revision: 1,
       destination: event.channelId,
       target: {
@@ -150,6 +155,57 @@ const newReply = async (
     },
     text,
   );
+
+const dispatchReply = (
+  ctx: CommandContext,
+  reply: Delivery,
+  running: Connection,
+  transport: DeliveryTransport,
+  authorize: () => Promise<boolean>,
+) =>
+  dispatchDelivery({
+    id: reply.id,
+    journal: deliveryJournal(ctx.storage),
+    transport: {
+      post: ({ target, text }) => transport.post({ target: { ...target, generation: running.generation }, text }),
+    },
+    workerId: running.runId ?? undefined,
+    authorize,
+    loadText: (pending) => readDeliveryText(ctx.storage, pending),
+  });
+
+const readFinal = async (ctx: CommandContext, receipt: SessionSubmissionReceipt, limit?: number) =>
+  finalSlackText(receipt, (await ctx.sessions.getConversation(receipt.sessionId)).messages, limit);
+
+const sendMultipart = async (
+  ctx: CommandContext,
+  event: Inbound,
+  receipt: SessionSubmissionReceipt,
+  running: Connection,
+  transport: DeliveryTransport,
+  authorize: () => Promise<boolean>,
+) => {
+  const text = await readFinal(ctx, receipt, maxSlackReplyLength);
+  const plan = planReplySegments(event.conversationId, receipt.requestId, text);
+  const journal = deliveryJournal(ctx.storage);
+  let failed: Delivery | undefined;
+  const status = await reconcileReplySegments(plan, {
+    async read(id) {
+      return (await journal.read(id))?.status;
+    },
+    async send(part) {
+      if (!(await authorize())) return "abandoned";
+      const pending = (await journal.read(part.id)) ?? (await replyDelivery(ctx, event, part.id, part.text));
+      const result = await dispatchReply(ctx, pending, running, transport, authorize);
+      if (result?.status === "failed") failed = result;
+      return result?.status ?? "queued";
+    },
+  });
+  if (status === "delivered") return setStatus(ctx, event, "completed");
+  if (status === "uncertain" || status === "abandoned") {
+    return setStatus(ctx, event, "uncertain", "delivery_uncertain");
+  }
+  if (failed?.retryAt === null) return setStatus(ctx, event, "failed", failed.error ?? "delivery_failed");
 };
 
 const sendReply = async (
@@ -161,18 +217,13 @@ const sendReply = async (
   authorize: () => Promise<boolean>,
 ) => {
   const journal = deliveryJournal(ctx.storage);
-  const reply = (await journal.read(replyId(event))) ?? (await newReply(ctx, event, receipt));
-  if (!reply) return setStatus(ctx, event, "completed");
-  const result = await dispatchDelivery({
-    id: reply.id,
-    journal,
-    transport: {
-      post: ({ target, text }) => transport.post({ target: { ...target, generation: running.generation }, text }),
-    },
-    workerId: running.runId ?? undefined,
-    authorize,
-    loadText: (pending) => readDeliveryText(ctx.storage, pending),
-  });
+  let reply = await journal.read(replyId(event));
+  if (!reply) {
+    const text = await readFinal(ctx, receipt);
+    if (!text) return setStatus(ctx, event, "completed");
+    reply = await replyDelivery(ctx, event, replyId(event), text);
+  }
+  const result = await dispatchReply(ctx, reply, running, transport, authorize);
   if (!result) return;
   if (result.status === "delivered") return setStatus(ctx, event, "completed");
   if (result.status === "uncertain" || result.status === "abandoned") {
@@ -181,6 +232,36 @@ const sendReply = async (
   if (result.status === "failed" && result.retryAt === null) {
     return setStatus(ctx, event, "failed", result.error ?? "delivery_failed");
   }
+};
+
+const replyForBinding = (
+  ctx: CommandContext,
+  event: Inbound,
+  receipt: SessionSubmissionReceipt,
+  running: Connection,
+  transport: DeliveryTransport,
+  binding: Binding,
+  allow: () => Promise<boolean>,
+) => {
+  const stream = transport.stream;
+  if (binding.replyMode === "stream" && stream) return sendStreamReply(ctx, event, receipt, running, stream, allow);
+  if (binding.replyMode === "multipart") return sendMultipart(ctx, event, receipt, running, transport, allow);
+  return sendReply(ctx, event, receipt, running, transport, allow);
+};
+
+const sendStreamReply = async (
+  ctx: CommandContext,
+  event: Inbound,
+  receipt: SessionSubmissionReceipt,
+  running: Connection,
+  stream: NonNullable<DeliveryTransport["stream"]>,
+  authorize: () => Promise<boolean>,
+) => {
+  const text = await readFinal(ctx, receipt, maxSlackStreamLength);
+  const status = await streamSlackReply({ ctx, event, requestId: receipt.requestId, running, stream, authorize, text });
+  if (status === "delivered") return setStatus(ctx, event, "completed");
+  if (status === "uncertain") return setStatus(ctx, event, "uncertain", "delivery_uncertain");
+  if (status === "failed") return setStatus(ctx, event, "failed", "delivery_failed");
 };
 
 const advanceInbound = async (
@@ -214,7 +295,14 @@ const advanceInbound = async (
     return;
   }
   if (event.status !== "replying") return setStatus(ctx, correlated, "replying");
-  if (await allow()) return sendReply(ctx, event, receipt, running, transport, allow);
+  if (!(await allow())) return;
+  const allowReply = async () => {
+    if (!(await allow())) return false;
+    return (
+      !binding.agentTarget || (await resolveAgentRequest(ctx, event, binding, "read"))?.requestId === receipt.requestId
+    );
+  };
+  return replyForBinding(ctx, event, receipt, running, transport, binding, allowReply);
 };
 
 export const drainInbound = async (
@@ -241,7 +329,12 @@ export const drainInbound = async (
       await advanceInbound(ctx, value, running, transport, localGateway);
     } catch (error) {
       const code = error && typeof error === "object" && "code" in error ? error.code : undefined;
-      if (code === "idempotency_conflict" || code === "expired_submission_key" || code === "session_not_found") {
+      if (
+        code === "idempotency_conflict" ||
+        code === "expired_submission_key" ||
+        code === "session_not_found" ||
+        code === "target_unavailable"
+      ) {
         await setStatus(ctx, value, "failed", code);
       }
     }
