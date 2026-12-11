@@ -1,10 +1,11 @@
 import { describe, expect, mock, test } from "bun:test";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { registrySourceRef } from "pstdio-extensions/distribution";
 import { packagedExtensionCatalog } from "../features/extensions/extension-catalog";
 import { namedSourceRef } from "../features/extensions/install-extension-source";
 import { expectRejection } from "../test-utils/expect-rejection";
 import { parseExtensionSourceRef, resolveExtensionReleaseCommit } from "./extension-source-ref";
-import { createExtensionUpgradeService } from "./extension-upgrade-service";
+import { createExtensionUpgradeService, type ExtensionUpgradeServiceDeps } from "./extension-upgrade-service";
 import { ExtensionUpgradeUnavailableError } from "./extension-upgrade-unavailable-error";
 
 const instance = {
@@ -512,7 +513,7 @@ describe("catalog extension installation and upgrades", () => {
 });
 
 describe("catalog Git installs on a registry host", () => {
-  const registryHost = (versions: string[]) => {
+  const registryHost = (versions: string[], overrides: Partial<ExtensionUpgradeServiceDeps> = {}) => {
     const server = Bun.serve({
       hostname: "127.0.0.1",
       port: 0,
@@ -536,15 +537,101 @@ describe("catalog Git installs on a registry host", () => {
       extensionService: idleExtensionService,
       release: { source: "registry", ref: `psx:${server.url.origin}` },
       workspaceService: emptyWorkspaceService,
+      ...overrides,
     });
-    return { service, stop: () => server.stop(true) };
+    return { service, origin: server.url.origin, stop: () => server.stop(true) };
   };
+
+  test.each([
+    "git",
+    "local_path",
+  ])("upgrades a managed %s install after successful registry discovery", async (kind) => {
+    const current = { ...installedSource, source_kind: kind, version: "0.8.0" };
+    let origin = "";
+    const sourceRef = () => registrySourceRef({ registry: origin, id: current.extension_id, version: "0.8.1" });
+    const install = mock(async () => ({
+      ...installed,
+      metadata: { ...installed.metadata, version: "0.8.1" },
+      source: { kind: "local" as const, path: installed.targetPath, ref: sourceRef() },
+    }));
+    const register = mock(
+      async () =>
+        ({
+          ...current,
+          source_hash: installed.sourceHash,
+          source_kind: "registry",
+          source_ref: sourceRef(),
+        }) as never,
+    );
+    const host = registryHost(["0.8.1"], {
+      extensionService: {
+        ...idleExtensionService,
+        getProjectExtensionInstance: async () => ({ instance, installedSource: current }) as never,
+        registerInstalledSource: register,
+      },
+      installExtensionSource: install as never,
+    });
+    origin = host.origin;
+    try {
+      expect((await host.service.getCatalog()).extensions).toContainEqual(
+        expect.objectContaining({
+          extensionId: current.extension_id,
+          origin: expect.objectContaining({ kind: "registry" }),
+        }),
+      );
+      expect(await host.service.upgrade("project-1", instance.id)).toMatchObject({ changed: true, instance });
+      expect(install).toHaveBeenCalledWith(
+        expect.objectContaining({
+          source: current.extension_id,
+          registrySource: expect.objectContaining({ url: origin, id: current.extension_id }),
+          installedSourcePath: current.source_path,
+          upgradeBase: { path: current.source_path, ref: current.source_ref },
+          retainBackup: true,
+        }),
+      );
+      expect(register).toHaveBeenCalledWith(
+        expect.objectContaining({
+          sourceKind: "registry",
+          sourceRef: sourceRef(),
+          sourcePath: installed.targetPath,
+          version: "0.8.1",
+        }),
+      );
+    } finally {
+      host.stop();
+    }
+  });
 
   test("offers the newer registry release to an install from the catalog's Git source", async () => {
     const host = registryHost(["0.8.0", "0.8.1"]);
     try {
       expect(await host.service.canUpgrade({ ...installedSource, version: "0.8.0" })).toBe(true);
       expect(await host.service.canUpgrade({ ...installedSource, version: "0.8.1" })).toBe(false);
+    } finally {
+      host.stop();
+    }
+  });
+
+  test.each([
+    `https://example.com/fork@${"0".repeat(40)}#extensions/pstdio-planner`,
+    namedSourceRef("0".repeat(40), "pstdio-planner").replace("#extensions/pstdio-planner", "#private/planner"),
+    null,
+  ])("retains review for a private local copy after registry discovery (%s)", async (source_ref) => {
+    const install = mock(async () => installed as never);
+    const host = registryHost(["0.8.1"], {
+      extensionService: {
+        ...idleExtensionService,
+        getProjectExtensionInstance: async () =>
+          ({
+            instance,
+            installedSource: { ...installedSource, source_kind: "local_path", source_ref, version: "0.8.0" },
+          }) as never,
+      },
+      installExtensionSource: install,
+    });
+    try {
+      await expect(host.service.upgrade("project-1", instance.id)).rejects.toThrow("Choose which version");
+      expect(install).not.toHaveBeenCalled();
     } finally {
       host.stop();
     }

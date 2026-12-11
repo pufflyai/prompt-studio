@@ -8,12 +8,20 @@ export const trustedCatalogEntry = (
 ) => {
   const trusted = selectExtensionCatalogEntry(packagedExtensionCatalog, source.install_name);
   const selected = selectExtensionCatalogEntry(catalog, source.install_name);
+  // Registry delivery does not replace the historical Git provenance of an existing source.
+  const origin =
+    trusted &&
+    selected?.origin.kind === "registry" &&
+    selected.extensionId === trusted.extensionId &&
+    selected.origin.path === trusted.extensionId
+      ? trusted.origin
+      : selected?.origin;
   if (
     !trusted ||
-    !selected ||
-    selected.origin.url !== trusted.origin.url ||
-    selected.origin.path !== trusted.origin.path ||
-    selected.origin.ref !== trusted.origin.ref ||
+    !origin ||
+    origin.url !== trusted.origin.url ||
+    origin.path !== trusted.origin.path ||
+    origin.ref !== trusted.origin.ref ||
     source.extension_id !== trusted.extensionId
   )
     return undefined;
