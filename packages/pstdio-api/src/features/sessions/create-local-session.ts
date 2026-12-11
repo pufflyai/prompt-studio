@@ -19,6 +19,7 @@ type LocalSessionInput = Omit<CreateSessionInput, "project_id" | "device_id" | "
 type LocalSessionCaller = {
   kind: "http" | "extension";
   signal?: AbortSignal;
+  submission?: Parameters<SessionsRouteDeps["sessionService"]["createQueuedWithEntry"]>[0]["submission"];
   workbenchOrigin: () => WorkbenchOrigin | undefined;
 };
 
@@ -84,7 +85,7 @@ export const createLocalSession = async (
     });
 
   const onCreated = async (session: { id: string; title: string; status: string }) => {
-    await deps.workspaceSessionService.link(workspaceId, session.id);
+    if (!caller.submission) await deps.workspaceSessionService.link(workspaceId, session.id);
     // REST records activity before dispatch. Extension activity can fail after admission.
     if (!fromExtension) await recordCreation(session);
   };
@@ -114,6 +115,7 @@ export const createLocalSession = async (
         return createSessionScheduler(deps).createSession({
           projectId,
           workspaceId,
+          submission: caller.submission,
           title: input.title,
           agentId,
           prompt: input.prompt ?? "",

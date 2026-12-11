@@ -2,6 +2,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import type { DbClient } from "../../db/connection.pglite";
 import { session_queue_entries, sessions } from "../../db/schemas.pg";
 import { sessionColumns } from "../legacy-resource-links";
+import { settleSubmissions } from "../session-queue-entries/submissions";
 import { insertSessionExit } from "./session-exit";
 import { nextSessionRunStart } from "./session-run-start";
 
@@ -67,7 +68,10 @@ export const updateSessionStatus = async (
       .where(eq(sessions.id, id))
       .returning(sessionColumns);
 
-    if (terminal && updated) await insertSessionExit(tx, updated, options?.exitCause);
+    if (terminal && updated) {
+      await insertSessionExit(tx, updated, options?.exitCause);
+      await settleSubmissions(tx, id, status, options?.exitCause, current.status === "queued");
+    }
 
     // Stopping an active run preserves accepted follow-ups for explicit later use.
     // Only terminal work that was still queued relinquishes its undelivered request.

@@ -2,7 +2,8 @@ import type { SessionsRouteDeps } from "./deps";
 import { latestReply, persistSessionMessages, sameReply } from "./session-messages";
 import type { ActiveSession } from "./session-store";
 
-type CheckpointDeps = Pick<SessionsRouteDeps, "sessionService" | "fileService">;
+type CheckpointDeps = Pick<SessionsRouteDeps, "sessionService" | "fileService"> &
+  Partial<Pick<SessionsRouteDeps, "sessionQueueEntriesService">>;
 
 export const checkpointConversation = async (
   sessionId: string,
@@ -23,7 +24,14 @@ export const checkpointConversation = async (
     conversation.close();
     const messages = conversation.getMessages();
     const reply = completed ? latestReply(messages) : undefined;
-    return persistSessionMessages(sessionId, messages, deps, !sameReply(reply, entry.initialReply) ? reply : undefined);
+    const persisted = await persistSessionMessages(
+      sessionId,
+      messages,
+      deps,
+      !sameReply(reply, entry.initialReply) ? reply : undefined,
+    );
+    if (persisted) await deps.sessionQueueEntriesService?.recordSubmissionMessages(sessionId, persisted);
+    return persisted;
   })();
   entry.checkpointPromise = pending;
   try {

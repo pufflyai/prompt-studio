@@ -5,6 +5,7 @@ import { combinePending } from "./combine-pending";
 import { setDispatchSenderBoundary } from "./dispatch-senders";
 import { movePending } from "./move-pending";
 import { createSteeringDeliveryOperations } from "./steering-deliveries";
+import { createSubmissionOperations, removePendingEntry } from "./submissions";
 
 type QueueEntryRecord = typeof session_queue_entries.$inferSelect;
 
@@ -211,26 +212,12 @@ export const createSessionQueueEntriesDBService = (db: DbClient) => {
     await db.delete(session_queue_entries).where(eq(session_queue_entries.queue_position, queuePosition));
   };
 
-  const removePending = async (queuePosition: number, expectedRevision?: string) => {
-    const removed = await db
-      .delete(session_queue_entries)
-      .where(
-        and(
-          eq(session_queue_entries.queue_position, queuePosition),
-          isNull(session_queue_entries.dispatch_started_at),
-          isNull(session_queue_entries.steering_delivery_json),
-          expectedRevision ? eq(session_queue_entries.revision, expectedRevision) : undefined,
-        ),
-      )
-      .returning({ queuePosition: session_queue_entries.queue_position });
-    return removed.length > 0;
-  };
-
   const removeBySession = async (sessionId: string) => {
     await db.delete(session_queue_entries).where(eq(session_queue_entries.session_id, sessionId));
   };
 
   return {
+    ...createSubmissionOperations(db),
     setDispatchSenderBoundary: (position: number, afterTurn: number, runStartedAt: string) =>
       setDispatchSenderBoundary(db, position, afterTurn, runStartedAt),
     hasEntries,
@@ -250,7 +237,7 @@ export const createSessionQueueEntriesDBService = (db: DbClient) => {
     updatePending,
     swapPending,
     remove,
-    removePending,
+    removePending: (position: number, expectedRevision?: string) => removePendingEntry(db, position, expectedRevision),
     removeBySession,
   };
 };

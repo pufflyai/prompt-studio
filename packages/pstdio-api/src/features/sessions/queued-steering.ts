@@ -15,6 +15,8 @@ export const steerQueuedFollowUp = async (
   input: SteerQueuedFollowUpInput,
 ) => {
   input = steerQueuedFollowUpInputSchema.parse(input);
+  if (await deps.sessionQueueEntriesService.isSubmission(sessionId, queuePosition))
+    throw new Error("Session submissions cannot be steered.");
   return deliverSteering(deps, sessionId, input.expectedRunStartedAt, async () => {
     const target = await captureQueuedSteering(deps, sessionId, queuePosition, input);
     if (target.outcome !== undefined) return target;

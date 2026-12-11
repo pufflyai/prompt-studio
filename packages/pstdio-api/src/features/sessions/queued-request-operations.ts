@@ -27,6 +27,8 @@ export const updateQueuedRequest = async (
         throw new QueuedRequestConflict("Queued request is no longer pending.");
       if (input.expectedRevision && input.expectedRevision !== entry.revision)
         throw new QueuedRequestConflict("Queued request changed. Select it again before updating.");
+      if (await deps.sessionQueueEntriesService.isSubmission(sessionId, queuePosition))
+        throw new QueuedRequestConflict("Session submissions cannot be edited.");
       const payload = await validateQueuedRequestEdit(deps, sessionId, entry, input);
       const updated = await deps.sessionQueueEntriesService.updatePending(queuePosition, payload, entry.revision);
       if (!updated) throw new QueuedRequestConflict("Queued request is being consumed.");
@@ -47,6 +49,8 @@ export const combineQueuedRequests = (
     if (!session?.project_id) throw new QueuedRequestConflict("Session not found.");
     const entries = await deps.sessionQueueEntriesService.listPendingBySession(sessionId);
     for (const position of [targetPosition, input.sourcePosition]) {
+      if (await deps.sessionQueueEntriesService.isSubmission(sessionId, position))
+        throw new QueuedRequestConflict("Session submissions cannot be combined.");
       const entry = entries.find((entry) => entry.queue_position === position);
       if (!entry) throw new QueuedRequestConflict("Queued request is no longer pending.");
       await resolveSessionAttachments(deps, session.project_id, entry.attachments_json ?? []);

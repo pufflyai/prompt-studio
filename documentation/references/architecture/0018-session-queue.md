@@ -190,3 +190,11 @@ Before provider I/O, the host persists a delivery identity and run identity on t
 The dashboard shows live input as a sent conversation message immediately. The pending request keeps its submitted content until the durable handoff or confirmed message takes over. Queue removal alone does not clear that optimistic message. A definite rejection restores the saved queue row. Uncertain input stays visible without a delivery notice, including after reload; it is never sent again automatically.
 
 The harness emits one user message with the host delivery identity before returning acceptance. Native history preserves that identity so recovery can match the delivery after a restart. A transport failure does not prove rejection. Stopping and resuming a process is a separate operation and does not implement steering.
+
+## Recoverable extension admission
+
+Extension API 0.6.6 adds [session submission receipts](../extensions/0003-command-and-process-api.md#recover-a-session-submission). Their metadata lives in `session_submissions`; prompt and attachments continue to use `session_queue_entries`, and transcript bytes stay in file storage. The receipt and queue row share one transaction. New-session admission also saves the workspace association in that transaction. Keys are owner/extension/project scoped and fingerprint the validated input.
+
+The stable request identity is the existing `${sessionId}:${queuePosition}` sender identity. Dispatch marks the matching receipt running. Checkpoint publication records only assistant IDs following that request's attributed user message, stopping at the next user message. Terminal session transitions save request status and exit cause in their transaction. Queue cleanup cannot erase a terminal receipt. Initial/continuation submissions always enter the durable scheduler queue; they do not steer into a running native execution.
+
+Live keys last as long as their session; session deletion clears output IDs and starts a 90-day no-content tombstone window. Reads opportunistically delete expired tombstones for their exact owner/extension/project scope. Project deletion cascades receipt metadata. Existing create and follow-up APIs keep their behavior.
