@@ -54,7 +54,8 @@ function precedingStart(text: string, position: number, budget: number) {
 }
 function matchStart(text: string, maximumBytes: number, query?: string) {
   if (!query) return 0;
-  const foldedPosition = text.toLowerCase().indexOf(query.toLowerCase());
+  const foldedQuery = query.toLowerCase();
+  const foldedPosition = text.toLowerCase().indexOf(foldedQuery);
   if (foldedPosition < 0) return null;
   let original = 0;
   let folded = 0;
@@ -63,7 +64,15 @@ function matchStart(text: string, maximumBytes: number, query?: string) {
     folded += character.toLowerCase().length;
     original += character.length;
   }
-  const contextBytes = Math.min(120, Math.max(0, maximumBytes - textBytes.encode(query).byteLength * 2));
+  let matchedEnd = original;
+  let foldedEnd = folded;
+  for (const character of text.slice(original)) {
+    matchedEnd += character.length;
+    foldedEnd += character.toLowerCase().length;
+    if (foldedEnd >= foldedPosition + foldedQuery.length) break;
+  }
+  const matchBytes = textBytes.encode(text.slice(original, matchedEnd)).byteLength;
+  const contextBytes = Math.min(120, Math.max(0, maximumBytes - matchBytes));
   return precedingStart(text, original, contextBytes);
 }
 function matchingHit(
