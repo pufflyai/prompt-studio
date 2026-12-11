@@ -2,9 +2,12 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { packExtension, packExtensionReleaseBundle } from "pstdio-extensions/distribution";
+import { eq } from "drizzle-orm";
+import { createRegistryClient, packExtension, packExtensionReleaseBundle } from "pstdio-extensions/distribution";
 import { connectPsx, migratePsx } from "./database";
 import { createPackageObjects } from "./objects";
+import { provisionPublisher } from "./publishers";
+import { extensionReleases } from "./schema";
 import { createPsx } from "./service";
 
 const root = await mkdtemp(join(tmpdir(), "psx-integration-"));
@@ -19,19 +22,19 @@ const objects = await createPackageObjects(
   },
   true,
 );
-const app = createPsx({ database: connection.db, objects, publishToken: "integration-publisher" });
+const app = createPsx({ database: connection.db, objects });
 const request = (path: string, init?: RequestInit) => app(new Request(`http://psx.test${path}`, init));
-const publish = (bytes: Uint8Array, authorised = true) =>
+const publish = (bytes: Uint8Array, authorised = true, token = "integration-publisher") =>
   request("/api/-/publish", {
     method: "POST",
-    headers: authorised ? { authorization: "Bearer integration-publisher" } : {},
+    headers: authorised ? { authorization: `Bearer ${token}` } : {},
     body: bytes as BodyInit,
   });
-const pack = async (content: string, version = "0.45.1", publisher = "pstdio") => {
+const pack = async (content: string, version = "0.45.1", publisher = "pstdio", name = "notes") => {
   await writeFile(
     join(root, "package.json"),
     JSON.stringify({
-      name: "notes",
+      name,
       publisher,
       version,
       main: "extension.ts",
@@ -41,7 +44,21 @@ const pack = async (content: string, version = "0.45.1", publisher = "pstdio") =
   await writeFile(join(root, "extension.ts"), content);
   return packExtension(root);
 };
-beforeAll(() => migratePsx(process.env.SYNC_TEST_DATABASE_URL!, join(import.meta.dir, "../drizzle")));
+beforeAll(async () => {
+  await migratePsx(process.env.SYNC_TEST_DATABASE_URL!, join(import.meta.dir, "../drizzle"));
+  await provisionPublisher(
+    connection.db,
+    "pstdio",
+    { issuer: "https://accounts.fixture.test", subject: "publisher" },
+    "integration-publisher",
+  );
+  await provisionPublisher(
+    connection.db,
+    "alice",
+    { issuer: "https://accounts.fixture.test", subject: "alice" },
+    "alice-publisher",
+  );
+});
 afterAll(async () => {
   await connection.close();
   objects.close();
@@ -88,15 +105,52 @@ test("concurrent publishers leave one complete immutable release", async () => {
   expect(new Uint8Array(await downloaded.arrayBuffer())).toEqual(winner.bytes);
 });
 
+test("independent publishers use the same release, discovery and withdrawal contracts", async () => {
+  const packed = await pack("export default {};", "1.0.0", "alice");
+  expect((await publish(packed.bytes, true, "alice-publisher")).status).toBe(201);
+  expect((await publish(packed.bytes, true, "alice-publisher")).status).toBe(200);
+  expect(new Uint8Array(await (await request("/api/alice/notes/1.0.0/file")).arrayBuffer())).toEqual(packed.bytes);
+  expect(
+    (
+      await request("/api/pstdio/notes/0.45.1/withdraw", {
+        method: "POST",
+        headers: { authorization: "Bearer alice-publisher" },
+      })
+    ).status,
+  ).toBe(403);
+  const first = await (await request("/api/catalog?limit=1")).json();
+  expect(first.items).toMatchObject([{ id: "alice.notes" }]);
+  expect(first.nextCursor).toBe("alice.notes");
+  const second = await (await request(`/api/catalog?limit=1&cursor=${first.nextCursor}`)).json();
+  expect(second.items).toMatchObject([{ id: "pstdio.notes" }]);
+  expect(second.nextCursor).toBeNull();
+  expect((await request("/api/catalog?limit=10000")).status).toBe(400);
+  expect(
+    (
+      await request("/api/alice/notes/1.0.0/withdraw", {
+        method: "POST",
+        headers: { authorization: "Bearer alice-publisher" },
+      })
+    ).status,
+  ).toBe(200);
+});
+
+test("publishes immutable prereleases for exact nightly installation without stable discovery", async () => {
+  const packed = await pack("export default {};", "1.0.0-nightly.20261209", "alice");
+  expect((await publish(packed.bytes, true, "alice-publisher")).status).toBe(201);
+  expect((await request("/api/alice/notes/1.0.0-nightly.20261209/file")).status).toBe(200);
+  const catalog = await (await request("/api/catalog")).json();
+  expect(catalog.items.some((item: { id: string }) => item.id === "alice.notes")).toBe(false);
+});
+
 test.each([
-  "0.46.0-nightly.20261028030226",
   "0.46.0+build.42",
-])("refuses registry publication of snapshot package %s without changing released versions", async (version) => {
+])("refuses ambiguous build-metadata package %s without changing released versions", async (version) => {
   const before = await (await request("/api/pstdio/notes/versions")).json();
   const packed = await pack("export default {};", version);
   const response = await publish(packed.bytes);
   expect(response.status).toBe(400);
-  expect(await response.json()).toEqual({ error: "PSX publishes stable extension versions only" });
+  expect(await response.json()).toEqual({ error: "Invalid registry version" });
   expect(await (await request("/api/pstdio/notes/versions")).json()).toEqual(before);
 });
 
@@ -163,4 +217,111 @@ test("serves a release-bound public preview without opening the package archive"
   const served = await request(`${endpoint}/${descriptor.sha256}`);
   expect(served.headers.get("content-type")).toBe("application/json");
   expect(await served.json()).toEqual(preview);
+});
+
+test("a valid long package name cannot hide other publishers from discovery", async () => {
+  const name = "x".repeat(201);
+  expect(
+    (await publish((await pack("export default {};", "1.0.0", "alice", name)).bytes, true, "alice-publisher")).status,
+  ).toBe(201);
+  const server = Bun.serve({ port: 0, fetch: app });
+  try {
+    const page = await createRegistryClient(server.url.origin).catalog();
+    expect(page.items.find((item) => item.id === `alice.${name}`)?.displayName.length).toBe(200);
+    expect(page.items.some((item) => item.id === "pstdio.notes")).toBe(true);
+  } finally {
+    await server.stop();
+  }
+});
+
+test("the owner can recover legacy pack discovery metadata with an identical public publication", async () => {
+  await writeFile(
+    join(root, "package.json"),
+    JSON.stringify({
+      publisher: "alice",
+      name: "writing",
+      version: "1.0.0",
+      displayName: "Writing tools",
+      main: "extension.ts",
+      engines: { pstdio: "^0.6.6" },
+      extensionPack: ["pstdio.notes"],
+    }),
+  );
+  await writeFile(join(root, "extension.ts"), "export default {};");
+  const packed = await packExtension(root);
+  expect((await publish(packed.bytes, true, "alice-publisher")).status).toBe(201);
+  // An older registry stored the same immutable bytes before these derived fields existed.
+  await connection.db
+    .update(extensionReleases)
+    .set({ displayName: null, extensionPack: null })
+    .where(eq(extensionReleases.extensionId, "alice.writing"));
+  expect((await publish(packed.bytes)).status).toBe(403);
+  expect((await publish(packed.bytes, true, "alice-publisher")).status).toBe(200);
+  const releases = await (await request("/api/alice/writing/versions")).json();
+  expect(releases.versions[0]).toMatchObject({
+    sha256: packed.sha256,
+    displayName: "Writing tools",
+    extensionPack: ["pstdio.notes"],
+  });
+  expect((await (await request("/api/catalog?limit=100")).json()).items).toContainEqual(
+    expect.objectContaining({ id: "alice.writing", extensionPack: ["pstdio.notes"] }),
+  );
+});
+
+test("pack discovery matches semantic version order and the requesting host API", async () => {
+  for (const [version, api, member] of [
+    ["3.0.0", "^0.7.0", "alice.future"],
+    ["2.0.0", "^0.6.6", "alice.current"],
+    ["1.5.0", "^0.6.6", "alice.historical"],
+  ]) {
+    await writeFile(
+      join(root, "package.json"),
+      JSON.stringify({
+        publisher: "alice",
+        name: "writing",
+        version,
+        displayName: `Writing ${version}`,
+        main: "extension.ts",
+        engines: { pstdio: api },
+        extensionPack: [member],
+      }),
+    );
+    await writeFile(join(root, "extension.ts"), "export default {};");
+    expect((await publish((await packExtension(root)).bytes, true, "alice-publisher")).status).toBe(201);
+  }
+  const compatible = await (await request("/api/catalog?apiVersion=0.6.6")).json();
+  expect(compatible.items).toContainEqual(
+    expect.objectContaining({
+      id: "alice.writing",
+      displayName: "Writing 2.0.0",
+      extensionPack: ["alice.current"],
+    }),
+  );
+  const latest = await (await request("/api/catalog")).json();
+  expect(latest.items).toContainEqual(
+    expect.objectContaining({
+      id: "alice.writing",
+      displayName: "Writing 3.0.0",
+      extensionPack: ["alice.future"],
+    }),
+  );
+});
+
+test("independent publishers retain their packaged SVG icons in public discovery", async () => {
+  await pack("export default {};", "1.0.0", "alice", "icon-tool");
+  const path = join(root, "package.json");
+  await writeFile(path, JSON.stringify({ ...(await Bun.file(path).json()), icon: "./icon.svg" }));
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0h8v8z"/></svg>';
+  await writeFile(join(root, "icon.svg"), svg);
+  const packed = await packExtension(root);
+  expect((await publish(packed.bytes, true, "alice-publisher")).status).toBe(201);
+  const page = await (await request("/api/catalog?limit=100")).json();
+  const row = page.items.find((item: { id: string }) => item.id === "alice.icon-tool");
+  expect(row.icon).toBe("./api/alice/icon-tool/1.0.0/icon");
+  const icon = await request(row.icon.slice(1));
+  expect(icon.headers.get("content-type")).toBe("image/svg+xml");
+  expect(icon.headers.get("cache-control")).toContain("immutable");
+  expect(await icon.text()).toBe(svg);
+  expect((await publish(packed.bytes, true, "alice-publisher")).status).toBe(200);
+  expect(await (await request(row.icon.slice(1))).text()).toBe(svg);
 });

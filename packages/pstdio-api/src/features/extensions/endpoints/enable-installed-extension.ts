@@ -6,9 +6,9 @@ import { ExtensionNameConflictError, ProjectNotFoundError } from "../../../servi
 import type { AppRouteHandler } from "../../../types";
 import { provisionProjectWorkspaces } from "../../workspaces/provision-coordinator";
 import { AlwaysEnabledExtensionError } from "../always-on-extensions";
-import type { ExtensionsRouteDeps } from "../deps";
 import { resolvePstdioHome } from "../install-extension-source";
 import { nameFromSource } from "../project-extension-instance";
+import { installProjectExtensionPack } from "../project-extension-lifecycle";
 
 const errorSchema = z.object({ error: z.string() });
 
@@ -73,7 +73,7 @@ const resolveOwnedSourcePath = (
 };
 
 export const enableInstalledExtensionHandler = (
-  deps: ExtensionsRouteDeps,
+  deps: Parameters<typeof installProjectExtensionPack>[0],
 ): AppRouteHandler<typeof enableInstalledExtensionRoute> => {
   return async (c) => {
     const { installName, projectId } = c.req.valid("param");
@@ -97,6 +97,10 @@ export const enableInstalledExtensionHandler = (
         version: body.version,
       });
 
+      await installProjectExtensionPack(deps, projectId, {
+        id: result.installedSource.extension_id,
+        extensionPack: (result.installedSource.manifest_json as { extensionPack?: string[] }).extensionPack,
+      });
       await provisionProjectWorkspaces(deps, projectId);
 
       return c.json(
