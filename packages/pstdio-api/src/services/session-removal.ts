@@ -23,19 +23,25 @@ export const removeSession = (
     await files.recoverRemovals();
     const owner = store.get(id);
     if (await ownerIsBusy(owner)) return { status: "busy" as const };
-    let checkpoint: Awaited<ReturnType<typeof files.prepareRemoval>> | undefined;
+    let checkpoint: (Awaited<ReturnType<typeof files.prepareRemoval>> & { fileId: string }) | undefined;
     let result: Awaited<ReturnType<typeof deps.sessionsDb.remove>>;
     try {
-      result = await deps.sessionsDb.remove(id, async (file) => {
-        checkpoint = await files.prepareRemoval(file);
+      result = await deps.sessionsDb.remove(id, async (file, options?: { retainSourceUntilCommit?: boolean }) => {
+        const prepared = await files.prepareRemoval(file, options);
+        checkpoint = { ...prepared, fileId: file.id };
+        return prepared;
       });
     } catch (error) {
       await checkpoint?.rollback();
       throw error;
     }
-    if (result.status !== "removed") return result;
+    if (result.status !== "removed") {
+      await checkpoint?.rollback();
+      return result;
+    }
     if (owner) store.remove(id, owner);
-    const cleanup = checkpoint?.commit();
+    const cleanup =
+      checkpoint && (result.checkpointId === checkpoint.fileId ? checkpoint.commit() : checkpoint.rollback());
     publishResourceAnchorChanges(deps.eventBus, result.changes, "remove");
     for (const link of result.links) deps.eventBus.emit("workspace_sessions", "delete", { id: link.id });
     for (const row of result.sessionSources) deps.eventBus.emit("sessions", "set", row);

@@ -5,8 +5,12 @@ import type { EventBus } from "../features/sync/event-bus";
 import { apiLogger } from "../lib/logger";
 import type { createProjectWork } from "./project-work";
 
+type FilesDatabase = ReturnType<typeof createFilesDBService>;
+type FileDatabase = Omit<FilesDatabase, "get"> & {
+  get(id: string): Promise<Awaited<ReturnType<FilesDatabase["get"]>> | null>;
+};
 export type FileServiceDeps = {
-  filesDBService: ReturnType<typeof createFilesDBService>;
+  filesDBService: FileDatabase;
   filesStorageService: Pick<
     ReturnType<typeof createFilesStorageService>,
     "writeStream" | "writeFileAtPath" | "deleteFile" | "computeHash" | "discardUpload" | "fileRemovals"
@@ -167,8 +171,12 @@ export const createFileService = (deps: FileServiceDeps) => {
   return {
     // Session removal deletes the file row in its own transaction. Restore its bytes if
     // that transaction fails; publish the file deletion only after the commit.
-    prepareRemoval: async (file: NonNullable<Awaited<ReturnType<typeof get>>> & { owner?: string | null }) => {
-      const staged = await removals.stage({ ...file, owner: file.owner ?? "pstdio" });
+    prepareRemoval: async (
+      file: NonNullable<Awaited<ReturnType<typeof get>>> & { owner?: string | null },
+      options: { retainSourceUntilCommit?: boolean } = {},
+    ) => {
+      const input = { ...file, owner: file.owner ?? "pstdio" };
+      const staged = await (options.retainSourceUntilCommit ? removals.prepare(input) : removals.stage(input));
       return {
         rollback: staged.rollback,
         commit: () => commitRemoval(file.id, staged),

@@ -49,6 +49,12 @@ const mockFilesStorageService = () => {
     computeHash: mock(() => "fakehash"),
     fileRemovals: () => ({
       recover: async () => [],
+      prepare: async (file: { storage_path: string }) => ({
+        rollback: async () => {},
+        commit: async () => {
+          deleteFile(file.storage_path);
+        },
+      }),
       stage: async (file: { storage_path: string }) => ({
         rollback: async () => {},
         commit: async () => {

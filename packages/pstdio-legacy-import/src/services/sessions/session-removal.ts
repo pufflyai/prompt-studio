@@ -33,7 +33,7 @@ const readAnchorSources = async (tx: Transaction, changes: Array<{ source: Resou
 const removeCheckpoint = async (
   tx: Transaction,
   session: typeof sessions.$inferSelect,
-  prepare: (file: typeof files.$inferSelect) => Promise<void>,
+  prepare: (file: typeof files.$inferSelect) => Promise<unknown>,
 ) => {
   if (!session.session_file_id) return;
   // Checkpoints have a distinct kind. Shared storage belongs to its remaining owners.
@@ -64,7 +64,7 @@ const removeCheckpoint = async (
 export const removeSession = async (
   db: DbClient,
   id: string,
-  prepareCheckpoint: (file: typeof files.$inferSelect) => Promise<void>,
+  prepareCheckpoint: (file: typeof files.$inferSelect) => Promise<unknown>,
 ) =>
   db.transaction(async (tx) => {
     const [session] = await tx.select().from(sessions).where(eq(sessions.id, id)).for("update");
