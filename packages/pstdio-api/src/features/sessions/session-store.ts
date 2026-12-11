@@ -25,6 +25,11 @@ export type ActiveSession = {
   approvalService: ReturnType<typeof createApprovalService>;
   questionService: QuestionService;
   session: HarnessSession | null;
+  /** Resolves after a pending native start has returned and cancellation cleanup has settled. */
+  startupCleanup?: Promise<void>;
+  startupAbort?: AbortController;
+  /** Retry completion for a native handle returned before startup tracking was installed. */
+  cancellationCleanup?: () => Promise<void>;
   cancellationRequested: boolean;
   submittedAttachmentFileIds: Set<string>;
   conversationReady: Promise<SessionConversation>;
@@ -168,6 +173,7 @@ export const createSessionStore = (options: { onIdleTurn?: (sessionId: string) =
     const entry = sessions.get(sessionId);
     if (!entry) return null;
     entry.cancellationRequested = true;
+    entry.startupAbort?.abort(new DOMException("Session was cancelled.", "AbortError"));
     cancelSessionControls(entry);
     return entry;
   };

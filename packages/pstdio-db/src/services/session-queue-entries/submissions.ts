@@ -58,6 +58,22 @@ export const createSubmissionOperations = (db: DbClient) => ({
         .where(and(eq(session_submissions.session_id, sessionId), eq(session_submissions.queue_position, position)))
         .limit(1)
     ).length > 0,
+  getSubmissionByRequest: async (scope: Omit<SubmissionIdentity, "key">, sessionId: string, position: number) => {
+    const [row] = await db
+      .select()
+      .from(session_submissions)
+      .where(
+        and(
+          eq(session_submissions.project_id, scope.project_id),
+          eq(session_submissions.owner_id, scope.owner_id),
+          eq(session_submissions.extension_id, scope.extension_id),
+          eq(session_submissions.session_id, sessionId),
+          eq(session_submissions.queue_position, position),
+        ),
+      )
+      .limit(1);
+    return row ?? null;
+  },
   getSubmission: async (scope: SubmissionIdentity) => {
     // Live session receipts never expire. Deleted-session keys retain only metadata for 90 days.
     await db

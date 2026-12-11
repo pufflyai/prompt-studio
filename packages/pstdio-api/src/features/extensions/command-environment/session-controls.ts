@@ -5,6 +5,7 @@ import { buildDiff, emitActivityEvent, listActivityEvents } from "../../activity
 import { toExtensionSession } from "../../sessions/extension-session";
 import { forkSession } from "../../sessions/fork-session";
 import { getSessionHarness } from "../../sessions/get-session-harness";
+import { readRestriction } from "../../sessions/restricted-session-policy";
 import { getSessionHarnessCommands, invokeSessionHarnessOperation } from "../../sessions/session-harness-commands";
 import { withSchedulingLock } from "../../sessions/session-scheduler-internals";
 import type { ExtensionsRouteDeps } from "../deps";
@@ -45,6 +46,8 @@ export const createSessionControls = (deps: ExtensionsRouteDeps, input: SessionA
     getForkState: (id, options) =>
       read(async () => {
         const session = await requireProjectSession(id);
+        if (await readRestriction(deps, session.project_id ?? undefined, id))
+          return { supported: false, disabledReason: "This restricted review session is sealed." };
         const harness = await getSessionHarness(deps.harnessRegistry, session);
         const supported = Boolean(harness?.supportsFork);
         const entry = deps.sessionService.store.get(id);

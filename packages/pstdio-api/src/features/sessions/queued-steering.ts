@@ -3,6 +3,7 @@ import type { SessionsRouteDeps } from "./deps";
 import { hasQueuedSteeringEvidence } from "./queued-steering-evidence";
 import { captureQueuedSteering } from "./queued-steering-target";
 import { recoverMessageSenders } from "./recover-message-senders";
+import { assertUnrestricted } from "./restricted-session-policy";
 import { getSessionHistory } from "./session-history";
 import { persistSessionMessages } from "./session-messages";
 import { withSchedulingLock } from "./session-scheduler-internals";
@@ -14,6 +15,8 @@ export const steerQueuedFollowUp = async (
   queuePosition: number,
   input: SteerQueuedFollowUpInput,
 ) => {
+  const session = await deps.sessionService.get(sessionId);
+  await assertUnrestricted(deps, session?.project_id ?? undefined, sessionId);
   input = steerQueuedFollowUpInputSchema.parse(input);
   if (await deps.sessionQueueEntriesService.isSubmission(sessionId, queuePosition))
     throw new Error("Session submissions cannot be steered.");

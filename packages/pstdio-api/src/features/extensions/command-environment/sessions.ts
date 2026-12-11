@@ -16,6 +16,7 @@ import { pendingQueuedRequests } from "../../sessions/pending-queued-requests";
 import { queryExtensionSessions } from "../../sessions/query-sessions";
 import { combineQueuedRequests, updateQueuedRequest } from "../../sessions/queued-request-operations";
 import { steerQueuedFollowUp } from "../../sessions/queued-steering";
+import { createRestrictedSessionsApi } from "../../sessions/restricted-sessions";
 import { sendSessionFollowUp } from "../../sessions/send-session-followup";
 import { createSessionSubmissionsApi } from "../../sessions/session-submissions";
 import { forwardingWorkbenchOrigin } from "../../sessions/workbench-context";
@@ -39,6 +40,7 @@ export const createSessionsApi = (
 
   return {
     submissions: createSessionSubmissionsApi(deps, input),
+    restricted: createRestrictedSessionsApi(deps, input),
     ...createSessionControls(deps, input),
     ...createSessionAttachments(deps, input),
     getDraftHarnessCommands: async (request) => {

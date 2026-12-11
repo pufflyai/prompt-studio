@@ -59,19 +59,19 @@ const inputSchema = z
       .optional(),
   })
   .strict();
-const canonical = (value: unknown): unknown => {
-  if (Array.isArray(value)) return value.map(canonical);
+export const canonicalSubmission = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(canonicalSubmission);
   if (value && typeof value === "object")
     return Object.fromEntries(
       Object.entries(value)
         .filter(([, v]) => v !== undefined)
         .sort(([a], [b]) => a.localeCompare(b))
-        .map(([k, v]) => [k, canonical(v)]),
+        .map(([k, v]) => [k, canonicalSubmission(v)]),
     );
   return value;
 };
 let admissions = Promise.resolve();
-const withAdmissionLock = async <T>(operation: () => Promise<T>) => {
+export const withAdmissionLock = async <T>(operation: () => Promise<T>) => {
   const previous = admissions;
   const gate = Promise.withResolvers<void>();
   admissions = previous.then(() => gate.promise);
@@ -83,27 +83,36 @@ const withAdmissionLock = async <T>(operation: () => Promise<T>) => {
   }
 };
 
+export const resolveSubmissionIdentity = async (deps: ExtensionsRouteDeps, scope: SessionApiScope, key: string) => {
+  const read = createReadBoundary(scope.signal);
+  scope.signal?.throwIfAborted();
+  if (!scope.extensionId) throw new Error("Session submissions require an extension identity.");
+  if (!(await read(() => deps.projectService.get(scope.projectId)))) throw new Error("Project not found.");
+  const status = await read(() => deps.accountService.status());
+  if (status.signInRequired) throw new Error("Sign in before reading session submissions.");
+  const login = status.login;
+  return {
+    project_id: scope.projectId,
+    owner_id: login ? JSON.stringify([login.managerOrigin, login.accountId]) : "local",
+    extension_id: scope.extensionId,
+    key,
+    device_id: deps.workspaceCapacityService.deviceId,
+  };
+};
+
 export const createSessionSubmissionsApi = (
   deps: ExtensionsRouteDeps,
   scope: SessionApiScope,
+  options?: {
+    prepare: (
+      identity: Awaited<ReturnType<typeof resolveSubmissionIdentity>>,
+      input: SessionSubmissionInput,
+    ) => Promise<{ sessionId: string; restriction: unknown }>;
+  },
 ): SessionSubmissionsApi => {
   const read = createReadBoundary(scope.signal);
   const access = createSessionAccess(deps, scope);
-  const identity = async (key: string) => {
-    scope.signal?.throwIfAborted();
-    if (!scope.extensionId) throw new Error("Session submissions require an extension identity.");
-    if (!(await read(() => deps.projectService.get(scope.projectId)))) throw new Error("Project not found.");
-    const status = await read(() => deps.accountService.status());
-    if (status.signInRequired) throw new Error("Sign in before reading session submissions.");
-    const login = status.login;
-    return {
-      project_id: scope.projectId,
-      owner_id: login ? JSON.stringify([login.managerOrigin, login.accountId]) : "local",
-      extension_id: scope.extensionId,
-      key,
-      device_id: deps.workspaceCapacityService.deviceId,
-    };
-  };
+  const identity = (key: string) => resolveSubmissionIdentity(deps, scope, key);
   const receipt = async (
     row: NonNullable<Awaited<ReturnType<ExtensionsRouteDeps["sessionQueueEntriesService"]["getSubmission"]>>>,
   ): Promise<SessionSubmissionReceipt> => {
@@ -142,8 +151,9 @@ export const createSessionSubmissionsApi = (
       withAdmissionLock(async () => {
         const { precondition, ...input } = inputSchema.parse(raw) as SessionSubmissionInput;
         const owner = await identity(input.key);
+        const prepared = await options?.prepare(owner, input);
         const fingerprint = createHash("sha256")
-          .update(JSON.stringify(canonical(input)))
+          .update(JSON.stringify(canonicalSubmission(prepared ? { input, restriction: prepared.restriction } : input)))
           .digest("hex");
         const saved = await read(() => deps.sessionQueueEntriesService.getSubmission(owner));
         if (saved) return reuse(saved, fingerprint);
@@ -167,7 +177,13 @@ export const createSessionSubmissionsApi = (
               attachments: input.attachments,
               source: { type: "user" },
             },
-            { kind: "extension", signal: scope.signal, submission, workbenchOrigin: () => scope.workbenchOrigin },
+            {
+              kind: "extension",
+              signal: scope.signal,
+              submission,
+              reservedSessionId: prepared?.sessionId,
+              workbenchOrigin: () => scope.workbenchOrigin,
+            },
           );
         } else {
           const session = await read(() => access.requireProjectSession(target.sessionId));
