@@ -1,9 +1,11 @@
 import type { SessionSubmissionInput, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { agentIndex } from "./indexes";
 import { createAgent } from "./profiles";
 
 export async function routineFixture() {
   const storage = createMemoryStorage();
+  await storage.records.defineIndexes([agentIndex]);
   const receipts = new Map<string, SessionSubmissionReceipt>();
   const inputs: SessionSubmissionInput[] = [];
   let loseResponse = false;
