@@ -15,6 +15,7 @@ import { useWorkbenchModeRegionSettings } from "../shared/use-workbench-mode-reg
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { usePanelResizePreview, ViewActivityContext, ViewPreviewContext } from "../shared/view-activity-context";
 import { workbenchBackgrounds } from "../theme/workbench-theme-background";
+import { SECONDARY_PANEL_SIZE } from "./panel-default-sizes";
 import { useWorkbenchMainPanels } from "./use-workbench-main-panels";
 import { WorkbenchSecondaryPanel } from "./workbench-secondary-panel";
 
@@ -25,7 +26,6 @@ interface WorkbenchBodyProps {
   fullscreenControlsInTitleBar: boolean;
 }
 
-const SECONDARY_PANEL_SIZE = { defaultPx: 240, minPx: 128, maxPx: 420 };
 const SECONDARY_PANEL_CONTENT_MIN_SIZE_PX = 240;
 
 const resolveRegionSize = (
