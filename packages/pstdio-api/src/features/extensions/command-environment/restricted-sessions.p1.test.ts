@@ -389,3 +389,25 @@ test("caller-record Off guards fence fresh restricted admission without invalida
     await f.app.close();
   }
 });
+
+test("native completion during failed cleanup remains pending and retryable without rejecting host done", async () => {
+  const f = await fixture();
+  try {
+    f.failStops(true);
+    const receipt = await f.sessions.restricted!.submit(f.input);
+    await waitFor(() => f.app.deps.sessionService.store.get(receipt.sessionId)?.session != null);
+    await expectRejection(f.sessions.restricted!.cancel({ key: f.input.key })).toThrow("Inert cleanup failure");
+    f.done.resolve({ status: "completed" });
+    await Bun.sleep(50);
+    expect((await f.sessions.restricted!.get({ key: receipt.key }))?.status).not.toBe("cancelled");
+    expect(f.app.deps.sessionService.store.get(receipt.sessionId)?.session).toBeTruthy();
+    f.failStops(false);
+    await f.sessions.restricted!.cancel({ key: f.input.key });
+    await waitFor(() => f.app.deps.sessionService.store.get(receipt.sessionId) === null);
+    expect(f.stopped()).toBe(1);
+    expect((await f.sessions.restricted!.get({ key: receipt.key }))?.status).toBe("cancelled");
+  } finally {
+    f.failStops(false);
+    await f.app.close();
+  }
+});
