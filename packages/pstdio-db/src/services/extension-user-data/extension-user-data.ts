@@ -1,14 +1,16 @@
 import { and, eq, not, sql } from "drizzle-orm";
 import type { DbClient } from "../../db/connection.pglite";
-import { board_views, files, preferences } from "../../db/schemas.pg";
+import { assetTransfers, board_views, files, owners, preferences } from "../../db/schemas.pg";
 import { assertStorageOwnerAdmitted } from "../../db/storage-admission";
 import { listBoardDefaults } from "../board-views/board-defaults";
 import { clearOwnerDocuments } from "../extension-storage/clear-documents";
 import { pruneAllDocumentFiles } from "../extension-storage/document-file-retention";
 import { createDocumentStorageDBService } from "../extension-storage/document-storage";
 import { indexNodeFilesFor } from "../extension-storage/index-node-files";
+import { lockStorageProject } from "../extension-storage/native-record-projection";
 import { pruneRecoveryProject } from "../extension-storage/recovery-file-retention";
 import { getExtensionStorageOwner, hasOtherStorageProvider } from "../extension-storage/storage-owner";
+import { storageOwnerWhere } from "../extension-storage/storage-owner-key";
 
 const instancePreferences = (instanceId: string) =>
   and(
@@ -29,6 +31,13 @@ export const createExtensionUserDataDBService = (db: DbClient) => {
       .limit(1);
     if (savedPreference) return true;
     if (owner) {
+      const [transfer] = await db
+        .select({ id: assetTransfers.operation_id })
+        .from(assetTransfers)
+        .innerJoin(owners, eq(owners.id, assetTransfers.owner_id))
+        .where(storageOwnerWhere(owner))
+        .limit(1);
+      if (transfer) return true;
       const [sharedPreference] = await db
         .select({ key: preferences.key })
         .from(preferences)
@@ -61,7 +70,10 @@ export const createExtensionUserDataDBService = (db: DbClient) => {
     const { result, cleared } = await db.transaction(async (tx) => {
       let cleared: Awaited<ReturnType<typeof getExtensionStorageOwner>> = null;
       const owner = await getExtensionStorageOwner(tx, extensionInstanceId);
-      if (owner) assertStorageOwnerAdmitted(db, owner);
+      if (owner) {
+        assertStorageOwnerAdmitted(db, owner);
+        await lockStorageProject(tx, owner.workbenchId);
+      }
       let boardDefaults: Awaited<ReturnType<typeof listBoardDefaults>> = [];
       let boardViews: Array<typeof board_views.$inferSelect> = [];
       let ownedFiles: Array<typeof files.$inferSelect> = [];
@@ -101,7 +113,7 @@ export const createExtensionUserDataDBService = (db: DbClient) => {
       await pruneRecoveryProject(db, cleared.workbenchId);
       await pruneAllDocumentFiles(db, cleared.workbenchId);
     }
-    return result;
+    return { ...result, clearedOwner: cleared };
   };
 
   return { hasUserData, deleteForInstance };

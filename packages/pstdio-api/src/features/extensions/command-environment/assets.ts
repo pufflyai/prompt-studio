@@ -13,7 +13,12 @@ export const createExtensionAssetsApi = (
     return { workbenchId: input.projectId, extensionId: record.installedSource.extension_id };
   };
   const api: ExtensionAssetsApi = {
-    stage: async ({ operationId, source }) => service.stage(await owner(), operationId, source, input.signal),
+    collect: async (page = {}) => service.collect(await owner(), page, input.signal),
+    stage: async ({ operationId, source }) =>
+      service.stage(await owner(), operationId, source, input.signal, async () => {
+        // Hashing can outlive an uninstall. Recheck the invoking instance before writing.
+        await owner();
+      }),
     getTransfer: async (operationId) => (await service.get(await owner(), operationId, input.signal)) ?? undefined,
     cancel: async (operationId) => (await service.cancel(await owner(), operationId)) ?? undefined,
     read: async (asset) => service.read(await owner(), asset, input.signal),

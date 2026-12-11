@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { link, mkdir, open, rm, stat } from "node:fs/promises";
-import { dirname } from "node:path";
+import { link, lstat, mkdir, open, opendir, rm, stat } from "node:fs/promises";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { Asset } from "pstdio-sync-contracts";
 import { type AssetBytesOwner, assetBytePaths, projectAssetByteRoot } from "../storage/asset-byte-paths";
 
@@ -13,6 +13,49 @@ const locateBytes = async (file: string, previousFile?: string) => {
     if (!previousFile || !hasCode(error, "ENOENT")) throw error;
     return { file: previousFile, stats: await stat(previousFile) };
   }
+};
+
+const hasOwnedDirectory = async (root: string, directory: string) => {
+  const base = resolve(root);
+  const local = relative(base, directory);
+  if (local === ".." || local.startsWith(`..${sep}`) || isAbsolute(local))
+    throw new Error("Asset cleanup path is outside host storage.");
+  let cursor = base;
+  for (const component of local.split(sep).filter(Boolean)) {
+    cursor = join(cursor, component);
+    const stats = await lstat(cursor).catch((error: unknown) => {
+      if (!hasCode(error, "ENOENT")) throw error;
+    });
+    if (!stats) return false;
+    if (!stats.isDirectory()) throw new Error("Asset cleanup requires ordinary host-owned directories.");
+  }
+  return true;
+};
+
+type ReadPins = (hashes: string[]) => Promise<Set<string>>;
+
+const purgeVersions = async (directory: string, retain: ReadPins) => {
+  const stats = await lstat(directory).catch((error: unknown) => {
+    if (!hasCode(error, "ENOENT")) throw error;
+  });
+  if (!stats) return;
+  if (!stats.isDirectory()) throw new Error("Asset cleanup requires ordinary host-owned directories.");
+  const remove = async (batch: Map<string, string>) => {
+    const pinned = await retain([...batch.keys()]);
+    for (const [hash, name] of batch) if (!pinned.has(hash)) await rm(join(directory, name), { force: true });
+  };
+  const batch = new Map<string, string>();
+  for await (const entry of await opendir(directory)) {
+    if (!entry.isFile()) continue;
+    const hash = Buffer.from(entry.name, "base64url").toString("utf8");
+    if (!/^[a-f0-9]{64}$/.test(hash) || Buffer.from(hash).toString("base64url") !== entry.name) continue;
+    batch.set(hash, entry.name);
+    if (batch.size === 100) {
+      await remove(batch);
+      batch.clear();
+    }
+  }
+  if (batch.size) await remove(batch);
 };
 
 export class AssetIntegrityError extends Error {
@@ -167,6 +210,49 @@ export const createAssetBytesStorage = (root: string, historicalExtensionId?: (i
     if (previous) await rm(previous, { force: true });
   };
 
+  const removeOldFiles = async (paths: Array<string | undefined>, olderThan: number) => {
+    let removed = false;
+    for (const file of paths) {
+      if (!file || !(await hasOwnedDirectory(root, dirname(file)))) continue;
+      const stats = await lstat(file).catch((error: unknown) => {
+        if (!hasCode(error, "ENOENT")) throw error;
+      });
+      // Keep newly published files and unrecognized filesystem objects.
+      if (!stats?.isFile() || stats.mtimeMs > olderThan) continue;
+      await rm(file);
+      removed = true;
+    }
+    return removed;
+  };
+
+  const removeUnreachableVersion = (owner: AssetBytesOwner, sha256: string, olderThan: number) => {
+    if (!/^[a-f0-9]{64}$/.test(sha256)) throw new Error("Invalid asset hash");
+    return removeOldFiles(
+      [assetBytePaths(root, owner).version(sha256), historicalPaths(owner)?.version(sha256)],
+      olderThan,
+    );
+  };
+
+  const removeStaleTransfer = async (owner: AssetBytesOwner, operationId: string, asset: Asset, olderThan: number) => {
+    const removed = await removeOldFiles(
+      [assetBytePaths(root, owner).transfer(operationId), historicalPaths(owner)?.transfer(operationId)],
+      olderThan,
+    );
+    if (!removed) return { removed, expire: false };
+    const exists = await locateVersion(owner, asset.sha256).catch((error: unknown) => {
+      if (!hasCode(error, "ENOENT")) throw error;
+    });
+    return { removed, expire: !exists };
+  };
+
+  const purgeOwner = async (owner: AssetBytesOwner, retain: ReadPins) => {
+    for (const paths of [assetBytePaths(root, owner), historicalPaths(owner)]) {
+      if (!paths || !(await hasOwnedDirectory(root, dirname(paths.versions)))) continue;
+      await purgeVersions(paths.versions, retain);
+      await rm(paths.transfers, { recursive: true, force: true });
+    }
+  };
+
   return {
     writeLocations: (owner: AssetBytesOwner, id: string, sha256: string) => {
       const current = assetBytePaths(root, owner);
@@ -179,6 +265,9 @@ export const createAssetBytesStorage = (root: string, historicalExtensionId?: (i
     open: openVersion,
     verify,
     removeTransfer,
+    purgeOwner,
+    removeUnreachableVersion,
+    removeStaleTransfer,
     removeProject: (id: string) => rm(projectAssetByteRoot(root, id), { recursive: true, force: true }),
   };
 };

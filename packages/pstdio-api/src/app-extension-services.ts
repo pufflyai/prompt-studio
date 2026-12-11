@@ -33,6 +33,7 @@ import type { WorkspacesRouteDeps } from "./features/workspaces/deps";
 import { apiLogger } from "./lib/logger";
 import { logStartupPhase } from "./lib/startup-phase";
 import type { createNativeAccount } from "./services/account/native-account";
+import type { createAssetTransferService } from "./services/asset-transfer-service";
 import { createExtensionInstallations } from "./services/extension-installations";
 import { createExtensionService, ProjectNotFoundError } from "./services/extension-service";
 import { createExtensionUpgradeService } from "./services/extension-upgrade-service";
@@ -54,6 +55,7 @@ interface WireExtensionServicesInput {
   extensionConnectionsDBService: ReturnType<typeof createExtensionConnectionsDBService>;
   installedExtensionSourcesDBService: ReturnType<typeof createInstalledExtensionSourcesDBService>;
   projectService: ReturnType<typeof createProjectService>;
+  assetTransferService?: Pick<ReturnType<typeof createAssetTransferService>, "purgeOwner">;
   fileService: Pick<ReturnType<typeof createFileService>, "remove" | "recoverRemovals">;
   provisionWorkspacesUsingSource: (sourcePath: string) => Promise<void>;
   getProjectExtensionDeps: () => Parameters<typeof completeProjectExtensionInstallation>[0];
@@ -102,6 +104,7 @@ export const wireAppExtensionServices = async (input: WireExtensionServicesInput
     extensionUserDataService: createExtensionUserDataDBService(input.db),
     recovery: input.extensionStorageDBService.recovery,
     fileService: input.fileService,
+    assetTransferService: input.assetTransferService,
     eventBus: input.eventBus,
     onInstalledSourcesChanged: refreshInstalledSources,
     projectService: input.projectService,
