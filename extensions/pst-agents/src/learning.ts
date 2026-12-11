@@ -1,4 +1,5 @@
 import type { ExtensionContextBase, RestrictedSessionsApi, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
+import { withEnabledAgent } from "./agent-state";
 import { changed } from "./events";
 import { publishCandidate, sourceFileSchema } from "./learning-candidate";
 import {
@@ -50,6 +51,9 @@ export async function admitLearning(
   if (!outcome.ok) throw new Error(outcome.reason);
   const run = outcome.value;
   if (run.id !== runId || !completedSource(ctx, run)) return null;
+  // Automatic hints must not re-admit a source after its deduplication record
+  // has passed bounded retention. Explicit reflection remains a new owner request.
+  if (request.mode === "automatic" && !(Date.parse(run.createdAt) >= Date.now() - 90 * 86400000)) return null;
   const observed = await policyRecord(ctx, run.agentId);
   if (!observed.policy.enabled) return null;
   if (
@@ -62,6 +66,7 @@ export async function admitLearning(
   const id = await digest([run.id, run.sessionId, run.requestId, run.memoryRevision, request.mode, request.key]);
   const record = await ctx.storage.records.read(ctx.storage.records.id(reviewKey(id)));
   if (record.exists && !record.deleted) return (await readLearning(ctx, id)).review;
+  if (!observed.agent.enabled) return null;
   const api = await capability(ctx, observed.agent.harness.harnessId);
   const day = new Date().toISOString().slice(0, 10);
   const used = observed.policy.day === day ? observed.policy.used : 0;
@@ -215,15 +220,27 @@ export async function processLearning(ctx: ExtensionContextBase, id: string) {
     ].join("\n\n");
     if (bytes(prompt) > 144 * 1024) throw new Error("The review input exceeds its context limit.");
     if (!(await currentPolicy(ctx, saved.review))) return cancelLearning(ctx, id);
-    const receipt = await api.submit({
-      contractVersion: 1,
-      key: reviewKey(id),
-      title: "Review proposed agent memory",
-      harness: observed.agent.harness,
-      workspaceId: observed.agent.workspaceId,
-      prompt,
-      limits: { timeoutMs: 10 * 60 * 1000, maxOutputBytes: 16 * 1024 },
-    });
+    const key = reviewKey(id);
+    // Accepted exact requests remain recoverable while the Agent is Off.
+    const receipt =
+      (await api.get({ key })) ??
+      (await withEnabledAgent(ctx, saved.review.agentId, ({ agent, record }) => {
+        if (
+          agent.configRevision !== saved.review.configRevision ||
+          agent.identityRevision !== saved.review.identityRevision
+        )
+          throw new StaleRevision();
+        return api.submit({
+          contractVersion: 1,
+          key,
+          title: "Review proposed agent memory",
+          harness: agent.harness,
+          workspaceId: agent.workspaceId,
+          prompt,
+          precondition: { recordId: record.recordId, revision: record.revision },
+          limits: { timeoutMs: 10 * 60 * 1000, maxOutputBytes: 16 * 1024 },
+        });
+      }));
     checkReceipt(ctx, saved.review, receipt);
     if (!(await currentPolicy(ctx, saved.review))) return cancelLearning(ctx, id);
     saved = await readLearning(ctx, id);

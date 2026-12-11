@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { RestrictedSessionsApi, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { setAgentEnabled } from "./agent-state";
 import { agentIndex, memoryIndex, runIndex } from "./indexes";
 import { admitLearning, decideLearning, processLearning } from "./learning";
 import { learningDispatch } from "./learning-automation";
@@ -16,6 +17,7 @@ async function fixture() {
   const storage = createMemoryStorage();
   await storage.records.defineIndexes([agentIndex, memoryIndex, runIndex, learningIndex]);
   const submissions: unknown[] = [];
+  const admittedKeys = new Set<string>();
   const cancelled: string[] = [];
   let output = JSON.stringify({
     reason: "Keep the verified rule",
@@ -24,6 +26,7 @@ async function fixture() {
   let successful = true;
   let capability = true;
   let triggerKind = "manual";
+  let sourceCreatedAt = new Date().toISOString();
   let beforeSubmit: (() => Promise<void>) | undefined;
   const receipt: SessionSubmissionReceipt = {
     key: "review",
@@ -45,11 +48,16 @@ async function fixture() {
       messages: [{ id: "message-1", text: "Use public APIs" }],
     }),
     submit: async (input) => {
-      submissions.push(input);
       await beforeSubmit?.();
+      if (input.precondition) {
+        const current = await storage.records.read(input.precondition.recordId);
+        if (current.revision !== input.precondition.revision) throw new Error("saved state changed");
+      }
+      submissions.push(input);
+      admittedKeys.add(input.key);
       return { ...receipt, key: input.key };
     },
-    get: async ({ key }) => ({ ...receipt, key }),
+    get: async ({ key }) => (admittedKeys.has(key) ? { ...receipt, key } : null),
     output: async ({ key }) => ({ receipt: { ...receipt, key }, text: output }),
     cancel: async ({ key }) => {
       cancelled.push(key);
@@ -76,7 +84,7 @@ async function fixture() {
               id: "foreground",
               projectId: "project",
               agentId: agent.id,
-              createdAt: "2026-12-10",
+              createdAt: sourceCreatedAt,
               harness: "fixture",
               workspaceId: "workspace",
               configRevision: agent.configRevision,
@@ -111,13 +119,21 @@ async function fixture() {
     setSuccessful: (value: boolean) => {
       successful = value;
     },
+    setSourceCreatedAt: (value: string) => {
+      sourceCreatedAt = value;
+    },
     setTrigger: (value: string) => {
       triggerKind = value;
     },
     setCapability: (value: boolean) => {
       capability = value;
     },
-    setBeforeSubmit: (fn: () => Promise<void>) => {
+    setReviewStatus: (status: SessionSubmissionReceipt["status"]) => {
+      receipt.status = status;
+    },
+    setEnabled: async (enabled: boolean) =>
+      setAgentEnabled(ctx, agent.id, enabled, (await loadAgent(storage, agent.id)).record.revision),
+    setBeforeSubmit: (fn?: () => Promise<void>) => {
       beforeSubmit = fn;
     },
     enable: async (maxReviewsPerDay = 10) =>
@@ -447,4 +463,46 @@ describe("learning publication races", () => {
     await learningDispatch.run(f.ctx, {});
     expect(attempts.filter((key) => key === `learning:${first!.id}`)).toHaveLength(2);
   });
+});
+
+test("Agent Off suppresses new learning and fences a fresh review admission race", async () => {
+  const f = await fixture();
+  await f.enable();
+  await f.setEnabled(false);
+  expect(await admitLearning(f.ctx, "foreground")).toBeNull();
+  expect((await readPolicy(f.ctx, f.agent.id)).used).toBe(0);
+  await f.setEnabled(true);
+  const review = await admitLearning(f.ctx, "foreground");
+  f.setBeforeSubmit(() => f.setEnabled(false).then(() => undefined));
+  await processLearning(f.ctx, review!.id);
+  expect(f.submissions).toHaveLength(0);
+  expect(f.cancelled).toHaveLength(0);
+  f.setBeforeSubmit();
+  await f.setEnabled(true);
+  await processLearning(f.ctx, review!.id);
+  expect(f.submissions).toHaveLength(1);
+  expect((await readLearning(f.ctx, review!.id)).review.state).toBe("pending");
+});
+test("Agent Off preserves receipt-only recovery of an already accepted learning review", async () => {
+  const f = await fixture();
+  await f.enable();
+  const review = await admitLearning(f.ctx, "foreground");
+  f.setReviewStatus("running");
+  await processLearning(f.ctx, review!.id);
+  expect(f.submissions).toHaveLength(1);
+  await f.setEnabled(false);
+  f.setReviewStatus("completed");
+  await processLearning(f.ctx, review!.id);
+  expect(f.submissions).toHaveLength(1);
+  expect(f.cancelled).toHaveLength(0);
+  expect((await readLearning(f.ctx, review!.id)).review.state).toBe("pending");
+});
+
+test("automatic hints cannot re-admit sources beyond deduplication retention", async () => {
+  const f = await fixture();
+  await f.enable();
+  f.setSourceCreatedAt(new Date(Date.now() - 91 * 86400000).toISOString());
+  expect(await admitLearning(f.ctx, "foreground")).toBeNull();
+  expect((await readPolicy(f.ctx, f.agent.id)).used).toBe(0);
+  expect((await admitLearning(f.ctx, "foreground", { mode: "reflect", key: "owner-request" }))?.state).toBe("queued");
 });

@@ -142,3 +142,6 @@ This revision requires public extension API 0.6.6 and the G1 submission methods.
 Candidate source checks do not qualify an older installed host. Publish the
 supporting host/SDK and pin a supporting public SDK dependency before releasing
 this extension. USER.md and cross-device/shared private knowledge remain gated.
+
+Turning an Agent Off prevents new learning admission. Already accepted restricted reviews remain recoverable and may finish for explicit approval; Off does not cancel them. Fresh inference carries the observed Agent record revision into the host’s atomic admission precondition.
+Automatic completion hints ignore sources older than 90 days, so pruning old review records cannot charge another automatic review for the same old task. Explicit reflection uses its own owner-supplied key.
