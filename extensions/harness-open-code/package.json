@@ -1,6 +1,6 @@
 {
   "name": "harness-open-code",
-  "version": "0.48.2",
+  "version": "0.48.3-nightly.20261211030300",
   "displayName": "OpenCode",
   "description": "Contributes the OpenCode agent harness.",
   "publisher": "pstdio",

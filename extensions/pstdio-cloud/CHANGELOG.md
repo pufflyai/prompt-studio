@@ -1,5 +1,17 @@
 # pstdio-cloud
 
+## 0.5.0-nightly.20261211030300
+
+_2026-12-11_
+
+### Minor Changes
+
+- d0e3520: Invite teammates with desktop codes, manage members in Team settings, and choose owner-managed tools for team projects. The sign-in dialog also shows the available providers with their icons.
+
+### Patch Changes
+
+- 05e901e: Say in Cloud settings that Cloud syncs the project's `.pstdio` folder and that other project files stay on each device.
+
 ## 0.4.1
 
 _2026-12-03_

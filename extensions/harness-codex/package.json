@@ -1,6 +1,6 @@
 {
   "name": "harness-codex",
-  "version": "0.48.4",
+  "version": "0.48.5-nightly.20261211030300",
   "displayName": "Codex",
   "description": "Contributes the Codex agent harness.",
   "publisher": "pstdio",

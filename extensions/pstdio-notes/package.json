@@ -1,6 +1,6 @@
 {
   "name": "notes",
-  "version": "0.47.2",
+  "version": "0.47.3-nightly.20261211030300",
   "displayName": "Notes",
   "description": "Write Markdown notes that live in the project repository.",
   "publisher": "pstdio",

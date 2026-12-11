@@ -1,5 +1,13 @@
 # harness-open-code
 
+## 0.48.3-nightly.20261211030300
+
+_2026-12-11_
+
+### Patch Changes
+
+- 2e36f91: Update dashboard and standalone extension dependencies to patched versions of Zod and cross-spawn.
+
 ## 0.48.2
 
 _2026-11-30_

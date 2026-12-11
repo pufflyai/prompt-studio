@@ -1,6 +1,6 @@
 {
   "name": "agents",
-  "version": "0.1.0",
+  "version": "0.2.0-nightly.20261211030300",
   "displayName": "Persistent Agents",
   "description": "Carry approved identity and project memory into fresh Prompt Studio sessions.",
   "publisher": "pstdio",

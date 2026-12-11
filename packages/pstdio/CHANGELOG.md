@@ -1,5 +1,49 @@
 # pstdio
 
+## 0.52.0-nightly.20261211030300
+
+_2026-12-11_
+
+### Minor Changes
+
+- cb6cb81: Move the Workbench host into the dashboard and preview local extension sources in an isolated dashboard project with `bun run dev:isolated -- --extension <folder>`. The standalone Workbench package and extension testbench are retired from this release.
+- f5d6c2d: Extension views can save a choice that stays on one device. `client.preferences.set(name, value, { scope: "device" })` stores the value for the active project on this device only, so view state such as a canvas camera or zoom no longer follows you to other devices.
+- d01f330: Let themes set button, field, tab, scrollbar, selection and focus styles, and apply them in extension webviews too; keep danger buttons neutral until hover and menu highlights readable.
+- 657e2de: Add `SettingsList`, `SettingsGroup` and `SettingsRow` for settings screens: each row puts its label and description beside a switch, selection, value with an action or custom control, wires them to the control, and stacks wide controls in narrow panels.
+- f02ee17: Prepare optional extension-pack membership and registry-origin discovery contracts for PSX installation.
+
+### Patch Changes
+
+- b5e66ed: Finish workspace setup when a running extension selects a catalog tool.
+- df9d82e: Pressing Home in a long conversation now goes to its first message, after clicking message text or with a control in the conversation focused. Before, it could stop partway down while earlier messages were still loading. Home inside a scrolled tool output still scrolls that output, and in a conversation with nothing to scroll it no longer stops following new messages.
+- f219a0f: Keep the chat draft focused during attachment uploads, left-align user message details, and hide assistant message actions before tool activity.
+- d203c27: Add optional placement before or after a target to native chat queue move actions.
+- 6abcbfb: Keep the chat input compact: one device and workspace menu, attachments, model controls and send in a row under the message, a focus tint instead of an outline, and user message details under the bubble on hover.
+- 8466fbc: Keep the Copy code button behind overlapping floating panels.
+- 4a4fac0: Drag the sidebar, Side Panel, and Bottom Panel dividers inward from the edge to reopen and size them.
+- 9b63225: Explain why an extension import cannot be found, name imports Prompt Studio lost from its prepared copy, and log the full report of a failed extension install.
+- 880b60b: Keep retired harness workers stopped when a reload and an extension upgrade run together.
+- 8c9e878: Allow extensions to declare fixed HTTP endpoints so users can connect by entering an API token. Display four asterisks for saved tokens on those connections.
+- fff0803: Keep file recovery actions beside their error message so the Side launcher does not block Retry.
+- c610666: Keep the "No harness available" warning for harnesses that are missing or not installed, but hide it while a slow or restarting backend leaves the availability check unanswered.
+- 53fce65: Enable Terminal and Workspaces when Coding is selected and keep unselected optional tools off in new projects, even if they are installed.
+  Show the project defaults alongside selected tools in the onboarding preview.
+  Bundle ready-to-run default extensions to speed up project creation.
+  Open onboarding while the project folder finishes setting up.
+- fdcd76b: Keep replies readable when saved conversation history repeats a message ID.
+- fa4d68a: Move through tabs, trees, boards, tables and pickers with one Tab stop, arrow keys, paging and type-ahead.
+- 2c8d04e: Use the qualified PSX registry for compatible extension installs and independent updates in stable builds.
+- Nightly build of main.
+- 2e36f91: Update dashboard and standalone extension dependencies to patched versions of Zod and cross-spawn.
+- 2c458ef: Retry workspace cleanup when a late file write temporarily blocks project deletion.
+- 96a30a1: Keep Cloud projects connected when the device clock is wrong or the relay connection goes silent, without restarting the app, and log relay connection failures by default.
+- b814dbf: Keep session history downloads incomplete and retry when a conversation log has not reached its published head.
+- 2868c36: Let extension navigation entries show a New activity dot when their resources have unseen changes.
+- fbf7406: Keep older messages steady when scrolling through a long conversation for the first time.
+- 99aac9b: Keep a project's sessions usable when an extension upgrade stops a harness worker during its cleanup.
+- 48efd87: Show Workbench connection interruptions and blocked views in System activity.
+  Summarize failed changes in Activity and open their recovery controls through a single Review change button.
+
 ## 0.51.0
 
 _2026-12-08_

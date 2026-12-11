@@ -1,5 +1,14 @@
 # pstdio-session-browser
 
+## 0.6.2-nightly.20261211030300
+
+_2026-12-11_
+
+### Patch Changes
+
+- e89ec3c: Report unseen conversation activity to the Sessions navigation entry, including activity beyond the first page.
+- 9ef9e9e: Keep conversation controls read-only until source execution availability is confirmed.
+
 ## 0.6.1
 
 _2026-12-08_

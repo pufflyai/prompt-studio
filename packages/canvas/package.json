@@ -1,6 +1,6 @@
 {
   "name": "@pstdio/canvas",
-  "version": "0.51.0",
+  "version": "0.52.0-nightly.20261211030300",
   "description": "Build and watch a project's .canvas.tsx files for UI Canvas.",
   "repository": {
     "type": "git",

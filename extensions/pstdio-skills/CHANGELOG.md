@@ -1,5 +1,14 @@
 # Prompt Studio Skills
 
+## 0.46.4-nightly.20261211030300
+
+_2026-12-11_
+
+### Patch Changes
+
+- 2e36f91: Update dashboard and standalone extension dependencies to patched versions of Zod and cross-spawn.
+- 02e7e34: The extension skill explains when to keep a view preference on the device with the `device` scope.
+
 ## 0.46.3
 
 _2026-12-08_
