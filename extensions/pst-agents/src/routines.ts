@@ -1,4 +1,5 @@
 import type { CommandContext, ExtensionContextBase, StorageGroup } from "@pstdio/sdk/extensions";
+import { changed } from "./events";
 import { loadAgent, requireDevice } from "./profiles";
 import { nextOccurrence, type RoutineSettings, routineSettings } from "./routine-config";
 import { executeOccurrence } from "./routine-execution";
@@ -38,6 +39,7 @@ export async function createRoutine(ctx: ExtensionContextBase, input: RoutineSet
   await saveRecords(ctx.storage, [
     { recordId: ctx.storage.records.id(routineKey(routine.id)), replace: routine, asset },
   ]);
+  await changed(ctx, routine.agentId).catch(() => undefined);
   return routine;
 }
 
@@ -65,6 +67,7 @@ export async function configureRoutine(
   await saveRecords(ctx.storage, [
     { recordId: record.recordId, expectedRevision: record.revision, replace: updated, asset },
   ]);
+  await changed(ctx, routine.agentId).catch(() => undefined);
   return updated;
 }
 
@@ -89,6 +92,7 @@ export async function pauseRoutine(ctx: ExtensionContextBase, id: string, expect
       replace: { ...pending.occurrence, status: "cancelled", reason: "routine_paused" },
     });
   await saveRecords(ctx.storage, edits);
+  await changed(ctx, routine.agentId).catch(() => undefined);
   return updated;
 }
 

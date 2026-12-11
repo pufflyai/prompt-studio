@@ -1,5 +1,6 @@
 import type { ExtensionContextBase, StorageGroup } from "@pstdio/sdk/extensions";
 import { z } from "zod";
+import { changed } from "./events";
 import { loadAgent, requireDevice } from "./profiles";
 import { routineSchema } from "./routine-config";
 import { requireRecord, saveRecords } from "./storage";
@@ -45,5 +46,7 @@ export async function updateOccurrence(
     ...edits,
     { recordId: saved.record.recordId, expectedRevision: saved.record.revision, replace: updated },
   ]);
+  const { routine } = await loadRoutine(ctx, saved.occurrence.routineId);
+  await changed(ctx, routine.agentId).catch(() => undefined);
   return updated;
 }
