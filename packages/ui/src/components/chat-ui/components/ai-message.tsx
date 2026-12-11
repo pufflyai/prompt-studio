@@ -34,13 +34,15 @@ const recipe = defineSlotRecipe({
           gap: "2xs",
           px: "xs",
           py: "xs",
-          width: "full",
+          minWidth: "0",
+          maxWidth: "70%",
           borderRadius: "xs",
         },
       },
       assistant: {
+        // Text, reasoning and tool parts sit one gap apart, within a message and across messages.
         root: {
-          mb: "xs",
+          mb: "sm",
           flexDirection: "row",
           justifyContent: "start",
         },

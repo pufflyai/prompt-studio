@@ -91,8 +91,11 @@ export interface ExtensionFilesApi {
 
 export interface ExtensionManagementApi {
   /** Installed instances and current catalog for this invocation's project. */
-  list(): Promise<ListProjectExtensionsResponse>;
-  /** Queue an explicit catalog selection for this project without waiting for installation. */
+  list<RegistryOrigins extends boolean = false>(options?: {
+    registryOrigins?: RegistryOrigins;
+  }): Promise<ListProjectExtensionsResponse<RegistryOrigins>>;
+  list(options?: { registryOrigins?: false }): Promise<ListProjectExtensionsResponse>;
+  /** Queue an explicit published full ID or catalog selection for this project without waiting for installation. */
   install(installNames: string[]): Promise<void>;
 }
 
@@ -261,13 +264,28 @@ export interface ExtensionContextBase<TSettings extends Record<string, unknown> 
   extensions?: ExtensionManagementApi;
   /** This device's Cloud account, its devices and each project's sync status. */
   account: ExtensionAccountApi;
-  /** Host process profiling for first-party extensions. Present in command, hook and event contexts. */
+  /** Host process profiling for verified extensions from the configured registry. Present in command, hook and event contexts. */
   diagnostics?: ExtensionDiagnosticsApi;
 }
 
 export interface CommandStreamWriter<TChunk extends JsonValue = JsonValue> {
   /** Waits for the reader. Ordinary command calls discard chunks. */
   write(chunk: TChunk): Promise<void>;
+}
+
+/** Identity verified by this host. Source strings and invocation metadata never establish it. */
+export type InvocationSubject =
+  | { kind: "human"; principalId: string }
+  | { kind: "session-request"; sessionId: string; requestId: string; deviceId: string }
+  | { kind: "automation"; runId: string; commandRef: string; deviceId: string };
+
+/** Authentication evidence only; extensions still own domain permissions and grants. */
+export interface InvocationAuthority {
+  version: 1;
+  projectId: string;
+  deviceId: string;
+  /** Null means the host supports this contract but the caller has no verified subject. */
+  subject: InvocationSubject | null;
 }
 
 export interface CommandContext<
@@ -280,6 +298,8 @@ export interface CommandContext<
   /** Aborts when the host cancels this command run. Handlers must stop external side effects when it fires. */
   signal: AbortSignal;
   invocation: {
+    /** Present on supporting hosts, including when subject is null. Never supplied by command params. */
+    readonly authority?: InvocationAuthority;
     readonly source?: CommandSource;
     readonly attachment?: WorkbenchAttachmentInvocationContext;
     readonly slot?: SlotInvocationContext;

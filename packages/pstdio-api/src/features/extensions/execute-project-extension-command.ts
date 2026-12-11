@@ -78,6 +78,7 @@ const executeCommand = async (
     projectId: string;
     commandId: string;
     body: CommandExecuteBody;
+    authority?: import("pstdio-api-contracts/extension-kernel").InvocationAuthority;
     signal?: AbortSignal;
     resourceLinksReadOnly?: boolean;
     expectedRuntime?: ExtensionRuntime;
@@ -88,6 +89,8 @@ const executeCommand = async (
   if (input.expectedRuntime && input.expectedRuntime !== snapshot.runtime)
     throw new Error("Resource provider changed during the read.");
   const { body, projectId } = input;
+  const authority = input.authority ?? deps.invocationAuthority?.anonymous(projectId);
+  if (authority && authority.projectId !== projectId) throw new Error("Invocation authority project mismatch.");
   const { workbenchOrigin: rawWorkbenchOrigin, ...runnerMetadata } = body.metadata ?? {};
   const commandId = canonicalRuntimeId(snapshot.runtime, input.commandId);
   const command = snapshot.runtime.commands.find((candidate) => candidate.id === commandId);
@@ -140,6 +143,7 @@ const executeCommand = async (
     buildEnvironment: (environment) =>
       createCommandEnvironment(deps, snapshot.enabledSources, {
         ...environment,
+        invocationAuthority: authority,
         resourceLinksReadOnly: input.resourceLinksReadOnly,
         workbenchOrigin:
           body.source === "dashboard" &&

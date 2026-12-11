@@ -1,5 +1,6 @@
 import type { HarnessAttachment, HarnessParams, HarnessSession, QuestionResponse } from "pstdio-api-contracts";
 import { sessionLogger } from "../../lib/logger";
+import { withSessionInvocation } from "../invocation-authority/session";
 import type { SessionsRouteDeps } from "./deps";
 import { resolveHarnessWorkspace } from "./harness-workspace-readiness";
 import { initializeConversation } from "./initialize-conversation";
@@ -29,6 +30,7 @@ type SpawnInput = {
 };
 
 type SpawnDeps = Pick<SessionsRouteDeps, "harnessRegistry" | "eventBus" | "fileService" | "sessionService"> & {
+  invocationAuthority?: SessionsRouteDeps["invocationAuthority"];
   processExitTimeoutMs?: number;
   sessionQueueEntriesService?: SessionsRouteDeps["sessionQueueEntriesService"];
   workspaceSessionService?: SessionsRouteDeps["workspaceSessionService"];
@@ -78,22 +80,25 @@ export const spawnAgentSession = async (input: SpawnInput, deps: SpawnDeps) => {
 
   let cwd = input.cwd;
   if (workspace) cwd = workspace.executionTarget.kind === "local" ? workspace.executionTarget.rootPath : undefined;
-  const session = await harness.start(
-    {
-      prompt: input.prompt,
-      attachments: input.attachments,
-      model: input.model,
-      params: input.params,
-      cwd,
-      workspace,
-      sessionId: input.sessionId,
-      events: conversation,
-      approvals: entry.approvalService,
-      questions: entry.questionService,
-      turns: entry.turns,
-      signal: input.signal,
-    },
-    { projectId: input.projectId },
+  const session = await withSessionInvocation(input, deps, entry, (invocationToken) =>
+    harness.start(
+      {
+        invocationToken,
+        prompt: input.prompt,
+        attachments: input.attachments,
+        model: input.model,
+        params: input.params,
+        cwd,
+        workspace,
+        sessionId: input.sessionId,
+        events: conversation,
+        approvals: entry.approvalService,
+        questions: entry.questionService,
+        turns: entry.turns,
+        signal: input.signal,
+      },
+      { projectId: input.projectId },
+    ),
   );
   const throwIfCancelled = await bindSessionCancellation(input.signal, session, deps, input.sessionId, entry);
 
@@ -163,25 +168,28 @@ export const resumeAgentSession = async (input: ResumeInput, deps: SpawnDeps) =>
   entry.workbenchOrigin = (input.sender as WorkbenchSender | undefined)?.workbenchOrigin;
   input.signal?.throwIfAborted();
 
-  const session = await harness.resume(
-    {
-      agentSessionId: input.agentSessionId,
-      prompt: input.prompt,
-      attachments: input.attachments,
-      model: input.model,
-      params: input.params,
-      cwd: input.cwd,
-      workspace: workspace!,
-      sessionId: input.sessionId,
-      events: conversation,
-      messageOffset: conversation.getMessages().length,
-      questionResponse: input.questionResponse,
-      approvals: entry.approvalService,
-      questions: entry.questionService,
-      turns: entry.turns,
-      signal: input.signal,
-    },
-    { projectId: input.projectId },
+  const session = await withSessionInvocation(input, deps, entry, (invocationToken) =>
+    harness.resume(
+      {
+        invocationToken,
+        agentSessionId: input.agentSessionId,
+        prompt: input.prompt,
+        attachments: input.attachments,
+        model: input.model,
+        params: input.params,
+        cwd: input.cwd,
+        workspace: workspace!,
+        sessionId: input.sessionId,
+        events: conversation,
+        messageOffset: conversation.getMessages().length,
+        questionResponse: input.questionResponse,
+        approvals: entry.approvalService,
+        questions: entry.questionService,
+        turns: entry.turns,
+        signal: input.signal,
+      },
+      { projectId: input.projectId },
+    ),
   );
   const throwIfCancelled = await bindSessionCancellation(input.signal, session, deps, input.sessionId, entry);
   await throwIfCancelled();
