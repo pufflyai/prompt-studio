@@ -122,10 +122,21 @@ export const createSessionSubmissionsApi = (
       ...(row.exit_cause ? { exitCause: row.exit_cause } : {}),
     };
   };
-  const reuse = (saved: Parameters<typeof receipt>[0], fingerprint: string) => {
+  const scheduleDispatch = () => {
+    // Admission belongs to the host after commit; lost caller acknowledgements cannot cancel it.
+    void createSessionQueueDrain(deps)().catch((err) =>
+      sessionLogger.error(
+        { err, event: "session.submission.dispatch_failed" },
+        "Session submission remains durable after dispatch failure",
+      ),
+    );
+  };
+  const reuse = async (saved: Parameters<typeof receipt>[0], fingerprint: string) => {
     if (saved.deleted_at) throw new Error("expired_submission_key");
     if (saved.fingerprint !== fingerprint) throw new Error("idempotency_conflict");
-    return receipt(saved);
+    const recovered = await receipt(saved);
+    if (recovered.status === "queued") scheduleDispatch();
+    return recovered;
   };
   const get = async ({ key }: { key: string }) => {
     z.string().min(1).max(256).parse(key);
@@ -180,15 +191,9 @@ export const createSessionSubmissionsApi = (
             },
           );
         }
+        scheduleDispatch();
         const row = await deps.sessionQueueEntriesService.getSubmission(owner);
         if (!row) throw new Error("Session admission was not persisted.");
-        // Admission belongs to the host after commit; lost caller acknowledgements cannot cancel it.
-        void createSessionQueueDrain(deps)().catch((err) =>
-          sessionLogger.error(
-            { err, event: "session.submission.dispatch_failed" },
-            "Session submission remains durable after dispatch failure",
-          ),
-        );
         return receipt(row);
       }),
   };
