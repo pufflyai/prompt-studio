@@ -8,8 +8,11 @@ import { readRecordsBoardSnapshot, type SavedViewSource } from "./records-board-
 type Snapshot = Awaited<ReturnType<typeof readRecordsBoardSnapshot>>;
 type Row = Snapshot[keyof Snapshot][number];
 const tables = ["board_views", "board_default_views"] as const;
-type Rows = Record<(typeof tables)[number], Map<string, Row>>;
-const emptyRows = (): Rows => ({ board_views: new Map(), board_default_views: new Map() });
+const emptyRows = () => ({
+  board_views: new Map<string, Snapshot["board_views"][number]>(),
+  board_default_views: new Map<string, Snapshot["board_default_views"][number]>(),
+});
+type Rows = ReturnType<typeof emptyRows>;
 
 /** Disposable read projection for the existing native dashboard stream. Records remain authoritative. */
 export const createRecordsBoardSync = (input: {
@@ -35,7 +38,7 @@ export const createRecordsBoardSync = (input: {
   const emitChanges = (before: Rows | undefined, after: Rows) => {
     if (closed) return;
     for (const table of tables) {
-      const previous = new Map(before?.[table]);
+      const previous = new Map<string, Row>(before?.[table]);
       for (const row of after[table].values()) {
         if (!isDeepStrictEqual(previous.get(row.id), row)) input.eventBus.emit(table, "set", row);
         previous.delete(row.id);
@@ -49,12 +52,11 @@ export const createRecordsBoardSync = (input: {
   const install = (key: string, source: SavedViewSource, snapshot: Snapshot) => {
     const before = cached.get(key)?.rows;
     if (before) unindex(before);
-    const rows = emptyRows();
-    for (const table of tables)
-      for (const row of snapshot[table]) {
-        rows[table].set(row.id, row);
-        rowSources[table].set(row.id, key);
-      }
+    const rows = {
+      board_views: new Map(snapshot.board_views.map((row) => [row.id, row])),
+      board_default_views: new Map(snapshot.board_default_views.map((row) => [row.id, row])),
+    };
+    for (const table of tables) for (const id of rows[table].keys()) rowSources[table].set(id, key);
     cached.set(key, { source, rows });
     return { before, rows };
   };
