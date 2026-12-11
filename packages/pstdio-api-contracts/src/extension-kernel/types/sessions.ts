@@ -143,6 +143,8 @@ export interface SessionSubmissionInput {
   target:
     | { kind: "new"; title: string; workspaceId: string; harness: ExtensionHarnessInput; anchors?: ResourceAnchor[] }
     | { kind: "existing"; sessionId: string; expectedRun?: SessionRunSnapshot };
+  /** Compare this extension's saved record revision in the admission transaction before enqueueing. */
+  precondition?: { recordId: string; revision: string };
   prompt: string;
   attachments?: SessionAttachmentRef[];
 }
