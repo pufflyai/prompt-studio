@@ -205,7 +205,7 @@ const processGroupAlive = (pid: number) => {
   }
 };
 
-const withinOpeningDeadline = async <T>(operation: Promise<T>, signal: AbortSignal) => {
+export const withinOpeningDeadline = async <T>(operation: Promise<T>, signal: AbortSignal) => {
   const aborted = Promise.withResolvers<never>();
   const onAbort = () => aborted.reject(signal.reason);
   signal.addEventListener("abort", onAbort, { once: true });

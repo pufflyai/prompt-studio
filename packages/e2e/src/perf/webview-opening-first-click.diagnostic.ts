@@ -4,9 +4,9 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { type Browser, expect, type Page, type Request } from "@playwright/test";
-import { selectProject, workbench } from "./critical/desktop-project";
+import { selectProject } from "./critical/desktop-project";
 import { memoryRequest } from "./desktop-memory-app";
-import { launchOpeningDesktop } from "./webview-opening-desktop";
+import { launchOpeningDesktop, withinOpeningDeadline } from "./webview-opening-desktop";
 import { prepareOpeningFixture } from "./webview-opening-fixture";
 import { prepareOpeningProfile } from "./webview-opening-profile";
 
@@ -297,7 +297,26 @@ try {
     attach,
     action === "prepare",
   );
-  const page = await workbench(app.browser, app.runtime, signal);
+  // The shared helper has a five-second root assertion. Observe slow startup under this
+  // diagnostic's existing deadline, retaining every elapsed millisecond in the phase clock.
+  let page: Page | undefined;
+  while (!page) {
+    signal.throwIfAborted();
+    page = app.browser
+      .contexts()[0]
+      ?.pages()
+      .find((candidate) => candidate.url().startsWith(app!.runtime.origin));
+    if (!page) await Bun.sleep(100);
+  }
+  await page.addInitScript(() => {
+    if (window === window.top) localStorage.setItem("onboarding-complete", "true");
+  });
+  // Playwright retries document replacement; the existing deadline race remains authoritative
+  // even when owned process cleanup fails. No clock or observation allowance is extended.
+  await withinOpeningDeadline(
+    page.waitForFunction(() => Boolean(document.querySelector("#root")?.firstChild), undefined, { timeout: 0 }),
+    signal,
+  );
   if (action === "prepare") mkdirSync(join(output, "project"), { recursive: true });
   const project =
     action === "prepare"
