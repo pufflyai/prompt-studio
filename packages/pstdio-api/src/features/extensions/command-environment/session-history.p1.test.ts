@@ -127,3 +127,21 @@ test("reserves actual source bytes when case folding changes the match width", a
   expect(result.items[0]?.excerpt).toContain("K");
   expect(new TextEncoder().encode(result.items[0]?.excerpt).byteLength).toBeLessThanOrEqual(32);
 });
+
+test("accepts ordered fractional-second bounds and rejects reversed ranges", async () => {
+  const f = await fixture([message("within", "saved")]);
+  const selection = { sessionIds: [f.session.id] };
+  const result = await f.api.search({
+    selection,
+    createdFrom: "1970-01-01T00:00:01Z",
+    createdTo: "1970-01-01T00:00:01.001Z",
+  });
+  expect(result.items).toMatchObject([{ messageId: "within", excerpt: "saved" }]);
+  await expect(
+    f.api.search({
+      selection,
+      createdFrom: "1970-01-01T00:00:01.001Z",
+      createdTo: "1970-01-01T00:00:01Z",
+    }),
+  ).rejects.toThrow("Choose an ordered date range.");
+});
