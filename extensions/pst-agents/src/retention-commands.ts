@@ -1,8 +1,16 @@
-import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
+import { defineCommand, type ExtensionContextBase, l10n, params } from "@pstdio/sdk/extensions";
 import { changed } from "./events";
+import { requireLocalProject } from "./profiles";
 import { cleanupHistory, deleteAgent } from "./retention";
 
 const agentId = params.text({ required: true, label: l10n("agents.agent", "Agent") });
+
+const collectAssetPage = async (ctx: ExtensionContextBase, cursor?: string) => {
+  const page = await ctx.storage.assets.collect?.({ cursor, limit: 50 });
+  return page
+    ? { assetsCollected: !page.blocked && page.nextCursor === null, assetCollection: page }
+    : { assetsCollected: false };
+};
 
 export const retentionCommands = [
   defineCommand({
@@ -13,7 +21,17 @@ export const retentionCommands = [
     async run(ctx, input) {
       const result = await cleanupHistory(ctx, input.agentId);
       await changed(ctx, input.agentId);
-      return result;
+      return { ...result, ...(await collectAssetPage(ctx)) };
+    },
+  }),
+  defineCommand({
+    id: "history.collect-assets",
+    title: l10n("agents.collectHistoryAssets", "Collect unreachable agent assets"),
+    cli: true,
+    params: { cursor: params.text({ label: l10n("agents.assetCollectionCursor", "Asset collection cursor") }) },
+    async run(ctx, input) {
+      await requireLocalProject(ctx);
+      return collectAssetPage(ctx, input.cursor);
     },
   }),
   defineCommand({
@@ -30,7 +48,7 @@ export const retentionCommands = [
     async run(ctx, input) {
       const result = await deleteAgent(ctx, input.agentId, input.expectedRevision, input.deleteSessions);
       await changed(ctx, input.agentId);
-      return result;
+      return { ...result, ...(await collectAssetPage(ctx)) };
     },
   }),
-];
+] as const;

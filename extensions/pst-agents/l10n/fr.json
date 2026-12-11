@@ -51,6 +51,8 @@
   "agents.workspace": "Espace de travail",
   "agents.workspaceChoice": "Choisissez un espace de travail récent ou saisissez son identifiant ou son raccourci.",
   "agents.workspaceChoices": "Espaces de travail disponibles",
+  "agents.collectHistoryAssets": "Collecter les fichiers d’agents devenus inaccessibles",
+  "agents.assetCollectionCursor": "Curseur de collecte des fichiers",
   "agents.historyCleanup": "Nettoyer l’historique conservé",
   "agents.delete": "Supprimer l’agent",
   "agents.deleteSessions": "Supprimer aussi définitivement les sessions liées"

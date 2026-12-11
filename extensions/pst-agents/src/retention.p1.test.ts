@@ -4,6 +4,7 @@ import { agentIndex, identityIndex, memoryIndex, runIndex } from "./indexes";
 import { readMemory } from "./memory";
 import { createAgent, loadAgent, readIdentity } from "./profiles";
 import { cleanupHistory, deleteAgent } from "./retention";
+import { retentionCommands } from "./retention-commands";
 import { identityKey, memoryKey, runKey, saveRecords, stageMarkdown } from "./storage";
 
 async function fixture() {
@@ -410,4 +411,41 @@ test("deletion fences an already-read wake even while submitted session pins kee
   resume.resolve();
   await expect(wake).rejects.toThrow("saved revision changed");
   expect(created).toBe(0);
+});
+
+test("history cleanup uses a bounded physical page and continues its cursor", async () => {
+  const { ctx, storage, agent } = await fixture();
+  const calls: unknown[] = [];
+  storage.assets.collect = async (input) => {
+    calls.push(input);
+    return { examined: 50, removed: 1, nextCursor: input?.cursor ? null : "next" };
+  };
+  const partial = await retentionCommands[0].run(ctx, { agentId: agent.id });
+  expect(partial).toMatchObject({ assetsCollected: false, assetCollection: { removed: 1, nextCursor: "next" } });
+  const result = await retentionCommands[1].run(ctx, { cursor: "next" });
+  expect(result).toMatchObject({ assetsCollected: true, assetCollection: { nextCursor: null } });
+  expect(calls).toEqual([
+    { cursor: undefined, limit: 50 },
+    { cursor: "next", limit: 50 },
+  ]);
+});
+
+test("a host that protects a reachable root reports the block without undoing agent deletion", async () => {
+  const { ctx, storage, agent } = await fixture();
+  storage.assets.collect = async () => ({
+    examined: 0,
+    removed: 0,
+    nextCursor: null,
+    blocked: "unverified_sync_roots",
+  });
+  const result = await retentionCommands[2].run(ctx, {
+    agentId: agent.id,
+    expectedRevision: agent.configRevision,
+    deleteSessions: false,
+  });
+  expect(result).toMatchObject({
+    deleted: true,
+    assetsCollected: false,
+    assetCollection: { blocked: "unverified_sync_roots" },
+  });
 });

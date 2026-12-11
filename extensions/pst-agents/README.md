@@ -55,7 +55,13 @@ pst pstdio.agents delete --agent-id <agent-id> --expected-revision <configRevisi
 
 This policy can retain snapshots and payload bytes after an agent erase request. It prevents an idle-status check from racing a native host follow-up. Complete exact-session cleanup to release those pins; physical byte reclamation additionally requires the host collector below.
 
-**Storage qualification:** removing revision records does not reclaim immutable asset bytes. The current public host offers no reachability collector for completed or unreferenced staged assets; cleanup and deletion report `assetsCollected: false`. Stale publication can leave staged bytes behind. Physical retention remains a host release gate, including reachability from pending saves, recovery points, and retained sync state.
+**Storage qualification:** the supported host collector removes immutable asset bytes only when it can prove that current content, retained sessions, pending saves and recovery no longer reference them. Cleanup and deletion request one page of up to 50 candidates. `assetsCollected` reports a completed sweep and `assetCollection.nextCursor` lets you continue independently of the agent's deletion.
+
+```sh
+pst pstdio.agents history collect-assets --cursor <nextCursor>
+```
+
+Omit the cursor to start a new sweep. Older hosts have no collection result. If the owner has active transfers or an unverified sync root, the host keeps the bytes and returns the reason.
 
 **Private owner memory:** USER.md remains disabled, including on local single-owner projects. A status check before a save cannot fence Cloud enrollment or prevent already saved assets/provenance from being copied. The current public host has no pre-conversion private-data guard. Local-only owner memory requires that guard and an explicit private-data export/delete decision before any extension bytes sync. Shared or cross-device private memory needs its own qualified capability. Store only project knowledge suitable for project storage.
 
