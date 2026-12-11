@@ -19,6 +19,7 @@ export interface TreeListInlineInput {
   ariaLabel: string;
   defaultValue?: string;
   placeholder?: string;
+  cancelFocusId?: string;
   onCommit(value: string): Promise<void> | void;
   onCancel?(): void;
 }

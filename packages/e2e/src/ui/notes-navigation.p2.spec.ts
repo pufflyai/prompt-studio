@@ -196,6 +196,7 @@ test("opens notes in the project Sidenav tree and follows the active note throug
     await expect(folderError).toBeVisible();
     await folderName.press("Escape");
     await expect(folderName).toHaveCount(0);
+    await expect(notes).toBeFocused();
 
     await notes.click({ button: "right" });
     await page.getByRole("menuitem", { name: "New folder", exact: true }).click();
@@ -420,6 +421,7 @@ test("keeps note titles independent of the body and renames them through the con
       await heldRename.promise;
       await expect(title).toHaveCount(0);
       await expect(renamed).toHaveAttribute("aria-selected", "true");
+      await expect(renamed).toBeFocused();
       await expectOpenNote(page, "Renamed title");
       await renamed.click({ button: "right" });
       await page.getByRole("menuitem", { name: "Rename note", exact: true }).click();

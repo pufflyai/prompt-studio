@@ -2,12 +2,14 @@ import { Box, CloseButton, Flex, Input, Popover, Text } from "@chakra-ui/react";
 import { type ReactNode, useId, useRef, useState } from "react";
 import { Portal } from "../../utils/ui-scope";
 import type { TreeListInlineInput } from "./tree-list.types";
+import { findRowElement } from "./use-tree-list-keyboard-navigation";
 
 interface TreeListInlineInputRowProps {
   input: TreeListInlineInput;
   icon?: ReactNode;
   level: number;
   onEscape?: () => void;
+  onCommitStart?: () => void;
 }
 
 const paddingLeft = (level: number) => {
@@ -16,7 +18,7 @@ const paddingLeft = (level: number) => {
 };
 
 export const TreeListInlineInputRow = (props: TreeListInlineInputRowProps) => {
-  const { input, icon, level, onEscape } = props;
+  const { input, icon, level, onEscape, onCommitStart } = props;
   const [value, setValue] = useState(input.defaultValue ?? "");
   const [error, setError] = useState<string>();
   const [submitting, setSubmitting] = useState(false);
@@ -26,8 +28,16 @@ export const TreeListInlineInputRow = (props: TreeListInlineInputRowProps) => {
   const submittingRef = useRef(false);
 
   const cancel = () => {
+    const target = input.cancelFocusId
+      ? findRowElement(inputRef.current?.closest("[role=listbox]") ?? null, input.cancelFocusId)
+      : null;
     onEscape?.();
     input.onCancel?.();
+    if (target) {
+      requestAnimationFrame(() => {
+        if (target.isConnected && target.ownerDocument.activeElement === target.ownerDocument.body) target.focus();
+      });
+    }
   };
 
   const commit = async () => {
@@ -36,6 +46,7 @@ export const TreeListInlineInputRow = (props: TreeListInlineInputRowProps) => {
     setSubmitting(true);
     setError(undefined);
     try {
+      onCommitStart?.();
       await input.onCommit(value.trim());
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not create file.");

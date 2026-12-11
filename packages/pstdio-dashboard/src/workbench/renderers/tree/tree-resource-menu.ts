@@ -19,8 +19,9 @@ const recordArgs = (args: unknown) => {
   if (args && typeof args === "object" && !Array.isArray(args)) return args as Record<string, unknown>;
 };
 
-const sameArgs = (left: Record<string, unknown> | undefined, right: Record<string, unknown>) =>
+const sameArgs = (left: Record<string, unknown> | undefined, right: Record<string, unknown> | undefined) =>
   left &&
+  right &&
   Object.keys(left).length === Object.keys(right).length &&
   Object.keys(left).every((key) => Object.hasOwn(right, key) && Object.is(left[key], right[key]));
 
@@ -42,21 +43,26 @@ export const mergeTreeResourceMenu = (input: TreeResourceMenuInput) => {
   }).map((item) => {
     const shared = { ...item, group: item.group ?? menu.group };
     const registration = registered.get(item.id);
-    const command = registration && workbench.commands.getCommand(registration.commandId)?.command;
-    if (!registration || !command) return shared;
+    const schema = registration && workbench.commands.getCommand(registration.commandId)?.command.params;
+    if (!registration || !schema) return shared;
     const args = recordArgs(registration.args);
     if (!args) return shared;
     const boundArgs = {
       ...args,
-      ...resolveCommandResourceParams(command.params, registration.args, menu.context),
+      ...resolveCommandResourceParams(schema, registration.args, menu.context),
     };
-    const inline = actions?.find(
-      (action) =>
-        action.inlineInput &&
-        visible.get(action.id)?.label === item.label &&
-        (action.inlineInput.commandId ?? action.commandId) === item.commandId &&
-        sameArgs(recordArgs(action.args), boundArgs),
-    );
+    const inline = actions?.find((action) => {
+      const presentation = action.inlineInput;
+      if (!presentation || visible.get(action.id)?.label !== item.label) return false;
+      if ((presentation.commandId ?? action.commandId) !== item.commandId) return false;
+      const sharedParam = schema[presentation.field];
+      if (sharedParam?.type !== "text") return false;
+      return (
+        sameArgs(recordArgs(action.params?.[presentation.field]), recordArgs(sharedParam)) &&
+        sameArgs(recordArgs(action.args), boundArgs) &&
+        Object.keys(schema).every((key) => key === presentation.field || Object.hasOwn(boundArgs, key))
+      );
+    });
     const treeItem = inline && visible.get(inline.id);
     if (inline && treeItem) {
       inlineByMenuId.set(item.id, inline);

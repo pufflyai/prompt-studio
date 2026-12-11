@@ -60,7 +60,8 @@ export const TreeListNodeRow = (props: TreeListNodeRowProps) => {
   useLayoutEffect(() => {
     if (node.inlineInput || !restoreFocus.current) return;
     restoreFocus.current = false;
-    rowRef.current?.focus();
+    const row = rowRef.current;
+    if (row && row.ownerDocument.activeElement === row.ownerDocument.body) row.focus();
   }, [node.inlineInput]);
 
   if (node.inlineInput) {
@@ -70,6 +71,9 @@ export const TreeListNodeRow = (props: TreeListNodeRowProps) => {
         icon={node.icon}
         level={level}
         onEscape={() => {
+          restoreFocus.current = true;
+        }}
+        onCommitStart={() => {
           restoreFocus.current = true;
         }}
       />

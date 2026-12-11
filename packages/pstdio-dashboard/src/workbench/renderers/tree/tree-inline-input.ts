@@ -69,7 +69,7 @@ export const withTreeInlineInput = (
     icon: request.icon ? createElement(WorkbenchIcon, { name: request.icon }) : undefined,
     rowVariant: "file",
     canReorder: false,
-    inlineInput: input,
+    inlineInput: { ...input, cancelFocusId: presentation.nodeId },
   };
   const nodes = (values: TreeListNode[]): TreeListNode[] =>
     values.map((node) => {

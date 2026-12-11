@@ -5,7 +5,11 @@ import type { TreeActionParamsRequest } from "./tree-actions";
 import { treeActionParamsFallback, withTreeInlineInput } from "./tree-inline-input";
 import { toTreeListSection } from "./tree-list-adapter";
 
-test.each([true, false])("resource tree menus preserve presets and respect inline visibility (%s)", async (visible) => {
+test.each([
+  { visible: true, compatible: true },
+  { visible: false, compatible: true },
+  { visible: true, compatible: false },
+])("resource tree menus preserve presets, visibility, and form requirements", async ({ visible, compatible }) => {
   const workbench = createWorkbench();
   workbench.context.set("rename.inline", visible);
   const params = {
@@ -17,7 +21,10 @@ test.each([true, false])("resource tree menus preserve presets and respect inlin
     ["rename.default", undefined],
     ["rename.alternative", { title: "Draft preset" }],
   ] as const) {
-    workbench.commands.registerCommand({ id, label: "Rename", params }, { execute: (args) => void results.push(args) });
+    workbench.commands.registerCommand(
+      { id, label: "Rename", params: compatible || args ? params : undefined },
+      { execute: (args) => void results.push(args) },
+    );
     workbench.layout.registerMenuItem(resourceContextMenuPath("note"), {
       commandId: id,
       sourceCommandId: "rename",
@@ -25,7 +32,10 @@ test.each([true, false])("resource tree menus preserve presets and respect inlin
       args,
     });
   }
-  workbench.commands.registerCommand({ id: "rename", label: "Rename", params }, { execute() {} });
+  workbench.commands.registerCommand(
+    { id: "rename", label: "Rename", params },
+    { execute: (args) => void results.push(args) },
+  );
   let action: TreeActionParamsRequest | undefined;
   const section = toTreeListSection(
     {
@@ -58,8 +68,8 @@ test.each([true, false])("resource tree menus preserve presets and respect inlin
     },
   );
   const entries = section.nodes[0].contextMenuItems!;
-  expect(entries.map((item) => item.label)).toEqual(["Rename", "Rename"]);
-  entries[0].onAction?.();
+  expect(entries.map((item) => item.label)).toEqual(compatible ? ["Rename", "Rename"] : ["Rename", "Rename", "Rename"]);
+  entries[compatible ? 0 : 2].onAction?.();
   if (visible) {
     const editor = withTreeInlineInput([section], action!, () => {})[0].nodes[0].inlineInput!;
     await editor.onCommit("Updated");
