@@ -1,0 +1,134 @@
+import { expect, test } from "bun:test";
+import { routineFixture } from "./routine.test-fixture";
+import { nextOccurrence } from "./routine-config";
+import { occurrenceIndex, routineIndex } from "./routine-indexes";
+import { createRoutine, dispatchOccurrence, readRoutine, reconcileRoutine } from "./routines";
+
+async function fixture(result: unknown = { wakeAgent: true, checkpointCandidate: "cursor-2" }) {
+  const f = await routineFixture();
+  await f.ctx.storage.records.defineIndexes([routineIndex, occurrenceIndex]);
+  let checks = 0;
+  f.ctx.process.spawn = () => ({
+    id: "check",
+    started: Promise.resolve(),
+    exited: Promise.resolve({ code: 0, signal: null }),
+    write: async () => {},
+    end: async () => {},
+    kill: async () => {},
+    async *events() {
+      checks++;
+      yield {
+        type: "stdout",
+        data: new TextEncoder().encode(typeof result === "string" ? result : JSON.stringify(result)),
+      };
+      yield { type: "exit", exit: { code: 0, signal: null } };
+    },
+  });
+  const routine = await createRoutine(f.ctx, {
+    agentId: f.agent.id,
+    name: "Review",
+    time: "09:00",
+    timezone: "Europe/Stockholm",
+    overlap: "coalesce",
+    prompt: "Review",
+    check: { command: ["check"] },
+  });
+  return { ...f, routine, checks: () => checks };
+}
+
+test("skips false and malformed checks without starting model work or advancing a checkpoint", async () => {
+  for (const result of [{ wakeAgent: false, checkpointCandidate: "ignored" }, "not json"]) {
+    const f = await fixture(result);
+    const occurrence = await dispatchOccurrence(f.ctx, f.routine.id, "2026-12-11T08:00:00.000Z", { manual: true });
+    expect(occurrence.status).toBe(result === "not json" ? "failed" : "skipped");
+    expect(f.inputs).toHaveLength(0);
+    expect((await readRoutine(f.ctx, f.routine.id)).successfulCheckpoint).toBeNull();
+  }
+});
+
+test("duplicates share admission and checkpoint waits for the exact successful request", async () => {
+  const f = await fixture();
+  const first = await dispatchOccurrence(f.ctx, f.routine.id, "2026-12-11T08:00:00.000Z", { manual: true });
+  await dispatchOccurrence(f.ctx, f.routine.id, "2026-12-11T08:00:00.000Z", { manual: true });
+  expect(f.inputs).toHaveLength(1);
+  expect(f.checks()).toBe(1);
+  expect((await readRoutine(f.ctx, f.routine.id)).successfulCheckpoint).toBeNull();
+  const receipt = [...f.receipts.values()][0];
+  receipt.status = "completed";
+  receipt.exitCause = "completed";
+  await reconcileRoutine(f.ctx, f.routine.id);
+  expect((await readRoutine(f.ctx, f.routine.id)).successfulCheckpoint).toBe("cursor-2");
+  expect(first.runId).toBeTruthy();
+});
+
+test("coalesces at most one continuation and records cancellation without advancing checkpoint", async () => {
+  const f = await fixture();
+  await dispatchOccurrence(f.ctx, f.routine.id, "2026-12-11T08:00:00.000Z", { manual: true });
+  expect((await dispatchOccurrence(f.ctx, f.routine.id, "2026-12-12T08:00:00.000Z", { manual: true })).status).toBe(
+    "coalesced",
+  );
+  expect((await dispatchOccurrence(f.ctx, f.routine.id, "2026-12-13T08:00:00.000Z", { manual: true })).status).toBe(
+    "skipped",
+  );
+  const receipt = [...f.receipts.values()][0];
+  receipt.status = "cancelled";
+  receipt.exitCause = "user_stop";
+  await reconcileRoutine(f.ctx, f.routine.id);
+  expect(f.inputs).toHaveLength(2);
+  expect((await readRoutine(f.ctx, f.routine.id)).successfulCheckpoint).toBeNull();
+});
+
+test("skips a missed offline occurrence and refuses an inactive assigned device", async () => {
+  const f = await fixture();
+  expect((await dispatchOccurrence(f.ctx, f.routine.id, "2020-12-11T08:00:00.000Z")).status).toBe("skipped");
+  f.ctx.workspaces.getCapacity = async () => ({ deviceId: "other", deviceName: "Other", activeCount: 0, limit: null });
+  await expect(dispatchOccurrence(f.ctx, f.routine.id, "2026-12-11T08:00:00.000Z", { manual: true })).rejects.toThrow();
+  expect(f.inputs).toHaveLength(0);
+});
+
+test("uses UTC occurrence identities through IANA timezone DST transitions", () => {
+  expect(nextOccurrence("02:30", "Europe/Stockholm", new Date("2026-03-29T00:00:00Z"))).toBe(
+    "2026-03-30T00:30:00.000Z",
+  );
+  expect(nextOccurrence("02:30", "Europe/Stockholm", new Date("2026-10-25T00:31:00Z"))).toBe(
+    "2026-10-25T01:30:00.000Z",
+  );
+});
+
+test("recovers host admission after a lost response without rerunning the deterministic check", async () => {
+  const f = await fixture();
+  f.loseResponse();
+  const first = await dispatchOccurrence(f.ctx, f.routine.id, "2026-12-11T08:00:00.000Z", { manual: true });
+  expect(first.status).toBe("ready");
+  const reloaded: typeof import("./routines") = await import(`./routines.ts?worker=${crypto.randomUUID()}`);
+  await reloaded.reconcileRoutine(f.ctx, f.routine.id);
+  expect(f.inputs).toHaveLength(1);
+  expect(f.checks()).toBe(1);
+});
+
+test("pausing during a check stops model admission and discards coalesced work", async () => {
+  const f = await fixture();
+  const started = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  f.ctx.process.spawn = () => ({
+    id: "check",
+    started: Promise.resolve(),
+    exited: Promise.resolve({ code: 0, signal: null }),
+    write: async () => {},
+    end: async () => {},
+    kill: async () => {},
+    async *events() {
+      started.resolve();
+      await release.promise;
+      yield { type: "stdout", data: new TextEncoder().encode('{"wakeAgent":true}') };
+      yield { type: "exit", exit: { code: 0, signal: null } };
+    },
+  });
+  const running = dispatchOccurrence(f.ctx, f.routine.id, "2026-12-11T08:00:00.000Z", { manual: true });
+  await started.promise;
+  const { pauseRoutine } = await import("./routines");
+  await pauseRoutine(f.ctx, f.routine.id, f.routine.revision, false);
+  release.resolve();
+  expect((await running).status).toBe("cancelled");
+  expect(f.inputs).toHaveLength(0);
+});
