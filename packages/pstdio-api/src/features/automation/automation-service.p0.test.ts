@@ -42,6 +42,14 @@ describe("automation service recovery", () => {
       automationDBService: {
         listQueuedRuns: async () => [{ id: "run-1" }],
         claimQueuedRun: async () => running,
+        getToken: async () => ({
+          principal: { id: running.principal_id, disabled_at: null },
+          token: {
+            project_id: running.project_id,
+            revoked_at: null,
+            expires_at: new Date(Date.now() + 60_000).toISOString(),
+          },
+        }),
         transitionRun: async () => running,
       } as never,
       getCommandDeps: () =>
