@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { strFromU8, unzipSync } from "fflate";
-import { exportExtension } from "./package";
+import { exportExtension, packExtension, packExtensionSource, readExtensionPackage } from "./package";
 
 const roots: string[] = [];
 afterEach(async () => {
@@ -68,4 +68,11 @@ test("refuses links outside the extension", async () => {
     failure = error;
   }
   expect((failure as Error).message).toContain("symlink");
+});
+
+test.each([packExtension, packExtensionSource])("publication preserves declared ZIP assets (%#)", async (pack) => {
+  const root = await fixture();
+  await writeFile(join(root, "assets/template.zip"), "runtime template");
+  const contents = await readExtensionPackage((await pack(root)).bytes);
+  expect(await contents.files.get("assets/template.zip")?.text()).toBe("runtime template");
 });

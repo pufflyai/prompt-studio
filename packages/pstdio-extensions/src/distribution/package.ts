@@ -116,19 +116,13 @@ const archiveExtension = async (root: string, raw: Record<string, unknown>, incl
   const manifest = packageMetadata(raw);
   const ignore = createExtensionIgnoreMatcher(root);
   const files: Record<string, Uint8Array> = {};
+  const isArchive = (path: string) => path.endsWith(".tgz") || (zip && path.endsWith(".zip"));
   const visit = async (dir: string) => {
     for (const entry of (await readdir(join(root, dir), { withFileTypes: true })).sort((a, b) =>
       a.name.localeCompare(b.name),
     )) {
       const path = dir ? `${dir}/${entry.name}` : entry.name;
-      if (
-        entry.name === ".git" ||
-        entry.name === "node_modules" ||
-        path.endsWith(".tgz") ||
-        path.endsWith(".zip") ||
-        ignore.ignores(path)
-      )
-        continue;
+      if (entry.name === ".git" || entry.name === "node_modules" || isArchive(path) || ignore.ignores(path)) continue;
       if ((await lstat(join(root, path))).isSymbolicLink())
         throw new Error(`Package cannot include a symlink: ${path}`);
       if (entry.isDirectory()) await visit(path);
