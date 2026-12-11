@@ -27,6 +27,7 @@ export { createSqliteSessionsAppService } from "./app-services/sessions";
 export { createSqliteSessionLocalService } from "./app-services/sessions-local";
 export { createSqliteSettingsAppService } from "./app-services/settings";
 export { createSqliteWebviewPreferencesAppService } from "./app-services/webview-preferences";
+export { createSqliteWorkspaceSessionsAppService } from "./app-services/workspace-sessions";
 export { createSqliteWorkspacesAppService } from "./app-services/workspaces";
 export { createSqliteWorkspaceLocalService } from "./app-services/workspaces-local";
 export { openSqliteDatabase, type SqliteDbClient } from "./db/connection.sqlite";

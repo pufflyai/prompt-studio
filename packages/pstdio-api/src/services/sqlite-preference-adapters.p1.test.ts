@@ -1,58 +1,17 @@
 import { expect, spyOn, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import {
   createExtensionInstancesDBService,
   createInstalledExtensionSourcesDBService,
-  createSqliteCoreServices,
   createSqliteExtensionAutomationPreferencesAppService,
   createSqliteExtensionConnectionsAppService,
   createSqliteExtensionSettingsAppService,
   createSqliteExtensionSkillPreferencesAppService,
   createSqliteWebviewPreferencesAppService,
-  openSqliteDatabase,
 } from "pstdio-db/sqlite";
-import { createAppRecordsServices } from "./records/service";
-
-const fixture = () => {
-  const home = mkdtempSync(join(tmpdir(), "sqlite-preference-adapters-"));
-  let connection = openSqliteDatabase({ home, experimental: true });
-  let local = createSqliteCoreServices(connection.db);
-  local.projects.create({ id: "p", name: "Project" });
-  const open = () =>
-    createAppRecordsServices({ home, storageRoot: join(home, "storage"), deviceId: "device-a", local });
-  let manager = open();
-  return {
-    get connection() {
-      return connection;
-    },
-    get local() {
-      return local;
-    },
-    get core() {
-      return manager.core;
-    },
-    async restart() {
-      await manager.records.close();
-      connection.close();
-      connection = openSqliteDatabase({ home, experimental: true });
-      local = createSqliteCoreServices(connection.db);
-      manager = open();
-    },
-    async close() {
-      try {
-        await manager.records.close();
-      } finally {
-        connection.close();
-        rmSync(home, { recursive: true, force: true });
-      }
-    },
-  };
-};
+import { createSqliteRecordsFixture } from "../test-utils/sqlite-records.fixture";
 
 test("project settings keep their canonical owner and creation identity when a local provider changes", async () => {
-  const state = fixture();
+  const state = createSqliteRecordsFixture();
   try {
     const instances = [];
     for (const id of ["a", "b"]) {
@@ -94,7 +53,7 @@ test("project settings keep their canonical owner and creation identity when a l
 });
 
 test("connection metadata resolves exact credential origins and repairs an interrupted cross-file removal after reopen", async () => {
-  const state = fixture();
+  const state = createSqliteRecordsFixture();
   try {
     let connections = createSqliteExtensionConnectionsAppService(state.connection.db, state.core.preferences);
     const key = { projectId: "p", extensionId: "example.tools", contributionId: "api" };
@@ -137,7 +96,7 @@ test("connection metadata resolves exact credential origins and repairs an inter
 });
 
 test("shared and global connection sign-ins stay distinct and old removal receipts preserve newer credentials", async () => {
-  const state = fixture();
+  const state = createSqliteRecordsFixture();
   try {
     let connections = createSqliteExtensionConnectionsAppService(state.connection.db, state.core.preferences);
     const project = { projectId: "p", extensionId: "example.tools", contributionId: "api" };
@@ -182,7 +141,7 @@ test("shared and global connection sign-ins stay distinct and old removal receip
 });
 
 test("webview quota is one atomic owner budget across device and project scopes, apart from other preference families", async () => {
-  const state = fixture();
+  const state = createSqliteRecordsFixture();
   try {
     const webviews = createSqliteWebviewPreferencesAppService(state.connection.db, state.core.preferences);
     const key = { extension_id: "example.tools", name: "large", scope_type: "project", scope_id: "p" };
@@ -220,7 +179,7 @@ test("webview quota is one atomic owner budget across device and project scopes,
 });
 
 test("project skill and automation choices survive provider changes without sharing project or contribution keys", async () => {
-  const state = fixture();
+  const state = createSqliteRecordsFixture();
   try {
     state.local.projects.create({ id: "q", name: "Other project" });
     const instances = [];
