@@ -1,4 +1,11 @@
-import type { AssetReference, CommandContext, ExtensionStorageApi, StorageRecord } from "@pstdio/sdk/extensions";
+import type {
+  AssetReference,
+  CommandContext,
+  ExtensionStorageApi,
+  InvocationAuthority,
+  InvocationSubject,
+  StorageRecord,
+} from "@pstdio/sdk/extensions";
 import type { Delivery } from "./delivery";
 import { maxSlackMessageLength } from "./gateway-protocol";
 import {
@@ -12,12 +19,8 @@ import {
   stageDeliveryPayload,
 } from "./store";
 
-export type GrantSubject =
-  | { kind: "human"; principalId: string }
-  | { kind: "session-request"; sessionId: string; requestId: string; deviceId: string }
-  | { kind: "automation"; runId: string; commandRef: string; deviceId: string };
-
-export type VerifiedAuthority = { version: 1; projectId: string; deviceId: string; subject: GrantSubject };
+export type GrantSubject = InvocationSubject;
+export type VerifiedAuthority = Omit<InvocationAuthority, "subject"> & { subject: InvocationSubject };
 type OutboundGrant = {
   schema: 1;
   id: string;
@@ -46,17 +49,15 @@ const aliasPattern = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const receiptKey = /^[-_.:a-zA-Z0-9]{1,128}$/;
 const grantKey = /^[a-f0-9-]{36}$/;
 
-export const supportsTaskAuthority = (ctx: CommandContext) =>
-  // Older compatible hosts omit this versioned member. Only the public host envelope is accepted.
-  (ctx.invocation as { authority?: { version: number } }).authority?.version === 1;
+export const supportsTaskAuthority = (ctx: CommandContext) => ctx.invocation.authority?.version === 1;
 
 export const requireTaskAuthority = (ctx: CommandContext) => {
-  if (!supportsTaskAuthority(ctx)) {
+  const authority = ctx.invocation.authority;
+  if (authority?.version !== 1) {
     throw channelError("capability_unavailable", "This host does not provide verified Slack task authorization.");
   }
-  const authority = (ctx.invocation as { authority?: VerifiedAuthority }).authority;
-  if (!authority?.subject || authority.projectId !== ctx.projectId) throw denied();
-  return authority;
+  if (!authority.subject || authority.projectId !== ctx.projectId) throw denied();
+  return { ...authority, subject: authority.subject };
 };
 
 export const ownerPrincipal = (authority: VerifiedAuthority) => {

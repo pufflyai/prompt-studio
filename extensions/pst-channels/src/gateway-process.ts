@@ -12,7 +12,7 @@ export const runGateway = async (
   rootPath: string,
   reportHealth: (health: Health) => Promise<Connection | undefined>,
 ) => {
-  const { generation } = running;
+  const { generation, teamId } = running;
   const child = ctx.process.spawn({
     command: [
       process.execPath,
@@ -36,9 +36,10 @@ export const runGateway = async (
   const controller = new AbortController();
   const requestStop = () => {
     controller.abort();
+    transport.close();
     void child.kill().catch(() => undefined);
   };
-  const transport = gatewayRequests(running, (frame) => child.write(frame), requestStop);
+  const transport = gatewayRequests({ generation, teamId }, (frame) => child.write(frame), requestStop);
   ctx.signal.addEventListener("abort", requestStop, { once: true });
   const timeout = setTimeout(requestStop, 15_000);
   const acceptFrame = async (frame: unknown) => {
