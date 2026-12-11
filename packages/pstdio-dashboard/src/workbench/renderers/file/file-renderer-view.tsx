@@ -20,6 +20,7 @@ import { ResourceMarkdownSelectionActions } from "../../shell/resource-activity/
 import { useOpenPlacementIds } from "../../shell/shared/use-open-placement-ids";
 import { usePageParams } from "../use-page-params";
 import { useWorkbenchReadNotice } from "../use-workbench-read-notice";
+import { getDocumentImageOwner } from "./document-image-files";
 import { getNativeMarkdownConnection, getPublicMarkdownConnection } from "./file-renderer-connections";
 import { FileRendererContentView } from "./file-renderer-content";
 import { createFileRendererLoadKey, isCurrentLoadedFile } from "./file-renderer-load-key";
@@ -271,6 +272,7 @@ export const WorkbenchFileRendererView = (props: WorkbenchFileRendererViewProps)
           title={resource?.label ?? contribution.title}
           connectDocument={connectDocument}
           connectText={connectText}
+          imageOwner={getDocumentImageOwner(currentLoaded, queryScope, resource)}
         />
       </Box>
     </Flex>

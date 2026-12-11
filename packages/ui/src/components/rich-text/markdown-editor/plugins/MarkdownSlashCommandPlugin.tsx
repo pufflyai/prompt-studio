@@ -1,23 +1,13 @@
-import { Box, Button, Field, Flex, Icon, Input, Text } from "@chakra-ui/react";
-import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
+import { Box, Flex, Icon, Text } from "@chakra-ui/react";
 import { LexicalTypeaheadMenuPlugin, type MenuTextMatch } from "@lexical/react/LexicalTypeaheadMenuPlugin";
-import {
-  $addUpdateTag,
-  $createParagraphNode,
-  $getNodeByKey,
-  $getSelection,
-  $isParagraphNode,
-  $isRangeSelection,
-  HISTORY_MERGE_TAG,
-} from "lexical";
+import { $addUpdateTag, $getSelection, $isParagraphNode, $isRangeSelection, HISTORY_MERGE_TAG } from "lexical";
 import { Code2, Image as ImageIcon, Minus, Table2 } from "lucide-react";
-import { type ElementType, type FormEvent, type RefObject, useEffect, useId, useState } from "react";
+import { type ElementType, type RefObject, useContext, useEffect, useId, useState } from "react";
 import * as ReactDOM from "react-dom";
-import { handleDialogAcceptShortcut } from "@/components/overlays/dialog-accept-shortcut";
-import { ScopedDialog as Dialog } from "@/utils/scoped-overlays";
-import { $createMarkdownImageNode } from "../../shared/nodes/MarkdownImageNode";
+import { MarkdownImageFilesContext } from "../../shared/markdown-image-files";
 import { useTypeaheadScope } from "../../shared/use-typeahead-scope";
 import { $replaceSlashWithBlock } from "./slash-command-blocks";
+import { useMarkdownImagePicker } from "./use-markdown-image-picker";
 
 interface SlashCommandOption {
   id: "table" | "image" | "code" | "divider";
@@ -118,49 +108,15 @@ const SlashCommandMenu = (props: SlashCommandMenuProps) => {
 };
 
 export const MarkdownSlashCommandPlugin = () => {
-  const [editor] = useLexicalComposerContext();
+  const imageFiles = useContext(MarkdownImageFilesContext);
+  const imagePicker = useMarkdownImagePicker(imageFiles);
   const [query, setQuery] = useState<string | null>(null);
-  const [imageParagraphKey, setImageParagraphKey] = useState<string | null>(null);
-  const [imageUrl, setImageUrl] = useState("");
-  const [imageAlt, setImageAlt] = useState("Image");
   const options = commandDefinitions
-    .filter((option) => !query || option.label.toLowerCase().includes(query.toLowerCase()))
+    .filter(
+      (option) =>
+        (option.id !== "image" || imageFiles) && (!query || option.label.toLowerCase().includes(query.toLowerCase())),
+    )
     .map((option) => ({ ...option, key: option.id, setRefElement: () => {} }));
-
-  const closeImageDialog = () => {
-    if (imageParagraphKey) {
-      editor.update(
-        () => {
-          const paragraph = $getNodeByKey(imageParagraphKey);
-          if ($isParagraphNode(paragraph)) paragraph.selectStart();
-        },
-        { tag: HISTORY_MERGE_TAG },
-      );
-    }
-
-    setImageParagraphKey(null);
-    setTimeout(() => editor.focus(), 0);
-  };
-
-  const insertImage = (event: FormEvent) => {
-    event.preventDefault();
-    if (!imageParagraphKey || !imageUrl.trim()) return;
-
-    editor.update(
-      () => {
-        const paragraph = $getNodeByKey(imageParagraphKey);
-        if ($isParagraphNode(paragraph)) {
-          paragraph.splice(0, 0, [$createMarkdownImageNode(imageUrl.trim(), imageAlt.trim() || "Image")]);
-          const nextParagraph = $createParagraphNode();
-          paragraph.insertAfter(nextParagraph);
-          nextParagraph.select();
-        }
-      },
-      { tag: HISTORY_MERGE_TAG },
-    );
-    setImageParagraphKey(null);
-    setTimeout(() => editor.focus(), 0);
-  };
 
   return (
     <>
@@ -171,18 +127,12 @@ export const MarkdownSlashCommandPlugin = () => {
         onSelectOption={(option, queryNode, closeMenu) => {
           if (option.id === "image") {
             const paragraph = queryNode?.getParent();
-            const selection = $getSelection();
-            if (!$isParagraphNode(paragraph) || !$isRangeSelection(selection)) return;
-
-            // Typeahead text nodes can merge after this update. Keep the paragraph
-            // as the insertion position and consume the command before opening the dialog.
+            if (!queryNode || !$isParagraphNode(paragraph)) return;
             $addUpdateTag(HISTORY_MERGE_TAG);
-            selection.anchor.set(paragraph.getKey(), 0, "element");
-            selection.removeText();
-            setImageUrl("");
-            setImageAlt("Image");
-            setImageParagraphKey(paragraph.getKey());
+            queryNode.remove();
+            paragraph.selectStart();
             closeMenu();
+            imagePicker.open();
             return;
           }
 
@@ -207,50 +157,7 @@ export const MarkdownSlashCommandPlugin = () => {
           );
         }}
       />
-      <Dialog.Root
-        open={Boolean(imageParagraphKey)}
-        finalFocusEl={() => editor.getRootElement()}
-        onOpenChange={(details) => {
-          if (!details.open && imageParagraphKey) closeImageDialog();
-        }}
-      >
-        <Dialog.Backdrop />
-        <Dialog.Positioner>
-          <Dialog.Content asChild>
-            <form
-              onSubmit={insertImage}
-              onKeyDownCapture={(event) => {
-                const form = event.currentTarget;
-                handleDialogAcceptShortcut(event, () => form.requestSubmit(), Boolean(imageUrl.trim()));
-              }}
-            >
-              <Dialog.Header>
-                <Dialog.Title>Insert image</Dialog.Title>
-              </Dialog.Header>
-              <Dialog.Body>
-                <Flex direction="column" gap="sm">
-                  <Field.Root required>
-                    <Field.Label>Image URL</Field.Label>
-                    <Input autoFocus value={imageUrl} onChange={(event) => setImageUrl(event.target.value)} />
-                  </Field.Root>
-                  <Field.Root>
-                    <Field.Label>Alt text</Field.Label>
-                    <Input value={imageAlt} onChange={(event) => setImageAlt(event.target.value)} />
-                  </Field.Root>
-                </Flex>
-              </Dialog.Body>
-              <Dialog.Footer>
-                <Button type="button" variant="ghost" onClick={closeImageDialog}>
-                  Cancel
-                </Button>
-                <Button type="submit" variant="primary" disabled={!imageUrl.trim()}>
-                  Insert image
-                </Button>
-              </Dialog.Footer>
-            </form>
-          </Dialog.Content>
-        </Dialog.Positioner>
-      </Dialog.Root>
+      {imagePicker.controls}
     </>
   );
 };

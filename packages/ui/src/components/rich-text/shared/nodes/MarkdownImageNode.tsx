@@ -17,6 +17,7 @@ import type { ChatLinkHandler } from "@/components/chat-ui/links/chat-link";
 import { useChatLinkHandler } from "@/components/chat-ui/links/chat-link-context";
 import { resolveMarkdownUrl } from "../markdown-url";
 import { useMarkdownUrlResolver } from "../markdown-url-context";
+import { useMarkdownFileImage } from "../use-markdown-file-image";
 
 export type SerializedMarkdownImageNode = Spread<
   { source: string; alt: string; title: string | null },
@@ -37,13 +38,15 @@ export const MarkdownImage = (props: MarkdownImageProps) => {
   const captured = capturedChatImageSource(useChatImageSources(), source, handler);
   const [loaded, setLoaded] = useState<{ source: string; handler: ChatLinkHandler; value: string | null }>();
   const direct = captured ?? resolveMarkdownUrl(source, "image", resolver);
+  const file = useMarkdownFileImage(source, direct);
   const resolved =
     direct ??
+    file ??
     (loaded?.source === source && loaded.handler === handler && loaded.value
       ? resolveMarkdownUrl(loaded.value, "image")
       : null);
   useEffect(() => {
-    if (direct || !handler?.resolveImageSource) return;
+    if (direct || file || !handler?.resolveImageSource) return;
     let current = true;
     void handler
       .resolveImageSource(source)
@@ -54,7 +57,7 @@ export const MarkdownImage = (props: MarkdownImageProps) => {
     return () => {
       current = false;
     };
-  }, [direct, source, handler]);
+  }, [direct, file, source, handler]);
 
   if (!resolved) {
     return (
