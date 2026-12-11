@@ -37,6 +37,7 @@ const inputSchema = z.strictObject({
     model: z.string().optional(),
     params: z.record(z.string(), z.union([z.string(), z.boolean()])).optional(),
   }),
+  precondition: z.strictObject({ recordId: z.string().min(1), revision: z.string().min(1) }).optional(),
   anchors: z.array(z.object({ type: z.string(), id: z.string() }).passthrough()).optional(),
   limits: z.strictObject({
     timeoutMs: z.number().int().min(1).max(600000),
@@ -88,7 +89,7 @@ export const createRestrictedSessionsApi = (
     capability,
     get,
     submit: async (raw: RestrictedSessionInputV1) => {
-      const input = inputSchema.parse(raw) as RestrictedSessionInputV1;
+      const { precondition, ...input } = inputSchema.parse(raw) as RestrictedSessionInputV1;
       if (!(await capability(input.harness)).supported) throw new Error("restricted_execution_unavailable");
       const expected = createHash("sha256")
         .update(JSON.stringify(canonicalSubmission(input)))
@@ -136,6 +137,7 @@ export const createRestrictedSessionsApi = (
       });
       const receipt = await api.submit({
         key: internalKey(input.key),
+        precondition,
         target: {
           kind: "new",
           title: input.title,
