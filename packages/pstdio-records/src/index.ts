@@ -10,6 +10,8 @@ export { InvalidRecordUpdateError } from "./engine/ordered";
 export * from "./engine/replica";
 export { valueChange } from "./engine/state";
 export { decodeStamps, decodeTexts, encodeStamps, encodeTexts } from "./store/codec";
+export { references } from "./store/references";
 export { SqliteIndex } from "./store/sqlite-index";
 export { openStore, Store, type StoreOptions } from "./store/store";
+export { storedReferenceExists } from "./store/stored-reference";
 export * from "./store/types";

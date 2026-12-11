@@ -9,6 +9,7 @@ import type {
   RecordWindowQuery,
 } from "pstdio-api-contracts/extension-kernel";
 import type { RecordState, SaveOutcome } from "pstdio-records";
+import { authorChanges } from "./author";
 import { prepareEdits, rewriteRefs } from "./edits";
 import {
   decodeCursor,
@@ -164,14 +165,12 @@ export const createOwnerRecords = (input: {
         await space.store.durable();
         return result(space, owned.operationId)!;
       }
-      const before = new Map([...new Set(changes.map((change) => change.id))].map((id) => [id, space.store.get(id)]));
-      const save = space.replica.save(changes, {
+      authorChanges(space, changes, {
         id,
         conditional: owned.conditional,
         base,
         admission,
       });
-      space.local.record(save.changes, before, (id) => space.store.get(id));
       await space.store.durable();
       return result(space, owned.operationId)!;
     });

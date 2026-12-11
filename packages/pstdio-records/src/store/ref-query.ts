@@ -1,4 +1,5 @@
 import type { Database, SQLQueryBindings } from "bun:sqlite";
+import { literalPrefix } from "./query";
 import type { ReferenceQuery, RefRow } from "./types";
 
 export const referencePage = (db: Database, query: ReferenceQuery) => {
@@ -6,6 +7,10 @@ export const referencePage = (db: Database, query: ReferenceQuery) => {
     throw new Error("Reference limit must be1..1000");
   const conditions = [`${query.dir === "out" ? "src" : "dst"} = ?`];
   const params: SQLQueryBindings[] = [query.id];
+  if (query.dstPrefix !== undefined) {
+    conditions.push("dst GLOB ?");
+    params.push(literalPrefix(query.dstPrefix));
+  }
   if (query.role) {
     conditions.push("role = ?");
     params.push(query.role);
@@ -37,5 +42,5 @@ export const referencePage = (db: Database, query: ReferenceQuery) => {
   };
 };
 
-export const hasReference = (db: Database, id: string) =>
-  !!db.query("SELECT 1 FROM refs WHERE dst = ? LIMIT 1").get(id);
+export const hasReference = (db: Database, id: string, dir: "in" | "out") =>
+  !!db.query(`SELECT 1 FROM refs WHERE ${dir === "in" ? "dst" : "src"} = ? LIMIT 1`).get(id);

@@ -6,6 +6,10 @@ const scalar = (value: Json) => {
   if (value !== null && typeof value === "object") throw new Error("Window queries require scalar values");
   return typeof value === "boolean" ? Number(value) : value;
 };
+export const literalPrefix = (value: string) => {
+  if (typeof value !== "string" || value.includes("\0")) throw new Error("Invalid literal prefix");
+  return `${value.replace(/[?*[]/g, (char) => `[${char}]`)}*`;
+};
 
 interface Seek {
   condition: string;
@@ -56,11 +60,8 @@ export const windowSql = (query: WindowQuery) => {
     }
   }
   if (query.prefix) {
-    if (typeof query.prefix.value !== "string" || query.prefix.value.includes("\0"))
-      throw new Error("Invalid literal prefix");
-    const pattern = `${query.prefix.value.replace(/[?*[]/g, (char) => `[${char}]`)}*`;
     conditions.push(`${jsonField(query.prefix.field)} GLOB ?`);
-    filters.push(pattern);
+    filters.push(literalPrefix(query.prefix.value));
   }
   const order = query.orderBy ? jsonField(query.orderBy) : "id";
   const direction = query.desc ? "DESC" : "ASC";

@@ -294,7 +294,7 @@ export class SqliteIndex {
     return referencePage(this.db, { id, dir, limit, role, owner }).rows;
   }
   referencePage = (query: ReferenceQuery) => referencePage(this.db, query);
-  hasReference = (id: string) => hasReference(this.db, id);
+  hasReference = (id: string, dir: "in" | "out" = "in") => hasReference(this.db, id, dir);
 
   countMatching = (query: CountQuery) => countMatching(this.db, query);
   valueBytes = (query: Omit<CountQuery, "groupBy">, field: string) => valueBytes(this.db, query, field);

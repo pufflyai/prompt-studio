@@ -60,7 +60,7 @@ export class Store {
   count = (kind?: string) => this.idx.count(kind);
   countMatching = (query: CountQuery) => this.idx.countMatching(query);
   referencePage = (query: ReferenceQuery) => this.idx.referencePage(query);
-  hasReference = (id: string) => this.idx.hasReference(id);
+  hasReference = (id: string, dir: "in" | "out" = "in") => this.idx.hasReference(id, dir);
   valueBytes = (query: Omit<CountQuery, "groupBy">, field: string) => this.idx.valueBytes(query, field);
   bucket = (bucket: number) => this.idx.bucket(bucket);
   scanAll = () => this.idx.scanAll();

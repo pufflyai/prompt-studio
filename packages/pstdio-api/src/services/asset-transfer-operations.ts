@@ -2,17 +2,19 @@ import type { AssetOwner } from "pstdio-api-contracts";
 import { AssetTransferError } from "./asset-transfer-errors";
 
 interface OperationQueue {
+  owner: AssetOwner;
   tail: Promise<void>;
   controllers: Set<AbortController>;
 }
 
 export const createAssetTransferOperations = () => {
   const queues = new Map<string, OperationQueue>();
+  let closed = false;
   const queueFor = (owner: AssetOwner, operationId: string) => {
     const key = JSON.stringify([owner.workbenchId, owner.extensionId, operationId]);
     let queue = queues.get(key);
     if (!queue) {
-      queue = { tail: Promise.resolve(), controllers: new Set() };
+      queue = { owner, tail: Promise.resolve(), controllers: new Set() };
       queues.set(key, queue);
     }
     return { key, queue };
@@ -34,6 +36,7 @@ export const createAssetTransferOperations = () => {
     action: (signal: AbortSignal) => Promise<T>,
     requestSignal?: AbortSignal,
   ) => {
+    if (closed) return Promise.reject<T>(new AssetTransferError("ASSET_TRANSFER_CANCELLED"));
     const { key, queue } = queueFor(owner, operationId);
     const controller = new AbortController();
     queue.controllers.add(controller);
@@ -48,5 +51,19 @@ export const createAssetTransferOperations = () => {
     for (const controller of queue.controllers) controller.abort(new AssetTransferError("ASSET_TRANSFER_CANCELLED"));
     return enqueue(key, queue, action);
   };
-  return { run, interrupt };
+  const interruptProject = async (projectId: string, reason: unknown) => {
+    const active = [...queues.values()].filter((queue) => queue.owner.workbenchId === projectId);
+    for (const queue of active) for (const controller of queue.controllers) controller.abort(reason);
+    await Promise.all(active.map((queue) => queue.tail));
+  };
+  return {
+    run,
+    interrupt,
+    interruptProject,
+    async close(reason = new AssetTransferError("ASSET_TRANSFER_CANCELLED")) {
+      closed = true;
+      for (const queue of queues.values()) for (const controller of queue.controllers) controller.abort(reason);
+      await Promise.all([...queues.values()].map((queue) => queue.tail));
+    },
+  };
 };

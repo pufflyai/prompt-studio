@@ -86,5 +86,6 @@ export interface ReferenceQuery {
   role?: string;
   owner?: string;
   kind?: string;
+  dstPrefix?: string;
   after?: [string, string, string];
 }
