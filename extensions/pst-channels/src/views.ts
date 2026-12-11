@@ -1,5 +1,12 @@
 import { readCollectionPage } from "@pstdio/sdk/data";
-import { defineNavigationItem, definePage, defineView, l10n, workbenchModes } from "@pstdio/sdk/extensions";
+import {
+  defineKeybinding,
+  defineNavigationItem,
+  definePage,
+  defineView,
+  l10n,
+  workbenchModes,
+} from "@pstdio/sdk/extensions";
 import { bindingParams, inboundAppParams, inboundCommands } from "./bindings";
 import { channelCommands, destinationParams, resolveParams } from "./commands";
 import { configurationCommands } from "./configuration";
@@ -319,3 +326,13 @@ const navigation = defineNavigationItem({
 export { channelViews };
 export const channelPages = [channelsPage];
 export const channelNavigation = [navigation];
+
+export const channelKeybindings = [
+  defineKeybinding({
+    id: "go-channels",
+    layer: "go",
+    key: "C",
+    sticky: true,
+    action: navigation.action,
+  }),
+];
