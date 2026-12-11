@@ -53,6 +53,11 @@ export interface RestrictedSessionsApi {
   capability(input: { harnessId: string }): Promise<RestrictedSessionCapabilityV1>;
   /** Owner-visible exact review destination/model. Absence means explicit selection is unavailable. */
   qualifiedTarget?(input: { harnessId: string }): Promise<RestrictedSessionQualifiedTargetV1 | null>;
+  /** Bounded provider metadata for an explicit owner chooser. A page may contain no qualified targets. */
+  qualifiedTargets?(input: { limit?: number; cursor?: string }): Promise<{
+    items: RestrictedSessionQualifiedTargetV1[];
+    nextCursor: string | null;
+  }>;
   submit(input: RestrictedSessionInputV1): Promise<SessionSubmissionReceipt>;
   get(input: { key: string }): Promise<SessionSubmissionReceipt | null>;
   /** Only a successful terminal request returns output. The host excludes tool,

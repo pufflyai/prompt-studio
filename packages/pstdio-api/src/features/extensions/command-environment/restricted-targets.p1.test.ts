@@ -90,7 +90,7 @@ async function waitFor(predicate: () => boolean) {
 test("qualified target is explicit, scoped and separate from legacy capability", async () => {
   const f = await fixture();
   try {
-    const target = await f.api.qualifiedTarget!({ harnessId: f.harnessId });
+    const target = (await f.api.qualifiedTarget!({ harnessId: f.harnessId }))!;
     expect(target).toMatchObject({
       contractVersion: 1,
       label: "Owner-approved local inference · exact-model",
@@ -101,6 +101,7 @@ test("qualified target is explicit, scoped and separate from legacy capability",
     const other = createSessionsApi(f.app.deps, { ...f.scope, extensionId: "pstdio.other" }).restricted!;
     expect((await other.qualifiedTarget!({ harnessId: f.harnessId }))?.id).not.toBe(target?.id);
     expect((await f.api.qualifiedTarget!({ harnessId: f.harnessId }))?.id).toBe(target?.id);
+    expect(await f.api.qualifiedTargets!({ limit: 1 })).toEqual({ items: [target], nextCursor: null });
     f.change();
     expect((await f.api.qualifiedTarget!({ harnessId: f.harnessId }))?.id).not.toBe(target?.id);
   } finally {
@@ -109,8 +110,41 @@ test("qualified target is explicit, scoped and separate from legacy capability",
   const legacy = await fixture(false);
   try {
     expect(await legacy.api.qualifiedTarget!({ harnessId: legacy.harnessId })).toBeNull();
+    expect(await legacy.api.qualifiedTargets!({ limit: 1 })).toEqual({ items: [], nextCursor: null });
   } finally {
     await legacy.app.close();
+  }
+});
+
+test("a failed G1 admission guard is not an accepted qualified-target recovery", async () => {
+  const f = await fixture();
+  try {
+    const storage = await f.app.deps.extensionStorageService.open({
+      owner: { workbenchId: f.scope.projectId, extensionId: f.scope.extensionId },
+    });
+    const records = storage.scopedRecords("project", f.scope.projectId);
+    const id = records.id("admission-guard");
+    await records.commit({ operationId: "on", edits: [{ recordId: id, replace: { enabled: true } }] });
+    const before = await records.read(id);
+    await records.commitIfCurrent({
+      operationId: "off",
+      edits: [{ recordId: id, expectedRevision: before.revision, set: { "/enabled": false } }],
+    });
+    const target = (await f.api.qualifiedTarget!({ harnessId: f.harnessId }))!;
+    const input = { ...f.input, harness: target.harness, qualifiedTargetId: target.id };
+    await expectRejection(
+      f.api.submit({ ...input, precondition: { recordId: id, revision: before.revision } }),
+    ).toThrow();
+    expect(await f.api.get({ key: f.input.key })).toBeNull();
+    f.change();
+    const current = await records.read(id);
+    await expectRejection(
+      f.api.submit({ ...input, precondition: { recordId: id, revision: current.revision } }),
+    ).toThrow("restricted_target_changed");
+    expect(f.starts).toHaveLength(0);
+    expect((await createSessionsApi(f.app.deps, f.scope).query()).items).toHaveLength(0);
+  } finally {
+    await f.app.close();
   }
 });
 

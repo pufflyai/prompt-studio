@@ -56,7 +56,7 @@ export function qualifiedRestrictedTargetId(
 }
 
 type TargetOwner = Parameters<typeof qualifiedRestrictedTargetId>[0];
-export const createQualifiedTargetQuery =
+const createQualifiedTargetQuery =
   (
     deps: Pick<ExtensionsRouteDeps, "harnessRegistry">,
     projectId: string,
@@ -74,6 +74,40 @@ export const createQualifiedTargetQuery =
         }
       : null;
   };
+
+export function createQualifiedTargetQueries(
+  deps: Pick<ExtensionsRouteDeps, "harnessRegistry">,
+  projectId: string,
+  identity: () => Promise<TargetOwner>,
+) {
+  const qualifiedTarget = createQualifiedTargetQuery(deps, projectId, identity);
+  const qualifiedTargets: NonNullable<RestrictedSessionsApi["qualifiedTargets"]> = async (input) => {
+    await identity();
+    const limit = z
+      .number()
+      .int()
+      .min(1)
+      .max(50)
+      .parse(input.limit ?? 25);
+    const cursor = z
+      .string()
+      .max(512)
+      .parse(input.cursor ?? "");
+    const handles = (await deps.harnessRegistry.list({ projectId }))
+      .filter(({ id }) => id > cursor)
+      .sort((a, b) => {
+        if (a.id === b.id) return 0;
+        return a.id < b.id ? -1 : 1;
+      });
+    const page = handles.slice(0, limit);
+    const found = await Promise.all(page.map(({ id }) => qualifiedTarget({ harnessId: id })));
+    return {
+      items: found.filter((target) => target !== null),
+      nextCursor: handles.length > page.length ? page.at(-1)!.id : null,
+    };
+  };
+  return { qualifiedTarget, qualifiedTargets };
+}
 
 export async function requireSelectedRestrictedTarget(
   deps: Pick<ExtensionsRouteDeps, "harnessRegistry">,

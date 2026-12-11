@@ -31,6 +31,9 @@ export const restrictedAdmissionSchema = z.strictObject({
   completedAt: z.string().optional(),
 });
 export type RestrictedAdmission = z.infer<typeof restrictedAdmissionSchema>;
+/** A reservation alone does not prove that G1 admitted a request. */
+export const reservedRestrictedSession = (value: RestrictedAdmission | null) =>
+  value?.sessionId && value.restriction ? { sessionId: value.sessionId, restriction: value.restriction } : null;
 export type RestrictionDeps = Pick<RouteDeps, "extensionStorageService">;
 export const restrictedScopeKey = (identity: {
   project_id: string;
