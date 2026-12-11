@@ -1,15 +1,28 @@
-import type { ExtensionContextBase } from "@pstdio/sdk/extensions";
-import { memoryIndex } from "./indexes";
+import type { ExtensionContextBase, StoragePredicate } from "@pstdio/sdk/extensions";
+import { agentIndex, memoryIndex } from "./indexes";
 import { cancelLearning, learningIndex, readLearning, updateReview } from "./learning-storage";
+import { requireLocalProject } from "./profiles";
 import { requireSaved } from "./storage";
 
 export async function collectLearning(ctx: ExtensionContextBase) {
+  await requireLocalProject(ctx);
+  const { deviceId } = await ctx.workspaces.getCapacity();
+  // Join canonical profile ownership before the bounded selection, including old
+  // unapproved snapshots that have no copied device metadata of their own.
+  const ownedAgent: StoragePredicate = {
+    exists: {
+      index: agentIndex.name,
+      on: [{ sourceField: "agentId", relatedField: "id" }],
+      where: { field: "deviceId", op: "eq", value: deviceId },
+    },
+  };
   const now = Date.now();
   const before = (days: number) => new Date(now - days * 86400000).toISOString();
   const expired = await ctx.storage.records.query({
     index: learningIndex.name,
     where: {
       all: [
+        ownedAgent,
         { field: "state", op: "eq", value: "pending" },
         { field: "createdAt", op: "lt", value: before(30) },
       ],
@@ -29,6 +42,7 @@ export async function collectLearning(ctx: ExtensionContextBase) {
     index: learningIndex.name,
     where: {
       all: [
+        ownedAgent,
         { field: "state", op: "eq", value: "admitting" },
         { field: "createdAt", op: "lt", value: new Date(Date.now() - 600000).toISOString() },
       ],
@@ -41,6 +55,7 @@ export async function collectLearning(ctx: ExtensionContextBase) {
     index: learningIndex.name,
     where: {
       all: [
+        ownedAgent,
         { field: "state", op: "in", value: ["applied", "rejected", "failed", "cancelled", "skipped", "expired"] },
         { field: "createdAt", op: "lt", value: before(90) },
       ],
@@ -64,6 +79,7 @@ export async function collectLearning(ctx: ExtensionContextBase) {
     index: memoryIndex.name,
     where: {
       all: [
+        ownedAgent,
         { field: "visible", op: "eq", value: false },
         { field: "createdAt", op: "lt", value: before(30) },
       ],
