@@ -66,7 +66,12 @@ const agentTable = defineView({
           model: { field: "model", kind: "string" },
         },
         select: ["id", "name", "harness", "model"],
-        where: { field: "deviceId", op: "eq", value: deviceId },
+        where: {
+          all: [
+            { field: "deviceId", op: "eq", value: deviceId },
+            { not: { field: "deleting", op: "eq", value: true } },
+          ],
+        },
         orderBy: agentIndex.orderBy,
         filter,
         sorts,

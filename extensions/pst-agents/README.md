@@ -38,7 +38,32 @@ pst pstdio.agents memory history --agent-id <agent-id>
 pst pstdio.agents memory rollback --agent-id <agent-id> --expected-revision <revision> --from-revision <older-revision>
 ```
 
-Use a stable entry ID to replace or remove an entry. Restoring memory creates a new revision and preserves the earlier source references. This increment retains all approved Markdown versions, run receipts, and their referenced assets in the extension’s storage. It has no automatic expiry or per-agent erase. Qualifying retention and deletion requires a public asset-deletion or reachability-collection capability so cleanup can preserve the versions pinned by runs. Session history remains with the host. Store only project knowledge suitable for project storage. Private USER.md requires a host guarantee that protects private data during conversion to a synced project and is disabled in this increment.
+Use a stable entry ID to replace or remove an entry. Restoring memory creates a new revision and preserves the earlier source references. Run `history cleanup` periodically to remove identity and project-memory revision records outside the newest 50 revisions or older than 90 days. Cleanup always preserves current approved content and every version pinned by a retained run, including uncertain runs. The result reports the older pinned versions. Run receipts stay indefinitely because removing a wake key could execute an earlier request again. Cleanup uses bounded indexed pages and guarded batches; repeat it if another editor or wake changed the agent while it ran.
+
+```sh
+pst pstdio.agents history cleanup --agent-id <agent-id>
+pst pstdio.agents delete --agent-id <agent-id> --expected-revision <configRevision>
+```
+
+Deletion requires the owning device and the current configuration revision. Resolve uncertain submissions first. It removes the agent from the available list and atomically fences further wakes or edits, then removes unpinned revision records in bounded batches. Every submitted run and its frozen knowledge remain pinned for the entire lifetime of its exact host session, including completed sessions: a host follow-up can resume them at any time. The result reports `deleted: false` and `retainedRuns` while those sessions remain. Repeat the command after removing those exact sessions in Sessions to finish the erase.
+
+Host sessions stay untouched by default. To elect separate, permanent host-session cleanup, pass `--delete-sessions true`. The host serializes session deletion with follow-up admission and refuses active or queued work. Stop or finish that work before retrying; the extension never stops it automatically. If deletion is interrupted, rejected, or its response is lost, the receipts and pins stay until the host confirms the exact session is absent. Workspace files and native harness history follow the host's deletion policy.
+
+```sh
+pst pstdio.agents delete --agent-id <agent-id> --expected-revision <configRevision> --delete-sessions true
+```
+
+This policy can retain snapshots and payload bytes after an agent erase request. It prevents an idle-status check from racing a native host follow-up. Complete exact-session cleanup to release those pins; physical byte reclamation additionally requires the host collector below.
+
+**Storage qualification:** the supported host collector removes immutable asset bytes only when it can prove that current content, retained sessions, pending saves and recovery no longer reference them. Cleanup and deletion request one page of up to 50 candidates. `assetsCollected` reports a completed sweep and `assetCollection.nextCursor` lets you continue independently of the agent's deletion.
+
+```sh
+pst pstdio.agents history collect-assets --cursor <nextCursor>
+```
+
+Omit the cursor to start a new sweep. Older hosts have no collection result. If the owner has active transfers or an unverified sync root, the host keeps the bytes and returns the reason.
+
+**Private owner memory:** USER.md remains disabled, including on local single-owner projects. A status check before a save cannot fence Cloud enrollment or prevent already saved assets/provenance from being copied. The current public host has no pre-conversion private-data guard. Local-only owner memory requires that guard and an explicit private-data export/delete decision before any extension bytes sync. Shared or cross-device private memory needs its own qualified capability. Store only project knowledge suitable for project storage.
 
 ## Uncertain wakes
 

@@ -116,7 +116,12 @@ const list = defineCommand({
   async run(ctx, input) {
     await requireLocalProject(ctx);
     const { deviceId } = await ctx.workspaces.getCapacity();
-    return readRecordPage(ctx.storage, "agents", { ...input, where: { field: "deviceId", op: "eq", value: deviceId } });
+    return readRecordPage(ctx.storage, "agents", {
+      ...input,
+      where: {
+        all: [{ field: "deviceId", op: "eq", value: deviceId }, { not: { field: "deleting", op: "eq", value: true } }],
+      },
+    });
   },
 });
 
