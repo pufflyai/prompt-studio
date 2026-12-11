@@ -1,18 +1,31 @@
 import { defineCommand, params } from "@pstdio/sdk/extensions";
 import { showAgentState } from "./agent-state";
-import { identityUpdate, memoryApply, ownedAgent, wake } from "./commands";
+import { identityUpdate, memoryApply, ownedAgent, wake, wakePrompt } from "./commands";
 import { openConfiguration, openSettings, runPage } from "./editors";
+import { changed } from "./events";
 import { runIndex } from "./indexes";
 import { readMemory } from "./memory";
 import { readIdentity } from "./profiles";
 import { configure, create, pause, show } from "./routine-commands";
 import { routineIndex } from "./routine-indexes";
 import { loadRoutine, readRoutinePrompt } from "./routine-store";
-import { loadRun, loadTask, openRunSession, projectRunStatus, refreshRun, runKind } from "./runs";
+import { loadRun, loadTask, openRunSession, projectRunStatus, refreshRun, runKind, wakeAgent } from "./runs";
 import { stateSetEnabled } from "./state-commands";
 
 const agentId = params.text({ required: true, label: "Agent" });
 const cursor = params.text({ label: "Page cursor" });
+
+export const activitySubmit = defineCommand({
+  id: "ui.activity.submit",
+  title: wake.title,
+  params: { agentId, prompt: wakePrompt, key: params.text({ required: true }) },
+  async run(ctx, input) {
+    await ownedAgent(ctx, input.agentId);
+    const result = await wakeAgent(ctx, input);
+    await changed(ctx, input.agentId);
+    return result;
+  },
+});
 
 export const activityList = defineCommand({
   id: "ui.activity.list",
@@ -139,13 +152,13 @@ export const activityOpen = defineCommand({
   },
 });
 
-export const uiCommands = [activityList, settingsRead, routinesList, activityOpen];
+export const uiCommands = [activitySubmit, activityList, settingsRead, routinesList, activityOpen];
 export const uiCommandMap = {
+  "ui.activity.submit": activitySubmit,
   "ui.activity.list": activityList,
   "ui.settings.read": settingsRead,
   "ui.routines.list": routinesList,
   "ui.activity.open": activityOpen,
-  wake,
   "state.set-enabled": stateSetEnabled,
   "identity.update": identityUpdate,
   "memory.apply": memoryApply,

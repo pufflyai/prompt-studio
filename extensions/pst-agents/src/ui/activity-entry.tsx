@@ -11,7 +11,9 @@ export function AgentActivity({ client, agentId, t }: ScreenProps) {
   const [draft, setDraft] = useState("");
   const draftRef = useRef(draft);
   draftRef.current = draft;
-  const [sendTask] = useState(() => createTaskSender((input) => client.commands.wake({ agentId, ...input })));
+  const [sendTask] = useState(() =>
+    createTaskSender((input) => client.commands["ui.activity.submit"]({ agentId, ...input })),
+  );
   useDraftGuard(!!draft);
   const run = async (operation: () => Promise<unknown>) => {
     setBusy(true);

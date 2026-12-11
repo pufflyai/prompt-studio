@@ -1,8 +1,31 @@
 import { expect, test } from "bun:test";
 import { setAgentEnabled, showAgentState } from "./agent-state";
-import { activityOpen } from "./agent-ui";
+import { activityOpen, activitySubmit } from "./agent-ui";
 import { routineFixture } from "./routine.test-fixture";
 import { refreshRun, wakeAgent } from "./runs";
+
+test("Activity admission returns its receipt without navigating away from a later task draft", async () => {
+  const f = await routineFixture();
+  const held = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const submit = f.ctx.sessions.submissions.submit;
+  f.ctx.sessions.submissions.submit = async (input) => {
+    held.resolve();
+    await release.promise;
+    return submit(input);
+  };
+  const opened: unknown[] = [];
+  f.ctx.navigation.open = (target) => {
+    opened.push(target);
+  };
+  const prompt = " \tReview only this task.\r\n ";
+  const pending = activitySubmit.run(f.ctx, { agentId: f.agent.id, key: "activity-submit", prompt });
+  await held.promise;
+  release.resolve();
+  expect(await pending).toMatchObject({ status: "submitted", requestId: "r1" });
+  expect(f.inputs[0]?.prompt).toBe(prompt);
+  expect(opened).toEqual([]);
+});
 
 test("recovers a lost durable admission response without creating another request", async () => {
   const f = await routineFixture();
