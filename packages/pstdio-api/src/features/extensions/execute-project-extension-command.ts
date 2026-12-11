@@ -67,7 +67,10 @@ const withReloadRequired = (
   const reloads = outcome.ok
     ? []
     : [...mismatches].filter(
-        ([, message]) => outcome.reason.includes(message) || mentionsMismatch(outcome.cause, message),
+        ([, message]) =>
+          outcome.reason.includes(message) ||
+          mentionsMismatch(outcome.cause, message) ||
+          mentionsMismatch(outcome.error?.cause, message),
       );
   if (!reloads.length && diagnostics?.length === outcome.diagnostics?.length) return outcome;
   return {
@@ -76,15 +79,14 @@ const withReloadRequired = (
       ...(diagnostics ?? []),
       ...reloads.map(([extensionId]) => {
         const record = runtime.extensions.find(({ id }) => canonicalExtensionId(id) === extensionId);
-        const source = record && resolveEnabledSourceForRecord(record.sourcePath, enabledSources, runtime.extensions);
+        const candidates = enabledSources.filter(
+          ({ installedSource }) => canonicalExtensionId(installedSource.extension_id) === extensionId,
+        );
+        const source = record && resolveEnabledSourceForRecord(record.sourcePath, candidates, runtime.extensions);
         const packagePath = record?.originalPackagePath && canonicalSourcePath(record.originalPackagePath);
         const aliasedSource =
           !source && packagePath
-            ? enabledSources.find(
-                ({ installedSource }) =>
-                  canonicalExtensionId(installedSource.extension_id) === extensionId &&
-                  canonicalSourcePath(installedSource.source_path) === packagePath,
-              )
+            ? candidates.find(({ installedSource }) => canonicalSourcePath(installedSource.source_path) === packagePath)
             : undefined;
         const instance = (source ?? aliasedSource)?.instance;
         return {
