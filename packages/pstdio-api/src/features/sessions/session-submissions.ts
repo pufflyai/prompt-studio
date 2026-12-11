@@ -182,6 +182,7 @@ export const createSessionSubmissionsApi = (
               signal: scope.signal,
               submission,
               reservedSessionId: prepared?.sessionId,
+              restricted: !!prepared,
               workbenchOrigin: () => scope.workbenchOrigin,
             },
           );

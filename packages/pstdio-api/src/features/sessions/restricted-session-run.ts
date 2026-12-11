@@ -1,4 +1,12 @@
-import type { HarnessEventSink, HarnessExit, HarnessSession, SessionMessage } from "pstdio-api-contracts";
+import type {
+  HarnessEventSink,
+  HarnessExit,
+  HarnessParams,
+  HarnessRestrictedTargetV1,
+  HarnessSession,
+  SessionMessage,
+} from "pstdio-api-contracts";
+import { assertRestrictedHarnessTarget } from "pstdio-api-runtime-host";
 import {
   type RestrictionDeps,
   readRestriction,
@@ -21,8 +29,11 @@ export async function restrictSessionRun(
     events: HarnessEventSink;
     signal?: AbortSignal;
     submittedQueuePosition?: number;
+    model?: string | null;
+    params?: HarnessParams;
   },
   capabilities: () => Promise<readonly string[]>,
+  getRestrictedTarget?: () => Promise<HarnessRestrictedTargetV1 | null>,
 ) {
   const saved = await readRestriction(deps, input.projectId, input.sessionId);
   if (!saved) return null;
@@ -40,6 +51,12 @@ export async function restrictSessionRun(
   if (saved.admission.harnessId !== input.agentId || saved.admission.projectId !== input.projectId)
     throw new Error("restricted_session_identity_mismatch");
   if (!(await capabilities()).includes("PromptOnlySessions")) throw new Error("restricted_execution_unavailable");
+  if (getRestrictedTarget || policy.qualifiedTarget)
+    assertRestrictedHarnessTarget(
+      getRestrictedTarget ? await getRestrictedTarget() : null,
+      policy.qualifiedTarget,
+      input,
+    );
   const receipt = await deps.sessionQueueEntriesService?.getSubmission({
     project_id: saved.admission.projectId,
     owner_id: saved.admission.ownerId,

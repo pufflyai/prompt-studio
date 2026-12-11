@@ -92,8 +92,11 @@ export const spawnAgentSession = async (input: SpawnInput, deps: SpawnDeps) => {
     startupSignal.throwIfAborted();
 
     const cwd = executionCwd(workspace, input.cwd);
-    const restricted = await restrictSessionRun(deps, { ...input, signal: startupSignal, events: conversation }, () =>
-      harness.capabilities({ projectId: input.projectId }),
+    const restricted = await restrictSessionRun(
+      deps,
+      { ...input, signal: startupSignal, events: conversation },
+      () => harness.capabilities({ projectId: input.projectId }),
+      harness.getRestrictedTarget ? () => harness.getRestrictedTarget!({ projectId: input.projectId }) : undefined,
     );
     let session: HarnessSession;
     try {

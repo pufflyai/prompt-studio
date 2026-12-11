@@ -3,6 +3,7 @@ import { resolveCollectionIndexes } from "pstdio-api-contracts";
 import type { ExtensionRecordsApi, StorageRecord } from "pstdio-api-contracts/extension-kernel";
 import { z } from "zod";
 import type { RouteDeps } from "../deps";
+import { restrictedTargetSchema } from "./restricted-targets";
 
 export const restrictionSchema = z.strictObject({
   kind: z.literal("prompt-only-v1"),
@@ -12,6 +13,7 @@ export const restrictionSchema = z.strictObject({
     .int()
     .min(1)
     .max(16 * 1024),
+  qualifiedTarget: restrictedTargetSchema.optional(),
 });
 export const restrictedAdmissionSchema = z.strictObject({
   projectId: z.string(),
