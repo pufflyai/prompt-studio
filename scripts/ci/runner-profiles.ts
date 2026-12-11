@@ -13,7 +13,11 @@ const isolatedOwners = new Set([
   "pstdio-psx",
   "pstdio-records-sync",
 ]);
-export const isIsolatedIntegrationOwner = (owner: string) => isolatedOwners.has(owner);
+export const isIsolatedIntegrationOwner = (owner: string, files: readonly string[] = []) =>
+  isolatedOwners.has(owner) ||
+  (owner === "pstdio-api" &&
+    files.length > 0 &&
+    files.every((file) => file.startsWith("packages/pstdio-api/src/services/")));
 
 // Source-only overrides: package scripts never decide how a planned run executes.
 const bunFlags = (owner: string) => {
@@ -28,7 +32,7 @@ const bunFlags = (owner: string) => {
 export const runnerCommand = (runner: string, files: string[], owner: TestPackage, componentOwner?: string) => {
   const paths = files.map((file) => relative(owner.dir, file).replaceAll("\\", "/"));
   if (runner === "integration") {
-    if (isIsolatedIntegrationOwner(owner.name))
+    if (isIsolatedIntegrationOwner(owner.name, files))
       return [
         "bun",
         relative(owner.dir, "scripts/ci/run-service-integrations.ts").replaceAll("\\", "/"),

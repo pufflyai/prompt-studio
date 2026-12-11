@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import type { StorageRecordIndex } from "pstdio-api-contracts/extension-kernel";
+import type { StorageRecordIndex } from "pstdio-api-contracts/extension-host";
 
 const workspace = process.argv[4];
 const source = process.argv[2];
@@ -24,7 +24,9 @@ const { createExtensionStorageFixture } = await import(
   join(workspace, "packages/pstdio-legacy-import/src/services/extension-storage/extension-storage.fixture.ts")
 );
 const { storageRecordId } = await import(join(workspace, "packages/pstdio-sync/src/records/namespaces.ts"));
-const { createMemoryStorage, makeCommandContext } = await import(join(workspace, "packages/sdk/dist/testing/index.js"));
+const { createMemoryStorage, makeLegacyCommandContext: makeCommandContext } = await import(
+  join(workspace, "packages/pstdio-legacy-import/src/testing/index.ts")
+);
 const { sql } = await import(Bun.resolveSync("drizzle-orm", join(workspace, "packages/pstdio-db")));
 const { resolveCollectionIndexes } = await import(
   join(workspace, "packages/pstdio-api-contracts/src/storage-indexes.ts")

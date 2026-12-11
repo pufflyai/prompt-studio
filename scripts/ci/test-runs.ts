@@ -27,6 +27,7 @@ const groupDetails = (file: string, runner: string) => {
     return { subgroup: componentOwner, componentOwner };
   }
   if (runner === "desktop") return { subgroup: file.includes("/packaged-") ? "packaged" : "source" };
+  if (runner === "integration" && file.startsWith("packages/pstdio-api/src/services/")) return { subgroup: "isolated" };
   if (runner !== "performance") return { subgroup: "" };
   return { subgroup: file };
 };
@@ -43,7 +44,7 @@ const groupRuns = (id: string, group: TestGroup, priority: TestPriority) => {
   };
   if (group.runner !== "integration")
     return [{ ...base, command: runnerCommand(group.runner, group.files, group.owner, group.componentOwner) }];
-  if (isIsolatedIntegrationOwner(group.owner.name))
+  if (isIsolatedIntegrationOwner(group.owner.name, group.files))
     return [{ ...base, command: runnerCommand(group.runner, group.files, group.owner) }];
   return group.files.map((file) => ({
     ...base,
