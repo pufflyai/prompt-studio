@@ -96,10 +96,14 @@ const statusLabels = {
   queued: "Queued",
   in_progress: "Running",
   awaiting_input: "Awaiting input",
+  accepted: "Accepted",
+  running: "Running",
+  "awaiting-input": "Awaiting input",
   completed: "Completed",
   failed: "Failed",
   cancelled: "Stopped",
   disconnected: "Disconnected",
+  "receipt-unavailable": "Request receipt unavailable",
 };
 
 const agentRuns = defineView({
@@ -152,7 +156,7 @@ const agentRuns = defineView({
         },
         where: { field: "agentId", op: "eq", value: agent.id },
         orderBy: runIndex.orderBy,
-        select: ["id", "createdAt", "status", "harness", "model", "sessionId"],
+        select: ["id", "createdAt", "status", "harness", "model", "sessionId", "admissionKey"],
         page,
         filter,
         sorts,
@@ -167,20 +171,27 @@ const agentRuns = defineView({
       }
       const sessions = (await Promise.all(sessionPages)).flatMap(({ items }) => items);
       const byId = new Map(sessions.map((session) => [session.id, session]));
-      const rows = result.records.map(({ fields }) => {
-        const session = typeof fields.sessionId === "string" ? byId.get(fields.sessionId) : undefined;
-        const id = String(fields.id);
-        const status = session?.status ?? projectRunStatus(ctx.projectId, id, String(fields.status));
-        return {
-          id,
-          values: {
-            createdAt: fields.createdAt,
-            harness: fields.harness,
-            model: session?.lastSelectedModel ?? fields.model ?? "Harness default",
-            status: statusLabels[status as keyof typeof statusLabels] ?? status,
-          },
-        };
-      });
+      const rows = await Promise.all(
+        result.records.map(async ({ fields }) => {
+          const session = typeof fields.sessionId === "string" ? byId.get(fields.sessionId) : undefined;
+          const id = String(fields.id);
+          const durable = typeof fields.admissionKey === "string";
+          const receipt = durable
+            ? await ctx.sessions.submissions.get({ key: String(fields.admissionKey) }).catch(() => null)
+            : null;
+          const legacyStatus = session?.status ?? projectRunStatus(ctx.projectId, id, String(fields.status));
+          const status = durable ? (receipt?.status ?? "receipt-unavailable") : legacyStatus;
+          return {
+            id,
+            values: {
+              createdAt: fields.createdAt,
+              harness: fields.harness,
+              model: fields.model ?? "Harness default",
+              status: statusLabels[status as keyof typeof statusLabels] ?? status,
+            },
+          };
+        }),
+      );
       return { rows, page: result.page };
     },
     async onRowActivate(ctx, { row }) {

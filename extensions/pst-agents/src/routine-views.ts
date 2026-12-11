@@ -8,10 +8,10 @@ import {
   params,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
-import { ownedAgent } from "./commands";
+import { ownedAgent, selectedAgentId } from "./commands";
 import { agentsChanged } from "./events";
 import { agentsPageReference } from "./navigation";
-import { agentRef } from "./profiles";
+import { agentKind, agentRef } from "./profiles";
 import { create } from "./routine-commands";
 import { occurrenceIndex, routineIndex } from "./routine-indexes";
 import { dispatchOccurrence, loadRoutine, pauseRoutine, reconcileRoutine } from "./routines";
@@ -21,14 +21,20 @@ const routineResource = defineResourceKind({
   label: l10n("routines.routine", "Routine"),
   icon: "clock",
 });
-const routineId = params.text({ required: true, resolvedFrom: "resource", label: "Routine" });
+const routineId = params.text({ resolvedFrom: "resource", label: "Routine" });
+const selectedRoutineId = (ctx: { resource?: { type: string; id: string } }, id?: string) => {
+  const selected = id ?? (ctx.resource?.type === "agent-routine" ? ctx.resource.id : undefined);
+  if (!selected) throw new Error("Open a routine or provide its ID.");
+  return selected;
+};
 const runNow = defineCommand({
   id: "routines.run-selected",
   title: l10n("routines.runNow", "Run now"),
   params: { routineId },
   async run(ctx, input) {
-    await reconcileRoutine(ctx, input.routineId);
-    return dispatchOccurrence(ctx, input.routineId, new Date().toISOString(), { manual: true });
+    const id = selectedRoutineId(ctx, input.routineId);
+    await reconcileRoutine(ctx, id);
+    return dispatchOccurrence(ctx, id, new Date().toISOString(), { manual: true });
   },
 });
 const toggle = defineCommand({
@@ -36,16 +42,16 @@ const toggle = defineCommand({
   title: l10n("routines.toggle", "Pause or resume"),
   params: { routineId },
   async run(ctx, input) {
-    const { routine } = await loadRoutine(ctx, input.routineId);
+    const { routine } = await loadRoutine(ctx, selectedRoutineId(ctx, input.routineId));
     return pauseRoutine(ctx, routine.id, routine.revision, !routine.enabled);
   },
 });
 export const openRoutines = defineCommand({
   id: "routines.open",
   title: l10n("routines.title", "Routines"),
-  params: { agentId: params.text({ required: true, resolvedFrom: "resource", label: "Agent" }) },
+  params: { agentId: params.text({ resolvedFrom: "resource", label: "Agent" }) },
   async run(ctx, input) {
-    const agent = await ownedAgent(ctx, input.agentId);
+    const agent = await ownedAgent(ctx, selectedAgentId(ctx, input.agentId));
     ctx.navigation.open({ kind: "page", page: routinesPage.ref, resource: agentRef(ctx, agent) });
   },
 });
@@ -177,6 +183,7 @@ const routinesPage = definePage({
   path: "routines",
   mode: workbenchModes.project,
   parent: agentsPageReference,
+  resource: { kinds: [{ kind: "resource-kind", id: agentKind }] },
   main: { kind: "view", view: routines.ref, cardinality: "one", presentation: "page" },
   slots: [],
 });

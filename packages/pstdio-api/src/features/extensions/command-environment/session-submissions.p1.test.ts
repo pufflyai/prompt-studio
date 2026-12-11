@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -71,6 +71,8 @@ test("concurrent same-key admissions recover the same durable session and correl
     const receipts = await Promise.all(Array.from({ length: 5 }, () => f.api.submissions.submit(f.request)));
     expect(new Set(receipts.map((r) => r.requestId)).size).toBe(1);
     expect(new Set(receipts.map((r) => r.sessionId)).size).toBe(1);
+    const capacity = await f.app.deps.workspaceCapacityService.get();
+    expect(receipts[0]!.deviceId).toBe(capacity.deviceId);
     await settled(f, receipts[0]!.sessionId);
     const recovered = await createSessionsApi(f.app.deps, f.scope).submissions.get({ key: f.request.key });
     expect(recovered).toMatchObject({
@@ -127,6 +129,31 @@ const settled = async (f: Awaited<ReturnType<typeof fixture>>, id: string) => {
   }
 };
 
+test("retry wakes an admission committed before activity publication failed", async () => {
+  const f = await fixture();
+  const publish = spyOn(f.app.deps.activityEventsService, "create").mockRejectedValueOnce(
+    new Error("activity publication unavailable"),
+  );
+  try {
+    await expectRejection(f.api.submissions.submit(f.request)).toThrow("activity publication unavailable");
+    const saved = await f.api.submissions.get({ key: f.request.key });
+    expect(saved).toMatchObject({ status: "queued" });
+    expect(f.starts()).toBe(0);
+    const retried = await f.api.submissions.submit(f.request);
+    expect(retried.requestId).toBe(saved!.requestId);
+    await f.app.deps.sessionQueueLifecycle.close();
+    expect(f.starts()).toBe(1);
+    await settled(f, retried.sessionId);
+    expect(await f.api.submissions.get({ key: f.request.key })).toMatchObject({
+      status: "completed",
+      assistantMessageIds: ["answer-1"],
+    });
+  } finally {
+    publish.mockRestore();
+    await f.app.close();
+  }
+});
+
 test("lost acknowledgements recover an admitted queue entry after a full host restart", async () => {
   const root = mkdtempSync(join(tmpdir(), "submission-restart-"));
   const f = await fixture(root);
@@ -142,6 +169,7 @@ test("lost acknowledgements recover an admitted queue entry after a full host re
     const retried = await api.submissions.submit(f.request);
     expect(retried.requestId).toBe(accepted.requestId);
     expect(retried.sessionId).toBe(accepted.sessionId);
+    expect(retried.deviceId).toBe(accepted.deviceId);
     await settled({ ...f, app: reopened }, accepted.sessionId);
     expect(await api.submissions.get({ key: f.request.key })).toMatchObject({
       status: "completed",
