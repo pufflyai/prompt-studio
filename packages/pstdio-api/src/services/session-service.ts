@@ -1,5 +1,6 @@
 import type { ResourceAnchor, ResourceRef } from "pstdio-api-contracts/extension-kernel";
 import type { createSessionsDBService } from "pstdio-db";
+import type { createSqliteSessionsAppService } from "pstdio-db/sqlite";
 import { createSessionStore } from "../features/sessions/session-store";
 import type { EventBus } from "../features/sync/event-bus";
 import { apiLogger } from "../lib/logger";
@@ -23,7 +24,7 @@ type HookSessionRecord = { id: string; project_id: string; status: string; origi
 export type CapacityAvailableInput = { releasedSessionId?: string };
 
 export type SessionServiceDeps = {
-  sessionsDb: ReturnType<typeof createSessionsDBService>;
+  sessionsDb: ReturnType<typeof createSessionsDBService> | ReturnType<typeof createSqliteSessionsAppService>;
   eventBus: EventBus;
   validateCreatedAnchors?: (source: ResourceRef & { projectId: string }, anchors: ResourceAnchor[]) => Promise<void>;
   onSessionStarted?: (session: HookSessionRecord) => void;

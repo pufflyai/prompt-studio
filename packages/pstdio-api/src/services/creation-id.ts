@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 export class CreationIdConflict extends Error {
   readonly code = "id_already_exists";
 
@@ -7,7 +9,7 @@ export class CreationIdConflict extends Error {
   }
 }
 
-/** The database primary key arbitrates concurrent creates; no effects run for the loser. */
+/** Backend admission protects durable creation effects; expose duplicate identities as API conflicts. */
 export const createWithChosenId = async <T>(
   id: string | undefined,
   read: (id: string) => unknown | Promise<unknown>,
@@ -29,5 +31,3 @@ export const createWithChosenId = async <T>(
     throw error;
   }
 };
-
-import { z } from "zod";
