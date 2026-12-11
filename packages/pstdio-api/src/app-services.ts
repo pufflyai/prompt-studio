@@ -322,7 +322,7 @@ export const buildApp = async (
       closeDb: () => closeAppDatabase(deps, closeDb),
     });
     const connected = await account.connectAccountRelay({ app, close, deps, eventBus });
-    stopDeadRowCleanup = startAppDeadRowCleanup(database, requestQuietPeriod.isQuiet);
+    stopDeadRowCleanup = await startAppDeadRowCleanup(database, requestQuietPeriod.isQuiet);
     return { ...connected, extensionsReady: extensionStartup, startupSettled };
   } catch (error) {
     // createApp closes the database on a failed startup; the cleanup must not outlive it.

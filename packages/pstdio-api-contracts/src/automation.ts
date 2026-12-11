@@ -2,6 +2,8 @@ import { z } from "zod";
 import { extensionResourceRefSchema } from "./extensions";
 import { jsonObjectSchema } from "./extensions/common";
 
+export const RUN_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+
 export const automationRunStatusSchema = z.enum(["queued", "running", "succeeded", "failed", "cancelled", "rejected"]);
 
 export const issueAutomationTokenInputSchema = z

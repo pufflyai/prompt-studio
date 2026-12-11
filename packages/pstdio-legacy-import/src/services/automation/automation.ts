@@ -16,7 +16,9 @@ import { createAutomationTokenDBService } from "./automation-tokens";
 import { createExtensionAutomationDBService } from "./extension-automation";
 
 const nowTimestamp = () => new Date().toISOString();
-export const RUN_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+
+export { RUN_RETENTION_MS } from "pstdio-api-contracts";
+
 const terminalStatuses = new Set<AutomationRunStatus>(["succeeded", "failed", "cancelled", "rejected"]);
 const MAX_EVENT_PAYLOAD_BYTES = 16 * 1024;
 const textEncoder = new TextEncoder();

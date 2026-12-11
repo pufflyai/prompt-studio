@@ -1,6 +1,5 @@
 import { join } from "node:path";
 import { projectEvents } from "pstdio-api-contracts/extension-kernel";
-import { startDeadRowCleanup } from "pstdio-db";
 import { withRuntimeOperationOrigin } from "pstdio-diagnostics";
 import { closeBackendWorkers, withBackgroundPreparation } from "pstdio-extensions";
 import type { openAppDatabase } from "./app-database";
@@ -106,11 +105,12 @@ export const startAppArtifactMountWatch = (deps: RouteDeps, projectService: Retu
     listProjectIds: async () => (await projectService.list()).map((project) => project.id),
   });
 
-export const startAppDeadRowCleanup = (
+export const startAppDeadRowCleanup = async (
   database: Pick<Awaited<ReturnType<typeof openAppDatabase>>, "path" | "pglite" | "cleanupRetiredRows">,
   isQuiet: () => boolean,
 ) => {
   if (database.path === ":memory:") return async () => {};
+  const { startDeadRowCleanup } = await import("pstdio-db");
   return startDeadRowCleanup(
     database.pglite,
     database.cleanupRetiredRows,
