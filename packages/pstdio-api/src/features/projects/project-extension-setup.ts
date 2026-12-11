@@ -11,6 +11,7 @@ import {
   resolveDefaultExtensionsConfig,
   syncInstalledExtensionsForProject,
 } from "../extensions/default-extensions";
+import { createProjectExtensionLifecycle } from "../extensions/project-extension-lifecycle";
 import type { ProjectsRouteDeps } from "./deps";
 
 const enableDefaultProjectExtensions = async (
@@ -25,9 +26,11 @@ const enableDefaultProjectExtensions = async (
     ),
   );
   const extensions = await deps.extensionService.listProjectExtensionInstances(projectId);
+  const lifecycle = createProjectExtensionLifecycle(deps);
   for (const { instance, installedSource } of extensions) {
+    const pack = (installedSource.manifest_json as { extensionPack?: string[] } | null)?.extensionPack;
     if (
-      instance.enabled ||
+      (instance.enabled && !pack) ||
       existingExtensionIds.has(installedSource.extension_id) ||
       ![...names].some((name) =>
         matchesExtensionInstallName(
@@ -38,7 +41,8 @@ const enableDefaultProjectExtensions = async (
     )
       continue;
     try {
-      await deps.extensionService.setProjectExtensionEnabled(instance.id, true);
+      if (pack) await lifecycle.setEnabled(projectId, instance.id, true);
+      else await deps.extensionService.setProjectExtensionEnabled(instance.id, true);
     } catch (error) {
       // Discovery has already enabled the required provider. Leave alternate copies off.
       if (!(error instanceof AlwaysEnabledExtensionError)) throw error;

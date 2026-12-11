@@ -27,6 +27,7 @@ import { removeSharedSelection, shareEnabledChoice } from "./publication/change-
 import { selectPublicationSource } from "./publication/prepare-activation";
 import { publishedRevisionOf } from "./publication/source";
 import { PublicationAccessDenied } from "./publication/types";
+import { enabledPackProjectIds } from "./upgrade-extension-pack";
 
 type LifecycleDeps = ExtensionsRouteDeps & {
   installedExtensionSourcesService: RouteDeps["installedExtensionSourcesService"];
@@ -145,7 +146,13 @@ export const createProjectExtensionLifecycle = (deps: LifecycleDeps) => {
     const source = await deps.extensionUpgradeService.installSource(projectId, input);
     try {
       if (source.metadata.extensionPack) {
-        await installProjectExtensionPack(deps, projectId, source.metadata);
+        const previous = await deps.extensionService.getInstalledSource(source.installName);
+        const projects =
+          previous?.extension_id === source.metadata.id && previous.source_hash !== source.sourceHash
+            ? await enabledPackProjectIds(deps.extensionService, previous.id)
+            : [];
+        for (const target of new Set([projectId, ...projects]))
+          await installProjectExtensionPack(deps, target, source.metadata);
       }
       const result = await deps.extensionService.enableInstalledSourceForProject({
         projectId,

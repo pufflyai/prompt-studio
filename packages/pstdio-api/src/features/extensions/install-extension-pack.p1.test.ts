@@ -1,104 +1,9 @@
 import { expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
-import { packExtensionSource } from "pstdio-extensions/distribution";
-import { createTestApp } from "../../test-utils/create-test-app";
-import { setupProjectExtensions } from "../projects/project-extension-setup";
-
-const withPacks = async (
-  run: (fixture: {
-    handle: Awaited<ReturnType<typeof createTestApp>>;
-    createProject: () => Promise<string>;
-  }) => Promise<void>,
-) => {
-  const root = await mkdtemp(join(tmpdir(), "shared-extension-packs-"));
-  const previous = {
-    PSTDIO_HOME: process.env.PSTDIO_HOME,
-    PSTDIO_DEFAULT_EXTENSIONS: process.env.PSTDIO_DEFAULT_EXTENSIONS,
-  };
-  process.env.PSTDIO_HOME = join(root, "home");
-  process.env.PSTDIO_DEFAULT_EXTENSIONS = "[]";
-  const packages = new Map<string, Awaited<ReturnType<typeof packExtensionSource>>>();
-  for (const name of ["code", "planning", "common"]) {
-    const dir = join(root, name);
-    await mkdir(dir);
-    await Bun.write(
-      join(dir, "package.json"),
-      JSON.stringify({
-        name,
-        publisher: "alice",
-        version: "1.0.0",
-        main: "extension.ts",
-        engines: { pstdio: `^${EXTENSION_API_VERSION}` },
-        ...(name !== "common" ? { extensionPack: ["alice.common"] } : {}),
-      }),
-    );
-    await Bun.write(join(dir, "extension.ts"), "export default {};");
-    packages.set(`alice.${name}`, await packExtensionSource(dir));
-  }
-  const commonRequests = Promise.withResolvers<void>();
-  let requests = 0;
-  const registry = Bun.serve({
-    port: 0,
-    async fetch(req) {
-      const path = new URL(req.url).pathname;
-      if (path === "/api/catalog")
-        return Response.json({
-          items: [...packages].map(([id, value]) => ({
-            id,
-            displayName: id,
-            description: "",
-            extensionPack: value.manifest.extensionPack,
-          })),
-          nextCursor: null,
-        });
-      const match = /^\/api\/([^/]+)\/([^/]+)\/(versions|1.0.0\/file)$/.exec(path);
-      const packed = match && packages.get(`${match[1]}.${match[2]}`);
-      if (!match || !packed) return new Response("", { status: 404 });
-      if (match[3] === "versions") {
-        if (match[2] === "common") {
-          requests++;
-          if (requests === 1) await Promise.race([commonRequests.promise, Bun.sleep(2000)]);
-          else commonRequests.resolve();
-        }
-        return Response.json({ versions: [{ ...packed.manifest, sha256: packed.sha256, withdrawn: false }] });
-      }
-      return new Response(packed.bytes);
-    },
-  });
-  const handle = await createTestApp({
-    databasePath: ":memory:",
-    storageRoot: join(root, "storage"),
-    release: { source: "registry", ref: `psx:${registry.url.origin}` },
-  });
-  try {
-    await run({
-      handle,
-      createProject: async () => {
-        const project = await handle.deps.projectService.create({ name: "Pack project" });
-        const folder = join(root, project.id);
-        await mkdir(folder);
-        await handle.deps.workspaceService.ensureDefault({
-          project_id: project.id,
-          root_path: folder,
-          name: "Project folder",
-        });
-        await setupProjectExtensions(handle.deps, project.id, false);
-        return project.id;
-      },
-    });
-  } finally {
-    await handle.close();
-    await registry.stop(true);
-    for (const [key, value] of Object.entries(previous)) {
-      if (value === undefined) delete process.env[key];
-      else process.env[key] = value;
-    }
-    await rm(root, { recursive: true, force: true });
-  }
-};
+import { fingerprintUpgradeWorkingTree } from "./extension-upgrade-working-tree";
+import { withPacks } from "./pack-install.fixture";
 
 test("concurrent pack selections install shared members once", () =>
   withPacks(async ({ handle, createProject }) => {
@@ -177,3 +82,118 @@ test("the Extensions enable toggle installs a pack's members in the selected pro
       )?.instance.enabled,
     ).toBe(true);
   }));
+
+test.each([false, true])(
+  "reviewed pack adoption installs members before switching providers (member failure: %s)",
+  async (failMember) =>
+    withPacks(async ({ handle, createProject, root, publish, unavailable }) => {
+      await publish("bob.notes");
+      await publish("alice.code", ["alice.common", "bob.notes"]);
+      const primary = await createProject();
+      const secondary = await createProject();
+      const folder = join(root, "private-code");
+      await mkdir(folder);
+      const manifest = {
+        name: "code",
+        publisher: "alice",
+        version: "0.9.0",
+        main: "extension.ts",
+        engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+        extensionPack: ["alice.common"],
+      };
+      await Bun.write(join(folder, "package.json"), JSON.stringify(manifest));
+      await Bun.write(join(folder, "extension.ts"), "export default {};");
+      await Bun.write(join(folder, "private-note.txt"), "private draft");
+      for (const args of [
+        ["init", "-b", "local"],
+        ["add", "."],
+        ["-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-m", "Private pack"],
+      ])
+        expect(Bun.spawnSync(["git", ...args], { cwd: folder }).exitCode).toBe(0);
+      const originalHead = Bun.spawnSync(["git", "rev-parse", "HEAD"], { cwd: folder }).stdout.toString().trim();
+      const service = handle.deps.extensionService;
+      const register = (projectId: string) =>
+        service.enableInstalledSourceForProject({
+          projectId,
+          installName: "private-code",
+          extensionId: "alice.code",
+          displayName: "Private Code",
+          name: "code",
+          manifest,
+          version: "0.9.0",
+          sourceKind: "local_path",
+          sourcePath: folder,
+          sourceRef: null,
+          sourceHash: fingerprintUpgradeWorkingTree(folder, { ignoreGit: true }),
+        });
+      const local = await register(primary);
+      const other = await register(secondary);
+      const path = `/v1/projects/${primary}/extensions/${local.instance.id}/upgrade-review`;
+      const post = (body: unknown) =>
+        handle.app.request(path, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body),
+        });
+      const begun = await post({ action: "begin" });
+      expect(begun.status).toBe(200);
+      let { review } = (await begun.json()) as {
+        review: { id: string; revision: string; separateLocalProvider: boolean };
+      };
+      expect(review.separateLocalProvider).toBe(true);
+      const apply = () =>
+        post({ action: "apply", id: review.id, revision: review.revision, resolutions: [], usePublished: true });
+      const enabled = async (projectId: string) =>
+        (await service.listProjectExtensionInstances(projectId)).filter(({ instance }) => instance.enabled);
+      let retainedMember: string | undefined;
+      const data = join(root, primary, ".pstdio", "extension-storage", "alice.common", "kept.txt");
+      if (failMember) {
+        unavailable.add("bob.notes");
+        const failed = await apply();
+        expect(failed.status).toBeGreaterThanOrEqual(400);
+        expect((await service.getProjectExtensionInstance(primary, local.instance.id))?.instance.enabled).toBe(true);
+        expect(
+          (await enabled(primary)).some(({ installedSource }) => installedSource.extension_id === "bob.notes"),
+        ).toBe(false);
+        retainedMember = (await enabled(primary)).find(
+          ({ installedSource }) => installedSource.extension_id === "alice.common",
+        )?.instance.id;
+        expect(retainedMember).toBeDefined();
+        await mkdir(join(data, ".."), { recursive: true });
+        await Bun.write(data, "completed member data");
+        expect(
+          (await service.listProjectExtensionInstances(primary)).some(({ installedSource }) =>
+            installedSource.install_name.startsWith(`published-${review.id}`),
+          ),
+        ).toBe(false);
+        unavailable.delete("bob.notes");
+        const resumed = await post({ action: "begin" });
+        const next = (await resumed.json()) as { review: typeof review };
+        expect(next.review.id).toBe(review.id);
+        review = next.review;
+      }
+      const applied = await apply();
+      expect(applied.status).toBe(200);
+      const selected = await enabled(primary);
+      expect(selected.map(({ installedSource }) => installedSource.extension_id)).toContain("bob.notes");
+      expect(selected.map(({ installedSource }) => installedSource.extension_id)).toContain("alice.common");
+      expect(
+        selected.find(({ installedSource }) => installedSource.extension_id === "alice.code")?.installedSource.version,
+      ).toBe("1.0.0");
+      expect((await service.getProjectExtensionInstance(primary, local.instance.id))?.instance.enabled).toBe(false);
+      expect((await service.getProjectExtensionInstance(secondary, other.instance.id))?.instance.enabled).toBe(true);
+      expect((await enabled(secondary)).map(({ installedSource }) => installedSource.extension_id)).not.toContain(
+        "bob.notes",
+      );
+      expect(await Bun.file(join(folder, "private-note.txt")).text()).toBe("private draft");
+      expect(Bun.spawnSync(["git", "rev-parse", "HEAD"], { cwd: folder }).stdout.toString().trim()).toBe(originalHead);
+      expect((await Bun.file(join(folder, "package.json")).json()).version).toBe("0.9.0");
+      if (retainedMember) {
+        expect(
+          selected.find(({ installedSource }) => installedSource.extension_id === "alice.common")?.instance.id,
+        ).toBe(retainedMember);
+        expect(await Bun.file(data).text()).toBe("completed member data");
+      }
+    }),
+  30_000,
+);
