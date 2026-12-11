@@ -178,6 +178,7 @@ const DataTableCellView = (props: DataTableCellViewProps) => {
       overflow="hidden"
       overflowWrap={wrapRows ? "anywhere" : undefined}
       padding="xs"
+      paddingX={cell.column.id === "rowActions" ? "2xs" : "xs"}
       height="var(--table-row-height)"
       borderRight="1px solid"
       borderColor="border.subtle"
@@ -185,7 +186,7 @@ const DataTableCellView = (props: DataTableCellViewProps) => {
       borderBottom="none"
       key={cell.id}
       textStyle="paragraph/S/regular"
-      textOverflow={wrapRows ? undefined : "ellipsis"}
+      textOverflow={wrapRows || cell.column.id === "rowActions" ? undefined : "ellipsis"}
       verticalAlign={wrapRows ? "top" : "middle"}
       whiteSpace={wrapRows ? "normal" : "nowrap"}
       style={cellStyle}

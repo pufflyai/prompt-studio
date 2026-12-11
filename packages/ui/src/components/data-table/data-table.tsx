@@ -36,6 +36,13 @@ const toggleSort = ([current]: ViewSort[], requested: ViewSort[]) => {
   return next?.attributeId === current?.attributeId && next?.direction === current?.direction ? [] : requested;
 };
 
+const toggleGroup = (groups: Set<string>, key: string) => {
+  const next = new Set(groups);
+  if (next.has(key)) next.delete(key);
+  else next.add(key);
+  return next;
+};
+
 const DatasetDataTable = (props: DataTableProps) => {
   const {
     noBorder,
@@ -161,25 +168,27 @@ const DatasetDataTable = (props: DataTableProps) => {
       width="100%"
       overflow="hidden"
     >
-      <DataTableHeader
-        itemLabel={props.itemLabel}
-        view={view}
-        viewsSource={props.viewsSource}
-        actions={props.toolbarActions}
-        displayControl={
-          <DataTableDisplayMenu
-            columns={view.attributes}
-            sortControl={<DisplaySortControl fields={view.attributes} sorts={sorts} onSortsChange={changeSort} />}
-            settings={settings}
-            statsAvailable={Boolean(columnStats)}
-            onSettingsChange={setSettings}
-            onColumnVisibilityChange={(columnId, visible) =>
-              setSettings({ hiddenColumns: toggleHiddenDataTableColumn(settings.hiddenColumns, columnId, visible) })
-            }
-            onColumnReorder={moveColumn}
-          />
-        }
-      />
+      {props.showToolbar !== false && (
+        <DataTableHeader
+          itemLabel={props.itemLabel}
+          view={view}
+          viewsSource={props.viewsSource}
+          actions={props.toolbarActions}
+          displayControl={
+            <DataTableDisplayMenu
+              columns={view.attributes}
+              sortControl={<DisplaySortControl fields={view.attributes} sorts={sorts} onSortsChange={changeSort} />}
+              settings={settings}
+              statsAvailable={Boolean(columnStats)}
+              onSettingsChange={setSettings}
+              onColumnVisibilityChange={(columnId, visible) =>
+                setSettings({ hiddenColumns: toggleHiddenDataTableColumn(settings.hiddenColumns, columnId, visible) })
+              }
+              onColumnReorder={moveColumn}
+            />
+          }
+        />
+      )}
       {props.contentPlaceholder != null || nothingShown ? (
         <Box flex="1" minH="0" overflow="auto">
           {props.contentPlaceholder ?? (
@@ -206,9 +215,7 @@ const DatasetDataTable = (props: DataTableProps) => {
           entries={page.entries}
           collapsed={collapsed}
           onToggleGroup={(key) => {
-            const next = new Set(collapsed);
-            if (next.has(key)) next.delete(key);
-            else next.add(key);
+            const next = toggleGroup(collapsed, key);
             if (props.page) props.page.onCollapsedGroupsChange([...next]);
             else setCollapse({ key: collapseKey, groups: [...next] });
           }}
