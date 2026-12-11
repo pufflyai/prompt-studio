@@ -1,0 +1,226 @@
+import { expect, test } from "bun:test";
+import type { AutomationRun } from "@pstdio/sdk/extensions";
+import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { channelCommands } from "./commands";
+import { connectionCommands } from "./connection";
+import type { Delivery } from "./delivery";
+import { encodeGatewayFrame } from "./gateway-protocol";
+import {
+  type Connection,
+  channelIndexes,
+  deliveryJournal,
+  readConnection,
+  stageDelivery,
+  writeConnection,
+} from "./store";
+
+const baseConnection: Connection = {
+  schema: 1,
+  teamId: "T123",
+  workspaceId: "local-workspace",
+  deviceId: "local-device",
+  desired: true,
+  generation: 1,
+  health: "offline",
+  runId: "terminal",
+};
+
+const automationRun = (id: string, status: AutomationRun["status"]): AutomationRun => ({
+  id,
+  status,
+  commandId: "pstdio.channels.command.supervise",
+  projectId: "proj-1",
+  createdAt: new Date().toISOString(),
+  startedAt: null,
+  finishedAt: null,
+  result: null,
+  error: null,
+});
+
+const setup = async (value: Connection, previousRun = automationRun("terminal", "succeeded")) => {
+  const storage = createMemoryStorage({ indexes: channelIndexes });
+  await writeConnection(storage, (await readConnection(storage)).record, value);
+  const runs: string[] = [];
+  const ctx = makeCommandContext({
+    storage,
+    params: {},
+    overrides: {
+      account: { projectSyncStatus: async () => ({ state: "local", offlineReady: true }) },
+      workspaces: {
+        getCapacity: async () => ({ deviceId: value.deviceId, deviceName: "Local", activeCount: 0, limit: 1 }),
+        list: async () => [{ id: value.workspaceId, isDefault: true, rootPath: "/test", executionKind: "local" }],
+      },
+      automation: {
+        async get(id) {
+          return id === "terminal" ? previousRun : automationRun(id, "running");
+        },
+        async enqueue({ key }) {
+          runs.push(key);
+          return automationRun(key, "queued");
+        },
+      },
+    },
+  });
+  return { ctx, storage, runs };
+};
+
+test("an enabled connection with a finished offline worker starts a fresh generation", async () => {
+  for (const command of [connectionCommands.start, connectionCommands.reconcile]) {
+    const { ctx, storage, runs } = await setup(baseConnection);
+    await command.run(ctx, {});
+    expect(runs).toEqual(["slack:2"]);
+    const state = (await readConnection(storage)).value;
+    expect(state).toMatchObject({ runId: "slack:2", generation: 2, health: "queued" });
+    await connectionCommands.start.run(ctx, {});
+    expect(runs).toEqual(["slack:2"]);
+  }
+});
+
+test("reconciliation finishes an interrupted stop without starting a gateway", async () => {
+  const { ctx, storage, runs } = await setup({ ...baseConnection, desired: false, health: "verified" });
+  await connectionCommands.reconcile.run(ctx, {});
+  expect((await readConnection(storage)).value).toMatchObject({ desired: false, runId: null, health: "stopped" });
+  expect(runs).toEqual([]);
+});
+
+test("reconciliation marks a stranded send uncertain and rejects an invalid disposition", async () => {
+  const { ctx, storage } = await setup({ ...baseConnection, desired: false, health: "stopped", runId: null });
+  const delivery: Delivery = {
+    id: "interrupted",
+    revision: 1,
+    destination: "updates",
+    target: { teamId: "T123", channelId: "C123", generation: 1 },
+    grantId: "test-grant",
+    status: "sending",
+    attempts: 1,
+    receipt: null,
+    error: null,
+    retryAt: null,
+    createdAt: 0,
+  };
+  await stageDelivery(storage, delivery, "synthetic message");
+  await connectionCommands.reconcile.run(ctx, {});
+  expect(await deliveryJournal(storage).read(delivery.id)).toMatchObject({ status: "uncertain", revision: 2 });
+  await expect(
+    channelCommands.resolve.run(ctx, { id: delivery.id, revision: 2, decision: "mistyped" }),
+  ).rejects.toThrow("Choose");
+  expect(await deliveryJournal(storage).read(delivery.id)).toMatchObject({ status: "uncertain", revision: 2 });
+});
+
+const failedRun = (code: string): AutomationRun => ({
+  ...automationRun("terminal", "failed"),
+  error: { code, message: "The supervisor ended unexpectedly.", retryable: false },
+});
+
+test.each([
+  ["starting", "handler_threw"],
+  ["verified", "backend_unavailable"],
+  ["verified", "command_execution_failed"],
+  ["queued", "handler_threw"],
+] as const)("replaces a stranded %s supervisor after %s", async (health, code) => {
+  const { ctx, storage, runs } = await setup({ ...baseConnection, health }, failedRun(code));
+  await connectionCommands.reconcile.run(ctx, {});
+  await connectionCommands.reconcile.run(ctx, {});
+  expect(runs).toEqual(["slack:2"]);
+  expect((await readConnection(storage)).value).toMatchObject({
+    generation: 2,
+    runId: "slack:2",
+    health: "queued",
+  });
+});
+
+test.each([
+  "credential_unavailable",
+  "wrong_workspace",
+  "workspace_unavailable",
+] as const)("a completed %s supervisor stays stopped until explicitly started", async (health) => {
+  const { ctx, storage, runs } = await setup({ ...baseConnection, health }, failedRun("handler_threw"));
+  await connectionCommands.reconcile.run(ctx, {});
+  expect(runs).toEqual([]);
+  expect((await readConnection(storage)).value).toMatchObject({ generation: 1, health });
+  await connectionCommands.start.run(ctx, {});
+  expect(runs).toEqual(["slack:2"]);
+});
+
+test("an interrupted generation cannot restart in a missing project workspace", async () => {
+  const { ctx, storage, runs } = await setup({ ...baseConnection, health: "verified" }, failedRun("handler_threw"));
+  ctx.workspaces.list = async () => [];
+  await connectionCommands.reconcile.run(ctx, {});
+  expect(runs).toEqual([]);
+  expect((await readConnection(storage)).value).toMatchObject({ generation: 1, health: "workspace_unavailable" });
+});
+
+test("the supervisor records an invalid assigned workspace before trying to start a gateway", async () => {
+  const { ctx, storage } = await setup({ ...baseConnection, health: "queued" });
+  ctx.source = "automation";
+  ctx.workspaces.list = async () => [];
+  ctx.process.spawn = () => {
+    throw new Error("Cannot start a gateway without an assigned workspace");
+  };
+  await connectionCommands.supervise.run(ctx, { generation: 1 });
+  expect((await readConnection(storage)).value?.health).toBe("workspace_unavailable");
+});
+
+test("a running gateway belongs to the supervisor invocation and reports offline after cleanup", async () => {
+  const { ctx, storage } = await setup({ ...baseConnection, health: "queued" });
+  ctx.source = "automation";
+  const stopped = Promise.withResolvers<void>();
+  const exit = { code: 0, signal: null };
+  ctx.process.spawn = (input) => {
+    expect(input.lifetime).toBe("call");
+    return {
+      id: "fake-gateway",
+      started: Promise.resolve(),
+      exited: Promise.resolve(exit),
+      treeExited: stopped.promise,
+      async *events() {
+        yield {
+          type: "stdout",
+          data: encodeGatewayFrame({ version: 1, teamId: "T123", generation: 1, health: "verified" }),
+        };
+      },
+      async kill() {
+        expect((await readConnection(storage)).value?.health).toBe("verified");
+        stopped.resolve();
+      },
+      write: async () => {},
+      end: async () => {},
+    };
+  };
+  await connectionCommands.supervise.run(ctx, { generation: 1 });
+  expect((await readConnection(storage)).value?.health).toBe("offline");
+});
+
+test("a worker on another device cannot change the assigned connection", async () => {
+  const { ctx, storage } = await setup({ ...baseConnection, health: "queued" });
+  ctx.source = "automation";
+  ctx.workspaces.getCapacity = async () => ({ deviceId: "other", deviceName: "Other", activeCount: 0, limit: 1 });
+  ctx.process.spawn = () => {
+    throw new Error("Cannot start the gateway on another device");
+  };
+  await connectionCommands.supervise.run(ctx, { generation: 1 });
+  expect((await readConnection(storage)).value?.health).toBe("queued");
+});
+
+test.each([
+  ["process_environment_unavailable", "credential_unavailable"],
+  ["process_target_unavailable", "workspace_unavailable"],
+] as const)("a %s start failure reports %s and stays paused", async (code, health) => {
+  const { ctx, storage, runs } = await setup({ ...baseConnection, health: "queued" });
+  ctx.source = "automation";
+  const exit = { code: null, signal: null };
+  ctx.process.spawn = () => ({
+    id: "fake-gateway",
+    started: Promise.reject(Object.assign(new Error("Fixture startup was refused."), { code })),
+    exited: Promise.resolve(exit),
+    treeExited: Promise.resolve(),
+    events: async function* () {},
+    kill: async () => {},
+    write: async () => {},
+    end: async () => {},
+  });
+  await connectionCommands.supervise.run(ctx, { generation: 1 });
+  await connectionCommands.reconcile.run(ctx, {});
+  expect((await readConnection(storage)).value?.health).toBe(health);
+  expect(runs).toEqual([]);
+});

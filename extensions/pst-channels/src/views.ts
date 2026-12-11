@@ -1,0 +1,197 @@
+import { readCollectionPage } from "@pstdio/sdk/data";
+import { defineNavigationItem, definePage, defineView, l10n, workbenchModes } from "@pstdio/sdk/extensions";
+import { channelCommands, destinationParams, resolveParams } from "./commands";
+import { configurationCommands } from "./configuration";
+import { connectionCommands, connectionCreateParams } from "./connection";
+import { channelsChanged, listDeliveries, readConnection } from "./store";
+
+const connectionsTitle = l10n("views.connections", "Connections");
+const destinationTitle = l10n("views.destinations", "Destinations");
+const deliveriesTitle = l10n("views.deliveries", "Deliveries");
+
+const connectionView = defineView({
+  id: "connections",
+  title: connectionsTitle,
+  body: {
+    kind: "dataTable",
+    queryMode: "static",
+    maxRows: 1,
+    columns: [
+      { id: "teamId", label: l10n("connections.team", "Slack workspace ID") },
+      { id: "health", label: l10n("views.health", "Status") },
+      { id: "desired", label: l10n("views.desired", "Enabled"), type: "boolean" },
+      { id: "deviceId", label: l10n("views.device", "Assigned device") },
+    ],
+    refreshEvents: [channelsChanged],
+    toolbarActions: [
+      {
+        id: "add",
+        label: l10n("connections.create", "Add Slack connection"),
+        icon: "plus",
+        presentation: "primary",
+        command: connectionCommands.createConnection.ref,
+        input: connectionCreateParams,
+      },
+    ],
+    rowActions: [
+      {
+        id: "configure",
+        label: l10n("connections.configure", "Change Slack workspace"),
+        icon: "pencil",
+        command: configurationCommands.editWorkspace.ref,
+      },
+      {
+        id: "start",
+        label: l10n("connections.start", "Verify and start Slack"),
+        icon: "play",
+        command: connectionCommands.start.ref,
+      },
+      {
+        id: "stop",
+        label: l10n("connections.stop", "Stop Slack"),
+        icon: "square",
+        command: connectionCommands.stopConnection.ref,
+      },
+      {
+        id: "restart",
+        label: l10n("connections.restart", "Restart Slack"),
+        icon: "rotate-cw",
+        command: connectionCommands.restart.ref,
+      },
+    ],
+    async query(ctx) {
+      const { value } = await readConnection(ctx.storage);
+      return {
+        rows: value
+          ? [
+              {
+                id: "slack",
+                values: {
+                  teamId: value.teamId,
+                  health: value.health,
+                  desired: value.desired,
+                  deviceId: value.deviceId,
+                },
+              },
+            ]
+          : [],
+      };
+    },
+  },
+});
+
+const destinations = defineView({
+  id: "destinations",
+  title: destinationTitle,
+  body: {
+    kind: "dataTable",
+    queryMode: "paged",
+    initialPageSize: 50,
+    pageSizeOptions: [25, 50, 100, 200],
+    columns: [
+      { id: "alias", label: l10n("destinations.alias", "Destination alias"), filterable: false },
+      { id: "channelId", label: l10n("destinations.channel", "Slack channel ID"), filterable: false },
+      { id: "teamId", label: l10n("connections.team", "Slack workspace ID"), filterable: false },
+    ],
+    refreshEvents: [channelsChanged],
+    toolbarActions: [
+      {
+        id: "add",
+        label: l10n("destinations.create", "Add Slack destination"),
+        icon: "plus",
+        presentation: "primary",
+        command: channelCommands.createDestination.ref,
+        input: destinationParams,
+      },
+    ],
+    rowActions: [
+      {
+        id: "configure",
+        label: l10n("destinations.configure", "Change Slack destination"),
+        icon: "pencil",
+        command: configurationCommands.editDestination.ref,
+      },
+    ],
+    async query(ctx, { page, sorts }) {
+      const fields = ["alias", "channelId", "teamId"];
+      const search = page?.search
+        ? { any: fields.map((field) => ({ field, op: "textContains" as const, value: page.search })) }
+        : undefined;
+      const orderBy = sorts
+        .filter(({ attributeId }) => fields.includes(attributeId))
+        .map(({ attributeId, direction }) => ({ field: attributeId, direction }));
+      const result = await readCollectionPage(ctx.storage, {
+        index: "destinations",
+        fields,
+        orderBy: orderBy.length ? orderBy : [{ field: "alias", direction: "asc" }],
+        page,
+        search,
+      });
+      return {
+        rows: result.records.map(({ fields }) => ({ id: String(fields.alias), values: fields })),
+        page: result.page,
+      };
+    },
+  },
+});
+
+const deliveries = defineView({
+  id: "deliveries",
+  title: deliveriesTitle,
+  body: {
+    kind: "dataTable",
+    queryMode: "static",
+    maxRows: 50,
+    columns: [
+      { id: "destination", label: l10n("destinations.alias", "Destination alias") },
+      { id: "status", label: l10n("views.health", "Status") },
+      { id: "error", label: l10n("views.error", "Problem") },
+      { id: "receipt", label: l10n("deliveries.messageId", "Slack message timestamp") },
+      { id: "id", label: l10n("deliveries.id", "Delivery ID") },
+      { id: "revision", label: l10n("views.revision", "Revision"), type: "number" },
+    ],
+    refreshEvents: [channelsChanged],
+    toolbarActions: [
+      {
+        id: "resolve",
+        label: l10n("deliveries.resolve", "Resolve uncertain delivery"),
+        command: channelCommands.resolve.ref,
+        input: resolveParams,
+      },
+    ],
+    async query(ctx) {
+      const { records } = await listDeliveries(ctx.storage);
+      return { rows: records.map(({ recordId, fields }) => ({ id: recordId, values: fields })) };
+    },
+  },
+});
+
+const channelViews = [connectionView, destinations, deliveries];
+
+const channelsPage = definePage({
+  id: "channels",
+  title: l10n("views.title", "Channels"),
+  path: "channels",
+  icon: "message-square",
+  mode: workbenchModes.project,
+  main: { kind: "panels", landing: connectionView.id, fixedTabs: true },
+  slots: channelViews.map((view, order) => ({
+    id: view.id,
+    region: "main" as const,
+    order,
+    tab: { query: () => ({ label: view.title }) },
+    item: { kind: "view" as const, view: view.ref, presence: "open" as const },
+  })),
+});
+
+const navigation = defineNavigationItem({
+  id: "channels",
+  label: l10n("views.title", "Channels"),
+  icon: "message-square",
+  owner: workbenchModes.project,
+  action: { kind: "page", page: channelsPage.ref },
+});
+
+export { channelViews };
+export const channelPages = [channelsPage];
+export const channelNavigation = [navigation];

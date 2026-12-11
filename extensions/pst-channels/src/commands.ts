@@ -1,0 +1,210 @@
+import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
+import { resolveDelivery } from "./delivery";
+import { slackChannelId } from "./gateway-protocol";
+import {
+  channelsChanged,
+  deliveryJournal,
+  listDeliveries,
+  listDestinations,
+  readConnection,
+  readDestination,
+  writeDestination,
+} from "./store";
+
+const validAlias = /^[a-z0-9][a-z0-9-]{0,62}$/;
+const deliveryId = params.text({ label: l10n("deliveries.id", "Delivery ID"), required: true });
+const destinationAlias = params.text({
+  label: l10n("destinations.alias", "Destination alias"),
+  description: l10n("destinations.aliasHelp", "Use lowercase letters, numbers, and hyphens."),
+  required: true,
+});
+export const destinationParams = {
+  alias: destinationAlias,
+  channelId: params.text({
+    label: l10n("destinations.channel", "Slack channel ID"),
+    description: l10n(
+      "destinations.channelHelp",
+      "Choose the exact Slack channel or DM. Check its audience before saving.",
+    ),
+    required: true,
+  }),
+};
+
+const createDestination = defineCommand({
+  id: "destinations-create",
+  title: l10n("destinations.create", "Add Slack destination"),
+  cli: { path: ["destinations", "create"] },
+  params: destinationParams,
+  async run(ctx, { alias, channelId }) {
+    if (!validAlias.test(alias)) throw new Error("Use a lowercase alias of up to 63 letters, numbers, and hyphens.");
+    if (!slackChannelId.test(channelId)) throw new Error("Enter the Slack channel ID beginning with C, D, or G.");
+    const { value: connection } = await readConnection(ctx.storage);
+    if (!connection) throw new Error("Add a Slack connection before adding a destination.");
+    const { record, value } = await readDestination(ctx.storage, alias);
+    if (value) throw new Error("This destination alias already exists.");
+    const next = { schema: 1 as const, alias, channelId, teamId: connection.teamId };
+    if (!(await writeDestination(ctx.storage, record, next))) throw new Error("This destination alias already exists.");
+    const saved = await readDestination(ctx.storage, alias);
+    await ctx.events.emit(channelsChanged, { section: "destinations" });
+    return { ...saved.value, revision: saved.record.revision };
+  },
+});
+
+const configureDestination = defineCommand({
+  id: "destinations-configure",
+  title: l10n("destinations.configure", "Change Slack destination"),
+  cli: { path: ["destinations", "configure"] },
+  params: {
+    ...destinationParams,
+    revision: params.text({ label: l10n("destinations.revision", "Expected destination revision"), required: true }),
+  },
+  async run(ctx, { alias, channelId, revision }) {
+    if (!validAlias.test(alias) || !slackChannelId.test(channelId))
+      throw new Error("Enter a valid alias and channel ID.");
+    const { value: connection } = await readConnection(ctx.storage);
+    if (!connection) throw new Error("Add a Slack connection before editing a destination.");
+    const { record, value } = await readDestination(ctx.storage, alias);
+    if (!value || record.revision !== revision) throw new Error("The destination changed. Reload it before editing.");
+    const next = { ...value, channelId, teamId: connection.teamId };
+    if (!(await writeDestination(ctx.storage, record, next))) {
+      throw new Error("The destination changed. Reload it before editing.");
+    }
+    const saved = await readDestination(ctx.storage, alias);
+    await ctx.events.emit(channelsChanged, { section: "destinations" });
+    return { ...saved.value, revision: saved.record.revision };
+  },
+});
+
+const destinations = defineCommand({
+  id: "destinations-list",
+  title: l10n("destinations.list", "List Slack destinations"),
+  cli: { path: ["destinations", "list"] },
+  params: { cursor: params.text({ label: l10n("destinations.cursor", "Page cursor") }) },
+  async run(ctx, { cursor }) {
+    const { records, cursor: nextCursor } = await listDestinations(ctx.storage, cursor);
+    return { items: records.map(({ fields, revision }) => ({ ...fields, revision })), nextCursor };
+  },
+});
+
+export const requireProductionAuthorization = () => {
+  throw Object.assign(new Error("Slack sends need host-verified authorization for this task and destination."), {
+    code: "capability_unavailable",
+  });
+};
+
+const send = defineCommand({
+  id: "send",
+  title: l10n("send.title", "Send a Slack message"),
+  description: l10n(
+    "send.unavailable",
+    "Slack sends are unavailable until Prompt Studio can verify authorization for each task and destination.",
+  ),
+  cli: true,
+  params: {
+    destination: destinationAlias,
+    key: params.text({ label: l10n("send.key", "Delivery key"), required: true }),
+    message: params.markdown({ label: l10n("send.message", "Message") }),
+    messageFile: params.text({ label: l10n("send.messageFile", "Message file") }),
+    authorizationGrant: params.text({ label: l10n("send.grant", "Authorization grant"), required: true }),
+  },
+  // This gate precedes payload reads, publication, retries and all transport access.
+  run: requireProductionAuthorization,
+});
+
+const testDestination = defineCommand({
+  id: "test",
+  title: l10n("send.test", "Test a Slack destination"),
+  description: l10n(
+    "send.unavailable",
+    "Slack sends are unavailable until Prompt Studio can verify authorization for each task and destination.",
+  ),
+  cli: true,
+  params: { destination: destinationAlias },
+  run: requireProductionAuthorization,
+});
+
+const deliveries = defineCommand({
+  id: "deliveries-list",
+  title: l10n("deliveries.list", "List Slack deliveries"),
+  cli: { path: ["deliveries", "list"] },
+  params: { cursor: params.text({ label: l10n("deliveries.cursor", "Page cursor") }) },
+  async run(ctx, { cursor }) {
+    const { records, cursor: nextCursor } = await listDeliveries(ctx.storage, cursor);
+    return { items: records.map(({ fields }) => fields), nextCursor };
+  },
+});
+
+const showDelivery = defineCommand({
+  id: "deliveries-show",
+  title: l10n("deliveries.show", "Show Slack delivery"),
+  cli: { path: ["deliveries", "show"] },
+  params: { id: deliveryId },
+  async run(ctx, { id }) {
+    const delivery = await deliveryJournal(ctx.storage).read(id);
+    return delivery ? publicDelivery(delivery) : null;
+  },
+});
+
+export const resolveParams = {
+  id: deliveryId,
+  revision: params.number({ label: l10n("deliveries.revision", "Expected delivery revision"), required: true }),
+  decision: params.select({
+    label: l10n("deliveries.decision", "Resolution"),
+    options: [
+      { value: "confirm", label: "Confirm the message in Slack" },
+      { value: "abandon", label: "Abandon this delivery" },
+    ],
+    required: true,
+  }),
+  messageId: params.text({ label: l10n("deliveries.messageId", "Slack message timestamp") }),
+};
+
+const resolve = defineCommand({
+  id: "deliveries-resolve",
+  title: l10n("deliveries.resolve", "Resolve uncertain delivery"),
+  cli: { path: ["deliveries", "resolve"] },
+  params: resolveParams,
+  async run(ctx, { id, revision, decision, messageId }) {
+    if (decision !== "confirm" && decision !== "abandon") {
+      throw new Error("Choose whether to confirm the Slack message or abandon the delivery.");
+    }
+    const resolution =
+      decision === "confirm" ? { kind: "confirm" as const, messageId: messageId ?? "" } : { kind: "abandon" as const };
+    const delivery = await resolveDelivery(deliveryJournal(ctx.storage), id, revision, resolution);
+    await ctx.events.emit(channelsChanged, { section: "deliveries" });
+    return publicDelivery(delivery);
+  },
+});
+
+const retryDelivery = defineCommand({
+  id: "deliveries-retry",
+  title: l10n("deliveries.retry", "Retry Slack delivery"),
+  cli: { path: ["deliveries", "retry"] },
+  params: { id: deliveryId },
+  run: requireProductionAuthorization,
+});
+
+const publicDelivery = <T extends import("./delivery").Delivery>(item: T) => ({
+  id: item.id,
+  revision: item.revision,
+  destination: item.destination,
+  target: item.target,
+  status: item.status,
+  attempts: item.attempts,
+  receipt: item.receipt,
+  error: item.error,
+  retryAt: item.retryAt,
+  createdAt: item.createdAt,
+});
+
+export const channelCommands = {
+  createDestination,
+  configureDestination,
+  destinations,
+  send,
+  testDestination,
+  deliveries,
+  showDelivery,
+  resolve,
+  retryDelivery,
+};
