@@ -1,11 +1,10 @@
-import { Box, HStack, Stack, Table, Text } from "@chakra-ui/react";
-import { Checkbox, EmptyState } from "@pstdio/ui";
+import { Box, Table, Text } from "@chakra-ui/react";
+import { EmptyState } from "@pstdio/ui";
 import { useState } from "react";
 import { Button } from "../../src/button";
 import { CloudIcon } from "../../src/cloud-label";
-import { UserEditor } from "../../src/user-editor";
 import type { Person, projects } from "./fixtures";
-import { ProposalDialog } from "./proposal-dialog";
+import { TeamProjectSharing } from "./team-project-sharing";
 
 interface TeamProjectRowsProps {
   rows: typeof projects;
@@ -59,29 +58,13 @@ export const TeamProjectRows = ({ rows, people, query, change }: TeamProjectRows
       </Table.Root>
       {!filtered.length && <EmptyState title="No projects found" description="Try another project name." />}
       {project && (
-        <ProposalDialog title={project.name} close={() => setSelected(undefined)}>
-          <Stack gap="md">
-            <Text color="fg.muted">Choose which team members can open and sync this project.</Text>
-            {people.map((person) => (
-              <HStack key={person.userId} justify="space-between" py="sm">
-                <UserEditor name={person.name} handle={person.handle} />
-                <Checkbox
-                  checked={project.userIds.includes(person.userId)}
-                  disabled={person.role === "owner"}
-                  aria-label={`Access for ${person.name}`}
-                  onCheckedChange={({ checked }) =>
-                    change(
-                      project.id,
-                      checked
-                        ? [...project.userIds, person.userId]
-                        : project.userIds.filter((id) => id !== person.userId),
-                    )
-                  }
-                />
-              </HStack>
-            ))}
-          </Stack>
-        </ProposalDialog>
+        <TeamProjectSharing
+          key={project.id}
+          project={project}
+          people={people}
+          close={() => setSelected(undefined)}
+          change={change}
+        />
       )}
     </>
   );
