@@ -4,11 +4,12 @@ import type {
   SessionSubmissionReceipt,
   SessionSubmissionsApi,
 } from "pstdio-api-contracts/extension-kernel";
+import { SessionSubmissionPreconditionError } from "pstdio-db";
 import { createReadBoundary } from "pstdio-extensions";
 import { z } from "zod";
 import { createSessionAccess, type SessionApiScope } from "../extensions/command-environment/session-access";
 import type { ExtensionsRouteDeps } from "../extensions/deps";
-import { createLocalSession } from "./create-local-session";
+import { createLocalSession, SessionCreateRefused } from "./create-local-session";
 import { sendSessionFollowUp } from "./send-session-followup";
 import { scheduleAdmittedSessionDispatch } from "./session-queue-drain";
 import { submittedRequestId } from "./submitted-message-identity";
@@ -51,6 +52,7 @@ const inputSchema = z
         .strict(),
     ]),
     prompt: z.string().min(1).max(2_000_000),
+    precondition: z.strictObject({ recordId: z.string().min(1), revision: z.string().min(1) }).optional(),
     attachments: z
       .array(z.object({ file_id: z.string().min(1) }).strict())
       .max(100)
@@ -138,14 +140,14 @@ export const createSessionSubmissionsApi = (
     get,
     submit: async (raw: SessionSubmissionInput) =>
       withAdmissionLock(async () => {
-        const input = inputSchema.parse(raw) as SessionSubmissionInput;
+        const { precondition, ...input } = inputSchema.parse(raw) as SessionSubmissionInput;
         const owner = await identity(input.key);
         const fingerprint = createHash("sha256")
           .update(JSON.stringify(canonical(input)))
           .digest("hex");
         const saved = await read(() => deps.sessionQueueEntriesService.getSubmission(owner));
         if (saved) return reuse(saved, fingerprint);
-        const submission = { ...owner, fingerprint };
+        const submission = { ...owner, fingerprint, precondition };
         const target = input.target;
         if (target.kind === "new") {
           const workspace = await read(() => access.requireProjectWorkspace(target.workspaceId));
@@ -185,6 +187,9 @@ export const createSessionSubmissionsApi = (
         const row = await deps.sessionQueueEntriesService.getSubmission(owner);
         if (!row) throw new Error("Session admission was not persisted.");
         return receipt(row);
+      }).catch((error: unknown) => {
+        if (error instanceof SessionSubmissionPreconditionError) throw new SessionCreateRefused(error);
+        throw error;
       }),
   };
 };
