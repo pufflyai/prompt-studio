@@ -7,7 +7,10 @@ export const piBunCommand = (entry: string) => ({
   env: { BUN_BE_BUN: "1" },
 });
 
-const managedPi = () => join(dirname(fileURLToPath(import.meta.resolve("@earendil-works/pi-coding-agent"))), "cli.js");
+// Prepared extensions preserve this source URL. Compiled Bun cannot discover an external
+// module's packages, so address the pinned installed CLI directly and verify its manifest below.
+const managedPi = () =>
+  fileURLToPath(new URL("../node_modules/@earendil-works/pi-coding-agent/dist/cli.js", import.meta.url));
 
 export const resolveManagedPiCommand = () => piBunCommand(managedPi());
 
