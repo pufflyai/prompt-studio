@@ -1,10 +1,16 @@
 import { Box, Button, Flex, Stack } from "@chakra-ui/react";
+import type { CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
+import { withGalleryTheme } from "../../../examples/gallery/gallery-frame";
 import { ChatPanel } from "../../components/chat-ui/components/chat-panel";
 import type { SessionMessage } from "../../components/chat-ui/components/message-types";
 import { Tooltip } from "../../components/primitives/tooltip";
 
-export default { title: "Proposals/PS-295 Session panel", fullscreen: true };
+export default {
+  title: "Proposals/PS-295 Session panel",
+  fullscreen: true,
+  decorators: [withGalleryTheme],
+} satisfies CanvasMeta;
 
 const turns = [
   ["Prepare a release build.", "The Linux and macOS builds are ready."],

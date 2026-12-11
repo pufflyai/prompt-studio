@@ -127,7 +127,7 @@ available. Fullscreen uses its temporary Side overlay without changing the saved
 
 The hidden launcher is inert and outside the accessibility tree. Panel content stays
 mounted while closed, so minimizing and reopening preserves drafts. See the
-[menu selection story](../../../packages/ui/src/components/overlays/menu-selection.canvas.tsx)
+[menu selection gallery](../../../packages/ui/examples/gallery/gallery/overlays.canvas.tsx)
 and [Side Panel stories](../../../packages/pstdio-dashboard/src/workbench/canvases/examples/side-panel/side-panel.canvas.tsx).
 
 *Updated at: 2026-11-23*

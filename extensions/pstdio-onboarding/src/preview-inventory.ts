@@ -8,6 +8,12 @@ export const previewExtensions = [
   },
   { installName: "home", extensionId: "pstdio.home", displayName: "Home", icon: "house" },
   {
+    installName: "session-browser",
+    extensionId: "pstdio.session-browser",
+    displayName: "Sessions",
+    icon: "messages-circle",
+  },
+  {
     installName: "onboarding",
     extensionId: "pstdio.onboarding",
     displayName: "Onboarding",
@@ -57,3 +63,16 @@ export const previewExtensions = [
   },
   { installName: "notes", extensionId: "pstdio.notes", displayName: "Notes", icon: "NotebookPen" },
 ];
+
+export const previewPacks = {
+  coding: [
+    "pstdio.workspaces",
+    "pstdio.pstdio-terminal",
+    "pstdio.planner",
+    "pstdio.reports",
+    "pstdio.artifacts",
+    "pstdio.pstdio-skill-browser",
+    "pstdio.base-themes",
+  ],
+  planning: ["pstdio.planner", "pstdio.notes", "pstdio.reports", "pstdio.base-themes"],
+};

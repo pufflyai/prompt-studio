@@ -1,5 +1,6 @@
 import { Box, Flex, Grid } from "@chakra-ui/react";
 import { ResizableSplitLayout } from "@pstdio/ui";
+import { useContext } from "react";
 import type { WorkbenchCore, WorkbenchRegionSize } from "../../model";
 import { WorkbenchFocusRegion } from "../focus/focus-region";
 import { WorkbenchNavChrome } from "../header/workbench-nav-chrome";
@@ -12,7 +13,9 @@ import { WorkbenchTabDropTarget } from "../region/tab-drag-context";
 import { usePanelPolicy } from "../shared/use-panel-policy";
 import { useWorkbenchModeRegionSettings } from "../shared/use-workbench-mode-region-settings";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
+import { usePanelResizePreview, ViewActivityContext, ViewPreviewContext } from "../shared/view-activity-context";
 import { workbenchBackgrounds } from "../theme/workbench-theme-background";
+import { SECONDARY_PANEL_SIZE } from "./panel-default-sizes";
 import { useWorkbenchMainPanels } from "./use-workbench-main-panels";
 import { WorkbenchSecondaryPanel } from "./workbench-secondary-panel";
 
@@ -23,7 +26,6 @@ interface WorkbenchBodyProps {
   fullscreenControlsInTitleBar: boolean;
 }
 
-const SECONDARY_PANEL_SIZE = { defaultPx: 240, minPx: 128, maxPx: 420 };
 const SECONDARY_PANEL_CONTENT_MIN_SIZE_PX = 240;
 
 const resolveRegionSize = (
@@ -38,6 +40,8 @@ const resolveRegionSize = (
 
 export const WorkbenchBody = (props: WorkbenchBodyProps) => {
   const { workbench, hasNav, panelControls, fullscreenControlsInTitleBar } = props;
+  const active = useContext(ViewActivityContext);
+  const secondaryPreview = usePanelResizePreview(active);
   const position = useWorkbenchStore(workbench.layout.store, () => workbench.shell.getArrangement().secondary);
   const policy = usePanelPolicy(workbench, "secondary");
   const fullscreen = useWorkbenchStore(workbench.fullscreen.store, (state) => state.active);
@@ -45,6 +49,7 @@ export const WorkbenchBody = (props: WorkbenchBodyProps) => {
   const modeSettings = useWorkbenchModeRegionSettings(workbench, "secondary");
   const panels = useWorkbenchMainPanels(workbench);
   const { hasMainHeader, secondaryPanel } = panels;
+  const secondaryVisible = !fullscreen && secondaryPanel.has && !secondaryPanel.collapsed;
   const persistedSecondarySize = useWorkbenchStore(
     workbench.layout.store,
     (state) => state.layout.regions.secondary.size,
@@ -117,15 +122,23 @@ export const WorkbenchBody = (props: WorkbenchBodyProps) => {
         minW="0"
         resizableSide={position}
         contentPanel={mainContent}
-        resizablePanel={<WorkbenchSecondaryPanel workbench={workbench} hasSecondaryHeader={secondaryPanel.hasHeader} />}
-        collapsed={fullscreen || !secondaryPanel.has || secondaryPanel.collapsed}
+        resizablePanel={
+          <ViewActivityContext value={active && secondaryVisible}>
+            <ViewPreviewContext value={secondaryPreview.previewing}>
+              <WorkbenchSecondaryPanel workbench={workbench} hasSecondaryHeader={secondaryPanel.hasHeader} />
+            </ViewPreviewContext>
+          </ViewActivityContext>
+        }
+        collapsed={!secondaryVisible}
         resizable={policy.resizable}
         collapsible={policy.canClose && secondaryPanel.collapsible}
+        reopenOnDrag={!fullscreen && secondaryPanel.has && policy.canOpen}
         defaultSizePx={secondaryPanelSize.defaultPx}
         minSizePx={secondaryPanelSize.minPx}
         maxSizePx={secondaryPanelSize.maxPx}
         contentMinSizePx={SECONDARY_PANEL_CONTENT_MIN_SIZE_PX}
         resizeLabel="Resize Secondary Panel"
+        onReopenPreview={() => secondaryPreview.beginPreview()}
         onSizeChange={(height) => workbench.shell.setRegionSize("secondary", height)}
         onCollapsedChange={secondaryPanel.onCollapsedChange}
       />

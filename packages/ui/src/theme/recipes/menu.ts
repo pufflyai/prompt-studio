@@ -1,7 +1,24 @@
 import { defineSlotRecipe } from "@chakra-ui/react";
 import { menuAnatomy } from "@chakra-ui/react/anatomy";
 
-const highlightedItem = { bg: "bg.menu-item.hover", color: "fg.menu-item.hover" };
+/**
+ * Text colors for an item in a given state. Row content (labels, icons, descriptions) picks its own
+ * `fg`, `fg.muted` or `fg.menu-item.secondary`, so those are pointed at the state's text color too:
+ * otherwise a theme whose highlight is light (8-bit's yellow) keeps light text on it.
+ */
+const itemText = (state: "hover" | "focus") => {
+  const text = `var(--chakra-colors-fg-menu-item-${state})`;
+  const soft = `color-mix(in srgb, ${text} 72%, var(--chakra-colors-bg-menu-item-${state}))`;
+  return {
+    color: `fg.menu-item.${state}`,
+    "--chakra-colors-fg": text,
+    "--chakra-colors-fg-muted": soft,
+    "--chakra-colors-fg-subtle": soft,
+    "--chakra-colors-fg-menu-item-secondary": soft,
+  };
+};
+
+const highlightedItem = { bg: "bg.menu-item.hover", ...itemText("hover") };
 
 export const menuSlotRecipe = defineSlotRecipe({
   slots: menuAnatomy.keys(),
@@ -33,15 +50,9 @@ export const menuSlotRecipe = defineSlotRecipe({
       overflow: "hidden",
       textAlign: "left",
       textDecoration: "none",
-      _hover: {
-        bg: "bg.menu-item.hover",
-        color: "fg.menu-item.hover",
-      },
+      _hover: highlightedItem,
       _highlighted: highlightedItem,
-      _focusVisible: {
-        bg: "bg.menu-item.focus",
-        color: "fg.menu-item.focus",
-      },
+      _focusVisible: { bg: "bg.menu-item.focus", ...itemText("focus") },
       "&[data-type]": { ps: "sm" },
       _disabled: {
         cursor: "not-allowed",

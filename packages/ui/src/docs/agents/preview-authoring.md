@@ -1,6 +1,6 @@
 # Preview authoring
 
-Canvas examples are executable documentation and live design references. Keep them beside their components in `*.canvas.tsx` files.
+Canvas examples are executable documentation and live design references. Keep them in the grouped gallery under `examples/gallery`, wrapped in its shared `Gallery` frame; [the examples README](../../../examples/README.md) explains where a new one goes.
 
 ## Useful variants
 
@@ -9,7 +9,7 @@ Start with the default useful state, then make supported configurations and edge
 ## Source contents
 
 - Use realistic, synthetic data and deterministic local fixtures.
-- Preserve canvas paths and retained frame exports. When consolidating frames, record retired exports and the retained frame and navigation choice that replace them. Keep saved data; do not create duplicate visible frames just to retain old exports.
+- Preserve canvas paths and retained frame exports. When consolidating frames, record retired exports and the retained frame and navigation choice that replace them in the examples README. Keep saved data; do not create duplicate visible frames just to retain old exports.
 - Use Canvas-owned authoring types with an explicit stable variant ID. Keep props, providers, and deterministic setup beside the example. Critical behavioral assertions live in Playwright tests.
 - Avoid tests that assert generated wording or bundled copy.
 - Split growing fixtures into nearby source files.

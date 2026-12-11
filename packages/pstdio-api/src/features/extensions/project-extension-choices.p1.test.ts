@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { runStartupTasks } from "../../startup";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { folderProjectInput } from "../../test-utils/folder-project-input";
 import { enqueueCatalogExtensions } from "./catalog-installation";
@@ -21,6 +22,7 @@ test("new projects reuse installed tools without inheriting another project's ch
     "pstdio-reports",
     "pstdio-notes",
     "pstdio-artifacts",
+    "pstdio-terminal",
     "harness-codex",
   ]) {
     writeExtension(join(root, "home/extensions", name === "pstdio-planner" ? "planning-alias" : name), name);
@@ -50,7 +52,7 @@ test("new projects reuse installed tools without inheriting another project's ch
     expect(await enabled(second)).toEqual(foundation);
     const info = await listProjectExtensionInventory(handle.deps, first);
     expect(info.extensions.map((entry) => entry.extensionId)).toEqual(
-      expect.arrayContaining(["pstdio.harness-codex", "pstdio.planner"]),
+      expect.arrayContaining(["pstdio.harness-codex", "pstdio.planner", "pstdio.pstdio-terminal"]),
     );
     const choose = async (projectId: string, names: string[]) => {
       await enqueueCatalogExtensions(handle!.deps.extensionInstallations, names, projectId);
@@ -61,20 +63,22 @@ test("new projects reuse installed tools without inheriting another project's ch
           .map((job) => handle!.deps.extensionInstallations.wait(job.id)),
       );
     };
-    await choose(first, ["harness-codex"]);
-    expect(await enabled(first)).toEqual(["pstdio.harness-codex", ...foundation].sort());
+    await choose(first, ["harness-codex", "pstdio-terminal"]);
+    const coding = ["pstdio.harness-codex", "pstdio.pstdio-terminal", ...foundation].sort();
+    expect(await enabled(first)).toEqual(coding);
     expect(await enabled(second)).toEqual(foundation);
     await choose(first, []);
-    expect(await enabled(first)).toEqual(["pstdio.harness-codex", ...foundation].sort());
+    expect(await enabled(first)).toEqual(coding);
     await choose(second, ["pstdio-planner", "pstdio-notes", "pstdio-reports"]);
-    expect(await enabled(second)).toEqual([
-      "pstdio.base-themes",
-      "pstdio.notes",
-      "pstdio.planner",
-      "pstdio.reports",
-      "pstdio.skills",
-    ]);
-    expect(await enabled(first)).toEqual(["pstdio.harness-codex", ...foundation].sort());
+    const planning = ["pstdio.base-themes", "pstdio.notes", "pstdio.planner", "pstdio.reports", "pstdio.skills"];
+    expect(await enabled(second)).toEqual(planning);
+    expect(await enabled(first)).toEqual(coding);
+
+    const background: Promise<void>[] = [];
+    await runStartupTasks(handle.deps, undefined, { onBackgroundTask: (task) => background.push(task) });
+    await Promise.all(background);
+    expect(await enabled(second)).toEqual(planning);
+    expect(await enabled(first)).toEqual(coding);
   } finally {
     await handle?.close();
     if (previous.home === undefined) delete process.env.PSTDIO_HOME;

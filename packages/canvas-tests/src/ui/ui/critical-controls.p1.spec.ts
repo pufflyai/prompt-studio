@@ -5,7 +5,8 @@ import { openCanvasPreview } from "../preview";
 test("menu selection and keyboard dismissal keep its dialog usable", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/overlays/searchable-menu.canvas.tsx#PortalledInsideDialog",
+    "packages/ui/examples/gallery/gallery/overlays.canvas.tsx#SearchableMenu",
+    "Portalled inside dialog",
   );
   await preview.getByRole("button", { name: "Select workspace", exact: true }).click();
   const search = preview.getByRole("textbox", { name: "Search workspaces..." });
@@ -27,7 +28,7 @@ test("menu selection and keyboard dismissal keep its dialog usable", async ({ pa
 test("a table cell edit can be saved", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/data-table/data-table.canvas.tsx#Default",
+    "packages/ui/examples/gallery/gallery/data-table.canvas.tsx#Overview",
     "Edit mode",
   );
   const cell = preview.locator("tbody tr[data-document-row]").first().locator("td[data-column-id='name']");
@@ -41,7 +42,8 @@ test("a table cell edit can be saved", async ({ page }) => {
 test("opening a terminal transfers keyboard focus", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/terminal/terminal.canvas.tsx#DeferredFocusIgnoresPopupRestore",
+    "packages/ui/examples/gallery/gallery/media.canvas.tsx#Terminal",
+    "Deferred focus ignores popup restore",
   );
   await preview.getByRole("menuitem", { name: "Open terminal", exact: true }).click();
   await expect(preview.getByRole("textbox", { name: "Terminal input", exact: true })).toBeFocused();
@@ -64,7 +66,7 @@ test("motion studies load their project provider", async ({ page }) => {
 test("clipped dropdown captions reveal their full value and keep the menu usable", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/overlays/menu-selection.canvas.tsx#CheckmarksAndAlignment",
+    "packages/ui/examples/gallery/gallery/overlays.canvas.tsx#MenuSelection",
   );
   const trigger = preview.getByRole("button", { name: "Layout options", exact: true });
   await trigger.hover();
@@ -98,7 +100,7 @@ test("clipped dropdown captions reveal their full value and keep the menu usable
 test("native resource choices announce their selection and restore focus on keyboard dismissal", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/overlays/menu-selection.canvas.tsx#CheckmarksAndAlignment",
+    "packages/ui/examples/gallery/gallery/overlays.canvas.tsx#MenuSelection",
   );
   const trigger = preview.getByRole("button", { name: "Resource options", exact: true });
   await trigger.click();
@@ -116,7 +118,7 @@ test("native resource choices announce their selection and restore focus on keyb
 test("keyboard navigation keeps menu choices in their nested scroll viewport", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/overlays/menu-selection.canvas.tsx#CheckmarksAndAlignment",
+    "packages/ui/examples/gallery/gallery/overlays.canvas.tsx#MenuSelection",
   );
   const trigger = preview.getByRole("button", { name: "Saved versions", exact: true });
   await trigger.press("ArrowDown");

@@ -5,7 +5,7 @@ import { openCanvasPreview } from "../preview";
 test("leaving a numeric control during a pointer gesture cancels rather than completes it", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/param-editor/inputs/number-input.canvas.tsx#Editing",
+    "packages/ui/examples/gallery/recipes/parameter-editor.canvas.tsx#NumberInput",
   );
   const slider = preview.getByRole("slider", { name: "Opacity (%)", exact: true });
   const thumb = await slider.boundingBox();
@@ -32,7 +32,7 @@ test("leaving a numeric control during a pointer gesture cancels rather than com
 test("numeric input completes once and preserves validation, cancellation and protected values", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/param-editor/inputs/number-input.canvas.tsx#Editing",
+    "packages/ui/examples/gallery/recipes/parameter-editor.canvas.tsx#NumberInput",
   );
   const input = preview.getByRole("spinbutton", { name: "Opacity (%)", exact: true });
   const edits = preview.getByLabel("Completed edits", { exact: true });
@@ -70,7 +70,7 @@ test("numeric input completes once and preserves validation, cancellation and pr
 test("failed cancellation can be dismissed and retried without saving the cancelled value", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/param-editor/inputs/number-input.canvas.tsx#Editing",
+    "packages/ui/examples/gallery/recipes/parameter-editor.canvas.tsx#NumberInput",
   );
   const input = preview.getByRole("spinbutton", { name: "Opacity (%)", exact: true });
   const edits = preview.getByLabel("Completed edits", { exact: true });

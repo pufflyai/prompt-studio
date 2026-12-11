@@ -17,7 +17,7 @@ afterEach(async () => {
   for (const root of tempRoots.splice(0)) rmSync(root, { force: true, recursive: true });
 });
 
-const start = async (release: { source: "git" | "registry"; ref: string }) => {
+const start = async (release: { source: "git" | "registry"; ref: string }, name = "pstdio-reports") => {
   const root = mkdtempSync(join(tmpdir(), "pstdio-marketplace-contributions-"));
   tempRoots.push(root);
   const install = mock(async () => {
@@ -39,13 +39,13 @@ const start = async (release: { source: "git" | "registry"; ref: string }) => {
   return {
     app,
     root,
-    read: () => app.app.request(`/v1/projects/${project.id}/extensions/marketplace/pstdio-reports/contributions`),
+    read: () => app.app.request(`/v1/projects/${project.id}/extensions/marketplace/${name}/contributions`),
     install,
   };
 };
 
 test("reads only public JSON for the compatible release and never stages an uninstalled extension", async () => {
-  const id = "pstdio.reports";
+  const id = "alice.reports";
   const version = "1.0.0";
   const sha256 = "a".repeat(64);
   const contributions = {
@@ -63,7 +63,9 @@ test("reads only public JSON for the compatible release and never stages an unin
     fetch: (request) => {
       const path = new URL(request.url).pathname;
       requests.push(path);
-      if (path === "/api/pstdio/reports/versions")
+      if (path === "/api/catalog")
+        return Response.json({ items: [{ id, displayName: "", description: "" }], nextCursor: null });
+      if (path === "/api/alice/reports/versions")
         return Response.json({
           versions: [
             {
@@ -77,16 +79,20 @@ test("reads only public JSON for the compatible release and never stages an unin
             { id, version: "2.0.0", enginesPstdio: "^99.0.0", sha256, withdrawn: false },
           ],
         });
-      if (path === `/api/pstdio/reports/${version}/preview/${previewHash}`) return new Response(servedManifest);
+      if (path === `/api/alice/reports/${version}/preview/${previewHash}`) return new Response(servedManifest);
       return new Response("Unexpected package request", { status: 500 });
     },
   });
-  const { read, install } = await start({ source: "registry", ref: `psx:${registry.url.origin}` });
+  const { read, install } = await start({ source: "registry", ref: `psx:${registry.url.origin}` }, id);
 
   const response = await read();
   expect(response.status).toBe(200);
   expect((await response.json()).preview).toEqual(contributions);
-  expect(requests).toEqual(["/api/pstdio/reports/versions", `/api/pstdio/reports/${version}/preview/${previewHash}`]);
+  expect(requests).toEqual([
+    "/api/catalog",
+    "/api/alice/reports/versions",
+    `/api/alice/reports/${version}/preview/${previewHash}`,
+  ]);
   expect(install).not.toHaveBeenCalled();
 
   servedManifest = "{}";

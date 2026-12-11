@@ -8,6 +8,7 @@ export const workbenchExtensionConnectionRecordSchema = z.object({
   label: localizableStringSchema,
   authType: z.enum(["bearer", "header", "oauth"]),
   supportsCheck: z.boolean(),
+  baseUrl: z.url().optional(),
   scope: z.enum(["project", "global"]).optional(),
 });
 

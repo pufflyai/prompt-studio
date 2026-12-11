@@ -1,0 +1,74 @@
+import { Box } from "@chakra-ui/react";
+import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
+import { useState } from "react";
+import { KeyframeTimeline } from "@/components/keyframe-timeline/keyframe-timeline";
+import type { KeyframeTrack } from "@/components/keyframe-timeline/keyframe-timeline.types";
+import { createExamples } from "../../create-examples";
+
+const exampleTracks: KeyframeTrack[] = [
+  {
+    id: "bullet2-opacity",
+    group: "Bullet 2",
+    label: "Opacity",
+    keyframes: [
+      { id: "a", time: 0, value: 0 },
+      { id: "b", time: 1, value: 1 },
+    ],
+  },
+  {
+    id: "bullet1-top",
+    group: "Bullet 1",
+    label: "Top",
+    keyframes: [
+      { id: "c", time: 0.25, value: 32 },
+      { id: "d", time: 1.5, value: 0, easing: "ease-out" },
+    ],
+  },
+  {
+    id: "menu-left",
+    group: "Menu",
+    label: "Left",
+    keyframes: [
+      { id: "e", time: 0, value: -24 },
+      { id: "f", time: 2, value: 0 },
+    ],
+  },
+];
+const Example = (props: { readOnly?: boolean; empty?: boolean; duration?: number; startTime?: number }) => {
+  const [tracks, setTracks] = useState(props.empty ? [] : exampleTracks);
+  const [time, setTime] = useState(props.startTime ?? 0.4);
+  const [playing, setPlaying] = useState(false);
+  const [loop, setLoop] = useState(true);
+  const [loopRange, setLoopRange] = useState({ start: 0.2, end: 1.8 });
+  return (
+    <Box maxH="sm" w={props.duration === undefined ? undefined : "2xl"}>
+      <KeyframeTimeline
+        label="Menu entrance"
+        loopRange={loopRange}
+        onLoopRangeChange={setLoopRange}
+        loop={loop}
+        onLoopChange={setLoop}
+        playing={playing}
+        onPlayingChange={setPlaying}
+        duration={props.duration ?? 2}
+        framesPerSecond={25}
+        tracks={tracks}
+        onTracksChange={props.readOnly ? undefined : setTracks}
+        currentTime={time}
+        onTimeChange={setTime}
+        markers={[{ id: "settled", label: "Settled", time: 1.5 }]}
+      />
+    </Box>
+  );
+};
+const meta: CanvasMeta = {
+  component: Example,
+};
+export const Animation: CanvasFrame = { id: "components-media-keyframe-timeline--animation" };
+export const ReadOnly: CanvasFrame = { id: "components-media-keyframe-timeline--read-only", args: { readOnly: true } };
+export const Empty: CanvasFrame = { id: "components-media-keyframe-timeline--empty", args: { empty: true } };
+export const Long: CanvasFrame = { id: "components-media-keyframe-timeline--long", args: { duration: 20 } };
+
+export const Overrun: CanvasFrame = { id: "components-media-keyframe-timeline--overrun", args: { startTime: 2.5 } };
+
+export const KeyframeTimelineExamples = createExamples(meta, { Animation, ReadOnly, Empty, Long, Overrun });

@@ -11,7 +11,43 @@ import {
   resolveDefaultExtensionsConfig,
   syncInstalledExtensionsForProject,
 } from "../extensions/default-extensions";
+import { withProjectExtensionChoices } from "../extensions/project-extension-choices";
+import { createProjectExtensionLifecycle } from "../extensions/project-extension-lifecycle";
 import type { ProjectsRouteDeps } from "./deps";
+
+const enableDefaultPack = (deps: ProjectsRouteDeps, projectId: string, preserved: Set<string>, instanceId: string) =>
+  withProjectExtensionChoices(deps.extensionService, projectId, async () => {
+    // Read the current provider under the same lock used by explicit selection and disablement.
+    const records = await deps.extensionService.listProjectExtensionInstances(projectId);
+    const selected = records.find(({ instance }) => instance.id === instanceId);
+    if (!selected) return;
+    const { instance, installedSource } = selected;
+    const key = {
+      scope: "project" as const,
+      scope_id: projectId,
+      extension_id: "pstdio",
+      key: `default-pack-pending:${installedSource.id}`,
+    };
+    const pending = (await deps.preferencesDBService.get(key))?.value === true;
+    const chosenAway =
+      records.some(
+        (other) =>
+          other.instance.enabled &&
+          other.instance.id !== instance.id &&
+          other.installedSource.extension_id === installedSource.extension_id,
+      ) ||
+      (!instance.enabled &&
+        (await deps.extensionService.hasDefaultSourceChoice(projectId, installedSource.extension_id)));
+    if ((preserved.has(installedSource.extension_id) && !pending) || chosenAway) {
+      if (pending && chosenAway) await deps.preferencesDBService.remove(key);
+      return;
+    }
+    await deps.preferencesDBService.set({ ...key, project_id: projectId, sync: "device", value: true });
+    const enabled = await createProjectExtensionLifecycle(deps).setEnabled(projectId, instance.id, true, {
+      defaultSelection: true,
+    });
+    if (enabled) await deps.preferencesDBService.remove(key);
+  });
 
 const enableDefaultProjectExtensions = async (
   deps: ProjectsRouteDeps,
@@ -26,9 +62,9 @@ const enableDefaultProjectExtensions = async (
   );
   const extensions = await deps.extensionService.listProjectExtensionInstances(projectId);
   for (const { instance, installedSource } of extensions) {
+    const pack = (installedSource.manifest_json as { extensionPack?: string[] } | null)?.extensionPack;
     if (
-      instance.enabled ||
-      existingExtensionIds.has(installedSource.extension_id) ||
+      (instance.enabled && !pack) ||
       ![...names].some((name) =>
         matchesExtensionInstallName(
           { extensionId: installedSource.extension_id, installName: installedSource.install_name },
@@ -37,8 +73,10 @@ const enableDefaultProjectExtensions = async (
       )
     )
       continue;
+    if (!pack && existingExtensionIds.has(installedSource.extension_id)) continue;
     try {
-      await deps.extensionService.setProjectExtensionEnabled(instance.id, true);
+      if (pack) await enableDefaultPack(deps, projectId, existingExtensionIds, instance.id);
+      else await deps.extensionService.setProjectExtensionEnabled(instance.id, true);
     } catch (error) {
       // Discovery has already enabled the required provider. Leave alternate copies off.
       if (!(error instanceof AlwaysEnabledExtensionError)) throw error;
@@ -114,6 +152,11 @@ export const setupProjectExtensions = async (
   await adoptWorkspacesTool(deps, projectId);
 
   return warnings;
+};
+
+export const recordNewProjectExtensionDefaults = async (deps: ProjectsRouteDeps, projectId: string) => {
+  // Only projects created before Terminal was extracted need to inherit the built-in tool.
+  await deps.extensionService.recordDefaultSourceChoice(projectId, "pstdio.pstdio-terminal");
 };
 
 export const retryProjectExtensions = async (deps: ProjectsRouteDeps, projectId: string) => {

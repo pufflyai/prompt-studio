@@ -14,6 +14,7 @@ import type { SidenavContextActionsChange } from "../../shell/shared/sidenav-con
 import { useWorkbenchStore } from "../../shell/shared/use-workbench-store";
 import { workbenchBackgrounds } from "../../shell/theme/workbench-theme-background";
 import { RendererReadNotice } from "../renderer-read-notice";
+import type { TreeActionParamsRequest } from "./tree-actions";
 import { createTreeBackgroundActions } from "./tree-background-actions";
 import { useTreeActionInput } from "./tree-inline-input";
 import { toTreeListSection } from "./tree-list-adapter";
@@ -33,6 +34,7 @@ import { useTreeViewCustomization } from "./use-tree-view-customization";
 
 interface WorkbenchTreeViewProps {
   readOwnerKey?: string;
+  visible?: boolean;
   loadingContent?: ReactNode;
   placement?: WorkbenchPanelInstance;
   workbench: WorkbenchCore;
@@ -120,8 +122,21 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
       onOpenResourceError,
       props.placement,
       stateScope,
+      props.visible === false ? undefined : treeRenderer?.title,
     );
-  const actionInput = useTreeActionInput(`${treeViewId}:${projectId}:${resource?.id}`, treeState.expandedNodeIds);
+  const toggleNode = createToggleTreeNode({
+    workbench,
+    treeViewId,
+    stateScope,
+    body,
+    header,
+    footer,
+    childrenByNodeId,
+    expandedNodeIds: treeState.expandedNodeIds,
+    loadChildren,
+  });
+
+  const actionInput = useTreeActionInput(`${treeViewId}:${projectId}:${resource?.id}`);
   const shortcutHints = useWorkbenchStore(workbench.keyboard.store, (state) => state.active || state.preview);
   const adapterContext = {
     workbench,
@@ -129,7 +144,11 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
     isSidenav,
     shortcutHints,
     onCommandError: onOpenResourceError,
-    onRequestParams: actionInput.setRequest,
+    onRequestParams: (request: TreeActionParamsRequest) => {
+      const parent = request.inlineInput?.placement === "child" ? request.inlineInput.nodeId : undefined;
+      if (parent && !treeState.expandedNodeIds.includes(parent)) toggleNode(parent);
+      actionInput.setRequest(request);
+    },
   };
   const adaptSections = (sections: TreeViewSection[]) =>
     actionInput.sections(sections.map((section) => toTreeListSection(section, childrenByNodeId, adapterContext)));
@@ -185,18 +204,6 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
 
   if (!treeRenderer) return <MissingTreeRenderer />;
 
-  const toggleNode = createToggleTreeNode({
-    workbench,
-    treeViewId,
-    stateScope,
-    body,
-    header,
-    footer,
-    childrenByNodeId,
-    expandedNodeIds: treeState.expandedNodeIds,
-    loadChildren,
-  });
-
   const toggleSection = createToggleTreeSection(workbench, treeViewId, treeState.expandedSectionIds, stateScope);
 
   const navigate = createTreeNavigator({
@@ -210,7 +217,7 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
   });
   const treeControls = {
     draggable: isSidenav,
-    expandedNodeIds: actionInput.expandedNodeIds,
+    expandedNodeIds: treeState.expandedNodeIds,
     expandedSectionIds: treeState.expandedSectionIds,
     activeNodeId: activeNodeSelection,
     onToggleSection: toggleSection,
@@ -290,7 +297,7 @@ export const WorkbenchTreeView = (props: WorkbenchTreeViewProps) => {
         <TreeParamsDialog
           request={actionInput.request}
           sections={[...visibleHeaderSections, ...visibleSections, ...visibleFooterSections]}
-          expansion={{ ...treeState, expandedNodeIds: actionInput.expandedNodeIds }}
+          expansion={treeState}
           renderParamField={renderParamField}
           workbench={workbench}
           onClose={actionInput.close}

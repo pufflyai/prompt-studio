@@ -3,7 +3,11 @@ import { openCanvasPreview } from "../preview";
 
 // Critical: changing the renderer must preserve meaningful percentage comparisons.
 test("statistics keep their fixed percentage scale and expose values on keyboard focus", async ({ page }) => {
-  const preview = await openCanvasPreview(page, "packages/ui/src/components/charts/charts.canvas.tsx#Statistics");
+  const preview = await openCanvasPreview(
+    page,
+    "packages/ui/examples/gallery/recipes/dashboards.canvas.tsx#Charts",
+    "Statistics",
+  );
   const low = preview.getByRole("img", { name: "25% share" });
   const high = preview.getByRole("img", { name: "75% share" });
   const lowBar = low.locator(".ts-chart__marks :is(rect, path)").first();
@@ -22,7 +26,8 @@ test("statistics keep their fixed percentage scale and expose values on keyboard
 test("Gantt keyboard navigation follows ticket row order and selects a task", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/charts/charts.canvas.tsx#GanttDependencies",
+    "packages/ui/examples/gallery/recipes/dashboards.canvas.tsx#Charts",
+    "Gantt dependencies",
   );
   const chart = preview.getByRole("img", { name: "Project forecast with dependencies" });
   await chart.focus();
@@ -33,7 +38,11 @@ test("Gantt keyboard navigation follows ticket row order and selects a task", as
 
 // Critical: every categorical series needs a distinct color beyond the first seven.
 test("Carbon palette keeps fourteen distinct theme colors", async ({ page }) => {
-  const preview = await openCanvasPreview(page, "packages/ui/src/components/charts/visualizations.canvas.tsx#Palettes");
+  const preview = await openCanvasPreview(
+    page,
+    "packages/ui/examples/gallery/gallery/foundations.canvas.tsx#Visualizations",
+    "Palettes",
+  );
   const marks = preview
     .getByRole("img", { name: "Carbon categorical palette", exact: true })
     .locator(".ts-chart__marks :is(rect, path)");
@@ -41,7 +50,7 @@ test("Carbon palette keeps fourteen distinct theme colors", async ({ page }) => 
   const colors = await marks.evaluateAll((elements) => elements.map((element) => getComputedStyle(element).fill));
   expect(new Set(colors).size).toBe(14);
   const shell = page.frameLocator("[data-verification-host]");
-  await shell.getByRole("button", { name: "Theme for Palettes", exact: true }).click();
+  await shell.getByRole("button", { name: "Theme for Visualizations", exact: true }).click();
   await shell.getByRole("menuitem", { name: "Prompt Dark", exact: true }).click();
   // Wait for the theme to apply before sampling the dark palette.
   await expect.poll(() => marks.first().evaluate((element) => getComputedStyle(element).fill)).not.toBe(colors[0]);

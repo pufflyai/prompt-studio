@@ -5,6 +5,7 @@ import type { HostApi, HostEventMessage, InitMessage, PropsUpdateMessage, ThemeU
 import { sizesToContentHeight } from "../contract";
 import { createWebviewHostProps } from "../contract/host-props";
 import { normalizeRuntimeError } from "../normalize-error";
+import { createThemeApplier } from "./apply-theme";
 import { createGuestHost, createPropsStore, type ExtensionViewModule } from "./define-extension-view";
 import { installEscapeForwarder } from "./escape-forwarder";
 import { availableKeyboardShortcuts } from "./keyboard-owner";
@@ -45,17 +46,10 @@ const installOpaqueOriginStorageFallbacks = () => {
   }
 };
 
-const applyTheme = (theme: string, variables: Record<string, string>) => {
-  const docEl = document.documentElement;
-  const opposite = theme === "dark" ? "light" : "dark";
-  docEl.classList.remove(opposite);
-  docEl.classList.add(theme);
-  docEl.setAttribute("data-theme", theme);
-  docEl.style.colorScheme = theme;
-
-  for (const [name, value] of Object.entries(variables)) {
-    if (name.startsWith("--")) docEl.style.setProperty(name, value);
-  }
+let themeApplier: ReturnType<typeof createThemeApplier> | undefined;
+const applyTheme = (...args: Parameters<ReturnType<typeof createThemeApplier>>) => {
+  themeApplier ??= createThemeApplier(document);
+  themeApplier(...args);
 };
 
 const injectStyles = (urls: string[]) => {
@@ -173,7 +167,7 @@ const start = async () => {
       try {
         visibility.setVisible(message.visible ?? true);
         keyboardShortcuts = message.keyboardShortcuts ?? [];
-        applyTheme(message.theme, message.themeVariables);
+        applyTheme(message.theme, message.themeVariables, message.themeStyles);
         propsStore.set(message.props);
         await viewLifecycle.initialize(message);
 
@@ -218,7 +212,7 @@ const start = async () => {
       }
     },
     themeUpdate: (message: ThemeUpdateMessage) => {
-      applyTheme(message.theme, message.variables);
+      applyTheme(message.theme, message.variables, message.styles);
     },
     propsUpdate: (message: PropsUpdateMessage) => {
       propsStore.set(message.props);

@@ -11,7 +11,14 @@ const stackedPanels = {
 export const resizableSplitLayoutSlotRecipe = defineSlotRecipe({
   slots: ["root", "resizablePanel", "panelContent", "contentPanel", "separator"],
   base: {
-    root: { display: "flex", width: "full", minWidth: 0, minHeight: 0 },
+    root: {
+      display: "flex",
+      width: "full",
+      minWidth: 0,
+      minHeight: 0,
+      // Anchor a closed divider that overlays the content edge.
+      "&[data-closed-edge=true]": { position: "relative" },
+    },
     resizablePanel: { minWidth: 0, minHeight: 0, "&[data-collapsed=true]": { display: "none" } },
     panelContent: { display: "flex", flexDirection: "column", minWidth: 0, minHeight: 0, flexShrink: 0 },
     contentPanel: { display: "flex", minWidth: 0, minHeight: 0 },
@@ -51,8 +58,19 @@ export const resizableSplitLayoutSlotRecipe = defineSlotRecipe({
       },
     },
     separator: {
-      gap: { separator: { "--split-separator-thickness": "{spacing.panel-gap}" } },
-      line: { separator: { "--split-separator-thickness": "1px" } },
+      gap: {
+        separator: {
+          "--split-separator-thickness": "{spacing.panel-gap}",
+          // Closed panels stay flush; the handle overlays the content edge as a narrow strip.
+          "&[data-closed-edge=true]": { "--split-separator-thickness": "4px" },
+        },
+      },
+      line: {
+        separator: {
+          "--split-separator-thickness": "1px",
+          "&[data-closed-edge=true]": { "--split-separator-thickness": "4px" },
+        },
+      },
     },
     layout: {
       split: {
@@ -62,7 +80,7 @@ export const resizableSplitLayoutSlotRecipe = defineSlotRecipe({
           overflow: "clip",
           gap: "0",
           transition: "--split-size {durations.panel-open} {easings.enter}",
-          "&[data-collapsed=true]": {
+          "&[data-collapsed=true][data-dragging=false]": {
             transition: "--split-size {durations.panel-close} {easings.exit}",
             _motionReduce: { transition: "none" },
           },
@@ -83,6 +101,7 @@ export const resizableSplitLayoutSlotRecipe = defineSlotRecipe({
             transition: "visibility 0s {durations.panel-close}",
             _motionReduce: { transition: "none" },
           },
+          "&[data-collapsed=true][data-previewing=true]": { visibility: "visible" },
           "[data-dragging=true] &": { transition: "none" },
           _motionReduce: { transition: "none" },
         },

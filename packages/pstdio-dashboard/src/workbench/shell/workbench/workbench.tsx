@@ -6,14 +6,14 @@ import {
   UiScopeProvider,
   UiScopeRoot,
 } from "@pstdio/ui";
-import { type ReactNode, useLayoutEffect, useState } from "react";
+import { type ReactNode, useContext, useLayoutEffect, useState } from "react";
 import type { WorkbenchCore, WorkbenchPanelRegion } from "../../model";
 import { installWorkbenchControlsRenderer } from "../../renderers/controls/install-controls-renderer";
 import { installWorkbenchDataTableRenderer } from "../../renderers/data-table/install-data-table-renderer";
 import { installWorkbenchFileRenderer } from "../../renderers/file/install-file-renderer";
 import { installWorkbenchKanbanRenderer } from "../../renderers/kanban/install-kanban-renderer";
 import { installWorkbenchTreeRenderer } from "../../renderers/tree/install-tree-renderer";
-import { WorkbenchCommandPalette } from "../command-palette/command-palette";
+import { WorkbenchCommandPaletteHost } from "../command-palette/command-palette-host";
 import type { CommandParamFieldRenderer } from "../command-palette/command-params-dialog";
 import { WorkbenchKeyboardLayer } from "../keybindings/keyboard-layer";
 import { WorkbenchKeybindingDispatcher } from "../keybindings/workbench-keybinding-dispatcher";
@@ -25,7 +25,8 @@ import { useWorkbenchPanelHeaderVisible } from "../region/region-tabs";
 import { WorkbenchTabDragProvider } from "../region/tab-drag-context";
 import { usePanelPolicy } from "../shared/use-panel-policy";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
-import { ViewActivityContext } from "../shared/view-activity-context";
+import { usePanelResizePreview, ViewActivityContext, ViewPreviewContext } from "../shared/view-activity-context";
+import { previewRetainedSidePanel } from "../side-panel/preview-retained-side-panel";
 import { WorkbenchFloatingSidePanel } from "../side-panel/side-panel";
 import { useWorkbenchFileIconThemePreferences } from "../theme/use-workbench-file-icon-theme-preferences";
 import { useWorkbenchThemePreferences } from "../theme/use-workbench-theme-preferences";
@@ -96,6 +97,21 @@ const installPanelRenderers = (
   installWorkbenchControlsRenderer(workbench, { renderParamField });
 };
 
+const presentSidePanelMode = (mode: "attached" | "closed" | "floating", fullscreen: boolean, sideOpen: boolean) => {
+  if (!fullscreen) return mode;
+  return sideOpen ? "floating" : "closed";
+};
+
+const resolveSidePanelSlot = (
+  mode: "attached" | "closed" | "floating",
+  host: HTMLDivElement,
+  attached: HTMLDivElement | null,
+  floating: HTMLDivElement | null,
+) => {
+  if (mode === "floating") return floating;
+  return mode === "closed" ? (host.parentElement ?? attached) : attached;
+};
+
 const WorkbenchContent = (props: WorkbenchProps) => {
   const {
     workbench,
@@ -107,21 +123,22 @@ const WorkbenchContent = (props: WorkbenchProps) => {
     keepTitleBarInFullscreen = false,
   } = props;
   const arrangement = useWorkbenchArrangement(workbench);
+  const active = useContext(ViewActivityContext);
   const { contextActions: sidenavContextActions, onSidenavContextActionsChange } = useSidenavContextActions(workbench);
   installPanelRenderers(workbench, renderParamField, onSidenavContextActionsChange);
   const [attachedSidePanelSlot, setAttachedSidePanelSlot] = useState<HTMLDivElement | null>(null);
   const [floatingSidePanelSlot, setFloatingSidePanelSlot] = useState<HTMLDivElement | null>(null);
   const [sidePanelHost] = useState(createSidePanelHost);
+  const sidenavPreview = usePanelResizePreview(active);
+  const sidePreview = usePanelResizePreview(active);
 
-  const paletteOpen = useWorkbenchStore(workbench.commandPalette.store, (state) => state.open);
-  const paletteInitialQuery = useWorkbenchStore(workbench.commandPalette.store, (state) => state.initialQuery);
   const sidenavOpen = useWorkbenchStore(workbench.layout.store, (state) => state.layout.regions.sidenav.visible);
   const hasSidePanelHeader = useWorkbenchPanelHeaderVisible(workbench, "side");
   const sidePanelMode = useWorkbenchStore(workbench.layout.store, () => workbench.sidePanel.getMode());
   const fullscreen = useWorkbenchStore(workbench.fullscreen.store, (state) => state);
   const fullscreenTitleBar = fullscreen.active && keepTitleBarInFullscreen;
-  let presentedSideMode = sidePanelMode;
-  if (fullscreen.active) presentedSideMode = fullscreen.sideOpen ? "floating" : "closed";
+  const titleBarVisible = Boolean(titleBar) && (!fullscreen.active || fullscreenTitleBar);
+  const presentedSideMode = presentSidePanelMode(sidePanelMode, fullscreen.active, fullscreen.sideOpen);
 
   const { hasActivityBarWidgets, hasNavWidgets, hasSideHeaderWidgets, hasSidenavWidgets, hasDockedStatusBar } =
     useWorkbenchLayoutFlags(workbench);
@@ -132,10 +149,12 @@ const WorkbenchContent = (props: WorkbenchProps) => {
   const sidenavPolicy = usePanelPolicy(workbench, "sidenav");
   const hasSidePanel = sidePolicy.provided;
   const showSidenav = hasSidenavWidgets;
+  const sidenavVisible = !fullscreen.active && showSidenav && sidenavOpen;
   const sidenavCollapsible = resolvePanelCollapsible(workbench, "sidenav");
   const persistedSidenavSize = useWorkbenchStore(workbench.layout.store, (state) => state.layout.regions.sidenav.size);
   const sidenavSize = resolveSidenavSize(workbench, persistedSidenavSize);
   const showAttachedSidePanel = hasSidePanel && presentedSideMode === "attached";
+  const sidePanelVisible = hasSidePanel && presentedSideMode !== "closed";
   // Closed removes the Side Panel's footprint, not its live region. Keeping the
   // portal in the hidden attached slot preserves provider and renderer state.
   const setPanelOpen = workbench.shell.setRegionOpen;
@@ -144,14 +163,13 @@ const WorkbenchContent = (props: WorkbenchProps) => {
     hasSideHeaderWidgets || hasSidePanelHeader ? (
       <WorkbenchSidePanelRegionHeader workbench={workbench} hasSideHeader={hasSideHeaderWidgets} />
     ) : undefined;
-  // The host's current parent is read in the effect, not during render: React Compiler skips
-  // components that read refs or the DOM while rendering. A closed Side Panel leaves the host where it is.
+  // Ordinary hiding keeps connected webviews in their last slot. Only an explicit move reparents them.
   useLayoutEffect(() => {
     if (!sidePanelHost) return;
-    let slot: HTMLElement | null = attachedSidePanelSlot;
-    if (presentedSideMode === "floating") slot = floatingSidePanelSlot;
-    else if (presentedSideMode === "closed") slot = sidePanelHost.parentElement ?? attachedSidePanelSlot;
-    movePanelHost(sidePanelHost, slot);
+    movePanelHost(
+      sidePanelHost,
+      resolveSidePanelSlot(presentedSideMode, sidePanelHost, attachedSidePanelSlot, floatingSidePanelSlot),
+    );
   }, [sidePanelHost, presentedSideMode, attachedSidePanelSlot, floatingSidePanelSlot]);
 
   const contentWithMainPanel = (
@@ -169,7 +187,13 @@ const WorkbenchContent = (props: WorkbenchProps) => {
         flex="1"
         minH="0"
         minW="0"
-        resizablePanel={<WorkbenchSidenav workbench={workbench} contextActions={sidenavContextActions} />}
+        resizablePanel={
+          <ViewActivityContext value={active && sidenavVisible}>
+            <ViewPreviewContext value={sidenavPreview.previewing}>
+              <WorkbenchSidenav workbench={workbench} contextActions={sidenavContextActions} />
+            </ViewPreviewContext>
+          </ViewActivityContext>
+        }
         resizableSide={arrangement.sidenav}
         contentPanel={
           <WorkbenchSidePanelBoundary
@@ -179,16 +203,23 @@ const WorkbenchContent = (props: WorkbenchProps) => {
             sideHeader={sideHeader}
             contentMinSizePx={CONTENT_MIN_SIZE_PX}
             onAttachedSlotChange={setAttachedSidePanelSlot}
+            onReopenPreview={() =>
+              sidePreview.beginPreview(() => {
+                return previewRetainedSidePanel(sidePanelHost, attachedSidePanelSlot);
+              })
+            }
           />
         }
-        collapsed={fullscreen.active || !showSidenav || !sidenavOpen}
+        collapsed={!sidenavVisible}
         resizable={sidenavPolicy.resizable}
         collapsible={sidenavPolicy.canClose && sidenavCollapsible}
+        reopenOnDrag={!fullscreen.active && showSidenav && sidenavPolicy.canOpen}
         defaultSizePx={sidenavSize.defaultPx}
         minSizePx={sidenavSize.minPx}
         maxSizePx={sidenavSize.maxPx}
         contentMinSizePx={CONTENT_MIN_SIZE_PX}
         resizeLabel="Resize sidenav"
+        onReopenPreview={() => sidenavPreview.beginPreview()}
         onSizeChange={(width) => workbench.shell.setRegionSize("sidenav", width)}
         onCollapsedChange={(collapsed) => {
           if (!collapsed || sidenavCollapsible) setPanelOpen("sidenav", !collapsed);
@@ -209,13 +240,14 @@ const WorkbenchContent = (props: WorkbenchProps) => {
   return (
     <WorkbenchThemeScope h="full" minH="0" minW="0" w="full">
       <Flex direction="column" h="full" minH="0" minW="0" position="relative" w="full">
-        <Flex display={fullscreen.active && !fullscreenTitleBar ? "none" : "contents"}>{titleBar}</Flex>
+        <Flex display={titleBarVisible ? "contents" : "none"}>{titleBar}</Flex>
         <Flex
           flex="1"
           minH="0"
           minW="0"
           overflow="hidden"
-          pt="panel-gap"
+          // Panels sit directly under the title bar; without one they keep the outer gap.
+          pt={titleBarVisible ? "0" : "panel-gap"}
           // The status bar owns the space under the panels, so its items center in it.
           pb={showStatus ? "0" : "panel-gap"}
           pr="panel-gap"
@@ -225,7 +257,7 @@ const WorkbenchContent = (props: WorkbenchProps) => {
         </Flex>
         <WorkbenchStatusBar
           workbench={workbench}
-          visible={!fullscreen.active}
+          systemOnly={fullscreen.active}
           floating={!showStatus}
           leftInset={panelLeftInset}
         />
@@ -238,18 +270,16 @@ const WorkbenchContent = (props: WorkbenchProps) => {
           bottomOffset={showStatus ? WORKBENCH_STATUS_BAR_HEIGHT : undefined}
           header={sideHeader}
         />
-        <WorkbenchCommandPalette
-          workbench={workbench}
-          open={paletteOpen}
-          initialQuery={paletteInitialQuery}
-          renderParamField={renderParamField}
-          onClose={() => workbench.commandPalette.close()}
-        />
+        <WorkbenchCommandPaletteHost workbench={workbench} renderParamField={renderParamField} />
         <WorkbenchKeybindingDispatcher workbench={workbench} />
         <WorkbenchKeyboardLayer workbench={workbench} />
         <FullscreenKeyboard workbench={workbench} />
       </Flex>
-      <WorkbenchSidePanelRegionPortal workbench={workbench} sidePanelHost={sidePanelHost} />
+      <ViewActivityContext value={active && sidePanelVisible}>
+        <ViewPreviewContext value={sidePreview.previewing}>
+          <WorkbenchSidePanelRegionPortal workbench={workbench} sidePanelHost={sidePanelHost} />
+        </ViewPreviewContext>
+      </ViewActivityContext>
     </WorkbenchThemeScope>
   );
 };
@@ -276,7 +306,12 @@ export const Workbench = (props: WorkbenchProps) => {
           >
             <UiScopeRoot>
               {props.singleTab ? (
-                <WorkbenchSingleTab workbench={props.workbench} titleBar={props.titleBar} {...props.singleTab} />
+                <WorkbenchSingleTab
+                  workbench={props.workbench}
+                  titleBar={props.titleBar}
+                  renderParamField={props.renderParamField}
+                  {...props.singleTab}
+                />
               ) : (
                 <WorkbenchTabDragProvider workbench={props.workbench}>
                   <WorkbenchPanelViewHosts workbench={props.workbench}>

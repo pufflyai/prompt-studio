@@ -5,7 +5,7 @@ import { openCanvasPreview } from "../preview";
 test("chat model and harness parameters retain the compact toolbar", async ({ page }, info) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/param-editor/harness-composer-controls.canvas.tsx#CompactComposer",
+    "packages/ui/examples/gallery/recipes/chat-composer.canvas.tsx#ComposerControls",
   );
   const model = preview.getByRole("button", { name: "Select model", exact: true });
   const effort = preview.getByRole("button", { name: "Reasoning effort: Medium", exact: true });

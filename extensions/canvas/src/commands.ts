@@ -3,8 +3,9 @@ import { buildFiles, readBuild } from "./build-mount";
 import { findCanvasEntry, toCanvas } from "./canvas-model";
 import { layoutChanged } from "./events";
 import { readFrameAssets } from "./frames/module-graph";
+import { object } from "./layout";
 import { loadLayout, saveLayout } from "./layout-store";
-import { motionCommands } from "./motion/review-commands";
+import { studyCommands } from "./motion/study-commands";
 import { canvasTarget, canvasUrl } from "./navigation";
 import { parameterCommands } from "./parameters/commands";
 import { resolveCanvasCommand } from "./resource";
@@ -23,7 +24,7 @@ const readCanvas = async (ctx: Parameters<typeof buildFiles>[0], id: string) => 
 
 export const commands = {
   ...parameterCommands,
-  ...motionCommands,
+  ...studyCommands,
   ...shaderCommands,
   "preview.assets": defineCommand({
     id: "preview.assets",
@@ -105,11 +106,14 @@ export const commands = {
     title: "Update canvas layout",
     cli: true,
     mutating: true,
-    params: { ...canvasParam, change: params.json({ required: true, label: "Camera, positions, or frame themes" }) },
+    params: { ...canvasParam, change: params.json({ required: true, label: "Frame positions" }) },
     async run(ctx, input) {
+      const change = object(input.change);
+      if (change.camera !== undefined || change.themes !== undefined)
+        throw new Error("layout.update changes frame positions only. The camera and frame themes stay on each device.");
       const canvas = await readCanvas(ctx, input.canvas);
-      const next = await saveLayout(ctx.storage, canvas, input.change);
-      await ctx.events.emit(layoutChanged, { canvas: canvas.id });
+      const next = await saveLayout(ctx.storage, canvas, change);
+      if (Object.keys(object(change.positions)).length) await ctx.events.emit(layoutChanged, { canvas: canvas.id });
       return next;
     },
   }),

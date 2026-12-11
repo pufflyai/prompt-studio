@@ -16,7 +16,8 @@ test("mount a public resource-list extension in the workbench", async ({ page })
 test("open parent and child resources, collapse groups and hide children", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/kanban-renderer/resource-list-renderer.canvas.tsx#GroupedAndNested",
+    "packages/ui/examples/gallery/recipes/kanban.canvas.tsx#ResourceList",
+    "Grouped and nested",
   );
   const parent = preview.getByRole("option", { name: "Improve search", exact: true });
   const add = preview.getByRole("button", { name: "Add to This device", exact: true });

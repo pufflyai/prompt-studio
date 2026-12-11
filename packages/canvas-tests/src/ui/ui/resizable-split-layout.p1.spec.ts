@@ -1,7 +1,10 @@
 import { expect, type Locator, test } from "@playwright/test";
 import { openCanvasPreview } from "../preview";
 
-const BOTTOM_SPLIT = "packages/ui/src/components/layout/resizable-split-layout.canvas.tsx#BottomPanel";
+const BOTTOM_SPLIT = [
+  "packages/ui/examples/gallery/gallery/layout.canvas.tsx#ResizableSplitLayout",
+  "Bottom panel",
+] as const;
 
 test.use({ hasTouch: true });
 
@@ -17,7 +20,7 @@ const pointOnDivider = async (separator: Locator, across: number) => {
 // Critical: a second finger must not disrupt a resize or commit a size while the first is still dragging.
 for (const location of ["away from the divider", "on the divider"]) {
   test(`keep the first touch resizing when a second touch starts ${location}`, async ({ page, context }) => {
-    const preview = await openCanvasPreview(page, BOTTOM_SPLIT);
+    const preview = await openCanvasPreview(page, ...BOTTOM_SPLIT);
     const separator = preview.getByRole("separator", { name: "Resize secondary panel", exact: true });
     const client = await context.newCDPSession(page);
     const initial = Number(await separator.getAttribute("aria-valuenow"));
@@ -73,7 +76,7 @@ for (const location of ["away from the divider", "on the divider"]) {
 }
 
 test("settle a canceled touch resize and let the next touch resize again", async ({ page, context }) => {
-  const preview = await openCanvasPreview(page, BOTTOM_SPLIT);
+  const preview = await openCanvasPreview(page, ...BOTTOM_SPLIT);
   const separator = preview.getByRole("separator", { name: "Resize secondary panel", exact: true });
   const client = await context.newCDPSession(page);
   await separator.evaluate((element) => {
@@ -107,7 +110,7 @@ test("settle a canceled touch resize and let the next touch resize again", async
 });
 
 test("resize the divider with the mouse and keyboard", async ({ page }) => {
-  const preview = await openCanvasPreview(page, BOTTOM_SPLIT);
+  const preview = await openCanvasPreview(page, ...BOTTOM_SPLIT);
   const separator = preview.getByRole("separator", { name: "Resize secondary panel", exact: true });
   const initial = Number(await separator.getAttribute("aria-valuenow"));
   const point = await pointOnDivider(separator, 0.5);

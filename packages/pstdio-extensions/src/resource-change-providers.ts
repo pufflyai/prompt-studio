@@ -1,4 +1,5 @@
-import { viewDataEvents } from "pstdio-api-contracts/extension-kernel";
+import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
+import { sessionBrowserId, viewDataEvents } from "pstdio-api-contracts/extension-kernel";
 import type { ExtensionRuntime } from "./types/runtime";
 import { refreshEventIds } from "./workbench/metadata/workbench-extension-metadata-normalizers";
 
@@ -6,10 +7,42 @@ import { refreshEventIds } from "./workbench/metadata/workbench-extension-metada
 const sessions = {
   extensionId: "pstdio",
   type: "session",
-  provider: "pstdio.session-browser",
+  provider: sessionBrowserId,
   heads: "change-heads",
   read: "read-change",
   refreshEvents: [viewDataEvents.sessionsChanged.id],
+};
+
+export const navigationChangeProvider = (runtime: ExtensionRuntime, itemId: string) => {
+  const item = runtime.navigationItems.find((candidate) => candidate.id === itemId);
+  const activity = item?.contribution.activity;
+  if (!item || !activity) return undefined;
+  const owner = item.extensionId;
+  const commandOwner = canonicalExtensionId(activity.browseHeads.extensionId ?? owner);
+  if (commandOwner !== owner) return undefined;
+  const browseHeads = `${owner}.command.${activity.browseHeads.id}`;
+  const command = runtime.commands.find((candidate) => candidate.id === browseHeads);
+  if (
+    command?.readOnly !== true ||
+    command.mutating ||
+    command.stream ||
+    command.confirmation ||
+    command.resourceMutation ||
+    command.copyResultToClipboard
+  )
+    return undefined;
+  const resourceOwner = canonicalExtensionId(activity.resourceKind.extensionId ?? owner);
+  const resource = resourceChangeProviders(runtime).find(
+    ({ extensionId, type, provider }) =>
+      extensionId === resourceOwner && type === activity.resourceKind.id && provider === owner,
+  );
+  if (!resource) return undefined;
+  return {
+    ...resource,
+    browseHeads,
+    refreshEvents: refreshEventIds(activity.refreshEvents, owner) ?? resource.refreshEvents,
+    refreshFields: activity.refreshFields ? [...activity.refreshFields] : undefined,
+  };
 };
 
 export const resourceChangeProviders = (runtime: ExtensionRuntime) => {

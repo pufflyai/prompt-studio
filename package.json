@@ -93,6 +93,7 @@
   "overrides": {
     "@ark-ui/react": "5.40.1",
     "@electron/node-gyp": "10.2.0-electron.2",
+    "cross-spawn": "7.1.2",
     "katex": "^0.19.0",
     "yauzl": "3.4.0"
   },

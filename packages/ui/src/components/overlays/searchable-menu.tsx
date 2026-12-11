@@ -23,6 +23,8 @@ export interface SearchableMenuItem {
   variant?: "default" | "compact" | "full-width";
   isDisabled?: boolean;
   isSelected?: boolean;
+  /** Items sharing a group render under one label, in the order the group first appears. */
+  group?: string;
   onSelect?: () => void;
 }
 
@@ -117,6 +119,16 @@ export const resolveActiveListConfig = <T extends SearchableMenuItem>(
     closeOnSelect: false,
     listId: "parent",
   };
+};
+
+export const groupSearchableMenuItems = <T extends SearchableMenuItem>(items: T[]) => {
+  const groups: { group?: string; items: T[] }[] = [];
+  for (const item of items) {
+    const existing = groups.find((entry) => entry.group === item.group);
+    if (existing) existing.items.push(item);
+    else groups.push({ group: item.group, items: [item] });
+  }
+  return groups;
 };
 
 const menuSizing = (fixed: boolean, maxHeight: string) =>
@@ -287,9 +299,18 @@ export const SearchableMenu = <T extends SearchableMenuItem>(props: SearchableMe
           gap="0"
         >
           {filteredItems.length > 0
-            ? filteredItems.map((item) => (
-                <SearchableMenuRow key={item.id} item={item} multiple={multiple && !isShowingParent} />
-              ))
+            ? groupSearchableMenuItems(filteredItems).map(({ group, items: groupItems }) => {
+                const rows = groupItems.map((item) => (
+                  <SearchableMenuRow key={item.id} item={item} multiple={multiple && !isShowingParent} />
+                ));
+                if (!group) return rows;
+                return (
+                  <Menu.ItemGroup key={group}>
+                    <Menu.ItemGroupLabel>{group}</Menu.ItemGroupLabel>
+                    {rows}
+                  </Menu.ItemGroup>
+                );
+              })
             : config.emptyState}
         </ScrollArea>
       </Menu.Content>

@@ -22,7 +22,7 @@ const panWithoutAuxiliaryClick = async (page: Page, preview: FrameLocator) => {
 test("keyboard activation after a pan preserves the following pointer action", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/overlays/folder-picker-dialog.canvas.tsx#Folders",
+    "packages/ui/examples/gallery/gallery/folder-picker.canvas.tsx#Folders",
   );
   await panWithoutAuxiliaryClick(page, preview);
   await preview.getByRole("button", { name: "New folder", exact: true }).press("Enter");
@@ -37,7 +37,7 @@ test("keyboard activation after a pan preserves the following pointer action", a
 test("a drag-generated pointer activation is suppressed only once", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/overlays/folder-picker-dialog.canvas.tsx#Folders",
+    "packages/ui/examples/gallery/gallery/folder-picker.canvas.tsx#Folders",
   );
   await panWithoutAuxiliaryClick(page, preview);
   const button = preview.getByRole("button", { name: "New folder", exact: true });
@@ -51,7 +51,7 @@ test("a drag-generated pointer activation is suppressed only once", async ({ pag
 test("a fresh pointer gesture after a pan activates its control", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/overlays/folder-picker-dialog.canvas.tsx#Folders",
+    "packages/ui/examples/gallery/gallery/folder-picker.canvas.tsx#Folders",
   );
   await panWithoutAuxiliaryClick(page, preview);
   await preview.getByRole("button", { name: "New folder", exact: true }).click();
@@ -62,7 +62,7 @@ test("a fresh pointer gesture after a pan activates its control", async ({ page 
 test("keyboard activation during a pan preserves drag click suppression", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/list-row/list-row-hover-content.canvas.tsx#NarrowNavigation",
+    "packages/ui/examples/gallery/gallery/data-display.canvas.tsx#ListRowHoverContent",
   );
   const activations = preview.getByRole("status", { name: "Action activations" });
   await expect(activations).toHaveText("0");

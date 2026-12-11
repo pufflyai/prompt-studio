@@ -20,6 +20,7 @@ import { WorkbenchIcon } from "../../shell/shared/icon";
 export interface TreeActionParamsRequest {
   request: CommandParamsRequest;
   sectionId?: string;
+  icon?: string;
   inlineInput?: TreeAction["inlineInput"];
   run: (args: unknown, onAdmitted?: () => void) => Promise<void>;
 }
@@ -149,6 +150,7 @@ const createTreeActionMenuItems = (input: CreateTreeContextMenuItemsInput) => {
         ? () =>
             onRequestParams({
               inlineInput: action.inlineInput,
+              icon,
               request: {
                 record: {
                   command: {
@@ -175,7 +177,7 @@ const createTreeActionMenuItems = (input: CreateTreeContextMenuItemsInput) => {
     items.push({
       id: action.id,
       label,
-      commandId: record?.command.id ?? action.commandId,
+      commandId: record?.command.id ?? action.commandId ?? action.inlineInput?.commandId,
       icon: icon ? <WorkbenchIcon name={icon} /> : undefined,
       endContent: action.commandId ? (
         <WorkbenchShortcutHint
@@ -235,6 +237,7 @@ export const createTreeActionItems = (input: CreateTreeActionItemsInput) => {
         ? () =>
             onRequestParams({
               inlineInput: action.inlineInput,
+              icon,
               request: {
                 record: {
                   command: {

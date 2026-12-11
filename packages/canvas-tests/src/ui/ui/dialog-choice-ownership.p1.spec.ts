@@ -5,7 +5,8 @@ import { openCanvasPreview } from "../preview";
 test("dialog choices retain their form, scrolling and nearest modal owner", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/overlays/searchable-menu.canvas.tsx#PortalledInsideDialog",
+    "packages/ui/examples/gallery/gallery/overlays.canvas.tsx#SearchableMenu",
+    "Portalled inside dialog",
   );
   const dialog = preview.getByRole("dialog", { name: "Create workspace", exact: true });
   await expect(dialog).toBeVisible();

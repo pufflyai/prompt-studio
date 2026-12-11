@@ -59,7 +59,8 @@ export const verifyEditingSession = async (page: Page) => {
   await canvas.getByRole("button", { name: "Cancel move", exact: true }).click();
   await expect(inspector.getByRole("status", { name: "Position" })).toHaveText("0, 0");
   await page.reload();
-  await expect(inspector.getByRole("status", { name: "Position" })).toHaveText("0, 0");
+  // Reload recreates both extension frames before their persisted editing state can render.
+  await expect(inspector.getByRole("status", { name: "Position" })).toHaveText("0, 0", { timeout: 15_000 });
   await canvas.getByRole("button", { name: "Preview move", exact: true }).click();
   const saved = page.waitForResponse(
     (response) => response.url().endsWith("test.editing-fixture.command.editing.save/execute") && response.ok(),

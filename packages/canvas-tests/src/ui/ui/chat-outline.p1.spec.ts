@@ -6,7 +6,8 @@ test("jump to an earlier turn, then resize the conversation panel", async ({ pag
   test.setTimeout(60_000);
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/chat-ui/components/chat-panel-width.canvas.tsx#ConversationOutline",
+    "packages/ui/examples/gallery/recipes/chat-panel.canvas.tsx#Width",
+    "Conversation outline",
   );
   const rail = preview.getByRole("navigation", { name: "Conversation outline" });
   await expect(preview.getByRole("img", { name: "Message from Alex", exact: true })).toBeVisible();
@@ -60,7 +61,8 @@ test("jump to an earlier turn, then resize the conversation panel", async ({ pag
 test("select each original turn and report its message IDs when repeated prompts share a row", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/chat-ui/components/chat-panel-width.canvas.tsx#ConversationOutline",
+    "packages/ui/examples/gallery/recipes/chat-panel.canvas.tsx#Width",
+    "Conversation outline",
   );
   await preview.getByRole("button", { name: "Show repeated prompts" }).click();
   const rail = preview.getByRole("navigation", { name: "Conversation outline" });

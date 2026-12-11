@@ -5,7 +5,8 @@ import { openCanvasPreview } from "../preview";
 test("recorded conversation errors fill their message width and cannot be dismissed", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/chat-ui/components/message-parts-renderer.canvas.tsx#ErrorParts",
+    "packages/ui/examples/gallery/recipes/chat-messages.canvas.tsx#MessageParts",
+    "Error parts",
   );
   const errors = preview.getByRole("alert");
   await expect(errors).toHaveCount(5);
@@ -25,7 +26,7 @@ test("recorded conversation errors fill their message width and cannot be dismis
 test("temporary action errors remain dismissible", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/primitives/alert.canvas.tsx#Actions",
+    "packages/ui/examples/gallery/gallery/feedback.canvas.tsx#Alert",
     "Statuses",
   );
   const error = preview.getByRole("alert");

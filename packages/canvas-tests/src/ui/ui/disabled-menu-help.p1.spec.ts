@@ -5,7 +5,8 @@ import { openCanvasPreview } from "../preview";
 test("composer readiness keeps focus on the session row the person selected", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/rich-text/prompt-input/prompt-input-focus.canvas.tsx#ChosenRow",
+    "packages/ui/examples/gallery/recipes/editors.canvas.tsx#PromptEditorFocus",
+    "Chosen row",
   );
   const row = preview.getByRole("option", { name: "Waiting for input", exact: true });
   await row.focus();
@@ -16,7 +17,8 @@ test("composer readiness keeps focus on the session row the person selected", as
 test("composer readiness keeps a chosen menu explanation focused", async ({ page }, testInfo) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/rich-text/prompt-input/prompt-input-focus.canvas.tsx#ChosenMenuHelp",
+    "packages/ui/examples/gallery/recipes/editors.canvas.tsx#PromptEditorFocus",
+    "Chosen menu help",
   );
   await page.frameLocator("[data-verification-host]").locator("[data-canvas-viewport]").press("0");
   const row = preview.getByRole("option", { name: "Waiting for input", exact: true });
@@ -27,7 +29,10 @@ test("composer readiness keeps a chosen menu explanation focused", async ({ page
   await expect(preview.getByRole("status")).toHaveText("Loading finished");
   await expect(preview.getByLabel("Stop active or queued work before deleting.", { exact: true })).toBeFocused();
   await expect(preview.getByText("Stop active or queued work before deleting.", { exact: true })).toBeVisible();
-  const menu = (await preview.getByRole("menu").boundingBox())!;
+  const menu = (await preview
+    .getByRole("menu")
+    .filter({ has: preview.getByRole("menuitem", { name: /^Delete session/ }) })
+    .boundingBox())!;
   const tip = (await preview.getByText("Stop active or queued work before deleting.", { exact: true }).boundingBox())!;
   const x = Math.max(0, Math.min(menu.x, tip.x) - 12);
   const y = Math.max(0, Math.min(menu.y, tip.y) - 12);
@@ -47,7 +52,8 @@ test("composer readiness keeps a chosen menu explanation focused", async ({ page
 test("selecting a menu action hands focus to the composer when it becomes ready", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/rich-text/prompt-input/prompt-input-focus.canvas.tsx#SelectedMenuAction",
+    "packages/ui/examples/gallery/recipes/editors.canvas.tsx#PromptEditorFocus",
+    "Selected menu action",
   );
   await page.frameLocator("[data-verification-host]").locator("[data-canvas-viewport]").press("0");
   await preview.getByRole("option", { name: "Waiting for input", exact: true }).click({ button: "right" });
@@ -62,7 +68,8 @@ test("selecting a menu action hands focus to the composer when it becomes ready"
 test("an unlocked composer still receives its pending focus request", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/chat-ui/components/chat-input-delayed-enable.canvas.tsx#AutoFocusWhenUnlocked",
+    "packages/ui/examples/gallery/recipes/chat-composer.canvas.tsx#DelayedEnable",
+    "Auto focus when unlocked",
   );
   const editor = preview.locator('[contenteditable="false"]');
   await expect(editor).toBeVisible();
@@ -73,7 +80,8 @@ test("an unlocked composer still receives its pending focus request", async ({ p
 test("a chosen text field keeps focus while a requested composer unlocks", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/chat-ui/components/chat-input-delayed-enable.canvas.tsx#KeepsFocusInAnotherField",
+    "packages/ui/examples/gallery/recipes/chat-composer.canvas.tsx#DelayedEnable",
+    "Keeps focus in another field",
   );
   await preview.getByRole("button", { name: "Load request", exact: true }).click();
   const notes = preview.getByRole("textbox", { name: "Notes", exact: true });
@@ -86,7 +94,8 @@ test("a chosen text field keeps focus while a requested composer unlocks", async
 test("composer readiness keeps the selected tab focused for its keyboard menu", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/rich-text/prompt-input/prompt-input-focus.canvas.tsx#ChosenTab",
+    "packages/ui/examples/gallery/recipes/editors.canvas.tsx#PromptEditorFocus",
+    "Chosen tab",
   );
   const tab = preview.getByRole("tab", { name: "Waiting for input", exact: true });
   await tab.focus();

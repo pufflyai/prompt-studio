@@ -1,13 +1,17 @@
 import { PstdioConnectionError } from "@pstdio/sdk/client";
 import type { QueryDependency, QueryScope } from "@pstdio/sdk/extensions";
-import { type RefObject, startTransition, useEffect, useRef, useState } from "react";
+import { type RefObject, startTransition, useContext, useEffect, useRef, useState } from "react";
 import type { Disposable, RendererReadBinding, WorkbenchCore } from "../model";
 import type { RendererReadRequest } from "../model/registries/views/renderer-read-registry";
+import { ViewPreviewContext } from "../shell/shared/view-activity-context";
 import { createRendererMutationBinding } from "./renderer-mutations";
+import { useWorkbenchReadNotice } from "./use-workbench-read-notice";
 import { useWorkbenchConnection } from "./workbench-connection-provider";
 
 interface RendererReadOptions<T> {
   enabled?: boolean;
+  /** Only the visible presentation of a read reports usage interruptions. */
+  notice?: { title: string; visible?: boolean; waiting?: boolean };
   workbench: WorkbenchCore;
   ownerKey: string;
   /** What the read is about. A new key drops the old value and loads again. */
@@ -70,7 +74,8 @@ const useRefreshHold = (bindingRef: RefObject<RendererReadBinding | undefined>) 
 };
 
 export const useRendererRead = <T>(options: RendererReadOptions<T>) => {
-  const { workbench, ownerKey, queryKey, refreshKey, enabled = true } = options;
+  const { workbench, ownerKey, queryKey, refreshKey } = options;
+  const enabled = !useContext(ViewPreviewContext) && options.enabled !== false;
   const connected = useWorkbenchConnection();
   const scopeKey = JSON.stringify([options.queryScope, options.sourceId, options.dependency, options.queryEvents]);
   const [scopeRevision, setScopeRevision] = useState(0);
@@ -125,14 +130,13 @@ export const useRendererRead = <T>(options: RendererReadOptions<T>) => {
       onError: (error: unknown) => {
         clearReconnectTimer();
         const connectionLost = error instanceof PstdioConnectionError;
-        const readError = error instanceof Error ? error : new Error(String(error));
         setState((previous) => ({
           queryKey: identity,
           request: previous.queryKey === identity ? previous.request : undefined,
           acceptedKey: previous.queryKey === identity ? previous.acceptedKey : undefined,
           value: previous.queryKey === identity ? previous.value : undefined,
           loading: connectionLost && (previous.queryKey !== identity || previous.value === undefined),
-          error: connectionLost ? undefined : readError,
+          error: error instanceof Error ? error : new Error(String(error)),
         }));
         if (connectionLost) {
           reconnectTimer = setTimeout(() => void refresh(), 1_000);
@@ -148,7 +152,9 @@ export const useRendererRead = <T>(options: RendererReadOptions<T>) => {
         if (previous.queryKey !== identity) return readState(identity, cacheKey, warm);
         // Event-driven refreshes retain the loaded view too. Reconciliation is not another page load.
         if (reason === "observe" && previous.value !== undefined && !previous.error) return previous;
-        return { ...previous, loading: true, error: undefined };
+        // Keep a transport failure active until a response arrives, including across automatic retries.
+        const error = previous.error instanceof PstdioConnectionError ? previous.error : undefined;
+        return { ...previous, loading: true, error };
       });
       const revision = owner.revision();
       const request = Symbol();
@@ -213,10 +219,7 @@ export const useRendererRead = <T>(options: RendererReadOptions<T>) => {
     refreshRef.current = refresh;
     // This read already uses the current refresh key, so the refresh effect below must not repeat it.
     lastRefreshKey.current = callbacks.current.refreshKey;
-    retryRef.current = () => {
-      setState((previous) => ({ ...previous, loading: previous.value === undefined, error: undefined }));
-      return refresh("retry");
-    };
+    retryRef.current = () => refresh("retry");
     refresh();
     return () => {
       clearReconnectTimer();
@@ -232,6 +235,16 @@ export const useRendererRead = <T>(options: RendererReadOptions<T>) => {
     refreshRef.current?.();
   }, [refreshKey]);
   const current = state.queryKey === identity ? state : readState(identity, cacheKey, warm);
+  const connectionLost = current.error instanceof PstdioConnectionError;
+  useWorkbenchReadNotice(workbench, options.notice?.title, {
+    scope: options.notice && JSON.stringify([ownerKey, identity, cacheKey]),
+    visible: options.notice?.visible,
+    failed: enabled && Boolean(current.error) && !connectionLost,
+    waiting: Boolean(
+      options.notice?.waiting ||
+        (enabled && (connectionLost || (current.loading && current.acceptedKey === undefined))),
+    ),
+  });
   // A replacement read can still be waiting when a write updates the previously displayed snapshot.
   const previousAccepted =
     enabled &&
@@ -241,7 +254,6 @@ export const useRendererRead = <T>(options: RendererReadOptions<T>) => {
     warm?.data === undefined
       ? workbench.views.reads.peek<T>({ ...options, queryKey: current.acceptedKey })?.data
       : undefined;
-  const connectionLost = current.error instanceof PstdioConnectionError;
   return {
     ...current,
     acceptedValue: warm?.error ? current.value : (warm?.data ?? previousAccepted ?? current.value),

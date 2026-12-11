@@ -39,6 +39,7 @@ import {
 } from "@/workbench/public/extensions";
 import {
   batchWorkbenchChanges,
+  createWorkbenchReadNotice,
   type Disposable,
   type WorkbenchModuleContext,
   type WorkbenchModuleContribution,
@@ -216,6 +217,7 @@ export const createExtensionsModule = (input: CreateExtensionsModuleInput = {}) 
         isAvailable: () =>
           ctx.activation.isActive() && !owner.isDisposed() && !(input.queries ?? sharedQueries).isDisposed(),
         apply: applyMetadata,
+        notice: createWorkbenchReadNotice(ctx.notifications, "project tools"),
         onComplete: (id) => setDashboardExtensionsReadyProject(ctx, id),
         onPending: () => clearDashboardExtensionsReadyProject(ctx),
         onRetire: (id) => {

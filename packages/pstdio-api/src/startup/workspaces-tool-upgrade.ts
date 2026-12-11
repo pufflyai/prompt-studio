@@ -17,7 +17,7 @@ const managedSourceBytes = async (commit: string) => {
   }
 };
 
-/** Only bytes identical to the recorded first-party commit may be replaced automatically. */
+/** Only bytes identical to the recorded historical commit may be replaced automatically. */
 export const canRefreshWorkspacesTool = async (
   source: InstalledSource,
   readManagedSource: (commit: string) => Promise<Blob> = managedSourceBytes,
@@ -26,8 +26,13 @@ export const canRefreshWorkspacesTool = async (
   try {
     const origin = parseExtensionSourceRef(source.source_ref);
     const entry = await findExtensionCatalogEntry("workspaces");
-    const bundled = packagedExtensionCatalog.extensions.find(({ installName }) => installName === "workspaces");
-    if (!entry || !bundled || entry.origin.url !== bundled.origin.url || entry.origin.path !== bundled.origin.path)
+    const historical = packagedExtensionCatalog.extensions.find(({ installName }) => installName === "workspaces");
+    if (
+      !entry ||
+      !historical ||
+      entry.origin.url !== historical.origin.url ||
+      entry.origin.path !== historical.origin.path
+    )
       return false;
     if (!origin || !entry || origin.url !== entry.origin.url || origin.path !== entry.origin.path) return false;
     return await matchesManagedWorkspaceSource(source.source_path, await readManagedSource(origin.commit));

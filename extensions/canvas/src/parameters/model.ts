@@ -96,8 +96,9 @@ export const nextPlaybackTime = (time: number, delta: number, start: number, end
   return loop ? start + ((next - start) % (end - start)) : Math.min(end, next);
 };
 
-export const playbackRange = (duration: number, fps = 60, range?: [number, number]) => {
-  const step = Math.min(duration, 1 / fps);
-  const start = Math.max(0, Math.min(duration - step, range?.[0] ?? 0));
-  return { start, end: Math.min(duration, Math.max(start + step, range?.[1] ?? duration)) };
-};
+export const editableValues = (parameters: FrameParameters, values: Values) =>
+  Object.fromEntries(Object.entries(values).filter(([key]) => Object.hasOwn(parameters.controls, key)));
+
+// The version a frame shows: this view's latest choice, then this device's stored choice, then the authored version.
+export const shownVersion = (files: readonly string[], authored: string, own: unknown, stored: unknown) =>
+  [own, stored].find((file): file is string => typeof file === "string" && files.includes(file)) ?? authored;

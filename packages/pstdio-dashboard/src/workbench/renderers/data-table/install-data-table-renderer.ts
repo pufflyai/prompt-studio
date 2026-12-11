@@ -12,13 +12,14 @@ export const installWorkbenchDataTableRenderer = (
   if (installed.has(workbench)) return;
   installed.add(workbench);
   getWorkbenchRenderers(workbench).setDataTableRendererImplementation(
-    ({ workbench: scope, instance, dataTableRendererId }) => {
+    ({ workbench: scope, instance, dataTableRendererId, visible }) => {
       const contribution = getWorkbenchRenderers(scope).getDataTableRenderer(dataTableRendererId);
       if (!contribution) return null;
       return createElement(WorkbenchDataTableView, {
         workbench: scope,
         contribution,
         placement: instance,
+        visible,
         renderParamField: options.renderParamField,
       });
     },
