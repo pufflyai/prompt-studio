@@ -1,0 +1,126 @@
+import { createHash } from "node:crypto";
+import { readdir, readFile, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { z } from "zod";
+import { AccountRequestError } from "./account-errors";
+import { readPrivateFile, serializeNativeWrite, writePrivateFile } from "./private-file";
+
+const reference = z.strictObject({
+  extensionId: z.string(),
+  key: z.string(),
+  file: z.string().regex(/^[a-f0-9]{64}$/),
+});
+const schema = z.strictObject({ sealed: z.boolean(), decisionRequired: z.boolean(), entries: z.array(reference) });
+const identity = (value: string) => createHash("sha256").update(value).digest("hex");
+const ownerRequired = () => new AccountRequestError("Open this project's owner dashboard to manage private data.");
+const conversionRequired = () =>
+  new AccountRequestError("Export or delete this project's private data before sharing it.");
+
+/** Device-owned files never enter project records, snapshots, receipts or relay blob discovery. */
+export const createProjectPrivateData = (input: {
+  accountFile: string;
+  deviceId: () => Promise<string>;
+  isLocal: (projectId: string) => Promise<boolean>;
+}) => {
+  const paths = async (projectId: string) => {
+    const root = join(`${input.accountFile}.private-projects`, identity(await input.deviceId()), identity(projectId));
+    return { root, manifest: join(root, "manifest.json") };
+  };
+  const locked = async <T>(projectId: string, action: (path: Awaited<ReturnType<typeof paths>>) => Promise<T>) => {
+    const path = await paths(projectId);
+    return serializeNativeWrite(path.manifest, () => action(path));
+  };
+  const read = (manifest: string) =>
+    readPrivateFile(manifest, schema, { sealed: false, decisionRequired: false, entries: [] });
+  const assertLocal = async (projectId: string, sealed: boolean) => {
+    if (sealed || !(await input.isLocal(projectId)))
+      throw new AccountRequestError("Private storage is available only in an independently local project.");
+  };
+  const requireOwner = (owner: boolean) => {
+    if (!owner) throw ownerRequired();
+  };
+  return {
+    storage(projectId: string, extensionId: string) {
+      const find = (entries: z.infer<typeof reference>[], key: string) =>
+        entries.find((entry) => entry.extensionId === extensionId && entry.key === key);
+      return {
+        read: (key: string) =>
+          locked(projectId, async ({ root, manifest }) => {
+            const state = await read(manifest);
+            await assertLocal(projectId, state.sealed);
+            const entry = find(state.entries, key);
+            return entry ? (JSON.parse(await readFile(join(root, entry.file), "utf8")) as string) : undefined;
+          }),
+        write: (key: string, value: string) =>
+          locked(projectId, async ({ root, manifest }) => {
+            if (!key || key.length > 256 || typeof value !== "string" || Buffer.byteLength(value) > 1024 * 1024)
+              throw new AccountRequestError("Private entries need a key and at most 1 MiB of text.");
+            const state = await read(manifest);
+            await assertLocal(projectId, state.sealed);
+            // A stable file replaces content without keeping old versions or orphan staging files.
+            const file = identity(JSON.stringify([extensionId, key]));
+            // Register the entry first: an interrupted write must still block conversion.
+            if (!find(state.entries, key)) state.entries.push({ extensionId, key, file });
+            state.decisionRequired = true;
+            await writePrivateFile(manifest, state);
+            await writePrivateFile(join(root, file), value);
+          }),
+        delete: (key: string) =>
+          locked(projectId, async ({ root, manifest }) => {
+            const state = await read(manifest);
+            const entry = find(state.entries, key);
+            if (!entry) return;
+            await rm(join(root, entry.file), { force: true });
+            state.entries = state.entries.filter((item) => item !== entry);
+            await writePrivateFile(manifest, state);
+          }),
+      };
+    },
+    status: (projectId: string, owner: boolean) =>
+      locked(projectId, async ({ manifest }) => {
+        requireOwner(owner);
+        const state = await read(manifest);
+        return {
+          sealed: state.sealed,
+          decisionRequired: state.decisionRequired,
+          entries: state.entries.map(({ extensionId, key }) => ({ extensionId, key })),
+        };
+      }),
+    export: (projectId: string, owner: boolean) =>
+      locked(projectId, async ({ root, manifest }) => {
+        requireOwner(owner);
+        const state = await read(manifest);
+        await writePrivateFile(manifest, { ...state, sealed: true });
+        // Export is an owner-only finite response, never a project save or durable command receipt.
+        return Promise.all(
+          state.entries.map(async ({ extensionId, key, file }) => ({
+            extensionId,
+            key,
+            text: JSON.parse(await readFile(join(root, file), "utf8")) as string,
+          })),
+        );
+      }),
+    delete: (projectId: string, owner: boolean) =>
+      locked(projectId, async ({ root, manifest }) => {
+        requireOwner(owner);
+        // Persist the seal before removing bytes. Interrupted deletion remains blocked and retryable.
+        // Explicit owner deletion also settles corrupt manifests; ordinary admission never repairs one.
+        await writePrivateFile(manifest, { sealed: true, decisionRequired: true, entries: [] });
+        for (const file of await readdir(root))
+          if (file !== "manifest.json") await rm(join(root, file), { force: true });
+        await writePrivateFile(manifest, { sealed: true, decisionRequired: false, entries: [] });
+      }),
+    seal: (projectId: string) =>
+      locked(projectId, async ({ root, manifest }) => {
+        const state = await read(manifest);
+        if (state.decisionRequired || state.entries.length) throw conversionRequired();
+        const files = await readdir(root).catch((error: NodeJS.ErrnoException) => {
+          if (error.code === "ENOENT") return [];
+          throw error;
+        });
+        if (files.some((file) => file !== "manifest.json")) throw conversionRequired();
+        if (state.sealed) return;
+        await writePrivateFile(manifest, { sealed: true, decisionRequired: false, entries: [] });
+      }),
+  };
+};

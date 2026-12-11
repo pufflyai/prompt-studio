@@ -61,6 +61,7 @@ const log = object({ ...calls("append", "read"), follow: { kind: "iterate", sign
 const storageMembers = ({ projectId, namespace, deviceId, filePrefix }: StorageData & { projectId: string }) =>
   ({
     ...calls("get", "set", "delete", "canMigrate", "readLegacy"),
+    private: object({ version: { kind: "constant", value: 1 }, ...calls("read", "write", "delete") }),
     migrate: { kind: "migrate", projectId },
     observe: { kind: "subscribe" },
     text: { kind: "factory", returns: object(calls("edit")) },

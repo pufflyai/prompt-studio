@@ -17,9 +17,14 @@ export const createAccountApi = (
   account: ExtensionsRouteDeps["accountService"],
   projectId: string,
   signal?: AbortSignal,
+  owner = false,
 ) => {
   const read = createReadBoundary(signal);
   return {
+    projectPrivacy: {
+      status: (id = projectId) => read(() => safe(() => account.privateData.status(id, owner && id === projectId))),
+      delete: (id = projectId) => safe(() => account.privateData.delete(id, owner && id === projectId)),
+    },
     createTeam: (name, expected) => safe(() => account.createTeam(name, expected)),
     readTeamMembership: (request, expected) =>
       read(() => safe(() => account.readTeamMembership(request, expected, signal))),

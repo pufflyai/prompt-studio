@@ -5,6 +5,12 @@ import { getApiClient } from "@/lib/api";
 // Webview account calls use the runtime's account routes, the same owner as `ctx.account`.
 export const createAccountAdapter = (projectId: string, client: Pick<PstdioClient, "account"> = getApiClient()) =>
   ({
+    projectPrivacy: {
+      status: (id = projectId) => client.account.projectPrivacy.status(id),
+      delete: async (id = projectId) => {
+        await client.account.projectPrivacy.delete(id);
+      },
+    },
     createTeam: (name, expected) => client.account.createTeam(name, expected),
     readTeamMembership: (request, expected) => client.account.readTeamMembership(request, expected),
     writeTeamMembership: (request, expected) => client.account.writeTeamMembership(request, expected),

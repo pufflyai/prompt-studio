@@ -19,6 +19,12 @@ export interface WebviewAccountClient extends ExtensionAccountApi {
 
 export const createWebviewAccountClient = (host: GuestHost) =>
   ({
+    projectPrivacy: {
+      status: (projectId) =>
+        host.call("account.read", { op: "projectPrivacyStatus", ...(projectId ? { projectId } : {}) }),
+      delete: (projectId) =>
+        host.call("account.manage", { op: "deleteProjectPrivateData", ...(projectId ? { projectId } : {}) }),
+    },
     query: (source) => getWebviewServiceQueries(host, "account").query(source),
     status: () => host.call("account.read", { op: "status" }),
     readTeamMembership: (request, expected) =>

@@ -5,7 +5,8 @@
   "main": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./test-fixtures": "./src/db/preference-upgrade.fixture.ts"
+    "./test-fixtures": "./src/db/preference-upgrade.fixture.ts",
+    "./test-fixtures/record-stream-relay": "./src/services/extension-storage/record-stream-relay.fixture.ts"
   },
   "nx": {
     "targets": {

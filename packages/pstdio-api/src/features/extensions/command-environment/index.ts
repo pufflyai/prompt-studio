@@ -133,6 +133,7 @@ export const createCommandEnvironment = (
       source: enabledSource.installedSource,
       projectId: input.projectId,
       signal,
+      privateAuthority: Boolean(input.invocationAuthority?.subject),
     });
     const settings = createSettingsApi(deps, {
       extensionId: input.extensionId,
@@ -145,7 +146,12 @@ export const createCommandEnvironment = (
     const apis = {
       resources: createResourcesApi(deps, { ...input, signal: resourceSignal }),
       storage,
-      account: createAccountApi(deps.accountService, input.projectId, signal),
+      account: createAccountApi(
+        deps.accountService,
+        input.projectId,
+        signal,
+        input.invocationAuthority?.subject?.kind === "human",
+      ),
       artifacts: createArtifactsApi(
         resolveProjectPath,
         {

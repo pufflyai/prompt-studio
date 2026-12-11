@@ -600,4 +600,8 @@ the synced extension owns migrations, or a published extension's Cloud membershi
 This is a fresh policy read, not a stored flag. Ordinary edits still use the
 existing publication write permissions.
 
-*Updated at: 2026-11-14*
+## Private device data
+
+The unreleased `ctx.storage.private` text store keeps extension-owned private data outside synced project records and recovery. Conversion seals writes and requires verified owner settlement even when the extension is absent. Read the [private storage and conversion contract](../extensions/0031-private-project-data.md) before adoption. Method presence does not qualify an older host, a production install, or Agents `USER.md`.
+
+*Updated at: 2026-12-11*

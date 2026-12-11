@@ -27,9 +27,11 @@ import { connectionSyncStatus } from "./native-project-sync-read";
 import { createNativeStore, type DeviceLogin } from "./native-store";
 import { createNativeTeamMembership } from "./native-team-membership";
 import { createNativeTeams } from "./native-teams";
+import { admitPrivateProjects } from "./private-project-admission";
 import { createProjectCloudCatalog } from "./project-cloud-catalog";
 import { createProjectCopyStore } from "./project-copy-store";
 import { createProjectMembership } from "./project-membership";
+import { createProjectPrivateData } from "./project-private-data";
 import { canPublishProjectExtensions } from "./project-publication-access";
 import { initialProjectSyncStatus, recoveringProjectSyncStatus } from "./project-sync-readiness";
 import { createTeamSyncAdmission } from "./team-sync-admission";
@@ -124,6 +126,11 @@ export const createNativeAccount = (input: {
   );
   const cloud = createNativeCloudState();
   const { projectsFor } = cloud;
+  const privateData = createProjectPrivateData({
+    accountFile: input.file,
+    deviceId: async () => (await input.environment.get()).environmentId,
+    isLocal: async (id) => (await projectMembership.localProjectIds()).includes(id),
+  });
   let update: (connections: RelayWorkbench[]) => Promise<void> = async () => {};
   let retryProject: ProjectSyncRetry = async () => {};
   const away = createNativeCloudReturn();
@@ -165,6 +172,7 @@ export const createNativeAccount = (input: {
   const readProjectStatus = (id: string, login: DeviceLogin | null) =>
     connectionSyncStatus(id, login, projectsFor, projectStatus, missing);
   const teams = createNativeTeams({
+    sealPrivateData: privateData.seal,
     current,
     call,
     copies,
@@ -202,8 +210,8 @@ export const createNativeAccount = (input: {
       exists: input.projects.get,
       recovering: missing.recovering,
     });
-    await admitTeams(login, local, projectsFor(login), update);
-    if (recoverMissing) missing.recover(absent);
+    await admitTeams(login, await admitPrivateProjects(local, privateData.seal), projectsFor(login), update);
+    if (recoverMissing) missing.recover(await admitPrivateProjects(absent, privateData.seal));
     await away.settle(login, projectsFor);
   };
   const load = async () => {
@@ -248,9 +256,11 @@ export const createNativeAccount = (input: {
   const logout = createNativeLogout({ logins, readLogin, store, refresh });
   const status = () =>
     readNativeStatus({ environment: input.environment, readLogin, logins, store, cloud, catalog, copies });
+  const projectMembership = createProjectMembership({ ...input, copies, catalog, current, status, teams });
   return {
     ...catalog,
-    ...createProjectMembership({ ...input, copies, catalog, current, status, teams }),
+    ...projectMembership,
+    privateData,
     listTeams: teams.list,
     createTeam: teams.create,
     readTeamMembership: membership.read,
