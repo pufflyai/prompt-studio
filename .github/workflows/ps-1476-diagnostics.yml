@@ -4,12 +4,10 @@ on:
     branches: [workspace/WS-794-a5bfc051-4e68-4629-b628-bb38c573ac6c]
     paths:
       - .github/workflows/ps-1476-diagnostics.yml
-      - packages/pstdio-records/scripts/ps-1476-query.diagnostic.ts
       - packages/pstdio-records-sync/scripts/ps-1476-sync.diagnostic.ts
-      - packages/pstdio-records-sync/scripts/ps-1476-history.diagnostic.ts
 
 # One-off measurements for the approved plan, outside test/benchmark discovery and gates.
-# Remove this workflow and both scripts after retaining the raw artifacts.
+# Remove this workflow and its script after retaining the raw artifacts.
 permissions:
   contents: read
 
@@ -60,10 +58,10 @@ jobs:
           object_port=$(docker compose port objects 9000 | sed 's/.*://')
           echo "SYNC_TEST_DATABASE_URL=postgres://test:isolated-test-only@127.0.0.1:$database_port/conformance" >> "$GITHUB_ENV"
           echo "SYNC_TEST_OBJECT_ENDPOINT=http://127.0.0.1:$object_port" >> "$GITHUB_ENV"
-      - name: Measure retained history before and after the production grace period
+      - name: Measure the original multi-extension sync fixture
         run: |
           set -o pipefail
-          bun packages/pstdio-records-sync/scripts/ps-1476-history.diagnostic.ts 2>&1 | tee test-results/ps-1476/history.log
+          bun packages/pstdio-records-sync/scripts/ps-1476-sync.diagnostic.ts 2>&1 | tee test-results/ps-1476/sync.log
       - name: Clean up owned dependencies
         if: always()
         run: |
