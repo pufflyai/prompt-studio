@@ -1,7 +1,7 @@
 import type { HarnessAttachment, HarnessParams, HarnessSession, QuestionResponse } from "pstdio-api-contracts";
 import { sessionLogger } from "../../lib/logger";
 import type { SessionsRouteDeps } from "./deps";
-import { resolveHarnessWorkspace } from "./harness-workspace-readiness";
+import { resolveHarnessExecutionCwd, resolveHarnessWorkspace } from "./harness-workspace-readiness";
 import { initializeConversation } from "./initialize-conversation";
 import { assertUnrestricted } from "./restricted-session-policy";
 import { restrictSessionRun } from "./restricted-session-run";
@@ -53,11 +53,6 @@ const resolveHarness = async (deps: SpawnDeps, agentId: string, projectId?: stri
   throw new Error(`Harness not found: ${agentId}`);
 };
 
-const executionCwd = (workspace: Awaited<ReturnType<typeof resolveHarnessWorkspace>>, fallback?: string) => {
-  if (!workspace) return fallback;
-  return workspace.executionTarget.kind === "local" ? workspace.executionTarget.rootPath : undefined;
-};
-
 // Spawns a new harness session and tracks its lifecycle
 export const spawnAgentSession = async (input: SpawnInput, deps: SpawnDeps) => {
   input.signal?.throwIfAborted();
@@ -83,7 +78,7 @@ export const spawnAgentSession = async (input: SpawnInput, deps: SpawnDeps) => {
     entry.workbenchOrigin = (input.sender as WorkbenchSender | undefined)?.workbenchOrigin;
     startupSignal.throwIfAborted();
 
-    const cwd = executionCwd(workspace, input.cwd);
+    const cwd = resolveHarnessExecutionCwd(workspace, input.cwd);
     const restricted = await restrictSessionRun(
       deps,
       { ...input, signal: startupSignal, events: conversation },
