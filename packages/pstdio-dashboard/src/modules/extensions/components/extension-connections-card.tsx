@@ -213,6 +213,11 @@ export const ExtensionConnectionsCard = (props: { projectId: string; definitions
           {t("projectSettings.extensionsPanel.connections.description")}
         </Text>
       </Stack>
+      {connections.data?.secretStorage?.mode === "file" && (
+        <Text textStyle="paragraph/XS/regular" color="fg.muted">
+          {t("projectSettings.extensionsPanel.connections.fileSecretStorage")}
+        </Text>
+      )}
       {definitions.map((definition) => {
         const key = JSON.stringify([connections.authority, projectId, definition.id, definition.baseUrl]);
         if (definition.authType === "oauth")

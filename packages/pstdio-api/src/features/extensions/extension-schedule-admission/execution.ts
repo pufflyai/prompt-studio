@@ -10,6 +10,7 @@ import {
   runWithRuntimeSnapshot,
 } from "../project-runtime-execution";
 import type { RunContext } from "../scheduler";
+import { automationRunId } from "./occurrence";
 
 const scheduleTitle = (title: Localizable<string>) =>
   typeof title === "string" ? title : (title.default ?? title.$l10n);
@@ -43,6 +44,9 @@ export const executeScheduledCommand = async (input: {
 }) => {
   const { deps, snapshot, schedule, ctx } = input;
   const projectId = snapshot.project.id;
+  const occurrence = ctx.runId.startsWith("run:")
+    ? ctx.runId
+    : automationRunId(projectId, schedule.id, ctx.scheduledFor.toISOString());
   const resolveWorkspace = () =>
     input.workspaceId ? deps.workspaceService.get(input.workspaceId) : deps.workspaceService.getDefault(projectId);
   const workspace = await resolveWorkspace();
@@ -89,6 +93,8 @@ export const executeScheduledCommand = async (input: {
               workspaceDir: ids.workspaceDir,
               workspaceId: ids.workspaceId,
               settings: latest.runtime.settings,
+              runId: occurrence,
+              scheduleOccurrence: occurrence,
             }),
         });
         const outcome = await authorizeRuntimeInvocation(latest)(schedule.extensionId, () =>

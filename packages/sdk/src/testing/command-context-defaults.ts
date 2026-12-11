@@ -23,6 +23,7 @@ export const createCommandContextDefaults = (input: {
     return files;
   };
   const coreResource = (type: string, id: string) => ({ type, id, extensionId: "pstdio" });
+  const invocationId = crypto.randomUUID();
   const base = {
     extensionId: "test.extension",
     name: "test-extension",
@@ -31,7 +32,8 @@ export const createCommandContextDefaults = (input: {
     storage,
     resources,
     commandId: "test.extension.command.test",
-    invocationId: crypto.randomUUID(),
+    invocationId,
+    run: { id: invocationId },
     signal: new AbortController().signal,
     invocation: {},
     stream: { write: async () => {} },

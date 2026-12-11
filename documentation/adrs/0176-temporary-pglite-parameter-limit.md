@@ -12,7 +12,7 @@ PostgreSQL accepts up to 65,535 bind parameters in one statement. PGlite 0.4.6 d
 
 Every PGlite handle the database opens rejects a statement with more than 32,767 parameters before PGlite parses it, with `DatabaseParameterLimitError`. The statement fails and rolls back its transaction; the connection keeps answering. Callers that pass record IDs to `IN (...)` lists keep chunking them, as ordered record projection now does in pages of 1,000.
 
-The guard lives in `packages/pstdio-db/src/db/query-parameter-limit.ts` and wraps `query` and the `sql` template tag on the engine and its transaction handles. A transaction's `sql` calls PGlite's internal query directly, so the guard rebuilds it on the limited `query`. `exec` takes no bind parameters and stays unwrapped.
+The guard lives in `packages/pstdio-legacy-import/src/db/query-parameter-limit.ts` and wraps `query` and the `sql` template tag on the engine and its transaction handles. A transaction's `sql` calls PGlite's internal query directly, so the guard rebuilds it on the limited `query`. `exec` takes no bind parameters and stays unwrapped.
 
 ## Removal
 

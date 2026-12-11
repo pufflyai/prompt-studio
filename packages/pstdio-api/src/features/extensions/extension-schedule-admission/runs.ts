@@ -1,16 +1,11 @@
-import { z } from "zod";
+import { isExperimentalSqliteEnabled } from "pstdio-db/provider";
 import { type DeviceAutomation, scheduleIdentity } from "../device-automations";
+import { createLatestScheduleJournal } from "./latest-schedule-journal";
+import { automationRunId } from "./occurrence";
 
-export const automationRunSchema = z.object({
-  runId: z.string(),
-  scheduleId: z.string(),
-  scheduledFor: z.iso.datetime(),
-  deviceId: z.string(),
-  status: z.enum(["started", "completed", "failed", "skipped"]),
-});
+export { automationRunId, automationRunSchema } from "./occurrence";
+
 const automationRunsId = "pstdio.automation-runs";
-export const automationRunId = (projectId: string, scheduleId: string, scheduledFor: string) =>
-  `run:${JSON.stringify([projectId, scheduleId, scheduledFor])}`;
 
 import type { ExtensionsRouteDeps } from "../deps";
 
@@ -120,6 +115,15 @@ const journalsByStorage = new WeakMap<
   Map<string, ReturnType<typeof createRunJournal>>
 >();
 export const createAutomationRunJournal = (deps: ExtensionsRouteDeps, projectId: string) => {
+  if (isExperimentalSqliteEnabled()) {
+    if (!deps.scheduleCursors)
+      throw new Error("sqlite_schedule_cursors_required: supply the device-local SQLite cursor service.");
+    return createLatestScheduleJournal({
+      projectId,
+      cursors: deps.scheduleCursors,
+      identity: (id) => scheduleIdentity(deps, projectId, id),
+    });
+  }
   let journals = journalsByStorage.get(deps.extensionStorageService);
   if (!journals) {
     journals = new Map();

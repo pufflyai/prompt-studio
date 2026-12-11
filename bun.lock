@@ -756,8 +756,6 @@
       "devDependencies": {
         "@aws-sdk/client-s3": "3.1152.0",
         "@chakra-ui/react": "3.32.0",
-        "@electric-sql/pglite": "0.4.6",
-        "@electric-sql/pglite-icu-full": "0.1.0",
         "@playwright/test": "^1.60.0",
         "@pstdio/sdk": "workspace:*",
         "@pstdio/ui": "workspace:*",
@@ -793,6 +791,7 @@
         "pstdio-db": "workspace:*",
         "pstdio-diagnostics": "workspace:*",
         "pstdio-extensions": "workspace:*",
+        "pstdio-legacy-import": "workspace:*",
         "pstdio-relay": "workspace:*",
         "pstdio-scripts": "workspace:*",
         "pstdio-skill-browser": "workspace:*",
@@ -874,7 +873,6 @@
         "zod": "^4.3.6",
       },
       "devDependencies": {
-        "@electric-sql/pglite": "0.4.6",
         "@types/bun": "1.4.4",
         "@types/cmd-shim": "5.0.2",
         "base-themes": "workspace:*",
@@ -961,22 +959,12 @@
     "packages/pstdio-db": {
       "name": "pstdio-db",
       "dependencies": {
-        "@electric-sql/pglite": "0.4.6",
-        "@electric-sql/pglite-icu-full": "0.1.0",
         "drizzle-orm": "^0.45.2",
-        "pg": "^8.20.0",
-        "pglite-previous": "npm:@electric-sql/pglite@0.3.16",
         "pstdio-api-contracts": "workspace:*",
-        "pstdio-diagnostics": "workspace:*",
-        "pstdio-paths": "workspace:*",
-        "pstdio-sync": "workspace:*",
-        "pstdio-sync-contracts": "workspace:*",
-        "yjs": "^13.6.29",
+        "pstdio-legacy-import": "workspace:*",
       },
       "devDependencies": {
-        "@pstdio/sdk": "workspace:*",
         "@types/bun": "1.4.4",
-        "@types/pg": "^8.18.0",
         "drizzle-kit": "^0.31.9",
         "pstdio-benchmarks": "workspace:*",
         "storage-scale-fixture": "workspace:*",
@@ -1026,6 +1014,31 @@
         "typescript": "6.0.2",
       },
     },
+    "packages/pstdio-legacy-import": {
+      "name": "pstdio-legacy-import",
+      "dependencies": {
+        "@electric-sql/pglite": "0.4.6",
+        "@electric-sql/pglite-icu-full": "0.1.0",
+        "drizzle-orm": "^0.45.2",
+        "pg": "^8.20.0",
+        "pglite-previous": "npm:@electric-sql/pglite@0.3.16",
+        "pstdio-api-contracts": "workspace:*",
+        "pstdio-diagnostics": "workspace:*",
+        "pstdio-paths": "workspace:*",
+        "pstdio-sync": "workspace:*",
+        "pstdio-sync-contracts": "workspace:*",
+        "yjs": "^13.6.29",
+      },
+      "devDependencies": {
+        "@pstdio/sdk": "workspace:*",
+        "@types/bun": "1.4.4",
+        "@types/pg": "^8.18.0",
+        "drizzle-kit": "^0.31.9",
+        "pstdio-benchmarks": "workspace:*",
+        "storage-scale-fixture": "workspace:*",
+        "typescript": "6.0.2",
+      },
+    },
     "packages/pstdio-logging": {
       "name": "pstdio-logging",
       "dependencies": {
@@ -1039,6 +1052,20 @@
     },
     "packages/pstdio-paths": {
       "name": "pstdio-paths",
+      "devDependencies": {
+        "@types/bun": "1.4.4",
+        "typescript": "6.0.2",
+      },
+    },
+    "packages/pstdio-records": {
+      "name": "pstdio-records",
+      "devDependencies": {
+        "@types/bun": "1.4.4",
+        "typescript": "6.0.2",
+      },
+    },
+    "packages/pstdio-records-sync": {
+      "name": "pstdio-records-sync",
       "devDependencies": {
         "@types/bun": "1.4.4",
         "typescript": "6.0.2",
@@ -4622,11 +4649,17 @@
 
     "pstdio-file-types": ["pstdio-file-types@workspace:packages/pstdio-file-types"],
 
+    "pstdio-legacy-import": ["pstdio-legacy-import@workspace:packages/pstdio-legacy-import"],
+
     "pstdio-logging": ["pstdio-logging@workspace:packages/pstdio-logging"],
 
     "pstdio-paths": ["pstdio-paths@workspace:packages/pstdio-paths"],
 
     "pstdio-psx": ["pstdio-psx@workspace:services/psx"],
+
+    "pstdio-records": ["pstdio-records@workspace:packages/pstdio-records"],
+
+    "pstdio-records-sync": ["pstdio-records-sync@workspace:packages/pstdio-records-sync"],
 
     "pstdio-relay": ["pstdio-relay@workspace:services/relay"],
 

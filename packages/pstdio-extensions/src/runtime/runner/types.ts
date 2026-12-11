@@ -66,6 +66,8 @@ export type ScopedHostApis = Pick<
 >;
 
 export interface CommandRunnerEnvironment {
+  run?: { readonly id: string };
+  schedule?: { readonly occurrence: string };
   project: ExtensionProjectContext;
   /** Host workspace id when the environment is built for a worktree-backed workspace. */
   workspaceId?: string;

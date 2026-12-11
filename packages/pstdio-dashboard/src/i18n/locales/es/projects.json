@@ -97,6 +97,7 @@
       "connections": {
         "title": "Conexiones",
         "description": "Conecta esta extensión con sus servicios remotos. Las credenciales permanecen en el host de Prompt Studio.",
+        "fileSecretStorage": "Los secretos se guardan en archivos en este equipo porque el llavero no está disponible para este entorno.",
         "globalScope": "Se comparte entre todos los proyectos locales de este dispositivo.",
         "endpoint": "Endpoint",
         "apiToken": "Token de API",

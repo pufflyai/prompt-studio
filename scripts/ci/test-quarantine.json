@@ -507,7 +507,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-db/src/db/ordered-owner-upgrade.p1.test.ts",
+    "file": "packages/pstdio-legacy-import/src/db/ordered-owner-upgrade.p1.test.ts",
     "name": "ordered owner upgrade preserves exact state, retries and sequence positions after normal",
     "platforms": ["linux"],
     "arch": "x64",
@@ -521,7 +521,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-db/src/db/ordered-owner-upgrade.p1.test.ts",
+    "file": "packages/pstdio-legacy-import/src/db/ordered-owner-upgrade.p1.test.ts",
     "name": "ordered owner upgrade preserves exact state, retries and sequence positions after schema",
     "platforms": ["linux"],
     "arch": "x64",
@@ -535,7 +535,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-db/src/db/ordered-owner-upgrade.p1.test.ts",
+    "file": "packages/pstdio-legacy-import/src/db/ordered-owner-upgrade.p1.test.ts",
     "name": "ordered owner upgrade preserves exact state, retries and sequence positions after restore",
     "platforms": ["linux"],
     "arch": "x64",
@@ -549,7 +549,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-db/src/db/project-extensions-upgrade.p1.test.ts",
+    "file": "packages/pstdio-legacy-import/src/db/project-extensions-upgrade.p1.test.ts",
     "name": "released extension configuration survives normal upgrade with exact original exports",
     "platforms": ["linux"],
     "arch": "x64",
@@ -563,7 +563,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-db/src/db/project-extensions-upgrade.p1.test.ts",
+    "file": "packages/pstdio-legacy-import/src/db/project-extensions-upgrade.p1.test.ts",
     "name": "released extension configuration survives schema upgrade with exact original exports",
     "platforms": ["linux"],
     "arch": "x64",
@@ -577,7 +577,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-db/src/db/project-extensions-upgrade.p1.test.ts",
+    "file": "packages/pstdio-legacy-import/src/db/project-extensions-upgrade.p1.test.ts",
     "name": "released extension configuration survives restore upgrade with exact original exports",
     "platforms": ["linux"],
     "arch": "x64",
@@ -591,7 +591,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-db/src/services/extension-storage/ordered-record-stream.p1.test.ts",
+    "file": "packages/pstdio-legacy-import/src/services/extension-storage/ordered-record-stream.p1.test.ts",
     "name": "a page of small shared edits keeps large record values and refuses a stale conditional group",
     "platforms": ["linux"],
     "arch": "x64",
@@ -605,7 +605,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-db/src/db/extension-preferences-upgrade.p1.test.ts",
+    "file": "packages/pstdio-legacy-import/src/db/extension-preferences-upgrade.p1.test.ts",
     "name": "released scoped preferences survive upgrade and reopen",
     "platforms": ["linux"],
     "arch": "x64",
@@ -619,7 +619,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-db/src/db/legacy-identity-admission.p1.test.ts",
+    "file": "packages/pstdio-legacy-import/src/db/legacy-identity-admission.p1.test.ts",
     "name": "a failed historical owner does not hide another project's healthy renamed data and index files",
     "platforms": ["linux"],
     "arch": "x64",
@@ -633,7 +633,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-db/src/db/record-row-upgrade.p1.test.ts",
+    "file": "packages/pstdio-legacy-import/src/db/record-row-upgrade.p1.test.ts",
     "name": "record consolidation keeps confirmed and query facets across normal and reopening",
     "platforms": ["linux"],
     "arch": "x64",
@@ -647,7 +647,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-db/src/db/record-row-upgrade.p1.test.ts",
+    "file": "packages/pstdio-legacy-import/src/db/record-row-upgrade.p1.test.ts",
     "name": "record consolidation keeps confirmed and query facets across schema and reopening",
     "platforms": ["linux"],
     "arch": "x64",
@@ -661,7 +661,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-db/src/db/record-row-upgrade.p1.test.ts",
+    "file": "packages/pstdio-legacy-import/src/db/record-row-upgrade.p1.test.ts",
     "name": "record consolidation keeps confirmed and query facets across restore and reopening",
     "platforms": ["linux"],
     "arch": "x64",
@@ -675,7 +675,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-db/src/services/extension-storage/extension-rename-sync.p1.test.ts",
+    "file": "packages/pstdio-legacy-import/src/services/extension-storage/extension-rename-sync.p1.test.ts",
     "name": "two upgraded devices, an offline return and a clean join share encrypted streams without rewriting queued history",
     "platforms": ["linux"],
     "arch": "x64",
@@ -689,7 +689,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-db/src/services/extension-storage/record-stream.p1.test.ts",
+    "file": "packages/pstdio-legacy-import/src/services/extension-storage/record-stream.p1.test.ts",
     "name": "a device that adopted a state omitting an accepted save loads the complete replacement",
     "platforms": ["linux"],
     "arch": "x64",
@@ -703,7 +703,7 @@
   },
   {
     "runner": "bun",
-    "file": "packages/pstdio-db/src/services/extension-storage/record-stream.p1.test.ts",
+    "file": "packages/pstdio-legacy-import/src/services/extension-storage/record-stream.p1.test.ts",
     "name": "a save with thousands of files still fits in one relay update",
     "platforms": ["linux"],
     "arch": "x64",

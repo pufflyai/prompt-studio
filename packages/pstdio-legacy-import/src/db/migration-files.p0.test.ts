@@ -6,7 +6,7 @@ import { resolveMigrationsFolder } from "./connection.pglite";
 
 describe("resolveMigrationsFolder", () => {
   const toEmbedded = (name: string, content: string) => ({
-    name: `../../pstdio-db/drizzle/${name}`,
+    name: `../../pstdio-legacy-import/drizzle/${name}`,
     size: content.length,
     arrayBuffer: async () => new TextEncoder().encode(content).buffer,
   });

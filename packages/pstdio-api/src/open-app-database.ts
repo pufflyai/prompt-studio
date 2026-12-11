@@ -1,4 +1,5 @@
 import { createDbInWorker } from "pstdio-db";
+import { requireSupportedAppDatabaseProvider } from "pstdio-db/provider";
 import type { AppLifecycle } from "./app-contracts";
 import { apiLogger } from "./lib/logger";
 import { isPgliteCheckpointFailure, pgliteRecoverySteps } from "./lib/pglite-recovery-hint";
@@ -18,6 +19,7 @@ export const openAppDatabase = async (
   storageRoot?: string,
   onReleasedUpgrade?: () => void,
 ) => {
+  requireSupportedAppDatabaseProvider();
   apiLogger.info({ event: "db.open", thread: "worker" }, "Opening the database");
   try {
     return await createDbInWorker({

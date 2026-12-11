@@ -234,11 +234,23 @@
     "packages/pstdio-db": {
       "entry": [
         "drizzle.config.ts",
+        "src/index.ts",
+        "src/sqlite.ts",
+        "src/provider.ts",
+        "src/**/*.test.ts",
+        "src/**/*.bench.ts"
+      ],
+      "project": ["drizzle.config.ts", "src/**/*.ts"],
+      "ignore": ["dist/**"]
+    },
+    "packages/pstdio-legacy-import": {
+      "entry": [
+        "drizzle.config.ts",
         "scripts/**/*.ts",
         "src/index.ts",
         // The database asset build bundles this isolated child entrypoint by path.
         "src/db/pglite-export-worker.ts",
-        "src/services/extension-storage/critical-store.p3.bench.ts",
+        "src/services/extension-storage/critical-store.benchmark-source.ts",
         "src/services/extension-storage/document-scale.diagnostic.ts",
         "src/services/extension-storage/record-read-scale.diagnostic.ts",
         "src/services/extension-storage/ordered-log-query-plan.diagnostic.ts",

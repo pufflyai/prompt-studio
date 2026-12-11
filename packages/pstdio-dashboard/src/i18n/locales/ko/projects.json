@@ -95,6 +95,7 @@
       "connections": {
         "title": "연결",
         "description": "이 확장 프로그램을 원격 서비스에 연결합니다. 자격 증명은 Prompt Studio 호스트에 유지됩니다.",
+        "fileSecretStorage": "이 런타임에서 키체인을 사용할 수 없어 비밀 정보가 이 기기의 파일에 저장됩니다。",
         "globalScope": "이 기기의 모든 로컬 프로젝트에서 공유됩니다.",
         "endpoint": "엔드포인트",
         "apiToken": "API 토큰",

@@ -322,3 +322,21 @@ Desktop declares Terminal as a development dependency for native scenarios that 
 The repository-owned `pstdio-scripts/testing` entry groups source-only test policy, fixture selection, and file sharding. API test workers consume its shared allocator as a development dependency; packaged runtime code does not import this test surface.
 
 *Updated at: 2026-11-18*
+
+## Staged SQLite packages
+
+PS-1476 adds three private packages: `pstdio-records` owns the local records
+engine, `pstdio-records-sync` owns its production relay transport, and
+`pstdio-legacy-import` isolates the temporary PGlite upgrade dependency. Phase 0
+has no runtime wiring. See [ADR 0177](../../adrs/0177-local-data-on-sqlite.md) and
+[ADR 0178](../../adrs/0178-records-on-items-per-space.md). The normal package-check
+CI job discovers their build and lint scripts; test discovery will select their
+priority-labelled product tests as implementation arrives.
+
+The Phase 3 port moves the supported legacy database implementation into
+`pstdio-legacy-import`. The `pstdio-db` root temporarily forwards to it; its
+`/sqlite` export contains only the fourteen-table SQLite core and never imports
+PGlite. The dependency points from `pstdio-db` to the importer, never back.
+Full application SQLite selection is explicitly refused until Phase 4 replaces
+legacy record and core-kind callers. The importer keeps legacy migration assets
+and build helpers until the later upgrade and deletion phases retire them.

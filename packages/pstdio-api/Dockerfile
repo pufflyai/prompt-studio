@@ -27,7 +27,7 @@ RUN bun run --cwd packages/sdk build:js
 FROM source AS deps
 
 RUN bun install --frozen-lockfile --ignore-scripts --production --filter pstdio-api
-RUN bun run --cwd packages/pstdio-db postinstall
+RUN bun run --cwd packages/pstdio-legacy-import postinstall
 COPY --from=sdk /app/packages/sdk/dist /app/packages/sdk/dist
 
 # The source stage needs the workspace graph to resolve dependencies. Only host code

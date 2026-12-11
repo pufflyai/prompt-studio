@@ -22,7 +22,7 @@
 ## 3. Generated-file exceptions
 
 1. Commit `bun.lock` and `extensions/*/bun.lock` only when dependencies change. Sync extension lockfiles with `bun run --cwd scripts release:extension-lockfiles:sync`.
-2. Commit migrations under `packages/pstdio-db/drizzle/**`, `services/account-manager/drizzle/**`, `services/relay/drizzle/**`, and `services/psx/drizzle/**` only for schema changes. Generate them with the package's `db:generate` script; follow section 6.
+2. Commit migrations under `packages/pstdio-db/drizzle/**`, `services/account-manager/drizzle/**`, `services/relay/drizzle/**`, and `services/psx/drizzle/**` only for schema changes. Generate them with the package's `db:generate` script; follow section 6. PS-1476's approved Phase 3 relocation also retains the already tracked PostgreSQL upgrade inputs under `packages/pstdio-legacy-import/drizzle/**` and `packages/pstdio-legacy-import/drizzle-0.46/**`, including their metadata. This permits moving the existing inputs unchanged; it does not permit hand-authored migration SQL or new generated legacy baselines.
 3. Only the Changesets release process writes committed `CHANGELOG.md` files and `package.json` versions. Feature PRs add `.changeset/*.md` files.
 4. Commit `packages/pstdio-extensions/src/bridge/webview-runtime/runtime.bundle.js` whenever rebuilding it changes it: its source in `packages/pstdio-extensions/src/bridge` changed, or a dependency it bundles changed, such as the public SDK. Rebuild it with `bun run --cwd packages/pstdio-extensions build:runtime`; never edit it by hand.
 5. Commit `extensions/harness-codex/src/protocol/**` only when the supported Codex app-server protocol changes. Copy these types from Codex's ts-rs output; do not edit them by hand.

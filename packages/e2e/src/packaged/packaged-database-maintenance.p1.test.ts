@@ -1,12 +1,11 @@
 import { beforeAll, expect, test } from "bun:test";
 import { randomBytes } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { PGlite } from "@electric-sql/pglite";
+import { join } from "node:path";
 import { createDb } from "pstdio-db";
 import { createTextLogOwnerFixture, readDocumentHistory, seedDocumentHistory } from "pstdio-db/test-fixtures";
+import { legacyIcuArchivePath, PGlite } from "pstdio-legacy-import/engine";
 import { editResourceDocument } from "pstdio-sync/records";
 import { encodeRecordFrame } from "pstdio-sync/relay";
 import { buildBinary } from "./packaged-helpers";
@@ -136,8 +135,7 @@ test.each([
         await stopProcess(host.child);
         host = undefined;
         // Inspect the closed home directly: source admission must not repair a missing packaged conversion.
-        const require = createRequire(import.meta.url);
-        const icu = join(dirname(require.resolve("@electric-sql/pglite-icu-full")), "icu.76.tgz");
+        const icu = legacyIcuArchivePath();
         const inspect = new PGlite(previous.path, {
           database: "template1",
           username: "postgres",

@@ -5,10 +5,10 @@ import { join } from "node:path";
 import { resolveMigrationsFolder } from "./connection.pglite";
 
 test.each([
-  "../../pstdio-db/drizzle",
-  "packages/pstdio-db/drizzle",
-  "/$bunfs/root/../pstdio-db/drizzle",
-  "B:\\~BUN\\root\\..\\pstdio-db\\drizzle",
+  "../../pstdio-legacy-import/drizzle",
+  "packages/pstdio-legacy-import/drizzle",
+  "/$bunfs/root/../pstdio-legacy-import/drizzle",
+  "B:\\~BUN\\root\\..\\pstdio-legacy-import\\drizzle",
 ])("prepares runtime migrations without schema-generation snapshots from %s", async (prefix) => {
   const root = mkdtempSync(join(tmpdir(), "pstdio-runtime-migrations-"));
   const migration = "SELECT 1;";

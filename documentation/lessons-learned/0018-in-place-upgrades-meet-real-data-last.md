@@ -23,4 +23,4 @@
 
 - [Database upgrade policy](../references/architecture/0025-database-upgrades.md)
 - [Baseline decision](../adrs/0103-database-baseline-replaces-in-place-upgrades.md)
-- [Byte-based batching](../../packages/pstdio-db/src/services/extension-storage/json-batches.ts)
+- [Byte-based batching](../../packages/pstdio-legacy-import/src/services/extension-storage/json-batches.ts)

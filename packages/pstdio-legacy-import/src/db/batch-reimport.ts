@@ -177,7 +177,7 @@ export async function stageBatchReimport(
     // with the runtime and avoids unpacking and dropping the current schema on every upgrade.
     const emptyImage =
       getEmbeddedFiles().find(
-        (file) => relativeEmbeddedFileName(file.name, "pstdio-db/vendor") === "pglite/empty-database.tar.gz",
+        (file) => relativeEmbeddedFileName(file.name, "pstdio-legacy-import/vendor") === "pglite/empty-database.tar.gz",
       ) ?? Bun.file(join(import.meta.dirname, "../../vendor/pglite/empty-database.tar.gz"));
     const dest = await openPglite(candidate, { ...options, loadDataDir: emptyImage });
     try {

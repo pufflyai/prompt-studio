@@ -3,10 +3,6 @@
   "private": true,
   "type": "module",
   "main": "./src/index.ts",
-  "exports": {
-    ".": "./src/index.ts",
-    "./test-fixtures": "./src/db/preference-upgrade.fixture.ts"
-  },
   "nx": {
     "targets": {
       "test": {
@@ -17,41 +13,31 @@
       }
     }
   },
+  "exports": {
+    ".": "./src/index.ts",
+    "./test-fixtures": "./src/test-fixtures.ts",
+    "./sqlite": "./src/sqlite.ts",
+    "./provider": "./src/provider.ts"
+  },
   "scripts": {
-    "postinstall": "bun scripts/build-empty-database.ts && bun scripts/build-initial-database.ts",
-    "vendor:pglite": "bun run scripts/vendor-pglite-assets.ts",
-    "build": "bun build ./src/index.ts --outdir ./dist --target bun",
-    "analyze-bundle": "bun build ./src/index.ts --outdir ./dist --target bun --metafile=./dist/bundle-meta.json --metafile-md=./dist/bundle-meta.md",
-    "db:generate": "bun scripts/generate-database.ts",
-    "db:migrate": "bun scripts/migrate-database.ts",
-    "diagnose:resource-numbers": "bun src/services/resource-number-scale.diagnostic.ts",
+    "build": "bun build ./src/index.ts ./src/sqlite.ts --outdir ./dist --target bun",
+    "db:generate": "bunx --no-install drizzle-kit generate --config ./drizzle.config.ts",
     "typecheck": "bun check -p ./tsconfig.json",
-    "studio": "drizzle-kit studio --config ./drizzle.config.ts",
     "lint": "bun run typecheck && biome check .",
     "format": "biome check --write .",
     "test": "bun ../../scripts/test.ts --scope pstdio-db",
     "test:coverage": "bun ../../scripts/ci/run-bun-tests.ts --coverage"
   },
-  "devDependencies": {
-    "@pstdio/sdk": "workspace:*",
-    "@types/bun": "1.4.4",
-    "@types/pg": "^8.18.0",
-    "drizzle-kit": "^0.31.9",
-    "pstdio-benchmarks": "workspace:*",
-    "storage-scale-fixture": "workspace:*",
-    "typescript": "6.0.2"
-  },
   "dependencies": {
-    "@electric-sql/pglite": "0.4.6",
-    "@electric-sql/pglite-icu-full": "0.1.0",
     "drizzle-orm": "^0.45.2",
-    "pg": "^8.20.0",
-    "pglite-previous": "npm:@electric-sql/pglite@0.3.16",
-    "pstdio-api-contracts": "workspace:*",
-    "pstdio-paths": "workspace:*",
-    "pstdio-sync": "workspace:*",
-    "pstdio-sync-contracts": "workspace:*",
-    "yjs": "^13.6.29",
-    "pstdio-diagnostics": "workspace:*"
+    "pstdio-legacy-import": "workspace:*",
+    "pstdio-api-contracts": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.4",
+    "drizzle-kit": "^0.31.9",
+    "typescript": "6.0.2",
+    "pstdio-benchmarks": "workspace:*",
+    "storage-scale-fixture": "workspace:*"
   }
 }

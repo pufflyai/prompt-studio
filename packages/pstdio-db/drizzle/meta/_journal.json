@@ -1,26 +1,12 @@
 {
   "version": "7",
-  "dialect": "postgresql",
+  "dialect": "sqlite",
   "entries": [
     {
       "idx": 0,
-      "version": "7",
-      "when": 1795675794188,
-      "tag": "0000_baseline_0_49",
-      "breakpoints": true
-    },
-    {
-      "idx": 1,
-      "version": "7",
-      "when": 1795730466786,
-      "tag": "0001_striped_red_ghost",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
-      "when": 1796947414957,
-      "tag": "0002_lean_marvel_boy",
+      "version": "6",
+      "when": 1796899933854,
+      "tag": "0000_baseline",
       "breakpoints": true
     }
   ]

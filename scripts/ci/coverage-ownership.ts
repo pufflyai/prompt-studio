@@ -51,6 +51,7 @@ const coreOwners = [
   "@pstdio/sdk",
   "pstdio-api-contracts",
   "pstdio-db",
+  "pstdio-legacy-import",
   "pstdio-extensions",
   "pstdio-paths",
   "pstdio-wt",

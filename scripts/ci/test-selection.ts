@@ -74,7 +74,7 @@ export const selectCiTests = (
   });
   const databaseMatrix = priorities.flatMap((priority) =>
     packages
-      .filter((pkg) => ["pstdio-api", "pstdio-db"].includes(pkg.name))
+      .filter((pkg) => ["pstdio-api", "pstdio-db", "pstdio-legacy-import"].includes(pkg.name))
       .flatMap((pkg) => {
         const matching = selected.filter(
           (file) => file.startsWith(`${pkg.dir}/`) && /\.test\.tsx?$/.test(file) && priorityFromFile(file) === priority,
@@ -110,7 +110,7 @@ export const selectCiTests = (
     const names = packages
       .filter(
         (pkg) =>
-          !["pstdio-api", "pstdio-db"].includes(pkg.name) &&
+          !["pstdio-api", "pstdio-db", "pstdio-legacy-import"].includes(pkg.name) &&
           selected.some(
             (file) =>
               file.startsWith(`${pkg.dir}/`) && testRunner(file) === "bun" && priorityFromFile(file) === priority,

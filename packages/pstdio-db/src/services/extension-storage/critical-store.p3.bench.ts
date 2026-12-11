@@ -4,10 +4,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sql } from "drizzle-orm";
 import { runScenario, scenarioById } from "pstdio-benchmarks/writer";
+import {
+  createDb,
+  createDocumentStorageDBService,
+  databaseFixtureOwner,
+  prepareDatabaseFixture,
+} from "pstdio-legacy-import/critical-store-benchmark";
 import { compareRows, createRow, scaleScopePredicate, scaleViewFields } from "storage-scale-fixture";
-import { createDb } from "../../db/connection.pglite";
-import { databaseFixtureOwner, prepareDatabaseFixture } from "./database-scale-fixture";
-import { createDocumentStorageDBService } from "./document-storage";
 
 // Fixture creation happens in another process. The measured process's first storage read is cold.
 const workload = scenarioById("B7");

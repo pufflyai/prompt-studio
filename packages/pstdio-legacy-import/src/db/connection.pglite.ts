@@ -65,10 +65,10 @@ import { admitStorageFiles } from "./storage-file-admission";
 
 export { resolveMigrationsFolder } from "./migration-assets";
 
-const PGLITE_WASM_SUFFIX = "/pstdio-db/vendor/pglite/pglite.wasm";
-const PGLITE_DATA_SUFFIX = "/pstdio-db/vendor/pglite/pglite.data";
-const PGLITE_INITIAL_DATABASE_SUFFIX = "/pstdio-db/vendor/pglite/initial-database.tar.gz";
-const PGLITE_ICU_SUFFIX = "/pstdio-db/vendor/pglite/icudt76l.dat.zst";
+const PGLITE_WASM_SUFFIX = "/pstdio-legacy-import/vendor/pglite/pglite.wasm";
+const PGLITE_DATA_SUFFIX = "/pstdio-legacy-import/vendor/pglite/pglite.data";
+const PGLITE_INITIAL_DATABASE_SUFFIX = "/pstdio-legacy-import/vendor/pglite/initial-database.tar.gz";
+const PGLITE_ICU_SUFFIX = "/pstdio-legacy-import/vendor/pglite/icudt76l.dat.zst";
 
 export const resolvePgliteOptions = async (embeddedFiles: readonly EmbeddedFile[] = getEmbeddedFiles()) => {
   const wasmFile = embeddedFiles.find((file) => normalizeEmbeddedFileName(file.name).endsWith(PGLITE_WASM_SUFFIX));

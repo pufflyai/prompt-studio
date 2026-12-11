@@ -165,7 +165,7 @@ namespace before materializing values.
 
 ## Durable local state
 
-[Document storage](../../../packages/pstdio-db/src/services/extension-storage/document-storage.ts)
+[Document storage](../../../packages/pstdio-legacy-import/src/services/extension-storage/document-storage.ts)
 uses three tables:
 
 | Table | Content |
@@ -214,7 +214,7 @@ use verified asset references.
 
 ## Recovery points
 
-[Recovery points](../../../packages/pstdio-db/src/services/extension-storage/recovery-points.ts)
+[Recovery points](../../../packages/pstdio-legacy-import/src/services/extension-storage/recovery-points.ts)
 let a person restore a cloud project, or one extension in it, after a mistake has synced. A
 point covers one project. For each extension with data it keeps:
 

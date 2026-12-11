@@ -68,26 +68,26 @@ try {
   }
   const first = await runLock(
     ["--detach", "--name", owner],
-    `import {acquirePgliteLock} from './packages/pstdio-db/src/db/pglite-lock.ts'; acquirePgliteLock('/database/database'); await Bun.write('/owned/ready','ready');setInterval(()=>{},1000)`,
+    `import {acquirePgliteLock} from './packages/pstdio-legacy-import/src/db/pglite-lock.ts'; acquirePgliteLock('/database/database'); await Bun.write('/owned/ready','ready');setInterval(()=>{},1000)`,
   );
   if (first.code) throw new Error(first.error);
   await waitForReady(owner, join(root, "ready"));
   const contender = await runLock(
     ["--rm"],
-    `import {acquirePgliteLock} from './packages/pstdio-db/src/db/pglite-lock.ts';try {acquirePgliteLock('/database/database'); process.exit(3)}catch(e){if(!e.message.includes('refusing'))throw e; console.log('Live foreign container owner denied');}`,
+    `import {acquirePgliteLock} from './packages/pstdio-legacy-import/src/db/pglite-lock.ts';try {acquirePgliteLock('/database/database'); process.exit(3)}catch(e){if(!e.message.includes('refusing'))throw e; console.log('Live foreign container owner denied');}`,
   );
   if (contender.code) throw new Error(contender.error);
   console.log(contender.output.trim());
   const legacy = await runLock(
     ["--rm"],
-    `import {acquirePgliteLock} from './packages/pstdio-db/src/db/pglite-legacy-lock.fixture.ts';try {acquirePgliteLock('/database/database'); process.exit(3)}catch{console.log('Legacy foreign container excluded by the format fence');}`,
+    `import {acquirePgliteLock} from './packages/pstdio-legacy-import/src/db/pglite-legacy-lock.fixture.ts';try {acquirePgliteLock('/database/database'); process.exit(3)}catch{console.log('Legacy foreign container excluded by the format fence');}`,
   );
   if (legacy.code) throw new Error(legacy.error);
   console.log(legacy.output.trim());
   await run(["docker", "kill", "--signal=KILL", owner]);
   const replacement = await runLock(
     ["--rm"],
-    `import {acquirePgliteLock} from './packages/pstdio-db/src/db/pglite-lock.ts';acquirePgliteLock('/database/database')(); console.log('Killed foreign container owner reclaimed safely');`,
+    `import {acquirePgliteLock} from './packages/pstdio-legacy-import/src/db/pglite-lock.ts';acquirePgliteLock('/database/database')(); console.log('Killed foreign container owner reclaimed safely');`,
   );
   if (replacement.code) throw new Error(replacement.error);
   console.log(replacement.output.trim());

@@ -103,7 +103,7 @@ export const createExtensionScheduler = (input: Input) => {
           snapshot,
           schedule,
           workspaceId: admission.workspaceId,
-          ctx,
+          ctx: runId ? { ...ctx, runId } : ctx,
           dispatch: async (execute, contextCurrent) => {
             // Invalidations request another read. Only a change to this run's inputs can reject it.
             while (true) {

@@ -1,9 +1,11 @@
 import { createHash, scrypt, scryptSync, timingSafeEqual } from "node:crypto";
 import type { AutomationRunError } from "pstdio-api-contracts";
-import type { createAutomationDBService } from "pstdio-db";
 import { canonicalRuntimeId } from "pstdio-extensions";
+import { apiLogger } from "../../lib/logger";
 import type { ExtensionsRouteDeps } from "../extensions/deps";
 import { fireExtensionEventAsync } from "../extensions/extension-event-runtime";
+import { AutomationRequestError } from "./automation-error";
+import type { AutomationStorage } from "./automation-run-store";
 
 export const MAX_IDEMPOTENCY_KEY_LENGTH = 200;
 export const MAX_INPUT_BYTES = 64 * 1024;
@@ -15,20 +17,13 @@ export const DEFAULT_SHUTDOWN_GRACE_MS = 5_000;
 export const automationTextEncoder = new TextEncoder();
 
 export type AutomationPolicyDeps = {
-  automationDBService: ReturnType<typeof createAutomationDBService>;
+  automationDBService: AutomationStorage;
+  experimental?: boolean;
   getCommandDeps: () => ExtensionsRouteDeps;
   consumeAuthAttempt?: (tokenId: string) => void;
 };
 
-export class AutomationRequestError extends Error {
-  constructor(
-    readonly code: string,
-    message: string,
-    readonly status: 400 | 401 | 403 | 404 | 409 | 429,
-  ) {
-    super(message);
-  }
-}
+export { AutomationRequestError };
 
 export const canonicalJson = (value: unknown): string => {
   if (value === null || typeof value !== "object") return JSON.stringify(value) ?? "null";
@@ -142,20 +137,32 @@ export const authorizeAutomationToken = async (
     auth.token.project_id !== projectId ||
     (commandId && !auth.token.command_scopes_json.some((scope) => canonical(scope) === canonical(commandId)))
   ) {
-    await deps
-      .getCommandDeps()
-      .activityEventsService.create({
-        projectId: auth.token.project_id,
-        resourceType: "automation_principal",
-        resourceId: auth.principal.id,
-        eventType: "automation.scope_denied",
-        actorType: "system",
-        actorId: auth.principal.id,
-        source: "api",
-        summary: "Machine token scope denied",
-        payloadJson: { requestedProjectId: projectId, requestedCommandId: commandId ?? null },
-      })
-      .catch(() => undefined);
+    if (deps.experimental)
+      apiLogger.warn(
+        {
+          event: "automation.scope_denied",
+          project_id: auth.token.project_id,
+          principal_id: auth.principal.id,
+          requested_project_id: projectId,
+          requested_command_id: commandId,
+        },
+        "Machine token scope denied",
+      );
+    else
+      await deps
+        .getCommandDeps()
+        .activityEventsService.create({
+          projectId: auth.token.project_id,
+          resourceType: "automation_principal",
+          resourceId: auth.principal.id,
+          eventType: "automation.scope_denied",
+          actorType: "system",
+          actorId: auth.principal.id,
+          source: "api",
+          summary: "Machine token scope denied",
+          payloadJson: { requestedProjectId: projectId, requestedCommandId: commandId ?? null },
+        })
+        .catch(() => undefined);
     throw new AutomationRequestError("automation_scope_denied", "Machine token scope denied.", 403);
   }
   return auth;
@@ -164,25 +171,37 @@ export const authorizeAutomationToken = async (
 type AutomationRunRow = NonNullable<Awaited<ReturnType<AutomationPolicyDeps["automationDBService"]["getRunById"]>>>;
 
 export const recordRunActivity = async (deps: AutomationPolicyDeps, run: AutomationRunRow) => {
-  await deps
-    .getCommandDeps()
-    .activityEventsService.create({
-      projectId: run.project_id,
-      resourceType: "automation_run",
-      resourceId: run.id,
-      eventType: `automation.${run.status}`,
-      actorType: "agent",
-      actorId: run.principal_id,
-      source: "api",
-      summary: `Automation run ${run.status}`,
-      payloadJson: {
-        commandId: run.command_id,
-        principalId: run.principal_id,
-        idempotencyFingerprint: idempotencyFingerprint(run.idempotency_key),
-        status: run.status,
+  if (deps.experimental)
+    apiLogger.info(
+      {
+        event: `automation.${run.status}`,
+        project_id: run.project_id,
+        run_id: run.id,
+        principal_id: run.principal_id,
+        command_id: run.command_id,
       },
-    })
-    .catch(() => undefined);
+      `Automation run ${run.status}`,
+    );
+  else
+    await deps
+      .getCommandDeps()
+      .activityEventsService.create({
+        projectId: run.project_id,
+        resourceType: "automation_run",
+        resourceId: run.id,
+        eventType: `automation.${run.status}`,
+        actorType: "agent",
+        actorId: run.principal_id,
+        source: "api",
+        summary: `Automation run ${run.status}`,
+        payloadJson: {
+          commandId: run.command_id,
+          principalId: run.principal_id,
+          idempotencyFingerprint: idempotencyFingerprint(run.idempotency_key),
+          status: run.status,
+        },
+      })
+      .catch(() => undefined);
   if (run.token_id === null) {
     const extensionId = run.principal_id.slice("extension:".length);
     fireExtensionEventAsync(deps.getCommandDeps(), run.project_id, `${extensionId}.event.automation-run-changed`, {

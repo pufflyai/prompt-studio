@@ -3,6 +3,25 @@ import { type CommandRunnerEnvironment, createCommandRunner } from "./runner";
 import { buildRuntime, makeStorage, stubEnvironment } from "./runner.test-fixture";
 
 describe("createCommandRunner: workspace context", () => {
+  test("passes stable effect and schedule identities to command handlers", async () => {
+    const runtime = buildRuntime({
+      commands: [
+        {
+          id: "identity",
+          ref: { kind: "command", id: "identity" },
+          title: "Identity",
+          run: (ctx) => ({ run: ctx.run.id, occurrence: ctx.schedule?.occurrence }),
+        },
+      ],
+    });
+    const { api: storage } = makeStorage();
+    const runner = createCommandRunner(runtime, {
+      buildEnvironment: () =>
+        stubEnvironment(storage, { run: { id: "stable-run" }, schedule: { occurrence: "stable-occurrence" } }),
+    });
+    const outcome = await runner.execute({ commandId: "pstdio.lab.command.identity", projectId: "p1" });
+    expect(outcome).toMatchObject({ ok: true, value: { run: "stable-run", occurrence: "stable-occurrence" } });
+  });
   test("passes the selected workspace to the environment and exposes its file mounts", async () => {
     const runtime = buildRuntime({
       commands: [

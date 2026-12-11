@@ -23,6 +23,7 @@ export const createExtensionAutomationService = (options: {
   maxRunsPerMinute: number;
   startExecution: (runId: string, notBefore?: string) => void;
   cancelOwnedRun: (runId: string) => Promise<AutomationRun>;
+  assertOpen?: () => void;
 }) => {
   const { deps } = options;
   const enqueueForExtension = async (
@@ -33,6 +34,7 @@ export const createExtensionAutomationService = (options: {
       notBefore?: string;
     },
   ) => {
+    options.assertOpen?.();
     if (!input.key || input.key.length > MAX_IDEMPOTENCY_KEY_LENGTH) {
       throw new AutomationRequestError("invalid_idempotency_key", "A key of 1 to 200 characters is required.", 400);
     }
@@ -67,7 +69,12 @@ export const createExtensionAutomationService = (options: {
     (await deps.automationDBService.listExtensionRuns(owner, filter)).map(toRunRecord);
   const cancelForExtension = async (owner: ExtensionOwner, runId: string) => {
     const run = await deps.automationDBService.getExtensionRun(owner, runId);
-    if (!run) throw new AutomationRequestError("automation_run_not_found", "Automation run not found.", 404);
+    if (!run)
+      throw new AutomationRequestError(
+        deps.experimental ? "run_unknown" : "automation_run_not_found",
+        "Automation run not found.",
+        404,
+      );
     return options.cancelOwnedRun(run.id);
   };
   return { enqueueForExtension, getForExtension, listForExtension, cancelForExtension };
