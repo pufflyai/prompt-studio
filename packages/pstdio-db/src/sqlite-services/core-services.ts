@@ -3,6 +3,7 @@ import { createSqliteAutomationTokensService } from "./automation-tokens";
 import { createSqliteCredentialsService } from "./credentials";
 import { createSqliteExtensionsService } from "./extensions";
 import { createSqliteFilesService } from "./files";
+import { createSqliteHistoryChangesService } from "./history-changes";
 import {
   createSqliteMetaService,
   createSqlitePreferencesService,
@@ -29,4 +30,5 @@ export const createSqliteCoreServices = (db: SqliteDbClient) => ({
   projections: createSqliteProjectionsService(db),
   schedules: createSqliteScheduleCursorsService(db),
   meta: createSqliteMetaService(db),
+  history: createSqliteHistoryChangesService(db),
 });

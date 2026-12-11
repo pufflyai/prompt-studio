@@ -1,0 +1,30 @@
+import { eq } from "drizzle-orm";
+import { files, session_queue_entries, sessions, workspaces } from "../db/schemas.sqlite";
+import type { CoreClient } from "./client";
+import type { HistoryChange } from "./history-changes";
+
+const sourceFile = (db: CoreClient, id: string | null) =>
+  id ? (db.select().from(files).where(eq(files.id, id)).get() ?? null) : null;
+
+export const captureSessionHistory = (db: CoreClient, change: HistoryChange) => {
+  const row = db.select().from(sessions).where(eq(sessions.id, change.id)).get() ?? null;
+  if (change.deleted !== !row || (row && row.project_id !== change.projectId))
+    throw new Error("Session changed without a matching history revision");
+  const file = sourceFile(db, row?.session_file_id ?? null);
+  const entries = row
+    ? db
+        .select()
+        .from(session_queue_entries)
+        .where(eq(session_queue_entries.session_id, change.id))
+        .orderBy(session_queue_entries.queue_position)
+        .all()
+    : [];
+  const transcript = file?.hash ? { path: file.storage_path, sha256: file.hash, byteLength: file.size_bytes } : null;
+  return { kind: "session" as const, change, row, file, entries, transcript };
+};
+export const captureWorkspaceHistory = (db: CoreClient, change: HistoryChange) => {
+  const row = db.select().from(workspaces).where(eq(workspaces.id, change.id)).get() ?? null;
+  if (change.deleted !== (!row || row.deleted_at !== null) || (row && row.project_id !== change.projectId))
+    throw new Error("Workspace changed without a matching history revision");
+  return { kind: "workspace" as const, change, row, file: sourceFile(db, row?.startup_log_file_id ?? null) };
+};
