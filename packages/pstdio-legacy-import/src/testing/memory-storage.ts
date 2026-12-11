@@ -1,4 +1,3 @@
-import { createMemoryAssets } from "@pstdio/sdk/testing";
 import {
   createDataMigrationRunner,
   createStorageId,
@@ -13,6 +12,7 @@ import type {
   StorageScope,
 } from "pstdio-api-contracts/extension-host";
 import type { ExtensionBlobRef, ExtensionBlobsApi, JsonObject } from "pstdio-api-contracts/extension-kernel";
+import { createMemoryAssets } from "pstdio-api-contracts/testing";
 import { moveCollection } from "pstdio-sync/records";
 import { createMemoryLogs } from "./memory-logs";
 import { createMemoryRecordOwner, type MemoryStorageSeed } from "./memory-record-owner";

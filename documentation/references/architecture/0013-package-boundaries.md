@@ -98,12 +98,20 @@ See [project composition](../extensions/0004-contribution-api.md#configure-proje
    dependency and inline its types and schemas into their public packages.
    Workbench bundles `pstdio-sync/text` for its browser replica. It is a private
    build dependency and is inlined into runtime and type output.
-   The SDK's in-memory test storage also bundles `pstdio-sync`, so extension tests
-   use the same grouped-write and conflict rules as the durable host.
+   The SDK's Bun-only `testing/bun` entry bundles `pstdio-records`, including the
+   real SQLite replica, so extension tests use the same grouped writes, indexes
+   and outcomes as the durable host. Browser entry points do not load SQLite.
+   The private `pstdio-api-contracts/testing` module owns shared memory assets,
+   activity, repository-file and context defaults. Both SDK testing and private
+   Legacy fixtures consume those helpers without depending on each other's engine.
 
 3. **Extension runtime**
    `pstdio-extensions` owns extension discovery, metadata normalization, bridge
    contracts, and package artifacts. The dashboard Workbench module owns the adapters for extension metadata.
+   Its process bridge consumes the browser-safe `pstdio-records/positions` module
+   without importing the SQLite engine. Runtime and dashboard tests declare
+   `pstdio-legacy-import` only as a development dependency for their explicit
+   Legacy fixtures; product runtime source cannot consume that edge.
 
    [Accepted preparation ownership](../../adrs/0147-share-extension-preparation-and-retain-accepted-revisions.md)
    adds six private module contracts: `preparation-client` owns queue/lifecycle transport,
@@ -134,6 +142,10 @@ See [project composition](../extensions/0004-contribution-api.md#configure-proje
    the API or opens a database.
 
    The API extension feature owns the scheduler and its cron backend.
+   The Records host consumes `pstdio-records` and `pstdio-records-sync` for its
+   selected new-version services. Its real relay integration tests declare
+   `pstdio-relay` as a development dependency. These tests use isolated services;
+   the relay is never loaded into the packaged API runtime.
 
    Host tests use fake harnesses, such as the one from
    `writeProvisionHarnessExtension` or `workbench-fixture`. They never load the
@@ -335,8 +347,20 @@ priority-labelled product tests as implementation arrives.
 
 The Phase 3 port moves the supported legacy database implementation into
 `pstdio-legacy-import`. The `pstdio-db` root temporarily forwards to it; its
-`/sqlite` export contains only the fourteen-table SQLite core and never imports
+`/sqlite` export contains only the device-local SQLite core and never imports
 PGlite. The dependency points from `pstdio-db` to the importer, never back.
 Full application SQLite selection is explicitly refused until Phase 4 replaces
 legacy record and core-kind callers. The importer keeps legacy migration assets
 and build helpers until the later upgrade and deletion phases retire them.
+
+The staged Records API integration adds explicit module contracts rather than
+cross-package file imports. `pstdio-records` has exactly four exports: its engine
+and three browser-safe position, query-shape and local-observation modules.
+`pstdio-api-contracts` has eight exports including private selected-version host
+types and shared test helpers; `pstdio-legacy-import` has five including its
+private Legacy memory fixtures. `pstdio-storage/testing` groups disk fixture
+paths, and `pstdio-records-sync/testing` groups wire decoding used to verify real
+relay state retention. Neither testing module is a public extension API. Private
+export limits stay equal to these owned module contracts. Test-only dependency
+guards recognize priority-labelled integration files and the repository's
+`fixture`/`test-fixture` helper names; other source files retain the runtime guard.

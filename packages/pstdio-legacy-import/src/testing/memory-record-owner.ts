@@ -1,5 +1,5 @@
-import type { createMemoryAssets } from "@pstdio/sdk/testing";
 import { resolveCollectionIndexes } from "pstdio-api-contracts";
+import type { createMemoryAssets } from "pstdio-api-contracts/testing";
 import { createMemoryDocumentStore, type DocumentStore } from "pstdio-sync";
 import {
   commitCurrentBatch,

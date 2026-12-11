@@ -38,8 +38,16 @@ export const ALLOWED_WORKSPACE_DEPS: Record<string, string[]> = {
   "pstdio-db": ["pstdio-legacy-import", "pstdio-api-contracts", "pstdio-benchmarks", "storage-scale-fixture"],
   "pstdio-wt": ["pstdio-file-types"],
   "pstdio-storage": ["pstdio-paths", "pstdio-sync-contracts"],
-  "@pstdio/sdk": ["pstdio-api-contracts", "pstdio-sync", "pstdio-sync-contracts"],
-  "pstdio-extensions": ["@pstdio/sdk", "pstdio-api-contracts", "pstdio-diagnostics", "pstdio-paths", "pstdio-theme"],
+  "@pstdio/sdk": ["pstdio-api-contracts", "pstdio-sync", "pstdio-sync-contracts", "pstdio-records"],
+  "pstdio-extensions": [
+    "@pstdio/sdk",
+    "pstdio-api-contracts",
+    "pstdio-diagnostics",
+    "pstdio-paths",
+    "pstdio-theme",
+    "pstdio-records",
+    "pstdio-legacy-import",
+  ],
   "pstdio-api-runtime-host": ["pstdio-api-contracts", "pstdio-extensions"],
   // pstdio-api also declares the extensions and fixtures its tests install from source,
   // so changing one marks pstdio-api as affected.
@@ -49,6 +57,9 @@ export const ALLOWED_WORKSPACE_DEPS: Record<string, string[]> = {
     "workspaces",
     "pstdio-sync",
     "pstdio-sync-contracts",
+    "pstdio-records",
+    "pstdio-records-sync",
+    "pstdio-relay",
     "@pstdio/sdk",
     "pstdio-api-contracts",
     "pstdio-api-runtime-host",
@@ -82,6 +93,7 @@ export const ALLOWED_WORKSPACE_DEPS: Record<string, string[]> = {
     "pstdio-api-contracts",
     "pstdio-extensions",
     "pstdio-sync",
+    "pstdio-legacy-import",
   ],
   // e2e also declares the extensions it installs at runtime and the dashboard it serves,
   // so changing one marks e2e as affected.
@@ -186,11 +198,14 @@ export const PRIVATE_EXPORT_LIMITS: Record<string, number> = {
   "pstdio-sync": 7,
   // ADR0177: supported facade, SQLite core/provider, and legacy fixture entry.
   "pstdio-db": 4,
-  // Legacy runtime, fixtures, frozen workload adapter, and engine assets.
-  "pstdio-legacy-import": 4,
+  // Legacy runtime, fixtures, frozen workload adapter, engine assets, and private memory test helpers.
+  "pstdio-legacy-import": 5,
   // ADR0147 adds the pure compiled input inspector alongside app and runtime routes.
   "pstdio-api": 4,
-  "pstdio-api-contracts": 7,
+  // Contracts, private selected-version host types, and shared runtime-neutral test helpers.
+  "pstdio-api-contracts": 8,
+  // Engine plus browser-safe position, query-shape and local-observation modules.
+  "pstdio-records": 4,
   // ADR0147 owns six preparation transport, worker, cache and pure revision-input modules.
   "pstdio-extensions": 18,
 };
@@ -198,6 +213,8 @@ export const PRIVATE_EXPORT_LIMITS: Record<string, number> = {
 // These edges support test infrastructure, never packaged runtime imports.
 export const DEVELOPMENT_ONLY_WORKSPACE_DEPS: Record<string, string[]> = {
   "pstdio-legacy-import": ["@pstdio/sdk"],
-  "pstdio-api": ["pstdio-scripts"],
+  "pstdio-api": ["pstdio-scripts", "pstdio-relay"],
+  "pstdio-extensions": ["pstdio-legacy-import"],
+  "pstdio-dashboard": ["pstdio-legacy-import"],
   "@pstdio/desktop": ["pstdio-terminal"],
 };

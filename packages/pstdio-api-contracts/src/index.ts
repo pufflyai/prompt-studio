@@ -2,6 +2,7 @@ export { accountSignInProviderSchema, teamMembershipReadSchema, teamMembershipWr
 export * from "./activity";
 export * from "./agents";
 export * from "./artifact-file-projections";
+export { hashAssetSource } from "./asset-source";
 export * from "./assets";
 export * from "./automation";
 export * from "./board-view-errors";

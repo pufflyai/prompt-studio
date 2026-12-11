@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./testing": "./src/testing/index.ts",
     ".": "./src/index.ts"
   },
   "scripts": {

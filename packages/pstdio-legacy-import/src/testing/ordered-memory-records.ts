@@ -1,4 +1,4 @@
-import type { createMemoryAssets } from "@pstdio/sdk/testing";
+import type { createMemoryAssets } from "pstdio-api-contracts/testing";
 import {
   applyBoundedOrderedOperation,
   compileOrderedGroup,
