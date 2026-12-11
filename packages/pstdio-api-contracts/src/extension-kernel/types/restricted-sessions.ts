@@ -1,5 +1,5 @@
 import type { ResourceAnchor } from "./resources";
-import type { ExtensionHarnessInput, SessionSubmissionReceipt } from "./sessions";
+import type { ExtensionHarnessInput, SessionSubmissionInput, SessionSubmissionReceipt } from "./sessions";
 
 /** Version 1 is prompt-only model inference. No tools (including shell, network,
  * MCP/apps or host commands), workspace reads/writes, inherited credentials or
@@ -13,6 +13,8 @@ export interface RestrictedSessionInputV1 {
   workspaceId: string;
   prompt: string;
   anchors?: ResourceAnchor[];
+  /** Optional fresh caller-record guard, checked atomically only for new admission. */
+  precondition?: SessionSubmissionInput["precondition"];
   limits: { timeoutMs: number; maxOutputBytes: number };
 }
 

@@ -1,9 +1,16 @@
 import { and, eq, inArray, isNull, lt } from "drizzle-orm";
 import type { DbClient } from "../../db/connection.pglite";
 import { session_queue_entries, session_submissions } from "../../db/schemas.pg";
+import type { OrderedTransaction } from "../extension-storage/ordered-sql";
+import { lockRecordOwner } from "../extension-storage/record-changes";
+import { readProjectedRevisions } from "../extension-storage/record-point-queries";
 
 export type SubmissionIdentity = { project_id: string; owner_id: string; extension_id: string; key: string };
-export type SubmissionAdmission = SubmissionIdentity & { fingerprint: string; device_id: string };
+export type SubmissionAdmission = SubmissionIdentity & {
+  fingerprint: string;
+  device_id: string;
+  precondition?: { recordId: string; revision: string };
+};
 export const submissionWhere = (scope: SubmissionIdentity) =>
   and(
     eq(session_submissions.project_id, scope.project_id),
@@ -11,10 +18,37 @@ export const submissionWhere = (scope: SubmissionIdentity) =>
     eq(session_submissions.extension_id, scope.extension_id),
     eq(session_submissions.key, scope.key),
   );
-export const insertSubmission = (db: DbClient, input: SubmissionAdmission, sessionId: string, position: number) =>
-  db
-    .insert(session_submissions)
-    .values({ ...input, session_id: sessionId, queue_position: position, created_at: new Date().toISOString() });
+export class SessionSubmissionPreconditionError extends Error {
+  constructor() {
+    super("The saved state changed before session admission.");
+  }
+}
+
+const assertSubmissionPrecondition = async (tx: OrderedTransaction, input: SubmissionAdmission) => {
+  const { precondition } = input;
+  if (!precondition) return;
+  const owner = { workbenchId: input.project_id, extensionId: input.extension_id };
+  await lockRecordOwner(tx, owner);
+  const [record] = await readProjectedRevisions(tx, owner, [precondition.recordId]);
+  if (!record?.exists || record.deleted || record.revision !== precondition.revision)
+    throw new SessionSubmissionPreconditionError();
+};
+
+const insertSubmission = async (
+  tx: OrderedTransaction,
+  input: SubmissionAdmission,
+  sessionId: string,
+  position: number,
+) => {
+  await assertSubmissionPrecondition(tx, input);
+  const { precondition: _guard, ...scope } = input;
+  await tx.insert(session_submissions).values({
+    ...scope,
+    session_id: sessionId,
+    queue_position: position,
+    created_at: new Date().toISOString(),
+  });
+};
 export const createSubmissionOperations = (db: DbClient) => ({
   isSubmission: async (sessionId: string, position: number) =>
     (
@@ -111,7 +145,7 @@ export const settleSubmissions = async (
 };
 
 export const recordQueuedSubmission = (
-  db: DbClient,
+  db: OrderedTransaction,
   input: { submission?: SubmissionAdmission },
   sessionId: string,
   entry?: { queue_position: number },

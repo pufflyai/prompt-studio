@@ -334,3 +334,51 @@ test("failed cleanup after delayed startup retains the native handle for a real 
     await f.app.close();
   }
 });
+
+test("caller-record Off guards fence fresh restricted admission without invalidating accepted recovery", async () => {
+  const f = await fixture();
+  try {
+    const storage = await f.app.deps.extensionStorageService.open({
+      owner: { workbenchId: f.scope.projectId, extensionId: f.scope.extensionId },
+    });
+    const records = storage.scopedRecords("project", f.scope.projectId);
+    const id = records.id("agent:state");
+    await records.commit({ operationId: "on", edits: [{ recordId: id, replace: { enabled: true } }] });
+    const on = await records.read(id);
+    await records.commitIfCurrent({
+      operationId: "off",
+      edits: [{ recordId: id, expectedRevision: on.revision, set: { "/enabled": false } }],
+    });
+    await expectRejection(
+      f.sessions.restricted!.submit({
+        ...f.input,
+        precondition: { recordId: id, revision: on.revision },
+      }),
+    ).toThrow("saved state changed");
+    expect(f.starts).toHaveLength(0);
+    expect((await f.sessions.query()).items).toHaveLength(0);
+    const off = await records.read(id);
+    await records.commitIfCurrent({
+      operationId: "on-again",
+      edits: [{ recordId: id, expectedRevision: off.revision, set: { "/enabled": true } }],
+    });
+    const current = await records.read(id);
+    const accepted = await f.sessions.restricted!.submit({
+      ...f.input,
+      precondition: { recordId: id, revision: current.revision },
+    });
+    await records.commitIfCurrent({
+      operationId: "off-after-admission",
+      edits: [{ recordId: id, expectedRevision: current.revision, set: { "/enabled": false } }],
+    });
+    const recovered = await f.sessions.restricted!.submit({
+      ...f.input,
+      precondition: { recordId: id, revision: "different-stale-guard" },
+    });
+    expect(recovered.requestId).toBe(accepted.requestId);
+    await waitFor(() => f.starts.length === 1);
+    await f.sessions.restricted!.cancel({ key: f.input.key });
+  } finally {
+    await f.app.close();
+  }
+});
