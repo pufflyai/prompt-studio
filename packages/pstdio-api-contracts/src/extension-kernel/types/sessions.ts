@@ -136,7 +136,35 @@ export interface ExtensionSessionResource {
   agent?: string | null;
 }
 
+export interface SessionSubmissionInput {
+  /** Stable caller key, scoped by the host to owner, extension and project. */
+  key: string;
+  target:
+    | { kind: "new"; title: string; workspaceId: string; harness: ExtensionHarnessInput; anchors?: ResourceAnchor[] }
+    | { kind: "existing"; sessionId: string; expectedRun?: SessionRunSnapshot };
+  prompt: string;
+  attachments?: SessionAttachmentRef[];
+}
+
+export interface SessionSubmissionReceipt {
+  key: string;
+  projectId: string;
+  deviceId: string;
+  sessionId: string;
+  requestId: string;
+  status: "accepted" | "queued" | "running" | "awaiting-input" | "completed" | "failed" | "cancelled";
+  /** Normalized assistant message IDs belonging only to this request. */
+  assistantMessageIds: string[];
+  exitCause?: string;
+}
+
+export interface SessionSubmissionsApi {
+  submit(input: SessionSubmissionInput): Promise<SessionSubmissionReceipt>;
+  get(input: { key: string }): Promise<SessionSubmissionReceipt | null>;
+}
+
 export interface ExtensionSessionsApi extends ExtensionSessionControlsApi {
+  submissions: SessionSubmissionsApi;
   getQueuedFollowUps(sessionId: string): Promise<PendingQueuedFollowUpsResponse>;
   updateQueuedFollowUp(
     sessionId: string,
