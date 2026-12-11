@@ -12,12 +12,15 @@ export const startRegistryWireFixture = async () => {
   const packages = new Map<string, Buffer>();
   const runtimeBundles = new Map<string, Uint8Array>();
   const key = (id: string, version: string) => `${id}@${version}`;
-  const register = (
-    { id, version, enginesPstdio }: Pick<RegistryRelease, "id" | "version" | "enginesPstdio">,
-    bytes: Buffer,
-  ) => {
+  type Metadata = Pick<
+    RegistryRelease,
+    "id" | "version" | "enginesPstdio" | "extensionPack" | "displayName" | "description" | "icon"
+  >;
+  const register = (metadata: Metadata, bytes: Buffer) => {
+    const { id, version, enginesPstdio } = metadata;
     const versions = releases.get(id) ?? [];
     versions.push({
+      ...metadata,
       id,
       version,
       enginesPstdio,
@@ -28,9 +31,26 @@ export const startRegistryWireFixture = async () => {
     packages.set(key(id, version), bytes);
   };
   const server = createServer((request, response) => {
-    const match = /^\/api\/([^/]+)\/([^/]+)\/([^/]+)(?:\/(file|bundles)(?:\/([a-f0-9]{64}))?)?$/.exec(
-      request.url ?? "",
-    );
+    const url = new URL(request.url ?? "/", "http://registry.fixture");
+    if (url.pathname === "/api/catalog") {
+      const limit = Number(url.searchParams.get("limit") ?? 100);
+      const cursor = url.searchParams.get("cursor") ?? "";
+      const rows = [...releases.entries()]
+        .map(([id, versions]) => ({ id, release: versions.at(-1)! }))
+        .filter(({ id }) => id > cursor)
+        .sort((a, b) => a.id.localeCompare(b.id));
+      const items = rows.slice(0, limit).map(({ id, release }) => ({
+        id,
+        displayName: release.displayName ?? id,
+        description: release.description ?? "",
+        icon: release.icon,
+        extensionPack: release.extensionPack,
+      }));
+      response.setHeader("content-type", "application/json");
+      response.end(JSON.stringify({ items, nextCursor: rows.length > limit ? items.at(-1)!.id : null }));
+      return;
+    }
+    const match = /^\/api\/([^/]+)\/([^/]+)\/([^/]+)(?:\/(file|bundles)(?:\/([a-f0-9]{64}))?)?$/.exec(url.pathname);
     if (!match) {
       response.writeHead(404).end("Not found");
       return;
@@ -68,10 +88,17 @@ export const startRegistryWireFixture = async () => {
       release.bundles = [...(release.bundles ?? []), descriptor];
       runtimeBundles.set(`${key(release.id, version)}:${descriptor.sha256}`, bytes);
     },
-    publish: async (path: string) => {
+    publish: async (path: string, metadata?: Metadata) => {
+      if (metadata) {
+        register(metadata, await readFile(path));
+        return;
+      }
       const version = /^pstdio\.notes-(\d+\.\d+\.\d+)\.tgz$/.exec(basename(path))?.[1];
       if (!version) throw new Error("Unexpected Notes fixture package name");
-      register({ id: "pstdio.notes", version, enginesPstdio: registryNotesEngines }, await readFile(path));
+      register(
+        { id: "pstdio.notes", version, enginesPstdio: registryNotesEngines, displayName: "Notes" },
+        await readFile(path),
+      );
     },
     publishPackage: async (path: string) => {
       // Only the Bun benchmark uses the generic archive reader. Playwright runs on Node.

@@ -175,7 +175,7 @@ describe("GET /v1/projects/:projectId/extensions", () => {
         installName: "harness-pi",
         extensionId: "pstdio.harness-pi",
         icon: "Terminal",
-        visibility: "public",
+        visibility: "unknown",
       }),
     );
   });

@@ -13,11 +13,11 @@ type ResolvedInstallSource =
   | ({ kind: "named"; name: string } & PreparedNamedInstallSource)
   | { kind: "local"; path: string; ref?: string };
 
-const resolveRegistrySource = async (
+export const resolveRegistrySource = async (
   input: InstallExtensionSourceInput,
   source: NonNullable<InstallExtensionSourceInput["registrySource"]>,
   tempDir: string,
-): Promise<ResolvedInstallSource> => {
+) => {
   const { createRegistryClient } = await import("pstdio-extensions/distribution");
   const { EXTENSION_API_VERSION } = await import("pstdio-api-contracts/extension-kernel");
   const client = createRegistryClient(source.url);
@@ -32,7 +32,7 @@ const resolveRegistrySource = async (
       id: release.id,
       version: release.version,
     });
-    return { kind: "named" as const, name: input.source, ref, ...warmed };
+    return { ref, ...warmed };
   }
   const path = join(tempDir, "runtime.tgz");
   const [sourceResult, bundleResult] = await Promise.allSettled([
@@ -48,7 +48,7 @@ const resolveRegistrySource = async (
   if (bundleResult.status === "rejected") throw bundleResult.reason;
   const prepared = sourceResult.value;
   const runtimeBundle = bundleResult.value;
-  return { kind: "named" as const, name: input.source, ...prepared, runtimeBundle: runtimeBundle || undefined };
+  return { ...prepared, runtimeBundle: runtimeBundle || undefined };
 };
 
 export const resolveInstallSource = async (
@@ -67,7 +67,12 @@ export const resolveInstallSource = async (
     );
     return { kind: "named" as const, name: input.source, ...prepared };
   }
-  if (input.registrySource) return resolveRegistrySource(input, input.registrySource, tempDir);
+  if (input.registrySource)
+    return {
+      kind: "named" as const,
+      name: input.source,
+      ...(await resolveRegistrySource(input, input.registrySource, tempDir)),
+    };
   const homedir = input.homedir ?? osHomedir;
   if (isLocalExtensionSource(input.source)) {
     const path = resolve(expandInstallSource(input.source, homedir));
