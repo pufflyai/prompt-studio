@@ -90,10 +90,10 @@ type UpdateInput = Partial<
 
 const nowTimestamp = () => new Date().toISOString();
 
-const buildRecord = (input: CreateInput) => {
+const buildRecord = (input: CreateInput): SessionRecord => {
   const timestamp = nowTimestamp();
 
-  const record: SessionRecord = {
+  return {
     id: input.id ?? crypto.randomUUID(),
     project_id: input.project_id,
     title: input.title,
@@ -113,8 +113,6 @@ const buildRecord = (input: CreateInput) => {
     created_at: timestamp,
     updated_at: timestamp,
   };
-
-  return record;
 };
 
 const updateSession = async (db: DbClient, id: string, input: UpdateInput) => {
