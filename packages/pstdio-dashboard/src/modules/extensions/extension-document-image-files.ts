@@ -1,21 +1,12 @@
-import type { QueryScope, ResourceRef } from "@pstdio/sdk/extensions";
 import type { MarkdownEditorProps } from "@pstdio/ui/rich-text";
 import { getApiClient } from "@/lib/api";
 import { fetchApiFileBlob } from "@/lib/api-file-url";
-import type { LoadedFile } from "./file-renderer-load-state";
 
 export interface DocumentImageOwner {
   projectId: string;
   extensionId: string;
   resourceId: string;
 }
-
-export const getDocumentImageOwner = (file: LoadedFile | null, scope: Partial<QueryScope>, resource?: ResourceRef) => {
-  const { projectId, extensionId } = scope;
-  if (file?.textDocument && projectId && extensionId && resource) {
-    return { projectId, extensionId, resourceId: resource.id };
-  }
-};
 
 const imageSource = /^pstdio-image:([a-z0-9][a-z0-9_.-]*)\/([a-f0-9-]{36})$/i;
 

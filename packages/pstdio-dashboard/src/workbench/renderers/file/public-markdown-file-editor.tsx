@@ -1,10 +1,9 @@
 import { Flex, Text } from "@chakra-ui/react";
 import { LazyMarkdownEditor, preloadMarkdownEditor } from "@pstdio/ui/lazy-markdown-editor";
 import type { MarkdownEditorProps } from "@pstdio/ui/rich-text";
-import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useSyncExternalStore } from "react";
 import type { NativeTextPresentation } from "../../model/registries/renderers/file-renderer-registry";
 import { participantColor } from "../../shell/shared/participant-color";
-import { type DocumentImageOwner, documentImageFiles } from "./document-image-files";
 import { FileRendererErrorNotice } from "./file-renderer-error-notice";
 import { FileRendererLoading } from "./file-renderer-loading";
 import { usePublicTextPresentation } from "./use-public-text-presentation";
@@ -12,7 +11,7 @@ import { usePublicTextPresentation } from "./use-public-text-presentation";
 interface PublicMarkdownFileEditorProps {
   connect: () => NativeTextPresentation;
   open: boolean;
-  imageOwner?: DocumentImageOwner;
+  imageFiles?: MarkdownEditorProps["imageFiles"];
   focusOnOpen?: MarkdownEditorProps["focusOnOpen"];
   placeholder?: string;
   sectionNavigation?: MarkdownEditorProps["sectionNavigation"];
@@ -26,7 +25,6 @@ const empty = () => undefined;
 
 export const PublicMarkdownFileEditor = (props: PublicMarkdownFileEditorProps) => {
   const { connect, focusOnOpen, open, placeholder, sectionNavigation, onActiveSectionChange, errorNotice } = props;
-  const [imageFiles] = useState(() => props.imageOwner && documentImageFiles(props.imageOwner));
   const { session, openingError, presentation, retry } = usePublicTextPresentation(connect, open);
   const state = useSyncExternalStore(session?.subscribe ?? subscribeEmpty, session?.getSnapshot ?? empty, empty);
   useEffect(() => {
@@ -54,7 +52,7 @@ export const PublicMarkdownFileEditor = (props: PublicMarkdownFileEditorProps) =
                 session.setSelection(selection ? { anchor: selection.anchor, head: selection.focus } : null),
             }}
             defaultState=""
-            imageFiles={imageFiles}
+            imageFiles={props.imageFiles}
             focusOnOpen={focusOnOpen}
             placeholder={placeholder}
             sectionNavigation={sectionNavigation}

@@ -8,7 +8,6 @@ import type { FileRendererContent } from "../../model";
 import type { NativeDocumentSession } from "../../model/native-documents/native-document-session";
 import type { WorkbenchPresence } from "../../model/presence/workbench-presence";
 import type { NativeTextPresentation } from "../../model/registries/renderers/file-renderer-registry";
-import type { DocumentImageOwner } from "./document-image-files";
 import { FileRendererLoading } from "./file-renderer-loading";
 import { resolveFileRendererPresentation } from "./file-renderer-presentation";
 import { MarkdownFileContent } from "./markdown-file-content";
@@ -34,7 +33,6 @@ export interface FileRendererContentViewProps {
   title: string;
   connectDocument?: () => NativeDocumentSession;
   connectText?: () => NativeTextPresentation;
-  imageOwner?: DocumentImageOwner;
 }
 
 export const FileRendererContentView = (props: FileRendererContentViewProps) => {
