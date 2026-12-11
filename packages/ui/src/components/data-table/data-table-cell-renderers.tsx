@@ -1,6 +1,6 @@
 import { Icon as ChakraIcon, chakra, IconButton, Text } from "@chakra-ui/react";
 import type { CellContext, HeaderContext } from "@tanstack/react-table";
-import { Check, ChevronDown, CircleHelp, Minus } from "lucide-react";
+import { Check, CircleHelp, Ellipsis, Minus } from "lucide-react";
 import { type CSSProperties, cloneElement, isValidElement, type ReactNode } from "react";
 import { Checkbox } from "@/components/primitives/checkbox";
 import { Tooltip } from "@/components/primitives/tooltip";
@@ -86,7 +86,7 @@ export const RowActionsCell = (props: CellContext<RowData, unknown>) => {
     <Menu.Root>
       <Menu.Trigger asChild>
         <IconButton aria-label="Row actions" size="2xs" variant="ghost" onClick={stopControlPropagation}>
-          <ChakraIcon as={ChevronDown} boxSize="14px" />
+          <ChakraIcon as={Ellipsis} boxSize="14px" />
         </IconButton>
       </Menu.Trigger>
       <Portal>
