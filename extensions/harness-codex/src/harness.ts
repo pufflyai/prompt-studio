@@ -10,7 +10,8 @@ import { recoverNativeHistory } from "./native-history";
 import { approvedPlanKey, readCodexProposedPlan } from "./plan-approval";
 import type { ThreadGoal } from "./protocol/v2/ThreadGoal";
 
-const sessionEnv = (ctx: HarnessContext, sessionId: string) => ({
+const sessionEnv = (ctx: HarnessContext, sessionId: string, invocationToken?: string) => ({
+  PSTDIO_INVOCATION_TOKEN: invocationToken ?? "",
   PSTDIO_SESSION_ID: sessionId,
   ...(ctx.projectId ? { PSTDIO_PROJECT_ID: ctx.projectId } : {}),
 });
@@ -130,7 +131,7 @@ export const createCodexHarness = (overrides: Partial<CodexDeps> = {}): Omit<Har
         model: input.model,
         params: input.params,
         cwd: input.cwd,
-        env: sessionEnv(ctx, input.sessionId),
+        env: sessionEnv(ctx, input.sessionId, input.invocationToken),
         events: input.events,
         signal: input.signal,
       }),
@@ -143,7 +144,7 @@ export const createCodexHarness = (overrides: Partial<CodexDeps> = {}): Omit<Har
         model: input.model,
         params: input.params,
         cwd: input.cwd,
-        env: sessionEnv(ctx, input.sessionId),
+        env: sessionEnv(ctx, input.sessionId, input.invocationToken),
         events: input.events,
         signal: input.signal,
         messageOffset: input.messageOffset,

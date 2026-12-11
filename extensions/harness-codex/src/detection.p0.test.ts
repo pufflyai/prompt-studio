@@ -17,6 +17,12 @@ const probe = async (stdout: string, stderr = "", exitCode = 0) => {
     net: { findFreePort: async () => 0 },
     state: { get: async () => undefined, set: async () => {}, delete: async () => {} },
     connections: {
+      oauthStatus: async () => {
+        throw new Error("No fixture connection");
+      },
+      callTool: async () => {
+        throw new Error("No fixture connection");
+      },
       request: async () => {
         throw new Error("No fixture connection");
       },

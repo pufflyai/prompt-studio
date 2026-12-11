@@ -6,6 +6,7 @@ export const codexThreadConfig = async (rpc: ReturnType<typeof createAppServerTr
   };
   const policy = result.config?.shell_environment_policy;
   const values = { ...policy?.set };
+  values.PSTDIO_INVOCATION_TOKEN = input.env?.PSTDIO_INVOCATION_TOKEN ?? "";
   values.PSTDIO_SESSION_ID = input.env?.PSTDIO_SESSION_ID ?? "";
   // Native config tables merge; blank values clear stale attribution from lower layers (ADR 0122).
   values.PSTDIO_PROJECT_ID = input.env?.PSTDIO_PROJECT_ID ?? "";
@@ -15,7 +16,7 @@ export const codexThreadConfig = async (rpc: ReturnType<typeof createAppServerTr
     ...(policy?.include_only?.length
       ? {
           "shell_environment_policy.include_only": [
-            ...new Set([...policy.include_only, "PSTDIO_SESSION_ID", "PSTDIO_PROJECT_ID"]),
+            ...new Set([...policy.include_only, "PSTDIO_SESSION_ID", "PSTDIO_PROJECT_ID", "PSTDIO_INVOCATION_TOKEN"]),
           ],
         }
       : {}),

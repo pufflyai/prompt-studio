@@ -16,6 +16,7 @@ export const serverEnvironment = (env?: Record<string, string>) => {
   const base = Object.fromEntries(
     Object.entries({ ...process.env, ...env }).filter((entry): entry is [string, string] => entry[1] !== undefined),
   );
+  delete base.PSTDIO_INVOCATION_TOKEN;
   delete base.PSTDIO_SESSION_ID;
   delete base.PSTDIO_PROJECT_ID;
   return base;

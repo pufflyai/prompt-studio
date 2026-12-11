@@ -217,5 +217,38 @@ test("shell allowlists preserve user entries and include host attribution", asyn
     "USER_VALUE",
     "PSTDIO_SESSION_ID",
     "PSTDIO_PROJECT_ID",
+    "PSTDIO_INVOCATION_TOKEN",
   ]);
+});
+
+test("request credentials stay in their thread and rotate on resume", async () => {
+  const { runtime, calls, spawns } = setup();
+  const first = await runtime.run({
+    ...input("credential-a", "project"),
+    env: {
+      PSTDIO_SESSION_ID: "credential-a",
+      PSTDIO_PROJECT_ID: "project",
+      PSTDIO_INVOCATION_TOKEN: "first-token",
+    },
+  });
+  await first.stop();
+  await runtime.run({
+    ...input("credential-a", "project"),
+    agentSessionId: first.agentSessionId!,
+    env: {
+      PSTDIO_SESSION_ID: "credential-a",
+      PSTDIO_PROJECT_ID: "project",
+      PSTDIO_INVOCATION_TOKEN: "next-token",
+    },
+  });
+  await runtime.run(input("credential-b", "project"));
+  expect(spawns[0]?.env?.PSTDIO_INVOCATION_TOKEN).toBeUndefined();
+  const threads = calls.filter((c) => c.method === "thread/start" || c.method === "thread/resume");
+  expect(
+    threads.map(
+      (call) =>
+        (call.params.config as Record<string, Record<string, string>>)["shell_environment_policy.set"]
+          .PSTDIO_INVOCATION_TOKEN,
+    ),
+  ).toEqual(["first-token", "next-token", ""]);
 });
