@@ -1,6 +1,9 @@
 import type { TreeListNode, TreeListSection } from "@pstdio/ui";
 import { createElement, useState } from "react";
-import { buildCommandParamInitialValues } from "../../shell/command-palette/command-palette-params";
+import {
+  buildCommandParamInitialValues,
+  resolveCommandResourceParams,
+} from "../../shell/command-palette/command-palette-params";
 import { WorkbenchIcon } from "../../shell/shared/icon";
 import type { TreeActionParamsRequest } from "./tree-actions";
 
@@ -38,7 +41,11 @@ export const withTreeInlineInput = (
     onCommit: async (value: string) => {
       const name = value.trim();
       if (descriptor.required && !name) throw new Error(`${descriptor.label ?? field} is required`);
-      const params = { ...(args && typeof args === "object" ? args : {}), [field]: name };
+      const params = {
+        ...(args && typeof args === "object" ? args : {}),
+        ...resolveCommandResourceParams(record.command.params, args, context),
+        [field]: name,
+      };
       const optimisticRename = resourceMutation?.kind === "rename";
       await request.run(params, optimisticRename ? close : undefined);
       close();

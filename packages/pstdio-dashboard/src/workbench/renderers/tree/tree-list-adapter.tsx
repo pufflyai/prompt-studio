@@ -158,12 +158,26 @@ const toTreeListNode = (
   // node with a spread reads both getters immediately.
   let menuItems: TreeListActionMenuItem[] | undefined;
   let contextMenuItems: TreeListActionMenuItem[] | undefined;
+  const matchingInlineAction = (commandId: string | undefined, label: string) =>
+    commandId
+      ? node.contextMenuActions?.find(
+          (action) =>
+            action.inlineInput &&
+            action.label === label &&
+            (action.inlineInput.commandId ?? action.commandId) === commandId,
+        )
+      : undefined;
   const resolveMenuItems = () => {
     if (menuItems) return menuItems;
     const copyLink = context.isSidenav && !node.disabled && createTreeCopyLinkAction(context.workbench, node.target);
     const sharedActions = resource
       ? createWorkbenchResourceActions(context.workbench, resource, {
-          onRequestParams: context.onRequestParams,
+          onRequestParams: (request, sourceCommandId) => {
+            const inline = matchingInlineAction(sourceCommandId, request.request.label);
+            context.onRequestParams?.(
+              inline ? { ...request, inlineInput: inline.inlineInput, icon: inline.icon } : request,
+            );
+          },
           onCommandError: context.onCommandError,
         }).map((action) => ({
           id: action.key,
@@ -191,14 +205,11 @@ const toTreeListNode = (
     });
     const replaced = new Set<TreeListActionMenuItem>();
     menuItems = sharedActions.map((shared) => {
-      if (!shared.commandId) return shared;
-      const inline = node.contextMenuActions?.find(
-        (action) => action.inlineInput && (action.inlineInput.commandId ?? action.commandId) === shared.commandId,
-      );
+      const inline = matchingInlineAction(shared.commandId, shared.label);
       const item = inline && treeActions.find((action) => action.id === inline.id);
       if (!item) return shared;
       replaced.add(item);
-      return { ...shared, disabled: shared.disabled || item.disabled, onAction: item.onAction };
+      return { ...shared, disabled: shared.disabled || item.disabled };
     });
     menuItems.push(...treeActions.filter((item) => !replaced.has(item)));
     return menuItems;

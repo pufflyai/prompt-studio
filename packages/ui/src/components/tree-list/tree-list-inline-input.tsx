@@ -1,11 +1,13 @@
-import { Box, Flex, Input } from "@chakra-ui/react";
-import { type ReactNode, useRef, useState } from "react";
+import { Box, Flex, Input, Popover, Text } from "@chakra-ui/react";
+import { type ReactNode, useId, useRef, useState } from "react";
+import { Portal } from "../../utils/ui-scope";
 import type { TreeListInlineInput } from "./tree-list.types";
 
 interface TreeListInlineInputRowProps {
   input: TreeListInlineInput;
   icon?: ReactNode;
   level: number;
+  onEscape?: () => void;
 }
 
 const paddingLeft = (level: number) => {
@@ -14,23 +16,26 @@ const paddingLeft = (level: number) => {
 };
 
 export const TreeListInlineInputRow = (props: TreeListInlineInputRowProps) => {
-  const { input, icon, level } = props;
+  const { input, icon, level, onEscape } = props;
   const [value, setValue] = useState(input.defaultValue ?? "");
   const [error, setError] = useState<string>();
+  const [submitting, setSubmitting] = useState(false);
+  const errorId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const submittingRef = useRef(false);
 
   const commit = async () => {
     if (submittingRef.current) return;
     submittingRef.current = true;
+    setSubmitting(true);
     setError(undefined);
     try {
       await input.onCommit(value.trim());
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not create file.");
-      queueMicrotask(() => inputRef.current?.focus());
     } finally {
       submittingRef.current = false;
+      setSubmitting(false);
     }
   };
 
@@ -63,11 +68,15 @@ export const TreeListInlineInputRow = (props: TreeListInlineInputRowProps) => {
         autoFocus
         size="xs"
         value={value}
+        readOnly={submitting}
         aria-label={input.ariaLabel}
         aria-invalid={Boolean(error) || undefined}
+        aria-describedby={error ? errorId : undefined}
         placeholder={input.placeholder}
-        title={error}
-        onChange={(event) => setValue(event.currentTarget.value)}
+        onChange={(event) => {
+          setValue(event.currentTarget.value);
+          setError(undefined);
+        }}
         onBlur={() => {
           if (!submittingRef.current) input.onCancel?.();
         }}
@@ -80,10 +89,37 @@ export const TreeListInlineInputRow = (props: TreeListInlineInputRowProps) => {
           }
           if (event.key === "Escape" && !submittingRef.current) {
             event.preventDefault();
-            input.onCancel?.();
+            if (error) setError(undefined);
+            else {
+              onEscape?.();
+              input.onCancel?.();
+            }
           }
         }}
       />
+      {error && (
+        <Popover.Root
+          open
+          autoFocus={false}
+          closeOnEscape={false}
+          closeOnInteractOutside={false}
+          positioning={{
+            placement: "bottom-start",
+            strategy: "fixed",
+            getAnchorRect: () => inputRef.current?.getBoundingClientRect() ?? null,
+          }}
+        >
+          <Portal>
+            <Popover.Positioner>
+              <Popover.Content w="fit-content" maxW="xs">
+                <Text id={errorId} role="alert" px="sm" py="xs" color="fg.error" textStyle="paragraph/XS/regular">
+                  {error}
+                </Text>
+              </Popover.Content>
+            </Popover.Positioner>
+          </Portal>
+        </Popover.Root>
+      )}
     </Flex>
   );
 };

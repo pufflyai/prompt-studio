@@ -8,7 +8,7 @@ export interface ResolveMenuEntriesInput {
   workbench: WorkbenchCoreContributionContext;
   menuPath: MenuPath;
   context?: WorkbenchCommandExecutionContext;
-  onRequestParams?: (request: TreeActionParamsRequest) => void;
+  onRequestParams?: (request: TreeActionParamsRequest, sourceCommandId: string) => void;
 }
 
 const commandContextValues = (
@@ -49,12 +49,15 @@ export const resolveMenuEntries = (input: ResolveMenuEntriesInput) => {
     const requestParams =
       hasCommandParameters(record.command.params) && onRequestParams
         ? () =>
-            onRequestParams({
-              request: { record: { command: record.command }, label, args, context },
-              run: async (nextArgs, onAdmitted) => {
-                await workbench.commands.executeCommand(record.command.id, nextArgs, { ...context, onAdmitted });
+            onRequestParams(
+              {
+                request: { record: { command: record.command }, label, args, context },
+                run: async (nextArgs, onAdmitted) => {
+                  await workbench.commands.executeCommand(record.command.id, nextArgs, { ...context, onAdmitted });
+                },
               },
-            })
+              action.sourceCommandId ?? record.command.id,
+            )
         : undefined;
     // Resolves when the command finishes or the parameter form opens; rejects when the command fails.
     const run = async () => {

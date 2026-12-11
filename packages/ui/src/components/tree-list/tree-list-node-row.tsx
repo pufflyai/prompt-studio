@@ -6,6 +6,8 @@ import {
   type MouseEvent,
   type DragEvent as ReactDragEvent,
   useContext,
+  useLayoutEffect,
+  useRef,
   useState,
 } from "react";
 import { ListRow } from "../list-row/list-row";
@@ -53,9 +55,25 @@ export const TreeListNodeRow = (props: TreeListNodeRowProps) => {
   const [dropPosition, setDropPosition] = useState<"before" | "after" | "inside" | null>(null);
   const selection = useContext(TreeListSelectionContext);
   const move = useContext(TreeListMoveContext);
+  const rowRef = useRef<HTMLElement>(null);
+  const restoreFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (node.inlineInput || !restoreFocus.current) return;
+    restoreFocus.current = false;
+    rowRef.current?.focus();
+  }, [node.inlineInput]);
 
   if (node.inlineInput) {
-    return <TreeListInlineInputRow input={node.inlineInput} icon={node.icon} level={level} />;
+    return (
+      <TreeListInlineInputRow
+        input={node.inlineInput}
+        icon={node.icon}
+        level={level}
+        onEscape={() => {
+          restoreFocus.current = true;
+        }}
+      />
+    );
   }
 
   const hasChildren = hasExpandableChildren(node);
@@ -157,10 +175,10 @@ export const TreeListNodeRow = (props: TreeListNodeRowProps) => {
   const row =
     canLink && LinkComponent && node.href ? (
       <LinkComponent to={node.href}>
-        <ListRow {...rowProps} asChild />
+        <ListRow {...rowProps} ref={rowRef} asChild />
       </LinkComponent>
     ) : (
-      <ListRow {...rowProps} />
+      <ListRow {...rowProps} ref={rowRef} />
     );
 
   return (

@@ -181,7 +181,13 @@ test("opens notes in the project Sidenav tree and follows the active note throug
     await page.getByRole("menuitem", { name: "New folder", exact: true }).click();
     const folderName = sidebar.getByRole("textbox", { name: "Folder name", exact: true });
     await expect(folderName).toBeFocused();
+    await folderName.press("Enter");
+    const folderError = page.getByRole("alert").filter({ hasText: "Folder name is required" });
+    await expect(folderError).toBeVisible();
+    await expect(folderName).toHaveAccessibleDescription("Folder name is required");
+    await expect(folderName).toBeFocused();
     await folderName.fill("Discarded folder");
+    await expect(folderError).toHaveCount(0);
     await folderName.press("Escape");
     await expect(folderName).toHaveCount(0);
     await expect(sidebar.getByRole("option", { name: "Discarded folder", exact: true })).toHaveCount(0);
@@ -370,6 +376,10 @@ test("keeps note titles independent of the body and renames them through the con
     const title = sidebar.getByRole("textbox", { name: "Title", exact: true });
     await expect(title).toHaveValue(note.title);
     await expect(title).toBeFocused();
+    await title.press("Escape");
+    await expect(row).toBeFocused();
+    await row.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Rename note", exact: true }).click();
     await title.fill("Renamed title");
     const renameRoute = "**/extensions/commands/pstdio.notes.command.notes.rename/execute";
     const releaseRename = Promise.withResolvers<void>();

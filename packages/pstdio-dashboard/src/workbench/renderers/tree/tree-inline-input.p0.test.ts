@@ -1,7 +1,70 @@
 import { expect, test } from "bun:test";
 import type { TreeListSection } from "@pstdio/ui";
+import { createWorkbench, resourceContextMenuPath } from "../../model";
 import type { TreeActionParamsRequest } from "./tree-actions";
 import { treeActionParamsFallback, withTreeInlineInput } from "./tree-inline-input";
+import { toTreeListSection } from "./tree-list-adapter";
+
+test("resource tree menus retain each entry's preset and bind the selected resource", async () => {
+  const workbench = createWorkbench();
+  const params = {
+    title: { type: "text", required: true },
+    noteId: { type: "text", resolvedFrom: "resource" },
+  } as const;
+  const results: unknown[] = [];
+  for (const [id, label, title] of [
+    ["rename.default", "Rename", "Title preset"],
+    ["rename.alternative", "Rename as draft", "Draft preset"],
+  ] as const) {
+    workbench.commands.registerCommand({ id, label, params }, { execute: (args) => void results.push(args) });
+    workbench.layout.registerMenuItem(resourceContextMenuPath("note"), {
+      commandId: id,
+      sourceCommandId: "rename",
+      label,
+      args: { title },
+    });
+  }
+  workbench.commands.registerCommand({ id: "rename", label: "Rename", params }, { execute() {} });
+  let action: TreeActionParamsRequest | undefined;
+  const section = toTreeListSection(
+    {
+      id: "notes",
+      nodes: [
+        {
+          id: "note",
+          label: "Original",
+          resource: { type: "note", id: "resource-note" },
+          contextMenuActions: [
+            {
+              id: "inline-rename",
+              commandId: "rename",
+              label: "Rename",
+              params: { title: params.title },
+              inlineInput: { nodeId: "note", field: "title", placement: "replace" },
+            },
+          ],
+        },
+      ],
+    },
+    {},
+    {
+      workbench,
+      onRequestParams: (request) => {
+        action = request;
+      },
+    },
+  );
+  const entries = section.nodes[0].contextMenuItems!;
+  expect(entries.map((item) => item.label)).toEqual(["Rename", "Rename as draft"]);
+  entries[0].onAction?.();
+  const editor = withTreeInlineInput([section], action!, () => {})[0].nodes[0].inlineInput!;
+  expect(editor.defaultValue).toBe("Title preset");
+  await editor.onCommit("Updated");
+  expect(results).toEqual([{ noteId: "resource-note", title: "Updated" }]);
+  entries[1].onAction?.();
+  expect(action?.inlineInput).toBeUndefined();
+  expect(action?.request.args).toEqual({ title: "Draft preset" });
+});
 
 test("inline tree actions keep failed edits and preserve the supplied command arguments", async () => {
   const sections: TreeListSection[] = [
