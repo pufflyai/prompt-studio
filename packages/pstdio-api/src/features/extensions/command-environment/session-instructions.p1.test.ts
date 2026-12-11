@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import type { HarnessStartInput } from "pstdio-api-contracts";
@@ -64,11 +64,6 @@ test("durable concurrent wakes bind separate instruction files outside the share
       extensionId: owner.extensionId,
     });
     const approvals = ["Instructions A\nMemory A\n", "Instructions B\nMemory B\n"];
-    const refs = await Promise.all(
-      approvals.map((text) =>
-        app.deps.assetTransferService.stage(owner, crypto.randomUUID(), new Blob([text], { type: "text/markdown" })),
-      ),
-    );
     const submitted = ({ index, harnessId }: { index: number; harnessId: string }) => ({
       key: `wake-${index}-${harnessId}`,
       prompt: tasks[index]!,
@@ -77,7 +72,7 @@ test("durable concurrent wakes bind separate instruction files outside the share
         title: "Agent test",
         workspaceId: workspace.id,
         harness: { harnessId },
-        instructions: refs[index]!,
+        instructions: approvals[index]!,
       },
     });
     const unsupported = submitted({ index: 0, harnessId: testHarnessId("unsupported") });
@@ -90,6 +85,11 @@ test("durable concurrent wakes bind separate instruction files outside the share
       ),
     );
     const inputs = await Promise.all(started.map(({ promise }) => promise));
+    const first = submitted({ index: 0, harnessId: testHarnessId("instructions") });
+    expect((await api.submissions.submit(first)).sessionId).toBe(receipts[0]!.sessionId);
+    await expectRejection(
+      api.submissions.submit({ ...first, target: { ...first.target, instructions: "Changed approval" } }),
+    ).toThrow("idempotency_conflict");
     expect(new Set(receipts.map(({ sessionId }) => sessionId)).size).toBe(2);
     expect(new Set(inputs.map(({ instructionsPath }) => instructionsPath)).size).toBe(2);
     for (const [index, input] of inputs.entries()) {
@@ -110,10 +110,95 @@ test("durable concurrent wakes bind separate instruction files outside the share
       "nested/AGENTS.md",
     ]);
 
-    const unsafe = createSessionInstructionFiles(join(repo, "host-state"), app.deps.assetTransferService);
-    await expect(unsafe.assertOutsideWorkspace(cwd)).rejects.toThrow("outside the shared project tree");
+    finished.resolve();
+    await Promise.all(receipts.map(({ sessionId }) => app.deps.sessionService.store.get(sessionId)?.session?.done));
+    const removed = await app.app.request(`/v1/projects/${project.id}`, { method: "DELETE" });
+    expect(removed.status).toBe(204);
+    for (const { instructionsPath } of inputs) {
+      expect(await Bun.file(instructionsPath!).exists()).toBe(false);
+    }
+    expect(await readFile(join(repo, "AGENTS.md"))).toEqual(Buffer.from(originalRoot));
+    expect(await readFile(join(cwd, "AGENTS.md"))).toEqual(Buffer.from(originalNested));
   } finally {
     finished.resolve();
+    await app.close();
+    await rm(temp, { recursive: true, force: true });
+  }
+});
+
+test("refuses generated context inside the project even when the wake targets a separate workspace", async () => {
+  const temp = await mkdtemp(join(tmpdir(), "pst-agent-project-boundary-"));
+  const home = join(temp, "project");
+  const alternate = join(temp, "separate-workspace");
+  const store = join(home, "host-state");
+  await Promise.all([mkdir(home), mkdir(alternate)]);
+  const harness = createTestHarnessRecord("instructions", {
+    provider: { capabilities: () => ["SessionInstructionFile"] },
+  });
+  const app = await createTestApp({ storageRoot: store, harnessRegistry: createTestHarnessRegistry([harness]) });
+  try {
+    const project = await app.deps.projectService.create({ name: "Separate workspace" });
+    await app.deps.workspaceService.ensureDefault({ project_id: project.id, root_path: home, name: "Shared root" });
+    const target = await app.deps.workspaceService.createStandalone({ project_id: project.id, root_path: alternate });
+    const api = createSessionsApi(app.deps, {
+      projectId: project.id,
+      project: { ...project, shorthand: "S" },
+      extensionId: "pstdio.test",
+    });
+    const key = "separate-workspace";
+    await expectRejection(
+      api.submissions.submit({
+        key,
+        prompt: "Verbatim",
+        target: {
+          kind: "new",
+          title: "Test boundary",
+          workspaceId: target.id,
+          harness: { harnessId: testHarnessId("instructions") },
+          instructions: "Approved marker",
+        },
+      }),
+    ).toThrow("outside the shared project tree");
+    expect(await api.submissions.get({ key })).toBeNull();
+    expect(await readdir(store)).not.toContain("session-instructions");
+    expect(await readdir(store)).not.toContain("asset-bytes");
+  } finally {
+    await app.close();
+    await rm(temp, { recursive: true, force: true });
+  }
+});
+
+test("rejects enclosing Git roots and asset storage aliases that resolve into the project", async () => {
+  const temp = await mkdtemp(join(tmpdir(), "pst-agent-nested-boundary-"));
+  const outer = join(temp, "outer");
+  const cwd = join(outer, "nested");
+  const store = join(temp, "host-state");
+  await mkdir(join(outer, ".git"), { recursive: true });
+  await mkdir(join(cwd, ".git"), { recursive: true });
+  const app = await createTestApp({ storageRoot: store });
+  try {
+    const project = await app.deps.projectService.create({ name: "Nested Git root" });
+    await app.deps.workspaceService.ensureDefault({ project_id: project.id, root_path: cwd, name: "Nested root" });
+    const owner = { workbenchId: project.id, extensionId: "pstdio.test" };
+    const unsafe = createSessionInstructionFiles(
+      join(outer, "generated"),
+      app.deps.assetTransferService,
+      app.deps.workspaceService.getDefault,
+    );
+    await expectRejection(unsafe.stage(owner, cwd, "Approved marker")).toThrow("outside the shared project tree");
+
+    const unrelated = join(temp, "unrelated");
+    const destination = join(unrelated, "alias-target");
+    await mkdir(destination, { recursive: true });
+    await mkdir(join(unrelated, ".pstdio"));
+    await writeFile(join(unrelated, ".pstdio", "config.json"), JSON.stringify({ project_id: "other-project" }));
+    await symlink(destination, join(store, "asset-bytes"), "junction");
+    await expectRejection(app.deps.sessionInstructionFiles.stage(owner, cwd, "Approved marker")).toThrow(
+      "outside the shared project tree",
+    );
+    expect(await readdir(destination)).toEqual([]);
+    expect(await readdir(outer)).not.toContain("generated");
+  } finally {
     await app.close();
     await rm(temp, { recursive: true, force: true });
   }
