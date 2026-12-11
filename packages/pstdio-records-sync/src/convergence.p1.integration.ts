@@ -1,6 +1,15 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { between, LocalOrderer, textEdit } from "pstdio-records";
-import { openCluster, recordsFixture, until } from "./relay.fixture";
+import {
+  between,
+  type Change,
+  flatten,
+  LocalOrderer,
+  newId,
+  type Save,
+  type SaveOutcome,
+  textEdit,
+} from "pstdio-records";
+import { openCluster, recordsFixture } from "./relay.fixture";
 
 setDefaultTimeout(60_000);
 const fixture = recordsFixture();
@@ -139,40 +148,285 @@ test("a new device adopts bucket pages and local-only data joins without losing 
   }
 });
 
-test("seeded three-device edits converge after reconnect with every accepted atomic group", async () => {
-  const cluster = await openCluster(fixture);
-  let seed = 0x1476;
-  const random = () => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    return seed;
+type Cluster = Awaited<ReturnType<typeof openCluster>>;
+const seedOne = (cluster: Cluster) => {
+  const documents = cluster.context.sync.documents;
+  const original = documents.appendUpdate;
+  type Wire = Parameters<typeof original>;
+  const accepted = new Map<string, [Wire[0], Wire[1], Wire[2]]>();
+  const publications: { device: number; through: number }[] = [];
+  const duplicates: { device: number; sequence: number; duplicate: boolean }[] = [];
+  const generations = [0, 0, 0];
+  const saves: { device: number; save: Save; generation: number }[] = [];
+  const observed = new Map<string, SaveOutcome>();
+  const outcomes = { synced: 0, refused: 0, dropped: 0, unconfirmed: 0, observedBeforeRestart: 0 };
+  const attempts = {
+    disconnect: 0,
+    reconnect: 0,
+    restart: 0,
+    duplicate: 0,
+    onlineDuplicate: 0,
+    writes: 0,
+    delete: 0,
+    priority: 0,
+    tags: 0,
+    unset: 0,
+    conditional: 0,
   };
-  try {
-    for (let index = 0; index < 15; index++)
-      cluster.devices[0]!.replica.saveValue(`item-${index}`, "test/ticket", { left: 0, right: 0 });
-    await cluster.settle();
-    for (let round = 0; round < 8; round++) {
-      const offline = round % 3;
-      await cluster.devices[offline]!.link.disconnect();
-      for (let index = 0; index < 80; index++) {
-        const replica = cluster.devices[random() % 3]!.replica;
-        const id = `item-${random() % 15}`;
-        const field = random() % 2 ? "/left" : "/right";
-        replica.save([{ id, kind: "test/ticket", set: { [field]: round * 80 + index } }]);
-        if (index === 40) await Bun.sleep(0);
+  let latestSequence = 0;
+  let publishedThrough = 0;
+  let acceptedUpdates = 0;
+  let seed = 1;
+  const rnd = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  const offline = new Set<number>();
+  // Retain the accepted encrypted envelope, not a pending save which resend() may no longer have.
+  documents.appendUpdate = async (...args) => {
+    const result = await original(...args);
+    if (!result.duplicate) {
+      acceptedUpdates++;
+      latestSequence = Math.max(latestSequence, result.sequence);
+      if (!accepted.has(args[1].deviceId)) accepted.set(args[1].deviceId, structuredClone([args[0], args[1], args[2]]));
+    }
+    return result;
+  };
+  // The reference relay hints after 150 accepted updates. Production defaults stay unchanged.
+  const compact = () => {
+    if (latestSequence - publishedThrough < 150) return;
+    const device = cluster.devices.findIndex(({ replica }, index) => !offline.has(index) && replica.online);
+    if (device < 0) return;
+    return (async () => {
+      const entry = cluster.devices[device]!;
+      if (await entry.link.buildLatestState()) {
+        publishedThrough = entry.replica.meta().manifestUpTo;
+        publications.push({ device, through: publishedThrough });
       }
-      if (round % 2) await cluster.restart(offline);
-      else await cluster.devices[offline]!.link.connect();
-      await cluster.settle();
-      if (round % 3 === 0) await cluster.devices[(offline + 1) % 3]!.link.buildLatestState();
+    })();
+  };
+  const write = (device: number, step: number, id: string, k: number) => {
+    let change: Change;
+    attempts.writes++;
+    if (k < 0.05) {
+      attempts.delete++;
+      change = { id, kind: "test/ticket", del: true };
+    } else if (k < 0.5) {
+      attempts.priority++;
+      change = { id, kind: "test/ticket", set: { "/priority": step } };
+    } else {
+      attempts.tags++;
+      if (k > 0.9) attempts.unset++;
+      change = {
+        id,
+        kind: "test/ticket",
+        set: { [`/tags/t${step % 7}`]: step % 2 === 0 },
+        unset: k > 0.9 ? ["/assignee"] : undefined,
+      };
+    }
+    if (k > 0.95) attempts.conditional++;
+    const replica = cluster.devices[device]!.replica;
+    const save = replica.save([change], { conditional: k > 0.95 });
+    if (!save.id.endsWith(":noop")) {
+      saves.push({ device, save, generation: generations[device]! });
+      void replica.outcome(save.id).then((outcome) => {
+        if (outcome) observed.set(save.id, outcome);
+      });
+    }
+  };
+  const replay = async (device: number) => {
+    attempts.duplicate++;
+    if (offline.has(device)) return;
+    attempts.onlineDuplicate++;
+    await cluster.devices[device]!.link.synchronize();
+    const wire = accepted.get(cluster.devices[device]!.replica.device);
+    expect(wire, "the online device has an accepted encrypted update to replay").toBeDefined();
+    const result = await documents.appendUpdate(...wire!);
+    duplicates.push({ device, ...result });
+  };
+  const report = () => ({
+    recordsSyncSeed: 1,
+    records: 60,
+    steps: 1500,
+    attempts,
+    acceptedUpdates,
+    compactionThresholdUpdates: 150,
+    publications,
+    duplicateReplays: duplicates,
+    nonnoopSaves: saves.length,
+    checkedOutcomes: outcomes,
+    devices: cluster.devices.map(({ replica }) => ({
+      online: replica.online,
+      pending: replica.pendingCount(),
+      sequence: replica.meta().appliedSeq,
+      quarantined: replica.meta().quarantined,
+      records: [...replica.store.scanAll()].length,
+    })),
+  });
+  const restore = () => {
+    documents.appendUpdate = original;
+  };
+  return {
+    rnd,
+    offline,
+    attempts,
+    generations,
+    saves,
+    observed,
+    outcomes,
+    publications,
+    compact,
+    write,
+    replay,
+    report,
+    restore,
+  };
+};
+
+const exerciseSeedOne = async (cluster: Cluster, run: ReturnType<typeof seedOne>, ids: string[]) => {
+  // Keep RNG consumption and branch order identical to sync-lab/test/bug-classes.test.ts seed 1.
+  for (let step = 0; step < 1500; step++) {
+    const device = Math.floor(run.rnd() * 3);
+    const x = run.rnd();
+    if (x < 0.01 && !run.offline.has(device)) {
+      run.attempts.disconnect++;
+      await cluster.devices[device]!.link.disconnect();
+      run.offline.add(device);
+    } else if (x < 0.03 && run.offline.has(device)) {
+      run.attempts.reconnect++;
+      await cluster.devices[device]!.link.connect();
+      run.offline.delete(device);
+    } else if (x < 0.035) {
+      run.attempts.restart++;
+      await cluster.restart(device);
+      run.generations[device] = run.generations[device]! + 1;
+      run.offline.delete(device);
+    } else if (x < 0.04) {
+      await run.replay(device);
+    } else {
+      const id = ids[Math.floor(run.rnd() * ids.length)]!;
+      run.write(device, step, id, run.rnd());
+    }
+    const publication = run.compact();
+    if (publication) await publication;
+    if (step % 50 === 0) await Bun.sleep(1);
+  }
+};
+
+const settleSeedOne = async (cluster: Cluster, run: ReturnType<typeof seedOne>) => {
+  for (const device of run.offline) await cluster.devices[device]!.link.connect();
+  run.offline.clear();
+  const deadline = Date.now() + 60_000;
+  for (;;) {
+    const publication = run.compact();
+    if (publication) await publication;
+    const settled =
+      cluster.devices.every(({ replica }) => replica.online && replica.pendingCount() === 0) &&
+      new Set(cluster.devices.map(({ replica }) => replica.meta().appliedSeq)).size === 1;
+    if (settled) return;
+    if (Date.now() > deadline)
+      throw new Error(
+        `Seed one settle timeout: ${JSON.stringify(
+          cluster.devices.map(({ replica }) => ({
+            online: replica.online,
+            pending: replica.pendingCount(),
+            meta: replica.meta(),
+          })),
+        )}`,
+      );
+    await Bun.sleep(5);
+  }
+};
+
+const checkSeedOneOutcomes = async (cluster: Cluster, run: ReturnType<typeof seedOne>) => {
+  for (const { device, save, generation } of run.saves.slice(-200)) {
+    const replica = cluster.devices[device]!.replica;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const timed = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`Outcome deadline exceeded for ${save.id}`)), 2000);
+      });
+      const current = await Promise.race([replica.outcome(save.id), timed]);
+      const result = current ?? run.observed.get(save.id);
+      const retained = replica.store.outcome(save.id);
+      const restarted = run.generations[device] !== generation;
+      if (!result) {
+        expect(restarted, `a non-restarted save needs an actual outcome: ${save.id}`).toBe(true);
+        expect(retained?.status, `missing durable outcome for ${save.id}`).toBe("unconfirmed");
+        run.outcomes.unconfirmed++;
+      } else {
+        run.outcomes[result.status]++;
+        if (result.dropped?.length) run.outcomes.dropped++;
+        if (!current) run.outcomes.observedBeforeRestart++;
+      }
+      if (!result || result.status === "refused" || result.dropped?.length) {
+        const detail = retained?.detail as { save?: Save } | undefined;
+        expect(detail?.save?.changes.length, `missing recoverable draft for ${save.id}`).toBeGreaterThan(0);
+        expect(detail?.save?.device).toBe(replica.device);
+        expect(detail?.save?.changes.some((change) => change.id === save.changes[0]!.id)).toBe(true);
+      }
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+};
+
+test("seed one converges through real relay restarts and duplicate updates with recoverable outcomes", async () => {
+  const cluster = await openCluster(fixture);
+  const run = seedOne(cluster);
+  try {
+    const ids: string[] = [];
+    const author = cluster.devices[0]!.replica;
+    for (let index = 0; index < 60; index++) {
+      const id = newId("t_");
+      ids.push(id);
+      author.save([
+        {
+          id,
+          kind: "test/ticket",
+          set: flatten({
+            title: `t${index}`,
+            status: "todo",
+            priority: 2,
+            assignee: null,
+            project: null,
+            pos: between(null, null, author.device, index + 1),
+            updatedAt: Date.now(),
+            tags: {},
+            labels: [],
+            links: {},
+          }),
+        },
+      ]);
+      await author.store.durable();
     }
     await cluster.settle();
-    await until(() => cluster.devices.every(({ replica }) => replica.pendingCount() === 0));
-    for (let index = 0; index < 15; index++) {
-      expect(value(cluster, 1, `item-${index}`)).toEqual(value(cluster, 0, `item-${index}`));
-      expect(value(cluster, 2, `item-${index}`)).toEqual(value(cluster, 0, `item-${index}`));
+    await exerciseSeedOne(cluster, run, ids);
+    await settleSeedOne(cluster, run);
+    const canonical = cluster.devices.map(({ replica }) =>
+      [...replica.store.scanAll()]
+        .map((record) => ({
+          id: record.id,
+          kind: record.kind,
+          deleted: record.deleted,
+          value: record.canon ?? record.val,
+        }))
+        .sort((a, b) => a.id.localeCompare(b.id)),
+    );
+    expect(canonical[0]).toHaveLength(60);
+    expect(canonical[1]).toEqual(canonical[0]);
+    expect(canonical[2]).toEqual(canonical[0]);
+    for (const { replica } of cluster.devices) {
+      expect(replica.online).toBe(true);
+      expect(replica.pendingCount()).toBe(0);
+      expect(replica.meta().quarantined).toEqual([]);
     }
+    expect(new Set(cluster.devices.map(({ replica }) => replica.meta().appliedSeq)).size).toBe(1);
+    await checkSeedOneOutcomes(cluster, run);
     expect(cluster.errors).toEqual([]);
   } finally {
+    console.info(run.report());
+    run.restore();
     await cluster.close();
   }
-});
+}, 120_000);
