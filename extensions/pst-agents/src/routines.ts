@@ -20,8 +20,8 @@ export async function createRoutine(ctx: ExtensionContextBase, input: RoutineSet
   const settings = routineSettings.parse(input);
   const { agent } = await loadAgent(ctx.storage, settings.agentId);
   await requireDevice(ctx, agent);
-  const { prompt, check, ...metadata } = settings;
-  const asset = await stageMarkdown(ctx.storage, JSON.stringify({ prompt, check }));
+  const { prompt, ...metadata } = settings;
+  const asset = await stageMarkdown(ctx.storage, JSON.stringify({ prompt }));
   const routine = {
     ...metadata,
     id: ctx.storage.ids.create("routine"),
@@ -53,10 +53,14 @@ export async function configureRoutine(
   if (routine.revision !== expectedRevision) throw new StaleRevision();
   if (routine.active)
     throw new Error("Wait for the current routine and pending continuation before changing its configuration.");
-  const settings = routineSettings.parse(input);
+  const settings = routineSettings.parse({
+    ...input,
+    name: input.name ?? routine.name,
+    overlap: input.overlap ?? routine.overlap,
+  });
   if (settings.agentId !== routine.agentId) throw new Error("A routine cannot change agent.");
-  const { prompt, check, ...metadata } = settings;
-  const asset = await stageMarkdown(ctx.storage, JSON.stringify({ prompt, check }));
+  const { prompt, ...metadata } = settings;
+  const asset = await stageMarkdown(ctx.storage, JSON.stringify({ prompt }));
   const updated = {
     ...routine,
     ...metadata,
@@ -97,7 +101,7 @@ export async function pauseRoutine(ctx: ExtensionContextBase, id: string, expect
 }
 
 function occurrenceDisposition(routine: Routine, agentEnabled: boolean, due: Date, manual?: boolean) {
-  let status: Occurrence["status"] = "checking";
+  let status: Occurrence["status"] = "ready";
   let reason: string | undefined;
   if (!agentEnabled || !routine.enabled) {
     status = "skipped";
@@ -134,7 +138,7 @@ export async function dispatchOccurrence(
     ...(reason ? { reason } : {}),
   };
   const changes = {
-    ...(status === "checking" ? { activeOccurrenceId: id, active: true } : {}),
+    ...(status === "ready" ? { activeOccurrenceId: id, active: true } : {}),
     ...(status === "coalesced" ? { pendingOccurrenceId: id } : {}),
     ...(!options.manual ? { nextDueAt: nextOccurrence(routine.time, routine.timezone, new Date()) } : {}),
   };
@@ -210,7 +214,7 @@ export async function reconcileRoutine(ctx: CommandContext, id: string) {
     edits.push({
       recordId: pending.record.recordId,
       expectedRevision: pending.record.revision,
-      replace: { ...pending.occurrence, status: start ? "checking" : "cancelled" },
+      replace: { ...pending.occurrence, status: start ? "ready" : "cancelled" },
     });
   await saveRecords(ctx.storage, edits);
   if (start) await executeOccurrence(ctx, pending.occurrence.id);

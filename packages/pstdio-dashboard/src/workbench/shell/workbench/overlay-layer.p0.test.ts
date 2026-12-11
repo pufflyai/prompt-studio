@@ -184,18 +184,19 @@ test("orphan overlays stay hidden without masking live dialogs or blocking late 
   );
 });
 
-test("native fill pages have a bounded dialog viewport while forms stay compact", () => {
-  for (const kind of ["dataTable", "kanban", "resourceList", "tree", "file"])
+test("page dialogs give fill views a bounded viewport while forms stay compact", () => {
+  for (const kind of ["dataTable", "kanban", "resourceList", "tree", "file", "webview"])
     expect(resolvePageDialogLayout(true, kind)).toEqual({ fill: true, contentHeight: "70dvh", sizing: undefined });
-  for (const kind of ["controls", "webview", "react"])
+  for (const kind of ["controls", "react"])
     expect(resolvePageDialogLayout(true, kind)).toEqual({
       fill: false,
       contentHeight: undefined,
       sizing: "content-height",
     });
-  expect(resolvePageDialogLayout(false, "dataTable")).toEqual({
-    fill: false,
-    contentHeight: undefined,
-    sizing: undefined,
-  });
+  for (const kind of ["dataTable", "webview"])
+    expect(resolvePageDialogLayout(false, kind)).toEqual({
+      fill: false,
+      contentHeight: undefined,
+      sizing: undefined,
+    });
 });

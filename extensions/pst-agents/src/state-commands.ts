@@ -12,7 +12,7 @@ const stateShow = defineCommand({
   run: (ctx, input) => showAgentState(ctx, input.agentId),
 });
 
-const stateSetEnabled = defineCommand({
+export const stateSetEnabled = defineCommand({
   id: "state.set-enabled",
   title: "Set agent On/Off state",
   cli: true,

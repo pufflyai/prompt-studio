@@ -8,11 +8,11 @@ Install the extension from the project directory with the path to this package.
 pst extensions add /path/to/extensions/pst-agents
 ```
 
-Open **Agent** in the project navigation. If this project has no agent, choose **Set up agent**. Give the profile a name, choose a harness and workspace, and write its responsibility and preferences in **Instructions (SOUL.md)**. Enter a workspace ID or shorthand to select a workspace outside the recent choices. The saved agent opens directly from navigation; edit its settings, instructions, or project memory there. **Wake agent** starts a session with the saved profile and the task you enter. Select a past run to open its conversation in **Sessions**.
+Open **Agent** in the project navigation. If this project has no agent, choose **Set up agent**. Give the profile a name and choose its harness and workspace. Write its responsibility and preferences later in **Settings → Instructions (SOUL.md)**. Enter a workspace ID or shorthand to select a workspace outside the recent choices. The saved agent opens directly into **Activity**. Write a task in the rich text composer to start a session. Open its Activity entry to return to the conversation. **Settings** contains Instructions, individual memory cards and routines. Each uses a rich text editor.
 
 Each wake freezes its harness settings, SOUL.md, and MEMORY.md revisions. The task is submitted verbatim. The host supplies the approved instructions and project memory as separate agent-scoped context outside the project tree; repository AGENTS.md discovery and normal permissions still apply. Choose a harness advertising native instruction-file support; unsupported hosts/providers refuse new work before model admission. Select another harness in **Agent settings** to use it on the next wake. Earlier sessions retain their own harness and context. Prompt Studio applies its usual workspace permissions and repository instructions.
 
-The native directory includes an **Agent On** switch. Existing agents default On.
+Activity includes an **Agent On** switch. Existing agents default On.
 Off prevents new manual, scheduled and channel admissions without deleting settings,
 Instructions (SOUL.md), MEMORY.md, run history or sessions. Accepted requests and
 reviews may finish and their receipts remain readable. Turn the agent On to resume
@@ -37,7 +37,7 @@ The optional `--workspace-id` accepts a workspace ID or shorthand. Creation defa
 
 ## Project memory
 
-Keep project facts in MEMORY.md. It fits up to 2,200 Unicode code points in NFC-normalized Markdown, including blank lines between entries, with up to 128 entries. Save a whole batch against the current revision. An overflowing or stale batch leaves the approved document unchanged. In a stale editor, compare your draft with the latest saved memory and select that revision before reapplying your edits. If another editor deleted an entry whose text you changed, choose whether to restore it with your draft or keep the deletion. Clearing an entry that was already deleted requires no further change.
+Keep project facts in MEMORY.md and manage its individual entry cards in **Settings → Memory**. It fits up to 2,200 Unicode code points in NFC-normalized Markdown, including blank lines between entries, with up to 128 entries. An overflowing or stale batch leaves the approved document unchanged. Review the latest saved version before reapplying a stale draft. An entry deleted elsewhere cannot be overwritten by that draft; restoring its content requires explicitly adding a new entry. Typing during a pending save stays in the editor for the next save.
 
 ```sh
 pst pstdio.agents memory read --agent-id <agent-id>
@@ -51,15 +51,15 @@ Use a stable entry ID to replace or remove an entry. Restoring memory creates a 
 
 ## Uncertain wakes
 
-Prompt Studio can lose the response after creating a session. A confirmed refusal includes its reason so you can repair the configuration and wake with a new key. An uncertain run blocks a new wake for that agent until you reconcile it. Reusing the same key with the same task returns the original receipt. A different task requires a different key. Review the run, then link the uniquely matching session when it appears. You can abandon a wake only when the saved receipt confirms that submission never began. Once submission may have reached the host, the run stays blocked until a matching session can be linked.
+Prompt Studio can lose the response after accepting a task. Open its Activity entry to recover the exact host receipt and session, including while Off. While a response remains uncertain, retrying the unchanged task in its existing composer keeps the same admission key. Do not send another task to bypass an unresolved receipt. A confirmed refusal includes its reason: repair the configuration, then explicitly send the preserved draft again with a fresh key.
+
+Earlier wakes without durable host receipts retain their legacy reconciliation flow. Only those legacy records use the commands below to link a uniquely matching session or abandon a wake proven never submitted.
 
 ```sh
 pst pstdio.agents runs show --run-id <run-id>
 pst pstdio.agents runs reconcile --run-id <run-id> --decision adopt
 pst pstdio.agents runs reconcile --run-id <run-id> --decision abandon
 ```
-
-Legacy uncertain receipts retain their reconciliation flow. New wakes use durable host request receipts for automatic recovery.
 
 ## Validation
 
@@ -71,7 +71,7 @@ pst extensions check ./extensions/pst-agents
 
 ## Review learned memory
 
-Learning starts off. Open an agent, choose **Learning**, then **Learning settings**. Explicitly select a qualified **Review executor**, check its displayed destination and exact model, and opt in. Completed task excerpts and current project memory go only to that saved choice. The ordinary task harness is unchanged. An unset, changed or unavailable choice cannot start new inference or silently choose another provider. Existing enabled policies without a saved choice also fail closed.
+Learning starts off. Open **Settings → Memory → Review learned memory**, then choose **Learning settings**. Explicitly select a qualified **Review executor**, check its displayed destination and exact model, and opt in. Completed task excerpts and current project memory go only to that saved choice. The ordinary task harness is unchanged. An unset, changed or unavailable choice cannot start new inference or silently choose another provider. Existing enabled policies without a saved choice also fail closed.
 
 A successfully completed foreground request can reserve one restricted review. The daily limit is 1–10 reviews per agent per UTC day (10 by default). Reviews use an additional model session and may incur model costs. Each review has a 10 minute limit, at most 128 KiB of selected request context and 16 KiB of candidate output.
 
@@ -97,54 +97,21 @@ pst pstdio.agents reflect --agent-id <agent> --run-id <completed-run> --key <ref
 
 `learning targets` returns bounded provider pages; continue with `--cursor` when present. `--harness-id` reads one exact qualified choice. The configure command resolves the current target on the server and rejects a stale or forged identity. Disable learning without changing its saved executor even when that executor is offline.
 
-## Conditional daily routines
+## Daily routines
 
-Open an agent, select **Routines**, then **Add routine**. Choose a daily `HH:mm`
-local time, an IANA timezone such as `Europe/Stockholm`, a task, a fixed check
-executable/argument list, and **Skip** or **Keep one continuation** for overlap.
-The host owns the minute schedule and durable workers; enable its Agent routines
-schedule on the agent's assigned device. No model runs while the check is false
-or fails. Pause stops future checks and drops a queued continuation; accepted
-host requests remain visible and can be stopped through `runs stop`.
+Open **Settings → Routines → Add routine**. Write a prompt and choose its daily time and timezone. There is no executable or JSON check to configure. The prompt is submitted verbatim with the agent’s separately frozen Instructions and approved memory.
 
-The check receives one JSON line on stdin containing `successfulCheckpoint` and
-must write one strict JSON object to stdout:
-
-```json
-{"wakeAgent":true,"context":{"changedResources":3},"checkpointCandidate":"position-42"}
-```
-
-Only `wakeAgent` is required. Context is retained as occurrence data. The configured
-task is submitted verbatim, without embedding check output. The default timeout is 10 seconds (100 ms–30 seconds configurable),
-and combined stdout/stderr is capped at 16 KiB. Invalid JSON, nonzero exit,
-timeout, output overflow and cancellation create inspectable occurrence results.
-They start no model or learning work. Check executables must be deterministic and
-must not perform agent inference. Arguments are owner-configured, never shell
-interpolation or incoming-message instructions.
+Pause stops future scheduled tasks. Agent Off prevents new manual, scheduled and channel-triggered work while preserving accepted sessions, configuration and history. The host retains durable occurrence identities and receipt-first recovery across reloads. New routines skip an overlapping occurrence by default; the CLI also supports one coalesced continuation.
 
 ```sh
-pst pstdio.agents routines create --agent-id <agent> --name Review \
-  --time 09:00 --timezone Europe/Stockholm --overlap coalesce \
-  --prompt 'Review the changes.' --check '{"command":["check-tool"],"timeoutMs":10000}'
+pst pstdio.agents routines create --agent-id <agent> \
+  --time 09:00 --timezone Europe/Stockholm --prompt 'Review the changes.'
 pst pstdio.agents routines list --agent-id <agent>
 pst pstdio.agents routines history --routine-id <routine>
-pst pstdio.agents runs refresh --run-id <run>
 ```
 
-Occurrences use routine revision plus UTC timestamp as their identity. Repeated
-fall-back local minutes are distinct UTC occurrences; missing spring-forward
-minutes do not run. Missed offline times are skipped, with no inferred backlog.
-Each dispatcher admits at most 50 due/active routines per minute; remaining due
-work is visible as `moreDue` and missed work is skipped on its next evaluation.
-One routine may retain one coalesced continuation. Other triggers are skipped,
-and a manual task is separately admitted or explicitly refused while busy.
-
-A successful checkpoint is separate from the last evaluated occurrence. Only
-`completed` plus `exitCause: completed` on the exact G1 session/request receipt
-advances it. Automation completion and a session's latest status do not prove
-that request succeeded. The evaluated task, instructions and memory snapshots remain
-frozen across lost admission responses and host restarts. Old pre-G1 uncertain
-receipts retain their explicit reconciliation workflow.
+Earlier saved prompts, configuration revisions and occurrence payloads remain readable. Legacy executable checks are no longer invoked. Already accepted work still recovers from its original receipt and frozen prompt.
+An earlier unaccepted routine intent without a verifiable frozen routine revision is refused; the next eligible occurrence can run. Pausing or changing a routine before admission also refuses its pending intent.
 
 ## Recall and release qualification
 

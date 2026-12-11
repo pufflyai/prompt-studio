@@ -34,6 +34,15 @@ export async function routineFixture() {
           submit: async (input) => {
             let receipt = receipts.get(input.key);
             if (!receipt) {
+              const guards = [...(input.precondition ? [input.precondition] : []), ...(input.preconditions ?? [])];
+              for (const guard of guards) {
+                const record = await storage.records.read(guard.recordId);
+                if (!record.exists || record.deleted || record.revision !== guard.revision) {
+                  const error = new Error("The saved state changed before session admission.");
+                  error.name = "SessionCreateRefused";
+                  throw error;
+                }
+              }
               inputs.push(input);
               receipt = {
                 key: input.key,

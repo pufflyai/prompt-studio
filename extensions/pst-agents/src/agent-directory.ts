@@ -1,5 +1,4 @@
 import { defineCommand, definePage, defineView, l10n, workbenchModes } from "@pstdio/sdk/extensions";
-import { z } from "zod";
 import { setAgentEnabled, showAgentState } from "./agent-state";
 import { create, localWorkspaces } from "./commands";
 import { agentsChanged } from "./events";
@@ -81,12 +80,11 @@ export const agentSetupView = defineView({
             options: workspaces.map(({ id, label }) => ({ id, name: label })),
             allowCustomValues: true,
           },
-          { type: "markdown" as const, id: "identity", name: "Instructions (SOUL.md)", defaultValue: "" },
         ],
       };
     },
     async onApply(ctx, { values }) {
-      const input = settingsSchema.extend({ identity: z.string() }).parse(values);
+      const input = { ...settingsSchema.parse(values), identity: "" };
       const outcome = await ctx.commands.execute(create.ref, { params: input });
       if (!outcome.ok) throw new Error(outcome.reason);
       openAgent(ctx, outcome.value);

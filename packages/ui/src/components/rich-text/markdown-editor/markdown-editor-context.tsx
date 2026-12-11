@@ -2,6 +2,7 @@ import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext
 import { $createRangeSelectionFromDom, $getRoot } from "lexical";
 import { createContext, type ReactNode, type RefObject, useContext, useEffect, useRef } from "react";
 import type { MarkdownDocumentBinding } from "../shared/markdown-document-context";
+import { type MarkdownImageFiles, MarkdownImageFilesContext } from "../shared/markdown-image-files";
 import type { MarkdownSourceDocument } from "../shared/markdown-source-document";
 import { createMarkdownSourcePoints } from "../shared/markdown-source-points";
 import { paintMarkdownRanges, revealMarkdownRange } from "./plugins/markdown-find-ranges";
@@ -35,9 +36,10 @@ export const MarkdownEditorProvider = (props: {
   source: MarkdownSourceDocument;
   frontmatter: string;
   bindingRef: RefObject<MarkdownDocumentBinding | null>;
+  imageFiles?: MarkdownImageFiles;
   children: ReactNode;
 }) => {
-  const { source, frontmatter, bindingRef, children } = props;
+  const { source, frontmatter, bindingRef, imageFiles, children } = props;
   const [editor] = useLexicalComposerContext();
   const highlight = useRef<(() => void) | undefined>(undefined);
   useEffect(() => () => highlight.current?.(), []);
@@ -98,7 +100,7 @@ export const MarkdownEditorProvider = (props: {
         },
       }}
     >
-      {children}
+      <MarkdownImageFilesContext.Provider value={imageFiles}>{children}</MarkdownImageFilesContext.Provider>
     </Context.Provider>
   );
 };

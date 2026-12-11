@@ -4,7 +4,7 @@ import { listFolders } from "./folders";
 import { moveTreeNote } from "./note-movement";
 import { listNotes, type NotesMount } from "./notes";
 import { noteResource, notesChanged, notesMount, noteTarget } from "./pages";
-import { folderActions, newFolderAction, newNoteAction } from "./tree-actions";
+import { folderActions, newFolderAction, newNamedNoteAction, newNoteAction, renameNoteAction } from "./tree-actions";
 
 const listNoteTree = async (mount: NotesMount) => {
   const files = await mount.list();
@@ -32,6 +32,7 @@ export const notesTree = defineView({
         icon: "file-text",
         canDrag: writable,
         canDrop: writable,
+        contextMenuActions: [renameNoteAction(note.id, writable)],
         resource: noteResource(note.id, note.title, ctx, writable),
         target: noteTarget(note.id, note.title, ctx, writable),
       });
@@ -49,6 +50,7 @@ export const notesTree = defineView({
               collapsible: true,
               canHide: true,
               actions: [newNoteAction(writable), newFolderAction(writable)],
+              contextMenuActions: [newNamedNoteAction(writable)],
               children: [
                 ...folders.map((folder) => ({
                   id: `folder:${folder.id}`,
@@ -57,7 +59,7 @@ export const notesTree = defineView({
                   canDrop: writable,
                   collapsible: true,
                   actions: [newNoteAction(writable, folder.id)],
-                  contextMenuActions: folderActions(folder, writable),
+                  contextMenuActions: [newNamedNoteAction(writable, folder.id), ...folderActions(folder, writable)],
                   children: notes.filter((note) => note.folderId === folder.id).map(noteNode),
                 })),
                 ...notes.filter((note) => !note.folderId || !folderIds.has(note.folderId)).map(noteNode),

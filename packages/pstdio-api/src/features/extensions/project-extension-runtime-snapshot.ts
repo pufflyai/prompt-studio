@@ -2,7 +2,6 @@ import type { ExtensionRuntime, LoadedExtensionSource } from "pstdio-extensions"
 import type { createExtensionService } from "../../services/extension-service";
 import { ProjectNotFoundError } from "../../services/extension-service";
 import { canonicalSourcePath } from "./project-extension-runtime-sources";
-import { firstPartyCatalogEntry } from "./verified-install-origin";
 
 export type EnabledExtensionSource = Awaited<
   ReturnType<ReturnType<typeof createExtensionService>["listEnabledSourcesForProject"]>
@@ -127,7 +126,6 @@ export const bindAdoptedSourceRevisions = (
   }
   return enabledSources.map((source) => {
     const { extension_id: id, source_path: path } = source.installedSource;
-    if (!firstPartyCatalogEntry(id)) return source;
     const adopted = adoptedSources.get(id);
     const sourcePath = adopted?.originalPackagePath;
     if (!sourcePath || canonicalSourcePath(sourcePath) !== canonicalSourcePath(path)) return source;

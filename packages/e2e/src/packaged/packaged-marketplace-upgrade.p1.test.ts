@@ -197,6 +197,52 @@ test("upgrades UI Canvas with its standalone webview dependencies", async () => 
   }
 });
 
+const writeMarketplaceCatalog = (tempRoot: string, repository: string) => {
+  const catalogPath = join(tempRoot, "catalog.json");
+  const catalog = JSON.parse(
+    readFileSync(resolve(import.meta.dirname, "../../../pstdio-api/files/extension-catalog.json"), "utf8"),
+  );
+  for (const entry of catalog.extensions) entry.origin.url = pathToFileURL(repository).href;
+  writeFileSync(catalogPath, JSON.stringify(catalog));
+  return catalogPath;
+};
+
+const seedHistoricalPlanner = (tempRoot: string) => {
+  // Model an installation retained from an older host. New installs enforce compatibility.
+  const oldPlanner = join(tempRoot, "extensions", "planner");
+  writeExtension(oldPlanner, {
+    displayName: "Project Planner",
+    enginesPstdio: "^0.0.9",
+    name: "pstdio-planner",
+    version: "0.10.0",
+  });
+  return oldPlanner;
+};
+
+const enableHistoricalPlanner = async (
+  baseUrl: string,
+  headers: Record<string, string>,
+  projectId: string,
+  sourcePath: string,
+  repository: string,
+) => {
+  const enabled = await fetch(`${baseUrl}/v1/projects/${projectId}/extensions/installed/planner/enable`, {
+    method: "POST",
+    headers: { ...headers, "content-type": "application/json" },
+    body: JSON.stringify({
+      displayName: "Project Planner",
+      extensionId: "pstdio.planner",
+      name: "planner",
+      manifest: { id: "pstdio.planner", name: "planner", enginesPstdio: "^0.0.9" },
+      sourcePath,
+      sourceKind: "git",
+      sourceRef: `${pathToFileURL(repository).href}@${runGit(repository, ["rev-parse", "pstdio@0.26.2"])}#extensions/pstdio-planner`,
+      version: "0.10.0",
+    }),
+  });
+  expect(enabled.status).toBe(200);
+};
+
 browserTest("updates an incompatible default extension and reinstalls it from Marketplace", async () => {
   const startedAt = Date.now();
   const phase = (name: string) => logTestPhase(`Marketplace upgrade: ${name} (+${Date.now() - startedAt}ms)`);
@@ -204,17 +250,13 @@ browserTest("updates an incompatible default extension and reinstalls it from Ma
   const tempRoot = mkdtempSync(join(tmpdir(), "pstdio-marketplace-upgrade-"));
   const repository = createMarketplaceRepository(tempRoot);
   const projectRepository = createProjectRepository(tempRoot);
+  const oldPlanner = seedHistoricalPlanner(tempRoot);
   seedAdoptedSkills(tempRoot);
   let child: ChildProcess | null = null;
   let browser: Awaited<ReturnType<typeof chromium.launch>> | null = null;
 
   try {
-    const catalogPath = join(tempRoot, "catalog.json");
-    const catalog = JSON.parse(
-      readFileSync(resolve(import.meta.dirname, "../../../pstdio-api/files/extension-catalog.json"), "utf8"),
-    );
-    for (const entry of catalog.extensions) entry.origin.url = pathToFileURL(repository).href;
-    writeFileSync(catalogPath, JSON.stringify(catalog));
+    const catalogPath = writeMarketplaceCatalog(tempRoot, repository);
     const [runtime, launched] = await Promise.allSettled([
       startPackagedServe(tempRoot, {
         PSTDIO_EXTENSION_CATALOG: catalogPath,
@@ -222,10 +264,7 @@ browserTest("updates an incompatible default extension and reinstalls it from Ma
         // so the host release ref points at the fixture's tag for the current version.
         PSTDIO_EXTENSION_RELEASE_REF: `pstdio@${cliPackage.version}`,
         PSTDIO_DEFAULT_EXTENSIONS: JSON.stringify({
-          defaultExtensions: [
-            { source: "pstdio-planner", ref: "pstdio@0.26.2", skipInstall: true },
-            { source: localExampleSource, installName: "local-example", skipInstall: true },
-          ],
+          defaultExtensions: [{ source: localExampleSource, installName: "local-example", skipInstall: true }],
         }),
       }),
       chromium.launch(PACKAGED_DASHBOARD_BROWSER),
@@ -251,6 +290,14 @@ browserTest("updates an incompatible default extension and reinstalls it from Ma
       id: string;
     };
     expect(project.extension_warnings).toBeUndefined();
+
+    await enableHistoricalPlanner(
+      started.baseUrl,
+      runtimeAuthorization(started.descriptor),
+      project.id,
+      oldPlanner,
+      repository,
+    );
 
     const extensionsResponse = await fetch(`${started.baseUrl}/v1/projects/${project.id}/extensions`, {
       headers: runtimeAuthorization(started.descriptor),
