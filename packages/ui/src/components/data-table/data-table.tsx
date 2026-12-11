@@ -43,6 +43,26 @@ const toggleGroup = (groups: Set<string>, key: string) => {
   return next;
 };
 
+const buildFieldMenu = (view: ReturnType<typeof useDataTableView>, showToolbar?: boolean) =>
+  ({
+    sortFor: (columnId) => (view.sorts[0]?.attributeId === columnId ? view.sorts[0].direction : undefined),
+    onSort: (columnId, direction) => view.setSorts(toggleSort(view.sorts, [{ attributeId: columnId, direction }])),
+    onFilterBy:
+      showToolbar === false
+        ? undefined
+        : (columnId) => {
+            const field = findField(view.attributes, columnId);
+            if (field) view.startRule(field);
+          },
+    onHide:
+      showToolbar === false
+        ? undefined
+        : (columnId) =>
+            view.setSettings({
+              hiddenColumns: toggleHiddenDataTableColumn(view.settings.hiddenColumns, columnId, false),
+            }),
+  }) satisfies DataTableFieldMenu;
+
 const DatasetDataTable = (props: DataTableProps) => {
   const {
     noBorder,
@@ -63,7 +83,7 @@ const DatasetDataTable = (props: DataTableProps) => {
     getCellContextMenuActions,
   } = props;
   const view = useDataTableView(props);
-  const { settings, setSettings, sorts, setSorts, filter, startRule } = view;
+  const { settings, setSettings, sorts, setSorts, filter } = view;
   // A different filter, sort, grouping, or search starts again on the first page.
   const pageKey = JSON.stringify([view.storageKey, filter, sorts, settings.grouping, view.deferredSearch]);
   const [pagePosition, setPagePosition] = useState({ key: pageKey, index: 0 });
@@ -141,16 +161,7 @@ const DatasetDataTable = (props: DataTableProps) => {
 
   const columnWidths = useDataTableColumnWidths();
   const changeSort = (next: ViewSort[]) => setSorts(toggleSort(sorts, next));
-  const fieldMenu: DataTableFieldMenu = {
-    sortFor: (columnId) => (sorts[0]?.attributeId === columnId ? sorts[0].direction : undefined),
-    onSort: (columnId, direction) => changeSort([{ attributeId: columnId, direction }]),
-    onFilterBy: (columnId) => {
-      const field = findField(view.attributes, columnId);
-      if (field) startRule(field);
-    },
-    onHide: (columnId) =>
-      setSettings({ hiddenColumns: toggleHiddenDataTableColumn(settings.hiddenColumns, columnId, false) }),
-  };
+  const fieldMenu = buildFieldMenu(view, props.showToolbar);
 
   const total = props.page?.result?.total ?? view.rows.length;
   const nothingShown = total > 0 && view.shownRows.length === 0 && Boolean(view.deferredSearch.trim());

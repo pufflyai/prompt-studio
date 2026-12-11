@@ -16,8 +16,8 @@ import type { DataTableCellContext, DataTableProps, RowData } from "./types";
 export interface DataTableFieldMenu {
   sortFor: (columnId: string) => ViewSortDirection | undefined;
   onSort: (columnId: string, direction: ViewSortDirection) => void;
-  onFilterBy: (columnId: string) => void;
-  onHide: (columnId: string) => void;
+  onFilterBy?: (columnId: string) => void;
+  onHide?: (columnId: string) => void;
 }
 
 interface DataTableColumnHeaderProps {
@@ -121,19 +121,23 @@ export const DataTableColumnHeader = (props: DataTableColumnHeaderProps) => {
                       icon={ArrowDownWideNarrow}
                       onActivate={() => fieldMenu.onSort(columnId, "desc")}
                     />
-                    <Menu.Separator />
-                    <FieldMenuItem
-                      value="filter"
-                      label="Filter by this field"
-                      icon={ListFilter}
-                      onActivate={() => fieldMenu.onFilterBy(columnId)}
-                    />
-                    <FieldMenuItem
-                      value="hide"
-                      label="Hide column"
-                      icon={EyeOff}
-                      onActivate={() => fieldMenu.onHide(columnId)}
-                    />
+                    {(fieldMenu.onFilterBy || fieldMenu.onHide) && <Menu.Separator />}
+                    {fieldMenu.onFilterBy && (
+                      <FieldMenuItem
+                        value="filter"
+                        label="Filter by this field"
+                        icon={ListFilter}
+                        onActivate={() => fieldMenu.onFilterBy?.(columnId)}
+                      />
+                    )}
+                    {fieldMenu.onHide && (
+                      <FieldMenuItem
+                        value="hide"
+                        label="Hide column"
+                        icon={EyeOff}
+                        onActivate={() => fieldMenu.onHide?.(columnId)}
+                      />
+                    )}
                   </Menu.Content>
                 </Menu.Positioner>
               </Portal>
