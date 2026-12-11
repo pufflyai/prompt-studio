@@ -13,7 +13,7 @@ import { agentRef, loadAgent, readIdentity, requireDevice, requireExecutionWorks
 import { normalizeMarkdown, readMarkdown, runKey, StaleRevision, saveRecords, stageMarkdown } from "./storage";
 
 export const runKind = "persistent-agent-run";
-const inFlight = new Set<string>();
+const admissions = new Map<string, Promise<AgentRun>>();
 const activeStatuses = new Set(["queued", "in_progress", "awaiting_input"]);
 const wakeSchema = z.strictObject({
   agentId: z.string().min(1).max(100),
@@ -59,7 +59,7 @@ export async function hash(input: string) {
 const flightId = (projectId: string, id: string) => `${projectId}/${id}`;
 
 export function projectRunStatus<T extends string>(projectId: string, id: string, status: T) {
-  return status === "uncertain" && inFlight.has(flightId(projectId, id)) ? "submitting" : status;
+  return status === "uncertain" && admissions.has(flightId(projectId, id)) ? "submitting" : status;
 }
 
 function runState(run: AgentRun): AgentRun {
@@ -129,7 +129,9 @@ async function saveReceipt(
       ]);
     } catch (error) {
       if (!(error instanceof StaleRevision)) throw error;
-      return (await loadRun(ctx.storage, run.id))!.run;
+      const current = (await loadRun(ctx.storage, run.id))!;
+      if (current.run.requestId) return current.run;
+      return saveReceipt(ctx, current, receipt);
     }
   }
   return updated;
@@ -137,9 +139,11 @@ async function saveReceipt(
 
 async function ensureAvailable(ctx: ExtensionContextBase, activeRunId: string | null) {
   if (!activeRunId) return;
+  if (admissions.has(flightId(ctx.projectId, activeRunId))) throw new Error("This agent is starting a request.");
   const saved = await readRun(ctx.storage, activeRunId);
-  if (isTerminalRequest(saved) || saved.status === "refused" || saved.status === "abandoned") return;
+  if (isTerminalRequest(saved) || saved.status === "abandoned") return;
   const active = await refreshRun(ctx, activeRunId);
+  if (active.status === "refused") return;
   if (active.admissionKey) {
     if (!isTerminalRequest(active)) throw new Error("This agent already has an active request.");
     return;
@@ -158,7 +162,20 @@ const quote = (markdown: string) =>
     .map((line) => `> ${line}`)
     .join("\n");
 
-async function admitSavedRun(ctx: CommandContext, saved: NonNullable<Awaited<ReturnType<typeof loadRun>>>) {
+function admitSavedRun(ctx: CommandContext, saved: NonNullable<Awaited<ReturnType<typeof loadRun>>>) {
+  const flight = flightId(ctx.projectId, saved.run.id);
+  const existing = admissions.get(flight);
+  if (existing) return existing;
+  const pending = performAdmission(ctx, saved);
+  admissions.set(flight, pending);
+  const release = () => {
+    if (admissions.get(flight) === pending) admissions.delete(flight);
+  };
+  void pending.then(release, release);
+  return pending;
+}
+
+async function performAdmission(ctx: CommandContext, saved: NonNullable<Awaited<ReturnType<typeof loadRun>>>) {
   const { run } = saved;
   if (!run.admissionKey || run.status === "refused" || run.status === "abandoned") return runState(run);
   const { agent } = await loadAgent(ctx.storage, run.agentId);

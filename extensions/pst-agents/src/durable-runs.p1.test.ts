@@ -56,3 +56,28 @@ test("retains established terminal evidence after the host session is deleted", 
   };
   expect((await wakeAgent(f.ctx, { agentId: f.agent.id, key: "second", prompt: "Next" })).status).toBe("submitted");
 });
+
+test("same-key callers share one outstanding admission and a refusal cannot outlive another attempt", async () => {
+  const f = await routineFixture();
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  let submissions = 0;
+  f.ctx.sessions.submissions.submit = async () => {
+    submissions++;
+    entered.resolve();
+    await release.promise;
+    const error = new Error("Harness temporarily unavailable");
+    error.name = "SessionCreateRefused";
+    throw error;
+  };
+  const request = { agentId: f.agent.id, key: "same-race", prompt: "Check" };
+  const first = wakeAgent(f.ctx, request);
+  await entered.promise;
+  const second = wakeAgent(f.ctx, request);
+  await Promise.resolve();
+  await expect(wakeAgent(f.ctx, { ...request, key: "different" })).rejects.toThrow();
+  release.resolve();
+  const results = await Promise.all([first, second]);
+  expect(submissions).toBe(1);
+  expect(results.map((run) => run.status)).toEqual(["refused", "refused"]);
+});
