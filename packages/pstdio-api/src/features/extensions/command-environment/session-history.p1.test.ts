@@ -120,3 +120,10 @@ test("search excerpts retain a late match within their UTF-8 output budget", asy
     expect(new TextEncoder().encode(result.items[0]?.excerpt).byteLength).toBeLessThanOrEqual(maxBytes);
   }
 });
+
+test("reserves actual source bytes when case folding changes the match width", async () => {
+  const f = await fixture([message("folded", `${"a".repeat(2000)}K`)]);
+  const result = await f.api.search({ selection: { sessionIds: [f.session.id] }, query: "k", maxBytes: 32 });
+  expect(result.items[0]?.excerpt).toContain("K");
+  expect(new TextEncoder().encode(result.items[0]?.excerpt).byteLength).toBeLessThanOrEqual(32);
+});
