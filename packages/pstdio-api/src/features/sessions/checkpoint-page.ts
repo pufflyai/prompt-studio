@@ -25,89 +25,117 @@ const initialCursor = (): CheckpointCursor => ({
   skipping: false,
 });
 
-/** Read bounded complete values from the host-owned JSON array, without materializing its history. */
-export async function readCheckpointPage(path: string, input: ReadCheckpointPage) {
+class CheckpointReader {
+  state: CheckpointCursor;
+  values: unknown[] = [];
+  captured: number[] = [];
+  valueStart: number;
+  omittedValues = 0;
+  complete = false;
+  processed = 0;
+  constructor(private input: ReadCheckpointPage) {
+    this.state = { ...(input.cursor ?? initialCursor()) };
+    this.valueStart = this.state.offset;
+  }
+  beginValue(byte: number) {
+    const state = this.state;
+    if (!state.started) {
+      if (byte <= 32) return false;
+      if (byte !== 91) throw new Error("Checkpoint must be a JSON array.");
+      state.started = true;
+      return false;
+    }
+    if (state.depth) return true;
+    if (byte <= 32 || byte === 44) return false;
+    if (byte === 93) {
+      this.complete = true;
+      return false;
+    }
+    if (byte !== 123) throw new Error("Checkpoint messages must be JSON objects.");
+    this.valueStart = state.offset - 1;
+    this.captured = [];
+    state.skipping = false;
+    return true;
+  }
+  advanceStructure(byte: number) {
+    const state = this.state;
+    if (state.string) {
+      if (state.escaped) state.escaped = false;
+      else if (byte === 92) state.escaped = true;
+      else if (byte === 34) state.string = false;
+      return;
+    }
+    if (byte === 34) state.string = true;
+    else if (byte === 123 || byte === 91) state.depth++;
+    else if (byte === 125 || byte === 93) state.depth--;
+  }
+  capture(byte: number) {
+    if (this.state.skipping) return;
+    if (this.captured.length === this.input.maxValueBytes) {
+      this.state.skipping = true;
+      this.captured = [];
+    } else this.captured.push(byte);
+  }
+  consume(byte: number) {
+    this.state.offset++;
+    if (!this.beginValue(byte)) return;
+    this.capture(byte);
+    this.advanceStructure(byte);
+    if (this.state.depth) return;
+    this.processed++;
+    if (this.state.skipping) this.omittedValues++;
+    else this.values.push(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(new Uint8Array(this.captured))));
+    this.captured = [];
+    this.state.skipping = false;
+  }
+  result(scannedBytes: number) {
+    // Small values crossing the remaining page budget are reread from their boundary.
+    // Large values continue with parser metadata only; cursors never contain source text.
+    if (this.state.depth && !this.state.skipping) {
+      this.state.offset = this.valueStart;
+      this.state.depth = 0;
+      this.state.string = false;
+      this.state.escaped = false;
+    }
+    return {
+      values: this.values,
+      cursor: this.complete ? null : this.state,
+      scannedBytes,
+      omittedValues: this.omittedValues,
+    };
+  }
+}
+function validateBounds(input: ReadCheckpointPage) {
+  const valid = (value: number, maximum: number) => Number.isInteger(value) && value >= 1 && value <= maximum;
   if (
-    !Number.isInteger(input.limit) ||
-    input.limit < 1 ||
-    input.limit > 200 ||
-    !Number.isInteger(input.maxScanBytes) ||
-    input.maxScanBytes < 1 ||
-    input.maxScanBytes > 1024 * 1024 ||
-    !Number.isInteger(input.maxValueBytes) ||
-    input.maxValueBytes < 1 ||
-    input.maxValueBytes > input.maxScanBytes
+    !valid(input.limit, 200) ||
+    !valid(input.maxScanBytes, 1024 * 1024) ||
+    !valid(input.maxValueBytes, input.maxScanBytes)
   ) {
     throw new Error("Invalid checkpoint read bounds.");
   }
-  const state = { ...(input.cursor ?? initialCursor()) };
-  const values: unknown[] = [];
-  let captured: number[] = [];
-  let valueStart = state.offset;
+}
+
+/** Read bounded complete values from the host-owned JSON array, without materializing its history. */
+export async function readCheckpointPage(path: string, input: ReadCheckpointPage) {
+  validateBounds(input);
+  const reader = new CheckpointReader(input);
   let scannedBytes = 0;
-  let omittedValues = 0;
-  let complete = false;
-  let processed = 0;
   input.signal?.throwIfAborted();
   const file = await open(path, "r");
   try {
-    while (scannedBytes < input.maxScanBytes && processed < input.limit && !complete) {
+    while (scannedBytes < input.maxScanBytes && reader.processed < input.limit && !reader.complete) {
       input.signal?.throwIfAborted();
       const buffer = Buffer.alloc(Math.min(8192, input.maxScanBytes - scannedBytes));
-      const { bytesRead } = await file.read(buffer, 0, buffer.length, state.offset);
+      const { bytesRead } = await file.read(buffer, 0, buffer.length, reader.state.offset);
       scannedBytes += bytesRead;
       if (!bytesRead) throw new Error("Checkpoint JSON is incomplete.");
       for (let index = 0; index < bytesRead; index++) {
-        const byte = buffer[index]!;
-        state.offset++;
-        if (!state.started) {
-          if (byte <= 32) continue;
-          if (byte !== 91) throw new Error("Checkpoint must be a JSON array.");
-          state.started = true;
-          continue;
-        }
-        if (!state.depth) {
-          if (byte <= 32 || byte === 44) continue;
-          if (byte === 93) {
-            complete = true;
-            break;
-          }
-          if (byte !== 123) throw new Error("Checkpoint messages must be JSON objects.");
-          valueStart = state.offset - 1;
-          captured = [];
-          state.skipping = false;
-        }
-        if (!state.skipping) {
-          if (captured.length === input.maxValueBytes) {
-            state.skipping = true;
-            captured = [];
-          } else captured.push(byte);
-        }
-        if (state.string) {
-          if (state.escaped) state.escaped = false;
-          else if (byte === 92) state.escaped = true;
-          else if (byte === 34) state.string = false;
-        } else if (byte === 34) state.string = true;
-        else if (byte === 123 || byte === 91) state.depth++;
-        else if (byte === 125 || byte === 93) state.depth--;
-        if (state.depth) continue;
-        processed++;
-        if (state.skipping) omittedValues++;
-        else values.push(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(new Uint8Array(captured))));
-        captured = [];
-        state.skipping = false;
-        if (processed === input.limit) break;
+        reader.consume(buffer[index]!);
+        if (reader.complete || reader.processed === input.limit) break;
       }
     }
-    // A small value crossing this page's remaining budget is reread from its boundary.
-    // Large values continue with parser metadata only; no transcript text enters the cursor.
-    if (state.depth && !state.skipping) {
-      state.offset = valueStart;
-      state.depth = 0;
-      state.string = false;
-      state.escaped = false;
-    }
-    return { values, cursor: complete ? null : state, scannedBytes, omittedValues };
+    return reader.result(scannedBytes);
   } finally {
     await file.close();
   }
