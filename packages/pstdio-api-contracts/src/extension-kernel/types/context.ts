@@ -104,6 +104,7 @@ export interface ExtensionSkillsApi {
   list(): Promise<Skill[]>;
 }
 
+export type { SessionHistoryApi, SessionHistoryHit, SessionHistoryPage, SessionHistoryQuery } from "./session-history";
 export type {
   ExtensionHarnessInput,
   ExtensionSession,

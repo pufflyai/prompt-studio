@@ -28,6 +28,8 @@ export type ActiveSession = {
   /** Resolves after a pending native start has returned and cancellation cleanup has settled. */
   startupCleanup?: Promise<void>;
   startupAbort?: AbortController;
+  /** Retry completion for a native handle returned before startup tracking was installed. */
+  cancellationCleanup?: () => Promise<void>;
   cancellationRequested: boolean;
   submittedAttachmentFileIds: Set<string>;
   conversationReady: Promise<SessionConversation>;

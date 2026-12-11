@@ -104,6 +104,15 @@ export const renderAttributeBadge = (
 
   if (type.kind === "enum") return renderEnumBadge(descriptor, type, value);
   if (type.kind === "enum-multi") return renderMultiEnumBadge(descriptor, type, value);
+  if (type.kind === "boolean" && typeof value === "boolean") {
+    return {
+      attributeId: descriptor.id,
+      attributeLabel: descriptor.label,
+      label: value ? "On" : "Off",
+      value,
+      isEditable: descriptor.editable === true,
+    };
+  }
 
   if (type.kind === "date") {
     const formatted = formatDateValue(value);

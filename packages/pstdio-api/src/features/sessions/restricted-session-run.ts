@@ -1,4 +1,4 @@
-import type { HarnessEventSink, HarnessSession, SessionMessage } from "pstdio-api-contracts";
+import type { HarnessEventSink, HarnessExit, HarnessSession, SessionMessage } from "pstdio-api-contracts";
 import {
   type RestrictionDeps,
   readRestriction,
@@ -61,6 +61,11 @@ export async function restrictSessionRun(
   let native: HarnessSession | undefined;
   let stopping: Promise<void> | undefined;
   let violated = false;
+  let nativeExit: HarnessExit | undefined;
+  let nativeFailed = false;
+  let completing: Promise<void> | undefined;
+  let completed = false;
+  const done = Promise.withResolvers<HarnessExit>();
   const stop = () => {
     abort.abort(new Error("Restricted session stopped."));
     if (native)
@@ -70,7 +75,9 @@ export async function restrictSessionRun(
           stopping = undefined;
           throw error;
         });
-    return stopping ?? Promise.resolve();
+    const stopped = stopping ?? Promise.resolve();
+    void stopped.then(() => complete()).catch(() => {});
+    return stopped;
   };
   const timer = setTimeout(() => {
     violated = true;
@@ -101,6 +108,24 @@ export async function restrictSessionRun(
     else if (!current.cancelledAt)
       await saveRestriction(records, row, { ...current, cancelledAt: new Date().toISOString() });
   };
+  // A cleanup failure must leave the neutral done promise pending: its owner
+  // and handle stay retryable until a later stop acknowledges native cleanup.
+  const complete = () => {
+    if (!nativeExit || completing || completed) return;
+    const exit = nativeExit;
+    completing = Promise.resolve()
+      .then(async () => {
+        const cancelled = violated || signal.aborted || Date.now() > Date.parse(policy.deadline);
+        if (cancelled || nativeFailed) await stop();
+        await finish(!cancelled && !nativeFailed && exit.status === "completed");
+        clearTimeout(timer);
+        completed = true;
+        done.resolve(cancelled ? { status: "cancelled" } : exit);
+      })
+      .catch(() => {
+        completing = undefined;
+      });
+  };
   return {
     restriction: policy,
     signal,
@@ -108,22 +133,18 @@ export async function restrictSessionRun(
     wrap: (session: HarnessSession): HarnessSession => {
       native = session;
       if (signal.aborted || violated) void stop().catch(() => {});
-      const done = session.done.then(
-        async (exit) => {
-          clearTimeout(timer);
-          const cancelled = violated || signal.aborted || Date.now() > Date.parse(policy.deadline);
-          if (cancelled) await stop();
-          await finish(!cancelled && exit.status === "completed");
-          return cancelled ? { status: "cancelled" as const } : exit;
+      void session.done.then(
+        (exit) => {
+          nativeExit = exit;
+          complete();
         },
-        async (error) => {
-          clearTimeout(timer);
-          await stop();
-          await finish(false);
-          throw error;
+        () => {
+          nativeFailed = true;
+          nativeExit = { status: "failed" };
+          complete();
         },
       );
-      return { ...session, done, stop };
+      return { ...session, done: done.promise, stop };
     },
     reject: async () => {
       clearTimeout(timer);

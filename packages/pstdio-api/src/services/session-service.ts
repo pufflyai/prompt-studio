@@ -1,6 +1,6 @@
 import type { ResourceAnchor, ResourceRef } from "pstdio-api-contracts/extension-kernel";
 import type { createSessionsDBService } from "pstdio-db";
-import { createSessionStore } from "../features/sessions/session-store";
+import { type ActiveSession, createSessionStore } from "../features/sessions/session-store";
 import type { EventBus } from "../features/sync/event-bus";
 import { apiLogger } from "../lib/logger";
 import { publishCreatedResourceAnchors, publishResourceAnchorChanges } from "./resource-anchor-events";
@@ -22,6 +22,7 @@ type HookSessionRecord = { id: string; project_id: string; status: string; origi
 export type CapacityAvailableInput = { releasedSessionId?: string };
 
 export type SessionServiceDeps = {
+  removeInstructionFiles?: (projectId: string, sessionId: string) => Promise<void>;
   sessionsDb: ReturnType<typeof createSessionsDBService>;
   eventBus: EventBus;
   validateCreatedAnchors?: (source: ResourceRef & { projectId: string }, anchors: ResourceAnchor[]) => Promise<void>;
@@ -77,6 +78,12 @@ const createSessionAnchorMethods = (
   },
 });
 
+const stopSessionOwner = async (entry: ActiveSession | null) => {
+  await entry?.startupCleanup;
+  await entry?.session?.stop();
+  await entry?.cancellationCleanup?.();
+};
+
 export const createSessionService = (deps: SessionServiceDeps) => {
   const raw = deps.sessionsDb;
   const store = createSessionStore({ onIdleTurn: deps.onIdleTurn });
@@ -122,8 +129,7 @@ export const createSessionService = (deps: SessionServiceDeps) => {
 
     if (store.get(id) !== expectedOwner) return null;
     const entry = store.markCancellationRequested(id);
-    await entry?.startupCleanup;
-    await entry?.session?.stop();
+    await stopSessionOwner(entry);
 
     const owner = store.get(id);
     if (owner && owner !== entry) return null;

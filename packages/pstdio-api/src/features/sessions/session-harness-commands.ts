@@ -16,6 +16,7 @@ import { type HarnessCommandDiscovery, unavailableWorkspaceCommands } from "./ha
 import { initializeConversation } from "./initialize-conversation";
 import { assertUnrestricted } from "./restricted-session-policy";
 import { emitSessionCommandsChanged } from "./session-command-events";
+import { resolveSessionInstructionPath } from "./session-instruction-files";
 import {
   bindSessionCancellation,
   rejectPersistedSessionCancellation,
@@ -59,6 +60,14 @@ const resolve = async (deps: SessionsRouteDeps, id: string, operation = false) =
     throw new HarnessOperationError("This harness requires a local workspace.", 400);
   const input: HarnessCommandContext = {
     sessionId: id,
+    instructionsPath:
+      readiness.kind === "ready"
+        ? await resolveSessionInstructionPath(
+            deps,
+            id,
+            workspace?.executionTarget.kind === "local" ? workspace.executionTarget.rootPath : undefined,
+          )
+        : undefined,
     agentSessionId: session.agent_session_id ?? undefined,
     cwd: workspace?.executionTarget.kind === "local" ? workspace.executionTarget.rootPath : (session.cwd ?? undefined),
     workspace,
