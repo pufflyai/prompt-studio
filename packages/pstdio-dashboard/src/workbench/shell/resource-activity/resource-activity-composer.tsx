@@ -113,7 +113,6 @@ export const ResourceActivityReplyButton = (props: {
   const composer = useResourceActivityComposer(workbench, binding, resource, {
     replyToId,
     reviewFinding,
-    quote,
     onPublished,
   });
   const [open, setOpen] = useState(false);
