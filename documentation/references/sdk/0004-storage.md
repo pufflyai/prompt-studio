@@ -558,6 +558,26 @@ Do not change stored data formats merely by renaming method calls. Blob files an
 collection attachments also keep their existing contract; asset references are a
 separate contract.
 
+## Asset collection
+
+A supporting host and SDK expose optional `storage.assets.collect({ cursor?, limit? })`.
+Check that `collect` exists before calling it on an older host. This additive method
+is on the development branch and requires the host and SDK release containing it.
+Each response has `examined`, `removed`, and `nextCursor`; continue with that cursor
+until it is null. The default limit is 50; accepted limits are integers from 1 to 100.
+The host retains transfers and versions younger than 24 hours, current records,
+pending publication references, recovery points, and frozen session instructions.
+
+`blocked: "active_transfers"` means the owner's staging work is still active.
+`blocked: "unverified_sync_roots"` means Cloud membership or retained checkpoint or
+receipt roots prevent a complete local proof. Collection reclaims no bytes in either
+case. Restart a later pass without a cursor once that condition is resolved.
+Unreadable local record, pending-save, or recovery content rejects the call before
+any version on that page is removed. Successful collection on a local owner does
+not qualify physical retention bounds for Cloud owners.
+
+See the [asset guide](../../guides/sdk/0002-assets.md#reclaim-unreachable-assets).
+
 ## Test storage
 
 `createMemoryStorage({ kv?, collections? })` from `@pstdio/sdk/testing` uses the
