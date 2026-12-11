@@ -1,4 +1,5 @@
 import { and, count, eq, inArray } from "drizzle-orm";
+import type { SessionStatus } from "pstdio-api-contracts";
 import type { ResourceAnchor } from "pstdio-api-contracts/extension-kernel";
 import type { DbClient } from "../../db/connection.pglite";
 import { session_queue_entries, sessions } from "../../db/schemas.pg";
@@ -23,15 +24,6 @@ import {
 
 type SessionRecord = Omit<typeof sessions.$inferSelect, "workspace_id">;
 type HarnessParamsJson = Record<string, string | boolean>;
-type SessionStatus =
-  | "in_progress"
-  | "awaiting_input"
-  | "queued"
-  | "completed"
-  | "failed"
-  | "cancelled"
-  | "disconnected";
-
 const ACTIVE_SESSION_STATUSES = ["in_progress", "awaiting_input"] as const satisfies SessionStatus[];
 
 type CreateInput = {
@@ -56,7 +48,6 @@ type CreateQueuedInput = Omit<CreateInput, "status"> & {
   sender_json?: typeof session_queue_entries.$inferInsert.sender_json;
   question_response_json?: unknown;
   attachments_json?: Array<{ file_id: string }>;
-  params_json?: HarnessParamsJson;
 };
 
 type QueueExistingInput = {
