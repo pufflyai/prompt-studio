@@ -40,6 +40,17 @@ export async function recallAgent(ctx: ExtensionContextBase, input: RecallInput)
   const { agent } = await loadAgent(ctx.storage, request.agentId);
   await requireDevice(ctx, agent);
   const limit = limitPage(request.limit);
+  if (!ctx.sessions.history?.search) {
+    return {
+      available: false,
+      code: "bounded_history_unavailable",
+      coverage: "unavailable" as const,
+      items: [],
+      nextCursor: null,
+      unavailable: [],
+      scannedBytes: 0,
+    };
+  }
   const scope = await hash(
     JSON.stringify([
       ctx.projectId,
@@ -90,6 +101,7 @@ export async function recallAgent(ctx: ExtensionContextBase, input: RecallInput)
     nextCursor = encodeCursor({ version: 1, scope, before, sessionCursor: sessions.nextCursor });
   return {
     ...result,
+    available: true,
     capability: "bounded-saved-history",
     // Coverage describes this bounded selection, never an assertion about all native history.
     selection: { count: selection.sessionIds.length, limit: 50 },

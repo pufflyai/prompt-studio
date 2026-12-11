@@ -40,3 +40,18 @@ test("recall rechecks bounded agent membership, retains source evidence and expo
   );
   await expect(recallAgent(f.ctx, { ...input, cursor: "forged" })).rejects.toThrow("stale_recall_cursor");
 });
+
+test("recall reports unsupported host capability without reading whole conversations", async () => {
+  const f = await routineFixture();
+  f.ctx.sessions.history = undefined as never;
+  f.ctx.sessions.query = async () => {
+    throw new Error("must not scan metadata without bounded history");
+  };
+  expect(await recallAgent(f.ctx, { agentId: f.agent.id, query: "needle" })).toMatchObject({
+    available: false,
+    code: "bounded_history_unavailable",
+    coverage: "unavailable",
+    items: [],
+    nextCursor: null,
+  });
+});
