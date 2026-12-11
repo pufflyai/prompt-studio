@@ -2,7 +2,7 @@ import { describe, expect, mock, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import {
   createDb,
   createExtensionInstancesDBService,
@@ -70,7 +70,7 @@ const writeExtensionWithSkill = (root: string, importCountPath: string) => {
       displayName: "Skill Extension",
       publisher: "pstdio",
       main: "./extension.ts",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
     }),
   );
   writeFileSync(
@@ -196,7 +196,12 @@ const setupServiceWithExtension = async () => {
     installedExtensionSourcesService: createInstalledExtensionSourcesDBService(db),
     projectService,
   });
-  const catalog = createProjectExtensionRuntimeCatalog({ extensionService, projectService, workspaceService });
+  const catalog = createProjectExtensionRuntimeCatalog({
+    extensionApiMode: legacyExtensionApi,
+    extensionService,
+    projectService,
+    workspaceService,
+  });
   const fileService = createFileService({
     eventBus: new EventBus(),
     filesDBService: createFilesDBService(db),

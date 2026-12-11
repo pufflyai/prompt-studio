@@ -18,9 +18,10 @@ import type { SkillServiceDeps } from "./skill-service";
 export type InternalSkill = Skill & { source_path?: string };
 export type ExtensionSkillMetadata = Omit<InternalSkill, "files">;
 type EnabledExtensionSource = ProjectExtensionRuntimeSnapshot["enabledSources"][number];
-type ExtensionSkillPreference = Awaited<
-  ReturnType<SkillServiceDeps["extensionSkillPreferencesDBService"]["list"]>
->[number];
+type ExtensionSkillPreference = Pick<
+  Awaited<ReturnType<SkillServiceDeps["extensionSkillPreferencesDBService"]["list"]>>[number],
+  "enabled" | "display_name_override" | "description_override"
+>;
 
 const preferenceKey = (extensionInstanceId: string, key: string) => `${extensionInstanceId}:${key}`;
 
@@ -35,7 +36,7 @@ const extensionSkillTitle = (
 const extensionSkillDescription = (contribution: Record<string, unknown>, pref: ExtensionSkillPreference | undefined) =>
   pref?.description_override ?? (typeof contribution.description === "string" ? contribution.description : "");
 
-const toExtensionSkill = (input: {
+export const toExtensionSkill = (input: {
   contribution: unknown;
   assetRoot: string;
   includeDisabled: boolean;

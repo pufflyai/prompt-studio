@@ -20,6 +20,7 @@ import {
   startNotificationWakeTimer,
 } from "./app-runtime";
 import { createAppSessions } from "./app-sessions";
+import { createAppSkillService } from "./app-skills";
 import { registerBenchmarkCounters } from "./benchmark-counters";
 import { createAutomationService } from "./features/automation/automation-service";
 import type { RouteDeps } from "./features/deps";
@@ -40,7 +41,6 @@ import { initializeNativeSource } from "./services/native-documents/source-bindi
 import { createSessionLogFiles } from "./services/personal-history/log-files";
 import { createProjectWork } from "./services/project-work";
 import { createSessionQueueService } from "./services/session-queue-service";
-import { createSkillService } from "./services/skill-service";
 import { createTextEditingService } from "./services/text-editing/service";
 import { createWorkspaceCapacityService } from "./services/workspace-capacity-service";
 import type { AppBindings } from "./types";
@@ -206,12 +206,15 @@ export const buildApp = async (
       workspaceService,
       storageRoot,
     });
-  const skillService = createSkillService({
-    eventBus,
-    extensionRuntimeCatalog,
-    extensionSkillPreferencesDBService,
-    fileService,
-    skillsDBService,
+  const skillService = createAppSkillService({
+    extensionApiMode,
+    legacy: {
+      eventBus,
+      extensionRuntimeCatalog,
+      extensionSkillPreferencesDBService,
+      fileService,
+      skillsDBService,
+    },
   });
 
   const automationService = createAutomationService({

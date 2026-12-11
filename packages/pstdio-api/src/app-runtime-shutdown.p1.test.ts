@@ -7,6 +7,26 @@ import { createTestHarnessRecord, createTestHarnessRegistry } from "./features/h
 import type { RuntimeHost } from "./features/runtime/routes";
 import { createTestApp } from "./test-utils/create-test-app";
 
+test("app shutdown waits for its skill catalog while the owning database is still available", async () => {
+  const app = await createTestApp();
+  const entered = Promise.withResolvers<void>(),
+    release = Promise.withResolvers<void>();
+  const closeSkills = app.deps.skillService.close;
+  app.deps.skillService.close = async () => {
+    entered.resolve();
+    await release.promise;
+    await closeSkills();
+  };
+  const closing = app.close();
+  try {
+    await entered.promise;
+    expect(await app.deps.projectService.list()).toEqual([]);
+  } finally {
+    release.resolve();
+    await closing;
+  }
+});
+
 test("a blocked shutdown records its entered phase when ordinary request logs are disabled", async () => {
   const root = await mkdtemp(join(tmpdir(), "runtime-shutdown-phase-"));
   const previous = { path: process.env.PSTDIO_LOG_PATH, level: process.env.PSTDIO_LOG_LEVEL };

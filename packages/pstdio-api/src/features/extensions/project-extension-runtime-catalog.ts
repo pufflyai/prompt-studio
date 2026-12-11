@@ -90,9 +90,9 @@ const contributionSnapshot = (state: ProjectState | undefined) => {
 
 export const createProjectExtensionRuntimeCatalog = (deps: {
   extensionApiMode?: ExtensionApiMode;
-  extensionService: ReturnType<typeof createExtensionService>;
-  projectService: ReturnType<typeof createProjectService>;
-  workspaceService: ReturnType<typeof createWorkspaceService>;
+  extensionService: Pick<ReturnType<typeof createExtensionService>, "listEnabledSourcesForProject">;
+  projectService: Pick<ReturnType<typeof createProjectService>, "get">;
+  workspaceService: Pick<ReturnType<typeof createWorkspaceService>, "getDefault" | "list">;
   loadSources?: typeof loadExtensionSources;
   extensionStorageService?: ExtensionStorageIndexService;
   observer?: ProjectExtensionRuntimeCatalogObserver;

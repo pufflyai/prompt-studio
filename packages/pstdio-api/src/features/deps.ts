@@ -9,13 +9,13 @@ import type {
   createExtensionStorageDBService,
   createInstalledExtensionSourcesDBService,
   createPreferencesDBService,
-  createProjectInfoDBService,
   createResourceLinksDBService,
   createWebviewPreferencesDBService,
 } from "pstdio-db";
 import type { createNativeAccount } from "../services/account/native-account";
 import type { createAssetTransferService } from "../services/asset-transfer-service";
 import type { createCoreResourceActivity } from "../services/core-records/activity";
+import type { createCoreProjectInfo } from "../services/core-records/project-info";
 import type { createCorePublishedExtensions } from "../services/core-records/published-extension";
 import type { PublishedExtensionInput } from "../services/core-records/published-extension-types";
 import type { createCoreResourceNumbers } from "../services/core-records/resource-numbers/service";
@@ -33,7 +33,7 @@ import type { RecordsService } from "../services/records/types";
 import type { createSessionQueueService } from "../services/session-queue-service";
 import type { createSessionService } from "../services/session-service";
 import type { createSettingsService } from "../services/settings-service";
-import type { createSkillService } from "../services/skill-service";
+import type { SkillService } from "../services/skill-read-service";
 import type { createSyncService } from "../services/sync-service";
 import type { createTextEditingService } from "../services/text-editing/service";
 import type { createWorkspaceCapacityService } from "../services/workspace-capacity-service";
@@ -93,7 +93,7 @@ export interface RouteDeps {
   workspaceService: ReturnType<typeof createWorkspaceService>;
   workspaceMergeReceipts: ReturnType<typeof createWorkspaceMergeReceipts>;
   workspaceSessionService: ReturnType<typeof createWorkspaceSessionService>;
-  skillService: ReturnType<typeof createSkillService>;
+  skillService: SkillService;
   fileService: ReturnType<typeof createFileService>;
   notificationService: ReturnType<typeof createNotificationService>;
   nativeDocuments: ReturnType<typeof createNativeDocumentService>;
@@ -102,7 +102,7 @@ export interface RouteDeps {
   extensionAutomationPreferencesService: ReturnType<typeof createExtensionAutomationPreferencesService>;
   resourceLinksService: ReturnType<typeof createResourceLinksDBService>;
   extensionResourceSequencesService: ReturnType<typeof createExtensionResourceSequencesDBService>;
-  projectInfoService: ReturnType<typeof createProjectInfoDBService>;
+  projectInfoService: Pick<ReturnType<typeof createCoreProjectInfo>, "read" | "write">;
   extensionFileService: ReturnType<typeof createExtensionFileService>;
   extensionConnectionService: ReturnType<typeof createExtensionConnectionService>;
   extensionProcessEnvironment: ProcessEnvironmentPermissions;

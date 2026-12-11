@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { readAcceptedRevision } from "pstdio-extensions";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { expectRejection } from "../../test-utils/expect-rejection";
@@ -308,7 +309,7 @@ test("offline runtime edits are inspected without replacing the accepted tool", 
     expect(await Promise.race([entered.promise.then(() => "inspected"), Bun.sleep(5_000).then(() => "missing")])).toBe(
       "inspected",
     );
-    expect((await readAcceptedRevision(sourcePath))?.id).toBe(loaded.preparedRevision!.id);
+    expect((await readAcceptedRevision(sourcePath, legacyExtensionApi))?.id).toBe(loaded.preparedRevision!.id);
     release.resolve();
     await inspection;
     expect(evaluations).toBe(1);

@@ -1,6 +1,7 @@
 import { assertSafePathSegment } from "@pstdio/sdk/data";
 import { assetReferenceSchema } from "pstdio-api-contracts";
 import { z } from "zod";
+import { ExtensionCatalogAssetError } from "../extension-asset-catalog";
 
 export const recordSkillByteLimit = 1024 * 1024;
 const fileSchema = z.union([z.string(), z.object({ $asset: assetReferenceSchema }).strict()]);
@@ -11,7 +12,7 @@ const itemSchema = z.object({
   files: z.record(z.string(), fileSchema),
 });
 export class InvalidRecordSkill extends Error {}
-export class StaleRecordSkill extends Error {}
+export class StaleRecordSkill extends ExtensionCatalogAssetError {}
 
 export const parseRecordSkill = (input: unknown) => {
   const parsed = itemSchema.safeParse(input);

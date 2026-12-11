@@ -11,6 +11,7 @@ import {
   type InternalSkill,
   listExtensionSkills,
 } from "./skill-catalog";
+import type { SkillReadService } from "./skill-read-service";
 
 type DbSkill = Awaited<ReturnType<ReturnType<typeof createSkillsDBService>["getByName"]>>;
 type ProjectSkill = NonNullable<DbSkill>;
@@ -209,11 +210,17 @@ export const createSkillService = (deps: SkillServiceDeps) => {
 
   return {
     list,
+    storage: "legacy" as const,
     query,
     getByName,
     create,
     update,
     setPreference,
     remove,
+    close: async () => {},
+  } satisfies SkillReadService & {
+    create: typeof create;
+    update: typeof update;
+    remove: typeof remove;
   };
 };

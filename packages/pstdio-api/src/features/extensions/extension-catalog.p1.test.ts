@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import type { createExtensionService } from "../../services/extension-service";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { expectRejection } from "../../test-utils/expect-rejection";
@@ -28,7 +28,7 @@ const writeCatalogExtension = (root: string, options?: { escapeTemplate?: boolea
       displayName: "Test Catalog",
       publisher: "pstdio",
       main: "./extension.ts",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
     }),
   );
   writeFileSync(join(sourcePath, "templates", "lab-ticket.md"), "# Lab Ticket\n", "utf8");
@@ -189,6 +189,7 @@ describe("extension-backed skill catalog", () => {
     const sourcePath = writeCatalogExtension(tempRoot);
     await enableSource(handle.deps.extensionService, project.id, sourcePath, "catalog");
     await enableProvisionHarness(handle.deps.extensionService, project.id, tempRoot);
+    if (handle.deps.skillService.storage !== "legacy") throw new Error("Legacy project-skill fixture required");
     await handle.deps.skillService.create({
       project_id: project.id,
       name: "healthy",

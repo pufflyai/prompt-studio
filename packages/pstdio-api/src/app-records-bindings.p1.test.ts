@@ -10,6 +10,31 @@ import { createSqliteRecordsFixture } from "./test-utils/sqlite-records.fixture"
 const bindingsFor = (state: ReturnType<typeof createSqliteRecordsFixture>) =>
   createAppRecordsBindings({ records: state.records, core: state.core });
 
+test("the common project information port reads and writes actual core records across restart", async () => {
+  const state = createSqliteRecordsFixture();
+  try {
+    await bindingsFor(state).projectInfoService.write("p", {
+      name: "Shared name",
+      gitRemote: "https://example.test/team/project",
+      composition: "{}",
+    });
+    expect(await bindingsFor(state).projectInfoService.read("p")).toEqual({
+      name: "Shared name",
+      gitRemote: "https://example.test/team/project",
+      composition: "{}",
+    });
+    await state.restart();
+    await bindingsFor(state).projectInfoService.write("p", { name: "Renamed" });
+    expect(await bindingsFor(state).projectInfoService.read("p")).toEqual({
+      name: "Renamed",
+      gitRemote: "https://example.test/team/project",
+      composition: "{}",
+    });
+  } finally {
+    await state.close();
+  }
+});
+
 test("host Activity binds numbered items to their declared storage kind and leaves virtual subjects unbound", async () => {
   const state = createSqliteRecordsFixture();
   try {

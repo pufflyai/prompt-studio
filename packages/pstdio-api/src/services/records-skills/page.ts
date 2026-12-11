@@ -11,6 +11,7 @@ export interface RecordSkillBinding {
   nameOrderBy?: string;
   signal?: AbortSignal;
   isCurrent(): Promise<boolean>;
+  include?(row: import("pstdio-api-contracts/extension-kernel").RecordView): Promise<boolean>;
 }
 class DuplicateSkillName extends InvalidRecordSkill {}
 
@@ -37,6 +38,7 @@ export const readRecordSkillPage = async (
           throw new DuplicateSkillName(`Skill name is not unique: ${value.name.slice(0, 120)}`);
       };
       await unique();
+      if (binding.include && !(await binding.include(row))) continue;
       const skill = await readRecordSkill({ ...binding, row });
       await unique();
       items.push(skill);
@@ -53,5 +55,5 @@ export const readRecordSkillPage = async (
   }
   if (!(await binding.isCurrent())) throw new StaleRecordSkill("Skill contribution is no longer enabled");
   binding.signal?.throwIfAborted();
-  return { items, nextCursor: page.next, diagnostics };
+  return { items, nextCursor: page.next, diagnostics, readIds: page.rows.map((row) => row.id) };
 };

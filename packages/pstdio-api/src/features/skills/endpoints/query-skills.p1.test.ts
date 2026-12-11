@@ -4,6 +4,7 @@ import { createTestApp } from "../../../test-utils/create-test-app";
 test("skill queries page resolved skills with canonical fields and a terminal null", async () => {
   const { app, deps, close } = await createTestApp();
   try {
+    if (deps.skillService.storage !== "legacy") throw new Error("Legacy project-skill fixture required");
     const project = await deps.projectService.create({ name: "Skill pages" });
     const other = await deps.projectService.create({ name: "Other skills" });
     for (let index = 0; index < 52; index++) {

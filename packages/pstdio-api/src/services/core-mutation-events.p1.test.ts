@@ -34,6 +34,7 @@ test("domain mutations publish project, file, and skill changes once", async () 
         .filter((event) => event.table === "files")
         .map((event) => event.op),
     ).toEqual(["set", "set", "delete"]);
+    if (skillService.storage !== "legacy") throw new Error("Legacy project-skill fixture required");
     const skill = await skillService.create({
       project_id: project.id,
       name: "example",

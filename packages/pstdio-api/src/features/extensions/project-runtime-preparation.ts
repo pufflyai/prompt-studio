@@ -12,9 +12,9 @@ import {
 import type { createExtensionSourceCache } from "./project-extension-runtime-sources";
 
 type PreparationDeps = {
-  extensionService: ReturnType<typeof createExtensionService>;
-  projectService: ReturnType<typeof createProjectService>;
-  workspaceService: ReturnType<typeof createWorkspaceService>;
+  extensionService: Pick<ReturnType<typeof createExtensionService>, "listEnabledSourcesForProject">;
+  projectService: Pick<ReturnType<typeof createProjectService>, "get">;
+  workspaceService: Pick<ReturnType<typeof createWorkspaceService>, "getDefault" | "list">;
 };
 
 export const prepareProjectRuntime = async (

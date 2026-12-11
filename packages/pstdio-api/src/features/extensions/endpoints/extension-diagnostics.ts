@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { createRoute, z } from "@hono/zod-openapi";
 import { extensionDiagnosticsResponseSchema } from "pstdio-api-contracts";
 import type { AppRouteHandler } from "../../../types";
+import { addRootContributionDiagnostics } from "../contribution-diagnostics-view";
 import type { ExtensionsRouteDeps } from "../deps";
 import { checkExtensionsRoot, resolvePstdioHome } from "../install-extension-source";
 
@@ -29,7 +30,11 @@ export const extensionDiagnosticsRoute = createRoute({
   },
 });
 export const extensionDiagnosticsHandler =
-  (deps: ExtensionsRouteDeps): AppRouteHandler<typeof extensionDiagnosticsRoute> =>
+  (
+    deps: Pick<ExtensionsRouteDeps, "extensionApiMode" | "extensionRuntimeCatalog"> & {
+      workspaceService: Pick<ExtensionsRouteDeps["workspaceService"], "getDefault">;
+    },
+  ): AppRouteHandler<typeof extensionDiagnosticsRoute> =>
   async (c) => {
     const { projectId } = c.req.valid("param");
     const { scope } = c.req.valid("query");
@@ -54,5 +59,13 @@ export const extensionDiagnosticsHandler =
         check: await checkExtensionsRoot(path, { extensionApiMode: deps.extensionApiMode }),
       });
     }
-    return c.json({ roots }, 200);
+    return c.json(
+      {
+        roots: roots.map((root) => ({
+          ...root,
+          check: addRootContributionDiagnostics(deps.extensionRuntimeCatalog, projectId, root.check),
+        })),
+      },
+      200,
+    );
   };

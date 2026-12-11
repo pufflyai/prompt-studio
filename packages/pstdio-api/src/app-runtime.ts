@@ -182,6 +182,7 @@ export const createAppCloser = (input: {
   extensionInstallations: RouteDeps["extensionInstallations"];
   nativeDocuments: Pick<RouteDeps["nativeDocuments"], "dispose">;
   textEditing: Pick<RouteDeps["textEditing"], "dispose">;
+  skillService?: Pick<RouteDeps["skillService"], "close">;
 }) => {
   let closePromise: Promise<void> | null = null;
   return async () => {
@@ -194,6 +195,8 @@ export const createAppCloser = (input: {
       const hooksStopped = traceShutdownPhase("session_hooks", () => input.closeSessionHooks());
       // A session hook can wait for a child owned by its extension. Stop those children while hooks drain.
       const processesStopped = traceShutdownPhase("extension_processes", () => input.extensionProcessOwners.dispose());
+      const skillsStopped = traceShutdownPhase("skill_catalog", () => input.skillService?.close() ?? Promise.resolve());
+      skillsStopped.catch(() => {});
       processesStopped.catch(() => {});
       const installationsStopped = traceShutdownPhase("extension_installations", () =>
         input.extensionInstallations.dispose(),
@@ -235,6 +238,7 @@ export const createAppCloser = (input: {
         await traceShutdownPhase("startup_background", () => input.getStartupBackgroundDone());
         await hooksStopped;
         await nativeDocumentsStopped;
+        await skillsStopped;
         clearInterval(input.notificationWakeTimer);
         input.unsubscribeExtensionEvents();
         await installationsStopped;
@@ -257,6 +261,7 @@ export const createAppCloser = (input: {
           if (result.status === "rejected") recordFailure(result.reason);
         }
         await nativeDocumentsStopped.catch(recordFailure);
+        await skillsStopped.catch(recordFailure);
         await deadRowCleanupStopped.catch(recordFailure);
         await processesStopped.catch(recordFailure);
         await stopBackendWorkers().catch(recordFailure);
@@ -365,6 +370,7 @@ export const startAppLifecycle = async (input: {
     extensionInstallations: input.deps.extensionInstallations,
     nativeDocuments: input.deps.nativeDocuments,
     textEditing: input.deps.textEditing,
+    skillService: input.deps.skillService,
     startupDone,
     getStartupBackgroundDone,
   });

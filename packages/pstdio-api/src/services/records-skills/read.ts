@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import type { Skill, SkillFile } from "pstdio-api-contracts";
 import type { AssetReference, ExtensionAssetsApi, Records, RecordView } from "pstdio-api-contracts/extension-kernel";
 import { canonicalJson } from "pstdio-sync-contracts";
-import { catalogId } from "../extension-asset-catalog";
 import { InvalidRecordSkill, parseRecordSkill, StaleRecordSkill } from "./values";
 
 export interface RecordSkillSource {
@@ -59,6 +58,12 @@ const readAssetText = async (assets: Pick<ExtensionAssetsApi, "read">, asset: As
 export const recordSkillKey = (contributionId: string, itemId: string) =>
   `records:${Buffer.from(contributionId).toString("hex")}:${Buffer.from(itemId).toString("hex")}`;
 
+/** Static contribution keys are arbitrary strings; their legacy IDs must never alias a Records skill. */
+export const recordSkillId = (
+  source: Pick<RecordSkillSource, "extensionInstanceId" | "contributionId">,
+  itemId: string,
+) => `record-skill:${source.extensionInstanceId}:${recordSkillKey(source.contributionId, itemId)}`;
+
 export const readRecordSkill = async (input: {
   source: RecordSkillSource;
   row: RecordView;
@@ -96,7 +101,7 @@ export const readRecordSkill = async (input: {
   await assertCurrent();
   const key = recordSkillKey(source.contributionId, row.id);
   return {
-    id: catalogId({ sourceKind: "skill", extensionInstanceId: source.extensionInstanceId, key }),
+    id: recordSkillId(source, row.id),
     key,
     project_id: source.projectId,
     name: value.name,
