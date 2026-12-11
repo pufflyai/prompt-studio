@@ -1,31 +1,34 @@
-import { ScopedPopover as Popover, Portal } from "@pstdio/ui";
+import { Box } from "@chakra-ui/react";
+import { autoUpdate, hide, offset, shift, useFloating } from "@floating-ui/react-dom";
+import { Portal } from "@pstdio/ui";
 import type { ReactNode } from "react";
-import { useTranslation } from "react-i18next";
 
 export const StatusReloadNotice = ({ children, onDismiss }: { children: ReactNode; onDismiss: () => void }) => {
-  const { t } = useTranslation("projects");
+  const { refs, floatingStyles, isPositioned, middlewareData } = useFloating({
+    placement: "top",
+    strategy: "fixed",
+    middleware: [offset(4), shift({ padding: 8 }), hide()],
+    whileElementsMounted: autoUpdate,
+  });
   return (
-    <Popover.Root
-      open
-      autoFocus={false}
-      closeOnInteractOutside={false}
-      onOpenChange={({ open }) => {
-        if (!open) onDismiss();
-      }}
-      positioning={{ placement: "top", strategy: "fixed", hideWhenDetached: true }}
-    >
-      <Popover.Anchor position="absolute" inset="0" pointerEvents="none" />
+    <>
+      <Box ref={refs.setReference} position="absolute" inset="0" pointerEvents="none" />
       <Portal>
-        <Popover.Positioner>
-          <Popover.Content
-            unstyled
-            maxW="calc(100vw - 2rem)"
-            aria-label={t("projectSettings.extensionsPanel.reload.extension")}
-          >
-            {children}
-          </Popover.Content>
-        </Popover.Positioner>
+        <Box
+          ref={refs.setFloating}
+          style={floatingStyles}
+          visibility={isPositioned && !middlewareData.hide?.referenceHidden ? "visible" : "hidden"}
+          maxW="calc(100vw - 2rem)"
+          zIndex="popover"
+          onKeyDown={(event) => {
+            if (event.key !== "Escape" || event.defaultPrevented) return;
+            event.stopPropagation();
+            onDismiss();
+          }}
+        >
+          {children}
+        </Box>
       </Portal>
-    </Popover.Root>
+    </>
   );
 };

@@ -64,11 +64,11 @@ export const useWebviewExtensionReload = (
     dismiss,
     requireReload: (target: ExtensionReloadTarget) =>
       setTargets((latest) => {
-        const existing = latest.find(
+        const waiting = latest[0]?.reloaded ? latest.slice(1) : latest;
+        const existing = waiting.some(
           ({ extensionId, instanceId }) => extensionId === target.extensionId && instanceId === target.instanceId,
         );
-        if (!existing) return [...latest, target];
-        return existing.reloaded ? latest.map((item) => (item === existing ? target : item)) : latest;
+        return existing ? waiting : [...waiting, target];
       }),
     notice: required && (
       <ExtensionReloadBanner

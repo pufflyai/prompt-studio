@@ -14,15 +14,12 @@ export const surfaceWebviewCommandOutcome = (
   requireReload?: (target: ExtensionReloadTarget) => void,
 ) => {
   const { outcome } = response;
-  const reload = !outcome.ok
-    ? outcome.diagnostics?.find(({ code, extensionId }) => code === extensionReloadRequiredCode && extensionId)
-    : undefined;
-  if (reload?.extensionId) {
-    const instanceId = reload.metadata?.instanceId;
-    requireReload?.({
-      extensionId: reload.extensionId,
-      instanceId: typeof instanceId === "string" ? instanceId : undefined,
-    });
+  if (!outcome.ok && requireReload) {
+    for (const { code, extensionId, metadata } of outcome.diagnostics ?? []) {
+      if (code !== extensionReloadRequiredCode || !extensionId) continue;
+      const instanceId = metadata?.instanceId;
+      requireReload({ extensionId, instanceId: typeof instanceId === "string" ? instanceId : undefined });
+    }
   }
   for (const notification of collectExtensionCommandNotifications(response)) {
     show({ type: notification.level, title: notification.title, description: notification.message });

@@ -4,7 +4,7 @@ import type { ExtensionReloadTarget } from "pstdio-api-contracts/extension-host"
 import { surfaceWebviewCommandOutcome } from "./webview-command-outcome";
 
 describe("webview command reports", () => {
-  test("asks to reload the failed dependency after a nested command fails", () => {
+  test("asks to reload every dependency reported by a failed command", () => {
     const reloads: ExtensionReloadTarget[] = [];
     surfaceWebviewCommandOutcome(
       {
@@ -22,13 +22,23 @@ describe("webview command reports", () => {
               extensionId: "dev",
               metadata: { instanceId: "dev-instance" },
             },
+            {
+              code: "extension_reload_required",
+              severity: "error",
+              message: "The extension needs to be reloaded.",
+              extensionId: "notes",
+              metadata: { instanceId: "notes-instance" },
+            },
           ],
         },
       },
       () => {},
       (target) => reloads.push(target),
     );
-    expect(reloads).toEqual([{ extensionId: "dev", instanceId: "dev-instance" }]);
+    expect(reloads).toEqual([
+      { extensionId: "dev", instanceId: "dev-instance" },
+      { extensionId: "notes", instanceId: "notes-instance" },
+    ]);
   });
 
   for (const status of ["error", "rejected"] as const) {

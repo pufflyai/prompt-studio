@@ -140,8 +140,10 @@ test("the banner reloads the failed dependency and allows retry after a refused 
     expect(recovery.notice?.props.title).toBe("Kito Dev reloaded");
     expect(recovery.notice?.props.onReload).toBeUndefined();
     expect(calls).toEqual(Array(2).fill("/v1/projects/project/extensions/dependency-instance/reload"));
-    await act(() => recovery.dismiss());
+    await act(() => recovery.requireReload({ extensionId: "another.dependency", instanceId: "another-instance" }));
     expect(recovery.notice?.props.title).toBe("another.dependency needs to be reloaded");
+    await act(() => recovery.dismiss());
+    expect(recovery.notice).toBeUndefined();
   } finally {
     finishFirstReload.resolve();
     await act(async () => renderer?.unmount());
