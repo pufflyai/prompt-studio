@@ -1,4 +1,4 @@
-import { Button, HStack, Stack, Text } from "@chakra-ui/react";
+import { Button, HStack, Text } from "@chakra-ui/react";
 import { useExampleStore } from "../example-store";
 import { scribbleDocumentPage } from "../scribble-refs";
 import { documentMarkdown } from "../state-defaults";
@@ -24,29 +24,29 @@ export const ScribbleLinks = (props: { host: ExampleHost; id: string; content: s
       ),
     },
   ];
-  return (
-    <Stack gap="md">
-      {groups
-        .filter((group) => group.docs.length)
-        .map((group) => (
-          <Stack as="nav" aria-label={group.label} key={group.label} gap="xs">
-            <Text color="fg.muted" textStyle="label/XS">
-              {group.label}
-            </Text>
-            <HStack flexWrap="wrap">
-              {group.docs.map((doc) => (
-                <Button
-                  key={doc.id}
-                  size="xs"
-                  variant="ghost"
-                  onClick={() => openScribbleLink(host, doc.id, doc.title)}
-                >
-                  {doc.title}
-                </Button>
-              ))}
-            </HStack>
-          </Stack>
+  return groups
+    .filter((group) => group.docs.length)
+    .map((group) => (
+      <HStack
+        as="nav"
+        aria-label={group.label}
+        key={group.label}
+        gap="sm"
+        flexWrap="wrap"
+        mt="md"
+        py="sm"
+        borderTopWidth="1px"
+        borderColor="border.subtle"
+        fontFamily="heading"
+      >
+        <Text color="fg.muted" fontSize="sm">
+          {group.label}
+        </Text>
+        {group.docs.map((doc) => (
+          <Button key={doc.id} size="xs" variant="ghost" onClick={() => openScribbleLink(host, doc.id, doc.title)}>
+            {doc.title}
+          </Button>
         ))}
-    </Stack>
-  );
+      </HStack>
+    ));
 };

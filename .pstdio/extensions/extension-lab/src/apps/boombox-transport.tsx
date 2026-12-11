@@ -1,9 +1,10 @@
-import { HStack, IconButton, Stack, Text } from "@chakra-ui/react";
+import { Grid, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
 import { useWebviewVisibility } from "@pstdio/sdk/extensions/react";
 import { Slider } from "@pstdio/ui";
 import { useExampleStore } from "../example-store";
 import { ExampleIcon } from "../icon";
 import { type ExampleHost, usePageSelection } from "../view-context";
+import { Cover } from "./boombox";
 import { clockTime, useBoomboxAudio } from "./boombox-audio";
 import { boomboxTracks } from "./boombox-data";
 import { advanceBoombox, boomboxStore } from "./boombox-state";
@@ -25,33 +26,43 @@ export const BoomboxTransport = (props: { host: ExampleHost }) => {
       void boomboxStore.setState({ playing: false });
     },
   );
+  const previous = boomboxTracks[(boomboxTracks.indexOf(track) + boomboxTracks.length - 1) % boomboxTracks.length];
   return (
-    <HStack h="full" px="md" gap="md" minW="0" flexWrap="wrap" alignContent="center">
-      <Stack minW="0" flex="1" gap="0">
-        <Text truncate textStyle="paragraph/S/semibold">
+    <Grid
+      h="full"
+      templateColumns="auto 1fr auto"
+      alignContent="center"
+      alignItems="center"
+      columnGap="sm"
+      rowGap="2xs"
+      px="4.5"
+      py="xs"
+    >
+      <Cover track={track} />
+      <Stack gap="0" minW="0">
+        <Text truncate fontWeight="bold">
           {track.title}
         </Text>
-        <Text truncate color="fg.muted" textStyle="paragraph/XS/regular">
-          {track.artist}
+        <Text truncate fontSize="xs" color="fg.muted" fontWeight="medium">
+          {player.error || track.artist}
         </Text>
-        {player.error && <Text role="status">{player.error}</Text>}
       </Stack>
-      <HStack gap="xs">
+      <HStack gap="1.5">
         <IconButton
           aria-label="Previous track"
           variant="ghost"
+          size="sm"
           onClick={() => {
             player.enable();
-            void host.page.updateParams({
-              selection:
-                boomboxTracks[(boomboxTracks.indexOf(track) + boomboxTracks.length - 1) % boomboxTracks.length].id,
-            });
+            void host.page.updateParams({ selection: previous.id });
           }}
         >
           <ExampleIcon name="SkipBack" />
         </IconButton>
         <IconButton
           aria-label={state.playing ? "Pause" : "Play"}
+          variant="ghost"
+          size="sm"
           onClick={() => {
             player.enable();
             void boomboxStore.setState({ playing: !state.playing });
@@ -62,6 +73,7 @@ export const BoomboxTransport = (props: { host: ExampleHost }) => {
         <IconButton
           aria-label="Next track"
           variant="ghost"
+          size="sm"
           onClick={() => {
             player.enable();
             void advanceBoombox(host, track.id);
@@ -70,8 +82,8 @@ export const BoomboxTransport = (props: { host: ExampleHost }) => {
           <ExampleIcon name="SkipForward" />
         </IconButton>
       </HStack>
-      <HStack flex="2" minW="28" gap="sm">
-        <Text textStyle="paragraph/XS/regular">{clockTime(player.elapsed)}</Text>
+      <HStack gridColumn="1 / -1" gap="1.5" fontFamily="mono" fontSize="2xs" color="fg.muted">
+        <Text>{clockTime(player.elapsed)}</Text>
         <Slider
           aria-label={["Playback position"]}
           min={0}
@@ -79,18 +91,11 @@ export const BoomboxTransport = (props: { host: ExampleHost }) => {
           step={1}
           value={[Math.floor(player.elapsed)]}
           flex="1"
-          minW="12"
+          minW="0"
           onValueChange={({ value }) => player.seek(value[0])}
         />
-        <Text textStyle="paragraph/XS/regular">{track.duration}</Text>
+        <Text>{track.duration}</Text>
       </HStack>
-      <IconButton
-        aria-label="Add current track to queue"
-        variant="ghost"
-        onClick={() => boomboxStore.setState((state) => ({ ...state, queueIds: [...state.queueIds, track.id] }))}
-      >
-        <ExampleIcon name="ListMusic" />
-      </IconButton>
-    </HStack>
+    </Grid>
   );
 };

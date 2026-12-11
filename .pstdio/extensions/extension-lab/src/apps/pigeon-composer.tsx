@@ -26,6 +26,7 @@ export const Composer = (props: { host: ExampleHost }) => {
           draft: { to: "", subject: "", body: "" },
           folder: "Sent",
           query: "",
+          notice: "Message sent",
         }));
         await host.page.updateParams({ selection: id });
         await host.navigate({ kind: "panel", panel: pigeonReader });
@@ -97,11 +98,8 @@ export const MailComposer = (props: MailComposerProps) => {
                 </Stack>
               </ScopedDialog.Body>
               <ScopedDialog.Footer>
-                <Button type="button" variant="ghost" onClick={close}>
-                  Keep draft
-                </Button>
                 <Button type="submit" disabled={!draft.to.trim() || !draft.subject.trim() || !draft.body.trim()}>
-                  <ExampleIcon name="Send" /> Send message
+                  Send message <ExampleIcon name="ArrowUpRight" />
                 </Button>
               </ScopedDialog.Footer>
             </form>

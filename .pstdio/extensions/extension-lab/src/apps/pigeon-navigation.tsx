@@ -1,96 +1,79 @@
-import { Box, Button, HStack, IconButton, Input, InputGroup, Stack, Text } from "@chakra-ui/react";
+import { Badge, Button, HStack, Stack, Text } from "@chakra-ui/react";
+import { ScrollArea } from "@pstdio/ui";
 import { useExampleStore } from "../example-store";
 import { ExampleIcon } from "../icon";
 import type { ExampleHost } from "../view-context";
 import { BackToProject } from "./back-to-project";
-import { pigeonFolderMessages } from "./pigeon-messages";
+import { pigeonFolderMessages, pigeonFolders } from "./pigeon-messages";
 import { pigeonStore } from "./pigeon-state";
+import { RowButton } from "./row-button";
 
-export const PigeonNav = () => {
+export const Mailboxes = (props: { host: ExampleHost }) => {
+  const { host } = props;
   const state = useExampleStore(pigeonStore);
   return (
-    <HStack h="full" px="md" gap="lg">
-      <BackToProject />
-      <HStack flexShrink={0}>
-        <Box boxSize="7" borderRadius="md" bg="bg.accent-primary.default" display="grid" placeItems="center">
-          <ExampleIcon name="Send" color="fg.button.primary.default" />
-        </Box>
-        <Text textStyle="heading/S/semibold">Pigeon</Text>
-      </HStack>
-      <InputGroup flex="1" maxW="2xl" startElement={<ExampleIcon name="Search" color="fg.muted" />}>
-        <Input
-          aria-label="Search mail"
-          value={state.query}
-          onChange={(event) => pigeonStore.setState({ query: event.target.value })}
-          size="sm"
-          placeholder="Search mail"
-        />
-      </InputGroup>
-      <HStack ms="auto">
-        <IconButton aria-label="Help" disabled size="xs" variant="ghost">
-          <ExampleIcon name="CircleQuestionMark" />
-        </IconButton>
-        <IconButton aria-label="Settings" disabled size="xs" variant="ghost">
-          <ExampleIcon name="Settings" />
-        </IconButton>
-      </HStack>
-    </HStack>
+    <Stack h="full" gap="0" fontFamily="heading">
+      <Stack gap="xs" px="sm" pt="xs" pb="lg">
+        <HStack gap="xs" h="8">
+          <BackToProject />
+          <ExampleIcon name="Feather" size={14} />
+          <Text fontSize="xs" fontWeight="bold">
+            Pigeon
+          </Text>
+        </HStack>
+        <Button variant="outline" size="sm" onClick={() => pigeonStore.setState({ composing: true })}>
+          <ExampleIcon name="PenLine" /> Compose
+        </Button>
+      </Stack>
+      <ScrollArea flex="1" minH="0">
+        <Stack as="nav" aria-label="Mailboxes" gap="2xs" px="1">
+          {pigeonFolders.map((folder) => {
+            const selected = state.folder === folder.label;
+            return (
+              <RowButton
+                key={folder.label}
+                aria-current={selected ? "page" : undefined}
+                gap="xs"
+                h="8"
+                px="2"
+                borderRadius="xs"
+                bg={selected ? "bg.active" : undefined}
+                _hover={{ bg: selected ? "bg.active" : "bg.hover" }}
+                onClick={async () => {
+                  await pigeonStore.setState({ folder: folder.label, query: "" });
+                  const first = pigeonFolderMessages(pigeonStore.getState())[0];
+                  await host.page.updateParams({ selection: first?.id ?? null });
+                }}
+              >
+                <ExampleIcon name={folder.icon} size={15} color={selected ? "fg" : "fg.muted"} />
+                <Text
+                  flex="1"
+                  fontSize="sm"
+                  color={selected ? "fg" : "fg.muted"}
+                  fontWeight={selected ? "medium" : "normal"}
+                >
+                  {folder.label}
+                </Text>
+                <Badge variant="outline" size="sm" borderRadius="xs">
+                  {pigeonFolderMessages(state, folder.label).length}
+                </Badge>
+              </RowButton>
+            );
+          })}
+        </Stack>
+      </ScrollArea>
+    </Stack>
   );
 };
 
-export const Folders = (props: { host: ExampleHost }) => {
+export const PigeonStatus = () => {
   const state = useExampleStore(pigeonStore);
   const unread = pigeonFolderMessages(state, "Inbox").filter((thread) => thread.unread).length;
-  const folders = [
-    { icon: "Inbox", label: "Inbox", count: unread },
-    { icon: "Star", label: "Starred", count: pigeonFolderMessages(state, "Starred").length },
-    { icon: "Clock3", label: "Snoozed", disabled: true },
-    { icon: "Send", label: "Sent", count: state.sent.length },
-    { icon: "File", label: "Drafts", count: Object.values(state.draft).some((value) => value.trim()) ? 1 : undefined },
-    { icon: "Archive", label: "Archive", count: state.archivedIds.length || undefined },
-  ];
   return (
-    <Stack h="full" p="sm" gap="lg">
-      <Button size="sm" alignSelf="flex-start" onClick={() => pigeonStore.setState({ composing: true })}>
-        <ExampleIcon name="Pencil" />
-        Compose
-      </Button>
-      <Stack gap="2xs">
-        {folders.map((folder) => (
-          <Button
-            key={folder.label}
-            variant={state.folder === folder.label ? "subtle" : "ghost"}
-            size="sm"
-            disabled={folder.disabled}
-            justifyContent="flex-start"
-            onClick={async () => {
-              await pigeonStore.setState({ folder: folder.label, query: "", composing: folder.label === "Drafts" });
-              await props.host.page.updateParams({
-                selection: pigeonFolderMessages(pigeonStore.getState())[0]?.id ?? null,
-              });
-            }}
-          >
-            <ExampleIcon name={folder.icon} />
-            {folder.label}
-            {folder.count ? (
-              <Text ms="auto" textStyle="paragraph/XS/semibold">
-                {folder.count}
-              </Text>
-            ) : null}
-          </Button>
-        ))}
-      </Stack>
-      <HStack mt="auto" p="sm">
-        <Box boxSize="8" borderRadius="full" bg="bg.muted" display="grid" placeItems="center">
-          <Text textStyle="paragraph/XS/semibold">AS</Text>
-        </Box>
-        <Stack gap="0">
-          <Text textStyle="paragraph/S/semibold">Alex Stone</Text>
-          <Text color="fg.muted" textStyle="paragraph/XS/regular">
-            alex@pigeon.test
-          </Text>
-        </Stack>
-      </HStack>
-    </Stack>
+    <HStack h="full" px="xs" fontFamily="heading">
+      <Text role="status" fontSize="xs">
+        {state.notice || `${unread} unread in Inbox`}
+      </Text>
+    </HStack>
   );
 };

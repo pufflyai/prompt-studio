@@ -1,224 +1,152 @@
-import { Badge, Box, Button, HStack, IconButton, Input, Stack, Text } from "@chakra-ui/react";
-import { NumberInputField, NumberInputRoot } from "@pstdio/ui";
+import {
+  Button,
+  Field,
+  Group,
+  HStack,
+  IconButton,
+  Input,
+  NumberInput,
+  Separator,
+  SimpleGrid,
+  Stack,
+  Text,
+} from "@chakra-ui/react";
+import { ScrollArea } from "@pstdio/ui";
 import { useExampleStore } from "../example-store";
 import { ExampleIcon } from "../icon";
 import { type ExampleViewInput, usePageSelection } from "../view-context";
-import { type KilnObject, type KilnVector, kilnObjects } from "./kiln-data";
+import { type KilnVector, kilnObjects } from "./kiln-data";
 import { kilnPositionAt } from "./kiln-position";
-import { kilnStore, toggleKilnVisibility, updateKilnVector } from "./kiln-state";
+import { keyKilnPosition, kilnObjectState, kilnStore, setKilnColor } from "./kiln-state";
+import { RowButton } from "./row-button";
 
-const axisColors = { X: "red.fg", Y: "green.fg", Z: "blue.fg" } as const;
+const Micro = (props: { children: string }) => (
+  <Text fontSize="xs" fontWeight="semibold" letterSpacing="wider" textTransform="uppercase" color="fg.muted">
+    {props.children}
+  </Text>
+);
 
-const VectorEditor = (props: {
-  label: string;
-  object: KilnObject;
-  property: "position" | "rotation" | "scale";
-  value: KilnVector;
-}) => {
-  const { label, object, property, value } = props;
-  return (
-    <Stack gap="xs">
-      <Text textStyle="paragraph/XS/semibold">{label}</Text>
-      <Stack gap="xs">
-        {(["X", "Y", "Z"] as const).map((axis, index) => (
-          <HStack key={axis} flex="1" minW="0" gap="2xs">
-            <Text color={axisColors[axis]} textStyle="paragraph/XS/semibold">
-              {axis}
-            </Text>
-            <NumberInputRoot
-              size="xs"
-              minW="0"
-              flex="1"
-              value={String(value[index])}
-              step={property === "rotation" ? 1 : 0.01}
-              onValueChange={({ valueAsNumber }) => {
-                if (Number.isFinite(valueAsNumber)) updateKilnVector(object.id, property, index, valueAsNumber);
-              }}
-            >
-              <NumberInputField aria-label={`${object.name} ${label.toLowerCase()} ${axis}`} minW="0" />
-            </NumberInputRoot>
-          </HStack>
-        ))}
-      </Stack>
-    </Stack>
-  );
-};
-
-const SceneOutliner = (props: { input: ExampleViewInput; selectedId: string }) => {
-  const { input, selectedId } = props;
-  const state = useExampleStore(kilnStore);
-  return (
-    <Stack minH="0" gap="0">
-      <HStack px="sm" py="xs" justify="space-between" borderBottomWidth="1px" borderColor="border.subtle">
-        <HStack gap="xs">
-          <ExampleIcon name="ListTree" />
-          <Text textStyle="label/XS">SCENE COLLECTION</Text>
-        </HStack>
-      </HStack>
-      <Stack p="xs" gap="2xs" overflowY="auto">
-        <HStack ps="xs" color="fg.muted">
-          <ExampleIcon name="ChevronDown" size={12} />
-          <ExampleIcon name="Boxes" size={13} />
-          <Text textStyle="paragraph/XS/semibold">Collection</Text>
-        </HStack>
-        {kilnObjects.map((object) => {
-          const visible = state.objectStates[object.id]?.visible ?? false;
-          return (
-            <HStack key={object.id} gap="2xs">
-              <Button
-                flex="1"
-                minW="0"
-                size="xs"
-                ps="lg"
-                variant={selectedId === object.id ? "subtle" : "ghost"}
-                justifyContent="flex-start"
-                aria-current={selectedId === object.id ? "true" : undefined}
-                onClick={() => input.host.page.updateParams({ selection: object.id })}
-              >
-                <ExampleIcon name={object.icon} />
-                <Text truncate>{object.name}</Text>
-              </Button>
-              <IconButton
-                aria-label={`${visible ? "Hide" : "Show"} ${object.name}`}
-                aria-pressed={!visible}
-                size="2xs"
-                variant="ghost"
-                onClick={() => toggleKilnVisibility(object.id)}
-              >
-                <ExampleIcon name={visible ? "Eye" : "EyeOff"} />
-              </IconButton>
-            </HStack>
-          );
-        })}
-      </Stack>
-    </Stack>
-  );
-};
+const step = (value: number, delta: number) => Math.round((value + delta) * 100) / 100;
 
 export const KilnInspector = (props: { input: ExampleViewInput }) => {
   const { input } = props;
   const state = useExampleStore(kilnStore);
   const selectedId = usePageSelection(input.host) ?? kilnObjects[0].id;
   const object = kilnObjects.find((item) => item.id === selectedId) ?? kilnObjects[0];
-  const objectState = state.objectStates[object.id];
-
+  const objectState = kilnObjectState(state, object.id);
+  const pose = kilnPositionAt(objectState, state.frame);
+  const setAxis = (axis: number, value: number) => {
+    const next = [...pose] as KilnVector;
+    next[axis] = value;
+    keyKilnPosition(object.id, next);
+  };
   return (
-    <Stack h="full" minH="0" gap="0" bg="bg.panel">
-      <Box flexShrink={0} maxH="50%" overflowY="auto" borderBottomWidth="1px" borderColor="border">
-        <SceneOutliner input={input} selectedId={selectedId} />
-      </Box>
-      <Stack flex="1" minH="0" overflowY="auto" gap="lg" p="md">
-        <HStack justify="space-between">
-          <HStack minW="0">
-            <Box
-              boxSize="8"
-              borderRadius="md"
-              bg={`${object.tint}.500`}
-              display="grid"
-              placeItems="center"
-              flexShrink={0}
-            >
-              <ExampleIcon name={object.icon} color="white" />
-            </Box>
-            <Stack minW="0" gap="0">
-              <Text truncate textStyle="paragraph/S/semibold">
-                {object.name}
-              </Text>
-              <Text color="fg.muted" textStyle="paragraph/XS/regular">
-                {object.kind}
-              </Text>
-            </Stack>
-          </HStack>
-          <Badge colorPalette={objectState.visible ? "green" : "gray"} variant="subtle">
-            {objectState.visible ? "Visible" : "Hidden"}
-          </Badge>
-        </HStack>
-        <Stack gap="md">
-          <HStack justify="space-between">
-            <HStack gap="xs">
-              <ExampleIcon name="Move3d" />
-              <Text textStyle="label/XS">TRANSFORM</Text>
-            </HStack>
-            <IconButton
-              aria-label="Reset transform"
-              size="2xs"
-              variant="ghost"
-              onClick={() => {
-                kilnStore.setState((current) => ({
-                  ...current,
-                  playing: false,
-                  objectStates: {
-                    ...current.objectStates,
-                    [object.id]: {
-                      ...current.objectStates[object.id],
-                      position: object.position,
-                      rotation: object.rotation,
-                      scale: object.scale,
-                      positionKeys: [],
-                    },
-                  },
-                }));
-              }}
-            >
-              <ExampleIcon name="RotateCcw" />
-            </IconButton>
-          </HStack>
-          <VectorEditor
-            label="Position"
-            object={object}
-            property="position"
-            value={kilnPositionAt(objectState, state.frame)}
-          />
-          <VectorEditor label="Rotation" object={object} property="rotation" value={objectState.rotation} />
-          <VectorEditor label="Scale" object={object} property="scale" value={objectState.scale} />
-        </Stack>
-        <Button
-          size="xs"
-          variant="outline"
-          onClick={() => {
-            const position = kilnPositionAt(objectState, state.frame);
-            updateKilnVector(object.id, "position", 0, position[0]);
-          }}
-        >
-          <ExampleIcon name="Diamond" /> Set position key at frame {state.frame}
-        </Button>
-        <Stack gap="sm" pt="md" borderTopWidth="1px" borderColor="border.subtle">
-          <HStack gap="xs">
-            <ExampleIcon name="Gem" />
-            <Text textStyle="label/XS">MATERIAL</Text>
-          </HStack>
-          <HStack justify="space-between">
-            <Text color="fg.muted" textStyle="paragraph/S/regular">
-              Surface
-            </Text>
-            <HStack gap="xs">
+    <Stack h="full" gap="0" fontFamily="heading">
+      <HStack h="10" px="sm" gap="xs" flexShrink={0} borderBottomWidth="1px" borderColor="border.subtle">
+        <ExampleIcon name="SlidersHorizontal" size={14} />
+        <Text fontWeight="bold">Scene inspector</Text>
+      </HStack>
+      <ScrollArea flex="1" minH="0">
+        <Stack p="md" gap="md">
+          <Micro>Scene collection</Micro>
+          <Stack as="nav" aria-label="Scene collection" gap="1" mt="-xs">
+            {kilnObjects.map((item) => (
+              <RowButton
+                key={item.id}
+                aria-pressed={item.id === object.id}
+                gap="xs"
+                h="9"
+                px="xs"
+                borderRadius="xs"
+                bg={item.id === object.id ? "bg.active" : undefined}
+                _hover={{ bg: item.id === object.id ? "bg.active" : "bg.hover" }}
+                onClick={() => void input.host.page.updateParams({ selection: item.id })}
+              >
+                <ExampleIcon name={item.icon} size={15} />
+                <Text fontWeight="medium">{item.name}</Text>
+              </RowButton>
+            ))}
+          </Stack>
+          <Separator />
+          <Text as="h2" fontSize="xl" fontWeight="bold">
+            {object.name}
+          </Text>
+          <Micro>Position</Micro>
+          {/* Wraps rather than squeezing the values when the inspector is narrowed. */}
+          <SimpleGrid minChildWidth="5.5rem" gap="1.5" mt="-xs">
+            {(["X", "Y", "Z"] as const).map((axis, index) => (
+              <Field.Root key={axis} gap="1" minW="0">
+                <Field.Label fontFamily="mono" fontSize="xs" color="fg.muted">
+                  {axis}
+                </Field.Label>
+                <Group attached w="full">
+                  <IconButton
+                    aria-label={`Decrease ${object.name} position ${axis}`}
+                    size="xs"
+                    variant="outline"
+                    onClick={() => setAxis(index, step(pose[index], -0.1))}
+                  >
+                    <ExampleIcon name="Minus" />
+                  </IconButton>
+                  <NumberInput.Root
+                    key={`${object.id}-${state.frame}`}
+                    size="xs"
+                    flex="1"
+                    minW="0"
+                    step={0.01}
+                    value={String(Number(pose[index].toFixed(2)))}
+                    onValueChange={({ valueAsNumber }) => {
+                      if (Number.isFinite(valueAsNumber)) setAxis(index, valueAsNumber);
+                    }}
+                  >
+                    <NumberInput.Input
+                      aria-label={`${object.name} position ${axis}`}
+                      minW="0"
+                      textAlign="center"
+                      px="1"
+                    />
+                  </NumberInput.Root>
+                  <IconButton
+                    aria-label={`Increase ${object.name} position ${axis}`}
+                    size="xs"
+                    variant="outline"
+                    onClick={() => setAxis(index, step(pose[index], 0.1))}
+                  >
+                    <ExampleIcon name="Plus" />
+                  </IconButton>
+                </Group>
+              </Field.Root>
+            ))}
+          </SimpleGrid>
+          <HStack justify="space-between" gap="xs">
+            <Text>Material</Text>
+            <HStack gap="1">
+              <Input
+                aria-label={`${object.name} material hex`}
+                size="xs"
+                w="24"
+                fontFamily="mono"
+                value={objectState.color}
+                onChange={(event) => {
+                  if (/^#[0-9a-f]{6}$/i.test(event.target.value)) setKilnColor(object.id, event.target.value);
+                }}
+              />
               <Input
                 type="color"
-                disabled={object.kind !== "mesh"}
-                aria-label={`${object.name} material color`}
+                aria-label={`${object.name} material`}
+                size="xs"
+                w="8"
+                p="0.5"
                 value={objectState.color}
-                w="12"
-                p="1"
-                onChange={(event) =>
-                  kilnStore.setState((state) => ({
-                    ...state,
-                    objectStates: {
-                      ...state.objectStates,
-                      [object.id]: { ...state.objectStates[object.id], color: event.target.value },
-                    },
-                  }))
-                }
+                onChange={(event) => setKilnColor(object.id, event.target.value)}
               />
             </HStack>
           </HStack>
-          <HStack justify="space-between">
-            <Text color="fg.muted" textStyle="paragraph/S/regular">
-              Roughness
-            </Text>
-            <Text textStyle="paragraph/S/semibold">0.42</Text>
-          </HStack>
+          <Button variant="outline" size="sm" onClick={() => keyKilnPosition(object.id, pose)}>
+            <ExampleIcon name="Diamond" size={13} /> Set position key
+          </Button>
         </Stack>
-      </Stack>
+      </ScrollArea>
     </Stack>
   );
 };

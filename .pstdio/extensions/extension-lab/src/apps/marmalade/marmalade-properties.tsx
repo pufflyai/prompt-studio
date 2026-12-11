@@ -1,5 +1,6 @@
-import { Button, chakra, HStack, SimpleGrid, Stack } from "@chakra-ui/react";
+import { Box, Button, chakra, HStack, SimpleGrid, Stack, Text } from "@chakra-ui/react";
 import { NumberInput, ParamEditor } from "@pstdio/ui/param-editor";
+import type { ReactNode } from "react";
 import type {
   MarmaladeProperties as LayerProperties,
   MarmaladeAction,
@@ -20,21 +21,26 @@ interface FieldProps {
   min?: number;
   max?: number;
   required?: boolean;
+  /** Puts the label beside the value, as the showcase's compact property rows do. */
+  inline?: boolean;
+  /** Accessible name when the visible label is an abbreviation. */
+  name?: string;
   action(value: string): MarmaladeAction | undefined;
 }
 const Field = (props: FieldProps) => {
-  const { label, value, numeric, disabled, min, max, required, action } = props;
+  const { label, value, numeric, disabled, min, max, required, inline, name, action } = props;
+  const accessibleName = name ?? `Layer ${label === "X" || label === "Y" ? label : label.toLowerCase()}`;
   const id = `marmalade-${label.toLowerCase().replaceAll(" ", "-")}`;
   // The shared input uses a zero step to accept decimals without quantizing them.
   return (
-    <Stack gap="2xs" minW="0">
-      <chakra.label htmlFor={id} color="fg.muted" textStyle="label/XS">
+    <Stack direction={inline ? "row" : "column"} align={inline ? "center" : "stretch"} gap="2xs" minW="0">
+      <chakra.label htmlFor={id} color="fg.muted" fontSize="xs" flexShrink={0} minW={inline ? "4" : undefined}>
         {label}
       </chakra.label>
       {numeric ? (
         <NumberInput
           id={id}
-          name={`Layer ${label === "X" || label === "Y" ? label : label.toLowerCase()}`}
+          name={accessibleName}
           description=""
           defaultValue={Number(value)}
           min={min}
@@ -55,7 +61,7 @@ const Field = (props: FieldProps) => {
       ) : (
         <MarmaladePropertyInput
           id={id}
-          label={`Layer ${label === "X" || label === "Y" ? label : label.toLowerCase()}`}
+          label={accessibleName}
           type={numeric ? "number" : "text"}
           value={value}
           disabled={disabled}
@@ -73,6 +79,15 @@ const Field = (props: FieldProps) => {
     </Stack>
   );
 };
+const Section = (props: { title: string; children: ReactNode }) => (
+  <Stack as="section" aria-label={props.title} gap="sm" pt="sm" borderTopWidth="1px" borderColor="border.subtle">
+    <Text as="h3" fontSize="xs" fontWeight="semibold">
+      {props.title}
+    </Text>
+    {props.children}
+  </Stack>
+);
+
 export const MarmaladeProperties = (props: { state: MarmaladeState; layer: MarmaladeLayer }) => {
   const { state, layer } = props;
   const disabled = marmaladeLocked(state, layer);
@@ -89,115 +104,113 @@ export const MarmaladeProperties = (props: { state: MarmaladeState; layer: Marma
   return (
     <Stack gap="sm" p="sm" borderBottomWidth="1px" borderColor="border.subtle">
       <Field label="Name" value={layer.name} disabled={disabled} required action={(name) => properties({ name })} />
-      <SimpleGrid columns={2} gap="sm">
-        {(["x", "y"] as const).map((axis) => (
+      <Section title="Transform">
+        <SimpleGrid columns={2} gap="sm">
+          {(["x", "y"] as const).map((axis) => (
+            <Field
+              key={axis}
+              label={axis.toUpperCase()}
+              value={layer[axis]}
+              numeric
+              inline
+              disabled={disabled}
+              action={(raw) => number(raw, (value) => ({ type: "position", id: layer.id, [axis]: value }))}
+            />
+          ))}
+          {(["width", "height"] as const).map((key) => (
+            <Field
+              key={key}
+              label={key === "width" ? "W" : "H"}
+              name={key === "width" ? "Layer width" : "Layer height"}
+              value={layer[key]}
+              numeric
+              inline
+              {...marmaladeLayerDimension}
+              disabled={disabled || layer.kind === "group"}
+              action={(raw) => number(raw, (value) => properties({ [key]: value }))}
+            />
+          ))}
           <Field
-            key={axis}
-            label={axis.toUpperCase()}
-            value={layer[axis]}
+            label="R"
+            name="Layer rotation"
+            value={layer.rotation ?? 0}
             numeric
-            disabled={disabled}
-            action={(raw) => number(raw, (value) => ({ type: "position", id: layer.id, [axis]: value }))}
-          />
-        ))}
-        {(["width", "height"] as const).map((key) => (
-          <Field
-            key={key}
-            label={key === "width" ? "Width" : "Height"}
-            value={layer[key]}
-            numeric
-            {...marmaladeLayerDimension}
+            inline
+            min={-360}
+            max={360}
             disabled={disabled || layer.kind === "group"}
-            action={(raw) => number(raw, (value) => properties({ [key]: value }))}
+            action={(raw) => number(raw, (rotation) => properties({ rotation }))}
           />
-        ))}
-        <Field
-          label="Rotation"
-          value={layer.rotation ?? 0}
-          numeric
-          min={-360}
-          max={360}
-          disabled={disabled || layer.kind === "group"}
-          action={(raw) => number(raw, (rotation) => properties({ rotation }))}
-        />
-      </SimpleGrid>
-      <MarmaladeSelectionProperties state={state} />
+        </SimpleGrid>
+      </Section>
+      <Section title="Appearance">
+        <MarmaladeSelectionProperties state={state} />
+      </Section>
       {layer.kind === "text" ? (
-        <>
+        <Section title="Typography">
           <Field
             label="Text"
             value={layer.text ?? ""}
             disabled={disabled}
             action={(text) => ({ type: "text", id: layer.id, text })}
           />
-          <SimpleGrid columns={2} gap="sm">
+          <Stack gap="sm">
             <Field
               label="Font size"
               value={layer.fontSize ?? layer.height * 0.8}
               numeric
+              inline
               min={1}
               max={500}
               disabled={disabled}
               action={(raw) => number(raw, (fontSize) => properties({ fontSize }))}
             />
-            <ParamEditor
-              variant="small"
-              fullWidth
-              readOnly={disabled}
-              params={[
-                {
-                  id: "fontWeight",
-                  name: "Weight",
-                  type: "selection",
-                  defaultValue: layer.fontWeight ?? "400",
-                  options: [
-                    { id: "400", name: "Regular" },
-                    { id: "700", name: "Bold" },
-                  ],
-                },
-              ]}
-              onChange={(_id, value) => property({ fontWeight: value as LayerProperties["fontWeight"] })}
-            />
-            <ParamEditor
-              variant="small"
-              fullWidth
-              readOnly={disabled}
-              params={[
-                {
-                  id: "fontFamily",
-                  name: "Font",
-                  type: "selection",
-                  defaultValue: layer.fontFamily ?? "sans-serif",
-                  options: [
-                    { id: "sans-serif", name: "Sans serif" },
-                    { id: "serif", name: "Serif" },
-                    { id: "monospace", name: "Monospace" },
-                  ],
-                },
-              ]}
-              onChange={(_id, value) => property({ fontFamily: value as LayerProperties["fontFamily"] })}
-            />
-            <ParamEditor
-              variant="small"
-              fullWidth
-              readOnly={disabled}
-              params={[
-                {
-                  id: "align",
-                  name: "Alignment",
-                  type: "selection",
-                  defaultValue: layer.align ?? "left",
-                  options: [
-                    { id: "left", name: "Left" },
-                    { id: "center", name: "Center" },
-                    { id: "right", name: "Right" },
-                  ],
-                },
-              ]}
-              onChange={(_id, value) => property({ align: value as LayerProperties["align"] })}
-            />
-          </SimpleGrid>
-        </>
+            {/* Param rows pad themselves; pull them flush with the section so labels line up. */}
+            <Box mx="-sm">
+              <ParamEditor
+                variant="small"
+                fullWidth
+                readOnly={disabled}
+                params={[
+                  {
+                    id: "fontFamily",
+                    name: "Typeface",
+                    type: "selection",
+                    defaultValue: layer.fontFamily ?? "sans-serif",
+                    options: [
+                      { id: "sans-serif", name: "Sans serif" },
+                      { id: "serif", name: "Serif" },
+                      { id: "monospace", name: "Monospace" },
+                    ],
+                  },
+                  {
+                    id: "fontWeight",
+                    name: "Weight",
+                    type: "selection",
+                    defaultValue: layer.fontWeight ?? "400",
+                    options: [
+                      { id: "400", name: "Regular" },
+                      { id: "700", name: "Bold" },
+                    ],
+                  },
+                  { id: "color", name: "Text color", type: "color", defaultValue: layer.color ?? "#ffffff" },
+                  {
+                    id: "align",
+                    name: "Alignment",
+                    type: "selection",
+                    defaultValue: layer.align ?? "left",
+                    options: [
+                      { id: "left", name: "Left" },
+                      { id: "center", name: "Center" },
+                      { id: "right", name: "Right" },
+                    ],
+                  },
+                ]}
+                onChange={(id, value) => property({ [id]: String(value) } as Partial<LayerProperties>)}
+              />
+            </Box>
+          </Stack>
+        </Section>
       ) : null}
       {layer.kind === "brush" ? (
         <Field
@@ -210,7 +223,7 @@ export const MarmaladeProperties = (props: { state: MarmaladeState; layer: Marma
           action={(raw) => number(raw, (strokeWidth) => properties({ strokeWidth }))}
         />
       ) : null}
-      {layer.kind === "text" || layer.kind === "shape" || layer.kind === "brush" ? (
+      {layer.kind === "shape" || layer.kind === "brush" ? (
         <ParamEditor
           variant="small"
           fullWidth
@@ -218,9 +231,9 @@ export const MarmaladeProperties = (props: { state: MarmaladeState; layer: Marma
           params={[
             {
               id: "color",
-              name: "Color",
+              name: "Fill color",
               type: "color",
-              defaultValue: layer.color ?? (layer.kind === "text" ? "#ffffff" : "#10263b"),
+              defaultValue: layer.color ?? "#10263b",
             },
           ]}
           onChange={(_id, value) => property({ color: String(value) })}

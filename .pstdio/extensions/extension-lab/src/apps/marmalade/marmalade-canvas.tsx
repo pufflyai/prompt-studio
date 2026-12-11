@@ -1,4 +1,4 @@
-import { Box, Button, HStack, IconButton, Stack } from "@chakra-ui/react";
+import { Box, Button, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
 import { useWebviewVisibility } from "@pstdio/sdk/extensions/react";
 import { EmptyState, Tooltip } from "@pstdio/ui";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
@@ -10,6 +10,7 @@ import { MarmaladeExport } from "./marmalade-export";
 import { useMarmaladeGesture } from "./marmalade-gesture";
 import { marmaladeLayers } from "./marmalade-layers";
 import { marmaladeStore, useMarmalade } from "./marmalade-store";
+import { marmaladeTools } from "./marmalade-tools";
 
 type DrawingGesture = MarmaladeDrawing & { boundary: ReturnType<typeof marmaladeStore.getGestureBoundary> };
 
@@ -50,11 +51,15 @@ const MarmaladeCanvasContent = () => {
       void marmaladeStore.dispatch({ type: "viewport", zoom: Math.max(0.25, state.zoom - 0.25) });
     }
   };
+  const tool = marmaladeTools.find((item) => item.id === state.tool);
   const draftStart = draft?.points[0];
   const draftEnd = draft?.points.at(-1);
   return (
-    <Stack h="full" minH="0" gap="0" bg="bg.subtle">
-      <HStack px="sm" py="xs" gap="xs" borderBottomWidth="1px" borderColor="border.subtle">
+    <Stack h="full" minH="0" gap="0" bg="bg">
+      <HStack px="sm" h="10" gap="xs" flexShrink={0} borderBottomWidth="1px" borderColor="border.subtle">
+        <ExampleIcon name={tool?.icon ?? "MousePointer2"} size={14} />
+        <Text fontWeight="medium">{tool?.label.default}</Text>
+        <Box flex="1" />
         {(["undo", "redo"] as const).map((type) => (
           <Tooltip key={type} content={type === "undo" ? "Undo" : "Redo"}>
             <IconButton
@@ -68,14 +73,6 @@ const MarmaladeCanvasContent = () => {
             </IconButton>
           </Tooltip>
         ))}
-        <Box flex="1" />
-        <Button
-          variant="ghost"
-          size="xs"
-          onClick={() => void marmaladeStore.dispatch({ type: "viewport", zoom: 1, pan: { x: 0, y: 0 } })}
-        >
-          Fit
-        </Button>
       </HStack>
       {error ? <EditingError error={error} retry={() => marmaladeStore.retry()} /> : null}
       <Box
@@ -218,6 +215,41 @@ const MarmaladeCanvasContent = () => {
             <EmptyState title="No layers" />
           </Box>
         ) : null}
+        <HStack
+          position="absolute"
+          right="sm"
+          bottom="sm"
+          gap="1"
+          p="1"
+          borderWidth="1px"
+          borderColor="border"
+          borderRadius="xs"
+          bg="bg.panel"
+        >
+          <IconButton
+            aria-label="Zoom out"
+            size="xs"
+            variant="ghost"
+            onClick={() => void marmaladeStore.dispatch({ type: "viewport", zoom: Math.max(0.25, state.zoom - 0.25) })}
+          >
+            <ExampleIcon name="Minus" />
+          </IconButton>
+          <IconButton
+            aria-label="Zoom in"
+            size="xs"
+            variant="ghost"
+            onClick={() => void marmaladeStore.dispatch({ type: "viewport", zoom: Math.min(4, state.zoom + 0.25) })}
+          >
+            <ExampleIcon name="Plus" />
+          </IconButton>
+          <Button
+            variant="ghost"
+            size="xs"
+            onClick={() => void marmaladeStore.dispatch({ type: "viewport", zoom: 1, pan: { x: 0, y: 0 } })}
+          >
+            Fit to content
+          </Button>
+        </HStack>
       </Box>
     </Stack>
   );

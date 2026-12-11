@@ -3,6 +3,13 @@ import { pigeonStore } from "./pigeon-state";
 
 type MailState = ReturnType<typeof pigeonStore.getState>;
 
+export const pigeonFolders = [
+  { label: "Inbox", icon: "Inbox" },
+  { label: "Starred", icon: "Star" },
+  { label: "Sent", icon: "Send" },
+  { label: "Archive", icon: "Archive" },
+];
+
 export const pigeonMessages = (state: MailState) => [
   ...pigeonThreads.map((thread) => ({
     ...thread,
@@ -12,11 +19,11 @@ export const pigeonMessages = (state: MailState) => [
   })),
   ...state.sent.map((message) => ({
     id: message.id,
-    sender: "Me",
+    sender: "Ari Park",
     subject: message.subject,
     preview: message.body,
     body: message.body.split(/\n\s*\n/),
-    time: "Just now",
+    time: "Now",
     unread: false,
     starred: false,
     email: message.to,
@@ -26,7 +33,6 @@ export const pigeonMessages = (state: MailState) => [
 
 export const pigeonFolderMessages = (state: MailState, folder = state.folder) =>
   pigeonMessages(state).filter((thread) => {
-    if (folder === "Drafts") return false;
     if (folder === "Starred") return state.starredIds.includes(thread.id);
     if (folder === "Archive") return state.archivedIds.includes(thread.id);
     return thread.sent === (folder === "Sent") && !state.archivedIds.includes(thread.id);

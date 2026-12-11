@@ -18,7 +18,6 @@ const examples = [scribble, boombox, zipline, pigeon, kiln, marmalade];
 export default defineExtension({
   defaultLocale: "en",
   commands: [createZiplineIssue, ...Object.values(commands), ...Object.values(marmaladeCommands), ...scribble.commands],
-  statusBarItems: [...scribble.statusBarItems, ...zipline.statusBarItems, ...kiln.statusBarItems],
   modes: examples.flatMap((example) => example.modes),
   placements: [...scribble.placements, ...boombox.placements, ...kiln.placements],
   themes: examples.flatMap((example) => example.themes),

@@ -1,23 +1,43 @@
-import { Badge, Box, HStack, IconButton, Text } from "@chakra-ui/react";
+import { HStack, IconButton, Stack, Text } from "@chakra-ui/react";
+import { useExampleStore } from "../example-store";
 import { ExampleIcon } from "../icon";
 import { BackToProject } from "./back-to-project";
+import { boomboxStore, isLikedFilter } from "./boombox-state";
 
 export const BoomboxNav = () => (
-  <HStack h="full" px="md" gap="md">
+  <HStack h="full" px="xs" gap="xs">
     <BackToProject />
-    <HStack>
-      <Box boxSize="7" borderRadius="full" bg="bg.accent-primary.default" display="grid" placeItems="center">
-        <ExampleIcon name="Radio" color="fg.button.primary.default" />
-      </Box>
-      <Text textStyle="heading/S/semibold">Boombox</Text>
-    </HStack>
-    <HStack>
-      <IconButton aria-label="Notifications" disabled size="xs" variant="ghost">
-        <ExampleIcon name="Bell" />
-      </IconButton>
-      <Badge colorPalette="green" borderRadius="full">
-        Ari
-      </Badge>
-    </HStack>
+    <ExampleIcon name="Disc3" />
+    <Text fontWeight="bold">Boombox</Text>
   </HStack>
 );
+
+const destinations = [
+  { filter: "Playlist", label: "Playlist", icon: "ListMusic" },
+  { filter: "Liked songs", label: "Liked songs", icon: "Heart" },
+];
+
+export const BoomboxRail = () => {
+  const state = useExampleStore(boomboxStore);
+  return (
+    <Stack as="nav" aria-label="Library" h="full" align="center" gap="sm" py="sm" color="border.accent">
+      <ExampleIcon name="Disc3" size={24} />
+      {destinations.map((destination) => {
+        const pressed = isLikedFilter(destination.filter) === isLikedFilter(state.filter);
+        return (
+          <IconButton
+            key={destination.filter}
+            aria-label={destination.label}
+            aria-pressed={pressed}
+            variant="ghost"
+            size="sm"
+            color={pressed ? "border.accent" : "fg"}
+            onClick={() => boomboxStore.setState({ filter: destination.filter })}
+          >
+            <ExampleIcon name={destination.icon} />
+          </IconButton>
+        );
+      })}
+    </Stack>
+  );
+};

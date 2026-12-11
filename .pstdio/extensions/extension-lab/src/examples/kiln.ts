@@ -1,28 +1,27 @@
-import { defineExtension, definePlacement, defineStatusBarItem, workbenchSlots } from "@pstdio/sdk/extensions";
+import { defineExtension, definePlacement } from "@pstdio/sdk/extensions";
 import { definePageExample, webview } from "../definition";
 
 const views = [
   webview("kiln-viewport", "3D viewport"),
-  webview("kiln-inspector", "Scene and properties"),
-  webview("kiln-timeline", "Timeline"),
+  webview("kiln-inspector", "Scene inspector"),
+  webview("kiln-timeline", "Dope sheet"),
   webview("kiln-nav", "Kiln project"),
-  webview("kiln-status", "Scene status"),
 ];
 const example = definePageExample({
   name: "kiln",
   label: "Kiln",
-  icon: "Box",
+  icon: "Aperture",
   primary: views[0].ref,
   params: { selection: { type: "string" } },
   chrome: { nav: views[3].ref, sidenav: false, activity: false },
   regionSettings: {
     side: {
-      size: { defaultPx: 340, minPx: 300, maxPx: 440 },
+      size: { defaultPx: 336, minPx: 240, maxPx: 440 },
       canClose: false,
       alwaysShowTabs: false,
       floatable: false,
     },
-    secondary: { size: { defaultPx: 188, minPx: 188, maxPx: 188 }, canClose: false, showHeader: false },
+    secondary: { size: { defaultPx: 160, minPx: 150, maxPx: 230 }, canClose: false, showHeader: false },
   },
   slots: [
     {
@@ -37,14 +36,6 @@ const example = definePageExample({
   ],
 });
 export default defineExtension({
-  statusBarItems: [
-    defineStatusBarItem({
-      id: "kiln-scene",
-      view: views[4].ref,
-      slot: workbenchSlots.statusBarLeading,
-      when: { mode: example.mode.ref },
-    }),
-  ],
   placements: [
     definePlacement({
       id: "kiln-timeline",

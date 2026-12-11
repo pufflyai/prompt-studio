@@ -53,6 +53,7 @@ const SavedDocumentCanvas = (props: { input: ExampleViewInput }) => {
       id={doc.id}
       title={doc.title}
       icon={doc.icon}
+      book={doc.book}
       content={markdown}
       error={error}
       onLink={(id) => {

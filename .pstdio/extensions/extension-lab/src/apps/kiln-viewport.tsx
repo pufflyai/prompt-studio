@@ -1,14 +1,27 @@
-import { Box, chakra, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
+import { Box, chakra, HStack, IconButton, type StackProps, Text } from "@chakra-ui/react";
 import { useEffect, useRef, useState } from "react";
 import { ExampleIcon } from "../icon";
 import type { ExampleViewInput } from "../view-context";
 import { createKilnScene } from "./kiln-scene";
 
+const Chip = (props: StackProps) => (
+  <HStack
+    position="absolute"
+    gap="1.5"
+    px="xs"
+    py="1"
+    borderRadius="xs"
+    bg="bg/80"
+    fontFamily="mono"
+    fontSize="xs"
+    {...props}
+  />
+);
+
 export const KilnViewport = (props: { input: ExampleViewInput }) => {
   const { input } = props;
   const canvas = useRef<HTMLCanvasElement>(null);
   const scene = useRef<ReturnType<typeof createKilnScene> | null>(null);
-  const [grid, setGrid] = useState(true);
   const [wireframe, setWireframe] = useState(false);
   useEffect(() => {
     if (!canvas.current) return;
@@ -19,51 +32,43 @@ export const KilnViewport = (props: { input: ExampleViewInput }) => {
       scene.current = null;
     };
   }, [input.host]);
-  useEffect(() => scene.current?.setGrid(grid), [grid]);
   useEffect(() => scene.current?.setWireframe(wireframe), [wireframe]);
 
   return (
-    <Stack h="full" overflow="hidden" gap="0" bg="bg.subtle">
-      <HStack h="10" flexShrink={0} px="md" justify="space-between" borderBottomWidth="1px" borderColor="border.subtle">
-        <HStack gap="xs" color="fg.muted">
-          <ExampleIcon name="Orbit" size={14} />
-          <Text textStyle="paragraph/XS/medium">Perspective</Text>
-        </HStack>
-        <HStack gap="2xs">
-          <IconButton
-            aria-label="Toggle viewport grid"
-            aria-pressed={grid}
-            size="xs"
-            variant={grid ? "subtle" : "ghost"}
-            onClick={() => setGrid(!grid)}
-          >
-            <ExampleIcon name="Grid3x3" />
-          </IconButton>
-          <IconButton
-            aria-label="Toggle wireframe"
-            aria-pressed={wireframe}
-            size="xs"
-            variant={wireframe ? "subtle" : "ghost"}
-            onClick={() => setWireframe(!wireframe)}
-          >
-            <ExampleIcon name="Box" />
-          </IconButton>
-          <Box h="4" mx="xs" borderLeftWidth="1px" borderColor="border.subtle" />
-          <IconButton aria-label="Reset view" size="xs" variant="ghost" onClick={() => scene.current?.resetView()}>
-            <ExampleIcon name="Scan" />
-          </IconButton>
-        </HStack>
-      </HStack>
-      <Box position="relative" flex="1" minH="0">
-        <chakra.canvas
-          ref={canvas}
-          display="block"
-          w="full"
-          h="full"
-          tabIndex={0}
-          aria-label="3D scene. Drag to orbit, scroll to zoom. Select objects here or in the scene collection."
-        />
-      </Box>
-    </Stack>
+    <Box position="relative" h="full" overflow="hidden">
+      <chakra.canvas
+        ref={canvas}
+        display="block"
+        w="full"
+        h="full"
+        touchAction="none"
+        tabIndex={0}
+        aria-label="Perspective viewport, drag to orbit and scroll to zoom"
+      />
+      <Chip top="sm" left="sm">
+        <ExampleIcon name="Camera" size={13} /> Perspective
+      </Chip>
+      <Chip top="sm" right="sm" p="1" gap="1">
+        <IconButton
+          aria-label="Wireframe"
+          aria-pressed={wireframe}
+          size="xs"
+          variant="ghost"
+          onClick={() => setWireframe(!wireframe)}
+        >
+          <ExampleIcon name="Grid3x3" />
+        </IconButton>
+        <IconButton aria-label="Reset camera" size="xs" variant="ghost" onClick={() => scene.current?.resetView()}>
+          <ExampleIcon name="RotateCcw" />
+        </IconButton>
+      </Chip>
+      <Chip bottom="sm" left="sm" aria-hidden="true" color="orange.300">
+        X
+        <Text as="span" color="green.300">
+          Y
+        </Text>
+        Z
+      </Chip>
+    </Box>
   );
 };
