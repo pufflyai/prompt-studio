@@ -3,6 +3,7 @@ import type { RestrictedSessionsApi, SessionSubmissionReceipt } from "@pstdio/sd
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { agentIndex, memoryIndex, runIndex } from "./indexes";
 import { admitLearning, decideLearning, processLearning } from "./learning";
+import { learningDispatch } from "./learning-automation";
 import { learningApproveCommand, learningRejectCommand } from "./learning-commands";
 import { collectLearning } from "./learning-retention";
 import { configureLearning, learningIndex, readLearning, readPolicy } from "./learning-storage";
@@ -419,5 +420,31 @@ describe("learning publication races", () => {
     releaseSecond.resolve();
     await second;
     expect((await readLearning(f.ctx, r!.id)).review.state).toBe("pending");
+  });
+  test("one failed cancellation cannot prevent other reviews from being cancelled", async () => {
+    const f = await fixture();
+    await f.enable();
+    const first = await admitLearning(f.ctx, "foreground", { mode: "reflect", key: "one" });
+    const second = await admitLearning(f.ctx, "foreground", { mode: "reflect", key: "two" });
+    const attempts: string[] = [];
+    f.ctx.sessions.restricted!.cancel = async ({ key }) => {
+      attempts.push(key);
+      if (key === `learning:${first!.id}`) throw new Error("inert cancellation failure");
+    };
+    const policy = await readPolicy(f.ctx, f.agent.id);
+    await configureLearning(f.ctx, {
+      agentId: f.agent.id,
+      expectedRevision: policy.revision,
+      enabled: false,
+      maxReviewsPerDay: 10,
+    });
+    expect(attempts).toContain(`learning:${second!.id}`);
+    expect((await readLearning(f.ctx, first!.id)).review).toMatchObject({
+      state: "cancelling",
+      cancellationPending: true,
+    });
+    expect((await readLearning(f.ctx, second!.id)).review.state).toBe("cancelled");
+    await learningDispatch.run(f.ctx, {});
+    expect(attempts.filter((key) => key === `learning:${first!.id}`)).toHaveLength(2);
   });
 });

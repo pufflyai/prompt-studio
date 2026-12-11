@@ -37,7 +37,13 @@ export const learningDispatch = defineCommand({
       limit: 50,
       fields: ["id"],
     });
-    for (const row of cancellations.records) await cancelLearning(ctx, String(row.fields.id));
+    for (const row of cancellations.records) {
+      try {
+        await cancelLearning(ctx, String(row.fields.id));
+      } catch {
+        /* Keep processing other independently owned reviews. */
+      }
+    }
     const page = await ctx.storage.records.query({
       index: learningIndex.name,
       where: { field: "state", op: "in", value: ["queued", "running"] },

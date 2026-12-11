@@ -39,6 +39,7 @@ export const reviewSchema = z.strictObject({
     "applied",
     "rejected",
     "failed",
+    "cancelling",
     "cancelled",
     "skipped",
     "expired",
@@ -123,20 +124,25 @@ export async function updateReview(
 }
 export async function cancelLearning(ctx: ExtensionContextBase, id: string) {
   const saved = await readLearning(ctx, id);
-  if (!["admitting", "queued", "running", "cancelled"].includes(saved.review.state)) return saved.review;
+  if (!["admitting", "queued", "running", "cancelling", "cancelled"].includes(saved.review.state)) return saved.review;
   const review =
-    saved.review.state === "cancelled"
+    saved.review.state === "cancelling" || saved.review.state === "cancelled"
       ? saved.review
       : await updateReview(ctx, saved, {
-          state: "cancelled",
+          state: "cancelling",
           cancellationPending: true,
-          reason: "Learning was disabled or its policy changed.",
+          reason: "Cancellation requested; awaiting host acknowledgement.",
         });
   // The host fences this key even when submission has not reached it yet.
   if (ctx.sessions.restricted) {
     await ctx.sessions.restricted.cancel({ key: reviewKey(id) });
     const current = await readLearning(ctx, id);
-    if (current.review.cancellationPending) return updateReview(ctx, current, { cancellationPending: false });
+    if (current.review.cancellationPending)
+      return updateReview(ctx, current, {
+        state: "cancelled",
+        cancellationPending: false,
+        reason: "The restricted review was cancelled.",
+      });
   }
   return review;
 }
@@ -171,7 +177,13 @@ export async function configureLearning(
     limit: 50,
     fields: ["id"],
   });
-  for (const row of page.records) await cancelLearning(ctx, String(row.fields.id));
+  for (const row of page.records) {
+    try {
+      await cancelLearning(ctx, String(row.fields.id));
+    } catch {
+      /* The pending receipt is retried by the dispatcher. */
+    }
+  }
   await changed(ctx, input.agentId);
   return updated;
 }
