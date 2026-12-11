@@ -9,6 +9,8 @@ export const piBunCommand = (entry: string) => ({
 
 const managedPi = () => join(dirname(fileURLToPath(import.meta.resolve("@earendil-works/pi-coding-agent"))), "cli.js");
 
+export const resolveManagedPiCommand = () => piBunCommand(managedPi());
+
 export const resolvePiCommand = (
   input: {
     which?: () => string | null;

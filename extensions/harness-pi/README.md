@@ -42,4 +42,28 @@ See [Pi's documentation](https://github.com/earendil-works/pi/tree/main/packages
 
 Run `pst harness-pi quotas` to inspect quota support. Pi's native API does not expose remaining account allowance, so this command returns `unsupported`. Use the connected provider's usage dashboard for its limits.
 
-*Updated at: 2026-11-10*
+## Restricted reviews
+
+Restricted model reviews require the host/SDK restricted-session contract and an explicit host launch configuration. They use the bundled Pi **0.79.0**, regardless of Pi on PATH. This adapter is qualified on macOS and Linux; other platforms refuse the capability.
+
+Set these variables on the Prompt Studio runtime before starting it:
+
+```sh
+export PSTDIO_PI_RESTRICTED_ENABLED=1
+export PSTDIO_PI_RESTRICTED_BASE_URL=https://api.openai.com/v1
+export PSTDIO_PI_RESTRICTED_MODEL=openai/gpt-4.1-mini
+# Supply a dedicated key through the runtime's protected launch environment:
+# PSTDIO_RESTRICTED_PROVIDER_KEY
+```
+
+The configured endpoint must implement OpenAI chat completions. HTTPS is required, except HTTP to the literal loopback address `127.0.0.1` for a local inference provider. URL credentials, queries, fragments and configuration substitutions are rejected. Only the exact configured `provider/model` is accepted, with Thinking Off or absent. Ordinary Pi authentication, model discovery and sessions are unchanged; their credentials are never borrowed for restricted inference.
+
+The adapter authors one disposable `models.json` provider named `pstdio-restricted`. Its API-key field is the literal **`$PSTDIO_RESTRICTED_PROVIDER_KEY`** environment reference, never arbitrary Pi configuration or a shell command. Only that dedicated credential reaches the child. No normal account file, model configuration, extension credential, proxy variable or inherited environment is copied. The inference request is limited to POST at the configured `/chat/completions` endpoint; redirects and other fetch paths fail closed.
+
+Each restricted run uses its own private temporary HOME, agent directory and empty working directory outside the repository. RPC mode disables tools, native extensions, skills, prompt templates, themes, context-file discovery and native session persistence, with offline discovery. Supplied task bytes travel as one RPC text input. Unexpected tool calls and non-text output fail the run. The adapter enforces the host deadline/output ceiling, terminates the process group on cancellation and removes its temporary files. A parent-worker loss also terminates inference by a native watchdog; no restricted session can resume or fork into ordinary Pi.
+
+The public G3 capability check is harness-wide. An unsupported model or parameter is rejected by this adapter before inference, without falling back to ordinary Pi. The host can retain an accepted diagnostic session/receipt that settles failed; it cannot return successful review output. Model-aware pre-admission rejection would require a separate host contract. Successful receipt/output recovery remains host-owned and needs no native Pi session file.
+
+Qualification uses a synthetic loopback provider only, with attempted bash/write calls, redirects, inherited context/account markers, exact task text including a 128 KiB supplied source, bounded output, cancellation, deadlines and cleanup. No real account or model inference is required for these checks. Supporting SDK publication and a published dependency pin remain release requirements.
+
+*Updated at: 2026-12-11*
