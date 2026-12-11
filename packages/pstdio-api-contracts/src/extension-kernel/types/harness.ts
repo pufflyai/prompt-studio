@@ -22,6 +22,7 @@ import type {
   HarnessReattachInput,
   HarnessRecoveryInput,
   HarnessRecoveryResult,
+  HarnessRestrictedTargetV1,
   HarnessResumeInput,
   HarnessSession,
   HarnessStartInput,
@@ -62,6 +63,7 @@ export type {
   HarnessReattachInput,
   HarnessRecoveryInput,
   HarnessRecoveryResult,
+  HarnessRestrictedTargetV1,
   HarnessResumeInput,
   HarnessSession,
   HarnessStartInput,
@@ -177,6 +179,8 @@ export interface HarnessProvider extends ContributionDefinition<"harness"> {
   /** Defaults to required. Optional harnesses can run against remote workspace execution targets. */
   cwdRequirement?: "required" | "optional";
   capabilities(ctx: HarnessContext): MaybePromise<AgentCapability[]>;
+  /** Fresh, qualified prompt-only destination. No account discovery or inference. Real providers must reject a missing/stale launch target. */
+  getRestrictedTarget?(ctx: HarnessContext): MaybePromise<HarnessRestrictedTargetV1 | null>;
   detect?(ctx: HarnessContext): MaybePromise<HarnessDetectionResult>;
   /** Fresh account state, independent of cached CLI availability. Never returns credentials. */
   getAuthentication?(ctx: HarnessContext, input?: { model?: string }): MaybePromise<HarnessAuthentication>;
