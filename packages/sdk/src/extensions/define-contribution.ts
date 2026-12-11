@@ -220,7 +220,9 @@ export const defineTemplate = defineContribution("template") as <Definition exte
   definition: Definition,
 ) => Definition & ContributionDefinition<"template">;
 
-export const defineSkill = defineContribution("skill") as <Definition extends Omit<SkillContribution, "ref">>(
+type SkillDefinition<T = SkillContribution> = T extends unknown ? Omit<T, "ref"> : never;
+
+export const defineSkill = defineContribution("skill") as <Definition extends SkillDefinition>(
   definition: Definition,
 ) => Definition & ContributionDefinition<"skill">;
 

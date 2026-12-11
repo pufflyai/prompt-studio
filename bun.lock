@@ -865,6 +865,7 @@
         "pstdio-extensions": "workspace:*",
         "pstdio-logging": "workspace:*",
         "pstdio-paths": "workspace:*",
+        "pstdio-records": "workspace:*",
         "pstdio-storage": "workspace:*",
         "pstdio-sync": "workspace:*",
         "pstdio-sync-contracts": "workspace:*",
@@ -989,6 +990,7 @@
         "pstdio-api-contracts": "workspace:*",
         "pstdio-diagnostics": "workspace:*",
         "pstdio-paths": "workspace:*",
+        "pstdio-records": "workspace:*",
         "pstdio-theme": "workspace:*",
         "rimless": "0.8.3",
         "tar-stream": "3.2.2",
@@ -997,6 +999,7 @@
       "devDependencies": {
         "@types/bun": "1.4.4",
         "@types/react": "19.2.3",
+        "pstdio-legacy-import": "workspace:*",
         "react": "19.2.4",
         "typescript": "6.0.2",
       },
@@ -1151,6 +1154,7 @@
         "@types/react": "^19.2.0",
         "@types/react-test-renderer": "^19.1.0",
         "pstdio-api-contracts": "workspace:*",
+        "pstdio-records": "workspace:*",
         "pstdio-sync": "workspace:*",
         "pstdio-sync-contracts": "workspace:*",
         "react": "19.2.4",
@@ -6064,6 +6068,7 @@
     "pstdio-extensions/@types/react": ["@types/react@19.2.3", "", { "dependencies": { "csstype": "^3.0.2" } }, "sha512-k5dJVszUiNr1DSe8Cs+knKR6IrqhqdhpUwzqhkS8ecQTSf3THNtbfIp/umqHMpX2bv+9dkx3fwDv/86LcSfvSg=="],
 
     "pstdio-psx/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
+
     "pstdio-records-sync/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
 
     "pstdio-relay-monitoring/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
