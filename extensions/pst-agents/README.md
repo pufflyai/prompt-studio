@@ -118,11 +118,18 @@ receipts retain their explicit reconciliation workflow.
 
 ## Recall and release qualification
 
-`recall --agent-id <agent>` returns a bounded page of associated host session
-metadata (default 50, maximum 200), including original session links. Full-text
-`--query` returns `bounded_history_unavailable`: the current public title search
-and whole-conversation read cannot satisfy bounded authoritative recall. PS-1509
-owns the additive host prerequisite. Agents keeps no transcript database or copy.
+`recall --agent-id <agent> --query <text>` searches bounded host-owned saved history,
+with optional `--created-from`, `--created-to`, and terminal `--outcome` filters.
+Each call resolves at most 50 associated sessions and scans at most 256 KiB of
+checkpoint bytes; output is at most 200 hits and 64 KiB of excerpt text. Original
+session/message IDs and source session links are retained. Continue with the same
+filters and returned `--cursor`. Restart after a stale cursor or host restart.
+
+Coverage is explicit for each selection. Remote/native-only or missing checkpoints
+are unavailable; oversized messages are omitted with partial coverage. Request IDs
+are included only when the historical source proves them. Agents keeps no transcript
+database or copy. Recall remains available while the agent is Off. This capability
+requires the separately released PS-1509 host/SDK prerequisite.
 
 This revision requires public extension API 0.6.6 and the G1 submission methods.
 Candidate source checks do not qualify an older installed host. Publish the
