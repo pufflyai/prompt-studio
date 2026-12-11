@@ -6,6 +6,15 @@ export interface TestPackage {
   dependencies: string[];
   scripts: Record<string, string>;
 }
+const isolatedOwners = new Set([
+  "pstdio-account-manager",
+  "pstdio-relay",
+  "pstdio-relay-monitoring",
+  "pstdio-psx",
+  "pstdio-records-sync",
+]);
+export const isIsolatedIntegrationOwner = (owner: string) => isolatedOwners.has(owner);
+
 // Source-only overrides: package scripts never decide how a planned run executes.
 const bunFlags = (owner: string) => {
   const flags = ["--silent"];
@@ -19,7 +28,7 @@ const bunFlags = (owner: string) => {
 export const runnerCommand = (runner: string, files: string[], owner: TestPackage, componentOwner?: string) => {
   const paths = files.map((file) => relative(owner.dir, file).replaceAll("\\", "/"));
   if (runner === "integration") {
-    if (["pstdio-account-manager", "pstdio-relay", "pstdio-relay-monitoring", "pstdio-psx"].includes(owner.name))
+    if (isIsolatedIntegrationOwner(owner.name))
       return [
         "bun",
         relative(owner.dir, "scripts/ci/run-service-integrations.ts").replaceAll("\\", "/"),

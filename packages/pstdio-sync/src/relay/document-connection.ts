@@ -1,4 +1,4 @@
-import type { LiveServerMessage } from "pstdio-sync-contracts";
+import type { LiveProtocolVersion, LiveServerMessage } from "pstdio-sync-contracts";
 import { trackDocumentRetry } from "./document-retry";
 import { createLiveConnection, type LiveConnection, type LiveTopic, type SubscribeDocument } from "./live";
 
@@ -11,6 +11,7 @@ interface DocumentRelayConnectionInput {
   access: () => Promise<{ token: string; expiresAt: string }>;
   signal: AbortSignal;
   live?: LiveConnection;
+  liveProtocolVersion?: LiveProtocolVersion;
   synchronize: (signal: AbortSignal, subscribe: SubscribeDocument) => Promise<unknown>;
   onError?: (error?: unknown) => void;
   acceptsChange?: (change: Change) => boolean;
@@ -27,6 +28,7 @@ const documentLiveConnection = (input: DocumentRelayConnectionInput) =>
   createLiveConnection({
     origin: input.origin,
     projectId: input.projectId,
+    protocolVersion: input.liveProtocolVersion,
     access: input.access,
     signal: input.signal,
     onError: input.onError,

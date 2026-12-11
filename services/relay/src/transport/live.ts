@@ -1,15 +1,16 @@
 import type { ServerWebSocket } from "bun";
 import {
   type LiveClientMessage,
+  type LiveProtocolVersion,
   type LiveServerMessage,
   liveClientMessageSchema,
   liveProtocolVersion,
 } from "pstdio-sync-contracts";
 import type { RelayLimits } from "../limits";
-import type { DocumentChange } from "../storage/documents";
 import { relayDeviceKey } from "./authorization";
 import { createLiveAdmission } from "./live-admission";
 import { createLiveCalls, liveKey } from "./live-calls";
+import { createDocumentNotices } from "./live-notices";
 import type { RateLimit } from "./rate-limit";
 
 type Socket = Pick<ServerWebSocket, "send" | "close">;
@@ -19,13 +20,14 @@ export interface LiveIdentity {
   userId?: string;
   deviceId: string;
   expiresAt: string;
+  protocolVersion?: LiveProtocolVersion;
 }
 interface LiveConnection extends LiveIdentity {
   subscriptions: Set<string>;
   followers: Map<string, boolean>;
   discovery: Set<string | null>;
   registrations: Set<string>;
-  send(message: LiveServerMessage): void;
+  send(message: LiveServerMessage | string): void;
   close(code?: number): void;
 }
 const userOf = (connection: LiveIdentity) => connection.userId ?? connection.accountId;
@@ -73,10 +75,7 @@ export const createLiveHub = (limits: RelayLimits, allow: RateLimit, access?: Li
   const retire = (projectKey: string) => {
     for (const connection of members(projectKey)) connection.close(1008);
   };
-  const deliver = (projectKey: string, dispatch: () => void) => {
-    if (!access) return dispatch();
-    void access(projectKey, dispatch).catch(() => retire(projectKey));
-  };
+  const changed = createDocumentNotices(limits, members, retire, access);
   return {
     stats() {
       let connections = 0;
@@ -92,24 +91,7 @@ export const createLiveHub = (limits: RelayLimits, allow: RateLimit, access?: Li
     closeAll() {
       for (const group of projects.values()) for (const connection of group) connection.close();
     },
-    changed({ projectKey, spaceOwner, documentId, lastSequence, stateId, created }: DocumentChange) {
-      if (!projects.has(projectKey)) return;
-      deliver(projectKey, () => {
-        const key = liveKey(spaceOwner, documentId);
-        for (const connection of members(projectKey))
-          if (
-            canRead(connection, spaceOwner) &&
-            (connection.subscriptions.has(key) || (created && connection.discovery.has(spaceOwner)))
-          )
-            connection.send({
-              type: connection.subscriptions.has(key) ? "changed" : "discovered",
-              spaceOwner,
-              documentId,
-              lastSequence,
-              stateId,
-            });
-      });
-    },
+    changed,
     connect(identity: LiveIdentity) {
       let socket: Socket | undefined;
       let timer: ReturnType<typeof setTimeout> | undefined;
@@ -134,7 +116,8 @@ export const createLiveHub = (limits: RelayLimits, allow: RateLimit, access?: Li
         close,
         send(message) {
           // A slow consumer reconnects and reads documents; no payload queue is retained.
-          if (!stopped && socket && socket.send(JSON.stringify(message)) <= 0) close(1013);
+          if (!stopped && socket && socket.send(typeof message === "string" ? message : JSON.stringify(message)) <= 0)
+            close(1013);
         },
       };
       const deviceId = relayDeviceKey(identity.accountId, identity.userId, identity.deviceId);
@@ -220,7 +203,7 @@ export const createLiveHub = (limits: RelayLimits, allow: RateLimit, access?: Li
             for (const previous of members(identity.projectKey))
               if (previous !== connection && sameDevice(previous, identity)) previous.close();
             scheduleExpiry();
-            connection.send({ type: "ready", protocolVersion: liveProtocolVersion });
+            connection.send({ type: "ready", protocolVersion: identity.protocolVersion ?? liveProtocolVersion });
           });
         },
         message(data: string | Buffer) {

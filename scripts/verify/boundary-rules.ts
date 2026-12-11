@@ -18,7 +18,7 @@ export const ALLOWED_WORKSPACE_DEPS: Record<string, string[]> = {
   "pstdio-diagnostics": ["pstdio-api-contracts"],
   "pstdio-sync-contracts": [],
   "pstdio-records": [],
-  "pstdio-records-sync": [],
+  "pstdio-records-sync": ["pstdio-records", "pstdio-sync", "pstdio-sync-contracts", "pstdio-relay"],
   "pstdio-legacy-import": [
     "@pstdio/sdk",
     "pstdio-diagnostics",

@@ -1059,6 +1059,9 @@
     },
     "packages/pstdio-records": {
       "name": "pstdio-records",
+      "dependencies": {
+        "yjs": "^13.6.29",
+      },
       "devDependencies": {
         "@types/bun": "1.4.4",
         "typescript": "6.0.2",
@@ -1066,8 +1069,17 @@
     },
     "packages/pstdio-records-sync": {
       "name": "pstdio-records-sync",
+      "dependencies": {
+        "pstdio-records": "workspace:*",
+        "pstdio-sync": "workspace:*",
+        "pstdio-sync-contracts": "workspace:*",
+        "zod": "^4.3.6",
+      },
       "devDependencies": {
         "@types/bun": "1.4.4",
+        "@types/pg": "^8.18.0",
+        "pg": "^8.20.0",
+        "pstdio-relay": "workspace:*",
         "typescript": "6.0.2",
       },
     },
@@ -6052,6 +6064,7 @@
     "pstdio-extensions/@types/react": ["@types/react@19.2.3", "", { "dependencies": { "csstype": "^3.0.2" } }, "sha512-k5dJVszUiNr1DSe8Cs+knKR6IrqhqdhpUwzqhkS8ecQTSf3THNtbfIp/umqHMpX2bv+9dkx3fwDv/86LcSfvSg=="],
 
     "pstdio-psx/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
+    "pstdio-records-sync/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
 
     "pstdio-relay-monitoring/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
 

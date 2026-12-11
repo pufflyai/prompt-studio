@@ -27,6 +27,21 @@ test("opaque identities never become path segments", () => {
   expect(path).toBe("/sync/projects/~..%2F../live");
 });
 
+test("a flat blob can be uploaded directly in either project space", () => {
+  expect(syncRoute(`/sync/projects/~p/blobs/~${blobId}`)).toEqual({
+    kind: "blob-put",
+    projectId: "p",
+    spaceOwner: null,
+    blobId,
+  });
+  expect(syncRoute(`/sync/projects/~p/spaces/~u/blobs/~${blobId}`)).toEqual({
+    kind: "blob-put",
+    projectId: "p",
+    spaceOwner: "u",
+    blobId,
+  });
+});
+
 test("capability discovery and explicit manifest uploads have distinct protocol routes", () => {
   expect(syncRoute("/sync/projects/~project%2F1/capabilities")).toEqual({
     kind: "capabilities",

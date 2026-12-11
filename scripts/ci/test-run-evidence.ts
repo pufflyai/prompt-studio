@@ -4,6 +4,7 @@ import { benchmarkPlanEvidence } from "./benchmark-plan-evidence";
 import { browserQuarantineInventory } from "./browser-quarantine-inventory";
 import { productionPerformanceEvidence } from "./production-performance-evidence";
 import { assertStableQuarantineExclusions, verifyBunQuarantineCases } from "./quarantine-reports";
+import { isIsolatedIntegrationOwner } from "./runner-profiles";
 import type { PlannedRun, TestPlan } from "./test-plan";
 import { matchesPlatform, quarantineRegistry, quarantineRunnerForTest } from "./test-quarantine";
 
@@ -35,7 +36,7 @@ const completeBrowserReport = (
   );
 const hasNativeCases = (run: PlannedRun) =>
   ["bun", "cli", "browser-helper", "packaged-cli"].includes(run.runner) ||
-  (run.runner === "integration" && ["pstdio-relay", "pstdio-relay-monitoring", "pstdio-psx"].includes(run.owner));
+  (run.runner === "integration" && isIsolatedIntegrationOwner(run.owner) && run.owner !== "pstdio-account-manager");
 export const collectRunEvidence = (
   root: string,
   directory: string,

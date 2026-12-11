@@ -1,5 +1,10 @@
 import { and, eq, isNotNull, isNull, lte, sql } from "drizzle-orm";
-import type { StateEnvelope, UpdateEnvelope } from "pstdio-sync-contracts";
+import {
+  inlineUpdateMaxBytes,
+  type StateEnvelope,
+  type StoredUpdate,
+  type UpdateEnvelope,
+} from "pstdio-sync-contracts";
 import { reservationKey, reservationLock } from "../assets/object-reservations";
 import type { RelayLimits } from "../limits";
 import {
@@ -25,6 +30,7 @@ export interface DocumentChange extends DocumentAddress {
   created?: boolean;
   lastSequence: number;
   stateId: string | null;
+  update?: StoredUpdate;
 }
 
 export interface SyncDocumentsOptions {
@@ -141,7 +147,13 @@ export const createSyncDocuments = ({ connection, payloads, access, limits, chan
     ...createDocumentReads(connection, payloads, limits),
 
     /** Appends an encrypted update. An update ID the document already has is ignored (R27). */
-    async appendUpdate(address: DocumentAddress, caller: SyncCaller, envelope: UpdateEnvelope, signal?: AbortSignal) {
+    async appendUpdate(
+      address: DocumentAddress,
+      caller: SyncCaller,
+      envelope: UpdateEnvelope,
+      signal?: AbortSignal,
+      inline = false,
+    ) {
       const bytes = decode(envelope.payload, limits.maxUpdateBytes);
       const now = new Date();
       const objectKey = reservationKey();
@@ -175,8 +187,27 @@ export const createSyncDocuments = ({ connection, payloads, access, limits, chan
           created: document.lastSequence === 0 && document.stateId === null,
         };
       });
-      if (result.stored)
-        changed({ ...pick(address), lastSequence: result.sequence, stateId: result.stateId, created: result.created });
+      if (result.stored) {
+        const change: DocumentChange = {
+          ...pick(address),
+          lastSequence: result.sequence,
+          stateId: result.stateId,
+          created: result.created,
+        };
+        if (
+          inline &&
+          !envelope.blobIds.length &&
+          bytes.byteLength <= Math.min(inlineUpdateMaxBytes, limits.maxLiveMessageBytes)
+        )
+          change.update = {
+            sequence: result.sequence,
+            updateId: envelope.updateId,
+            deviceId: caller.deviceId,
+            payload: envelope.payload,
+            createdAt: now.toISOString(),
+          };
+        changed(change);
+      }
       return { sequence: result.sequence, duplicate: !result.stored };
     },
 

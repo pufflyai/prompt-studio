@@ -1,0 +1,182 @@
+import { bucketOf } from "../core/ids";
+import { checkLimits, StorageLimitError, validateChanges } from "../core/limits";
+import { applyCanonical, conflicts } from "../core/merge";
+import { type Change, type OrderedBatch, POS_SLOTS, pos, type RecordState, type Save } from "../core/types";
+import type { Store } from "../store/store";
+import { BUCKETS, type Meta, type PendingEntry } from "../store/types";
+import { canonicalOf, pendingIndex, type SaveOutcome, visible } from "./state";
+
+/** Invalid ordered input, distinct from failures reading or committing the store. */
+export class InvalidRecordUpdateError extends Error {
+  constructor(cause: unknown) {
+    super(cause instanceof Error ? cause.message : "Invalid record update", { cause });
+  }
+}
+
+const validateUpdate = <T>(work: () => T): T => {
+  try {
+    return work();
+  } catch (error) {
+    throw new InvalidRecordUpdateError(error);
+  }
+};
+
+const kindConflicts = (save: Save, canon: Map<string, RecordState | undefined>) => {
+  const kinds = new Map<string, string>();
+  const hits: { id: string; path: string }[] = [];
+  for (const change of save.changes) {
+    const previous = kinds.get(change.id) ?? canon.get(change.id)?.kind;
+    if (previous && previous !== change.kind) hits.push({ id: change.id, path: "#kind" });
+    kinds.set(change.id, previous ?? change.kind);
+  }
+  return hits;
+};
+
+const applySave = (save: Save, position: number, canon: Map<string, RecordState | undefined>, dirty: Set<number>) => {
+  const outcome: SaveOutcome = { status: "synced" };
+  const kinds = kindConflicts(save, canon);
+  if (kinds.length) {
+    const refused: SaveOutcome = { status: "refused", code: "kind_conflict", conflicts: kinds };
+    return refused;
+  }
+  if (save.conditional) {
+    const hits = save.changes.flatMap((change) =>
+      conflicts(canon.get(change.id), change, save).map((path) => ({ id: change.id, path })),
+    );
+    if (hits.length) {
+      const refused: SaveOutcome = { status: "refused", conflicts: hits };
+      return refused;
+    }
+  }
+  const next = new Map<string, RecordState | undefined>();
+  const changed: string[] = [];
+  for (const change of save.changes) {
+    const before = next.has(change.id) ? next.get(change.id) : canon.get(change.id);
+    const result = applyCanonical(before, change, save, position);
+    next.set(change.id, result.state);
+    if (result.changed) changed.push(change.id);
+    if (result.dropped.length) {
+      outcome.dropped ??= [];
+      outcome.dropped.push(...result.dropped.map((path) => ({ id: change.id, path })));
+    }
+  }
+  try {
+    checkLimits(next.values());
+  } catch (error) {
+    if (!(error instanceof StorageLimitError)) throw error;
+    const refused: SaveOutcome = { status: "refused", code: error.code };
+    return refused;
+  }
+  for (const [id, record] of next) canon.set(id, record);
+  for (const id of changed) dirty.add(bucketOf(id, BUCKETS));
+  return outcome;
+};
+
+interface OrderedContext {
+  store: Store;
+  device: string;
+  canon: Map<string, RecordState | undefined>;
+  keys: Map<string, string>;
+  kinds: Set<string>;
+  dirty: Set<number>;
+  outcomes: Map<string, SaveOutcome>;
+  durableOutcomes: Map<string, { save: string; status: string; detail: unknown }>;
+}
+
+const loadRecords = (context: OrderedContext, changes: Change[]) => {
+  for (const change of changes) {
+    context.keys.set(change.id, change.kind);
+    context.kinds.add(change.kind);
+    if (!context.canon.has(change.id)) {
+      const previous = context.store.get(change.id);
+      if (previous) context.kinds.add(previous.kind);
+      context.canon.set(change.id, canonicalOf(previous));
+    }
+  }
+};
+
+const applyBatch = (context: OrderedContext, batch: OrderedBatch) => {
+  for (const [index, save] of batch.saves.entries()) {
+    validateUpdate(() => validateChanges(save.changes, context.store.schema, false));
+    loadRecords(context, save.changes);
+    const outcome = validateUpdate(() => applySave(save, pos(batch.seq, index), context.canon, context.dirty));
+    if (save.device !== context.device) continue;
+    const ids = [save.id, ...(save.supersedes ?? [])];
+    for (const id of ids) context.outcomes.set(id, outcome);
+    if (outcome.status === "synced" && !outcome.dropped?.length) continue;
+    const draft = { ...save, supersedes: undefined };
+    for (const id of ids) {
+      context.durableOutcomes.delete(id);
+      context.durableOutcomes.set(id, { save: id, status: outcome.status, detail: { ...outcome, save: draft } });
+      if (context.durableOutcomes.size > 10000)
+        context.durableOutcomes.delete(context.durableOutcomes.keys().next().value!);
+    }
+  }
+};
+
+const validateBatch = (batch: OrderedBatch, sequence: number) => {
+  if (!Number.isSafeInteger(batch.seq) || batch.seq !== sequence + 1)
+    throw new Error("Ordered batches must be contiguous");
+  if (!Number.isSafeInteger(batch.counter) || batch.counter < 1 || batch.saves.length >= POS_SLOTS)
+    throw new Error("Invalid ordered batch");
+  for (const save of batch.saves) {
+    if (save.device !== batch.device) throw new Error("Batch and save devices differ");
+  }
+};
+
+/** Pure planning: a failed SQLite commit cannot poison the replica's in-memory queue. */
+export const planBatches = (
+  store: Store,
+  device: string,
+  input: OrderedBatch[],
+  pending: PendingEntry[],
+  extraMeta: Partial<Meta>,
+) => {
+  const meta = store.meta();
+  const batches = input.filter((batch) => batch.seq > meta.appliedSeq);
+  if (!batches.length) return undefined;
+  const canon = new Map<string, RecordState | undefined>();
+  const keys = new Map<string, string>();
+  const kinds = new Set<string>();
+  const devices = { ...meta.devices };
+  const dirty = new Set(meta.dirty);
+  const outcomes = new Map<string, SaveOutcome>();
+  const durableOutcomes: OrderedContext["durableOutcomes"] = new Map();
+  let sequence = meta.appliedSeq;
+  let position = meta.appliedPos;
+  for (const batch of batches) {
+    validateUpdate(() => validateBatch(batch, sequence));
+    sequence = batch.seq;
+    position = pos(batch.seq, Math.max(0, batch.saves.length - 1));
+    // A compacted relay may accept the same counter again under a fresh sequence.
+    if (batch.counter <= (devices[batch.device] ?? 0)) continue;
+    devices[batch.device] = batch.counter;
+    applyBatch({ store, device, canon, keys, kinds, dirty, outcomes, durableOutcomes }, batch);
+  }
+  const remaining = pending.filter((entry) => !outcomes.has(entry.save.id));
+  const byRecord = pendingIndex(remaining.map((entry) => entry.save));
+  const puts: RecordState[] = [];
+  for (const [id, requestedKind] of keys) {
+    const previous = store.get(id);
+    const kind = canon.get(id)?.kind ?? previous?.kind ?? requestedKind;
+    kinds.add(kind);
+    const record = visible(id, kind, canon.get(id), byRecord.get(id));
+    if (record) puts.push(record);
+    else {
+      if (previous) puts.push({ ...previous, val: {}, canon: null, vdeleted: true, rev: 0, stamps: {} });
+    }
+  }
+  return {
+    remaining,
+    byRecord,
+    outcomes,
+    keys,
+    kinds,
+    batch: {
+      puts,
+      pendingRemove: [...outcomes.keys()],
+      outcomes: [...durableOutcomes.values()],
+      meta: { appliedPos: position, appliedSeq: sequence, devices, dirty: [...dirty], ...extraMeta },
+    },
+  };
+};

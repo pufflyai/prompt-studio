@@ -4,6 +4,9 @@ import { syncIdSchema } from "./envelopes";
 
 /** Version of the sync protocol. Every request and live connection sends it in this header. */
 export const syncProtocolVersion = 1;
+/** Experimental records transport; version 1 stays supported through project cutover. */
+export const recordsSyncProtocolVersion = 2;
+export const supportedSyncProtocolVersions = [syncProtocolVersion, recordsSyncProtocolVersion] as const;
 export const syncProtocolHeader = "pstdio-sync-protocol";
 
 const space = { projectId: identitySchema, spaceOwner: identitySchema.nullable() };
@@ -15,6 +18,7 @@ const routeSchema = z.discriminatedUnion("kind", [
     operation: z.enum(["updates", "read", "state"]),
   }),
   z.strictObject({ kind: z.literal("state"), ...space, documentId: syncIdSchema, stateId: syncIdSchema }),
+  z.strictObject({ kind: z.literal("blob-put"), ...space, blobId: syncIdSchema }),
   z.strictObject({
     kind: z.literal("blob"),
     ...space,
@@ -44,6 +48,7 @@ export const syncPath = (input: SyncRoute) => {
   if (route.kind === "document") return `${base}/documents/${segment(route.documentId)}/${route.operation}`;
   if (route.kind === "state") return `${base}/documents/${segment(route.documentId)}/states/${segment(route.stateId)}`;
   if (route.kind === "blob") return `${base}/blobs/${segment(route.blobId)}/${route.operation}`;
+  if (route.kind === "blob-put") return `${base}/blobs/${segment(route.blobId)}`;
   return `${base}/blobs/${segment(route.blobId)}/parts/${route.number}`;
 };
 
@@ -67,6 +72,20 @@ const parse = (match: RegExpExecArray) => {
 };
 
 export const syncRoute = (pathname: string) => {
+  const put = /^\/sync\/projects\/~([^/]+)(?:\/spaces\/~([^/]+))?\/blobs\/~([^/]+)$/.exec(pathname);
+  if (put) {
+    try {
+      const route = routeSchema.safeParse({
+        kind: "blob-put",
+        projectId: decodeURIComponent(put[1]!),
+        spaceOwner: put[2] === undefined ? null : decodeURIComponent(put[2]),
+        blobId: decodeURIComponent(put[3]!),
+      });
+      return route.success ? route.data : null;
+    } catch {
+      return null;
+    }
+  }
   const match = pattern.exec(pathname);
   if (!match) return null;
   try {
