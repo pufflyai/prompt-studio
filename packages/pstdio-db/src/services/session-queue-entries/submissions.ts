@@ -10,6 +10,7 @@ export type SubmissionAdmission = SubmissionIdentity & {
   fingerprint: string;
   device_id: string;
   precondition?: { recordId: string; revision: string };
+  preconditions?: { recordId: string; revision: string }[];
 };
 export const submissionWhere = (scope: SubmissionIdentity) =>
   and(
@@ -25,12 +26,16 @@ export class SessionSubmissionPreconditionError extends Error {
 }
 
 const assertSubmissionPrecondition = async (tx: OrderedTransaction, input: SubmissionAdmission) => {
-  const { precondition } = input;
-  if (!precondition) return;
+  const guards = [...(input.precondition ? [input.precondition] : []), ...(input.preconditions ?? [])];
+  if (!guards.length) return;
   const owner = { workbenchId: input.project_id, extensionId: input.extension_id };
   await lockRecordOwner(tx, owner);
-  const [record] = await readProjectedRevisions(tx, owner, [precondition.recordId]);
-  if (!record?.exists || record.deleted || record.revision !== precondition.revision)
+  const records = await readProjectedRevisions(
+    tx,
+    owner,
+    guards.map((guard) => guard.recordId),
+  );
+  if (records.some((record, index) => !record.exists || record.deleted || record.revision !== guards[index]!.revision))
     throw new SessionSubmissionPreconditionError();
 };
 
@@ -41,7 +46,7 @@ const insertSubmission = async (
   position: number,
 ) => {
   await assertSubmissionPrecondition(tx, input);
-  const { precondition: _guard, ...scope } = input;
+  const { precondition: _guard, preconditions: _guards, ...scope } = input;
   await tx.insert(session_submissions).values({
     ...scope,
     session_id: sessionId,
