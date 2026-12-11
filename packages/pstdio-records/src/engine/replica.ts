@@ -2,7 +2,8 @@ import { checkLimits, validateChanges } from "../core/limits";
 import { fold } from "../core/merge";
 import type { Change, JsonObject, OrderedBatch, Save, Schema } from "../core/types";
 import type { Store } from "../store/store";
-import type { Meta, PendingEntry } from "../store/types";
+import type { Meta, PendingEntry, SaveAdmission } from "../store/types";
+import { admissionEntry, admissionOf, checkAdmission, withAdmission } from "./admissions";
 import { type Adoption, planAdoption, planJoin } from "./adoption";
 import { completeTexts, validateKinds } from "./authoring";
 import { retainedOutcome } from "./history";
@@ -15,6 +16,7 @@ import {
   pendingIndex,
   pendingTextUpdatesOf,
   type SaveOutcome,
+  syncState,
   textStateOf,
   valueChange,
   visible,
@@ -33,6 +35,8 @@ export interface ReplicaOptions {
   maxBatchSaves?: number;
 }
 export interface SaveOptions {
+  id?: string;
+  admission?: SaveAdmission;
   conditional?: boolean;
   actor?: string;
   /** Observed canonical position; defaults to the current position. */
@@ -69,6 +73,7 @@ export class Replica {
   meta() {
     return this.store.meta();
   }
+  admission = (id: string) => admissionOf(this.store, id);
   pendingCount() {
     return this.pendingList.length;
   }
@@ -89,14 +94,11 @@ export class Replica {
       .catch(() => {});
   }
 
-  syncState() {
-    if (!this.orderer || this.orderer.immediate) return "local";
-    if (!this.online) return "offline";
-    return this.pendingList.length ? "waiting" : "synced";
-  }
+  syncState = () => syncState(this.orderer, this.online, this.pendingList.length);
 
   /** Locally atomic. Await store.durable() before reporting the save to a caller. */
   save(input: Change[], options: SaveOptions = {}) {
+    checkAdmission(this.store, options.id, options.admission);
     // The durable queue must not retain caller-owned mutable objects.
     validateChanges(input, this.schema);
     let changes = structuredClone(input);
@@ -111,7 +113,7 @@ export class Replica {
     )
       throw new Error("Invalid observed position");
     const save: Save = {
-      id: `${this.device}:${changes.length ? meta.saveN + 1 : "noop"}`,
+      id: options.id ?? `${this.device}:${changes.length ? meta.saveN + 1 : "noop"}`,
       device: this.device,
       base: options.base ?? meta.appliedPos,
       changes,
@@ -120,6 +122,8 @@ export class Replica {
       ...(options.actor ? { actor: options.actor } : {}),
     };
     if (!changes.length) {
+      if (options.admission)
+        this.store.commit({ outcomes: [admissionEntry(save.id, options.admission, { status: "synced" })] });
       this.outcomes.set(save.id, { status: "synced" });
       return save;
     }
@@ -136,9 +140,16 @@ export class Replica {
         [{ seq: meta.appliedSeq + 1, device: this.device, counter: meta.counter + 1, saves: [save] }],
         "local",
         { saveN: meta.saveN + 1, counter: meta.counter + 1 },
+        options.admission ? { id: save.id, admission: options.admission } : undefined,
       );
     } else {
-      this.store.commit({ puts, pendingAdd: [save], meta: { saveN: meta.saveN + 1 } });
+      this.store.commit({
+        puts,
+        pendingAdd: [save],
+        meta: { saveN: meta.saveN + 1 },
+        ...(options.admission && { outcomes: [admissionEntry(save.id, options.admission)] }),
+      });
+      this.outcomes.delete(save.id);
       this.pendingList = next;
       this.pendingByRecord = index;
       this.emit({ ids: [...kinds.keys()], kinds: [...new Set(kinds.values())], origin: "local", seq: meta.appliedSeq });
@@ -243,10 +254,15 @@ export class Replica {
     } else this.flush();
   }
 
-  applyBatches(batches: OrderedBatch[], origin: "local" | "remote" = "remote", extraMeta: Partial<Meta> = {}) {
+  applyBatches(
+    batches: OrderedBatch[],
+    origin: "local" | "remote" = "remote",
+    extraMeta: Partial<Meta> = {},
+    admitted?: { id: string; admission: SaveAdmission },
+  ) {
     const plan = planBatches(this.store, this.device, batches, this.pendingList, extraMeta);
     if (!plan) return;
-    this.store.commit(plan.batch);
+    this.store.commit(withAdmission(plan.batch, admitted, admitted ? plan.outcomes.get(admitted.id) : undefined));
     // Same-tick bulk imports must not retain every record value until the shared fsync.
     const outcomes = plan.outcomes;
     this.pendingList = plan.remaining;

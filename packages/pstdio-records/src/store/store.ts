@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, realpathSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import type { Schema, WindowQuery } from "../core/types";
+import type { CountQuery, Schema, WindowQuery } from "../core/types";
 import { acquireWriter } from "./lock";
 import { SqliteIndex } from "./sqlite-index";
 import type { CommitBatch } from "./types";
@@ -55,13 +55,16 @@ export class Store {
   get = (id: string, kind?: string) => this.idx.get(id, kind);
   getMany = (keys: { id: string; kind?: string }[]) => this.idx.getMany(keys);
   query = (query: WindowQuery) => this.idx.query(query);
-  refs = (id: string, dir: "out" | "in", limit?: number, role?: string) => this.idx.refs(id, dir, limit, role);
+  refs = (id: string, dir: "out" | "in", limit?: number, role?: string, owner?: string) =>
+    this.idx.refs(id, dir, limit, role, owner);
   count = (kind?: string) => this.idx.count(kind);
+  countMatching = (query: CountQuery) => this.idx.countMatching(query);
   bucket = (bucket: number) => this.idx.bucket(bucket);
   scanAll = () => this.idx.scanAll();
   meta = () => this.idx.meta();
   pending = () => this.idx.pending();
   outcome = (save: string) => this.idx.outcome(save);
+  hasPending = (id: string) => this.idx.hasPending(id);
   staged = (owner: string, operation: string) => this.idx.staged(owner, operation);
   kinds = () => structuredClone(this.idx.schema);
 

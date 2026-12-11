@@ -2,8 +2,10 @@ import { Database, type SQLQueryBindings, type Statement } from "bun:sqlite";
 import { canonicalOf } from "../core/identity";
 import { bucketOf } from "../core/ids";
 import { valueAt } from "../core/paths";
-import type { Cursor, RecordState, Schema, WindowQuery, WindowResult } from "../core/types";
+import type { CountQuery, Cursor, RecordState, Schema, WindowQuery, WindowResult } from "../core/types";
 import { decodeStamps, decodeTexts, encodeStamps, encodeTexts } from "./codec";
+import { countMatching } from "./count";
+import { removedPendingIds, writeOutcomes } from "./outcomes";
 import { windowSql } from "./query";
 import { references } from "./references";
 import { ownerOf, readKinds, registerKinds } from "./registry";
@@ -46,16 +48,6 @@ const fromRow = (row: ItemRow) => {
     vdeleted: !!row.vdel,
   };
   return record;
-};
-
-const latestOutcomes = (entries: NonNullable<CommitBatch["outcomes"]>) => {
-  const latest = new Map<string, (typeof entries)[number]>();
-  for (const entry of entries) {
-    latest.delete(entry.save);
-    latest.set(entry.save, entry);
-    if (latest.size > 10000) latest.delete(latest.keys().next().value!);
-  }
-  return [...latest.values()];
 };
 
 /** Durable truth and query indexes share this SQLite file. */
@@ -170,25 +162,14 @@ export class SqliteIndex {
   apply(batch: CommitBatch) {
     if (batch.clearBuckets?.length) this.clearBuckets(batch.clearBuckets);
     for (const record of batch.puts ?? []) this.put(record);
-    this.applyPending(batch);
-    const outcomes = latestOutcomes(batch.outcomes ?? []);
-    for (const outcome of outcomes) {
-      this.stmt("INSERT OR REPLACE INTO outcomes (save, status, detail, at) VALUES (?, ?, ?, ?)").run(
-        outcome.save,
-        outcome.status,
-        JSON.stringify(outcome.detail),
-        Date.now(),
-      );
-    }
-    if (outcomes.length)
-      this.stmt(
-        "DELETE FROM outcomes WHERE n < COALESCE((SELECT n FROM outcomes ORDER BY n DESC LIMIT 1 OFFSET 9999), 0)",
-      ).run();
+    const removed = this.applyPending(batch);
+    writeOutcomes(this.db, batch.outcomes ?? []);
+    for (const id of removed) this.stmt("DELETE FROM outcomes WHERE save = ? AND status = 'authored'").run(id);
     for (const entry of batch.stagedAdd ?? []) {
       this.stmt("INSERT OR REPLACE INTO staged VALUES (?, ?, ?, ?, ?)").run(
         entry.owner,
         entry.operation,
-        JSON.stringify(entry.expected),
+        JSON.stringify(entry.assets ? { expected: entry.expected, assets: entry.assets } : entry.expected),
         entry.cancelled ?? null,
         entry.at ?? Date.now(),
       );
@@ -202,14 +183,16 @@ export class SqliteIndex {
   }
 
   private applyPending(batch: CommitBatch) {
+    const replaced = batch.pendingReplace ? removedPendingIds(this.pending(), batch.pendingReplace) : [];
     if (batch.pendingReplace) {
       this.stmt("DELETE FROM pending").run();
-      for (const entry of batch.pendingReplace)
+      for (const entry of batch.pendingReplace) {
         this.stmt("INSERT INTO pending (id, save, batch) VALUES (?, ?, ?)").run(
           entry.save.id,
           JSON.stringify(entry.save),
           entry.batch,
         );
+      }
     }
     for (const save of batch.pendingAdd ?? [])
       this.stmt("INSERT OR IGNORE INTO pending (id, save, batch) VALUES (?, ?, NULL)").run(
@@ -221,6 +204,7 @@ export class SqliteIndex {
       for (const id of batch.pendingAssign.ids)
         this.stmt("UPDATE pending SET batch = ? WHERE id = ?").run(batch.pendingAssign.counter, id);
     }
+    return [...replaced, ...(batch.pendingRemove ?? [])];
   }
 
   commit(batch: CommitBatch) {
@@ -241,6 +225,10 @@ export class SqliteIndex {
     return row ? { status: row.status, detail: JSON.parse(row.detail) as unknown } : undefined;
   }
 
+  hasPending(id: string) {
+    return !!this.stmt("SELECT 1 FROM pending WHERE id = ?").get(id);
+  }
+
   pending() {
     const rows = this.stmt("SELECT save, batch FROM pending ORDER BY n").all() as {
       save: string;
@@ -253,7 +241,12 @@ export class SqliteIndex {
     const row = this.stmt("SELECT * FROM staged WHERE owner = ? AND operation = ?").get(owner, operation) as
       | (Omit<StagedEntry, "expected"> & { expected: string })
       | null;
-    return row ? { ...row, expected: JSON.parse(row.expected) as string[] } : undefined;
+    if (!row) return undefined;
+    const data = JSON.parse(row.expected);
+    return {
+      ...row,
+      ...(Array.isArray(data) ? { expected: data as string[] } : (data as Pick<StagedEntry, "expected" | "assets">)),
+    };
   }
 
   query(query: WindowQuery) {
@@ -295,13 +288,15 @@ export class SqliteIndex {
     ];
   }
 
-  refs(id: string, dir: "out" | "in", limit = 100, role?: string) {
+  refs(id: string, dir: "out" | "in", limit = 100, role?: string, owner?: string) {
     if (!Number.isInteger(limit) || limit < 1 || limit > 1000) throw new Error("Reference limit must be 1..1000");
     const column = dir === "out" ? "src" : "dst";
     return this.stmt(
-      `SELECT src, role, dst FROM refs WHERE ${column} = ?${role ? " AND role = ?" : ""} ORDER BY role, src, dst LIMIT ?`,
-    ).all(...(role ? [id, role, limit] : [id, limit])) as RefRow[];
+      `SELECT src, role, dst FROM refs WHERE ${column} = ?${role ? " AND role = ?" : ""}${owner ? " AND src IN (SELECT id FROM items WHERE owner = ?)" : ""} ORDER BY role, src, dst LIMIT ?`,
+    ).all(id, ...(role ? [role] : []), ...(owner ? [owner] : []), limit) as RefRow[];
   }
+
+  countMatching = (query: CountQuery) => countMatching(this.db, query);
 
   count(kind?: string) {
     const sql = `SELECT count(*) AS n FROM items WHERE vdel = 0${kind ? " AND kind = ?" : ""}`;

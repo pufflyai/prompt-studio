@@ -44,11 +44,18 @@ export interface PendingEntry {
   batch: number | null;
 }
 
+/** Local request admission, retained with pending or bounded terminal outcomes. */
+export interface SaveAdmission {
+  fingerprint: string;
+  result?: unknown;
+}
+
 /** Asset identities only; bytes remain in file storage. */
 export interface StagedEntry {
   owner: string;
   operation: string;
   expected: string[];
+  assets?: { sha256: string; byteLength: number; mediaType: string }[];
   cancelled?: number | null;
   at?: number;
 }

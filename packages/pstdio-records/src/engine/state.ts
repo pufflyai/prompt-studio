@@ -28,6 +28,12 @@ export class LocalOrderer implements Orderer {
   readonly immediate = true;
   push() {}
 }
+
+export const syncState = (orderer: Orderer | null, online: boolean, pending: number) => {
+  if (!orderer || orderer.immediate) return "local";
+  if (!online) return "offline";
+  return pending ? "waiting" : "synced";
+};
 export type PageRecord = Pick<RecordState, "id" | "kind" | "stamps" | "texts" | "rev" | "deleted"> & {
   val: JsonObject;
 };

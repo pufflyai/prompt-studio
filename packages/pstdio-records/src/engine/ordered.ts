@@ -4,6 +4,7 @@ import { applyCanonical, conflicts } from "../core/merge";
 import { type Change, type OrderedBatch, POS_SLOTS, pos, type RecordState, type Save } from "../core/types";
 import type { Store } from "../store/store";
 import { BUCKETS, type Meta, type PendingEntry } from "../store/types";
+import { admissionOf } from "./admissions";
 import { canonicalOf, pendingIndex, type SaveOutcome, visible } from "./state";
 
 /** Invalid ordered input, distinct from failures reading or committing the store. */
@@ -103,11 +104,16 @@ const applyBatch = (context: OrderedContext, batch: OrderedBatch) => {
     if (save.device !== context.device) continue;
     const ids = [save.id, ...(save.supersedes ?? [])];
     for (const id of ids) context.outcomes.set(id, outcome);
-    if (outcome.status === "synced" && !outcome.dropped?.length) continue;
+    const clean = outcome.status === "synced" && !outcome.dropped?.length;
     const draft = { ...save, supersedes: undefined };
     for (const id of ids) {
+      if (clean && !admissionOf(context.store, id)) continue;
       context.durableOutcomes.delete(id);
-      context.durableOutcomes.set(id, { save: id, status: outcome.status, detail: { ...outcome, save: draft } });
+      context.durableOutcomes.set(id, {
+        save: id,
+        status: outcome.status,
+        detail: { ...outcome, ...(!clean && { save: draft }) },
+      });
       if (context.durableOutcomes.size > 10000)
         context.durableOutcomes.delete(context.durableOutcomes.keys().next().value!);
     }

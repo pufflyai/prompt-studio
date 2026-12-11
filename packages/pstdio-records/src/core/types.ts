@@ -83,3 +83,9 @@ export interface WindowResult {
   next: Cursor | null;
   at: Pos;
 }
+
+export interface CountQuery {
+  kind: string;
+  where?: Record<string, Json>;
+  groupBy?: string;
+}

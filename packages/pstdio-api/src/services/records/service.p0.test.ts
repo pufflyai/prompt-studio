@@ -1,0 +1,250 @@
+import { afterEach, expect, test } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createSqliteCoreServices, openSqliteDatabase } from "pstdio-db/sqlite";
+import { openStore } from "pstdio-records";
+import { createAppRecordsServices } from "./service";
+
+const roots: string[] = [];
+const close: (() => void | Promise<void>)[] = [];
+afterEach(async () => {
+  for (const stop of close.splice(0).reverse()) await stop();
+  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+});
+const setup = () => {
+  const home = mkdtempSync(join(tmpdir(), "records-service-"));
+  roots.push(home);
+  const connection = openSqliteDatabase({ home: ":memory:", experimental: true });
+  close.push(connection.close);
+  const local = createSqliteCoreServices(connection.db);
+  local.projects.create({ id: "p", name: "Project" });
+  const input = { home, storageRoot: join(home, "storage"), deviceId: "device-a", local };
+  const create = () => {
+    const manager = createAppRecordsServices(input);
+    close.push(() => manager.records.close());
+    return manager.records;
+  };
+  return { create, records: create(), home };
+};
+const kinds = { note: { indexes: [{ equality: ["status"], orderBy: ["rank"] }], text: ["/body"], refs: "links" } };
+
+test("project owners use independent plain IDs, declared kinds and indexed windows", async () => {
+  const { records } = setup();
+  const a = { projectId: "p", ownerId: "example.a" };
+  const b = { projectId: "p", ownerId: "example.b" };
+  await records.registerKinds({ ...a, kinds });
+  await records.registerKinds({ ...b, kinds });
+  const first = records.forOwner(a);
+  const second = records.forOwner(b);
+  await first.commit({
+    operationId: "create",
+    edits: [{ id: "same", kind: "note", replace: { title: "A", status: "open", rank: 1, body: "hello" } }],
+  });
+  await second.commit({
+    operationId: "create",
+    edits: [{ id: "same", kind: "note", replace: { title: "B", status: "open", rank: 1 } }],
+  });
+  expect((await first.get("same"))?.value.title).toBe("A");
+  expect((await second.get("same"))?.value.title).toBe("B");
+  expect((await first.getMany(["missing", "same"])).map((row) => row?.id)).toEqual([undefined, "same"]);
+  await first.commit({
+    operationId: "more",
+    edits: [
+      { id: "source", kind: "note", replace: { status: "open", rank: 2, links: { "context:same": true } } },
+      { id: "same", kind: "note", text: { "/body": [{ kind: "text.insert", index: 5, text: "!" }] } },
+    ],
+  });
+  expect((await first.get("same"))?.value.body).toBe("hello!");
+  expect(await first.refs("source", { dir: "out" })).toEqual([{ src: "source", role: "context", dst: "same" }]);
+  const page = await first.query({ kind: "note", where: { status: "open" }, orderBy: "rank", limit: 1, count: true });
+  expect(page.rows.map((row) => row.id)).toEqual(["same"]);
+  expect(page.total).toBe(2);
+  expect(
+    (
+      await first.query({ kind: "note", where: { status: "open" }, orderBy: "rank", limit: 1, after: page.next! })
+    ).rows.map((row) => row.id),
+  ).toEqual(["source"]);
+  await expect(
+    second.query({ kind: "note", where: { status: "open" }, orderBy: "rank", limit: 1, after: page.next! }),
+  ).rejects.toThrow("another records query");
+  expect(await first.count({ kind: "note", groupBy: "status" })).toEqual({ open: 2 });
+  await expect(
+    first.commit({ operationId: "foreign", edits: [{ id: "x", kind: "example.b/note", replace: {} }] }),
+  ).rejects.toThrow("local name");
+});
+
+test("operation replay survives reopen and never rediffs the original request against newer state", async () => {
+  const { records, create } = setup();
+  const owner = { projectId: "p", ownerId: "example.a", runId: "stable-run" };
+  await records.registerKinds({ ...owner, kinds });
+  const first = records.forOwner(owner);
+  const id = first.ids.derive("record");
+  expect(id).toMatch(/^[a-f0-9]{8}-[a-f0-9]{4}-8[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/);
+  const request = { operationId: "original", edits: [{ id, kind: "note", replace: { title: "First" } }] };
+  const [a, b] = await Promise.all([first.commit(request), first.commit(request)]);
+  expect(a).toEqual(b);
+  await first.commit({ operationId: "newer", edits: [{ id, kind: "note", set: { "/title": "Newer" } }] });
+  const rev = (await first.get(id))!.rev;
+  await records.close();
+  const reopened = create();
+  const next = reopened.forOwner(owner);
+  expect(next.ids.derive("record")).toBe(id);
+  expect(await next.commit(request)).toEqual(a);
+  expect((await next.get(id))?.value.title).toBe("Newer");
+  expect((await next.get(id))?.rev).toBe(rev);
+  await expect(
+    next.commit({ ...request, edits: [{ id, kind: "note", replace: { title: "Changed request" } }] }),
+  ).rejects.toThrow("operation_id_reused");
+  expect(await next.outcome("never-authored")).toBeUndefined();
+});
+
+test("private asset bytes and records are durable and unavailable in another space", async () => {
+  const { records, create } = setup();
+  const owner = { projectId: "p", ownerId: "core", space: { type: "private" as const, userId: "user-a" } };
+  await records.registerKinds({ ...owner, kinds: { "history-session": {} } });
+  const asset = await records
+    .forAssets(owner)
+    .stage({ operationId: "chunk", source: new Blob(["transcript bytes"], { type: "text/plain" }) });
+  expect((await records.forAssets(owner).getTransfer("chunk"))?.status).toBe("complete");
+  await records.forOwner(owner).commit({
+    operationId: "publish",
+    edits: [{ id: "session", kind: "history-session", replace: { transcript: { $asset: asset } } }],
+  });
+  await expect(records.forAssets({ projectId: "p", ownerId: "core" }).verifyComplete([asset])).rejects.toThrow();
+  await records.close();
+  const reopened = create();
+  expect((await reopened.forOwner(owner).get("session"))?.value.transcript).toEqual({ $asset: asset });
+  expect(await new Response(await reopened.forAssets(owner).read(asset)).text()).toBe("transcript bytes");
+  expect((await reopened.forAssets(owner).getTransfer("chunk"))?.status).toBe("complete");
+});
+
+test("conditional local overlap refuses the second deletion while disjoint paths still merge", async () => {
+  const { records } = setup();
+  const owner = { projectId: "p", ownerId: "example.views" };
+  await records.registerKinds({ ...owner, kinds: { view: {}, membership: {} } });
+  const a = records.forOwner(owner);
+  const b = records.forOwner(owner);
+  await a.commit({
+    operationId: "initial",
+    edits: [
+      { id: "a", kind: "view", replace: { title: "A", rank: 0 } },
+      { id: "b", kind: "view", replace: { title: "B" } },
+      { id: "members", kind: "membership", replace: { members: { a: true, b: true } } },
+    ],
+  });
+  const observed = (await a.query({ kind: "view", limit: 10 })).at;
+  const outcomes = await Promise.all([
+    a.commit({
+      operationId: "remove-a",
+      observed,
+      conditional: true,
+      edits: [
+        { id: "a", kind: "view", delete: true },
+        { id: "members", kind: "membership", set: { "/members": { b: true } } },
+      ],
+    }),
+    b.commit({
+      operationId: "remove-b",
+      observed,
+      conditional: true,
+      edits: [
+        { id: "b", kind: "view", delete: true },
+        { id: "members", kind: "membership", set: { "/members": { a: true } } },
+      ],
+    }),
+  ]);
+  expect(outcomes.map((outcome) => outcome.state)).toEqual(["saved-locally", "refused"]);
+  expect(await a.count({ kind: "view" })).toBe(1);
+  const next = (await a.get("b"))!.at;
+  expect(
+    (
+      await a.commit({
+        operationId: "title",
+        conditional: true,
+        observed: next,
+        edits: [{ id: "b", kind: "view", set: { "/title": "Updated" } }],
+      })
+    ).state,
+  ).toBe("saved-locally");
+  expect(
+    (
+      await b.commit({
+        operationId: "rank",
+        conditional: true,
+        observed: next,
+        edits: [{ id: "b", kind: "view", set: { "/rank": 1 } }],
+      })
+    ).state,
+  ).toBe("saved-locally");
+});
+
+test("an offline joined space protects local pending overlaps and expires old observations on reopen", async () => {
+  const { records, create, home } = setup();
+  const owner = { projectId: "p", ownerId: "example.a" };
+  await records.registerKinds({ ...owner, kinds: { note: {} } });
+  await records
+    .forOwner(owner)
+    .commit({ operationId: "initial", edits: [{ id: "a", kind: "note", replace: { title: "Before" } }] });
+  await records.close();
+  const store = openStore({ path: join(home, "records", "p", "project.db"), schema: {} });
+  store.commit({ meta: { joined: true, epoch: 1, relayStateId: "state" } });
+  await store.durable();
+  store.close();
+  const onlineHistory = create();
+  const a = onlineHistory.forOwner(owner);
+  const observed = (await a.get("a"))!.at;
+  const request = {
+    operationId: "first",
+    conditional: true,
+    observed,
+    edits: [{ id: "a", kind: "note", set: { "/title": "Pending" } }],
+  };
+  expect((await a.commit(request)).state).toBe("offline");
+  expect(
+    (
+      await a.commit({
+        ...request,
+        operationId: "second",
+        edits: [{ id: "a", kind: "note", set: { "/title": "Overwrite" } }],
+      })
+    ).state,
+  ).toBe("refused");
+  expect((await a.get("a"))?.value.title).toBe("Pending");
+  await onlineHistory.close();
+  const reopened = create().forOwner(owner);
+  expect((await reopened.commit(request)).state).toBe("offline");
+  await expect(reopened.commit({ ...request, operationId: "expired" })).rejects.toThrow("observation_expired");
+});
+
+test("the public two-argument position generator stays unique across owners and app reopen", async () => {
+  const home = mkdtempSync(join(tmpdir(), "records-positions-"));
+  roots.push(home);
+  const make = () => {
+    const connection = openSqliteDatabase({ home, experimental: true });
+    close.push(connection.close);
+    const local = createSqliteCoreServices(connection.db);
+    if (!local.projects.get("p")) local.projects.create({ id: "p", name: "Project" });
+    const manager = createAppRecordsServices({
+      home,
+      storageRoot: join(home, "storage"),
+      deviceId: "same-device",
+      local,
+    });
+    close.push(() => manager.records.close());
+    return { connection, records: manager.records };
+  };
+  const first = make();
+  const a = first.records.forOwner({ projectId: "p", ownerId: "example.a" });
+  const b = first.records.forOwner({ projectId: "p", ownerId: "example.b" });
+  const one = a.positions.between(null, null);
+  const two = b.positions.between(null, null);
+  expect(one).not.toBe(two);
+  const [low, high] = [one, two].sort();
+  const middle = a.positions.between(low!, high!);
+  expect(low! < middle && middle < high!).toBe(true);
+  await first.records.close();
+  first.connection.close();
+  const reopened = make().records.forOwner({ projectId: "p", ownerId: "example.a" });
+  expect([one, two, middle]).not.toContain(reopened.positions.between(null, null));
+});
