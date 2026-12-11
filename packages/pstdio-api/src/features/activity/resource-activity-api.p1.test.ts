@@ -42,7 +42,7 @@ beforeAll(async () => {
     `export default {
       commands:[
         {id:"resolve",title:"Resolve",ref:{kind:"command",id:"resolve"},run(ctx,p){return p.resources.filter(r=>r.id!=="missing").map(resource=>({resource}));}},
-        {id:"authorize",title:"Authorize",ref:{kind:"command",id:"authorize"},run(ctx,p){return {allowed:p.resource.id!=="private" && (p.resource.id!=="readonly" || p.operation==="read"),reason:"Private resource"};}},
+        {id:"authorize",title:"Authorize",ref:{kind:"command",id:"authorize"},run(ctx,p){return {allowed:p.resource.id!=="private" && (p.resource.id!=="readonly" || p.operation==="read") && (p.resource.id!=="discussion-only" || p.operation!=="resolve"),reason:"Private resource"};}},
         {id:"heads",title:"Heads",ref:{kind:"command",id:"heads"},run(ctx,p){if(p.resources.some(r=>r.id==="unavailable"))throw new Error("Owner temporarily unavailable");return p.resources.map(resource=>({resource,stamp:{lineage:"publication",revision:"2"}}));}},
         {id:"read",title:"Edition",ref:{kind:"command",id:"read"},run(){return {content:"Edition one",stamp:{lineage:"publication",revision:"1"}};}},
         {id:"context",title:"Context",ref:{kind:"command",id:"context"},run(){return {text:"Resource snapshot"};}}
@@ -269,10 +269,12 @@ test("each finding in a review can have its own reply and resolution", async () 
 
   expect(await author.get(resource, first.id)).toMatchObject({
     resolved: true,
+    quote: "Finding 1 · First finding",
     reviewFinding: { reviewId: review.id, index: 0 },
   });
   expect(await author.get(resource, second.id)).toMatchObject({
     resolved: false,
+    quote: "Finding 2 · Second finding",
     reviewFinding: { reviewId: review.id, index: 1 },
   });
   expect(await author.get(resource, review.id)).toMatchObject({ verdict: "changes_requested" });
@@ -285,7 +287,8 @@ test("Activity checks owner capabilities and permissions, preserves evidence, an
   expect(
     await api.capabilities({ type: "session", id: "one", projectId: project.id, extensionId: "pstdio" }),
   ).toBeNull();
-  expect(await api.capabilities({ ...ref, type: "note" })).toEqual({ comments: true });
+  expect(await api.capabilities({ ...ref, type: "note" })).toEqual({ comments: true, resolve: true });
+  expect(await api.capabilities({ ...ref, id: "discussion-only" })).toMatchObject({ comments: true, resolve: false });
   await expectRejection(api.query({ resource: { ...ref, id: "private" } })).toThrow("Private");
   await expectRejection(api.query({ resource: { ...ref, id: "missing" } })).toThrow("not found");
   await expectRejection(api.query({ resource: { ...ref, projectId: "another-project" } })).toThrow("another project");

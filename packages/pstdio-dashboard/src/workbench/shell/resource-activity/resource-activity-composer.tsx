@@ -107,10 +107,9 @@ export const ResourceActivityReplyButton = (props: {
   resource: ResourceRef;
   replyToId?: string;
   reviewFinding?: PublishResourceActivity["reviewFinding"];
-  quote?: string;
   onPublished(): Promise<unknown>;
 }) => {
-  const { workbench, binding, resource, replyToId, reviewFinding, quote, onPublished } = props;
+  const { workbench, binding, resource, replyToId, reviewFinding, onPublished } = props;
   const composer = useResourceActivityComposer(workbench, binding, resource, {
     replyToId,
     reviewFinding,
@@ -120,7 +119,8 @@ export const ResourceActivityReplyButton = (props: {
   const [open, setOpen] = useState(false);
   const content = useRef<HTMLDivElement>(null);
   const pending = Boolean(composer.draft.body || composer.draft.attachments.length || composer.busy || composer.error);
-  const label = pending ? "Continue reply" : "Reply";
+  const replyLabel = reviewFinding ? "Reply to finding" : "Reply";
+  const label = pending ? "Continue reply" : replyLabel;
   return (
     <Popover.Root
       open={open}

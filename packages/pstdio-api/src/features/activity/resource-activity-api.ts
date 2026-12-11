@@ -82,12 +82,18 @@ export const createResourceActivityApi = (
     capabilities: async (resource) => {
       const access = await resourceActivityAccess(deps, input, resource, "read");
       if (!access) return null;
-      if (!access.capabilities.comments || !access.declaration?.authorizeActivity) return access.capabilities;
-      const permission = (await runActivityOwnerCommand(deps, access.resource, access.declaration.authorizeActivity, {
-        operation: "comment",
-        resource: access.resource,
-      })) as { allowed?: boolean };
-      return { ...access.capabilities, comments: permission.allowed === true };
+      if (!access.capabilities.comments) return access.capabilities;
+      const authorize = access.declaration?.authorizeActivity;
+      if (!authorize) return { ...access.capabilities, resolve: true };
+      const allows = async (operation: "comment" | "resolve") => {
+        const permission = (await runActivityOwnerCommand(deps, access.resource, authorize, {
+          operation,
+          resource: access.resource,
+        })) as { allowed?: boolean };
+        return permission.allowed === true;
+      };
+      const [comments, resolve] = await Promise.all([allows("comment"), allows("resolve")]);
+      return { ...access.capabilities, comments, resolve };
     },
     query: async ({ resource, ...query }) => store.query((await requireAccess(resource, "read")).resource, query),
     get: async (resource, id) => {

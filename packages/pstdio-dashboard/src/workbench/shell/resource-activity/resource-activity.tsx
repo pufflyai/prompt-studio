@@ -8,7 +8,7 @@ import type { ResourceActivityBinding } from "../../model/registries/resources/r
 import { activityActor, activityChangeSummary, activityTime } from "./activity-presentation";
 import { revealActivityPassage } from "./markdown-activity";
 import { ResourceActivityComposer, ResourceActivityReplyButton } from "./resource-activity-composer";
-import { ReviewFindingRows } from "./review-finding-rows";
+import { FindingResolutionButton, ReviewFindingRows } from "./review-finding-rows";
 import { useActivityHistory } from "./use-activity-history";
 import { useResourceActivity } from "./use-resource-activity";
 
@@ -189,30 +189,22 @@ const ActivityEntries = (props: {
                 </Activity.Reply>
               ))}
               actions={
-                entry.kind === "comment" && !entry.replyToId && controller.capabilities.comments ? (
+                entry.kind === "comment" &&
+                !entry.replyToId &&
+                (controller.capabilities.comments || (entry.reviewFinding && controller.capabilities.resolve)) ? (
                   <HStack gap="xs">
-                    {entry.reviewFinding && (
-                      <Button
-                        variant="ghost"
-                        size="xs"
-                        disabled={controller.busy}
-                        onClick={() =>
-                          void controller.action(async () => {
-                            await controller.api.resolve(controller.resource, entry.id, !entry.resolved);
-                            await controller.refresh();
-                          })
-                        }
-                      >
-                        {entry.resolved ? "Reopen finding" : "Resolve finding"}
-                      </Button>
+                    {entry.reviewFinding && controller.capabilities.resolve && (
+                      <FindingResolutionButton entry={entry} controller={controller} />
                     )}
-                    <ResourceActivityReplyButton
-                      workbench={workbench}
-                      binding={binding}
-                      resource={controller.resource}
-                      replyToId={entry.id}
-                      onPublished={() => controller.refresh()}
-                    />
+                    {controller.capabilities.comments && (
+                      <ResourceActivityReplyButton
+                        workbench={workbench}
+                        binding={binding}
+                        resource={controller.resource}
+                        replyToId={entry.id}
+                        onPublished={() => controller.refresh()}
+                      />
+                    )}
                   </HStack>
                 ) : undefined
               }

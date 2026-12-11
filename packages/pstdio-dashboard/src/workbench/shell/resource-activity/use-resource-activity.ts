@@ -17,7 +17,9 @@ export const useResourceActivity = (
   resource: ResourceRef,
   visible: boolean,
 ) => {
-  const [capabilities, setCapabilities] = useState<ResourceActivityBinding["capabilities"]>({});
+  const [capabilities, setCapabilities] = useState<
+    NonNullable<Awaited<ReturnType<ResourceActivityBinding["api"]["capabilities"]>>>
+  >({});
   const [items, setItems] = useState<ResourceActivityEntry[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [unresolved, setUnresolved] = useState(0);

@@ -40,19 +40,23 @@ export const activityEntryLinks = async (
     if (resourceKey(parent.resource) !== resourceKey(resource) || parent.kind !== "comment" || parent.replyToId)
       throw new Error("Reply requires a discussion on this resource.");
   }
+  let reviewQuote: string | undefined;
   if (input.reviewFinding) {
     const { reviewId, index } = input.reviewFinding;
     const reference = await records.read(`entry/${reviewId}`);
     const review = resourceActivityEntrySchema.safeParse(reference.value);
+    const finding = review.success ? review.data.findings?.[index] : undefined;
     if (
       !reference.exists ||
       reference.deleted ||
       !review.success ||
       review.data.kind !== "review" ||
       resourceKey(review.data.resource) !== resourceKey(resource) ||
-      !review.data.findings?.[index]
+      !finding
     )
       throw new Error("The review finding does not exist on this resource.");
+    const location = finding.path && [finding.path, finding.startLine].filter(Boolean).join(":");
+    reviewQuote = [`Finding ${index + 1}`, location, finding.body].filter(Boolean).join(" · ").slice(0, 10000);
   }
   if (input.kind === "review") await reviewReference(records, resource, input, author);
   const attachments: ResourceActivityEntry["attachments"] = [];
@@ -63,5 +67,5 @@ export const activityEntryLinks = async (
       throw new Error("Attachment belongs to another resource.");
     attachments.push(value.attachment);
   }
-  return attachments;
+  return { attachments, reviewQuote };
 };

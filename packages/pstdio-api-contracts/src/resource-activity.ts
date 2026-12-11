@@ -138,6 +138,9 @@ export const resourceActivityPageSchema = z.object({
   unresolved: z.number(),
 });
 export type ResourceActivityCapabilities = z.infer<typeof resourceActivityCapabilitiesSchema>;
+export interface ResourceActivityPermissions extends ResourceActivityCapabilities {
+  resolve?: boolean;
+}
 export type ActivityAuthor = z.infer<typeof activityAuthorSchema>;
 export type ActivityRevision = z.infer<typeof activityRevisionSchema>;
 export type ResourceActivityEntry = z.infer<typeof resourceActivityEntrySchema>;

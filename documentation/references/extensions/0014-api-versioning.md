@@ -44,7 +44,7 @@ See [Connections](0003-command-and-process-api.md#named-connections).
 API 0.6.6 also lets Activity `implementation` and `review` entries omit `revision`,
 so work without a Git commit can be handed in and reviewed. A given revision
 still names exact commit hashes, so older devices can read every synced entry.
-Extensions that publish outcomes without a revision should require `^0.6.6`.
+API 0.6.6 also adds `reviewFinding` for a comment that starts a discussion on a specific finding. Earlier hosts omit that link when saving the comment. Require `^0.6.6` for revisionless outcomes and finding discussions.
 
 An installed extension outside the host's supported API range keeps its identity
 and compatibility diagnostic, but contributes no commands, views, hooks, or other
