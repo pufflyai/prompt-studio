@@ -110,6 +110,8 @@ test("durable concurrent wakes bind separate instruction files outside the share
       "nested/AGENTS.md",
     ]);
 
+    const unrelated = { workbenchId: project.id, extensionId: "pstdio.unrelated" };
+    const immutable = await app.deps.assetTransferService.stage(unrelated, "unrelated", new Blob(["Stored asset"]));
     finished.resolve();
     await Promise.all(receipts.map(({ sessionId }) => app.deps.sessionService.store.get(sessionId)?.session?.done));
     const removed = await app.app.request(`/v1/projects/${project.id}`, { method: "DELETE" });
@@ -117,6 +119,9 @@ test("durable concurrent wakes bind separate instruction files outside the share
     for (const { instructionsPath } of inputs) {
       expect(await Bun.file(instructionsPath!).exists()).toBe(false);
     }
+    expect(await new Response(await app.deps.assetTransferService.read(unrelated, immutable)).text()).toBe(
+      "Stored asset",
+    );
     expect(await readFile(join(repo, "AGENTS.md"))).toEqual(Buffer.from(originalRoot));
     expect(await readFile(join(cwd, "AGENTS.md"))).toEqual(Buffer.from(originalNested));
   } finally {
