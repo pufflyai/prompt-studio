@@ -11,6 +11,7 @@ import {
   rejectStoreSessionCancellation,
   withStartupCleanup,
 } from "./session-request-cancellation";
+import type { ActiveSession } from "./session-store";
 import { submittedMessageSender } from "./submitted-message-identity";
 import { prepareSubmittedSender } from "./submitted-message-sender";
 import { trackHarnessSession } from "./track-harness-session";
@@ -29,6 +30,7 @@ type SpawnInput = {
   cwd?: string;
   submittedQueuePosition?: number;
   signal?: AbortSignal;
+  onInitialized?: (entry: ActiveSession) => void;
 };
 
 type SpawnDeps = Pick<SessionsRouteDeps, "harnessRegistry" | "eventBus" | "fileService" | "sessionService"> & {
@@ -79,6 +81,7 @@ export const spawnAgentSession = async (input: SpawnInput, deps: SpawnDeps) => {
     },
     input.signal,
   );
+  input.onInitialized?.(entry);
   return withStartupCleanup(entry, input.signal, async (startupSignal) => {
     markSubmittedAttachments(entry, input.attachments);
     entry.executionSettings = { model: input.model ?? null, params: input.params ?? {} };
@@ -161,6 +164,7 @@ type ResumeInput = {
   questionResponse?: QuestionResponse;
   submittedQueuePosition?: number;
   signal?: AbortSignal;
+  onInitialized?: (entry: ActiveSession) => void;
 };
 
 // Resumes an existing harness session with a follow-up prompt
@@ -179,6 +183,7 @@ export const resumeAgentSession = async (input: ResumeInput, deps: SpawnDeps) =>
     },
     input.signal,
   );
+  input.onInitialized?.(entry);
   markSubmittedAttachments(entry, input.attachments);
   entry.executionSettings = { model: input.model ?? null, params: input.params ?? {} };
 
@@ -243,6 +248,7 @@ type ReattachInput = {
   submittedAttachmentFileIds?: string[];
   submittedQueuePosition?: number;
   signal?: AbortSignal;
+  onInitialized?: (entry: ActiveSession) => void;
 };
 
 const stopSessionReturnedAfterReattachAbort = (session: HarnessSession, sessionId: string) => {
@@ -281,8 +287,8 @@ const waitForHarnessReattach = (task: Promise<HarnessSession>, sessionId: string
 
 // Reattaches to a harness session that was orphaned (e.g. by a server restart)
 export const reattachAgentSession = async (input: ReattachInput, deps: SpawnDeps) => {
-  await assertUnrestricted(deps, input.projectId, input.sessionId);
   input.signal?.throwIfAborted();
+  await assertUnrestricted(deps, input.projectId, input.sessionId);
   let harness!: Awaited<ReturnType<typeof resolveHarness>>;
   let workspace: Awaited<ReturnType<typeof resolveHarnessWorkspace>>;
   const entry = initializeConversation(
@@ -296,6 +302,7 @@ export const reattachAgentSession = async (input: ReattachInput, deps: SpawnDeps
     input.signal,
     "reattach",
   );
+  input.onInitialized?.(entry);
   entry.workbenchOrigin = (input.sender as WorkbenchSender | undefined)?.workbenchOrigin;
   const conversation = await entry.conversationReady;
   input.signal?.throwIfAborted();

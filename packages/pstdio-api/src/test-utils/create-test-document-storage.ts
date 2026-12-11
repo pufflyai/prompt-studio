@@ -1,5 +1,5 @@
 import { createMemoryDocumentStore, type StorageOwner } from "pstdio-sync";
-import { createDocumentStorage } from "pstdio-sync/records";
+import { createDocumentStorage, scopeRecordStorage } from "pstdio-sync/records";
 
 /** In-memory extension storage with one document store per owner, so owners never share records. */
 export const createTestDocumentStorage = () => {
@@ -14,7 +14,12 @@ export const createTestDocumentStorage = () => {
     return store;
   };
   return {
-    open: async (input: Omit<Parameters<typeof createDocumentStorage>[0], "store">) =>
-      createDocumentStorage({ ...input, store: storeFor(input.owner) }),
+    open: async (input: Omit<Parameters<typeof createDocumentStorage>[0], "store">) => {
+      const storage = createDocumentStorage({ ...input, store: storeFor(input.owner) });
+      return {
+        ...storage,
+        scopedRecords: (type: string, id: string) => scopeRecordStorage(storage.records, [type, id, "kv"]),
+      };
+    },
   };
 };
