@@ -8,6 +8,8 @@ import { readRecordsBoardSnapshot, type SavedViewSource } from "./records-board-
 type Snapshot = Awaited<ReturnType<typeof readRecordsBoardSnapshot>>;
 type Row = Snapshot[keyof Snapshot][number];
 const tables = ["board_views", "board_default_views"] as const;
+type Rows = Record<(typeof tables)[number], Map<string, Row>>;
+const emptyRows = (): Rows => ({ board_views: new Map(), board_default_views: new Map() });
 
 /** Disposable read projection for the existing native dashboard stream. Records remain authoritative. */
 export const createRecordsBoardSync = (input: {
@@ -18,7 +20,9 @@ export const createRecordsBoardSync = (input: {
   let closed = false;
   let initialized = false;
   let tail = Promise.resolve();
-  const cached = new Map<string, { source: SavedViewSource; snapshot: Snapshot }>();
+  const cached = new Map<string, { source: SavedViewSource; rows: Rows }>();
+  const rowSources = { board_views: new Map<string, string>(), board_default_views: new Map<string, string>() };
+  const deleting = new Set<string>();
   const run = <T>(action: () => Promise<T>) => {
     if (closed) return Promise.reject<T>(new Error("Saved-view sync is closed"));
     const next = tail.then(action);
@@ -28,25 +32,42 @@ export const createRecordsBoardSync = (input: {
     );
     return next;
   };
-  const emitChanges = (before: Snapshot | undefined, after: Snapshot) => {
+  const emitChanges = (before: Rows | undefined, after: Rows) => {
     if (closed) return;
     for (const table of tables) {
-      const previous = new Map<string, Row>((before?.[table] ?? []).map((row) => [row.id, row]));
-      for (const row of after[table]) {
+      const previous = new Map(before?.[table]);
+      for (const row of after[table].values()) {
         if (!isDeepStrictEqual(previous.get(row.id), row)) input.eventBus.emit(table, "set", row);
         previous.delete(row.id);
       }
       for (const row of previous.values()) input.eventBus.emit(table, "delete", row);
     }
   };
+  const unindex = (rows: Rows) => {
+    for (const table of tables) for (const id of rows[table].keys()) rowSources[table].delete(id);
+  };
+  const install = (key: string, source: SavedViewSource, snapshot: Snapshot) => {
+    const before = cached.get(key)?.rows;
+    if (before) unindex(before);
+    const rows = emptyRows();
+    for (const table of tables)
+      for (const row of snapshot[table]) {
+        rows[table].set(row.id, row);
+        rowSources[table].set(row.id, key);
+      }
+    cached.set(key, { source, rows });
+    return { before, rows };
+  };
   const removeProject = (projectId: string, emit: boolean) => {
     for (const [key, entry] of cached) {
       if (entry.source.projectId !== projectId) continue;
       cached.delete(key);
-      if (emit) emitChanges(entry.snapshot, { board_views: [], board_default_views: [] });
+      unindex(entry.rows);
+      if (emit) emitChanges(entry.rows, emptyRows());
     }
   };
   const refresh = async (projectId: string, emit: boolean, changedKinds?: string[]) => {
+    if (deleting.has(projectId)) return;
     const kinds = await input.records.projectKinds(projectId);
     for (const definition of kinds) {
       if (
@@ -58,21 +79,36 @@ export const createRecordsBoardSync = (input: {
       const key = JSON.stringify([projectId, source.ownerId, source.kind]);
       const snapshot = await readRecordsBoardSnapshot(input.records, source);
       if (closed) throw new Error("Saved-view sync is closed");
-      const before = cached.get(key)?.snapshot;
-      cached.set(key, { source, snapshot });
-      if (emit) emitChanges(before, snapshot);
+      if (deleting.has(projectId)) return;
+      const { before, rows } = install(key, source, snapshot);
+      if (emit) emitChanges(before, rows);
     }
   };
   const failed = (err: unknown) => {
     if (!closed) apiLogger.warn({ err, event: "views.sync_projection_failed" }, "Saved-view stream projection failed");
   };
   const stopRecords = input.records.subscribeProjectChanges((event) => {
-    void run(() => refresh(event.projectId, true, event.kinds)).catch(failed);
+    void run(() => refresh(event.projectId, true, event.kinds)).catch((error) => {
+      if (!deleting.has(event.projectId)) failed(error);
+    });
   });
   const stopProjects = input.eventBus.subscribe((event) => {
+    if (event.op === "delete" && (event.table === "board_views" || event.table === "board_default_views")) {
+      const id = (event.data as { id?: unknown })?.id;
+      if (typeof id !== "string") return;
+      const key = rowSources[event.table].get(id);
+      if (key !== undefined) cached.get(key)?.rows[event.table].delete(id);
+      rowSources[event.table].delete(id);
+      return;
+    }
     if (event.table !== "projects" || event.op !== "delete") return;
     const projectId = (event.data as { id?: unknown })?.id;
-    if (typeof projectId === "string") void run(async () => removeProject(projectId, true)).catch(failed);
+    if (typeof projectId !== "string") return;
+    deleting.add(projectId);
+    void run(async () => {
+      removeProject(projectId, true);
+      deleting.delete(projectId);
+    }).catch(failed);
   });
   return {
     snapshot: () =>
@@ -83,8 +119,8 @@ export const createRecordsBoardSync = (input: {
         for (const projectId of projects) await refresh(projectId, initialized);
         initialized = true;
         return {
-          board_views: [...cached.values()].flatMap(({ snapshot }) => snapshot.board_views),
-          board_default_views: [...cached.values()].flatMap(({ snapshot }) => snapshot.board_default_views),
+          board_views: [...cached.values()].flatMap(({ rows }) => [...rows.board_views.values()]),
+          board_default_views: [...cached.values()].flatMap(({ rows }) => [...rows.board_default_views.values()]),
         };
       }),
     async close() {
@@ -93,6 +129,8 @@ export const createRecordsBoardSync = (input: {
       stopProjects();
       await tail;
       cached.clear();
+      for (const table of tables) rowSources[table].clear();
+      deleting.clear();
     },
   };
 };

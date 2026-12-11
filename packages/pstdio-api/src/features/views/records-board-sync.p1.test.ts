@@ -191,16 +191,26 @@ test("snapshot pages a saved-view kind beyond one window and removes its deleted
     const snapshot = await f.sync.snapshot();
     expect(snapshot.board_views).toHaveLength(202);
     expect(snapshot.board_views.at(-1)).toMatchObject({ title: "View 200", sort_order: 201 });
+    const deletes: string[] = [];
+    const stop = f.bus.subscribe((event) => {
+      if (event.table === "board_views" && event.op === "delete") deletes.push((event.data as { id: string }).id);
+    });
     await eventDuring(
       f.bus,
       (event) => event.table === "board_views" && event.op === "delete",
       async () => {
+        // The app's committed project cascade publishes child rows before the project event.
+        for (const row of snapshot.board_views) f.bus.emit("board_views", "delete", row);
+        for (const row of snapshot.board_default_views) f.bus.emit("board_default_views", "delete", row);
         f.projects.splice(0, 1);
         f.bus.emit("projects", "delete", { id: projectId });
       },
     );
     expect((await f.sync.snapshot()).board_views).toEqual([]);
     expect((await f.sync.snapshot()).board_default_views).toEqual([]);
+    stop();
+    expect(deletes).toHaveLength(202);
+    expect(new Set(deletes).size).toBe(202);
   } finally {
     await f.close();
   }
