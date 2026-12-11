@@ -67,7 +67,28 @@ export function createLoader<T>(read: () => Promise<T>, subscribe: (refresh: () 
       };
     },
     refresh,
+    replaceData(data: T) {
+      if (stopped) return;
+      generation++;
+      state = { data, loading: false };
+      publish();
+    },
   };
+}
+
+export async function readPages<T extends { items: { id: string }[]; nextCursor: string | null }>(
+  read: (cursor?: string) => Promise<T>,
+  count: number,
+) {
+  const first = await read();
+  let items = first.items;
+  let nextCursor = first.nextCursor;
+  for (let page = 1; page < count && nextCursor; page++) {
+    const next = await read(nextCursor);
+    items = mergePage(items, next.items);
+    nextCursor = next.nextCursor;
+  }
+  return { ...first, items, nextCursor };
 }
 
 export function subscribeAgentData(events: WebviewEventsClient, refresh: () => void, activity: boolean) {

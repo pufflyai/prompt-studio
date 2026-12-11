@@ -10,7 +10,7 @@ import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { type ComponentType, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import type { uiCommandMap } from "../agent-ui";
-import { createLoader, mergePage, subscribeAgentData } from "./model";
+import { createLoader, mergePage, readPages, subscribeAgentData } from "./model";
 
 export type Client = ReturnType<typeof createWebviewClient<typeof uiCommandMap>>;
 export type Translate = ExtensionViewRenderContext["t"];
@@ -57,7 +57,12 @@ export function useRead<T>(client: Client, read: () => Promise<T>, activity = fa
     ),
   );
   useEffect(() => loader.start(), [loader]);
-  return { ...useSyncExternalStore(loader.subscribe, loader.get, loader.get), refresh: loader.refresh };
+  return {
+    ...useSyncExternalStore(loader.subscribe, loader.get, loader.get),
+    refresh: loader.refresh,
+    snapshot: loader.get,
+    replaceData: loader.replaceData,
+  };
 }
 export function EndOfList({ active, load }: { active: boolean; load: () => void }) {
   const element = useRef<HTMLDivElement>(null);
@@ -78,36 +83,29 @@ export function usePages<T extends { items: { id: string }[]; nextCursor: string
   read: (cursor?: string) => Promise<T>,
   activity = false,
 ) {
-  const query = useRead(client, () => read(), activity);
-  const [extra, setExtra] = useState<T["items"]>([]);
-  const [cursor, setCursor] = useState<string | null>();
+  const pages = useRef(1);
+  const query = useRead(client, () => readPages(read, pages.current), activity);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string>();
-  const page = useRef(query.data);
-  page.current = query.data;
   const inFlight = useRef(false);
-  const paged = useRef(false);
-  useEffect(() => {
-    if (query.data) {
-      setExtra((items) => mergePage(query.data!.items, items) as T["items"]);
-      if (!paged.current) setCursor(query.data.nextCursor);
-    }
-  }, [query.data]);
   const load = async () => {
-    const nextCursor = cursor === undefined ? query.data?.nextCursor : cursor;
+    const before = query.snapshot();
+    const nextCursor = before.data?.nextCursor;
     if (inFlight.current || !nextCursor) return;
-    const before = query.data;
     inFlight.current = true;
     setLoadingMore(true);
     try {
       const next = await read(nextCursor);
-      if (page.current === before) {
-        setExtra((items) => mergePage(items, next.items) as T["items"]);
-        paged.current = true;
-        setCursor(next.nextCursor);
+      if (query.snapshot() === before && before.data) {
+        pages.current++;
+        query.replaceData({
+          ...before.data,
+          items: mergePage(before.data.items, next.items),
+          nextCursor: next.nextCursor,
+        });
       }
     } catch (cause) {
-      if (page.current === before) setError(String(cause));
+      if (query.snapshot() === before) setError(String(cause));
     } finally {
       inFlight.current = false;
       setLoadingMore(false);
@@ -115,7 +113,7 @@ export function usePages<T extends { items: { id: string }[]; nextCursor: string
   };
   return {
     ...query,
-    items: mergePage(query.data?.items ?? [], extra) as T["items"],
+    items: (query.data?.items ?? []) as T["items"],
     retry: error
       ? () => {
           setError(undefined);
@@ -125,7 +123,7 @@ export function usePages<T extends { items: { id: string }[]; nextCursor: string
     error: error ?? query.error,
     end: (
       <EndOfList
-        active={!!(cursor === undefined ? query.data?.nextCursor : cursor) && !loadingMore && !error}
+        active={!!query.data?.nextCursor && !query.loading && !loadingMore && !error}
         load={() => {
           void load();
         }}

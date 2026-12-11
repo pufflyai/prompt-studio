@@ -1,6 +1,51 @@
 import { expect, test } from "bun:test";
 import { viewDataEvents, type WebviewEventsClient } from "@pstdio/sdk/extensions";
-import { acknowledgeDraft, createLoader, createTaskSender, mergePage, subscribeAgentData } from "./model";
+import { acknowledgeDraft, createLoader, createTaskSender, mergePage, readPages, subscribeAgentData } from "./model";
+
+test("refresh rereads the loaded window and its cursor, including a changed routine on an exhausted second page", async () => {
+  let enabled = true;
+  let revision = "before";
+  const calls: (string | undefined)[] = [];
+  const read = async (cursor?: string) => {
+    calls.push(cursor);
+    return cursor
+      ? { items: [{ id: "older", enabled, revision }], nextCursor: null }
+      : { items: [{ id: "newer", enabled: true, revision: "first" }], nextCursor: "second" };
+  };
+  const loader = createLoader(
+    () => readPages(read, 2),
+    () => () => {},
+  );
+  const stop = loader.start();
+  await loader.refresh();
+  expect(loader.get().data?.nextCursor).toBeNull();
+  enabled = false;
+  revision = "paused";
+  calls.length = 0;
+  await loader.refresh();
+  expect(calls).toEqual([undefined, "second"]);
+  expect(loader.get().data?.items[1]).toEqual({ id: "older", enabled: false, revision: "paused" });
+  stop();
+});
+
+test("incremental pages cannot replace a newer refresh or publish after disposal", async () => {
+  const later = Promise.withResolvers<string>();
+  let reads = 0;
+  const loader = createLoader(
+    async () => (reads++ ? later.promise : "initial"),
+    () => () => {},
+  );
+  const stop = loader.start();
+  await Promise.resolve();
+  const before = loader.get();
+  const refreshed = loader.refresh();
+  expect(loader.get()).not.toBe(before);
+  later.resolve("refreshed");
+  await refreshed;
+  stop();
+  loader.replaceData("stale page");
+  expect(loader.get().data).toBe("refreshed");
+});
 
 test("pending memory and routine acknowledgements preserve B typed while A saves, with their saved identity/revision", async () => {
   const memoryA = { entryId: "stable-entry", isNew: true, content: "A", revision: "before" };
