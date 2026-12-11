@@ -186,8 +186,20 @@ test("opens notes in the project Sidenav tree and follows the active note throug
     await expect(folderError).toBeVisible();
     await expect(folderName).toHaveAccessibleDescription("Folder name is required");
     await expect(folderName).toBeFocused();
-    await folderName.fill("Discarded folder");
+    await folderName.press("Tab");
+    const dismissError = page.getByRole("button", { name: "Dismiss error" });
+    await expect(dismissError).toBeFocused();
+    await dismissError.press("Enter");
+    await expect(folderName).toBeFocused();
     await expect(folderError).toHaveCount(0);
+    await folderName.press("Enter");
+    await expect(folderError).toBeVisible();
+    await folderName.press("Escape");
+    await expect(folderName).toHaveCount(0);
+
+    await notes.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "New folder", exact: true }).click();
+    await folderName.fill("Discarded folder");
     await folderName.press("Escape");
     await expect(folderName).toHaveCount(0);
     await expect(sidebar.getByRole("option", { name: "Discarded folder", exact: true })).toHaveCount(0);

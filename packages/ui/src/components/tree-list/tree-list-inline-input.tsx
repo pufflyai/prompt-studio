@@ -1,4 +1,4 @@
-import { Box, Flex, Input, Popover, Text } from "@chakra-ui/react";
+import { Box, CloseButton, Flex, Input, Popover, Text } from "@chakra-ui/react";
 import { type ReactNode, useId, useRef, useState } from "react";
 import { Portal } from "../../utils/ui-scope";
 import type { TreeListInlineInput } from "./tree-list.types";
@@ -22,7 +22,13 @@ export const TreeListInlineInputRow = (props: TreeListInlineInputRowProps) => {
   const [submitting, setSubmitting] = useState(false);
   const errorId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
+  const dismissRef = useRef<HTMLButtonElement>(null);
   const submittingRef = useRef(false);
+
+  const cancel = () => {
+    onEscape?.();
+    input.onCancel?.();
+  };
 
   const commit = async () => {
     if (submittingRef.current) return;
@@ -77,8 +83,10 @@ export const TreeListInlineInputRow = (props: TreeListInlineInputRowProps) => {
           setValue(event.currentTarget.value);
           setError(undefined);
         }}
-        onBlur={() => {
-          if (!submittingRef.current) input.onCancel?.();
+        onBlur={(event) => {
+          if (!submittingRef.current && (!event.relatedTarget || event.relatedTarget !== dismissRef.current)) {
+            input.onCancel?.();
+          }
         }}
         onKeyDown={(event) => {
           event.stopPropagation();
@@ -89,11 +97,11 @@ export const TreeListInlineInputRow = (props: TreeListInlineInputRowProps) => {
           }
           if (event.key === "Escape" && !submittingRef.current) {
             event.preventDefault();
-            if (error) setError(undefined);
-            else {
-              onEscape?.();
-              input.onCancel?.();
-            }
+            cancel();
+          }
+          if (event.key === "Tab" && !event.shiftKey && dismissRef.current) {
+            event.preventDefault();
+            dismissRef.current.focus();
           }
         }}
       />
@@ -112,9 +120,34 @@ export const TreeListInlineInputRow = (props: TreeListInlineInputRowProps) => {
           <Portal>
             <Popover.Positioner>
               <Popover.Content w="fit-content" maxW="xs">
-                <Text id={errorId} role="alert" px="sm" py="xs" color="fg.error" textStyle="paragraph/XS/regular">
-                  {error}
-                </Text>
+                <Flex gap="xs" alignItems="center" pl="sm" pr="xs" py="xs">
+                  <Text id={errorId} role="alert" color="fg.error" textStyle="paragraph/XS/regular">
+                    {error}
+                  </Text>
+                  <CloseButton
+                    ref={dismissRef}
+                    size="xs"
+                    aria-label="Dismiss error"
+                    onBlur={(event) => {
+                      if (event.relatedTarget !== inputRef.current) input.onCancel?.();
+                    }}
+                    onClick={() => {
+                      inputRef.current?.focus();
+                      setError(undefined);
+                    }}
+                    onKeyDown={(event) => {
+                      event.stopPropagation();
+                      if (event.key === "Escape") {
+                        event.preventDefault();
+                        cancel();
+                      }
+                      if (event.key === "Tab" && event.shiftKey) {
+                        event.preventDefault();
+                        inputRef.current?.focus();
+                      }
+                    }}
+                  />
+                </Flex>
               </Popover.Content>
             </Popover.Positioner>
           </Portal>

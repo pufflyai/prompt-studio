@@ -22,12 +22,12 @@ import {
 } from "../../model/registries/navigation/navigation-tree-node-source";
 import { runUserAction } from "../../model/shared/run-user-action";
 import { WorkbenchShortcutHint } from "../../shell/keybindings/shortcut-hint";
-import { createWorkbenchResourceActions } from "../../shell/menus/resource-actions";
 import { ActivityDot } from "../../shell/resource-changes/activity-dot";
 import { resourceChangesFor } from "../../shell/resource-changes/change-store";
 import { WorkbenchIcon } from "../../shell/shared/icon";
 import { createTreeActionItems, createTreeContextMenuItems, type TreeActionParamsRequest } from "./tree-actions";
 import { createTreeCopyLinkAction } from "./tree-copy-link";
+import { mergeTreeResourceMenu } from "./tree-resource-menu";
 import { treeTabTarget } from "./tree-tab-drop";
 import { TreeViewSkeleton } from "./tree-view-skeleton";
 
@@ -158,43 +158,9 @@ const toTreeListNode = (
   // node with a spread reads both getters immediately.
   let menuItems: TreeListActionMenuItem[] | undefined;
   let contextMenuItems: TreeListActionMenuItem[] | undefined;
-  const matchingInlineAction = (commandId: string | undefined, label: string) =>
-    commandId
-      ? node.contextMenuActions?.find(
-          (action) =>
-            action.inlineInput &&
-            action.label === label &&
-            (action.inlineInput.commandId ?? action.commandId) === commandId,
-        )
-      : undefined;
   const resolveMenuItems = () => {
     if (menuItems) return menuItems;
     const copyLink = context.isSidenav && !node.disabled && createTreeCopyLinkAction(context.workbench, node.target);
-    const sharedActions = resource
-      ? createWorkbenchResourceActions(context.workbench, resource, {
-          onRequestParams: (request, sourceCommandId) => {
-            const inline = matchingInlineAction(sourceCommandId, request.request.label);
-            context.onRequestParams?.(
-              inline ? { ...request, inlineInput: inline.inlineInput, icon: inline.icon } : request,
-            );
-          },
-          onCommandError: context.onCommandError,
-        }).map((action) => ({
-          id: action.key,
-          label: action.label,
-          commandId: action.commandId,
-          icon: action.icon,
-          group: action.group,
-          disabled: action.isDisabled,
-          endContent: action.endContent,
-          separatorBefore: action.separatorBefore,
-          runOnSelect: Boolean(action.onSelect),
-          onAction: () => {
-            action.onSelect?.();
-            void action.onClick?.();
-          },
-        }))
-      : [];
     const treeActions = createTreeContextMenuItems({
       actions: copyLink ? [...(node.contextMenuActions ?? []), copyLink] : node.contextMenuActions,
       menuPath: customPath?.join("/") !== resourcePath?.join("/") ? customPath : undefined,
@@ -203,15 +169,16 @@ const toTreeListNode = (
       onCommandError: context.onCommandError,
       onRequestParams: context.onRequestParams,
     });
-    const replaced = new Set<TreeListActionMenuItem>();
-    menuItems = sharedActions.map((shared) => {
-      const inline = matchingInlineAction(shared.commandId, shared.label);
-      const item = inline && treeActions.find((action) => action.id === inline.id);
-      if (!item) return shared;
-      replaced.add(item);
-      return { ...shared, disabled: shared.disabled || item.disabled };
-    });
-    menuItems.push(...treeActions.filter((item) => !replaced.has(item)));
+    menuItems = resource
+      ? mergeTreeResourceMenu({
+          workbench: context.workbench,
+          resource,
+          actions: node.contextMenuActions,
+          treeItems: treeActions,
+          onRequestParams: context.onRequestParams,
+          onCommandError: context.onCommandError,
+        })
+      : treeActions;
     return menuItems;
   };
   // Right-click also offers the row's inline actions, which the overflow menu leaves beside it, and

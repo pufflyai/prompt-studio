@@ -5,23 +5,24 @@ import type { TreeActionParamsRequest } from "./tree-actions";
 import { treeActionParamsFallback, withTreeInlineInput } from "./tree-inline-input";
 import { toTreeListSection } from "./tree-list-adapter";
 
-test("resource tree menus retain each entry's preset and bind the selected resource", async () => {
+test.each([true, false])("resource tree menus preserve presets and respect inline visibility (%s)", async (visible) => {
   const workbench = createWorkbench();
+  workbench.context.set("rename.inline", visible);
   const params = {
     title: { type: "text", required: true },
     noteId: { type: "text", resolvedFrom: "resource" },
   } as const;
   const results: unknown[] = [];
-  for (const [id, label, title] of [
-    ["rename.default", "Rename", "Title preset"],
-    ["rename.alternative", "Rename as draft", "Draft preset"],
+  for (const [id, args] of [
+    ["rename.default", undefined],
+    ["rename.alternative", { title: "Draft preset" }],
   ] as const) {
-    workbench.commands.registerCommand({ id, label, params }, { execute: (args) => void results.push(args) });
+    workbench.commands.registerCommand({ id, label: "Rename", params }, { execute: (args) => void results.push(args) });
     workbench.layout.registerMenuItem(resourceContextMenuPath("note"), {
       commandId: id,
       sourceCommandId: "rename",
-      label,
-      args: { title },
+      label: "Rename",
+      args,
     });
   }
   workbench.commands.registerCommand({ id: "rename", label: "Rename", params }, { execute() {} });
@@ -39,6 +40,8 @@ test("resource tree menus retain each entry's preset and bind the selected resou
               id: "inline-rename",
               commandId: "rename",
               label: "Rename",
+              when: "rename.inline",
+              args: { noteId: "resource-note" },
               params: { title: params.title },
               inlineInput: { nodeId: "note", field: "title", placement: "replace" },
             },
@@ -55,12 +58,15 @@ test("resource tree menus retain each entry's preset and bind the selected resou
     },
   );
   const entries = section.nodes[0].contextMenuItems!;
-  expect(entries.map((item) => item.label)).toEqual(["Rename", "Rename as draft"]);
+  expect(entries.map((item) => item.label)).toEqual(["Rename", "Rename"]);
   entries[0].onAction?.();
-  const editor = withTreeInlineInput([section], action!, () => {})[0].nodes[0].inlineInput!;
-  expect(editor.defaultValue).toBe("Title preset");
-  await editor.onCommit("Updated");
-  expect(results).toEqual([{ noteId: "resource-note", title: "Updated" }]);
+  if (visible) {
+    const editor = withTreeInlineInput([section], action!, () => {})[0].nodes[0].inlineInput!;
+    await editor.onCommit("Updated");
+    expect(results).toEqual([{ noteId: "resource-note", title: "Updated" }]);
+  } else {
+    expect(action?.inlineInput).toBeUndefined();
+  }
   entries[1].onAction?.();
   expect(action?.inlineInput).toBeUndefined();
   expect(action?.request.args).toEqual({ title: "Draft preset" });
