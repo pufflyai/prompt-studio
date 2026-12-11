@@ -52,7 +52,18 @@ describe.if(enabled)("installed Codex CLI", () => {
     const sources = [join(home, "AGENTS.md"), join(project, "AGENTS.md"), join(cwd, "AGENTS.md")];
     for (const path of sources) writeFileSync(path, `Existing instructions from ${path}`);
     writeFileSync(privateFile, "PRIVATE_AGENT_MARKER");
-    const owned = createCodexRuntime();
+    const owned = createCodexRuntime({
+      spawnProcess: (args, options) =>
+        defaultSpawnProcess(args, {
+          ...options,
+          env: {
+            PATH: process.env.PATH ?? "",
+            HOME: root,
+            CODEX_HOME: home,
+            ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
+          },
+        }),
+    });
     try {
       const input = {
         prompt: "",
