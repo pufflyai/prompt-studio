@@ -1,7 +1,14 @@
 import { expect, test } from "bun:test";
 import type { InvocationSubject } from "@pstdio/sdk/extensions";
 import { setAgentEnabled, showAgentState } from "./agent-state";
-import { approveExternal, continueExternal, externalPolicy, readExternal, startExternal } from "./external-targets";
+import {
+  approveExternal,
+  continueExternal,
+  externalPolicy,
+  readExternal,
+  retireExternalBinding,
+  startExternal,
+} from "./external-targets";
 import { updateIdentity } from "./profiles";
 import { routineFixture } from "./routine.test-fixture";
 
@@ -138,3 +145,45 @@ for (const operation of ["first", "continuation"] as const) {
     expect(f.inputs).toHaveLength(operation === "first" ? 0 : 1);
   });
 }
+
+test("retiring a binding generation fences its pending wake while allowing the replacement", async () => {
+  const f = await fixture();
+  const { revision } = await f.approve();
+  const input = { ...f.start(), revision, prompt: "External review" };
+  const ctx = f.context(gateway);
+  const gate = Promise.withResolvers<void>();
+  const entered = Promise.withResolvers<void>();
+  const pending = startExternal.run(
+    {
+      ...ctx,
+      sessions: {
+        ...ctx.sessions,
+        submissions: {
+          ...ctx.sessions.submissions,
+          submit: async (request) => {
+            entered.resolve();
+            await gate.promise;
+            const previous = request.precondition!;
+            if ((await ctx.storage.records.read(previous.recordId)).revision !== previous.revision) {
+              throw Object.assign(new Error("The saved state changed before session admission."), {
+                name: "SessionCreateRefused",
+              });
+            }
+            return ctx.sessions.submissions.submit(request);
+          },
+        },
+      },
+    },
+    input,
+  );
+  try {
+    await entered.promise;
+    await retireExternalBinding.run(f.context(owner), { ...f.installation, revision, generation: 2 });
+  } finally {
+    gate.resolve();
+  }
+  await expect(pending).rejects.toMatchObject({ code: "target_unavailable" });
+  expect(f.inputs).toEqual([]);
+  const replacement = await startExternal.run(ctx, { ...input, bindingGeneration: 2 });
+  expect(replacement.target?.sessionId).toBe("s1");
+});

@@ -25,6 +25,10 @@ type TargetResult = {
 };
 
 const policy = commandRef<Installation, PolicyResult>({ extensionId: "pstdio.agents", id: "external-policy" });
+const retire = commandRef<
+  Installation & { revision: string; generation: number },
+  { contractVersion: 1; fenced: true }
+>({ extensionId: "pstdio.agents", id: "external-fence-binding" });
 const commands = {
   start: commandRef<TargetLookup, TargetResult>({ extensionId: "pstdio.agents", id: "external-start" }),
   continue: commandRef<TargetLookup, TargetResult>({ extensionId: "pstdio.agents", id: "external-continue" }),
@@ -44,6 +48,20 @@ export const resolveAgentApproval = async (ctx: CommandContext, input: Installat
     throw notAvailable();
   }
   return { agentId: resolved.value.agentId, revision: resolved.value.revision };
+};
+
+export const fenceAgentBinding = async (ctx: CommandContext, binding?: Binding) => {
+  if (!binding?.enabled || !binding.agentTarget) return;
+  const result = await ctx.commands.execute(retire, {
+    params: {
+      ...binding.agentTarget,
+      appId: binding.appId,
+      teamId: binding.teamId,
+      channelId: binding.channelId,
+      generation: binding.generation + 1,
+    },
+  });
+  if (!result.ok || result.value?.contractVersion !== 1 || result.value.fenced !== true) throw notAvailable();
 };
 
 const audiencePartition = (event: Inbound, selection: TargetSelection) =>

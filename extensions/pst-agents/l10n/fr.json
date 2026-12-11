@@ -1,4 +1,5 @@
 {
+  "external.fenceBinding": "Mettre fin à une génération de liaison Slack",
   "agents.abandonRun": "Abandonner la demande de lancement non soumise",
   "agents.adoptRun": "Relier la session correspondante",
   "agents.agent": "Agent",

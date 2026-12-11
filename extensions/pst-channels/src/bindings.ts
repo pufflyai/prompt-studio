@@ -1,5 +1,5 @@
 import { type CommandContext, defineCommand, l10n, params } from "@pstdio/sdk/extensions";
-import { resolveAgentApproval } from "./agent-target";
+import { fenceAgentBinding, resolveAgentApproval } from "./agent-target";
 import { channelError, ownerPrincipal, requireTaskAuthority } from "./authorization";
 import { slackChannelId } from "./gateway-protocol";
 import { type Binding, readBinding, writeBinding } from "./inbound-store";
@@ -117,6 +117,7 @@ const configureBinding = defineCommand({
       ...target,
       ...(replyMode === "multipart" || replyMode === "stream" ? { replyMode } : {}),
     };
+    await fenceAgentBinding(ctx, observed.value);
     if (!(await writeBinding(ctx.storage, next, observed.record)))
       throw new Error("The binding changed. Reload it first.");
     await ctx.events.emit(channelsChanged, { section: "bindings" });
@@ -133,6 +134,7 @@ const disableBinding = defineCommand({
     await ownerConnection(ctx);
     const { record, value } = await readBinding(ctx.storage, channelId);
     if (!value || value.generation !== generation) throw new Error("The binding changed. Use its current generation.");
+    await fenceAgentBinding(ctx, value);
     if (!(await writeBinding(ctx.storage, { ...value, enabled: false, generation: value.generation + 1 }, record))) {
       throw new Error("The binding changed. Reload it first.");
     }

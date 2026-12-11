@@ -5,13 +5,14 @@ import {
   params,
   type SessionSubmissionInput,
   type SessionSubmissionReceipt,
+  type StorageRecord,
 } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { composeAgentInstructions } from "./agent-instructions";
 import { AgentOff, requireEnabledAgent, withEnabledAgent } from "./agent-state";
-import { agentRef, loadAgent, requireDevice, requireExecutionWorkspace } from "./profiles";
+import { agentRef, agentSchema, loadAgent, requireDevice, requireExecutionWorkspace } from "./profiles";
 import { hash } from "./runs";
-import { saveRecords } from "./storage";
+import { agentKey, saveRecords } from "./storage";
 
 const channelsSupervisor = "pstdio.channels.command.supervise";
 const identifier = z.string().regex(/^[A-Za-z0-9._:-]{1,160}$/);
@@ -29,6 +30,7 @@ const policySchema = installationSchema.extend({
   memoryRevision: z.string(),
   deviceId: z.string(),
   enabled: z.boolean(),
+  minimumBindingGeneration: z.number().int().nonnegative().optional(),
 });
 
 const requestSchema = installationSchema.extend({
@@ -60,7 +62,11 @@ const policyAddress = async (ctx: CommandContext, target: Installation) => {
   return ctx.storage.records.id(`external-policy:${key}`);
 };
 
-const currentTarget = async (ctx: CommandContext, input: Installation, revision: string | undefined) => {
+const currentTarget = async (
+  ctx: CommandContext,
+  input: Installation & { bindingGeneration?: number },
+  revision: string | undefined,
+) => {
   const { agent } = await loadAgent(ctx.storage, input.agentId);
   await requireDevice(ctx, agent);
   const record = await ctx.storage.records.read(await policyAddress(ctx, input));
@@ -69,6 +75,7 @@ const currentTarget = async (ctx: CommandContext, input: Installation, revision:
   if (
     !policy?.enabled ||
     (revision && policy.revision !== revision) ||
+    (input.bindingGeneration !== undefined && input.bindingGeneration < (policy.minimumBindingGeneration ?? 0)) ||
     policy.configRevision !== agent.configRevision ||
     policy.identityRevision !== agent.identityRevision ||
     policy.memoryRevision !== agent.memoryRevision ||
@@ -91,6 +98,22 @@ export const externalApprovalParams = {
   channelId: installationParams.channelId,
   enabled: params.boolean({ label: l10n("external.enabled", "Allow this channel") }),
 };
+
+const savePolicy = (
+  ctx: CommandContext,
+  record: StorageRecord,
+  agent: StorageRecord,
+  policy: z.infer<typeof policySchema>,
+) =>
+  saveRecords(ctx.storage, [
+    { recordId: record.recordId, expectedRevision: record.revision, replace: policy },
+    // The host checks this revision within the queue transaction.
+    {
+      recordId: agent.recordId,
+      expectedRevision: agent.revision,
+      set: { "/externalPolicyRevision": crypto.randomUUID() },
+    },
+  ]);
 
 export const approveExternal = defineCommand({
   id: "external-approve",
@@ -116,16 +139,37 @@ export const approveExternal = defineCommand({
       revision: crypto.randomUUID(),
       enabled: enabled === true,
     };
-    await saveRecords(ctx.storage, [
-      { recordId: id, expectedRevision: current.revision, replace: policy },
-      // Share the durable admission fence with the Agent On/Off switch.
-      {
-        recordId: savedAgent.recordId,
-        expectedRevision: savedAgent.revision,
-        set: { "/externalPolicyRevision": policy.revision },
-      },
-    ]);
+    await savePolicy(ctx, current, savedAgent, policy);
     return { contractVersion: 1 as const, revision: policy.revision, enabled: policy.enabled };
+  },
+});
+
+export const retireExternalBinding = defineCommand({
+  id: "external-fence-binding",
+  title: l10n("external.fenceBinding", "Retire a Slack binding generation"),
+  params: {
+    ...installationParams,
+    revision: params.text({ required: true }),
+    generation: params.number({ required: true }),
+  },
+  async run(ctx, { revision, generation, ...fields }) {
+    const owner = requireCaller(ctx, "owner");
+    const input = installationSchema.parse(fields);
+    const next = z.number().int().positive().parse(generation);
+    const record = await ctx.storage.records.read(await policyAddress(ctx, input));
+    const parsed = policySchema.safeParse(record.value);
+    const policy = parsed.success && !record.deleted ? parsed.data : undefined;
+    const fenced = { contractVersion: 1 as const, fenced: true as const };
+    if (!policy?.enabled || policy.revision !== revision || next <= (policy.minimumBindingGeneration ?? 0))
+      return fenced;
+    const savedAgent = await ctx.storage.records.read(ctx.storage.records.id(agentKey(input.agentId)));
+    if (!savedAgent.exists || savedAgent.deleted) return fenced;
+    const agent = agentSchema.parse(savedAgent.value);
+    await requireDevice(ctx, agent);
+    if (owner.deviceId !== agent.deviceId) throw unavailable();
+
+    await savePolicy(ctx, record, savedAgent, { ...policy, minimumBindingGeneration: next });
+    return fenced;
   },
 });
 
@@ -273,4 +317,11 @@ export const readExternal = defineCommand({
   run: (ctx, fields) => resolveExternal(ctx, fields, "read"),
 });
 
-export const externalTargetCommands = [approveExternal, externalPolicy, startExternal, continueExternal, readExternal];
+export const externalTargetCommands = [
+  approveExternal,
+  externalPolicy,
+  retireExternalBinding,
+  startExternal,
+  continueExternal,
+  readExternal,
+];
