@@ -78,12 +78,12 @@ test("built-in Cloud settings respect early access and manage devices and projec
   await signInBrowser(page, first.host.descriptor, `/projects/${project.id}/`);
   // The settings dialog hides the footer from the accessibility tree while this test inspects it.
   const status = page.locator('footer [role="button"][aria-label="Cloud sync"]');
-  const settings = page.getByRole("dialog", { name: "Cloud", exact: true });
+  const settings = page.getByRole("dialog", { name: "Cloud settings", exact: true });
   const openSettings = async () => {
     await page.getByRole("option", { name: "Settings", exact: true }).click();
     await page
       .getByRole("region", { name: "Settings navigation" })
-      .getByRole("option", { name: "Cloud", exact: true })
+      .getByRole("option", { name: "Cloud settings", exact: true })
       .click();
     await expect(settings).toBeVisible();
   };

@@ -1,3 +1,4 @@
+import { cloudSettingsSectionId } from "@/shared/app/cloud-settings-section";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
 import { dashboardEditableTemplatesContextKey } from "@/shared/extensions/workbench-extension-contributions";
@@ -78,9 +79,10 @@ export const registerDashboardSettingsContributions = (ctx: WorkbenchModuleConte
   });
   ctx.settings.registerSection({ id: "project", title: "Project", order: 20, scope: "project" });
 
+  ctx.settings.registerSection({ id: cloudSettingsSectionId, title: "Cloud", order: 22, scope: "global" });
   ctx.views.registerView({
     id: "dashboard.settings.cloud",
-    title: "Cloud",
+    title: "Cloud settings",
     body: {
       kind: "react",
       render: ({ workbench }) => <CloudSettingsPanel projectId={getDashboardSelectedProjectId(workbench)} />,
@@ -88,8 +90,8 @@ export const registerDashboardSettingsContributions = (ctx: WorkbenchModuleConte
   });
   ctx.settings.registerPanel({
     id: "cloud",
-    title: "Cloud",
-    section: "workbench",
+    title: "Cloud settings",
+    section: cloudSettingsSectionId,
     kind: "view",
     scope: "global",
     order: 30,

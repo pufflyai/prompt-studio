@@ -57,6 +57,7 @@ import { type CreateExtensionsModuleInput, createExtensionModuleCatalog } from "
 import { createExtensionQueryObservation } from "./extension-query-observation";
 import { createExtensionSettingsRetirement } from "./extension-settings-authority";
 import { registerExtensionsPage } from "./extensions-page";
+import { replaceLegacyCloudContributions } from "./legacy-cloud-contributions";
 
 const hasSameSerializedMetadata = (
   current: ResolvedWorkbenchExtensionMetadata | undefined,
@@ -98,21 +99,6 @@ const observeCatalogActivation = (
       metadataRefresh.resume(projectId()!);
     }
   });
-};
-
-// Keep legacy team administration while core owns the Cloud status item.
-const replaceLegacyCloudContributions = (metadata: ResolvedWorkbenchExtensionMetadata) => {
-  const legacy = metadata.statusBarItems.find(({ id }) => id === "pstdio.cloud.status-bar-item.cloud");
-  if (!legacy) return metadata;
-  return {
-    ...metadata,
-    statusBarItems: metadata.statusBarItems.filter((item) => item !== legacy),
-    views: metadata.views.map((view) =>
-      view.id === "pstdio.cloud.view.settings" && view.title === "Cloud"
-        ? { ...view, title: "Cloud management" }
-        : view,
-    ),
-  };
 };
 
 export const createExtensionsModule = (input: CreateExtensionsModuleInput = {}) =>

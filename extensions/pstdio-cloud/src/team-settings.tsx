@@ -1,4 +1,4 @@
-import { HStack, Text } from "@chakra-ui/react";
+import { HStack, Stack, Tabs, Text } from "@chakra-ui/react";
 import type { AccountStatus, DeviceLogin, TeamAccount } from "@pstdio/sdk/extensions";
 import { useWebviewCommandQuery, useWebviewVisibility } from "@pstdio/sdk/extensions/react";
 import { SettingsPage } from "@pstdio/ui";
@@ -10,15 +10,15 @@ import { CloudIcon } from "./cloud-label";
 import { ManagedExtensions } from "./managed-extensions";
 import { TeamEnrollment } from "./team-enrollment";
 import { TeamMembers } from "./team-members";
+import { TeamNavigation, type TeamTab } from "./team-navigation";
 import { TeamPicker } from "./team-picker";
+import { TeamProjects } from "./team-projects";
 
 interface TeamSettingsProps {
   projectId?: string;
-  managed?: boolean;
 }
 
 export const TeamSettings = (props: TeamSettingsProps) => {
-  const { managed } = props;
   const { client, t } = useCloudContext();
   const visible = useWebviewVisibility();
   const account = useWebviewCommandQuery(client.account.query({ service: "status" }), visible);
@@ -34,10 +34,7 @@ export const TeamSettings = (props: TeamSettingsProps) => {
       />
     );
   return (
-    <SettingsPage
-      title={managed ? t("managed.title", "Managed extensions") : t("teams.settings", "Team")}
-      icon={<CloudIcon name={managed ? "package-check" : "users"} />}
-    >
+    <SettingsPage title={t("teams.settings", "Teams")} icon={<CloudIcon name="users" />}>
       {account.error ? (
         <CloudError
           inline
@@ -66,9 +63,10 @@ interface SignedInTeamSettingsProps extends TeamSettingsProps {
 }
 
 const SignedInTeamSettings = (props: SignedInTeamSettingsProps) => {
-  const { projectId, managed, account, login, refresh } = props;
+  const { projectId, account, login, refresh } = props;
   const { t } = useCloudContext();
   const [selected, select] = useState<string>();
+  const [tab, setTab] = useState<TeamTab>("members");
   const [created, setCreated] = useState<TeamAccount>();
   const [enrollment, setEnrollment] = useState<"create" | "join">();
   const listed = account.teamAccounts ?? [];
@@ -95,20 +93,34 @@ const SignedInTeamSettings = (props: SignedInTeamSettingsProps) => {
   const picker = <TeamPicker teams={teams} selected={team?.accountId} onSelect={select} />;
   const key = JSON.stringify([team?.accountId, team?.role]);
   let content = (
-    <SettingsPage
-      title={managed ? t("managed.title", "Managed extensions") : t("teams.settings", "Team")}
-      icon={<CloudIcon name={managed ? "package-check" : "users"} />}
-    >
+    <SettingsPage title={t("teams.settings", "Teams")} icon={<CloudIcon name="users" />}>
       <Text color="fg.muted">{t("teams.empty", "Create a team or join with an invite code.")}</Text>
       {actions}
     </SettingsPage>
   );
-  if (team)
-    content = managed ? (
-      <ManagedExtensions key={key} team={team} login={login} projectId={projectId} selection={picker} />
-    ) : (
-      <TeamMembers key={key} team={team} login={login} refresh={refresh} selection={picker} actions={actions} />
+  if (team) {
+    content = <TeamMembers key={key} team={team} login={login} refresh={refresh} />;
+    if (tab === "managed") content = <ManagedExtensions key={key} team={team} login={login} projectId={projectId} />;
+    if (tab === "projects") content = <TeamProjects key={key} team={team} login={login} refresh={refresh} />;
+    content = (
+      <Tabs.Root
+        value={tab}
+        onValueChange={({ value }) => setTab(value as TeamTab)}
+        size="sm"
+        h="full"
+        minH="0"
+        display="flex"
+        flexDirection="column"
+      >
+        <Stack px="lg" pt="lg" maxW="3xl" w="full" mx="auto" flexShrink="0">
+          <TeamNavigation selection={picker} actions={actions} />
+        </Stack>
+        <Tabs.Content value={tab} flex="1" minH="0" p="0">
+          {content}
+        </Tabs.Content>
+      </Tabs.Root>
     );
+  }
   return (
     <>
       {content}

@@ -124,7 +124,7 @@ export const teamSettingsFixture = async (
         result = policy;
         break;
       case "projectAccess":
-        result = [{ workbenchId: projectId, userIds: grants }];
+        result = [{ workbenchId: projectId, name: "Team settings journey", userIds: grants }];
         break;
       case "inspectInviteCode":
         expect(route.request().url()).not.toContain(input.code);
@@ -200,13 +200,16 @@ export const teamSettingsFixture = async (
   });
   await page.goto(`/projects/${projectId}/`);
   await page.getByRole("option", { name: "Settings", exact: true }).click();
-  const open = async (name: "Team" | "Managed extensions") => {
+  const open = async (name: "Teams" | "Managed extensions") => {
     const navigation = page.getByRole("region", { name: "Settings navigation" });
-    const entry = navigation.getByRole("option", { name, exact: true });
+    const entry = navigation.getByRole("option", { name: "Teams", exact: true });
     await expect(navigation).toBeVisible();
     await expect.poll(() => revealTreeEntry(page, navigation, entry)).toBe(true);
     await entry.click();
-    return page.frameLocator(`iframe[title="${name}"]`);
+    const frame = page.frameLocator('iframe[title="Teams"]');
+    if (account.teamAccounts?.length)
+      await frame.getByRole("tab", { name: name === "Managed extensions" ? name : "Members", exact: true }).click();
+    return frame;
   };
   return { projectId, expected, team, account, members, writes, open };
 };

@@ -1,0 +1,27 @@
+import { expect, test } from "bun:test";
+import type { ResolvedWorkbenchExtensionMetadata } from "@/shared/extensions/extension-localization";
+import { replaceLegacyCloudContributions } from "./legacy-cloud-contributions";
+import { metadata } from "./module-test-fixtures";
+
+test("the optional Cloud extension's Teams joins the core Cloud settings group", () => {
+  const owner = "pstdio.cloud";
+  const input = {
+    ...metadata,
+    settingsSections: [{ id: `${owner}.settings-section.cloud`, extensionId: owner, title: "Cloud" }],
+    settingsPanels: ["cloud", "team"].map((id) => ({
+      id: `${owner}.settings-panel.${id}`,
+      extensionId: owner,
+      view: { extensionId: owner, kind: "view" as const, id: id === "cloud" ? "settings" : "team-settings" },
+      slot: { id: "global.settingsPanels" },
+      section: { extensionId: owner, kind: "settings-section" as const, id: "cloud" },
+    })),
+  } satisfies ResolvedWorkbenchExtensionMetadata;
+  const next = replaceLegacyCloudContributions(input);
+  expect(next.settingsPanels.find(({ id }) => id === `${owner}.settings-panel.team`)?.section).toEqual({
+    extensionId: "pstdio",
+    kind: "settings-section",
+    id: "cloud",
+  });
+  expect(next.settingsPanels.map(({ id }) => id)).toEqual([`${owner}.settings-panel.team`]);
+  expect(next.settingsSections).toEqual([]);
+});

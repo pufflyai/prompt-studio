@@ -4,24 +4,20 @@ import { teamSettingsFixture } from "./helpers/team-settings-fixture";
 test("Team settings creates a team and opens project creation for its selected account", async ({ page, request }) => {
   // Critical: creation remains reachable after moving team administration out of Cloud's account card.
   const fixture = await teamSettingsFixture(page, request, { hasTeam: false });
-  const settings = await fixture.open("Team");
+  const settings = await fixture.open("Teams");
   await settings.getByRole("button", { name: "Create team", exact: true }).click();
   await settings.getByRole("textbox", { name: "Team name", exact: true }).fill("New Team");
   await settings.getByRole("button", { name: "Create", exact: true }).click();
   await expect(settings.getByRole("button", { name: /^Choose team: / })).toHaveText(/New Team/);
-  await page.getByRole("option", { name: "Cloud", exact: true }).click();
-  const cloud = page.frameLocator('iframe[title="Cloud"]');
-  await cloud.getByRole("button", { name: /^Choose team: / }).click();
-  await cloud.getByRole("menuitem", { name: "New Team", exact: true }).click();
-  await expect(cloud.getByText("Coming soon", { exact: true })).toBeVisible();
-  await expect(cloud.getByRole("button", { name: "Create project", exact: true })).toHaveCount(0);
+  await settings.getByRole("tab", { name: "Projects", exact: true }).click();
+  await expect(settings.getByRole("button", { name: "Create project", exact: true })).toBeDisabled();
   fixture.team.features.relay = true;
   fixture.account.teamAccounts?.push(fixture.team);
   await page.reload();
-  // Reload restores the open settings destination.
-  await expect(cloud.getByRole("button", { name: /^Choose team: / })).toBeVisible();
+  const cloud = await fixture.open("Teams");
   await cloud.getByRole("button", { name: /^Choose team: / }).click();
   await cloud.getByRole("menuitem", { name: "Studio Team", exact: true }).click();
+  await cloud.getByRole("tab", { name: "Projects", exact: true }).click();
   await cloud.getByRole("button", { name: "Create project", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Create project", exact: true });
   await expect(dialog.getByText("Account Studio Team", { exact: true })).toBeVisible();
@@ -31,7 +27,7 @@ test("Team settings creates a team and opens project creation for its selected a
 test("creating another team replaces the selected team's page", async ({ page, request }) => {
   // Critical: the previous team's roster and actions must not stay mounted beside the new team.
   const fixture = await teamSettingsFixture(page, request);
-  const settings = await fixture.open("Team");
+  const settings = await fixture.open("Teams");
   await expect(settings.getByRole("button", { name: `Choose team: ${fixture.team.name}`, exact: true })).toBeVisible();
   await settings.getByRole("button", { name: "Create team", exact: true }).click();
   await settings.getByRole("textbox", { name: "Team name", exact: true }).fill("Second Team");
@@ -49,7 +45,7 @@ test("an owner invites with a desktop code and removes a member from the same Te
   // Critical: invitation secrets must stay in the dialog and removal requires confirmation.
   const fixture = await teamSettingsFixture(page, request);
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  const settings = await fixture.open("Team");
+  const settings = await fixture.open("Teams");
   await expect(settings.getByText("Riley Chen", { exact: true })).toBeVisible();
   await expect(settings.getByRole("button", { name: "Remove Alex Morgan", exact: true })).toHaveCount(0);
   await settings.getByRole("button", { name: "Invite member", exact: true }).click();
@@ -117,15 +113,20 @@ test("members see managed policy read-only and retain project access and ownersh
   const checkbox = managed.getByRole("checkbox", { name: "Manage Prompt Studio Cloud", exact: true });
   await expect(checkbox).toBeChecked();
   await expect(checkbox).toBeDisabled();
-  const team = await fixture.open("Team");
+  const team = await fixture.open("Teams");
   await expect(team.getByRole("button", { name: "Invite member", exact: true })).toHaveCount(0);
   await expect(team.getByRole("button", { name: "Remove Alex Morgan", exact: true })).toHaveCount(0);
-  await page.getByRole("option", { name: "Cloud", exact: true }).click();
-  const cloud = page.frameLocator('iframe[title="Cloud"]');
+  const cloud = await fixture.open("Teams");
+  await cloud.getByRole("tab", { name: "Projects", exact: true }).click();
+  await cloud.getByRole("button", { name: "Project access for Team settings journey", exact: true }).click();
   await cloud.getByRole("checkbox", { name: "Project access for Alex Morgan", exact: true }).press("Space");
   await cloud.getByRole("dialog").getByRole("button", { name: "Revoke access", exact: true }).click();
   await expect(cloud.getByRole("checkbox", { name: "Project access for Alex Morgan", exact: true })).not.toBeChecked();
-  await expect(cloud.getByRole("button", { name: "Make local", exact: true })).toBeEnabled();
+  await page
+    .getByRole("region", { name: "Settings navigation" })
+    .getByRole("option", { name: "Cloud settings", exact: true })
+    .click();
+  await expect(page.getByRole("button", { name: "Make local", exact: true })).toBeEnabled();
   expect(fixture.writes[0]).toEqual({
     op: "setProjectAccess",
     accountId: fixture.team.accountId,
@@ -133,7 +134,7 @@ test("members see managed policy read-only and retain project access and ownersh
     userId: "alex",
     granted: false,
   });
-  await fixture.open("Team");
+  await fixture.open("Teams");
   await team.getByRole("button", { name: "Team actions", exact: true }).click();
   await team.getByRole("button", { name: "Accept ownership", exact: true }).click();
   await expect(team.getByRole("button", { name: "Invite member", exact: true })).toBeVisible();
@@ -149,7 +150,9 @@ for (const role of ["owner", "member"] as const) {
   test(`a team ${role} can manage project access while relay is disabled`, async ({ page, request }) => {
     const ownerUnassigned = role === "owner";
     const fixture = await teamSettingsFixture(page, request, { role, ownerUnassigned, teamRelay: false });
-    const cloud = page.frameLocator('iframe[title="Cloud"]');
+    const cloud = await fixture.open("Teams");
+    await cloud.getByRole("tab", { name: "Projects", exact: true }).click();
+    await cloud.getByRole("button", { name: "Project access for Team settings journey", exact: true }).click();
     const owner = cloud.getByRole("checkbox", { name: "Project access for Alex Morgan", exact: true });
     const member = cloud.getByRole("checkbox", { name: "Project access for Riley Chen", exact: true });
     await expect(owner).toBeChecked({ checked: !ownerUnassigned });
@@ -174,7 +177,7 @@ test("a lost invite acceptance response still selects the joined team", async ({
   const fixture = await teamSettingsFixture(page, request, {
     joinWithLostResponse: { accountId: "new-team", name: "New Team", role: "member", features: { relay: true } },
   });
-  const settings = await fixture.open("Team");
+  const settings = await fixture.open("Teams");
   await expect(settings.getByRole("button", { name: "Choose team: Studio Team", exact: true })).toBeVisible();
   await settings.getByRole("button", { name: "Join team", exact: true }).click();
   const dialog = settings.getByRole("dialog", { name: "Join team", exact: true });
@@ -193,7 +196,7 @@ test("an already accepted invite can reopen its team after recovery also loses i
     joinWithLostResponse: { accountId: "new-team", name: "New Team", role: "member", features: { relay: true } },
     lostJoinResponses: 2,
   });
-  const settings = await fixture.open("Team");
+  const settings = await fixture.open("Teams");
   await settings.getByRole("button", { name: "Join team", exact: true }).click();
   const dialog = settings.getByRole("dialog", { name: "Join team", exact: true });
   await dialog.getByRole("textbox", { name: "Invite code", exact: true }).fill("a".repeat(43));
@@ -229,7 +232,7 @@ test("editing an invite code while inspection is pending cannot approve a differ
       };
     },
   });
-  const settings = await fixture.open("Team");
+  const settings = await fixture.open("Teams");
   await settings.getByRole("button", { name: "Join team", exact: true }).click();
   const dialog = settings.getByRole("dialog", { name: "Join team", exact: true });
   const code = dialog.getByRole("textbox", { name: "Invite code", exact: true });
@@ -252,4 +255,39 @@ test("editing an invite code while inspection is pending cannot approve a differ
   } finally {
     delayed.resolve();
   }
+});
+
+test("Cloud groups settings and a team's members, extensions and projects", async ({ page, request }) => {
+  // Critical: team project access and policy must remain reachable through the consolidated Teams entry.
+  const fixture = await teamSettingsFixture(page, request);
+  const navigation = page.getByRole("region", { name: "Settings navigation" });
+  const settings = navigation.getByRole("option", { name: "Cloud settings", exact: true });
+  await expect(settings).toBeVisible();
+  const teams = navigation.getByRole("option", { name: "Teams", exact: true });
+  await teams.click();
+  const team = page.frameLocator('iframe[title="Teams"]');
+  await expect(team.getByRole("tab", { name: "Members", exact: true })).toBeVisible();
+  await expect(team.getByText("Riley Chen", { exact: true })).toBeVisible();
+  await team.getByRole("tab", { name: "Managed extensions", exact: true }).click();
+  await expect(team.getByRole("checkbox", { name: "Manage Prompt Studio Cloud", exact: true })).toBeEnabled();
+  await team.getByRole("tab", { name: "Managed extensions", exact: true }).press("ArrowRight");
+  await expect(team.getByRole("tab", { name: "Projects", exact: true })).toBeFocused();
+  await expect(team.getByText("Team settings journey", { exact: true })).toBeVisible();
+  await team.getByRole("button", { name: "Project access for Team settings journey", exact: true }).click();
+  const access = team.getByRole("checkbox", { name: "Project access for Riley Chen", exact: true });
+  await expect(access).toBeChecked();
+  await access.press("Space");
+  await team.getByRole("dialog").getByRole("button", { name: "Revoke access", exact: true }).click();
+  await expect(access).not.toBeChecked();
+  expect(fixture.writes[0]).toMatchObject({
+    op: "setProjectAccess",
+    accountId: fixture.team.accountId,
+    workbenchId: fixture.projectId,
+    userId: "riley",
+    granted: false,
+  });
+  await team.getByRole("button", { name: "Create project", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Create project", exact: true });
+  await expect(dialog.getByText("Account Studio Team", { exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
 });

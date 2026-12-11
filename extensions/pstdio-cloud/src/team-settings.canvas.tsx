@@ -1,4 +1,4 @@
-import { HStack, Stack, Text } from "@chakra-ui/react";
+import { HStack, Stack, Tabs, Text } from "@chakra-ui/react";
 import {
   createWebviewClient,
   type DeviceLogin,
@@ -14,7 +14,10 @@ import { InviteMember } from "./invite-member";
 import { ManagedExtensionRows } from "./managed-extensions";
 import type { cloudCommands } from "./project-state";
 import { TeamEnrollment } from "./team-enrollment";
+import { TeamNavigation, type TeamTab } from "./team-navigation";
 import { TeamPeople } from "./team-people";
+import { TeamPicker } from "./team-picker";
+import { TeamProjectRows } from "./team-projects";
 
 export default {
   title: "Cloud/Team settings",
@@ -85,7 +88,7 @@ const TeamFrame = (props: { owner: boolean; joined?: boolean }) => {
     <Context>
       <Stack h="2xl" maxH="full" minH="0">
         <SettingsPage
-          title="Team"
+          title="Members"
           icon={<CloudIcon name="users" />}
           description={<Text color="fg.muted">Studio Team</Text>}
           headerActions={
@@ -145,7 +148,7 @@ const InviteRecipientFrame = () => {
   if (joined) return <TeamFrame owner={false} joined />;
   return (
     <Context>
-      <SettingsPage title="Team" icon={<CloudIcon name="users" />}>
+      <SettingsPage title="Members" icon={<CloudIcon name="users" />}>
         <Text color="fg.muted">Create a team or join with an invite code.</Text>
         <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
           Join team
@@ -224,3 +227,46 @@ const ManagedFrame = (props: { owner: boolean }) => {
 };
 export const OwnerManagedExtensions = () => <ManagedFrame owner />;
 export const MemberManagedExtensions = () => <ManagedFrame owner={false} />;
+
+export const Teams = () => {
+  const [tab, setTab] = useState<TeamTab>("members");
+  const [selectedProject, selectProject] = useState<string>();
+  const team = { accountId: "studio-team", name: "Studio Team", role: "owner", features: { relay: true } } as const;
+  return (
+    <Context>
+      <Tabs.Root
+        value={tab}
+        onValueChange={({ value }) => setTab(value as TeamTab)}
+        size="sm"
+        h="2xl"
+        maxH="full"
+        minH="0"
+        display="flex"
+        flexDirection="column"
+      >
+        <Stack px="lg" pt="lg" maxW="3xl" w="full" mx="auto" flexShrink="0">
+          <TeamNavigation selection={<TeamPicker teams={[team]} selected={team.accountId} onSelect={() => {}} />} />
+        </Stack>
+        <Tabs.Content value={tab} flex="1" minH="0" p="0">
+          {tab === "members" && <TeamFrame owner />}
+          {tab === "managed" && <ManagedFrame owner />}
+          {tab === "projects" && (
+            <SettingsPage title="Projects" icon={<CloudIcon name="folder" />}>
+              <TeamProjectRows
+                projects={[
+                  { workbenchId: "launch", name: "Product launch", userIds: ["alex", "morgan"] },
+                  { workbenchId: "research", name: "Research", userIds: ["alex"] },
+                ]}
+                selected={selectedProject}
+                select={selectProject}
+              />
+              {selectedProject && (
+                <Text>Project access: Alex Morgan{selectedProject === "launch" ? ", Morgan Lee" : ""}</Text>
+              )}
+            </SettingsPage>
+          )}
+        </Tabs.Content>
+      </Tabs.Root>
+    </Context>
+  );
+};

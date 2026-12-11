@@ -90,7 +90,7 @@ export const TeamMembers = (props: TeamMembersProps) => {
   const failure = error ?? roster.error?.message ?? ownership.error?.message;
   return (
     <SettingsPage
-      title={t("teams.settings", "Team")}
+      title={t("members.title", "Members")}
       icon={<CloudIcon name="users" />}
       description={selection}
       headerActions={
