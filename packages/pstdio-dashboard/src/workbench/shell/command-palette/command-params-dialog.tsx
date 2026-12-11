@@ -289,7 +289,7 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
                 Cancel
               </Button>
               <Button size="sm" variant="primary" disabled={!isValid} loading={submitting} onClick={() => void run()}>
-                {titleParam ? "Save" : (request.submitLabel ?? "Run")}
+                {request.submitLabel ?? (titleParam ? "Save" : "Run")}
               </Button>
             </HStack>
           </Dialog.Footer>
