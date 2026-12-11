@@ -7,6 +7,7 @@ import {
   l10n,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
+import french from "../l10n/fr.json" with { type: "json" };
 import { bindingParams, inboundAppParams, inboundCommands } from "./bindings";
 import { channelCommands, destinationParams, resolveParams } from "./commands";
 import { configurationCommands } from "./configuration";
@@ -271,6 +272,11 @@ const bindings = defineView({
   },
 });
 
+const admissionRefused = l10n(
+  "conversations.admissionRefused",
+  "Check the harness, model, and workspace in the Slack binding.",
+);
+
 const conversations = defineView({
   id: "conversations",
   title: l10n("views.conversations", "Conversations"),
@@ -283,14 +289,22 @@ const conversations = defineView({
       { id: "channelId", label: l10n("destinations.channel", "Slack channel ID"), filterable: false },
       { id: "threadTs", label: l10n("conversations.thread", "Thread timestamp"), filterable: false },
       { id: "status", label: l10n("views.health", "Status"), filterable: false },
+      { id: "diagnostic", label: l10n("views.error", "Problem"), filterable: false },
       { id: "sessionId", label: l10n("grants.session", "Session ID"), filterable: false },
       { id: "priorSessionId", label: l10n("conversations.priorSession", "Prior session ID"), filterable: false },
     ],
     refreshEvents: [channelsChanged],
     async query(ctx, { page }) {
       const result = await readCollectionPage(ctx.storage, { index: "slack-inbox", page });
+      const message =
+        page?.viewer?.locale.toLowerCase().split("-")[0] === "fr"
+          ? french["conversations.admissionRefused"]
+          : (admissionRefused.default ?? "");
       return {
-        rows: result.records.map(({ fields }) => ({ id: String(fields.id), values: fields })),
+        rows: result.records.map(({ fields }) => ({
+          id: String(fields.id),
+          values: { ...fields, diagnostic: fields.diagnostic === "admission_refused" ? message : null },
+        })),
         page: result.page,
       };
     },

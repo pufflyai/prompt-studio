@@ -4,6 +4,7 @@
   "bindings.replyMode": "Format des réponses",
   "bindings.replyMultipart": "Plusieurs messages",
   "bindings.replyStream": "Diffusion Slack",
+  "conversations.admissionRefused": "Vérifiez le moteur, le modèle et l’espace de travail de la liaison Slack.",
   "deliveries.abandon": "Abandonner cet envoi",
   "deliveries.confirm": "Confirmer le message dans Slack",
   "deliveries.decision": "Résolution",
@@ -12,5 +13,6 @@
   "deliveries.resolve": "Résoudre un envoi incertain",
   "deliveries.revision": "Révision attendue de l’envoi",
   "views.deliveries": "Envois",
+  "views.error": "Problème",
   "views.title": "Canaux"
 }

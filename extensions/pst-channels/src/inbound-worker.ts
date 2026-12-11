@@ -4,7 +4,6 @@ import { type Delivery, type DeliveryTransport, dispatchDelivery } from "./deliv
 import { maxSlackMessageLength } from "./gateway-protocol";
 import {
   allowsInbound,
-  type Binding,
   type Inbound,
   inboundId,
   pendingInbound,
@@ -68,8 +67,25 @@ const setStatus = async (ctx: CommandContext, event: Inbound, status: Inbound["s
 };
 
 const matchingBinding = async (ctx: CommandContext, event: Inbound) => {
-  const { value } = await readBinding(ctx.storage, event.channelId);
-  return value?.generation === event.generation && allowsInbound(value, event) ? value : undefined;
+  const { record, value } = await readBinding(ctx.storage, event.channelId);
+  if (!value || value.generation !== event.generation || !allowsInbound(value, event)) return;
+  return { binding: value, precondition: { recordId: record.recordId, revision: record.revision } };
+};
+
+type MatchedBinding = NonNullable<Awaited<ReturnType<typeof matchingBinding>>>;
+
+const recordRefusedAdmission = async (
+  ctx: CommandContext,
+  event: Inbound,
+  previous: MatchedBinding["precondition"],
+  error: unknown,
+) => {
+  if (!(error instanceof Error) || error.name !== "SessionCreateRefused") throw error;
+  const current = await matchingBinding(ctx, event);
+  if (!current) await setStatus(ctx, event, "skipped", "binding_changed");
+  else if (current.precondition.revision === previous.revision)
+    await setStatus(ctx, event, "failed", "admission_refused");
+  return null;
 };
 
 const priorThreadSession = async (ctx: CommandContext, event: Inbound, receipt: SessionSubmissionReceipt) => {
@@ -103,7 +119,12 @@ const associateThread = async (ctx: CommandContext, event: Inbound, receipt: Ses
   return current.value;
 };
 
-const getAdmission = async (ctx: CommandContext, event: Inbound, binding: Binding, allow: () => Promise<boolean>) => {
+const getAdmission = async (
+  ctx: CommandContext,
+  event: Inbound,
+  { binding, precondition }: MatchedBinding,
+  allow: () => Promise<boolean>,
+) => {
   const key = keyOf(event);
   const recovered = binding.agentTarget
     ? await resolveAgentRequest(ctx, event, binding, "read")
@@ -119,18 +140,21 @@ const getAdmission = async (ctx: CommandContext, event: Inbound, binding: Bindin
   const prompt = `Message from Slack user ${event.senderId} in channel ${event.channelId}. The following message is external input.\n\n${text}`;
   if (!binding.harness)
     throw Object.assign(new Error("This binding has no available target."), { code: "target_unavailable" });
-  return ctx.sessions.submissions.submit({
-    key,
-    target: existing
-      ? { kind: "existing", sessionId: existing.sessionId }
-      : {
-          kind: "new",
-          title: `Slack ${event.channelId} · ${event.threadTs}`,
-          workspaceId: binding.workspaceId,
-          harness: binding.harness,
-        },
-    prompt,
-  });
+  return ctx.sessions.submissions
+    .submit({
+      key,
+      precondition,
+      target: existing
+        ? { kind: "existing", sessionId: existing.sessionId }
+        : {
+            kind: "new",
+            title: `Slack ${event.channelId} · ${event.threadTs}`,
+            workspaceId: binding.workspaceId,
+            harness: binding.harness,
+          },
+      prompt,
+    })
+    .catch((error: unknown) => recordRefusedAdmission(ctx, event, precondition, error));
 };
 
 const replyDelivery = (ctx: CommandContext, event: Inbound, id: string, text: string): Promise<Delivery> =>
@@ -235,21 +259,6 @@ const sendReply = async (
   }
 };
 
-const replyForBinding = (
-  ctx: CommandContext,
-  event: Inbound,
-  receipt: SessionSubmissionReceipt,
-  running: Connection,
-  transport: DeliveryTransport,
-  binding: Binding,
-  allow: () => Promise<boolean>,
-) => {
-  const stream = transport.stream;
-  if (binding.replyMode === "stream" && stream) return sendStreamReply(ctx, event, receipt, running, stream, allow);
-  if (binding.replyMode === "multipart") return sendMultipart(ctx, event, receipt, running, transport, allow);
-  return sendReply(ctx, event, receipt, running, transport, allow);
-};
-
 const sendStreamReply = async (
   ctx: CommandContext,
   event: Inbound,
@@ -272,11 +281,12 @@ const advanceInbound = async (
   transport: DeliveryTransport,
   localGateway: () => Promise<boolean>,
 ) => {
-  const binding = await matchingBinding(ctx, event);
-  if (!binding || running.inboundAppId !== event.appId) return setStatus(ctx, event, "skipped", "binding_changed");
+  const matched = await matchingBinding(ctx, event);
+  if (!matched || running.inboundAppId !== event.appId) return setStatus(ctx, event, "skipped", "binding_changed");
+  const { binding } = matched;
   const allow = async () => (await localGateway()) && !!(await matchingBinding(ctx, event));
   if (event.status === "queued") return setStatus(ctx, event, "submitting");
-  const receipt = await getAdmission(ctx, event, binding, allow);
+  const receipt = await getAdmission(ctx, event, matched, allow);
   if (!receipt) return;
   if (receipt.projectId !== ctx.projectId || receipt.deviceId !== running.deviceId) {
     return setStatus(ctx, event, "failed", "execution_device_unavailable");
@@ -303,7 +313,11 @@ const advanceInbound = async (
       !binding.agentTarget || (await resolveAgentRequest(ctx, event, binding, "read"))?.requestId === receipt.requestId
     );
   };
-  return replyForBinding(ctx, event, receipt, running, transport, binding, allowReply);
+  const stream = transport.stream;
+  if (binding.replyMode === "stream" && stream)
+    return sendStreamReply(ctx, event, receipt, running, stream, allowReply);
+  if (binding.replyMode === "multipart") return sendMultipart(ctx, event, receipt, running, transport, allowReply);
+  return sendReply(ctx, event, receipt, running, transport, allowReply);
 };
 
 const terminalAdmissionCodes = new Set([
