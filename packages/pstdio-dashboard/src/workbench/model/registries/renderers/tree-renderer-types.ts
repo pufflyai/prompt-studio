@@ -39,7 +39,7 @@ export interface TreeAction {
   commandId?: string;
   args?: unknown;
   params?: CommandParamSchema;
-  inlineInput?: { field: string; placement: "replace" | "child"; nodeId?: string };
+  inlineInput?: { field: string; placement: "replace" | "child"; nodeId?: string; commandId?: string };
   copyText?: string;
   /** Execute during menu selection while clipboard user activation is available. */
   copyResultToClipboard?: boolean;
