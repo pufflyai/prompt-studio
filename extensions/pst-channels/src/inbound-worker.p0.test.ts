@@ -1,11 +1,17 @@
 import { expect, test } from "bun:test";
-import type { CommandContext, SessionSubmissionInput, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
+import {
+  type CommandContext,
+  DEFAULT_DATA_TABLE_SETTINGS,
+  type SessionSubmissionInput,
+  type SessionSubmissionReceipt,
+} from "@pstdio/sdk/extensions";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import type { DeliveryTransport } from "./delivery";
 import { acceptInbound, type Binding, inboundId, inboxIndexes, readInbound, writeBinding } from "./inbound-store";
 import { drainInbound } from "./inbound-worker";
 import type { SlackMessage } from "./slack-ingress";
 import { type Connection, channelIndexes } from "./store";
+import { channelViews } from "./views";
 
 const binding: Binding = {
   schema: 1,
@@ -291,4 +297,86 @@ test("a confirmed host refusal fails the event and lets its thread advance", asy
   expect(attempts).toBe(2);
   expect(submitted).toHaveLength(1);
   expect(submitted[0]?.target.kind).toBe("new");
+});
+
+test.each([
+  {
+    outcome: "missing agent target",
+    status: "failed",
+    diagnostic: "target_unavailable",
+    english: "compatible Persistent Agent",
+    french: "extension Agent persistant compatible",
+  },
+  {
+    outcome: "unsupported native instructions",
+    status: "failed",
+    diagnostic: "admission_refused",
+    english: "supports session-specific instructions",
+    french: "prend en charge les instructions propres à la session",
+  },
+  {
+    outcome: "agent off",
+    status: "skipped",
+    diagnostic: "agent_off",
+    english: "Turn it on",
+    french: "Activez-le",
+  },
+])("shows a safe localized conversation problem for $outcome without posting to Slack", async (scenario) => {
+  const { storage, ctx, transport, posts } = await setup();
+  const privateReason = "Synthetic private host error at /fixture/private/native-context";
+  await writeBinding(storage, { ...binding, agentTarget: { agentId: "project-agent", revision: "approved" } });
+  await acceptInbound(storage, root);
+  const agent: CommandContext = {
+    ...ctx,
+    commands: {
+      ...ctx.commands,
+      execute: (async (command) => {
+        if (scenario.diagnostic === "target_unavailable") {
+          return { ok: false, status: "error", code: "command_not_found", reason: privateReason };
+        }
+        if (command.id === "external-receipt") {
+          return { ok: true, status: "success", value: { contractVersion: 1, status: "queued", target: null } };
+        }
+        if (scenario.diagnostic === "admission_refused") {
+          return {
+            ok: false,
+            status: "error",
+            code: "handler_threw",
+            reason: privateReason,
+            error: { name: "SessionCreateRefused", message: privateReason },
+          };
+        }
+        return { ok: true, status: "success", value: { contractVersion: 1, status: "skipped", target: null } };
+      }) as CommandContext["commands"]["execute"],
+    },
+  };
+  await drainInbound(agent, running, transport, async () => true);
+  await drainInbound(agent, running, transport, async () => true);
+  const stored = (await readInbound(storage, inboundId(root))).value;
+  expect(stored?.status).toBe(scenario.status);
+  expect(stored?.diagnostic).toBe(scenario.diagnostic);
+  expect(posts).toHaveLength(0);
+
+  const view = channelViews.find(({ id }) => id === "conversations");
+  if (!view) throw new Error("Missing Channels conversation view");
+  for (const [locale, guidance] of [
+    ["en-GB", scenario.english],
+    ["fr-CA", scenario.french],
+  ] as const) {
+    const { rows } = await view.body.query(ctx, {
+      renderer: { rendererId: view.ref.id },
+      filter: { conjunction: "and", rules: [] },
+      sorts: [],
+      settings: DEFAULT_DATA_TABLE_SETTINGS,
+      page: {
+        offset: 0,
+        limit: 25,
+        fields: ["id", "status", "diagnostic"],
+        search: "",
+        viewer: { locale, timeZone: "UTC", now: "2026-12-11T00:00:00Z" },
+      },
+    });
+    expect(rows[0]?.values).toMatchObject({ diagnostic: expect.stringContaining(guidance) });
+    expect(JSON.stringify(rows)).not.toContain(privateReason);
+  }
 });

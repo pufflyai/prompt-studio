@@ -321,6 +321,7 @@ const advanceInbound = async (
 };
 
 const terminalAdmissionCodes = new Set([
+  "admission_refused",
   "idempotency_conflict",
   "expired_submission_key",
   "session_not_found",

@@ -106,12 +106,9 @@ const unresolvedAdmission = (outcome: Extract<CommandOutcome, { ok: false }>) =>
   const reason = serialized?.message ?? outcome.reason;
   if (typeof code === "string" && terminalSessionErrors.has(code)) throw channelError(code, reason);
   if (terminalSessionErrors.has(reason)) throw channelError(reason, reason);
-  if (
-    code === "target_unavailable" ||
-    code === "command_not_found" ||
-    serialized?.name === "SessionCreateRefused" ||
-    outcome.status === "rejected"
-  )
+  if (serialized?.name === "SessionCreateRefused")
+    throw channelError("admission_refused", "The host refused this Slack request.");
+  if (code === "target_unavailable" || code === "command_not_found" || outcome.status === "rejected")
     throw notAvailable();
   // The target may have admitted the task before the command result was lost.
   // Leave the event pending so its next drain can recover the durable receipt.
