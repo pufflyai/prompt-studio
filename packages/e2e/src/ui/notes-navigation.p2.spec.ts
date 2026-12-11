@@ -175,6 +175,40 @@ test("opens notes in the project Sidenav tree and follows the active note throug
     await form.getByRole("button", { name: "Run", exact: true }).click();
     await expectOpenNote(page, "Page action note");
     await expect(nativePublicTextEditor(page)).toBeFocused();
+
+    const notes = sidebar.getByRole("option", { name: "Notes", exact: true });
+    await notes.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "New folder", exact: true }).click();
+    const folderName = sidebar.getByRole("textbox", { name: "Folder name", exact: true });
+    await expect(folderName).toBeFocused();
+    await folderName.fill("Discarded folder");
+    await folderName.press("Escape");
+    await expect(folderName).toHaveCount(0);
+    await expect(sidebar.getByRole("option", { name: "Discarded folder", exact: true })).toHaveCount(0);
+
+    await notes.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "New folder", exact: true }).click();
+    await folderName.fill("Drafts");
+    await folderName.press("Enter");
+    const drafts = sidebar.getByRole("option", { name: "Drafts", exact: true });
+    await drafts.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Rename folder", exact: true }).click();
+    await expect(folderName).toHaveValue("Drafts");
+    await folderName.fill("Ideas");
+    await folderName.press("Enter");
+    const ideas = sidebar.getByRole("option", { name: "Ideas", exact: true });
+    await expect(ideas).toHaveAttribute("aria-expanded", "false");
+    await ideas.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "New note", exact: true }).click();
+    const noteTitle = sidebar.getByRole("textbox", { name: "Title", exact: true });
+    await expect(noteTitle).toBeFocused();
+    await noteTitle.fill("Ideas checklist");
+    await noteTitle.press("Enter");
+    await expectOpenNote(page, "Ideas checklist");
+    await expect(sidebar.getByRole("option", { name: "Ideas checklist", exact: true })).toHaveAttribute(
+      "aria-level",
+      "3",
+    );
   } finally {
     await request.delete(`${uiOrigin}/v1/projects/${project.id}`);
     rmSync(repoRoot, { recursive: true, force: true });
@@ -322,10 +356,10 @@ test("keeps note titles independent of the body and renames them through the con
 
     await row.click({ button: "right" });
     await page.getByRole("menuitem", { name: "Rename note", exact: true }).click();
-    const dialog = page.getByRole("dialog");
-    await expect(dialog.getByRole("textbox")).toHaveValue(note.title);
-    await expect(dialog.getByRole("textbox")).toBeFocused();
-    await dialog.getByRole("textbox").fill("Renamed title");
+    const title = sidebar.getByRole("textbox", { name: "Title", exact: true });
+    await expect(title).toHaveValue(note.title);
+    await expect(title).toBeFocused();
+    await title.fill("Renamed title");
     const renameRoute = "**/extensions/commands/pstdio.notes.command.notes.rename/execute";
     const releaseRename = Promise.withResolvers<void>();
     const heldRename = Promise.withResolvers<void>();
@@ -349,9 +383,9 @@ test("keeps note titles independent of the body and renames them through the con
     );
     const renamed = sidebar.getByRole("option", { name: "Renamed title", exact: true });
     try {
-      await dialog.getByRole("button", { name: "Rename", exact: true }).click();
+      await title.press("Enter");
       await heldRename.promise;
-      await expect(dialog).toBeHidden();
+      await expect(title).toHaveCount(0);
       await expect(renamed).toHaveAttribute("aria-selected", "true");
       await expectOpenNote(page, "Renamed title");
     } finally {
@@ -436,6 +470,7 @@ test("keeps typing in the same editor when the first line names a new note", asy
     const sidebar = page.locator('[data-workbench-region="sidenav"]');
     await sidebar.getByRole("option", { name: "Notes", exact: true }).click();
     await sidebar.getByRole("button", { name: "New note", exact: true }).click();
+    await sidebar.getByRole("textbox", { name: "Title", exact: true }).press("Enter");
     const editor = nativePublicTextEditor(page);
     await expect(editor).toBeEmpty({ timeout: 15_000 });
     await expect(editor).toBeFocused();
@@ -489,6 +524,7 @@ test("keeps focus on a navigation control chosen while a note opens", async ({ p
     const sidebar = page.locator('[data-workbench-region="sidenav"]');
     await sidebar.getByRole("option", { name: "Notes", exact: true }).click();
     await sidebar.getByRole("button", { name: "New note", exact: true }).click();
+    await sidebar.getByRole("textbox", { name: "Title", exact: true }).press("Enter");
     await opening.promise;
     const back = page.getByRole("button", { name: "Navigate back", exact: true });
     await back.focus();

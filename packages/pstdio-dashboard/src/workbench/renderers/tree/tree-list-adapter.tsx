@@ -181,17 +181,26 @@ const toTreeListNode = (
           },
         }))
       : [];
-    menuItems = [
-      ...sharedActions,
-      ...createTreeContextMenuItems({
-        actions: copyLink ? [...(node.contextMenuActions ?? []), copyLink] : node.contextMenuActions,
-        menuPath: customPath?.join("/") !== resourcePath?.join("/") ? customPath : undefined,
-        workbench: context.workbench,
-        context: commandContext,
-        onCommandError: context.onCommandError,
-        onRequestParams: context.onRequestParams,
-      }),
-    ];
+    const treeActions = createTreeContextMenuItems({
+      actions: copyLink ? [...(node.contextMenuActions ?? []), copyLink] : node.contextMenuActions,
+      menuPath: customPath?.join("/") !== resourcePath?.join("/") ? customPath : undefined,
+      workbench: context.workbench,
+      context: commandContext,
+      onCommandError: context.onCommandError,
+      onRequestParams: context.onRequestParams,
+    });
+    const replaced = new Set<TreeListActionMenuItem>();
+    menuItems = sharedActions.map((shared) => {
+      if (!shared.commandId) return shared;
+      const inline = node.contextMenuActions?.find(
+        (action) => action.inlineInput && (action.inlineInput.commandId ?? action.commandId) === shared.commandId,
+      );
+      const item = inline && treeActions.find((action) => action.id === inline.id);
+      if (!item) return shared;
+      replaced.add(item);
+      return { ...shared, ...item };
+    });
+    menuItems.push(...treeActions.filter((item) => !replaced.has(item)));
     return menuItems;
   };
   // Right-click also offers the row's inline actions, which the overflow menu leaves beside it, and

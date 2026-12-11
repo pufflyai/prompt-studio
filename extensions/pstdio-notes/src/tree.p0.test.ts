@@ -71,6 +71,18 @@ test("lists notes from a local project workspace without repository context", as
     },
   ]);
   expect(groups[0].nodes[0].actions[0].disabled).toBe(false);
+  expect(groups[0].nodes[0].actions).toMatchObject([
+    { inputPresentation: { kind: "inline", field: "title", placement: "child" } },
+    { inputPresentation: { kind: "inline", field: "title", placement: "child" } },
+  ]);
+  expect(groups[0].nodes[0].children[0]).toMatchObject({
+    contextMenuActions: [
+      {
+        params: { noteId: note.id, title: "Folder notes" },
+        inputPresentation: { kind: "inline", field: "title", placement: "replace" },
+      },
+    ],
+  });
   const opened = groups[0].nodes[0].children[0];
   if (!("target" in opened)) throw new Error("Expected a note navigation target");
   expect(opened.target.resource).toEqual(opened.resource);

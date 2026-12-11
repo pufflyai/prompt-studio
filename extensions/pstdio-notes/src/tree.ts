@@ -4,7 +4,7 @@ import { listFolders } from "./folders";
 import { moveTreeNote } from "./note-movement";
 import { listNotes, type NotesMount } from "./notes";
 import { noteResource, notesChanged, notesMount, noteTarget } from "./pages";
-import { folderActions, newFolderAction, newNoteAction } from "./tree-actions";
+import { folderActions, newFolderAction, newNoteAction, renameNoteAction } from "./tree-actions";
 
 const listNoteTree = async (mount: NotesMount) => {
   const files = await mount.list();
@@ -32,6 +32,7 @@ export const notesTree = defineView({
         icon: "file-text",
         canDrag: writable,
         canDrop: writable,
+        contextMenuActions: [renameNoteAction(note.id, note.title, writable)],
         resource: noteResource(note.id, note.title, ctx, writable),
         target: noteTarget(note.id, note.title, ctx, writable),
       });
