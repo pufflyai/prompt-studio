@@ -2,6 +2,7 @@ import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { access, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { piFixture } from "./cli.test-helpers";
+import { restrictedPiTarget } from "./restricted-config";
 
 setDefaultTimeout(15000);
 let fixture: Awaited<ReturnType<typeof piFixture>>;
@@ -28,6 +29,7 @@ const input = (prompt: string, maxOutputBytes = 1024, timeoutMs = 10000) => ({
     kind: "prompt-only-v1" as const,
     deadline: new Date(Date.now() + timeoutMs).toISOString(),
     maxOutputBytes,
+    qualifiedTarget: restrictedPiTarget()!,
   },
 });
 const reply = (delta: unknown, finish = "stop") =>
@@ -52,13 +54,28 @@ const reply = (delta: unknown, finish = "stop") =>
 
 test("restricted Pi requires an explicit isolated provider and advertises the qualified managed version", async () => {
   fixture = await piFixture();
-  expect(await fixture.harness.capabilities()).not.toContain("PromptOnlySessions");
+  expect(await fixture.harness.capabilities(fixture.context)).not.toContain("PromptOnlySessions");
   configure(12345);
-  expect(await fixture.harness.capabilities()).toContain("PromptOnlySessions");
+  expect(await fixture.harness.capabilities(fixture.context)).toContain("PromptOnlySessions");
   process.env.PSTDIO_PI_RESTRICTED_BASE_URL = "https://example.com/v1";
-  expect(await fixture.harness.capabilities()).not.toContain("PromptOnlySessions");
+  expect(await fixture.harness.capabilities(fixture.context)).not.toContain("PromptOnlySessions");
   process.env.PSTDIO_PI_RESTRICTED_BASE_URL = "!printf forbidden";
-  expect(await fixture.harness.capabilities()).not.toContain("PromptOnlySessions");
+  expect(await fixture.harness.capabilities(fixture.context)).not.toContain("PromptOnlySessions");
+  process.env.PSTDIO_PI_RESTRICTED_BASE_URL = "http://2130706433/v1";
+  expect(await fixture.harness.capabilities(fixture.context)).not.toContain("PromptOnlySessions");
+});
+
+test("requires a frozen owner-selected target and refuses later destination changes before inference", async () => {
+  fixture = await piFixture();
+  configure(12345);
+  const task = input("Supplied review");
+  expect(await fixture.harness.getRestrictedTarget(fixture.context)).toEqual(task.restriction.qualifiedTarget);
+  const { qualifiedTarget: _target, ...unqualified } = task.restriction;
+  await expect(fixture.harness.start(fixture.context, { ...task, restriction: unqualified })).rejects.toThrow(
+    "restricted_target_required",
+  );
+  process.env.PSTDIO_PI_RESTRICTED_BASE_URL = "http://127.0.0.1:23456/v1";
+  await expect(fixture.harness.start(fixture.context, task)).rejects.toThrow("restricted_target_changed");
 });
 
 test("restricted Pi sends exact supplied text without discovering project context, extensions or inherited credentials", async () => {
@@ -159,19 +176,20 @@ test("native forbidden tool calls are rejected before writes or shell execution"
 
 test("accepts supplied context above 64 KiB without truncating its exact task", async () => {
   fixture = await piFixture();
-  const task = input(`Bounded supplied context\r\n${"x".repeat(128 * 1024)}\n`);
+  const prompt = `Bounded supplied context\r\n${"x".repeat(128 * 1024)}\n`;
   server = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
     async fetch(request) {
       const body = await request.json();
       expect(body.messages.find((message: { role: string }) => message.role === "user").content).toEqual([
-        { type: "text", text: task.prompt },
+        { type: "text", text: prompt },
       ]);
       return reply({ content: "Reviewed bounded context" });
     },
   });
   configure(server.port!);
+  const task = input(prompt);
   const session = await fixture.harness.start(fixture.context, task);
   expect(await session.done).toEqual({ status: "completed" });
 });

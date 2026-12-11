@@ -1,21 +1,42 @@
-import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { HarnessSession, HarnessStartInput } from "@pstdio/sdk/extensions";
+import type {
+  HarnessContext,
+  HarnessRestrictedTargetV1,
+  HarnessSession,
+  HarnessStartInput,
+} from "@pstdio/sdk/extensions";
 import { startPiProcess } from "./process";
-import { restrictedPiConfig, restrictedPiProvider } from "./restricted-config";
+import { createRestrictedPiRoot } from "./restricted-cleanup";
+import { restrictedPiConfig, restrictedPiProvider, restrictedPiTarget } from "./restricted-config";
 import { readRestrictedTurn } from "./restricted-stream";
 
-export const startRestrictedPiTurn = async (input: HarnessStartInput & { agentSessionId?: string }) => {
+const targetMatches = (expected: HarnessRestrictedTargetV1, actual: ReturnType<typeof restrictedPiTarget>) =>
+  !!actual &&
+  expected.authorityRevision === actual.authorityRevision &&
+  expected.label === actual.label &&
+  expected.model === actual.model &&
+  expected.params?.thinking === "off" &&
+  Object.keys(expected.params).length === 1;
+
+export const startRestrictedPiTurn = async (
+  ctx: HarnessContext,
+  input: HarnessStartInput & { agentSessionId?: string },
+) => {
   const config = restrictedPiConfig();
   const policy = input.restriction;
   if (!config || policy?.kind !== "prompt-only-v1") throw new Error("restricted_execution_unavailable");
+  const expected = policy.qualifiedTarget;
+  if (!expected) throw new Error("restricted_target_required");
+  if (!targetMatches(expected, restrictedPiTarget(config))) throw new Error("restricted_target_changed");
   if (
     input.agentSessionId ||
     input.cwd ||
     input.workspace ||
     input.attachments?.length ||
     input.model !== config.model ||
+    input.params?.thinking !== "off" ||
     Object.entries(input.params ?? {}).some(([key, value]) => key !== "thinking" || value !== "off")
   )
     throw new Error("restricted_mode_unsupported");
@@ -23,7 +44,7 @@ export const startRestrictedPiTurn = async (input: HarnessStartInput & { agentSe
   if (!(remaining > 0 && remaining <= 600000) || !(policy.maxOutputBytes > 0 && policy.maxOutputBytes <= 16384))
     throw new Error("restricted_limits_invalid");
   input.signal?.throwIfAborted();
-  const root = await mkdtemp(join(await realpath("/tmp"), "pstdio-pi-restricted-"));
+  const root = await createRestrictedPiRoot(ctx, Date.parse(policy.deadline));
   try {
     const agent = join(root, "agent");
     const cwd = join(root, "cwd");
@@ -63,6 +84,7 @@ export const startRestrictedPiTurn = async (input: HarnessStartInput & { agentSe
       "--preload",
       fileURLToPath(new URL("./restricted-preload.ts", import.meta.url)),
     );
+    if (!targetMatches(expected, restrictedPiTarget())) throw new Error("restricted_target_changed");
     const child = startPiProcess(
       [
         "--mode",

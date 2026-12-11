@@ -4,7 +4,8 @@ import { getPiAuthentication, runPiAccountWorker } from "./authentication";
 import { detectPi, requirePiCommand } from "./detection";
 import { readPiHistory } from "./history";
 import { type PiProcessOptions, piRequest, piRequests } from "./process";
-import { restrictedPiConfig } from "./restricted-config";
+import { cleanupRestrictedPi } from "./restricted-cleanup";
+import { restrictedPiConfig, restrictedPiTarget } from "./restricted-config";
 import { startRestrictedPiTurn } from "./restricted-turn";
 import { startPiTurn } from "./turn";
 
@@ -14,7 +15,7 @@ export const createPiHarness = (options: PiProcessOptions = {}) => {
     input.signal?.throwIfAborted();
     return request(ctx, async (signal) => {
       if (input.restriction) {
-        const session = await startRestrictedPiTurn({
+        const session = await startRestrictedPiTurn(ctx, {
           ...input,
           signal: AbortSignal.any([signal, ...(input.signal ? [input.signal] : [])]),
         });
@@ -73,7 +74,24 @@ export const createPiHarness = (options: PiProcessOptions = {}) => {
         ],
       }),
     },
-    capabilities: () => (restrictedPiConfig() ? ["SessionFork", "PromptOnlySessions"] : ["SessionFork"]),
+    capabilities: async (ctx: HarnessContext) => {
+      if (!restrictedPiConfig() || !ctx.projectId) return ["SessionFork"];
+      try {
+        await cleanupRestrictedPi(ctx);
+      } catch {
+        return ["SessionFork"];
+      }
+      return ["SessionFork", "PromptOnlySessions"];
+    },
+    getRestrictedTarget: async (ctx: HarnessContext) => {
+      if (!ctx.projectId || !restrictedPiConfig()) return null;
+      try {
+        await cleanupRestrictedPi(ctx);
+      } catch {
+        return null;
+      }
+      return restrictedPiTarget();
+    },
     detect: (ctx) => detectPi(ctx, options),
     getAuthentication: (ctx, input) => getPiAuthentication(ctx, input, options),
     authenticate: (ctx, input, channel) =>
