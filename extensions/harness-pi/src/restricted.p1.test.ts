@@ -190,7 +190,7 @@ test.each(["model", "params", "cwd", "resume"])("rejects unsupported restricted 
   );
 });
 
-test.each(["cancel", "deadline"])("cleans up an active native inference after %s", async (mode) => {
+test.each(["cancel", "deadline", "dispose"])("cleans up an active native inference after %s", async (mode) => {
   fixture = await piFixture();
   const entered = Promise.withResolvers<void>();
   const closed = Promise.withResolvers<void>();
@@ -221,9 +221,79 @@ test.each(["cancel", "deadline"])("cleans up an active native inference after %s
   );
   await entered.promise;
   if (mode === "cancel") await session.stop();
+  if (mode === "dispose") await fixture.harness.dispose(fixture.context);
   expect(await session.done).toEqual({ status: "cancelled" });
   await closed.promise;
   expect(() => process.kill(session.pid!, 0)).toThrow();
+});
+
+test("worker loss terminates native inference and removes its temporary home", async () => {
+  fixture = await piFixture();
+  const entered = Promise.withResolvers<string>();
+  const closed = Promise.withResolvers<void>();
+  server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(request) {
+      const body = await request.json();
+      const cwd = body.messages
+        .find((message: { role: string }) => message.role === "system")
+        .content.split("Current working directory: ")[1];
+      entered.resolve(cwd);
+      request.signal.addEventListener("abort", () => closed.resolve(), { once: true });
+      return new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode(": waiting\n\n"));
+          },
+          cancel() {
+            closed.resolve();
+          },
+        }),
+        { headers: { "content-type": "text/event-stream" } },
+      );
+    },
+  });
+  configure(server.port!);
+  const worker = Bun.spawn(
+    [process.execPath, new URL("./restricted-parent.test-helper.ts", import.meta.url).pathname],
+    {
+      env: {
+        HOME: fixture.root,
+        PATH: "/usr/bin:/bin",
+        PSTDIO_PI_RESTRICTED_ENABLED: "1",
+        PSTDIO_PI_RESTRICTED_BASE_URL: process.env.PSTDIO_PI_RESTRICTED_BASE_URL!,
+        PSTDIO_PI_RESTRICTED_MODEL: "fixture/test",
+        PSTDIO_RESTRICTED_PROVIDER_KEY: "synthetic-only",
+      },
+      stdout: "pipe",
+      stderr: "pipe",
+    },
+  );
+  try {
+    const cwd = await entered.promise;
+    worker.kill("SIGKILL");
+    await worker.exited;
+    await closed.promise;
+    const deadline = Date.now() + 3000;
+    while (
+      Date.now() < deadline &&
+      (await access(cwd).then(
+        () => true,
+        () => false,
+      ))
+    )
+      await Bun.sleep(20);
+    expect(
+      await access(cwd).then(
+        () => true,
+        () => false,
+      ),
+    ).toBe(false);
+  } finally {
+    worker.kill("SIGKILL");
+    await worker.exited;
+  }
 });
 
 test("bounds native output and rejects inference redirects", async () => {
