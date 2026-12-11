@@ -11,6 +11,12 @@ const ctx: HarnessContext = {
   extensionId: "pstdio.harness-codex",
   name: "harness-codex",
   connections: {
+    oauthStatus: async () => {
+      throw new Error("No fixture connection");
+    },
+    callTool: async () => {
+      throw new Error("No fixture connection");
+    },
     request: async () => {
       throw new Error("No connections are configured in this test");
     },

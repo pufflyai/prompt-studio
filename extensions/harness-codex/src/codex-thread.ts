@@ -12,6 +12,8 @@ export const createCodexThread = (
 ) => {
   const ready = rpc.ready;
   let threadId: string | undefined;
+  let loaded = false;
+  let invocationToken: string | undefined;
   let transcriptPath: string | null = null;
   let model: string | undefined;
   let unresolved = false;
@@ -33,13 +35,33 @@ export const createCodexThread = (
     if (unresolved)
       throw new Error("Native Codex execution is still in progress. Wait for its terminal state before retrying.");
   };
-  const loadThread = async (run: StartSpawnInput & Partial<ResumeSpawnInput>) => {
+  const unloadForInvocation = async () => {
+    const revision = goalRevision;
+    if (currentTurn || awaitingTurn)
+      throw new Error("Cannot rotate invocation credentials while a native turn is active.");
+    const state = (await rpc.request("thread/goal/get", { threadId })) as { goal?: { status: string } | null };
+    if (state.goal?.status === "active" || revision !== goalRevision || currentTurn || awaitingTurn)
+      throw new Error("Cannot rotate invocation credentials while native work is active.");
+    // Warm resume ignores shell policy overrides (ADR 0064). Keep the shared server, but
+    // wait for native thread/closed before using the cold resume path with the new policy.
+    await rpc.unload(owner);
+    loaded = false;
+    if (rpc.isClosed()) throw new Error("Codex worker disconnected during thread unload.");
+  };
+  const existingThread = async (run: StartSpawnInput & Partial<ResumeSpawnInput>, rotateInvocation: boolean) => {
+    if (!threadId) return { run, id: undefined };
+    if (unresolved) await resolveUncertainTurn();
+    const changed = rotateInvocation && (run.env?.PSTDIO_INVOCATION_TOKEN ?? "") !== invocationToken;
+    if (loaded && !changed) return { run, id: threadId };
+    if (loaded) await unloadForInvocation();
+    return { run: { ...run, agentSessionId: threadId }, id: undefined };
+  };
+  const loadThread = async (run: StartSpawnInput & Partial<ResumeSpawnInput>, rotateInvocation = false) => {
     await ready;
     if (rpc.isClosed()) throw new Error("Codex worker disconnected.");
-    if (threadId) {
-      if (unresolved) await resolveUncertainTurn();
-      return threadId;
-    }
+    const existing = await existingThread(run, rotateInvocation);
+    if (existing.id) return existing.id;
+    run = existing.run;
     if (run.agentSessionId) rpc.claim(run.agentSessionId, identity, owner);
     const config = await codexThreadConfig(rpc, run);
     const snapshot = run.agentSessionId
@@ -67,16 +89,22 @@ export const createCodexThread = (
         const id = (value as { thread: { id: string } }).thread.id;
         rpc.claim(id, identity, owner);
         threadId = id;
+        loaded = true;
       },
     )) as { thread: { id: string; path: string | null; turns?: Turn[] }; model?: string };
     threadId = result.thread.id;
+    loaded = true;
+    invocationToken = run.env?.PSTDIO_INVOCATION_TOKEN ?? "";
     transcriptPath = result.thread.path;
     model = result.model ?? run.model ?? undefined;
     requireTerminalState(resumedTurns(result.thread.turns, snapshot));
     return threadId;
   };
-  const load = async (run: StartSpawnInput & Partial<ResumeSpawnInput>) => {
-    const work = loading ?? loadThread(run);
+  const load = async (run: StartSpawnInput & Partial<ResumeSpawnInput>, rotateInvocation = false) => {
+    if (threadId && run.agentSessionId && run.agentSessionId !== threadId)
+      throw new Error("Codex worker belongs to a different thread.");
+    if (rotateInvocation && loading) await loading;
+    const work = loading ?? loadThread(run, rotateInvocation);
     loading = work;
     try {
       const id = await work;

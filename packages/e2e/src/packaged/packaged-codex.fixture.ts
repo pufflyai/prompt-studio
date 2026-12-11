@@ -7,6 +7,7 @@ const replySignals = process.env.PSTDIO_CODEX_PEER_REPLY_SIGNALS;
 const emit = (message: unknown) => process.stdout.write(`${JSON.stringify(message)}\n`);
 const threads = new Map<string, { id: string; turns: Array<{ id: string; status: string; items: unknown[] }> }>();
 const goals = new Map<string, { status: string }>();
+const loaded = new Set<string>();
 let sequence = 0;
 let replySequence = 0;
 if (process.argv.includes("--version")) {
@@ -20,6 +21,7 @@ for await (const line of createInterface({ input: process.stdin })) {
   const params = message.params;
   let result: unknown = {};
   let startedTurn = false;
+  let unloaded = false;
   if (message.method === "model/list")
     result = {
       data: replySignals ? [{ id: "fixture", displayName: "Fixture model", isDefault: true }] : [],
@@ -29,15 +31,23 @@ for await (const line of createInterface({ input: process.stdin })) {
   if (message.method === "thread/start") {
     const id = `thread-${++sequence}`;
     threads.set(id, { id, turns: [] });
+    loaded.add(id);
     result = { thread: { id, path: null, turns: [] }, model: "fixture" };
   }
-  if (message.method === "thread/resume")
+  if (message.method === "thread/resume") {
+    loaded.add(params.threadId);
     result = { thread: { ...threads.get(params.threadId), path: null }, model: "fixture" };
+  }
+  if (message.method === "thread/unsubscribe") {
+    unloaded = loaded.delete(params.threadId);
+    result = { status: unloaded ? "unsubscribed" : "notLoaded" };
+  }
   if (message.method === "thread/read") result = { thread: threads.get(params.threadId) };
   if (message.method === "thread/fork") {
     const thread = structuredClone(threads.get(params.threadId)!);
     thread.id = `thread-${++sequence}`;
     threads.set(thread.id, thread);
+    loaded.add(thread.id);
     result = { thread };
   }
   if (message.method === "thread/goal/get") {
@@ -82,6 +92,8 @@ for await (const line of createInterface({ input: process.stdin })) {
     result = { turnId: turn.id };
   }
   if (message.id !== undefined) emit({ id: message.id, result });
+  // Native detachment completes only after thread/closed; saved history survives the unload.
+  if (unloaded) emit({ method: "thread/closed", params: { threadId: params.threadId } });
   if (message.method === "turn/start") {
     const turn = threads.get(params.threadId)!.turns.at(-1)!;
     if (startedTurn) emit({ method: "turn/started", params: { threadId: params.threadId, turn } });

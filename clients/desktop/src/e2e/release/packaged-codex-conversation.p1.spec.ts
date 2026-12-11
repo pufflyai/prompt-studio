@@ -78,6 +78,22 @@ test("sends a message and a follow-up in the same packaged Codex conversation", 
     const threadIds = calls.filter(({ method }) => method === "turn/start").map(({ params }) => params?.threadId);
     expect(threadIds).toEqual([expect.any(String), expect.any(String)]);
     expect(threadIds[0]).toBe(threadIds[1]);
+    const lifecycle = calls.filter(({ method }) =>
+      ["thread/start", "turn/start", "thread/unsubscribe", "thread/resume"].includes(method),
+    );
+    expect(lifecycle.map(({ method }) => method)).toEqual([
+      "thread/start",
+      "turn/start",
+      "thread/unsubscribe",
+      "thread/resume",
+      "turn/start",
+    ]);
+    expect(lifecycle.filter(({ method }) => method !== "thread/start").map(({ params }) => params?.threadId)).toEqual([
+      threadIds[0],
+      threadIds[0],
+      threadIds[0],
+      threadIds[0],
+    ]);
     await expect(
       page.getByRole("log").getByText('Codex replied to "First release message"', { exact: true }),
     ).toBeVisible();
