@@ -4,6 +4,7 @@ import { createSqliteCredentialsService } from "./credentials";
 import { createSqliteExtensionsService } from "./extensions";
 import { createSqliteFilesService } from "./files";
 import { createSqliteHistoryChangesService } from "./history-changes";
+import { withHistoryJournal } from "./history-journal";
 import {
   createSqliteMetaService,
   createSqlitePreferencesService,
@@ -18,12 +19,12 @@ import { createSqliteWorkspacesService } from "./workspaces";
 
 export const createSqliteCoreServices = (db: SqliteDbClient) => ({
   projects: createSqliteProjectsService(db),
-  workspaces: createSqliteWorkspacesService(db),
-  sessions: createSqliteSessionsService(db),
-  queue: createSqliteQueueService(db),
+  workspaces: withHistoryJournal(db, "workspace", createSqliteWorkspacesService(db)),
+  sessions: withHistoryJournal(db, "session", createSqliteSessionsService(db)),
+  queue: withHistoryJournal(db, "queue", createSqliteQueueService(db)),
   credentials: createSqliteCredentialsService(db),
   extensions: createSqliteExtensionsService(db),
-  files: createSqliteFilesService(db),
+  files: withHistoryJournal(db, "file", createSqliteFilesService(db)),
   notifications: createSqliteNotificationsService(db),
   tokens: createSqliteAutomationTokensService(db),
   preferences: createSqlitePreferencesService(db),

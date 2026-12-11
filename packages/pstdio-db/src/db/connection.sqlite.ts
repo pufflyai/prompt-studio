@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { type BunSQLiteDatabase, drizzle } from "drizzle-orm/bun-sqlite";
 import { migrate } from "drizzle-orm/bun-sqlite/migrator";
 import { isExperimentalSqliteEnabled } from "../provider";
+import { attachDatabaseAuthority } from "./database-authority";
 import * as schema from "./schemas.sqlite";
 import { admitSqliteHome, canonicalSqliteHome, inspectSqliteHome, lockSqliteHome } from "./sqlite-home";
 
@@ -24,6 +25,7 @@ export const openSqliteDatabase = (options: { home: string; experimental?: boole
       "PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 0",
     );
     const db = drizzle(sqlite, { schema });
+    attachDatabaseAuthority(db, path);
     migrate(db, { migrationsFolder: join(import.meta.dirname, "../../drizzle") });
     if (path !== ":memory:") chmodSync(path, 0o600);
     const opened = sqlite;

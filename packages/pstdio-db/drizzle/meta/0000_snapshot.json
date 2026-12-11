@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "7878158d-7e1d-458b-8da6-e4951ddc48ff",
+  "id": "f69368cc-24e8-44e7-b5f7-fc12ddbde42c",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "automation_tokens": {
@@ -1258,6 +1258,130 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
+    "session_submissions": {
+      "name": "session_submissions",
+      "columns": {
+        "project_id": {
+          "name": "project_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "extension_id": {
+          "name": "extension_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "fingerprint": {
+          "name": "fingerprint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "device_id": {
+          "name": "device_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "session_id": {
+          "name": "session_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "queue_position": {
+          "name": "queue_position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'queued'"
+        },
+        "assistant_message_ids": {
+          "name": "assistant_message_ids",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'[]'"
+        },
+        "exit_cause": {
+          "name": "exit_cause",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "deleted_at": {
+          "name": "deleted_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "session_submissions_session_idx": {
+          "name": "session_submissions_session_idx",
+          "columns": ["session_id"],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "session_submissions_project_id_projects_id_fk": {
+          "name": "session_submissions_project_id_projects_id_fk",
+          "tableFrom": "session_submissions",
+          "tableTo": "projects",
+          "columnsFrom": ["project_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "session_submissions_project_id_owner_id_extension_id_key_pk": {
+          "columns": ["project_id", "owner_id", "extension_id", "key"],
+          "name": "session_submissions_project_id_owner_id_extension_id_key_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
     "sessions": {
       "name": "sessions",
       "columns": {
@@ -1407,6 +1531,11 @@
           "name": "sessions_workspace_idx",
           "columns": ["workspace_id"],
           "isUnique": false
+        },
+        "sessions_file_idx": {
+          "name": "sessions_file_idx",
+          "columns": ["session_file_id"],
+          "isUnique": false
         }
       },
       "foreignKeys": {
@@ -1446,130 +1575,6 @@
           "value": "\"sessions\".\"status\" IN ('in_progress', 'awaiting_input', 'queued', 'completed', 'failed', 'cancelled', 'disconnected')"
         }
       }
-    },
-    "session_submissions": {
-      "name": "session_submissions",
-      "columns": {
-        "project_id": {
-          "name": "project_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "owner_id": {
-          "name": "owner_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "extension_id": {
-          "name": "extension_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "key": {
-          "name": "key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "fingerprint": {
-          "name": "fingerprint",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "device_id": {
-          "name": "device_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "session_id": {
-          "name": "session_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "queue_position": {
-          "name": "queue_position",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'queued'"
-        },
-        "assistant_message_ids": {
-          "name": "assistant_message_ids",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'[]'"
-        },
-        "exit_cause": {
-          "name": "exit_cause",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "deleted_at": {
-          "name": "deleted_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "session_submissions_session_idx": {
-          "name": "session_submissions_session_idx",
-          "columns": ["session_id"],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "session_submissions_project_id_projects_id_fk": {
-          "name": "session_submissions_project_id_projects_id_fk",
-          "tableFrom": "session_submissions",
-          "tableTo": "projects",
-          "columnsFrom": ["project_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "session_submissions_project_id_owner_id_extension_id_key_pk": {
-          "columns": ["project_id", "owner_id", "extension_id", "key"],
-          "name": "session_submissions_project_id_owner_id_extension_id_key_pk"
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraints": {}
     },
     "workspaces": {
       "name": "workspaces",
@@ -1755,6 +1760,11 @@
         "workspaces_project_idx": {
           "name": "workspaces_project_idx",
           "columns": ["project_id"],
+          "isUnique": false
+        },
+        "workspaces_startup_log_file_idx": {
+          "name": "workspaces_startup_log_file_idx",
+          "columns": ["startup_log_file_id"],
           "isUnique": false
         },
         "workspaces_project_workspace_shorthand_idx": {

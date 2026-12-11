@@ -1,10 +1,10 @@
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import type { SqliteDbClient as DbClient } from "../db/connection.sqlite";
 import { session_queue_entries } from "../db/schemas.sqlite";
+import { withHistoryJournal } from "../sqlite-services/history-journal";
 import { asyncService } from "./async-service";
 import { combinePending } from "./combine-pending";
 import { setDispatchSenderBoundary } from "./dispatch-senders";
-import { withHistoryJournal } from "./history-journal";
 import { movePending } from "./move-pending";
 import { createSteeringDeliveryOperations } from "./steering-deliveries";
 import { swapPending } from "./swap-pending";

@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, lt, sql } from "drizzle-orm";
+import { and, asc, eq, gt, gte, lt, sql } from "drizzle-orm";
 import { meta, sessions, workspaces } from "../db/schemas.sqlite";
 import type { CoreClient } from "./client";
 import { captureSessionHistory, captureWorkspaceHistory } from "./history-snapshot";
@@ -54,6 +54,7 @@ export const markHistoryChange = (db: CoreClient, kind: Kind, id: string, previo
     if (projectId === undefined && previous !== undefined) projectId = parseChange(previous).projectId;
   }
   if (projectId === undefined) throw new Error("Deleted history source needs its project identity");
+  if (projectId === null) return null;
   const change = { kind, id, projectId, revision, deleted } satisfies HistoryChange;
   for (const [key, value] of [
     [revisionKey, revision],
@@ -64,13 +65,19 @@ export const markHistoryChange = (db: CoreClient, kind: Kind, id: string, previo
 };
 
 export const createSqliteHistoryChangesService = (db: CoreClient) => ({
-  pending(limit = 200) {
+  pending(limit = 200, after?: Pick<HistoryChange, "kind" | "id">) {
     if (!Number.isInteger(limit) || limit < 1 || limit > 200) throw new Error("Invalid local history page");
     // The primary-key range and order stop at the requested page, without sorting/scanning all metadata.
     return db
       .select({ value: meta.value })
       .from(meta)
-      .where(and(gte(meta.key, dirtyPrefix), lt(meta.key, "history:dirty;")))
+      .where(
+        and(
+          gte(meta.key, dirtyPrefix),
+          lt(meta.key, "history:dirty;"),
+          after ? gt(meta.key, keyFor(after.kind, after.id)) : undefined,
+        ),
+      )
       .orderBy(asc(meta.key))
       .limit(limit)
       .all()
@@ -99,3 +106,16 @@ export const createSqliteHistoryChangesService = (db: CoreClient) => ({
 });
 
 export type HistoryCapture = NonNullable<ReturnType<ReturnType<typeof createSqliteHistoryChangesService>["capture"]>>;
+
+// Project deletion owns the records-space teardown; its pending publications must not outlive that lifecycle.
+export const dropProjectHistoryChanges = (db: CoreClient, projectId: string) =>
+  db
+    .delete(meta)
+    .where(
+      and(
+        gte(meta.key, dirtyPrefix),
+        lt(meta.key, "history:dirty;"),
+        eq(sql<string>`json_extract(${meta.value}, '$.projectId')`, projectId),
+      ),
+    )
+    .run();

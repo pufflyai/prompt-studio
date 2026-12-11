@@ -1,6 +1,7 @@
 import { and, asc, eq, gt, isNull, notInArray } from "drizzle-orm";
 import type { SqliteDbClient } from "../db/connection.sqlite";
 import { project_extensions, projects } from "../db/schemas.sqlite";
+import { dropProjectHistoryChanges } from "../sqlite-services/history-changes";
 import { createSqliteProjectsService } from "../sqlite-services/projects";
 import { projectExtensionRow } from "./instance-row";
 import { type PageQuery, pageBoundary, pageLimit, queryPage } from "./query-page";
@@ -39,6 +40,7 @@ export const createSqliteProjectsAppService = (db: SqliteDbClient) => {
         (tx) => {
           const instances = tx.select().from(project_extensions).where(eq(project_extensions.project_id, id)).all();
           const deleted = tx.delete(projects).where(eq(projects.id, id)).returning({ id: projects.id }).get();
+          if (deleted) dropProjectHistoryChanges(tx, id);
           return deleted ? { extensionInstances: instances.map(projectExtensionRow) } : null;
         },
         { behavior: "immediate" },

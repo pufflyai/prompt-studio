@@ -40,5 +40,6 @@ export const sessions = sqliteTable(
     ),
     index("sessions_project_created_id_idx").on(table.project_id, table.created_at, table.id),
     index("sessions_workspace_idx").on(table.workspace_id),
+    index("sessions_file_idx").on(table.session_file_id),
   ],
 );

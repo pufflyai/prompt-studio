@@ -58,3 +58,23 @@ test("history resumes the latest committed local state and stale publication can
     rmSync(home, { recursive: true, force: true });
   }
 });
+
+test("projectless sources have no journal destination and project deletion does not orphan scoped publications", () => {
+  const connection = openSqliteDatabase({ home: ":memory:", experimental: true });
+  try {
+    const local = createSqliteCoreServices(connection.db);
+    local.sessions.create({ id: "standalone", title: "Local only" });
+    expect(markHistoryChange(connection.db, "session", "standalone")).toBeNull();
+    for (const id of ["p", "q"]) {
+      local.projects.create({ id, name: id });
+      local.sessions.create({ id, project_id: id, title: id });
+      markHistoryChange(connection.db, "session", id);
+    }
+    const first = local.history.pending(1)[0]!;
+    expect(local.history.pending(1, first).map(({ id }) => id)).toHaveLength(1);
+    local.projects.hardDelete("p");
+    expect(local.history.pending().map(({ projectId }) => projectId)).toEqual(["q"]);
+  } finally {
+    connection.close();
+  }
+});

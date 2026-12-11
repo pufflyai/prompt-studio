@@ -1,8 +1,8 @@
 import { and, count, eq, inArray } from "drizzle-orm";
 import type { SqliteDbClient as DbClient } from "../db/connection.sqlite";
 import { session_queue_entries, sessions } from "../db/schemas.sqlite";
+import { withHistoryJournal } from "../sqlite-services/history-journal";
 import { asyncService } from "./async-service";
-import { withHistoryJournal } from "./history-journal";
 import { sessionColumns } from "./local-columns";
 import { createSessionImportOperations } from "./session-import";
 import { createSessionRead } from "./session-read-local";

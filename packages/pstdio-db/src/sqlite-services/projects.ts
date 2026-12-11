@@ -2,6 +2,7 @@ import { and, asc, eq, gt, isNull } from "drizzle-orm";
 import { projects } from "../db/schemas.sqlite";
 import { type CoreClient, now } from "./client";
 import { deriveShorthand } from "./derive-shorthand";
+import { dropProjectHistoryChanges } from "./history-changes";
 
 export const createSqliteProjectsService = (db: CoreClient) => {
   const get = (id: string) =>
@@ -48,12 +49,27 @@ export const createSqliteProjectsService = (db: CoreClient) => {
         .returning()
         .get() ?? null,
     remove: (id: string) =>
-      !!db
-        .update(projects)
-        .set({ deleted_at: now(), updated_at: now() })
-        .where(and(eq(projects.id, id), isNull(projects.deleted_at)))
-        .returning({ id: projects.id })
-        .get(),
-    hardDelete: (id: string) => !!db.delete(projects).where(eq(projects.id, id)).returning({ id: projects.id }).get(),
+      db.transaction(
+        (tx) => {
+          const removed = tx
+            .update(projects)
+            .set({ deleted_at: now(), updated_at: now() })
+            .where(and(eq(projects.id, id), isNull(projects.deleted_at)))
+            .returning({ id: projects.id })
+            .get();
+          if (removed) dropProjectHistoryChanges(tx, id);
+          return !!removed;
+        },
+        { behavior: "immediate" },
+      ),
+    hardDelete: (id: string) =>
+      db.transaction(
+        (tx) => {
+          const removed = tx.delete(projects).where(eq(projects.id, id)).returning({ id: projects.id }).get();
+          if (removed) dropProjectHistoryChanges(tx, id);
+          return !!removed;
+        },
+        { behavior: "immediate" },
+      ),
   };
 };

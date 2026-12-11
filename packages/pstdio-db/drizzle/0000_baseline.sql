@@ -195,6 +195,25 @@ CREATE TABLE `session_queue_entries` (
 );
 --> statement-breakpoint
 CREATE INDEX `session_queue_entries_session_id_idx` ON `session_queue_entries` (`session_id`);--> statement-breakpoint
+CREATE TABLE `session_submissions` (
+	`project_id` text NOT NULL,
+	`owner_id` text NOT NULL,
+	`extension_id` text NOT NULL,
+	`key` text NOT NULL,
+	`fingerprint` text NOT NULL,
+	`device_id` text NOT NULL,
+	`session_id` text NOT NULL,
+	`queue_position` integer NOT NULL,
+	`status` text DEFAULT 'queued' NOT NULL,
+	`assistant_message_ids` text DEFAULT '[]' NOT NULL,
+	`exit_cause` text,
+	`created_at` text NOT NULL,
+	`deleted_at` text,
+	PRIMARY KEY(`project_id`, `owner_id`, `extension_id`, `key`),
+	FOREIGN KEY (`project_id`) REFERENCES `projects`(`id`) ON UPDATE no action ON DELETE cascade
+);
+--> statement-breakpoint
+CREATE INDEX `session_submissions_session_idx` ON `session_submissions` (`session_id`);--> statement-breakpoint
 CREATE TABLE `sessions` (
 	`change_positions` text,
 	`usage_json` text,
@@ -223,25 +242,7 @@ CREATE TABLE `sessions` (
 --> statement-breakpoint
 CREATE INDEX `sessions_project_created_id_idx` ON `sessions` (`project_id`,`created_at`,`id`);--> statement-breakpoint
 CREATE INDEX `sessions_workspace_idx` ON `sessions` (`workspace_id`);--> statement-breakpoint
-CREATE TABLE `session_submissions` (
-	`project_id` text NOT NULL,
-	`owner_id` text NOT NULL,
-	`extension_id` text NOT NULL,
-	`key` text NOT NULL,
-	`fingerprint` text NOT NULL,
-	`device_id` text NOT NULL,
-	`session_id` text NOT NULL,
-	`queue_position` integer NOT NULL,
-	`status` text DEFAULT 'queued' NOT NULL,
-	`assistant_message_ids` text DEFAULT '[]' NOT NULL,
-	`exit_cause` text,
-	`created_at` text NOT NULL,
-	`deleted_at` text,
-	PRIMARY KEY(`project_id`, `owner_id`, `extension_id`, `key`),
-	FOREIGN KEY (`project_id`) REFERENCES `projects`(`id`) ON UPDATE no action ON DELETE cascade
-);
---> statement-breakpoint
-CREATE INDEX `session_submissions_session_idx` ON `session_submissions` (`session_id`);--> statement-breakpoint
+CREATE INDEX `sessions_file_idx` ON `sessions` (`session_file_id`);--> statement-breakpoint
 CREATE TABLE `workspaces` (
 	`id` text PRIMARY KEY NOT NULL,
 	`project_id` text NOT NULL,
@@ -273,6 +274,7 @@ CREATE TABLE `workspaces` (
 );
 --> statement-breakpoint
 CREATE INDEX `workspaces_project_idx` ON `workspaces` (`project_id`);--> statement-breakpoint
+CREATE INDEX `workspaces_startup_log_file_idx` ON `workspaces` (`startup_log_file_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `workspaces_project_workspace_shorthand_idx` ON `workspaces` (`project_id`,`workspace_shorthand`);--> statement-breakpoint
 CREATE UNIQUE INDEX `workspaces_project_default_idx` ON `workspaces` (`project_id`) WHERE "workspaces"."is_default" = true;--> statement-breakpoint
 CREATE UNIQUE INDEX `workspaces_project_active_name_idx` ON `workspaces` (`project_id`,`name`) WHERE "workspaces"."deleted_at" is null;--> statement-breakpoint

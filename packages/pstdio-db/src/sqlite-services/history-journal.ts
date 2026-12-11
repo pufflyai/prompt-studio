@@ -1,14 +1,14 @@
 import { eq } from "drizzle-orm";
 import type { SqliteDbClient } from "../db/connection.sqlite";
 import { session_queue_entries, sessions, workspaces } from "../db/schemas.sqlite";
-import type { CoreClient } from "../sqlite-services/client";
-import { markHistoryChange } from "../sqlite-services/history-changes";
+import type { CoreClient } from "./client";
+import { markHistoryChange } from "./history-changes";
 
 type Methods = Record<string, (...args: never[]) => unknown>;
 type Kind = "session" | "workspace" | "queue" | "file";
 type Source = { kind: "session" | "workspace"; id: string; projectId: string | null };
 type Sources = Map<string, Source>;
-const isRead = (method: string) => /^(get|list|query|find|has|count|active)/.test(method);
+const isRead = (method: string) => /^(get|list|query|find|has|count|active|page)/.test(method);
 const addSource = (db: CoreClient, sources: Sources, kind: Source["kind"], id: string) => {
   const row =
     kind === "session"

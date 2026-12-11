@@ -92,6 +92,7 @@ export const workspaces = sqliteTable(
   },
   (table) => [
     index("workspaces_project_idx").on(table.project_id),
+    index("workspaces_startup_log_file_idx").on(table.startup_log_file_id),
     check("workspaces_execution_kind_check", sql`${table.execution_kind} IN ('local', 'remote')`),
     uniqueIndex("workspaces_project_workspace_shorthand_idx").on(table.project_id, table.workspace_shorthand),
     uniqueIndex("workspaces_project_default_idx").on(table.project_id).where(sql`${table.is_default} = true`),

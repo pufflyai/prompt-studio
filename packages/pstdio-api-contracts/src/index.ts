@@ -72,5 +72,11 @@ export * from "./tool-result";
 export * from "./workbench-context";
 export * from "./workspace-collection";
 export * from "./workspace-diffs";
+export {
+  WorkspaceNameConflictError,
+  WorkspaceNameValidationError,
+  WorkspaceNotRenameableError,
+  workspaceNameMaxLength,
+} from "./workspace-errors";
 export * from "./workspace-query";
 export * from "./workspaces";

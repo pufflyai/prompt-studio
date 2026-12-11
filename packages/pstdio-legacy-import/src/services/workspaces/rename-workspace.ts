@@ -1,30 +1,20 @@
 import { and, eq, ne, sql } from "drizzle-orm";
+import {
+  WorkspaceNameConflictError,
+  WorkspaceNameValidationError,
+  WorkspaceNotRenameableError,
+  workspaceNameMaxLength,
+} from "pstdio-api-contracts";
 import type { DbClient } from "../../db/connection.pglite";
 import { workspaces } from "../../db/schemas.pg";
 import { workspaceColumns } from "../legacy-resource-links";
 
-export const workspaceNameMaxLength = 120;
-
-export class WorkspaceNameValidationError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "WorkspaceNameValidationError";
-  }
-}
-
-export class WorkspaceNameConflictError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "WorkspaceNameConflictError";
-  }
-}
-
-export class WorkspaceNotRenameableError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "WorkspaceNotRenameableError";
-  }
-}
+export {
+  WorkspaceNameConflictError,
+  WorkspaceNameValidationError,
+  WorkspaceNotRenameableError,
+  workspaceNameMaxLength,
+} from "pstdio-api-contracts";
 
 export const normalizeWorkspaceName = (name: string) => {
   const trimmed = name.trim();
