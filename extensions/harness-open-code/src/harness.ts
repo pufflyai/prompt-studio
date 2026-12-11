@@ -65,6 +65,18 @@ const historyRecoveryLogger = (ctx: HarnessContext, sessionId: string) => {
   };
 };
 
+const fetchBaselineCount = async (
+  opencode: ReturnType<typeof createOpencodeService>,
+  sessionId: string,
+  cwd?: string,
+) => {
+  try {
+    return (await opencode.getSessionMessages(sessionId, cwd)).length;
+  } catch {
+    return 0;
+  }
+};
+
 // --- Factory ---
 
 export const createOpencodeHarness = (
@@ -114,23 +126,13 @@ export const createOpencodeHarness = (
     return value;
   };
 
-  const fetchBaselineCount = async (ctx: HarnessContext, sessionId: string, cwd: string | undefined) => {
-    try {
-      const opencode = await serviceFor(ctx);
-      const existing = await opencode.getSessionMessages(sessionId, cwd);
-      return existing.length;
-    } catch {
-      return 0;
-    }
-  };
-
   return {
     id: "opencode",
     label: l10n("harness.opencode", "OpenCode"),
     skills: { dir: ".agents/skills" },
     params: opencodeParams,
 
-    capabilities: () => ["SessionFork", "ContextUsage", "SessionReattach"],
+    capabilities: () => ["SessionFork", "ContextUsage", "SessionReattach", "SessionInstructionFile"],
     detect: (ctx) => deps.detect(ctx),
     getAuthentication: (ctx, input) => services.run(ctx, async () => (await serviceFor(ctx)).getAuthentication(input)),
     authenticate: async (ctx, input, channel) => {
@@ -142,7 +144,7 @@ export const createOpencodeHarness = (
     listModels,
     fork: (ctx, input) =>
       services.run(ctx, async (signal) => ({
-        agentSessionId: await (await serviceFor(ctx)).forkSession(
+        agentSessionId: await (await serviceFor(ctx, input.instructionsPath)).forkSession(
           input.agentSessionId,
           input.cwd,
           signal,
@@ -150,9 +152,11 @@ export const createOpencodeHarness = (
         ),
       })),
     getCommandState: (ctx, input) =>
-      services.run(ctx, async (signal) => opencodeCommandState(input, await serviceFor(ctx), signal)),
+      services.run(ctx, async (signal) =>
+        opencodeCommandState(input, await serviceFor(ctx, input.instructionsPath), signal),
+      ),
     prepareOperation: async (ctx, input, operation) => {
-      const prepared = prepareOpencodeOperation(input, operation, await serviceFor(ctx));
+      const prepared = prepareOpencodeOperation(input, operation, await serviceFor(ctx, input.instructionsPath));
       return {
         ...prepared,
         invoke: (invocation) =>
@@ -161,16 +165,17 @@ export const createOpencodeHarness = (
               ...invocation,
               signal: invocation.signal ? AbortSignal.any([signal, invocation.signal]) : signal,
             });
-            if (result.kind === "started") await services.track(ctx, result.session);
+            if (result.kind === "started") await services.track(ctx, result.session, input.instructionsPath);
             return result;
           }),
       };
     },
+    releaseSession: (ctx, input) => services.releaseSession(ctx, input.instructionsPath),
     dispose: services.dispose,
 
     start: (ctx, input) =>
       services.run(ctx, async (signal) => {
-        const opencode = await serviceFor(ctx);
+        const opencode = await serviceFor(ctx, input.instructionsPath);
         const { sessionId, messageComplete } = await opencode.startSession({
           signal,
           prompt: input.prompt,
@@ -201,12 +206,13 @@ export const createOpencodeHarness = (
             abortSession: () => opencode.abortSession(sessionId, input.cwd),
             done,
           }),
+          input.instructionsPath,
         );
       }),
 
     resume: (ctx, input) =>
       services.run(ctx, async (signal) => {
-        const opencode = await serviceFor(ctx);
+        const opencode = await serviceFor(ctx, input.instructionsPath);
         if (input.questionResponse) {
           return services.track(
             ctx,
@@ -218,10 +224,11 @@ export const createOpencodeHarness = (
               pollIntervalMs: deps.pollIntervalMs,
               onHistoryRecovery: historyRecoveryLogger(ctx, input.agentSessionId),
             }),
+            input.instructionsPath,
           );
         }
 
-        const baselineCount = await fetchBaselineCount(ctx, input.agentSessionId, input.cwd);
+        const baselineCount = await fetchBaselineCount(opencode, input.agentSessionId, input.cwd);
 
         const { messageAccepted, messageComplete } = opencode.sendSessionMessage({
           signal,
@@ -254,12 +261,13 @@ export const createOpencodeHarness = (
             abortSession: () => opencode.abortSession(input.agentSessionId, input.cwd),
             done,
           }),
+          input.instructionsPath,
         );
       }),
 
     reattach: (ctx, input) =>
       services.run(ctx, async () => {
-        const opencode = await serviceFor(ctx);
+        const opencode = await serviceFor(ctx, input.instructionsPath);
         const abortController = new AbortController();
         const done = pollOpencodeUntilIdle({
           loadMessages: opencode.getSessionMessages,
@@ -279,12 +287,13 @@ export const createOpencodeHarness = (
             abortSession: () => opencode.abortSession(input.agentSessionId, input.cwd),
             done,
           }),
+          input.instructionsPath,
         );
       }),
 
     getMessages: (ctx, input) =>
       services.run(ctx, async () => {
-        const opencode = await serviceFor(ctx);
+        const opencode = await serviceFor(ctx, input.instructionsPath);
         const messages = await opencode.getSessionMessages(input.agentSessionId, input.cwd);
         return messages.map(normalizeOpencodeMessage);
       }),
