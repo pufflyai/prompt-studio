@@ -80,9 +80,9 @@ export const ExtensionDetailContainer = (props: ExtensionDetailContainerProps) =
     setExporting(true);
     clearError();
     try {
-      const stream = await getApiClient().extensions.export(projectId, extension.id);
+      const bytes = await getApiClient().extensions.export(projectId, extension.id);
       await saveExtensionFile({
-        data: await new Response(stream).arrayBuffer(),
+        data: bytes,
         name: `${extension.extensionId}-${extension.version ?? "export"}.zip`,
         mimeType: "application/zip",
       });

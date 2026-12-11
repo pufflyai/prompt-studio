@@ -124,8 +124,9 @@ test("downloads extension exports as bytes through the authenticated client", as
       return new Response(new Uint8Array([80, 75, 3, 4]), { headers: { "content-type": "application/zip" } });
     }) as typeof fetch,
   });
-  const stream = await client.extensions.export("project/id", "instance/id");
+  const bytes = await client.extensions.export("project/id", "instance/id");
   expect(new URL(requested!.url).pathname).toBe("/v1/projects/project%2Fid/extensions/instance%2Fid/export");
   expect(requested!.headers.get("authorization")).toBe("Bearer token");
-  expect(Array.from(new Uint8Array(await new Response(stream).arrayBuffer()))).toEqual([80, 75, 3, 4]);
+  expect(bytes).toBeInstanceOf(Uint8Array);
+  expect(Array.from(bytes)).toEqual([80, 75, 3, 4]);
 });

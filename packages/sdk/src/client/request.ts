@@ -31,7 +31,7 @@ export type RequestOptions = {
   signal?: AbortSignal;
   headers?: HeadersInit;
   cache?: RequestCache;
-  response?: "stream";
+  response?: "stream" | "bytes";
 };
 
 export type RequestFn = <T>(path: string, options?: RequestOptions) => Promise<T>;
@@ -157,6 +157,7 @@ export const createRequest = (options: ClientOptions): RequestFn => {
 
       if (response.status === 204) return undefined as T;
       if (reqOpts.response === "stream") return response.body as T;
+      if (reqOpts.response === "bytes") return new Uint8Array(await response.arrayBuffer()) as T;
       return (await response.json()) as T;
     } catch (error) {
       reqOpts.signal?.throwIfAborted();

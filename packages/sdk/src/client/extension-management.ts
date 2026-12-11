@@ -46,9 +46,9 @@ export const createExtensionManagementClient = (request: RequestFn) => ({
       { method: "POST", body: input },
     ),
   export: (projectId: string, instanceId: string, options?: { signal?: AbortSignal }) =>
-    request<ReadableStream<Uint8Array>>(`${projectExtensionPath(projectId, instanceId)}/export`, {
+    request<Uint8Array>(`${projectExtensionPath(projectId, instanceId)}/export`, {
       ...options,
-      response: "stream",
+      response: "bytes",
     }),
   reload: (projectId: string, instanceId: string) =>
     request<ProjectExtensionInstance>(`${projectExtensionPath(projectId, instanceId)}/reload`, { method: "POST" }),
