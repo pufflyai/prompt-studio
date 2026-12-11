@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, sql } from "drizzle-orm";
+import { and, asc, eq, gt, gte, lt, sql } from "drizzle-orm";
 import {
   schedule_cursors as cursors,
   meta,
@@ -31,12 +31,41 @@ const preferenceBoundary = (after: string | undefined, namespace: string) => {
   }
   throw new Error("Cursor belongs to another preference namespace or is invalid");
 };
+const prefixEnd = (prefix: string) => {
+  const points = [...prefix].map((point) => point.codePointAt(0)!);
+  while (points.length) {
+    const point = points.pop()!;
+    if (point < 0x10ffff) return String.fromCodePoint(...points, point === 0xd7ff ? 0xe000 : point + 1);
+  }
+  return undefined;
+};
+const preferencePrefix = (prefix?: string) => {
+  if (!prefix) return undefined;
+  const end = prefixEnd(prefix);
+  return and(gte(preferences.key, prefix), end === undefined ? undefined : lt(preferences.key, end));
+};
+const projectPreferenceBoundary = (after: string | undefined, namespace: string) => {
+  if (!after) return undefined;
+  try {
+    const cursor = JSON.parse(Buffer.from(after, "base64url").toString());
+    if (
+      cursor.namespace === namespace &&
+      Array.isArray(cursor.key) &&
+      cursor.key.length === 4 &&
+      cursor.key.every((part: unknown) => typeof part === "string")
+    )
+      return cursor.key as [string, string, string, string];
+  } catch {
+    /* The full project query must match before its composite boundary is used. */
+  }
+  throw new Error("Cursor belongs to another project preference query or is invalid");
+};
 export const createSqlitePreferencesService = (db: CoreClient) => ({
   get: (key: PreferenceKey) => db.select().from(preferences).where(preferenceCondition(key)).get() ?? null,
-  query(input: PreferenceNamespace & { limit: number; after?: string; afterKey?: string }) {
+  query(input: PreferenceNamespace & { limit: number; after?: string; afterKey?: string; keyPrefix?: string }) {
     if (!Number.isInteger(input.limit) || input.limit < 1 || input.limit > 200)
       throw new Error("Invalid preference page");
-    const namespace = preferenceNamespace(input);
+    const namespace = JSON.stringify([preferenceNamespace(input), input.keyPrefix ?? null]);
     if (input.after !== undefined && input.afterKey !== undefined)
       throw new Error("Choose one preference page boundary");
     const after = input.afterKey ?? preferenceBoundary(input.after, namespace);
@@ -49,6 +78,7 @@ export const createSqlitePreferencesService = (db: CoreClient) => ({
           eq(preferences.scope_id, input.scope_id),
           eq(preferences.extension_id, input.extension_id ?? ""),
           after === undefined ? undefined : gt(preferences.key, after),
+          preferencePrefix(input.keyPrefix),
         ),
       )
       .orderBy(asc(preferences.key))
@@ -64,6 +94,39 @@ export const createSqlitePreferencesService = (db: CoreClient) => ({
           : null,
     };
   },
+  queryProject(input: { projectId: string; extensionId?: string; keyPrefix?: string; limit: number; after?: string }) {
+    if (!Number.isInteger(input.limit) || input.limit < 1 || input.limit > 200)
+      throw new Error("Invalid project preference page");
+    const namespace = JSON.stringify(["project", input.projectId, input.extensionId ?? null, input.keyPrefix ?? null]);
+    const after = projectPreferenceBoundary(input.after, namespace);
+    const rows = db
+      .select()
+      .from(preferences)
+      .where(
+        and(
+          eq(preferences.project_id, input.projectId),
+          input.extensionId === undefined ? undefined : eq(preferences.extension_id, input.extensionId),
+          preferencePrefix(input.keyPrefix),
+          after
+            ? sql`(${preferences.scope}, ${preferences.scope_id}, ${preferences.extension_id}, ${preferences.key}) > (${after[0]}, ${after[1]}, ${after[2]}, ${after[3]})`
+            : undefined,
+        ),
+      )
+      .orderBy(preferences.scope, preferences.scope_id, preferences.extension_id, preferences.key)
+      .limit(input.limit + 1)
+      .all();
+    const page = rows.slice(0, input.limit);
+    const last = page.at(-1);
+    return {
+      rows: page,
+      next:
+        rows.length > input.limit && last
+          ? Buffer.from(
+              JSON.stringify({ namespace, key: [last.scope, last.scope_id, last.extension_id, last.key] }),
+            ).toString("base64url")
+          : null,
+    };
+  },
   usage(extensionId: string, input: { keyPrefix?: string } = {}) {
     const row = db
       .select({
@@ -71,14 +134,7 @@ export const createSqlitePreferencesService = (db: CoreClient) => ({
         entries: sql<number>`count(*)`,
       })
       .from(preferences)
-      .where(
-        and(
-          eq(preferences.extension_id, extensionId),
-          input.keyPrefix === undefined
-            ? undefined
-            : sql`substr(${preferences.key}, 1, ${input.keyPrefix.length}) = ${input.keyPrefix}`,
-        ),
-      )
+      .where(and(eq(preferences.extension_id, extensionId), preferencePrefix(input.keyPrefix)))
       .get()!;
     return { bytes: Number(row.bytes), entries: Number(row.entries) };
   },

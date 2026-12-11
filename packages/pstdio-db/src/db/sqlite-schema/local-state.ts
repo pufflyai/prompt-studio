@@ -35,7 +35,13 @@ export const device_preferences = sqliteTable(
   },
   (table) => [
     primaryKey({ columns: [table.scope, table.scope_id, table.extension_id, table.key] }),
-    index("device_preferences_project_idx").on(table.project_id),
+    index("device_preferences_project_page_idx").on(
+      table.project_id,
+      table.scope,
+      table.scope_id,
+      table.extension_id,
+      table.key,
+    ),
     index("device_preferences_extension_idx").on(table.extension_id),
   ],
 );

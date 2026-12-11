@@ -14,7 +14,14 @@ export const captureSessionHistory = (db: CoreClient, change: HistoryChange) => 
   const file = sourceFile(db, row?.session_file_id ?? null);
   const entries = row
     ? db
-        .select()
+        .select({
+          queue_position: session_queue_entries.queue_position,
+          revision: session_queue_entries.revision,
+          prompt: session_queue_entries.prompt,
+          model: session_queue_entries.model,
+          request_kind: session_queue_entries.request_kind,
+          steering_delivery_json: session_queue_entries.steering_delivery_json,
+        })
         .from(session_queue_entries)
         .where(
           and(
