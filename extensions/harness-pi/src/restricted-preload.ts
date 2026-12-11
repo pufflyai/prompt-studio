@@ -5,10 +5,13 @@ const inferenceUrl = process.env.PSTDIO_RESTRICTED_INFERENCE_URL;
 const home = process.env.HOME;
 if (!inferenceUrl || !home) throw new Error("restricted_execution_unavailable");
 const nativeFetch = globalThis.fetch;
+let requested = false;
 globalThis.fetch = Object.assign(
   (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
     const request = new Request(input, init);
     if (request.url !== inferenceUrl || request.method !== "POST") throw new Error("restricted_network_denied");
+    if (requested) throw new Error("restricted_inference_already_started");
+    requested = true;
     return nativeFetch(request, { redirect: "error" });
   },
   {
