@@ -113,7 +113,12 @@ export const spawnAgentSession = async (input: SpawnInput, deps: SpawnDeps) => {
     try {
       session = await harness.start(
         {
-          instructionsPath: await discoverInstructions(deps, { ...input, signal: startupSignal, restricted: Boolean(restricted) }, harness, workspace),
+          instructionsPath: await discoverInstructions(
+            deps,
+            { ...input, signal: startupSignal, restricted: Boolean(restricted) },
+            harness,
+            workspace,
+          ),
           prompt: input.prompt,
           attachments: input.attachments,
           model: input.model,
