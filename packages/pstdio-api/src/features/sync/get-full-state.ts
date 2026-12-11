@@ -17,6 +17,9 @@ import {
   workspaceColumns,
   workspaces,
 } from "pstdio-db";
+import { SYNCED_TABLES } from "./synced-tables";
+
+export { PHYSICAL_SYNCED_TABLES, SYNCED_TABLES } from "./synced-tables";
 
 export const tableMap = {
   board_views,
@@ -27,15 +30,6 @@ export const tableMap = {
   workspaces,
   files,
 } as const;
-
-export const PHYSICAL_SYNCED_TABLES = Object.keys(tableMap) as (keyof typeof tableMap)[];
-export const SYNCED_TABLES = [
-  ...PHYSICAL_SYNCED_TABLES,
-  "settings",
-  "board_default_views",
-  "workspace_sessions",
-  "extension_instances",
-] as const;
 
 const hasDeletedAt = (table: unknown): table is Record<string, unknown> & { deleted_at: unknown } =>
   typeof table === "object" && table !== null && "deleted_at" in table;

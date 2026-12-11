@@ -1,6 +1,7 @@
 import { and, eq, inArray } from "drizzle-orm";
 import type { SqliteDbClient } from "../db/connection.sqlite";
 import { device_preferences as preferences } from "../db/schemas.sqlite";
+import type { CoreClient } from "../sqlite-services/client";
 
 const owner = { scope: "global", scope_id: "global", extension_id: "" } as const;
 const defaults = {
@@ -14,36 +15,18 @@ const scope = and(
   eq(preferences.extension_id, owner.extension_id),
 );
 export const createSqliteSettingsAppService = (db: SqliteDbClient) => {
-  const getStored = async () => {
-    const rows = db
-      .select()
-      .from(preferences)
-      .where(and(scope, inArray(preferences.key, ["settings_created_at", ...Object.keys(defaults)])))
-      .all();
-    const values = new Map(rows.map(({ key, value }) => [key, value]));
-    if (!values.has("settings_created_at")) return null;
-    const created_at = values.get("settings_created_at") as string;
-    const timestamps = rows.filter(({ key }) => key in defaults).map(({ updated_at }) => updated_at);
-    return {
-      id: "global",
-      created_at,
-      updated_at: timestamps.sort().at(-1) ?? created_at,
-      notifications_enabled: (values.get("notifications_enabled") ?? false) as boolean,
-      machine_tokens_enabled: (values.get("machine_tokens_enabled") ?? false) as boolean,
-      max_concurrent_sessions: (values.get("max_concurrent_sessions") ?? null) as number | null,
-    };
-  };
+  const getStored = () => readSqliteStoredSettings(db);
   const get = async () => {
     const stamp = new Date().toISOString();
     db.insert(preferences)
       .values({ ...owner, key: "settings_created_at", value: stamp, updated_at: stamp })
       .onConflictDoNothing()
       .run();
-    return (await getStored())!;
+    return getStored()!;
   };
   return {
     get,
-    getStored,
+    getStored: async () => getStored(),
     update: async (input: Partial<typeof defaults>) => {
       await get();
       db.transaction(
@@ -65,5 +48,25 @@ export const createSqliteSettingsAppService = (db: SqliteDbClient) => {
       );
       return get();
     },
+  };
+};
+
+export const readSqliteStoredSettings = (db: CoreClient) => {
+  const rows = db
+    .select()
+    .from(preferences)
+    .where(and(scope, inArray(preferences.key, ["settings_created_at", ...Object.keys(defaults)])))
+    .all();
+  const values = new Map(rows.map(({ key, value }) => [key, value]));
+  if (!values.has("settings_created_at")) return null;
+  const created_at = values.get("settings_created_at") as string;
+  const timestamps = rows.filter(({ key }) => key in defaults).map(({ updated_at }) => updated_at);
+  return {
+    id: "global",
+    created_at,
+    updated_at: timestamps.sort().at(-1) ?? created_at,
+    notifications_enabled: (values.get("notifications_enabled") ?? false) as boolean,
+    machine_tokens_enabled: (values.get("machine_tokens_enabled") ?? false) as boolean,
+    max_concurrent_sessions: (values.get("max_concurrent_sessions") ?? null) as number | null,
   };
 };

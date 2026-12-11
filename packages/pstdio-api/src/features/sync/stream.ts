@@ -5,7 +5,7 @@ import { apiLogger } from "../../lib/logger";
 import type { createSyncService } from "../../services/sync-service";
 import type { AppBindings } from "../../types";
 import type { EventBus, SyncEvent } from "./event-bus";
-import { SYNCED_TABLES } from "./get-full-state";
+import { SYNCED_TABLES } from "./synced-tables";
 
 interface StreamDeps {
   eventBus: EventBus;
