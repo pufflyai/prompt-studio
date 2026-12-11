@@ -19,9 +19,8 @@ export const routineSettings = z.strictObject({
   overlap: z.enum(["skip", "coalesce"]),
   prompt: z
     .string()
-    .trim()
-    .min(1)
     .max(32_000)
+    .refine((value) => value.trim().length > 0, "Enter a task.")
     .refine((value) => new TextEncoder().encode(value).byteLength <= 32 * 1024, "Keep the task within 32 KiB."),
   check: z.strictObject({
     command: z.array(z.string().min(1).max(1024)).min(1).max(32),
