@@ -15,6 +15,7 @@ import {
   restrictionRecords,
   restrictionRetentionDate,
 } from "./restricted-session-policy";
+import { createQualifiedTargetQuery, requireSelectedRestrictedTarget } from "./restricted-targets";
 import {
   canonicalSubmission,
   createSessionSubmissionsApi,
@@ -38,6 +39,7 @@ const inputSchema = z.strictObject({
     params: z.record(z.string(), z.union([z.string(), z.boolean()])).optional(),
   }),
   precondition: z.strictObject({ recordId: z.string().min(1), revision: z.string().min(1) }).optional(),
+  qualifiedTargetId: z.string().min(1).max(160).optional(),
   anchors: z.array(z.object({ type: z.string(), id: z.string() }).passthrough()).optional(),
   limits: z.strictObject({
     timeoutMs: z.number().int().min(1).max(600000),
@@ -87,10 +89,12 @@ export const createRestrictedSessionsApi = (
   };
   return {
     capability,
+    qualifiedTarget: createQualifiedTargetQuery(deps, scope.projectId, () =>
+      resolveSubmissionIdentity(deps, scope, "qualified-target"),
+    ),
     get,
     submit: async (raw: RestrictedSessionInputV1) => {
       const { precondition, ...input } = inputSchema.parse(raw) as RestrictedSessionInputV1;
-      if (!(await capability(input.harness)).supported) throw new Error("restricted_execution_unavailable");
       const expected = createHash("sha256")
         .update(JSON.stringify(canonicalSubmission(input)))
         .digest("hex");
@@ -104,6 +108,8 @@ export const createRestrictedSessionsApi = (
           if (saved.value?.fingerprint && saved.value.fingerprint !== expected) throw new Error("idempotency_conflict");
           if (saved.value?.sessionId && saved.value.restriction)
             return { sessionId: saved.value.sessionId, restriction: saved.value.restriction };
+          if (!(await capability(input.harness)).supported) throw new Error("restricted_execution_unavailable");
+          const qualifiedTarget = await requireSelectedRestrictedTarget(deps, scope.projectId, saved.owner, input);
           const value = {
             projectId: scope.projectId,
             ownerId: saved.owner.owner_id,
@@ -119,6 +125,7 @@ export const createRestrictedSessionsApi = (
               kind: "prompt-only-v1" as const,
               deadline: new Date(Date.now() + input.limits.timeoutMs).toISOString(),
               maxOutputBytes: input.limits.maxOutputBytes,
+              ...(qualifiedTarget ? { qualifiedTarget } : {}),
             },
           };
           await access.requireProjectWorkspace(input.workspaceId);
