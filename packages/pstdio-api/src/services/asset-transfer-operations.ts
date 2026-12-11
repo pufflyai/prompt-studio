@@ -10,6 +10,7 @@ interface OperationQueue {
 export const createAssetTransferOperations = () => {
   const queues = new Map<string, OperationQueue>();
   const sweeps = new Map<string, Promise<void>>();
+  const retiring = new Set<string>();
   const ownerKey = (owner: AssetOwner) => JSON.stringify([owner.workbenchId, owner.extensionId]);
   const queueFor = (owner: AssetOwner, operationId: string) => {
     const key = JSON.stringify([owner.workbenchId, owner.extensionId, operationId]);
@@ -38,6 +39,7 @@ export const createAssetTransferOperations = () => {
     action: (signal: AbortSignal) => Promise<T>,
     requestSignal?: AbortSignal,
   ) => {
+    if (retiring.has(ownerKey(owner))) return Promise.reject(new AssetTransferError("ASSET_TRANSFER_CANCELLED"));
     const { key, queue } = queueFor(owner, operationId);
     const controller = new AbortController();
     queue.controllers.add(controller);
@@ -48,13 +50,12 @@ export const createAssetTransferOperations = () => {
     }).finally(() => queue.controllers.delete(controller));
   };
   const interrupt = <T>(owner: AssetOwner, operationId: string, action: () => Promise<T>) => {
+    if (retiring.has(ownerKey(owner))) return Promise.reject(new AssetTransferError("ASSET_TRANSFER_CANCELLED"));
     const { key, queue } = queueFor(owner, operationId);
     for (const controller of queue.controllers) controller.abort(new AssetTransferError("ASSET_TRANSFER_CANCELLED"));
     return enqueue(key, queue, action);
   };
-  const collect = async <T>(owner: AssetOwner, action: () => Promise<T>) => {
-    const key = ownerKey(owner);
-    if (sweeps.has(key) || [...queues.values()].some((queue) => queue.owner === key)) return;
+  const exclusively = async <T>(key: string, action: () => Promise<T>) => {
     const gate = Promise.withResolvers<void>();
     sweeps.set(key, gate.promise);
     try {
@@ -64,5 +65,25 @@ export const createAssetTransferOperations = () => {
       gate.resolve();
     }
   };
-  return { run, interrupt, collect };
+  const pendingFor = (key: string) => [...queues.values()].filter((queue) => queue.owner === key);
+  const collect = async <T>(owner: AssetOwner, action: () => Promise<T>) => {
+    const key = ownerKey(owner);
+    if (sweeps.has(key) || pendingFor(key).length) return;
+    return exclusively(key, action);
+  };
+  const retire = async <T>(owner: AssetOwner, action: () => Promise<T>) => {
+    const key = ownerKey(owner);
+    while (sweeps.has(key)) await sweeps.get(key);
+    const pending = pendingFor(key).map(({ tail }) => tail);
+    retiring.add(key);
+    try {
+      return await exclusively(key, async () => {
+        await Promise.all(pending);
+        return action();
+      });
+    } finally {
+      retiring.delete(key);
+    }
+  };
+  return { run, interrupt, collect, retire };
 };

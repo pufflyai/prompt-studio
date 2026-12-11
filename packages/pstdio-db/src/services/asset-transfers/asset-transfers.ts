@@ -6,6 +6,7 @@ import {
   type AssetCollectionActions,
   type AssetCollectionInput,
   collectProvenAssetPage,
+  sessionAssetPins,
 } from "../extension-storage/asset-reachability";
 import { ensureStorageOwner, storageOwnerKey } from "../extension-storage/storage-owner-key";
 
@@ -45,6 +46,7 @@ export const createAssetTransfersDBService = (db: DbClient) => {
     begin,
     get,
     cancel,
+    sessionAssetPins: (owner: AssetOwner, digests: string[]) => sessionAssetPins(db, owner, digests),
     collect: (owner: AssetOwner, input: AssetCollectionInput, actions: AssetCollectionActions) =>
       collectProvenAssetPage(db, owner, input, actions),
   };

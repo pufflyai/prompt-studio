@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { link, lstat, mkdir, open, rm, stat } from "node:fs/promises";
-import { dirname } from "node:path";
+import { link, lstat, mkdir, open, opendir, rm, stat } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import type { Asset } from "pstdio-sync-contracts";
 import { type AssetBytesOwner, assetBytePaths, projectAssetByteRoot } from "../storage/asset-byte-paths";
 
@@ -13,6 +13,31 @@ const locateBytes = async (file: string, previousFile?: string) => {
     if (!previousFile || !hasCode(error, "ENOENT")) throw error;
     return { file: previousFile, stats: await stat(previousFile) };
   }
+};
+
+type ReadPins = (hashes: string[]) => Promise<Set<string>>;
+
+const purgeVersions = async (directory: string, retain: ReadPins) => {
+  const stats = await lstat(directory).catch((error: unknown) => {
+    if (!hasCode(error, "ENOENT")) throw error;
+  });
+  if (!stats?.isDirectory()) return;
+  const remove = async (batch: Map<string, string>) => {
+    const pinned = await retain([...batch.keys()]);
+    for (const [hash, name] of batch) if (!pinned.has(hash)) await rm(join(directory, name), { force: true });
+  };
+  const batch = new Map<string, string>();
+  for await (const entry of await opendir(directory)) {
+    if (!entry.isFile()) continue;
+    const hash = Buffer.from(entry.name, "base64url").toString("utf8");
+    if (!/^[a-f0-9]{64}$/.test(hash) || Buffer.from(hash).toString("base64url") !== entry.name) continue;
+    batch.set(hash, entry.name);
+    if (batch.size === 100) {
+      await remove(batch);
+      batch.clear();
+    }
+  }
+  if (batch.size) await remove(batch);
 };
 
 export class AssetIntegrityError extends Error {
@@ -202,6 +227,14 @@ export const createAssetBytesStorage = (root: string, historicalExtensionId?: (i
     return { removed, expire: !exists };
   };
 
+  const purgeOwner = async (owner: AssetBytesOwner, retain: ReadPins) => {
+    for (const paths of [assetBytePaths(root, owner), historicalPaths(owner)]) {
+      if (!paths) continue;
+      await purgeVersions(paths.versions, retain);
+      await rm(paths.transfers, { recursive: true, force: true });
+    }
+  };
+
   return {
     writeLocations: (owner: AssetBytesOwner, id: string, sha256: string) => {
       const current = assetBytePaths(root, owner);
@@ -214,6 +247,7 @@ export const createAssetBytesStorage = (root: string, historicalExtensionId?: (i
     open: openVersion,
     verify,
     removeTransfer,
+    purgeOwner,
     removeUnreachableVersion,
     removeStaleTransfer,
     removeProject: (id: string) => rm(projectAssetByteRoot(root, id), { recursive: true, force: true }),

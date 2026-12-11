@@ -88,3 +88,78 @@ test("collection retains current and recoverable content and resumes after resta
     await rm(root, { force: true, recursive: true });
   }
 });
+
+test("active transfers and publication under the owner lock protect bytes from collection", async () => {
+  const root = await mkdtemp(join(tmpdir(), "asset-collection-race-"));
+  const connection = await createDb({ path: ":memory:" });
+  const heldTransfer = Promise.withResolvers<void>();
+  const heldCommit = Promise.withResolvers<void>();
+  try {
+    const project = await createProjectsDBService(connection.db).create({ name: "Synthetic transfer" });
+    const owner = { workbenchId: project.id, extensionId: "example.assets" };
+    const source = await createInstalledExtensionSourcesDBService(connection.db).register({
+      install_name: "assets",
+      extension_id: owner.extensionId,
+      display_name: "Assets",
+      source_kind: "local_path",
+      source_path: root,
+    });
+    await createExtensionInstancesDBService(connection.db).create({
+      installed_extension_id: source.id,
+      scope_type: "project",
+      scope_id: owner.workbenchId,
+    });
+    const service = createAssetTransferService({
+      transfers: createAssetTransfersDBService(connection.db),
+      bytes: createAssetBytesStorage(root),
+      now: () => Date.now() + 25 * 60 * 60_000,
+    });
+    const blob = new Blob(["test bytes"], { type: "text/plain" });
+    const asset = await service.stage(owner, "approved", blob);
+    const transferReached = Promise.withResolvers<void>();
+    const receive = service.receive(
+      owner,
+      "in-flight",
+      {
+        sha256: Bun.CryptoHasher.hash("sha256", "in flight", "hex"),
+        byteLength: 9,
+        mediaType: "text/plain",
+      },
+      async () => {
+        transferReached.resolve();
+        await heldTransfer.promise;
+        return new Blob(["in flight"]).stream();
+      },
+    );
+    await transferReached.promise;
+    expect(await service.collect(owner, {})).toMatchObject({ blocked: "active_transfers", removed: 0 });
+    heldTransfer.resolve();
+    await receive;
+
+    const verificationReached = Promise.withResolvers<void>();
+    const assets = createRecordAssets(service, owner);
+    const { records } = await createExtensionStorageDBService(connection.db).open({
+      owner,
+      assets: {
+        ...assets,
+        async verifyComplete(refs) {
+          verificationReached.resolve();
+          await heldCommit.promise;
+          await assets.verifyComplete(refs);
+        },
+      },
+    });
+    const publication = records.commit({ operationId: "publish", edits: [{ recordId: "file", asset }] });
+    await verificationReached.promise;
+    const collection = service.collect(owner, {});
+    heldCommit.resolve();
+    await publication;
+    expect(await collection).toMatchObject({ removed: 1 });
+    expect(await new Response(await service.read(owner, asset)).text()).toBe("test bytes");
+  } finally {
+    heldTransfer.resolve();
+    heldCommit.resolve();
+    await connection.close();
+    await rm(root, { force: true, recursive: true });
+  }
+});

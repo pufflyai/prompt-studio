@@ -1,4 +1,4 @@
-import { and, eq, gt, gte, lt, or, sql } from "drizzle-orm";
+import { and, eq, gt, gte, inArray, lt, sql } from "drizzle-orm";
 import { type AssetReference, assetReferenceSchema } from "pstdio-api-contracts";
 import type { StorageOwner } from "pstdio-sync";
 import type { DbClient } from "../../db/connection.pglite";
@@ -6,6 +6,8 @@ import {
   assetTransfers,
   owners,
   recovery_point_owners,
+  session_instruction_files,
+  sessions,
   storage_current_records,
   storage_ordered_operations,
 } from "../../db/schemas.pg";
@@ -16,6 +18,7 @@ import { decodeProjectionValue } from "./record-projection-codec";
 import { decodeRecovery } from "./recovery-content";
 import type { RecoveryRecord } from "./recovery-edits";
 import { recoveryFilesFor } from "./recovery-files";
+import { readCanonicalRecord } from "./retained-records";
 import { storageOwnerWhere } from "./storage-owner-key";
 
 const recordPage = 250;
@@ -76,12 +79,12 @@ const collectReferences = (value: unknown, candidates: Set<string>) => {
   }
 };
 
-const retainRecords = async (tx: OrderedTransaction, ownerId: number, candidates: Set<string>) => {
+const retainRecords = async (tx: OrderedTransaction, owner: StorageOwner, ownerId: number, candidates: Set<string>) => {
   const records = storage_current_records;
   let after = "";
   while (candidates.size) {
     const page = await tx
-      .select({ id: records.record_id, asset: records.asset, value: records.value, base: records.base })
+      .select()
       .from(records)
       .where(and(eq(records.owner_id, ownerId), gt(records.record_id, after)))
       .orderBy(records.record_id)
@@ -89,12 +92,26 @@ const retainRecords = async (tx: OrderedTransaction, ownerId: number, candidates
     for (const row of page) {
       collectReferences(decodeProjectionValue(row.asset), candidates);
       collectReferences(decodeProjectionValue(row.value), candidates);
-      if (row.base) collectReferences(decodeOrderedJson(row.base), candidates);
+      collectReferences(await readCanonicalRecord(tx, owner, row), candidates);
     }
     if (page.length < recordPage) break;
-    after = page.at(-1)!.id;
+    after = page.at(-1)!.record_id;
   }
 };
+
+const pinDigest = sql<string>`${session_instruction_files.asset}->>'sha256'`;
+export const sessionAssetPins = (db: Pick<DbClient, "selectDistinct">, owner: StorageOwner, digests: string[]) =>
+  db
+    .selectDistinct({ sha256: pinDigest })
+    .from(session_instruction_files)
+    .innerJoin(sessions, eq(sessions.id, session_instruction_files.session_id))
+    .where(
+      and(
+        eq(sessions.project_id, owner.workbenchId),
+        eq(session_instruction_files.extension_id, owner.extensionId),
+        inArray(pinDigest, digests),
+      ),
+    );
 
 const retainPending = async (tx: OrderedTransaction, ownerId: number, candidates: Set<string>) => {
   const operations = storage_ordered_operations;
@@ -141,6 +158,36 @@ const retainRecovery = async (
 const hasUnverifiedSyncRoots = (state: typeof owners.$inferSelect) =>
   orderedOwnerJoinedCloud(state) || state.state_id !== null || state.receipt_root !== null;
 
+const candidateDigest = sql<string>`${assetTransfers.expected}->>'sha256'`;
+const retainReachableVersions = async (
+  db: DbClient,
+  tx: OrderedTransaction,
+  owner: StorageOwner,
+  ownerId: number,
+  cutoff: string,
+  candidates: Set<string>,
+) => {
+  if (!candidates.size) return;
+  const digests = [...candidates];
+  const recent = await tx
+    .selectDistinct({ sha256: candidateDigest })
+    .from(assetTransfers)
+    .where(
+      and(
+        eq(assetTransfers.owner_id, ownerId),
+        gte(assetTransfers.created_at, cutoff),
+        inArray(candidateDigest, digests),
+      ),
+    );
+  for (const { sha256 } of recent) candidates.delete(sha256);
+  if (!candidates.size) return;
+  const sessionPins = await sessionAssetPins(tx, owner, [...candidates]);
+  for (const { sha256 } of sessionPins) candidates.delete(sha256);
+  await retainRecords(tx, owner, ownerId, candidates);
+  await retainPending(tx, ownerId, candidates);
+  await retainRecovery(db, tx, owner, ownerId, candidates);
+};
+
 /** Hold the same transaction fence used by record publication while testing and removing a bounded asset page. */
 export const collectProvenAssetPage = async (
   db: DbClient,
@@ -155,31 +202,15 @@ export const collectProvenAssetPage = async (
     if (hasUnverifiedSyncRoots(state))
       return { examined: 0, removed: 0, nextCursor: null, blocked: "unverified_sync_roots" as const };
     if (input.phase === "transfers") return transferPage(tx, state.id, input, actions.removeTransfer);
-    const sha256 = sql<string>`${assetTransfers.expected}->>'sha256'`;
     const page = await tx
-      .selectDistinct({ sha256 })
+      .selectDistinct({ sha256: candidateDigest })
       .from(assetTransfers)
-      .where(and(eq(assetTransfers.owner_id, state.id), sql`${sha256} > ${input.after}`))
-      .orderBy(sha256)
+      .where(and(eq(assetTransfers.owner_id, state.id), sql`${candidateDigest} > ${input.after}`))
+      .orderBy(candidateDigest)
       .limit(input.limit + 1);
     const items = page.slice(0, input.limit);
     const candidates = new Set(items.map((item) => item.sha256));
-    if (candidates.size) {
-      const recent = await tx
-        .selectDistinct({ sha256 })
-        .from(assetTransfers)
-        .where(
-          and(
-            eq(assetTransfers.owner_id, state.id),
-            gte(assetTransfers.created_at, input.cutoff),
-            or(...items.map((item) => sql`${sha256} = ${item.sha256}`)),
-          ),
-        );
-      for (const item of recent) candidates.delete(item.sha256);
-      await retainRecords(tx, state.id, candidates);
-      await retainPending(tx, state.id, candidates);
-      await retainRecovery(db, tx, owner, state.id, candidates);
-    }
+    await retainReachableVersions(db, tx, owner, state.id, input.cutoff, candidates);
     let removed = 0;
     for (const hash of candidates) if (await actions.removeVersion(hash)) removed++;
     if (page.length > input.limit) return { examined: items.length, removed, nextCursor: items.at(-1)!.sha256 };

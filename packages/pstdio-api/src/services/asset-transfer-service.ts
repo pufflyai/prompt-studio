@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { type AssetOwner, type AssetReference, assetOwnerSchema, assetReferenceSchema } from "pstdio-api-contracts";
-import type { AssetCollectionPage } from "pstdio-api-contracts/extension-kernel";
 import type { createAssetTransfersDBService } from "pstdio-db";
 import { AssetIntegrityError, type createAssetBytesStorage } from "pstdio-storage";
+import { createAssetCollection } from "./asset-collection";
 import { AssetTransferError } from "./asset-transfer-errors";
 import { createAssetTransferOperations } from "./asset-transfer-operations";
 import { openAssetTransferSource } from "./asset-transfer-source";
@@ -25,19 +25,9 @@ type AssetStagingSource = Pick<Blob, "size" | "type" | "stream"> & {
   slice(offset: number): Pick<Blob, "stream">;
 };
 
-const collectionPosition = (cursor: string) => {
-  if (cursor.startsWith("transfers:")) {
-    const encoded = cursor.slice("transfers:".length);
-    const after = Buffer.from(encoded, "base64url").toString("utf8");
-    if (Buffer.from(after).toString("base64url") !== encoded) throw new Error("Invalid asset collection cursor.");
-    return { after, phase: "transfers" as const };
-  }
-  if (cursor && !/^[a-f0-9]{64}$/.test(cursor)) throw new Error("Invalid asset collection cursor.");
-  return { after: cursor, phase: "versions" as const };
-};
-
 export const createAssetTransferService = (deps: AssetTransferServiceDeps) => {
   const operations = createAssetTransferOperations();
+  const collect = createAssetCollection(deps, operations);
   const get = async (owner: AssetOwner, operationId: string, signal?: AbortSignal) => {
     assetOwnerSchema.parse(owner);
     const record = await deps.transfers.get(owner, operationId);
@@ -204,40 +194,22 @@ export const createAssetTransferService = (deps: AssetTransferServiceDeps) => {
     action: (signal?: AbortSignal) => Promise<Result>,
   ) => (deps.projectWork ? deps.projectWork.run(owner.workbenchId, action, signal) : action(signal));
 
-  const collect = (
-    owner: AssetOwner,
-    input: { cursor?: string; limit?: number },
-    signal?: AbortSignal,
-  ): Promise<AssetCollectionPage> =>
-    scoped(owner, signal, async (active) => {
-      assetOwnerSchema.parse(owner);
-      const position = collectionPosition(input.cursor ?? "");
-      const limit = input.limit ?? 50;
-      if (!Number.isInteger(limit) || limit < 1 || limit > 100)
-        throw new Error("Choose an asset page size from 1 to 100.");
-      const olderThan = (deps.now ?? Date.now)() - 24 * 60 * 60_000;
-      const page = await operations.collect(owner, () => {
-        active?.throwIfAborted();
-        return deps.transfers.collect(
-          owner,
-          { ...position, limit, cutoff: new Date(olderThan).toISOString() },
-          {
-            removeVersion(hash) {
-              active?.throwIfAborted();
-              return deps.bytes.removeUnreachableVersion(owner, hash, olderThan);
-            },
-            removeTransfer(operationId, asset) {
-              active?.throwIfAborted();
-              return deps.bytes.removeStaleTransfer(owner, operationId, asset, olderThan);
-            },
-          },
-        );
-      });
-      return page ?? { examined: 0, removed: 0, nextCursor: input.cursor ?? null, blocked: "active_transfers" };
-    });
-
   return {
-    collect,
+    collect: (...[owner, input, signal]: Parameters<typeof collect>) =>
+      scoped(owner, signal, (active) => collect(owner, input, active)),
+    purgeOwner: (owner: AssetOwner, clear: () => Promise<boolean>, afterPurge?: () => Promise<void>) =>
+      scoped(owner, undefined, () =>
+        operations.retire(owner, async () => {
+          if (await clear()) {
+            await deps.bytes.purgeOwner(
+              owner,
+              async (hashes) =>
+                new Set((await deps.transfers.sessionAssetPins(owner, hashes)).map(({ sha256 }) => sha256)),
+            );
+          }
+          await afterPurge?.();
+        }),
+      ),
     removeProjectBytes: deps.bytes.removeProject,
     begin: (owner: AssetOwner, id: string, asset: AssetReference, signal?: AbortSignal) =>
       scoped(owner, signal, (active) =>
