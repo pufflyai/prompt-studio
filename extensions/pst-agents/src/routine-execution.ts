@@ -1,4 +1,5 @@
 import type { CommandContext } from "@pstdio/sdk/extensions";
+import { changed } from "./events";
 import { evaluateCheck, PrecheckFailure } from "./routine-check";
 import { checkResult, routineSettings } from "./routine-config";
 import { loadOccurrence, loadRoutine, type Occurrence, updateOccurrence } from "./routine-store";
@@ -56,6 +57,7 @@ async function evaluateAndSave(
     },
     { recordId: saved.record.recordId, expectedRevision: saved.record.revision, replace: updated, asset },
   ]);
+  await changed(ctx, current.routine.agentId).catch(() => undefined);
   return (await loadOccurrence(ctx, saved.occurrence.id))!;
 }
 
