@@ -3,6 +3,7 @@ import type { ResourceAnchor } from "pstdio-api-contracts/extension-kernel";
 import type { DbClient } from "../../db/connection.pglite";
 import { session_queue_entries, sessions } from "../../db/schemas.pg";
 import { createLegacyAnchorMutations, sessionColumns, writeLegacyResourceLinks } from "../legacy-resource-links";
+import { recordQueuedSubmission, type SubmissionAdmission } from "../session-queue-entries/submissions";
 import { createSessionImportOperations } from "./session-import";
 import { createSessionQuery } from "./session-query";
 import { createSessionRead } from "./session-read";
@@ -41,6 +42,8 @@ type CreateInput = {
 };
 
 type CreateQueuedInput = Omit<CreateInput, "status"> & {
+  submission?: SubmissionAdmission;
+  submissionWorkspaceId?: string;
   prompt: string;
   request_kind: string;
   sender_json?: typeof session_queue_entries.$inferInsert.sender_json;
@@ -50,6 +53,7 @@ type CreateQueuedInput = Omit<CreateInput, "status"> & {
 };
 
 type QueueExistingInput = {
+  submission?: SubmissionAdmission;
   expectedRun?: { status: string; startedAt: string | null; endedAt: string | null };
   model?: string | null;
   id: string;
@@ -151,6 +155,30 @@ const updateSession = async (db: DbClient, id: string, input: UpdateInput) => {
   return updated ?? null;
 };
 
+const listSessions = async (db: DbClient, projectId: string, filters?: ListFilters) => {
+  const conditions = [eq(sessions.project_id, projectId)];
+
+  if (!filters?.includeArchived) {
+    conditions.push(eq(sessions.archived, false));
+  }
+
+  if (filters?.status) {
+    conditions.push(eq(sessions.status, filters.status));
+  }
+
+  if (filters?.agent) {
+    conditions.push(eq(sessions.agent, filters.agent));
+  }
+
+  const rows = await db
+    .select(sessionColumns)
+    .from(sessions)
+    .where(and(...conditions))
+    .orderBy(sessions.created_at);
+
+  return rows;
+};
+
 export const createSessionsDBService = (db: DbClient) => {
   const create = async (
     input: CreateInput,
@@ -177,22 +205,28 @@ export const createSessionsDBService = (db: DbClient) => {
 
     await beforeInsert?.(record);
     const created = await db.transaction(async (tx) => {
-      await tx.insert(sessions).values(record);
+      await tx
+        .insert(sessions)
+        .values({ ...record, ...(input.submissionWorkspaceId ? { workspace_id: input.submissionWorkspaceId } : {}) });
       await writeLegacyResourceLinks(tx, "session", record, input.anchors ?? []);
-      await tx.insert(session_queue_entries).values({
-        session_id: record.id,
-        model: input.last_selected_model ?? null,
-        revision: crypto.randomUUID(),
-        prompt: input.prompt,
-        request_kind: input.request_kind,
-        sender_json: input.sender_json ?? null,
-        question_response_json: input.question_response_json ?? null,
-        attachments_json: input.attachments_json ?? null,
-        params_json: input.params_json ?? null,
-        dispatch_started_at: null,
-        created_at: timestamp,
-        updated_at: timestamp,
-      });
+      const [entry] = await tx
+        .insert(session_queue_entries)
+        .values({
+          session_id: record.id,
+          model: input.last_selected_model ?? null,
+          revision: crypto.randomUUID(),
+          prompt: input.prompt,
+          request_kind: input.request_kind,
+          sender_json: input.sender_json ?? null,
+          question_response_json: input.question_response_json ?? null,
+          attachments_json: input.attachments_json ?? null,
+          params_json: input.params_json ?? null,
+          dispatch_started_at: null,
+          created_at: timestamp,
+          updated_at: timestamp,
+        })
+        .returning();
+      await recordQueuedSubmission(tx, input, record.id, entry);
       const [row] = await tx.select(sessionColumns).from(sessions).where(eq(sessions.id, record.id));
       return row!;
     });
@@ -240,6 +274,7 @@ export const createSessionsDBService = (db: DbClient) => {
         })
         .returning();
 
+      await recordQueuedSubmission(tx, input, input.id, entry);
       return { session: updated, entry: entry ?? null };
     });
   };
@@ -274,35 +309,12 @@ export const createSessionsDBService = (db: DbClient) => {
         })
         .returning();
 
+      await recordQueuedSubmission(tx, input, input.id, entry);
       return entry ?? null;
     });
   };
 
   const get = createSessionRead(db);
-
-  const list = async (projectId: string, filters?: ListFilters) => {
-    const conditions = [eq(sessions.project_id, projectId)];
-
-    if (!filters?.includeArchived) {
-      conditions.push(eq(sessions.archived, false));
-    }
-
-    if (filters?.status) {
-      conditions.push(eq(sessions.status, filters.status));
-    }
-
-    if (filters?.agent) {
-      conditions.push(eq(sessions.agent, filters.agent));
-    }
-
-    const rows = await db
-      .select(sessionColumns)
-      .from(sessions)
-      .where(and(...conditions))
-      .orderBy(sessions.created_at);
-
-    return rows;
-  };
 
   const update = (id: string, input: UpdateInput) => updateSession(db, id, input);
 
@@ -357,7 +369,7 @@ export const createSessionsDBService = (db: DbClient) => {
     cancelQueued: (id: string) => cancelQueued(db, id),
     get,
     query: createSessionQuery(db),
-    list,
+    list: (projectId: string, filters?: ListFilters) => listSessions(db, projectId, filters),
     update,
     updateStatus: (id: string, status: SessionStatus, options?: SessionStatusGuards) =>
       updateSessionStatus(db, id, status, options),

@@ -1,0 +1,193 @@
+import { expect, test } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { HarnessResumeInput, HarnessStartInput } from "pstdio-api-contracts";
+import { createTestApp } from "../../../test-utils/create-test-app";
+import { expectRejection } from "../../../test-utils/expect-rejection";
+import {
+  createTestHarnessRecord,
+  createTestHarnessRegistry,
+  testHarnessId,
+} from "../../harnesses/test-harness-registry";
+import { createSessionsApi } from "./sessions";
+
+const fixture = async (root?: string) => {
+  let starts = 0;
+  const turn = (input: HarnessStartInput | HarnessResumeInput) => {
+    starts++;
+    const offset = "messageOffset" in input ? (input.messageOffset ?? 0) : 0;
+    input.events.push({
+      op: "add",
+      path: `/messages/${offset}`,
+      value: { id: `user-${starts}`, role: "user", parts: [{ type: "text", text: input.prompt }] },
+    });
+    input.events.push({
+      op: "add",
+      path: `/messages/${offset + 1}`,
+      value: { id: `answer-${starts}`, role: "assistant", parts: [{ type: "text", text: input.prompt }] },
+    });
+    return { agentSessionId: "native", done: Promise.resolve({ status: "completed" as const }), stop: () => {} };
+  };
+  const registry = () =>
+    createTestHarnessRegistry([
+      createTestHarnessRecord("receipts", {
+        provider: {
+          cwdRequirement: "optional",
+          start: (_ctx, input) => turn(input),
+          resume: (_ctx, input) => turn(input),
+        },
+      }),
+    ]);
+  const options = {
+    ...(root ? { databasePath: join(root, "db"), storageRoot: join(root, "storage") } : {}),
+    harnessRegistry: registry(),
+  };
+  const app = await createTestApp(options);
+  const project = await app.deps.projectService.create({ name: "Receipt test" });
+  const workspace = await app.deps.workspaceService.ensureDefault({ project_id: project.id, name: "Default" });
+  const scope = { projectId: project.id, project: { ...project, shorthand: "R" }, extensionId: "pstdio.test" };
+  const api = createSessionsApi(app.deps, scope);
+  const request = {
+    key: "first",
+    target: {
+      kind: "new" as const,
+      title: "Receipt",
+      workspaceId: workspace!.id,
+      harness: { harnessId: testHarnessId("receipts") },
+    },
+    prompt: "Hello",
+  };
+  return { app, project, workspace, scope, api, request, starts: () => starts, registry, options };
+};
+
+test("concurrent same-key admissions recover the same durable session and correlated result", async () => {
+  const f = await fixture();
+  const links: unknown[] = [];
+  const detach = f.app.eventBus.subscribe((event) => {
+    if (event.table === "workspace_sessions" && event.op === "set") links.push(event.data);
+  });
+  try {
+    const receipts = await Promise.all(Array.from({ length: 5 }, () => f.api.submissions.submit(f.request)));
+    expect(new Set(receipts.map((r) => r.requestId)).size).toBe(1);
+    expect(new Set(receipts.map((r) => r.sessionId)).size).toBe(1);
+    await settled(f, receipts[0]!.sessionId);
+    const recovered = await createSessionsApi(f.app.deps, f.scope).submissions.get({ key: f.request.key });
+    expect(recovered).toMatchObject({
+      sessionId: receipts[0]!.sessionId,
+      requestId: receipts[0]!.requestId,
+      status: "completed",
+      assistantMessageIds: ["answer-1"],
+      exitCause: "completed",
+    });
+    expect(f.starts()).toBe(1);
+    expect(links).toContainEqual(
+      expect.objectContaining({ session_id: receipts[0]!.sessionId, workspace_id: f.workspace.id }),
+    );
+    await expectRejection(f.api.submissions.submit({ ...f.request, prompt: "Changed" })).toThrow(
+      "idempotency_conflict",
+    );
+  } finally {
+    detach();
+    await f.app.close();
+  }
+});
+
+test("receipt keys isolate extensions and reject replay after session deletion", async () => {
+  const f = await fixture();
+  try {
+    const receipt = await f.api.submissions.submit(f.request);
+    await settled(f, receipt.sessionId);
+    expect(
+      await createSessionsApi(f.app.deps, { ...f.scope, extensionId: "pstdio.other" }).submissions.get({
+        key: f.request.key,
+      }),
+    ).toBeNull();
+    await f.app.deps.sessionService.remove(receipt.sessionId, f.app.deps.fileService);
+    await expectRejection(f.api.submissions.submit(f.request)).toThrow("expired_submission_key");
+  } finally {
+    await f.app.close();
+  }
+});
+
+const settled = async (f: Awaited<ReturnType<typeof fixture>>, id: string) => {
+  const done = Promise.withResolvers<void>();
+  const stop = f.app.eventBus.subscribe((event) => {
+    if (
+      event.table === "sessions" &&
+      (event.data as { id: string; status: string }).id === id &&
+      (event.data as { status: string }).status === "completed"
+    )
+      done.resolve();
+  });
+  try {
+    if ((await f.app.deps.sessionService.get(id))?.status !== "completed") await done.promise;
+  } finally {
+    stop();
+  }
+};
+
+test("lost acknowledgements recover an admitted queue entry after a full host restart", async () => {
+  const root = mkdtempSync(join(tmpdir(), "submission-restart-"));
+  const f = await fixture(root);
+  let reopened: Awaited<ReturnType<typeof createTestApp>> | undefined;
+  try {
+    await f.app.deps.sessionQueueLifecycle.close();
+    const accepted = await f.api.submissions.submit(f.request);
+    expect(f.starts()).toBe(0);
+    await f.app.close();
+    reopened = await createTestApp({ ...f.options, harnessRegistry: f.registry() });
+    await reopened.startupSettled;
+    const api = createSessionsApi(reopened.deps, f.scope);
+    const retried = await api.submissions.submit(f.request);
+    expect(retried.requestId).toBe(accepted.requestId);
+    expect(retried.sessionId).toBe(accepted.sessionId);
+    await settled({ ...f, app: reopened }, accepted.sessionId);
+    expect(await api.submissions.get({ key: f.request.key })).toMatchObject({
+      status: "completed",
+      assistantMessageIds: ["answer-1"],
+    });
+    expect(f.starts()).toBe(1);
+  } finally {
+    if (reopened) await reopened.close();
+    else await f.app.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("continuation guards apply once and assistant output stays with its own request", async () => {
+  const f = await fixture();
+  try {
+    const first = await f.api.submissions.submit(f.request);
+    await settled(f, first.sessionId);
+    const current = (await f.app.deps.sessionService.get(first.sessionId))!;
+    const target = {
+      kind: "existing" as const,
+      sessionId: first.sessionId,
+      expectedRun: {
+        status: current.status,
+        startedAt: current.last_request_started,
+        endedAt: current.last_request_ended,
+      },
+    };
+    const input = { key: "next", target, prompt: "Second turn" };
+    const next = await f.api.submissions.submit(input);
+    await settled(f, next.sessionId);
+    expect(await f.api.submissions.submit(input)).toMatchObject({
+      requestId: next.requestId,
+      status: "completed",
+      assistantMessageIds: ["answer-2"],
+    });
+    expect(await f.api.submissions.get({ key: first.key })).toMatchObject({ assistantMessageIds: ["answer-1"] });
+    await expectRejection(f.api.submissions.submit({ ...input, key: "stale" })).toThrow("execution changed");
+    expect(await f.api.submissions.get({ key: "stale" })).toBeNull();
+    const controller = new AbortController();
+    controller.abort();
+    await expectRejection(
+      createSessionsApi(f.app.deps, { ...f.scope, signal: controller.signal }).submissions.get({ key: first.key }),
+    ).toThrow();
+    expect(f.starts()).toBe(2);
+  } finally {
+    await f.app.close();
+  }
+});
