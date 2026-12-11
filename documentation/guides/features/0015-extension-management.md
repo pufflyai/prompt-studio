@@ -51,4 +51,4 @@ Each extension declares the extension API versions it supports in `engines.pstdi
 
 ## Export an extension
 
-Open an installed extension’s details and click **Export extension**, above **Danger zone**, to download a ZIP containing its shareable files. Agents can use `pst extensions export <folder> --out-dir <folder>` for the same archive format. Export respects the manifest’s `files` list and ignore rules; dependencies and previous archives are excluded.
+Open an installed extension’s details and click **Export extension**, above **Danger zone**, to download a ZIP containing its shareable files. Agents can use `pst extensions export <folder> --out-dir <folder>` for the same archive format. Export respects the manifest’s `files` list and ignore rules; dependencies, package archives, and the same ZIP from a previous export are excluded.

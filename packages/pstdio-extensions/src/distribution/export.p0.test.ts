@@ -76,3 +76,16 @@ test.each([packExtension, packExtensionSource])("publication preserves declared 
   const contents = await readExtensionPackage((await pack(root)).bytes);
   expect(await contents.files.get("assets/template.zip")?.text()).toBe("runtime template");
 });
+
+test("export preserves runtime ZIP assets and omits its own previous output", async () => {
+  const root = await fixture();
+  const manifest = JSON.parse(await Bun.file(join(root, "package.json")).text());
+  delete manifest.files;
+  await writeFile(join(root, "package.json"), JSON.stringify(manifest));
+  await writeFile(join(root, "assets/template.zip"), "runtime template");
+  const first = await exportExtension(root);
+  await writeFile(join(root, first.filename), first.bytes);
+  const files = unzipSync((await exportExtension(root)).bytes);
+  expect(strFromU8(files["assets/template.zip"]!)).toBe("runtime template");
+  expect(files[first.filename]).toBeUndefined();
+});

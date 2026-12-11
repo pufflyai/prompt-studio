@@ -116,7 +116,8 @@ const archiveExtension = async (root: string, raw: Record<string, unknown>, incl
   const manifest = packageMetadata(raw);
   const ignore = createExtensionIgnoreMatcher(root);
   const files: Record<string, Uint8Array> = {};
-  const isArchive = (path: string) => path.endsWith(".tgz") || (zip && path.endsWith(".zip"));
+  const filename = `${extensionStorageDirectory(manifest.id)}-${manifest.version}.${zip ? "zip" : "tgz"}`;
+  const isArchive = (path: string) => path.endsWith(".tgz") || (zip && path.split("/").at(-1) === filename);
   const visit = async (dir: string) => {
     for (const entry of (await readdir(join(root, dir), { withFileTypes: true })).sort((a, b) =>
       a.name.localeCompare(b.name),
@@ -147,7 +148,7 @@ const archiveExtension = async (root: string, raw: Record<string, unknown>, incl
     bytes,
     manifest,
     sha256: packageSha256(bytes),
-    filename: `${extensionStorageDirectory(manifest.id)}-${manifest.version}.${zip ? "zip" : "tgz"}`,
+    filename,
   };
 };
 

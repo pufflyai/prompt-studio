@@ -90,7 +90,7 @@ management need the account manager and PSX versions implementing publisher iden
 pst extensions export ./my-extension --out-dir .
 ```
 
-This writes `<publisher>.<name>-<version>.zip` and prints its path. The default source and output folders are the current folder. Export uses the same manifest validation and `files` selection as packaging. It excludes dependencies, Git files, ignored files and previous ZIP or package archives. A broken entry point or a symbolic link prevents export.
+This writes `<publisher>.<name>-<version>.zip` and prints its path. The default source and output folders are the current folder. Export uses the same manifest validation and `files` selection as packaging. It excludes dependencies, Git files, ignored files and its previous ZIP output and package archives. A broken entry point or a symbolic link prevents export.
 
 You can also open an installed extension's details and choose **Export extension** above **Danger zone** to download its ZIP.
 
