@@ -101,6 +101,7 @@ export const createCoreDomainServices = (input: {
     sessionInstructionFiles: createSessionInstructionFiles(
       join(storageRoot, "session-instructions"),
       assetTransferService,
+      workspaceService.getDefault,
     ),
     projectService,
     extensionFileService: createExtensionFileService({
