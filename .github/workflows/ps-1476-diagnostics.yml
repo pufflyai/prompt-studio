@@ -63,9 +63,19 @@ jobs:
           echo "SYNC_TEST_DATABASE_URL=postgres://test:isolated-test-only@127.0.0.1:$database_port/conformance" >> "$GITHUB_ENV"
           echo "SYNC_TEST_OBJECT_ENDPOINT=http://127.0.0.1:$object_port" >> "$GITHUB_ENV"
       - name: Measure the reference workload
+        env:
+          DIAGNOSTIC_WORKLOAD: ${{ matrix.workload }}
         run: |
           set -o pipefail
-          bun packages/pstdio-records-sync/scripts/ps-1476-${{ matrix.workload }}.diagnostic.ts 2>&1 | tee test-results/ps-1476/${{ matrix.workload }}.log
+          case "$DIAGNOSTIC_WORKLOAD" in
+            sync)
+              bun packages/pstdio-records-sync/scripts/ps-1476-sync.diagnostic.ts 2>&1 | tee test-results/ps-1476/sync.log
+              ;;
+            history)
+              bun packages/pstdio-records-sync/scripts/ps-1476-history.diagnostic.ts 2>&1 | tee test-results/ps-1476/history.log
+              ;;
+            *) exit 2 ;;
+          esac
       - name: Clean up owned dependencies
         if: always()
         run: |
