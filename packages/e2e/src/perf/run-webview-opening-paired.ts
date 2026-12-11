@@ -73,9 +73,10 @@ for (const [label, checkout] of [
     cpSync(join(import.meta.dirname, name), join(checkout, "packages/e2e/src/perf", name));
   assert.equal(await run(label, checkout, "prepare"), 0, `${label} preparation failed`);
 }
-// Five A/B pairs per condition, with prewarm disabled as requested. Keep revisions
+// Six planned A/B pairs per condition; retain all observations and require at least five
+// actually observed in each requested condition. Prewarm remains disabled. Keep revisions
 // alternating throughout; reverse condition order every pair to distribute temporal drift.
-for (let pair = 0; pair < 5; pair++) {
+for (let pair = 0; pair < 6; pair++) {
   const prewarm = "off";
   const conditions = pair % 2 ? ["settled", "during-startup"] : ["during-startup", "settled"];
   for (const condition of conditions) {
@@ -93,19 +94,18 @@ for (let pair = 0; pair < 5; pair++) {
     }
   }
 }
-assert.equal(results.length, 20, "Every requested sample must be recorded");
+assert.equal(results.length, 24, "Every requested sample must be recorded");
 assert.equal(failures.length, 0, JSON.stringify(failures));
 for (const revision of ["baseline", "candidate"])
   for (const condition of ["during-startup", "settled"])
     for (const prewarm of ["off"])
-      assert.equal(
+      assert.ok(
         results.filter(
           (result) =>
             result.name.includes(revision) &&
             result.prewarm === prewarm &&
             result.condition === condition &&
             result.observedCondition === condition,
-        ).length,
-        5,
+        ).length >= 5,
         `Insufficient observed coverage: ${revision}/${condition}/${prewarm}; raw mismatched samples retained`,
       );

@@ -333,6 +333,10 @@ try {
     await page.getByRole("tab", { name: project.name, exact: true }).click();
     await page.getByRole("option", { name: "Opening typical", exact: true }).waitFor({ state: "visible" });
   }
+  if (action === "sample") {
+    await page.bringToFront();
+    assert.equal(await page.evaluate(() => document.visibilityState), "visible");
+  }
   // Preparation captures the accepted project after stopping every owned process below. A cancelled
   // install can leave an unclosed trace span; it cannot represent activity in a later measured process.
   if (action === "sample" && condition === "settled") {
@@ -347,8 +351,6 @@ try {
       .toBe(true);
   }
   if (action === "sample") {
-    await page.bringToFront();
-    assert.equal(await page.evaluate(() => document.visibilityState), "visible");
     await page.evaluate(() =>
       document.addEventListener(
         "click",
