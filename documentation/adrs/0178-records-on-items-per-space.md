@@ -117,6 +117,16 @@ replacements before removal where required. Phases 0–3 do not remove the relea
 SDK storage surface. The client records package and dashboard migration are
 separate work under PS-1477, not part of this phase assignment.
 
+In the new API, `resources.allocate` receives the resource kind, `operationId`,
+and an initial record `{ kind, value }`, with an optional chosen ID or ID prefix.
+It returns the resource identity after the initial record and its core-owned
+readable number are durable in one space transaction. `allocateMany` receives
+one to 100 such records and authors one atomic group. Identical retries reuse the
+stored IDs and numbers; admission is checked before any fresh ID or number is
+chosen. The released allocation API remains on its explicit legacy version
+during staging. Separate number reservations followed by a later record save do
+not satisfy atomic creation.
+
 Ship bridge release B for at least 14 days before release N. Cut over each project
 only through the later founding/waiting/adopting protocol, preserving unsynced
 edits and preventing late devices from overwriting in-sync edits. Retain v1 reads

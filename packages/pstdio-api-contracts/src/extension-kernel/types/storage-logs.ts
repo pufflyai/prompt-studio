@@ -6,6 +6,7 @@ import type {
   StorageLogRead,
 } from "pstdio-sync-contracts";
 import type { StorageScope } from "./storage";
+import type { RecordKindDeclarations } from "./storage-items";
 
 export type {
   StorageLogDefinition,
@@ -15,6 +16,8 @@ export type {
   StorageTextDeclaration,
 } from "pstdio-sync-contracts";
 export interface ExtensionStorageDeclaration {
+  /** The records API declares kinds before contributions execute. */
+  kinds?: RecordKindDeclarations;
   records?: { text?: readonly { prefix: string; fields: readonly string[] }[] };
   logs?: readonly (string | StorageLogDefinition)[];
 }
