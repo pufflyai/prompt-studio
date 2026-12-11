@@ -1064,4 +1064,18 @@ Submissions keep immutable queue payloads and wait for the preceding native exec
 
 Keys remain while their session is retained. Deleting a session clears output references and retains a no-content tombstone for 90 days; a known tombstoned key throws `expired_submission_key`. Expired tombstones are removed on the next read in that owner/extension/project scope. Use a fresh key for genuinely new work. Project erasure removes its receipt metadata with the project.
 
+### Request a restricted review
+
+`ctx.sessions.restricted` is an optional, versioned host capability for a supplied-prompt review under RB 1.A.3 and RB 1.A.4. Check its presence and `capability({ harnessId })` before enabling a consumer. Absence or `supported: false` means unavailable: never fall back to `create`, `followup` or ordinary submissions. The host and SDK must be released before a published extension uses this API. This host change enables no production harness by itself.
+
+Version 1 permits prompt-only inference. A provider may advertise `PromptOnlySessions` only after effective native qualification establishes no tools, workspace access, network tools, MCP/apps, host commands, inherited credentials or further submissions. Prompt instructions and configuration inspection are insufficient evidence. The provider receives the immutable restriction and no workspace or cwd. Provider adoption and its native qualification are separate from host admission.
+
+Call `submit` with `contractVersion: 1`, a durable `key`, `title`, `workspaceId`, `harness`, supplied `prompt` and `limits: { timeoutMs, maxOutputBytes }`. The host bounds the prompt to 144 KiB, deadline to ten minutes and output to 16 KiB. Keys are scoped to owner, extension and project. Save the exact input: changing it under the same key throws `idempotency_conflict`. The deadline is fixed at first admission and survives retry and restart. `get({ key })` recovers the exact request receipt. A session is sealed against continuation, steering, native commands, fork and reattachment; use a new ordinary session for later work.
+
+`cancel({ key })` durably fences admission even before `submit` and waits for native stop acknowledgement when work exists. Deadlines, tool events and output overflow stop the native handle before terminal cancellation. These host checks supplement the provider's effective native boundary; they do not establish it. Output becomes available through `output({ key })` only after the exact request completes successfully, within its limits and without cancellation.
+
+`source({ sessionId, requestId, maxBytes })` reads at most 128 KiB of plain text from one successful request belonging to the current owner, device, extension and project. It returns message IDs for provenance and excludes tool and reasoning parts. `output` selects only the restricted receipt's assistant IDs. Both use authoritative host checkpoints, verify the stored hash and current file revision, and fail closed on missing, changed or oversized history. Checkpoint scanning is capped at 4 MiB, each parsed message at 256 KiB and selected messages at 256; the host never loads an unbounded native transcript or silently truncates source.
+
+Core restriction metadata contains identities, limits and cancellation fences, without another output cache. It remains while its session exists; metadata for absent sessions and pre-admission fences expires after 90 days through bounded opportunistic cleanup. Project erasure removes project-scoped metadata. Old keys are not a permanent application deduplication ledger: consumers must apply their own retention and source-age policy.
+
 *Updated at: 2026-12-11*

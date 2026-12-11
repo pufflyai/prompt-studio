@@ -30,6 +30,7 @@ type SessionStatus =
 const ACTIVE_SESSION_STATUSES = ["in_progress", "awaiting_input"] as const satisfies SessionStatus[];
 
 type CreateInput = {
+  id?: string;
   project_id: string;
   title: string;
   agent: string;
@@ -93,7 +94,7 @@ const buildRecord = (input: CreateInput) => {
   const timestamp = nowTimestamp();
 
   const record: SessionRecord = {
-    id: crypto.randomUUID(),
+    id: input.id ?? crypto.randomUUID(),
     project_id: input.project_id,
     title: input.title,
     status: input.status ?? "in_progress",

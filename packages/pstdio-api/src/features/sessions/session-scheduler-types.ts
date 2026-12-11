@@ -8,6 +8,7 @@ import type { ResourceRef } from "pstdio-db";
 import type { SessionsRouteDeps } from "./deps";
 import type { ExistingSession } from "./session-scheduler-internals";
 export type CreateSessionInput = {
+  sessionId?: string;
   submission?: Parameters<SessionsRouteDeps["sessionService"]["createQueuedWithEntry"]>[0]["submission"];
   sender?: SessionMessageSender;
   projectId: string;

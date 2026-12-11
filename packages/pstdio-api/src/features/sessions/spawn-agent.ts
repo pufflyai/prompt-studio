@@ -3,6 +3,8 @@ import { sessionLogger } from "../../lib/logger";
 import type { SessionsRouteDeps } from "./deps";
 import { resolveHarnessWorkspace } from "./harness-workspace-readiness";
 import { initializeConversation } from "./initialize-conversation";
+import { assertUnrestricted } from "./restricted-session-policy";
+import { restrictSessionRun } from "./restricted-session-run";
 import {
   bindSessionCancellation,
   rejectPersistedSessionCancellation,
@@ -30,6 +32,9 @@ type SpawnInput = {
 
 type SpawnDeps = Pick<SessionsRouteDeps, "harnessRegistry" | "eventBus" | "fileService" | "sessionService"> & {
   processExitTimeoutMs?: number;
+  extensionStorageService?: SessionsRouteDeps["extensionStorageService"];
+  accountService?: SessionsRouteDeps["accountService"];
+  workspaceCapacityService?: SessionsRouteDeps["workspaceCapacityService"];
   sessionQueueEntriesService?: SessionsRouteDeps["sessionQueueEntriesService"];
   workspaceSessionService?: SessionsRouteDeps["workspaceSessionService"];
 };
@@ -78,23 +83,34 @@ export const spawnAgentSession = async (input: SpawnInput, deps: SpawnDeps) => {
 
   let cwd = input.cwd;
   if (workspace) cwd = workspace.executionTarget.kind === "local" ? workspace.executionTarget.rootPath : undefined;
-  const session = await harness.start(
-    {
-      prompt: input.prompt,
-      attachments: input.attachments,
-      model: input.model,
-      params: input.params,
-      cwd,
-      workspace,
-      sessionId: input.sessionId,
-      events: conversation,
-      approvals: entry.approvalService,
-      questions: entry.questionService,
-      turns: entry.turns,
-      signal: input.signal,
-    },
-    { projectId: input.projectId },
+  const restricted = await restrictSessionRun(deps, { ...input, events: conversation }, () =>
+    harness.capabilities({ projectId: input.projectId }),
   );
+  let session: HarnessSession;
+  try {
+    session = await harness.start(
+      {
+        prompt: input.prompt,
+        attachments: input.attachments,
+        model: input.model,
+        params: input.params,
+        cwd: restricted ? undefined : cwd,
+        workspace: restricted ? undefined : workspace,
+        restriction: restricted?.restriction,
+        sessionId: input.sessionId,
+        events: restricted?.events ?? conversation,
+        approvals: entry.approvalService,
+        questions: entry.questionService,
+        turns: entry.turns,
+        signal: restricted?.signal ?? input.signal,
+      },
+      { projectId: input.projectId },
+    );
+    if (restricted) session = restricted.wrap(session);
+  } catch (error) {
+    await restricted?.reject();
+    throw error;
+  }
   const throwIfCancelled = await bindSessionCancellation(input.signal, session, deps, input.sessionId, entry);
 
   if (session.agentSessionId) {
@@ -143,6 +159,7 @@ type ResumeInput = {
 // Resumes an existing harness session with a follow-up prompt
 export const resumeAgentSession = async (input: ResumeInput, deps: SpawnDeps) => {
   input.signal?.throwIfAborted();
+  await assertUnrestricted(deps, input.projectId, input.sessionId);
   let harness!: Awaited<ReturnType<typeof resolveHarness>>;
   let workspace: Awaited<ReturnType<typeof resolveHarnessWorkspace>>;
   const entry = initializeConversation(
@@ -257,6 +274,7 @@ const waitForHarnessReattach = (task: Promise<HarnessSession>, sessionId: string
 
 // Reattaches to a harness session that was orphaned (e.g. by a server restart)
 export const reattachAgentSession = async (input: ReattachInput, deps: SpawnDeps) => {
+  await assertUnrestricted(deps, input.projectId, input.sessionId);
   input.signal?.throwIfAborted();
   let harness!: Awaited<ReturnType<typeof resolveHarness>>;
   let workspace: Awaited<ReturnType<typeof resolveHarnessWorkspace>>;
