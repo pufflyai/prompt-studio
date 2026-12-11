@@ -70,6 +70,7 @@ export const inboxIndexes: StorageRecordIndex[] = [
       messageTs: { path: ["messageTs"], type: "string" },
       conversationId: { path: ["conversationId"], type: "string" },
       status: { path: ["status"], type: "string" },
+      diagnostic: { path: ["diagnostic"], type: "string" },
       sessionId: { path: ["sessionId"], type: "string" },
       priorSessionId: { path: ["priorSessionId"], type: "string" },
     },

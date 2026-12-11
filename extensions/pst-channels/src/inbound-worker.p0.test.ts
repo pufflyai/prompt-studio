@@ -48,7 +48,9 @@ const reply: SlackMessage = {
   text: "follow up",
 };
 
-const setup = async () => {
+const refused = (reason: string) => Object.assign(new Error(reason), { name: "SessionCreateRefused" });
+
+const setup = async (beforeAdmission?: (input: SessionSubmissionInput) => void | Promise<void>) => {
   const submitted: SessionSubmissionInput[] = [];
   const completed = new Map<string, SessionSubmissionReceipt>();
   const posts: Parameters<DeliveryTransport["post"]>[0][] = [];
@@ -103,6 +105,10 @@ const setup = async () => {
             return completed.get(key) ?? null;
           },
           async submit(input) {
+            await beforeAdmission?.(input);
+            const guard = input.precondition;
+            if (guard && (await storage.records.read(guard.recordId)).revision !== guard.revision)
+              throw refused("The saved state changed before session admission.");
             submitted.push(input);
             const sessionId = input.target.kind === "existing" ? input.target.sessionId : `session-${submitted.length}`;
             const receipt: SessionSubmissionReceipt = {
@@ -180,4 +186,49 @@ test("reset after admission suppresses the old response and gives follow-ups a f
   await drain();
   expect(submitted[1]?.target).toMatchObject({ kind: "new" });
   expect((await readInbound(storage, inboundId(reply))).value?.priorSessionId).toBe("session-1");
+});
+
+test("disabling a binding fences a request that has reached host admission", async () => {
+  const entered = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  const { storage, drain, submitted } = await setup(async (input) => {
+    expect(input.precondition?.revision).toBeTruthy();
+    entered.resolve();
+    await resume.promise;
+  });
+  await acceptInbound(storage, root);
+  await drain();
+  const admission = drain();
+  try {
+    await entered.promise;
+    await writeBinding(storage, { ...binding, generation: 2, enabled: false });
+  } finally {
+    resume.resolve();
+    await admission;
+  }
+  expect(submitted).toHaveLength(0);
+  expect((await readInbound(storage, inboundId(root))).value).toMatchObject({
+    status: "skipped",
+    diagnostic: "binding_changed",
+  });
+});
+
+test("a confirmed host refusal fails the event and lets its thread advance", async () => {
+  let attempts = 0;
+  const { storage, drain, submitted } = await setup(() => {
+    if (++attempts === 1) throw refused("The configured harness is unavailable.");
+  });
+  await acceptInbound(storage, root);
+  await acceptInbound(storage, reply);
+  await drain();
+  await drain();
+  expect((await readInbound(storage, inboundId(root))).value).toMatchObject({
+    status: "failed",
+    diagnostic: "admission_refused",
+  });
+  await drain();
+  await drain();
+  expect(attempts).toBe(2);
+  expect(submitted).toHaveLength(1);
+  expect(submitted[0]?.target.kind).toBe("new");
 });
