@@ -59,13 +59,24 @@ export const queuedChatGestures = (
   };
 };
 
+const findQueuedItemIndex = (
+  items: QueuedFollowUp[],
+  captured: Pick<ChatQueuedRequest, "id" | "revision">,
+  allowMovedItem = true,
+) => {
+  const exact = items.findIndex((item) => item.id === captured.id && item.revision === captured.revision);
+  if (exact >= 0 || !allowMovedItem || !captured.revision) return exact;
+  const moved = items.findIndex((item) => item.revision === captured.revision);
+  return items.some((item, index) => index !== moved && item.revision === captured.revision) ? -1 : moved;
+};
+
 const projectQueueCombine = (
   items: QueuedFollowUp[],
   sourceIndex: number,
   target: Extract<ChatRendererAction, { type: "queue" }>["target"],
 ) => {
   if (!target?.revision) return items;
-  const targetIndex = items.findIndex((item) => item.id === target.id && item.revision === target.revision);
+  const targetIndex = findQueuedItemIndex(items, target);
   if (targetIndex < 0 || targetIndex === sourceIndex) return items;
   const source = items[sourceIndex]!;
   const destination = items[targetIndex]!;
@@ -85,7 +96,7 @@ const projectQueueCombine = (
 
 const moveDestination = (items: QueuedFollowUp[], source: number, action: QueueAction) => {
   if (!action.target || !action.placement) return source + (action.direction === "up" ? -1 : 1) * (action.steps ?? 1);
-  const target = items.findIndex((item) => item.id === action.target?.id && item.revision === action.target.revision);
+  const target = findQueuedItemIndex(items, action.target);
   if (target < 0) return source;
   const insertion = target + Number(action.placement === "after");
   return insertion - Number(source < insertion);
@@ -104,7 +115,10 @@ const projectQueueUpdate = (item: QueuedFollowUp, action: QueueAction) => {
 const projectQueueChange = (items: QueuedFollowUp[], pending: ChatActionPreview) => {
   const action = pending.intent.action;
   if (action.type !== "queue" || pending.status === "unknown" || pending.status === "unconfirmed") return items;
-  const index = items.findIndex((item) => item.id === action.item.id && item.revision === action.item.revision);
+  // A watch can reflect an earlier write before its receipt arrives. A revision can follow
+  // a moved row when unique. A relative move without an anchor must not be applied twice.
+  const allowMovedItem = action.operation !== "move" || Boolean(action.target && action.placement);
+  const index = findQueuedItemIndex(items, action.item, allowMovedItem);
   if (index < 0 || !action.item.revision) return items;
   if (action.operation === "update")
     return items.map((item, offset) => (offset === index ? projectQueueUpdate(item, action) : item));

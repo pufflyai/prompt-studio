@@ -117,8 +117,16 @@ test("a coalesced reorder and removal cannot attach the removed request edit to 
     expect(read().createNew).toBe(true);
     expect(read().editingItemId).toBeNull();
     expect(read().inputValue).toBe("Unsaved edit");
+    const retainedKey = read().editorKey;
+    await act(() => read().selectDraft());
     await act(() => read().edit(survivor));
     expect(read().inputValue).toBe(survivor.prompt);
+    expect(read().retainedEdits).toEqual([{ key: retainedKey, text: "Unsaved edit" }]);
+    await act(() => read().resumeEdit(retainedKey));
+    expect(read().inputValue).toBe("Unsaved edit");
+    expect(read().createNew).toBe(true);
+    await act(() => read().discard());
+    expect(read().retainedEdits).toEqual([]);
   } finally {
     await editor.close();
   }

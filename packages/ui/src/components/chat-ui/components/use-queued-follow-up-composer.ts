@@ -38,6 +38,7 @@ export const useQueuedFollowUpComposer = (input: QueuedFollowUpComposerInput) =>
     onDiscard,
   } = input;
   const [editing, setEditing] = useState<QueuedEditIdentity | null>(null);
+  const [retainedEdits, setRetainedEdits] = useState<Record<string, QueuedEditIdentity>>({});
   const [identities, setIdentities] = useState(() => reconcileQueuedEditIdentities(queuedFollowUps, []));
   if (
     identities.length !== queuedFollowUps.length ||
@@ -63,7 +64,10 @@ export const useQueuedFollowUpComposer = (input: QueuedFollowUpComposerInput) =>
   const inputValue = editingItem && editKey ? (edits[editKey]?.text ?? editingItem.prompt) : defaultValue;
   const savedDraftState = draftState?.text === defaultValue ? draftState.state : undefined;
   const editorState = editKey ? edits[editKey]?.state : savedDraftState;
-  const select = (entry: QueuedEditIdentity | null) => {
+  const select = (entry: QueuedEditIdentity | null, retainCurrent = true) => {
+    if (retainCurrent && createNew && editing && entry?.key !== editing.key) {
+      setRetainedEdits((current) => ({ ...current, [editing.key]: editing }));
+    }
     setEditing(entry);
     setError(null);
     setNotice(null);
@@ -86,6 +90,10 @@ export const useQueuedFollowUpComposer = (input: QueuedFollowUpComposerInput) =>
       const next = { ...current };
       delete next[editKey];
       return next;
+    });
+    setRetainedEdits((current) => {
+      const { [editKey]: _restored, ...others } = current;
+      return others;
     });
     setEditing(null);
     setError(null);
@@ -124,6 +132,10 @@ export const useQueuedFollowUpComposer = (input: QueuedFollowUpComposerInput) =>
     setEdits((current) => ({ ...current, [editKey]: { text, state } }));
   };
   const clearEdit = (key: string) => {
+    setRetainedEdits((current) => {
+      const { [key]: _discarded, ...others } = current;
+      return others;
+    });
     setEdits((current) => {
       const { [key]: _discarded, ...others } = current;
       return others;
@@ -138,7 +150,7 @@ export const useQueuedFollowUpComposer = (input: QueuedFollowUpComposerInput) =>
       onDiscard?.(editingItem.id);
       clearEdit(editKey);
     }
-    select(null);
+    select(null, false);
   };
   const submit = async (text: string, attachments: string[], questionResponse?: ChatInputQuestionResponse) => {
     if (questionResponse) return onSubmit?.(text, attachments, questionResponse);
@@ -151,7 +163,7 @@ export const useQueuedFollowUpComposer = (input: QueuedFollowUpComposerInput) =>
         await onCreate(editingItem.id, text);
       } else await onUpdate?.(editingItem.id, text);
       clearEdit(editKey);
-      select(null);
+      select(null, false);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Could not update. Your edit is kept.");
       throw failure;
@@ -178,6 +190,13 @@ export const useQueuedFollowUpComposer = (input: QueuedFollowUpComposerInput) =>
     editingItem: editingItem ?? null,
     editingItemId: savedItem?.id ?? null,
     itemKeys: new Map(identities.map(({ item, key }) => [item.id, key])),
+    retainedEdits: Object.values(retainedEdits)
+      .filter(({ key }) => key !== editKey && !identities.some((entry) => entry.key === key))
+      .map(({ key, item }) => ({ key, text: edits[key]?.text ?? item.prompt })),
+    resumeEdit: (key: string) => {
+      const entry = retainedEdits[key];
+      if (!updating && entry) select(entry);
+    },
     editorKey: selectionKey,
     focusSignal,
     inputValue,

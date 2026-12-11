@@ -24,10 +24,11 @@ test("another drag uses the first move receipt when the watch still shows the ol
   ];
   const started = Promise.withResolvers<void>();
   const response = Promise.withResolvers<{ snapshot: { queuedFollowUps: typeof original } }>();
+  const operations = createChatActionOperations(queries, session, "project");
   const chat = createChatSession({
     initial: { queuedFollowUps: original },
     query: async () => ({}),
-    actionOperations: createChatActionOperations(queries, session, "project"),
+    actionOperations: operations,
     action: async (action) => {
       if (action.type !== "queue") throw new Error("Expected a queue move");
       if (action.item.revision === second.revision) {
@@ -55,7 +56,14 @@ test("another drag uses the first move receipt when the watch still shows the ol
       placement: "after",
       direction: "down",
     });
+    const preview = () =>
+      projectQueuedFollowUps(chat.getSnapshot().queuedFollowUps ?? [], operations.getSnapshot()).map(
+        ({ prompt }) => prompt,
+      );
     chat.accept({ revision: 1, snapshot: { queuedFollowUps: original } });
+    expect(preview()).toEqual([second.prompt, third.prompt, first.prompt]);
+    chat.accept({ revision: 2, snapshot: { queuedFollowUps: moved } });
+    expect(preview()).toEqual([second.prompt, third.prompt, first.prompt]);
     response.resolve({ snapshot: { queuedFollowUps: moved } });
     await firstDrop;
     await secondDrop;

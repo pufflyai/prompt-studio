@@ -133,6 +133,18 @@ export const ChatPanelComposer = (props: ChatPanelComposerProps) => {
               onRemove={onQueuedFollowUpRemove}
               onMove={onQueuedFollowUpMove}
             />
+            {!hasPendingResponse &&
+              queuedComposer.retainedEdits.map(({ key, text }) => (
+                <Box key={key} css={styles.draft} asChild>
+                  <button
+                    type="button"
+                    disabled={queuedComposer.updating}
+                    onClick={() => queuedComposer.resumeEdit(key)}
+                  >
+                    {text ? `Unsaved queue edit · ${text}` : "Unsaved queue edit"}
+                  </button>
+                </Box>
+              ))}
             {editing && (
               <Box css={styles.draft} asChild>
                 <button type="button" onClick={queuedComposer.selectDraft} aria-label="Edit saved draft">
