@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { packExtensionSource } from "pstdio-extensions/distribution";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { setupProjectExtensions } from "../projects/project-extension-setup";
@@ -36,7 +36,7 @@ export const withPacks = async (
         version,
         main: "extension.ts",
         ...(scope ? { pstdio: { scope } } : {}),
-        engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+        engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
         ...(members ? { extensionPack: members } : {}),
       }),
     );
