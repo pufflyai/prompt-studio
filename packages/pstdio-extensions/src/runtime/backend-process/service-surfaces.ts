@@ -146,6 +146,7 @@ export const serviceSurfaces: Members = {
   ),
   sessions: object({
     submissions: object(calls("submit", "get")),
+    history: object(calls("search", "read")),
     ...calls(
       "getQueuedFollowUps",
       "updateQueuedFollowUp",

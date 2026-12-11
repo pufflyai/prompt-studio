@@ -129,18 +129,36 @@ const settled = async (f: Awaited<ReturnType<typeof fixture>>, id: string) => {
   }
 };
 
-test("retry wakes an admission committed before activity publication failed", async () => {
+test("the host dispatches a committed request despite a lost activity acknowledgement", async () => {
   const f = await fixture();
   const publish = spyOn(f.app.deps.activityEventsService, "create").mockRejectedValueOnce(
     new Error("activity publication unavailable"),
   );
   try {
     await expectRejection(f.api.submissions.submit(f.request)).toThrow("activity publication unavailable");
-    const saved = await f.api.submissions.get({ key: f.request.key });
+    await f.app.deps.sessionQueueLifecycle.close();
+    expect(f.starts()).toBe(1);
+    const admitted = await f.api.submissions.get({ key: f.request.key });
+    await settled(f, admitted!.sessionId);
+    expect(await f.api.submissions.get({ key: f.request.key })).toMatchObject({
+      status: "completed",
+      assistantMessageIds: ["answer-1"],
+    });
+  } finally {
+    publish.mockRestore();
+    await f.app.close();
+  }
+});
+
+test("retry wakes an admission after the original dispatch wake failed", async () => {
+  const f = await fixture();
+  const dispatch = spyOn(f.app.deps.sessionQueueLifecycle, "run").mockRejectedValueOnce(new Error("lost wake"));
+  try {
+    const saved = await f.api.submissions.submit(f.request);
     expect(saved).toMatchObject({ status: "queued" });
     expect(f.starts()).toBe(0);
     const retried = await f.api.submissions.submit(f.request);
-    expect(retried.requestId).toBe(saved!.requestId);
+    expect(retried.requestId).toBe(saved.requestId);
     await f.app.deps.sessionQueueLifecycle.close();
     expect(f.starts()).toBe(1);
     await settled(f, retried.sessionId);
@@ -149,7 +167,7 @@ test("retry wakes an admission committed before activity publication failed", as
       assistantMessageIds: ["answer-1"],
     });
   } finally {
-    publish.mockRestore();
+    dispatch.mockRestore();
     await f.app.close();
   }
 });
