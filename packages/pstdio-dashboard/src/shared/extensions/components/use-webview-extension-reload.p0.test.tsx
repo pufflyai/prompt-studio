@@ -29,9 +29,11 @@ test("the banner reloads the failed dependency and allows retry after a refused 
     updateAvailable: false,
   };
   const calls: string[] = [];
+  const firstReloadStarted = Promise.withResolvers<void>();
+  const finishFirstReload = Promise.withResolvers<void>();
   const server = Bun.serve({
     port: 0,
-    fetch(request) {
+    async fetch(request) {
       const path = new URL(request.url).pathname;
       if (path.endsWith("/execute"))
         return Response.json({
@@ -54,6 +56,10 @@ test("the banner reloads the failed dependency and allows retry after a refused 
         });
       if (path.endsWith("/reload")) {
         calls.push(path);
+        if (calls.length === 1) {
+          firstReloadStarted.resolve();
+          await finishFirstReload.promise;
+        }
         return Response.json(
           calls.length === 1
             ? { ...dependency, status: "error", lastError: { message: "The source could not be loaded." } }
@@ -88,7 +94,7 @@ test("the banner reloads the failed dependency and allows retry after a refused 
       <Capture extension={extension} />
     </QueryClientProvider>
   );
-  const clickReload = async () => {
+  const clickReload = async (duringReload?: () => Promise<void>) => {
     const settled = Promise.withResolvers<void>();
     const stop = client.getMutationCache().subscribe((event) => {
       if (event.type === "updated" && ["success", "error"].includes(event.action.type)) settled.resolve();
@@ -96,8 +102,16 @@ test("the banner reloads the failed dependency and allows retry after a refused 
     try {
       await act(async () => {
         recovery.notice!.props.onReload();
-        await settled.promise;
+        if (duringReload) await firstReloadStarted.promise;
+        else await settled.promise;
       });
+      if (duringReload) {
+        await duringReload();
+        await act(async () => {
+          finishFirstReload.resolve();
+          await settled.promise;
+        });
+      }
     } finally {
       stop();
     }
@@ -115,14 +129,21 @@ test("the banner reloads the failed dependency and allows retry after a refused 
     await act(async () => renderer!.update(render({ ...dependency, id: "replacement-instance" })));
     expect(recovery.notice?.props.onReload).toBeUndefined();
     await act(async () => renderer!.update(render()));
-    await clickReload();
+    await clickReload(async () => {
+      await act(() => recovery.requireReload({ extensionId: "another.dependency", instanceId: "another-instance" }));
+      expect(recovery.notice?.props.title).toBe("Kito Dev needs to be reloaded");
+      expect(recovery.notice?.props.pending).toBe(true);
+    });
     expect(recovery.notice?.props.title).toBe("Could not reload Kito Dev");
     expect(recovery.notice?.props.detail).toBe("The source could not be loaded.");
     await clickReload();
     expect(recovery.notice?.props.title).toBe("Kito Dev reloaded");
     expect(recovery.notice?.props.onReload).toBeUndefined();
     expect(calls).toEqual(Array(2).fill("/v1/projects/project/extensions/dependency-instance/reload"));
+    await act(() => recovery.dismiss());
+    expect(recovery.notice?.props.title).toBe("another.dependency needs to be reloaded");
   } finally {
+    finishFirstReload.resolve();
     await act(async () => renderer?.unmount());
     await releaseRuntimeCollections(connection);
     await server.stop(true);

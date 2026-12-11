@@ -112,12 +112,27 @@ const useWebviewVisibility = (visible = true): WebviewFrameVisibility => {
 
 const useWebviewFeedback = (
   props: ExtensionWebviewFrameProps,
-  recovery: ReturnType<typeof useWebviewExtensionReload>,
+  extensions: Parameters<typeof useWebviewExtensionReload>[1],
 ) => {
+  const surfaceRef = useRef<HTMLDivElement>(null);
+  const recovery = useWebviewExtensionReload(props.projectId, extensions, () => {
+    surfaceRef.current?.querySelector("iframe")?.focus({ preventScroll: true });
+  });
   const isStatusItem = props.sizing === "content-width";
   const { errorNotice, ...handlers } = useActionError("bottom", isStatusItem ? undefined : recovery.notice);
+  const showNotice = (notice: { type?: "info" | "success" | "warning"; title?: string; description?: string }) => {
+    if (!notice.title && !notice.description) return;
+    props.workbench?.notifications.show({
+      level: notice.type ?? "info",
+      title: notice.title ?? notice.description!,
+      message: notice.title ? notice.description : undefined,
+    });
+  };
   return {
     ...handlers,
+    showNotice,
+    surfaceRef,
+    requireReload: recovery.requireReload,
     feedback: (
       <>
         {errorNotice}
@@ -146,20 +161,14 @@ const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
     props;
   const { themePreference, themePreferences } = useThemePreference();
   const projectExtensions = useProjectExtensions(projectId);
-  const recovery = useWebviewExtensionReload(projectId, projectExtensions.data?.extensions);
-  const { showError, feedback, clearError } = useWebviewFeedback(props, recovery);
-  const showNotice = (notice: { type?: "info" | "success" | "warning"; title?: string; description?: string }) => {
-    if (!notice.title && !notice.description) return;
-    props.workbench?.notifications.show({
-      level: notice.type ?? "info",
-      title: notice.title ?? notice.description!,
-      message: notice.title ? notice.description : undefined,
-    });
-  };
+  const { showError, showNotice, feedback, clearError, requireReload, surfaceRef } = useWebviewFeedback(
+    props,
+    projectExtensions.data?.extensions,
+  );
   const executeCommand = useExecuteExtensionCommand(
     projectId,
     (notice) => (notice.type === "error" ? showError(notice) : showNotice({ ...notice, type: notice.type })),
-    recovery.requireReload,
+    requireReload,
   );
   const [fallbackHostEvents] = useState(createHostEventPublisher);
   const hostEvents =
@@ -309,6 +318,7 @@ const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
   return (
     <>
       <BridgedWebviewSurface
+        surfaceRef={surfaceRef}
         key={JSON.stringify([view.id, view.webview.runtimeUrl, view.webview.moduleUrl])}
         visible={props.visible}
         workbench={props.workbench}

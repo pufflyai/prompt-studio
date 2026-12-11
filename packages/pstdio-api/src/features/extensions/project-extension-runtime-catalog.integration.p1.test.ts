@@ -69,7 +69,21 @@ const installCaller = async () => {
           if (!outcome.ok) throw new Error(outcome.reason);
           return outcome.value;
         } },
-      { id: "guarded", ref: { kind: "command", id: "guarded" }, title: "Guarded by Lab", run: () => "ready" }
+      { id: "guarded", ref: { kind: "command", id: "guarded" }, title: "Guarded by Lab", run: () => "ready" },
+      { id: "unrelated", ref: { kind: "command", id: "unrelated" }, title: "Fail after handling Lab",
+        async run(ctx) {
+          await ctx.commands.execute({ kind: "command", extensionId: "pstdio.lab", id: "ping" }, { params: {} });
+          throw new Error("An unrelated command failure");
+        } },
+      { id: "untrusted", ref: { kind: "command", id: "untrusted" }, title: "Reject with custom details",
+        run(ctx) {
+          throw new Error("The extension rejected the command", { cause: ctx.commands.reject({
+            reason: "The extension rejected the command", diagnostics: [
+              { code: "extension_reload_required", extensionId: "pstdio.lab", severity: "error", message: "Custom detail" },
+              { code: "custom_detail", severity: "warning", message: "A normal extension diagnostic" }
+            ]
+          }) });
+        } }
     ] };`,
   );
   const caller = await createJson(`/v1/projects/${projectId}/extensions/installed/caller/enable`, {
@@ -98,6 +112,19 @@ const expectLabReloadRequired = async (path: string, instanceId: string) => {
       }),
     ],
   });
+};
+
+const expectOnlyHostReloadDiagnostics = async () => {
+  for (const command of ["unrelated", "untrusted"]) {
+    const path = `/v1/projects/${projectId}/extensions/commands/pstdio.caller.command.${command}/execute`;
+    const { outcome } = await createJson(path, { params: {} });
+    expect(outcome).toMatchObject({ ok: false });
+    expect(outcome.diagnostics ?? []).not.toContainEqual(
+      expect.objectContaining({ code: "extension_reload_required" }),
+    );
+    if (command === "untrusted")
+      expect(outcome.diagnostics).toContainEqual(expect.objectContaining({ code: "custom_detail" }));
+  }
 };
 
 beforeEach(async () => {
@@ -379,6 +406,7 @@ describe("project extension runtime snapshot integration", () => {
     const lab = instances.find(({ installedSource }) => installedSource.extension_id === "pstdio.lab")!;
     for (const path of [commandPath, callerCommandPath, guardedCommandPath])
       await expectLabReloadRequired(path, lab.instance.id);
+    await expectOnlyHostReloadDiagnostics();
 
     const reload = await createJson(`/v1/projects/${projectId}/extensions/${lab.instance.id}/reload`, {});
     expect(reload.status).toBe("loaded");

@@ -32,7 +32,8 @@ const streamCancelled = (input: InternalExecuteInput, scope: InvocationScope) =>
   Boolean(input.onChunk && scope.signal.aborted);
 
 const serializeCommandFailure = (state: RunnerState, error: unknown) => {
-  if (error instanceof ExtensionDefinitionMismatchError) state.deps.onExtensionReloadRequired?.(error.extensionId);
+  if (error instanceof ExtensionDefinitionMismatchError)
+    state.deps.onExtensionReloadRequired?.(error.extensionId, error.message);
   return serializeError(error);
 };
 

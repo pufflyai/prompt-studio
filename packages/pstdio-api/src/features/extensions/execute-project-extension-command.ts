@@ -48,16 +48,20 @@ export const resolveCommandWorkspaceDir = (workspace: { root_path: string | null
 
 const withReloadRequired = (
   outcome: CommandOutcome,
-  extensionIds: Set<string>,
+  mismatches: Map<string, string>,
   { runtime, enabledSources }: ProjectExtensionRuntimeSnapshot,
 ): CommandOutcome => {
-  // A dependent command can catch a backend failure and still complete successfully.
-  if (outcome.ok || !extensionIds.size) return outcome;
+  const diagnostics = outcome.diagnostics?.filter(({ code }) => code !== extensionReloadRequiredCode);
+  const reason = outcome.ok ? undefined : outcome.reason;
+  // Nested command callers can wrap an error in their own reason. Attribute only an observed
+  // host mismatch whose source-specific message survives in the final failure.
+  const reloads = [...mismatches].filter(([, message]) => reason?.includes(message));
+  if (!reloads.length && diagnostics?.length === outcome.diagnostics?.length) return outcome;
   return {
     ...outcome,
     diagnostics: [
-      ...(outcome.diagnostics ?? []),
-      ...Array.from(extensionIds, (extensionId) => {
+      ...(diagnostics ?? []),
+      ...reloads.map(([extensionId]) => {
         const record = runtime.extensions.find(({ id }) => canonicalExtensionId(id) === extensionId);
         const source = record && resolveEnabledSourceForRecord(record.sourcePath, enabledSources, runtime.extensions);
         return {
@@ -146,16 +150,11 @@ const executeCommand = async (
   const eventIds = new Set<string>();
   const eventKeys = new Set<string>();
   const events: NonNullable<CommandExecuteResponse["events"]> = [];
-  const reloadRequired = new Set<string>();
+  const reloadRequired = new Map<string, string>();
   const runner = createCommandRunner(snapshot.runtime, {
     guardInvocation: runtimeInvocationGuard(snapshot),
     authorizeInvocation: authorizeRuntimeInvocation(snapshot),
-    onExtensionReloadRequired: (extensionId) => {
-      const id = canonicalExtensionId(extensionId);
-      // Keep the most recent mismatch last, even if a command called this dependency earlier.
-      reloadRequired.delete(id);
-      reloadRequired.add(id);
-    },
+    onExtensionReloadRequired: (extensionId, reason) => reloadRequired.set(canonicalExtensionId(extensionId), reason),
     createLogger: createExtensionLogger,
     onDidDispatchEvent: (id, refresh) => {
       eventIds.add(id);

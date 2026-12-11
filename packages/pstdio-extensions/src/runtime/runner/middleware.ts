@@ -31,7 +31,8 @@ export const runMiddlewareChain = async (
         return asExtension(mw.extensionId, mw.id, ctx.projectId, () => mw.handler(ctx, params));
       })) as CommandMiddlewareResult;
     } catch (err) {
-      if (err instanceof ExtensionDefinitionMismatchError) host.onExtensionReloadRequired?.(err.extensionId);
+      if (err instanceof ExtensionDefinitionMismatchError)
+        host.onExtensionReloadRequired?.(err.extensionId, err.message);
       const message = err instanceof Error ? err.message : String(err);
       return {
         status: "reject",

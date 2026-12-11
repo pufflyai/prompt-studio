@@ -5,10 +5,17 @@ import { useTranslation } from "react-i18next";
 import { useReloadProjectExtension } from "../use-project-extensions";
 import { ExtensionReloadBanner } from "./extension-reload-banner";
 
-export const useWebviewExtensionReload = (projectId?: string, extensions?: ProjectExtensionInstance[]) => {
+type ReloadNotice = ExtensionReloadTarget & { error?: string; reloaded?: boolean };
+
+export const useWebviewExtensionReload = (
+  projectId?: string,
+  extensions?: ProjectExtensionInstance[],
+  restoreViewFocus?: () => void,
+) => {
   const { t } = useTranslation("projects");
   const reload = useReloadProjectExtension(projectId);
-  const [required, setRequired] = useState<ExtensionReloadTarget & { error?: string; reloaded?: boolean }>();
+  const [targets, setTargets] = useState<ReloadNotice[]>([]);
+  const required = targets[0];
   const extension =
     required &&
     extensions?.find(
@@ -28,8 +35,9 @@ export const useWebviewExtensionReload = (projectId?: string, extensions?: Proje
     detail = t("projectSettings.extensionsPanel.reload.unavailableHint");
   const reloadExtension = () => {
     if (!required || required.reloaded || !extension || extension.sourceRestriction || reload.isPending) return;
-    const showError = (error: string) =>
-      setRequired((latest) => (latest === required ? { ...required, error } : latest));
+    const updateNotice = (notice: ReloadNotice) =>
+      setTargets((latest) => latest.map((target) => (target === required ? notice : target)));
+    const showError = (error: string) => updateNotice({ ...required, error });
     reload.mutate(
       { instanceId: extension.id, title: `${reloadLabel} · ${extension.displayName}` },
       {
@@ -39,7 +47,7 @@ export const useWebviewExtensionReload = (projectId?: string, extensions?: Proje
             showError(typeof error === "string" ? error : t("projectSettings.extensionsPanel.reload.errorDetail"));
             return;
           }
-          setRequired((latest) => (latest === required ? { ...required, reloaded: true, error: undefined } : latest));
+          updateNotice({ ...required, reloaded: true, error: undefined });
         },
         onError: (error) => showError(error.message),
       },
@@ -47,22 +55,27 @@ export const useWebviewExtensionReload = (projectId?: string, extensions?: Proje
   };
 
   const dismiss = () => {
-    if (!reload.isPending) setRequired(undefined);
+    if (reload.isPending) return;
+    restoreViewFocus?.();
+    setTargets((latest) => (latest[0] === required ? latest.slice(1) : latest));
   };
 
   return {
     dismiss,
     requireReload: (target: ExtensionReloadTarget) =>
-      setRequired((latest) =>
-        latest?.extensionId === target.extensionId && latest.instanceId === target.instanceId && !latest.reloaded
-          ? latest
-          : target,
-      ),
+      setTargets((latest) => {
+        const existing = latest.find(
+          ({ extensionId, instanceId }) => extensionId === target.extensionId && instanceId === target.instanceId,
+        );
+        if (!existing) return [...latest, target];
+        return existing.reloaded ? latest.map((item) => (item === existing ? target : item)) : latest;
+      }),
     notice: required && (
       <ExtensionReloadBanner
         title={title}
         detail={detail}
         reloadLabel={reloadLabel}
+        dismissLabel={t("projectSettings.extensionsPanel.feedback.dismiss")}
         pending={reload.isPending}
         reloaded={required.reloaded}
         onReload={!required.reloaded && extension && !extension.sourceRestriction ? reloadExtension : undefined}

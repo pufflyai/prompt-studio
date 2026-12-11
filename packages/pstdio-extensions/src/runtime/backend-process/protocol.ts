@@ -13,7 +13,7 @@ export class BackendUnavailableError extends Error {
 
 export class ExtensionDefinitionMismatchError extends BackendUnavailableError {
   constructor(readonly extensionId: string) {
-    super("The extension reported a different definition than when it was loaded. Reload the extension.");
+    super(`Extension ${extensionId} reported a different definition than when it was loaded. Reload the extension.`);
     this.name = "ExtensionDefinitionMismatchError";
   }
 }

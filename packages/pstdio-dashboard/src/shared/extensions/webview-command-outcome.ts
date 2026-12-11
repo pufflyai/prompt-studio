@@ -15,7 +15,7 @@ export const surfaceWebviewCommandOutcome = (
 ) => {
   const { outcome } = response;
   const reload = !outcome.ok
-    ? outcome.diagnostics?.filter(({ code, extensionId }) => code === extensionReloadRequiredCode && extensionId).at(-1)
+    ? outcome.diagnostics?.find(({ code, extensionId }) => code === extensionReloadRequiredCode && extensionId)
     : undefined;
   if (reload?.extensionId) {
     const instanceId = reload.metadata?.instanceId;
