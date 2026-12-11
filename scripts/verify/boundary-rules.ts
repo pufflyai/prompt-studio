@@ -123,7 +123,7 @@ export const ALLOWED_WORKSPACE_DEPS: Record<string, string[]> = {
     "storage-scale-fixture",
     "pstdio-scripts",
   ],
-  "canvas-tests": ["@pstdio/ui", "pstdio-dashboard"],
+  "canvas-tests": ["@pstdio/ui", "pstdio-dashboard", "pstdio-scripts"],
   "pstdio-scripts": ["pstdio-api-contracts", "pstdio-extensions", "pstdio-benchmarks"],
   "@pstdio/desktop": [
     "@pstdio/canvas",

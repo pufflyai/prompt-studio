@@ -207,10 +207,10 @@ See [project composition](../extensions/0004-contribution-api.md#configure-proje
    CLI, or `e2e`. It uses `pstdio-benchmarks` for startup measurements and sample counts.
    App E2E never starts or builds Canvas.
 
-   `e2e` and `@pstdio/desktop` declare the private `pstdio-scripts` workspace as a
-   development dependency. Their Playwright configs use its `./test-quarantine`
-   export to share registry selection and report metadata. Product runtime code
-   does not import this test helper.
+   `e2e`, `@pstdio/desktop` and `canvas-tests` declare the private `pstdio-scripts`
+   workspace as a development dependency. Their Playwright configs use its public
+   testing helpers to share quarantine selection and report metadata. Product
+   runtime code does not import these helpers.
 
 8. **Packaging glue**
    `pstdio` may include generated packaging glue for compiled runtime artifacts.
