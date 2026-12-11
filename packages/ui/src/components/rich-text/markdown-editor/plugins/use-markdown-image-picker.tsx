@@ -46,7 +46,7 @@ const insertFiles = async (
   const owner = editor.getRootElement();
   if (!editor.isEditable() || !owner) return;
   setError(undefined);
-  const imageFiles = files.filter((file) => markdownImageFileTypes.includes(file.type));
+  const imageFiles = files.filter((file) => file.size > 0 && markdownImageFileTypes.includes(file.type));
   const results = await Promise.allSettled(
     imageFiles.map(async (file) => ({ ...(await storage.upload(file)), alt: file.name })),
   );
@@ -59,7 +59,7 @@ const insertFiles = async (
   if (results.some((result) => result.status === "rejected")) {
     setError("Try adding the image again.");
   } else if (imageFiles.length !== files.length) {
-    setError("Choose a PNG, JPEG, GIF, WebP, AVIF, BMP, or ICO file.");
+    setError("Choose a valid PNG, JPEG, GIF, WebP, AVIF, BMP, or ICO file.");
   }
   if (images.length === 0) return;
 

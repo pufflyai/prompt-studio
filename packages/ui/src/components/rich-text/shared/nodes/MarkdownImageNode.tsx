@@ -39,6 +39,7 @@ export const MarkdownImage = (props: MarkdownImageProps) => {
   const [loaded, setLoaded] = useState<{ source: string; handler: ChatLinkHandler; value: string | null }>();
   const direct = captured ?? resolveMarkdownUrl(source, "image", resolver);
   const { url: file, retry } = useMarkdownFileImage(source, direct);
+  const [unreadableFile, setUnreadableFile] = useState<string>();
   const resolved =
     direct ??
     file ??
@@ -59,11 +60,13 @@ export const MarkdownImage = (props: MarkdownImageProps) => {
     };
   }, [direct, file, source, handler]);
 
-  if (!resolved) {
+  const unreadable = Boolean(file && unreadableFile === file);
+  if (!resolved || unreadable) {
     return (
       <Box as="span" display="inline-block" paddingX="xs" paddingY="2xs" background="bg.muted" borderRadius="sm">
         <Text as="span" textStyle="label/S/regular" color="fg.muted">
           {alt || "Image"}
+          {unreadable ? " (unavailable)" : ""}
         </Text>
         {retry ? (
           <Button
@@ -88,6 +91,7 @@ export const MarkdownImage = (props: MarkdownImageProps) => {
       loading="lazy"
       referrerPolicy="no-referrer"
       onLoad={file ? undefined : onLoad}
+      onError={file ? () => setUnreadableFile(file) : undefined}
     />
   );
 };
