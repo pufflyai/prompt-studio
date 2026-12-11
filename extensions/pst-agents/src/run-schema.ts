@@ -13,6 +13,7 @@ export const runSchema = z.strictObject({
   configRevision: z.string(),
   identityRevision: z.string(),
   memoryRevision: z.string(),
+  learningPolicyRevision: z.string().optional(),
   status: z.enum(["submitting", "submitted", "uncertain", "refused", "abandoned"]),
   sessionId: z.string().nullable(),
   submissionStarted: z.boolean().optional(),

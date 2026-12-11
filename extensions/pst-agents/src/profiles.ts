@@ -37,6 +37,7 @@ export const agentSchema = settingsSchema.extend({
   configRevision: z.string(),
   identityRevision: z.string(),
   memoryRevision: z.string(),
+  learningPolicyRevision: z.string().optional(),
   deviceId: z.string(),
   createdAt: z.string(),
   activeRunId: z.string().nullable(),

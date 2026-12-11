@@ -1,0 +1,212 @@
+import type { ExtensionContextBase, StorageRecordIndex } from "@pstdio/sdk/extensions";
+import { z } from "zod";
+import { changed } from "./events";
+import { type LearningOwnerContext, requireLearningOwner } from "./learning-authority";
+import { chooseReviewHarness, reviewHarnessSchema } from "./learning-targets";
+import { loadAgent, requireDevice } from "./profiles";
+import { readMarkdown, requireRecord, requireSaved, StaleRevision, saveRecords } from "./storage";
+
+export const learningKind = "agent-learning";
+export const reviewKey = (id: string) => `learning:${id}`;
+const policyKey = (id: string) => `learning-policy:${id}`;
+export const policySchema = z.strictObject({
+  agentId: z.string(),
+  revision: z.string(),
+  enabled: z.boolean(),
+  maxReviewsPerDay: z.number().int().min(1).max(10),
+  day: z.string(),
+  used: z.number().int().nonnegative(),
+  reviewHarness: reviewHarnessSchema.optional(),
+});
+export const reviewSchema = z.strictObject({
+  id: z.string(),
+  agentId: z.string(),
+  revision: z.string(),
+  policyRevision: z.string(),
+  createdAt: z.string(),
+  sourceRunId: z.string(),
+  sourceSessionId: z.string(),
+  sourceRequestId: z.string(),
+  deviceId: z.string(),
+  configRevision: z.string(),
+  identityRevision: z.string(),
+  memoryRevision: z.string(),
+  sourceMemoryRevision: z.string(),
+  reviewHarness: reviewHarnessSchema.optional(),
+  mode: z.enum(["automatic", "reflect"]),
+  key: z.string(),
+  state: z.enum([
+    "admitting",
+    "queued",
+    "running",
+    "pending",
+    "applied",
+    "rejected",
+    "failed",
+    "cancelling",
+    "cancelled",
+    "skipped",
+    "expired",
+  ]),
+  reason: z.string().optional(),
+  cancellationPending: z.boolean().optional(),
+  reviewSessionId: z.string().optional(),
+  reviewRequestId: z.string().optional(),
+  candidateRevision: z.string().optional(),
+  appliedRevision: z.string().optional(),
+});
+export type LearningReview = z.infer<typeof reviewSchema>;
+
+export const learningIndex = {
+  name: "agent-learning",
+  keyPrefix: "learning:",
+  fields: {
+    id: { path: ["id"], type: "string" },
+    agentId: { path: ["agentId"], type: "string" },
+    policyRevision: { path: ["policyRevision"], type: "string" },
+    createdAt: { path: ["createdAt"], type: "string" },
+    mode: { path: ["mode"], type: "string" },
+    cancellationPending: { path: ["cancellationPending"], type: "boolean" },
+    state: { path: ["state"], type: "string" },
+  },
+  equality: ["agentId", "policyRevision", "state", "cancellationPending"],
+  orderBy: [
+    { field: "createdAt", direction: "desc" },
+    { field: "id", direction: "desc" },
+  ],
+} satisfies StorageRecordIndex;
+
+export async function policyRecord(ctx: ExtensionContextBase, agentId: string) {
+  const { agent, record: agentRecord } = await loadAgent(ctx.storage, agentId);
+  await requireDevice(ctx, agent);
+  const record = await ctx.storage.records.read(ctx.storage.records.id(policyKey(agentId)));
+  const policy: z.infer<typeof policySchema> =
+    record.exists && !record.deleted
+      ? policySchema.parse(record.value)
+      : {
+          agentId,
+          revision: "off",
+          enabled: false,
+          maxReviewsPerDay: 10,
+          day: "",
+          used: 0,
+        };
+  return { agent, agentRecord, record, policy };
+}
+export async function readPolicy(ctx: ExtensionContextBase, agentId: string) {
+  return (await policyRecord(ctx, agentId)).policy;
+}
+export async function readLearning(ctx: ExtensionContextBase, id: string) {
+  const record = requireRecord(
+    await ctx.storage.records.read(ctx.storage.records.id(reviewKey(id))),
+    "Learning review not found.",
+  );
+  const review = reviewSchema.parse(record.value);
+  await policyRecord(ctx, review.agentId);
+  return { review, record };
+}
+export async function reviewFile(ctx: ExtensionContextBase, id: string) {
+  const saved = await readLearning(ctx, id);
+  return { ...saved, file: JSON.parse(await readMarkdown(ctx.storage, saved.record.asset)) as unknown };
+}
+export async function updateReview(
+  ctx: ExtensionContextBase,
+  saved: Awaited<ReturnType<typeof readLearning>>,
+  updates: Partial<LearningReview>,
+) {
+  const review = { ...saved.review, ...updates, revision: crypto.randomUUID() };
+  requireSaved(
+    await ctx.storage.records.commitIfCurrent({
+      operationId: crypto.randomUUID(),
+      edits: [
+        {
+          recordId: saved.record.recordId,
+          expectedRevision: saved.record.revision,
+          replace: review,
+        },
+      ],
+    }),
+  );
+  await changed(ctx, review.agentId);
+  return review;
+}
+export async function cancelLearning(ctx: ExtensionContextBase, id: string) {
+  const saved = await readLearning(ctx, id);
+  if (!["admitting", "queued", "running", "cancelling", "cancelled"].includes(saved.review.state)) return saved.review;
+  const review =
+    saved.review.state === "cancelling" || saved.review.state === "cancelled"
+      ? saved.review
+      : await updateReview(ctx, saved, {
+          state: "cancelling",
+          cancellationPending: true,
+          reason: "Cancellation requested; awaiting host acknowledgement.",
+        });
+  // The host fences this key even when submission has not reached it yet.
+  if (ctx.sessions.restricted) {
+    await ctx.sessions.restricted.cancel({ key: reviewKey(id) });
+    const current = await readLearning(ctx, id);
+    if (current.review.cancellationPending)
+      return updateReview(ctx, current, {
+        state: "cancelled",
+        cancellationPending: false,
+        reason: "The restricted review was cancelled.",
+      });
+  }
+  return review;
+}
+export async function configureLearning(
+  ctx: LearningOwnerContext,
+  input: {
+    agentId: string;
+    expectedRevision: string;
+    enabled: boolean;
+    maxReviewsPerDay: number;
+    reviewHarnessId?: string;
+    reviewTargetId?: string;
+  },
+) {
+  requireLearningOwner(ctx);
+  const { record, policy, agentRecord } = await policyRecord(ctx, input.agentId);
+  if (input.expectedRevision !== policy.revision) throw new StaleRevision();
+  // expectedRevision is the command guard, not persisted policy data.
+  const reviewHarness = await chooseReviewHarness(ctx, policy.reviewHarness, input);
+  const { expectedRevision: _expected, reviewHarnessId: _harness, reviewTargetId: _target, ...configuration } = input;
+  const { reviewHarness: _previous, ...preserved } = policy;
+  const updated = policySchema.parse({
+    ...preserved,
+    ...configuration,
+    ...(reviewHarness ? { reviewHarness } : {}),
+    revision: crypto.randomUUID(),
+  });
+  // The host checks the Agent record revision inside its admission transaction.
+  // Fence policy changes before asynchronous cancellation without changing ordinary snapshots.
+  await saveRecords(ctx.storage, [
+    { recordId: record.recordId, expectedRevision: record.revision, replace: updated },
+    {
+      recordId: agentRecord.recordId,
+      expectedRevision: agentRecord.revision,
+      set: { "/learningPolicyRevision": updated.revision },
+    },
+  ]);
+  const page = await ctx.storage.records.query({
+    index: learningIndex.name,
+    where: {
+      all: [
+        { field: "agentId", op: "eq", value: input.agentId },
+        { field: "policyRevision", op: "eq", value: policy.revision },
+        { field: "state", op: "in", value: ["admitting", "queued", "running"] },
+      ],
+    },
+    limit: 50,
+    fields: ["id"],
+  });
+  for (const row of page.records) {
+    try {
+      await cancelLearning(ctx, String(row.fields.id));
+    } catch {
+      /* The pending receipt is retried by the dispatcher. */
+    }
+  }
+  await changed(ctx, input.agentId);
+  return updated;
+}

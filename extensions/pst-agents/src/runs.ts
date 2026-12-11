@@ -271,6 +271,7 @@ export async function wakeAgent(
     configRevision: agent.configRevision,
     identityRevision: agent.identityRevision,
     memoryRevision: agent.memoryRevision,
+    ...(agent.learningPolicyRevision ? { learningPolicyRevision: agent.learningPolicyRevision } : {}),
     status: "uncertain",
     sessionId: null,
     agentName: agent.name,

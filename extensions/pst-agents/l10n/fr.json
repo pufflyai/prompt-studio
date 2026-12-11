@@ -20,6 +20,7 @@
   "agents.identityUpdate": "Enregistrer les instructions",
   "agents.limit": "Taille de la page",
   "agents.list": "Lister les agents",
+  "agents.reviewLearnedMemory": "Réviser la mémoire proposée",
   "agents.memory": "Mémoire",
   "agents.memoryApply": "Enregistrer la mémoire du projet",
   "agents.memoryApplyDescription": "Appliquer toutes les modifications à la révision locale actuelle de MEMORY.md. Le document peut contenir 2 200 caractères Unicode, séparateurs compris.",
@@ -91,6 +92,7 @@
   "agents.loading": "Chargement…",
   "agents.taskUnaccepted": "La tâche n’a pas été acceptée. Votre brouillon est conservé.",
   "agents.openActivity": "Ouvrir",
+  "agents.reflectActivity": "Réexaminer",
   "agents.agentOn": "Agent activé",
   "agents.activity": "Activité",
   "agents.emptyActivity": "Aucune activité",
@@ -105,5 +107,9 @@
   "activity.status.failed": "Échec",
   "activity.status.stopped": "Arrêté",
   "agents.taskPlaceholder": "Donnez une tâche à l’agent",
-  "routines.pauseCommand": "Mettre la routine en pause"
+  "routines.pauseCommand": "Mettre la routine en pause",
+  "learning.title": "Apprentissage",
+  "learning.settings": "Paramètres d’apprentissage",
+  "learning.proposal": "Vérifier la proposition de mémoire",
+  "learning.reflect": "Réexaminer une tâche terminée"
 }

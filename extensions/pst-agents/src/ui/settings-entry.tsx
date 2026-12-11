@@ -81,7 +81,7 @@ function Instructions({ client, agentId, t, data, refresh }: SectionProps) {
     </Stack>
   );
 }
-function Memory({ client, agentId, t, data, refresh }: SectionProps) {
+function Memory({ client, agentId, t, data, refresh, onLearning }: SectionProps & { onLearning(): void }) {
   const [edit, setEdit] = useState<{
     entryId: string;
     isNew: boolean;
@@ -114,6 +114,9 @@ function Memory({ client, agentId, t, data, refresh }: SectionProps) {
         <Text flex="1">
           {data.memory.used}/{data.memory.limit} {t("agents.characters", "characters")}
         </Text>
+        <Button size="sm" variant="outline" disabled={!!edit} onClick={onLearning}>
+          {t("agents.reviewLearnedMemory", "Review learned memory")}
+        </Button>
         <Button size="sm" disabled={!!edit} onClick={() => begin()}>
           {t("agents.addMemory", "Add memory")}
         </Button>
@@ -264,7 +267,19 @@ export function AgentSettings(props: ScreenProps) {
         void client.commands["open-configuration"]({ agentId }).catch((cause) => setNavigationError(String(cause)));
       }}
       instructions={query.data && <Instructions {...props} data={query.data} refresh={query.refresh} />}
-      memory={query.data && <Memory {...props} data={query.data} refresh={query.refresh} />}
+      memory={
+        query.data && (
+          <Memory
+            {...props}
+            data={query.data}
+            refresh={query.refresh}
+            onLearning={() => {
+              setNavigationError(undefined);
+              void client.commands["learning.open"]({ agentId }).catch((cause) => setNavigationError(String(cause)));
+            }}
+          />
+        )
+      }
       routines={query.data && <RoutineSettings {...props} />}
     />
   );

@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { ActivityView } from "./activity-view";
-import { createTaskSender } from "./model";
+import { createReflectionSender, createTaskSender } from "./model";
 import { entry, type ScreenProps, useDraftGuard, usePages } from "./shared";
 import { activityStatus } from "./status";
 
@@ -13,6 +13,12 @@ export function AgentActivity({ client, agentId, t }: ScreenProps) {
   draftRef.current = draft;
   const [sendTask] = useState(() =>
     createTaskSender((input) => client.commands["ui.activity.submit"]({ agentId, ...input })),
+  );
+  const [sendReflection] = useState(() =>
+    createReflectionSender(async (input) => {
+      await client.commands.reflect({ agentId, ...input });
+      await client.commands["learning.open"]({ agentId });
+    }),
   );
   useDraftGuard(!!draft);
   const run = async (operation: () => Promise<unknown>) => {
@@ -48,7 +54,10 @@ export function AgentActivity({ client, agentId, t }: ScreenProps) {
         ...item,
         attention: {
           statusLabel: activityStatus(item.status, t),
-          actions: item.canOpen ? [{ id: "open", label: t("agents.openActivity", "Open") }] : undefined,
+          actions: [
+            ...(item.canOpen ? [{ id: "open", label: t("agents.openActivity", "Open") }] : []),
+            ...(item.canReflect ? [{ id: "reflect", label: t("agents.reflectActivity", "Reflect") }] : []),
+          ],
         },
       }))}
       end={query.end}
@@ -76,8 +85,10 @@ export function AgentActivity({ client, agentId, t }: ScreenProps) {
           await query.refresh();
         });
       }}
-      onOpen={(itemId) => {
-        void run(() => client.commands["ui.activity.open"]({ agentId, itemId }));
+      onAction={(actionId, itemId) => {
+        void run(() =>
+          actionId === "reflect" ? sendReflection(itemId) : client.commands["ui.activity.open"]({ agentId, itemId }),
+        );
       }}
     />
   );

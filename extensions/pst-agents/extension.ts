@@ -5,6 +5,10 @@ import { commands } from "./src/commands";
 import { editorCommands, editorPages, editorViews } from "./src/editors";
 import { historyCommands } from "./src/history-commands";
 import { agentIndex, memoryIndex, runIndex } from "./src/indexes";
+import { learningCompletionHook, learningDispatch, learningSchedule } from "./src/learning-automation";
+import { learningCommands } from "./src/learning-commands";
+import { learningIndex } from "./src/learning-storage";
+import { learningPages, learningResource, learningViewCommands, learningViews } from "./src/learning-views";
 import { routineCommands, routineSchedule } from "./src/routine-commands";
 import { occurrenceIndex, routineIndex } from "./src/routine-indexes";
 import { routinePages, routineResources, routineViewCommands, routineViews } from "./src/routine-views";
@@ -20,12 +24,16 @@ export default defineExtension({
     ...routineCommands,
     ...historyCommands,
     ...routineViewCommands,
+    ...learningCommands,
+    ...learningViewCommands,
+    learningDispatch,
   ],
-  schedules: [routineSchedule],
-  storageIndexes: [agentIndex, memoryIndex, runIndex, routineIndex, occurrenceIndex],
-  resourceKinds: [agentResource, runResource, ...routineResources],
-  views: [...views, ...editorViews, ...routineViews],
-  pages: [...pages, ...editorPages, ...routinePages],
+  hooks: [learningCompletionHook],
+  schedules: [routineSchedule, learningSchedule],
+  storageIndexes: [agentIndex, memoryIndex, runIndex, routineIndex, occurrenceIndex, learningIndex],
+  resourceKinds: [agentResource, runResource, ...routineResources, learningResource],
+  views: [...views, ...editorViews, ...routineViews, ...learningViews],
+  pages: [...pages, ...editorPages, ...routinePages, ...learningPages],
   navigationItems: [agentsNavigation],
   keybindings: [
     defineKeybinding({
