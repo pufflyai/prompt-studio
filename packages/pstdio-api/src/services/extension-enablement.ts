@@ -81,14 +81,18 @@ export const createExtensionEnablement = (deps: {
     return claim;
   };
 
-  const setProjectExtensionEnabled = async (instanceId: string, enabled: boolean) => {
+  const setProjectExtensionEnabled = async (
+    instanceId: string,
+    enabled: boolean,
+    options: { defaultSelection?: boolean } = {},
+  ) => {
     const instance = await deps.extensionInstancesService.get(instanceId);
     if (!instance) return null;
     const source = await deps.installedExtensionSourcesService.get(instance.installed_extension_id);
     if (!source) return null;
     if (instance.scope_type === "project") await deps.assertProjectChoice?.(instance.scope_id, source.extension_id);
     if (!enabled) await assertOptional(source);
-    if (instance.scope_type === "project")
+    if (instance.scope_type === "project" && (!enabled || !options.defaultSelection))
       await deps.extensionInstancesService.recordProjectDefaultChoice(instance.scope_id, source.extension_id);
     if (enabled && instance.scope_type === "project") {
       await deps.validateResourcePrefixes?.(instance.scope_id, source);

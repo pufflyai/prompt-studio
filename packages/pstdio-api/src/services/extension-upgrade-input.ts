@@ -58,6 +58,8 @@ export const catalogUpgradeInput = (
     force: true,
     retainBackup: true,
   };
+  if (entry.origin.kind === "registry")
+    return { ...options, source: entry.origin.path, registrySource: { url: entry.origin.url, id: entry.origin.path } };
   if (release?.source === "registry" && entry.origin.ref === "{hostRelease}" && entry.extensionId) {
     return {
       ...options,
@@ -80,3 +82,23 @@ export const catalogUpgradeInput = (
     reuseInstalledDependencies: true,
   };
 };
+
+export const recordedOriginInput = (input: {
+  installName: string;
+  origin: { url: string; path: string };
+  hostReleaseRef: string;
+  identity: string;
+  destination: UpgradeDestination;
+}) =>
+  ({
+    source: input.installName,
+    installName: input.installName,
+    ...input.destination,
+    force: true,
+    retainBackup: true,
+    ref: input.hostReleaseRef,
+    hostReleaseRef: input.hostReleaseRef,
+    ...(input.origin.url.startsWith("https:") ? { expectedIdentity: input.identity } : {}),
+    originSource: { kind: "release", origin: { kind: "git", ...input.origin, ref: "{hostRelease}" } },
+    reuseInstalledDependencies: true,
+  }) satisfies InstallExtensionSourceInput;

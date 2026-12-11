@@ -47,7 +47,7 @@ test("inventory change checks leave a live frontend continuation admitted and st
     );
     expect((await inventory).extensions[0]).toMatchObject({
       status: "error",
-      author: { kind: "publisher", publisher: "pstdio" },
+      author: { kind: "self" },
       lastError: { message: "Current frontend diagnostic" },
     });
     const cancelled = new AbortController();
@@ -60,6 +60,58 @@ test("inventory change checks leave a live frontend continuation admitted and st
     await continuation;
     await inventory;
     await handle?.close();
+    if (previous.home === undefined) delete process.env.PSTDIO_HOME;
+    else process.env.PSTDIO_HOME = previous.home;
+    if (previous.defaults === undefined) delete process.env.PSTDIO_DEFAULT_EXTENSIONS;
+    else process.env.PSTDIO_DEFAULT_EXTENSIONS = previous.defaults;
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("legacy catalog results resolve SVG bytes against their original registry provenance", async () => {
+  const root = await mkdtemp(join(tmpdir(), "legacy-catalog-icons-"));
+  const previous = { home: process.env.PSTDIO_HOME, defaults: process.env.PSTDIO_DEFAULT_EXTENSIONS };
+  process.env.PSTDIO_HOME = join(root, "home");
+  process.env.PSTDIO_DEFAULT_EXTENSIONS = "[]";
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg"/>';
+  const server = Bun.serve({
+    port: 0,
+    fetch: () => new Response(svg, { headers: { "content-type": "image/svg+xml" } }),
+  });
+  let handle: Awaited<ReturnType<typeof createTestApp>> | undefined;
+  try {
+    handle = await createTestApp({ databasePath: ":memory:", storageRoot: join(root, "storage") });
+    const created = await handle.app.request("/v1/projects", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(folderProjectInput({ name: "Legacy icons" })),
+    });
+    const project = await created.json();
+    handle.deps.extensionUpgradeService!.getCatalog = async () => ({
+      version: 1,
+      extensions: [
+        {
+          extensionId: "pstdio.harness-pi",
+          installName: "harness-pi",
+          displayName: "Pi",
+          description: "",
+          default: false,
+          icon: `${server.url.origin}/api/pstdio/harness-pi/1.0.0/icon`,
+          origin: {
+            kind: "registry",
+            url: server.url.origin,
+            path: "pstdio.harness-pi",
+            ref: `psx:${server.url.origin}`,
+          },
+        },
+      ],
+    });
+    const inventory = await listProjectExtensionInventory(handle.deps, project.id);
+    expect(inventory.marketplace[0]!.origin.kind).toBe("git");
+    expect(inventory.marketplace[0]!.icon).toBe(`data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`);
+  } finally {
+    await handle?.close();
+    await server.stop();
     if (previous.home === undefined) delete process.env.PSTDIO_HOME;
     else process.env.PSTDIO_HOME = previous.home;
     if (previous.defaults === undefined) delete process.env.PSTDIO_DEFAULT_EXTENSIONS;

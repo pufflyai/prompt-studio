@@ -56,7 +56,7 @@ test("an unselected harness keeps its host-required extension enabled", async ()
 
   const harnessRegistry = { list: async () => [{ id: "pstdio.agents.harness.agent", extensionId: "pstdio.agents" }] };
   await applyProjectHarnessSelection(
-    { extensionService, harnessRegistry: harnessRegistry as never },
+    { ...handle.deps, harnessRegistry: harnessRegistry as never },
     { projectId: project.id, selectedHarnessIds: [] },
   );
 
