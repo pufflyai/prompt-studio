@@ -57,7 +57,8 @@ versioned JSON Contributions preview from the typed extension declaration. A
 separate job publishes the artifacts and holds the publish credential. Run the
 workflow manually from main. A retry skips complete releases and can backfill a
 missing preview when the package digest still matches. Published package and
-preview bytes are immutable. Preparation runs natively for every CLI platform in
+preview bytes are immutable. When only catalog metadata is missing, publication
+uses `--source-only` to refresh it from the identical archive. Preparation runs natively for every CLI platform in
 `scripts/embed.json`, including both Linux and Windows architectures. Each runner
 publishes its runtime variant through the same public CLI. The matrix uses
 [GitHub's supported runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners).

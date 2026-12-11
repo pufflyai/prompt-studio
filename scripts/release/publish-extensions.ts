@@ -80,11 +80,12 @@ const publish = async (registry: string, token: string, output: string) => {
       "--registry",
       registry,
     ];
-    for (const [flag, file] of [
-      ["--preview", "preview.json"],
-      ["--runtime", "runtime.tgz"],
-    ])
-      if (await Bun.file(join(path, file!)).exists()) args.push(flag!, join(path, file!));
+    const preview = join(path, "preview.json");
+    const runtime = join(path, "runtime.tgz");
+    const [hasPreview, hasRuntime] = await Promise.all([Bun.file(preview).exists(), Bun.file(runtime).exists()]);
+    if (hasPreview) args.push("--preview", preview);
+    if (hasRuntime) args.push("--runtime", runtime);
+    if (!hasPreview && !hasRuntime) args.push("--source-only");
     const child = Bun.spawn(args, {
       env: { ...process.env, PSX_PUBLISH_TOKEN: token },
       stdout: "inherit",

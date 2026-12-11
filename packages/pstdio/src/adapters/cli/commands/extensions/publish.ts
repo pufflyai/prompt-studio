@@ -18,20 +18,32 @@ export const builder = (yargs: Argv) =>
     .option("registry", { type: "string", default: defaultRegistry })
     .option("credential-file", { type: "string" })
     .option("preview", { type: "string", describe: "Already prepared contribution preview JSON" })
-    .option("runtime", { type: "string", describe: "Already prepared runtime archive" });
+    .option("runtime", { type: "string", describe: "Already prepared runtime archive" })
+    .option("source-only", {
+      type: "boolean",
+      describe: "Publish source without preparing or uploading other artifacts",
+    })
+    .conflicts("source-only", ["preview", "runtime"]);
 export const handler = async (
-  argv: Arguments<{ source: string; registry: string; "credential-file"?: string; preview?: string; runtime?: string }>,
+  argv: Arguments<{
+    source: string;
+    registry: string;
+    "credential-file"?: string;
+    preview?: string;
+    runtime?: string;
+    "source-only"?: boolean;
+  }>,
 ) => {
   const work = await mkdtemp(join(tmpdir(), "pstdio-publish-"));
   try {
     const source = resolve(argv.source);
     const bytes = source.endsWith(".tgz") ? await Bun.file(source).bytes() : (await packExtension(source)).bytes;
     const { manifest } = await readExtensionPackage(bytes);
-    const archive = join(work, "source.tgz");
-    await Bun.write(archive, bytes);
     let preview = argv.preview && resolve(argv.preview);
     let runtime = argv.runtime && resolve(argv.runtime);
-    if (!preview && !runtime) {
+    if (!argv["source-only"] && !preview && !runtime) {
+      const archive = join(work, "source.tgz");
+      await Bun.write(archive, bytes);
       // Do not inherit CI secrets, device credentials or the user's credential home.
       const env: Record<string, string> = { HOME: work, USERPROFILE: work, PSTDIO_HOME: join(work, "home") };
       for (const key of ["PATH", "SystemRoot", "TMPDIR", "TEMP", "TMP", "COMSPEC"])
