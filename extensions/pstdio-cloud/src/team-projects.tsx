@@ -73,7 +73,7 @@ export const TeamProjects = (props: { team: TeamAccount; login: DeviceLogin; ref
           message={failure}
           onClose={error ? () => setError(undefined) : undefined}
           action={
-            <Button size="sm" onClick={projects.refresh}>
+            <Button size="sm" disabled={busy} onClick={() => (error ? void create() : projects.refresh())}>
               {t("actions.retry", "Retry")}
             </Button>
           }

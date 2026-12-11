@@ -291,3 +291,43 @@ test("Cloud groups settings and a team's members, extensions and projects", asyn
   await expect(dialog.getByText("Account Studio Team", { exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
 });
+
+test("a membership write completing after switching tabs refreshes the retained invitation list", async ({
+  page,
+  request,
+}) => {
+  // Critical: a completed revoke must not remain visible as an active invitation after returning to Members.
+  const fixture = await teamSettingsFixture(page, request);
+  const team = await fixture.open("Teams");
+  await team.getByRole("button", { name: "Invite member", exact: true }).click();
+  const dialog = team.getByRole("dialog", { name: "Invite member", exact: true });
+  await expect(dialog.getByRole("textbox", { name: "Team invite code", exact: true })).toHaveValue("c".repeat(43));
+  await dialog.getByRole("button", { name: "Done", exact: true }).click();
+  await team.getByRole("button", { name: "Team actions", exact: true }).click();
+  const started = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  await page.route("**/v1/account/team-membership/write", async (route) => {
+    if (route.request().postDataJSON().request.op === "cancelInvitation") {
+      started.resolve();
+      await release.promise;
+    }
+    await route.fallback();
+  });
+  try {
+    const completed = page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/v1/account/team-membership/write") &&
+        response.request().postDataJSON().request.op === "cancelInvitation",
+    );
+    await team.getByRole("button", { name: "Revoke invite", exact: true }).click();
+    await started.promise;
+    await team.getByRole("tab", { name: "Projects", exact: true }).click();
+    release.resolve();
+    await completed;
+    await team.getByRole("tab", { name: "Members", exact: true }).click();
+    await team.getByRole("button", { name: "Team actions", exact: true }).click();
+    await expect(team.getByRole("button", { name: "Revoke invite", exact: true })).toHaveCount(0);
+  } finally {
+    release.resolve();
+  }
+});

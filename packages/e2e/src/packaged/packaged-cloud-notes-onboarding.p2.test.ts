@@ -86,7 +86,7 @@ test(
         await browserExpect(notesActivity).toBeInViewport();
         await page.setViewportSize(viewport);
         await settings.click();
-        await browserExpect(page.getByRole("dialog", { name: "Cloud", exact: true })).toBeVisible();
+        await browserExpect(page.getByRole("dialog", { name: "Cloud settings", exact: true })).toBeVisible();
         failed = false;
       } finally {
         const folder = failed

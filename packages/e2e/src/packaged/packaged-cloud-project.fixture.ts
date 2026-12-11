@@ -60,10 +60,10 @@ const signInThroughSettingsFromEmptyPicker = async (page: Page, origin: string) 
   await picker.getByRole("button", { name: "Settings", exact: true }).click();
   await page
     .getByRole("region", { name: "Settings navigation" })
-    .getByRole("option", { name: "Cloud", exact: true })
+    .getByRole("option", { name: "Cloud settings", exact: true })
     .click();
 
-  const settings = page.getByRole("dialog", { name: "Cloud", exact: true });
+  const settings = page.getByRole("dialog", { name: "Cloud settings", exact: true });
   await settings.getByRole("button", { name: "Advanced", exact: true }).click();
   await settings.getByRole("textbox", { name: "Account manager URL" }).fill(origin);
   const saved = page.waitForResponse(

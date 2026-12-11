@@ -64,11 +64,11 @@ export const TeamMembers = (props: TeamMembersProps) => {
     setError(undefined);
     try {
       const result = await client.account.writeTeamMembership(request, expected);
+      changed();
       if (!owner.open) return;
       if ("code" in result && session === inviteSession.current) setInvitation(result);
       if (request.op === "cancelInvitation" && request.invitationId === invitation?.id) setInvitation(undefined);
       setConfirm(undefined);
-      changed();
     } catch (cause) {
       if (owner.open) setError(cloudErrorMessage(cause));
       throw cause;
