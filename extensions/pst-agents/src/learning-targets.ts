@@ -68,9 +68,13 @@ export async function chooseReviewHarness(
   return selected;
 }
 
-export async function reviewTargetChoices(ctx: ExtensionContextBase, selected?: RestrictedSessionQualifiedTargetV1) {
+export async function reviewTargetChoices(
+  ctx: ExtensionContextBase,
+  selected?: RestrictedSessionQualifiedTargetV1,
+  cursor?: string,
+) {
   const api = ctx.sessions.restricted;
-  const page = (await api?.qualifiedTargets?.({ limit: 50 })) ?? { items: [], nextCursor: null };
+  const page = (await api?.qualifiedTargets?.({ limit: 50, cursor })) ?? { items: [], nextCursor: null };
   // Keep the saved choice inspectable even when unavailable or outside this page.
   // A new admission still requires a fresh, equal qualified target.
   if (selected && !page.items.some(({ id }) => id === selected.id)) page.items.push(selected);

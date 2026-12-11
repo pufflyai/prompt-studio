@@ -1,0 +1,145 @@
+import { defineCommand, definePage, defineView, params, workbenchModes } from "@pstdio/sdk/extensions";
+import { z } from "zod";
+import { ownedAgent, selectedAgentId } from "./commands";
+import { configureLearningCommand } from "./learning-commands";
+import { readPolicy } from "./learning-storage";
+import { qualifiedReviewApi, reviewTargetChoices } from "./learning-targets";
+import { learningPage } from "./learning-views";
+import { agentsPageReference } from "./navigation";
+import { agentKind, agentRef } from "./profiles";
+import { StaleRevision } from "./storage";
+
+export const policyView = defineView({
+  id: "learning-settings",
+  title: "Learning settings",
+  body: {
+    kind: "controls",
+    async query(ctx, { renderer }) {
+      const agent = await ownedAgent(ctx, z.string().parse(renderer.resource?.id));
+      const policy = await readPolicy(ctx, agent.id);
+      if (policy.revision !== renderer.resource?.metadata?.revision) throw new StaleRevision();
+      const available = !!(await qualifiedReviewApi(ctx, policy.reviewHarness));
+      const cursor = z.string().optional().parse(renderer.resource?.metadata?.targetCursor);
+      const targets = await reviewTargetChoices(ctx, policy.reviewHarness, cursor);
+      return {
+        params: [
+          {
+            id: "capability",
+            type: "readOnly",
+            name: "Review execution",
+            value: available
+              ? "Qualified restricted review available"
+              : "Choose an available qualified review executor before enabling learning.",
+          },
+          {
+            id: "reviewTargetId",
+            type: "selection",
+            name: "Review executor",
+            description:
+              "Send completed task excerpts and current project memory only to this selected destination and model. The ordinary task harness is unchanged.",
+            options: targets.items.map((target) => ({
+              id: target.id,
+              name: `${target.label} · ${target.harness.model}`,
+            })),
+            defaultValue: policy.reviewHarness?.id ?? "",
+            clearable: true,
+          },
+          ...(targets.nextCursor || cursor
+            ? [
+                {
+                  id: "targetPage",
+                  type: "actions" as const,
+                  name: "Browse review executors",
+                  description:
+                    "Browse another bounded page before selecting an executor. Settings are saved only with Apply.",
+                  options: [
+                    ...(targets.nextCursor ? [{ id: "next", name: "More review executors" }] : []),
+                    ...(cursor ? [{ id: "first", name: "First review executors" }] : []),
+                  ],
+                },
+              ]
+            : []),
+          {
+            id: "enabled",
+            type: "boolean",
+            name: "Review completed tasks",
+            description:
+              "Off by default. Reviews use an additional model session. Every memory change needs your approval.",
+            defaultValue: policy.enabled,
+          },
+          {
+            id: "maxReviewsPerDay",
+            type: "number",
+            name: "Daily review limit",
+            description:
+              "1–10 reviews per agent per UTC day. Each review is limited to 10 minutes and 16 KiB of output; model usage may incur costs.",
+            defaultValue: policy.maxReviewsPerDay,
+          },
+        ],
+      };
+    },
+    async onValueChange(ctx, { renderer, controlId, value }) {
+      if (controlId !== "targetPage" || (value !== "next" && value !== "first")) return;
+      const agent = await ownedAgent(ctx, z.string().parse(renderer.resource?.id));
+      const policy = await readPolicy(ctx, agent.id);
+      if (policy.revision !== renderer.resource?.metadata?.revision) throw new StaleRevision();
+      const cursor = z.string().optional().parse(renderer.resource?.metadata?.targetCursor);
+      const targets = await reviewTargetChoices(ctx, policy.reviewHarness, cursor);
+      if (value === "next" && !targets.nextCursor)
+        throw new Error("Review executors changed. Reopen Learning settings.");
+      ctx.navigation.open({
+        kind: "dialog",
+        page: policyPage.ref,
+        resource: {
+          ...agentRef(ctx, agent),
+          metadata: { revision: policy.revision, ...(value === "next" ? { targetCursor: targets.nextCursor } : {}) },
+        },
+      });
+    },
+    async onApply(ctx, { renderer, values }) {
+      const agentId = z.string().parse(renderer.resource?.id);
+      const policy = await readPolicy(ctx, agentId);
+      const cursor = z.string().optional().parse(renderer.resource?.metadata?.targetCursor);
+      const targets = await reviewTargetChoices(ctx, policy.reviewHarness, cursor);
+      const selectedId = z.string().parse(values.reviewTargetId ?? "");
+      const selected = targets.items.find(({ id }) => id === selectedId);
+      const outcome = await ctx.commands.execute(configureLearningCommand.ref, {
+        params: {
+          agentId,
+          expectedRevision: z.string().parse(renderer.resource?.metadata?.revision),
+          enabled: z.boolean().parse(values.enabled),
+          maxReviewsPerDay: z.number().parse(values.maxReviewsPerDay),
+          reviewHarnessId: selected?.harness.harnessId,
+          reviewTargetId: selectedId,
+        },
+      });
+      if (!outcome.ok) throw new Error(outcome.reason);
+      const agent = await ownedAgent(ctx, outcome.value.agentId);
+      ctx.navigation.open({ kind: "page", page: learningPage.ref, resource: agentRef(ctx, agent) });
+    },
+  },
+});
+export const policyPage = definePage({
+  id: "learning-settings",
+  title: "Learning settings",
+  path: "learning-settings",
+  mode: workbenchModes.project,
+  parent: agentsPageReference,
+  resource: { kinds: [{ kind: "resource-kind", id: agentKind }] },
+  main: { kind: "view", view: policyView.ref, cardinality: "one", presentation: "page" },
+  slots: [],
+});
+export const openPolicy = defineCommand({
+  id: "learning.open-settings",
+  title: "Learning settings",
+  params: { agentId: params.text({ resolvedFrom: "resource" }) },
+  async run(ctx, input) {
+    const agent = await ownedAgent(ctx, selectedAgentId(ctx, input.agentId));
+    const policy = await readPolicy(ctx, agent.id);
+    ctx.navigation.open({
+      kind: "dialog",
+      page: policyPage.ref,
+      resource: { ...agentRef(ctx, agent), metadata: { revision: policy.revision } },
+    });
+  },
+});

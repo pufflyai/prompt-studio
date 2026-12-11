@@ -7,6 +7,7 @@ import { admitLearning, decideLearning, processLearning } from "./learning";
 import { learningCompletionHook, learningDispatch } from "./learning-automation";
 import { learningApproveCommand, learningRejectCommand } from "./learning-commands";
 import { collectLearning } from "./learning-retention";
+import { policyView } from "./learning-settings";
 import { configureLearning, learningIndex, readLearning, readPolicy } from "./learning-storage";
 import { proposalView } from "./learning-views";
 import { applyMemory, readMemory } from "./memory";
@@ -818,4 +819,108 @@ test("durable source catch-up handles completion before foreground receipt persi
   await learningDispatch.run(f.ctx, {});
   expect((await f.ctx.storage.records.query({ index: learningIndex.name, fields: ["id"] })).records).toHaveLength(1);
   expect((await readPolicy(f.ctx, f.agent.id)).used).toBe(1);
+});
+
+for (const change of ["disable", "replace-target"] as const)
+  test(`a committed learning ${change} fences new admission before cancellation completes`, async () => {
+    const f = await fixture();
+    await f.enable();
+    const review = await admitLearning(f.ctx, "foreground");
+    const before = (await loadAgent(f.ctx.storage, f.agent.id)).agent;
+    const reached = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const query = f.ctx.storage.records.query;
+    let held = false;
+    let changing: Promise<unknown> | undefined;
+    f.ctx.storage.records.query = async (input) => {
+      if (input.index === learningIndex.name && !held) {
+        held = true;
+        reached.resolve();
+        await release.promise;
+      }
+      return query(input);
+    };
+    let changedAtSubmit = false;
+    f.setBeforeSubmit(async () => {
+      const policy = await readPolicy(f.ctx, f.agent.id);
+      const alternate = {
+        ...f.reviewTarget(),
+        id: "qualified-v1:alternate",
+        harness: { harnessId: "alternate-review", model: "exact-alternate-model" },
+      };
+      if (change === "replace-target")
+        f.ctx.sessions.restricted!.qualifiedTarget = async ({ harnessId }) =>
+          harnessId === alternate.harness.harnessId ? alternate : f.reviewTarget();
+      changing = configureLearning(f.ctx, {
+        agentId: f.agent.id,
+        expectedRevision: policy.revision,
+        enabled: change !== "disable",
+        maxReviewsPerDay: 10,
+        ...(change === "replace-target"
+          ? { reviewHarnessId: alternate.harness.harnessId, reviewTargetId: alternate.id }
+          : {}),
+      });
+      await reached.promise;
+      const current = await readPolicy(f.ctx, f.agent.id);
+      changedAtSubmit = change === "disable" ? !current.enabled : current.reviewHarness?.id === alternate.id;
+    });
+    try {
+      await processLearning(f.ctx, review!.id);
+      expect(changedAtSubmit).toBe(true);
+      expect(f.submissions).toHaveLength(0);
+      expect((await loadAgent(f.ctx.storage, f.agent.id)).agent).toEqual(before);
+    } finally {
+      release.resolve();
+      await changing;
+    }
+  });
+
+test("native executor chooser continues past an empty bounded provider page", async () => {
+  const f = await fixture();
+  const cursors: Array<string | undefined> = [];
+  f.ctx.sessions.restricted!.qualifiedTargets = async ({ cursor } = {}) => {
+    cursors.push(cursor);
+    return cursor === "after-fifty-handles"
+      ? { items: [f.reviewTarget()], nextCursor: null }
+      : { items: [], nextCursor: "after-fifty-handles" };
+  };
+  const renderer = { resource: { id: f.agent.id, metadata: { revision: "off" } } } as never;
+  const first = await policyView.body.query(f.ctx, { renderer });
+  expect(first.params?.find(({ id }) => id === "reviewTargetId")).toMatchObject({ options: [] });
+  expect(first.params?.find(({ id }) => id === "targetPage")).toMatchObject({
+    options: [{ id: "next", name: "More review executors" }],
+  });
+  const navigations: Parameters<typeof f.ctx.navigation.open>[0][] = [];
+  f.ctx.navigation.open = (target) => {
+    navigations.push(target);
+  };
+  await policyView.body.onValueChange!(f.ctx, { renderer, controlId: "targetPage", value: "next", values: {} });
+  const navigation = navigations[0];
+  if (navigation?.kind !== "dialog" || !navigation.resource) throw new Error("Missing next executor dialog.");
+  expect(navigation.resource.metadata?.targetCursor).toBe("after-fifty-handles");
+  const nextRenderer = { rendererId: "learning-settings", resource: navigation.resource };
+  const next = await policyView.body.query(f.ctx, { renderer: nextRenderer });
+  expect(next.params?.find(({ id }) => id === "reviewTargetId")).toMatchObject({
+    options: [{ id: f.reviewTarget().id }],
+  });
+  expect(next.params?.find(({ id }) => id === "targetPage")).toMatchObject({
+    options: [{ id: "first", name: "First review executors" }],
+  });
+  const target = f.reviewTarget();
+  f.ctx.commands.execute = (async (_ref, { params }) => {
+    try {
+      return { ok: true, value: await configureLearning(f.ctx, params as Parameters<typeof configureLearning>[1]) };
+    } catch (error) {
+      return { ok: false, reason: (error as Error).message };
+    }
+  }) as typeof f.ctx.commands.execute;
+  f.changeReviewTarget();
+  await expect(
+    policyView.body.onApply!(f.ctx, {
+      renderer: nextRenderer,
+      values: { reviewTargetId: target.id, enabled: true, maxReviewsPerDay: 10 },
+    }),
+  ).rejects.toThrow("Choose a qualified review executor");
+  expect((await readPolicy(f.ctx, f.agent.id)).enabled).toBe(false);
+  expect(cursors.every((cursor) => cursor === undefined || cursor === "after-fifty-handles")).toBe(true);
 });

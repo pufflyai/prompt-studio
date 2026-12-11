@@ -165,7 +165,7 @@ export async function configureLearning(
   },
 ) {
   requireLearningOwner(ctx);
-  const { record, policy } = await policyRecord(ctx, input.agentId);
+  const { record, policy, agentRecord } = await policyRecord(ctx, input.agentId);
   if (input.expectedRevision !== policy.revision) throw new StaleRevision();
   // expectedRevision is the command guard, not persisted policy data.
   const reviewHarness = await chooseReviewHarness(ctx, policy.reviewHarness, input);
@@ -177,17 +177,16 @@ export async function configureLearning(
     ...(reviewHarness ? { reviewHarness } : {}),
     revision: crypto.randomUUID(),
   });
-  if (record.exists)
-    requireSaved(
-      await ctx.storage.records.commitIfCurrent({
-        operationId: crypto.randomUUID(),
-        edits: [{ recordId: record.recordId, expectedRevision: record.revision, replace: updated }],
-      }),
-    );
-  else
-    await saveRecords(ctx.storage, [
-      { recordId: record.recordId, expectedRevision: record.revision, replace: updated },
-    ]);
+  // The host checks the Agent record revision inside its admission transaction.
+  // Fence policy changes before asynchronous cancellation without changing ordinary snapshots.
+  await saveRecords(ctx.storage, [
+    { recordId: record.recordId, expectedRevision: record.revision, replace: updated },
+    {
+      recordId: agentRecord.recordId,
+      expectedRevision: agentRecord.revision,
+      set: { "/learningPolicyRevision": updated.revision },
+    },
+  ]);
   const page = await ctx.storage.records.query({
     index: learningIndex.name,
     where: {
