@@ -47,5 +47,3 @@ export const createInvocationAuthority = (deviceId: string, now = Date.now) => {
     },
   };
 };
-
-export type HostInvocationAuthority = ReturnType<typeof createInvocationAuthority>;
