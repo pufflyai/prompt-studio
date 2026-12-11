@@ -11,6 +11,7 @@ import { stageAgentInstructions } from "./agent-instructions";
 import { AgentOff, requireEnabledAgent, withEnabledAgent } from "./agent-state";
 import { changed } from "./events";
 import { agentRef, loadAgent, requireDevice, requireExecutionWorkspace } from "./profiles";
+import { type AgentRun, runSchema } from "./run-schema";
 import { readMarkdown, runKey, StaleRevision, saveRecords, stageMarkdown } from "./storage";
 
 export const runKind = "persistent-agent-run";
@@ -22,35 +23,7 @@ const wakeSchema = z.strictObject({
   prompt: z.string().max(64_000),
 });
 
-const runSchema = z.strictObject({
-  id: z.string(),
-  projectId: z.string(),
-  agentId: z.string(),
-  createdAt: z.string(),
-  promptHash: z.string(),
-  harness: z.string(),
-  model: z.string().optional(),
-  params: z.record(z.string(), z.union([z.string(), z.boolean()])).optional(),
-  workspaceId: z.string(),
-  configRevision: z.string(),
-  identityRevision: z.string(),
-  memoryRevision: z.string(),
-  status: z.enum(["submitting", "submitted", "uncertain", "refused", "abandoned"]),
-  sessionId: z.string().nullable(),
-  submissionStarted: z.boolean().optional(),
-  admissionKey: z.string().optional(),
-  agentName: z.string().optional(),
-  deviceId: z.string().optional(),
-  requestId: z.string().optional(),
-  requestStatus: z
-    .enum(["accepted", "queued", "running", "awaiting-input", "completed", "failed", "cancelled"])
-    .optional(),
-  exitCause: z.string().optional(),
-  triggerKind: z.enum(["manual", "routine", "learning"]).optional(),
-  routineId: z.string().optional(),
-  reason: z.string().optional(),
-});
-export type AgentRun = z.infer<typeof runSchema>;
+export type { AgentRun } from "./run-schema";
 
 export async function hash(input: string) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
