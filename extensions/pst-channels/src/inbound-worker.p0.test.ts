@@ -137,7 +137,7 @@ const setup = async () => {
     const key = submitted[index]!.key;
     completed.set(key, { ...completed.get(key)!, status: "completed", assistantMessageIds: ["first"] });
   };
-  return { storage, drain, submitted, posts, finish };
+  return { storage, drain, submitted, posts, finish, ctx, transport };
 };
 
 test("a lost admission response is recovered, ordered replies reuse the one thread session, and only correlated final text posts", async () => {
@@ -180,4 +180,64 @@ test("reset after admission suppresses the old response and gives follow-ups a f
   await drain();
   expect(submitted[1]?.target).toMatchObject({ kind: "new" });
   expect((await readInbound(storage, inboundId(reply))).value?.priorSessionId).toBe("session-1");
+});
+
+test("a failed Agents command after durable admission leaves the Slack event recoverable", async () => {
+  const { storage, ctx, transport, posts } = await setup();
+  const agentId = "agent-a";
+  const revision = "approved";
+  const task = { ...root, text: "\uFEFF  External task\r\nwith space.  " };
+  const audiencePartition = Bun.CryptoHasher.hash(
+    "sha256",
+    JSON.stringify([agentId, revision, root.appId, root.teamId, root.channelId, root.threadTs, 1]),
+    "hex",
+  );
+  let saved: (SessionSubmissionReceipt & { audiencePartition: string }) | null = null;
+  let attempts = 0;
+  await writeBinding(storage, { ...binding, agentTarget: { agentId, revision } });
+  await acceptInbound(storage, task);
+  const agent = {
+    ...ctx,
+    commands: {
+      ...ctx.commands,
+      execute: (async (command, input) => {
+        if (command.id === "external-start") {
+          attempts++;
+          expect(input.params).toMatchObject({ prompt: task.text });
+          saved = {
+            key: "external-key",
+            sessionId: "native-session",
+            requestId: "external-request",
+            projectId: ctx.projectId,
+            deviceId: "device-a",
+            status: "completed",
+            assistantMessageIds: ["first"],
+            audiencePartition,
+          };
+          return {
+            ok: false,
+            status: "error",
+            code: "handler_threw",
+            reason: "Connection closed",
+            error: { message: "Connection closed" },
+          };
+        }
+        expect(command.id).toBe("external-receipt");
+        return {
+          ok: true,
+          status: "success",
+          value: { contractVersion: 1, runId: "external-key", status: saved ? "submitted" : "queued", target: saved },
+        };
+      }) as CommandContext["commands"]["execute"],
+    },
+  };
+  const drain = () => drainInbound(agent, running, transport, async () => true);
+  await drain();
+  await drain();
+  expect((await readInbound(storage, inboundId(task))).value?.status).toBe("submitting");
+  await drain();
+  await drain();
+  expect(attempts).toBe(1);
+  expect(posts).toHaveLength(1);
+  expect((await readInbound(storage, inboundId(task))).value?.status).toBe("completed");
 });

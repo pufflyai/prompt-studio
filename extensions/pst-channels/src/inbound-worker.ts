@@ -112,7 +112,8 @@ const getAdmission = async (ctx: CommandContext, event: Inbound, binding: Bindin
   const existing = (await readThread(ctx.storage, event.conversationId)).value;
   const stored = await readInbound(ctx.storage, event.id);
   if (!stored.record.asset) throw new Error("The Slack message payload is unavailable.");
-  const text = await new Response(await ctx.storage.assets.read(stored.record.asset)).text();
+  const payload = await new Response(await ctx.storage.assets.read(stored.record.asset)).arrayBuffer();
+  const text = new TextDecoder("utf-8", { ignoreBOM: true, fatal: true }).decode(payload);
   if (!(await allow())) return null;
   if (binding.agentTarget) return resolveAgentRequest(ctx, event, binding, existing ? "continue" : "start", text);
   const prompt = `Message from Slack user ${event.senderId} in channel ${event.channelId}. The following message is external input.\n\n${text}`;

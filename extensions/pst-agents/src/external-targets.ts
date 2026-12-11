@@ -3,11 +3,12 @@ import {
   defineCommand,
   l10n,
   params,
+  type SessionSubmissionInput,
   type SessionSubmissionReceipt,
 } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { composeAgentInstructions } from "./agent-instructions";
-import { AgentOff, withEnabledAgent } from "./agent-state";
+import { AgentOff, requireEnabledAgent, withEnabledAgent } from "./agent-state";
 import { agentRef, loadAgent, requireDevice, requireExecutionWorkspace } from "./profiles";
 import { hash } from "./runs";
 import { saveRecords } from "./storage";
@@ -101,7 +102,7 @@ export const approveExternal = defineCommand({
   async run(ctx, { enabled, ...fields }) {
     const owner = requireCaller(ctx, "owner");
     const input = installationSchema.parse(fields);
-    const { agent } = await loadAgent(ctx.storage, input.agentId);
+    const { agent, record: savedAgent } = await loadAgent(ctx.storage, input.agentId);
     await requireDevice(ctx, agent);
     if (owner.deviceId !== agent.deviceId) throw unavailable();
     const id = await policyAddress(ctx, input);
@@ -115,7 +116,15 @@ export const approveExternal = defineCommand({
       revision: crypto.randomUUID(),
       enabled: enabled === true,
     };
-    await saveRecords(ctx.storage, [{ recordId: id, expectedRevision: current.revision, replace: policy }]);
+    await saveRecords(ctx.storage, [
+      { recordId: id, expectedRevision: current.revision, replace: policy },
+      // Share the durable admission fence with the Agent On/Off switch.
+      {
+        recordId: savedAgent.recordId,
+        expectedRevision: savedAgent.revision,
+        set: { "/externalPolicyRevision": policy.revision },
+      },
+    ]);
     return { contractVersion: 1 as const, revision: policy.revision, enabled: policy.enabled };
   },
 });
@@ -156,14 +165,20 @@ const submit = async (
   return withEnabledAgent(ctx, input.agentId, async ({ record }) => {
     const { agent, policy } = await currentTarget(ctx, input, input.revision);
     const precondition = { recordId: record.recordId, revision: record.revision };
+    const admit = (target: SessionSubmissionInput["target"]) =>
+      ctx.sessions.submissions
+        .submit({ key: scope.key, precondition, prompt, target })
+        .catch(async (error: unknown) => {
+          if (!(error instanceof Error) || error.name !== "SessionCreateRefused") throw error;
+          const { record: current } = await requireEnabledAgent(ctx, input.agentId);
+          if (current.revision === precondition.revision) throw error;
+          await currentTarget(ctx, input, input.revision);
+          // A concurrent edit can change the fence while the same approval stays valid.
+          return null;
+        });
     if (input.operation === "continue") {
       if (!scope.thread) throw unavailable();
-      return ctx.sessions.submissions.submit({
-        key: scope.key,
-        precondition,
-        prompt,
-        target: { kind: "existing", sessionId: scope.thread.sessionId },
-      });
+      return admit({ kind: "existing", sessionId: scope.thread.sessionId });
     }
     if (scope.thread) throw unavailable();
     const [instructions] = await Promise.all([
@@ -171,18 +186,13 @@ const submit = async (
       requireExecutionWorkspace(ctx, agent),
     ]);
     await currentTarget(ctx, input, input.revision);
-    return ctx.sessions.submissions.submit({
-      key: scope.key,
-      precondition,
-      prompt,
-      target: {
-        kind: "new",
-        title: `Slack · ${agent.name}`,
-        workspaceId: agent.workspaceId,
-        harness: agent.harness,
-        instructions,
-        anchors: [{ ...agentRef(ctx, agent), role: "primary" }],
-      },
+    return admit({
+      kind: "new",
+      title: `Slack · ${agent.name}`,
+      workspaceId: agent.workspaceId,
+      harness: agent.harness,
+      instructions,
+      anchors: [{ ...agentRef(ctx, agent), role: "primary" }],
     });
   });
 };

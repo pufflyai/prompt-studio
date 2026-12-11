@@ -32,7 +32,9 @@ const context = (execute: CommandContext["commands"]["execute"]) =>
   makeCommandContext({ storage: createMemoryStorage(), params: {}, overrides: { commands: { execute } } });
 
 test("fails closed for missing or incompatible providers and different audience receipts", async () => {
-  const absent = context(async () => ({ ok: false, status: "unknown-command", error: { message: "Absent" } }) as never);
+  const absent = context(
+    async () => ({ ok: false, status: "error", code: "command_not_found", reason: "Absent" }) as never,
+  );
   const legacy = context(async () => ({ ok: true, status: "success", value: { contractVersion: 0 } }) as never);
   const mismatched = context(
     async () =>

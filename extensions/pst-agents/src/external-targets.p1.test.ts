@@ -93,3 +93,48 @@ test("turning an agent off skips fresh channel wakes but preserves accepted thre
   });
   expect(f.inputs).toHaveLength(1);
 });
+
+for (const operation of ["first", "continuation"] as const) {
+  test(`revocation commits against the same durable fence as an in-flight ${operation} admission`, async () => {
+    const f = await fixture();
+    const { revision } = await f.approve();
+    const input = { ...f.start(), revision, prompt: "External review" };
+    if (operation === "continuation") await startExternal.run(f.context(gateway), input);
+    const gate = Promise.withResolvers<void>();
+    const enter = Promise.withResolvers<void>();
+    const context = f.context(gateway);
+    const paused = {
+      ...context,
+      sessions: {
+        ...context.sessions,
+        submissions: {
+          ...context.sessions.submissions,
+          submit: async (request: Parameters<typeof context.sessions.submissions.submit>[0]) => {
+            enter.resolve();
+            await gate.promise;
+            const guard = request.precondition!;
+            const saved = await context.storage.records.read(guard.recordId);
+            if (saved.revision !== guard.revision) {
+              const refusal = new Error("The saved state changed before session admission.");
+              refusal.name = "SessionCreateRefused";
+              throw refusal;
+            }
+            return context.sessions.submissions.submit(request);
+          },
+        },
+      },
+    };
+    const pending =
+      operation === "first"
+        ? startExternal.run(paused, input)
+        : continueExternal.run(paused, { ...input, eventId: "fresh-follow-up" });
+    try {
+      await enter.promise;
+      await approveExternal.run(f.context(owner), { ...f.installation, enabled: false });
+    } finally {
+      gate.resolve();
+    }
+    await expect(pending).rejects.toMatchObject({ code: "target_unavailable" });
+    expect(f.inputs).toHaveLength(operation === "first" ? 0 : 1);
+  });
+}

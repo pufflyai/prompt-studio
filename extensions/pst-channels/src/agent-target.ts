@@ -1,4 +1,9 @@
-import { type CommandContext, commandRef, type SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
+import {
+  type CommandContext,
+  type CommandOutcome,
+  commandRef,
+  type SessionSubmissionReceipt,
+} from "@pstdio/sdk/extensions";
 import { channelError } from "./authorization";
 import type { Binding, Inbound } from "./inbound-store";
 
@@ -75,6 +80,26 @@ const isReceipt = (receipt: TargetResult["target"]): receipt is NonNullable<Targ
   Array.isArray(receipt.assistantMessageIds) &&
   receipt.assistantMessageIds.every((id) => typeof id === "string");
 
+const terminalSessionErrors = new Set(["idempotency_conflict", "expired_submission_key", "session_not_found"]);
+
+const unresolvedAdmission = (outcome: Extract<CommandOutcome, { ok: false }>) => {
+  const serialized = outcome.error;
+  const code = serialized && "code" in serialized ? serialized.code : outcome.code;
+  const reason = serialized?.message ?? outcome.reason;
+  if (typeof code === "string" && terminalSessionErrors.has(code)) throw channelError(code, reason);
+  if (terminalSessionErrors.has(reason)) throw channelError(reason, reason);
+  if (
+    code === "target_unavailable" ||
+    code === "command_not_found" ||
+    serialized?.name === "SessionCreateRefused" ||
+    outcome.status === "rejected"
+  )
+    throw notAvailable();
+  // The target may have admitted the task before the command result was lost.
+  // Leave the event pending so its next drain can recover the durable receipt.
+  return null;
+};
+
 export const resolveAgentRequest = async (
   ctx: CommandContext,
   event: Inbound,
@@ -96,7 +121,8 @@ export const resolveAgentRequest = async (
       ...(prompt ? { prompt } : {}),
     },
   });
-  if (!outcome.ok || outcome.value?.contractVersion !== 1) throw notAvailable();
+  if (!outcome.ok) return unresolvedAdmission(outcome);
+  if (outcome.value?.contractVersion !== 1) throw notAvailable();
   if (outcome.value.status === "queued" && !outcome.value.target) return null;
   if (outcome.value.status === "skipped" && !outcome.value.target && operation !== "read")
     throw channelError("agent_off", "This agent is off.");
