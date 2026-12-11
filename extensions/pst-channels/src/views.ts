@@ -10,6 +10,7 @@ import {
 import { channelCommands, destinationParams, resolveParams } from "./commands";
 import { configurationCommands } from "./configuration";
 import { connectionCommands, connectionCreateParams } from "./connection";
+import { grantCommands, issueGrantParams } from "./grant-commands";
 import { channelsChanged, listDeliveries, readConnection } from "./store";
 
 const connectionsTitle = l10n("views.connections", "Connections");
@@ -173,7 +174,49 @@ const deliveries = defineView({
   },
 });
 
-const channelViews = [connectionView, destinations, deliveries];
+const grants = defineView({
+  id: "grants",
+  title: l10n("views.grants", "Authorization"),
+  body: {
+    kind: "dataTable",
+    queryMode: "paged",
+    initialPageSize: 25,
+    pageSizeOptions: [25, 50, 100],
+    columns: [
+      { id: "destination", label: l10n("destinations.alias", "Destination alias"), filterable: false },
+      { id: "subject", label: l10n("grants.subject", "Authorized task"), filterable: false },
+      { id: "expiresAt", label: l10n("grants.expiry", "Expires"), filterable: false, type: "date" },
+      { id: "revokedAt", label: l10n("grants.revoked", "Revoked"), filterable: false, type: "date" },
+      { id: "id", label: l10n("send.grant", "Authorization grant ID"), filterable: false },
+    ],
+    refreshEvents: [channelsChanged],
+    toolbarActions: [
+      {
+        id: "issue",
+        label: grantCommands.issueGrant.title,
+        command: grantCommands.issueGrant.ref,
+        input: issueGrantParams,
+      },
+    ],
+    rowActions: [{ id: "revoke", label: grantCommands.revokeGrant.title, command: grantCommands.revokeGrant.ref }],
+    async query(ctx, { page }) {
+      const result = await readCollectionPage(ctx.storage, { index: "grants", page });
+      return {
+        rows: result.records.map(({ fields }) => ({
+          id: String(fields.id),
+          values: {
+            ...fields,
+            expiresAt: typeof fields.expiresAt === "number" ? new Date(fields.expiresAt).toISOString() : null,
+            revokedAt: typeof fields.revokedAt === "number" ? new Date(fields.revokedAt).toISOString() : null,
+          },
+        })),
+        page: result.page,
+      };
+    },
+  },
+});
+
+const channelViews = [connectionView, destinations, grants, deliveries];
 
 const channelsPage = definePage({
   id: "channels",

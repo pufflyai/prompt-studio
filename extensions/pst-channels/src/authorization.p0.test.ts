@@ -1,0 +1,136 @@
+import { expect, test } from "bun:test";
+import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { admitAuthorizedDelivery, deliveryGrantAllows, issueOutboundGrant, revokeOutboundGrant } from "./authorization";
+import { outboundWorker } from "./outbound";
+import {
+  channelIndexes,
+  deliveryJournal,
+  listDeliveries,
+  readConnection,
+  readDestination,
+  writeConnection,
+  writeDestination,
+} from "./store";
+
+const subject = {
+  kind: "session-request" as const,
+  sessionId: "session-a",
+  requestId: "request-a",
+  deviceId: "device-a",
+};
+const encoded = { version: 1 as const, projectId: "project-a", deviceId: "device-a", subject };
+const owner = { ...encoded, subject: { kind: "human" as const, principalId: "owner-a" } };
+const now = 1_000_000;
+const setup = async (clock = now) => {
+  const storage = createMemoryStorage({ indexes: channelIndexes });
+  const { record } = await readConnection(storage);
+  await writeConnection(storage, record, {
+    schema: 1,
+    generation: 1,
+    teamId: "T123",
+    deviceId: encoded.deviceId,
+    workspaceId: "workspace-a",
+    desired: true,
+    health: "verified",
+    runId: "run-a",
+  });
+  const destination = await readDestination(storage, "daily");
+  await writeDestination(storage, destination.record, { schema: 1, alias: "daily", teamId: "T123", channelId: "C123" });
+  const grant = await issueOutboundGrant(
+    storage,
+    owner,
+    { subject, destination: "daily", expiresAt: clock + 60_000, maxDeliveries: 1 },
+    clock,
+  );
+  const admit = (override: Partial<Parameters<typeof admitAuthorizedDelivery>[2]> = {}, authority = encoded) =>
+    admitAuthorizedDelivery(
+      storage,
+      authority,
+      { grantId: grant.id, destination: "daily", key: "key-a", text: "original text", ...override },
+      clock,
+    );
+  return { storage, grant, admit };
+};
+
+test("concurrent same-key admission shares a single reservation and preserves the payload", async () => {
+  const { storage, admit } = await setup();
+  const receipts = await Promise.all([admit(), admit()]);
+  expect(receipts[0]).toEqual(receipts[1]);
+  expect((await listDeliveries(storage)).records).toHaveLength(1);
+  expect(await deliveryJournal(storage).read(receipts[0].id)).toMatchObject({ status: "queued" });
+  await expect(admit({ key: "key-b" })).rejects.toMatchObject({ code: "quota_exhausted" });
+  await expect(admit({ text: "different payload" })).rejects.toMatchObject({ code: "idempotency_conflict" });
+});
+
+test("wrong task, project and destination cannot make a delivery and revocation also fences the queued worker", async () => {
+  const { storage, grant, admit } = await setup();
+  await expect(admit({}, { ...encoded, subject: { ...subject, requestId: "wrong" } })).rejects.toMatchObject({
+    code: "access_denied",
+  });
+  await expect(admit({}, { ...encoded, projectId: "other-project" })).rejects.toMatchObject({ code: "access_denied" });
+  await expect(admit({ destination: "ungranted" })).rejects.toMatchObject({ code: "access_denied" });
+  expect((await listDeliveries(storage)).records).toHaveLength(0);
+  const pending = await admit();
+  expect(await deliveryGrantAllows(storage, pending, "project-a", now)).toBe(true);
+  await revokeOutboundGrant(storage, owner, grant.id, now);
+  expect(await deliveryGrantAllows(storage, pending, "project-a", now)).toBe(false);
+  expect(await admit()).toEqual(pending);
+});
+
+test("an alias edit cannot redirect an existing grant, including when the alias changes back", async () => {
+  const { storage, admit } = await setup();
+  const pending = await admit();
+  const previous = await readDestination(storage, "daily");
+  await writeDestination(storage, previous.record, { ...previous.value!, channelId: "C999" });
+  const edited = await readDestination(storage, "daily");
+  await writeDestination(storage, edited.record, previous.value!);
+  expect(await deliveryGrantAllows(storage, pending, "project-a", now)).toBe(false);
+});
+
+test("the owning local worker consumes authorized deliveries and no other task can read a file for a send", async () => {
+  const { storage, admit } = await setup(Date.now());
+  const controller = new AbortController();
+  const readFile = () => {
+    throw new Error("Untrusted file must remain unread");
+  };
+  await expect(
+    admit({ text: readFile }, { ...encoded, subject: { ...subject, requestId: "wrong" } }),
+  ).rejects.toMatchObject({ code: "access_denied" });
+  const pending = await admit();
+  const { value: connection } = await readConnection(storage);
+  if (!connection) throw new Error("Missing test connection");
+  const ctx = makeCommandContext({
+    storage,
+    params: {},
+    overrides: {
+      projectId: "project-a",
+      account: { projectSyncStatus: async () => ({ state: "local", offlineReady: true }) },
+      events: {
+        emit: async () => {
+          controller.abort();
+          return { errors: [], delivered: 0 };
+        },
+      },
+    },
+  });
+  let calls = 0;
+  await outboundWorker(
+    ctx,
+    connection,
+    {
+      async post({ target, text }) {
+        calls++;
+        expect(target).toEqual(pending.target);
+        expect(text).toBe("original text");
+        return { kind: "delivered", messageId: "1710000000.123456" };
+      },
+    },
+    controller.signal,
+  );
+  expect(calls).toBe(1);
+  expect(await deliveryJournal(storage).read(pending.id)).toMatchObject({
+    status: "delivered",
+    workerId: "run-a",
+    receipt: "1710000000.123456",
+  });
+});

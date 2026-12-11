@@ -1,6 +1,9 @@
 import { fileURLToPath } from "node:url";
 import type { CommandContext } from "@pstdio/sdk/extensions";
-import { gatewayFrameReader, slackTokenVariable } from "./gateway-protocol";
+import { supportsTaskAuthority } from "./authorization";
+import { gatewayStream, readGatewayHealth, slackTokenVariable } from "./gateway-protocol";
+import { gatewayRequests } from "./gateway-transport";
+import { outboundWorker } from "./outbound";
 import type { Connection, Health } from "./store";
 
 export const runGateway = async (
@@ -9,7 +12,7 @@ export const runGateway = async (
   rootPath: string,
   reportHealth: (health: Health) => Promise<Connection | undefined>,
 ) => {
-  const { generation } = running;
+  const { generation, teamId } = running;
   const child = ctx.process.spawn({
     command: [
       process.execPath,
@@ -27,33 +30,50 @@ export const runGateway = async (
     // release its process if the backend crashes before its finally block runs.
     lifetime: "call",
   });
-  const checkFrame = gatewayFrameReader(running.teamId, generation);
+  const read = gatewayStream();
   let health: Health = "offline";
+  let worker: Promise<void> | undefined;
+  const controller = new AbortController();
   const requestStop = () => {
+    controller.abort();
+    transport.close();
     void child.kill().catch(() => undefined);
   };
+  const transport = gatewayRequests({ generation, teamId }, (frame) => child.write(frame), requestStop);
   ctx.signal.addEventListener("abort", requestStop, { once: true });
   const timeout = setTimeout(requestStop, 15_000);
+  const acceptFrame = async (frame: unknown) => {
+    const status = readGatewayHealth(frame, running);
+    if (!status) {
+      transport.receive(frame);
+      return;
+    }
+    clearTimeout(timeout);
+    health = status;
+    const saved = await reportHealth(health);
+    if (!saved) requestStop();
+    else if (status === "verified" && !worker && supportsTaskAuthority(ctx)) {
+      worker = outboundWorker(ctx, running, transport, controller.signal).then(requestStop, requestStop);
+    }
+  };
   if (ctx.signal.aborted) requestStop();
   try {
     await child.started;
     for await (const event of child.events()) {
       if (event.type !== "stdout") continue;
-      const frame = checkFrame(event.data);
-      if (!frame) continue;
-      clearTimeout(timeout);
-      health = frame.health;
-      const saved = await reportHealth(health);
-      if (!saved) break;
+      for (const frame of read(event.data)) await acceptFrame(frame);
     }
   } catch (error) {
     const code = error && typeof error === "object" && "code" in error ? error.code : "";
     health = processFailureHealth(code);
   } finally {
     clearTimeout(timeout);
+    controller.abort();
+    transport.close();
     ctx.signal.removeEventListener("abort", requestStop);
     await child.kill();
     await child.treeExited;
+    await worker;
   }
   // Verified is a live state. Unexpected child exit cannot continue to show it.
   if (health === "verified") health = "offline";

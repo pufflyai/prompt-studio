@@ -3,13 +3,15 @@ import type { Health } from "./store";
 export const slackTokenVariable = "CHANNELS_SLACK_BOT_TOKEN";
 export const slackTeamId = /^T[A-Z0-9]{2,40}$/;
 export const slackChannelId = /^[CDG][A-Z0-9]{2,40}$/;
+export const maxSlackMessageLength = 3000;
 
 const gatewayHealth = ["verified", "credential_unavailable", "wrong_workspace", "offline"] as const satisfies Health[];
 type GatewayHealth = (typeof gatewayHealth)[number];
-export type GatewayFrame = { version: 1; teamId: string; generation: number; health: GatewayHealth };
-const maxFrameSize = 1024;
+export type GatewayAddress = { teamId: string; generation: number };
+export type GatewayFrame = GatewayAddress & { version: 1; health: GatewayHealth };
+const maxFrameSize = 64 * 1024;
 
-export const encodeGatewayFrame = (data: GatewayFrame) => {
+export const encodeGatewayFrame = <T extends GatewayAddress & { version: 1 }>(data: T) => {
   const json = Buffer.from(JSON.stringify(data));
   if (json.length > maxFrameSize) throw new Error("Gateway frame exceeds the protocol limit.");
   const output = Buffer.alloc(4 + json.length);
@@ -18,34 +20,48 @@ export const encodeGatewayFrame = (data: GatewayFrame) => {
   return output;
 };
 
-export const gatewayFrameReader = (teamId: string, generation: number) => {
-  let partial: Buffer = Buffer.alloc(0);
-  let emitted = false;
-  return (data: Uint8Array): GatewayFrame | undefined => {
-    if (emitted || partial.length + data.length > maxFrameSize + 4) throw new Error("Unexpected gateway output.");
-    partial = Buffer.concat([partial, data]);
-    if (partial.length < 4) return;
-    const length = partial.readUInt32BE();
-    if (length === 0 || length > maxFrameSize) throw new Error("Invalid gateway frame length.");
-    if (partial.length < 4 + length) return;
-    if (partial.length !== 4 + length) throw new Error("Unexpected gateway output.");
-
-    const frame: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(partial.subarray(4)));
-    if (
-      !frame ||
-      typeof frame !== "object" ||
-      !("version" in frame) ||
-      frame.version !== 1 ||
-      !("teamId" in frame) ||
-      frame.teamId !== teamId ||
-      !("generation" in frame) ||
-      frame.generation !== generation ||
-      !("health" in frame) ||
-      !gatewayHealth.some((value) => value === frame.health)
-    ) {
-      throw new Error("Invalid gateway frame.");
+export const gatewayStream = () => {
+  const header = Buffer.alloc(4);
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let body: Buffer | undefined;
+  let filled = 0;
+  return function* (data: Uint8Array): Generator<unknown> {
+    let offset = 0;
+    while (offset < data.length) {
+      const current = body ?? header;
+      const length = Math.min(data.length - offset, current.length - filled);
+      current.set(data.subarray(offset, offset + length), filled);
+      offset += length;
+      filled += length;
+      if (filled < current.length) continue;
+      filled = 0;
+      if (!body) {
+        const size = header.readUInt32BE();
+        if (size === 0 || size > maxFrameSize) throw new Error("Invalid gateway frame length.");
+        body = Buffer.alloc(size);
+      } else {
+        const value: unknown = JSON.parse(decoder.decode(body));
+        body = undefined;
+        yield value;
+      }
     }
-    emitted = true;
-    return frame as GatewayFrame;
   };
+};
+
+export const matchesGateway = (
+  value: unknown,
+  address: GatewayAddress,
+): value is Record<string, unknown> & GatewayAddress & { version: 1 } =>
+  typeof value === "object" &&
+  value !== null &&
+  "version" in value &&
+  value.version === 1 &&
+  "teamId" in value &&
+  value.teamId === address.teamId &&
+  "generation" in value &&
+  value.generation === address.generation;
+
+export const readGatewayHealth = (value: unknown, address: GatewayAddress) => {
+  if (!matchesGateway(value, address)) return;
+  return gatewayHealth.find((health) => health === value.health);
 };

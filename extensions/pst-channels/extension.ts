@@ -2,6 +2,7 @@ import { defineExtension, defineSkill, l10n, packageAsset } from "@pstdio/sdk/ex
 import { channelCommands } from "./src/commands";
 import { configurationCommands, configurationPages, configurationViews } from "./src/configuration";
 import { connectionCommands, connectionOpened, connectionSchedule } from "./src/connection";
+import { grantCommands } from "./src/grant-commands";
 import { channelIndexes } from "./src/store";
 import { channelKeybindings, channelNavigation, channelPages, channelViews } from "./src/views";
 
@@ -10,6 +11,7 @@ export default defineExtension({
     ...Object.values(connectionCommands),
     ...Object.values(channelCommands),
     ...Object.values(configurationCommands),
+    ...Object.values(grantCommands),
   ],
   hooks: [connectionOpened],
   schedules: [connectionSchedule],
