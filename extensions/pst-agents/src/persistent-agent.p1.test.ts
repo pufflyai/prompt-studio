@@ -264,3 +264,22 @@ describe("manual wakes", () => {
     expect(next).toMatchObject({ status: "submitted", sessionId: "session-2" });
   });
 });
+
+test("run history uses its exact receipt when the session latest state belongs to another request", async () => {
+  const { ctx, agent } = await fixture();
+  await wakeAgent(ctx, { agentId: agent.id, key: "original", prompt: "Review" });
+  ctx.sessions.query = async ({ ids = [] } = {}) => ({
+    items: ids.map((id) => ({ id, status: "completed" }) as never),
+    nextCursor: null,
+  });
+  const table = views.find(({ id }) => id === "agent-runs")?.body;
+  if (table?.kind !== "dataTable") throw new Error("Missing run history");
+  const result = await table.query(ctx, {
+    renderer: { rendererId: "agent-runs", resource: agentRef(ctx, agent) },
+    page: { limit: 50, offset: 0, search: "", fields: ["id", "status"] },
+    filter: { conjunction: "and", rules: [] },
+    sorts: [],
+    settings: DEFAULT_DATA_TABLE_SETTINGS,
+  });
+  expect(result.rows[0]?.values).toMatchObject({ status: "Running" });
+});

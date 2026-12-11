@@ -66,6 +66,7 @@ export const createAutomationRunExecutor = (deps: AutomationExecutionDeps) => {
           return;
         }
       }
+      signal.throwIfAborted();
       const response = await deps.executeCommand(deps.getCommandDeps(), {
         projectId: running.project_id,
         commandId: running.command_id,

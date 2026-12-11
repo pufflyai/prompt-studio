@@ -132,3 +132,52 @@ test("pausing during a check stops model admission and discards coalesced work",
   expect((await running).status).toBe("cancelled");
   expect(f.inputs).toHaveLength(0);
 });
+
+test("a delayed reconciliation cannot clear a newer running occurrence", async () => {
+  const f = await fixture();
+  const first = await dispatchOccurrence(f.ctx, f.routine.id, "2026-12-11T08:00:00.000Z", { manual: true });
+  const receipt = [...f.receipts.values()][0];
+  receipt.status = "completed";
+  receipt.exitCause = "completed";
+  const held = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  let hold = true;
+  f.ctx.events.emit = async () => {
+    const record = await f.ctx.storage.records.read(f.ctx.storage.records.id(`occurrence:${first.id}`));
+    if (hold && (record.value as { status: string }).status === "completed") {
+      hold = false;
+      held.resolve();
+      await release.promise;
+    }
+    return { delivered: 1 };
+  };
+  const oldReconcile = reconcileRoutine(f.ctx, f.routine.id);
+  await held.promise;
+  await reconcileRoutine(f.ctx, f.routine.id);
+  const next = await dispatchOccurrence(f.ctx, f.routine.id, "2026-12-12T08:00:00.000Z", { manual: true });
+  release.resolve();
+  await oldReconcile;
+  expect(await readRoutine(f.ctx, f.routine.id)).toMatchObject({ active: true, activeOccurrenceId: next.id });
+});
+
+test("a proven admission refusal fails its occurrence and releases the routine for a later attempt", async () => {
+  const f = await fixture();
+  const submit = f.ctx.sessions.submissions.submit;
+  f.ctx.sessions.submissions.submit = async () => {
+    const error = new Error("Harness unavailable");
+    error.name = "SessionCreateRefused";
+    throw error;
+  };
+  const refused = await dispatchOccurrence(f.ctx, f.routine.id, "2026-12-11T08:00:00.000Z", { manual: true });
+  expect(refused).toMatchObject({ status: "failed", reason: "Harness unavailable" });
+  await reconcileRoutine(f.ctx, f.routine.id);
+  expect(await readRoutine(f.ctx, f.routine.id)).toMatchObject({
+    active: false,
+    activeOccurrenceId: null,
+    successfulCheckpoint: null,
+  });
+  f.ctx.sessions.submissions.submit = submit;
+  expect((await dispatchOccurrence(f.ctx, f.routine.id, "2026-12-12T08:00:00.000Z", { manual: true })).status).toBe(
+    "submitted",
+  );
+});
