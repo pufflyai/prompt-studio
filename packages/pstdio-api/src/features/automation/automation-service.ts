@@ -20,12 +20,14 @@ import {
   recordRunActivity,
   toRunRecord,
 } from "./automation-policy";
+import type { AutomationStorage, AutomationTokenStorage } from "./automation-run-store";
 import { createAutomationTokenService } from "./automation-token-service";
 import { createDelayedExecution } from "./delayed-execution";
 import { createExtensionAutomationService } from "./extension-automation-service";
 import { createMemoryAutomationRuns } from "./memory-automation-runs";
 
-type AutomationServiceDeps = AutomationPolicyDeps & {
+type AutomationServiceDeps = Omit<AutomationPolicyDeps, "automationDBService"> & {
+  automationDBService: AutomationStorage | AutomationTokenStorage;
   maxRunsPerMinute?: number;
   maxAuthAttemptsPerMinute?: number;
   executeCommand?: typeof executeProjectExtensionCommand;
@@ -82,15 +84,16 @@ const waitForExecutions = async (executions: Promise<void>[], shutdownGraceMs: n
   }
 };
 
+const hasRunStorage = (storage: AutomationStorage | AutomationTokenStorage): storage is AutomationStorage =>
+  "createRun" in storage && typeof storage.createRun === "function";
+
 export const createAutomationService = (input: AutomationServiceDeps) => {
   const experimental = input.experimental ?? isExperimentalSqliteEnabled();
-  const deps = {
-    ...input,
-    experimental,
-    automationDBService: experimental
-      ? { ...input.automationDBService, ...createMemoryAutomationRuns({ assertOpen: () => assertOpen() }) }
-      : input.automationDBService,
-  };
+  const storage = experimental
+    ? { ...input.automationDBService, ...createMemoryAutomationRuns({ assertOpen: () => assertOpen() }) }
+    : input.automationDBService;
+  if (!hasRunStorage(storage)) throw new Error("The legacy runtime requires durable automation run storage");
+  const deps = { ...input, experimental, automationDBService: storage };
   let closing = false;
   const assertOpen = () => {
     if (closing) throw new AutomationRequestError("automation_host_stopping", "The automation host is stopping.", 409);

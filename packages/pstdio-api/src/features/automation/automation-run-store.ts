@@ -24,3 +24,5 @@ export type AutomationRunStorage = {
 };
 export type AutomationStorage = Omit<DurableAutomationStorage, RunMethod> & AutomationRunStorage;
 export type AutomationRunRow = NonNullable<Awaited<ReturnType<AutomationStorage["getRunById"]>>>;
+
+export type AutomationTokenStorage = Omit<AutomationStorage, RunMethod>;

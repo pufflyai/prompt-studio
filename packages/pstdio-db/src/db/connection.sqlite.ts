@@ -24,6 +24,9 @@ export const openSqliteDatabase = (options: { home: string; experimental?: boole
     sqlite.exec(
       "PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 0",
     );
+    sqlite.function("pstdio_lower", { deterministic: true }, (value) =>
+      typeof value === "string" ? value.toLowerCase() : null,
+    );
     const db = drizzle(sqlite, { schema });
     attachDatabaseAuthority(db, path);
     migrate(db, { migrationsFolder: join(import.meta.dirname, "../../drizzle") });

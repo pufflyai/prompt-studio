@@ -14,7 +14,7 @@ export interface LocalResourceLinks {
     kind: LocalResourceKind,
     projectId: string,
     anchor: ResourceRef,
-    options: { limit: number; after?: string; signal?: AbortSignal },
+    options: { limit: number; after?: string; signal?: AbortSignal; direction?: "outgoing" | "incoming" | "both" },
   ): Promise<{ ids: string[]; next: string | null }>;
   add(resource: LocalResource, anchors: ResourceAnchor[]): Promise<LocalLinkChange[]>;
   remove(resource: LocalResource, refs: ResourceRef[]): Promise<LocalLinkChange[]>;

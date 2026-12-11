@@ -1,5 +1,28 @@
 export { and, eq, sql } from "drizzle-orm";
+export { createSqliteAutomationTokensAppService } from "./app-services/automation-tokens";
+export type {
+  CorePreferenceKey,
+  CorePreferenceRow,
+  CorePreferenceSync,
+  CorePreferences,
+} from "./app-services/core-preferences";
+export { createSqliteCredentialsAppService } from "./app-services/credentials";
+export { createSqliteEnvironmentAppService } from "./app-services/environment";
+export { createSqliteExtensionFilesAppService } from "./app-services/extension-files";
+export { createExtensionInstancesDBService } from "./app-services/extension-instances";
+export { createSqliteExtensionOwners } from "./app-services/extension-owner";
+export { createSqliteFilesAppService } from "./app-services/files";
+export { createInstalledExtensionSourcesDBService } from "./app-services/installed-sources";
 export type { LocalResourceLinks } from "./app-services/local-resource-links";
+export { createNotificationsDBService } from "./app-services/notifications";
+export { createSqlitePreferencesAppService } from "./app-services/preferences";
+export { createSqliteProjectsAppService } from "./app-services/projects";
+export { createSessionQueueEntriesDBService } from "./app-services/session-queue-entries";
+export { createSqliteSessionsAppService } from "./app-services/sessions";
+export { createSqliteSessionLocalService } from "./app-services/sessions-local";
+export { createSqliteSettingsAppService } from "./app-services/settings";
+export { createSqliteWorkspacesAppService } from "./app-services/workspaces";
+export { createSqliteWorkspaceLocalService } from "./app-services/workspaces-local";
 export { openSqliteDatabase, type SqliteDbClient } from "./db/connection.sqlite";
 export * from "./db/schemas.sqlite";
 export { createSqliteCoreServices } from "./sqlite-services/core-services";
