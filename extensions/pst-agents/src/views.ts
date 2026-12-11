@@ -13,6 +13,7 @@ import { create, ownedAgent, wake, wakePrompt } from "./commands";
 import { openIdentity, openMemory, openSettings, runPage } from "./editors";
 import { agentsChanged } from "./events";
 import { agentIndex, runIndex } from "./indexes";
+import { openLearning } from "./learning-views";
 import { agentsPageReference } from "./navigation";
 import { agentKind, agentRef, requireLocalProject } from "./profiles";
 import { openRunSession, projectRunStatus, readRun, runKind } from "./runs";
@@ -127,6 +128,7 @@ const agentRuns = defineView({
         input: { prompt: wakePrompt },
         submitLabel: "Wake agent",
       },
+      { id: "learning", label: openLearning.title, command: openLearning.ref, icon: "book-open" },
       { id: "settings", label: openSettings.title, command: openSettings.ref, icon: "settings" },
       { id: "identity", label: openIdentity.title, command: openIdentity.ref, icon: "file-text" },
       { id: "memory", label: openMemory.title, command: openMemory.ref, icon: "book-open" },

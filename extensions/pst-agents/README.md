@@ -59,3 +59,25 @@ bun run --cwd extensions/pst-agents test
 bun run --cwd extensions/pst-agents typecheck
 pst extensions check ./extensions/pst-agents
 ```
+
+## Review learned memory
+
+Learning starts off. Open an agent, choose **Learning**, then **Learning settings** to opt in. A successfully completed foreground request can reserve one restricted review. The daily limit is 1–10 reviews per agent per UTC day (10 by default). Reviews use an additional model session and may incur model costs. Each review has a 10 minute limit, at most 128 KiB of selected request context and 16 KiB of candidate output.
+
+The host must provide qualified version 1 `sessions.restricted` execution. Without it, reviews show an unavailable reason and no model session starts. Ordinary session permissions and prompt instructions do not satisfy this boundary. Host and native harness qualification is tracked separately in PS-1508. Current production hosts do not advertise this capability.
+
+Open a pending proposal to read its source message excerpts, reason and complete before/after memory. Choose **Approve proposed memory** or **Reject proposed memory**, then apply. No choice is selected by default. Approval publishes only the exact proposed MEMORY.md revision. A stale memory or learning policy leaves published memory unchanged; reject the stale proposal and request a new reflection. Learning cannot change SOUL.md, harness settings, privileges or routines, and never publishes skills.
+
+Disabling learning fences new admission, cancels queued reviews and requests native cancellation of active reviews. Late output cannot become a pending proposal or update memory under the old policy. An unavailable cancellation remains visible to the dispatcher until acknowledged. Pending proposals expire after 30 days; terminal review files and records are removed after 90 days. Unapproved memory snapshots cannot be read, restored or listed as approved history and are removed after 30 days. Approved memory and its minimal source provenance follow the normal memory retention policy.
+
+People and agents use the same commands:
+
+```sh
+pst pstdio.agents learning policy --agent-id <agent>
+pst pstdio.agents learning configure --agent-id <agent> --expected-revision <revision> --enabled true --max-reviews-per-day 10
+pst pstdio.agents learning list --agent-id <agent>
+pst pstdio.agents learning show --proposal-id <proposal>
+pst pstdio.agents learning approve --proposal-id <proposal> --expected-revision <proposal-revision> --expected-memory-revision <memory-revision>
+pst pstdio.agents learning reject --proposal-id <proposal> --expected-revision <proposal-revision> --expected-memory-revision <memory-revision>
+pst pstdio.agents reflect --agent-id <agent> --run-id <completed-run> --key <reflection-key>
+```

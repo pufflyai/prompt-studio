@@ -191,7 +191,12 @@ const memoryHistory = defineCommand({
     return readRecordPage(ctx.storage, "memory-revisions", {
       limit: input.limit,
       cursor: input.cursor,
-      where: { field: "agentId", op: "eq", value: input.agentId },
+      where: {
+        all: [
+          { field: "agentId", op: "eq", value: input.agentId },
+          { field: "visible", op: "eq", value: true },
+        ],
+      },
     });
   },
 });

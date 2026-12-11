@@ -16,7 +16,7 @@ const maxEntries = 128;
 const entryId = z.string().regex(/^[A-Za-z0-9_-]{1,80}$/);
 const source = z
   .strictObject({
-    kind: z.enum(["user-authored", "correction", "verified-fact"]),
+    kind: z.enum(["user-authored", "correction", "verified-fact", "approved-learning"]),
     sessionId: z.string().min(1).max(100).optional(),
     requestId: z.string().min(1).max(100).optional(),
     messageId: z.string().min(1).max(100).optional(),
@@ -53,6 +53,7 @@ const revisionSchema = z.strictObject({
   entries: z.array(entryInfo),
   previousRevision: z.string().optional(),
   restoredFrom: z.string().optional(),
+  pendingLearning: z.boolean().optional(),
 });
 type Entry = z.infer<typeof entryInput>;
 
@@ -63,6 +64,7 @@ export async function readMemory(storage: ExtensionStorageApi, agentId: string, 
     "Memory revision not found.",
   );
   const metadata = revisionSchema.parse(record.value);
+  if (metadata.pendingLearning) throw new Error("This learning revision has not been approved.");
   if (metadata.agentId !== agentId) throw new Error("Memory revision not found.");
   const markdown = await readMarkdown(storage, record.asset);
   let start = 0;
@@ -74,12 +76,11 @@ export async function readMemory(storage: ExtensionStorageApi, agentId: string, 
   return { ...metadata, entries, markdown, limit: memoryLimit };
 }
 
-async function publishMemory(
+export async function stageMemory(
   storage: ExtensionStorageApi,
   observed: Awaited<ReturnType<typeof loadAgent>>,
   entries: Entry[],
   restoredFrom?: string,
-  verifyAdmission?: () => Promise<void>,
 ) {
   if (entries.length > maxEntries) throw new Error(`Keep at most ${maxEntries} memory entries.`);
   const markdown = entries.map(({ content }) => content).join("\n\n");
@@ -93,9 +94,8 @@ async function publishMemory(
     throw new Error("Project memory already contains identical text.");
   }
 
-  const { agent, record } = observed;
+  const { agent } = observed;
   const asset = await stageMarkdown(storage, markdown);
-  await verifyAdmission?.();
   const revision = crypto.randomUUID();
   const metadata = {
     agentId: agent.id,
@@ -106,19 +106,14 @@ async function publishMemory(
     previousRevision: agent.memoryRevision,
     ...(restoredFrom ? { restoredFrom } : {}),
   };
-  await saveRecords(storage, [
-    { recordId: record.recordId, expectedRevision: record.revision, set: { "/memoryRevision": revision } },
-    { recordId: storage.records.id(memoryKey(revision)), replace: metadata, asset },
-  ]);
-  return { ...metadata, entries, markdown, limit: memoryLimit };
+  return { observed, asset, metadata, result: { ...metadata, entries, markdown, limit: memoryLimit } };
 }
 
-export async function applyMemory(
+export async function planMemory(
   storage: ExtensionStorageApi,
   agentId: string,
   expectedRevision: string,
   input: unknown,
-  verifyAdmission?: () => Promise<void>,
 ) {
   const operations = operationsSchema.parse(input);
   const observed = await loadAgent(storage, agentId);
@@ -141,7 +136,35 @@ export async function applyMemory(
       entries.set(entryId, { entryId, content, provenance: operation.provenance });
     }
   }
-  return publishMemory(storage, observed, [...entries.values()], undefined, verifyAdmission);
+  return stageMemory(storage, observed, [...entries.values()]);
+}
+
+async function publishMemory(
+  storage: ExtensionStorageApi,
+  prepared: Awaited<ReturnType<typeof stageMemory>>,
+  verifyAdmission?: () => Promise<void>,
+) {
+  await verifyAdmission?.();
+  const {
+    observed: { record },
+    metadata,
+    asset,
+  } = prepared;
+  await saveRecords(storage, [
+    { recordId: record.recordId, expectedRevision: record.revision, set: { "/memoryRevision": metadata.revision } },
+    { recordId: storage.records.id(memoryKey(metadata.revision)), replace: metadata, asset },
+  ]);
+  return prepared.result;
+}
+
+export async function applyMemory(
+  storage: ExtensionStorageApi,
+  agentId: string,
+  expectedRevision: string,
+  input: unknown,
+  verifyAdmission?: () => Promise<void>,
+) {
+  return publishMemory(storage, await planMemory(storage, agentId, expectedRevision, input), verifyAdmission);
 }
 
 export async function rollbackMemory(
@@ -154,5 +177,5 @@ export async function rollbackMemory(
   const observed = await loadAgent(storage, agentId);
   if (observed.agent.memoryRevision !== expectedRevision) throw new StaleRevision();
   const prior = await readMemory(storage, agentId, fromRevision);
-  return publishMemory(storage, observed, prior.entries, fromRevision, verifyAdmission);
+  return publishMemory(storage, await stageMemory(storage, observed, prior.entries, fromRevision), verifyAdmission);
 }

@@ -26,7 +26,7 @@ export const runIndex = {
     harness: { path: ["harness"], type: "string" },
     model: { path: ["model"], type: "string" },
   },
-  equality: ["agentId"],
+  equality: ["agentId", "sessionId"],
   orderBy: [{ field: "createdAt", direction: "desc" }],
 } satisfies StorageRecordIndex;
 
@@ -35,8 +35,16 @@ export const memoryIndex = {
   keyPrefix: "memory:",
   fields: {
     agentId: { path: ["agentId"], type: "string" },
+    visible: {
+      path: ["pendingLearning"],
+      type: "boolean",
+      derive: {
+        kind: "expression",
+        expression: { op: "not", args: [{ op: "eq", args: [{ variable: "value" }, { literal: true }] }] },
+      },
+    },
     createdAt: { path: ["createdAt"], type: "string" },
   },
-  equality: ["agentId"],
+  equality: ["agentId", "visible"],
   orderBy: [{ field: "createdAt", direction: "desc" }],
 } satisfies StorageRecordIndex;

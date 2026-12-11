@@ -1,0 +1,79 @@
+import type { ExtensionContextBase } from "@pstdio/sdk/extensions";
+import { memoryIndex } from "./indexes";
+import { cancelLearning, learningIndex, readLearning, updateReview } from "./learning-storage";
+import { requireSaved } from "./storage";
+
+export async function collectLearning(ctx: ExtensionContextBase) {
+  const before = (days: number) => new Date(Date.now() - days * 86400000).toISOString();
+  const expired = await ctx.storage.records.query({
+    index: learningIndex.name,
+    where: {
+      all: [
+        { field: "state", op: "eq", value: "pending" },
+        { field: "createdAt", op: "lt", value: before(30) },
+      ],
+    },
+    limit: 50,
+    fields: ["id"],
+  });
+  for (const row of expired.records)
+    await updateReview(ctx, await readLearning(ctx, String(row.fields.id)), {
+      state: "expired",
+      reason: "This proposal expired after 30 days. Request a new reflection.",
+    });
+  const abandoned = await ctx.storage.records.query({
+    index: learningIndex.name,
+    where: {
+      all: [
+        { field: "state", op: "eq", value: "admitting" },
+        { field: "createdAt", op: "lt", value: new Date(Date.now() - 600000).toISOString() },
+      ],
+    },
+    limit: 50,
+    fields: ["id"],
+  });
+  for (const row of abandoned.records) await cancelLearning(ctx, String(row.fields.id));
+  const old = await ctx.storage.records.query({
+    index: learningIndex.name,
+    where: {
+      all: [
+        { field: "state", op: "in", value: ["applied", "rejected", "failed", "cancelled", "skipped", "expired"] },
+        { field: "createdAt", op: "lt", value: before(90) },
+      ],
+    },
+    limit: 50,
+    fields: ["id"],
+  });
+  for (const row of old.records) {
+    const saved = await readLearning(ctx, String(row.fields.id));
+    if (saved.review.cancellationPending) continue;
+    requireSaved(
+      await ctx.storage.records.commitIfCurrent({
+        operationId: crypto.randomUUID(),
+        edits: [
+          { recordId: saved.record.recordId, expectedRevision: saved.record.revision, deleted: true, asset: null },
+        ],
+      }),
+    );
+  }
+  const snapshots = await ctx.storage.records.query({
+    index: memoryIndex.name,
+    where: {
+      all: [
+        { field: "visible", op: "eq", value: false },
+        { field: "createdAt", op: "lt", value: before(30) },
+      ],
+    },
+    limit: 50,
+    fields: [],
+  });
+  for (const row of snapshots.records) {
+    const snapshot = await ctx.storage.records.read(row.recordId);
+    requireSaved(
+      await ctx.storage.records.commitIfCurrent({
+        operationId: crypto.randomUUID(),
+        edits: [{ recordId: snapshot.recordId, expectedRevision: snapshot.revision, deleted: true, asset: null }],
+      }),
+    );
+  }
+}

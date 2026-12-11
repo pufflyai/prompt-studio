@@ -1,0 +1,119 @@
+import { defineCommand, params } from "@pstdio/sdk/extensions";
+import { z } from "zod";
+import { selectedAgentId } from "./commands";
+import { admitLearning, decideLearning, processLearning } from "./learning";
+import { showProposal } from "./learning-candidate";
+import { configureLearning, learningIndex, readLearning, readPolicy } from "./learning-storage";
+import { agentCommands } from "./public";
+import { readRecordPage } from "./storage";
+
+const agentId = params.text({ required: true, resolvedFrom: "resource", label: "Agent" });
+const proposalId = params.text({ required: true, resolvedFrom: "resource", label: "Proposal" });
+const revision = params.text({ required: true, label: "Observed proposal revision" });
+export const configureLearningCommand = defineCommand({
+  id: "learning.configure",
+  title: "Configure learning",
+  cli: true,
+  params: {
+    agentId,
+    expectedRevision: revision,
+    enabled: params.boolean({ required: true, label: "Review completed tasks" }),
+    maxReviewsPerDay: params.number({ required: true, label: "Daily review limit" }),
+  },
+  run: configureLearning,
+});
+export const learningPolicyCommand = defineCommand({
+  id: "learning.policy",
+  title: "Read learning policy",
+  cli: true,
+  params: { agentId },
+  run: (ctx, input) => readPolicy(ctx, input.agentId),
+});
+export const learningListCommand = defineCommand({
+  id: "learning.list",
+  title: "List learning reviews",
+  cli: true,
+  params: { agentId, limit: params.number({ label: "Page size" }), cursor: params.text({ label: "Cursor" }) },
+  async run(ctx, input) {
+    await readPolicy(ctx, input.agentId);
+    return readRecordPage(ctx.storage, learningIndex.name, {
+      limit: input.limit,
+      cursor: input.cursor,
+      where: { field: "agentId", op: "eq", value: input.agentId },
+    });
+  },
+});
+export const learningShowCommand = defineCommand({
+  id: "learning.show",
+  title: "Show learning proposal",
+  cli: true,
+  params: { proposalId },
+  async run(ctx, input) {
+    const { review } = await readLearning(ctx, input.proposalId);
+    return review.state === "pending" || review.state === "applied" || review.state === "rejected"
+      ? showProposal(ctx, input.proposalId)
+      : review;
+  },
+});
+const decisionCommand = (decision: "approve" | "reject") =>
+  defineCommand({
+    id: `learning.${decision}`,
+    title: decision === "approve" ? "Approve proposed memory" : "Reject proposed memory",
+    cli: true,
+    params: {
+      proposalId,
+      expectedRevision: revision,
+      expectedMemoryRevision: params.text({ required: true, label: "Observed memory revision" }),
+    },
+    run: (ctx, input) => decideLearning(ctx, { ...input, decision }),
+  });
+export const learningApproveCommand = decisionCommand("approve");
+export const learningRejectCommand = decisionCommand("reject");
+export const learningProcessCommand = defineCommand({
+  id: "learning.process",
+  title: "Process restricted learning review",
+  automation: true,
+  params: { proposalId },
+  run: (ctx, input) => processLearning(ctx, input.proposalId),
+});
+export const reflectCommand = defineCommand({
+  id: "reflect",
+  title: "Reflect on a completed task",
+  cli: true,
+  params: {
+    agentId: params.text({ resolvedFrom: "resource", label: "Agent" }),
+    runId: params.text({ required: true, label: "Completed run" }),
+    key: params.text({ label: "Reflection key" }),
+  },
+  async run(ctx, input) {
+    const id = selectedAgentId(ctx, input.agentId);
+    await readPolicy(ctx, id);
+    const run = await ctx.commands.execute(agentCommands.runsShow, {
+      params: { runId: input.runId },
+    });
+    if (!run.ok) throw new Error(run.reason);
+    if (run.value.agentId !== id) throw new Error("Choose a completed run belonging to this agent.");
+    if (!input.key && ctx.invocation.source === "cli") throw new Error("Provide a reflection key with --key.");
+    const review = await admitLearning(ctx, input.runId, {
+      mode: "reflect",
+      key: z.string().parse(input.key ?? ctx.invocationId),
+    });
+    if (review?.state === "queued")
+      await ctx.automation.enqueue({
+        command: learningProcessCommand.ref,
+        input: { params: { proposalId: review.id } },
+        key: `learning:${review.id}`,
+      });
+    return review;
+  },
+});
+export const learningCommands = [
+  configureLearningCommand,
+  learningPolicyCommand,
+  learningListCommand,
+  learningShowCommand,
+  learningApproveCommand,
+  learningRejectCommand,
+  learningProcessCommand,
+  reflectCommand,
+];
