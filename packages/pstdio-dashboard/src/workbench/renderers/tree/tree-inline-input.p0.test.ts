@@ -6,19 +6,26 @@ import { treeActionParamsFallback, withTreeInlineInput } from "./tree-inline-inp
 import { toTreeListSection } from "./tree-list-adapter";
 
 test.each([
-  { visible: true, compatible: true },
-  { visible: false, compatible: true },
-  { visible: true, compatible: false },
-])("resource tree menus preserve presets, visibility, and form requirements", async ({ visible, compatible }) => {
+  { visible: true, compatible: true, editablePreset: false },
+  { visible: false, compatible: true, editablePreset: false },
+  { visible: true, compatible: false, editablePreset: false },
+  { visible: true, compatible: false, editablePreset: true },
+])("resource tree menus preserve presets, visibility, and form requirements", async ({
+  visible,
+  compatible,
+  editablePreset,
+}) => {
   const workbench = createWorkbench();
   workbench.context.set("rename.inline", visible);
   const params = {
     title: { type: "text", required: true },
     noteId: { type: "text", resolvedFrom: "resource" },
+    ...(editablePreset ? { mode: { type: "text" } as const } : {}),
   } as const;
+  const preset = editablePreset ? { mode: "draft" } : undefined;
   const results: unknown[] = [];
   for (const [id, args] of [
-    ["rename.default", undefined],
+    ["rename.default", preset],
     ["rename.alternative", { title: "Draft preset" }],
   ] as const) {
     workbench.commands.registerCommand(
@@ -51,7 +58,7 @@ test.each([
               commandId: "rename",
               label: "Rename",
               when: "rename.inline",
-              args: { noteId: "resource-note" },
+              args: { noteId: "resource-note", ...preset },
               params: { title: params.title },
               inlineInput: { nodeId: "note", field: "title", placement: "replace" },
             },
@@ -73,7 +80,7 @@ test.each([
   if (visible) {
     const editor = withTreeInlineInput([section], action!, () => {})[0].nodes[0].inlineInput!;
     await editor.onCommit("Updated");
-    expect(results).toEqual([{ noteId: "resource-note", title: "Updated" }]);
+    expect(results).toEqual([{ noteId: "resource-note", title: "Updated", ...preset }]);
   } else {
     expect(action?.inlineInput).toBeUndefined();
   }

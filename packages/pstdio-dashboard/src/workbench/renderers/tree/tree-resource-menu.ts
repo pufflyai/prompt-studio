@@ -60,7 +60,10 @@ export const mergeTreeResourceMenu = (input: TreeResourceMenuInput) => {
       return (
         sameArgs(recordArgs(action.params?.[presentation.field]), recordArgs(sharedParam)) &&
         sameArgs(recordArgs(action.args), boundArgs) &&
-        Object.keys(schema).every((key) => key === presentation.field || Object.hasOwn(boundArgs, key))
+        Object.entries(schema).every(
+          ([key, param]) =>
+            key === presentation.field || (param.resolvedFrom === "resource" && boundArgs[key] !== undefined),
+        )
       );
     });
     const treeItem = inline && visible.get(inline.id);

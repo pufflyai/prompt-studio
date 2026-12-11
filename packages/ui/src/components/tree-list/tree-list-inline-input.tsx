@@ -139,6 +139,7 @@ export const TreeListInlineInputRow = (props: TreeListInlineInputRowProps) => {
                     ref={dismissRef}
                     size="xs"
                     aria-label="Dismiss error"
+                    onMouseDown={(event) => event.preventDefault()}
                     onBlur={(event) => {
                       if (event.relatedTarget !== inputRef.current) input.onCancel?.();
                     }}

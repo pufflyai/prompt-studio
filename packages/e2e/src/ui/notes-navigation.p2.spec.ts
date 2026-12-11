@@ -194,6 +194,11 @@ test("opens notes in the project Sidenav tree and follows the active note throug
     await expect(folderError).toHaveCount(0);
     await folderName.press("Enter");
     await expect(folderError).toBeVisible();
+    await dismissError.click();
+    await expect(folderName).toBeFocused();
+    await expect(folderError).toHaveCount(0);
+    await folderName.press("Enter");
+    await expect(folderError).toBeVisible();
     await folderName.press("Escape");
     await expect(folderName).toHaveCount(0);
     await expect(notes).toBeFocused();
