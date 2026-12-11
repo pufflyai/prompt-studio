@@ -1,4 +1,8 @@
 import { expect, test } from "bun:test";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { routineFixture } from "./routine.test-fixture";
 import { nextOccurrence } from "./routine-config";
 import { occurrenceIndex, routineIndex } from "./routine-indexes";
@@ -211,4 +215,63 @@ test("routine tasks retain configured bytes without check-context prompt scaffol
   });
   await dispatchOccurrence(f.ctx, routine.id, "2026-12-11T08:00:00.000Z", { manual: true });
   expect(f.inputs[0]?.prompt).toBe(task);
+});
+
+test("accepted routine recovery survives a lost occurrence link and a fresh generation while Off", async () => {
+  const f = await fixture();
+  const commit = f.ctx.storage.records.commit;
+  let interrupt = true;
+  f.ctx.storage.records.commit = async (group) => {
+    if (
+      interrupt &&
+      group.edits.some((edit) => {
+        const value = edit.replace;
+        return (
+          value &&
+          typeof value === "object" &&
+          !Array.isArray(value) &&
+          value.routineId === f.routine.id &&
+          typeof value.runId === "string"
+        );
+      })
+    ) {
+      interrupt = false;
+      throw new Error("Interrupted before occurrence link");
+    }
+    return commit(group);
+  };
+  await expect(dispatchOccurrence(f.ctx, f.routine.id, "2026-12-11T08:00:00.000Z", { manual: true })).rejects.toThrow(
+    "Interrupted before occurrence link",
+  );
+  f.ctx.storage.records.commit = commit;
+  const receipt = [...f.receipts.values()][0];
+  receipt.status = "completed";
+  receipt.exitCause = "completed";
+  const { setAgentEnabled, showAgentState } = await import("./agent-state");
+  const state = await showAgentState(f.ctx, f.agent.id);
+  await setAgentEnabled(f.ctx, f.agent.id, false, state.revision);
+  const active = (await readRoutine(f.ctx, f.routine.id)).activeOccurrenceId!;
+  // Bun aliases query-string imports; a separate module file gives recovery fresh local state.
+  const directory = await mkdtemp(join(tmpdir(), "pstdio-routine-generation-"));
+  try {
+    const source = await Bun.file(new URL("./routine-execution.ts", import.meta.url)).text();
+    const modulePath = join(directory, "execution.ts");
+    await writeFile(
+      modulePath,
+      source.replace(
+        /from "(\.\/[^"]+)"/g,
+        (_match, relative: string) => `from "${new URL(`${relative}.ts`, import.meta.url).href}"`,
+      ),
+    );
+    const recovered = await import(pathToFileURL(modulePath).href);
+    const original = await import("./routine-execution");
+    expect(recovered.executeOccurrence).not.toBe(original.executeOccurrence);
+    expect(await recovered.executeOccurrence({ ...f.ctx }, active)).toMatchObject({ status: "submitted" });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+  await reconcileRoutine(f.ctx, f.routine.id);
+  expect(await readRoutine(f.ctx, f.routine.id)).toMatchObject({ successfulCheckpoint: "cursor-2", active: false });
+  expect(f.inputs).toHaveLength(1);
+  expect(f.checks()).toBe(1);
 });

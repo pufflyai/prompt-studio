@@ -3,7 +3,7 @@ import { changed } from "./events";
 import { evaluateCheck, PrecheckFailure } from "./routine-check";
 import { checkResult, routineSettings } from "./routine-config";
 import { loadOccurrence, loadRoutine, type Occurrence, updateOccurrence } from "./routine-store";
-import { refreshRun, wakeAgent } from "./runs";
+import { loadRun, refreshRun, wakeAgent, wakeRunId } from "./runs";
 import { readMarkdown, saveRecords, stageMarkdown } from "./storage";
 
 const working = new Set<string>();
@@ -70,9 +70,12 @@ export async function executeOccurrence(ctx: CommandContext, id: string) {
   working.add(flight);
   try {
     let current = await loadRoutine(ctx, saved.occurrence.routineId);
-    if (saved.occurrence.runId) {
-      const run = await refreshRun(ctx, saved.occurrence.runId);
-      if (run.requestId) return updateOccurrence(ctx, saved, { status: "submitted" });
+    // Admission may commit before its occurrence link. Recovery never starts new work,
+    // and must precede Off/pause/configuration checks for already accepted requests.
+    const runId = saved.occurrence.runId ?? (await wakeRunId(current.agent.id, `routine:${id}`));
+    if (await loadRun(ctx.storage, runId)) {
+      const run = await refreshRun(ctx, runId);
+      if (run.requestId) return updateOccurrence(ctx, saved, { runId, status: "submitted" });
     }
     if (!current.agent.enabled) return updateOccurrence(ctx, saved, { status: "cancelled", reason: "agent_off" });
     if (!current.routine.enabled || current.routine.revision !== saved.occurrence.revision) {

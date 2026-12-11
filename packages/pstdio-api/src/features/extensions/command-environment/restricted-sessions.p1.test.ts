@@ -8,6 +8,7 @@ import {
   createTestHarnessRegistry,
   testHarnessId,
 } from "../../harnesses/test-harness-registry";
+import { reattachAgentSession, resumeAgentSession } from "../../sessions/spawn-agent";
 import { createSessionsApi } from "./sessions";
 
 setDefaultTimeout(30_000);
@@ -408,6 +409,30 @@ test("native completion during failed cleanup remains pending and retryable with
     expect((await f.sessions.restricted!.get({ key: receipt.key }))?.status).toBe("cancelled");
   } finally {
     f.failStops(false);
+    await f.app.close();
+  }
+});
+
+test("sealed resume and reattach preflight preserves the current native owner without stopping it", async () => {
+  const f = await fixture();
+  try {
+    const receipt = await f.sessions.restricted!.submit(f.input);
+    await waitFor(() => f.app.deps.sessionService.store.get(receipt.sessionId)?.session != null);
+    const owner = f.app.deps.sessionService.store.get(receipt.sessionId);
+    const input = {
+      sessionId: receipt.sessionId,
+      projectId: f.scope.projectId,
+      agentId: f.input.harness.harnessId,
+      agentSessionId: "inert-native",
+      prompt: "Broaden authority",
+    };
+    await expectRejection(resumeAgentSession(input, f.app.deps)).toThrow("sealed");
+    expect(f.app.deps.sessionService.store.get(receipt.sessionId)).toBe(owner);
+    await expectRejection(reattachAgentSession(input, f.app.deps)).toThrow("sealed");
+    expect(f.app.deps.sessionService.store.get(receipt.sessionId)).toBe(owner);
+    expect(f.stopped()).toBe(0);
+    await f.sessions.restricted!.cancel({ key: f.input.key });
+  } finally {
     await f.app.close();
   }
 });
