@@ -205,6 +205,7 @@ export type HarnessReattachInput = {
 
 export type HarnessMessagesInput = {
   agentSessionId: string;
+  instructionsPath?: string;
   cwd?: string;
   workspace?: HarnessWorkspaceContext;
 };
@@ -212,6 +213,7 @@ export type HarnessMessagesInput = {
 export type HarnessRecoveryInput = {
   knownMessages: readonly SessionMessage[];
   nativeMessages: readonly SessionMessage[];
+  instructionsPath?: string;
   cwd?: string;
   workspace?: HarnessWorkspaceContext;
 };
