@@ -8,7 +8,7 @@ import { readIdentity } from "./profiles";
 import { configure, create, pause, show } from "./routine-commands";
 import { routineIndex } from "./routine-indexes";
 import { loadRoutine, readRoutinePrompt } from "./routine-store";
-import { loadRun, loadTask, openRunSession, projectRunStatus, runKind } from "./runs";
+import { loadRun, loadTask, openRunSession, projectRunStatus, refreshRun, runKind } from "./runs";
 import { stateSetEnabled } from "./state-commands";
 
 const agentId = params.text({ required: true, label: "Agent" });
@@ -122,6 +122,13 @@ export const activityOpen = defineCommand({
     const agent = await ownedAgent(ctx, input.agentId);
     const saved = await loadRun(ctx.storage, input.itemId);
     if (!saved || saved.run.agentId !== agent.id) throw new Error("This Activity item is unavailable.");
+    if (saved.run.admissionKey) {
+      const current = await refreshRun(ctx, saved.run.id);
+      if (current.sessionId) return openRunSession(ctx, current);
+      if (current.status === "refused")
+        throw new Error(current.reason ?? "The task was refused. Repair the reported problem, then send it again.");
+      throw new Error("Acceptance is still unconfirmed. Keep the same task and retry to recover its receipt.");
+    }
     if (saved.run.sessionId) return openRunSession(ctx, saved.run);
     if (saved.run.status === "uncertain" || saved.run.status === "refused")
       ctx.navigation.open({

@@ -5,7 +5,7 @@ import { entry, type ScreenProps, useDraftGuard, usePages } from "./shared";
 import { activityStatus } from "./status";
 
 export function AgentActivity({ client, agentId, t }: ScreenProps) {
-  const query = usePages(client, (cursor) => client.commands["ui.activity.list"]({ agentId, cursor }));
+  const query = usePages(client, (cursor) => client.commands["ui.activity.list"]({ agentId, cursor }), true);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState("");

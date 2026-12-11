@@ -2,6 +2,7 @@ import { Button, Card, HStack, Input, Stack, Text } from "@chakra-ui/react";
 import { EmptyState } from "@pstdio/ui";
 import { MarkdownEditor, RichMessage } from "@pstdio/ui/rich-text";
 import { useState } from "react";
+import { acknowledgeDraft } from "./model";
 import { ErrorMessage, type ScreenProps, useDraftGuard, usePages } from "./shared";
 
 export function RoutineSettings({ client, agentId, t }: ScreenProps) {
@@ -109,10 +110,9 @@ export function RoutineSettings({ client, agentId, t }: ScreenProps) {
             <Text color="fg.muted">{t("agents.unsaved", "Unsaved changes")}</Text>
             <ErrorMessage error={error} t={t} />
             <MarkdownEditor
-              key={edit.id ?? "new"}
               ariaLabel={t("routines.prompt", "Routine prompt")}
               defaultState={edit.prompt}
-              onChange={(prompt) => setEdit({ ...edit, prompt })}
+              onChange={(prompt) => setEdit((current) => current && { ...current, prompt })}
               fullWidth
             />
             <HStack>
@@ -121,7 +121,7 @@ export function RoutineSettings({ client, agentId, t }: ScreenProps) {
                 id="routine-time"
                 type="time"
                 value={edit.time}
-                onChange={(event) => setEdit({ ...edit, time: event.target.value })}
+                onChange={(event) => setEdit((current) => current && { ...current, time: event.target.value })}
               />
             </HStack>
             <HStack>
@@ -129,7 +129,7 @@ export function RoutineSettings({ client, agentId, t }: ScreenProps) {
               <Input
                 id="routine-timezone"
                 value={edit.timezone}
-                onChange={(event) => setEdit({ ...edit, timezone: event.target.value })}
+                onChange={(event) => setEdit((current) => current && { ...current, timezone: event.target.value })}
               />
             </HStack>
             <HStack>
@@ -139,15 +139,15 @@ export function RoutineSettings({ client, agentId, t }: ScreenProps) {
                 onClick={() => {
                   void run(async () => {
                     const input = { prompt: edit.prompt, time: edit.time, timezone: edit.timezone };
-                    if (edit.id)
-                      await client.commands["routines.configure"]({
-                        routineId: edit.id,
-                        expectedRevision: edit.revision!,
-                        ...input,
-                      });
-                    else await client.commands["routines.create"]({ agentId, ...input });
-                    setEdit(undefined);
+                    const saved = edit.id
+                      ? await client.commands["routines.configure"]({
+                          routineId: edit.id,
+                          expectedRevision: edit.revision!,
+                          ...input,
+                        })
+                      : await client.commands["routines.create"]({ agentId, ...input });
                     await query.refresh();
+                    setEdit((current) => acknowledgeDraft(current, edit, { id: saved.id, revision: saved.revision }));
                   });
                 }}
               >

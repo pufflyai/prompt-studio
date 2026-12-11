@@ -10,8 +10,7 @@ import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { type ComponentType, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import type { uiCommandMap } from "../agent-ui";
-import { agentsChanged } from "../events";
-import { createLoader, mergePage } from "./model";
+import { createLoader, mergePage, subscribeAgentData } from "./model";
 
 export type Client = ReturnType<typeof createWebviewClient<typeof uiCommandMap>>;
 export type Translate = ExtensionViewRenderContext["t"];
@@ -48,13 +47,13 @@ export function ErrorMessage({ error, onRetry, t }: { error?: string; onRetry?: 
     </HStack>
   );
 }
-export function useRead<T>(client: Client, read: () => Promise<T>) {
+export function useRead<T>(client: Client, read: () => Promise<T>, activity = false) {
   const current = useRef(read);
   current.current = read;
   const [loader] = useState(() =>
     createLoader(
       () => current.current(),
-      (refresh) => client.events.subscribe(agentsChanged, refresh),
+      (refresh) => subscribeAgentData(client.events, refresh, activity),
     ),
   );
   useEffect(() => loader.start(), [loader]);
@@ -77,8 +76,9 @@ export function EndOfList({ active, load }: { active: boolean; load: () => void 
 export function usePages<T extends { items: { id: string }[]; nextCursor: string | null }>(
   client: Client,
   read: (cursor?: string) => Promise<T>,
+  activity = false,
 ) {
-  const query = useRead(client, () => read());
+  const query = useRead(client, () => read(), activity);
   const [extra, setExtra] = useState<T["items"]>([]);
   const [cursor, setCursor] = useState<string | null>();
   const [loadingMore, setLoadingMore] = useState(false);

@@ -2,6 +2,7 @@ import { Button, Card, HStack, Stack, Text } from "@chakra-ui/react";
 import { EmptyState } from "@pstdio/ui";
 import { MarkdownEditor, RichMessage } from "@pstdio/ui/rich-text";
 import { useState } from "react";
+import { acknowledgeDraft } from "./model";
 import { RoutineSettings } from "./routine-settings";
 import { SettingsView } from "./settings-view";
 import { type Client, ErrorMessage, entry, type ScreenProps, useDraftGuard, useRead } from "./shared";
@@ -80,19 +81,31 @@ function Instructions({ client, agentId, t, data, refresh }: SectionProps) {
   );
 }
 function Memory({ client, agentId, t, data, refresh }: SectionProps) {
-  const [edit, setEdit] = useState<{ entryId?: string; content: string; revision: string; remove?: boolean }>();
+  const [edit, setEdit] = useState<{
+    entryId: string;
+    isNew: boolean;
+    content: string;
+    revision: string;
+    remove?: boolean;
+  }>();
   const [reviewed, setReviewed] = useState<string>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   useDraftGuard(!!edit);
   const latest = data.memory.entries.find((entry) => entry.entryId === edit?.entryId);
   const stale = !!edit && edit.revision !== data.memory.revision;
-  const deleted = !!edit?.entryId && !latest;
+  const deleted = !!edit && !edit.isNew && !latest;
   const canApply = !stale || reviewed === data.memory.revision;
   const begin = (entry?: Settings["memory"]["entries"][number], remove = false) => {
     setError(undefined);
     setReviewed(undefined);
-    setEdit({ entryId: entry?.entryId, content: entry?.content ?? "", revision: data.memory.revision, remove });
+    setEdit({
+      entryId: entry?.entryId ?? crypto.randomUUID(),
+      isNew: !entry,
+      content: entry?.content ?? "",
+      revision: data.memory.revision,
+      remove,
+    });
   };
   return (
     <Stack gap="md">
@@ -132,10 +145,10 @@ function Memory({ client, agentId, t, data, refresh }: SectionProps) {
               <Text>{t("agents.confirmRemoveMemory", "Remove this memory entry?")}</Text>
             ) : (
               <MarkdownEditor
-                key={edit.entryId ?? "new"}
+                key={edit.entryId}
                 ariaLabel={t("agents.memoryEntry", "Memory entry")}
                 defaultState={edit.content}
-                onChange={(content) => setEdit({ ...edit, content })}
+                onChange={(content) => setEdit((current) => current && { ...current, content })}
                 fullWidth
               />
             )}
@@ -197,20 +210,21 @@ function Memory({ client, agentId, t, data, refresh }: SectionProps) {
                   setError(undefined);
                   try {
                     const operation = edit.remove
-                      ? { kind: "remove", entryId: edit.entryId! }
+                      ? { kind: "remove", entryId: edit.entryId }
                       : {
-                          kind: edit.entryId ? "replace" : "add",
-                          entryId: edit.entryId ?? crypto.randomUUID(),
+                          kind: edit.isNew ? "add" : "replace",
+                          entryId: edit.entryId,
                           content: edit.content,
                           provenance: latest?.provenance ?? [{ kind: "user-authored" }],
                         };
-                    await client.commands["memory.apply"]({
+                    const saved = await client.commands["memory.apply"]({
                       agentId,
                       expectedRevision: stale ? reviewed! : edit.revision,
                       operations: [operation],
                     });
-                    setEdit(undefined);
                     await refresh();
+                    setEdit((current) => acknowledgeDraft(current, edit, { revision: saved.revision, isNew: false }));
+                    setReviewed(undefined);
                   } catch (cause) {
                     setError(String(cause));
                     await refresh();

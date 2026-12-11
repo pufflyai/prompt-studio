@@ -1,9 +1,12 @@
+import { viewDataEvents, type WebviewEventsClient } from "@pstdio/sdk/extensions";
+import { agentsChanged } from "../events";
+
 export function mergePage<T extends { id: string }>(fresh: readonly T[], retained: readonly T[]) {
   const ids = new Set(fresh.map((item) => item.id));
   return [...fresh, ...retained.filter((item) => !ids.has(item.id))];
 }
 
-export function createTaskSender<T extends { requestId?: string }>(
+export function createTaskSender<T extends { requestId?: string; status?: string }>(
   submit: (input: { key: string; prompt: string }) => Promise<T>,
 ) {
   let request: { key: string; prompt: string } | undefined;
@@ -15,7 +18,7 @@ export function createTaskSender<T extends { requestId?: string }>(
     pending = true;
     try {
       const result = await submit(request);
-      if (result.requestId) request = undefined;
+      if (result.requestId || result.status === "refused") request = undefined;
       return result;
     } finally {
       pending = false;
@@ -65,4 +68,18 @@ export function createLoader<T>(read: () => Promise<T>, subscribe: (refresh: () 
     },
     refresh,
   };
+}
+
+export function subscribeAgentData(events: WebviewEventsClient, refresh: () => void, activity: boolean) {
+  const stops = [
+    agentsChanged,
+    ...(activity ? [viewDataEvents.sessionsChanged, viewDataEvents.workspacesChanged] : []),
+  ].map((event) => events.subscribe(event, refresh));
+  return () => {
+    for (const stop of stops) stop();
+  };
+}
+
+export function acknowledgeDraft<T extends object>(current: T | undefined, submitted: T, saved: Partial<T>) {
+  return current === submitted ? undefined : current && { ...current, ...saved };
 }

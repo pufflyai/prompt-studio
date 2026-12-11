@@ -1,26 +1,103 @@
 import { expect, test } from "bun:test";
-import { createLoader, createTaskSender, mergePage } from "./model";
+import { viewDataEvents, type WebviewEventsClient } from "@pstdio/sdk/extensions";
+import { acknowledgeDraft, createLoader, createTaskSender, mergePage, subscribeAgentData } from "./model";
 
-test("task retries preserve exact bytes and request identity after refusal or transport failure; Off never submits", async () => {
+test("pending memory and routine acknowledgements preserve B typed while A saves, with their saved identity/revision", async () => {
+  const memoryA = { entryId: "stable-entry", isNew: true, content: "A", revision: "before" };
+  let memory: typeof memoryA | undefined = memoryA;
+  const savedMemory = Promise.withResolvers<string>();
+  const savingMemory = savedMemory.promise.then((revision) => {
+    memory = acknowledgeDraft(memory, memoryA, { revision, isNew: false });
+  });
+  memory = { ...memoryA, content: "  B\r\n" };
+  savedMemory.resolve("own-memory-revision");
+  await savingMemory;
+  expect(memory).toEqual({
+    entryId: "stable-entry",
+    isNew: false,
+    content: "  B\r\n",
+    revision: "own-memory-revision",
+  });
+  const routineA = { id: "", revision: "", prompt: "A", time: "09:00", timezone: "UTC" };
+  let routine: typeof routineA | undefined = routineA;
+  const savedRoutine = Promise.withResolvers<string>();
+  const savingRoutine = savedRoutine.promise.then((revision) => {
+    routine = acknowledgeDraft(routine, routineA, { id: "created-routine", revision });
+  });
+  routine = { ...routineA, prompt: "B", time: "10:00", timezone: "Europe/Stockholm" };
+  savedRoutine.resolve("own-routine-revision");
+  await savingRoutine;
+  expect(routine).toEqual({
+    id: "created-routine",
+    revision: "own-routine-revision",
+    prompt: "B",
+    time: "10:00",
+    timezone: "Europe/Stockholm",
+  });
+  expect(acknowledgeDraft(memoryA, memoryA, { revision: "saved" })).toBeUndefined();
+  expect(acknowledgeDraft(undefined, routineA, { revision: "saved" })).toBeUndefined();
+});
+
+test("Activity observes host completion/waiting/failure and workspace changes; Settings does not subscribe to them", async () => {
+  const handlers = new Map<Parameters<WebviewEventsClient["subscribe"]>[0], () => void>();
+  const events: WebviewEventsClient = {
+    subscribe(event, listener) {
+      handlers.set(event, listener);
+      return () => {
+        handlers.delete(event);
+      };
+    },
+  };
+  let status = "running";
+  const loader = createLoader(
+    async () => status,
+    (refresh) => subscribeAgentData(events, refresh, true),
+  );
+  const stop = loader.start();
+  await loader.refresh();
+  for (const next of ["completed", "awaiting-input", "failed"]) {
+    status = next;
+    handlers.get(viewDataEvents.sessionsChanged)?.();
+    await Promise.resolve();
+    expect(loader.get().data).toBe(next);
+  }
+  status = "workspace changed";
+  handlers.get(viewDataEvents.workspacesChanged)?.();
+  await Promise.resolve();
+  expect(loader.get().data).toBe(status);
+  stop();
+  expect(handlers.size).toBe(0);
+  const stopSettings = subscribeAgentData(events, () => {}, false);
+  expect(handlers.has(viewDataEvents.sessionsChanged)).toBe(false);
+  expect(handlers.has(viewDataEvents.workspacesChanged)).toBe(false);
+  stopSettings();
+  expect(handlers.size).toBe(0);
+});
+
+test("explicit retry after confirmed refusal uses a fresh key; transport uncertainty preserves exact bytes and identity", async () => {
   const inputs: { key: string; prompt: string }[] = [];
   let mode = "offline";
   const send = createTaskSender(async (input) => {
     inputs.push(input);
     if (mode === "offline") throw new Error("offline");
-    return mode === "accepted" ? { requestId: "accepted" } : {};
+    return mode === "accepted" ? { requestId: "accepted" } : { status: mode };
   });
   const prompt = " \tKeep CRLF\r\n ";
   await expect(send(prompt, false)).rejects.toThrow("Turn the agent On");
   expect(inputs).toHaveLength(0);
   await expect(send(prompt, true)).rejects.toThrow("offline");
+  mode = "uncertain";
+  await send(prompt, true);
   mode = "refused";
   await send(prompt, true);
+  expect(inputs).toHaveLength(3);
   mode = "accepted";
   await send(prompt, true);
-  expect(inputs.map((input) => input.prompt)).toEqual([prompt, prompt, prompt]);
-  expect(new Set(inputs.map((input) => input.key)).size).toBe(1);
+  expect(inputs.map((input) => input.prompt)).toEqual([prompt, prompt, prompt, prompt]);
+  expect(new Set(inputs.slice(0, 3).map((input) => input.key)).size).toBe(1);
+  expect(inputs[3]?.key).not.toBe(inputs[2]?.key);
   await send(prompt, true);
-  expect(inputs[3]?.key).not.toBe(inputs[0]?.key);
+  expect(inputs[4]?.key).not.toBe(inputs[3]?.key);
 });
 
 test("repeated Send while awaiting a receipt cannot create a second submission", async () => {
