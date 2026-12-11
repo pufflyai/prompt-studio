@@ -90,6 +90,7 @@ export function usePages<T extends { items: { id: string }[]; nextCursor: string
   const inFlight = useRef(false);
   const load = async () => {
     const before = query.snapshot();
+    if (before.loading) return;
     const nextCursor = before.data?.nextCursor;
     if (inFlight.current || !nextCursor) return;
     inFlight.current = true;
