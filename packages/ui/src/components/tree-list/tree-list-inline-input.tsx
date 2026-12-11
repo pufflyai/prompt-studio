@@ -73,6 +73,7 @@ export const TreeListInlineInputRow = (props: TreeListInlineInputRowProps) => {
         }}
         onKeyDown={(event) => {
           event.stopPropagation();
+          if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
           if (event.key === "Enter") {
             event.preventDefault();
             void commit();

@@ -202,6 +202,17 @@ test("opens notes in the project Sidenav tree and follows the active note throug
     await page.getByRole("menuitem", { name: "New note", exact: true }).click();
     const noteTitle = sidebar.getByRole("textbox", { name: "Title", exact: true });
     await expect(noteTitle).toBeFocused();
+    // Enter first confirms an input method candidate, then saves the finished title.
+    await noteTitle.fill("アイデア");
+    const compositionKeysAccepted = await noteTitle.evaluate((input) =>
+      [
+        { key: "Enter", isComposing: true },
+        { key: "Enter", keyCode: 229 },
+        { key: "Escape", isComposing: true },
+      ].every((key) => input.dispatchEvent(new KeyboardEvent("keydown", { ...key, bubbles: true, cancelable: true }))),
+    );
+    expect(compositionKeysAccepted).toBe(true);
+    await expect(noteTitle).toBeFocused();
     await noteTitle.fill("Ideas checklist");
     await noteTitle.press("Enter");
     await expectOpenNote(page, "Ideas checklist");

@@ -1,5 +1,6 @@
 ---
 "pstdio": patch
+"@pstdio/ui": patch
 "notes": patch
 ---
 
