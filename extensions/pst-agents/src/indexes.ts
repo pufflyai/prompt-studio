@@ -6,6 +6,7 @@ export const agentIndex = {
   fields: {
     id: { path: ["id"], type: "string" },
     name: { path: ["name"], type: "string" },
+    enabled: { path: ["enabled"], type: "boolean" },
     deviceId: { path: ["deviceId"], type: "string" },
     harness: { path: ["harness", "harnessId"], type: "string" },
     model: { path: ["harness", "model"], type: "string" },
@@ -23,6 +24,7 @@ export const runIndex = {
     createdAt: { path: ["createdAt"], type: "string" },
     status: { path: ["status"], type: "string" },
     sessionId: { path: ["sessionId"], type: "string" },
+    admissionKey: { path: ["admissionKey"], type: "string" },
     harness: { path: ["harness"], type: "string" },
     model: { path: ["model"], type: "string" },
   },

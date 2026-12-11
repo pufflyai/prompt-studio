@@ -5,6 +5,7 @@ import { changed } from "./events";
 import { applyMemory, readMemory, rollbackMemory } from "./memory";
 import {
   agentKind,
+  agentSchema,
   configureAgent,
   createAgent,
   loadAgent,
@@ -14,6 +15,7 @@ import {
   updateIdentity,
 } from "./profiles";
 import { openRunSession, readRun, reconcileRun, wakeAgent } from "./runs";
+import { stateCommands } from "./state-commands";
 import { readRecordPage } from "./storage";
 
 export async function ownedAgent(ctx: ExtensionContextBase, agentId: string) {
@@ -73,13 +75,12 @@ const agentSettings = {
 
 export const create = defineCommand({
   id: "create",
-  title: l10n("agents.create", "Add agent"),
+  title: l10n("agents.create", "Set up agent"),
   description: l10n("agents.createDescription", "Create a persistent agent on this device with an approved SOUL.md."),
   cli: true,
-  palette: [{ group: "Persistent Agents", icon: "bot" }],
   params: {
     ...agentSettings,
-    identity: params.markdown({ required: true, label: l10n("agents.identity", "Identity (SOUL.md)") }),
+    identity: params.markdown({ required: true, label: l10n("agents.identity", "Instructions (SOUL.md)") }),
   },
   async run(ctx, input) {
     const saved = await createAgent(ctx, input);
@@ -116,13 +117,17 @@ const list = defineCommand({
   async run(ctx, input) {
     await requireLocalProject(ctx);
     const { deviceId } = await ctx.workspaces.getCapacity();
-    return readRecordPage(ctx.storage, "agents", { ...input, where: { field: "deviceId", op: "eq", value: deviceId } });
+    const result = await readRecordPage(ctx.storage, "agents", {
+      ...input,
+      where: { field: "deviceId", op: "eq", value: deviceId },
+    });
+    return { ...result, items: result.items.map((item) => agentSchema.parse(item)) };
   },
 });
 
 const identityRead = defineCommand({
   id: "identity.read",
-  title: l10n("agents.identityRead", "Read identity"),
+  title: l10n("agents.identityRead", "Read instructions"),
   cli: true,
   params: { agentId },
   async run(ctx, input) {
@@ -133,12 +138,12 @@ const identityRead = defineCommand({
 
 export const identityUpdate = defineCommand({
   id: "identity.update",
-  title: l10n("agents.identityUpdate", "Save identity"),
+  title: l10n("agents.identityUpdate", "Save instructions"),
   cli: true,
   params: {
     agentId,
     expectedRevision: revision,
-    markdown: params.markdown({ required: true, label: l10n("agents.identity", "Identity (SOUL.md)") }),
+    markdown: params.markdown({ required: true, label: l10n("agents.identity", "Instructions (SOUL.md)") }),
   },
   async run(ctx, input) {
     const result = await updateIdentity(ctx, input.agentId, input.expectedRevision, input.markdown);
@@ -222,7 +227,7 @@ export const wake = defineCommand({
   title: l10n("agents.wake", "Wake agent"),
   description: l10n(
     "agents.wakeDescription",
-    "Start a session on the local agent’s device with its approved identity and project memory. Use the same key and task to check a prior wake.",
+    "Start a session on the local agent’s device with its approved instructions and project memory. Use the same key and task to check a prior wake.",
   ),
   cli: true,
   params: {
@@ -321,6 +326,7 @@ const runsOpen = defineCommand({
 });
 
 export const commands = [
+  ...stateCommands,
   workspaceChoices,
   create,
   configure,
