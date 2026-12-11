@@ -18,4 +18,13 @@ export interface LocalResourceLinks {
   ): Promise<{ ids: string[]; next: string | null }>;
   add(resource: LocalResource, anchors: ResourceAnchor[]): Promise<LocalLinkChange[]>;
   remove(resource: LocalResource, refs: ResourceRef[]): Promise<LocalLinkChange[]>;
+  removeResource(resource: LocalResource): Promise<LocalLinkChange[]>;
+  hasFileReferences(projectId: string, fileId: string): Promise<boolean>;
+  /** The callback must stay synchronous so no new reference can land before final app SQL. */
+  runWithFileReferences<T>(projectId: string, fileId: string, run: (used: boolean) => T): Promise<T>;
+}
+
+export interface LocalResourceCleanupHandlers {
+  onCleanupError(error: unknown, resource: LocalResource): void;
+  onRepaired(changes: LocalLinkChange[]): void | Promise<void>;
 }

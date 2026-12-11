@@ -18,7 +18,7 @@ export { createSqliteExtensionSettingsAppService } from "./app-services/extensio
 export { createSqliteExtensionSkillPreferencesAppService } from "./app-services/extension-skill-preferences";
 export { createSqliteFilesAppService } from "./app-services/files";
 export { createInstalledExtensionSourcesDBService } from "./app-services/installed-sources";
-export type { LocalResourceLinks } from "./app-services/local-resource-links";
+export type { LocalResourceCleanupHandlers, LocalResourceLinks } from "./app-services/local-resource-links";
 export { createNotificationsDBService } from "./app-services/notifications";
 export { createSqlitePreferencesAppService } from "./app-services/preferences";
 export { createSqliteProjectsAppService } from "./app-services/projects";

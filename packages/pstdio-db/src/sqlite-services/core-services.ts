@@ -14,6 +14,7 @@ import {
 import { createSqliteNotificationsService } from "./notifications";
 import { createSqliteProjectsService } from "./projects";
 import { createSqliteQueueService } from "./queue";
+import { createSqliteResourceRemovals } from "./resource-removals";
 import { createSqliteSessionsService } from "./sessions";
 import { createSqliteWorkspacesService } from "./workspaces";
 
@@ -32,4 +33,5 @@ export const createSqliteCoreServices = (db: SqliteDbClient) => ({
   schedules: createSqliteScheduleCursorsService(db),
   meta: createSqliteMetaService(db),
   history: createSqliteHistoryChangesService(db),
+  resourceRemovals: createSqliteResourceRemovals(db),
 });

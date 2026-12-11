@@ -3,6 +3,7 @@ import { projects } from "../db/schemas.sqlite";
 import { type CoreClient, now } from "./client";
 import { deriveShorthand } from "./derive-shorthand";
 import { dropProjectHistoryChanges } from "./history-changes";
+import { dropProjectResourceRemovals } from "./resource-removals";
 
 export const createSqliteProjectsService = (db: CoreClient) => {
   const get = (id: string) =>
@@ -57,7 +58,10 @@ export const createSqliteProjectsService = (db: CoreClient) => {
             .where(and(eq(projects.id, id), isNull(projects.deleted_at)))
             .returning({ id: projects.id })
             .get();
-          if (removed) dropProjectHistoryChanges(tx, id);
+          if (removed) {
+            dropProjectHistoryChanges(tx, id);
+            dropProjectResourceRemovals(tx, id);
+          }
           return !!removed;
         },
         { behavior: "immediate" },
@@ -66,7 +70,10 @@ export const createSqliteProjectsService = (db: CoreClient) => {
       db.transaction(
         (tx) => {
           const removed = tx.delete(projects).where(eq(projects.id, id)).returning({ id: projects.id }).get();
-          if (removed) dropProjectHistoryChanges(tx, id);
+          if (removed) {
+            dropProjectHistoryChanges(tx, id);
+            dropProjectResourceRemovals(tx, id);
+          }
           return !!removed;
         },
         { behavior: "immediate" },

@@ -1,13 +1,21 @@
 import type { ResourceAnchor, ResourceRef } from "pstdio-api-contracts/extension-kernel";
 import type { SqliteDbClient } from "../db/connection.sqlite";
 import { withSqliteFile } from "./file-operations";
-import type { LocalResourceLinks } from "./local-resource-links";
+import type { LocalResourceCleanupHandlers, LocalResourceLinks } from "./local-resource-links";
+import { createSqliteResourceCleanup } from "./resource-cleanup";
 import { enrichLocalResource, withLocalResourceViews } from "./resource-views";
+import { withSessionOperation } from "./session-operations";
 import { createLocalSessionQuery } from "./session-query";
+import { createSqliteSessionRemoval } from "./session-removal";
 import { createLocalSessionOperations } from "./sessions-local";
 
-export const createSqliteSessionsAppService = (db: SqliteDbClient, links: LocalResourceLinks) => {
+export const createSqliteSessionsAppService = (
+  db: SqliteDbClient,
+  links: LocalResourceLinks,
+  handlers: LocalResourceCleanupHandlers,
+) => {
   const raw = createLocalSessionOperations(db);
+  const cleanup = createSqliteResourceCleanup(db, links, handlers);
   const service = withLocalResourceViews("session", links, {
     ...raw,
     query: createLocalSessionQuery(db, links.relatedLocalIds),
@@ -18,12 +26,16 @@ export const createSqliteSessionsAppService = (db: SqliteDbClient, links: LocalR
     beforeInsert?: (row: { id: string; project_id: string | null }) => Promise<void>,
   ) => {
     const id = input.id ?? crypto.randomUUID();
-    await beforeInsert?.({ id, project_id: input.project_id });
-    // Only the item side of a link persists; a missing local target is permitted by the approved model.
-    if (input.anchors?.length)
-      await links.add({ type: "session", id, projectId: input.project_id, extensionId: "pstdio" }, input.anchors);
-    const { anchors, ...local } = input;
-    return enrichLocalResource("session", links, run({ ...local, id } as T & { id: string }));
+    return withSessionOperation(db, id, async () => {
+      if (raw.get(id)) return run({ ...input, id });
+      await cleanup.beforeCreate("session", id);
+      await beforeInsert?.({ id, project_id: input.project_id });
+      // Only the item side persists; a missing local target is permitted by the approved model.
+      if (input.anchors?.length)
+        await links.add({ type: "session", id, projectId: input.project_id, extensionId: "pstdio" }, input.anchors);
+      const { anchors, ...local } = input;
+      return enrichLocalResource("session", links, run({ ...local, id } as T & { id: string }));
+    });
   };
   const mutateAnchors = async (id: string, refs: ResourceAnchor[] | ResourceRef[], operation: "add" | "remove") => {
     const current = raw.get(id);
@@ -36,6 +48,8 @@ export const createSqliteSessionsAppService = (db: SqliteDbClient, links: LocalR
   };
   return {
     ...service,
+    remove: createSqliteSessionRemoval({ db, links, cleanup, handlers }),
+    recoverResourceRemovals: cleanup.drain,
     get: (id: string, options: { includeIncomingAnchors?: boolean } = {}) =>
       enrichLocalResource("session", links, raw.get(id), { includeIncoming: options.includeIncomingAnchors }),
     create: (input: Parameters<typeof raw.create>[0], beforeInsert?: Parameters<typeof create>[2]) =>

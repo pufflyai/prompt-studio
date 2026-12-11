@@ -22,6 +22,13 @@
       "when": 1797021329011,
       "tag": "0002_projection_repair_pages",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1797021970078,
+      "tag": "0003_checkpoint_clone_lookup",
+      "breakpoints": true
     }
   ]
 }
