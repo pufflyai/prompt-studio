@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq, gt } from "drizzle-orm";
 import {
   schedule_cursors as cursors,
   meta,
@@ -18,8 +18,50 @@ const preferenceCondition = (key: PreferenceKey) =>
     eq(preferences.extension_id, key.extension_id ?? ""),
     eq(preferences.key, key.key),
   );
+type PreferenceNamespace = Pick<PreferenceKey, "scope" | "scope_id" | "extension_id">;
+const preferenceNamespace = (key: PreferenceNamespace) =>
+  JSON.stringify([key.scope, key.scope_id, key.extension_id ?? ""]);
+const preferenceBoundary = (after: string | undefined, namespace: string) => {
+  if (!after) return undefined;
+  try {
+    const cursor = JSON.parse(Buffer.from(after, "base64url").toString());
+    if (cursor.namespace === namespace && typeof cursor.key === "string") return cursor.key as string;
+  } catch {
+    /* Invalid cursors must not change the requested namespace. */
+  }
+  throw new Error("Cursor belongs to another preference namespace or is invalid");
+};
 export const createSqlitePreferencesService = (db: CoreClient) => ({
   get: (key: PreferenceKey) => db.select().from(preferences).where(preferenceCondition(key)).get() ?? null,
+  query(input: PreferenceNamespace & { limit: number; after?: string }) {
+    if (!Number.isInteger(input.limit) || input.limit < 1 || input.limit > 200)
+      throw new Error("Invalid preference page");
+    const namespace = preferenceNamespace(input);
+    const after = preferenceBoundary(input.after, namespace);
+    const rows = db
+      .select()
+      .from(preferences)
+      .where(
+        and(
+          eq(preferences.scope, input.scope),
+          eq(preferences.scope_id, input.scope_id),
+          eq(preferences.extension_id, input.extension_id ?? ""),
+          after === undefined ? undefined : gt(preferences.key, after),
+        ),
+      )
+      .orderBy(asc(preferences.key))
+      .limit(input.limit + 1)
+      .all();
+    const page = rows.slice(0, input.limit);
+    const last = page.at(-1);
+    return {
+      rows: page,
+      next:
+        rows.length > input.limit && last
+          ? Buffer.from(JSON.stringify({ namespace, key: last.key })).toString("base64url")
+          : null,
+    };
+  },
   set: (key: PreferenceKey, value: unknown) =>
     db
       .insert(preferences)

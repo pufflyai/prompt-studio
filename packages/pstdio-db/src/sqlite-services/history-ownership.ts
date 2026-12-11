@@ -1,0 +1,64 @@
+import { and, eq, gte, lt, sql } from "drizzle-orm";
+import { meta } from "../db/schemas.sqlite";
+import type { CoreClient } from "./client";
+import type { HistoryChange } from "./history-changes";
+
+export interface HistorySourceOwner {
+  managerOrigin: string;
+  accountId: string;
+}
+const claimPrefix = "history:owner:";
+const claimKey = (kind: HistoryChange["kind"], id: string) => `${claimPrefix}${JSON.stringify([kind, id])}`;
+const identity = (owner: HistorySourceOwner) => {
+  if (
+    !owner ||
+    typeof owner.managerOrigin !== "string" ||
+    !owner.managerOrigin ||
+    typeof owner.accountId !== "string" ||
+    !owner.accountId
+  )
+    throw new Error("History capture needs an authenticated source owner");
+  return JSON.stringify([owner.managerOrigin, owner.accountId]);
+};
+
+export const isHistorySourceOwner = (
+  db: CoreClient,
+  kind: HistoryChange["kind"],
+  id: string,
+  owner: HistorySourceOwner,
+) => {
+  const expected = identity(owner);
+  const claim = db
+    .select({ value: meta.value })
+    .from(meta)
+    .where(eq(meta.key, claimKey(kind, id)))
+    .get()?.value;
+  if (claim === undefined) return false;
+  if (!claim || typeof claim !== "object" || !("identity" in claim) || typeof claim.identity !== "string")
+    throw new Error("Invalid history source owner metadata");
+  return claim.identity === expected;
+};
+
+// A source ID has one durable account claim even after publication/deletion. Only its project teardown
+// removes the claim, so a failed publication or a new login cannot adopt another account's history.
+export const claimHistorySource = (db: CoreClient, change: HistoryChange, owner: HistorySourceOwner) => {
+  const claimed = identity(owner);
+  if (!change.projectId) return false;
+  db.insert(meta)
+    .values({ key: claimKey(change.kind, change.id), value: { identity: claimed, projectId: change.projectId } })
+    .onConflictDoNothing()
+    .run();
+  return isHistorySourceOwner(db, change.kind, change.id, owner);
+};
+
+export const dropProjectHistoryOwners = (db: CoreClient, projectId: string) =>
+  db
+    .delete(meta)
+    .where(
+      and(
+        gte(meta.key, claimPrefix),
+        lt(meta.key, "history:owner;"),
+        eq(sql<string>`json_extract(${meta.value}, '$.projectId')`, projectId),
+      ),
+    )
+    .run();

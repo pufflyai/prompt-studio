@@ -4,6 +4,8 @@ import { openSqliteDatabase } from "../db/connection.sqlite";
 import { createSqliteCoreServices } from "../sqlite-services/core-services";
 import { createSqliteWorkspaceLocalService } from "./workspaces-local";
 
+const historyOwner = { managerOrigin: "https://manager.example", accountId: "alice" };
+
 test("local workspace IDs, defaults, names and deletion preserve project ownership and publication metadata", async () => {
   const connection = openSqliteDatabase({ home: ":memory:", experimental: true });
   try {
@@ -23,7 +25,7 @@ test("local workspace IDs, defaults, names and deletion preserve project ownersh
     await service.softDelete(first.id);
     const change = local.history.pending().find(({ id }) => id === first.id)!;
     expect(change).toMatchObject({ kind: "workspace", projectId: "p", deleted: true });
-    expect(local.history.capture("workspace", first.id, change.revision)?.row?.id).toBe(first.id);
+    expect(local.history.capture("workspace", first.id, change.revision, historyOwner)?.row?.id).toBe(first.id);
   } finally {
     connection.close();
   }

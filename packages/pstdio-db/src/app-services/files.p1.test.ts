@@ -4,6 +4,8 @@ import { createSqliteCoreServices } from "../sqlite-services/core-services";
 import { createSqliteFilesAppService } from "./files";
 import { createSqliteSessionLocalService } from "./sessions-local";
 
+const historyOwner = { managerOrigin: "https://manager.example", accountId: "alice" };
+
 test("file updates serialize byte writers and capture matching transcript metadata in the session revision", async () => {
   const connection = openSqliteDatabase({ home: ":memory:", experimental: true });
   try {
@@ -43,9 +45,9 @@ test("file updates serialize byte writers and capture matching transcript metada
     expect(nextWriter).toBe(false);
     release.resolve();
     await Promise.all([writing, next]);
-    expect(local.history.capture("session", "s", first.revision)).toBeNull();
+    expect(local.history.capture("session", "s", first.revision, historyOwner)).toBeNull();
     const change = local.history.pending()[0]!;
-    const captured = local.history.capture("session", "s", change.revision)!;
+    const captured = local.history.capture("session", "s", change.revision, historyOwner)!;
     if (captured.kind !== "session") throw new Error("Wrong source");
     expect(captured.transcript).toEqual({ path: "files/f", sha256: "c".repeat(64), byteLength: 3 });
     await expect(service.remove("f")).rejects.toThrow("in use");

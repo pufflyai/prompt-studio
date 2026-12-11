@@ -1,4 +1,5 @@
-import { eq } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
+import { maxSharedQueueRequests } from "pstdio-api-contracts";
 import { files, session_queue_entries, sessions, workspaces } from "../db/schemas.sqlite";
 import type { CoreClient } from "./client";
 import type { HistoryChange } from "./history-changes";
@@ -15,8 +16,16 @@ export const captureSessionHistory = (db: CoreClient, change: HistoryChange) => 
     ? db
         .select()
         .from(session_queue_entries)
-        .where(eq(session_queue_entries.session_id, change.id))
+        .where(
+          and(
+            eq(session_queue_entries.session_id, change.id),
+            isNull(session_queue_entries.dispatch_started_at),
+            isNull(session_queue_entries.steering_delivery_json),
+            inArray(session_queue_entries.request_kind, ["start", "follow_up"]),
+          ),
+        )
         .orderBy(session_queue_entries.queue_position)
+        .limit(maxSharedQueueRequests)
         .all()
     : [];
   const transcript = file?.hash ? { path: file.storage_path, sha256: file.hash, byteLength: file.size_bytes } : null;

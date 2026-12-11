@@ -8,6 +8,8 @@ import { sessions } from "../db/schemas.sqlite";
 import { createSqliteCoreServices } from "./core-services";
 import { createSqliteHistoryChangesService, markHistoryChange } from "./history-changes";
 
+const historyOwner = { managerOrigin: "https://manager.example", accountId: "alice" };
+
 test("history resumes the latest committed local state and stale publication cannot erase a later change", () => {
   const home = mkdtempSync(join(tmpdir(), "sqlite-history-changes-"));
   let connection = openSqliteDatabase({ home, experimental: true });
@@ -20,16 +22,16 @@ test("history resumes the latest committed local state and stale publication can
     });
     const changes = createSqliteHistoryChangesService(connection.db);
     const first = changes.pending()[0]!;
-    const captured = changes.capture("session", "s", first.revision)!;
+    const captured = changes.capture("session", "s", first.revision, historyOwner)!;
     if (captured.kind !== "session") throw new Error("Wrong source kind");
     expect(captured.row?.title).toBe("First");
     connection.db.transaction((tx) => {
       tx.update(sessions).set({ title: "Latest" }).where(eq(sessions.id, "s")).run();
       markHistoryChange(tx, "session", "s");
     });
-    expect(changes.capture("session", "s", first.revision)).toBeNull();
+    expect(changes.capture("session", "s", first.revision, historyOwner)).toBeNull();
     expect(captured.row?.title).toBe("First");
-    expect(changes.ack("session", "s", first.revision)).toBe(false);
+    expect(changes.ack("session", "s", first.revision, historyOwner)).toBe(false);
     expect(changes.pending()).toHaveLength(1);
     connection.close();
     connection = openSqliteDatabase({ home, experimental: true });
@@ -51,7 +53,7 @@ test("history resumes the latest committed local state and stale publication can
     const removed = resumed.pending()[0]!;
     expect(removed.deleted).toBe(true);
     expect(removed.projectId).toBe("p");
-    expect(resumed.ack("session", "s", removed.revision)).toBe(true);
+    expect(resumed.ack("session", "s", removed.revision, historyOwner)).toBe(true);
     expect(resumed.pending()).toEqual([]);
   } finally {
     connection.close();

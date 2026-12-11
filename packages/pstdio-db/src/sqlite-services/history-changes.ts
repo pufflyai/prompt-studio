@@ -1,6 +1,12 @@
 import { and, asc, eq, gt, gte, lt, sql } from "drizzle-orm";
 import { meta, sessions, workspaces } from "../db/schemas.sqlite";
 import type { CoreClient } from "./client";
+import {
+  claimHistorySource,
+  dropProjectHistoryOwners,
+  type HistorySourceOwner,
+  isHistorySourceOwner,
+} from "./history-ownership";
 import { captureSessionHistory, captureWorkspaceHistory } from "./history-snapshot";
 
 type Kind = "session" | "workspace";
@@ -83,20 +89,25 @@ export const createSqliteHistoryChangesService = (db: CoreClient) => ({
       .all()
       .map(({ value }) => parseChange(value));
   },
-  capture(kind: Kind, id: string, revision: number) {
-    return db.transaction((tx) => {
-      const value = tx
-        .select({ value: meta.value })
-        .from(meta)
-        .where(eq(meta.key, keyFor(kind, id)))
-        .get()?.value;
-      if (value === undefined) return null;
-      const change = parseChange(value);
-      if (change.revision !== revision) return null;
-      return kind === "session" ? captureSessionHistory(tx, change) : captureWorkspaceHistory(tx, change);
-    });
+  capture(kind: Kind, id: string, revision: number, owner: HistorySourceOwner) {
+    return db.transaction(
+      (tx) => {
+        const value = tx
+          .select({ value: meta.value })
+          .from(meta)
+          .where(eq(meta.key, keyFor(kind, id)))
+          .get()?.value;
+        if (value === undefined) return null;
+        const change = parseChange(value);
+        if (change.revision !== revision) return null;
+        if (!claimHistorySource(tx, change, owner)) return null;
+        return kind === "session" ? captureSessionHistory(tx, change) : captureWorkspaceHistory(tx, change);
+      },
+      { behavior: "immediate" },
+    );
   },
-  ack(kind: Kind, id: string, revision: number) {
+  ack(kind: Kind, id: string, revision: number, owner: HistorySourceOwner) {
+    if (!isHistorySourceOwner(db, kind, id, owner)) return false;
     return !!db
       .delete(meta)
       .where(and(eq(meta.key, keyFor(kind, id)), eq(sql<number>`json_extract(${meta.value}, '$.revision')`, revision)))
@@ -108,8 +119,9 @@ export const createSqliteHistoryChangesService = (db: CoreClient) => ({
 export type HistoryCapture = NonNullable<ReturnType<ReturnType<typeof createSqliteHistoryChangesService>["capture"]>>;
 
 // Project deletion owns the records-space teardown; its pending publications must not outlive that lifecycle.
-export const dropProjectHistoryChanges = (db: CoreClient, projectId: string) =>
-  db
+export const dropProjectHistoryChanges = (db: CoreClient, projectId: string) => {
+  dropProjectHistoryOwners(db, projectId);
+  return db
     .delete(meta)
     .where(
       and(
@@ -119,3 +131,4 @@ export const dropProjectHistoryChanges = (db: CoreClient, projectId: string) =>
       ),
     )
     .run();
+};
