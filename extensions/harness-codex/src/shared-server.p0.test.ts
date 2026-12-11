@@ -252,3 +252,78 @@ test("request credentials stay in their thread and rotate on resume", async () =
     ),
   ).toEqual(["first-token", "next-token", ""]);
 });
+
+test("credential rotation waits for native unload before cold resuming", async () => {
+  const p = setup();
+  const firstInput = {
+    ...input("credential-owner", "project"),
+    env: {
+      PSTDIO_SESSION_ID: "credential-owner",
+      PSTDIO_PROJECT_ID: "project",
+      PSTDIO_INVOCATION_TOKEN: "synthetic-a",
+    },
+  };
+  const first = await p.runtime.run(firstInput);
+  await first.stop();
+  const held = p.holdNext("thread/unsubscribe");
+  const replacing = p.runtime.run({
+    ...firstInput,
+    agentSessionId: first.agentSessionId!,
+    env: { ...firstInput.env, PSTDIO_INVOCATION_TOKEN: "synthetic-b" },
+  });
+  await held.requested;
+  held.reply({ status: "unsubscribed" });
+  await Bun.sleep(0);
+  expect(p.calls.filter((call) => call.method === "thread/resume")).toHaveLength(0);
+  expect(p.calls.filter((call) => call.method === "turn/start")).toHaveLength(1);
+  p.children[0].emit({ method: "thread/closed", params: { threadId: first.agentSessionId } });
+  const next = await replacing;
+  expect(next.agentSessionId).toBe(first.agentSessionId);
+  expect(p.children).toHaveLength(1);
+  expect(p.calls.filter((call) => call.method === "thread/resume")).toHaveLength(1);
+  await next.stop();
+});
+
+test("unconfirmed detachment cannot admit a replacement credential", async () => {
+  const p = setup();
+  const a = {
+    ...input("unconfirmed-owner", "project"),
+    env: {
+      PSTDIO_SESSION_ID: "unconfirmed-owner",
+      PSTDIO_PROJECT_ID: "project",
+      PSTDIO_INVOCATION_TOKEN: "synthetic-a",
+    },
+  };
+  const first = await p.runtime.run(a);
+  await first.stop();
+  const held = p.holdNext("thread/unsubscribe");
+  const replacing = p.runtime
+    .run({ ...a, agentSessionId: first.agentSessionId!, env: { ...a.env, PSTDIO_INVOCATION_TOKEN: "synthetic-b" } })
+    .catch((error) => error);
+  await held.requested;
+  held.reply({ status: "notSubscribed" });
+  expect(await replacing).toBeInstanceOf(Error);
+  expect(p.calls.filter((call) => call.method === "thread/resume")).toHaveLength(0);
+  expect(p.calls.filter((call) => call.method === "turn/start")).toHaveLength(1);
+});
+
+test("credential rotation preserves autonomous work and rejects a changing goal snapshot", async () => {
+  const p = setup();
+  const a = {
+    ...input("goal-owner", "project"),
+    env: { PSTDIO_SESSION_ID: "goal-owner", PSTDIO_PROJECT_ID: "project", PSTDIO_INVOCATION_TOKEN: "synthetic-a" },
+  };
+  const worker = p.runtime.worker(a);
+  const id = await worker.load(a);
+  const held = p.holdNext("thread/goal/get");
+  const loading = worker
+    .load({ ...a, agentSessionId: id, env: { ...a.env, PSTDIO_INVOCATION_TOKEN: "synthetic-b" } }, true)
+    .catch((error) => error);
+  await held.requested;
+  p.children[0].emit({ method: "thread/goal/updated", params: { threadId: id, goal: { status: "active" } } });
+  held.reply({ goal: null });
+  expect(await loading).toBeInstanceOf(Error);
+  expect(
+    p.calls.some((call) => ["thread/unsubscribe", "thread/goal/set", "turn/interrupt"].includes(call.method)),
+  ).toBe(false);
+});

@@ -59,20 +59,23 @@ export const createAppServerTransport = (env: Record<string, string>, deps: Spaw
     })
     .then(() => rpc.write({ method: "initialized" }));
   ready.catch(disconnect);
-  const releaseThread = (id: string, thread: OwnedThread) => {
+  const detachThread = async (id: string, confirmation: Promise<void>, keepTransport: boolean) => {
+    // Unsubscribe acknowledges detachment before Codex finishes unloading the thread.
+    const result = (await rpc.request("thread/unsubscribe", { threadId: id })) as { status?: string } | undefined;
+    if (result?.status !== "unsubscribed") {
+      if (keepTransport && result?.status !== "notLoaded") throw new Error("Codex did not confirm thread unload.");
+      return;
+    }
+    // With no other owners we can retire the entire server and wait for its exit.
+    if (!keepTransport && owners.size === 1) disconnect();
+    await confirmation;
+  };
+  const releaseThread = (id: string, thread: OwnedThread, keepTransport = false) => {
     if (thread.closing) return thread.closing.done;
     const confirmation = Promise.withResolvers<void>();
     const done = Promise.resolve().then(async () => {
       try {
-        if (!closed) {
-          // Unsubscribe acknowledges detachment before Codex finishes unloading the thread.
-          const result = (await rpc.request("thread/unsubscribe", { threadId: id })) as { status?: string } | undefined;
-          if (result?.status === "unsubscribed") {
-            // With no other owners we can retire the entire server and wait for its exit.
-            if (owners.size === 1) disconnect();
-            await confirmation.promise;
-          }
-        }
+        if (!closed) await detachThread(id, confirmation.promise, keepTransport);
       } catch (error) {
         if (!closed) throw error;
       } finally {
@@ -97,6 +100,12 @@ export const createAppServerTransport = (env: Record<string, string>, deps: Spaw
         throw new Error("Native Codex thread belongs to a different host session.");
       if (previous?.owner && previous.owner !== owner) throw new Error("Native Codex thread already has an owner.");
       threads.set(id, { identity, owner });
+    },
+    /** Keep the owner and shared connection while proving its native thread has unloaded. */
+    unload: async (owner: Owner) => {
+      for (const [id, entry] of threads) {
+        if (entry.owner === owner) await releaseThread(id, entry, true);
+      }
     },
     release: async (owner: Owner) => {
       for (const [id, entry] of threads) {
