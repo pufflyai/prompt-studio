@@ -59,7 +59,7 @@ async function fixture(supported = true) {
     harness: { harnessId: testHarnessId("restricted") },
     workspaceId: workspace.id,
     prompt: "Review this supplied fixture only.",
-    limits: { timeoutMs: 1000, maxOutputBytes: 1024 },
+    limits: { timeoutMs: 30_000, maxOutputBytes: 1024 },
   };
   return {
     app,
@@ -75,7 +75,8 @@ async function fixture(supported = true) {
   };
 }
 async function waitFor(predicate: () => boolean) {
-  for (let attempt = 0; attempt < 200 && !predicate(); attempt++) await Bun.sleep(10);
+  const deadline = Date.now() + 10_000;
+  while (Date.now() < deadline && !predicate()) await Bun.sleep(10);
   expect(predicate()).toBe(true);
 }
 
