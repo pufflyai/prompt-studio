@@ -215,6 +215,7 @@ test("opens notes in the project Sidenav tree and follows the active note throug
     await folderName.fill("Drafts");
     await folderName.press("Enter");
     const drafts = sidebar.getByRole("option", { name: "Drafts", exact: true });
+    await expect(notes).toBeFocused();
     await drafts.click({ button: "right" });
     await page.getByRole("menuitem", { name: "Rename folder", exact: true }).click();
     await expect(folderName).toHaveValue("Drafts");
