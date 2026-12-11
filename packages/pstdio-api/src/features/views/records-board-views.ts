@@ -5,6 +5,7 @@ import { boardViewSchema, pageLimit } from "pstdio-api-contracts";
 import type { JsonObject } from "pstdio-api-contracts/extension-kernel";
 import { catalogPage } from "../../services/catalog-page";
 import type { RecordsService } from "../../services/records/types";
+import { localViewId, nativeView, nativeViews } from "./record-view-address";
 import { createRecordsBoardIndex } from "./records-board-index";
 import { type BoardKind, BoardViewError } from "./view-rules";
 
@@ -82,7 +83,9 @@ export const createRecordsBoardViewsService = (input: RecordsBoardViewsInput) =>
     const board = await requireBoard(projectId, boardId);
     const result = await api(projectId, board).query(ref(board), { limit: pageLimit(page), after: page.cursor });
     return {
-      items: await Promise.all(result.items.map((view) => clean(projectId, board, view, result.at))),
+      items: await Promise.all(
+        result.items.map(async (view) => nativeView(projectId, board, await clean(projectId, board, view, result.at))),
+      ),
       nextCursor: result.next,
     };
   };
@@ -90,7 +93,7 @@ export const createRecordsBoardViewsService = (input: RecordsBoardViewsInput) =>
     const board = await requireBoard(projectId, boardId);
     const current = await api(projectId, board).list(ref(board));
     const records = ownerRecords(projectId, board);
-    return {
+    return nativeViews(projectId, board, {
       ...current,
       views: await Promise.all(
         current.views.map(async (view) => {
@@ -100,7 +103,7 @@ export const createRecordsBoardViewsService = (input: RecordsBoardViewsInput) =>
           return clean(projectId, board, latest, row.at);
         }),
       ),
-    };
+    });
   };
   return {
     board: async (projectId: string, boardId: string) => summary(await requireBoard(projectId, boardId)),
@@ -122,7 +125,7 @@ export const createRecordsBoardViewsService = (input: RecordsBoardViewsInput) =>
     get: async (projectId: string, id: string) => {
       const found = await index.find(projectId, id, await input.catalog(projectId));
       const board = found.board!;
-      return clean(projectId, board, found.view, found.at);
+      return nativeView(projectId, board, await clean(projectId, board, found.view, found.at));
     },
     query,
     list,
@@ -141,28 +144,43 @@ export const createRecordsBoardViewsService = (input: RecordsBoardViewsInput) =>
     },
     create: async (projectId: string, boardId: string, sent: BoardViewCreate) => {
       const board = await requireBoard(projectId, boardId);
-      return api(projectId, board).create(ref(board), sent);
+      const create = {
+        ...sent,
+        copyFrom: sent.copyFrom ? localViewId(projectId, board, sent.copyFrom, 404) : undefined,
+      };
+      return nativeView(projectId, board, await api(projectId, board).create(ref(board), create));
     },
     update: async (projectId: string, id: string, sent: BoardViewUpdate) => {
-      const { board } = await index.find(projectId, id, await input.catalog(projectId));
-      return api(projectId, board!).update(ref(board!), id, sent);
+      const { board, view } = await index.find(projectId, id, await input.catalog(projectId));
+      return nativeView(projectId, board!, await api(projectId, board!).update(ref(board!), view.id, sent));
     },
     remove: async (projectId: string, id: string) => {
       const found = await index.find(projectId, id, await input.catalog(projectId), true);
-      if (found.board) return api(projectId, found.board).remove(ref(found.board), id);
+      if (found.board) return api(projectId, found.board).remove(ref(found.board), found.view.id);
       const helper = views(input.records.forOwner({ projectId, ownerId: found.ownerId }), {
         kind: found.kind,
         resolve: () => ({ id: found.view.boardId, initialViews: [] }),
       });
-      return helper.removeOrphaned(ref({ id: found.view.boardId }), id);
+      return helper.removeOrphaned(ref({ id: found.view.boardId }), found.view.id);
     },
     reorder: async (projectId: string, boardId: string, ids: string[]) => {
       const board = await requireBoard(projectId, boardId);
-      return api(projectId, board).reorder(ref(board), ids);
+      return nativeViews(
+        projectId,
+        board,
+        await api(projectId, board).reorder(
+          ref(board),
+          ids.map((id) => localViewId(projectId, board, id)),
+        ),
+      );
     },
     setDefault: async (projectId: string, boardId: string, id: string | null) => {
       const board = await requireBoard(projectId, boardId);
-      return api(projectId, board).setDefault(ref(board), id);
+      return nativeViews(
+        projectId,
+        board,
+        await api(projectId, board).setDefault(ref(board), id === null ? null : localViewId(projectId, board, id)),
+      );
     },
   };
 };

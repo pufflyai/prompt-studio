@@ -225,7 +225,7 @@ export type {
   UpdateNotificationInput,
 } from "./resource-compat";
 export type { SavedViewBoard, SavedViewDraft, SavedViewsApi, SavedViewsOptions } from "./saved-views";
-export { SavedViewError, savedViewPurpose, savedViewsKind, views } from "./saved-views";
+export { SavedViewError, savedViewPurpose, savedViewSettingsId, savedViewsKind, views } from "./saved-views";
 export type { ScopedQueryClient } from "./scoped-query";
 export {
   createScopedQueryClient,

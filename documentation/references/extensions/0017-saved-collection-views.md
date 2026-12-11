@@ -23,6 +23,8 @@ const page = await saved.query({ kind: "view", id: "tasks" }, { limit: 50 });
 
 Use the native view's canonical ID in `resolve`, including the extension identity. The helper keeps ordering and the default selection in that kind, initializes defaults with stable identities, and refuses deletion of the last active view. `query` returns bounded pages with `next`; pass it as `after` on the next call. Cursors belong to their original board and owner. `get` reads a view by identity within the resolved board. A removed board's views remain discoverable for cleanup while its extension is enabled; removing its final orphan allows fresh defaults if the board returns, without reviving deleted records.
 
+Helper identities are owner-local Records IDs. The native HTTP API returns opaque complete addresses containing the project, owner and kind, so equal local IDs cannot alias another collection's row. Pass the IDs returned by that API back to its mutations; do not construct them or substitute a helper's local ID.
+
 The host validates native settings and rules against current fields and conditionally cleans obsolete references. Unavailable field metadata leaves saved data intact. SQLite API integration and first-party callers are staged together; this does not change the default legacy runtime or publish a partial API release.
 
 ## Legacy API

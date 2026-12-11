@@ -17,12 +17,13 @@ import {
   type SavedViewsOptions,
   savedView,
   savedViewPurpose,
+  savedViewSettingsId,
   viewIdentity,
   viewPatch,
 } from "./saved-view-records";
 
 export type { SavedViewBoard, SavedViewDraft, SavedViewsOptions } from "./saved-view-records";
-export { SavedViewError, savedViewPurpose, savedViewsKind } from "./saved-view-records";
+export { SavedViewError, savedViewPurpose, savedViewSettingsId, savedViewsKind } from "./saved-view-records";
 
 export type SavedViewsApi = ExtensionViewsApi & {
   get: (board: ViewRef, id: string) => Promise<BoardView>;
@@ -41,10 +42,10 @@ export const views = (records: Records, options: SavedViewsOptions) => {
     if (outcome.state === "refused") throw new SavedViewError("The saved views changed. Read them again.", 409);
   };
   const initialize = async (board: SavedViewBoard) => {
-    const stateId = viewIdentity(board.id).id("settings");
+    const stateId = savedViewSettingsId(board.id, options.kind);
     const previous = await records.get(stateId);
     if (previous && previous.value.empty !== true) return stateId;
-    const ids = viewIdentity(previous ? `${board.id}:${previous.value.membership}` : board.id);
+    const ids = viewIdentity(previous ? `${board.id}:${previous.value.membership}` : board.id, options.kind);
     if (!board.initialViews.length) throw new SavedViewError("The board must declare an initial saved view.");
     const edits: RecordEdit[] = board.initialViews.map((view, index) => ({
       id: ids.id(`view:${view.id}`),

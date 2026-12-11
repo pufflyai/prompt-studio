@@ -39,6 +39,7 @@ const fixture = async () => {
   return {
     api,
     records,
+    registerKind: (kind: string) => app.records.registerKinds({ ...owner, kinds: { [kind]: SDK.savedViewsKind } }),
     async reopen() {
       await app.records.close();
       app = await createAppRecordsServices(input);
@@ -119,6 +120,23 @@ test("removing the final orphan permits fresh defaults when its board returns", 
     expect(restored.views[0]!.id).not.toBe(first.id);
     expect(restored.defaultViewId).toBe(restored.views[0]!.id);
     expect(await f.records().get(first.id)).toBeUndefined();
+  } finally {
+    await f.close();
+  }
+});
+
+test("switching a board's declared storage kind keeps the two sets of saved views independent", async () => {
+  const f = await fixture();
+  try {
+    const old = await f.api().list(board);
+    await f.registerKind("other-view");
+    const current = SDK.views(f.records(), { kind: "other-view", resolve: () => defaults });
+    const initial = await current.list(board);
+    expect(initial.views).toHaveLength(1);
+    expect(initial.views[0]!.id).not.toBe(old.views[0]!.id);
+    await current.update(board, initial.views[0]!.id, { title: "New kind" });
+    expect((await f.api().list(board)).views[0]!.title).toBe("Table");
+    expect((await current.list(board)).views[0]!.title).toBe("New kind");
   } finally {
     await f.close();
   }

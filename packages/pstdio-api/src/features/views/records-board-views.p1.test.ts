@@ -3,10 +3,11 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { OpenAPIHono } from "@hono/zod-openapi";
-import { DEFAULT_DATA_TABLE_SETTINGS, savedViewsKind } from "@pstdio/sdk/extensions";
+import { DEFAULT_DATA_TABLE_SETTINGS, savedViewPurpose, savedViewsKind } from "@pstdio/sdk/extensions";
 import { EMPTY_VIEW_FILTER } from "pstdio-api-contracts";
 import { createSqliteCoreServices, openSqliteDatabase } from "pstdio-db/sqlite";
 import { createAppRecordsServices } from "../../services/records/service";
+import { parseRecordViewAddress } from "./record-view-address";
 import { createRecordsBoardViewsService, type RecordsBoard } from "./records-board-views";
 import { createBoardViewsRoutes } from "./routes";
 
@@ -32,7 +33,7 @@ const fixture = async () => {
       {
         id: "all",
         title: "All",
-        settings: DEFAULT_DATA_TABLE_SETTINGS,
+        settings: { ...DEFAULT_DATA_TABLE_SETTINGS },
         filter: EMPTY_VIEW_FILTER,
         sorts: [],
       },
@@ -130,6 +131,7 @@ test("cleanup uses the observation captured with its value when another edit lan
       title: "Race",
       settings: { hiddenColumns: ["gone"] },
     });
+    const localId = parseRecordViewAddress(f.projectId, view.id).id;
     board.clean = async (value) => ({
       title: value.title,
       filter: value.filter,
@@ -151,7 +153,7 @@ test("cleanup uses the observation captured with its value when another edit lan
             ...actual,
             get: async (id) => {
               const row = await actual.get(id);
-              if (owner.ownerId === board.extensionId && id === view.id && !updated) {
+              if (owner.ownerId === board.extensionId && id === localId && !updated) {
                 updated = true;
                 await actual.commit({
                   operationId: actual.ids.create(),
@@ -171,7 +173,7 @@ test("cleanup uses the observation captured with its value when another edit lan
       },
     });
     expect((await racing.get(f.projectId, view.id)).settings).toMatchObject({ hiddenColumns: ["keep"] });
-    const stored = await f.records.forOwner({ projectId: f.projectId, ownerId: board.extensionId }).get(view.id);
+    const stored = await f.records.forOwner({ projectId: f.projectId, ownerId: board.extensionId }).get(localId);
     expect(stored?.value.settings).toMatchObject({ hiddenColumns: ["keep"] });
   } finally {
     await f.close();
@@ -202,6 +204,52 @@ test("native board API resolves extension ownership and preserves orphan cleanup
     const restoredId = (await f.service.list(f.projectId, one!.id)).views[0]!.id;
     f.enabledOwners.splice(0, 1);
     await expect(f.service.get(f.projectId, restoredId)).rejects.toMatchObject({ status: 404 });
+  } finally {
+    await f.close();
+  }
+});
+
+test("native identities distinguish equal owner-local record IDs", async () => {
+  const f = await fixture();
+  try {
+    for (const board of f.boards) {
+      const records = f.records.forOwner({ projectId: f.projectId, ownerId: board.extensionId });
+      await records.commit({
+        operationId: records.ids.create(),
+        edits: [
+          {
+            id: "same-local-id",
+            kind: board.storageKind,
+            replace: {
+              purpose: savedViewPurpose,
+              type: "view",
+              boardId: board.id,
+              title: board.title,
+              settings: { ...DEFAULT_DATA_TABLE_SETTINGS },
+              filter: EMPTY_VIEW_FILTER,
+              sorts: [],
+              position: records.positions.between(null, null),
+            },
+          },
+        ],
+      });
+    }
+    const first = (await f.service.list(f.projectId, f.boards[0]!.id)).views.find(
+      (view) => view.title === f.boards[0]!.title,
+    )!;
+    const second = (await f.service.list(f.projectId, f.boards[1]!.id)).views.find(
+      (view) => view.title === f.boards[1]!.title,
+    )!;
+    expect(first.id).not.toBe(second.id);
+    expect((await f.service.get(f.projectId, first.id)).title).toBe(f.boards[0]!.title);
+    await f.service.update(f.projectId, second.id, { title: "Only second" });
+    expect((await f.service.get(f.projectId, first.id)).title).toBe(f.boards[0]!.title);
+    expect((await f.service.get(f.projectId, second.id)).title).toBe("Only second");
+    await expect(f.service.get("another-project", first.id)).rejects.toMatchObject({ status: 404 });
+    await expect(
+      f.service.create(f.projectId, f.boards[0]!.id, { title: "Wrong source", copyFrom: second.id }),
+    ).rejects.toMatchObject({ status: 404 });
+    await expect(f.service.setDefault(f.projectId, f.boards[0]!.id, second.id)).rejects.toMatchObject({ status: 400 });
   } finally {
     await f.close();
   }

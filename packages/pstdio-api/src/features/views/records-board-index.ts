@@ -3,10 +3,11 @@ import { boardViewSchema, type PageQuery, pageLimit } from "pstdio-api-contracts
 import type { RecordView } from "pstdio-api-contracts/extension-kernel";
 import { requestHash } from "../../services/records/identity";
 import type { RecordsService } from "../../services/records/types";
+import { nativeView, parseRecordViewAddress } from "./record-view-address";
 import type { RecordsBoardCatalog } from "./records-board-views";
 import { BoardViewError } from "./view-rules";
 
-const isSavedViewIndex = (fields: readonly string[]) => fields.join("\0") === "purpose\0type\0boardId";
+export const isSavedViewIndex = (fields: readonly string[]) => fields.join("\0") === "purpose\0type\0boardId";
 const savedView = (row: RecordView) => {
   if (row.value.purpose !== savedViewPurpose || row.value.type !== "view") return undefined;
   return boardViewSchema.parse({ ...row.value, id: row.id, builtIn: false });
@@ -29,21 +30,19 @@ export const createRecordsBoardIndex = (records: RecordsService) => {
   };
   return {
     async find(projectId: string, id: string, catalog: RecordsBoardCatalog, allowOrphan = false) {
-      const kinds = await sources(projectId, catalog);
-      const found = [];
-      for (const ownerId of [...new Set(kinds.map((source) => source.ownerId))]) {
-        const row = await records.forOwner({ projectId, ownerId }).get(id);
-        if (!row || !kinds.some((source) => source.ownerId === ownerId && source.kind === row.kind)) continue;
-        const view = savedView(row);
-        if (!view) continue;
-        const board = catalog.boards.find(
-          (board) => board.extensionId === ownerId && board.storageKind === row.kind && board.id === view.boardId,
-        );
-        if (board || allowOrphan) found.push({ view, at: row.at, board, ownerId, kind: row.kind });
-      }
-      if (!found.length) throw new BoardViewError("View not found", 404);
-      if (found.length > 1) throw new BoardViewError("View identity is ambiguous across extension owners", 409);
-      return found[0]!;
+      const { ownerId, kind, id: localId } = parseRecordViewAddress(projectId, id);
+      if (!catalog.enabledOwners.includes(ownerId)) throw new BoardViewError("View not found", 404);
+      const kinds = await records.registeredKinds({ projectId, ownerId });
+      if (!kinds.some((definition) => definition.kind === kind && definition.indexes.some(isSavedViewIndex)))
+        throw new BoardViewError("View not found", 404);
+      const row = await records.forOwner({ projectId, ownerId }).get(localId);
+      const view = row && row.kind === kind ? savedView(row) : undefined;
+      if (!row || !view) throw new BoardViewError("View not found", 404);
+      const board = catalog.boards.find(
+        (board) => board.extensionId === ownerId && board.storageKind === kind && board.id === view.boardId,
+      );
+      if (!board && !allowOrphan) throw new BoardViewError("View not found", 404);
+      return { view, at: row.at, board, ownerId, kind };
     },
     async queryOrphaned(projectId: string, catalog: RecordsBoardCatalog, input: PageQuery = {}) {
       const kinds = await sources(projectId, catalog);
@@ -91,7 +90,7 @@ export const createRecordsBoardIndex = (records: RecordsService) => {
           )
         )
           return [];
-        return [view];
+        return [nativeView(projectId, { extensionId: source.ownerId, storageKind: source.kind }, view)];
       });
       const nextIndex = page.next ? index : index + 1;
       // An active-view-only page can be empty. Carry its exact seek rather than scan to fill it.

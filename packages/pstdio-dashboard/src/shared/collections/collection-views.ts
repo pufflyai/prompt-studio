@@ -14,6 +14,7 @@ interface CollectionViewsInput {
   projectId: string;
   extensionId: string | null | undefined;
   localId: string;
+  storageKind?: string;
   record: {
     id: string;
     refreshEventIds?: string[];
@@ -26,7 +27,7 @@ const createCollectionViewsOwner = <TSettings extends NonNullable<import("@pstdi
   input: CollectionViewsInput,
   owner: RuntimeCollections,
 ) => {
-  const { projectId, extensionId, localId, record } = input;
+  const { projectId, extensionId, localId, record, storageKind } = input;
   const views = getRuntimeApiClient(owner).views;
   let cached: CollectionViewsSource<TSettings> | undefined;
   let sourceRows: readonly SyncedRow[] | undefined;
@@ -41,7 +42,10 @@ const createCollectionViewsOwner = <TSettings extends NonNullable<import("@pstdi
     for (const listener of listeners) listener();
   };
   const matches = (row: Record<string, unknown>) =>
-    row.project_id === projectId && row.extension_instance_id === extensionId && row.board_id === localId;
+    row.project_id === projectId &&
+    row.extension_instance_id === extensionId &&
+    row.board_id === localId &&
+    row.storage_kind === storageKind;
   const getSyncedRows = () => owner.getIndexedRows("board_views", "project_id", projectId).filter(matches);
   const reconcilePendingOrder = (change: CollectionChange) => {
     if (change.table !== "board_views" || !pendingOrder) return;
@@ -235,7 +239,13 @@ export const createSharedCollectionViews = <TSettings extends NonNullable<BoardV
 ): CollectionViewsProvider<TSettings> => {
   const owner = getRuntimeCollections();
   const cache = owners(owner);
-  const key = JSON.stringify([input.projectId, input.extensionId ?? null, input.localId, input.record.id]);
+  const key = JSON.stringify([
+    input.projectId,
+    input.extensionId ?? null,
+    input.localId,
+    input.record.id,
+    input.storageKind,
+  ]);
   let entry = cache.get(key);
   if (!entry) entry = createCollectionViewsOwner(input, owner);
   cache.delete(key);

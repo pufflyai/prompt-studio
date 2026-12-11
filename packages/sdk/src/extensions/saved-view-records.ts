@@ -50,7 +50,10 @@ export const parseSavedView = <T>(schema: z.ZodType<T>, value: unknown) => {
   return parsed.data;
 };
 
-export const viewIdentity = (board: string) => createStorageMigration(["saved-views", board]);
+export const viewIdentity = (board: string, kind: string) => createStorageMigration(["saved-views", kind, board]);
+
+/** Host snapshot readers use the same stable settings identity as the helper. */
+export const savedViewSettingsId = (board: string, kind: string) => viewIdentity(board, kind).id("settings");
 
 export const asViewJson = (value: object) => JSON.parse(JSON.stringify(value)) as JsonObject;
 
