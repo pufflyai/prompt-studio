@@ -63,7 +63,13 @@ export async function restrictSessionRun(
   let violated = false;
   const stop = () => {
     abort.abort(new Error("Restricted session stopped."));
-    if (native) stopping ??= Promise.resolve(native.stop());
+    if (native)
+      stopping ??= Promise.resolve()
+        .then(() => native!.stop())
+        .catch((error) => {
+          stopping = undefined;
+          throw error;
+        });
     return stopping ?? Promise.resolve();
   };
   const timer = setTimeout(() => {

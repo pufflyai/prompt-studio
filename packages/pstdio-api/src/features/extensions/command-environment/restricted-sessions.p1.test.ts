@@ -12,10 +12,12 @@ import { createSessionsApi } from "./sessions";
 
 setDefaultTimeout(30_000);
 
-async function fixture(supported = true) {
+async function fixture(supported = true, startGate?: Promise<void>) {
   const starts: HarnessStartInput[] = [];
   const done = Promise.withResolvers<{ status: "completed" | "cancelled" }>();
   let stopped = 0;
+  let stopAttempts = 0;
+  let stopFails = false;
   let answerText = "Inert review output";
   const app = await createTestApp({
     harnessRegistry: createTestHarnessRegistry([
@@ -23,8 +25,9 @@ async function fixture(supported = true) {
         provider: {
           cwdRequirement: "optional",
           capabilities: () => (supported ? ["PromptOnlySessions"] : []),
-          start: (_ctx, input) => {
+          start: async (_ctx, input) => {
             starts.push(input);
+            await startGate;
             input.events.push({
               op: "add",
               path: "/messages/0",
@@ -38,7 +41,9 @@ async function fixture(supported = true) {
             return {
               agentSessionId: "inert-native",
               done: done.promise,
-              stop: async () => {
+              stop: () => {
+                stopAttempts++;
+                if (stopFails) throw new Error("Inert cleanup failure");
                 stopped++;
                 done.resolve({ status: "cancelled" });
               },
@@ -69,6 +74,10 @@ async function fixture(supported = true) {
     starts,
     done,
     stopped: () => stopped,
+    stopAttempts: () => stopAttempts,
+    failStops: (value: boolean) => {
+      stopFails = value;
+    },
     answer: (text: string) => {
       answerText = text;
     },
@@ -226,6 +235,75 @@ test("a changed authoritative checkpoint cannot supply restricted output", async
     await appendFile(file!.storage_path, " ");
     await expectRejection(f.sessions.restricted!.output({ key: f.input.key })).toThrow("restricted_source_changed");
   } finally {
+    await f.app.close();
+  }
+});
+
+test("cancellation waits for a delayed native start and its cleanup before reporting terminal", async () => {
+  const gate = Promise.withResolvers<void>();
+  const f = await fixture(true, gate.promise);
+  try {
+    const receipt = await f.sessions.restricted!.submit(f.input);
+    await waitFor(() => f.starts.length === 1);
+    let acknowledged = false;
+    const cancelling = f.sessions.restricted!.cancel({ key: f.input.key }).then(() => {
+      acknowledged = true;
+    });
+    await Bun.sleep(50);
+    expect(acknowledged).toBe(false);
+    expect(f.stopped()).toBe(0);
+    expect(f.starts[0]?.signal?.aborted).toBe(true);
+    expect((await f.sessions.restricted!.get({ key: f.input.key }))?.status).not.toBe("cancelled");
+    gate.resolve();
+    await cancelling;
+    expect(f.stopped()).toBe(1);
+    expect((await f.sessions.restricted!.get({ key: receipt.key }))?.status).toBe("cancelled");
+  } finally {
+    gate.resolve();
+    await f.app.close();
+  }
+});
+test("a foreign device cannot read output or acknowledge cancellation for this device", async () => {
+  const f = await fixture();
+  const capacity = f.app.deps.workspaceCapacityService;
+  const deviceId = capacity.deviceId;
+  try {
+    await f.sessions.restricted!.submit(f.input);
+    await waitFor(() => f.starts.length === 1);
+    f.done.resolve({ status: "completed" });
+    await waitReceipt(f, f.input.key, "completed");
+    Object.defineProperty(capacity, "deviceId", { configurable: true, value: "foreign-device" });
+    await expectRejection(f.sessions.restricted!.get({ key: f.input.key })).toThrow(
+      "restricted_session_device_mismatch",
+    );
+    await expectRejection(f.sessions.restricted!.output({ key: f.input.key })).toThrow(
+      "restricted_session_device_mismatch",
+    );
+    await expectRejection(f.sessions.restricted!.cancel({ key: f.input.key })).toThrow(
+      "restricted_session_device_mismatch",
+    );
+    Object.defineProperty(capacity, "deviceId", { configurable: true, value: deviceId });
+    expect((await f.sessions.restricted!.get({ key: f.input.key }))?.status).toBe("completed");
+    expect((await f.sessions.restricted!.output({ key: f.input.key }))?.text).toBe("Inert review output");
+  } finally {
+    Object.defineProperty(capacity, "deviceId", { configurable: true, value: deviceId });
+    await f.app.close();
+  }
+});
+test("a synchronous native stop error stays a failed cleanup promise and can be retried", async () => {
+  const f = await fixture();
+  try {
+    f.failStops(true);
+    await f.sessions.restricted!.submit({ ...f.input, limits: { ...f.input.limits, timeoutMs: 1000 } });
+    await waitFor(() => f.stopAttempts() > 0);
+    expect(f.stopped()).toBe(0);
+    expect((await f.sessions.restricted!.get({ key: f.input.key }))?.status).not.toBe("cancelled");
+    f.failStops(false);
+    await f.sessions.restricted!.cancel({ key: f.input.key });
+    expect(f.stopped()).toBe(1);
+    expect((await f.sessions.restricted!.get({ key: f.input.key }))?.status).toBe("cancelled");
+  } finally {
+    f.failStops(false);
     await f.app.close();
   }
 });

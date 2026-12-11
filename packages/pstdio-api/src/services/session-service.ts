@@ -122,6 +122,7 @@ export const createSessionService = (deps: SessionServiceDeps) => {
 
     if (store.get(id) !== expectedOwner) return null;
     const entry = store.markCancellationRequested(id);
+    await entry?.startupCleanup;
     await entry?.session?.stop();
 
     const owner = store.get(id);

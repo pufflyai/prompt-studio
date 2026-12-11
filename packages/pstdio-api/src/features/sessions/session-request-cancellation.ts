@@ -112,3 +112,24 @@ export const rejectStoreSessionCancellation = async (
   await finalizeCancellation(sessionId, entry, deps);
   throw new DOMException("Session was cancelled.", "AbortError");
 };
+
+/** Install before awaiting startup, so cancellation cannot acknowledge an unseen
+ * native handle that a delayed provider.start may still return. */
+export const withStartupCleanup = async <T>(
+  entry: ActiveSession,
+  signal: AbortSignal | undefined,
+  operation: (startupSignal: AbortSignal) => Promise<T>,
+): Promise<T> => {
+  const cleanup = Promise.withResolvers<void>();
+  entry.startupCleanup = cleanup.promise;
+  entry.startupAbort = new AbortController();
+  try {
+    return await operation(AbortSignal.any([entry.startupAbort.signal, ...(signal ? [signal] : [])]));
+  } finally {
+    cleanup.resolve();
+    if (entry.startupCleanup === cleanup.promise) {
+      delete entry.startupCleanup;
+      delete entry.startupAbort;
+    }
+  }
+};

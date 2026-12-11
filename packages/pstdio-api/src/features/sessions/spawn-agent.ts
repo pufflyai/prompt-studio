@@ -9,6 +9,7 @@ import {
   bindSessionCancellation,
   rejectPersistedSessionCancellation,
   rejectStoreSessionCancellation,
+  withStartupCleanup,
 } from "./session-request-cancellation";
 import { submittedMessageSender } from "./submitted-message-identity";
 import { prepareSubmittedSender } from "./submitted-message-sender";
@@ -58,6 +59,11 @@ const markSubmittedAttachments = (
   }
 };
 
+const executionCwd = (workspace: Awaited<ReturnType<typeof resolveHarnessWorkspace>>, fallback?: string) => {
+  if (!workspace) return fallback;
+  return workspace.executionTarget.kind === "local" ? workspace.executionTarget.rootPath : undefined;
+};
+
 // Spawns a new harness session and tracks its lifecycle
 export const spawnAgentSession = async (input: SpawnInput, deps: SpawnDeps) => {
   input.signal?.throwIfAborted();
@@ -73,71 +79,72 @@ export const spawnAgentSession = async (input: SpawnInput, deps: SpawnDeps) => {
     },
     input.signal,
   );
-  markSubmittedAttachments(entry, input.attachments);
-  entry.executionSettings = { model: input.model ?? null, params: input.params ?? {} };
+  return withStartupCleanup(entry, input.signal, async (startupSignal) => {
+    markSubmittedAttachments(entry, input.attachments);
+    entry.executionSettings = { model: input.model ?? null, params: input.params ?? {} };
 
-  const conversation = await entry.conversationReady;
-  await prepareSubmittedSender(conversation, input, deps);
-  entry.workbenchOrigin = (input.sender as WorkbenchSender | undefined)?.workbenchOrigin;
-  input.signal?.throwIfAborted();
+    const conversation = await entry.conversationReady;
+    await prepareSubmittedSender(conversation, input, deps);
+    entry.workbenchOrigin = (input.sender as WorkbenchSender | undefined)?.workbenchOrigin;
+    startupSignal.throwIfAborted();
 
-  let cwd = input.cwd;
-  if (workspace) cwd = workspace.executionTarget.kind === "local" ? workspace.executionTarget.rootPath : undefined;
-  const restricted = await restrictSessionRun(deps, { ...input, events: conversation }, () =>
-    harness.capabilities({ projectId: input.projectId }),
-  );
-  let session: HarnessSession;
-  try {
-    session = await harness.start(
-      {
-        prompt: input.prompt,
-        attachments: input.attachments,
-        model: input.model,
-        params: input.params,
-        cwd: restricted ? undefined : cwd,
-        workspace: restricted ? undefined : workspace,
-        restriction: restricted?.restriction,
-        sessionId: input.sessionId,
-        events: restricted?.events ?? conversation,
-        approvals: entry.approvalService,
-        questions: entry.questionService,
-        turns: entry.turns,
-        signal: restricted?.signal ?? input.signal,
-      },
-      { projectId: input.projectId },
+    const cwd = executionCwd(workspace, input.cwd);
+    const restricted = await restrictSessionRun(deps, { ...input, signal: startupSignal, events: conversation }, () =>
+      harness.capabilities({ projectId: input.projectId }),
     );
-    if (restricted) session = restricted.wrap(session);
-  } catch (error) {
-    await restricted?.reject();
-    throw error;
-  }
-  const throwIfCancelled = await bindSessionCancellation(input.signal, session, deps, input.sessionId, entry);
+    let session: HarnessSession;
+    try {
+      session = await harness.start(
+        {
+          prompt: input.prompt,
+          attachments: input.attachments,
+          model: input.model,
+          params: input.params,
+          cwd: restricted ? undefined : cwd,
+          workspace: restricted ? undefined : workspace,
+          restriction: restricted?.restriction,
+          sessionId: input.sessionId,
+          events: restricted?.events ?? conversation,
+          approvals: entry.approvalService,
+          questions: entry.questionService,
+          turns: entry.turns,
+          signal: restricted?.signal ?? startupSignal,
+        },
+        { projectId: input.projectId },
+      );
+      if (restricted) session = restricted.wrap(session);
+    } catch (error) {
+      await restricted?.reject();
+      throw error;
+    }
+    const throwIfCancelled = await bindSessionCancellation(startupSignal, session, deps, input.sessionId, entry);
 
-  if (session.agentSessionId) {
-    await deps.sessionService.update(input.sessionId, { agent_session_id: session.agentSessionId });
-  }
-  await throwIfCancelled();
-  await rejectPersistedSessionCancellation(session, deps, input.sessionId, entry);
-  await throwIfCancelled();
+    if (session.agentSessionId) {
+      await deps.sessionService.update(input.sessionId, { agent_session_id: session.agentSessionId });
+    }
+    await throwIfCancelled();
+    await rejectPersistedSessionCancellation(session, deps, input.sessionId, entry);
+    await throwIfCancelled();
 
-  if (!deps.sessionService.store.setSession(input.sessionId, session, entry)) {
-    await rejectStoreSessionCancellation(session, deps, input.sessionId, entry);
-  }
-  trackHarnessSession(
-    input.sessionId,
-    session,
-    entry.eventStore.subscribe({ activityOnly: true }),
-    deps,
-    {
-      submittedAttachmentFileIds: submittedAttachmentFileIds(input.attachments),
-      sender: submittedMessageSender(input),
-      prompt: input.prompt,
-      submittedQueuePosition: input.submittedQueuePosition,
-    },
-    entry,
-  );
+    if (!deps.sessionService.store.setSession(input.sessionId, session, entry)) {
+      await rejectStoreSessionCancellation(session, deps, input.sessionId, entry);
+    }
+    trackHarnessSession(
+      input.sessionId,
+      session,
+      entry.eventStore.subscribe({ activityOnly: true }),
+      deps,
+      {
+        submittedAttachmentFileIds: submittedAttachmentFileIds(input.attachments),
+        sender: submittedMessageSender(input),
+        prompt: input.prompt,
+        submittedQueuePosition: input.submittedQueuePosition,
+      },
+      entry,
+    );
 
-  return session;
+    return session;
+  });
 };
 
 type ResumeInput = {

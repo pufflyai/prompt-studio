@@ -14,7 +14,6 @@ import {
   restrictedScopeKey,
   restrictionRecords,
   restrictionRetentionDate,
-  saveRestriction,
 } from "./restricted-session-policy";
 import {
   canonicalSubmission,
@@ -62,12 +61,9 @@ export const createRestrictedSessionsApi = (
     const owner = await resolveSubmissionIdentity(deps, scope, key);
     const records = await restrictionRecords(deps, scope.projectId);
     const row = await records.read(records.id(admissionRecordKey(restrictedScopeKey(owner))));
-    return {
-      owner,
-      records,
-      row,
-      value: row.exists && !row.deleted ? restrictedAdmissionSchema.parse(row.value) : null,
-    };
+    const value = row.exists && !row.deleted ? restrictedAdmissionSchema.parse(row.value) : null;
+    if (value && value.deviceId !== owner.device_id) throw new Error("restricted_session_device_mismatch");
+    return { owner, records, row, value };
   };
   const capability = async ({ harnessId }: { harnessId: string }) => {
     const harness = await deps.harnessRegistry.get(harnessId, { projectId: scope.projectId });
@@ -84,7 +80,8 @@ export const createRestrictedSessionsApi = (
     if (!saved.value?.sessionId) return null;
     const receipt = await g1.get({ key: internalKey(key) });
     if (!receipt) return null;
-    if (receipt.sessionId !== saved.value.sessionId) throw new Error("restricted_receipt_mismatch");
+    if (receipt.sessionId !== saved.value.sessionId || receipt.deviceId !== saved.value.deviceId)
+      throw new Error("restricted_receipt_mismatch");
     return { ...receipt, key };
   };
   return {
@@ -102,8 +99,6 @@ export const createRestrictedSessionsApi = (
           // cannot expire between recovery and durable session creation.
           await collectRestrictionMetadata(deps, scope.projectId);
           const saved = await readAdmission(input.key);
-          if (saved.value && saved.value.deviceId !== saved.owner.device_id)
-            throw new Error("restricted_session_device_mismatch");
           if (saved.value?.cancelledAt) throw new Error("restricted_session_cancelled");
           if (saved.value?.fingerprint && saved.value.fingerprint !== expected) throw new Error("idempotency_conflict");
           if (saved.value?.sessionId && saved.value.restriction)
@@ -166,16 +161,23 @@ export const createRestrictedSessionsApi = (
           gcAfter: restrictionRetentionDate(),
         };
         const cancelled = { ...value, cancelledAt: value.cancelledAt ?? new Date().toISOString() };
-        await saveRestriction(saved.records, saved.row, cancelled);
+        const edits = [{ recordId: saved.row.recordId, expectedRevision: saved.row.revision, replace: cancelled }];
         sessionId = value.sessionId;
         if (sessionId) {
           const policy = await saved.records.read(saved.records.id(policyRecordKey(sessionId)));
-          if (policy.exists && !policy.deleted)
-            await saveRestriction(saved.records, policy, {
-              ...restrictedAdmissionSchema.parse(policy.value),
-              cancelledAt: cancelled.cancelledAt,
-            });
+          const policyValue = policy.exists && !policy.deleted ? restrictedAdmissionSchema.parse(policy.value) : value;
+          edits.push({
+            recordId: policy.recordId,
+            expectedRevision: policy.revision,
+            replace: { ...policyValue, cancelledAt: cancelled.cancelledAt },
+          });
         }
+        // One durable boundary: dispatch must never recover an unfenced policy
+        // after the caller's admission cancellation has already committed.
+        const change = { operationId: crypto.randomUUID(), edits };
+        requireRestrictionSave(
+          await (saved.row.exists ? saved.records.commitIfCurrent(change) : saved.records.commit(change)),
+        );
       });
       if (sessionId) {
         await access.requireProjectSession(sessionId);
