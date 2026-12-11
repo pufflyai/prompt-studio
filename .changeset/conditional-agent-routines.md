@@ -2,4 +2,4 @@
 "agents": minor
 ---
 
-Run conditional daily agent routines with exact durable request receipts, bounded host recall, a native agent directory and reversible On/Off state. Submit tasks verbatim with separately frozen Instructions and project memory.
+Use rich text prompts for daily routines, show agent Activity, and manage Instructions, memory cards and routines in Settings. Preserve durable receipts, On/Off and separately frozen context while submitting tasks verbatim.

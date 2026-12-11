@@ -166,12 +166,7 @@ test("the native setup page supplies fields and applies the guarded public creat
   f.ctx.navigation.open = (target) => {
     targets.push(target);
   };
-  expect((await agentSetupView.body.query(f.ctx)).params.map((p) => p.id)).toEqual([
-    "name",
-    "harness",
-    "workspaceId",
-    "identity",
-  ]);
+  expect((await agentSetupView.body.query(f.ctx)).params.map((p) => p.id)).toEqual(["name", "harness", "workspaceId"]);
   f.ctx.commands.execute = (async (_ref, { params }) => {
     try {
       return {
@@ -185,6 +180,8 @@ test("the native setup page supplies fields and applies the guarded public creat
   }) as typeof f.ctx.commands.execute;
   await agentSetupView.body.onApply(f.ctx, { renderer: {} as never, values: input });
   expect(targets[0]).toMatchObject({ kind: "page", page: { id: "agent" }, resource: { type: "persistent-agent" } });
+  const saved = await f.storage.records.query({ index: "agents", fields: ["id"] });
+  expect((await readIdentity(f.storage, String(saved.records[0]!.fields.id))).markdown).toBe("");
   await expect(
     agentSetupView.body.onApply(f.ctx, { renderer: {} as never, values: { ...input, name: "Second" } }),
   ).rejects.toThrow("already has an agent");

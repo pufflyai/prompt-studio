@@ -82,7 +82,7 @@ export const useExtensionPanelActions = (projectId: string | undefined, capacity
         source: extensionSource(`installed:${extension.id}`, extension.displayName),
       },
     );
-  const handleInstall = async (extension: MarketplaceExtension, force = false) => {
+  const handleInstall = async (extension: MarketplaceExtension<true>, force = false) => {
     await feedback.run(
       marketplaceActionKey(extension.installName),
       {

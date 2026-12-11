@@ -128,7 +128,7 @@ const createTreeMapper = (input: RegisterWorkbenchExtensionTreeRenderersInput, r
       params: localizeParamSchema(action.input, text, record.extensionId, command?.confirmation?.confirmedParam),
       submitLabel: action.submitLabel,
       copyText: action.copyText,
-      inlineInput: action.inputPresentation ? { ...action.inputPresentation, nodeId: node?.id } : undefined,
+      inlineInput: action.inputPresentation ? { ...action.inputPresentation, nodeId: node?.id, commandId } : undefined,
       when: action.when,
       disabled: action.disabled,
       run: commandId

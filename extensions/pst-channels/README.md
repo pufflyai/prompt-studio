@@ -58,7 +58,7 @@ Incoming payloads are staged before Slack receives an acknowledgement. Queue pre
 
 ## Use an approved persistent agent
 
-Open the agent’s **Runs** page and choose **Approve an agent for a Slack channel**. Enter the exact App ID, Slack workspace ID and channel ID, then enable the approval. The approval includes the current identity and project memory. Review both before sharing them with everyone who can see that Slack thread. Private user memory is outside this integration.
+Open **Agent**, choose **Settings** and choose **Approve an agent for a Slack channel**. Enter the exact App ID, Slack workspace ID and channel ID, then enable the approval. The approval includes the current identity and project memory. Review both before sharing them with everyone who can see that Slack thread. Private user memory is outside this integration.
 
 In **Channels**, enter the approved agent ID in the binding and leave the harness and model blank. A thread stays on that agent and its dedicated session. Changing an approved Instructions or memory revision requires a renewed approval and binding. Replacing or disabling a binding retires its previous generation before publishing the local change. A missing or incompatible Agents extension stops the route and shows an unavailable target. Harness-only bindings work with Channels installed by itself.
 

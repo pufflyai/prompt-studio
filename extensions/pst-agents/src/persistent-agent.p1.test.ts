@@ -1,11 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import type { SessionSubmissionInput } from "@pstdio/sdk/extensions";
-import {
-  DEFAULT_DATA_TABLE_SETTINGS,
-  type ExtensionSession,
-  type SessionSubmissionReceipt,
-} from "@pstdio/sdk/extensions";
+import type { ExtensionSession, SessionSubmissionInput, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { activityList } from "./agent-ui";
 import { memoryApply } from "./commands";
 import { editorViews } from "./editors";
 import { agentIndex, memoryIndex, runIndex } from "./indexes";
@@ -272,29 +268,23 @@ describe("manual wakes", () => {
     expect(guide).not.toContain("Architect memory.");
   });
 
-  test("opens a run-history page containing more than 50 linked sessions", async () => {
+  test("pages all Activity without loading an unbounded history", async () => {
     const { ctx, agent, endSession } = await fixture();
     endSession();
     for (let index = 0; index < 51; index++) {
-      await wakeAgent(ctx, { agentId: agent.id, key: `run-${index}`, prompt: "Review" });
+      await wakeAgent(ctx, { agentId: agent.id, key: `activity-${index}`, prompt: "Review" });
     }
-    const lookedUp = new Set<string>();
-    ctx.sessions.query = async ({ ids = [] } = {}) => {
-      if (ids.length > 50) throw new Error("Too many selected session IDs");
-      for (const id of ids) lookedUp.add(id);
-      return { items: ids.map((id) => ({ id, status: "completed" }) as never), nextCursor: null };
-    };
-    const table = views.find(({ id }) => id === "agent-runs")?.body;
-    if (table?.kind !== "dataTable") throw new Error("Run history table is missing");
-    const result = await table.query(ctx, {
-      renderer: { rendererId: "agent-runs", resource: agentRef(ctx, agent) },
-      page: { limit: 100, offset: 0, search: "", fields: ["id", "status"] },
-      filter: { conjunction: "and", rules: [] },
-      sorts: [],
-      settings: DEFAULT_DATA_TABLE_SETTINGS,
-    });
-    expect(result.rows).toHaveLength(51);
-    expect(lookedUp.size).toBe(51);
+    const found = new Set<string>();
+    let cursor: string | undefined;
+    do {
+      const page = await activityList.run(ctx, { agentId: agent.id, cursor });
+      expect(page.items.length).toBeLessThanOrEqual(25);
+      for (const item of page.items) found.add(item.id);
+      cursor = page.nextCursor ?? undefined;
+    } while (cursor);
+    expect(found.size).toBe(51);
+    expect(views.map(({ id }) => String(id))).not.toContain("agent-runs");
+    expect(views.find(({ id }) => id === "agent-activity")?.body.kind).toBe("webview");
   });
 
   test("starts a fresh wake when startup recovery has disconnected the prior session", async () => {
@@ -307,21 +297,10 @@ describe("manual wakes", () => {
   });
 });
 
-test("run history uses its exact receipt when the session latest state belongs to another request", async () => {
+test("Activity uses its exact receipt when the session latest state belongs to another request", async () => {
   const { ctx, agent } = await fixture();
   await wakeAgent(ctx, { agentId: agent.id, key: "original", prompt: "Review" });
-  ctx.sessions.query = async ({ ids = [] } = {}) => ({
-    items: ids.map((id) => ({ id, status: "completed" }) as never),
-    nextCursor: null,
-  });
-  const table = views.find(({ id }) => id === "agent-runs")?.body;
-  if (table?.kind !== "dataTable") throw new Error("Missing run history");
-  const result = await table.query(ctx, {
-    renderer: { rendererId: "agent-runs", resource: agentRef(ctx, agent) },
-    page: { limit: 50, offset: 0, search: "", fields: ["id", "status"] },
-    filter: { conjunction: "and", rules: [] },
-    sorts: [],
-    settings: DEFAULT_DATA_TABLE_SETTINGS,
-  });
-  expect(result.rows[0]?.values).toMatchObject({ status: "Running" });
+  ctx.sessions.get = async () => ({ status: "completed" }) as never;
+  const result = await activityList.run(ctx, { agentId: agent.id });
+  expect(result.items[0]).toMatchObject({ status: "running", markdown: "Review" });
 });

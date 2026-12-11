@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
-import type { InvocationSubject } from "@pstdio/sdk/extensions";
+import type { CommandContext, InvocationSubject, NavigationTarget } from "@pstdio/sdk/extensions";
+import extension from "../extension";
 import { setAgentEnabled, showAgentState } from "./agent-state";
+import { externalApprovalView, openExternalApproval } from "./external-approval-ui";
 import {
   approveExternal,
   continueExternal,
@@ -186,4 +188,61 @@ test("retiring a binding generation fences its pending wake while allowing the r
   expect(f.inputs).toEqual([]);
   const replacement = await startExternal.run(ctx, { ...input, bindingGeneration: 2 });
   expect(replacement.target?.sessionId).toBe("s1");
+});
+
+test("the project Agent keeps its Slack approval dialog alongside Activity", () => {
+  expect(extension.commands?.some(({ id }) => id === "open-external-approval")).toBe(true);
+  expect(extension.pages?.find(({ id }) => id === "external-approval")).toMatchObject({
+    resource: { kinds: [{ id: "persistent-agent" }] },
+    main: { kind: "view", view: { id: "external-approval" } },
+  });
+  expect(extension.pages?.find(({ id }) => id === "agent")?.main).toMatchObject({
+    kind: "view",
+    view: { id: "agent-activity" },
+  });
+});
+
+test("the localized approval dialog submits the selected Agent through the guarded command", async () => {
+  const f = await fixture();
+  const context = f.context(owner);
+  const opened: NavigationTarget[] = [];
+  await openExternalApproval.run(
+    {
+      ...context,
+      navigation: {
+        open: (target) => {
+          opened.push(target);
+        },
+      },
+    },
+    { agentId: f.agent.id, locale: "fr-CA" },
+  );
+  const target = opened[0];
+  expect(target).toMatchObject({
+    kind: "dialog",
+    resource: { id: f.agent.id },
+    params: { language: "fr" },
+  });
+  if (target?.kind !== "dialog") throw new Error("Missing Slack approval dialog");
+  const renderer = { rendererId: externalApprovalView.id, resource: target.resource, pageParams: target.params };
+  const form = await externalApprovalView.body.query(context, { renderer });
+  expect(form.params).toMatchObject([
+    { id: "appId", name: "Identifiant de l’application Slack" },
+    { id: "teamId" },
+    { id: "channelId" },
+    { id: "enabled", defaultValue: false },
+  ]);
+  let applied: Parameters<typeof approveExternal.run>[1] | undefined;
+  const execute = (async (command, { params }) => {
+    expect(command.id).toBe(approveExternal.id);
+    applied = params as Parameters<typeof approveExternal.run>[1];
+    return { ok: true, status: "success", value: await approveExternal.run(context, applied) };
+  }) as CommandContext["commands"]["execute"];
+  await externalApprovalView.body.onApply(
+    { ...context, commands: { ...context.commands, execute } },
+    { renderer, values: { ...f.installation, agentId: "another-agent", enabled: true } },
+  );
+  expect(applied).toEqual({ ...f.installation, enabled: true });
+  const result = await externalPolicy.run(context, f.installation);
+  expect(result).toMatchObject({ contractVersion: 1, agentId: f.agent.id });
 });

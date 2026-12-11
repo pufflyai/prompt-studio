@@ -1,7 +1,9 @@
 import { defineExtension, defineKeybinding, defineSkill, l10n, packageAsset } from "@pstdio/sdk/extensions";
 import { openProjectAgent } from "./src/agent-directory";
+import { uiCommands } from "./src/agent-ui";
 import { commands } from "./src/commands";
 import { editorCommands, editorPages, editorViews } from "./src/editors";
+import { externalApprovalPage, externalApprovalView } from "./src/external-approval-ui";
 import { externalTargetCommands } from "./src/external-targets";
 import { historyCommands } from "./src/history-commands";
 import { agentIndex, memoryIndex, runIndex } from "./src/indexes";
@@ -14,6 +16,7 @@ export default defineExtension({
   translations: { fr: packageAsset("./l10n/fr.json", import.meta.url) },
   commands: [
     openProjectAgent,
+    ...uiCommands,
     ...commands,
     ...editorCommands,
     ...routineCommands,
@@ -24,8 +27,8 @@ export default defineExtension({
   schedules: [routineSchedule],
   storageIndexes: [agentIndex, memoryIndex, runIndex, routineIndex, occurrenceIndex],
   resourceKinds: [agentResource, runResource, ...routineResources],
-  views: [...views, ...editorViews, ...routineViews],
-  pages: [...pages, ...editorPages, ...routinePages],
+  views: [...views, ...editorViews, ...routineViews, externalApprovalView],
+  pages: [...pages, ...editorPages, ...routinePages, externalApprovalPage],
   navigationItems: [agentsNavigation],
   keybindings: [
     defineKeybinding({

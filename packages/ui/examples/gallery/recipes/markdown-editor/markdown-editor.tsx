@@ -304,6 +304,35 @@ export const EmptyDocument: Story = {
   ),
 };
 
+const ImageFilesExample = () => {
+  const [files] = useState(() => {
+    const images = new Map<string, File>();
+    return {
+      async upload(file: File) {
+        const source = `canvas-image:${images.size + 1}`;
+        images.set(source, file);
+        return {
+          source,
+          async discard() {
+            images.delete(source);
+          },
+        };
+      },
+      async read(source: string) {
+        return images.get(source) ?? null;
+      },
+    };
+  });
+  return <MarkdownEditor isEditable imageFiles={files} defaultState="## Illustrations" />;
+};
+
+export const ImageFiles: Story = {
+  id: "patterns-editors-markdown-editor--image-files",
+  description:
+    "Choose Image from the slash menu to open the system file picker, or drop an image into the document. Added images display inline.",
+  render: () => <ImageFilesExample />,
+};
+
 export const MarkdownEditorExamples = createExamples(meta, {
   Basic,
   EmptyWithPlaceholder,
@@ -321,4 +350,5 @@ export const MarkdownEditorExamples = createExamples(meta, {
   SelectionToolbarEditorScroll,
   SelectionToolbarAncestorScroll,
   EmptyDocument,
+  ImageFiles,
 });

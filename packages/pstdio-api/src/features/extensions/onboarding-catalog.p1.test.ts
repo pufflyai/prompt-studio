@@ -28,8 +28,18 @@ test.each([
       }),
     }),
   );
-  const names = ["workspaces", "pstdio-terminal", "planner", "reports", "artifacts", "base-themes", "skills"];
+  const names = ["planner", "skills"];
   for (const name of [...names, "pstdio-skill-browser"]) writeExtension(join(root, "home/extensions", name), name);
+  const packPath = join(root, "home/extensions/code");
+  writeExtension(packPath, "code");
+  const packagePath = join(packPath, "package.json");
+  await writeFile(
+    packagePath,
+    JSON.stringify({
+      ...(await Bun.file(packagePath).json()),
+      extensionPack: ["pstdio.planner", "pstdio.pstdio-skill-browser"],
+    }),
+  );
   const handle = await createTestApp({ databasePath: ":memory:", storageRoot: join(root, "storage") });
   try {
     const { app, deps } = handle;
@@ -66,9 +76,13 @@ test.each([
       workAreas: ["coding"],
     });
     const jobs = deps.extensionInstallations.list().filter((job) => job.projectId === project.id);
-    const expected = catalogName === "renamed" ? [...names, "optional-browser"] : names;
-    expect(jobs.map((job) => job.installName).sort()).toEqual([...expected].sort());
+    expect(jobs.map((job) => job.installName)).toEqual(["pstdio.code"]);
     await Promise.all(jobs.map((job) => deps.extensionInstallations.wait(job.id)));
+    const enabled = (await deps.extensionService.listProjectExtensionInstances(project.id))
+      .filter(({ instance }) => instance.enabled)
+      .map(({ installedSource }) => installedSource.extension_id);
+    expect(enabled).toContain("pstdio.planner");
+    expect(enabled).toContain("pstdio.pstdio-skill-browser");
     expect(await execute("preferences")).toMatchObject({ completed: true, workAreas: ["coding"] });
   } finally {
     await handle.close();
