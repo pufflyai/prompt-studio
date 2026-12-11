@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { RestrictedSessionsApi, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { setAgentEnabled } from "./agent-state";
+import { memoryApply } from "./commands";
 import { agentIndex, memoryIndex, runIndex } from "./indexes";
 import { admitLearning, decideLearning, processLearning } from "./learning";
 import { learningCompletionHook, learningDispatch } from "./learning-automation";
@@ -36,6 +37,7 @@ async function fixture() {
   });
   let triggerKind = "manual";
   let sourceCreatedAt = new Date().toISOString();
+  let sourceLearningPolicyRevision: string | undefined;
   let beforeSubmit: (() => Promise<void>) | undefined;
   let beforeCapability: (() => Promise<void>) | undefined;
   const receipt: SessionSubmissionReceipt = {
@@ -115,6 +117,7 @@ async function fixture() {
               configRevision: agent.configRevision,
               identityRevision: agent.identityRevision,
               memoryRevision: agent.memoryRevision,
+              learningPolicyRevision: sourceLearningPolicyRevision,
               triggerKind,
               status: "submitted",
               sessionId: "source-session",
@@ -168,15 +171,21 @@ async function fixture() {
     setBeforeSubmit: (fn?: () => Promise<void>) => {
       beforeSubmit = fn;
     },
-    enable: async (maxReviewsPerDay = 10) =>
-      configureLearning(ctx, {
+    setSourceLearningPolicyRevision: (revision: string) => {
+      sourceLearningPolicyRevision = revision;
+    },
+    enable: async (maxReviewsPerDay = 10) => {
+      const policy = await configureLearning(ctx, {
         agentId: agent.id,
         expectedRevision: (await readPolicy(ctx, agent.id)).revision,
         enabled: true,
         maxReviewsPerDay,
         reviewHarnessId: "review-only",
         reviewTargetId: reviewTarget().id,
-      }),
+      });
+      sourceLearningPolicyRevision = policy.revision;
+      return policy;
+    },
   };
 }
 
@@ -225,6 +234,7 @@ describe("explicit review executor consent", () => {
     f.setBeforeCapability(async () => {
       throw new Error("Ordinary harness capability must not be used.");
     });
+    f.setSourceLearningPolicyRevision("legacy");
     expect((await admitLearning(f.ctx, "foreground"))?.state).toBe("skipped");
     expect((await readPolicy(f.ctx, f.agent.id)).used).toBe(0);
     expect(f.submissions).toHaveLength(0);
@@ -240,6 +250,47 @@ describe("explicit review executor consent", () => {
     };
     f.changeReviewTarget();
     expect((await processLearning(f.ctx, review!.id)).state).toBe("failed");
+    expect(reads).toBe(0);
+    expect(f.submissions).toHaveLength(0);
+  });
+  test("changing the selected executor does not opt previous tasks in to automatic review", async () => {
+    const f = await fixture();
+    const previous = await f.enable();
+    f.changeReviewTarget();
+    await f.enable();
+    f.setSourceLearningPolicyRevision(previous.revision);
+    expect(await admitLearning(f.ctx, "foreground")).toBeNull();
+    expect((await readPolicy(f.ctx, f.agent.id)).used).toBe(0);
+    expect(f.submissions).toHaveLength(0);
+  });
+  test("changing learning settings cancels only reviews under the superseded policy", async () => {
+    const f = await fixture();
+    await f.enable();
+    const previous = await admitLearning(f.ctx, "foreground");
+    const query = f.ctx.storage.records.query;
+    let newReviewId: string | undefined;
+    f.ctx.storage.records.query = async (input) => {
+      if (input.index === learningIndex.name && !newReviewId) {
+        const review = await admitLearning(f.ctx, "foreground", { mode: "reflect", key: "after-policy-change" });
+        newReviewId = review!.id;
+      }
+      return query(input);
+    };
+    await f.enable();
+    expect((await readLearning(f.ctx, previous!.id)).review.state).toBe("cancelled");
+    expect((await readLearning(f.ctx, newReviewId!)).review.state).toBe("queued");
+  });
+  test("queued automatic reviews without source opt-in do not read transcripts or start inference", async () => {
+    const f = await fixture();
+    await f.enable();
+    const review = await admitLearning(f.ctx, "foreground");
+    f.setSourceLearningPolicyRevision("older-policy");
+    let reads = 0;
+    f.ctx.sessions.restricted!.source = async () => {
+      reads++;
+      throw new Error("This review has no source consent.");
+    };
+    expect((await processLearning(f.ctx, review!.id)).state).toBe("cancelled");
     expect(reads).toBe(0);
     expect(f.submissions).toHaveLength(0);
   });
@@ -291,6 +342,27 @@ describe("explicit review executor consent", () => {
 });
 
 describe("approval-only learning", () => {
+  test("the ordinary memory command cannot assign approved learning provenance", async () => {
+    const f = await fixture();
+    await expect(
+      memoryApply.run(f.ctx, {
+        agentId: f.agent.id,
+        expectedRevision: f.agent.memoryRevision,
+        operations: [
+          {
+            kind: "add",
+            entryId: "unreviewed",
+            content: "An unapproved claim",
+            provenance: [{ kind: "approved-learning" }],
+          },
+        ],
+      }),
+    ).rejects.toThrow("Learning provenance requires an approved proposal");
+    expect(await readMemory(f.ctx.storage, f.agent.id)).toMatchObject({
+      entries: [],
+      revision: f.agent.memoryRevision,
+    });
+  });
   test("starts off and fails closed before source or model work on an unqualified host", async () => {
     const f = await fixture();
     expect((await readPolicy(f.ctx, f.agent.id)).enabled).toBe(false);
@@ -464,6 +536,63 @@ describe("owner-only learning changes", () => {
     });
 });
 
+test("requires an explicit native approval choice and preserves the dialog on errors", async () => {
+  const f = await fixture();
+  await f.enable();
+  const markdown = "---\nsource: project guidance\n---\n\nUse public APIs\n\n<!-- Keep the note visible. -->";
+  f.setOutput(
+    JSON.stringify({
+      reason: "Keep the verified rule",
+      operations: [{ kind: "add", entryId: "fact", content: markdown, sourceMessageIds: ["message-1"] }],
+    }),
+  );
+  const r = await admitLearning(f.ctx, "foreground");
+  await processLearning(f.ctx, r!.id);
+  const p = (await readLearning(f.ctx, r!.id)).review;
+  const renderer = {
+    rendererId: "proposal",
+    resource: {
+      type: "agent-learning",
+      id: p.id,
+      projectId: "project",
+      extensionId: "pstdio.agents",
+      metadata: { revision: p.revision },
+    },
+  };
+  const body = proposalView.body;
+  if (body.kind !== "controls" || !body.onApply) throw new Error("Missing proposal controls");
+  const form = await body.query(f.ctx, { renderer });
+  expect(form.params?.find((param) => param.id === "after")).toMatchObject({
+    defaultValue: markdown,
+    type: "text",
+    readOnly: true,
+    singleLine: false,
+  });
+  expect(form.params?.find((param) => param.id === "decision")).toMatchObject({
+    defaultValue: "",
+    options: [
+      { id: "approve", name: "Approve proposed memory" },
+      { id: "reject", name: "Reject proposed memory" },
+    ],
+  });
+  await expect(body.onApply(f.ctx, { renderer, values: { decision: "" } })).rejects.toThrow("Choose Approve or Reject");
+  expect((await readMemory(f.ctx.storage, f.agent.id)).markdown).toBe("");
+  f.ctx.commands.execute = async (command, input) => {
+    const action = command.id === learningApproveCommand.id ? learningApproveCommand : learningRejectCommand;
+    return { ok: true, status: "success", value: await action.run(f.ctx, input.params as never) } as never;
+  };
+  let navigationRequests = 0;
+  f.ctx.navigation.open = () => {
+    navigationRequests++;
+  };
+  await body.onApply(f.ctx, { renderer, values: { decision: "approve" } });
+  expect((await readMemory(f.ctx.storage, f.agent.id)).markdown).toBe(markdown);
+  expect(navigationRequests).toBe(0);
+  const applied = await body.query(f.ctx, { renderer });
+  expect(applied.readOnly).toBe(true);
+  expect(applied.params?.some((param) => param.id === "decision")).toBe(false);
+});
+
 describe("learning publication races", () => {
   test("competing reflections reserve capacity conditionally", async () => {
     const f = await fixture();
@@ -493,43 +622,6 @@ describe("learning publication races", () => {
       fields: [],
     });
     expect(history.records).toHaveLength(1);
-  });
-  test("requires an explicit native approval choice and preserves the dialog on errors", async () => {
-    const f = await fixture();
-    await f.enable();
-    const r = await admitLearning(f.ctx, "foreground");
-    await processLearning(f.ctx, r!.id);
-    const p = (await readLearning(f.ctx, r!.id)).review;
-    const renderer = {
-      rendererId: "proposal",
-      resource: {
-        type: "agent-learning",
-        id: p.id,
-        projectId: "project",
-        extensionId: "pstdio.agents",
-        metadata: { revision: p.revision },
-      },
-    };
-    const body = proposalView.body;
-    if (body.kind !== "controls" || !body.onApply) throw new Error("Missing proposal controls");
-    const form = await body.query(f.ctx, { renderer });
-    expect(form.params?.find((param) => param.id === "decision")).toMatchObject({
-      defaultValue: "",
-      options: [
-        { id: "approve", name: "Approve proposed memory" },
-        { id: "reject", name: "Reject proposed memory" },
-      ],
-    });
-    await expect(body.onApply(f.ctx, { renderer, values: { decision: "" } })).rejects.toThrow(
-      "Choose Approve or Reject",
-    );
-    expect((await readMemory(f.ctx.storage, f.agent.id)).markdown).toBe("");
-    f.ctx.commands.execute = async (command, input) => {
-      const action = command.id === learningApproveCommand.id ? learningApproveCommand : learningRejectCommand;
-      return { ok: true, status: "success", value: await action.run(f.ctx, input.params as never) } as never;
-    };
-    await body.onApply(f.ctx, { renderer, values: { decision: "approve" } });
-    expect((await readMemory(f.ctx.storage, f.agent.id)).markdown).toBe("Use public APIs");
   });
   test("returns no-change reflection without creating a memory proposal", async () => {
     const f = await fixture();
@@ -755,7 +847,7 @@ test("failed newest cancellations cannot starve older cleanup receipts", async (
   expect(attempts.size).toBe(51);
   expect(attempts.has("learning:cancellation-50")).toBe(true);
 });
-test("durable source catch-up handles completion before foreground receipt persistence", async () => {
+test("durable source catch-up reviews tasks from the enabled policy after early completion", async () => {
   const { routineFixture } = await import("./routine.test-fixture");
   const { wakeAgent, refreshRun } = await import("./runs");
   const f = await routineFixture();
@@ -788,20 +880,11 @@ test("durable source catch-up handles completion before foreground receipt persi
     output: async () => null,
     cancel: async () => {},
   };
-  await configureLearning(f.ctx, {
-    agentId: f.agent.id,
-    expectedRevision: "off",
-    enabled: true,
-    maxReviewsPerDay: 10,
-    reviewHarnessId: target.harness.harnessId,
-    reviewTargetId: target.id,
-  });
-  let runId = "";
   f.ctx.automation.enqueue = async () => ({}) as never;
-  f.ctx.commands.execute = (async () => ({
+  f.ctx.commands.execute = (async (_command, input) => ({
     ok: true,
     status: "success",
-    value: await refreshRun(f.ctx, runId),
+    value: await refreshRun(f.ctx, String((input?.params as { runId: string }).runId)),
   })) as typeof f.ctx.commands.execute;
   const submit = f.ctx.sessions.submissions.submit;
   f.ctx.sessions.submissions.submit = async (input) => {
@@ -814,12 +897,24 @@ test("durable source catch-up handles completion before foreground receipt persi
     );
     return receipt;
   };
+  const beforeOptIn = await wakeAgent(f.ctx, { agentId: f.agent.id, key: "before-opt-in", prompt: "Earlier task" });
+  await configureLearning(f.ctx, {
+    agentId: f.agent.id,
+    expectedRevision: "off",
+    enabled: true,
+    maxReviewsPerDay: 10,
+    reviewHarnessId: target.harness.harnessId,
+    reviewTargetId: target.id,
+  });
   const run = await wakeAgent(f.ctx, { agentId: f.agent.id, key: "fast", prompt: "Inert task" });
-  runId = run.id;
   expect((await f.ctx.storage.records.query({ index: learningIndex.name, fields: ["id"] })).records).toHaveLength(0);
   await learningDispatch.run(f.ctx, {});
-  expect((await f.ctx.storage.records.query({ index: learningIndex.name, fields: ["id"] })).records).toHaveLength(1);
+  const reviews = await f.ctx.storage.records.query({ index: learningIndex.name, fields: ["id"] });
+  expect(reviews.records).toHaveLength(1);
+  expect((await readLearning(f.ctx, String(reviews.records[0]!.fields.id))).review.sourceRunId).toBe(run.id);
   expect((await readPolicy(f.ctx, f.agent.id)).used).toBe(1);
+  const reflection = await admitLearning(f.ctx, beforeOptIn.id, { mode: "reflect", key: "owner-request" });
+  expect(reflection).toMatchObject({ sourceRunId: beforeOptIn.id, state: "queued" });
 });
 
 for (const change of ["disable", "replace-target"] as const)
@@ -869,7 +964,11 @@ for (const change of ["disable", "replace-target"] as const)
       await processLearning(f.ctx, review!.id);
       expect(changedAtSubmit).toBe(true);
       expect(f.submissions).toHaveLength(0);
-      expect((await loadAgent(f.ctx.storage, f.agent.id)).agent).toEqual(before);
+      const currentPolicy = await readPolicy(f.ctx, f.agent.id);
+      expect((await loadAgent(f.ctx.storage, f.agent.id)).agent).toEqual({
+        ...before,
+        learningPolicyRevision: currentPolicy.revision,
+      });
     } finally {
       release.resolve();
       await changing;

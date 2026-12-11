@@ -70,7 +70,13 @@ export async function publishCandidate(ctx: ExtensionContextBase, id: string, te
       })),
     };
   });
-  const prepared = await planMemory(ctx.storage, saved.review.agentId, saved.review.memoryRevision, operations);
+  const prepared = await planMemory(
+    ctx.storage,
+    saved.review.agentId,
+    saved.review.memoryRevision,
+    operations,
+    "learning-proposal",
+  );
   const asset = await stageMarkdown(
     ctx.storage,
     JSON.stringify({

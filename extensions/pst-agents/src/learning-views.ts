@@ -12,6 +12,7 @@ import { ownedAgent, selectedAgentId } from "./commands";
 import { agentsChanged } from "./events";
 import { showProposal } from "./learning-candidate";
 import { learningApproveCommand, learningRejectCommand, reflectCommand } from "./learning-commands";
+import { learningProposalDecision, learningProposalTextFields } from "./learning-proposal-fields";
 import { openPolicy, policyPage, policyView } from "./learning-settings";
 import { learningIndex, learningKind, readLearning } from "./learning-storage";
 import { agentsPageReference } from "./navigation";
@@ -26,7 +27,8 @@ export const proposalView = defineView({
     async query(ctx, { renderer }) {
       const id = z.string().parse(renderer.resource?.id);
       const { review } = await readLearning(ctx, id);
-      if (review.revision !== renderer.resource?.metadata?.revision) throw new StaleRevision();
+      const pending = review.state === "pending";
+      if (pending && review.revision !== renderer.resource?.metadata?.revision) throw new StaleRevision();
       if (!["pending", "applied", "rejected"].includes(review.state))
         return {
           readOnly: true,
@@ -34,7 +36,7 @@ export const proposalView = defineView({
         };
       const proposal = await showProposal(ctx, id);
       return {
-        readOnly: review.state !== "pending",
+        readOnly: !pending,
         params: [
           {
             id: "reviewExecutor",
@@ -45,39 +47,14 @@ export const proposalView = defineView({
               : "Previously accepted review",
           },
           { id: "reason", type: "readOnly", name: "Reason", value: proposal.candidate.reason },
-          {
-            id: "source",
-            type: "markdown",
-            name: "Source request excerpts",
-            readOnly: true,
-            defaultValue: proposal.messages.map(({ id, text }) => `Message ${id}\n\n${text}`).join("\n\n---\n\n"),
-          },
-          {
-            id: "before",
-            type: "markdown",
-            name: "Current approved memory at review",
-            readOnly: true,
-            defaultValue: proposal.before || "(Empty)",
-          },
-          {
-            id: "after",
-            type: "markdown",
-            name: "Proposed memory",
-            readOnly: true,
-            defaultValue: proposal.after || "(Empty)",
-          },
-          {
-            id: "decision",
-            type: "selection",
-            name: "Decision",
-            description: "Approval applies this exact proposal only if the memory and learning policy still match.",
-            options: [
-              { id: "approve", name: "Approve proposed memory" },
-              { id: "reject", name: "Reject proposed memory" },
-            ],
-            defaultValue: "",
-            clearable: true,
-          },
+          ...learningProposalTextFields({
+            source: proposal.messages.map(({ id, text }) => `Message ${id}\n\n${text}`).join("\n\n---\n\n"),
+            before: proposal.before,
+            after: proposal.after,
+          }),
+          pending
+            ? learningProposalDecision
+            : { id: "status", name: "Review status", type: "readOnly", value: review.state },
         ],
       };
     },
@@ -94,8 +71,6 @@ export const proposalView = defineView({
         },
       });
       if (!outcome.ok) throw new Error(outcome.reason);
-      const agent = await ownedAgent(ctx, saved.review.agentId);
-      ctx.navigation.open({ kind: "page", page: learningPage.ref, resource: agentRef(ctx, agent) });
     },
   },
 });

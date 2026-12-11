@@ -1,7 +1,9 @@
 import { Button, Card, HStack, Stack, Text } from "@chakra-ui/react";
 import { ChakraProvider, psTheme } from "@pstdio/ui";
+import { ParamEditor } from "@pstdio/ui/param-editor";
 import { MarkdownEditor, RichMessage } from "@pstdio/ui/rich-text";
 import { useState } from "react";
+import { learningProposalDecision, learningProposalTextFields } from "../learning-proposal-fields";
 import { ActivityView } from "./activity-view";
 import { SettingsView } from "./settings-view";
 
@@ -94,6 +96,38 @@ export function Agent() {
           ]}
         />
       )}
+    </ChakraProvider>
+  );
+}
+
+export function LearningProposal() {
+  const [decision, setDecision] = useState("");
+  const [saved, setSaved] = useState(false);
+  const fields = learningProposalTextFields({
+    source: "Message example\n\nDocument test fixture limits.",
+    before: "Run focused checks.",
+    after: "---\nsource: project guidance\n---\n\nDocument test fixture limits.\n\n<!-- Review this source note. -->",
+  });
+  return (
+    <ChakraProvider value={psTheme}>
+      <Stack maxW="2xl" p="md">
+        {saved ? (
+          <Text>{decision === "approve" ? "Applied" : "Rejected"}</Text>
+        ) : (
+          <>
+            <ParamEditor
+              fullWidth
+              params={[...fields, learningProposalDecision]}
+              onChange={(id, value) => {
+                if (id === "decision") setDecision(String(value ?? ""));
+              }}
+            />
+            <Button alignSelf="end" size="sm" disabled={!decision} onClick={() => setSaved(true)}>
+              Apply
+            </Button>
+          </>
+        )}
+      </Stack>
     </ChakraProvider>
   );
 }

@@ -114,8 +114,14 @@ export async function planMemory(
   agentId: string,
   expectedRevision: string,
   input: unknown,
+  provenance: "manual" | "learning-proposal" = "manual",
 ) {
   const operations = operationsSchema.parse(input);
+  if (
+    provenance === "manual" &&
+    operations.some((op) => op.kind !== "remove" && op.provenance.some((source) => source.kind === "approved-learning"))
+  )
+    throw new Error("Learning provenance requires an approved proposal.");
   const observed = await loadAgent(storage, agentId);
   if (observed.agent.memoryRevision !== expectedRevision) throw new StaleRevision();
   const current = await readMemory(storage, agentId, expectedRevision);

@@ -63,12 +63,13 @@ export const learningIndex = {
   fields: {
     id: { path: ["id"], type: "string" },
     agentId: { path: ["agentId"], type: "string" },
+    policyRevision: { path: ["policyRevision"], type: "string" },
     createdAt: { path: ["createdAt"], type: "string" },
     mode: { path: ["mode"], type: "string" },
     cancellationPending: { path: ["cancellationPending"], type: "boolean" },
     state: { path: ["state"], type: "string" },
   },
-  equality: ["agentId", "state", "cancellationPending"],
+  equality: ["agentId", "policyRevision", "state", "cancellationPending"],
   orderBy: [
     { field: "createdAt", direction: "desc" },
     { field: "id", direction: "desc" },
@@ -192,6 +193,7 @@ export async function configureLearning(
     where: {
       all: [
         { field: "agentId", op: "eq", value: input.agentId },
+        { field: "policyRevision", op: "eq", value: policy.revision },
         { field: "state", op: "in", value: ["admitting", "queued", "running"] },
       ],
     },

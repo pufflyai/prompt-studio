@@ -34,6 +34,19 @@ function completedSource(ctx: ExtensionContextBase, run: AgentRunV1) {
     !!run.deviceId
   );
 }
+function sourceMatchesPolicy(
+  run: AgentRunV1,
+  mode: "automatic" | "reflect",
+  policy: Awaited<ReturnType<typeof policyRecord>>["policy"],
+) {
+  // Time bounds receipt retention. The frozen policy revision records opt-in.
+  return (
+    policy.enabled &&
+    (mode === "reflect" ||
+      (run.learningPolicyRevision === policy.revision && Date.parse(run.createdAt) >= Date.now() - 90 * 86400000))
+  );
+}
+
 export async function admitLearning(
   ctx: ExtensionContextBase,
   runId: string,
@@ -45,11 +58,8 @@ export async function admitLearning(
   if (!outcome.ok) throw new Error(outcome.reason);
   const run = outcome.value;
   if (run.id !== runId || !completedSource(ctx, run)) return null;
-  // Automatic hints must not re-admit a source after its deduplication record
-  // has passed bounded retention. Explicit reflection remains a new owner request.
-  if (request.mode === "automatic" && !(Date.parse(run.createdAt) >= Date.now() - 90 * 86400000)) return null;
   const observed = await policyRecord(ctx, run.agentId);
-  if (!observed.policy.enabled) return null;
+  if (!sourceMatchesPolicy(run, request.mode, observed.policy)) return null;
   if (
     run.deviceId !== observed.agent.deviceId ||
     run.workspaceId !== observed.agent.workspaceId ||
@@ -101,12 +111,19 @@ export async function admitLearning(
   return (await readLearning(ctx, id)).review;
 }
 
+async function sourceHasConsent(ctx: ExtensionContextBase, review: LearningReview) {
+  if (review.mode !== "automatic") return true;
+  const source = await ctx.commands.execute(agentCommands.runsShow, { params: { runId: review.sourceRunId } });
+  if (!source.ok) throw new Error(source.reason);
+  return source.value.id === review.sourceRunId && source.value.learningPolicyRevision === review.policyRevision;
+}
+
 async function reserveBudget(ctx: ExtensionContextBase, id: string) {
   for (let attempt = 0; attempt < 10; attempt++) {
     const saved = await readLearning(ctx, id);
     if (saved.review.state !== "admitting") return;
     const observed = await currentPolicy(ctx, saved.review);
-    if (!observed) {
+    if (!observed || !(await sourceHasConsent(ctx, saved.review))) {
       await cancelLearning(ctx, id);
       return;
     }
@@ -178,6 +195,7 @@ export async function processLearning(ctx: ExtensionContextBase, id: string) {
   if (!api) return updateReview(ctx, saved, { state: "failed", reason: "Restricted review execution is unavailable." });
   try {
     const accepted = await api.get({ key: reviewKey(id) });
+    if (!accepted && !(await sourceHasConsent(ctx, saved.review))) return cancelLearning(ctx, id);
     if (!accepted && !(await qualifiedReviewApi(ctx, saved.review.reviewHarness)))
       return updateReview(ctx, saved, {
         state: "failed",
@@ -211,47 +229,59 @@ export async function processLearning(ctx: ExtensionContextBase, id: string) {
     }
     const prompt = accepted ? "" : await reviewPrompt(ctx, saved);
     if (!(await currentPolicy(ctx, saved.review))) return cancelLearning(ctx, id);
-    const key = reviewKey(id);
     // Accepted exact requests remain recoverable while the Agent is Off.
-    const receipt =
-      accepted ??
-      (await withEnabledAgent(ctx, saved.review.agentId, async ({ agent, record }) => {
-        if (
-          agent.configRevision !== saved.review.configRevision ||
-          agent.identityRevision !== saved.review.identityRevision
-        )
-          throw new StaleRevision();
-        const selected = saved.review.reviewHarness;
-        if (!selected || !(await qualifiedReviewApi(ctx, selected)))
-          throw new Error("The selected review executor changed or is unavailable.");
-        if (!(await currentPolicy(ctx, saved.review))) throw new StaleRevision();
-        return api.submit({
-          contractVersion: 1,
-          key,
-          title: "Review proposed agent memory",
-          harness: selected.harness,
-          qualifiedTargetId: selected.id,
-          workspaceId: agent.workspaceId,
-          prompt,
-          precondition: { recordId: record.recordId, revision: record.revision },
-          limits: { timeoutMs: 10 * 60 * 1000, maxOutputBytes: 16 * 1024 },
-        });
-      }));
-    checkReceipt(ctx, saved.review, receipt);
-    if (!(await currentPolicy(ctx, saved.review))) return cancelLearning(ctx, id);
-    saved = await readLearning(ctx, id);
-    if (saved.review.state !== "running") {
-      await api.cancel({ key: reviewKey(id) });
-      return saved.review;
-    }
-    if (!saved.review.reviewRequestId) {
-      await updateReview(ctx, saved, { reviewSessionId: receipt.sessionId, reviewRequestId: receipt.requestId });
-      saved = await readLearning(ctx, id);
-    }
-    return await settleReview(ctx, api, saved);
+    const receipt = accepted ?? (await submitReview(ctx, api, saved.review, prompt));
+    return await settleAdmittedReview(ctx, api, saved.review, receipt);
   } catch (error) {
     return processFailure(ctx, id, error);
   }
+}
+
+async function settleAdmittedReview(
+  ctx: ExtensionContextBase,
+  api: RestrictedSessionsApi,
+  review: LearningReview,
+  receipt: SessionSubmissionReceipt,
+) {
+  checkReceipt(ctx, review, receipt);
+  if (!(await currentPolicy(ctx, review))) return cancelLearning(ctx, review.id);
+  let saved = await readLearning(ctx, review.id);
+  if (saved.review.state !== "running") {
+    await api.cancel({ key: reviewKey(review.id) });
+    return saved.review;
+  }
+  if (!saved.review.reviewRequestId) {
+    await updateReview(ctx, saved, { reviewSessionId: receipt.sessionId, reviewRequestId: receipt.requestId });
+    saved = await readLearning(ctx, review.id);
+  }
+  return settleReview(ctx, api, saved);
+}
+
+async function submitReview(
+  ctx: ExtensionContextBase,
+  api: RestrictedSessionsApi,
+  review: LearningReview,
+  prompt: string,
+) {
+  return withEnabledAgent(ctx, review.agentId, async ({ agent, record }) => {
+    if (agent.configRevision !== review.configRevision || agent.identityRevision !== review.identityRevision)
+      throw new StaleRevision();
+    const selected = review.reviewHarness;
+    if (!selected || !(await qualifiedReviewApi(ctx, selected)))
+      throw new Error("The selected review executor changed or is unavailable.");
+    if (!(await currentPolicy(ctx, review))) throw new StaleRevision();
+    return api.submit({
+      contractVersion: 1,
+      key: reviewKey(review.id),
+      title: "Review proposed agent memory",
+      harness: selected.harness,
+      qualifiedTargetId: selected.id,
+      workspaceId: agent.workspaceId,
+      prompt,
+      precondition: { recordId: record.recordId, revision: record.revision },
+      limits: { timeoutMs: 10 * 60 * 1000, maxOutputBytes: 16 * 1024 },
+    });
+  });
 }
 
 async function processFailure(ctx: ExtensionContextBase, id: string, error: unknown) {
