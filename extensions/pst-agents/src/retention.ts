@@ -109,6 +109,21 @@ export async function cleanupHistory(ctx: ExtensionContextBase, agentId: string,
   return { removed, pinned, assetsCollected: false };
 }
 
+async function ensureRetainedRunsAvailable(ctx: ExtensionContextBase, agent: Agent) {
+  let cursor: string | undefined;
+  do {
+    const page = await ctx.storage.records.query({
+      index: "agent-runs",
+      limit: 100,
+      fields: ["id"],
+      cursor,
+      where: { field: "agentId", op: "eq", value: agent.id },
+    });
+    for (const { fields } of page.records) await ensureAvailable(ctx, z.string().parse(fields.id));
+    cursor = page.cursor ?? undefined;
+  } while (cursor);
+}
+
 /** Explicit erase can resume from the deleting profile after interruption. */
 export async function deleteAgent(ctx: ExtensionContextBase, agentId: string, expectedRevision: string) {
   let profile = await ctx.storage.records.read(ctx.storage.records.id(agentKey(agentId)));
@@ -118,6 +133,9 @@ export async function deleteAgent(ctx: ExtensionContextBase, agentId: string, ex
   const agent = agentSchema.parse(profile.value);
   await requireDevice(ctx, agent);
   if (agent.configRevision !== expectedRevision) throw new StaleRevision();
+  // Older host sessions can resume independently of the latest activeRunId.
+  // Read every retained receipt before changing the profile or removing any pins.
+  await ensureRetainedRunsAvailable(ctx, agent);
   if (!agent.deleting) {
     await ensureAvailable(ctx, agent.activeRunId);
     await requireDevice(ctx, agent);

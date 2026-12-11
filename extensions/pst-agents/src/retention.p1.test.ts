@@ -226,3 +226,78 @@ test("conversion during staging refuses publication; local status alone never qu
   );
   expect((await readIdentity(storage, agent.id)).markdown).toBe("Current identity");
 });
+
+test("deletion checks retained sessions past the newest page before erasing an older resumed run", async () => {
+  const { ctx, storage, agent } = await fixture();
+  const checked: string[] = [];
+  ctx.sessions.get = async (id) => {
+    checked.push(id);
+    return { id, status: id === "old-session" ? "in_progress" : "completed" } as never;
+  };
+  for (let index = 0; index < 105; index++) {
+    const id = `retained-${index}`;
+    await saveRecords(storage, [
+      {
+        recordId: storage.records.id(runKey(id)),
+        replace: {
+          id,
+          projectId: ctx.projectId,
+          agentId: agent.id,
+          createdAt: new Date(Date.UTC(2026, 11, 1, 0, index)).toISOString(),
+          promptHash: "hash",
+          harness: "test",
+          workspaceId: agent.workspaceId,
+          configRevision: agent.configRevision,
+          identityRevision: agent.identityRevision,
+          memoryRevision: agent.memoryRevision,
+          status: "submitted",
+          sessionId: index === 0 ? "old-session" : `session-${index}`,
+        },
+      },
+    ]);
+  }
+  const profile = await loadAgent(storage, agent.id);
+  await saveRecords(storage, [
+    {
+      recordId: profile.record.recordId,
+      expectedRevision: profile.record.revision,
+      set: { "/activeRunId": "retained-104" },
+    },
+  ]);
+  await expect(deleteAgent(ctx, agent.id, agent.configRevision)).rejects.toThrow("active session");
+  expect(checked).toContain("old-session");
+  expect((await loadAgent(storage, agent.id)).agent.deleting).toBeUndefined();
+  expect(
+    (
+      await storage.records.query({
+        index: "agent-runs",
+        limit: 200,
+        fields: [],
+        where: { field: "agentId", op: "eq", value: agent.id },
+      })
+    ).records,
+  ).toHaveLength(105);
+  expect((await readIdentity(storage, agent.id)).markdown).toBe("Current identity");
+});
+
+test("a wake admitted during deletion preflight fences erase before any receipt or snapshot is removed", async () => {
+  const { ctx, storage, agent } = await fixture();
+  const commit = storage.records.commitIfCurrent.bind(storage.records);
+  storage.records.commitIfCurrent = async (group) => {
+    if (group.edits.some((edit) => edit.set?.["/deleting"] === true)) {
+      const current = await loadAgent(storage, agent.id);
+      await saveRecords(storage, [
+        {
+          recordId: current.record.recordId,
+          expectedRevision: current.record.revision,
+          set: { "/activeRunId": "concurrent-wake" },
+        },
+      ]);
+    }
+    return commit(group);
+  };
+  await expect(deleteAgent(ctx, agent.id, agent.configRevision)).rejects.toThrow("saved revision changed");
+  expect((await loadAgent(storage, agent.id)).agent.deleting).toBeUndefined();
+  expect((await readIdentity(storage, agent.id)).markdown).toBe("Current identity");
+  expect((await readMemory(storage, agent.id)).markdown).toBe("");
+});
