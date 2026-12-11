@@ -7,6 +7,7 @@ export const agentIndex = {
     id: { path: ["id"], type: "string" },
     name: { path: ["name"], type: "string" },
     deviceId: { path: ["deviceId"], type: "string" },
+    deleting: { path: ["deleting"], type: "boolean" },
     harness: { path: ["harness", "harnessId"], type: "string" },
     model: { path: ["harness", "model"], type: "string" },
   },

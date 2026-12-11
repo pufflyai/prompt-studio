@@ -227,7 +227,7 @@ test("conversion during staging refuses publication; local status alone never qu
   expect((await readIdentity(storage, agent.id)).markdown).toBe("Current identity");
 });
 
-test("deletion checks retained sessions past the newest page before erasing an older resumed run", async () => {
+test("deletion preserves every resumable session past the newest page, including completed runs", async () => {
   const { ctx, storage, agent } = await fixture();
   const checked: string[] = [];
   ctx.sessions.get = async (id) => {
@@ -264,9 +264,9 @@ test("deletion checks retained sessions past the newest page before erasing an o
       set: { "/activeRunId": "retained-104" },
     },
   ]);
-  await expect(deleteAgent(ctx, agent.id, agent.configRevision)).rejects.toThrow("active session");
+  expect(await deleteAgent(ctx, agent.id, agent.configRevision)).toMatchObject({ deleted: false, retainedRuns: 105 });
   expect(checked).toContain("old-session");
-  expect((await loadAgent(storage, agent.id)).agent.deleting).toBeUndefined();
+  await expect(loadAgent(storage, agent.id)).rejects.toThrow("deletion is in progress");
   expect(
     (
       await storage.records.query({
@@ -277,14 +277,16 @@ test("deletion checks retained sessions past the newest page before erasing an o
       })
     ).records,
   ).toHaveLength(105);
-  expect((await readIdentity(storage, agent.id)).markdown).toBe("Current identity");
+  expect((await readIdentity(storage, agent.id, agent.identityRevision)).markdown).toBe("Current identity");
 });
 
 test("a wake admitted during deletion preflight fences erase before any receipt or snapshot is removed", async () => {
   const { ctx, storage, agent } = await fixture();
   const commit = storage.records.commitIfCurrent.bind(storage.records);
+  let injected = false;
   storage.records.commitIfCurrent = async (group) => {
-    if (group.edits.some((edit) => edit.set?.["/deleting"] === true)) {
+    if (!injected) {
+      injected = true;
       const current = await loadAgent(storage, agent.id);
       await saveRecords(storage, [
         {
@@ -300,4 +302,112 @@ test("a wake admitted during deletion preflight fences erase before any receipt 
   expect((await loadAgent(storage, agent.id)).agent.deleting).toBeUndefined();
   expect((await readIdentity(storage, agent.id)).markdown).toBe("Current identity");
   expect((await readMemory(storage, agent.id)).markdown).toBe("");
+});
+
+async function retainedRun(
+  ctx: Awaited<ReturnType<typeof fixture>>["ctx"],
+  agent: Awaited<ReturnType<typeof fixture>>["agent"],
+) {
+  await saveRecords(ctx.storage, [
+    {
+      recordId: ctx.storage.records.id(runKey("lifetime")),
+      replace: {
+        id: "lifetime",
+        projectId: ctx.projectId,
+        agentId: agent.id,
+        createdAt: now.toISOString(),
+        promptHash: "hash",
+        harness: "test",
+        workspaceId: agent.workspaceId,
+        configRevision: agent.configRevision,
+        identityRevision: agent.identityRevision,
+        memoryRevision: agent.memoryRevision,
+        status: "submitted",
+        sessionId: "lifetime-session",
+      },
+    },
+  ]);
+}
+
+test("host follow-up after the final preflight cannot release a session's durable pins", async () => {
+  const { ctx, storage, agent } = await fixture();
+  await retainedRun(ctx, agent);
+  let status = "completed";
+  ctx.sessions.get = async (id) => ({ id, status }) as never;
+  const commit = storage.records.commitIfCurrent.bind(storage.records);
+  storage.records.commitIfCurrent = async (group) => {
+    status = "in_progress";
+    return commit(group);
+  };
+  expect(await deleteAgent(ctx, agent.id, agent.configRevision)).toMatchObject({ deleted: false, retainedRuns: 1 });
+  expect(status).toBe("in_progress");
+  expect(await storage.records.read(storage.records.id(runKey("lifetime")))).toMatchObject({ deleted: false });
+  expect((await readIdentity(storage, agent.id, agent.identityRevision)).markdown).toBe("Current identity");
+  expect((await readMemory(storage, agent.id, agent.memoryRevision)).markdown).toBe("");
+});
+
+test("only explicit guarded host-session deletion releases pins; a racing follow-up preserves them", async () => {
+  const { ctx, storage, agent } = await fixture();
+  await retainedRun(ctx, agent);
+  let exists = true;
+  let busy = false;
+  let deletes = 0;
+  ctx.sessions.get = async (id) => (exists ? ({ id, status: "completed" } as never) : null);
+  ctx.sessions.delete = async () => {
+    deletes++;
+    if (busy) throw new Error("Stop active or queued work before deleting.");
+    exists = false;
+  };
+  expect(await deleteAgent(ctx, agent.id, agent.configRevision)).toMatchObject({ deleted: false, retainedRuns: 1 });
+  expect(deletes).toBe(0);
+  busy = true;
+  await expect(deleteAgent(ctx, agent.id, agent.configRevision, true)).rejects.toThrow("Stop active or queued work");
+  expect(await storage.records.read(storage.records.id(runKey("lifetime")))).toMatchObject({ deleted: false });
+  expect((await readIdentity(storage, agent.id, agent.identityRevision)).markdown).toBe("Current identity");
+  busy = false;
+  expect(await deleteAgent(ctx, agent.id, agent.configRevision, true)).toMatchObject({ deleted: true });
+  expect(exists).toBe(false);
+  expect(await storage.records.read(storage.records.id(runKey("lifetime")))).toMatchObject({ deleted: true });
+});
+
+test("an idle completed host session keeps its pins until that exact session is deleted", async () => {
+  const { ctx, storage, agent } = await fixture();
+  await retainedRun(ctx, agent);
+  ctx.sessions.get = async (id) => ({ id, status: "completed" }) as never;
+  expect(await deleteAgent(ctx, agent.id, agent.configRevision)).toMatchObject({ deleted: false, retainedRuns: 1 });
+  const { commands } = await import("./commands");
+  const list = commands.find(({ id }) => id === "list");
+  if (!list) throw new Error("Agent list command missing");
+  expect(await list.run(ctx, {} as never)).toMatchObject({ items: [] });
+  ctx.sessions.get = async () => null;
+  expect(await deleteAgent(ctx, agent.id, agent.configRevision)).toMatchObject({ deleted: true });
+  expect(await storage.records.read(storage.records.id(runKey("lifetime")))).toMatchObject({ deleted: true });
+});
+
+test("deletion fences an already-read wake even while submitted session pins keep the profile alive", async () => {
+  const { wakeAgent } = await import("./runs");
+  const { ctx, storage, agent } = await fixture();
+  await retainedRun(ctx, agent);
+  ctx.sessions.get = async (id) => ({ id, status: "completed" }) as never;
+  let created = 0;
+  ctx.sessions.create = async () => {
+    created++;
+    return { id: "unexpected" } as never;
+  };
+  const commit = storage.records.commit.bind(storage.records);
+  const entered = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  storage.records.commit = async (group) => {
+    if (group.edits.some(({ set }) => set?.["/activeRunId"] !== undefined)) {
+      entered.resolve();
+      await resume.promise;
+    }
+    return commit(group);
+  };
+  const wake = wakeAgent(ctx, { agentId: agent.id, key: "paused", prompt: "No live harness" });
+  await entered.promise;
+  expect(await deleteAgent(ctx, agent.id, agent.configRevision)).toMatchObject({ deleted: false, retainedRuns: 1 });
+  resume.resolve();
+  await expect(wake).rejects.toThrow("saved revision changed");
+  expect(created).toBe(0);
 });

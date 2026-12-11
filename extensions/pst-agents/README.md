@@ -45,7 +45,15 @@ pst pstdio.agents history cleanup --agent-id <agent-id>
 pst pstdio.agents delete --agent-id <agent-id> --expected-revision <configRevision>
 ```
 
-Deletion requires the owning device and the current configuration revision. Finish or resolve active and uncertain runs first. Deletion prevents further wakes or edits, removes the profile and its revision/run associations in bounded batches, and can be repeated after interruption. It never deletes host sessions.
+Deletion requires the owning device and the current configuration revision. Resolve uncertain submissions first. It removes the agent from the available list and atomically fences further wakes or edits, then removes unpinned revision records in bounded batches. Every submitted run and its frozen knowledge remain pinned for the entire lifetime of its exact host session, including completed sessions: a host follow-up can resume them at any time. The result reports `deleted: false` and `retainedRuns` while those sessions remain. Repeat the command after removing those exact sessions in Sessions to finish the erase.
+
+Host sessions stay untouched by default. To elect separate, permanent host-session cleanup, pass `--delete-sessions true`. The host serializes session deletion with follow-up admission and refuses active or queued work. Stop or finish that work before retrying; the extension never stops it automatically. If deletion is interrupted, rejected, or its response is lost, the receipts and pins stay until the host confirms the exact session is absent. Workspace files and native harness history follow the host's deletion policy.
+
+```sh
+pst pstdio.agents delete --agent-id <agent-id> --expected-revision <configRevision> --delete-sessions true
+```
+
+This policy can retain snapshots and payload bytes after an agent erase request. It prevents an idle-status check from racing a native host follow-up. Complete exact-session cleanup to release those pins; physical byte reclamation additionally requires the host collector below.
 
 **Storage qualification:** removing revision records does not reclaim immutable asset bytes. The current public host offers no reachability collector for completed or unreferenced staged assets; cleanup and deletion report `assetsCollected: false`. Stale publication can leave staged bytes behind. Physical retention remains a host release gate, including reachability from pending saves, recovery points, and retained sync state.
 
