@@ -55,6 +55,13 @@ export const windowSql = (query: WindowQuery) => {
       filters.push(scalar(value));
     }
   }
+  if (query.prefix) {
+    if (typeof query.prefix.value !== "string" || query.prefix.value.includes("\0"))
+      throw new Error("Invalid literal prefix");
+    const pattern = `${query.prefix.value.replace(/[?*[]/g, (char) => `[${char}]`)}*`;
+    conditions.push(`${jsonField(query.prefix.field)} GLOB ?`);
+    filters.push(pattern);
+  }
   const order = query.orderBy ? jsonField(query.orderBy) : "id";
   const direction = query.desc ? "DESC" : "ASC";
   const where = conditions.join(" AND ");

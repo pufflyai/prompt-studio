@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { createStorageMigration } from "pstdio-api-contracts";
@@ -5,9 +6,13 @@ import type { RecordKindDeclarations, Records } from "pstdio-api-contracts/exten
 import type { Schema, Store } from "pstdio-records";
 import { between, LocalOrderer, openStore, Replica } from "pstdio-records";
 import { createAssetBytesStorage } from "pstdio-storage";
+import { coreKinds } from "../core-records/kinds";
+import { createPreferenceUsage } from "../core-records/preference-usage";
+import { createCorePreferences } from "../core-records/preferences";
+import { createCoreProjectInfo } from "../core-records/project-info";
 import { createSpaceAssets } from "./assets";
 import { createOwnerRecords } from "./facade";
-import { assertOwner, kindName, ownerKey } from "./identity";
+import { assertOwner, kindName, ownerKey, requestHash } from "./identity";
 import { LocalObservations } from "./local-observations";
 import type { AppRecordsInput, RecordsOwner, RecordsService } from "./types";
 
@@ -22,6 +27,11 @@ const segment = (value: string) => {
   if (!value || value === "." || value === ".." || /[/\\\0]/.test(value))
     throw new Error("Invalid records space identity");
   return value;
+};
+const privateFile = (userId: string) => {
+  if (typeof userId !== "string" || !userId || userId.includes("\0")) throw new Error("Invalid private records owner");
+  // The opaque identity includes manager origin and account; it is never a pathname segment.
+  return `private-${requestHash(userId)}.db`;
 };
 const declarations = (owner: string, kinds: RecordKindDeclarations) => {
   const schema: Schema = {};
@@ -49,7 +59,7 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
     if (closed || closing.has(owner.projectId)) throw new Error("Records service is closed or project is closing");
     const project = input.local.projects.get(owner.projectId);
     if (!project || project.deleted_at) throw new Error("Records project not found");
-    if (owner.space?.type === "private") segment(owner.space.userId);
+    if (owner.space?.type === "private") privateFile(owner.space.userId);
   };
   const positions: Records["positions"] = {
     between(a, b) {
@@ -92,10 +102,10 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
       owner.signal?.throwIfAborted();
       if (!project || project.deleted_at) throw new Error("Records project not found");
       if (closed || closing.has(owner.projectId)) throw new Error("Records project is closing");
-      const file = owner.space?.type === "private" ? `private-${segment(owner.space.userId)}.db` : "project.db";
+      const file = owner.space?.type === "private" ? privateFile(owner.space.userId) : "project.db";
       const store = openStore({
         path: join(input.home, "records", segment(owner.projectId), file),
-        schema: { "core/migration": { indexes: [["owner"]] } },
+        schema: declarations("core", coreKinds),
       });
       const replica = new Replica({ store, device: input.deviceId, schema: store.schema });
       if (!store.meta().joined) replica.orderer = new LocalOrderer();
@@ -164,6 +174,18 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
     }
   };
   const records: RecordsService = {
+    async registeredKinds(owner) {
+      const handle = await spaceFor(owner);
+      await handle.store.durable();
+      owner.signal?.throwIfAborted();
+      return Object.entries(handle.store.schema)
+        .filter(([kind]) => kind.startsWith(`${owner.ownerId}/`))
+        .map(([kind, definition]) => ({
+          kind: kind.slice(owner.ownerId.length + 1),
+          indexes: structuredClone(definition.indexes ?? []),
+        }))
+        .sort((a, b) => a.kind.localeCompare(b.kind));
+    },
     async registerKinds(owner) {
       const space = await spaceFor(owner);
       space.store.registerKinds(declarations(owner.ownerId, owner.kinds));
@@ -203,5 +225,26 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
       await closeEntries();
     },
   };
-  return { records };
+  const measure = createPreferenceUsage({
+    local: input.local,
+    open: spaceFor,
+    exists: (owner) => {
+      const file = owner.space?.type === "private" ? privateFile(owner.space.userId) : "project.db";
+      return spaces.has(ownerKey(owner)) || existsSync(join(input.home, "records", segment(owner.projectId), file));
+    },
+  });
+  return {
+    records,
+    core: {
+      projectInfo: createCoreProjectInfo(records),
+      preferences: createCorePreferences({
+        records,
+        open: spaceFor,
+        local: input.local,
+        serial,
+        measure,
+        privateOwner: input.privateOwner,
+      }),
+    },
+  };
 };

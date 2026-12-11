@@ -4,9 +4,10 @@ import { bucketOf } from "../core/ids";
 import { valueAt } from "../core/paths";
 import type { CountQuery, Cursor, RecordState, Schema, WindowQuery, WindowResult } from "../core/types";
 import { decodeStamps, decodeTexts, encodeStamps, encodeTexts } from "./codec";
-import { countMatching } from "./count";
+import { countMatching, valueBytes } from "./count";
 import { removedPendingIds, writeOutcomes } from "./outcomes";
 import { windowSql } from "./query";
+import { hasReference, referencePage } from "./ref-query";
 import { references } from "./references";
 import { ownerOf, readKinds, registerKinds } from "./registry";
 import {
@@ -15,6 +16,7 @@ import {
   defaultMeta,
   type Meta,
   type PendingEntry,
+  type ReferenceQuery,
   type RefRow,
   type StagedEntry,
 } from "./types";
@@ -289,14 +291,13 @@ export class SqliteIndex {
   }
 
   refs(id: string, dir: "out" | "in", limit = 100, role?: string, owner?: string) {
-    if (!Number.isInteger(limit) || limit < 1 || limit > 1000) throw new Error("Reference limit must be 1..1000");
-    const column = dir === "out" ? "src" : "dst";
-    return this.stmt(
-      `SELECT src, role, dst FROM refs WHERE ${column} = ?${role ? " AND role = ?" : ""}${owner ? " AND src IN (SELECT id FROM items WHERE owner = ?)" : ""} ORDER BY role, src, dst LIMIT ?`,
-    ).all(id, ...(role ? [role] : []), ...(owner ? [owner] : []), limit) as RefRow[];
+    return referencePage(this.db, { id, dir, limit, role, owner }).rows;
   }
+  referencePage = (query: ReferenceQuery) => referencePage(this.db, query);
+  hasReference = (id: string) => hasReference(this.db, id);
 
   countMatching = (query: CountQuery) => countMatching(this.db, query);
+  valueBytes = (query: Omit<CountQuery, "groupBy">, field: string) => valueBytes(this.db, query, field);
 
   count(kind?: string) {
     const sql = `SELECT count(*) AS n FROM items WHERE vdel = 0${kind ? " AND kind = ?" : ""}`;

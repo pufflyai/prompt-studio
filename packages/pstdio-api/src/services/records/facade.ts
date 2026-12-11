@@ -23,6 +23,7 @@ import {
   recordId,
   requestHash,
 } from "./identity";
+import { assertQueryShape } from "./query-shape";
 import type { SpaceHandle } from "./service";
 import type { RecordsOwner } from "./types";
 import { createRecordWatcher } from "./watch";
@@ -109,6 +110,7 @@ export const createOwnerRecords = (input: {
     const space = await ready();
     const kind = kindName(ownerId, q.kind);
     if (!space.store.schema[kind]) throw new Error(`Undeclared record kind: ${q.kind}`);
+    assertQueryShape(space.store.schema[kind]!, q);
     const where = { ...q.where };
     if (typeof where.id === "string") where.id = recordId(ownerId, where.id);
     const page = space.store.query({ ...q, kind, where, after: decodeCursor(input.owner, q) });
@@ -198,6 +200,7 @@ export const createOwnerRecords = (input: {
       const space = await ready();
       const kind = kindName(ownerId, q.kind);
       if (!space.store.schema[kind]) throw new Error(`Undeclared record kind: ${q.kind}`);
+      assertQueryShape(space.store.schema[kind]!, q);
       const where = { ...q.where };
       if (typeof where.id === "string") where.id = recordId(ownerId, where.id);
       return space.store.countMatching({ ...q, kind, where });

@@ -3,7 +3,7 @@ import { dirname, join, resolve } from "node:path";
 import type { CountQuery, Schema, WindowQuery } from "../core/types";
 import { acquireWriter } from "./lock";
 import { SqliteIndex } from "./sqlite-index";
-import type { CommitBatch } from "./types";
+import type { CommitBatch, ReferenceQuery } from "./types";
 
 export interface StoreOptions {
   /** Explicit space file. With dir alone, the file is dir/state.db. */
@@ -59,6 +59,9 @@ export class Store {
     this.idx.refs(id, dir, limit, role, owner);
   count = (kind?: string) => this.idx.count(kind);
   countMatching = (query: CountQuery) => this.idx.countMatching(query);
+  referencePage = (query: ReferenceQuery) => this.idx.referencePage(query);
+  hasReference = (id: string) => this.idx.hasReference(id);
+  valueBytes = (query: Omit<CountQuery, "groupBy">, field: string) => this.idx.valueBytes(query, field);
   bucket = (bucket: number) => this.idx.bucket(bucket);
   scanAll = () => this.idx.scanAll();
   meta = () => this.idx.meta();

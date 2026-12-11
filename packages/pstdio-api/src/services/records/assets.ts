@@ -39,7 +39,7 @@ export const createSpaceAssets = (input: {
   const { ownerId, projectId, signal, space: selected } = input.owner;
   const owner = {
     workbenchId: projectId,
-    extensionId: selected?.type === "private" ? `${ownerId}@${selected.userId}` : ownerId,
+    extensionId: selected?.type === "private" ? `private:${requestHash([ownerId, selected.userId])}` : ownerId,
   };
   const receiptId = (id: string) => `asset:${ownerId}:${id}`;
   const getTransfer = async (operationId: string, cleanup = false) => {

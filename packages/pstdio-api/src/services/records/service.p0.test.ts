@@ -35,6 +35,7 @@ test("project owners use independent plain IDs, declared kinds and indexed windo
   const b = { projectId: "p", ownerId: "example.b" };
   await records.registerKinds({ ...a, kinds });
   await records.registerKinds({ ...b, kinds });
+  expect(await records.registeredKinds(a)).toEqual([{ kind: "note", indexes: [["id"], ["status", "rank"]] }]);
   const first = records.forOwner(a);
   const second = records.forOwner(b);
   await first.commit({
@@ -69,6 +70,10 @@ test("project owners use independent plain IDs, declared kinds and indexed windo
     second.query({ kind: "note", where: { status: "open" }, orderBy: "rank", limit: 1, after: page.next! }),
   ).rejects.toThrow("another records query");
   expect(await first.count({ kind: "note", groupBy: "status" })).toEqual({ open: 2 });
+  await expect(first.query({ kind: "note", orderBy: "title", limit: 1 })).rejects.toThrow("declared equality");
+  await expect(first.query({ kind: "note", where: { title: "A" }, orderBy: "rank", limit: 1 })).rejects.toThrow(
+    "declared equality",
+  );
   await expect(
     first.commit({ operationId: "foreign", edits: [{ id: "x", kind: "example.b/note", replace: {} }] }),
   ).rejects.toThrow("local name");
@@ -101,7 +106,11 @@ test("operation replay survives reopen and never rediffs the original request ag
 
 test("private asset bytes and records are durable and unavailable in another space", async () => {
   const { records, create } = setup();
-  const owner = { projectId: "p", ownerId: "core", space: { type: "private" as const, userId: "user-a" } };
+  const owner = {
+    projectId: "p",
+    ownerId: "core",
+    space: { type: "private" as const, userId: JSON.stringify(["https://manager.example", "user-a"]) },
+  };
   await records.registerKinds({ ...owner, kinds: { "history-session": {} } });
   const asset = await records
     .forAssets(owner)
@@ -112,6 +121,12 @@ test("private asset bytes and records are durable and unavailable in another spa
     edits: [{ id: "session", kind: "history-session", replace: { transcript: { $asset: asset } } }],
   });
   await expect(records.forAssets({ projectId: "p", ownerId: "core" }).verifyComplete([asset])).rejects.toThrow();
+  const otherManager = {
+    ...owner,
+    space: { ...owner.space, userId: JSON.stringify(["https://other.example", "user-a"]) },
+  };
+  expect(await records.forOwner(otherManager).get("session")).toBeUndefined();
+  await expect(records.forAssets(otherManager).verifyComplete([asset])).rejects.toThrow();
   await records.close();
   const reopened = create();
   expect((await reopened.forOwner(owner).get("session"))?.value.transcript).toEqual({ $asset: asset });

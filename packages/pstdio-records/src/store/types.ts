@@ -78,3 +78,13 @@ export interface RefRow {
   role: string;
   dst: string;
 }
+
+export interface ReferenceQuery {
+  id: string;
+  dir: "in" | "out";
+  limit: number;
+  role?: string;
+  owner?: string;
+  kind?: string;
+  after?: [string, string, string];
+}

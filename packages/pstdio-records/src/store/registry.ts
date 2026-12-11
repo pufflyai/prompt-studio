@@ -12,8 +12,7 @@ export const ownerOf = (kind: string) => {
   return kind.slice(0, kind.indexOf("/"));
 };
 
-export const jsonField = (field: string) => {
-  if (field === "id") return "id";
+export const jsonPath = (field: string) => {
   const keys = fieldKeys(field);
   if (
     !keys.length ||
@@ -24,8 +23,9 @@ export const jsonField = (field: string) => {
     throw new Error(`Invalid index path: ${field}`);
   }
   const path = `$${keys.map((key) => `.${JSON.stringify(key)}`).join("")}`;
-  return `json_extract(val, ${sqlLiteral(path)})`;
+  return sqlLiteral(path);
 };
+export const jsonField = (field: string) => (field === "id" ? "id" : `json_extract(val, ${jsonPath(field)})`);
 
 const validateDefinition = (kind: string, definition: KindSchema) => {
   ownerOf(kind);

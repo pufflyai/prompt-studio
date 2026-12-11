@@ -2,21 +2,23 @@ import type { RecordEdit, RecordTextOperation } from "pstdio-api-contracts/exten
 import type { Change, Json, JsonObject, RecordState } from "pstdio-records";
 import { applyVisible, joinPath, mergeText, splitPath, textEdit, valueAt, valueChange } from "pstdio-records";
 import { kindName, localId, recordId } from "./identity";
+import { localReferenceTarget } from "./references";
 import type { SpaceHandle } from "./service";
 
 const parts = (field: string) => (field.startsWith("/") ? splitPath(field) : field.split("."));
 const object = (value: Json | undefined) =>
   value !== null && typeof value === "object" && !Array.isArray(value) ? (value as JsonObject) : undefined;
-const linkKey = (key: string, owner: string, encode: boolean) => {
+const linkKey = (key: string, owner: string, encode: boolean, value?: Json) => {
   const index = key.indexOf(":");
   if (index < 1) return key;
   const id = key.slice(index + 1);
+  if (localReferenceTarget(value, id)) return key;
   return `${key.slice(0, index)}:${encode ? recordId(owner, id) : localId(owner, id)}`;
 };
 const refMap = (value: Json, owner: string, encode: boolean) => {
   const map = object(value);
   if (!map) return value;
-  return Object.fromEntries(Object.entries(map).map(([key, entry]) => [linkKey(key, owner, encode), entry]));
+  return Object.fromEntries(Object.entries(map).map(([key, entry]) => [linkKey(key, owner, encode, entry), entry]));
 };
 export const rewriteRefs = (value: JsonObject, field: string | undefined, owner: string, encode: boolean) => {
   const next = structuredClone(value);
@@ -32,12 +34,22 @@ export const rewriteRefs = (value: JsonObject, field: string | undefined, owner:
   if (node[key] !== undefined) node[key] = refMap(node[key], owner, encode);
   return next;
 };
-const rewritePointer = (pointer: string, field: string | undefined, owner: string) => {
+const rewritePointer = (
+  pointer: string,
+  field: string | undefined,
+  owner: string,
+  before?: RecordState,
+  value?: Json,
+) => {
   if (!field) return pointer;
   const root = parts(field);
   const path = splitPath(pointer);
-  if (path.length > root.length && root.every((part, index) => part === path[index]))
-    path[root.length] = linkKey(path[root.length]!, owner, true);
+  if (path.length > root.length && root.every((part, index) => part === path[index])) {
+    const key = path[root.length]!;
+    const old = valueAt(before?.val ?? {}, joinPath(...root, key));
+    const entry = localReferenceTarget(value, key.slice(key.indexOf(":") + 1)) ? value : old;
+    path[root.length] = linkKey(key, owner, true, entry);
+  }
   return joinPath(...path);
 };
 
@@ -79,12 +91,12 @@ const partialChange = (
       Object.entries(edit.set).map(([path, value]) => {
         const same = definition.refs && JSON.stringify(splitPath(path)) === JSON.stringify(parts(definition.refs));
         return [
-          rewritePointer(path, definition.refs, context.owner),
+          rewritePointer(path, definition.refs, context.owner, before, value),
           same ? refMap(value, context.owner, true) : value,
         ];
       }),
     );
-  if (edit.unset) change.unset = edit.unset.map((path) => rewritePointer(path, definition.refs, context.owner));
+  if (edit.unset) change.unset = edit.unset.map((path) => rewritePointer(path, definition.refs, context.owner, before));
   for (const [path, operations] of Object.entries(edit.text ?? {})) {
     if (!definition.text?.includes(path)) throw new Error(`Undeclared text field: ${path}`);
     change.text ??= {};

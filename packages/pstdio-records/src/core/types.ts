@@ -75,6 +75,8 @@ export interface WindowQuery {
   limit: number;
   after?: Cursor;
   count?: boolean;
+  /** Host-only literal prefix filter, applied before paging. */
+  prefix?: { field: string; value: string };
 }
 
 export interface WindowResult {
@@ -88,4 +90,5 @@ export interface CountQuery {
   kind: string;
   where?: Record<string, Json>;
   groupBy?: string;
+  prefix?: { field: string; value: string };
 }
