@@ -46,6 +46,7 @@ const secretPattern =
 export async function publishCandidate(ctx: ExtensionContextBase, id: string, text: string) {
   if (new TextEncoder().encode(text).byteLength > 16 * 1024) throw new Error("Review output exceeded 16 KiB.");
   const saved = await reviewFile(ctx, id);
+  if (saved.review.state !== "running") return saved.review;
   const sources = sourceFileSchema.parse(saved.file);
   const candidate = candidateSchema.parse(JSON.parse(text));
   if (secretPattern.test(JSON.stringify(candidate)))

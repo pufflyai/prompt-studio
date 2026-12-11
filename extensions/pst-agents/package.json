@@ -7,7 +7,7 @@
   "main": "./extension.ts",
   "icon": "bot",
   "engines": {
-    "pstdio": "^0.6.5"
+    "pstdio": "^0.6.6"
   },
   "pstdio": {
     "scope": "repo"
@@ -27,5 +27,8 @@
   "devDependencies": {
     "@types/bun": "1.4.4",
     "typescript": "6.0.2"
+  },
+  "exports": {
+    "./commands": "./src/public.ts"
   }
 }

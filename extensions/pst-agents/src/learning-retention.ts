@@ -4,7 +4,8 @@ import { cancelLearning, learningIndex, readLearning, updateReview } from "./lea
 import { requireSaved } from "./storage";
 
 export async function collectLearning(ctx: ExtensionContextBase) {
-  const before = (days: number) => new Date(Date.now() - days * 86400000).toISOString();
+  const now = Date.now();
+  const before = (days: number) => new Date(now - days * 86400000).toISOString();
   const expired = await ctx.storage.records.query({
     index: learningIndex.name,
     where: {
@@ -16,11 +17,14 @@ export async function collectLearning(ctx: ExtensionContextBase) {
     limit: 50,
     fields: ["id"],
   });
-  for (const row of expired.records)
-    await updateReview(ctx, await readLearning(ctx, String(row.fields.id)), {
+  for (const row of expired.records) {
+    const saved = await readLearning(ctx, String(row.fields.id));
+    if (saved.review.state !== "pending" || saved.review.createdAt >= before(30)) continue;
+    await updateReview(ctx, saved, {
       state: "expired",
       reason: "This proposal expired after 30 days. Request a new reflection.",
     });
+  }
   const abandoned = await ctx.storage.records.query({
     index: learningIndex.name,
     where: {
@@ -69,6 +73,15 @@ export async function collectLearning(ctx: ExtensionContextBase) {
   });
   for (const row of snapshots.records) {
     const snapshot = await ctx.storage.records.read(row.recordId);
+    const metadata = snapshot.value as { pendingLearning?: boolean; createdAt?: string };
+    if (
+      !snapshot.exists ||
+      snapshot.deleted ||
+      metadata.pendingLearning !== true ||
+      !metadata.createdAt ||
+      metadata.createdAt >= before(30)
+    )
+      continue;
     requireSaved(
       await ctx.storage.records.commitIfCurrent({
         operationId: crypto.randomUUID(),

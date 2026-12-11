@@ -4,10 +4,12 @@ import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { agentIndex, memoryIndex, runIndex } from "./indexes";
 import { admitLearning, decideLearning, processLearning } from "./learning";
 import { learningApproveCommand, learningRejectCommand } from "./learning-commands";
+import { collectLearning } from "./learning-retention";
 import { configureLearning, learningIndex, readLearning, readPolicy } from "./learning-storage";
 import { proposalView } from "./learning-views";
 import { applyMemory, readMemory } from "./memory";
 import { createAgent, loadAgent } from "./profiles";
+import { memoryKey } from "./storage";
 
 async function fixture() {
   const storage = createMemoryStorage();
@@ -239,6 +241,9 @@ describe("approval-only learning", () => {
     expect((await readLearning(f.ctx, r!.id)).review.state).toBe("failed");
     expect((await readMemory(f.ctx.storage, f.agent.id)).markdown).toBe("");
   });
+});
+
+describe("learning publication races", () => {
   test("competing reflections reserve capacity conditionally", async () => {
     const f = await fixture();
     await f.enable(1);
@@ -313,5 +318,106 @@ describe("approval-only learning", () => {
     await processLearning(f.ctx, r!.id);
     expect((await readLearning(f.ctx, r!.id)).review.state).toBe("skipped");
     expect((await readMemory(f.ctx.storage, f.agent.id)).markdown).toBe("");
+  });
+  test("retention cannot delete a snapshot approved after its selection", async () => {
+    const f = await fixture();
+    await f.enable();
+    const r = await admitLearning(f.ctx, "foreground");
+    await processLearning(f.ctx, r!.id);
+    const proposal = (await readLearning(f.ctx, r!.id)).review;
+    const snapshot = await f.ctx.storage.records.read(f.ctx.storage.records.id(memoryKey(proposal.candidateRevision!)));
+    await f.ctx.storage.records.commit({
+      operationId: crypto.randomUUID(),
+      edits: [
+        {
+          recordId: snapshot.recordId,
+          expectedRevision: snapshot.revision,
+          set: { "/createdAt": "2020-01-01T00:00:00.000Z" },
+        },
+      ],
+    });
+    const query = f.ctx.storage.records.query;
+    f.ctx.storage.records.query = async (input) => {
+      const page = await query(input);
+      if (input.index === memoryIndex.name && page.records.length) {
+        await decideLearning(f.ctx, {
+          proposalId: proposal.id,
+          expectedRevision: proposal.revision,
+          expectedMemoryRevision: proposal.memoryRevision,
+          decision: "approve",
+        });
+      }
+      return page;
+    };
+    await collectLearning(f.ctx);
+    expect((await readMemory(f.ctx.storage, f.agent.id)).markdown).toBe("Use public APIs");
+    expect((await readLearning(f.ctx, proposal.id)).review.state).toBe("applied");
+  });
+  test("expiration cannot overwrite approval after selecting a pending proposal", async () => {
+    const f = await fixture();
+    await f.enable();
+    const r = await admitLearning(f.ctx, "foreground");
+    await processLearning(f.ctx, r!.id);
+    const saved = await readLearning(f.ctx, r!.id);
+    await f.ctx.storage.records.commit({
+      operationId: crypto.randomUUID(),
+      edits: [
+        {
+          recordId: saved.record.recordId,
+          expectedRevision: saved.record.revision,
+          set: { "/createdAt": new Date(Date.now() - 31 * 86400000).toISOString() },
+        },
+      ],
+    });
+    const query = f.ctx.storage.records.query;
+    let selected = false;
+    f.ctx.storage.records.query = async (input) => {
+      const page = await query(input);
+      if (input.index === learningIndex.name && page.records.length && !selected) {
+        selected = true;
+        await decideLearning(f.ctx, {
+          proposalId: saved.review.id,
+          expectedRevision: saved.review.revision,
+          expectedMemoryRevision: saved.review.memoryRevision,
+          decision: "approve",
+        });
+      }
+      return page;
+    };
+    await collectLearning(f.ctx);
+    expect((await readLearning(f.ctx, saved.review.id)).review.state).toBe("applied");
+  });
+  test("a late worker cannot overwrite the proposal published by another worker", async () => {
+    const f = await fixture();
+    await f.enable();
+    const r = await admitLearning(f.ctx, "foreground");
+    const api = f.ctx.sessions.restricted!;
+    api.output = async () => null;
+    await processLearning(f.ctx, r!.id);
+    const firstReady = Promise.withResolvers<void>();
+    const releaseSecond = Promise.withResolvers<void>();
+    let calls = 0;
+    api.output = async ({ key }) => {
+      calls++;
+      if (calls === 1) await firstReady.promise;
+      else {
+        firstReady.resolve();
+        await releaseSecond.promise;
+      }
+      return {
+        receipt: (await api.get({ key }))!,
+        text: JSON.stringify({
+          reason: "Verified rule",
+          operations: [{ kind: "add", entryId: "fact", content: "Use public APIs", sourceMessageIds: ["message-1"] }],
+        }),
+      };
+    };
+    const first = processLearning(f.ctx, r!.id);
+    const second = processLearning(f.ctx, r!.id);
+    await first;
+    expect((await readLearning(f.ctx, r!.id)).review.state).toBe("pending");
+    releaseSecond.resolve();
+    await second;
+    expect((await readLearning(f.ctx, r!.id)).review.state).toBe("pending");
   });
 });

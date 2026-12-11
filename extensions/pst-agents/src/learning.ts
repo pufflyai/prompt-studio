@@ -275,7 +275,9 @@ async function settleReview(
     return await publishCandidate(ctx, saved.review.id, output.text);
   } catch (error) {
     if (error instanceof StaleRevision) return (await readLearning(ctx, saved.review.id)).review;
-    return updateReview(ctx, await readLearning(ctx, saved.review.id), {
+    const current = await readLearning(ctx, saved.review.id);
+    if (current.review.state !== "running" || current.record.revision !== saved.record.revision) return current.review;
+    return updateReview(ctx, saved, {
       state: "failed",
       reason:
         "The restricted review did not produce a valid memory proposal. Inspect its source and request a new reflection.",
