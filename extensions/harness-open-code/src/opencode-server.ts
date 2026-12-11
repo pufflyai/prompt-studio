@@ -13,6 +13,7 @@ export type OpencodeServerStore = {
 };
 
 export type OpencodeServerDeps = {
+  instructionsPath?: string;
   reuseExisting?: boolean;
   startServer: OpencodeServerStarter;
   serverStore: OpencodeServerStore;
@@ -87,7 +88,12 @@ export const createServerConnection = (deps: OpencodeServerDeps) => {
   };
 
   const startOwned = async (port: number, signal: AbortSignal) => {
-    const owned = await deps.startServer({ host: defaultServerHost, port, signal });
+    const owned = await deps.startServer({
+      host: defaultServerHost,
+      port,
+      signal,
+      ...(deps.instructionsPath ? { instructionsPath: deps.instructionsPath } : {}),
+    });
     try {
       signal.throwIfAborted();
       await deps.serverStore.write(owned.url);
