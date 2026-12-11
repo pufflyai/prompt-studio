@@ -41,85 +41,85 @@ const events = () => {
   return { getMessages: () => messages, push: (_patch: JsonPatch) => {} };
 };
 
-describe.if(enabled)("installed Codex CLI", () => {
-  test("keeps host and workspace AGENTS.md discovery; public config cannot add a private file", async () => {
-    const root = mkdtempSync(join(tmpdir(), "codex-instruction-discovery-"));
-    const home = join(root, "native-home");
-    const project = join(root, "project");
-    const cwd = join(project, "nested");
-    const privateFile = join(root, "private", "AGENTS.md");
-    for (const dir of [home, cwd, join(project, ".git"), join(root, "private")]) mkdirSync(dir, { recursive: true });
-    const sources = [join(home, "AGENTS.md"), join(project, "AGENTS.md"), join(cwd, "AGENTS.md")];
-    for (const path of sources) writeFileSync(path, `Existing instructions from ${path}`);
-    writeFileSync(privateFile, "PRIVATE_AGENT_MARKER");
-    const owned = createCodexRuntime({
-      spawnProcess: (args, options) =>
-        defaultSpawnProcess(args, {
-          ...options,
-          env: {
-            PATH: process.env.PATH ?? "",
-            HOME: root,
-            CODEX_HOME: home,
-            ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
-          },
-        }),
-    });
-    try {
-      const input = {
-        prompt: "",
-        events: events(),
-        cwd,
-        env: { CODEX_HOME: home, PSTDIO_SESSION_ID: "native-discovery" },
-      };
-      const worker = owned.worker(input);
-      await worker.load(input);
-      // Neither a guessed config key nor the documented filename-only fallback is an additive
-      // instruction-file API. Keep this explicit until native Codex exposes a qualifying path.
-      for (const config of [
-        {},
-        { project_doc_fallback_filenames: [privateFile] },
-        { agent_instructions_file: privateFile },
-      ]) {
-        const result = (await worker.request("thread/start", {
-          cwd,
-          sandbox: "read-only",
-          approvalPolicy: "never",
-          config,
-        })) as { instructionSources: string[]; sandbox: { type: string }; approvalPolicy: string };
-        expect(result.instructionSources.map((path) => realpathSync(path))).toEqual(
-          sources.map((path) => realpathSync(path)),
-        );
-        expect(result.instructionSources).not.toContain(privateFile);
-        expect(result.sandbox).toMatchObject({ type: "readOnly" });
-        expect(result.approvalPolicy).toBe("never");
-      }
-      await expect(
-        worker.request("thread/start", {
-          cwd,
-          environments: [
-            { environmentId: "local", cwd },
-            { environmentId: "local", cwd: join(root, "private") },
-          ],
-        }),
-      ).rejects.toThrow("duplicate turn environment id");
-      const roots = (await worker.request("thread/start", {
+test.if(enabled)("keeps host and workspace AGENTS.md discovery; public config cannot add a private file", async () => {
+  const root = mkdtempSync(join(tmpdir(), "codex-instruction-discovery-"));
+  const home = join(root, "native-home");
+  const project = join(root, "project");
+  const cwd = join(project, "nested");
+  const privateFile = join(root, "private", "AGENTS.md");
+  for (const dir of [home, cwd, join(project, ".git"), join(root, "private")]) mkdirSync(dir, { recursive: true });
+  const sources = [join(home, "AGENTS.md"), join(project, "AGENTS.md"), join(cwd, "AGENTS.md")];
+  for (const path of sources) writeFileSync(path, `Existing instructions from ${path}`);
+  writeFileSync(privateFile, "PRIVATE_AGENT_MARKER");
+  const owned = createCodexRuntime({
+    spawnProcess: (args, options) =>
+      defaultSpawnProcess(args, {
+        ...options,
+        env: {
+          PATH: process.env.PATH ?? "",
+          HOME: root,
+          CODEX_HOME: home,
+          ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
+        },
+      }),
+  });
+  try {
+    const input = {
+      prompt: "",
+      events: events(),
+      cwd,
+      env: { CODEX_HOME: home, PSTDIO_SESSION_ID: "native-discovery" },
+    };
+    const worker = owned.worker(input);
+    await worker.load(input);
+    // Neither a guessed config key nor the documented filename-only fallback is an additive
+    // instruction-file API. Keep this explicit until native Codex exposes a qualifying path.
+    for (const config of [
+      {},
+      { project_doc_fallback_filenames: [privateFile] },
+      { agent_instructions_file: privateFile },
+    ]) {
+      const result = (await worker.request("thread/start", {
         cwd,
         sandbox: "read-only",
         approvalPolicy: "never",
-        environments: [{ environmentId: "local", cwd, runtimeWorkspaceRoots: [project, join(root, "private")] }],
-      })) as { cwd: string; instructionSources: string[] };
-      expect(roots.cwd).toBe(cwd);
-      expect(roots.instructionSources.map((path) => realpathSync(path))).toEqual(
+        config,
+      })) as { instructionSources: string[]; sandbox: { type: string }; approvalPolicy: string };
+      expect(result.instructionSources.map((path) => realpathSync(path))).toEqual(
         sources.map((path) => realpathSync(path)),
       );
-      for (const path of sources) expect(readFileSync(path, "utf8")).toBe(`Existing instructions from ${path}`);
-      expect(readFileSync(privateFile, "utf8")).toBe("PRIVATE_AGENT_MARKER");
-    } finally {
-      await owned.dispose();
-      rmSync(root, { recursive: true, force: true });
+      expect(result.instructionSources).not.toContain(privateFile);
+      expect(result.sandbox).toMatchObject({ type: "readOnly" });
+      expect(result.approvalPolicy).toBe("never");
     }
-  });
+    await expect(
+      worker.request("thread/start", {
+        cwd,
+        environments: [
+          { environmentId: "local", cwd },
+          { environmentId: "local", cwd: join(root, "private") },
+        ],
+      }),
+    ).rejects.toThrow("duplicate turn environment id");
+    const roots = (await worker.request("thread/start", {
+      cwd,
+      sandbox: "read-only",
+      approvalPolicy: "never",
+      environments: [{ environmentId: "local", cwd, runtimeWorkspaceRoots: [project, join(root, "private")] }],
+    })) as { cwd: string; instructionSources: string[] };
+    expect(roots.cwd).toBe(cwd);
+    expect(roots.instructionSources.map((path) => realpathSync(path))).toEqual(
+      sources.map((path) => realpathSync(path)),
+    );
+    for (const path of sources) expect(readFileSync(path, "utf8")).toBe(`Existing instructions from ${path}`);
+    expect(readFileSync(privateFile, "utf8")).toBe("PRIVATE_AGENT_MARKER");
+  } finally {
+    await owned.dispose();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
 
+describe.if(enabled)("installed Codex CLI", () => {
   test("idle release stops only its MCP processes and restores the saved thread and paused goal", async () => {
     const home = mkdtempSync(join(tmpdir(), "codex-idle-home-"));
     const log = join(home, "mcp-pids");
