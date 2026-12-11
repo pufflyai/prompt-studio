@@ -145,3 +145,37 @@ test("accepts ordered fractional-second bounds and rejects reversed ranges", asy
     }),
   ).rejects.toThrow("Choose an ordered date range.");
 });
+
+test("accepts zero to three fractional digits without changing inclusive date bounds", async () => {
+  const f = await fixture([
+    { ...message("before", "earlier"), createdAt: 999 },
+    message("within", "saved"),
+    { ...message("after", "later"), createdAt: 1001 },
+  ]);
+  const selection = { sessionIds: [f.session.id] };
+  for (const fraction of ["", ".0", ".00", ".000"]) {
+    const bound = `1970-01-01T00:00:01${fraction}Z`;
+    const lower = await f.api.search({ selection, createdFrom: bound });
+    expect(lower.items.map((hit) => hit.messageId)).toEqual(["within", "after"]);
+    const upper = await f.api.search({ selection, createdTo: bound });
+    expect(upper.items.map((hit) => hit.messageId)).toEqual(["before", "within"]);
+    const equal = await f.api.search({ selection, createdFrom: bound, createdTo: bound });
+    expect(equal.items.map((hit) => hit.messageId)).toEqual(["within"]);
+  }
+});
+
+test("rejects submillisecond precision in either history date bound instead of rounding it", async () => {
+  const f = await fixture([message("within", "saved")]);
+  const selection = { sessionIds: [f.session.id] };
+  for (const bounds of [
+    { createdFrom: "1970-01-01T00:00:01.0001Z" },
+    { createdTo: "1970-01-01T00:00:01.0001Z" },
+    { createdFrom: "1970-01-01T00:00:01.0009Z", createdTo: "1970-01-01T00:00:01.0001Z" },
+    { createdFrom: "1970-01-01T00:00:01.0001Z", createdTo: "1970-01-01T00:00:01.001Z" },
+    { createdFrom: "1970-01-01T00:00:01Z", createdTo: "1970-01-01T00:00:01.0001Z" },
+  ]) {
+    await expect(f.api.search({ selection, ...bounds })).rejects.toThrow(
+      "History date filters support at most three fractional second digits.",
+    );
+  }
+});
