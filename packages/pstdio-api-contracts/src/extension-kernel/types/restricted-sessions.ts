@@ -1,0 +1,41 @@
+import type { ResourceAnchor } from "./resources";
+import type { ExtensionHarnessInput, SessionSubmissionReceipt } from "./sessions";
+
+/** Version 1 is prompt-only model inference. No tools (including shell, network,
+ * MCP/apps or host commands), workspace reads/writes, inherited credentials or
+ * further submissions are permitted. Native enforcement must be qualified before
+ * support is advertised; instructions and configuration claims are insufficient. */
+export interface RestrictedSessionInputV1 {
+  contractVersion: 1;
+  key: string;
+  title: string;
+  harness: ExtensionHarnessInput;
+  workspaceId: string;
+  prompt: string;
+  anchors?: ResourceAnchor[];
+  limits: { timeoutMs: number; maxOutputBytes: number };
+}
+
+export interface RestrictedSessionCapabilityV1 {
+  contractVersion: 1;
+  supported: boolean;
+  reason?: string;
+}
+
+/** Optional until host admission and a provider are qualified. Absence means
+ * unsupported: callers must never fall back to ordinary session creation.
+ * Host keys are scoped to owner, extension and project. The effective immutable
+ * restriction and limits survive retries/restart and cannot be weakened through
+ * continuation, steering, native commands or fork. Deadlines terminate native
+ * work and cleanup is acknowledged before terminal cancellation is reported. */
+export interface RestrictedSessionsApi {
+  capability(input: { harnessId: string }): Promise<RestrictedSessionCapabilityV1>;
+  submit(input: RestrictedSessionInputV1): Promise<SessionSubmissionReceipt>;
+  get(input: { key: string }): Promise<SessionSubmissionReceipt | null>;
+  /** Only a successful terminal request returns output. The host excludes tool,
+   * reasoning and other-request parts, and enforces the submitted UTF-8 byte cap.
+   * Output bytes remain in authoritative host conversation/file storage. */
+  output(input: { key: string }): Promise<{ receipt: SessionSubmissionReceipt; text: string } | null>;
+  /** Fence queued admission and await effective native cancellation/cleanup. */
+  cancel(input: { key: string }): Promise<void>;
+}
