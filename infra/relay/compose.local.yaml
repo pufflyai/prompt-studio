@@ -1,4 +1,8 @@
 services:
+  authority:
+    environment:
+      # Interactive source builds can outlast the five-second renewal stress fixture.
+      ACCESS_LIFETIME_SECONDS: "300"
   relay:
     environment:
       RELAY_TLS_CERT: /tls-public/relay-cert.pem

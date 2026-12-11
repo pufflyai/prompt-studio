@@ -24,7 +24,7 @@ export const TeamPicker = (props: TeamPickerProps) => {
       trigger={
         <Button
           size="sm"
-          variant="outline"
+          variant="ghost"
           disabled={disabled}
           aria-label={t("teams.chooseNamed", "Choose team: {{name}}", { name: label })}
         >

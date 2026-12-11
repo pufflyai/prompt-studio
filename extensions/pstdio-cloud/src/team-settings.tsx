@@ -1,24 +1,26 @@
-import { HStack, Text } from "@chakra-ui/react";
+import { Stack, Tabs, Text } from "@chakra-ui/react";
 import type { AccountStatus, DeviceLogin, TeamAccount } from "@pstdio/sdk/extensions";
 import { useWebviewCommandQuery, useWebviewVisibility } from "@pstdio/sdk/extensions/react";
-import { SettingsPage } from "@pstdio/ui";
-import { useState } from "react";
+import { EmptyState, SettingsPage } from "@pstdio/ui";
+import { type ReactNode, useState } from "react";
 import { Button } from "./button";
 import { useCloudContext } from "./cloud-context";
 import { CloudError } from "./cloud-error";
 import { CloudIcon } from "./cloud-label";
 import { ManagedExtensions } from "./managed-extensions";
+import { TeamAdministration } from "./team-administration";
 import { TeamEnrollment } from "./team-enrollment";
 import { TeamMembers } from "./team-members";
+import { TeamControls, TeamHeader, TeamNavigation, type TeamTab } from "./team-navigation";
 import { TeamPicker } from "./team-picker";
+import { TeamProjects } from "./team-projects";
+import { TeamTableSearch } from "./team-table";
 
 interface TeamSettingsProps {
   projectId?: string;
-  managed?: boolean;
 }
 
 export const TeamSettings = (props: TeamSettingsProps) => {
-  const { managed } = props;
   const { client, t } = useCloudContext();
   const visible = useWebviewVisibility();
   const account = useWebviewCommandQuery(client.account.query({ service: "status" }), visible);
@@ -34,10 +36,7 @@ export const TeamSettings = (props: TeamSettingsProps) => {
       />
     );
   return (
-    <SettingsPage
-      title={managed ? t("managed.title", "Managed extensions") : t("teams.settings", "Team")}
-      icon={<CloudIcon name={managed ? "package-check" : "users"} />}
-    >
+    <SettingsPage title={t("teams.settings", "Teams")} icon={<CloudIcon name="users" />}>
       {account.error ? (
         <CloudError
           inline
@@ -66,9 +65,10 @@ interface SignedInTeamSettingsProps extends TeamSettingsProps {
 }
 
 const SignedInTeamSettings = (props: SignedInTeamSettingsProps) => {
-  const { projectId, managed, account, login, refresh } = props;
+  const { projectId, account, login, refresh } = props;
   const { t } = useCloudContext();
   const [selected, select] = useState<string>();
+
   const [created, setCreated] = useState<TeamAccount>();
   const [enrollment, setEnrollment] = useState<"create" | "join">();
   const listed = account.teamAccounts ?? [];
@@ -82,33 +82,29 @@ const SignedInTeamSettings = (props: SignedInTeamSettingsProps) => {
     teams.find(({ accountId }) => accountId === selected) ??
     teams.find(({ accountId }) => accountId === preferred) ??
     teams[0];
-  const actions = (
-    <HStack gap="xs">
-      <Button size="sm" variant="ghost" onClick={() => setEnrollment("create")}>
-        {t("teams.create", "Create team")}
-      </Button>
-      <Button size="sm" variant="outline" onClick={() => setEnrollment("join")}>
-        {t("join.accept", "Join team")}
-      </Button>
-    </HStack>
-  );
+  const actions = <TeamControls enroll={setEnrollment} />;
   const picker = <TeamPicker teams={teams} selected={team?.accountId} onSelect={select} />;
   const key = JSON.stringify([team?.accountId, team?.role]);
-  let content = (
-    <SettingsPage
-      title={managed ? t("managed.title", "Managed extensions") : t("teams.settings", "Team")}
-      icon={<CloudIcon name={managed ? "package-check" : "users"} />}
-    >
-      <Text color="fg.muted">{t("teams.empty", "Create a team or join with an invite code.")}</Text>
-      {actions}
-    </SettingsPage>
+  const content = team ? (
+    <TeamAdministration key={key} team={team} login={login} refresh={refresh}>
+      <SelectedTeam
+        team={team}
+        login={login}
+        projectId={projectId}
+        refresh={refresh}
+        selection={picker}
+        actions={actions}
+      />
+    </TeamAdministration>
+  ) : (
+    <Stack h="full" minH="0" gap="0">
+      <TeamHeader actions={actions} />
+      <EmptyState
+        title={t("teams.none", "No teams")}
+        description={t("teams.empty", "Create a team or join with an invite code.")}
+      />
+    </Stack>
   );
-  if (team)
-    content = managed ? (
-      <ManagedExtensions key={key} team={team} login={login} projectId={projectId} selection={picker} />
-    ) : (
-      <TeamMembers key={key} team={team} login={login} refresh={refresh} selection={picker} actions={actions} />
-    );
   return (
     <>
       {content}
@@ -131,5 +127,48 @@ const SignedInTeamSettings = (props: SignedInTeamSettingsProps) => {
         />
       )}
     </>
+  );
+};
+
+interface SelectedTeamProps {
+  team: TeamAccount;
+  login: DeviceLogin;
+  projectId?: string;
+  refresh: () => void;
+  selection: ReactNode;
+  actions: ReactNode;
+}
+const SelectedTeam = ({ team, login, projectId, refresh, selection, actions }: SelectedTeamProps) => {
+  const [tab, setTab] = useState<TeamTab>("members");
+  const [query, setQuery] = useState("");
+  return (
+    <Tabs.Root
+      value={tab}
+      onValueChange={({ value }) => {
+        setTab(value as TeamTab);
+        setQuery("");
+      }}
+      size="sm"
+      lazyMount
+      h="full"
+      minH="0"
+      display="flex"
+      flexDirection="column"
+      gap="0"
+    >
+      <TeamHeader selection={selection} actions={actions} />
+      <TeamNavigation query={query} onSearch={setQuery} />
+      <TeamTableSearch value={{ value: query, onValueChange: setQuery }}>
+        <Tabs.Content value="members" p="0" flex="1" minH="0" h="full">
+          <TeamMembers />
+        </Tabs.Content>
+        <Tabs.Content value="projects" p="0" flex="1" minH="0" h="full">
+          <TeamProjects team={team} login={login} refresh={refresh} />
+        </Tabs.Content>
+        <Tabs.Content value="managed" p="0" flex="1" minH="0" h="full">
+          <ManagedExtensions team={team} login={login} projectId={projectId} />
+        </Tabs.Content>
+      </TeamTableSearch>
+    </Tabs.Root>
   );
 };

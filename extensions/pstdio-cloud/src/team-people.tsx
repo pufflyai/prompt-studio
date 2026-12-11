@@ -1,8 +1,6 @@
-import { Avatar, HStack, Stack, Table, Text } from "@chakra-ui/react";
 import type { TeamMember } from "@pstdio/sdk/extensions";
-import { Button } from "./button";
 import { useCloudContext } from "./cloud-context";
-import { CloudIcon } from "./cloud-label";
+import { MemberCell, TeamTable } from "./team-table";
 
 interface TeamPeopleProps {
   members: (TeamMember & { handle?: string })[];
@@ -10,62 +8,39 @@ interface TeamPeopleProps {
   owner: boolean;
   busy?: boolean;
   remove: (member: TeamMember) => void;
+  transfer?: (member: TeamMember) => void;
 }
-
-export const TeamPeople = (props: TeamPeopleProps) => {
-  const { members, userId, owner, busy, remove } = props;
+export const TeamPeople = ({ members, userId, owner, busy, remove, transfer }: TeamPeopleProps) => {
   const { t } = useCloudContext();
+  const memberColumn = t("teams.member", "Member");
+  const roleColumn = t("members.role", "Role");
   return (
-    <Table.Root size="sm" variant="line">
-      <Table.Header>
-        <Table.Row>
-          <Table.ColumnHeader>{t("members.person", "Member")}</Table.ColumnHeader>
-          <Table.ColumnHeader>{t("members.role", "Role")}</Table.ColumnHeader>
-          <Table.ColumnHeader>
-            <Text srOnly>{t("members.actions", "Actions")}</Text>
-          </Table.ColumnHeader>
-        </Table.Row>
-      </Table.Header>
-      <Table.Body>
-        {members.map((member) => (
-          <Table.Row key={member.userId}>
-            <Table.Cell py="sm">
-              <HStack gap="sm">
-                <Avatar.Root size="sm">
-                  <Avatar.Fallback name={member.name} />
-                </Avatar.Root>
-                <Stack gap="0" minW="0">
-                  <Text textStyle="label/M/medium" truncate>
-                    {member.name}
-                    {userId === member.userId ? t("members.you", " (you)") : ""}
-                  </Text>
-                  {member.handle && (
-                    <Text color="fg.muted" textStyle="label/S/regular" truncate>
-                      @{member.handle}
-                    </Text>
-                  )}
-                </Stack>
-              </HStack>
-            </Table.Cell>
-            <Table.Cell color="fg.muted">
-              {member.role === "owner" ? t("teams.owner", "Owner") : t("teams.member", "Member")}
-            </Table.Cell>
-            <Table.Cell textAlign="end" px="0">
-              {owner && member.role !== "owner" && (
-                <Button
-                  size="sm"
-                  variant="destructive-ghost"
-                  disabled={busy}
-                  aria-label={t("members.removeNamed", "Remove {{name}}", { name: member.name })}
-                  onClick={() => remove(member)}
-                >
-                  <CloudIcon name="trash-2" />
-                </Button>
-              )}
-            </Table.Cell>
-          </Table.Row>
-        ))}
-      </Table.Body>
-    </Table.Root>
+    <TeamTable
+      id="members"
+      hiddenColumns={["id"]}
+      getRowId={(row) => String(row.id)}
+      data={members.map((person) => ({
+        id: person.userId,
+        [memberColumn]: {
+          display: (
+            <MemberCell person={person} current={person.userId === userId}>
+              {person.name}
+            </MemberCell>
+          ),
+          sortValue: person.name,
+        },
+        [roleColumn]: person.role === "owner" ? t("teams.owner", "Owner") : t("teams.member", "Member"),
+      }))}
+      getRowActions={(row) => {
+        const person = members.find((person) => person.userId === row.id);
+        if (!owner || busy || !person || person.role === "owner") return [];
+        return [
+          ...(transfer
+            ? [{ label: t("ownership.transferAction", "Transfer ownership…"), onSelect: () => transfer(person) }]
+            : []),
+          { label: t("members.removeAction", "Remove from team…"), destructive: true, onSelect: () => remove(person) },
+        ];
+      }}
+    />
   );
 };

@@ -7,6 +7,7 @@ import { logExtensionHostDiagnostic } from "pstdio-extensions/bridge/host";
 import i18n from "@/i18n";
 import { getDashboardScopedQueries } from "@/lib/scoped-queries";
 import { getRuntimeCollections } from "@/lib/sync/collections";
+import { cloudSettingsSectionId } from "@/shared/app/cloud-settings-section";
 import { getDashboardSelectedProjectId, subscribeDashboardSelectedProject } from "@/shared/app/project-context";
 import { dashboardWidgetIds } from "@/shared/app/widget-ids";
 import { executeExtensionCommand } from "@/shared/extensions/api";
@@ -58,6 +59,16 @@ import { type CreateExtensionsModuleInput, createExtensionModuleCatalog } from "
 import { createExtensionQueryObservation } from "./extension-query-observation";
 import { createExtensionSettingsRetirement } from "./extension-settings-authority";
 import { registerExtensionsPage } from "./extensions-page";
+import { replaceLegacyCloudContributions } from "./legacy-cloud-contributions";
+
+const resolveMetadata = (
+  settings: WorkbenchModuleContext["settings"],
+  ...params: Parameters<typeof localizeExtensionMetadata>
+) =>
+  replaceLegacyCloudContributions(
+    localizeExtensionMetadata(...params),
+    settings.listSections().some(({ id }) => id === cloudSettingsSectionId),
+  );
 
 const hasSameSerializedMetadata = (
   current: ResolvedWorkbenchExtensionMetadata | undefined,
@@ -178,7 +189,7 @@ export const createExtensionsModule = (input: CreateExtensionsModuleInput = {}) 
       };
 
       const applyMetadata = (nextProjectId: string, nextMetadata: DashboardExtensionMetadata) => {
-        const nextResolvedMetadata = localizeExtensionMetadata(nextMetadata, owner, nextProjectId);
+        const nextResolvedMetadata = resolveMetadata(ctx.settings, nextMetadata, owner, nextProjectId);
         // `metadata` holds only what registered, so a refresh after a failure always retries.
         if (
           registeredLocale === getExtensionPresentationLocale() &&

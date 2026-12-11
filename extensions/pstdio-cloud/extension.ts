@@ -1,6 +1,7 @@
 import {
   defineExtension,
   defineSettingsPanel,
+  defineSettingsSection,
   defineStatusBarItem,
   defineView,
   l10n,
@@ -31,7 +32,7 @@ const details = defineView({
 });
 const cloudSettings = defineView({
   id: "settings",
-  title: l10n("views.settings", "Cloud"),
+  title: l10n("views.settings", "Cloud settings"),
   icon: "cloud",
   body: {
     kind: "webview",
@@ -41,29 +42,27 @@ const cloudSettings = defineView({
 });
 const teamSettings = defineView({
   id: "team-settings",
-  title: l10n("views.teamSettings", "Team"),
+  title: l10n("views.teamSettings", "Teams"),
   icon: "users",
   body: {
     kind: "webview",
     entry: packageAsset("./src/team-settings-view.tsx", import.meta.url),
-    capabilities: ["account.read", "account.manage", "clipboard.write"],
+    capabilities: [
+      "account.read",
+      "account.manage",
+      "clipboard.write",
+      "navigation.open",
+      "commands.execute",
+      "commands.query",
+    ],
   },
 });
-const managedSettings = defineView({
-  id: "managed-settings",
-  title: l10n("views.managedSettings", "Managed extensions"),
-  icon: "package-check",
-  body: {
-    kind: "webview",
-    entry: packageAsset("./src/managed-settings-view.tsx", import.meta.url),
-    capabilities: ["account.read", "account.manage", "commands.execute", "commands.query"],
-  },
-});
+const cloudSection = defineSettingsSection({ id: "cloud", title: l10n("settings.cloud", "Cloud"), order: 22 });
 
 export default defineExtension({
   defaultLocale: "en",
   translations: { fr: packageAsset("./l10n/fr.json", import.meta.url) },
-  views: [status, details, cloudSettings, teamSettings, managedSettings],
+  views: [status, details, cloudSettings, teamSettings],
   commands: Object.values(cloudCommands),
   statusBarItems: [
     defineStatusBarItem({
@@ -73,9 +72,19 @@ export default defineExtension({
       slot: workbenchSlots.statusBarTrailing,
     }),
   ],
+  settingsSections: [cloudSection],
   settingsPanels: [
-    defineSettingsPanel({ id: "cloud", view: cloudSettings.ref, slot: workbenchSlots.globalSettings }),
-    defineSettingsPanel({ id: "team", view: teamSettings.ref, slot: workbenchSlots.globalSettings }),
-    defineSettingsPanel({ id: "managed-extensions", view: managedSettings.ref, slot: workbenchSlots.globalSettings }),
+    defineSettingsPanel({
+      id: "cloud",
+      view: cloudSettings.ref,
+      slot: workbenchSlots.globalSettings,
+      section: cloudSection.ref,
+    }),
+    defineSettingsPanel({
+      id: "team",
+      view: teamSettings.ref,
+      slot: workbenchSlots.globalSettings,
+      section: cloudSection.ref,
+    }),
   ],
 });
