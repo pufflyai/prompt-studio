@@ -188,6 +188,7 @@ export const createSessionSubmissionsApi = (
               submission,
               instructions: target.instructions,
               reservedSessionId: prepared?.sessionId,
+              restricted: !!prepared,
               workbenchOrigin: () => scope.workbenchOrigin,
             },
           );

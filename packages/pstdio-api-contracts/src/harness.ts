@@ -167,10 +167,21 @@ export type HarnessSession = {
 /** Immutable host admission policy. Providers may advertise PromptOnlySessions
  * only after qualifying native prompt-only execution: no tools, workspace access,
  * network/MCP/apps, inherited credentials or further submissions. */
+export interface HarnessRestrictedTargetV1 {
+  /** Opaque policy/configuration revision. Bind destination, model, native version and restrictions; never credentials. */
+  authorityRevision: string;
+  /** Safe owner-facing destination and model description. Never include secrets or credential URLs. */
+  label: string;
+  model: string;
+  params?: HarnessParams;
+}
+
 export type PromptOnlySessionRestriction = {
   kind: "prompt-only-v1";
   deadline: string;
   maxOutputBytes: number;
+  /** Recheck this exact qualified target against fresh native configuration immediately before launch. */
+  qualifiedTarget?: HarnessRestrictedTargetV1;
 };
 
 export type HarnessStartInput = {
