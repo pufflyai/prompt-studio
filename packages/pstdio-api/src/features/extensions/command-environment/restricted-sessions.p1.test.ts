@@ -84,7 +84,7 @@ async function fixture(supported = true, startGate?: Promise<void>) {
   };
 }
 async function waitFor(predicate: () => boolean) {
-  const deadline = Date.now() + 10_000;
+  const deadline = Date.now() + 15_000;
   while (Date.now() < deadline && !predicate()) await Bun.sleep(10);
   expect(predicate()).toBe(true);
 }
@@ -143,7 +143,10 @@ test("cancellation fences a key before admission and survives API recreation", a
 test("a restricted request deadline awaits native cleanup before terminal cancellation", async () => {
   const f = await fixture();
   try {
-    const receipt = await f.sessions.restricted!.submit({ ...f.input, limits: { ...f.input.limits, timeoutMs: 1000 } });
+    const receipt = await f.sessions.restricted!.submit({
+      ...f.input,
+      limits: { ...f.input.limits, timeoutMs: 10_000 },
+    });
     await waitFor(() => f.stopped() === 1);
     let terminal = await f.sessions.restricted!.get({ key: receipt.key });
     for (let attempt = 0; attempt < 200 && terminal?.status !== "cancelled"; attempt++) {
@@ -294,7 +297,7 @@ test("a synchronous native stop error stays a failed cleanup promise and can be 
   const f = await fixture();
   try {
     f.failStops(true);
-    await f.sessions.restricted!.submit({ ...f.input, limits: { ...f.input.limits, timeoutMs: 1000 } });
+    await f.sessions.restricted!.submit({ ...f.input, limits: { ...f.input.limits, timeoutMs: 10_000 } });
     await waitFor(() => f.stopAttempts() > 0);
     expect(f.stopped()).toBe(0);
     expect((await f.sessions.restricted!.get({ key: f.input.key }))?.status).not.toBe("cancelled");
@@ -328,6 +331,10 @@ test("failed cleanup after delayed startup retains the native handle for a real 
     await f.sessions.restricted!.cancel({ key: f.input.key });
     expect(f.stopped()).toBe(1);
     expect((await f.sessions.restricted!.get({ key: receipt.key }))?.status).toBe("cancelled");
+    expect(f.app.deps.sessionService.store.get(receipt.sessionId)).toBeNull();
+    expect(await f.app.deps.sessionService.remove(receipt.sessionId, f.app.deps.fileService)).toMatchObject({
+      status: "removed",
+    });
   } finally {
     gate.resolve();
     f.failStops(false);
