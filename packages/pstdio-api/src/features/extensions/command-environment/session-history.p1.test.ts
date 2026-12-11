@@ -114,7 +114,9 @@ test("reports oversized messages as partial and never materializes native histor
 
 test("search excerpts retain a late match within their UTF-8 output budget", async () => {
   const f = await fixture([message("late", `${"😀".repeat(2000)}the Needle appears here`)]);
-  const result = await f.api.search({ selection: { sessionIds: [f.session.id] }, query: "needle", maxBytes: 512 });
-  expect(result.items[0]?.excerpt).toContain("Needle");
-  expect(new TextEncoder().encode(result.items[0]?.excerpt).byteLength).toBeLessThanOrEqual(512);
+  for (const maxBytes of [32, 128, 512]) {
+    const result = await f.api.search({ selection: { sessionIds: [f.session.id] }, query: "needle", maxBytes });
+    expect(result.items[0]?.excerpt).toContain("Needle");
+    expect(new TextEncoder().encode(result.items[0]?.excerpt).byteLength).toBeLessThanOrEqual(maxBytes);
+  }
 });
