@@ -32,7 +32,8 @@ const releaseSchema = z.object({
   description: z.string().max(4000).nullable().optional(),
   icon: z.string().nullable().optional(),
   extensionPack: z.array(identity).min(1).max(100).optional(),
-  bundles: z.array(extensionReleaseBundleSchema).max(12).optional(),
+  // An immutable release can acquire native variants for each new host toolchain.
+  bundles: z.array(extensionReleaseBundleSchema).optional(),
   // Preview data can fail independently of an otherwise valid executable release.
   preview: z
     .unknown()
