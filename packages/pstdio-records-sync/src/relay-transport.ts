@@ -35,6 +35,20 @@ export class RelayTransport implements Orderer {
   private compaction?: ReturnType<typeof setTimeout>;
   private tailBytes = 0;
   private connecting?: Promise<void>;
+  // UNSAFE, NONSHIPPABLE spike: no atomic server head guard. Never merge this branch.
+  private unsafeLocalWake = false;
+  private readonly spikeReads = {
+    localPushes: 0,
+    eligibleLocalPushes: 0,
+    skippedPreflights: 0,
+    retainedPreflights: 0,
+    optimisticBatches: 0,
+    retainedBatchReadbacks: 0,
+    pulls: 0,
+    ownNotices: 0,
+    otherNotices: 0,
+    explicitSynchronizes: 0,
+  };
 
   constructor(
     readonly replica: Replica,
@@ -66,12 +80,18 @@ export class RelayTransport implements Orderer {
       liveProtocolVersion: 3,
       onError: this.options.onError,
       onDisconnect: () => {
+        this.unsafeLocalWake = false;
         this.replica.online = false;
       },
       acceptsChange: (event) =>
         event.spaceOwner === this.options.space.spaceOwner && event.documentId === this.documentId,
       synchronizeChanged: (change, attemptSignal) => {
         const update = "update" in change ? change.update : undefined;
+        if (update?.deviceId === this.replica.device) this.spikeReads.ownNotices++;
+        else {
+          this.spikeReads.otherNotices++;
+          this.unsafeLocalWake = false;
+        }
         // Metadata queues freely; retain at most one optional body in the owner's targeted work.
         const inline =
           !this.connection?.status().busy &&
@@ -146,6 +166,10 @@ export class RelayTransport implements Orderer {
 
   // The actual saves are read from the durable queue, never from transient push arguments.
   push(_counter: number, _saves: Save[]) {
+    const meta = this.replica.meta();
+    this.unsafeLocalWake = this.replica.online && meta.joined && meta.relayStateId !== null && !meta.quarantined.length;
+    this.spikeReads.localPushes++;
+    if (this.unsafeLocalWake) this.spikeReads.eligibleLocalPushes++;
     this.connection?.wake();
   }
 
@@ -162,6 +186,7 @@ export class RelayTransport implements Orderer {
   }
 
   private async pull() {
+    this.spikeReads.pulls++;
     const result = await readRemote(this.stateInput(), this.options.onError);
     this.latest = result.state;
     this.tailBytes += result.bytesRead;
@@ -181,13 +206,20 @@ export class RelayTransport implements Orderer {
     const updateId = await this.options.space.documentId(
       JSON.stringify(["records-v2-batch", this.replica.device, counter]),
     );
-    await relay.update(await sealUpdate(this.options.space, this.documentId, bytes, blobIds, updateId));
+    const envelope = await sealUpdate(this.options.space, this.documentId, bytes, blobIds, updateId);
+    return { ...(await relay.update(envelope)), bytes: (envelope.payload.length * 3) / 4 };
   }
 
   private async cycle() {
     await this.replica.store.durable();
+    const local = this.unsafeLocalWake && this.replica.online;
+    this.unsafeLocalWake = false;
     this.replica.online = false;
-    await this.pull();
+    if (local) this.spikeReads.skippedPreflights++;
+    else {
+      this.spikeReads.retainedPreflights++;
+      await this.pull();
+    }
     this.replica.online = true;
     this.replica.flush();
     await this.replica.store.durable();
@@ -196,8 +228,20 @@ export class RelayTransport implements Orderer {
       if (!pending.length) break;
       const counter = Math.min(...pending.map((entry) => entry.batch!));
       const saves = pending.filter((entry) => entry.batch === counter).map((entry) => entry.save);
-      await this.upload(counter, saves);
-      await this.pull();
+      const receipt = await this.upload(counter, saves);
+      if (local) {
+        this.spikeReads.optimisticBatches++;
+        // Unsafe single-writer assumption: the old append route proves no state identity.
+        this.currentSignal.throwIfAborted();
+        this.replica.applyBatches([{ seq: receipt.sequence, device: this.replica.device, counter, saves }], "remote", {
+          joined: true,
+        });
+        await this.replica.store.durable();
+        this.tailBytes += receipt.bytes;
+      } else {
+        this.spikeReads.retainedBatchReadbacks++;
+        await this.pull();
+      }
     }
     this.maybeCompact();
   }
@@ -218,6 +262,8 @@ export class RelayTransport implements Orderer {
   }
 
   async synchronize() {
+    this.spikeReads.explicitSynchronizes++;
+    this.unsafeLocalWake = false;
     await this.connect();
     await this.connection!.resume();
   }
@@ -234,12 +280,15 @@ export class RelayTransport implements Orderer {
   }
 
   async disconnect() {
+    this.unsafeLocalWake = false;
     clearTimeout(this.compaction);
     this.compaction = undefined;
     this.replica.online = false;
     this.controller.abort();
     await this.connection?.done;
     await this.queued;
+    if (this.connection)
+      console.error(JSON.stringify({ unsafeWriterReadbackSpike: { device: this.replica.device, ...this.spikeReads } }));
     this.connection = undefined;
     this.connecting = undefined;
     this.relay = undefined;
