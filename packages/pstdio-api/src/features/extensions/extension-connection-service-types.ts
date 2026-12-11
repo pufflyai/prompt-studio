@@ -1,6 +1,7 @@
 import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
 import type { DeclaredExtensionConnection } from "pstdio-api-contracts/extension-kernel";
 import type { createExtensionConnectionsDBService } from "pstdio-db";
+import type { createSqliteExtensionConnectionsAppService } from "pstdio-db/sqlite";
 import type { ConnectionSecretStore } from "./connection-secret-store";
 
 export type ConnectionKey = {
@@ -22,7 +23,9 @@ export type ConnectionRequestAudit = ConnectionKey & {
 export type ConnectionCleanupContext = { operation: string; secretRef?: string } & Partial<ConnectionKey>;
 
 export type ExtensionConnectionServiceDeps = {
-  connectionsDBService: ReturnType<typeof createExtensionConnectionsDBService>;
+  connectionsDBService:
+    | ReturnType<typeof createExtensionConnectionsDBService>
+    | ReturnType<typeof createSqliteExtensionConnectionsAppService>;
   secretStore: ConnectionSecretStore;
   getContribution: (input: ConnectionKey) => Promise<DeclaredExtensionConnection | null | undefined>;
   isExtensionInstalled?: (projectId: string | null, extensionId: string) => Promise<boolean>;

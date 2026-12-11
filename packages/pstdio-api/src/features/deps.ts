@@ -10,7 +10,6 @@ import type {
   createPreferencesDBService,
   createProjectInfoDBService,
   createResourceLinksDBService,
-  createSessionQueueEntriesDBService,
   createWebviewPreferencesDBService,
 } from "pstdio-db";
 import type { createNativeAccount } from "../services/account/native-account";
@@ -25,6 +24,7 @@ import type { createNativeDocumentService } from "../services/native-documents/d
 import type { createNotificationService } from "../services/notification-service";
 import type { createPersonalHistoryService } from "../services/personal-history/service";
 import type { createProjectService } from "../services/project-service";
+import type { createSessionQueueService } from "../services/session-queue-service";
 import type { createSessionService } from "../services/session-service";
 import type { createSettingsService } from "../services/settings-service";
 import type { createSkillService } from "../services/skill-service";
@@ -72,7 +72,7 @@ export interface RouteDeps {
   projectService: ReturnType<typeof createProjectService>;
   sessionService: ReturnType<typeof createSessionService>;
   sessionImports: ReturnType<typeof createSessionImportService>;
-  sessionQueueEntriesService: ReturnType<typeof createSessionQueueEntriesDBService>;
+  sessionQueueEntriesService: ReturnType<typeof createSessionQueueService>;
   sessionQueueLifecycle: ReturnType<typeof createSessionQueueLifecycle>;
   settingsService: ReturnType<typeof createSettingsService>;
   workspaceCapacityService: ReturnType<typeof createWorkspaceCapacityService>;

@@ -1,9 +1,14 @@
 import type { createSessionQueueEntriesDBService } from "pstdio-db";
+import type { createSessionQueueEntriesDBService as createSqliteQueue } from "pstdio-db/sqlite";
 
-type Queue = ReturnType<typeof createSessionQueueEntriesDBService>;
+type LegacyQueue = ReturnType<typeof createSessionQueueEntriesDBService>;
+type Queue = ReturnType<typeof createSqliteQueue>;
 
 /** All API queue mutations publish the owning session after their transaction commits. */
-export const createSessionQueueService = (raw: Queue, touch: (sessionId: string) => Promise<unknown>): Queue => {
+export const createSessionQueueService = (
+  raw: Queue | LegacyQueue,
+  touch: (sessionId: string) => Promise<unknown>,
+): Queue => {
   const pending = new Map<string, Promise<void>>();
   const notify = (sessionId: string) => {
     const existing = pending.get(sessionId);
@@ -21,6 +26,14 @@ export const createSessionQueueService = (raw: Queue, touch: (sessionId: string)
   };
   return {
     ...raw,
+    hasEntries: async (id) => raw.hasEntries(id),
+    get: async (position) => raw.get(position),
+    listPending: async () => raw.listPending(),
+    listPendingBySession: async (id) => raw.listPendingBySession(id),
+    listUndispatchedBySession: async (id) => raw.listUndispatchedBySession(id),
+    listUndispatched: async () => raw.listUndispatched(),
+    listDispatchStarted: async () => raw.listDispatchStarted(),
+    listSteeringDeliveries: async (id) => raw.listSteeringDeliveries(id),
     create: async (...args) => notifyRow(await raw.create(...args)),
     createSteeringDelivery: async (...args) => notifyRow(await raw.createSteeringDelivery(...args)),
     createDispatchStarted: async (...args) => notifyRow(await raw.createDispatchStarted(...args)),

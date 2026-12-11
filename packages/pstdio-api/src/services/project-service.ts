@@ -1,10 +1,11 @@
 import type { createProjectsDBService } from "pstdio-db";
+import type { createSqliteProjectsAppService } from "pstdio-db/sqlite";
 import type { EventBus } from "../features/sync/event-bus";
 import { createProjectWork } from "./project-work";
 import type { createSyncService } from "./sync-service";
 
 export type ProjectServiceDeps = {
-  projectsDBService: ReturnType<typeof createProjectsDBService>;
+  projectsDBService: ReturnType<typeof createProjectsDBService> | ReturnType<typeof createSqliteProjectsAppService>;
   syncService: Pick<ReturnType<typeof createSyncService>, "cascadeDeletes">;
   eventBus: EventBus;
   work?: ReturnType<typeof createProjectWork>;

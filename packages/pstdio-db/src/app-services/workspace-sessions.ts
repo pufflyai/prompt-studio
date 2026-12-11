@@ -87,20 +87,30 @@ export const createSqliteWorkspaceSessionsAppService = (db: SqliteDbClient, link
     ),
   listLinks: async (projectId: string) =>
     db
-      .select(linkColumns)
+      .select({ ...linkColumns, workspace_id: workspaces.id })
       .from(sessions)
       .innerJoin(workspaces, eq(sessions.workspace_id, workspaces.id))
       .where(
         and(eq(workspaces.project_id, projectId), eq(sessions.project_id, projectId), isNull(workspaces.deleted_at)),
       )
       .all(),
-  listAllLinks: async () => db.select(linkColumns).from(sessions).where(isNotNull(sessions.workspace_id)).all(),
+  listAllLinks: async () =>
+    db
+      .select(linkColumns)
+      .from(sessions)
+      .where(isNotNull(sessions.workspace_id))
+      .all()
+      .map((row) => ({
+        ...row,
+        workspace_id: row.workspace_id!,
+      })),
   listSessionLinks: async (id: string) =>
     db
       .select(linkColumns)
       .from(sessions)
       .where(and(eq(sessions.id, id), isNotNull(sessions.workspace_id)))
-      .all(),
+      .all()
+      .map((row) => ({ ...row, workspace_id: row.workspace_id! })),
   activeWorkspaceIds: async () =>
     db
       .selectDistinct({ id: sessions.workspace_id })

@@ -1,9 +1,12 @@
 import type { createWorkspaceSessionsDBService } from "pstdio-db";
+import type { createSqliteWorkspaceSessionsAppService } from "pstdio-db/sqlite";
 import type { EventBus } from "../features/sync/event-bus";
 import type { createWorkspaceMaintenance } from "./workspace-maintenance";
 
 export type WorkspaceSessionServiceDeps = {
-  workspaceSessionsDBService: ReturnType<typeof createWorkspaceSessionsDBService>;
+  workspaceSessionsDBService:
+    | ReturnType<typeof createWorkspaceSessionsDBService>
+    | ReturnType<typeof createSqliteWorkspaceSessionsAppService>;
   eventBus: EventBus;
   maintenance: ReturnType<typeof createWorkspaceMaintenance>;
 };
