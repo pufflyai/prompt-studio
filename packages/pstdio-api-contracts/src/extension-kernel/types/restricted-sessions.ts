@@ -29,6 +29,12 @@ export interface RestrictedSessionCapabilityV1 {
  * continuation, steering, native commands or fork. Deadlines terminate native
  * work and cleanup is acknowledged before terminal cancellation is reported. */
 export interface RestrictedSessionsApi {
+  /** Bounded, authorized plain text from exactly one host request. Excludes tools
+   * and reasoning; returned IDs are the only permitted candidate provenance. */
+  source(input: { sessionId: string; requestId: string; maxBytes: number }): Promise<{
+    projectId: string; deviceId: string; sessionId: string; requestId: string;
+    messages: { id: string; text: string }[];
+  }>;
   capability(input: { harnessId: string }): Promise<RestrictedSessionCapabilityV1>;
   submit(input: RestrictedSessionInputV1): Promise<SessionSubmissionReceipt>;
   get(input: { key: string }): Promise<SessionSubmissionReceipt | null>;
