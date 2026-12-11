@@ -1,7 +1,7 @@
-import { Button, HStack, Stack, Text } from "@chakra-ui/react";
+import { Button, HStack, Popover, Portal, Stack, Text } from "@chakra-ui/react";
 import type { ResourceActivityEntry } from "@pstdio/sdk/extensions";
-import { ActionErrorSlot, AlertMessage } from "@pstdio/ui";
-import { useState } from "react";
+import { AlertMessage } from "@pstdio/ui";
+import { useRef, useState } from "react";
 import type { WorkbenchCore } from "../../model";
 import type { ResourceActivityBinding } from "../../model/registries/resources/resource-activity";
 import { ResourceActivityReplyButton } from "./resource-activity-composer";
@@ -49,30 +49,51 @@ export const FindingResolutionButton = (props: {
   controller: ReturnType<typeof useResourceActivity>;
 }) => {
   const { entry, controller } = props;
-  const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
+  const button = useRef<HTMLButtonElement>(null);
+  const action = useRef(0);
   const resolve = async () => {
-    setPending(true);
+    const attempt = ++action.current;
     setError(undefined);
     try {
-      await controller.api.resolve(controller.resource, entry.id, !entry.resolved);
-      await controller.refresh();
+      await controller.resolveFinding(entry);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason));
-    } finally {
-      setPending(false);
+      if (action.current === attempt) setError(reason instanceof Error ? reason.message : String(reason));
     }
   };
   return (
-    <Stack gap="xs" position="relative">
-      <Button variant="ghost" size="xs" loading={pending} onClick={() => void resolve()}>
-        {entry.resolved ? "Reopen finding" : "Resolve finding"}
-      </Button>
+    <Popover.Root
+      open={Boolean(error)}
+      autoFocus={false}
+      positioning={{ placement: "bottom-end", strategy: "fixed" }}
+      onOpenChange={({ open }) => {
+        if (!open) setError(undefined);
+      }}
+    >
+      <Popover.Anchor asChild>
+        <Button ref={button} variant="ghost" size="xs" onClick={() => void resolve()}>
+          {entry.resolved ? "Reopen finding" : "Resolve finding"}
+        </Button>
+      </Popover.Anchor>
       {error && (
-        <ActionErrorSlot edge="above">
-          <AlertMessage compact status="error" title={error} onClose={() => setError(undefined)} />
-        </ActionErrorSlot>
+        <Portal>
+          <Popover.Positioner>
+            <Popover.Content>
+              <AlertMessage
+                compact
+                status="error"
+                title="Could not update the finding. Try again."
+                onClose={() => {
+                  setError(undefined);
+                  button.current?.focus();
+                }}
+              >
+                {error}
+              </AlertMessage>
+            </Popover.Content>
+          </Popover.Positioner>
+        </Portal>
       )}
-    </Stack>
+    </Popover.Root>
   );
 };

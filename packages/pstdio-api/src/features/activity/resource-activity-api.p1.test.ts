@@ -42,7 +42,10 @@ beforeAll(async () => {
     `export default {
       commands:[
         {id:"resolve",title:"Resolve",ref:{kind:"command",id:"resolve"},run(ctx,p){return p.resources.filter(r=>r.id!=="missing").map(resource=>({resource}));}},
-        {id:"authorize",title:"Authorize",ref:{kind:"command",id:"authorize"},run(ctx,p){return {allowed:p.resource.id!=="private" && (p.resource.id!=="readonly" || p.operation==="read") && (p.resource.id!=="discussion-only" || p.operation!=="resolve"),reason:"Private resource"};}},
+        {id:"authorize",title:"Authorize",ref:{kind:"command",id:"authorize"},run(ctx,p){
+          if (p.resource.id === "resolve-unavailable" && p.operation === "resolve") throw new Error("Resolve check unavailable");
+          return {allowed:p.resource.id!=="private" && (p.resource.id!=="readonly" || p.operation==="read") && (p.resource.id!=="write-only" || p.operation!=="read") && (p.resource.id!=="discussion-only" || p.operation!=="resolve"),reason:"Private resource"};
+        }},
         {id:"heads",title:"Heads",ref:{kind:"command",id:"heads"},run(ctx,p){if(p.resources.some(r=>r.id==="unavailable"))throw new Error("Owner temporarily unavailable");return p.resources.map(resource=>({resource,stamp:{lineage:"publication",revision:"2"}}));}},
         {id:"read",title:"Edition",ref:{kind:"command",id:"read"},run(){return {content:"Edition one",stamp:{lineage:"publication",revision:"1"}};}},
         {id:"context",title:"Context",ref:{kind:"command",id:"context"},run(){return {text:"Resource snapshot"};}}
@@ -280,6 +283,30 @@ test("each finding in a review can have its own reply and resolution", async () 
   expect(await author.get(resource, review.id)).toMatchObject({ verdict: "changes_requested" });
 });
 
+test("posting a discussion that quotes a review finding also requires read access", async () => {
+  const resource = { ...ref, id: "write-only" };
+  const author = createResourceActivityApi(app.deps, { projectId: project.id });
+  const reviewer = createResourceActivityApi(app.deps, { projectId: project.id, extensionId: ref.extensionId });
+  const implementation = await author.publish(resource, { key: "hand-in", kind: "implementation", body: "Ready" });
+  const review = await reviewer.publish(resource, {
+    key: "review",
+    kind: "review",
+    body: "Request changes",
+    verdict: "changes_requested",
+    implementationId: implementation.id,
+    findings: [{ severity: "minor", body: "Private finding" }],
+  });
+  await expectRejection(
+    author.publish(resource, {
+      key: "finding",
+      kind: "comment",
+      body: "Response",
+      reviewFinding: { reviewId: review.id, index: 0 },
+    }),
+  ).toThrow("Private resource");
+  expect((await author.publish(resource, { key: "comment", kind: "comment", body: "Note" })).body).toBe("Note");
+});
+
 test("Activity checks owner capabilities and permissions, preserves evidence, and excludes sessions", async () => {
   const api = createResourceActivityApi(app.deps, { projectId: project.id });
   const owner = createResourceActivityApi(app.deps, { projectId: project.id, extensionId: ref.extensionId });
@@ -289,6 +316,10 @@ test("Activity checks owner capabilities and permissions, preserves evidence, an
   ).toBeNull();
   expect(await api.capabilities({ ...ref, type: "note" })).toEqual({ comments: true, resolve: true });
   expect(await api.capabilities({ ...ref, id: "discussion-only" })).toMatchObject({ comments: true, resolve: false });
+  expect(await api.capabilities({ ...ref, id: "resolve-unavailable" })).toMatchObject({
+    comments: true,
+    resolve: false,
+  });
   await expectRejection(api.query({ resource: { ...ref, id: "private" } })).toThrow("Private");
   await expectRejection(api.query({ resource: { ...ref, id: "missing" } })).toThrow("not found");
   await expectRejection(api.query({ resource: { ...ref, projectId: "another-project" } })).toThrow("another project");

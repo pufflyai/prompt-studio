@@ -21,6 +21,8 @@ export const useResourceActivity = (
     NonNullable<Awaited<ReturnType<ResourceActivityBinding["api"]["capabilities"]>>>
   >({});
   const [items, setItems] = useState<ResourceActivityEntry[]>([]);
+  const [optimisticResolutions, setOptimisticResolutions] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const resolutionWrites = useRef(new Map<string, Promise<void>>());
   const [cursor, setCursor] = useState<string | null>(null);
   const [unresolved, setUnresolved] = useState(0);
   const [error, setError] = useState<string>();
@@ -64,6 +66,29 @@ export const useResourceActivity = (
     if (!more) queuedRefresh.current = run;
     return run;
   };
+  const resolveFinding = (entry: ResourceActivityEntry) => {
+    const { id } = entry;
+    const resolved = !entry.resolved;
+    setOptimisticResolutions((current) => new Map(current).set(id, resolved));
+    // Order saves with reads so an older response cannot overwrite a just-saved resolution.
+    const save = queue.current.then(async () => {
+      const saved = await binding.api.resolve(resource, id, resolved);
+      window.current = { ...window.current, items: mergeEntries(window.current.items, [saved]) };
+      if (alive.current) setItems(window.current.items);
+    });
+    queue.current = save.catch(() => {});
+    resolutionWrites.current.set(id, save);
+    return save.finally(() => {
+      if (resolutionWrites.current.get(id) !== save) return;
+      resolutionWrites.current.delete(id);
+      setOptimisticResolutions((current) => {
+        const remaining = new Map(current);
+        remaining.delete(id);
+        return remaining;
+      });
+      void refresh();
+    });
+  };
   const refreshEvent = useEffectEvent(() => refresh());
   useEffect(() => {
     alive.current = true;
@@ -94,7 +119,10 @@ export const useResourceActivity = (
     ...composer,
     composer,
     capabilities,
-    items,
+    items: optimisticResolutions.size
+      ? items.map((entry) => ({ ...entry, resolved: optimisticResolutions.get(entry.id) ?? entry.resolved }))
+      : items,
+    resolveFinding,
     cursor,
     unresolved,
     error: composer.error ?? error,

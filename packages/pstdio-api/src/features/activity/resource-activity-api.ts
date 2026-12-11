@@ -72,6 +72,7 @@ export const createResourceActivityApi = (
         throw new Error("Historical Activity requires a source in the same project.");
       if (!Number.isFinite(Date.parse(imported.createdAt)))
         throw new Error("Historical Activity requires its original timestamp.");
+      if (imported.entry.reviewFinding) await requireAccess(access.resource, "read");
       const entry = await store.append(access.resource, imported.entry, imported.author, {
         createdAt: imported.createdAt,
         source: imported.source,
@@ -92,7 +93,7 @@ export const createResourceActivityApi = (
         })) as { allowed?: boolean };
         return permission.allowed === true;
       };
-      const [comments, resolve] = await Promise.all([allows("comment"), allows("resolve")]);
+      const [comments, resolve] = await Promise.all([allows("comment"), allows("resolve").catch(() => false)]);
       return { ...access.capabilities, comments, resolve };
     },
     query: async ({ resource, ...query }) => store.query((await requireAccess(resource, "read")).resource, query),
@@ -114,6 +115,7 @@ export const createResourceActivityApi = (
     publish: async (resource, raw) => {
       const body = publishResourceActivitySchema.parse(raw);
       const access = await requireAccess(resource, operations[body.kind]);
+      if (body.reviewFinding) await requireAccess(access.resource, "read");
       if (body.revision) {
         const workspace = await deps.workspaceService.get(body.revision.workspaceId);
         const link = await deps.workspaceSessionService.getWorkspaceBySessionId(body.revision.sessionId);
