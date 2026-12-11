@@ -1,14 +1,16 @@
 import { createHash } from "node:crypto";
+import { assetReferenceSchema } from "pstdio-api-contracts";
 import type {
   SessionSubmissionInput,
   SessionSubmissionReceipt,
   SessionSubmissionsApi,
 } from "pstdio-api-contracts/extension-kernel";
+import { SessionSubmissionPreconditionError } from "pstdio-db";
 import { createReadBoundary } from "pstdio-extensions";
 import { z } from "zod";
 import { createSessionAccess, type SessionApiScope } from "../extensions/command-environment/session-access";
 import type { ExtensionsRouteDeps } from "../extensions/deps";
-import { createLocalSession } from "./create-local-session";
+import { createLocalSession, SessionCreateRefused } from "./create-local-session";
 import { sendSessionFollowUp } from "./send-session-followup";
 import { scheduleAdmittedSessionDispatch } from "./session-queue-drain";
 import { submittedRequestId } from "./submitted-message-identity";
@@ -32,6 +34,7 @@ const inputSchema = z
               params: z.record(z.string(), z.union([z.string(), z.boolean()])).optional(),
             })
             .strict(),
+          instructions: assetReferenceSchema.optional(),
           anchors: z
             .array(
               z
@@ -51,6 +54,9 @@ const inputSchema = z
         .strict(),
     ]),
     prompt: z.string().min(1).max(2_000_000),
+    precondition: z
+      .strictObject({ recordId: z.string().min(1), revision: z.string().min(1) })
+      .optional(),
     attachments: z
       .array(z.object({ file_id: z.string().min(1) }).strict())
       .max(100)
@@ -138,14 +144,14 @@ export const createSessionSubmissionsApi = (
     get,
     submit: async (raw: SessionSubmissionInput) =>
       withAdmissionLock(async () => {
-        const input = inputSchema.parse(raw) as SessionSubmissionInput;
+        const { precondition, ...input } = inputSchema.parse(raw) as SessionSubmissionInput;
         const owner = await identity(input.key);
         const fingerprint = createHash("sha256")
           .update(JSON.stringify(canonical(input)))
           .digest("hex");
         const saved = await read(() => deps.sessionQueueEntriesService.getSubmission(owner));
         if (saved) return reuse(saved, fingerprint);
-        const submission = { ...owner, fingerprint };
+        const submission = { ...owner, fingerprint, precondition };
         const target = input.target;
         if (target.kind === "new") {
           const workspace = await read(() => access.requireProjectWorkspace(target.workspaceId));
@@ -165,7 +171,12 @@ export const createSessionSubmissionsApi = (
               attachments: input.attachments,
               source: { type: "user" },
             },
-            { kind: "extension", signal: scope.signal, submission, workbenchOrigin: () => scope.workbenchOrigin },
+            {
+              kind: "extension",
+              signal: scope.signal,
+              submission: { ...submission, instructions: target.instructions },
+              workbenchOrigin: () => scope.workbenchOrigin,
+            },
           );
         } else {
           const session = await read(() => access.requireProjectSession(target.sessionId));
@@ -185,6 +196,9 @@ export const createSessionSubmissionsApi = (
         const row = await deps.sessionQueueEntriesService.getSubmission(owner);
         if (!row) throw new Error("Session admission was not persisted.");
         return receipt(row);
+      }).catch((error: unknown) => {
+        if (error instanceof SessionSubmissionPreconditionError) throw new SessionCreateRefused(error);
+        throw error;
       }),
   };
 };
