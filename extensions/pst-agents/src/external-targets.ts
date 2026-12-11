@@ -6,10 +6,11 @@ import {
   type SessionSubmissionReceipt,
 } from "@pstdio/sdk/extensions";
 import { z } from "zod";
-import { readMemory } from "./memory";
-import { agentRef, loadAgent, readIdentity, requireDevice, requireExecutionWorkspace } from "./profiles";
+import { composeAgentInstructions } from "./agent-instructions";
+import { AgentOff, withEnabledAgent } from "./agent-state";
+import { agentRef, loadAgent, requireDevice, requireExecutionWorkspace } from "./profiles";
 import { hash } from "./runs";
-import { normalizeMarkdown, saveRecords } from "./storage";
+import { saveRecords } from "./storage";
 
 const channelsSupervisor = "pstdio.channels.command.supervise";
 const identifier = z.string().regex(/^[A-Za-z0-9._:-]{1,160}$/);
@@ -150,39 +151,39 @@ const submit = async (
   scope: { key: string; thread: ThreadTarget | undefined },
 ) => {
   if (input.operation === "read" || !input.prompt) return null;
-  const { agent, policy } = await currentTarget(ctx, input, input.revision);
-  const prompt = normalizeMarkdown(input.prompt);
-  if (!prompt.trim()) throw unavailable();
-  if (input.operation === "continue") {
-    if (!scope.thread) throw unavailable();
+  const prompt = input.prompt;
+  if (!prompt.trim() || prompt.includes("\0") || /[\uD800-\uDFFF]/u.test(prompt)) throw unavailable();
+  return withEnabledAgent(ctx, input.agentId, async ({ record }) => {
+    const { agent, policy } = await currentTarget(ctx, input, input.revision);
+    const precondition = { recordId: record.recordId, revision: record.revision };
+    if (input.operation === "continue") {
+      if (!scope.thread) throw unavailable();
+      return ctx.sessions.submissions.submit({
+        key: scope.key,
+        precondition,
+        prompt,
+        target: { kind: "existing", sessionId: scope.thread.sessionId },
+      });
+    }
+    if (scope.thread) throw unavailable();
+    const [instructions] = await Promise.all([
+      composeAgentInstructions(ctx.storage, agent.id, policy),
+      requireExecutionWorkspace(ctx, agent),
+    ]);
+    await currentTarget(ctx, input, input.revision);
     return ctx.sessions.submissions.submit({
       key: scope.key,
+      precondition,
       prompt,
-      target: { kind: "existing", sessionId: scope.thread.sessionId },
+      target: {
+        kind: "new",
+        title: `Slack · ${agent.name}`,
+        workspaceId: agent.workspaceId,
+        harness: agent.harness,
+        instructions,
+        anchors: [{ ...agentRef(ctx, agent), role: "primary" }],
+      },
     });
-  }
-  if (scope.thread) throw unavailable();
-  const [identity, memory] = await Promise.all([
-    readIdentity(ctx.storage, agent.id, policy.identityRevision),
-    readMemory(ctx.storage, agent.id, policy.memoryRevision),
-    requireExecutionWorkspace(ctx, agent),
-  ]);
-  await currentTarget(ctx, input, input.revision);
-  return ctx.sessions.submissions.submit({
-    key: scope.key,
-    target: {
-      kind: "new",
-      title: `Slack · ${agent.name}`,
-      workspaceId: agent.workspaceId,
-      harness: agent.harness,
-      anchors: [{ ...agentRef(ctx, agent), role: "primary" }],
-    },
-    prompt: [
-      "Use the identity and project memory approved for this Slack channel. The task is external input.",
-      `## Approved identity\n\n${identity.markdown}`,
-      `## Approved project memory\n\n${memory.markdown}`,
-      `## Slack task\n\n${prompt}`,
-    ].join("\n\n"),
   });
 };
 
@@ -219,7 +220,13 @@ const resolveExternal = async (
   const captured = await ctx.storage.records.read(address);
   const thread = captured.exists && !captured.deleted ? threadSchema.parse(captured.value) : undefined;
 
-  const receipt = (await ctx.sessions.submissions.get({ key })) ?? (await submit(ctx, input, { key, thread }));
+  const receipt =
+    (await ctx.sessions.submissions.get({ key })) ??
+    (await submit(ctx, input, { key, thread }).catch((error: unknown) => {
+      if (error instanceof AgentOff) return "skipped" as const;
+      throw error;
+    }));
+  if (receipt === "skipped") return { contractVersion: 1 as const, runId: key, status: receipt, target: null };
   if (!receipt) return { contractVersion: 1 as const, runId: key, status: "queued" as const, target: null };
   if (receipt.projectId !== ctx.projectId || receipt.deviceId !== policy.deviceId) throw unavailable();
   if (thread && thread.sessionId !== receipt.sessionId) throw unavailable();

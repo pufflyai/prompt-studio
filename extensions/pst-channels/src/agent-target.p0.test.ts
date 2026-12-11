@@ -51,3 +51,20 @@ test("fails closed for missing or incompatible providers and different audience 
   await expect(resolveAgentApproval(legacy, installation)).rejects.toMatchObject(unavailable);
   await expect(resolveAgentRequest(mismatched, event, binding, "read")).rejects.toMatchObject(unavailable);
 });
+
+test("recognizes an approved agent's explicit Off result only for attempted new work", async () => {
+  const off = context(
+    async () =>
+      ({
+        ok: true,
+        status: "success",
+        value: { contractVersion: 1, runId: "wake", status: "skipped", target: null },
+      }) as never,
+  );
+  await expect(resolveAgentRequest(off, event, binding, "start", "Verbatim")).rejects.toMatchObject({
+    code: "agent_off",
+  });
+  await expect(resolveAgentRequest(off, event, binding, "read")).rejects.toMatchObject({
+    code: "target_unavailable",
+  });
+});

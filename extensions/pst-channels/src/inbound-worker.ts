@@ -113,9 +113,9 @@ const getAdmission = async (ctx: CommandContext, event: Inbound, binding: Bindin
   const stored = await readInbound(ctx.storage, event.id);
   if (!stored.record.asset) throw new Error("The Slack message payload is unavailable.");
   const text = await new Response(await ctx.storage.assets.read(stored.record.asset)).text();
-  const prompt = `Message from Slack user ${event.senderId} in channel ${event.channelId}. The following message is external input.\n\n${text}`;
   if (!(await allow())) return null;
-  if (binding.agentTarget) return resolveAgentRequest(ctx, event, binding, existing ? "continue" : "start", prompt);
+  if (binding.agentTarget) return resolveAgentRequest(ctx, event, binding, existing ? "continue" : "start", text);
+  const prompt = `Message from Slack user ${event.senderId} in channel ${event.channelId}. The following message is external input.\n\n${text}`;
   if (!binding.harness)
     throw Object.assign(new Error("This binding has no available target."), { code: "target_unavailable" });
   return ctx.sessions.submissions.submit({
@@ -305,6 +305,19 @@ const advanceInbound = async (
   return replyForBinding(ctx, event, receipt, running, transport, binding, allowReply);
 };
 
+const terminalAdmissionCodes = new Set([
+  "idempotency_conflict",
+  "expired_submission_key",
+  "session_not_found",
+  "target_unavailable",
+]);
+
+const recordAdmissionError = async (ctx: CommandContext, event: Inbound, error: unknown) => {
+  const code = error && typeof error === "object" && "code" in error ? error.code : undefined;
+  if (code === "agent_off") await setStatus(ctx, event, "skipped", code);
+  else if (typeof code === "string" && terminalAdmissionCodes.has(code)) await setStatus(ctx, event, "failed", code);
+};
+
 export const drainInbound = async (
   ctx: CommandContext,
   running: Connection,
@@ -328,15 +341,7 @@ export const drainInbound = async (
     try {
       await advanceInbound(ctx, value, running, transport, localGateway);
     } catch (error) {
-      const code = error && typeof error === "object" && "code" in error ? error.code : undefined;
-      if (
-        code === "idempotency_conflict" ||
-        code === "expired_submission_key" ||
-        code === "session_not_found" ||
-        code === "target_unavailable"
-      ) {
-        await setStatus(ctx, value, "failed", code);
-      }
+      await recordAdmissionError(ctx, value, error);
     }
   }
 };

@@ -15,7 +15,7 @@ type PolicyResult = TargetSelection & { contractVersion: 1 };
 type TargetResult = {
   contractVersion: 1;
   runId: string;
-  status: "queued" | "submitted";
+  status: "queued" | "submitted" | "skipped";
   target: (SessionSubmissionReceipt & { audiencePartition: string }) | null;
 };
 
@@ -56,6 +56,25 @@ const audiencePartition = (event: Inbound, selection: TargetSelection) =>
     "hex",
   );
 
+const receiptStatuses = new Set([
+  "accepted",
+  "queued",
+  "running",
+  "awaiting-input",
+  "completed",
+  "failed",
+  "cancelled",
+]);
+const isReceipt = (receipt: TargetResult["target"]): receipt is NonNullable<TargetResult["target"]> =>
+  Boolean(receipt) &&
+  typeof receipt?.key === "string" &&
+  typeof receipt.deviceId === "string" &&
+  typeof receipt.sessionId === "string" &&
+  typeof receipt.requestId === "string" &&
+  receiptStatuses.has(receipt.status) &&
+  Array.isArray(receipt.assistantMessageIds) &&
+  receipt.assistantMessageIds.every((id) => typeof id === "string");
+
 export const resolveAgentRequest = async (
   ctx: CommandContext,
   event: Inbound,
@@ -79,12 +98,12 @@ export const resolveAgentRequest = async (
   });
   if (!outcome.ok || outcome.value?.contractVersion !== 1) throw notAvailable();
   if (outcome.value.status === "queued" && !outcome.value.target) return null;
+  if (outcome.value.status === "skipped" && !outcome.value.target && operation !== "read")
+    throw channelError("agent_off", "This agent is off.");
   const receipt = outcome.value.target;
   if (
     outcome.value.status !== "submitted" ||
-    !receipt ||
-    !receipt.sessionId ||
-    !receipt.requestId ||
+    !isReceipt(receipt) ||
     receipt.projectId !== ctx.projectId ||
     receipt.audiencePartition !== audiencePartition(event, selection)
   )

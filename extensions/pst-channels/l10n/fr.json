@@ -1,4 +1,9 @@
 {
+  "bindings.agent": "Identifiant de l’agent persistant approuvé",
+  "bindings.replyFinal": "Un seul message final",
+  "bindings.replyMode": "Format des réponses",
+  "bindings.replyMultipart": "Plusieurs messages",
+  "bindings.replyStream": "Diffusion Slack",
   "deliveries.abandon": "Abandonner cet envoi",
   "deliveries.confirm": "Confirmer le message dans Slack",
   "deliveries.decision": "Résolution",

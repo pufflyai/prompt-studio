@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import type { InvocationSubject } from "@pstdio/sdk/extensions";
+import { setAgentEnabled, showAgentState } from "./agent-state";
 import { approveExternal, continueExternal, externalPolicy, readExternal, startExternal } from "./external-targets";
 import { updateIdentity } from "./profiles";
 import { routineFixture } from "./routine.test-fixture";
@@ -32,7 +33,7 @@ const fixture = async () => {
 test("approved external targets isolate Slack threads, recover admission, and reuse only their dedicated session", async () => {
   const f = await fixture();
   const { revision } = await f.approve();
-  const input = { ...f.start(), revision, prompt: "External review" };
+  const input = { ...f.start(), revision, prompt: "  External review\r\nwith indentation.  " };
   f.loseResponse();
   await expect(startExternal.run(f.context(gateway), input)).rejects.toThrow("lost response");
   const recovered = await readExternal.run(f.context(gateway), input);
@@ -43,8 +44,13 @@ test("approved external targets isolate Slack threads, recover admission, and re
   expect(other.target?.sessionId).toBe("s3");
   expect(other.target?.audiencePartition).not.toBe(recovered.target?.audiencePartition);
   expect(f.inputs.map(({ target }) => target.kind)).toEqual(["new", "existing", "new"]);
-  expect(f.inputs[0]?.prompt).toContain("Stay precise");
-  expect(f.inputs[1]?.prompt).toBe("External review");
+  expect(f.inputs[0]?.prompt).toBe(input.prompt);
+  expect(f.inputs[1]?.prompt).toBe(input.prompt);
+  expect(f.inputs.every(({ precondition }) => Boolean(precondition?.revision))).toBe(true);
+  const target = f.inputs[0]!.target;
+  if (target.kind !== "new") throw new Error("Expected a dedicated Slack session");
+  expect(target.instructions).toContain("Stay precise");
+  expect(target.instructions).not.toContain(input.prompt);
 });
 
 test("rejects unverified and incompatible callers and invalidates a changed audience or approved snapshot", async () => {
@@ -66,4 +72,24 @@ test("rejects unverified and incompatible callers and invalidates a changed audi
   await updateIdentity(f.ctx, f.agent.id, f.agent.identityRevision, "Updated identity");
   await expect(startExternal.run(f.context(gateway), input)).rejects.toMatchObject({ code: "target_unavailable" });
   expect(f.inputs).toHaveLength(0);
+});
+
+test("turning an agent off skips fresh channel wakes but preserves accepted thread receipts", async () => {
+  const f = await fixture();
+  const { revision } = await f.approve();
+  const input = { ...f.start(), revision, prompt: "External task" };
+  const admitted = await startExternal.run(f.context(gateway), input);
+  const state = await showAgentState(f.ctx, f.agent.id);
+  await setAgentEnabled(f.ctx, f.agent.id, false, state.revision);
+
+  expect((await readExternal.run(f.context(gateway), input)).target?.sessionId).toBe(admitted.target?.sessionId);
+  expect(await continueExternal.run(f.context(gateway), { ...input, eventId: "new-event" })).toMatchObject({
+    status: "skipped",
+    target: null,
+  });
+  expect(await startExternal.run(f.context(gateway), { ...input, threadId: "1710000000.000002" })).toMatchObject({
+    status: "skipped",
+    target: null,
+  });
+  expect(f.inputs).toHaveLength(1);
 });
