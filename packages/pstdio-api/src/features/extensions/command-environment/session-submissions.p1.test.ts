@@ -63,6 +63,10 @@ const fixture = async (root?: string) => {
 
 test("concurrent same-key admissions recover the same durable session and correlated result", async () => {
   const f = await fixture();
+  const links: unknown[] = [];
+  const detach = f.app.eventBus.subscribe((event) => {
+    if (event.table === "workspace_sessions" && event.op === "set") links.push(event.data);
+  });
   try {
     const receipts = await Promise.all(Array.from({ length: 5 }, () => f.api.submissions.submit(f.request)));
     expect(new Set(receipts.map((r) => r.requestId)).size).toBe(1);
@@ -77,10 +81,14 @@ test("concurrent same-key admissions recover the same durable session and correl
       exitCause: "completed",
     });
     expect(f.starts()).toBe(1);
+    expect(links).toContainEqual(
+      expect.objectContaining({ session_id: receipts[0]!.sessionId, workspace_id: f.workspace.id }),
+    );
     await expectRejection(f.api.submissions.submit({ ...f.request, prompt: "Changed" })).toThrow(
       "idempotency_conflict",
     );
   } finally {
+    detach();
     await f.app.close();
   }
 });

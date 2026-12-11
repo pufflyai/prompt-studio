@@ -86,6 +86,16 @@ export const createLocalSession = async (
 
   const onCreated = async (session: { id: string; title: string; status: string }) => {
     if (!caller.submission) await deps.workspaceSessionService.link(workspaceId, session.id);
+    else {
+      const created = await deps.sessionService.get(session.id);
+      if (!created) throw new Error("Admitted session was removed before publication.");
+      deps.eventBus.emit("workspace_sessions", "set", {
+        id: session.id,
+        session_id: session.id,
+        workspace_id: workspaceId,
+        created_at: created.created_at,
+      });
+    }
     // REST records activity before dispatch. Extension activity can fail after admission.
     if (!fromExtension) await recordCreation(session);
   };
