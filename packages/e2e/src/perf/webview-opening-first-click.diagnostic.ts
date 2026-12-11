@@ -1,7 +1,7 @@
 // Temporary PS-1478 attribution experiment, separate from the unchanged 500 ms regression gate.
 import { strict as assert } from "node:assert";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { type Browser, expect, type Page, type Request } from "@playwright/test";
 import { selectProject } from "./critical/desktop-project";
@@ -71,6 +71,38 @@ const inventoryInputs = () => {
     }
   return [...new Set(inputs)].sort();
 };
+const restoreFixture = (inputs: string[]) => {
+  const started = Date.now();
+  const discard = join(output, "discard");
+  assert(!existsSync(discard), "A prior mutable-state cleanup did not complete");
+  mkdirSync(discard);
+  let moved = 0;
+  const evacuate = (path: string, key: string) => {
+    if (inputs.includes(key)) return;
+    if (inputs.some((input) => input.startsWith(`${key}/`))) {
+      const stat = lstatSync(path);
+      assert(stat.isDirectory() && !stat.isSymbolicLink(), "Immutable input ancestor changed identity");
+      for (const entry of readdirSync(path)) evacuate(join(path, entry), `${key}/${entry}`);
+    } else renameSync(path, join(discard, String(moved++)));
+  };
+  for (const entry of readdirSync(home)) evacuate(join(home, entry), entry);
+  const evacuatedAt = Date.now();
+  // Complete deletion before native launch; no background filesystem work overlaps the sample.
+  removeFixture(discard);
+  const removedAt = Date.now();
+  // Snapshot contains only mutable state. APFS clones avoid rereading/rewriting every file;
+  // exact immutable inputs remain at their original absolute paths, and symlinks are not followed.
+  execFileSync("/bin/cp", ["-cRpP", `${snapshot}/.`, home]);
+  console.log(
+    JSON.stringify({
+      event: "opening.fixture.restore",
+      evacuate: evacuatedAt - started,
+      remove: removedAt - evacuatedAt,
+      clone: Date.now() - removedAt,
+      duration: Date.now() - started,
+    }),
+  );
+};
 const samplePath = process.env.WEBVIEW_OPEN_SAMPLE_OUTPUT;
 assert(action === "prepare" || samplePath);
 // Installed rows contain absolute source paths. Restore at this exact path for every serial sample.
@@ -80,7 +112,7 @@ if (action === "sample") {
   // browser profile, no query seeds/snapshots/HTTP cache, its own DB copy and its own native processes.
   const inputs: string[] = JSON.parse(readFileSync(inputsPath, "utf8"));
   for (const path of inputs) assert(existsSync(join(home, path)), `Immutable fixture input disappeared: ${path}`);
-  copyFixture(snapshot, home, inputs);
+  restoreFixture(inputs);
   for (const path of inputs) assert(existsSync(join(home, path)), `Immutable fixture input was deleted: ${path}`);
 }
 const journal = () =>
@@ -337,19 +369,6 @@ try {
     await page.bringToFront();
     assert.equal(await page.evaluate(() => document.visibilityState), "visible");
   }
-  // Preparation captures the accepted project after stopping every owned process below. A cancelled
-  // install can leave an unclosed trace span; it cannot represent activity in a later measured process.
-  if (action === "sample" && condition === "settled") {
-    await expect
-      .poll(
-        () => {
-          const state = preparation();
-          return state.ready && state.quietMs >= 2_000 && !pendingPrewarm && cpuAt().quiet;
-        },
-        { timeout: 120_000 },
-      )
-      .toBe(true);
-  }
   if (action === "sample") {
     await page.evaluate(() =>
       document.addEventListener(
@@ -361,6 +380,40 @@ try {
         { once: true, capture: true },
       ),
     );
+  }
+  // The condition is observed before the controlled input starts, including its hover/focus
+  // prelude. Keep that evidence separate from activity caused by the input at the DOM click.
+  const inspectCondition = () => {
+    const at = Date.now();
+    return { at, preparation: preparation(at), cpu: cpuAt(at), pendingPrewarm };
+  };
+  let conditionEvidence: ReturnType<typeof inspectCondition> | undefined;
+  if (action === "sample" && condition === "settled") {
+    await expect
+      .poll(
+        () => {
+          const evidence = inspectCondition();
+          const state = evidence.preparation;
+          if (state.ready && state.quietMs >= 2_000 && !evidence.pendingPrewarm && evidence.cpu.quiet) {
+            conditionEvidence = evidence;
+            return true;
+          }
+          return false;
+        },
+        { timeout: 120_000 },
+      )
+      .toBe(true);
+  }
+  if (action === "sample") {
+    conditionEvidence ??= inspectCondition();
+    const {
+      at: conditionAt,
+      preparation: stateAtCondition,
+      cpu: cpuAtCondition,
+      pendingPrewarm: pendingPrewarmAtCondition,
+    } = conditionEvidence;
+    const interactionAt = Date.now();
+    assert(interactionAt - conditionAt <= 1_000, "Pre-input condition evidence became stale");
     await page.getByRole("option", { name: "Opening typical", exact: true }).click();
     const clickAt = await page.evaluate(() => (window as typeof window & { openingClickAt: number }).openingClickAt);
     await page.waitForFunction(
@@ -398,10 +451,10 @@ try {
     const cpuAtClick = cpuAt(clickAt);
     // Open spans are retained as unresolved evidence; silence does not close them.
     let observedCondition = "busy-unattributed";
-    if (!stateAtClick.ready || stateAtClick.quietMs < 2_000 || pendingPrewarmAtClick > 0)
+    if (!stateAtCondition.ready || stateAtCondition.quietMs < 2_000 || pendingPrewarmAtCondition > 0)
       observedCondition = "during-startup";
-    else if (!cpuAtClick.available) observedCondition = "insufficient-evidence";
-    else if (cpuAtClick.quiet) observedCondition = "settled";
+    else if (!cpuAtCondition.available) observedCondition = "insufficient-evidence";
+    else if (cpuAtCondition.quiet) observedCondition = "settled";
     const result = {
       revision: execFileSync("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8" }).trim(),
       condition,
@@ -409,14 +462,21 @@ try {
       chromium: app.browser.version(),
       launchAt,
       clickAt,
+      conditionAt,
+      interactionAt,
+      conditionToInteraction: interactionAt - conditionAt,
+      clickAfterInteraction: clickAt - interactionAt,
+      preparationAtCondition: stateAtCondition,
+      cpuAtCondition,
+      pendingPrewarmAtCondition,
       clickAfterLaunch: clickAt - launchAt,
       phasesFromLaunch: relative(launchAt),
       phasesFromClick: relative(clickAt),
       preparationAtClick: stateAtClick,
       cpuAtClick,
       settlingDefinition:
-        "observed-quiescence: ready, trace/prewarm quiet >=2s, stable owned tree CPU <=10% of one core over >=2s",
-      allObservedTraceSpansClosed: stateAtClick.active === 0,
+        "before controlled input: observed-quiescence, ready, trace/prewarm quiet >=2s, stable owned tree CPU <=10% of one core over >=2s; DOM click clock unchanged",
+      allObservedTraceSpansClosed: stateAtCondition.active === 0,
       pendingPrewarmAtClick,
       observedCondition,
       network,
