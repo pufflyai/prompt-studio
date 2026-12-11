@@ -40,6 +40,33 @@ export default defineExtension({ themes: [monokai] });
 
 Prompt Studio maps the VS Code colors to its own roles and sends editor colors and syntax rules to the code editor. A `pstdio.colors` section in the theme file overrides individual roles. Set `mode` to `light` or `dark`. Inline any `include` files first; Prompt Studio does not load them. An invalid theme is skipped with a diagnostic, and the other themes still load.
 
+### Typefaces and link color
+
+A `pstdio.uiCore` section in the theme file sets typefaces. Each one is a font stack: a list of font names, ending with a generic family such as `serif` or `sans-serif`. Names may use letters, numbers, single spaces, hyphens and underscores; a stack with anything else is ignored.
+
+| Key | Sets |
+| --- | --- |
+| `fontFamily` | Interface text. Headings, labels, display text and documents follow it unless you set them separately. |
+| `monoFontFamily` | Code and other monospaced text. |
+| `displayFontFamily` | Large display text, such as hero titles. |
+| `documentFontFamily` | Document text, such as notes and other rich text. Defaults to the interface typeface. |
+
+Links in document text use the VS Code `textLink.foreground` color. Without it they stay blue. `fg.link` in `pstdio.colors` overrides it.
+
+```json
+{
+  "colors": { "textLink.foreground": "#8A3FFC" },
+  "pstdio": {
+    "uiCore": {
+      "fontFamily": ["Inter", "sans-serif"],
+      "documentFontFamily": ["Georgia", "serif"]
+    }
+  }
+}
+```
+
+Tools built with `@pstdio/ui` read these as the `fonts.display`, `fonts.document` and `colors.fg.link` tokens.
+
 A theme extension does not add its own shortcut. All themes share Alt+Shift+T. A mode can name a theme as its `defaultTheme`.
 
 ## Learn more
@@ -48,4 +75,4 @@ A theme extension does not add its own shortcut. All themes share Alt+Shift+T. A
 - [Themes concept](../concepts/0009-themes.md) summarizes how themes apply.
 - [Themes extension source](../../../extensions/pstdio-base-themes/extension.ts) shows four color themes and a file icon theme.
 
-*Updated at: 2026-11-22*
+*Updated at: 2026-12-11*

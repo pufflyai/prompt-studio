@@ -606,7 +606,8 @@ Mapping precedence is explicit: app text prefers `foreground` over
 `panel.background`, then `sideBar.background`. Menu state colors prefer their
 `menu.*` pair over the corresponding `list.*` pair. Input and badge foregrounds
 do not replace global text roles. `text.selection` supplies readable app text
-selection over `bg.accent-secondary.blue-medium`.
+selection over `bg.accent-secondary.blue-medium`. `textLink.foreground` sets
+`fg.link`, the color of links in document text.
 
 Theme assets support hexadecimal colors (including alpha), inline `tokenColors`,
 scope arrays and comma-separated scopes. Set the contribution's `mode` explicitly
@@ -1042,4 +1043,4 @@ The old `workbenchPages.sessions`, `session`, `newSession`, `sessionComposer`, `
 
 Resource mutation commands can act on another provider's canonical resource. When the invoking resource matches the declared mutation type and resolved ID in the selected project, native optimistic previews and write serialization preserve that resource's identity. Without a matching subject, the command's own extension identity remains the default. This changes presentation ownership only; the command service still enforces its normal permissions and scope.
 
-*Updated at: 2026-11-22*
+*Updated at: 2026-12-11*

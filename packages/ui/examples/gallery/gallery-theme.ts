@@ -17,6 +17,12 @@ export const retroThemes = [
   bundledTheme("8-bit", "8-bit", "dark", eightBit as VsCodeColorTheme),
 ];
 
+/** A sans-serif interface with serif display and document typefaces and its own link color. */
+export const documentSerifTheme = bundledTheme("document-serif", "Document serif", "light", {
+  colors: { "textLink.foreground": "#8A3FFC" },
+  pstdio: { uiCore: { displayFontFamily: ["Georgia", "serif"], documentFontFamily: ["Georgia", "serif"] } },
+});
+
 /**
  * UI Canvas knows the built-in themes. For the imported palettes, the chart palette and the
  * bundled retro themes it may send only an id, so this project supplies their tokens.
@@ -26,6 +32,7 @@ export const galleryThemes: readonly ThemePreferenceOption[] = [
   ...canvasVsCodeThemes,
   chartForestTheme,
   ...retroThemes,
+  documentSerifTheme,
 ];
 
 // An installed retro theme reaches a frame as its contribution id, e.g. `pstdio.dev.theme.8-bit`.
