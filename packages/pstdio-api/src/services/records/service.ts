@@ -8,14 +8,14 @@ import { LocalOrderer, openStore, Replica } from "pstdio-records";
 import { createAssetBytesStorage } from "pstdio-storage";
 import { createAssetTransferOperations } from "../asset-transfer-operations";
 import { coreKinds } from "../core-records/kinds";
-import { createCoreResourceLinks } from "../core-records/links";
 import { createPreferenceUsage } from "../core-records/preference-usage";
-import { createCorePreferences } from "../core-records/preferences";
-import { createCoreProjectInfo } from "../core-records/project-info";
+import { resourceNumberPolicy } from "../core-records/resource-numbers/ordered-policy";
 import { createSpaceAssets, createSpaceAssetTransfers, type SpaceAssetsInput } from "./assets";
+import { createCoreRecordServices } from "./core-services";
 import { createOwnerRecords } from "./facade";
-import { createFileReferenceGuard, type OpenRecordsSpace } from "./file-reference-guard";
+import type { OpenRecordsSpace } from "./file-reference-guard";
 import { validateFileReferences } from "./file-references";
+import { readHostReferences } from "./host-references";
 import { assertOwner, kindName, ownerKey, requestHash } from "./identity";
 import { closeRecordSpaces } from "./lifecycle";
 import { LocalObservations } from "./local-observations";
@@ -103,7 +103,12 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
         path,
         schema: declarations("core", coreKinds),
       });
-      const replica = new Replica({ store, device: input.deviceId, schema: store.schema });
+      const replica = new Replica({
+        store,
+        device: input.deviceId,
+        schema: store.schema,
+        orderedPolicy: resourceNumberPolicy,
+      });
       if (!store.meta().joined) replica.orderer = new LocalOrderer();
       const handle: SpaceHandle = {
         store,
@@ -179,6 +184,14 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
     });
   };
   const records: RecordsService = {
+    referencePage: (query) => readHostReferences(spaceFor, query),
+    withProjectAdmission(projectId, key, run) {
+      assertProject({ projectId, ownerId: "core" });
+      return serial(`${projectId}\0core-admission\0${key}`, async () => {
+        assertProject({ projectId, ownerId: "core" });
+        return run();
+      });
+    },
     subscribeProjectChanges(listener) {
       if (closed) throw new Error("Records service is closed");
       return projectObservers.subscribe(listener);
@@ -245,22 +258,13 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
   });
   return {
     records,
-    core: {
-      links: createCoreResourceLinks({
-        open: (projectId) => spaceFor({ projectId, ownerId: "core" }),
-        serial,
-        history: input.historyLinks?.(records),
-        fileReferences: createFileReferenceGuard({ home: input.home, spaces: () => spaces.values() }),
-      }),
-      projectInfo: createCoreProjectInfo(records),
-      preferences: createCorePreferences({
-        records,
-        open: spaceFor,
-        local: input.local,
-        serial,
-        measure,
-        privateOwner: input.privateOwner,
-      }),
-    },
+    core: createCoreRecordServices({
+      context: input,
+      records,
+      open: spaceFor,
+      serial,
+      measure,
+      spaces: () => spaces.values(),
+    }),
   };
 };

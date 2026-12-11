@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
+import { type ExtensionApiMode, recordsExtensionApi } from "pstdio-api-contracts/extension-host";
 import { withFileMutationLock } from "pstdio-paths";
 import { hashExtensionSource } from "../authoring/hash-extension-source";
 import { bundleEntry } from "./bundle-entry";
@@ -25,14 +26,18 @@ import {
 } from "./revision-dependencies";
 import { revisionSnapshot, revisionSnapshotPath } from "./revision-snapshot-path";
 
-const readRevisionInputs = (sourcePath: string, apiProvider?: ExtensionApiProvider) => {
-  const read = readPackageManifest(sourcePath, { apiProvider });
+const readRevisionInputs = (
+  sourcePath: string,
+  apiProvider?: ExtensionApiProvider,
+  extensionApiMode: ExtensionApiMode = recordsExtensionApi,
+) => {
+  const read = readPackageManifest(sourcePath, { apiProvider, extensionApiMode });
   if (!read.manifest || !read.entryPath)
     throw Object.assign(new Error(read.diagnostics.map((d) => d.message).join("; ")), {
       diagnostics: read.diagnostics,
     });
   const dependencies = collectRevisionDependencies(sourcePath);
-  return { ...read, manifest: read.manifest, entryPath: read.entryPath, dependencies };
+  return { ...read, manifest: read.manifest, entryPath: read.entryPath, dependencies, extensionApiMode };
 };
 const identifyRevisionInputs = (
   sourcePath: string,
@@ -41,26 +46,34 @@ const identifyRevisionInputs = (
 ) => {
   const sourceHash = hashExtensionSource(sourcePath, read.dependencies.readSource);
   const contentKey = `${hashRevisionSource(sourcePath, undefined, read.dependencies.readSource)}:${dependencyHash}`;
-  const id = revisionId(`${contentKey}:${preparationHostIdentity()}`);
+  const id = revisionId(`${contentKey}:${preparationHostIdentity()}:${read.extensionApiMode.apiVersion}`);
   // Every input that can change the accepted runtime also changes its live load identity.
   const loadKey = id;
   return { ...read, sourceHash, loadKey, id, contentKey };
 };
-export const inspectRevisionInputs = (sourcePath: string, apiProvider?: ExtensionApiProvider) => {
-  const read = readRevisionInputs(sourcePath, apiProvider);
+export const inspectRevisionInputs = (
+  sourcePath: string,
+  apiProvider?: ExtensionApiProvider,
+  extensionApiMode?: ExtensionApiMode,
+) => {
+  const read = readRevisionInputs(sourcePath, apiProvider, extensionApiMode);
   return identifyRevisionInputs(sourcePath, read, hashRevisionDependencies(read.dependencies, sourcePath));
 };
-export const inspectRevisionInputsAsync = async (sourcePath: string, apiProvider?: ExtensionApiProvider) => {
-  const read = readRevisionInputs(sourcePath, apiProvider);
+export const inspectRevisionInputsAsync = async (
+  sourcePath: string,
+  apiProvider?: ExtensionApiProvider,
+  extensionApiMode?: ExtensionApiMode,
+) => {
+  const read = readRevisionInputs(sourcePath, apiProvider, extensionApiMode);
   return identifyRevisionInputs(sourcePath, read, await hashRevisionDependenciesAsync(read.dependencies, sourcePath));
 };
 // Discovery must reach the loader's diagnostics for an invalid manifest. Handle local
 // inspection errors here; transport failures still reject callers in the worker client.
-export const inspectRevisionLoadKeyAsync = async (sourcePath: string) => {
-  const unavailable = unavailableManifestLoadKey(sourcePath);
+export const inspectRevisionLoadKeyAsync = async (sourcePath: string, extensionApiMode?: ExtensionApiMode) => {
+  const unavailable = unavailableManifestLoadKey(sourcePath, { extensionApiMode });
   if (unavailable) return unavailable;
   try {
-    return (await inspectRevisionInputsAsync(sourcePath)).loadKey;
+    return (await inspectRevisionInputsAsync(sourcePath, undefined, extensionApiMode)).loadKey;
   } catch (error) {
     return `manifest-${JSON.stringify(error instanceof Error ? error.message : error)}`;
   }
@@ -87,17 +100,19 @@ export const preparationFailure = async (
   sourcePath: string,
   inspectedId: string,
   apiProvider?: ExtensionApiProvider,
+  extensionApiMode?: ExtensionApiMode,
 ) => {
   if (error instanceof Error && error.message === changedWhilePreparing) return error;
-  const current = await inspectRevisionInputsAsync(sourcePath, apiProvider).catch(() => undefined);
+  const current = await inspectRevisionInputsAsync(sourcePath, apiProvider, extensionApiMode).catch(() => undefined);
   return current && current.id !== inspectedId ? new Error(changedWhilePreparing, { cause: error }) : error;
 };
 
 export const prepareRevision = async (
   sourcePath: string,
   apiProvider?: ExtensionApiProvider,
+  extensionApiMode?: ExtensionApiMode,
 ): Promise<PreparedExtensionRevision> => {
-  const inputs = await inspectRevisionInputsAsync(sourcePath, apiProvider);
+  const inputs = await inspectRevisionInputsAsync(sourcePath, apiProvider, extensionApiMode);
   // The source identity is excluded: a staged install and its promoted folder must reuse
   // the very same artifacts rather than building again at the final path.
   const root = join(preparedCacheRoot(), "revisions", inputs.id);
@@ -125,7 +140,7 @@ export const prepareRevision = async (
       packagePath,
       snapshot,
     );
-    const after = await inspectRevisionInputsAsync(sourcePath, apiProvider);
+    const after = await inspectRevisionInputsAsync(sourcePath, apiProvider, extensionApiMode);
     if (after.id !== inputs.id) throw new Error(changedWhilePreparing);
     const revision: PreparedExtensionRevision = {
       id: inputs.id,
@@ -135,6 +150,7 @@ export const prepareRevision = async (
       sourceHash: inputs.sourceHash,
       loadKey: inputs.loadKey,
       contentKey: inputs.contentKey,
+      extensionApiMode: inputs.extensionApiMode,
       manifest: inputs.manifest,
       diagnostics: inputs.diagnostics,
     };
@@ -145,7 +161,7 @@ export const prepareRevision = async (
     return revision;
   } catch (error) {
     rmSync(generationRoot, { recursive: true, force: true });
-    throw await preparationFailure(error, sourcePath, inputs.id, apiProvider);
+    throw await preparationFailure(error, sourcePath, inputs.id, apiProvider, extensionApiMode);
   }
 };
 const completesSameRevision = (current: PreparedExtensionRevision | null, incoming: PreparedExtensionRevision) =>

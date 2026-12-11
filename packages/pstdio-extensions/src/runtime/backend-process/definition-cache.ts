@@ -9,6 +9,7 @@ import { BACKEND_PROTOCOL_VERSION } from "./protocol";
 const DEFINITION_FORMAT = `${BACKEND_PROTOCOL_VERSION}:1`;
 
 export interface DefinitionRevision {
+  extensionApiMode?: import("pstdio-api-contracts/extension-host").ExtensionApiMode;
   id: string;
   host: string;
   entryPath: string;

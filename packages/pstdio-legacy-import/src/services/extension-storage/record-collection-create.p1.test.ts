@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test";
-import { createCollectionRecordsIfAbsent } from "@pstdio/sdk/data";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
+import { createCollectionRecordsIfAbsent, createMemoryStorage } from "pstdio-legacy-import/testing";
 import { createExtensionStorageFixture } from "./extension-storage.fixture";
 
 test("bounded collection creation preserves existing and concurrently created records in DB and memory", async () => {

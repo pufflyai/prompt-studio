@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { readCollectionPage } from "@pstdio/sdk/data";
+import { readCollectionPage } from "pstdio-legacy-import/testing";
 import { createDocumentStorageDBService } from "./document-storage";
 import { createExtensionStorageFixture } from "./extension-storage.fixture";
 

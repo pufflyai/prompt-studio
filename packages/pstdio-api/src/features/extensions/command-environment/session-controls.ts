@@ -1,4 +1,5 @@
 import { approvalInputSchema, moveQueuedFollowUpInputSchema, sessionStatusSchema } from "pstdio-api-contracts";
+import type { LegacyExtensionSessionsApi } from "pstdio-api-contracts/extension-host";
 import type { ExtensionSessionControlsApi } from "pstdio-api-contracts/extension-kernel";
 import { z } from "zod";
 import { buildDiff, emitActivityEvent, listActivityEvents } from "../../activity/activity-events";
@@ -15,7 +16,8 @@ import { createRemoteSessionAccess } from "./session-remote";
 type Controls = Omit<
   ExtensionSessionControlsApi,
   "getDraftHarnessCommands" | "uploadAttachment" | "readAttachment" | "deleteAttachment"
->;
+> &
+  Pick<LegacyExtensionSessionsApi, "listActivity">;
 
 export const createSessionControls = (deps: ExtensionsRouteDeps, input: SessionApiScope) => {
   const remote = createRemoteSessionAccess(deps, input);

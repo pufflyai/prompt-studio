@@ -1,4 +1,4 @@
-import type { ExtensionLogApi, ExtensionLogOptions, StorageLogEntry } from "pstdio-api-contracts/extension-kernel";
+import type { ExtensionLogApi, ExtensionLogOptions, StorageLogEntry } from "pstdio-api-contracts/extension-host";
 import { createReadBoundary } from "pstdio-extensions";
 import type { ExtensionsRouteDeps } from "../deps";
 
@@ -32,9 +32,12 @@ export const createExtensionLogApi = (
     if (!record || record.installedSource.extension_id !== input.extensionId)
       throw new Error("Storage owner not found");
     const snapshot = await deps.extensionRuntimeCatalog.get(input.projectId);
-    const declaration = snapshot.runtime.extensions
-      .find((extension) => extension.id === input.extensionId)
-      ?.definition.storage?.logs?.find((entry) => (typeof entry === "string" ? entry : entry.name) === name);
+    const storage = snapshot.runtime.extensions.find((extension) => extension.id === input.extensionId)?.definition
+      .storage;
+    const declaration =
+      storage && "logs" in storage
+        ? storage.logs?.find((entry) => (typeof entry === "string" ? entry : entry.name) === name)
+        : undefined;
     if (!declaration) throw new Error(`Log is not declared: ${name}`);
     const definition = typeof declaration === "string" ? { name: declaration } : declaration;
     return deps.extensionStorageService.logs.open(

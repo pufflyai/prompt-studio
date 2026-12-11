@@ -1,4 +1,22 @@
 import type { Json } from "pstdio-records";
+import { kindName, recordId } from "./identity";
+
+/** Host-only core records may address another declared item's owner without requalifying it. */
+export const coreItemReference = (ownerId: string, kind: string, id: string) => {
+  kindName(ownerId, kind);
+  const target = recordId(ownerId, id);
+  return { target, details: { coreItemTarget: { ownerId, kind, id } } };
+};
+
+export const coreReferenceTarget = (value: Json | undefined, id: string, writer: string) => {
+  if (writer !== "core" || !value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const target = value.coreItemTarget;
+  if (!target || typeof target !== "object" || Array.isArray(target)) return undefined;
+  if (typeof target.ownerId !== "string" || typeof target.kind !== "string" || typeof target.id !== "string")
+    return undefined;
+  const reference = coreItemReference(target.ownerId, target.kind, target.id);
+  return id === reference.target ? { ownerId: target.ownerId, kind: target.kind, id: target.id } : undefined;
+};
 
 export interface LocalReferenceTarget {
   type: "session" | "workspace" | "file";

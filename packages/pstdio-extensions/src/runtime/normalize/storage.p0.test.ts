@@ -1,12 +1,16 @@
 import { expect, test } from "bun:test";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { normalizeStorageDeclaration } from "./storage";
 
 test("storage declarations normalize plain log names and preserve only explicit text fields", () => {
   expect(
-    normalizeStorageDeclaration({
-      records: { text: [{ prefix: "card:", fields: ["/description"] }] },
-      logs: ["comments", { name: "runs", writer: "device", keep: { days: 30 } }],
-    }),
+    normalizeStorageDeclaration(
+      {
+        records: { text: [{ prefix: "card:", fields: ["/description"] }] },
+        logs: ["comments", { name: "runs", writer: "device", keep: { days: 30 } }],
+      },
+      legacyExtensionApi,
+    ),
   ).toEqual({
     records: { text: [{ prefix: "card:", fields: ["/description"] }] },
     logs: [
@@ -22,5 +26,29 @@ test("storage declarations reject duplicate logs, invalid retention and implicit
     { records: { text: [{ prefix: "card:", fields: ["description"] }] } },
     { records: { multiline: true } },
   ])
-    expect(() => normalizeStorageDeclaration(input)).toThrow();
+    expect(() => normalizeStorageDeclaration(input, legacyExtensionApi)).toThrow();
+});
+
+test("the Records API admits only owner-relative kind declarations", () => {
+  const declaration = {
+    kinds: {
+      card: {
+        indexes: [{ equality: ["status"], orderBy: ["position"] }],
+        text: ["/description"],
+        refs: "links",
+        upgrade: { prefix: "card:" },
+      },
+    },
+  };
+  expect(normalizeStorageDeclaration(declaration)).toEqual(declaration);
+  for (const invalid of [
+    { logs: ["runs"] },
+    { kinds: {}, records: {} },
+    { kinds: { "other/card": {} } },
+    { kinds: { card: { indexes: [{ equality: ["status"], orderBy: ["status"] }] } } },
+    { kinds: { card: { text: ["description"] } } },
+    { kinds: { card: { upgrade: { prefix: "card:", kv: true } } } },
+  ])
+    expect(() => normalizeStorageDeclaration(invalid)).toThrow();
+  expect(() => normalizeStorageDeclaration(declaration, legacyExtensionApi)).toThrow();
 });

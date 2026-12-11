@@ -1,5 +1,5 @@
+import type { LegacyExtensionResourcesApi as ExtensionResourcesApi } from "pstdio-api-contracts/extension-host";
 import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
-import type { ExtensionResourcesApi } from "pstdio-api-contracts/extension-kernel";
 import { createReadBoundary, resourceChangeProviders } from "pstdio-extensions";
 import { issueReceipt } from "../../activity/change-receipt";
 import { admitChangeResource } from "../../activity/change-resource";

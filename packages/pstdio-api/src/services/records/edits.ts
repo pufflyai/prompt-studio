@@ -2,7 +2,7 @@ import type { RecordEdit, RecordTextOperation } from "pstdio-api-contracts/exten
 import type { Change, Json, JsonObject, RecordState } from "pstdio-records";
 import { applyVisible, joinPath, mergeText, splitPath, textEdit, valueAt, valueChange } from "pstdio-records";
 import { kindName, localId, recordId } from "./identity";
-import { localReferenceTarget } from "./references";
+import { coreReferenceTarget, localReferenceTarget } from "./references";
 import type { SpaceHandle } from "./service";
 
 const parts = (field: string) => (field.startsWith("/") ? splitPath(field) : field.split("."));
@@ -12,7 +12,7 @@ const linkKey = (key: string, owner: string, encode: boolean, value?: Json) => {
   const index = key.indexOf(":");
   if (index < 1) return key;
   const id = key.slice(index + 1);
-  if (localReferenceTarget(value, id)) return key;
+  if (localReferenceTarget(value, id) || coreReferenceTarget(value, id, owner)) return key;
   return `${key.slice(0, index)}:${encode ? recordId(owner, id) : localId(owner, id)}`;
 };
 const refMap = (value: Json, owner: string, encode: boolean) => {
@@ -47,7 +47,8 @@ const rewritePointer = (
   if (path.length > root.length && root.every((part, index) => part === path[index])) {
     const key = path[root.length]!;
     const old = valueAt(before?.val ?? {}, joinPath(...root, key));
-    const entry = localReferenceTarget(value, key.slice(key.indexOf(":") + 1)) ? value : old;
+    const target = key.slice(key.indexOf(":") + 1);
+    const entry = localReferenceTarget(value, target) || coreReferenceTarget(value, target, owner) ? value : old;
     path[root.length] = linkKey(key, owner, true, entry);
   }
   return joinPath(...path);

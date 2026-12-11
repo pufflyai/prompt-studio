@@ -6,8 +6,8 @@ import {
   sessionFollowUpResponseSchema,
   updateQueuedFollowUpInputSchema,
 } from "pstdio-api-contracts";
+import { legacyResourceOwner } from "pstdio-api-contracts/extension-host";
 import type { ExtensionProjectContext } from "pstdio-api-contracts/extension-kernel";
-import { legacyResourceOwner } from "pstdio-db";
 import { type CommandRunnerEnvironment, createReadBoundary } from "pstdio-extensions";
 import { readSessionExit } from "../../../services/session-exit";
 import { getDraftHarnessCommands } from "../../sessions/draft-harness-commands";

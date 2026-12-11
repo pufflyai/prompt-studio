@@ -4,6 +4,7 @@ import { canonicalJson } from "pstdio-sync-contracts";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 import { activatePublishedSet } from "../../features/extensions/publication/activate";
 import { openPublishedCatalog, publishedEntries, publishedOwner } from "../../features/extensions/publication/catalog";
+import { listPublishedChoices } from "../../features/extensions/publication/catalog-access";
 import { apiLogger } from "../../lib/logger";
 import { createExtensionDocumentSync } from "./documents";
 import { createRelayFailureLog } from "./relay-failure-log";
@@ -22,6 +23,8 @@ export const startPublishedExtensions = (input: {
   statusChanged?: () => void;
 }) => {
   const { config, deps } = input;
+  if (deps.extensionApiMode?.storage === "records")
+    throw new Error("Legacy publication document sync cannot open a Records provider");
   const owner = publishedOwner(config.workbenchId);
   const controller = new AbortController();
   const signal = AbortSignal.any([input.signal, controller.signal]);
@@ -65,14 +68,20 @@ export const startPublishedExtensions = (input: {
     synchronize: async (attemptSignal) => {
       await documents.synchronize(attemptSignal);
       const catalog = await openPublishedCatalog(deps, config.workbenchId, attemptSignal);
-      const selected = await catalog.list();
-      const key = canonicalJson(selected.map(({ recordId, value, asset }) => ({ recordId, value, asset })));
+      if (catalog.storage !== "legacy") throw new Error("Legacy publication transport requires its isolated catalog");
+      const selected = await listPublishedChoices(catalog);
+      const key = canonicalJson(
+        selected.map(({ extensionId, publication, asset }) => ({ extensionId, publication, asset })),
+      );
       if (failed?.key === key && failed.waiting) return;
       admitRetry();
       try {
         const entries = publishedEntries(selected);
         await activatePublishedSet(deps, config.workbenchId, entries, attemptSignal, false, async () => {
-          const current = (await catalog.list()).map((record) => ({ publication: record.value, asset: record.asset }));
+          const current = (await listPublishedChoices(catalog)).map((record) => ({
+            publication: record.publication,
+            asset: record.asset,
+          }));
           if (canonicalJson(current) !== canonicalJson(entries))
             throw new Error("Extension set changed during activation; retry");
         });

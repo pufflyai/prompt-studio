@@ -10,6 +10,7 @@ export type LoadExtensionRuntimeInput = {
   /** Explicit extension packages to load. */
   extensionPackages?: LoadExtensionSourcesOptions["extensionPackages"];
   apiProvider?: LoadExtensionSourcesOptions["apiProvider"];
+  extensionApiMode?: LoadExtensionSourcesOptions["extensionApiMode"];
   /** Inspect process-mode contributions without registering a runnable generation. */
   definitionOnly?: boolean;
 };
@@ -26,6 +27,7 @@ export const loadExtensionRuntime = async (input: LoadExtensionRuntimeInput = {}
     extensionRoots: roots,
     extensionPackages: input.extensionPackages,
     apiProvider: input.apiProvider,
+    extensionApiMode: input.extensionApiMode,
     definitionOnly: input.definitionOnly,
   });
 

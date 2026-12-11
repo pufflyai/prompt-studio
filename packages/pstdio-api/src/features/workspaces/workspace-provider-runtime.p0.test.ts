@@ -1,4 +1,5 @@
 import { describe, expect, mock, test } from "bun:test";
+import { isLegacyExtensionContext } from "pstdio-api-contracts/extension-host";
 import { createTestExtensionProcessOwners } from "../../test-utils/create-test-extension-process-owners";
 import type { ProcessEnvironmentSource } from "../extensions/process-environment/permissions";
 import { defaultWorkspaceProviderRuntime, runWorkspaceProviderOperation } from "./workspace-provider-runtime";
@@ -166,7 +167,8 @@ describe("defaultWorkspaceProviderRuntime", () => {
     });
 
     expect(handle?.provider.id).toBe("remote");
-    expect((await handle?.context.storage.get("state")) as unknown).toEqual({ stored: true });
+    if (!handle || !isLegacyExtensionContext(handle.context)) throw new Error("Expected the isolated legacy provider");
+    expect((await handle.context.storage.get("state")) as unknown).toEqual({ stored: true });
     expect(await handle?.context.settings.get("token")).toBe("configured");
   });
 });

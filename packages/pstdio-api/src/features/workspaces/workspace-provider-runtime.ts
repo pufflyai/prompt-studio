@@ -1,8 +1,8 @@
 import type {
-  ExtensionContextBase,
-  ParamObjectSchema,
-  WorkspaceTypeProvider,
-} from "pstdio-api-contracts/extension-kernel";
+  HostExtensionContext as ExtensionContextBase,
+  HostWorkspaceTypeProvider as WorkspaceTypeProvider,
+} from "pstdio-api-contracts/extension-host";
+import type { ParamObjectSchema } from "pstdio-api-contracts/extension-kernel";
 import { withRuntimeOperationOrigin } from "pstdio-diagnostics";
 import {
   createCommandRunner,
@@ -45,17 +45,16 @@ const attributeProvider = (
   origin: { projectId: string; extensionId: string },
   authorize: ReturnType<typeof authorizeRuntimeInvocation>,
 ) =>
-  Object.fromEntries(
-    Object.entries(provider).map(([key, value]) => [
-      key,
-      typeof value === "function"
-        ? (...args: unknown[]) =>
-            withRuntimeOperationOrigin({ kind: "command", name: `workspace-provider.${key}`, ...origin }, () =>
-              authorize(origin.extensionId, () => value.apply(provider, args)),
-            )
-        : value,
-    ]),
-  ) as WorkspaceTypeProvider;
+  new Proxy(provider, {
+    get(target, key, receiver) {
+      const value = Reflect.get(target, key, receiver);
+      if (typeof value !== "function") return value;
+      return (...args: unknown[]) =>
+        withRuntimeOperationOrigin({ kind: "command", name: `workspace-provider.${String(key)}`, ...origin }, () =>
+          authorize(origin.extensionId, () => Reflect.apply(value, target, args)),
+        );
+    },
+  });
 
 export const providerLogger = {
   info: (message: string, metadata?: Record<string, unknown>) =>

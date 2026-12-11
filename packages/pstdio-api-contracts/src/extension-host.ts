@@ -1,5 +1,6 @@
 import { canonicalExtensionId } from "./extension-identity.ts";
 
+export * from "./extension-host-context.ts";
 // Private host contracts. These are not re-exported through the public SDK.
 export * from "./extension-identity.ts";
 export { createExtensionUpgradePool } from "./extension-upgrade-pool.ts";

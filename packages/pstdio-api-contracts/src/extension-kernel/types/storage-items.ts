@@ -1,6 +1,6 @@
 import type { ExtensionAssetsApi } from "./assets";
 import type { JsonObject, JsonValue } from "./json";
-import type { ExtensionResourcesApi, ResourceIdentity } from "./resources";
+import type { ExtensionResourcesApi as LegacyResourcesApi, ResourceIdentity } from "./resources";
 import type { ExtensionBlobsApi } from "./storage";
 
 /** Host-issued observation of one project space and epoch; never a wall-clock timestamp. */
@@ -117,7 +117,7 @@ export interface ResourceAllocateManyInput {
 }
 
 /** New-version allocation creates the record and core-owned number together. */
-export interface RecordsResourcesApi extends Omit<ExtensionResourcesApi, "allocate" | "allocateMany"> {
+export interface RecordsResourcesApi extends Omit<LegacyResourcesApi, "allocate" | "allocateMany"> {
   allocate(input: ResourceAllocateInput): Promise<ResourceIdentity>;
   allocateMany(input: ResourceAllocateManyInput): Promise<ResourceIdentity[]>;
 }
@@ -128,6 +128,9 @@ export interface RecordsStorageApi {
   assets: ExtensionAssetsApi;
   files: ExtensionBlobsApi;
 }
+
+export type ExtensionStorageApi = RecordsStorageApi;
+export type ExtensionResourcesApi = RecordsResourcesApi;
 
 /** One owner's records in the bound project space; all writes are locally durable. */
 export interface Records {

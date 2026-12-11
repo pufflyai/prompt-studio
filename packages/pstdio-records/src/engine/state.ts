@@ -12,7 +12,8 @@ export interface SaveOutcome {
   status: "synced" | "refused";
   dropped?: { id: string; path: string }[];
   conflicts?: { id: string; path: string }[];
-  code?: "storage_limit_exceeded" | "kind_conflict";
+  /** Stable refusal code from engine validation or the space's canonical policy. */
+  code?: string;
 }
 export interface ChangeEvent {
   ids: string[];

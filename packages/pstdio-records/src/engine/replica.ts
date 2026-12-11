@@ -8,6 +8,7 @@ import { type Adoption, planAdoption, planJoin } from "./adoption";
 import { completeTexts, validateKinds } from "./authoring";
 import { retainedOutcome } from "./history";
 import { planBatches } from "./ordered";
+import type { OrderedPolicy } from "./ordered-policy";
 import {
   batchPending,
   type ChangeEvent,
@@ -33,6 +34,7 @@ export interface ReplicaOptions {
   schema: Schema;
   foldThreshold?: number;
   maxBatchSaves?: number;
+  orderedPolicy?: OrderedPolicy;
 }
 export interface SaveOptions {
   id?: string;
@@ -74,9 +76,7 @@ export class Replica {
     return this.store.meta();
   }
   admission = (id: string) => admissionOf(this.store, id);
-  pendingCount() {
-    return this.pendingList.length;
-  }
+  pendingCount = () => this.pendingList.length;
   markJoined() {
     if (!this.meta().joined) this.store.commit({ meta: { joined: true } });
   }
@@ -260,7 +260,7 @@ export class Replica {
     extraMeta: Partial<Meta> = {},
     admitted?: { id: string; admission: SaveAdmission },
   ) {
-    const plan = planBatches(this.store, this.device, batches, this.pendingList, extraMeta);
+    const plan = planBatches(this.store, this.device, batches, this.pendingList, extraMeta, this.opts.orderedPolicy);
     if (!plan) return;
     this.store.commit(withAdmission(plan.batch, admitted, admitted ? plan.outcomes.get(admitted.id) : undefined));
     // Same-tick bulk imports must not retain every record value until the shared fsync.

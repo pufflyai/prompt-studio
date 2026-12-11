@@ -1,5 +1,5 @@
 import { resolveCollectionIndexes } from "pstdio-api-contracts";
-import type { ExtensionRecordsApi } from "pstdio-api-contracts/extension-kernel";
+import type { ExtensionRecordsApi } from "pstdio-api-contracts/extension-host";
 import { createReadBoundary } from "pstdio-extensions";
 import type { ExtensionsRouteDeps } from "../deps";
 import { createRecordAssets } from "./record-assets";
@@ -22,8 +22,9 @@ export const createExtensionRecordsApi = (
     const owner = { workbenchId: input.projectId, extensionId: record.installedSource.extension_id };
     const snapshot = await deps.extensionRuntimeCatalog.get(input.projectId);
     input.signal?.throwIfAborted();
-    const textFields = snapshot.runtime.extensions.find((extension) => extension.id === owner.extensionId)?.definition
-      .storage?.records?.text;
+    const declaration = snapshot.runtime.extensions.find((extension) => extension.id === owner.extensionId)?.definition
+      .storage;
+    const textFields = declaration && "records" in declaration ? declaration.records?.text : undefined;
     const storage = await deps.extensionStorageService.open({
       owner,
       textFields: textFields?.map(({ prefix, fields }) => ({ prefix, fields: [...fields] })),

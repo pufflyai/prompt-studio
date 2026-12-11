@@ -5,6 +5,7 @@ import { type Change, type OrderedBatch, POS_SLOTS, pos, type RecordState, type 
 import type { Store } from "../store/store";
 import { BUCKETS, type Meta, type PendingEntry } from "../store/types";
 import { admissionOf } from "./admissions";
+import type { OrderedPolicy } from "./ordered-policy";
 import { canonicalOf, pendingIndex, type SaveOutcome, visible } from "./state";
 
 /** Invalid ordered input, distinct from failures reading or committing the store. */
@@ -33,8 +34,7 @@ const kindConflicts = (save: Save, canon: Map<string, RecordState | undefined>) 
   return hits;
 };
 
-const applySave = (save: Save, position: number, canon: Map<string, RecordState | undefined>, dirty: Set<number>) => {
-  const outcome: SaveOutcome = { status: "synced" };
+const refusalFor = (save: Save, canon: Map<string, RecordState | undefined>) => {
   const kinds = kindConflicts(save, canon);
   if (kinds.length) {
     const refused: SaveOutcome = { status: "refused", code: "kind_conflict", conflicts: kinds };
@@ -49,6 +49,12 @@ const applySave = (save: Save, position: number, canon: Map<string, RecordState 
       return refused;
     }
   }
+};
+
+const applySave = (save: Save, position: number, canon: Map<string, RecordState | undefined>, dirty: Set<number>) => {
+  const refusal = refusalFor(save, canon);
+  if (refusal) return refusal;
+  const outcome: SaveOutcome = { status: "synced" };
   const next = new Map<string, RecordState | undefined>();
   const changed: string[] = [];
   for (const change of save.changes) {
@@ -74,6 +80,7 @@ const applySave = (save: Save, position: number, canon: Map<string, RecordState 
 };
 
 interface OrderedContext {
+  policy?: OrderedPolicy;
   store: Store;
   device: string;
   canon: Map<string, RecordState | undefined>;
@@ -96,11 +103,37 @@ const loadRecords = (context: OrderedContext, changes: Change[]) => {
   }
 };
 
+const applyOrderedSave = (context: OrderedContext, save: Save, position: number) => {
+  validateUpdate(() => validateChanges(save.changes, context.store.schema, false));
+  loadRecords(context, save.changes);
+  // Store reads and local policy failures remain outside invalid-wire classification.
+  const originalRefusal = context.policy && validateUpdate(() => refusalFor(save, context.canon));
+  const planned = originalRefusal
+    ? { refused: originalRefusal }
+    : context.policy?.({
+        save,
+        get(id) {
+          if (!context.canon.has(id)) context.canon.set(id, canonicalOf(context.store.get(id)));
+          const row = context.canon.get(id);
+          return row ? structuredClone(row) : undefined;
+        },
+      });
+  let outcome: SaveOutcome;
+  if (planned && "refused" in planned) outcome = planned.refused;
+  else {
+    const effective = planned ? { ...save, changes: planned.changes } : save;
+    if (effective.changes !== save.changes) {
+      validateUpdate(() => validateChanges(effective.changes, context.store.schema, false));
+      loadRecords(context, effective.changes);
+    }
+    outcome = validateUpdate(() => applySave(effective, position, context.canon, context.dirty));
+  }
+  return outcome;
+};
+
 const applyBatch = (context: OrderedContext, batch: OrderedBatch) => {
   for (const [index, save] of batch.saves.entries()) {
-    validateUpdate(() => validateChanges(save.changes, context.store.schema, false));
-    loadRecords(context, save.changes);
-    const outcome = validateUpdate(() => applySave(save, pos(batch.seq, index), context.canon, context.dirty));
+    const outcome = applyOrderedSave(context, save, pos(batch.seq, index));
     if (save.device !== context.device) continue;
     const ids = [save.id, ...(save.supersedes ?? [])];
     for (const id of ids) context.outcomes.set(id, outcome);
@@ -137,6 +170,7 @@ export const planBatches = (
   input: OrderedBatch[],
   pending: PendingEntry[],
   extraMeta: Partial<Meta>,
+  policy?: OrderedPolicy,
 ) => {
   const meta = store.meta();
   const batches = input.filter((batch) => batch.seq > meta.appliedSeq);
@@ -157,7 +191,7 @@ export const planBatches = (
     // A compacted relay may accept the same counter again under a fresh sequence.
     if (batch.counter <= (devices[batch.device] ?? 0)) continue;
     devices[batch.device] = batch.counter;
-    applyBatch({ store, device, canon, keys, kinds, dirty, outcomes, durableOutcomes }, batch);
+    applyBatch({ store, device, canon, keys, kinds, dirty, outcomes, durableOutcomes, policy }, batch);
   }
   const remaining = pending.filter((entry) => !outcomes.has(entry.save.id));
   const byRecord = pendingIndex(remaining.map((entry) => entry.save));

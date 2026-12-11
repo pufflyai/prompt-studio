@@ -1,7 +1,6 @@
 import type {
   CommandLifecyclePhase,
   CommandRef,
-  EventContext,
   EventDeliveryResult,
   EventRef,
   ExtensionLoggerApi,
@@ -10,6 +9,7 @@ import type {
 } from "@pstdio/sdk/extensions";
 import { commandRefId } from "@pstdio/sdk/extensions";
 import { queryChangeEnvelopeSchema, resolveEventReferenceId } from "pstdio-api-contracts";
+import type { HostEventContext } from "pstdio-api-contracts/extension-host";
 import type { ExtensionRuntime, NormalizedExtension } from "../../types/runtime";
 import { canonicalRuntimeId } from "../contribution-aliases";
 import { asExtension, runAuthorizedInvocation } from "./invocation-admission";
@@ -47,7 +47,7 @@ export interface DispatcherDeps {
     eventId: string,
     deliveryId: string,
     scope: InvocationScope,
-  ) => Promise<EventContext>;
+  ) => Promise<HostEventContext>;
 }
 
 const findExtension = (runtime: ExtensionRuntime, id: string): NormalizedExtension | undefined =>

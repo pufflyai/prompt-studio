@@ -1,4 +1,5 @@
-import type { CommandContext, CommandInvocation, CommandMiddlewareResult, JsonObject } from "@pstdio/sdk/extensions";
+import type { CommandInvocation, CommandMiddlewareResult, JsonObject } from "@pstdio/sdk/extensions";
+import type { HostCommandContext as CommandContext } from "pstdio-api-contracts/extension-host";
 import type { CommandFailureDetails } from "pstdio-api-contracts/extension-kernel";
 import type { RuntimeMiddlewareRecord } from "../../types/runtime";
 import { asExtension, runAuthorizedInvocation } from "./invocation-admission";

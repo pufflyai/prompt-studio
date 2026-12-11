@@ -4,7 +4,13 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createStorageMigration } from "pstdio-api-contracts";
-import { EXTENSION_API_VERSION, type ExtensionContextBase } from "pstdio-api-contracts/extension-kernel";
+import {
+  type LegacyExtensionContextBase as ExtensionContextBase,
+  legacyExtensionApi,
+} from "pstdio-api-contracts/extension-host";
+
+const EXTENSION_API_VERSION = legacyExtensionApi.apiVersion;
+
 import { closeBackendWorkers, prepareExtensionRevision, uncoveredContextFunctions } from "pstdio-extensions";
 import { createTestApp } from "../../test-utils/create-test-app";
 

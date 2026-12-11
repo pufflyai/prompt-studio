@@ -1,9 +1,17 @@
-import { createStorageId, createStorageMigration, createStoragePositions } from "pstdio-api-contracts";
+import { createStorageMigration } from "pstdio-api-contracts";
 import { isNavigationTarget } from "pstdio-api-contracts/extension-kernel";
-import { createCommandRejection } from "../runner/command-rejection";
 import { exportAssetStageInput, importAssetStageInput } from "./asset-source";
 import { openIterator } from "./iterator-lifetime";
 import { markCleanupFunction } from "./remote-markers";
+import {
+  lazyIterable,
+  migrateNamespace,
+  openHandle,
+  storageMigrate,
+  subscription,
+  watchRecords,
+} from "./surface-lifetimes";
+import { localMember, scopeNamespace } from "./surface-local";
 
 /**
  * The explicit allowlist of host capabilities a backend worker may reach. The host resolves every
@@ -25,6 +33,8 @@ export type BackendSurface =
   /** A synchronous host method that returns an async iterable, such as `log.follow`. */
   | { kind: "iterate"; signalArg?: number }
   | { kind: "migrate"; projectId: string }
+  | { kind: "records-migrate"; namespace: string[] }
+  | { kind: "records-watch" }
   | { kind: "object"; members: Record<string, BackendSurface> }
   /**
    * A synchronous host method that opens a live handle, such as `terminal.openSession` or
@@ -44,11 +54,17 @@ export type BackendSurface =
   | { kind: "local"; name: "storageId" }
   | { kind: "local"; name: "recordId"; namespace: string[] }
   | { kind: "local"; name: "position"; deviceId: string }
+  | { kind: "local"; name: "recordDerivedId"; namespace?: string[] }
+  | { kind: "local"; name: "recordPosition"; deviceId: string }
   /** `records.id` of scoped storage. Its `storage.scope(...)` factory replaces it with the scope's namespace. */
   | { kind: "local"; name: "scopedRecordId" }
   | { kind: "local"; name: "fileUrl"; prefix: string }
   /** The middleware result constructors of ctx.commands, such as `continue()` and `patchParams(params)`. */
-  | { kind: "local"; name: "middlewareResult"; type: MiddlewareResultType };
+  | {
+      kind: "local";
+      name: "middlewareResult";
+      type: "continue" | "patchParams" | "replaceParams" | "replaceInvocation" | "reject";
+    };
 
 /**
  * `id` is created in the worker, because the host's id arrives only after the handle opens, so it
@@ -56,46 +72,7 @@ export type BackendSurface =
  * `iterate` members have one consumer. `promise` members are the host handle's promises, such as
  * `exited`; they reject when the handle cannot open, for example because the backend stopped.
  */
-type HandleMember = "id" | "notify" | "async" | "iterate" | "promise";
-
-type MiddlewareResultType = "continue" | "patchParams" | "replaceParams" | "replaceInvocation" | "reject";
-
-// Mirrors the runner's command helpers (runner/context.ts buildCommandsApi).
-const middlewareResult = (type: MiddlewareResultType) => {
-  if (type === "continue") return () => ({ type });
-  if (type === "patchParams" || type === "replaceParams") return (params: unknown) => ({ type, params });
-  if (type === "replaceInvocation") return (invocation: unknown) => ({ type, invocation });
-  return createCommandRejection;
-};
-
-const localMember = (surface: Extract<BackendSurface, { kind: "local" }>) => {
-  if (surface.name === "storageId") return (prefix?: string) => createStorageId(prefix);
-  if (surface.name === "middlewareResult") return middlewareResult(surface.type);
-  if (surface.name === "position") return createStoragePositions(surface.deviceId).between;
-  if (surface.name === "scopedRecordId")
-    return () => {
-      throw new Error("records.id is only available on storage returned by storage.scope(...).");
-    };
-  if (surface.name === "fileUrl") {
-    const { prefix } = surface;
-    return (id: string) => `${prefix}${encodeURIComponent(id)}/content`;
-  }
-  const { namespace } = surface;
-  // Same encoding as pstdio-sync's storageRecordId, which this layer may not import. The process
-  // runtime API test compares the result with the host's own records.id.
-  return (key: string) => JSON.stringify([...namespace, key]);
-};
-
-// Mirrors the host's resolveStorageScopeInput (command-environment/storage.ts) and recordId's "kv" namespace.
-const scopeNamespace = (projectId: string, scope: StorageScope) => {
-  if (scope?.type === "project") return ["project", projectId, "kv"];
-  if (scope?.type === "resource") {
-    if (!scope.resource?.id) throw new Error("resource storage scope requires resource.id");
-    return ["resource", scope.resource.id, "kv"];
-  }
-  if (!scope?.id) throw new Error(`${scope?.type} storage scope requires id`);
-  return [scope.type!, scope.id, "kv"];
-};
+export type HandleMember = "id" | "notify" | "async" | "iterate" | "promise";
 
 /** One step from the context root: a property, or a factory call with its arguments. */
 export type SurfaceStep = { name: string; args?: unknown[] };
@@ -129,6 +106,8 @@ const ASYNC_METHODS = new Set<BackendSurface["kind"]>([
   "subscribe",
   "iterate",
   "migrate",
+  "records-migrate",
+  "records-watch",
   "asset-stage",
   "handle",
 ]);
@@ -203,103 +182,6 @@ export interface SurfaceFacadeChannel {
   signal: AbortSignal;
 }
 
-// Register immediately, but close gates local delivery before the remote close can make its round trip.
-const subscription = (open: (args: unknown[]) => Promise<unknown>, [listener, ...args]: unknown[]) => {
-  let closed = false;
-  const signal = (args[0] as { signal?: AbortSignal } | undefined)?.signal;
-  const deliver = (...event: unknown[]) => {
-    if (!closed && !signal?.aborted && typeof listener === "function") return listener(...event);
-  };
-  const opened = open([deliver, ...args]);
-  opened.catch(() => {});
-  return {
-    close() {
-      if (closed) return;
-      closed = true;
-      void opened.then((handle) => (handle as { close?: () => unknown } | undefined)?.close?.()).catch(() => {});
-    },
-  };
-};
-
-type StorageScope = { type: string; id?: string; resource?: { id?: string } };
-type MigrationRun = (previous: number, migration: object) => unknown;
-
-// Matches the namespaces used by createStorageApi for both root and scoped storage.
-const migrateNamespace = (extensionId: unknown, projectId: string, path: SurfaceStep[]) => {
-  const scope = path.reduce<StorageScope | undefined>(
-    (selected, step) => (step.name === "scope" ? (step.args?.[0] as StorageScope | undefined) : selected),
-    undefined,
-  );
-  if (!scope || scope.type === "project") return [String(extensionId), projectId, "project", projectId];
-  const id = scope.type === "resource" ? scope.resource?.id : scope.id;
-  if (!id) throw new Error(`Storage scope ${scope.type} requires an id.`);
-  return [String(extensionId), projectId, scope.type, id];
-};
-
-const storageMigrate =
-  (namespace: string[], call: (args: unknown[]) => Promise<unknown>) => (version: number, run: MigrationRun) =>
-    call([
-      version,
-      (previous: number, migration: { moveCollection: unknown }) =>
-        run(previous, { ...createStorageMigration([...namespace, version]), moveCollection: migration.moveCollection }),
-    ]);
-
-// Iteration starts the host call on the first `next()`, so creating the iterable stays synchronous.
-const lazyIterable = (open: () => Promise<unknown>): AsyncIterable<unknown> => ({
-  [Symbol.asyncIterator]() {
-    let inner: Promise<AsyncIterator<unknown>> | undefined;
-    let finished = false;
-    const iterator = () => {
-      inner ??= open().then((iterable) => (iterable as AsyncIterable<unknown>)[Symbol.asyncIterator]());
-      return inner;
-    };
-    return {
-      async next() {
-        if (finished) return { done: true, value: undefined };
-        const result = await (await iterator()).next();
-        if (finished) return { done: true, value: undefined };
-        if (result.done) finished = true;
-        return result;
-      },
-      async return(value?: unknown) {
-        if (finished) return { done: true, value };
-        finished = true;
-        return (await (await inner)?.return?.(value)) ?? { done: true, value };
-      },
-    };
-  },
-});
-
-// Calls reach the host's handle in call order, each without waiting for the one before, so a kill
-// is never held behind a write the child does not read. A failed open rejects every member call.
-const openHandle = (opened: Promise<unknown>, members: Record<string, HandleMember>) => {
-  opened.catch(() => {});
-  const run = (name: string, args: unknown[]) =>
-    opened.then((host) => (host as Record<string, (...args: unknown[]) => unknown>)[name]!(...args));
-  const handle: Record<string, unknown> = {};
-  for (const [name, member] of Object.entries(members)) {
-    if (member === "id") handle[name] = crypto.randomUUID();
-    else if (member === "promise") {
-      const value = opened.then((host) => (host as Record<string, unknown>)[name]);
-      value.catch(() => {});
-      handle[name] = value;
-    } else if (member === "notify")
-      handle[name] = (...args: unknown[]) => {
-        run(name, args).catch(() => {});
-      };
-    else if (member === "async") handle[name] = (...args: unknown[]) => run(name, args);
-    else {
-      let claimed = false;
-      handle[name] = (...args: unknown[]) => {
-        if (claimed) throw new Error(`${name}() has one consumer per handle.`);
-        claimed = true;
-        return lazyIterable(() => run(name, args));
-      };
-    }
-  }
-  return handle;
-};
-
 /** Builds the worker-side object for a surface. No I/O happens until an async member is called. */
 export const createSurfaceFacade = (
   surface: BackendSurface,
@@ -328,8 +210,16 @@ export const createSurfaceFacade = (
         return (...args: unknown[]) => subscription((input) => channel.call(path, input), args);
       case "iterate":
         return (...args: unknown[]) => lazyIterable(() => channel.call(path, args));
+      case "records-watch":
+        return (...args: unknown[]) => watchRecords((input) => channel.call(path, input), args);
+      case "records-migrate":
+        return (version: number, run: (previous: number, ids: object) => unknown) =>
+          channel.call(path, [
+            version,
+            (previous: number) => run(previous, createStorageMigration([...current.namespace, version])),
+          ]);
       case "migrate":
-        return (version: number, run: MigrationRun) =>
+        return (version: number, run: (previous: number, migration: object) => unknown) =>
           storageMigrate(migrateNamespace(values[valueKey(["extensionId"])], current.projectId, path), (args) =>
             channel.call(path, args),
           )(version, run);
@@ -344,7 +234,7 @@ export const createSurfaceFacade = (
           const created = build(current.returns, steps, undefined) as { records?: Record<string, unknown> };
           if (current.scopeOf !== undefined && created.records) {
             // The same snapshot as the host path, so a later edit to the caller's selector changes neither.
-            const namespace = scopeNamespace(current.scopeOf, input[0] as StorageScope);
+            const namespace = scopeNamespace(current.scopeOf, input[0] as Parameters<typeof scopeNamespace>[1]);
             created.records.id = localMember({ kind: "local", name: "recordId", namespace });
           }
           return created;

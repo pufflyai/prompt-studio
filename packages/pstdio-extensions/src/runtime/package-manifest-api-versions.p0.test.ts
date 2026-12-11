@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { legacyExtensionApi, recordsExtensionApi } from "pstdio-api-contracts/extension-host";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
 import { getExtensionApiVersionError, readPackageManifest } from "./package-manifest";
 
@@ -37,6 +38,12 @@ afterEach(() => {
 });
 
 describe("extension API version declarations", () => {
+  test("the app provider admits its selected breaking API without sharing storage surfaces", () => {
+    expect(readManifest("^0.6.6", { extensionApiMode: legacyExtensionApi }).manifest).not.toBeNull();
+    expect(readManifest("^0.7.0", { extensionApiMode: legacyExtensionApi }).manifest).toBeNull();
+    expect(readManifest("^0.6.6", { extensionApiMode: recordsExtensionApi }).manifest).toBeNull();
+    expect(readManifest("^0.7.0", { extensionApiMode: recordsExtensionApi }).manifest).not.toBeNull();
+  });
   test.each([
     `^${EXTENSION_API_VERSION}`,
     `^${olderBreakingLine} || ^${EXTENSION_API_VERSION}`,
@@ -118,16 +125,20 @@ describe("extension API version declarations", () => {
   });
 });
 
-test("the host supports every extension shipped in the repository and its project folder", () => {
+test("each shipped extension is admitted by an explicit available provider mode", () => {
   const root = join(import.meta.dir, "../../../..");
   for (const folder of ["extensions", ".pstdio/extensions"]) {
     for (const entry of readdirSync(join(root, folder), { withFileTypes: true })) {
       if (!entry.isDirectory()) continue;
       const source = join(root, folder, entry.name);
       if (!existsSync(join(source, "package.json"))) continue;
-      const result = readPackageManifest(source);
-      expect(result.diagnostics, source).toEqual([]);
-      expect(result.manifest, source).toBeDefined();
+      const results = [legacyExtensionApi, recordsExtensionApi].map((extensionApiMode) =>
+        readPackageManifest(source, { extensionApiMode }),
+      );
+      expect(
+        results.some((result) => result.manifest !== null && result.diagnostics.length === 0),
+        source,
+      ).toBe(true);
     }
   }
 });

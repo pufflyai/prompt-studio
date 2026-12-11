@@ -1,0 +1,61 @@
+import { createCoreResourceActivity } from "../core-records/activity";
+import type { ActivityInput } from "../core-records/activity-types";
+import { createCoreResourceLinks } from "../core-records/links";
+import type { createPreferenceUsage } from "../core-records/preference-usage";
+import { createCorePreferences } from "../core-records/preferences";
+import { createCoreProjectInfo } from "../core-records/project-info";
+import { createCorePublishedExtensions } from "../core-records/published-extension";
+import type { PublishedExtensionInput } from "../core-records/published-extension-types";
+import { createCoreResourceNumbers } from "../core-records/resource-numbers/service";
+import { createFileReferenceGuard, type OpenRecordsSpace } from "./file-reference-guard";
+import type { SpaceHandle } from "./service";
+import type { AppRecordsInput, RecordsOwner, RecordsService } from "./types";
+
+export const createCoreRecordServices = (input: {
+  context: AppRecordsInput;
+  records: RecordsService;
+  open(owner: RecordsOwner): Promise<SpaceHandle>;
+  serial<T>(key: string, run: () => Promise<T>): Promise<T>;
+  measure: ReturnType<typeof createPreferenceUsage>;
+  spaces(): Iterable<OpenRecordsSpace>;
+}) => {
+  const { context, records, open, serial } = input;
+  return {
+    resourceNumbers: createCoreResourceNumbers({
+      records,
+      deviceId: context.deviceId,
+      open: (projectId) => open({ projectId, ownerId: "core" }),
+      serial: (projectId, run) => records.withProjectAdmission(projectId, "resource-numbers", run),
+      assets: (owner) => records.forAssets(owner),
+    }),
+    resourceActivity: (options: Pick<ActivityInput, "projectId" | "resourceReference">) =>
+      createCoreResourceActivity({
+        ...options,
+        records,
+        serial: (key, run) => records.withProjectAdmission(options.projectId, key, run),
+      }),
+    publishedExtensions: (
+      options: Pick<PublishedExtensionInput, "projectId" | "authorizeWrite" | "readPolicy" | "signal">,
+    ) =>
+      createCorePublishedExtensions({
+        ...options,
+        records,
+        serial: (key, run) => records.withProjectAdmission(options.projectId, key, run),
+      }),
+    links: createCoreResourceLinks({
+      open: (projectId) => open({ projectId, ownerId: "core" }),
+      serial,
+      history: context.historyLinks?.(records),
+      fileReferences: createFileReferenceGuard({ home: context.home, spaces: input.spaces }),
+    }),
+    projectInfo: createCoreProjectInfo(records),
+    preferences: createCorePreferences({
+      records,
+      open,
+      local: context.local,
+      serial,
+      measure: input.measure,
+      privateOwner: context.privateOwner,
+    }),
+  };
+};

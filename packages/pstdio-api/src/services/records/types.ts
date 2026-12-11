@@ -16,6 +16,13 @@ export interface RecordsOwner {
 }
 
 export interface RecordsService {
+  /** Host admission for one project's core operations; no transaction spans different files. */
+  withProjectAdmission<T>(projectId: string, key: string, run: () => Promise<T>): Promise<T>;
+  /** Trusted host lookup over the same space's maintained reference index. */
+  referencePage(query: HostRecordReferences): Promise<{
+    rows: { src: string; role: string; dst: string }[];
+    next: string | null;
+  }>;
   registerKinds(input: RecordsOwner & { kinds: RecordKindDeclarations }): Promise<void>;
   registeredKinds(input: RecordsOwner): Promise<Array<{ kind: string; indexes: readonly (readonly string[])[] }>>;
   projectKinds(
@@ -30,6 +37,17 @@ export interface RecordsService {
   projectDeleted(projectId: string): Promise<void>;
   closeProject(projectId: string): Promise<void>;
   close(): Promise<void>;
+}
+
+export interface HostRecordReferences {
+  owner: RecordsOwner;
+  /** Complete address, e.g. canonical-owner:plain-id or sha256:digest. */
+  target: string;
+  dir: "in" | "out";
+  role?: string;
+  source?: { ownerId: string; kind?: string };
+  limit: number;
+  after?: string;
 }
 
 export interface ProjectRecordsChange {

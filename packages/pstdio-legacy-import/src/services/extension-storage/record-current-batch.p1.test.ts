@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
-import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { drizzle } from "drizzle-orm/pglite";
 import { resolveCollectionIndexes } from "pstdio-api-contracts";
+import { createMemoryStorage } from "pstdio-legacy-import/testing";
 import * as schema from "../../db/schemas.pg";
 import { attachDocumentFiles, documentFilesFor } from "./document-files";
 import { createDocumentStorageDBService } from "./document-storage";

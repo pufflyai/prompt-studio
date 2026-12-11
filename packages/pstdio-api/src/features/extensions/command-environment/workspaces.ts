@@ -1,10 +1,10 @@
 import { workspaceQuerySchema } from "pstdio-api-contracts";
+import { legacyResourceOwner } from "pstdio-api-contracts/extension-host";
 import type {
   CreateExtensionWorkspaceInput,
   ExtensionWorkspaceCreateInput,
   WorkspaceProviderRef,
 } from "pstdio-api-contracts/extension-kernel";
-import { legacyResourceOwner } from "pstdio-db";
 import { type CommandRunnerEnvironment, createReadBoundary, type InvocationScope } from "pstdio-extensions";
 import { queryReadableWorkspaces, readableWorkspaces } from "../../../services/personal-history/queries";
 import { readDeviceWorkspaceCapacity } from "../../workspaces/device-capacity";

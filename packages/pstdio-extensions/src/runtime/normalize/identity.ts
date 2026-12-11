@@ -21,6 +21,7 @@ export const registerExtension = (
     sourcePath: source.sourcePath,
     sourceKind: source.sourceKind,
     definition: source.definition as NormalizedExtension["definition"],
+    extensionApiMode: source.extensionApiMode,
   };
 
   const existingById = extensionsById.get(manifest.id);

@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { createWebviewClient, type QueryChangeEnvelope } from "@pstdio/sdk/extensions";
-import { createMemoryRepoFiles, createMemoryStorage, makeCommandArgs } from "@pstdio/sdk/testing";
+import { createMemoryRepoFiles } from "@pstdio/sdk/testing";
 import { changedEvent, commands, createArtifactQueries, extensionId } from "artifacts/testing";
+import { createMemoryStorage, makeLegacyCommandArgs as makeCommandArgs } from "pstdio-legacy-import/testing";
 import { createRetainedExtensionQueryFixture } from "./retained-extension-query.fixture";
 
 const turn = () => new Promise<void>((resolve) => setImmediate(resolve));

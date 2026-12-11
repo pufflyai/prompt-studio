@@ -1,9 +1,9 @@
 import type { CommandNotice, CommandOutcome } from "@pstdio/sdk/extensions";
 import { validatedCommandOutcomeSchema } from "pstdio-api-contracts";
 import { serializeError } from "./internals";
-import type { CommandRunnerEnvironment, CommandRunnerHostDeps } from "./types";
+import type { CommandRunnerHostDeps, HostCommandRunnerEnvironment } from "./types";
 
-export const collectNotices = (env: CommandRunnerEnvironment, notices: CommandNotice[]) => ({
+export const collectNotices = (env: HostCommandRunnerEnvironment, notices: CommandNotice[]) => ({
   ...env,
   notify: {
     ...env.notify,
@@ -26,7 +26,7 @@ export const createEnvironmentCache = (
   notices: CommandNotice[],
   workspace?: { workspaceDir?: string; workspaceId?: string },
 ) => {
-  const environments = new Map<string, CommandRunnerEnvironment>();
+  const environments = new Map<string, HostCommandRunnerEnvironment>();
 
   return async (owner: { extensionId: string; name: string }) => {
     const key = `${owner.extensionId}\0${owner.name}`;

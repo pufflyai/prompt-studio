@@ -9,7 +9,6 @@ import type {
   ExtensionArtifactApi,
   ExtensionAutomationApi,
   ExtensionConnectionsApi,
-  ExtensionContextBase,
   ExtensionDiagnosticsApi,
   ExtensionFilesApi,
   ExtensionLoggerApi,
@@ -19,21 +18,29 @@ import type {
   ExtensionPackageFilesApi,
   ExtensionProcessApi,
   ExtensionProjectContext,
-  ExtensionResourcesApi,
   ExtensionSessionsApi,
   ExtensionSettingsApi,
   ExtensionSkillsApi,
-  ExtensionStorageApi,
   ExtensionTerminalApi,
   ExtensionViewsApi,
   ExtensionWorkspacesApi,
   JsonObject,
   JsonValue,
+  RecordsResourcesApi,
+  RecordsStorageApi,
   ResourceRef,
   SlotInvocationContext,
   WorkbenchAttachmentInvocationContext,
   WorkspaceFilesMount,
 } from "@pstdio/sdk/extensions";
+import type {
+  ExtensionApiMode,
+  LegacyExtensionResourcesApi as ExtensionResourcesApi,
+  LegacyExtensionStorageApi as ExtensionStorageApi,
+  HostExtensionContext,
+  LegacyExtensionActivityApi,
+  LegacyExtensionSessionsApi,
+} from "pstdio-api-contracts/extension-host";
 import type { NavigationScope } from "./navigation-scope";
 import type { InvocationScope } from "./scope";
 
@@ -66,6 +73,7 @@ export type ScopedHostApis = Pick<
 >;
 
 export interface CommandRunnerEnvironment {
+  extensionApiMode?: Extract<ExtensionApiMode, { storage: "legacy" }>;
   run?: { readonly id: string };
   schedule?: { readonly occurrence: string };
   project: ExtensionProjectContext;
@@ -82,11 +90,11 @@ export interface CommandRunnerEnvironment {
   files: ExtensionFilesApi;
   skills?: ExtensionSkillsApi;
   extensions?: ExtensionManagementApi;
-  sessions: ExtensionSessionsApi;
+  sessions: LegacyExtensionSessionsApi;
   workspaces: ExtensionWorkspacesApi;
-  activity: ExtensionActivityApi;
+  activity: LegacyExtensionActivityApi;
   /** Attribute command-generated Activity to the invocation rather than its resource owner. */
-  activityForInvocation?: (source?: CommandSource) => ExtensionActivityApi;
+  activityForInvocation?: (source?: CommandSource) => LegacyExtensionActivityApi;
   notify: ExtensionNotifyApi;
   automation: ExtensionAutomationApi;
   process: ExtensionProcessApi;
@@ -103,6 +111,27 @@ export interface CommandRunnerEnvironment {
   withScope: (scope: InvocationScope) => ScopedHostApis;
 }
 
+/** Records hosts provide the new surface in full; they never inherit legacy storage methods. */
+export interface RecordsCommandRunnerEnvironment
+  extends Omit<
+    CommandRunnerEnvironment,
+    "extensionApiMode" | "storage" | "resources" | "activity" | "activityForInvocation" | "withScope" | "sessions"
+  > {
+  extensionApiMode: Extract<ExtensionApiMode, { storage: "records" }>;
+  storage: RecordsStorageApi;
+  resources: RecordsResourcesApi;
+  activity: ExtensionActivityApi;
+  activityForInvocation?: (source?: CommandSource) => ExtensionActivityApi;
+  sessions: ExtensionSessionsApi;
+  withScope: (scope: InvocationScope) => RecordsScopedHostApis;
+}
+export type RecordsScopedHostApis = Omit<ScopedHostApis, "storage" | "resources" | "sessions"> & {
+  storage: RecordsStorageApi;
+  resources: RecordsResourcesApi;
+  sessions: ExtensionSessionsApi;
+};
+export type HostCommandRunnerEnvironment = CommandRunnerEnvironment | RecordsCommandRunnerEnvironment;
+
 export interface BuildEnvironmentInput {
   projectId: string;
   extensionId: string;
@@ -118,7 +147,9 @@ export interface BuildEnvironmentInput {
 export type ExtensionInvocationAuthorization = <T>(extensionId: string, invoke: () => T | Promise<T>) => Promise<T>;
 
 export interface CommandRunnerHostDeps {
-  buildEnvironment: (input: BuildEnvironmentInput) => Promise<CommandRunnerEnvironment> | CommandRunnerEnvironment;
+  buildEnvironment: (
+    input: BuildEnvironmentInput,
+  ) => Promise<HostCommandRunnerEnvironment> | HostCommandRunnerEnvironment;
   /** Pins host runtime state while a handler or its nested invocation uses it. */
   guardInvocation?: <T>(signal: AbortSignal | undefined, invoke: (signal?: AbortSignal) => Promise<T>) => Promise<T>;
   /** Rechecks the selected source at the point where its handler is invoked. */
@@ -166,7 +197,7 @@ export interface HostCommandExecuteInput<TResult = unknown> extends CommandExecu
 }
 
 export interface CommandRunner {
-  buildExtensionContext(input: BuildEnvironmentInput, scope?: InvocationScope): Promise<ExtensionContextBase>;
+  buildExtensionContext(input: BuildEnvironmentInput, scope?: InvocationScope): Promise<HostExtensionContext>;
   execute(input: CommandExecuteInput): Promise<CommandOutcome>;
   executeHostCommand<TResult = unknown>(input: HostCommandExecuteInput<TResult>): Promise<CommandOutcome<TResult>>;
   dispatchEvent(input: ExtensionEventDispatchInput): Promise<EventDeliveryResult>;

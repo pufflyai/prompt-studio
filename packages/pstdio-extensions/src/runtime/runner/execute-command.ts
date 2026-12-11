@@ -24,7 +24,7 @@ import {
 } from "./invocation-admission";
 import { type MiddlewareChainResult, runMiddlewareChain } from "./middleware";
 import { createInvocationScope, type InvocationScope } from "./scope";
-import type { CommandRunnerEnvironment, InternalExecuteInput } from "./types";
+import type { HostCommandRunnerEnvironment, InternalExecuteInput } from "./types";
 import { validateCommandParams } from "./validate-params";
 
 const streamCancelled = (input: InternalExecuteInput, scope: InvocationScope) =>
@@ -111,7 +111,7 @@ const runExtensionCommand = async (
     workspaceDir: input.workspaceDir,
     workspaceId: input.workspaceId,
   });
-  let commandEnv: CommandRunnerEnvironment;
+  let commandEnv: HostCommandRunnerEnvironment;
   try {
     commandEnv = await envFor(record);
   } catch (err) {
@@ -274,7 +274,7 @@ const executePrivateHandler = async (
     workspaceId: input.workspaceId,
   });
 
-  let env: CommandRunnerEnvironment;
+  let env: HostCommandRunnerEnvironment;
   try {
     env = await envFor(handler);
   } catch (err) {

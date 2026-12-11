@@ -1,6 +1,6 @@
-import { assetReferenceSchema, createStorageId, createStorageMigration } from "pstdio-api-contracts";
+import { createStorageId, createStorageMigration } from "pstdio-api-contracts";
+import { type RecordsContextData, recordsContextData } from "pstdio-api-contracts/extension-host";
 import type {
-  AssetReference,
   ExtensionAssetsApi,
   RecordCommit,
   RecordOutcome,
@@ -9,6 +9,7 @@ import type {
   RecordWindowQuery,
 } from "pstdio-api-contracts/extension-kernel";
 import type { RecordState, SaveOutcome } from "pstdio-records";
+import { assetsIn } from "./asset-references";
 import { authorChanges } from "./author";
 import { prepareEdits, rewriteRefs } from "./edits";
 import {
@@ -28,18 +29,6 @@ import { assertQueryShape } from "./query-shape";
 import type { SpaceHandle } from "./service";
 import type { RecordsOwner } from "./types";
 import { createRecordWatcher } from "./watch";
-
-const assetsIn = (value: unknown) => {
-  const found: AssetReference[] = [];
-  const pending = [value];
-  while (pending.length) {
-    const node = pending.pop();
-    if (!node || typeof node !== "object") continue;
-    if (!Array.isArray(node) && "$asset" in node) found.push(assetReferenceSchema.parse(node.$asset));
-    pending.push(...Object.values(node));
-  }
-  return found;
-};
 
 const replayOperation = (space: SpaceHandle, id: string, hash: string, read: () => RecordOutcome | undefined) => {
   const admitted = space.replica.admission(id);
@@ -217,5 +206,12 @@ export const createOwnerRecords = (input: {
     watch: createRecordWatcher({ ownerId, signal, ready, query }),
     migrate: input.migrate,
   };
+  Object.defineProperty(api, recordsContextData, {
+    value: {
+      namespace: [ownerKey(input.owner), ownerId],
+      deriveNamespace: input.owner.runId ? [key, input.owner.runId] : undefined,
+      positionDevice: input.deviceId,
+    } satisfies RecordsContextData,
+  });
   return api;
 };

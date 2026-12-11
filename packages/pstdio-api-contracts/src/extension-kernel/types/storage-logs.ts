@@ -1,10 +1,4 @@
-import type {
-  Json,
-  StorageLogDefinition,
-  StorageLogEntry,
-  StorageLogPage,
-  StorageLogRead,
-} from "pstdio-sync-contracts";
+import type { Json, StorageLogEntry, StorageLogPage, StorageLogRead } from "pstdio-sync-contracts";
 import type { StorageScope } from "./storage";
 import type { RecordKindDeclarations } from "./storage-items";
 
@@ -18,8 +12,6 @@ export type {
 export interface ExtensionStorageDeclaration {
   /** The records API declares kinds before contributions execute. */
   kinds?: RecordKindDeclarations;
-  records?: { text?: readonly { prefix: string; fields: readonly string[] }[] };
-  logs?: readonly (string | StorageLogDefinition)[];
 }
 export interface ExtensionLogApi {
   append(value: Json, options?: { id?: string }): Promise<StorageLogEntry>;
