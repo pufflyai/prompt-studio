@@ -96,9 +96,11 @@ describe("durability and commit boundary (bug class 8)", () => {
     r.on((e) => {
       for (const id of e.ids) seen.push(!!reader.query("SELECT 1 FROM items WHERE id = ?").get(id));
     });
-    const save = r.save([{ id: "ticket:1", kind: "pstdio.planner/ticket", set: { "/title": "x" } }]);
+    const saves = Array.from({ length: 20 }, (_, index) =>
+      r.save([{ id: `ticket:${index}`, kind: "pstdio.planner/ticket", set: { "/title": "x" } }]),
+    );
     let settled = false;
-    const outcome = r.outcome(save.id).then(() => {
+    const outcome = r.outcome(saves.at(-1)!.id).then(() => {
       settled = true;
     });
     expect(seen).toEqual([]);
@@ -106,7 +108,7 @@ describe("durability and commit boundary (bug class 8)", () => {
     expect(reader.query("SELECT 1 FROM items").get()).toBeNull();
     await store.durable();
     await outcome;
-    expect(seen).toEqual([true]);
+    expect(seen).toEqual(Array(20).fill(true));
     reader.close();
   });
 
@@ -197,9 +199,18 @@ describe("indexed bounded windows (bug class 6)", () => {
         count: true,
       },
       { kind: "pstdio.planner/ticket", where: { assignee: "u" }, orderBy: "updatedAt", limit: 50 },
+      {
+        kind: "pstdio.planner/ticket",
+        where: { assignee: "u" },
+        orderBy: "updatedAt",
+        desc: true,
+        limit: 50,
+        count: true,
+      },
       { kind: "pstdio.planner/ticket", where: { project: "p" }, orderBy: "pos", limit: 50 },
       { kind: "pstdio.planner/ticket", orderBy: "nested.rank", limit: 50 },
       { kind: "pstdio.notes/note", orderBy: "updatedAt", limit: 50 },
+      { kind: "pstdio.notes/note", orderBy: "updatedAt", desc: true, limit: 50, count: true },
       {
         kind: "pstdio.planner/ticket",
         where: { status: "todo" },
