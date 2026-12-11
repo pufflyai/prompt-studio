@@ -40,9 +40,11 @@
     "yjs": "^13.6.29",
     "zod": "^4.3.6",
     "pstdio-diagnostics": "workspace:*",
-    "pstdio-records": "workspace:*"
+    "pstdio-records": "workspace:*",
+    "pstdio-records-sync": "workspace:*"
   },
   "devDependencies": {
+    "pstdio-relay": "workspace:*",
     "@types/bun": "1.4.4",
     "@types/cmd-shim": "5.0.2",
     "cmd-shim": "7.0.0",
