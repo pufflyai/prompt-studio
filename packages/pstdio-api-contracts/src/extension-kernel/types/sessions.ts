@@ -138,6 +138,8 @@ export interface ExtensionSessionResource {
 }
 
 export interface ExtensionSessionsApi extends ExtensionSessionControlsApi {
+  /** Qualified prompt-only inference. Missing means unsupported; never downgrade. */
+  restricted?: RestrictedSessionsApi;
   getQueuedFollowUps(sessionId: string): Promise<PendingQueuedFollowUpsResponse>;
   updateQueuedFollowUp(
     sessionId: string,
