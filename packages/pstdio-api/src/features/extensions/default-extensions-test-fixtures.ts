@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 
 export const installed = {
   installName: "pstdio-planner",
@@ -61,7 +61,7 @@ export const writeExtension = (
   dir: string,
   namespace: string,
   scope?: "repo" | "user",
-  apiVersion = `^${EXTENSION_API_VERSION}`,
+  apiVersion = `^${legacyExtensionApi.apiVersion}`,
 ) => {
   mkdirSync(dir, { recursive: true });
   writeFileSync(

@@ -1,3 +1,4 @@
+import { type ExtensionApiMode, legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { readAcceptedRevision, subscribePreparationEvents, withBackgroundPreparation } from "pstdio-extensions";
 import {
   createExtensionSourceWatcher as createLocalWatcher,
@@ -17,6 +18,7 @@ type InstalledSourceRegistration = Awaited<ReturnType<LocalWatcherInput["listIns
 
 export type CreateExtensionSourceWatcherInput = Omit<LocalWatcherInput, "listInstalledSources"> & {
   listInstalledSources: () => Promise<InstalledSourceRegistration[]>;
+  extensionApiMode?: ExtensionApiMode;
   onSourceAttached?: (sourcePath: string) => Promise<unknown>;
   afterSourceChanged?: (sourcePath: string) => Promise<unknown>;
 };
@@ -47,7 +49,8 @@ export const createExtensionSourceWatcher = async (
     const refresh = origin === "attachment" ? (input.onSourceAttached ?? input.onSourceChanged) : input.onSourceChanged;
     const update = () => withBackgroundPreparation(async () => refresh(path));
     try {
-      const accepted = origin === "edit" || (await readAcceptedRevision(path));
+      const accepted =
+        origin === "edit" || (await readAcceptedRevision(path, input.extensionApiMode ?? legacyExtensionApi));
       if (accepted)
         await withPreparationContinuation(update, { priority: origin === "edit" ? "requested" : "background" });
       else await update();
@@ -153,7 +156,13 @@ export const createExtensionSourceWatcher = async (
         attachments.delete(path);
       }
     for (const path of paths) if (!observedHashes.has(path)) observedHashes.set(path, undefined);
-    const update: WatchUpdate = { id, kind: "sources", rows, ...refresh };
+    const update: WatchUpdate = {
+      id,
+      kind: "sources",
+      rows,
+      extensionApiMode: input.extensionApiMode ?? legacyExtensionApi,
+      ...refresh,
+    };
     if (watchProcess) await watchProcess.run({ task: "watch.update", input: update }, signal);
     else await runExtensionPreparation("watch.update", update, { priority: "background", signal });
   });

@@ -1,30 +1,31 @@
 import type { Asset } from "pstdio-sync-contracts";
-import type { ExtensionsRouteDeps } from "../deps";
-import { openPublishedCatalog, publishedOwner } from "./catalog";
+import { openPublishedAssets, openPublishedCatalog, type PublishedCatalogDeps } from "./catalog";
+import { readPublishedPackage } from "./catalog-access";
 import { packageFilesMatch, packExtension } from "./package";
 
 export const publishedRevisionOf = (reference: string | null) =>
   reference?.startsWith("pstdio-published:") ? reference.slice("pstdio-published:".length) : null;
 
 export const publishedSourceBaseline = async (
-  deps: Pick<ExtensionsRouteDeps, "extensionStorageService" | "assetTransferService" | "accountService">,
+  deps: PublishedCatalogDeps,
   projectId: string,
   reference: string | null,
   incoming: Asset,
 ) => {
   const revision = publishedRevisionOf(reference);
   if (!revision) return null;
+  const assets = await openPublishedAssets(deps, projectId);
   let asset: Asset | undefined = incoming.sha256 === revision ? incoming : undefined;
   if (!asset) {
-    const managed = await deps.assetTransferService.get(publishedOwner(projectId), `team-managed:${revision}`);
+    const managed = await assets.getTransfer(`team-managed:${revision}`);
     if (managed?.status === "complete" && managed.asset.sha256 === revision) asset = managed.asset;
   }
   if (!asset) {
-    const record = await (await openPublishedCatalog(deps, projectId)).records.read(`package:${revision}`);
-    if (!record.deleted && record.asset?.sha256 === revision) asset = record.asset;
+    const pkg = await readPublishedPackage(await openPublishedCatalog(deps, projectId), revision);
+    if (pkg) asset = pkg.asset;
   }
   if (!asset) return null;
-  return new Response(await deps.assetTransferService.read(publishedOwner(projectId), asset)).blob();
+  return new Response(await assets.read(asset)).blob();
 };
 
 export const sourceMatchesPublication = async (path: string, baseline: Blob | null) => {

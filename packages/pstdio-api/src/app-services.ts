@@ -2,6 +2,7 @@ import { hostname } from "node:os";
 import { join } from "node:path";
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { createStoragePositions } from "pstdio-api-contracts";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { ensureStorageRoot } from "pstdio-storage";
 import type { AppDependencies, CreateAppInput } from "./app-contracts";
 import { createAppDatabaseServices, type openAppDatabase, upgradeAppStorage } from "./app-database";
@@ -131,6 +132,7 @@ export const buildApp = async (
   database: Awaited<ReturnType<typeof openAppDatabase>>,
 ) => {
   const { db, close: closeDb } = database;
+  const extensionApiMode = legacyExtensionApi;
   const runtimeHost = input.host.kind === "runtime" ? input.host.runtime : undefined;
   const app = new OpenAPIHono<AppBindings>();
   const requestQuietPeriod = createRequestQuietPeriod();
@@ -184,6 +186,7 @@ export const buildApp = async (
   let deps!: RouteDeps;
   const { extensionRuntime, extensionStartup, extensionRuntimeCatalog, unsubscribeExtensionEvents, ...extensionDeps } =
     await wireAppExtensionServices({
+      extensionApiMode,
       accountService: account.accountService,
       preferences: dbs.preferencesDBService,
       config: input.config.extensions,
@@ -244,6 +247,7 @@ export const buildApp = async (
   );
 
   deps = {
+    extensionApiMode,
     ...core,
     personalHistoryService: createAppPersonalHistory(extensionStorageDBService, {
       eventBus,

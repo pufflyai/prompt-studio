@@ -1,4 +1,5 @@
 import { resolve } from "node:path";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { settlePreparedInstall } from "../features/extensions/extension-install-transaction";
 import { assertExtensionUpgradeWorkingTree } from "../features/extensions/extension-upgrade-baseline";
 import {
@@ -97,7 +98,7 @@ export const createExtensionUpgradeReviewService = (input: {
       instanceId,
       identity,
       source,
-      input,
+      { ...input, extensionApiMode: deps.extensionApiMode ?? legacyExtensionApi },
       deps.release?.source === "workspace" ? deps.release.root : undefined,
     );
   };
@@ -166,7 +167,7 @@ export const createExtensionUpgradeReviewService = (input: {
       instanceId,
       source,
       choices,
-      { revision, validationOnly: true },
+      { revision, validationOnly: true, extensionApiMode: deps.extensionApiMode ?? legacyExtensionApi },
       async ({ source: preparedSource, upgrade: reviewedUpgrade }) => {
         const candidate = await install({
           ...reviewedInstallInput(existing.installedSource.install_name, preparedSource),
@@ -201,7 +202,7 @@ export const createExtensionUpgradeReviewService = (input: {
       instanceId,
       source,
       choices,
-      options,
+      { ...options, extensionApiMode: deps.extensionApiMode ?? legacyExtensionApi },
       async (review) => {
         if (source.separateProviderId)
           return installAlongside(

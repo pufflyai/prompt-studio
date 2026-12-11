@@ -7,8 +7,10 @@ import { createTestApp } from "../../../test-utils/create-test-app";
 import { expectRejection } from "../../../test-utils/expect-rejection";
 import { createStorageApi } from "../command-environment/storage";
 import { createTestExtensionSource } from "../test-utils/create-test-extension-source";
+import { openLegacyPublicationCatalog as openPublishedCatalog } from "../test-utils/open-legacy-publication-catalog";
 import { activatePublishedSet } from "./activate";
-import { openPublishedCatalog, publishedEntries, publishedOwner } from "./catalog";
+import { publishedEntries, publishedOwner } from "./catalog";
+import { listPublishedChoices } from "./catalog-access";
 import { packExtension } from "./package";
 
 test("team-required frozen tools override shared changes and remain installed after the requirement ends", async () => {
@@ -58,7 +60,8 @@ test("team-required frozen tools override shared changes and remain installed af
         { recordId: extensionId, replace: { revision: other.sha256, enabled: false } },
       ],
     });
-    const synchronize = async () => activatePublishedSet(app.deps, project.id, publishedEntries(await catalog.list()));
+    const synchronize = async () =>
+      activatePublishedSet(app.deps, project.id, publishedEntries(await listPublishedChoices(catalog)));
     const current = async () =>
       (await app.deps.extensionService.listProjectExtensionInstances(project.id)).find(
         (row) => row.installedSource.extension_id === extensionId,

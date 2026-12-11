@@ -61,6 +61,7 @@ export const listProjectExtensionInventory = async (
       const restriction = restrictions.get(installedSource.id);
       return {
         ...toProjectExtensionInstance(instance, installedSource, hashes.get(key(installedSource)), {
+          extensionApiMode: deps.extensionApiMode,
           canUpgrade:
             !restriction?.sourceRestriction &&
             (pendingActivation({ instance, installedSource }) ||

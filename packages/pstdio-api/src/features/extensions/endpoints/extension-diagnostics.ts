@@ -40,11 +40,19 @@ export const extensionDiagnosticsHandler =
     const roots = [];
     if (scope !== "repo") {
       const path = join(resolvePstdioHome({ env: process.env }), "extensions");
-      roots.push({ scope: "user" as const, path, check: await checkExtensionsRoot(path) });
+      roots.push({
+        scope: "user" as const,
+        path,
+        check: await checkExtensionsRoot(path, { extensionApiMode: deps.extensionApiMode }),
+      });
     }
     if (scope !== "user" && projectFolder) {
       const path = join(projectFolder, ".pstdio", "extensions");
-      roots.push({ scope: "repo" as const, path, check: await checkExtensionsRoot(path) });
+      roots.push({
+        scope: "repo" as const,
+        path,
+        check: await checkExtensionsRoot(path, { extensionApiMode: deps.extensionApiMode }),
+      });
     }
     return c.json({ roots }, 200);
   };

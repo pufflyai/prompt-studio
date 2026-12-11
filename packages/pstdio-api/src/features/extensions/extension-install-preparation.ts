@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, unlinkSync } from "node:fs";
 import { cp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative } from "node:path";
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
+import { canonicalExtensionId, type ExtensionApiMode, legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import {
   extensionStorageDirectory,
   readPackageManifest,
@@ -98,9 +98,14 @@ export const formatAlreadyInstalledMessage = (error: ExtensionAlreadyInstalledEr
   `An extension is already installed at ${error.targetPath}.\n` +
   `Re-run with --force to replace it, or pick a different --name.`;
 
-const sourceScope = (sourcePath: string, allowUnsupportedApiVersion: boolean) => {
-  const readManifest = allowUnsupportedApiVersion ? readPackageManifestMetadata : readPackageManifest;
-  const { manifest, diagnostics } = readManifest(sourcePath);
+const sourceScope = (
+  sourcePath: string,
+  allowUnsupportedApiVersion: boolean,
+  extensionApiMode: ExtensionApiMode = legacyExtensionApi,
+) => {
+  const { manifest, diagnostics } = allowUnsupportedApiVersion
+    ? readPackageManifestMetadata(sourcePath)
+    : readPackageManifest(sourcePath, { extensionApiMode });
   if (!manifest) {
     const first = diagnostics[0];
     throw new ExtensionValidationFailedError(first?.message ?? `Extension validation failed: ${sourcePath}`);
@@ -190,6 +195,8 @@ const finishPreparedInstall = async (
         targetPath,
         extensionsRoot,
         input.allowUnsupportedApiVersion === true,
+        undefined,
+        input.extensionApiMode,
       ));
       sourceHash = hashExtensionSource(targetPath);
       snapshot = { check, manifest: loaded.manifest };
@@ -239,7 +246,7 @@ export const prepareAndInstallExtensionSource = async (input: InstallExtensionSo
     const resolvedSource = await resolveInstallSource(input, tempDir);
     input.signal?.throwIfAborted();
     failIfInvalidSource(resolvedSource.path);
-    const source = sourceScope(resolvedSource.path, input.allowUnsupportedApiVersion === true);
+    const source = sourceScope(resolvedSource.path, input.allowUnsupportedApiVersion === true, input.extensionApiMode);
     if (input.upgradeFromVersion && Bun.semver.order(source.manifest.version, input.upgradeFromVersion) < 0)
       throw new Error(`Cannot downgrade extension from ${input.upgradeFromVersion} to ${source.manifest.version}.`);
     const assertReservedIdentity = (id: string) => {

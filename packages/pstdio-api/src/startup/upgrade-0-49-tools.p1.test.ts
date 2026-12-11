@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { hashExtensionSource } from "../features/extensions/hash-extension-source";
 import { upgrade049Tools } from "./upgrade-0-49-tools";
 
@@ -58,11 +59,13 @@ test("the 0.48 upgrade retries a managed incompatible source and preserves compa
         return { installedSource: { ...source, manifest_json: { enginesPstdio: "^0.6.0" } } } as never;
       },
     };
-    await expect(upgrade049Tools(prefs, lookup, service as never)).rejects.toThrow("interrupted install");
+    await expect(upgrade049Tools(prefs, lookup, service as never, legacyExtensionApi)).rejects.toThrow(
+      "interrupted install",
+    );
     expect(pending).toBe(true);
-    await upgrade049Tools(prefs, lookup, service as never);
+    await upgrade049Tools(prefs, lookup, service as never, legacyExtensionApi);
     expect(pending).toBe(false);
-    await upgrade049Tools(prefs, lookup, service as never);
+    await upgrade049Tools(prefs, lookup, service as never, legacyExtensionApi);
     expect(updated.sort()).toEqual(["adopted", "managed", "managed"]);
   } finally {
     if (oldHome === undefined) delete process.env.PSTDIO_HOME;

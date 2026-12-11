@@ -23,6 +23,7 @@ import { toExtensionEnableInput } from "./install-extension-source";
 import { withProjectExtensionChoices } from "./project-extension-choices";
 import { toProjectExtensionInstance } from "./project-extension-instance";
 import { openPublishedCatalog } from "./publication/catalog";
+import { readPublishedChoice } from "./publication/catalog-access";
 import { removeSharedSelection, shareEnabledChoice } from "./publication/change-catalog";
 import { selectPublicationSource } from "./publication/prepare-activation";
 import { publishedRevisionOf } from "./publication/source";
@@ -123,6 +124,7 @@ export const createProjectExtensionLifecycle = (deps: LifecycleDeps) => {
     installedSource: NonNullable<Awaited<ReturnType<LifecycleDeps["extensionService"]["getInstalledSource"]>>>,
   ): Promise<ProjectExtensionInstance> =>
     toProjectExtensionInstance(instance, installedSource, installedSource.source_hash, {
+      extensionApiMode: deps.extensionApiMode,
       canUpgrade: await deps.extensionUpgradeService?.canUpgrade(installedSource),
     });
 
@@ -133,8 +135,8 @@ export const createProjectExtensionLifecycle = (deps: LifecycleDeps) => {
 
   const sharedCatalogFor = async (projectId: string, source: { extension_id: string; source_ref: string | null }) => {
     const catalog = await openPublishedCatalog(deps, projectId);
-    const record = await catalog.records.read(source.extension_id);
-    if (!record.exists || record.deleted) return;
+    const record = await readPublishedChoice(catalog, source.extension_id);
+    if (!record.exists || record.removed) return;
     if (await deps.accountService.canPublishProjectExtensions(projectId)) return catalog;
     // A private override can still be changed or removed on this device.
     if (publishedRevisionOf(source.source_ref)) throw new PublicationAccessDenied();

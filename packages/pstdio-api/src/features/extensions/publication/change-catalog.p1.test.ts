@@ -5,8 +5,10 @@ import { join } from "node:path";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { expectRejection } from "../../../test-utils/expect-rejection";
 import { createTestExtensionSource } from "../test-utils/create-test-extension-source";
+import { openLegacyPublicationCatalog as openPublishedCatalog } from "../test-utils/open-legacy-publication-catalog";
 import { activatePublishedSet } from "./activate";
-import { openPublishedCatalog, publishedEntries, publishedOwner } from "./catalog";
+import { publishedEntries, publishedOwner } from "./catalog";
+import { listPublishedChoices } from "./catalog-access";
 import { changePublishedCatalog } from "./change-catalog";
 import { packExtension } from "./package";
 import { PublicationChangedError } from "./types";
@@ -39,7 +41,7 @@ const select = async (projectId: string, source: string) => {
   return asset.sha256;
 };
 const catchUp = async (projectId: string) =>
-  activatePublishedSet(app.deps, projectId, publishedEntries(await (await catalogOf(projectId)).list()));
+  activatePublishedSet(app.deps, projectId, publishedEntries(await listPublishedChoices(await catalogOf(projectId))));
 const publishedProject = async (name: string) => {
   const project = await app.deps.projectService.create({ name });
   const source = createTestExtensionSource({ root, installName: name, name: "unrelated", displayName: "Unrelated" });

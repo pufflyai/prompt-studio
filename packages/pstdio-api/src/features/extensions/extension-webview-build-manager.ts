@@ -1,9 +1,6 @@
-import {
-  acceptPreparedRevision,
-  preparedRevisionState,
-  readAcceptedRevision,
-  withBackgroundPreparation,
-} from "pstdio-extensions";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
+import { withBackgroundPreparation } from "pstdio-extensions";
+import { createWebviewBuildReconciler } from "./accepted-webview-build-outcome";
 import {
   createWebviewUsage,
   hasAcceptedWebviews,
@@ -14,7 +11,6 @@ import { createInitialWebviewCompletion } from "./complete-initial-webviews";
 import type { LoadedExtensionSnapshot } from "./extension-runtime";
 import {
   createManagedWebviewBuilder,
-  findCurrentBuildSource,
   inspectWebviewBuild,
   isWebviewPublished,
   type ManagedWebviewBuildIdentity,
@@ -27,18 +23,10 @@ import {
   type CreateExtensionWebviewBuildManagerInput,
   createBuildReporters,
 } from "./extension-webview-build-reporters";
-import {
-  expectedWebviewBuildSource,
-  failedWebviewId,
-  type InstalledSourceWithManifest,
-} from "./extension-webview-build-runner";
+import { failedWebviewId, type InstalledSourceWithManifest } from "./extension-webview-build-runner";
 import { buildExtensionWebview } from "./extension-webview-builder";
-import {
-  inspectWebviewLoadKey,
-  inspectWebviewSource,
-  isWebviewSnapshotCurrent,
-} from "./extension-webview-source-inspection";
-import { loadCurrentWebviewSource } from "./extension-webview-source-load";
+import { createWebviewSourceAccess } from "./extension-webview-source-access";
+import type { loadCurrentWebviewSource } from "./extension-webview-source-load";
 import {
   type CollectedExtensionWebview,
   classifyWebviewEntry,
@@ -73,63 +61,6 @@ const retireRemovedAttempts = (
     if (attempt.row.id === installedExtensionId && !keys.has(key)) attempts.delete(key);
 };
 
-const recordAcceptedWebview = async (
-  attempt: ManagedWebviewBuildIdentity,
-  result: ManagedWebviewBuildResult,
-  isCurrent: () => boolean,
-) => {
-  if (result.status !== "success" || !result.artifact) return;
-  const accepted = await readAcceptedRevision(attempt.row.source_path);
-  if (!isCurrent() || !accepted || accepted.id !== attempt.snapshot.loaded.preparedRevision?.id) return;
-  if (!accepted.webviews?.[attempt.webview.id]) return;
-  const expectedState = preparedRevisionState(accepted);
-  accepted.webviews = {
-    ...accepted.webviews,
-    [attempt.webview.id]: { id: result.artifact.id, distDir: result.artifact.distDir },
-  };
-  await acceptPreparedRevision(attempt.row.source_path, accepted, { expectedState });
-};
-const recordBuildOutcome = async (
-  backoff: ReturnType<typeof createWebviewBuildBackoff>,
-  key: string,
-  attempt: BuildAttempt,
-  result: ManagedWebviewBuildResult,
-  outcome: Awaited<ReturnType<ReturnType<typeof createBuildReporters>["reportResult"]>>,
-  isCurrent: () => boolean,
-) => {
-  if (outcome === "failed") throw new Error(`Could not record webview build result: ${attempt.webview.id}`);
-  if (outcome !== "reported" || !isCurrent()) return;
-  await recordAcceptedWebview(attempt, result, isCurrent);
-  if (result.status === "failure" && isCurrent()) backoff.recordFailure(key, attempt.signature);
-};
-
-// Read one source per check rather than repeatedly scanning the installed list.
-const installedSourceGetter = (input: CreateExtensionWebviewBuildManagerInput) =>
-  input.getInstalledSource ??
-  (async (id: string) => (await input.listInstalledSources()).find((row) => row.id === id) ?? null);
-const currentSourceLoader =
-  (
-    input: CreateExtensionWebviewBuildManagerInput,
-    backoff: ReturnType<typeof createWebviewBuildBackoff>,
-    loadSource: Parameters<typeof loadCurrentWebviewSource>[0]["loadSource"],
-    getInstalledSource: ReturnType<typeof installedSourceGetter>,
-    isDisposed: () => boolean,
-  ) =>
-  async (installedExtensionId: string, validatedSource?: LoadedExtensionSnapshot) => {
-    if (isDisposed()) return null;
-    const current = await loadCurrentWebviewSource({
-      backoff,
-      installedExtensionId,
-      getInstalledSource,
-      loadSource,
-      onError: input.onError,
-      validatedSource,
-      isSnapshotCurrent: input.loadSource ? undefined : isWebviewSnapshotCurrent,
-      inspectLoadKey: input.loadSource ? undefined : inspectWebviewLoadKey,
-    });
-    return isDisposed() ? null : current;
-  };
-
 const refreshInstalledSources = async (
   rows: InstalledSourceWithManifest[],
   webviewCacheRoot: string,
@@ -155,14 +86,11 @@ export const createExtensionWebviewBuildManager = (input: CreateExtensionWebview
   const pending = createPendingWebviewChecks((id, webviews) => {
     if (!disposed) checked.set(id, new Set(webviews));
   });
-  const loadSource = input.loadSource ?? input.inspectSource ?? inspectWebviewSource;
   const webviewCacheRoot = input.webviewCacheRoot ?? defaultWebviewCacheRoot(process.env);
-  const usage = createWebviewUsage(webviewCacheRoot);
+  const usage = createWebviewUsage(webviewCacheRoot, input.extensionApiMode ?? legacyExtensionApi);
   const { reportResult } = createBuildReporters(input);
-  const getInstalledSource = installedSourceGetter(input);
-  const loadCurrentSource = currentSourceLoader(input, backoff, loadSource, getInstalledSource, () => disposed);
-  const findCurrentSource = (identity: ManagedWebviewBuildIdentity) =>
-    findCurrentBuildSource(loadCurrentSource, identity, input.loadSource ? undefined : inspectWebviewLoadKey);
+  const sources = createWebviewSourceAccess(input, backoff, () => disposed);
+  const { getInstalledSource, loadCurrentSource, findCurrentSource } = sources;
   const build = createManagedWebviewBuilder({
     activeBuilds,
     activeStages,
@@ -172,22 +100,13 @@ export const createExtensionWebviewBuildManager = (input: CreateExtensionWebview
     reusePreparedArtifacts: input.buildWebview === undefined,
   });
 
-  const reconcileResult = async (key: string, attempt: BuildAttempt, result: ManagedWebviewBuildResult) => {
-    if (result.status === "unavailable") return;
-    const isCurrent = () => !disposed && attempts.get(key) === attempt;
-    while (isCurrent()) {
-      const { row, webview } = attempt;
-      const current = await findCurrentSource(attempt);
-      if (!current) return;
-      if (!isCurrent()) return;
-      const expected = expectedWebviewBuildSource(current);
-      const outcome = await reportResult(row.id, webview.id, result, expected);
-      // A conditional-write conflict reuses the finished result; it never runs the build again.
-      if (outcome === "source-changed") continue;
-      await recordBuildOutcome(backoff, key, attempt, result, outcome, isCurrent);
-      return;
-    }
-  };
+  const reconcileResult = createWebviewBuildReconciler({
+    attempts,
+    backoff,
+    findCurrentSource,
+    reportResult,
+    isDisposed: () => disposed,
+  });
 
   const buildManagedWebview = async (
     row: InstalledSourceWithManifest,
@@ -258,7 +177,10 @@ export const createExtensionWebviewBuildManager = (input: CreateExtensionWebview
       (view) => classifyWebviewEntry(view.entry).kind === "managed",
     );
     if (validatedSource) retireRemovedAttempts(attempts, row.id, webviews);
-    if (handled && (await hasAcceptedWebviews(row, webviewCacheRoot))) {
+    if (
+      handled &&
+      (await hasAcceptedWebviews(row, webviewCacheRoot, undefined, input.extensionApiMode ?? legacyExtensionApi))
+    ) {
       await notifyAcceptedWebviewPublication(input.reportPublication, current, webviewCacheRoot, () =>
         loadCurrentSource(row.id, snapshot),
       );
@@ -278,7 +200,11 @@ export const createExtensionWebviewBuildManager = (input: CreateExtensionWebview
     if (disposed) return null;
     if (!validatedSource && !input.loadSource && !input.buildWebview) {
       const row = await getInstalledSource(installedExtensionId);
-      const retained = await retainAcceptedWebviews(row, webviewCacheRoot);
+      const retained = await retainAcceptedWebviews(
+        row,
+        webviewCacheRoot,
+        input.extensionApiMode ?? legacyExtensionApi,
+      );
       if (retained && !retained.includes(failedWebviewId(row) ?? "")) return retained;
     }
     let current = await loadCurrentSource(installedExtensionId, validatedSource);
@@ -346,7 +272,11 @@ export const createExtensionWebviewBuildManager = (input: CreateExtensionWebview
     const row = (await input.listInstalledSources()).find((row) => row.source_path === sourcePath);
     if (!row) return;
     backoff.forgetExtension(row.id);
-    if (!input.buildWebview && (await hasAcceptedWebviews(row, webviewCacheRoot))) return;
+    if (
+      !input.buildWebview &&
+      (await hasAcceptedWebviews(row, webviewCacheRoot, undefined, input.extensionApiMode ?? legacyExtensionApi))
+    )
+      return;
     const current = await loadCurrentSource(row.id, validatedSource);
     if (!current || disposed) return;
     await refreshSources(current.row.source_path, current.snapshot);

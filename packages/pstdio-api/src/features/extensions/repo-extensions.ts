@@ -1,4 +1,5 @@
 import { basename, join } from "node:path";
+import { type ExtensionApiMode, legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import type { createInstalledExtensionSourcesDBService } from "pstdio-db";
 import { readAcceptedRevision } from "pstdio-extensions";
 import type { createExtensionService, SyncInstalledSourceInput } from "../../services/extension-service";
@@ -23,6 +24,7 @@ type InstalledSourcesService = Pick<
 >;
 
 type SyncRepoExtensionsForProjectInput = {
+  extensionApiMode?: ExtensionApiMode;
   discover?: boolean;
   /**
    * Which newly discovered folders to enable. Omit it to enable every new folder. A folder
@@ -95,10 +97,15 @@ const keepsOff = (input: Pick<SyncRepoExtensionsForProjectInput, "enable">, name
   !existing && !!input.enable && !input.enable(name);
 
 /** A folder that stays off is read from its manifest only, so its code is never imported. */
-const readRepoExtension = async (sourcePath: string, manifestOnly: boolean, load: typeof loadExtensionSource) => {
+const readRepoExtension = async (
+  sourcePath: string,
+  manifestOnly: boolean,
+  load: typeof loadExtensionSource,
+  extensionApiMode: ExtensionApiMode,
+) => {
   try {
-    if (!manifestOnly) return await load(sourcePath);
-    const accepted = await readAcceptedRevision(sourcePath);
+    if (!manifestOnly) return await load(sourcePath, { accepted: true, extensionApiMode });
+    const accepted = await readAcceptedRevision(sourcePath, extensionApiMode);
     return readExtensionSourceMetadata(accepted?.packagePath ?? sourcePath);
   } catch {
     return null;
@@ -126,10 +133,15 @@ const sourceInputFor = (
     version: loaded.metadata.version,
   }) satisfies SyncInstalledSourceInput;
 
+const sourceReaders = (input: SyncRepoExtensionsForProjectInput) => ({
+  load: input.loadExtension ?? loadExtensionSource,
+  extensionApiMode: input.extensionApiMode ?? legacyExtensionApi,
+  hash: input.hashExtension ?? hashExtensionSourceAsync,
+});
+
 export const syncRepoExtensionsForProject = async (input: SyncRepoExtensionsForProjectInput) => {
   const root = repoExtensionsRoot(input.repoPath);
-  const load = input.loadExtension ?? ((path: string) => loadExtensionSource(path, { accepted: true }));
-  const hash = input.hashExtension ?? hashExtensionSourceAsync;
+  const { load, extensionApiMode, hash } = sourceReaders(input);
   const conflicting: string[] = [];
   const disabled: string[] = [];
   const enabled: string[] = [];
@@ -148,7 +160,12 @@ export const syncRepoExtensionsForProject = async (input: SyncRepoExtensionsForP
     const existing = instancesBySourcePath.get(sourcePath);
     const register = keepsOff(input, name, existing);
 
-    const loaded = await readRepoExtension(sourcePath, register || existing?.instance.enabled === false, load);
+    const loaded = await readRepoExtension(
+      sourcePath,
+      register || existing?.instance.enabled === false,
+      load,
+      extensionApiMode,
+    );
     if (!loaded) {
       skipped.push(name);
       continue;

@@ -2,10 +2,10 @@ import { expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { expectRejection } from "../../../test-utils/expect-rejection";
-import { openPublishedCatalog } from "../publication/catalog";
+import { openLegacyPublicationCatalog as openPublishedCatalog } from "../test-utils/open-legacy-publication-catalog";
 import { createStorageApi } from "./storage";
 
 test("declared extension logs preserve owner scopes and publication write permission", async () => {
@@ -23,7 +23,7 @@ test("declared extension logs preserve owner scopes and publication write permis
         publisher: "example",
         version: "1.0.0",
         main: "extension.ts",
-        engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+        engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
       }),
     );
     await writeFile(

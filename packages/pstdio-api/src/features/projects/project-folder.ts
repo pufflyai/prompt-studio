@@ -103,6 +103,7 @@ const initializeLocalProjectWorkspace = async (
     );
     const installed = await traceSetupPhase("project.repo_extensions", context, () =>
       installRepoDefaultExtensions({
+        extensionApiMode: deps.extensionApiMode,
         defaultExtensions: defaults.defaultExtensions,
         repoPath: rootPath,
         releaseRef: deps.extensionUpgradeService?.releaseRef,
@@ -111,6 +112,7 @@ const initializeLocalProjectWorkspace = async (
     );
     await traceSetupPhase("project.repo_sync", context, () =>
       syncRepoExtensionsForProject({
+        extensionApiMode: deps.extensionApiMode,
         extensionService: deps.extensionService,
         installedExtensionSourcesService: deps.installedExtensionSourcesService,
         projectId,

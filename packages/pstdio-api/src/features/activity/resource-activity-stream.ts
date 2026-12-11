@@ -19,15 +19,27 @@ export const streamResourceActivity = async (
   let ended = false;
   let unscoped = false;
   const ids = new Set<string>();
-  const records = (await deps.extensionStorageService.open({ owner })).records;
   let writing = false;
   let ready = false;
-  const stop = deps.extensionStorageService.watch((changed) => {
-    if (ended || changed.workbenchId !== owner.workbenchId || changed.extensionId !== owner.extensionId) return;
-    if (!changed.recordIds) unscoped = true;
-    for (const id of changed.recordIds ?? []) if (id.startsWith("entry/")) ids.add(id);
-    if (unscoped || ids.size) pump();
-  });
+  const legacy =
+    deps.extensionApiMode.storage === "legacy"
+      ? (await deps.extensionStorageService.open({ owner })).records
+      : undefined;
+  const store =
+    deps.extensionApiMode.storage === "records" ? deps.resourceActivityStore?.(input.project_id) : undefined;
+  if (deps.extensionApiMode.storage === "records" && !store)
+    throw new Error("Records resource Activity is not available in this host.");
+  const stop = store
+    ? store.watch(access.resource, () => {
+        unscoped = true;
+        pump();
+      })
+    : deps.extensionStorageService.watch((changed) => {
+        if (ended || changed.workbenchId !== owner.workbenchId || changed.extensionId !== owner.extensionId) return;
+        if (!changed.recordIds) unscoped = true;
+        for (const id of changed.recordIds ?? []) if (id.startsWith("entry/")) ids.add(id);
+        if (unscoped || ids.size) pump();
+      });
   const end = () => {
     ended = true;
     stop();
@@ -44,8 +56,8 @@ export const streamResourceActivity = async (
         unscoped = false;
         const changedIds = [...ids];
         ids.clear();
-        for (let offset = 0; offset < changedIds.length; offset += 100) {
-          const rows = await records.readMany(changedIds.slice(offset, offset + 100));
+        for (let offset = 0; legacy && offset < changedIds.length; offset += 100) {
+          const rows = await legacy.readMany(changedIds.slice(offset, offset + 100));
           relevant ||= rows.some((row) => (row.value as { scope?: string })?.scope === resourceKey(access.resource));
         }
         if (!relevant || ended) continue;

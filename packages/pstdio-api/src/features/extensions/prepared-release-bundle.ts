@@ -1,11 +1,13 @@
 import { access, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { type ExtensionApiMode, legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { type PreparedExtensionRevision, readPackageManifest } from "pstdio-extensions";
 import {
   type ExtensionReleaseBundle,
   packExtensionReleaseBundle,
   releaseBundleEntry,
+  releaseBundleHost,
   releaseBundleViews,
   unpackExtensionReleaseBundle,
 } from "pstdio-extensions/distribution";
@@ -56,11 +58,12 @@ export const exportPreparedReleaseBundle = async (revision: PreparedExtensionRev
       webviews: views.map(([id]) => id),
     },
     files,
+    revision.extensionApiMode ?? legacyExtensionApi,
   );
 };
 
-const warmedRevisionId = (descriptor: ExtensionReleaseBundle) =>
-  revisionId(`warmed-release:${descriptor.sha256}:${preparationHostIdentity()}`);
+const warmedRevisionId = (descriptor: ExtensionReleaseBundle, extensionApiMode: ExtensionApiMode) =>
+  revisionId(`warmed-release:${descriptor.sha256}:${preparationHostIdentity()}:${extensionApiMode.apiVersion}`);
 const revisionRoot = (id: string) => join(preparedCacheRoot(), "revisions", id);
 const warmedMetadata = (root: string) => join(root, "warmed-release.json");
 const warmedSource = (root: string) => join(root, "editable-source");
@@ -68,8 +71,9 @@ const warmedSource = (root: string) => join(root, "editable-source");
 export const readWarmedExtensionRelease = async (
   descriptor: ExtensionReleaseBundle,
   release: { id: string; version: string; sha256: string },
+  extensionApiMode: ExtensionApiMode = legacyExtensionApi,
 ) => {
-  const id = warmedRevisionId(descriptor);
+  const id = warmedRevisionId(descriptor, extensionApiMode);
   const root = revisionRoot(id);
   try {
     const metadata = (await Bun.file(warmedMetadata(root)).json()) as {
@@ -81,6 +85,7 @@ export const readWarmedExtensionRelease = async (
       metadata.sourceSha256 !== release.sha256 ||
       revision.id !== id ||
       revision.host !== preparationHostIdentity() ||
+      revision.extensionApiMode?.apiVersion !== extensionApiMode.apiVersion ||
       revision.manifest.id !== release.id ||
       revision.manifest.version !== release.version
     )
@@ -102,11 +107,16 @@ export const importPreparedReleaseBundle = async (
   sourcePath: string,
   sourceHash: string,
   warmOnly = false,
+  extensionApiMode: ExtensionApiMode = legacyExtensionApi,
 ): Promise<PreparedExtensionRevision> => {
-  const { manifest, diagnostics } = readPackageManifest(sourcePath);
+  if (bundle.descriptor.host !== releaseBundleHost(extensionApiMode))
+    throw new Error("Extension runtime bundle is for a different host.");
+  const { manifest, diagnostics } = readPackageManifest(sourcePath, { extensionApiMode });
   if (!manifest) throw new Error("Extension manifest could not be read for its runtime bundle.");
   const host = preparationHostIdentity();
-  const id = warmOnly ? warmedRevisionId(bundle.descriptor) : revisionId(`release:${bundle.descriptor.sha256}:${host}`);
+  const id = warmOnly
+    ? warmedRevisionId(bundle.descriptor, extensionApiMode)
+    : revisionId(`release:${bundle.descriptor.sha256}:${host}:${extensionApiMode.apiVersion}`);
   const root = revisionRoot(id);
   const packagePath = join(root, "package");
   const entryPath = join(packagePath, ".pstdio-release-runtime.mjs");
@@ -118,6 +128,7 @@ export const importPreparedReleaseBundle = async (
       bundle.descriptor,
       { id: manifest.id, version: manifest.version, sha256: bundle.sourceSha256 },
       stage,
+      extensionApiMode,
     );
     const modulePath = join(stage, releaseBundleEntry);
     const source = await readFile(modulePath, "utf8");
@@ -140,6 +151,7 @@ export const importPreparedReleaseBundle = async (
     const revision: PreparedExtensionRevision = {
       id,
       host,
+      extensionApiMode,
       packagePath,
       entryPath,
       sourceHash,

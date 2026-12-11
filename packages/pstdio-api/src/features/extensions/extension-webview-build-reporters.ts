@@ -1,3 +1,4 @@
+import type { ExtensionApiMode } from "pstdio-api-contracts/extension-host";
 import type { ExpectedWebviewBuildSource } from "../../services/extension-reload";
 import type { LoadedExtension } from "./extension-runtime";
 import type { ManagedWebviewBuildResult } from "./extension-webview-build-attempt";
@@ -7,6 +8,7 @@ import type { ExtensionWebviewBuilder } from "./extension-webview-builder";
 export type WebviewBuildReport = "reported" | "source-changed" | "obsolete";
 
 export type CreateExtensionWebviewBuildManagerInput = {
+  extensionApiMode?: ExtensionApiMode;
   buildWebview?: ExtensionWebviewBuilder;
   listInstalledSources: () => Promise<InstalledSourceWithManifest[]>;
   /** Reads one installed source. Without it, each lookup scans the list. */

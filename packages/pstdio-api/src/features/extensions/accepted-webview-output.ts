@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { type ExtensionApiMode, legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { type PreparedExtensionRevision, preparedRevisionState, readAcceptedRevision } from "pstdio-extensions";
 import { releaseBundleViews } from "pstdio-extensions/distribution";
 import { readPublishedWebview } from "pstdio-extensions/prepared-cache";
@@ -59,8 +60,9 @@ export const hasAcceptedWebviews = async (
   row: InstalledSourceWithManifest | null,
   cacheRoot: string,
   viewId?: string,
+  extensionApiMode: ExtensionApiMode = legacyExtensionApi,
 ) => {
-  const accepted = row ? await readAcceptedRevision(row.source_path) : null;
+  const accepted = row ? await readAcceptedRevision(row.source_path, extensionApiMode) : null;
   return !!(row && accepted && (await publishAcceptedWebviews(row, cacheRoot, accepted, viewId)));
 };
 
@@ -82,9 +84,13 @@ export const matchesAcceptedReleaseWebviews = async (
   });
 };
 
-export const retainAcceptedWebviews = async (row: InstalledSourceWithManifest | null, cacheRoot: string) => {
+export const retainAcceptedWebviews = async (
+  row: InstalledSourceWithManifest | null,
+  cacheRoot: string,
+  extensionApiMode: ExtensionApiMode = legacyExtensionApi,
+) => {
   if (!row) return;
-  const revision = await readAcceptedRevision(row.source_path);
+  const revision = await readAcceptedRevision(row.source_path, extensionApiMode);
   if (!revision?.webviews) return;
   const views = Object.keys(revision.webviews);
   if (!views.length) return views;
@@ -102,7 +108,10 @@ export const notifyAcceptedWebviewPublication = async (
   loadCurrent: () => ReturnType<typeof loadCurrentWebviewSource>,
 ) => {
   if (!report) return;
-  const accepted = await readAcceptedRevision(current.row.source_path);
+  const accepted = await readAcceptedRevision(
+    current.row.source_path,
+    current.snapshot.loaded.preparedRevision?.extensionApiMode ?? legacyExtensionApi,
+  );
   if (!accepted || !Object.keys(accepted.webviews ?? {}).length) return;
   const state = preparedRevisionState(accepted);
   const publicationId = `webviews:${state}`;
@@ -116,7 +125,10 @@ export const notifyAcceptedWebviewPublication = async (
       latest.snapshot.loaded.preparedRevision?.id !== accepted.id
     )
       return;
-    const selected = await readAcceptedRevision(current.row.source_path);
+    const selected = await readAcceptedRevision(
+      current.row.source_path,
+      current.snapshot.loaded.preparedRevision?.extensionApiMode ?? legacyExtensionApi,
+    );
     if (!selected || preparedRevisionState(selected) !== state) return;
     if (
       !Object.entries(selected.webviews!).every(([id, artifact]) =>
@@ -138,7 +150,7 @@ export const notifyAcceptedWebviewPublication = async (
 
 // The first real asset request makes an extension eligible for subsequent
 // watcher checks. Keep serving the last accepted publication during that check.
-export const createWebviewUsage = (cacheRoot: string) => {
+export const createWebviewUsage = (cacheRoot: string, extensionApiMode: ExtensionApiMode = legacyExtensionApi) => {
   const opened = new Set<string>();
   return {
     opened,
@@ -147,7 +159,7 @@ export const createWebviewUsage = (cacheRoot: string) => {
       opened.add(row.source_path);
       // Repair the selected accepted publication first. A legacy serving bundle can
       // still open while its source/dependency fingerprints are checked in the background.
-      const accepted = await hasAcceptedWebviews(row, cacheRoot, viewId);
+      const accepted = await hasAcceptedWebviews(row, cacheRoot, viewId, extensionApiMode);
       if (!accepted && !(viewId && isWebviewPublished(cacheRoot, row.id, viewId))) return false;
       // An earlier check may have finished without persisting its result. Retry that
       // result in the background on access, including after this source's first use.
@@ -164,7 +176,8 @@ export const createWebviewUsage = (cacheRoot: string) => {
       await Promise.all(
         rows.map(async (row) => {
           // Restore missing accepted output even when the webview has never been opened.
-          if (!(await hasAcceptedWebviews(row, cacheRoot)) && opened.has(row.source_path)) await check(row.id);
+          if (!(await hasAcceptedWebviews(row, cacheRoot, undefined, extensionApiMode)) && opened.has(row.source_path))
+            await check(row.id);
         }),
       );
     },

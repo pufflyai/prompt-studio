@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import {
   createDb,
   createExtensionInstancesDBService,
@@ -313,7 +314,9 @@ describe("extensionService installed source sync", () => {
     );
 
     const records = await service.listProjectExtensionInstances(project.id);
-    const dto = toProjectExtensionInstance(records[0].instance, records[0].installedSource);
+    const dto = toProjectExtensionInstance(records[0].instance, records[0].installedSource, undefined, {
+      extensionApiMode: legacyExtensionApi,
+    });
 
     expect(records).toHaveLength(1);
     expect(dto.name).toBe("ai-planner");

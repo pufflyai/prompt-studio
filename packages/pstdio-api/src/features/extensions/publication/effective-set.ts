@@ -1,7 +1,8 @@
 import type { Asset, TeamExtensionPolicy } from "pstdio-sync-contracts";
 import type { ExtensionsRouteDeps } from "../deps";
-import { openPublishedCatalog, publicationSchema, publishedOwner } from "./catalog";
-import { ordinaryPublicationAllowed, publicationRemoved } from "./team-policy";
+import { openPublishedAssets, openPublishedCatalog, type PublishedCatalogDeps, publicationSchema } from "./catalog";
+import { readPublishedChoice } from "./catalog-access";
+import { ordinaryPublicationAllowed } from "./team-policy";
 import type { Publication } from "./types";
 
 export interface PublicationEntry {
@@ -10,18 +11,25 @@ export interface PublicationEntry {
 }
 
 export const cachedManagedPublicationAsset = async (
-  deps: Pick<ExtensionsRouteDeps, "assetTransferService">,
+  deps: PublishedCatalogDeps,
   projectId: string,
   revision: string,
   signal?: AbortSignal,
 ) => {
-  const cached = await deps.assetTransferService.get(publishedOwner(projectId), `team-managed:${revision}`, signal);
+  const cached = await (await openPublishedAssets(deps, projectId, signal)).getTransfer(`team-managed:${revision}`);
   return cached?.status === "complete" && cached.asset.sha256 === revision ? cached.asset : null;
 };
 
 /** Data writes follow the same effective package as activation, including released-policy epochs. */
 export const readEffectivePublicationSelection = async (
-  deps: Pick<ExtensionsRouteDeps, "accountService" | "assetTransferService" | "extensionStorageService">,
+  deps: Pick<
+    ExtensionsRouteDeps,
+    | "extensionApiMode"
+    | "publishedExtensionCatalog"
+    | "accountService"
+    | "assetTransferService"
+    | "extensionStorageService"
+  >,
   projectId: string,
   extensionId: string,
 ) => {
@@ -41,11 +49,11 @@ export const readEffectivePublicationSelection = async (
     };
   }
   const catalog = await openPublishedCatalog(deps, projectId);
-  const record = await catalog.readOrdinary(extensionId, policy);
-  if (!record) return null;
+  const record = await readPublishedChoice(catalog, extensionId);
+  if (!ordinaryPublicationAllowed(policy, extensionId, record)) return null;
   if (record.damaged) return "damaged" as const;
-  return record.value && !record.deleted
-    ? { publication: publicationSchema.parse(record.value), asset: record.asset, managed: false }
+  return record.publication && !record.removed
+    ? { publication: publicationSchema.parse(record.publication), asset: record.asset, managed: false }
     : null;
 };
 
@@ -60,9 +68,9 @@ export const publicationRemovalPlans = async (
   const catalog = await openPublishedCatalog(deps, projectId);
   for (const current of await deps.extensionService.listProjectExtensionInstances(projectId)) {
     if (selectedIds.has(current.installedSource.extension_id) || !current.instance.enabled) continue;
-    const selection = await catalog.records.read(current.installedSource.extension_id);
-    if (!ordinaryPublicationAllowed(policy, current.installedSource.extension_id, selection.value)) continue;
-    if (publicationRemoved(selection))
+    const selection = await readPublishedChoice(catalog, current.installedSource.extension_id);
+    if (!ordinaryPublicationAllowed(policy, current.installedSource.extension_id, selection)) continue;
+    if (selection.removed)
       plans.push({
         projectId,
         instanceId: current.instance.id,
@@ -76,7 +84,14 @@ export const publicationRemovalPlans = async (
 
 /** Manager-selected bytes stay native; ordinary shared records cannot substitute them. */
 export const effectivePublicationSet = async (
-  deps: Pick<ExtensionsRouteDeps, "accountService" | "assetTransferService">,
+  deps: Pick<
+    ExtensionsRouteDeps,
+    | "extensionApiMode"
+    | "accountService"
+    | "assetTransferService"
+    | "extensionStorageService"
+    | "publishedExtensionCatalog"
+  >,
   projectId: string,
   entries: PublicationEntry[],
   policy: TeamExtensionPolicy[],
@@ -85,7 +100,7 @@ export const effectivePublicationSet = async (
   const ordinary = entries.filter(({ publication }) =>
     ordinaryPublicationAllowed(policy, publication.extensionId, publication),
   );
-  const owner = publishedOwner(projectId);
+  const assets = await openPublishedAssets(deps, projectId, signal);
   for (const { required } of policy) {
     if (!required) continue;
     signal?.throwIfAborted();
@@ -95,7 +110,7 @@ export const effectivePublicationSet = async (
       const bytes = await deps.accountService.downloadManagedPackage(projectId, required, signal);
       const revision = new Bun.CryptoHasher("sha256").update(await bytes.arrayBuffer()).digest("hex");
       if (revision !== required.revision) throw new Error("Managed package does not match its required revision");
-      asset = await deps.assetTransferService.stage(owner, operationId, bytes, signal);
+      asset = await assets.stage({ operationId, source: bytes });
     }
     ordinary.push({
       publication: {

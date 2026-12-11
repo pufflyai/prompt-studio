@@ -2,13 +2,14 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { adoptWorkspacesTool } from "./adopt-workspaces-tool";
 import { needsBuiltInGitRecovery } from "./built-in-git-workspaces";
 import { syncInstalledExtensionsForProject } from "./installed-extension-sync";
-import { openPublishedCatalog, publishedOwner } from "./publication/catalog";
+import { publishedOwner } from "./publication/catalog";
 import { packExtension } from "./publication/package";
+import { openLegacyPublicationCatalog as openPublishedCatalog } from "./test-utils/open-legacy-publication-catalog";
 
 let root: string;
 let handle: Awaited<ReturnType<typeof createTestApp>>;
@@ -27,7 +28,7 @@ beforeAll(async () => {
     publisher: "pstdio",
     version: "0.1.0",
     main: "./extension.ts",
-    engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+    engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
   };
   await writeFile(join(sourcePath, "package.json"), JSON.stringify(manifest));
   await writeFile(

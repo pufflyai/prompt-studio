@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { type ExtensionApiMode, legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 
 export const createTestExtensionSource = (fields: {
   displayName: string;
@@ -8,6 +8,7 @@ export const createTestExtensionSource = (fields: {
   name: string;
   root: string;
   version?: string | null;
+  extensionApiMode?: ExtensionApiMode;
 }) => {
   const sourcePath = join(fields.root, "extensions", fields.installName);
   mkdirSync(sourcePath, { recursive: true });
@@ -20,7 +21,7 @@ export const createTestExtensionSource = (fields: {
         displayName: fields.displayName,
         publisher: "test",
         main: "./extension.ts",
-        engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+        engines: { pstdio: `^${(fields.extensionApiMode ?? legacyExtensionApi).apiVersion}` },
       },
       null,
       2,

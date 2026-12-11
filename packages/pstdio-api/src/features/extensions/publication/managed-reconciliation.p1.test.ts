@@ -5,8 +5,10 @@ import { join } from "node:path";
 import type { TeamExtensionPolicy } from "pstdio-sync-contracts";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { createTestExtensionSource } from "../test-utils/create-test-extension-source";
+import { openLegacyPublicationCatalog as openPublishedCatalog } from "../test-utils/open-legacy-publication-catalog";
 import { activatePublishedSet } from "./activate";
-import { openPublishedCatalog, publishedEntries } from "./catalog";
+import { publishedEntries } from "./catalog";
+import { listPublishedChoices } from "./catalog-access";
 import { createManagedExtensionReconciliation } from "./managed-reconciliation";
 import { packExtension } from "./package";
 
@@ -51,7 +53,7 @@ test("policy refresh installs required tools in existing and newly admitted copi
       },
       apply: async (projectId, signal) => {
         const catalog = await openPublishedCatalog(app.deps, projectId, signal);
-        return activatePublishedSet(app.deps, projectId, publishedEntries(await catalog.list()), signal);
+        return activatePublishedSet(app.deps, projectId, publishedEntries(await listPublishedChoices(catalog)), signal);
       },
       failed: (_id, error) => failures.push(error),
     });

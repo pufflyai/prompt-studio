@@ -1,5 +1,4 @@
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { canonicalExtensionId, legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { createRegistryClient, parseRegistrySourceRef } from "pstdio-extensions/distribution";
 import type { ExtensionCatalogEntry } from "../features/extensions/extension-catalog";
 import type { InstallExtensionSourceInput } from "../features/extensions/install-extension-source";
@@ -13,9 +12,10 @@ export interface RegistryUpgradeSource {
   version?: string | null;
 }
 export const createRegistryExtensionSource = (
-  deps: Pick<ExtensionUpgradeServiceDeps, "release" | "prefetchRegistryRelease">,
+  deps: Pick<ExtensionUpgradeServiceDeps, "release" | "prefetchRegistryRelease" | "extensionApiMode">,
   install: NonNullable<ExtensionUpgradeServiceDeps["installExtensionSource"]>,
 ) => {
+  const mode = deps.extensionApiMode ?? legacyExtensionApi;
   const registryFor = (source?: RegistryUpgradeSource) => {
     const recorded = parseRegistrySourceRef(source?.source_ref);
     if (recorded) return { registry: recorded.registry, id: recorded.id, version: recorded.version };
@@ -24,6 +24,7 @@ export const createRegistryExtensionSource = (
   const installRelease = async (id: string, registry: string, options: Omit<InstallExtensionSourceInput, "source">) => {
     return install({
       ...options,
+      extensionApiMode: mode,
       source: id,
       installName: options.installName ?? id,
       registrySource: { url: registry, id },
@@ -31,9 +32,9 @@ export const createRegistryExtensionSource = (
   };
   const hasNewerRelease = async (registry: string, id: string, installedVersion: string) => {
     try {
-      const release = await createRegistryClient(registry).latest(id, EXTENSION_API_VERSION);
+      const release = await createRegistryClient(registry).latest(id, mode.apiVersion);
       if (Bun.semver.order(release.version, installedVersion) <= 0) return false;
-      deps.prefetchRegistryRelease?.({ url: registry, id, release });
+      deps.prefetchRegistryRelease?.({ url: registry, id, release, extensionApiMode: mode });
       return true;
     } catch {
       // Keep the action available so an explicit request can explain a connection or API mismatch.
@@ -51,7 +52,7 @@ export const createRegistryExtensionSource = (
         ? { registry: deps.release.ref.slice(4), id: catalogEntry.extensionId, version: source.version }
         : undefined);
     if (!target) return;
-    const release = await createRegistryClient(target.registry).latest(target.id, EXTENSION_API_VERSION);
+    const release = await createRegistryClient(target.registry).latest(target.id, mode.apiVersion);
     if (Bun.semver.order(release.version, source.version ?? target.version) <= 0)
       throw new ExtensionUpgradeUnavailableError("This extension is already up to date.");
     return { url: target.registry, id: target.id, release };

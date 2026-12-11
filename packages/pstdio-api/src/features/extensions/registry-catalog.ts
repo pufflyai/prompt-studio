@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { type ExtensionApiMode, legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import {
   createRegistryClient,
   type ExtensionCatalog,
@@ -33,19 +33,24 @@ const catalogEntry = (
 };
 
 const inflight = new Map<string, Promise<ExtensionCatalog>>();
-export const loadRegistryCatalog = (registry: string, recommendations: ExtensionCatalog) => {
-  const active = inflight.get(registry);
+export const loadRegistryCatalog = (
+  registry: string,
+  recommendations: ExtensionCatalog,
+  mode: ExtensionApiMode = legacyExtensionApi,
+) => {
+  const key = JSON.stringify([registry, mode.apiVersion]);
+  const active = inflight.get(key);
   if (active) return active;
   const load = (async () => {
     const directory = join(resolvePstdioHome(), "cache", "registry-catalog");
-    const path = join(directory, `${createHash("sha256").update(registry).digest("hex")}.json`);
+    const path = join(directory, `${createHash("sha256").update(key).digest("hex")}.json`);
     try {
       const client = createRegistryClient(registry);
       const entries: ExtensionCatalogEntry[] = [];
       const cursors = new Set<string>();
       let cursor: string | undefined;
       do {
-        const page = await client.catalog(cursor, undefined, EXTENSION_API_VERSION);
+        const page = await client.catalog(cursor, undefined, mode.apiVersion);
         entries.push(...page.items.map((item) => catalogEntry(registry, item, recommendations)));
         cursor = page.nextCursor ?? undefined;
         if (cursor && cursors.has(cursor)) throw new Error("Registry repeated a catalog page");
@@ -66,9 +71,9 @@ export const loadRegistryCatalog = (registry: string, recommendations: Extension
       }
     }
   })();
-  inflight.set(registry, load);
+  inflight.set(key, load);
   void load.finally(() => {
-    if (inflight.get(registry) === load) inflight.delete(registry);
+    if (inflight.get(key) === load) inflight.delete(key);
   });
   return load;
 };

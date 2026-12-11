@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { type ExtensionApiMode, legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { isPreparationHost } from "pstdio-extensions";
 import { createRegistryClient } from "pstdio-extensions/distribution";
 import { requireGitExecutable } from "pstdio-wt";
@@ -118,6 +118,7 @@ export const prepareNamedSource = async (
   signal?: AbortSignal,
   hostReleaseRef?: string,
   initial = false,
+  extensionApiMode: ExtensionApiMode = legacyExtensionApi,
 ) => {
   if (
     !hasConfiguredExtensionCatalog() &&
@@ -127,10 +128,10 @@ export const prepareNamedSource = async (
   ) {
     const registry = createRegistryClient(hostReleaseRef.slice(4));
     const release =
-      (initial && (await initialRegistryRelease(hostReleaseRef.slice(4), name, signal))) ||
-      (await registry.latest(name, EXTENSION_API_VERSION, signal));
+      (initial && (await initialRegistryRelease(hostReleaseRef.slice(4), name, signal, extensionApiMode))) ||
+      (await registry.latest(name, extensionApiMode.apiVersion, signal));
     return resolveRegistrySource(
-      { source: name, signal },
+      { source: name, signal, extensionApiMode },
       { url: hostReleaseRef.slice(4), id: name, release },
       tempDir,
     );
@@ -141,10 +142,10 @@ export const prepareNamedSource = async (
     if (explicitRef) throw new Error("A registry extension cannot select a Git branch");
     const registry = createRegistryClient(entry.origin.url);
     const release =
-      (initial && (await initialRegistryRelease(entry.origin.url, entry.origin.path, signal))) ||
-      (await registry.latest(entry.origin.path, EXTENSION_API_VERSION, signal));
+      (initial && (await initialRegistryRelease(entry.origin.url, entry.origin.path, signal, extensionApiMode))) ||
+      (await registry.latest(entry.origin.path, extensionApiMode.apiVersion, signal));
     return resolveRegistrySource(
-      { source: name, signal },
+      { source: name, signal, extensionApiMode },
       { url: entry.origin.url, id: entry.origin.path, release },
       tempDir,
     );
@@ -158,10 +159,11 @@ export const prepareNamedSource = async (
   ) {
     const registry = createRegistryClient(hostReleaseRef.slice(4));
     const release =
-      (initial && (await initialRegistryRelease(hostReleaseRef.slice(4), entry.extensionId, signal))) ||
-      (await registry.latest(entry.extensionId, EXTENSION_API_VERSION, signal));
+      (initial &&
+        (await initialRegistryRelease(hostReleaseRef.slice(4), entry.extensionId, signal, extensionApiMode))) ||
+      (await registry.latest(entry.extensionId, extensionApiMode.apiVersion, signal));
     return resolveRegistrySource(
-      { source: name, signal },
+      { source: name, signal, extensionApiMode },
       { url: hostReleaseRef.slice(4), id: entry.extensionId, release },
       tempDir,
     );
@@ -206,6 +208,7 @@ export const prepareReleaseExtensionSource = async (
 };
 
 type SharedCheckoutOptions = {
+  extensionApiMode?: ExtensionApiMode;
   leaseId?: string;
   hostReleaseRef?: string;
   initial?: boolean;
@@ -271,7 +274,13 @@ export const createSharedNamedSourceCheckout = async (
     stage.release();
   };
 
-  if (names.length === 0) return { prepareNamedSource, cleanup, retain };
+  if (names.length === 0)
+    return {
+      prepareNamedSource: (name, tempDir, ref, signal, hostReleaseRef, mode = options.extensionApiMode) =>
+        prepareNamedSource(name, tempDir, ref, signal, hostReleaseRef, options.initial, mode),
+      cleanup,
+      retain,
+    };
   if (isRegistryCheckout(options)) {
     const prepared = new Map<string, ReturnType<typeof prepareNamedSource>>();
     return {
@@ -280,7 +289,15 @@ export const createSharedNamedSourceCheckout = async (
       prepareNamedSource: (name: string, _tempDir: string, ref?: string, signal?: AbortSignal) => {
         let source = prepared.get(name);
         if (!source) {
-          source = prepareNamedSource(name, join(tempDir, name), ref, signal, options.hostReleaseRef, options.initial);
+          source = prepareNamedSource(
+            name,
+            join(tempDir, name),
+            ref,
+            signal,
+            options.hostReleaseRef,
+            options.initial,
+            options.extensionApiMode,
+          );
           prepared.set(name, source);
         }
         return source;

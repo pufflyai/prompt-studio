@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { wireAppExtensionServices } from "./app-extension-services";
 import { createMemoryConnectionSecretStore } from "./features/extensions/connection-secret-store";
 import { EventBus } from "./features/sync/event-bus";
@@ -16,6 +17,7 @@ test("extension startup failure still drains another branch before disposal comp
   let disposed = false;
   let readsAfterDisposal = 0;
   const services = await wireAppExtensionServices({
+    extensionApiMode: legacyExtensionApi,
     accountService: {
       isExtensionManaged: async () => false,
       status: async () => ({ login: null, cloudProjects: [], cloudProjectsLoaded: true, features: null }),

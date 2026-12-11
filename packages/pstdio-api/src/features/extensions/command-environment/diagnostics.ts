@@ -1,5 +1,5 @@
 import { resolve } from "node:path";
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
+import { canonicalExtensionId, type ExtensionApiMode, legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import type { ExtensionDiagnosticsApi } from "pstdio-api-contracts/extension-kernel";
 import { prepareBackendDiagnosticCapture } from "pstdio-diagnostics";
 import { type InvocationScope, readAcceptedRevision } from "pstdio-extensions";
@@ -8,9 +8,14 @@ import { parseRegistrySourceRef } from "pstdio-extensions/distribution";
 export type DiagnosticsSource = { sourcePath: string; revisionId?: string };
 
 /** Active, verified registry revisions use the same permission policy for every publisher. */
-export const isVerifiedSource = async (extensionId: string, source?: DiagnosticsSource, releaseRegistry?: string) => {
+export const isVerifiedSource = async (
+  extensionId: string,
+  source?: DiagnosticsSource,
+  releaseRegistry?: string,
+  extensionApiMode: ExtensionApiMode = legacyExtensionApi,
+) => {
   if (!source?.revisionId) return false;
-  const revision = await readAcceptedRevision(source.sourcePath);
+  const revision = await readAcceptedRevision(source.sourcePath, extensionApiMode);
   if (
     revision?.id !== source.revisionId ||
     canonicalExtensionId(revision.manifest.id) !== canonicalExtensionId(extensionId)
@@ -28,7 +33,12 @@ export const isVerifiedSource = async (extensionId: string, source?: Diagnostics
 
 /** Profiling exposes host internals. A manifest name or arbitrary folder cannot grant access. */
 export const createDiagnosticsApi = (
-  input: { extensionId: string; source?: DiagnosticsSource; releaseRegistry?: string },
+  input: {
+    extensionId: string;
+    source?: DiagnosticsSource;
+    releaseRegistry?: string;
+    extensionApiMode?: ExtensionApiMode;
+  },
   scope?: InvocationScope,
 ) => {
   const active = new Set<Promise<unknown>>();
@@ -47,7 +57,7 @@ export const createDiagnosticsApi = (
   };
   return {
     capture: async (request) => {
-      if (!(await isVerifiedSource(input.extensionId, input.source, input.releaseRegistry)))
+      if (!(await isVerifiedSource(input.extensionId, input.source, input.releaseRegistry, input.extensionApiMode)))
         throw Object.assign(new Error(`${input.extensionId} may not profile the Prompt Studio host.`), {
           code: "diagnostics_forbidden",
         });

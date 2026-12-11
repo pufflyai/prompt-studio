@@ -1,5 +1,8 @@
-import { matchesExtensionInstallName } from "pstdio-api-contracts/extension-host";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import {
+  type ExtensionApiMode,
+  legacyExtensionApi,
+  matchesExtensionInstallName,
+} from "pstdio-api-contracts/extension-host";
 import type { createInstalledExtensionSourcesDBService } from "pstdio-db";
 import { createRegistryClient } from "pstdio-extensions/distribution";
 import type { ExtensionInstallations } from "../../services/extension-installations";
@@ -12,22 +15,27 @@ import { toExtensionEnableInput } from "./install-extension-source";
 import { getInstalledUserSources } from "./installed-user-extensions";
 import { compatibilityError } from "./project-extension-instance";
 
-const assertCompatibleCatalogSource = (source: Parameters<typeof compatibilityError>[0]) => {
-  const incompatible = compatibilityError(source);
+const assertCompatibleCatalogSource = (
+  source: Parameters<typeof compatibilityError>[0],
+  extensionApiMode: ExtensionApiMode,
+) => {
+  const incompatible = compatibilityError(source, { extensionApiMode });
   if (incompatible) throw new Error(incompatible.message);
 };
 
 export const createSingleCatalogInstaller =
   (input: {
+    extensionApiMode?: ExtensionApiMode;
     extensionService: ReturnType<typeof createExtensionService>;
     afterInstall?: (id: string, projectId: string) => Promise<void>;
     installedExtensionSourcesService: Pick<ReturnType<typeof createInstalledExtensionSourcesDBService>, "list">;
     extensionUpgradeService: Pick<
       ReturnType<typeof createExtensionUpgradeService>,
       "installSource" | "getCatalog" | "registry"
-    >;
+    > & { extensionApiMode?: ExtensionApiMode };
   }) =>
   async (installName: string, signal: AbortSignal, projectId: string) => {
+    const mode = input.extensionApiMode ?? input.extensionUpgradeService.extensionApiMode ?? legacyExtensionApi;
     const entry = selectExtensionCatalogEntry(await input.extensionUpgradeService.getCatalog(), installName);
     const extensionId =
       entry?.extensionId ?? (/^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/.test(installName) ? installName : undefined);
@@ -73,7 +81,7 @@ export const createSingleCatalogInstaller =
           });
         },
       );
-      assertCompatibleCatalogSource(installed);
+      assertCompatibleCatalogSource(installed, mode);
       selected =
         (await input.extensionService.attachRegisteredSourceForProject({
           projectId,
@@ -81,7 +89,7 @@ export const createSingleCatalogInstaller =
         })) ?? undefined;
     }
     if (!selected) throw new Error(`Catalog extension is unavailable: ${installName}`);
-    assertCompatibleCatalogSource(selected.installedSource);
+    assertCompatibleCatalogSource(selected.installedSource, mode);
     signal.throwIfAborted();
     if (!selected.instance.enabled) await input.extensionService.setProjectExtensionEnabled(selected.instance.id, true);
     await input.afterInstall?.(selected.installedSource.extension_id, projectId);
@@ -100,7 +108,9 @@ export const enqueueCatalogExtensions = async (
   jobs: ExtensionInstallations,
   installNames: string[],
   projectId: string,
-  registry?: Pick<ReturnType<typeof createExtensionUpgradeService>, "getCatalog" | "registry">,
+  registry?: Pick<ReturnType<typeof createExtensionUpgradeService>, "getCatalog" | "registry"> & {
+    extensionApiMode?: ExtensionApiMode;
+  },
 ) => {
   const entries = await Promise.all(
     [...new Set(installNames)].map(async (installName) => {
@@ -110,7 +120,10 @@ export const enqueueCatalogExtensions = async (
         : await findExtensionCatalogEntry(installName);
       if (entry) return { installName, displayName: entry.displayName, extensionId: entry.extensionId };
       if (registry?.registry && /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/.test(installName)) {
-        await createRegistryClient(registry.registry).latest(installName, EXTENSION_API_VERSION);
+        await createRegistryClient(registry.registry).latest(
+          installName,
+          (registry.extensionApiMode ?? legacyExtensionApi).apiVersion,
+        );
         return { installName, displayName: installName, extensionId: installName };
       }
       throw new Error(`Unknown extension: ${installName}`);

@@ -1,3 +1,4 @@
+import { type ExtensionApiMode, legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import type { PreparedExtensionRevision } from "pstdio-extensions";
 import { retainPreparedRevision } from "pstdio-extensions/prepared-cache";
 import { redactSensitiveText } from "pstdio-logging";
@@ -35,9 +36,11 @@ export const validatePreparedInstall = async (
   extensionsRoot: string,
   allowUnsupportedApiVersion: boolean,
   preparedRevision?: PreparedExtensionRevision,
+  extensionApiMode: ExtensionApiMode = legacyExtensionApi,
 ) => {
   const { check, loaded: compatibleSource } = await checkExtensionSource(installPath, extensionsRoot, {
     preparedRevision,
+    extensionApiMode,
   });
   const unsupportedApiOnly =
     check.errorCount > 0 &&
@@ -88,14 +91,20 @@ const prepareFromBundle = async (candidate: InstallCandidate) => {
         source.preparedRelease?.sourceHash === sourceHash
           ? source.preparedRelease
           : source.runtimeBundle &&
-            (await importPreparedReleaseBundle(source.runtimeBundle, installPath, sourceHash, true));
+            (await importPreparedReleaseBundle(
+              source.runtimeBundle,
+              installPath,
+              sourceHash,
+              true,
+              input.extensionApiMode ?? legacyExtensionApi,
+            ));
       if (prepared) retainPreparedRevision(prepared);
       return prepared;
     },
   );
   if (!revision) throw new Error("The cached runtime bundle does not match the extension source.");
   const result = await traceSetupPhase("extension.validate_bundle", { extension: candidate.installName }, () =>
-    validatePreparedInstall(installPath, extensionsRoot, false, revision),
+    validatePreparedInstall(installPath, extensionsRoot, false, revision, input.extensionApiMode),
   );
   const views = collectExtensionWebviews(result.loaded).filter(
     (view) => classifyWebviewEntry(view.entry).kind === "managed",
@@ -131,7 +140,13 @@ export const prepareInstallCandidate = async (candidate: InstallCandidate) => {
   );
   input.signal?.throwIfAborted();
   const checked = await traceSetupPhase("extension.validate", context, () =>
-    validatePreparedInstall(installPath, extensionsRoot, input.allowUnsupportedApiVersion === true),
+    validatePreparedInstall(
+      installPath,
+      extensionsRoot,
+      input.allowUnsupportedApiVersion === true,
+      undefined,
+      input.extensionApiMode,
+    ),
   );
   input.signal?.throwIfAborted();
   await validateExtensionWebviews(checked.loaded, installPath, installName, input.signal);

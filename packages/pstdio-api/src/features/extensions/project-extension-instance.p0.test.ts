@@ -2,8 +2,15 @@ import { describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
-import { toProjectExtensionInstance } from "./project-extension-instance";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
+import { toProjectExtensionInstance as projectInstance } from "./project-extension-instance";
+
+const toProjectExtensionInstance = (
+  instance: Parameters<typeof projectInstance>[0],
+  source: Parameters<typeof projectInstance>[1],
+  diskSourceHash?: string | null,
+  options: Omit<Parameters<typeof projectInstance>[3], "extensionApiMode"> = {},
+) => projectInstance(instance, source, diskSourceHash, { ...options, extensionApiMode: legacyExtensionApi });
 
 const instance = {
   id: "instance-1",
@@ -23,7 +30,7 @@ const installedSource = {
   version: "0.7.2",
   manifest_json: {
     name: "extension-lab",
-    enginesPstdio: `^${EXTENSION_API_VERSION}`,
+    enginesPstdio: `^${legacyExtensionApi.apiVersion}`,
   },
   source_hash: "hash-1",
   status: "loaded" as const,
@@ -142,7 +149,7 @@ describe("toProjectExtensionInstance", () => {
       code: "extension_manifest_unsupported_api_version",
     });
     expect(result.lastError?.message).toContain("^0.0.9");
-    expect(result.lastError?.message).toContain(EXTENSION_API_VERSION);
+    expect(result.lastError?.message).toContain(legacyExtensionApi.apiVersion);
   });
 
   test("tells the owner of an incompatible local source to fix engines.pstdio", () => {
@@ -153,7 +160,7 @@ describe("toProjectExtensionInstance", () => {
       { canUpgrade: false },
     );
 
-    expect(result.lastError?.message).toContain(`"^${EXTENSION_API_VERSION}" to engines.pstdio`);
+    expect(result.lastError?.message).toContain(`"^${legacyExtensionApi.apiVersion}" to engines.pstdio`);
     expect(result.lastError?.message).not.toContain("Upgrade");
   });
 

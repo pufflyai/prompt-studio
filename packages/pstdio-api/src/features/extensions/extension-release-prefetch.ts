@@ -1,3 +1,4 @@
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { releaseBundleHost } from "pstdio-extensions/distribution";
 import { runExtensionPreparation } from "./extension-preparation";
 import type { ExtensionReleasePrefetchTarget } from "./warm-extension-release";
@@ -14,7 +15,9 @@ export const createExtensionReleasePrefetcher = (whenQuiet?: (run: () => void) =
   let cancel: (() => void) | undefined;
   const prefetch = (target: ExtensionReleasePrefetchTarget) => {
     const key = target.release.bundles?.find(
-      (bundle) => bundle.host === releaseBundleHost() && bundle.sourceSha256 === target.release.sha256,
+      (bundle) =>
+        bundle.host === releaseBundleHost(target.extensionApiMode ?? legacyExtensionApi) &&
+        bundle.sourceSha256 === target.release.sha256,
     )?.sha256;
     if (!key || disposed || running.size >= 2) return;
     if (!ready && whenQuiet) {

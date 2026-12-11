@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { createExtensionWebviewBuildManager } from "./extension-webview-build-manager";
 
 // Reaching the first build starts a preparation worker and evaluates the extension twice. That took
@@ -26,7 +26,7 @@ const writeExtension = (root: string, options: { loadStartedPath?: string } = {}
       displayName: "Lab",
       publisher: "pstdio",
       main: "./extension.ts",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
     }),
   );
   writeFileSync(join(root, "src/main.tsx"), "console.log('webview');");

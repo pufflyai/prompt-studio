@@ -18,17 +18,29 @@ import { type ActivityOperation, resourceActivityAccess, runActivityOwnerCommand
 import { handoffResourceActivity } from "./resource-activity-handoff";
 import { createResourceActivityStore, resourceActivityOwnerId } from "./resource-activity-store";
 
+const activityStore = (deps: ExtensionsRouteDeps, projectId: string) => {
+  if (deps.extensionApiMode.storage === "records") {
+    if (!deps.resourceActivityStore) throw new Error("Records resource Activity is not available in this host.");
+    return { storage: "records" as const, store: deps.resourceActivityStore(projectId) };
+  }
+  const owner = { workbenchId: projectId, extensionId: resourceActivityOwnerId };
+  return {
+    storage: "legacy" as const,
+    store: createResourceActivityStore(deps.extensionStorageService, projectId, {
+      assets: createRecordAssets(deps.assetTransferService, owner),
+      stage: (id, body) => deps.assetTransferService.stage(owner, id, new Blob([body], { type: "text/markdown" })),
+      read: async (asset) => new Response(await deps.assetTransferService.read(owner, asset)).text(),
+    }),
+  };
+};
+
 export const createResourceActivityApi = (
   deps: ExtensionsRouteDeps,
   input: { projectId: string; extensionId?: string; sessionId?: string; userInitiated?: boolean },
 ) => {
   const operations = { comment: "comment", change: "change", implementation: "outcome", review: "outcome" } as const;
-  const bodyOwner = { workbenchId: input.projectId, extensionId: resourceActivityOwnerId };
-  const store = createResourceActivityStore(deps.extensionStorageService, input.projectId, {
-    assets: createRecordAssets(deps.assetTransferService, bodyOwner),
-    stage: (id, body) => deps.assetTransferService.stage(bodyOwner, id, new Blob([body], { type: "text/markdown" })),
-    read: async (asset) => new Response(await deps.assetTransferService.read(bodyOwner, asset)).text(),
-  });
+  const bound = activityStore(deps, input.projectId);
+  const store = bound.store;
   const requireAccess = async (ref: ResourceRef, operation: ActivityOperation) => {
     const access = await resourceActivityAccess(deps, input, ref, operation);
     if (!access) throw new Error("Activity is not enabled on this resource.");
@@ -135,7 +147,8 @@ export const createResourceActivityApi = (
     attach: async (resource, file) => {
       const access = await requireAccess(resource, "attach");
       if (!file.name.trim() || !file.mimeType) throw new Error("Attachment requires a name and media type.");
-      const owner = store.owner;
+      if (bound.storage === "records") return bound.store.attach(access.resource, file);
+      const owner = bound.store.owner;
       const sha256 = createHash("sha256").update(file.data).digest("hex");
       const fingerprint = JSON.stringify([
         resourceKey(access.resource),
@@ -191,8 +204,10 @@ export const createResourceActivityApi = (
     },
     readAttachment: async (resource, id) => {
       let scope: string;
+      let selected = resource;
       try {
-        scope = resourceKey((await requireAccess(resource, "read")).resource);
+        selected = (await requireAccess(resource, "read")).resource;
+        scope = resourceKey(selected);
       } catch (error) {
         if (
           !input.extensionId ||
@@ -203,13 +218,16 @@ export const createResourceActivityApi = (
           throw error;
         scope = resourceKey(resource);
       }
-      const record = await (await store.records()).read(`attachment/${id}`);
+      if (bound.storage === "records") {
+        return bound.store.readAttachment(selected, id);
+      }
+      const record = await (await bound.store.records()).read(`attachment/${id}`);
       const value = record.value as { scope?: string; attachment?: ResourceActivityAttachment };
       if (!record.exists || record.deleted || value?.scope !== scope || !record.asset)
         throw new Error("Attachment not found on this resource.");
       if (record.asset.sha256 !== value.attachment?.sha256 || record.asset.byteLength !== value.attachment.size)
         throw new Error("Activity attachment integrity mismatch.");
-      const blob = await deps.assetTransferService.read(store.owner, record.asset);
+      const blob = await deps.assetTransferService.read(bound.store.owner, record.asset);
       return {
         attachment: activityAttachmentSchema.parse(value.attachment),
         data: new Uint8Array(await new Response(blob).arrayBuffer()),

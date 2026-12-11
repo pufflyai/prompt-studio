@@ -113,6 +113,7 @@ export const prepareDefaultProjectExtensions = async (deps: ProjectsRouteDeps) =
 
   try {
     await installMissingDefaultExtensions({
+      extensionApiMode: deps.extensionApiMode,
       registerInstalledSources: (installed) =>
         traceSetupPhase("project.extension_register", {}, () =>
           registerInstalledExtensionSources(deps.extensionService, installed),
@@ -141,6 +142,7 @@ export const setupProjectExtensions = async (
 
   await traceSetupPhase("project.extension_sync", { project_id: projectId }, () =>
     syncInstalledExtensionsForProject({
+      extensionApiMode: deps.extensionApiMode,
       extensionService: deps.extensionService,
       onLoadFailure: ({ error, installName }) => addWarning(createExtensionWarning(installName, error)),
       projectId,

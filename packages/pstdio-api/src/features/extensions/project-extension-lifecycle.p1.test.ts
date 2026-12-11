@@ -8,8 +8,9 @@ import { createTestDocumentStorage } from "../../test-utils/create-test-document
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { loadExtensionSource } from "./extension-runtime";
 import { createProjectExtensionLifecycle } from "./project-extension-lifecycle";
-import { openPublishedCatalog, publishExtension } from "./publication/catalog";
+import { publishExtension } from "./publication/catalog";
 import { createTestExtensionSource } from "./test-utils/create-test-extension-source";
+import { openLegacyPublicationCatalog as openPublishedCatalog } from "./test-utils/open-legacy-publication-catalog";
 
 const installedSource = {
   id: "source-1",

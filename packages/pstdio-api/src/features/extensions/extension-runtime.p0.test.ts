@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { EXTENSION_API_VERSION, supportsExtensionApiVersion } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
+import { supportsExtensionApiVersion } from "pstdio-api-contracts/extension-kernel";
 import { dashboardExtensionHostCapabilities } from "pstdio-extensions";
 import {
   checkExtensionSource,
@@ -26,7 +27,7 @@ const writePackage = (root: string, name: string, fields: Record<string, unknown
       version: "1.0.0",
       publisher: "pstdio",
       main: "./extension.ts",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
       ...fields,
     }),
   );
@@ -92,7 +93,9 @@ describe("first-party extension loading", () => {
     try {
       const loaded = await loadExtensionSource(sourcePath);
       const result = await checkExtensionSource(sourcePath, resolve(sourcePath, ".."));
-      expect(supportsExtensionApiVersion(String(loaded.manifest.enginesPstdio), EXTENSION_API_VERSION)).toBe(true);
+      expect(supportsExtensionApiVersion(String(loaded.manifest.enginesPstdio), legacyExtensionApi.apiVersion)).toBe(
+        true,
+      );
       expect(result.check.errorCount, JSON.stringify(result.check.diagnostics)).toBe(0);
       expect(result.check.middlewares).toContainEqual(
         expect.objectContaining({ commandId: "pstdio.x.command.save", id: "pstdio.x.middleware.validate" }),

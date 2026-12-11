@@ -1,4 +1,5 @@
 import type { ExtensionsCheckResponse } from "pstdio-api-contracts";
+import type { ExtensionApiMode } from "pstdio-api-contracts/extension-host";
 import type { PreparedExtensionRevision } from "pstdio-extensions";
 import type { RegistryRelease } from "pstdio-extensions/distribution";
 import type { GitExtensionOrigin } from "./extension-catalog";
@@ -17,6 +18,7 @@ export type PreparedNamedInstallSource = {
 };
 
 export type InstallExtensionSourceInput = {
+  extensionApiMode?: ExtensionApiMode;
   /** Keep a managed source installed so the dashboard can repair it after an extension API change. */
   allowUnsupportedApiVersion?: boolean;
   retainBackup?: boolean;
@@ -50,6 +52,7 @@ export type InstallExtensionSourceInput = {
     ref?: string,
     signal?: AbortSignal,
     hostReleaseRef?: string,
+    extensionApiMode?: ExtensionApiMode,
   ) => Promise<PreparedNamedInstallSource>;
   /** Git ref for a named source. Omitting it takes the default branch, which only development does. */
   ref?: string;

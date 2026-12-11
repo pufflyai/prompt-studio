@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
+import { canonicalExtensionId, type ExtensionApiMode } from "pstdio-api-contracts/extension-host";
 import type { ExtensionRelease } from "../app-config";
 import type { ExtensionCatalog } from "../features/extensions/extension-catalog";
 import type { InstallExtensionSourceInput } from "../features/extensions/install-extension-source";
@@ -14,6 +14,7 @@ export const keepsLocalCheckout = (path: string) => existsSync(join(path, ".git"
 export const createPublishedExtensionAlternative = (
   catalog: () => Promise<ExtensionCatalog>,
   release: ExtensionRelease | null,
+  extensionApiMode: ExtensionApiMode,
 ) => {
   const lookup = async (id: string, snapshot?: ExtensionCatalog) =>
     (snapshot ?? (await catalog())).extensions.find(
@@ -50,7 +51,7 @@ export const createPublishedExtensionAlternative = (
       release.source === "workspace" &&
       entry.origin.ref === "{hostRelease}" &&
       source &&
-      compatibilityError(source)
+      compatibilityError(source, { extensionApiMode })
     ) {
       return {
         source: join(release.root, entry.origin.path),

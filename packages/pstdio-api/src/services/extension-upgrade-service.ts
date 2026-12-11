@@ -1,4 +1,5 @@
 import { resolve } from "node:path";
+import { type ExtensionApiMode, legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { GitUnavailableError, isGitAvailable } from "pstdio-wt";
 import type { ExtensionRelease } from "../app-config";
 import {
@@ -56,6 +57,7 @@ type WorkspaceService = {
 };
 
 export type ExtensionUpgradeServiceDeps = {
+  extensionApiMode?: ExtensionApiMode;
   extensionService: ExtensionService;
   home?: string;
   installPackMembers?: PackMemberInstaller;
@@ -162,7 +164,9 @@ const createReleaseCommitCache = (resolveCommit: typeof resolveExtensionReleaseC
 };
 
 export const createExtensionUpgradeService = (deps: ExtensionUpgradeServiceDeps) => {
-  const install = deps.installExtensionSource ?? installExtensionSourceDefault;
+  const extensionApiMode = deps.extensionApiMode ?? legacyExtensionApi;
+  const selectedInstall = deps.installExtensionSource ?? installExtensionSourceDefault;
+  const install = (input: InstallExtensionSourceInput) => selectedInstall({ ...input, extensionApiMode });
   const registry = createRegistryExtensionSource(deps, install);
   const configuredCatalog = deps.catalog;
   const sourceCatalog =
@@ -178,11 +182,11 @@ export const createExtensionUpgradeService = (deps: ExtensionUpgradeServiceDeps)
       deps.release?.source !== "registry"
     )
       return recommendations;
-    return loadRegistryCatalog(deps.release.ref.slice(4), recommendations);
+    return loadRegistryCatalog(deps.release.ref.slice(4), recommendations, extensionApiMode);
   };
   const separateLocalProvider = (projectId: string, current: UpgradeInstance) =>
     findLocalProvider(catalog, deps.extensionService, projectId, current);
-  const publishedAlternative = createPublishedExtensionAlternative(catalog, deps.release);
+  const publishedAlternative = createPublishedExtensionAlternative(catalog, deps.release, extensionApiMode);
   const releaseCommits = createReleaseCommitCache(deps.resolveReleaseCommit ?? resolveExtensionReleaseCommit);
   const catalogEntry = async (installName: string) => selectExtensionCatalogEntry(await catalog(), installName);
   const catalogReleaseRef = (entry: ExtensionCatalogEntry) => releaseRefFor(entry, deps.release);
@@ -206,7 +210,7 @@ export const createExtensionUpgradeService = (deps: ExtensionUpgradeServiceDeps)
   ) => {
     if (parsed?.commit === (expected ?? releaseRef.toLowerCase())) return false;
     if (deps.release?.source !== "workspace" && !(await isGitAvailable())) return false;
-    if (!parsed) return registry.matches(source) || compatibilityError(source) !== null;
+    if (!parsed) return registry.matches(source) || compatibilityError(source, { extensionApiMode }) !== null;
     try {
       return parsed.commit !== (expected ?? (await releaseCommits.get(parsed, releaseRef)));
     } catch (error) {
@@ -233,7 +237,11 @@ export const createExtensionUpgradeService = (deps: ExtensionUpgradeServiceDeps)
     const origin = parsed ?? entry?.origin;
     const releaseRef = upgradeRef(entry, deps.release);
     if (!origin || !releaseRef || !upgradableOrigin(selected, entry, parsed)) return false;
-    if (deps.release?.source === "workspace" && entry?.origin.ref === "{hostRelease}" && compatibilityError(source))
+    if (
+      deps.release?.source === "workspace" &&
+      entry?.origin.ref === "{hostRelease}" &&
+      compatibilityError(source, { extensionApiMode })
+    )
       return true;
     return canUpgradeGitSource(source, parsed, origin, releaseRef, entry && expectedSourceCommit(entry.origin));
   };
@@ -345,6 +353,7 @@ export const createExtensionUpgradeService = (deps: ExtensionUpgradeServiceDeps)
   };
 
   return {
+    extensionApiMode,
     canUpgrade,
     getCatalog: catalog,
     enabled: true,

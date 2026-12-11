@@ -1,6 +1,5 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { marketplaceExtensionMetadataSchema } from "pstdio-api-contracts";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
 import { createRegistryClient } from "pstdio-extensions/distribution";
 import type { AppRouteHandler } from "../../../types";
 import type { ExtensionsRouteDeps } from "../deps";
@@ -57,7 +56,7 @@ export const getMarketplaceExtensionContributionsHandler = (
 
     try {
       const registry = createRegistryClient(registryUrl);
-      const release = await registry.latest(entry.extensionId, EXTENSION_API_VERSION, c.req.raw.signal);
+      const release = await registry.latest(entry.extensionId, deps.extensionApiMode.apiVersion, c.req.raw.signal);
       const preview = await registry.preview(release, c.req.raw.signal);
       if (!preview) return unavailable();
       return c.json(

@@ -21,6 +21,7 @@ export const exportManagedPackage = async (deps: ExtensionsRouteDeps, projectId:
     throw new AccountRequestError("This platform identity cannot be team-managed");
   const bytes = await packExtension(source.installedSource.source_path);
   const prepared = await preparePublishedExtension({
+    extensionApiMode: deps.extensionApiMode,
     bytes,
     extensionId,
     root: join(tmpdir(), "pstdio-managed-check"),

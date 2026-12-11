@@ -24,6 +24,7 @@ type SessionRecord = {
 
 export type SessionHookDeps = Pick<
   RouteDeps,
+  | "extensionApiMode"
   | "environmentService"
   | "accountService"
   | "artifactMountWrites"

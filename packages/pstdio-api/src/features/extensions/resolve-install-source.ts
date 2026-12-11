@@ -1,5 +1,6 @@
 import { homedir as osHomedir } from "node:os";
 import { join, resolve } from "node:path";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { registrySourceRef, releaseBundleHost, unpackExtension } from "pstdio-extensions/distribution";
 import { expandHomePath } from "pstdio-paths";
 import { isLocalExtensionSource } from "./extension-install-paths";
@@ -19,13 +20,17 @@ export const resolveRegistrySource = async (
   tempDir: string,
 ) => {
   const { createRegistryClient } = await import("pstdio-extensions/distribution");
-  const { EXTENSION_API_VERSION } = await import("pstdio-api-contracts/extension-kernel");
   const client = createRegistryClient(source.url);
-  const release = source.release ?? (await client.latest(source.id, EXTENSION_API_VERSION, input.signal));
+  const release =
+    source.release ??
+    (await client.latest(source.id, (input.extensionApiMode ?? legacyExtensionApi).apiVersion, input.signal));
+  const extensionApiMode = input.extensionApiMode ?? legacyExtensionApi;
   const descriptor =
     !input.skipRuntimeBundle &&
-    release.bundles?.find((bundle) => bundle.host === releaseBundleHost() && bundle.sourceSha256 === release.sha256);
-  const warmed = descriptor && (await readWarmedExtensionRelease(descriptor, release));
+    release.bundles?.find(
+      (bundle) => bundle.host === releaseBundleHost(extensionApiMode) && bundle.sourceSha256 === release.sha256,
+    );
+  const warmed = descriptor && (await readWarmedExtensionRelease(descriptor, release, extensionApiMode));
   if (warmed) {
     const ref = registrySourceRef({
       registry: source.url.replace(/\/$/, ""),
@@ -38,10 +43,12 @@ export const resolveRegistrySource = async (
   const [sourceResult, bundleResult] = await Promise.allSettled([
     client.prepare(release, join(tempDir, "package"), input.signal),
     descriptor &&
-      client.downloadBundle(release, descriptor, input.signal).then(async (bytes) => {
-        await Bun.write(path, bytes);
-        return { path, descriptor, sourceSha256: release.sha256 };
-      }),
+      client
+        .downloadBundle(release, descriptor, input.signal, releaseBundleHost(extensionApiMode))
+        .then(async (bytes) => {
+          await Bun.write(path, bytes);
+          return { path, descriptor, sourceSha256: release.sha256 };
+        }),
   ]);
   // Both writers have left the staging directory before a caller can clean it up.
   if (sourceResult.status === "rejected") throw sourceResult.reason;
@@ -84,12 +91,23 @@ export const resolveInstallSource = async (
     return { kind: "local" as const, path, ref: undefined };
   }
 
-  const named = await (input.prepareNamedSource ?? prepareNamedSource)(
-    input.source,
-    tempDir,
-    input.ref,
-    input.signal,
-    input.hostReleaseRef,
-  );
+  const named = input.prepareNamedSource
+    ? await input.prepareNamedSource(
+        input.source,
+        tempDir,
+        input.ref,
+        input.signal,
+        input.hostReleaseRef,
+        input.extensionApiMode,
+      )
+    : await prepareNamedSource(
+        input.source,
+        tempDir,
+        input.ref,
+        input.signal,
+        input.hostReleaseRef,
+        false,
+        input.extensionApiMode,
+      );
   return { kind: "named" as const, name: input.source, ...named };
 };

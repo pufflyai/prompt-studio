@@ -3,15 +3,16 @@ import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { canRefreshWorkspacesTool, refreshingWorkspacesEntry } from "../../startup/workspaces-tool-upgrade";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { adoptWorkspacesTool, combinedWorkspacesSource } from "./adopt-workspaces-tool";
 import { installDefaultExtensions, registerInstalledExtensionSources } from "./default-extensions";
 import { hashExtensionSourceAsync } from "./extension-runtime";
 import { syncInstalledExtensionsForProject } from "./installed-extension-sync";
-import { openPublishedCatalog, publishExtension, publishedOwner } from "./publication/catalog";
+import { publishExtension, publishedOwner } from "./publication/catalog";
 import { packExtension } from "./publication/package";
+import { openLegacyPublicationCatalog as openPublishedCatalog } from "./test-utils/open-legacy-publication-catalog";
 
 let root: string;
 let handle: Awaited<ReturnType<typeof createTestApp>>;
@@ -48,7 +49,7 @@ const source = async (name: string, installName = name) => {
     publisher: "pstdio",
     version: "0.1.0",
     main: "./extension.ts",
-    engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+    engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
   };
   await writeFile(join(path, "package.json"), JSON.stringify(manifest));
   await writeFile(

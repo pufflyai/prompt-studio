@@ -1,3 +1,4 @@
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import {
   acceptPreparedRevision,
   createPreparationScope,
@@ -27,7 +28,10 @@ type InitialWebviewInput = {
 };
 const complete = async (input: InitialWebviewInput) => {
   const { row, snapshot } = input.current;
-  const previous = await readAcceptedRevision(row.source_path);
+  const previous = await readAcceptedRevision(
+    row.source_path,
+    snapshot.loaded.preparedRevision?.extensionApiMode ?? legacyExtensionApi,
+  );
   if (!previous || previous.id !== snapshot.loaded.preparedRevision?.id) return false;
   input.retirePriorAttempts();
   // A handled check may retain its previous complete output after a rejected candidate.

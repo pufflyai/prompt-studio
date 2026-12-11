@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import type { ExtensionApiMode } from "pstdio-api-contracts/extension-host";
 import type { createPreferencesDBService } from "pstdio-db";
 import {
   type createExtensionConnectionsDBService,
@@ -44,6 +45,7 @@ import type { createWorkspaceService } from "./services/workspace-service";
 import { upgrade049Tools } from "./startup/upgrade-0-49-tools";
 
 interface WireExtensionServicesInput {
+  extensionApiMode: ExtensionApiMode;
   whenQuiet?: (run: () => void) => () => void;
   accountService: Pick<ReturnType<typeof createNativeAccount>, "isExtensionManaged" | "status">;
   preferences: ReturnType<typeof createPreferencesDBService>;
@@ -105,6 +107,7 @@ const createProjectCatalogInstallers = (
   extensionUpgradeService: ReturnType<typeof createExtensionUpgradeService>,
 ) => {
   const catalogInstallation = {
+    extensionApiMode: input.extensionApiMode,
     extensionService,
     extensionUpgradeService,
     installedExtensionSourcesService: input.installedExtensionSourcesDBService,
@@ -116,6 +119,19 @@ const createProjectCatalogInstallers = (
     single: createSingleCatalogInstaller(catalogInstallation),
   };
 };
+
+const settleExtensionStartup = (work: Promise<unknown>[]) =>
+  Promise.allSettled(work)
+    .then((results) => {
+      const failures = results.filter((result) => result.status === "rejected");
+      if (failures.length)
+        throw new AggregateError(
+          failures.map((result) => result.reason),
+          "Extension startup failed",
+        );
+      logStartupPhase("extensions_ready");
+    })
+    .catch((err) => apiLogger.error({ err, event: "extensions.startup.error" }, "Extension startup failed"));
 
 export const wireAppExtensionServices = async (input: WireExtensionServicesInput) => {
   let installCatalog: ReturnType<typeof createCatalogInstaller>;
@@ -135,6 +151,7 @@ export const wireAppExtensionServices = async (input: WireExtensionServicesInput
     await refreshInstalledExtensionProcesses(sourcePath, validatedSource);
   };
   const extensionService = createExtensionService({
+    extensionApiMode: input.extensionApiMode,
     isProjectExtensionManaged: input.accountService.isExtensionManaged,
     extensionInstancesService: input.extensionInstancesDBService,
     installedExtensionSourcesService: input.installedExtensionSourcesDBService,
@@ -149,6 +166,7 @@ export const wireAppExtensionServices = async (input: WireExtensionServicesInput
   });
   const releasePrefetch = createExtensionReleasePrefetcher(input.whenQuiet);
   const extensionUpgradeService = createExtensionUpgradeService({
+    extensionApiMode: input.extensionApiMode,
     extensionService,
     installExtensionSource: input.dependencies.installExtensionSource,
     release: input.config.release,
@@ -163,6 +181,7 @@ export const wireAppExtensionServices = async (input: WireExtensionServicesInput
   ));
 
   const extensionRuntimeCatalog = createProjectExtensionRuntimeCatalog({
+    extensionApiMode: input.extensionApiMode,
     extensionService,
     extensionStorageService: input.extensionStorageDBService,
     projectService: input.projectService,
@@ -262,6 +281,7 @@ export const wireAppExtensionServices = async (input: WireExtensionServicesInput
       "PSTDIO_EXTENSION_PROCESS_ENV is no longer read. Extensions request host variables in pstdio.processEnvironment, and you allow them per project in the extension's details.",
     );
   const harnessRegistry = input.dependencies.createHarnessRegistry({
+    extensionApiMode: input.extensionApiMode,
     installedExtensionSourcesService: input.installedExtensionSourcesDBService,
     extensionRuntimeCatalog,
     createConnectionsApi: (scope) => createExtensionConnectionsApi(extensionConnectionService, scope),
@@ -269,14 +289,16 @@ export const wireAppExtensionServices = async (input: WireExtensionServicesInput
     targets: createExtensionTargets(input.getTargetDeps),
   });
   // Upgrade the old sources once, before watchers and the project catalog start preparing them.
-  await upgrade049Tools(input.preferences, input.installedExtensionSourcesDBService, extensionUpgradeService).catch(
-    (err) =>
-      apiLogger.warn(
-        { err, event: "extensions.upgrade_0_49.pending" },
-        "First-party tool upgrade will retry on restart",
-      ),
+  await upgrade049Tools(
+    input.preferences,
+    input.installedExtensionSourcesDBService,
+    extensionUpgradeService,
+    input.extensionApiMode,
+  ).catch((err) =>
+    apiLogger.warn({ err, event: "extensions.upgrade_0_49.pending" }, "First-party tool upgrade will retry on restart"),
   );
   const extensionRuntime = createInstalledExtensionRuntime({
+    extensionApiMode: input.extensionApiMode,
     whenQuiet: input.whenQuiet,
     eventBus: input.eventBus,
     extensionService,
@@ -303,17 +325,7 @@ export const wireAppExtensionServices = async (input: WireExtensionServicesInput
     eventBus: input.eventBus,
     invalidate: extensionRuntimeCatalog.invalidate,
   });
-  const extensionStartup = Promise.allSettled([extensionRuntime.ready, extensionConnectionService.reconcile()])
-    .then((results) => {
-      const failures = results.filter((result) => result.status === "rejected");
-      if (failures.length)
-        throw new AggregateError(
-          failures.map((result) => result.reason),
-          "Extension startup failed",
-        );
-      logStartupPhase("extensions_ready");
-    })
-    .catch((err) => apiLogger.error({ err, event: "extensions.startup.error" }, "Extension startup failed"));
+  const extensionStartup = settleExtensionStartup([extensionRuntime.ready, extensionConnectionService.reconcile()]);
 
   return {
     extensionInstallations,

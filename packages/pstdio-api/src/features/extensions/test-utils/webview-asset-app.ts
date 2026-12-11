@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { OpenAPIHono } from "@hono/zod-openapi";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { loadExtensionSources } from "pstdio-extensions";
 import { createExtensionWebviewAccess } from "../extension-webview-access";
 import { createExtensionWebviewAssetRoutes } from "../extension-webview-asset-routes";
@@ -24,7 +24,7 @@ export const writeExtension = (root: string, entry: string) => {
       displayName: "Lab",
       publisher: "pstdio",
       main: "./extension.ts",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
     }),
   );
   writeFileSync(join(root, "src", "main.tsx"), "console.log('managed');");

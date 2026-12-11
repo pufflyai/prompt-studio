@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 
 const packageManifest = (
   fields: Partial<{ id: string; namespace: string; name: string }> & Record<string, unknown> = {},
@@ -12,7 +12,7 @@ const packageManifest = (
     displayName: name ?? "Test Extension",
     publisher: id?.split(".")[0] ?? "test",
     main: "./extension.ts",
-    engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+    engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
     ...rest,
   };
 };

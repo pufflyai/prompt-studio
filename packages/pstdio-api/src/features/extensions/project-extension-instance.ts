@@ -1,6 +1,6 @@
 import { basename, dirname, join, resolve } from "node:path";
 import type { ProjectExtensionInstance } from "pstdio-api-contracts";
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
+import { canonicalExtensionId, type ExtensionApiMode } from "pstdio-api-contracts/extension-host";
 import { getExtensionApiVersionError, readExtensionIcon } from "pstdio-extensions";
 import { parseRegistrySourceRef } from "pstdio-extensions/distribution";
 import { resolvePstdioHome } from "pstdio-paths";
@@ -50,7 +50,7 @@ export const instanceIcon = (source: InstalledSourceLike, icon: unknown) => {
 
 export const compatibilityError = (
   installedSource: { install_name: string; manifest_json?: unknown },
-  options: { upgradable?: boolean } = {},
+  options: { upgradable?: boolean; extensionApiMode: ExtensionApiMode },
 ) => {
   const manifest = (installedSource.manifest_json ?? {}) as Record<string, unknown>;
   const name = optionalString(manifest.name) ?? installedSource.install_name;
@@ -91,11 +91,14 @@ export const nameFromSource = (installedSource: InstalledSourceLike) => {
 export const toProjectExtensionInstance = (
   instance: InstanceLike,
   installedSource: InstalledSourceLike,
-  diskSourceHash?: string | null,
-  options: { canUpgrade?: boolean; hasPublishedAlternative?: boolean } = {},
+  diskSourceHash: string | null | undefined,
+  options: { canUpgrade?: boolean; hasPublishedAlternative?: boolean; extensionApiMode: ExtensionApiMode },
 ): ProjectExtensionInstance => {
   const manifest = (installedSource.manifest_json ?? {}) as Record<string, unknown>;
-  const incompatible = compatibilityError(installedSource, { upgradable: options.canUpgrade });
+  const incompatible = compatibilityError(installedSource, {
+    upgradable: options.canUpgrade,
+    extensionApiMode: options.extensionApiMode,
+  });
   const processEnvironment = (manifest.pstdio as { processEnvironment?: string[] } | undefined)?.processEnvironment;
   return {
     id: instance.id,

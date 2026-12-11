@@ -1,8 +1,10 @@
+import type { ExtensionApiMode } from "pstdio-api-contracts/extension-host";
 import { type loadExtensionSources, normalizeExtensionSources } from "pstdio-extensions";
 import { apiLogger } from "../../lib/logger";
 import type { createExtensionService } from "../../services/extension-service";
 import type { createProjectService } from "../../services/project-service";
 import type { createWorkspaceService } from "../../services/workspace-service";
+import { createContributionDiagnostics } from "./contribution-diagnostics";
 import { type ExtensionStorageIndexService, installRuntimeCandidate } from "./extension-storage-indexes";
 import {
   ExtensionRuntimeGenerationStaleError,
@@ -76,7 +78,18 @@ const logLoadFailure = (context: LoadContext, error: unknown) => {
   );
 };
 
+const contributionSnapshot = (state: ProjectState | undefined) => {
+  const snapshot = readReadyRuntimeSnapshot(state);
+  return snapshot
+    ? {
+        generation: snapshot.generation,
+        sources: snapshot.runtime.extensions.map(({ id, sourcePath }) => ({ id, sourcePath })),
+      }
+    : null;
+};
+
 export const createProjectExtensionRuntimeCatalog = (deps: {
+  extensionApiMode?: ExtensionApiMode;
   extensionService: ReturnType<typeof createExtensionService>;
   projectService: ReturnType<typeof createProjectService>;
   workspaceService: ReturnType<typeof createWorkspaceService>;
@@ -84,9 +97,15 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
   extensionStorageService?: ExtensionStorageIndexService;
   observer?: ProjectExtensionRuntimeCatalogObserver;
 }) => {
-  const sources = createExtensionSourceCache({ loadSources: deps.loadSources });
+  const sources = createExtensionSourceCache({
+    loadSources: deps.loadSources,
+    extensionApiMode: deps.extensionApiMode,
+  });
 
   const states = new Map<string, ProjectState>();
+  const contributionDiagnostics = createContributionDiagnostics({
+    readSnapshot: (projectId) => contributionSnapshot(states.get(projectId)),
+  });
   const invalidationListeners = new Set<(input: RuntimeInvalidationInput) => void>();
   let generation = 0;
 
@@ -251,6 +270,7 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
   // Marks affected projects dirty; the replacement snapshot builds lazily on the
   // next read, so several invalidations coalesce into one load.
   const invalidate = (input: RuntimeInvalidationInput) => {
+    contributionDiagnostics.clear(input.projectId);
     let affected = 0;
 
     if (input.sourcePath) {
@@ -291,6 +311,8 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
 
   return {
     get: ensureReady,
+    reportContributionDiagnostics: contributionDiagnostics.report,
+    readContributionDiagnostics: contributionDiagnostics.read,
     ensureReady,
     readPublishedSnapshot: (projectId: string) => readReadyRuntimeSnapshot(states.get(projectId)),
     getSourcesRuntime: sources.loadRuntime,

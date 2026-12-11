@@ -1,4 +1,5 @@
 import { basename, dirname, join, resolve } from "node:path";
+import type { ExtensionApiMode } from "pstdio-api-contracts/extension-host";
 import type { createInstalledExtensionSourcesDBService, createPreferencesDBService } from "pstdio-db";
 import { resolvePstdioHome } from "pstdio-paths";
 import { getExtensionCatalog } from "../features/extensions/extension-catalog";
@@ -20,6 +21,7 @@ export async function upgrade049Tools(
   preferences: Pick<ReturnType<typeof createPreferencesDBService>, "get" | "remove">,
   sources: Pick<ReturnType<typeof createInstalledExtensionSourcesDBService>, "get">,
   service: Pick<ReturnType<typeof createExtensionUpgradeService>, "upgradeInstalled" | "registry" | "releaseRef">,
+  extensionApiMode: ExtensionApiMode,
 ) {
   const row = await preferences.get(pending);
   if (!row) return;
@@ -27,7 +29,7 @@ export async function upgrade049Tools(
     throw new Error("Invalid 0.49 tool upgrade list");
   const catalog = await getExtensionCatalog();
   const upgrade = async (source: Source) => {
-    if (!compatibilityError(source)) return;
+    if (!compatibilityError(source, { extensionApiMode })) return;
     if (!isManagedCatalogSource(source, catalog, service.registry)) return;
     if (!service.releaseRef) throw new Error("A release source is required to upgrade historical tools");
     const parent = dirname(resolve(source.source_path));
@@ -35,7 +37,7 @@ export async function upgrade049Tools(
     if (parent !== global && (basename(parent) !== "extensions" || basename(dirname(parent)) !== ".pstdio")) return;
     if (!source.source_hash || (await hashExtensionSourceAsync(source.source_path)) !== source.source_hash) return;
     const result = await service.upgradeInstalled(source, parent === global ? undefined : dirname(dirname(parent)));
-    if (compatibilityError(result.installedSource))
+    if (compatibilityError(result.installedSource, { extensionApiMode }))
       throw new Error(`Updated tool is still incompatible: ${source.extension_id}`);
   };
   // The preparation worker pool schedules bounded installs. Keep it fed while earlier

@@ -1,9 +1,13 @@
+import { type ExtensionApiMode, legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import type { LoadedExtension } from "./extension-runtime";
 import { inspectWebviewSource } from "./extension-webview-source-inspection";
 
 // Watch registration is metadata. Only an enabled project owns executable source
 // inspection, including when ownership disappears while preparation is queued.
-export const createEnabledWebviewSourceInspection = (isEligible: (path: string) => Promise<boolean>) => {
+export const createEnabledWebviewSourceInspection = (
+  isEligible: (path: string) => Promise<boolean>,
+  extensionApiMode: ExtensionApiMode = legacyExtensionApi,
+) => {
   type Owner = { path: string; controller: AbortController; work: Promise<LoadedExtension | null> };
   const active = new Set<Owner>();
   let disposed = false;
@@ -15,7 +19,7 @@ export const createEnabledWebviewSourceInspection = (isEligible: (path: string) 
         .then(async () => {
           if (disposed || !(await isEligible(path))) return null;
           controller.signal.throwIfAborted();
-          return inspectWebviewSource(path, controller.signal);
+          return inspectWebviewSource(path, controller.signal, extensionApiMode);
         })
         .catch((error) => {
           if (controller.signal.aborted) return null;

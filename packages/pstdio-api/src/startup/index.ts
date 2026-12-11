@@ -108,7 +108,11 @@ const findWorkspaceRecoveryEntry = async (
   signal?: AbortSignal,
 ) => {
   const workspaceSource = await deps.extensionService.getInstalledSource("pstdio.workspaces");
-  if (workspaceSource && (await combinedWorkspacesSource(workspaceSource.source_path).catch(() => false))) return;
+  if (
+    workspaceSource &&
+    (await combinedWorkspacesSource(workspaceSource.source_path, deps.extensionApiMode).catch(() => false))
+  )
+    return;
   const needsWorkspaceUpgrade = (
     await Promise.all(
       projectIds.map((projectId) =>
@@ -163,6 +167,7 @@ const ensureDefaultExtensionsInstalled = async (deps: RouteDeps, signal?: AbortS
       env = { ...process.env, PSTDIO_DEFAULT_EXTENSIONS: JSON.stringify(entries) };
     }
     return await installDefaultExtensions({
+      extensionApiMode: deps.extensionApiMode,
       env,
       registerInstalledSources: (installed) =>
         traceSetupPhase("default_extensions.register", {}, () =>
@@ -217,6 +222,7 @@ export const runStartupTasks = async (deps: RouteDeps, signal?: AbortSignal, opt
   await options?.recoverQueuedAutomation?.();
   signal?.throwIfAborted();
   await syncInstalledExtensionsForProjects({
+    extensionApiMode: deps.extensionApiMode,
     extensionService: deps.extensionService,
     onProjectExtensionInstancesPruned: async ({ projectId }) => {
       await refreshProjectSkillsInRepos(deps, projectId);
@@ -226,6 +232,7 @@ export const runStartupTasks = async (deps: RouteDeps, signal?: AbortSignal, opt
   for (const project of await deps.projectService.list()) {
     signal?.throwIfAborted();
     await syncRepoExtensionsForProjectFolder({
+      extensionApiMode: deps.extensionApiMode,
       extensionService: deps.extensionService,
       installedExtensionSourcesService: deps.installedExtensionSourcesService,
       projectId: project.id,

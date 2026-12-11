@@ -1,4 +1,5 @@
 import type { existsSync } from "node:fs";
+import type { ExtensionApiMode } from "pstdio-api-contracts/extension-host";
 import type {
   createExtensionInstancesDBService,
   createExtensionStorageDBService,
@@ -64,6 +65,7 @@ export class ProjectNotFoundError extends Error {
 import type { createFileService } from "./file-service";
 
 export type ExtensionServiceDeps = ExtensionChoicePolicy & {
+  extensionApiMode?: ExtensionApiMode;
   fileService?: Pick<ReturnType<typeof createFileService>, "remove" | "recoverRemovals">;
   extensionInstancesService: ReturnType<typeof createExtensionInstancesDBService>;
   installedExtensionSourcesService: ReturnType<typeof createInstalledExtensionSourcesDBService>;

@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi, recordsExtensionApi } from "pstdio-api-contracts/extension-host";
 import { packExtensionSource } from "pstdio-extensions/distribution";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { prepareNamedSource } from "./extension-source-checkout";
@@ -14,11 +14,10 @@ const globals = globalThis as typeof globalThis & {
   };
 };
 
-test.each([
-  "active",
-  "withdrawn",
-  "tampered",
-])("initial tool recovery preserves the %s release contract", async (state) => {
+const cases = [legacyExtensionApi, recordsExtensionApi].flatMap((mode) =>
+  ["active", "withdrawn", "tampered", "different_api"].map((state) => [state, mode] as const),
+);
+test.each(cases)("initial tool recovery preserves the %s release contract for %j", async (state, mode) => {
   const root = await mkdtemp(join(tmpdir(), "initial-release-"));
   const source = join(root, "source");
   await mkdir(source);
@@ -31,7 +30,13 @@ test.each([
         name: "notes",
         version,
         main: "extension.ts",
-        engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+        engines: {
+          pstdio: `^${
+            state === "different_api" && version === "1.0.0"
+              ? (mode.storage === "legacy" ? recordsExtensionApi : legacyExtensionApi).apiVersion
+              : mode.apiVersion
+          }`,
+        },
       }),
     );
     await Bun.write(join(source, "extension.ts"), "export default {};");
@@ -72,12 +77,13 @@ test.each([
       undefined,
       `psx:${registry.url.origin}`,
       true,
+      mode,
     );
     if (state === "tampered") await expectRejection(prepared).toThrow("differs from the verified host bootstrap");
     else {
       const result = await prepared;
       expect((await Bun.file(join(result.path, "package.json")).json()).version).toBe(
-        state === "withdrawn" ? "1.0.1" : "1.0.0",
+        state === "withdrawn" || state === "different_api" ? "1.0.1" : "1.0.0",
       );
     }
   } finally {

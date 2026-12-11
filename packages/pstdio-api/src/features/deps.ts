@@ -1,4 +1,5 @@
-import type { ExtensionStoragePositionsApi, ExtensionTerminalApi } from "pstdio-api-contracts/extension-kernel";
+import type { ExtensionApiMode, ExtensionStoragePositionsApi } from "pstdio-api-contracts/extension-host";
+import type { ExtensionTerminalApi } from "pstdio-api-contracts/extension-kernel";
 import type {
   createActivityEventsDBService,
   createBoardViewsDBService,
@@ -14,6 +15,10 @@ import type {
 } from "pstdio-db";
 import type { createNativeAccount } from "../services/account/native-account";
 import type { createAssetTransferService } from "../services/asset-transfer-service";
+import type { createCoreResourceActivity } from "../services/core-records/activity";
+import type { createCorePublishedExtensions } from "../services/core-records/published-extension";
+import type { PublishedExtensionInput } from "../services/core-records/published-extension-types";
+import type { createCoreResourceNumbers } from "../services/core-records/resource-numbers/service";
 import type { createExtensionAutomationPreferencesService } from "../services/extension-automation-preferences-service";
 import type { createExtensionFileService } from "../services/extension-file-service";
 import type { ExtensionInstallations } from "../services/extension-installations";
@@ -24,6 +29,7 @@ import type { createNativeDocumentService } from "../services/native-documents/d
 import type { createNotificationService } from "../services/notification-service";
 import type { createPersonalHistoryService } from "../services/personal-history/service";
 import type { createProjectService } from "../services/project-service";
+import type { RecordsService } from "../services/records/types";
 import type { createSessionQueueService } from "../services/session-queue-service";
 import type { createSessionService } from "../services/session-service";
 import type { createSettingsService } from "../services/settings-service";
@@ -58,6 +64,14 @@ export interface ReadinessChecks {
 // and handlers should accept the narrow per-feature deps so adding a service
 // here does not silently widen every feature's surface.
 export interface RouteDeps {
+  extensionApiMode: ExtensionApiMode;
+  recordsService?: RecordsService;
+  resourceNumberRecords?: ReturnType<typeof createCoreResourceNumbers>;
+  resourceActivityStore?: (projectId: string) => ReturnType<typeof createCoreResourceActivity>;
+  publishedExtensionCatalog?: (
+    projectId: string,
+    access: Pick<PublishedExtensionInput, "authorizeWrite" | "readPolicy" | "signal">,
+  ) => ReturnType<typeof createCorePublishedExtensions>;
   accountService: ReturnType<typeof createNativeAccount>;
   personalHistoryService: ReturnType<typeof createPersonalHistoryService>;
   assetTransferService: ReturnType<typeof createAssetTransferService>;

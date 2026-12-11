@@ -3,7 +3,12 @@ import "./extension-preparation";
 import { existsSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import type { ExtensionDiagnostic, ExtensionHostCapabilities, ExtensionsCheckResponse } from "pstdio-api-contracts";
-import { canonicalExtensionId, canonicalInstallName } from "pstdio-api-contracts/extension-host";
+import {
+  canonicalExtensionId,
+  canonicalInstallName,
+  type ExtensionApiMode,
+  legacyExtensionApi,
+} from "pstdio-api-contracts/extension-host";
 import {
   acceptPreparedRevision,
   checkExtensionHostCompatibility,
@@ -16,7 +21,6 @@ import {
   type PreparedExtensionRevision,
   type ExtensionDiagnostic as RuntimeExtensionDiagnostic,
   readAcceptedRevision,
-  readPackageManifest,
   readPackageManifestMetadata,
   remapPackageAssets,
 } from "pstdio-extensions";
@@ -67,6 +71,7 @@ export type LoadedExtensionSnapshot = {
 type CheckExtensionHostOptions = {
   hostCapabilities?: ExtensionHostCapabilities | null;
   preparedRevision?: PreparedExtensionRevision;
+  extensionApiMode?: ExtensionApiMode;
 };
 
 const manifestSnapshot = (metadata: ExtensionMetadata, definition: UnknownRecord): UnknownRecord => ({
@@ -98,8 +103,13 @@ const manifestSnapshot = (metadata: ExtensionMetadata, definition: UnknownRecord
 
 export const loadExtensionSource = async (
   sourcePath: string,
-  options: { accepted?: boolean; preparedRevision?: PreparedExtensionRevision } = {},
+  options: {
+    accepted?: boolean;
+    preparedRevision?: PreparedExtensionRevision;
+    extensionApiMode?: ExtensionApiMode;
+  } = {},
 ) => {
+  const extensionApiMode = options.extensionApiMode ?? legacyExtensionApi;
   const load = async (
     accepted: PreparedExtensionRevision | null,
     markAccepting?: (revision: PreparedExtensionRevision) => void,
@@ -108,6 +118,7 @@ export const loadExtensionSource = async (
     const loaded = await loadExtensionPackage({ path: sourcePath, sourceKind: "local_path" }, diagnostics, {
       preparedRevision: options.preparedRevision ?? accepted ?? undefined,
       immutableAssets: true,
+      extensionApiMode,
     });
     if (options.accepted && loaded?.preparedRevision && !diagnostics.some((d) => d.severity === "error") && !accepted) {
       markAccepting?.(loaded.preparedRevision);
@@ -122,8 +133,8 @@ export const loadExtensionSource = async (
     return toLoadedExtension(loaded, diagnostics);
   };
   if (!options.accepted) return load(null);
-  if (options.preparedRevision) return load(await readAcceptedRevision(sourcePath));
-  return loadAcceptedExtensionSource(sourcePath, load);
+  if (options.preparedRevision) return load(await readAcceptedRevision(sourcePath, extensionApiMode));
+  return loadAcceptedExtensionSource(sourcePath, load, extensionApiMode);
 };
 
 export const readExtensionSourceMetadata = (sourcePath: string) => {
@@ -248,6 +259,7 @@ export const checkExtensionSource = async (
   const source = await loadExtensionPackage({ path: sourcePath, sourceKind: "local_path" }, diagnostics, {
     immutableAssets: true,
     preparedRevision: options.preparedRevision,
+    extensionApiMode: options.extensionApiMode ?? legacyExtensionApi,
   });
 
   if (!source) {
@@ -291,7 +303,7 @@ export const checkExtensionSource = async (
 };
 
 const collectFallbackMetadata = (sourcePath: string) => {
-  const { manifest } = readPackageManifest(sourcePath);
+  const { manifest } = readPackageManifestMetadata(sourcePath);
   if (!manifest) return null;
   return {
     id: canonicalExtensionId(manifest.id),

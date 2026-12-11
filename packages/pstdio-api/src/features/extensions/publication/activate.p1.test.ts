@@ -6,8 +6,9 @@ import { join } from "node:path";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { expectRejection } from "../../../test-utils/expect-rejection";
 import { createTestExtensionSource } from "../test-utils/create-test-extension-source";
+import { openLegacyPublicationCatalog as openPublishedCatalog } from "../test-utils/open-legacy-publication-catalog";
 import { activatePublishedSet } from "./activate";
-import { openPublishedCatalog, publishedOwner } from "./catalog";
+import { publishedOwner } from "./catalog";
 import { packExtension } from "./package";
 
 let app: Awaited<ReturnType<typeof createTestApp>>;

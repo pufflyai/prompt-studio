@@ -1,4 +1,5 @@
 import { basename, dirname } from "node:path";
+import { type ExtensionApiMode, legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { ExtensionRegistryError } from "pstdio-extensions/distribution";
 import { GitUnavailableError } from "pstdio-wt";
 import { ExtensionNameConflictError, ProjectNotFoundError } from "../../services/extension-service";
@@ -14,8 +15,8 @@ import {
 } from "./install-extension-source";
 import { InvalidExtensionFolderError } from "./local-extension-folder";
 
-const existingSource = async (targetPath: string) => {
-  const { check, loaded } = await checkExtensionSource(targetPath, dirname(targetPath));
+const existingSource = async (targetPath: string, extensionApiMode: ExtensionApiMode) => {
+  const { check, loaded } = await checkExtensionSource(targetPath, dirname(targetPath), { extensionApiMode });
   if (!loaded) return { targetPath };
   const metadata = loaded;
   return {
@@ -29,7 +30,10 @@ const existingSource = async (targetPath: string) => {
   };
 };
 
-export const extensionInstallFailure = async (error: unknown) => {
+export const extensionInstallFailure = async (
+  error: unknown,
+  extensionApiMode: ExtensionApiMode = legacyExtensionApi,
+) => {
   if (error instanceof GitUnavailableError)
     return { body: { error: error.message, code: "git_unavailable" }, status: 409 as const };
   if (error instanceof ExtensionRegistryError) return { body: { error: error.message }, status: 400 as const };
@@ -42,7 +46,7 @@ export const extensionInstallFailure = async (error: unknown) => {
       body: {
         error: formatAlreadyInstalledMessage(error),
         code: "extension_already_installed",
-        source: await existingSource(error.targetPath),
+        source: await existingSource(error.targetPath, extensionApiMode),
       },
       status: 409 as const,
     };
