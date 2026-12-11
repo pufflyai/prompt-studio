@@ -27,6 +27,7 @@ import {
   type ProjectExtensionRuntimeSnapshot,
   resolveEnabledSourceForRecord,
 } from "./project-extension-runtime-snapshot";
+import { canonicalSourcePath } from "./project-extension-runtime-sources";
 import {
   authorizeRuntimeInvocation,
   runtimeInvocationGuard,
@@ -46,16 +47,28 @@ export class CommandWorkspaceNotFoundError extends Error {
 export const resolveCommandWorkspaceDir = (workspace: { root_path: string | null; execution_kind: string }) =>
   workspace.execution_kind === "local" ? (workspace.root_path ?? undefined) : undefined;
 
+const mentionsMismatch = (value: JsonValue | undefined, message: string): boolean => {
+  if (typeof value === "string") return value.includes(message);
+  return (
+    value !== undefined &&
+    value !== null &&
+    typeof value === "object" &&
+    Object.values(value).some((item) => mentionsMismatch(item, message))
+  );
+};
+
 const withReloadRequired = (
   outcome: CommandOutcome,
   mismatches: Map<string, string>,
   { runtime, enabledSources }: ProjectExtensionRuntimeSnapshot,
 ): CommandOutcome => {
   const diagnostics = outcome.diagnostics?.filter(({ code }) => code !== extensionReloadRequiredCode);
-  const reason = outcome.ok ? undefined : outcome.reason;
-  // Nested command callers can wrap an error in their own reason. Attribute only an observed
-  // host mismatch whose source-specific message survives in the final failure.
-  const reloads = [...mismatches].filter(([, message]) => reason?.includes(message));
+  // Only surface host-observed mismatches that the caller forwards in the failure.
+  const reloads = outcome.ok
+    ? []
+    : [...mismatches].filter(
+        ([, message]) => outcome.reason.includes(message) || mentionsMismatch(outcome.cause, message),
+      );
   if (!reloads.length && diagnostics?.length === outcome.diagnostics?.length) return outcome;
   return {
     ...outcome,
@@ -64,12 +77,22 @@ const withReloadRequired = (
       ...reloads.map(([extensionId]) => {
         const record = runtime.extensions.find(({ id }) => canonicalExtensionId(id) === extensionId);
         const source = record && resolveEnabledSourceForRecord(record.sourcePath, enabledSources, runtime.extensions);
+        const packagePath = record?.originalPackagePath && canonicalSourcePath(record.originalPackagePath);
+        const aliasedSource =
+          !source && packagePath
+            ? enabledSources.find(
+                ({ installedSource }) =>
+                  canonicalExtensionId(installedSource.extension_id) === extensionId &&
+                  canonicalSourcePath(installedSource.source_path) === packagePath,
+              )
+            : undefined;
+        const instance = (source ?? aliasedSource)?.instance;
         return {
           code: extensionReloadRequiredCode,
           extensionId,
           message: "The extension needs to be reloaded.",
           severity: "error" as const,
-          ...(source && { metadata: { instanceId: source.instance.id } }),
+          ...(instance && { metadata: { instanceId: instance.id } }),
         };
       }),
     ],

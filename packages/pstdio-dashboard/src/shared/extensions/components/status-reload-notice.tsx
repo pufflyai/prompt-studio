@@ -22,6 +22,7 @@ export const StatusReloadNotice = ({ children, onDismiss }: { children: ReactNod
           zIndex="popover"
           onKeyDown={(event) => {
             if (event.key !== "Escape" || event.defaultPrevented) return;
+            if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
             event.stopPropagation();
             onDismiss();
           }}
