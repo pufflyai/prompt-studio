@@ -72,6 +72,18 @@ const readOnlyRejection = (
   if ([...createCommands].some((id) => canonicalRuntimeId(runtime, id) === command.id)) return notRead;
 };
 
+const commandAuthority = (
+  deps: ExtensionsRouteDeps,
+  input: {
+    projectId: string;
+    authority?: import("pstdio-api-contracts/extension-kernel").InvocationAuthority;
+  },
+) => {
+  const authority = input.authority ?? deps.invocationAuthority?.anonymous(input.projectId);
+  if (authority && authority.projectId !== input.projectId) throw new Error("Invocation authority project mismatch.");
+  return authority;
+};
+
 const executeCommand = async (
   deps: ExtensionsRouteDeps,
   input: {
@@ -89,8 +101,7 @@ const executeCommand = async (
   if (input.expectedRuntime && input.expectedRuntime !== snapshot.runtime)
     throw new Error("Resource provider changed during the read.");
   const { body, projectId } = input;
-  const authority = input.authority ?? deps.invocationAuthority?.anonymous(projectId);
-  if (authority && authority.projectId !== projectId) throw new Error("Invocation authority project mismatch.");
+  const authority = commandAuthority(deps, input);
   const { workbenchOrigin: rawWorkbenchOrigin, ...runnerMetadata } = body.metadata ?? {};
   const commandId = canonicalRuntimeId(snapshot.runtime, input.commandId);
   const command = snapshot.runtime.commands.find((candidate) => candidate.id === commandId);

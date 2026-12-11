@@ -13,6 +13,7 @@ const runtimeHost: RuntimeHost = {
   shutdown: async () => {},
   subscribe: () => () => {},
   token: "runtime-secret",
+  browserOwnerToken: "native-owner-secret",
 };
 
 setDefaultTimeout(10_000);
@@ -39,10 +40,13 @@ const redeemLoginCode = (code: string) =>
     body: JSON.stringify({ code }),
   });
 
-const signInBrowser = async () => {
+const signInBrowser = async (owner = false) => {
   const created = await handle.app.request(`${runtimeOrigin}/runtime/browser-login`, {
     method: "POST",
-    headers: { authorization: "Bearer runtime-secret" },
+    headers: {
+      authorization: "Bearer runtime-secret",
+      ...(owner ? { "x-pstdio-owner-bootstrap": "native-owner-secret" } : {}),
+    },
   });
   const { url } = (await created.json()) as { url: string };
   const { secret } = (await (await redeemLoginCode(loginCode(url))).json()) as { secret: string };
@@ -350,7 +354,8 @@ test("normal browser command actions carry local owner proof into isolated handl
       return (await response.json()).outcome.value;
     };
     expect(await call("runtime-secret")).toMatchObject({ version: 1, subject: null });
-    expect(await call(await signInBrowser())).toMatchObject({
+    expect(await call(await signInBrowser())).toMatchObject({ version: 1, subject: null });
+    expect(await call(await signInBrowser(true))).toMatchObject({
       version: 1,
       projectId: project.id,
       subject: { kind: "human" },
@@ -358,4 +363,17 @@ test("normal browser command actions carry local owner proof into isolated handl
   } finally {
     await rm(source, { recursive: true, force: true });
   }
+});
+
+test("the ordinary API bearer cannot bootstrap owner authority", async () => {
+  const response = await handle.app.request(`${runtimeOrigin}/runtime/browser-login`, {
+    method: "POST",
+    headers: { authorization: "Bearer runtime-secret", "x-pstdio-owner-bootstrap": "runtime-secret" },
+  });
+  expect(response.status).toBe(401);
+  const browser = await handle.app.request(`${runtimeOrigin}/runtime/browser-login`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${await signInBrowser(true)}` },
+  });
+  expect(browser.status).toBe(401);
 });
