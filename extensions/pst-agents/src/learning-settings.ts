@@ -4,7 +4,6 @@ import { ownedAgent, selectedAgentId } from "./commands";
 import { configureLearningCommand } from "./learning-commands";
 import { readPolicy } from "./learning-storage";
 import { qualifiedReviewApi, reviewTargetChoices } from "./learning-targets";
-import { learningPage } from "./learning-views";
 import { agentsPageReference } from "./navigation";
 import { agentKind, agentRef } from "./profiles";
 import { StaleRevision } from "./storage";
@@ -115,7 +114,11 @@ export const policyView = defineView({
       });
       if (!outcome.ok) throw new Error(outcome.reason);
       const agent = await ownedAgent(ctx, outcome.value.agentId);
-      ctx.navigation.open({ kind: "page", page: learningPage.ref, resource: agentRef(ctx, agent) });
+      ctx.navigation.open({
+        kind: "page",
+        page: { kind: "page", id: "agent-learning" },
+        resource: agentRef(ctx, agent),
+      });
     },
   },
 });
