@@ -9,10 +9,9 @@ export const ManagedExtensionRows = ({ owner }: { owner: boolean }) => {
   const [required, setRequired] = useState(["pstdio.notes", "pstdio.planner"]);
   return (
     <TeamTable
-      title="Managed extensions"
+      title="Managed Extensions"
       hiddenColumns={["id"]}
       defaultSettings={{ hiddenColumns: ["Description"] }}
-      groupableColumns={["Publisher", "Required"]}
       data={extensions.map((row) => ({
         id: row.id,
         Extension: {

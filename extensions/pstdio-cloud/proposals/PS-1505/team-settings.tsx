@@ -61,7 +61,6 @@ export const TeamSettings = ({ role = "owner", state = "ready" }: TeamSettingsPr
             state={state}
             people={people}
             projects={projects}
-            openDialog={setDialog}
             remove={(id) => {
               setPeople(people.filter((p) => p.userId !== id));
               setProjects(projects.map((p) => ({ ...p, userIds: p.userIds.filter((userId) => userId !== id) })));
@@ -69,19 +68,7 @@ export const TeamSettings = ({ role = "owner", state = "ready" }: TeamSettingsPr
             change={(id, userIds) => setProjects(projects.map((p) => (p.id === id ? { ...p, userIds } : p)))}
           />
         ) : (
-          <EmptyState
-            title="Work together in a team"
-            description="Share projects and required extensions with the people you work with."
-          >
-            <HStack>
-              <Button size="sm" variant="outline" onClick={() => setDialog("join")}>
-                Join team
-              </Button>
-              <Button size="sm" variant="primary" onClick={() => setDialog("create")}>
-                Create team
-              </Button>
-            </HStack>
-          </EmptyState>
+          <EmptyState title="No teams" description="Create a team or join with an invite code." />
         )}
       </Stack>
       {dialog === "invite" ? (
@@ -97,23 +84,19 @@ export const TeamSettings = ({ role = "owner", state = "ready" }: TeamSettingsPr
               setDialog(undefined);
             }}
             submit={(name) => {
-              if (dialog === "project")
-                setProjects([...projects, { id: `preview-${projects.length}`, name, userIds: [userId] }]);
-              else {
-                setEnrollment(enrollment + 1);
-                setTeamName(name);
-                setTeamSelected(true);
-                const creating = dialog === "create";
-                setOwner(creating);
-                const current = members.find((p) => p.userId === userId)!;
-                const joiningOwner = members.find((p) => p.userId !== userId)!;
-                setPeople(
-                  creating
-                    ? [{ ...current, role: "owner" }]
-                    : members.map((p) => ({ ...p, role: p.userId === joiningOwner.userId ? "owner" : "member" })),
-                );
-                setProjects([]);
-              }
+              setEnrollment(enrollment + 1);
+              setTeamName(name);
+              setTeamSelected(true);
+              const creating = dialog === "create";
+              setOwner(creating);
+              const current = members.find((p) => p.userId === userId)!;
+              const joiningOwner = members.find((p) => p.userId !== userId)!;
+              setPeople(
+                creating
+                  ? [{ ...current, role: "owner" }]
+                  : members.map((p) => ({ ...p, role: p.userId === joiningOwner.userId ? "owner" : "member" })),
+              );
+              setProjects([]);
               setDialog(undefined);
             }}
           />

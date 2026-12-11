@@ -1,5 +1,5 @@
 import { Box, HStack, Input, Stack, Text } from "@chakra-ui/react";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { Button } from "../../src/button";
 import type { Person } from "./fixtures";
 import { ProposalDialog } from "./proposal-dialog";
@@ -9,10 +9,9 @@ interface TeamPeopleProps {
   people: Person[];
   owner: boolean;
   userId: string;
-  actions?: ReactNode;
   remove: (id: string) => void;
 }
-export const TeamPeople = ({ people, owner, userId, actions, remove }: TeamPeopleProps) => {
+export const TeamPeople = ({ people, owner, userId, remove }: TeamPeopleProps) => {
   const [action, setAction] = useState<{ person: Person; kind: string }>();
   const [offer, setOffer] = useState<string>();
   const current = userId;
@@ -29,7 +28,6 @@ export const TeamPeople = ({ people, owner, userId, actions, remove }: TeamPeopl
       <TeamTable
         title="Members"
         hiddenColumns={["id"]}
-        toolbarActions={actions}
         getRowId={(row) => String(row.id)}
         data={people.map((person) => ({
           id: person.userId,

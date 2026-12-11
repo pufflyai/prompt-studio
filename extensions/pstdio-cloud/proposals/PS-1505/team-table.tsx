@@ -1,22 +1,26 @@
 import { Avatar, HStack, Text } from "@chakra-ui/react";
 import { DEFAULT_DATA_TABLE_SETTINGS } from "@pstdio/sdk/extensions";
 import { DataTable, type DataTableProps } from "@pstdio/ui/data-table";
-import { type ReactNode, useId } from "react";
+import { createContext, type ReactNode, useContext, useId } from "react";
 import type { Person } from "./fixtures";
+
+export const TeamTableSearch = createContext<DataTableProps["search"]>(undefined);
 
 export const TeamTable = ({ title, ...props }: DataTableProps & { title: string }) => {
   const instance = useId();
+  const search = useContext(TeamTableSearch);
   const settings = { ...DEFAULT_DATA_TABLE_SETTINGS, rowNumbers: false, ...props.defaultSettings };
   return (
     <DataTable
       {...props}
+      showToolbar={false}
+      search={search}
       noBorder
       fullWidth
       selectionMode="none"
       initialPageSize={50}
       toolbarStorageKey={`ps1505-${title}-${instance}`}
       defaultSettings={settings}
-      defaultViews={[{ id: "all", title, settings, filter: { conjunction: "and", rules: [] }, sorts: [] }]}
     />
   );
 };

@@ -23,3 +23,4 @@ export type { CollectionViewsInput } from "./use-collection-views";
 export { useCollectionViews } from "./use-collection-views";
 export type { ViewBarPopoverProps } from "./view-bar-popover";
 export { ViewBarPopover } from "./view-bar-popover";
+export { ViewSearchField, type ViewSearchFieldProps } from "./view-search-field";
