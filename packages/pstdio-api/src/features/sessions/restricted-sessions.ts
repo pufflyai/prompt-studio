@@ -93,12 +93,14 @@ export const createRestrictedSessionsApi = (
     submit: async (raw: RestrictedSessionInputV1) => {
       const input = inputSchema.parse(raw) as RestrictedSessionInputV1;
       if (!(await capability(input.harness)).supported) throw new Error("restricted_execution_unavailable");
-      await collectRestrictionMetadata(deps, scope.projectId);
       const expected = createHash("sha256")
         .update(JSON.stringify(canonicalSubmission(input)))
         .digest("hex");
       const api = createSessionSubmissionsApi(deps, scope, {
         prepare: async () => {
+          // Serialize retention with admission/cancellation so a reserved policy
+          // cannot expire between recovery and durable session creation.
+          await collectRestrictionMetadata(deps, scope.projectId);
           const saved = await readAdmission(input.key);
           if (saved.value && saved.value.deviceId !== saved.owner.device_id)
             throw new Error("restricted_session_device_mismatch");
