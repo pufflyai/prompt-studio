@@ -63,7 +63,7 @@ export function ActivityView(props: ActivityViewProps) {
           {end}
         </Stack>
       </ScrollArea>
-      <Stack p="md">
+      <Stack p="md" pb="4xl">
         <ErrorMessage error={error} onRetry={onRetry} t={t} />
         <Activity.Composer
           value={draft}

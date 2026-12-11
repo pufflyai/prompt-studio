@@ -34,7 +34,7 @@ export async function executeOccurrence(ctx: CommandContext, id: string) {
     const run = await wakeAgent(
       ctx,
       { agentId: current.agent.id, key: `routine:${id}`, prompt },
-      { kind: "routine", routineId: current.routine.id },
+      { kind: "routine", routineId: current.routine.id, routineRevision: saved.occurrence.revision },
     );
     if (run.status === "refused")
       return updateOccurrence(ctx, saved, {

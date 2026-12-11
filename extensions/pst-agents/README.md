@@ -37,7 +37,7 @@ The optional `--workspace-id` accepts a workspace ID or shorthand. Creation defa
 
 ## Project memory
 
-Keep project facts in MEMORY.md. It fits up to 2,200 Unicode code points in NFC-normalized Markdown, including blank lines between entries, with up to 128 entries. Save a whole batch against the current revision. An overflowing or stale batch leaves the approved document unchanged. In a stale editor, compare your draft with the latest saved memory and select that revision before reapplying your edits. If another editor deleted an entry whose text you changed, choose whether to restore it with your draft or keep the deletion. Clearing an entry that was already deleted requires no further change.
+Keep project facts in MEMORY.md and manage its individual entry cards in **Settings → Memory**. It fits up to 2,200 Unicode code points in NFC-normalized Markdown, including blank lines between entries, with up to 128 entries. An overflowing or stale batch leaves the approved document unchanged. Review the latest saved version before reapplying a stale draft. An entry deleted elsewhere cannot be overwritten by that draft; restoring its content requires explicitly adding a new entry. Typing during a pending save stays in the editor for the next save.
 
 ```sh
 pst pstdio.agents memory read --agent-id <agent-id>
@@ -51,15 +51,15 @@ Use a stable entry ID to replace or remove an entry. Restoring memory creates a 
 
 ## Uncertain wakes
 
-Prompt Studio can lose the response after creating a session. A confirmed refusal includes its reason so you can repair the configuration and wake with a new key. An uncertain run blocks a new wake for that agent until you reconcile it. Reusing the same key with the same task returns the original receipt. A different task requires a different key. Review the run, then link the uniquely matching session when it appears. You can abandon a wake only when the saved receipt confirms that submission never began. Once submission may have reached the host, the run stays blocked until a matching session can be linked.
+Prompt Studio can lose the response after accepting a task. Open its Activity entry to recover the exact host receipt and session, including while Off. While a response remains uncertain, retrying the unchanged task in its existing composer keeps the same admission key. Do not send another task to bypass an unresolved receipt. A confirmed refusal includes its reason: repair the configuration, then explicitly send the preserved draft again with a fresh key.
+
+Earlier wakes without durable host receipts retain their legacy reconciliation flow. Only those legacy records use the commands below to link a uniquely matching session or abandon a wake proven never submitted.
 
 ```sh
 pst pstdio.agents runs show --run-id <run-id>
 pst pstdio.agents runs reconcile --run-id <run-id> --decision adopt
 pst pstdio.agents runs reconcile --run-id <run-id> --decision abandon
 ```
-
-Legacy uncertain receipts retain their reconciliation flow. New wakes use durable host request receipts for automatic recovery.
 
 ## Validation
 
@@ -83,7 +83,7 @@ pst pstdio.agents routines history --routine-id <routine>
 ```
 
 Earlier saved prompts, configuration revisions and occurrence payloads remain readable. Legacy executable checks are no longer invoked. Already accepted work still recovers from its original receipt and frozen prompt.
-
+An earlier unaccepted routine intent without a verifiable frozen routine revision is refused; the next eligible occurrence can run. Pausing or changing a routine before admission also refuses its pending intent.
 
 ## Recall and release qualification
 
