@@ -71,6 +71,8 @@ test("concurrent same-key admissions recover the same durable session and correl
     const receipts = await Promise.all(Array.from({ length: 5 }, () => f.api.submissions.submit(f.request)));
     expect(new Set(receipts.map((r) => r.requestId)).size).toBe(1);
     expect(new Set(receipts.map((r) => r.sessionId)).size).toBe(1);
+    const capacity = await f.app.deps.workspaceCapacityService.get();
+    expect(receipts[0]!.deviceId).toBe(capacity.deviceId);
     await settled(f, receipts[0]!.sessionId);
     const recovered = await createSessionsApi(f.app.deps, f.scope).submissions.get({ key: f.request.key });
     expect(recovered).toMatchObject({
@@ -142,6 +144,7 @@ test("lost acknowledgements recover an admitted queue entry after a full host re
     const retried = await api.submissions.submit(f.request);
     expect(retried.requestId).toBe(accepted.requestId);
     expect(retried.sessionId).toBe(accepted.sessionId);
+    expect(retried.deviceId).toBe(accepted.deviceId);
     await settled({ ...f, app: reopened }, accepted.sessionId);
     expect(await api.submissions.get({ key: f.request.key })).toMatchObject({
       status: "completed",
