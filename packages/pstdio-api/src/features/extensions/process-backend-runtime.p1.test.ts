@@ -40,6 +40,10 @@ export default {
   ],
   commands: [
     {
+      id: "history", ref: { kind: "command", id: "history" }, title: "History",
+      run: (ctx, input) => ctx.sessions.history.search({ selection: { sessionIds: [input.sessionId] }, limit: 1, maxBytes: 16 }),
+    },
+    {
       id: "workspace-files",
       ref: { kind: "command", id: "workspace-files" },
       title: "Workspace files",
@@ -647,4 +651,27 @@ test("a process-mode handler spawns a host-owned child, writes its stdin and str
   expect(value.exited).toEqual({ code: 0, signal: null });
   expect(value.idType).toBe("string");
   expect(value.extension).toBe("started");
+});
+
+test("a process-mode history read returns authorized bounded source excerpts", async () => {
+  const file = await handle.deps.fileService.upload({
+    project_id: projectId,
+    file_name: "history.json",
+    file_kind: "session",
+    data: Buffer.from(
+      JSON.stringify([{ id: "saved-history", role: "assistant", parts: [{ type: "text", text: "Saved source" }] }]),
+    ),
+  });
+  const session = await handle.deps.sessionService.create({
+    project_id: projectId,
+    title: "History",
+    status: "completed",
+    agent: "fixture",
+  });
+  await handle.deps.sessionService.update(session.id, { session_file_id: file.id });
+  expect((await execute("history", { sessionId: session.id })).outcome).toMatchObject({
+    ok: true,
+    value: { items: [{ sessionId: session.id, messageId: "saved-history", excerpt: "Saved source" }] },
+  });
+  expect((await execute("history", { sessionId: session.id }, undefined, terminalProjectId)).outcome.ok).toBe(false);
 });
