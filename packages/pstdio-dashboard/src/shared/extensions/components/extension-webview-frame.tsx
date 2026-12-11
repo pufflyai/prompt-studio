@@ -1,11 +1,11 @@
 import { Center, Text } from "@chakra-ui/react";
 import type { ResourceRef, StatusBarContext } from "@pstdio/sdk/extensions";
-import { getThemePreferenceMode, useThemePreference } from "@pstdio/ui";
+import { ActionErrorSlot, getThemePreferenceMode, useThemePreference } from "@pstdio/ui";
 import type { NativeDocumentTarget } from "pstdio-api-contracts";
 import { parseExtensionWebviewPath } from "pstdio-api-contracts/extension-host";
 import type { WebviewSizing } from "pstdio-extensions/bridge/contract";
 import { createHostEventPublisher } from "pstdio-extensions/bridge/host";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import i18n from "@/i18n";
 import { buildAbsoluteApiUrl, getApiClient } from "@/lib/api";
 import { getRuntimeCollections } from "@/lib/sync/collections";
@@ -109,6 +109,21 @@ const useWebviewVisibility = (visible = true): WebviewFrameVisibility => {
   };
 };
 
+const useWebviewFeedback = (sizing: WebviewSizing | undefined, reloadNotice: ReactNode) => {
+  // Status-bar webviews have a fixed-height host. Preserve their existing notice placement.
+  const isStatusItem = sizing === "content-width";
+  const { errorNotice, ...handlers } = useActionError("bottom", isStatusItem ? undefined : reloadNotice);
+  return {
+    ...handlers,
+    feedback: (
+      <>
+        {errorNotice}
+        {isStatusItem && reloadNotice && <ActionErrorSlot edge="top">{reloadNotice}</ActionErrorSlot>}
+      </>
+    ),
+  };
+};
+
 export const ExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
   const identity = props.placement?.placementIdentity;
   const connection = useWebviewConnection(props.workbench, identity);
@@ -127,7 +142,7 @@ const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
   const { themePreference, themePreferences } = useThemePreference();
   const projectExtensions = useProjectExtensions(projectId);
   const recovery = useWebviewExtensionReload(projectId, projectExtensions.data?.extensions);
-  const { showError, errorNotice, clearError } = useActionError("bottom", recovery.notice);
+  const { showError, feedback, clearError } = useWebviewFeedback(props.sizing, recovery.notice);
   const showNotice = (notice: { type?: "info" | "success" | "warning"; title?: string; description?: string }) => {
     if (!notice.title && !notice.description) return;
     props.workbench?.notifications.show({
@@ -329,7 +344,7 @@ const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
         capabilities={capabilities}
         hostEvents={hostEvents}
       />
-      {errorNotice}
+      {feedback}
     </>
   );
 };
