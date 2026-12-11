@@ -50,5 +50,7 @@
   "agents.wakeKey": "Clé de la demande",
   "agents.workspace": "Espace de travail",
   "agents.workspaceChoice": "Choisissez un espace de travail récent ou saisissez son identifiant ou son raccourci.",
-  "agents.workspaceChoices": "Espaces de travail disponibles"
+  "agents.workspaceChoices": "Espaces de travail disponibles",
+  "agents.historyCleanup": "Nettoyer l’historique conservé",
+  "agents.delete": "Supprimer l’agent"
 }

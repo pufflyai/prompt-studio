@@ -71,7 +71,7 @@ function checkRepeatedWake(run: AgentRun, promptHash: string) {
   return runState(run);
 }
 
-async function ensureAvailable(ctx: ExtensionContextBase, activeRunId: string | null) {
+export async function ensureAvailable(ctx: ExtensionContextBase, activeRunId: string | null) {
   if (!activeRunId) return;
   const active = await readRun(ctx.storage, activeRunId);
   if (active.status === "uncertain") throw new Error("Review and resolve the uncertain run before waking again.");

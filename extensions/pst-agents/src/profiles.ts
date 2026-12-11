@@ -30,7 +30,7 @@ export const settingsSchema = z.object({
 });
 type AgentSettings = z.input<typeof settingsSchema>;
 
-const agentSchema = settingsSchema.extend({
+export const agentSchema = settingsSchema.extend({
   workspaceId: workspaceParam,
   id: z.string(),
   configRevision: z.string(),
@@ -39,6 +39,7 @@ const agentSchema = settingsSchema.extend({
   deviceId: z.string(),
   createdAt: z.string(),
   activeRunId: z.string().nullable(),
+  deleting: z.literal(true).optional(),
 });
 
 export type Agent = z.infer<typeof agentSchema>;
@@ -89,7 +90,9 @@ export async function requireExecutionWorkspace(ctx: ExtensionContextBase, agent
 
 export async function loadAgent(storage: ExtensionStorageApi, id: string) {
   const record = requireRecord(await storage.records.read(storage.records.id(agentKey(id))), "Agent not found.");
-  return { record, agent: agentSchema.parse(record.value) };
+  const agent = agentSchema.parse(record.value);
+  if (agent.deleting) throw new Error("Agent deletion is in progress. Repeat delete to finish cleanup.");
+  return { record, agent };
 }
 
 function identityText(input: string) {

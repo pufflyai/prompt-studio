@@ -38,7 +38,18 @@ pst pstdio.agents memory history --agent-id <agent-id>
 pst pstdio.agents memory rollback --agent-id <agent-id> --expected-revision <revision> --from-revision <older-revision>
 ```
 
-Use a stable entry ID to replace or remove an entry. Restoring memory creates a new revision and preserves the earlier source references. This increment retains all approved Markdown versions, run receipts, and their referenced assets in the extension’s storage. It has no automatic expiry or per-agent erase. Qualifying retention and deletion requires a public asset-deletion or reachability-collection capability so cleanup can preserve the versions pinned by runs. Session history remains with the host. Store only project knowledge suitable for project storage. Private USER.md requires a host guarantee that protects private data during conversion to a synced project and is disabled in this increment.
+Use a stable entry ID to replace or remove an entry. Restoring memory creates a new revision and preserves the earlier source references. Run `history cleanup` periodically to remove identity and project-memory revision records outside the newest 50 revisions or older than 90 days. Cleanup always preserves current approved content and every version pinned by a retained run, including uncertain runs. The result reports the older pinned versions. Run receipts stay indefinitely because removing a wake key could execute an earlier request again. Cleanup uses bounded indexed pages and guarded batches; repeat it if another editor or wake changed the agent while it ran.
+
+```sh
+pst pstdio.agents history cleanup --agent-id <agent-id>
+pst pstdio.agents delete --agent-id <agent-id> --expected-revision <configRevision>
+```
+
+Deletion requires the owning device and the current configuration revision. Finish or resolve active and uncertain runs first. Deletion prevents further wakes or edits, removes the profile and its revision/run associations in bounded batches, and can be repeated after interruption. It never deletes host sessions.
+
+**Storage qualification:** removing revision records does not reclaim immutable asset bytes. The current public host offers no reachability collector for completed or unreferenced staged assets; cleanup and deletion report `assetsCollected: false`. Stale publication can leave staged bytes behind. Physical retention remains a host release gate, including reachability from pending saves, recovery points, and retained sync state.
+
+**Private owner memory:** USER.md remains disabled, including on local single-owner projects. A status check before a save cannot fence Cloud enrollment or prevent already saved assets/provenance from being copied. The current public host has no pre-conversion private-data guard. Local-only owner memory requires that guard and an explicit private-data export/delete decision before any extension bytes sync. Shared or cross-device private memory needs its own qualified capability. Store only project knowledge suitable for project storage.
 
 ## Uncertain wakes
 
