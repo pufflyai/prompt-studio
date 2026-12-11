@@ -1,9 +1,15 @@
 import { and, count, eq, inArray } from "drizzle-orm";
+import type { SessionStatus } from "pstdio-api-contracts";
 import type { ResourceAnchor } from "pstdio-api-contracts/extension-kernel";
 import type { DbClient } from "../../db/connection.pglite";
 import { session_queue_entries, sessions } from "../../db/schemas.pg";
 import { createLegacyAnchorMutations, sessionColumns, writeLegacyResourceLinks } from "../legacy-resource-links";
-import { recordQueuedSubmission, type SubmissionAdmission } from "../session-queue-entries/submissions";
+import {
+  bindSessionInstructions,
+  recordQueuedSubmission,
+  type SessionInstructionBinding,
+  type SubmissionAdmission,
+} from "../session-queue-entries/submissions";
 import { createSessionImportOperations } from "./session-import";
 import { createSessionQuery } from "./session-query";
 import { createSessionRead } from "./session-read";
@@ -18,15 +24,6 @@ import {
 
 type SessionRecord = Omit<typeof sessions.$inferSelect, "workspace_id">;
 type HarnessParamsJson = Record<string, string | boolean>;
-type SessionStatus =
-  | "in_progress"
-  | "awaiting_input"
-  | "queued"
-  | "completed"
-  | "failed"
-  | "cancelled"
-  | "disconnected";
-
 const ACTIVE_SESSION_STATUSES = ["in_progress", "awaiting_input"] as const satisfies SessionStatus[];
 
 type CreateInput = {
@@ -39,6 +36,7 @@ type CreateInput = {
   params_json?: HarnessParamsJson;
   anchors?: ResourceAnchor[];
   status?: SessionStatus;
+  instructionBinding?: SessionInstructionBinding;
 };
 
 type CreateQueuedInput = Omit<CreateInput, "status"> & {
@@ -49,7 +47,6 @@ type CreateQueuedInput = Omit<CreateInput, "status"> & {
   sender_json?: typeof session_queue_entries.$inferInsert.sender_json;
   question_response_json?: unknown;
   attachments_json?: Array<{ file_id: string }>;
-  params_json?: HarnessParamsJson;
 };
 
 type QueueExistingInput = {
@@ -189,6 +186,7 @@ export const createSessionsDBService = (db: DbClient) => {
     await beforeInsert?.(record);
     const created = await db.transaction(async (tx) => {
       await tx.insert(sessions).values(record);
+      if (input.instructionBinding) await bindSessionInstructions(tx, record.id, input.instructionBinding);
       await writeLegacyResourceLinks(tx, "session", record, input.anchors ?? []);
       const [row] = await tx.select(sessionColumns).from(sessions).where(eq(sessions.id, record.id));
       return row!;

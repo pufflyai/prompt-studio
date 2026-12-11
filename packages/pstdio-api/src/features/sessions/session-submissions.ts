@@ -33,6 +33,11 @@ const inputSchema = z
               params: z.record(z.string(), z.union([z.string(), z.boolean()])).optional(),
             })
             .strict(),
+          instructions: z
+            .string()
+            .min(1)
+            .max(64 * 1024)
+            .optional(),
           anchors: z
             .array(
               z
@@ -167,7 +172,13 @@ export const createSessionSubmissionsApi = (
               attachments: input.attachments,
               source: { type: "user" },
             },
-            { kind: "extension", signal: scope.signal, submission, workbenchOrigin: () => scope.workbenchOrigin },
+            {
+              kind: "extension",
+              signal: scope.signal,
+              submission,
+              instructions: target.instructions,
+              workbenchOrigin: () => scope.workbenchOrigin,
+            },
           );
         } else {
           const session = await read(() => access.requireProjectSession(target.sessionId));
