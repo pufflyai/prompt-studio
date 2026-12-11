@@ -73,7 +73,7 @@ export class Replica {
     return this.pendingList.length;
   }
   markJoined() {
-    this.store.commit({ meta: { joined: true } });
+    if (!this.meta().joined) this.store.commit({ meta: { joined: true } });
   }
   on(listener: (event: ChangeEvent) => void) {
     this.listeners.add(listener);
