@@ -370,6 +370,17 @@
       "ignoreDependencies": ["@openai/codex", "@anthropic-ai/claude-code", "@opencode/cli"]
     },
     // Webview entries are referenced by path through packageAsset(), so each extension lists its own.
+    "extensions/pst-agents": {
+      "entry": [
+        "package.json",
+        "extension.ts",
+        "src/**/*.test.{ts,tsx}",
+        "src/**/*.canvas.tsx",
+        "src/ui/activity-entry.tsx",
+        "src/ui/settings-entry.tsx"
+      ],
+      "project": ["*.ts", "src/**/*.{ts,tsx}"]
+    },
     "extensions/cloud-workspaces": {
       "entry": [
         "package.json",

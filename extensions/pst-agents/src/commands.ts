@@ -224,7 +224,7 @@ export const wakePrompt = params.longText({ required: true, label: l10n("agents.
 
 export const wake = defineCommand({
   id: "wake",
-  title: l10n("agents.wake", "Wake agent"),
+  title: l10n("agents.wake", "Send task"),
   description: l10n(
     "agents.wakeDescription",
     "Start a session on the local agent’s device with its approved instructions and project memory. Use the same key and task to check a prior wake.",
