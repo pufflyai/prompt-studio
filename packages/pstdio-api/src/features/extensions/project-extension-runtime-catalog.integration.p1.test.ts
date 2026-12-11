@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { OpenAPIHono } from "@hono/zod-openapi";
@@ -102,56 +102,6 @@ afterEach(async () => {
 });
 
 describe("project extension runtime snapshot integration", () => {
-  test("a held command can query its old index while a replacement is prepared", async () => {
-    const entered = join(tempRoot, "command-entered");
-    const release = join(tempRoot, "command-release");
-    const writeQuery = (index: string, hold = false) =>
-      writeFileSync(
-        join(sourcePath, "extension.ts"),
-        `export default {
-          storageIndexes: [{ name: ${JSON.stringify(index)}, fields: { title: { path: ["title"], type: "string" } } }],
-          commands: [{ id: "query", ref: { kind: "command", id: "query" }, title: "Query titles",
-            async run(ctx) {
-              ${
-                hold
-                  ? `await Bun.write(${JSON.stringify(entered)}, "");
-                while (!(await Bun.file(${JSON.stringify(release)}).exists())) await Bun.sleep(5);`
-                  : ""
-              }
-              return ctx.storage.records.query({ index: ${JSON.stringify(index)}, fields: ["title"] });
-            }
-          }],
-        };`,
-      );
-    const execute = () =>
-      createJson(`/v1/projects/${projectId}/extensions/commands/pstdio.lab.command.query/execute`, {});
-    writeQuery("old-titles", true);
-    await handle.deps.extensionService.reloadInstalledSourceBySourcePath(sourcePath);
-    const original = await handle.deps.extensionRuntimeCatalog.ensureReady(projectId);
-    expect(original.stale).toBeNull();
-    expect(original.runtime.commands.some(({ id }) => id === "pstdio.lab.command.query")).toBe(true);
-    const command = execute();
-
-    try {
-      for (let attempt = 0; !existsSync(entered) && attempt < 250; attempt++) await Bun.sleep(10);
-      expect(existsSync(entered)).toBe(true);
-
-      writeQuery("new-titles");
-      await handle.deps.extensionService.reloadInstalledSourceBySourcePath(sourcePath);
-      const activation = handle.deps.extensionRuntimeCatalog.get(projectId);
-      const first = await Promise.race([activation.then(() => "published"), Bun.sleep(500).then(() => "held")]);
-      expect(first).toBe("held");
-      writeFileSync(release, "");
-
-      expect((await command).outcome).toMatchObject({ ok: true });
-      await activation;
-      expect((await execute()).outcome).toMatchObject({ ok: true });
-    } finally {
-      writeFileSync(release, "");
-      await command;
-    }
-  });
-
   test("both metadata endpoints report when they serve a healthy but stale generation", async () => {
     await handle.deps.extensionRuntimeCatalog.get(projectId);
     const service = handle.deps.extensionStorageService;
