@@ -1,4 +1,4 @@
-import { Box, Flex } from "@chakra-ui/react";
+import { Box, Flex, Text } from "@chakra-ui/react";
 import { useDroppable } from "@dnd-kit/core";
 import type { ReactNode } from "react";
 import { useShallow } from "zustand/react/shallow";
@@ -11,9 +11,11 @@ import {
   type WorkbenchPositionedRegion,
 } from "../../model/registries/layout/panel-positions";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
+import { ATTACHED_PANEL_DEFAULT_SIZE_PX, SECONDARY_PANEL_SIZE } from "../workbench/panel-default-sizes";
 import { useTabDrag } from "./tab-drag-context";
 
 interface PanelInsertionTargetProps {
+  workbench: WorkbenchCore;
   edge: WorkbenchPanelPosition;
   region: WorkbenchPositionedRegion;
   panel: boolean;
@@ -26,6 +28,60 @@ const tabEdgeAnchors = {
   bottom: { bottom: "0", left: "0", right: "0" },
 } as const;
 
+const closedPanelSizes: Partial<Record<WorkbenchPositionedRegion, number>> = {
+  side: ATTACHED_PANEL_DEFAULT_SIZE_PX,
+  secondary: SECONDARY_PANEL_SIZE.defaultPx,
+};
+
+// The preview keeps the panel gap on the side that faces the remaining content.
+const previewGap = {
+  left: { pr: "panel-gap" },
+  right: { pl: "panel-gap" },
+  top: { pb: "panel-gap" },
+  bottom: { pt: "panel-gap" },
+} as const;
+
+const PanelDropPreview = (props: PanelInsertionTargetProps & { targetId: string }) => {
+  const { workbench, edge, region, panel, targetId } = props;
+  const { activeTitle } = useTabDrag();
+  // A moved panel keeps its current footprint; a closed panel opens at its saved size.
+  const handle = panel ? document.querySelector(`[data-workbench-panel-drag="${region}"]`) : null;
+  const rect = (handle?.closest("[data-workbench-panel]") ?? handle)?.getBoundingClientRect();
+  const size =
+    (rect && (edge === "left" || edge === "right" ? rect.width : rect.height)) ||
+    (workbench.layout.getRegionSize(region)?.defaultPx ?? closedPanelSizes[region]);
+  return (
+    <Flex
+      data-workbench-edge-drop={targetId}
+      data-workbench-edge-position={edge}
+      data-drop-active
+      aria-hidden
+      flex={`0 0 ${size ? `min(${size}px, 50%)` : "25%"}`}
+      overflow="hidden"
+      // Grow from the docked edge the way the panel opens.
+      animation="panel-drop-preview {durations.panel-open} {easings.enter}"
+      _motionReduce={{ animation: "none" }}
+      {...previewGap[edge]}
+    >
+      <Flex layerStyle="panelDropPreview" direction="column" flex="1" minW="0" minH="0">
+        <Flex
+          flexShrink={0}
+          h="10"
+          px="sm"
+          align="center"
+          borderBottomWidth="1px"
+          borderColor="bg.drop/40"
+          color="fg.muted"
+        >
+          <Text textStyle="label/XS/medium" truncate>
+            {panel ? null : activeTitle}
+          </Text>
+        </Flex>
+      </Flex>
+    </Flex>
+  );
+};
+
 const PanelInsertionTarget = (props: PanelInsertionTargetProps) => {
   const { edge, region, panel } = props;
   const { drop, panelDrop } = useTabDrag();
@@ -34,36 +90,19 @@ const PanelInsertionTarget = (props: PanelInsertionTargetProps) => {
     data: panel ? { panelRegion: region, position: edge } : { region, panelPosition: edge },
   });
   const highlighted = panel ? panelDrop === edge : drop?.region === region && drop.panelPosition === edge;
-  const vertical = edge === "left" || edge === "right";
-  const footprint = vertical
-    ? { w: "3", h: "full", "data-orientation": "vertical" }
-    : { w: "full", h: "3", "data-orientation": "horizontal" };
   const targetId = panel ? `panel-${edge}` : region;
   return (
     <>
-      {!panel ? (
-        <Box
-          ref={setNodeRef}
-          data-workbench-edge-hit={region}
-          data-workbench-edge-position={edge}
-          position="absolute"
-          {...tabEdgeAnchors[edge]}
-          {...footprint}
-          zIndex="overlay"
-        />
-      ) : null}
-      {panel || highlighted ? (
-        <Box
-          ref={panel ? setNodeRef : undefined}
-          data-workbench-edge-drop={targetId}
-          data-workbench-edge-position={edge}
-          data-drop-active={highlighted || undefined}
-          position="relative"
-          flexShrink={0}
-          {...footprint}
-          layerStyle="panelDropZone"
-        />
-      ) : null}
+      <Box
+        ref={setNodeRef}
+        data-workbench-edge-hit={targetId}
+        data-workbench-edge-position={edge}
+        position="absolute"
+        {...tabEdgeAnchors[edge]}
+        {...(edge === "left" || edge === "right" ? { w: "3", h: "full" } : { w: "full", h: "3" })}
+        zIndex="overlay"
+      />
+      {highlighted ? <PanelDropPreview {...props} targetId={targetId} /> : null}
     </>
   );
 };
@@ -74,7 +113,7 @@ interface WorkbenchPanelDropFrameProps {
   children: ReactNode;
 }
 
-/** Visible targets reserve space at the layout boundary that owns the panel. */
+/** Edge hit strips overlay the layout; only the targeted edge reserves space, previewing the docked panel. */
 export const WorkbenchPanelDropFrame = (props: WorkbenchPanelDropFrameProps) => {
   const { workbench, region, children } = props;
   const { activeId, destinations, activePanel } = useTabDrag();
@@ -105,7 +144,13 @@ export const WorkbenchPanelDropFrame = (props: WorkbenchPanelDropFrameProps) => 
   const targets = Object.fromEntries(
     edges.map((edge) => [
       edge,
-      <PanelInsertionTarget key={edge} edge={edge} region={moving} panel={Boolean(activePanel)} />,
+      <PanelInsertionTarget
+        key={edge}
+        workbench={workbench}
+        edge={edge}
+        region={moving}
+        panel={Boolean(activePanel)}
+      />,
     ]),
   );
   return (
