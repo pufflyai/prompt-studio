@@ -13,10 +13,13 @@ Follow RB 1.A.3, RB 1.A.4 and RB 6.A.32.
 ## Subjects and trust
 
 - `human` identifies the device's local owner as `local-owner:<deviceId>`. It
-  requires the host's distinct signed-in browser credential. Cloud login is not
-  required. Dashboard command actions and command stream subscriptions use that
-  credential. A generic runtime bearer and unauthenticated loopback traffic do
-  not prove a human action.
+  requires an owner browser credential bootstrapped by the native desktop shell.
+  The shell uses a separate random secret from the protected runtime descriptor;
+  ordinary API discovery never exports that secret. Generic browser login codes
+  produce normal browser sessions without owner authority. Cloud login is not
+  required. Desktop dashboard actions and subscriptions carry owner proof.
+  CLI-created browser links, generic runtime bearers and unauthenticated loopback
+  traffic do not prove a human action.
 - `session-request` identifies one project, device, session and canonical queued
   request (`<sessionId>:<queuePosition>`). The host creates a random opaque
   credential only after validating a durable queue dispatch. It supplies it as
@@ -38,7 +41,8 @@ OS user with access to the owner's host credentials.
 
 SDK clients send `PSTDIO_INVOCATION_TOKEN` (or explicit `ClientOptions.invocationToken`)
 in `x-pstdio-invocation-token`, in addition to ordinary API authentication. Both
-credentials are withheld from absolute URLs on another origin. An invalid,
+credentials are withheld from absolute URLs on another origin. Delegated calls
+reject redirects so fetch cannot forward their custom credential header. An invalid,
 expired or wrong-project task credential yields an unverified subject and never
 falls back to human identity.
 
@@ -64,3 +68,43 @@ app-server and native thread stay warm. Do not place task credentials in a share
 app-server environment. Consumers must qualify the delivered host, SDK and
 harness versions and keep outbound actions disabled if any required capability
 is absent.
+
+
+Owner bootstrap stays outside the generic API bearer: a runtime bearer alone can
+create ordinary browser sessions, but cannot mint owner authority. A Cloud
+preview must supply the separate owner bootstrap through its operator-managed
+login helper before it can qualify owner actions; ordinary preview login is
+unverified. Same-OS processes that read the protected descriptor still fall
+within the trusted local-owner boundary.
+
+
+## Owner sign-in for isolated previews
+
+Each isolated runtime has its own protected descriptor and owner bootstrap.
+The native desktop login helper, `createRuntimeLoginUrl` in
+`clients/desktop/src/security/runtime-session.ts`, performs this protocol:
+
+1. The trusted local operator selects the target runtime's protected descriptor,
+   verifies its instance and origin through normal runtime discovery, and keeps
+   its credentials inside the native process. Do this separately for each
+   isolated preview; never reuse another runtime's descriptor or owner secret.
+2. The helper posts to that origin's `/runtime/browser-login` using the ordinary
+   bearer plus `x-pstdio-owner-bootstrap` from `browserOwnerToken`. The runtime
+   refuses redirects. The helper receives a single-use, 60-second login link.
+3. Native navigation opens that link at the same origin. The dashboard redeems
+   its fragment at `/runtime/browser-session` and keeps the resulting owner
+   session in that origin's browser storage. Never print the bootstrap, session
+   bearer or private login link in chat, shell text, logs or public evidence.
+4. Check `ctx.invocation.authority` through a read-only command using the normal
+   dashboard command edge. It must report `version: 1`, the target project and
+   device, and a `human` subject. A generic CLI browser link must report a null
+   subject. A link from one preview must not authenticate another preview.
+
+The native desktop uses this helper automatically when opening a supporting
+runtime. A browser-only preview needs an operator-managed native login helper
+with access to that preview's protected descriptor; a generic HTTP API token is
+not a replacement. If the preview system cannot supply that path, owner grant
+issuance and live sends remain unavailable there. This is a separate acceptance
+check from a healthy dashboard shell or an authenticated ordinary browser.
+
+*Updated at: 2026-12-11*
