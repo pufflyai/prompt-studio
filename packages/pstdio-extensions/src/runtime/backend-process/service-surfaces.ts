@@ -183,7 +183,7 @@ export const serviceSurfaces: Members = {
       "stream",
       "retainResources",
     ),
-  ),
+  }),
 };
 
 /** Context functions process mode does not offer. Storage entries apply at every `storage.scope(...)` depth. */
