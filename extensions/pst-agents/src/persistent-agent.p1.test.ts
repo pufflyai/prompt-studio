@@ -12,7 +12,6 @@ import { agentIndex, memoryIndex, runIndex } from "./indexes";
 import { applyMemory, readMemory, rollbackMemory } from "./memory";
 import { agentRef, configureAgent, createAgent } from "./profiles";
 import { readRun, wakeAgent } from "./runs";
-import { readMarkdown } from "./storage";
 import { views } from "./views";
 
 const codex = { harnessId: "pstdio.harness-codex.harness.codex", model: "test-codex-model" };
@@ -225,12 +224,12 @@ describe("manual wakes", () => {
     expect((await readRun(ctx.storage, first.id)).memoryRevision).toBe(firstMemory.revision);
     expect(submitted[0]).toMatchObject({ harness: codex, workspaceId: workspace.id });
     expect(submitted[0]?.prompt).toBe("Review this change");
-    const firstInstructions = await readMarkdown(ctx.storage, submitted[0]?.instructions ?? null);
+    const firstInstructions = submitted[0]?.instructions ?? "";
     expect(firstInstructions).toContain("First approved fact");
     expect(firstInstructions).not.toContain("Revised approved fact");
     expect(submitted[1]).toMatchObject({ harness: claude, workspaceId: workspace.id });
     expect(submitted[1]?.prompt).toBe("Review the next change");
-    const nextInstructions = await readMarkdown(ctx.storage, submitted[1]?.instructions ?? null);
+    const nextInstructions = submitted[1]?.instructions ?? "";
     expect(nextInstructions).toContain("Keep changes small.");
     expect(nextInstructions).toContain("Revised approved fact");
     expect(submitted[1]).not.toHaveProperty("originalSessionId");
@@ -263,8 +262,8 @@ describe("manual wakes", () => {
     const firstInput = submitted.find(({ prompt }) => prompt === firstTask)!;
     const secondInput = submitted.find(({ prompt }) => prompt === otherTask)!;
     expect(firstInput.workspaceId).toBe(secondInput.workspaceId);
-    const architect = await readMarkdown(ctx.storage, firstInput.instructions ?? null);
-    const guide = await readMarkdown(ctx.storage, secondInput.instructions ?? null);
+    const architect = firstInput.instructions ?? "";
+    const guide = secondInput.instructions ?? "";
     expect(architect).toContain("Keep changes small.");
     expect(architect).toContain("Architect memory.");
     expect(architect).not.toContain("Guide memory.");
