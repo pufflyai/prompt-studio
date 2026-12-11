@@ -150,7 +150,7 @@ test("installs hand off to the exact instance and same-name upgrades respect hos
         <Probe />
       </QueryClientProvider>,
     );
-    const available: MarketplaceExtension = {
+    const available: MarketplaceExtension<true> = {
       installName: "one",
       displayName: "one",
       description: "",

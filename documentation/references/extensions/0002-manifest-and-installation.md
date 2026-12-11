@@ -38,7 +38,7 @@ Optional fields:
 - `description`: dashboard/catalog description.
 - `icon`: a shared Lucide name (for example `Kanban`) or an extension-owned SVG path beginning with `./` (for example `./assets/icon.svg`). Include the SVG in the package's `files` list when one is declared. Paths and symlinks must stay inside the package. SVG assets must be at most 256 KiB; the host checks their size before reading their bytes. An unavailable, invalid, or oversized optional icon produces a warning and the extension loads with the fallback icon; publishing an archive with an invalid declared asset is rejected. The host exposes image bytes rather than local file paths; SVGs render as images, never inline HTML. Existing icon names retain their normal resolution and fallback. Missing or unknown icons use Tool Case.
 - SVG images retain their own colors. For a monochrome `currentColor` SVG, define its color inside the asset. A `prefers-color-scheme` media rule follows the embedding app's light/dark `color-scheme`; it does not inherit the surrounding text color.
-- Catalogs may provide a Lucide name or a public SVG data URL. Repository catalog entries can use the same `./assets/icon.svg` declaration as the manifest: the host build embeds its bytes for discovery independently of source-archive inclusion. Embedded icons are keyed by the exact catalog package origin, full ID, install name, and declared asset path; an operator catalog cannot borrow a stock icon merely by reusing its install name. External catalogs must supply their own display metadata.
+- Catalogs may provide a Lucide name or a public SVG data URL. PSX retains a packaged `./assets/icon.svg` declaration as release metadata and stores its immutable image bytes separately from the database. Discovery resolves those bytes through the release icon endpoint and exposes a public SVG data URL to the UI. A registry outage may leave the fallback icon before installation; installed extension icons remain available from their package. External catalogs must supply their own display metadata.
 - `pstdio.scope`: install/load scope, either `user` or `repo`. Defaults to `user`.
 - `pstdio.runtimeCli`: executable name for a prebuilt harness, such as `codex`. Declare the private CLI
   package in `dependencies` and pin it in the Bun lockfile. Before an action needs the CLI, Prompt Studio
@@ -50,6 +50,29 @@ Optional fields:
 - `pstdio.processEnvironment`: names of host environment variables the extension may ask the host
   to pass to the children it starts, such as `["ANTHROPIC_API_KEY"]`. See
   [Host environment names](#host-environment-names).
+
+### Extension packs
+
+From extension API 0.6.6, a package can declare `extensionPack`, a nonempty array
+of up to 100 unique publisher-qualified extension IDs:
+
+```json
+"extensionPack": ["pstdio.planner", "pstdio.notes", "alice.reports"]
+```
+
+Publish the package with `pst extensions publish ./my-pack`, and install it with
+`pst extensions add alice.my-pack`. Its publisher owns the pack definition;
+members can come from any publisher. Versions, credentials, integrity checks,
+compatibility and withdrawal use the same PSX contracts as other extensions.
+Packs can also contribute ordinary extension functionality; a grouping-only
+package exports an empty extension from its entry file.
+
+Installation resolves compatible member releases and reuses installed tools.
+Nested packs are supported, shared members install once, and cycles are rejected.
+Removing a pack keeps its members and their data. An upgrade adds the new
+members without deleting tools removed from the pack definition. If a member
+fails, successful member installs remain available and the operation can be retried.
+
 
 Derived fields:
 

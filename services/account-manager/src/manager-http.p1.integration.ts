@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { createLocalJWKSet, jwtVerify } from "jose";
 import { connectDevice, createAuthorityFixture, deviceProfile, provisionAccount } from "./authority.fixture";
 import * as implementation from "./index";
 import { createAuthenticationFixture } from "./manager-authentication.fixture";
@@ -24,6 +25,32 @@ const setup = (addresses?: Parameters<typeof createAuthenticationFixture>[1]) =>
     request("/v1/environment-access", { workbenchId }, device(token));
   return { authentication, request, device, renew };
 };
+
+test("issues a short-lived publisher identity without disclosing the device credential", async () => {
+  const manager = fixture.owner();
+  const { authentication, request, device } = setup();
+  try {
+    const accountId = await provisionAccount(manager);
+    const grant = await connectDevice(manager, accountId);
+    const response = await request("/v1/publisher-identity", {}, device(grant.token));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    const result = await response.json();
+    expect(JSON.stringify(result)).not.toContain(grant.token);
+    const keys = createLocalJWKSet(await authentication.auth.jwks());
+    const { payload } = await jwtVerify(result.token, keys, {
+      issuer: authentication.config.origin,
+      audience: "pstdio-extension-publishing",
+    });
+    expect(payload).toMatchObject({ sub: accountId, tokenType: "pstdio-publisher-identity" });
+    expect(payload.exp! - payload.iat!).toBe(300);
+    await expect(jwtVerify(result.token, keys, { audience: authentication.config.audience })).rejects.toThrow();
+    expect((await request(`/v1/devices/${grant.deviceId}/remove`, {}, device(grant.token))).status).toBe(200);
+    expect((await request("/v1/publisher-identity", {}, device(grant.token))).status).toBe(401);
+  } finally {
+    await Promise.all([manager.close(), authentication.close()]);
+  }
+});
 
 test("renewal returns sanitized scoped access and denies other workbenches", async () => {
   const manager = fixture.owner();

@@ -72,12 +72,13 @@ const main = () => {
 
   const extensionDirs = catalogExtensionDirs();
   for (const dir of extensionDirs) {
+    const manifest = readJson(path.join(ROOT, dir, "package.json"));
     if (!existsSync(path.join(ROOT, dir, "bun.lock"))) {
+      if (DEPENDENCY_FIELDS.every((field) => Object.keys(asStringRecord(manifest[field])).length === 0)) continue;
       errors.push(`${dir}: missing bun.lock; run \`bun run --cwd scripts release:extension-lockfiles:sync\``);
       continue;
     }
     const workspace = readLockfile(dir).workspaces?.[""] ?? {};
-    const manifest = readJson(path.join(ROOT, dir, "package.json"));
     for (const field of DEPENDENCY_FIELDS) {
       compareDependencyField({ dir: `${dir}/bun.lock`, field, manifest, workspace }, errors);
     }

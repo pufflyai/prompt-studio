@@ -12,6 +12,7 @@ export const globalCss = {
   ...themeGeometryGlobalCss,
   "@property --split-size": { syntax: '"<length>"', inherits: "true", initialValue: "0px" },
   "@keyframes text-chunk": { from: { opacity: 0 }, to: { opacity: 1 } },
+  "@keyframes panel-drop-preview": { from: { flexBasis: "0px", opacity: 0 } },
   "*::selection": {
     bg: {
       base: "bg.accent-secondary.blue-medium",
