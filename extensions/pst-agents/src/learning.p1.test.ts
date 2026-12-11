@@ -955,7 +955,11 @@ test("native executor chooser continues past an empty bounded provider page", as
   await policyView.body.onApply!(f.ctx, {
     renderer: {
       rendererId: "learning-settings",
-      resource: { id: f.agent.id, metadata: { revision: (await readPolicy(f.ctx, f.agent.id)).revision } },
+      resource: {
+        type: "persistent-agent",
+        id: f.agent.id,
+        metadata: { revision: (await readPolicy(f.ctx, f.agent.id)).revision },
+      },
     },
     values: { reviewTargetId: "", enabled: false, maxReviewsPerDay: 10 },
   });
