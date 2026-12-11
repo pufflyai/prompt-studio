@@ -2,7 +2,7 @@ import { hydrateAvailableExtensionSkill } from "../skill-catalog";
 import { reportSkillPage } from "./diagnostics";
 import { readRecordSkillPage } from "./page";
 import { applySkillPreference, readSkillPreference } from "./preferences";
-import { recordSkillKey } from "./read";
+import { recordSkillId, recordSkillKey } from "./read";
 import { currentSkillSource } from "./sources";
 import type { RecordsSkillsInput, SkillContext, SkillUnit } from "./types";
 import { StaleRecordSkill } from "./values";
@@ -37,6 +37,7 @@ export const readSkillUnit = async (
         options.includeDisabled === true ||
         (
           await readSkillPreference(input, {
+            id: recordSkillId(unit.source, row.id),
             project_id: context.projectId,
             extension_id: unit.source.ownerId,
             key: recordSkillKey(unit.source.contributionId, row.id),

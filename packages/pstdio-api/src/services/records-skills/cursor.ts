@@ -9,7 +9,6 @@ export const skillCursor = (context: SkillContext, unit: number, after?: string)
 export const readSkillCursor = (context: SkillContext, cursor?: string) => {
   if (!cursor) return { unit: 0, after: undefined as string | undefined };
   try {
-    if (cursor.length > 32_768) throw new Error();
     const value = JSON.parse(Buffer.from(cursor, "base64url").toString());
     if (
       value.scope !== scope(context) ||

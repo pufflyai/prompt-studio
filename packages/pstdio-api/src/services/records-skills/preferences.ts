@@ -2,17 +2,17 @@ import type { Skill } from "pstdio-api-contracts";
 import type { JsonObject } from "pstdio-api-contracts/extension-kernel";
 import type { RecordsSkillsInput } from "./types";
 
-const address = (skill: Pick<Skill, "project_id" | "extension_id" | "key">) => ({
+type PreferenceSkill = Pick<Skill, "id" | "project_id" | "extension_id" | "key">;
+
+const address = (skill: PreferenceSkill) => ({
   scope: "project",
   scopeId: skill.project_id,
   projectId: skill.project_id,
   extensionId: skill.extension_id!,
-  key: `skill:${skill.key!}`,
+  // Static keys are arbitrary strings; retain their address and use a disjoint Records namespace.
+  key: `${skill.id.startsWith("record-skill:") ? "record-skill" : "skill"}:${skill.key!}`,
 });
-export const readSkillPreference = async (
-  input: RecordsSkillsInput,
-  skill: Pick<Skill, "project_id" | "extension_id" | "key">,
-) => {
+export const readSkillPreference = async (input: RecordsSkillsInput, skill: PreferenceSkill) => {
   const row = await input.preferences.get(address(skill));
   return row?.value && typeof row.value === "object" && !Array.isArray(row.value) ? row.value : {};
 };

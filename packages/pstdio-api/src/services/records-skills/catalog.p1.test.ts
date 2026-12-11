@@ -3,6 +3,28 @@ import { skillCatalogFixture } from "./catalog.fixture";
 
 const skill = (name: string) => ({ name, description: name, files: { "SKILL.md": `# ${name}` } });
 
+test("a skill continuation accepts its own cursor when an admitted record has a long identity", async () => {
+  const f = await skillCatalogFixture();
+  try {
+    const installed = await f.install("skills", ["records"]);
+    await installed.records.commit({
+      operationId: "long-identity",
+      edits: [
+        { id: "a".repeat(20_000), kind: "skill", replace: skill("first") },
+        { id: "b", kind: "skill", replace: skill("second") },
+      ],
+    });
+    const first = await f.service.query("p", { limit: 1 });
+    expect(first.items.map((row) => row.name)).toEqual(["first"]);
+    expect(first.nextCursor).toBeString();
+    const second = await f.service.query("p", { limit: 1, cursor: first.nextCursor! });
+    expect(second.items.map((row) => row.name)).toEqual(["second"]);
+    expect(second.nextCursor).toBeNull();
+  } finally {
+    await f.close();
+  }
+});
+
 test("the actual admitted catalog pages one bounded source, keeps immutable IDs and does not expose undeclared kinds", async () => {
   const f = await skillCatalogFixture();
   try {
@@ -111,6 +133,25 @@ test("Records-first declaration order wins equal names while immutable IDs canno
     const second = await f.service.query("p", { limit: 1, cursor: first.nextCursor! });
     expect([first.items[0]!.id, second.items[0]!.id]).toEqual(all.map((row) => row.id).sort());
     expect(second.nextCursor).toBeNull();
+    await f.state.core.preferences.set({
+      scope: "project",
+      scopeId: "p",
+      projectId: "p",
+      extensionId: "example.skills",
+      key: `skill:${collidingKey}`,
+      sync: "team",
+      value: { display_name_override: "Static title" },
+    });
+    expect((await f.service.list("p")).map((row) => row.title)).toEqual([collidingKey, "Static title"]);
+    await f.service.setPreference("p", collidingKey, { title: "Record title", enabled: false });
+    expect((await f.service.list("p")).map((row) => ({ id: row.id, title: row.title }))).toEqual([
+      { id: all[1]!.id, title: "Static title" },
+    ]);
+    expect((await f.service.getByName("p", collidingKey))?.id).toBe(all[1]!.id);
+    await f.restart();
+    expect((await f.service.list("p")).map((row) => row.id)).toEqual([all[1]!.id]);
+    await f.service.setPreference("p", collidingKey, { enabled: true });
+    expect((await f.service.list("p")).map((row) => row.title)).toEqual(["Record title", "Static title"]);
   } finally {
     await f.close();
   }
