@@ -161,7 +161,7 @@ export type BackendDiagnosticCaptureResult<
  * Profiles the Prompt Studio API process, which runs host services and routes, and traces its
  * runtime operations. Extension backends run in their own workers and are not profiled.
  *
- * Only first-party Prompt Studio extensions may capture; other extensions get `diagnostics_forbidden`.
+ * Only verified active extensions installed from the configured registry may capture, regardless of publisher; other sources get `diagnostics_forbidden`.
  * One recording uses the profiler at a time. An overlapping recording gets `diagnostics_busy`. Aborting `signal`, or
  * cancelling the invocation, stops the profiler and rejects.
  */

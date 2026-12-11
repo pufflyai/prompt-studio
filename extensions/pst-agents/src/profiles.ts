@@ -1,0 +1,199 @@
+import type { ExtensionContextBase, ExtensionStorageApi, ResourceRef } from "@pstdio/sdk/extensions";
+import { z } from "zod";
+import {
+  agentKey,
+  identityKey,
+  memoryKey,
+  normalizeMarkdown,
+  readMarkdown,
+  requireRecord,
+  StaleRevision,
+  saveRecords,
+  stageMarkdown,
+} from "./storage";
+
+export const agentKind = "persistent-agent";
+const identityLimit = 12_000;
+const workspaceParam = z.string().trim().min(1).max(200);
+const harnessSchema = z
+  .strictObject({
+    harnessId: z.string().trim().min(1).max(160),
+    model: z.string().trim().min(1).max(160).optional(),
+    params: z.record(z.string().max(80), z.union([z.string().max(256), z.boolean()])).optional(),
+  })
+  .refine(({ params }) => !params || Object.keys(params).length <= 32, "Choose at most 32 harness settings.");
+
+export const settingsSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  harness: harnessSchema,
+  workspaceId: workspaceParam.optional(),
+});
+type AgentSettings = z.input<typeof settingsSchema>;
+
+const agentSchema = settingsSchema.extend({
+  workspaceId: workspaceParam,
+  id: z.string(),
+  configRevision: z.string(),
+  identityRevision: z.string(),
+  memoryRevision: z.string(),
+  deviceId: z.string(),
+  createdAt: z.string(),
+  activeRunId: z.string().nullable(),
+});
+
+export type Agent = z.infer<typeof agentSchema>;
+
+export function agentRef(
+  ctx: Pick<ExtensionContextBase, "projectId" | "extensionId">,
+  agent: Pick<Agent, "id" | "name">,
+): ResourceRef {
+  return { type: agentKind, id: agent.id, label: agent.name, extensionId: ctx.extensionId, projectId: ctx.projectId };
+}
+
+export async function requireLocalProject(ctx: Pick<ExtensionContextBase, "account">) {
+  if ((await ctx.account.projectSyncStatus()).state !== "local") {
+    throw new Error("Persistent Agents currently requires a local single-owner project.");
+  }
+}
+
+async function resolveWorkspace(ctx: ExtensionContextBase, workspaceId?: string) {
+  const workspace = workspaceId
+    ? ((await ctx.workspaces.get(workspaceId)) ?? (await ctx.workspaces.getByShorthand(workspaceId)))
+    : await ctx.workspaces.getDefault();
+  if (
+    !workspace?.rootPath ||
+    workspace.projectId !== ctx.projectId ||
+    workspace.initializing ||
+    workspace.setupError ||
+    workspace.executionKind === "remote"
+  ) {
+    throw new Error("Choose an available local workspace in this project.");
+  }
+  return workspace;
+}
+
+export async function requireDevice(ctx: ExtensionContextBase, agent: Agent) {
+  await requireLocalProject(ctx);
+  if ((await ctx.workspaces.getCapacity()).deviceId !== agent.deviceId) {
+    throw new Error("Use the device that owns this agent.");
+  }
+}
+
+export async function requireExecutionWorkspace(ctx: ExtensionContextBase, agent: Agent) {
+  const workspace = await resolveWorkspace(ctx, agent.workspaceId);
+  if (workspace.id !== agent.workspaceId || (workspace.device && workspace.device.id !== agent.deviceId)) {
+    throw new Error("Choose an available local workspace on the agent’s assigned device.");
+  }
+  return workspace;
+}
+
+export async function loadAgent(storage: ExtensionStorageApi, id: string) {
+  const record = requireRecord(await storage.records.read(storage.records.id(agentKey(id))), "Agent not found.");
+  return { record, agent: agentSchema.parse(record.value) };
+}
+
+function identityText(input: string) {
+  const markdown = normalizeMarkdown(input);
+  if (!markdown.trim() || Array.from(markdown).length > identityLimit) {
+    throw new Error(`SOUL.md must contain between 1 and ${identityLimit} characters.`);
+  }
+  return markdown;
+}
+
+export async function createAgent(ctx: ExtensionContextBase, input: AgentSettings & { identity: string }) {
+  await requireLocalProject(ctx);
+  const settings = settingsSchema.parse(input);
+  const markdown = identityText(input.identity);
+  const [workspace, { deviceId }] = await Promise.all([
+    resolveWorkspace(ctx, settings.workspaceId),
+    ctx.workspaces.getCapacity(),
+  ]);
+  if (workspace.device && workspace.device.id !== deviceId) throw new Error("Choose a workspace on this device.");
+  const id = ctx.storage.ids.create("ag");
+  const identityRevision = crypto.randomUUID();
+  const memoryRevision = crypto.randomUUID();
+  const createdAt = new Date().toISOString();
+  const [identity, memory] = await Promise.all([stageMarkdown(ctx.storage, markdown), stageMarkdown(ctx.storage, "")]);
+  await requireLocalProject(ctx);
+  const agent: Agent = {
+    ...settings,
+    workspaceId: workspace.id,
+    id,
+    deviceId,
+    createdAt,
+    configRevision: crypto.randomUUID(),
+    identityRevision,
+    memoryRevision,
+    activeRunId: null,
+  };
+  const { records } = ctx.storage;
+  await saveRecords(ctx.storage, [
+    { recordId: records.id(agentKey(id)), replace: agent },
+    {
+      recordId: records.id(identityKey(identityRevision)),
+      replace: { agentId: id, createdAt, provenance: "user-authored" },
+      asset: identity,
+    },
+    {
+      recordId: records.id(memoryKey(memoryRevision)),
+      replace: { agentId: id, revision: memoryRevision, createdAt, used: 0, entries: [] },
+      asset: memory,
+    },
+  ]);
+  return agent;
+}
+
+export async function configureAgent(
+  ctx: ExtensionContextBase,
+  input: AgentSettings & { agentId: string; expectedRevision: string },
+) {
+  const { agent, record } = await loadAgent(ctx.storage, input.agentId);
+  await requireDevice(ctx, agent);
+  if (agent.configRevision !== input.expectedRevision) throw new StaleRevision();
+  const settings = settingsSchema.parse(input);
+  const workspace = await resolveWorkspace(ctx, settings.workspaceId ?? agent.workspaceId);
+  if (workspace.device && workspace.device.id !== agent.deviceId) throw new Error("Choose a workspace on this device.");
+  const updated = { ...agent, ...settings, workspaceId: workspace.id, configRevision: crypto.randomUUID() };
+  await saveRecords(ctx.storage, [{ recordId: record.recordId, expectedRevision: record.revision, replace: updated }]);
+  return updated;
+}
+
+export async function readIdentity(storage: ExtensionStorageApi, agentId: string, revision?: string) {
+  const selected = revision ?? (await loadAgent(storage, agentId)).agent.identityRevision;
+  const record = requireRecord(
+    await storage.records.read(storage.records.id(identityKey(selected))),
+    "Identity revision not found.",
+  );
+  if (!z.object({ agentId: z.literal(agentId) }).safeParse(record.value).success)
+    throw new Error("Identity revision not found.");
+  return { revision: selected, markdown: await readMarkdown(storage, record.asset) };
+}
+
+export async function updateIdentity(
+  ctx: ExtensionContextBase,
+  agentId: string,
+  expectedRevision: string,
+  input: string,
+) {
+  const { agent, record } = await loadAgent(ctx.storage, agentId);
+  await requireDevice(ctx, agent);
+  if (agent.identityRevision !== expectedRevision) throw new StaleRevision();
+  const markdown = identityText(input);
+  const asset = await stageMarkdown(ctx.storage, markdown);
+  await requireLocalProject(ctx);
+  const revision = crypto.randomUUID();
+  await saveRecords(ctx.storage, [
+    { recordId: record.recordId, expectedRevision: record.revision, set: { "/identityRevision": revision } },
+    {
+      recordId: ctx.storage.records.id(identityKey(revision)),
+      replace: {
+        agentId,
+        createdAt: new Date().toISOString(),
+        previousRevision: expectedRevision,
+        provenance: "user-authored",
+      },
+      asset,
+    },
+  ]);
+  return { revision, markdown };
+}
