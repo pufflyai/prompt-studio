@@ -7,6 +7,7 @@ import {
   queryChangeEnvelopeSchema,
   resolveCommandResourceParams,
 } from "pstdio-api-contracts";
+import { canonicalExtensionId, extensionReloadRequiredCode } from "pstdio-api-contracts/extension-host";
 import {
   canonicalRuntimeId,
   createCommandRunner,
@@ -22,7 +23,10 @@ import { createCommandEnvironment } from "./command-environment";
 import type { ExtensionsRouteDeps } from "./deps";
 import { publishExtensionEventNotifications } from "./extension-event-notifications";
 import { createExtensionLogger } from "./extension-logger";
-import type { ProjectExtensionRuntimeSnapshot } from "./project-extension-runtime-snapshot";
+import {
+  type ProjectExtensionRuntimeSnapshot,
+  resolveEnabledSourceForRecord,
+} from "./project-extension-runtime-snapshot";
 import {
   authorizeRuntimeInvocation,
   runtimeInvocationGuard,
@@ -41,6 +45,32 @@ export class CommandWorkspaceNotFoundError extends Error {
 }
 export const resolveCommandWorkspaceDir = (workspace: { root_path: string | null; execution_kind: string }) =>
   workspace.execution_kind === "local" ? (workspace.root_path ?? undefined) : undefined;
+
+const withReloadRequired = (
+  outcome: CommandOutcome,
+  extensionIds: Set<string>,
+  { runtime, enabledSources }: ProjectExtensionRuntimeSnapshot,
+): CommandOutcome => {
+  // A dependent command can catch a backend failure and still complete successfully.
+  if (outcome.ok || !extensionIds.size) return outcome;
+  return {
+    ...outcome,
+    diagnostics: [
+      ...(outcome.diagnostics ?? []),
+      ...Array.from(extensionIds, (extensionId) => {
+        const record = runtime.extensions.find(({ id }) => canonicalExtensionId(id) === extensionId);
+        const source = record && resolveEnabledSourceForRecord(record.sourcePath, enabledSources, runtime.extensions);
+        return {
+          code: extensionReloadRequiredCode,
+          extensionId,
+          message: "The extension needs to be reloaded.",
+          severity: "error" as const,
+          ...(source && { metadata: { instanceId: source.instance.id } }),
+        };
+      }),
+    ],
+  };
+};
 
 const readOnlyRejection = (
   body: CommandExecuteBody,
@@ -116,9 +146,11 @@ const executeCommand = async (
   const eventIds = new Set<string>();
   const eventKeys = new Set<string>();
   const events: NonNullable<CommandExecuteResponse["events"]> = [];
+  const reloadRequired = new Set<string>();
   const runner = createCommandRunner(snapshot.runtime, {
     guardInvocation: runtimeInvocationGuard(snapshot),
     authorizeInvocation: authorizeRuntimeInvocation(snapshot),
+    onExtensionReloadRequired: (extensionId) => reloadRequired.add(canonicalExtensionId(extensionId)),
     createLogger: createExtensionLogger,
     onDidDispatchEvent: (id, refresh) => {
       eventIds.add(id);
@@ -176,7 +208,11 @@ const executeCommand = async (
   const observed = expected
     ? await withStorageObservation(expected, execute)
     : { value: await execute(), versions: undefined };
-  let outcome: typeof observed.value & { data?: CommandExecuteResponse["outcome"]["data"] } = observed.value;
+  let outcome: CommandOutcome & { data?: CommandExecuteResponse["outcome"]["data"] } = withReloadRequired(
+    observed.value,
+    reloadRequired,
+    snapshot,
+  );
   if (observed.versions && outcome.ok)
     outcome = {
       ...outcome,

@@ -160,6 +160,7 @@ export const useUninstallProjectExtension = (projectId: string | undefined) =>
 export const useExecuteExtensionCommand = (
   projectId: string | undefined,
   showNotice: Parameters<typeof surfaceWebviewCommandOutcome>[1],
+  requireReload?: Parameters<typeof surfaceWebviewCommandOutcome>[2],
 ) =>
   useExtensionMutation(projectId, "execute", {
     run: (
@@ -178,6 +179,6 @@ export const useExecuteExtensionCommand = (
     accept: (response, { body, canPresent }, _cache, { projectId, owner }) => {
       const present = canPresent ? canPresent() : body.requireReadOnly !== true;
       publishExtensionCommandEvent(response, { projectId }, owner, present ? undefined : { publishOutcome: false });
-      if (present) surfaceWebviewCommandOutcome(response, showNotice);
+      if (present) surfaceWebviewCommandOutcome(response, showNotice, requireReload);
     },
   });

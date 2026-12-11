@@ -7,6 +7,7 @@ import type {
 } from "@pstdio/sdk/extensions";
 import { withRuntimeOperationOrigin } from "pstdio-diagnostics";
 import type { RuntimeCommandRecord, RuntimeMiddlewareRecord } from "../../types/runtime";
+import { ExtensionDefinitionMismatchError } from "../backend-process/protocol";
 import { validateCollectionQueryRequest, validateCollectionQueryResult } from "./collection-query";
 import { readCommandRejection } from "./command-rejection";
 import { createCommandStreamWriter } from "./command-stream";
@@ -29,6 +30,11 @@ import { validateCommandParams } from "./validate-params";
 
 const streamCancelled = (input: InternalExecuteInput, scope: InvocationScope) =>
   Boolean(input.onChunk && scope.signal.aborted);
+
+const serializeCommandFailure = (state: RunnerState, error: unknown) => {
+  if (error instanceof ExtensionDefinitionMismatchError) state.deps.onExtensionReloadRequired?.(error.extensionId);
+  return serializeError(error);
+};
 
 const buildRequestPayload = (
   record: RuntimeCommandRecord,
@@ -165,7 +171,7 @@ const runExtensionCommand = async (
       middlewaresFor(state.runtime, record.id),
       initialInvocation,
       buildMiddlewareCtx,
-      state.deps.authorizeInvocation,
+      state.deps,
     );
   } catch (err) {
     return withNotices(environmentFailedOutcome(err), notices);
@@ -237,7 +243,7 @@ const runExtensionCommand = async (
       return withNotices({ ...rejection, ok: false, status: "rejected" }, notices);
     }
     const elapsedMs = Date.now() - start;
-    const error = serializeError(err);
+    const error = serializeCommandFailure(state, err);
     await state.dispatcher.dispatch(
       lifecycleEventId("failed", record.id),
       {
@@ -330,20 +336,17 @@ const executePrivateHandler = async (
     return withNotices({ ok: true, status: "success", value }, notices);
   } catch (err) {
     const elapsedMs = Date.now() - start;
-    const message = err instanceof Error ? err.message : String(err);
+    const error = serializeCommandFailure(state, err);
     await state.dispatcher.dispatch(
       lifecycleEventId("failed", handler.id),
       {
         ...requestPayload,
-        reason: message,
-        error: serializeError(err),
+        reason: error.message,
+        error: structuredClone(error),
         elapsedMs,
       },
       input,
     );
-    return withNotices(
-      { ok: false, status: "error", code: "handler_threw", reason: message, error: serializeError(err) },
-      notices,
-    );
+    return withNotices({ ok: false, status: "error", code: "handler_threw", reason: error.message, error }, notices);
   }
 };
