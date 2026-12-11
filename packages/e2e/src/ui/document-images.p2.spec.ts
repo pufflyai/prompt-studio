@@ -47,9 +47,23 @@ for (const kind of ["note", "ticket"] as const) {
       if (kind === "note") await imageOption.click();
       else await page.keyboard.press("Enter");
       const picker = await opened;
+      const isImageRead = (url: URL) => url.pathname.includes("/files/") && url.pathname.endsWith("/content");
+      if (kind === "note") await page.route(isImageRead, (route) => route.fulfill({ status: 503 }));
       await picker.setFiles({ name: "picked.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
 
       const picked = editor.getByRole("img", { name: "picked.png", exact: true });
+      if (kind === "note") {
+        const retry = editor.getByRole("button", { name: "Retry loading picked.png" });
+        await retry.focus();
+        await expect(retry).toBeFocused();
+        const failedAgain = page.waitForResponse((response) => isImageRead(new URL(response.url())));
+        await page.keyboard.press("Enter");
+        expect((await failedAgain).status()).toBe(503);
+        await expect(retry).toBeEnabled();
+        await expect(retry).toBeFocused();
+        await page.unroute(isImageRead);
+        await page.keyboard.press("Space");
+      }
       await expect(picked).toBeVisible();
       const target = editor.locator("p").last();
       const bounds = (await target.boundingBox())!;
@@ -91,23 +105,6 @@ for (const kind of ["note", "ticket"] as const) {
       for (const image of [picked, dropped]) {
         await expect(image).toBeVisible();
         await expect.poll(() => image.evaluate((node: HTMLImageElement) => node.naturalWidth)).toBe(12);
-      }
-
-      if (kind === "note") {
-        const isImageRead = (url: URL) => url.pathname.includes("/files/") && url.pathname.endsWith("/content");
-        await page.route(isImageRead, (route) => route.fulfill({ status: 503 }));
-        await page.reload();
-        await expect(editor.getByRole("button", { name: "Retry loading dropped.png" })).toBeVisible();
-        const retry = editor.getByRole("button", { name: "Retry loading picked.png" });
-        await retry.focus();
-        const failedAgain = page.waitForResponse((response) => isImageRead(new URL(response.url())));
-        await page.keyboard.press("Enter");
-        expect((await failedAgain).status()).toBe(503);
-        await expect(retry).toBeEnabled();
-        await expect(retry).toBeFocused();
-        await page.unroute(isImageRead);
-        await page.keyboard.press("Enter");
-        await expect.poll(() => picked.evaluate((node: HTMLImageElement) => node.naturalWidth)).toBe(12);
       }
     } finally {
       await request.delete(`${uiOrigin}/v1/projects/${projectId}`);

@@ -68,6 +68,10 @@ const MarkdownImageFallback = ({ alt, unreadable, retry, retrying }: MarkdownIma
           size="xs"
           variant="ghost"
           marginStart="xs"
+          onKeyDownCapture={(event) => {
+            // Keep the editor from consuming the button's activation keys.
+            if (event.key === "Enter" || event.key === " ") event.stopPropagation();
+          }}
           onClick={retrying ? undefined : retry}
           aria-disabled={retrying || undefined}
           aria-label={`Retry loading ${alt || "image"}`}
