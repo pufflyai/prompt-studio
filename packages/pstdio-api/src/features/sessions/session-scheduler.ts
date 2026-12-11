@@ -248,6 +248,10 @@ export const createSessionScheduler = (deps: SessionsRouteDeps) => {
     const context = resolveDispatchContext(input, fresh);
     const status = fresh.status;
 
+    if (input.submission) {
+      return insertAbortAwareFollowUp(deps, context, !["in_progress", "awaiting_input", "queued"].includes(status));
+    }
+
     // A live run waiting on its own question takes the answer in place: the harness is still
     // attached and finishes the turn with it. Queueing or resuming would start a second run.
     const live = deps.sessionService.store.get(input.session.id);
@@ -262,10 +266,6 @@ export const createSessionScheduler = (deps: SessionsRouteDeps) => {
     }
 
     if (input.questionResponse) return reserveQuestionDispatch(deps, context, live);
-
-    if (input.submission) {
-      return insertAbortAwareFollowUp(deps, context, !["in_progress", "awaiting_input", "queued"].includes(status));
-    }
 
     if (status === "in_progress" || status === "awaiting_input") {
       return insertAbortAwareFollowUp(deps, context, false);

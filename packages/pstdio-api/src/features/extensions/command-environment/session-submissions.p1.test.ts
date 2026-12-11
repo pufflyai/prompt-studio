@@ -191,3 +191,38 @@ test("continuation guards apply once and assistant output stays with its own req
     await f.app.close();
   }
 });
+
+test("a keyed continuation queues without answering an active host question", async () => {
+  const f = await fixture();
+  const session = await f.app.deps.sessionService.create({
+    project_id: f.project.id,
+    title: "Waiting",
+    agent: testHarnessId("receipts"),
+    status: "awaiting_input",
+  });
+  const owner = f.app.deps.sessionService.store.create(session.id, {
+    onApprovalRequest: () => {},
+    onQuestionAsked: async () => {},
+    onQuestionAnswered: () => {},
+  });
+  const question = owner.questionService
+    .ask({ id: "pending-question", toolUseId: "pending-tool", questions: [{ question: "Which option?" }] })
+    .catch(() => undefined);
+  try {
+    const request = {
+      key: "question-continuation",
+      target: { kind: "existing" as const, sessionId: session.id },
+      prompt: "Another task",
+    };
+    const result = await f.api.submissions.submit(request).catch((error) => error);
+    expect(owner.questionService.hasPending()).toBe(true);
+    expect(result).toMatchObject({ sessionId: session.id, status: "queued" });
+    expect(await f.api.submissions.submit(request)).toMatchObject({ requestId: result.requestId, status: "queued" });
+    expect(await f.app.deps.sessionQueueEntriesService.listPendingBySession(session.id)).toHaveLength(1);
+  } finally {
+    owner.questionService.dispose();
+    await question;
+    f.app.deps.sessionService.store.remove(session.id);
+    await f.app.close();
+  }
+});
