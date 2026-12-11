@@ -96,11 +96,13 @@ export const insertFollowUpEntry = async (
   deps: SessionsRouteDeps,
   input: DispatchContext & { transitionToQueued: boolean },
 ) => {
-  await updateExistingDispatchSelection(deps, input);
+  if (!input.submission) await updateExistingDispatchSelection(deps, input);
 
   const payload = {
     id: input.session.id,
     submission: input.submission,
+    // A durable continuation uses the existing harness and model. Save its resolved params only on admission.
+    sessionParams: input.submission ? input.params : undefined,
     expectedRun: input.expectedRun,
     prompt: input.prompt,
     sender_json: input.sender,

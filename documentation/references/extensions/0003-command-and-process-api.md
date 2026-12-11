@@ -1112,8 +1112,10 @@ Each call scans at most 256 KiB of host-owned checkpoint bytes and returns at mo
 Only user and assistant text parts are returned; reasoning, tools and attachments
 are excluded. Hits retain original session/message IDs. `requestId` is included
 only where the saved source explicitly records it; absence is unknown correlation,
-never a guessed request. Optional date filters apply to message timestamps;
-`outcome` selects the session's current completed, failed or cancelled state.
+never a guessed request. Optional inclusive date filters apply to message timestamps.
+Bounds use UTC ISO timestamps with zero to three fractional second digits
+(milliseconds); finer precision is rejected instead of rounded. `outcome` selects
+the session's current completed, failed or cancelled state.
 
 The host does not read every transcript or call an unbounded native-history
 backend. Saved messages larger than 64 KiB are skipped within the scan budget and
