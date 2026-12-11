@@ -111,7 +111,7 @@ function matchingHit(
 
 function parseQuery(raw: SessionHistoryQuery) {
   const query = historyQuery.parse(raw);
-  if (query.createdFrom && query.createdTo && query.createdFrom > query.createdTo)
+  if (query.createdFrom && query.createdTo && Date.parse(query.createdFrom) > Date.parse(query.createdTo))
     throw new Error("Choose an ordered date range.");
   return query;
 }

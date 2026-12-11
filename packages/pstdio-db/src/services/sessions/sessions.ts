@@ -18,6 +18,9 @@ import { type SessionStatusGuards, updateSessionStatus } from "./session-status"
 import {
   cancelQueued,
   claimQueuedForDispatch,
+  insertEntryForActive,
+  type QueueExistingInput,
+  queueExistingWithEntry,
   recoverQueuedDispatchClaim,
   requeueAfterTerminal,
 } from "./sessions-queue-ops";
@@ -47,19 +50,6 @@ type CreateQueuedInput = Omit<CreateInput, "status"> & {
   sender_json?: typeof session_queue_entries.$inferInsert.sender_json;
   question_response_json?: unknown;
   attachments_json?: Array<{ file_id: string }>;
-};
-
-type QueueExistingInput = {
-  submission?: SubmissionAdmission;
-  expectedRun?: { status: string; startedAt: string | null; endedAt: string | null };
-  model?: string | null;
-  id: string;
-  prompt: string;
-  request_kind: string;
-  sender_json?: typeof session_queue_entries.$inferInsert.sender_json;
-  question_response_json?: unknown;
-  attachments_json?: Array<{ file_id: string }>;
-  params_json?: HarnessParamsJson;
 };
 
 type ListFilters = {
@@ -232,86 +222,6 @@ export const createSessionsDBService = (db: DbClient) => {
     return created;
   };
 
-  const queueExistingWithEntry = async (input: QueueExistingInput) => {
-    const timestamp = nowTimestamp();
-
-    return db.transaction(async (tx) => {
-      const [current] = await tx.select(sessionColumns).from(sessions).where(eq(sessions.id, input.id)).for("update");
-      if (
-        input.expectedRun &&
-        (!current ||
-          current.status !== input.expectedRun.status ||
-          current.last_request_started !== input.expectedRun.startedAt ||
-          current.last_request_ended !== input.expectedRun.endedAt)
-      )
-        return { session: null, entry: null };
-      const [row] = await tx
-        .update(sessions)
-        .set({ status: "queued", updated_at: timestamp })
-        .where(eq(sessions.id, input.id))
-        .returning(sessionColumns);
-      const updated = row ?? null;
-
-      if (!updated) return { session: null, entry: null };
-
-      const [entry] = await tx
-        .insert(session_queue_entries)
-        .values({
-          session_id: input.id,
-          model: input.model ?? null,
-          revision: crypto.randomUUID(),
-          prompt: input.prompt,
-          request_kind: input.request_kind,
-          sender_json: input.sender_json ?? null,
-          question_response_json: input.question_response_json ?? null,
-          attachments_json: input.attachments_json ?? null,
-          params_json: input.params_json ?? null,
-          dispatch_started_at: null,
-          created_at: timestamp,
-          updated_at: timestamp,
-        })
-        .returning();
-
-      await recordQueuedSubmission(tx, input, input.id, entry);
-      return { session: updated, entry: entry ?? null };
-    });
-  };
-
-  const insertEntryForActive = async (input: QueueExistingInput) => {
-    return db.transaction(async (tx) => {
-      const [session] = await tx.select(sessionColumns).from(sessions).where(eq(sessions.id, input.id)).for("update");
-      if (!session || session.status === "cancelled") return null;
-      if (
-        input.expectedRun &&
-        (session.status !== input.expectedRun.status ||
-          session.last_request_started !== input.expectedRun.startedAt ||
-          session.last_request_ended !== input.expectedRun.endedAt)
-      )
-        return null;
-      const timestamp = nowTimestamp();
-      const [entry] = await tx
-        .insert(session_queue_entries)
-        .values({
-          session_id: input.id,
-          model: input.model ?? null,
-          revision: crypto.randomUUID(),
-          prompt: input.prompt,
-          request_kind: input.request_kind,
-          sender_json: input.sender_json ?? null,
-          question_response_json: input.question_response_json ?? null,
-          attachments_json: input.attachments_json ?? null,
-          params_json: input.params_json ?? null,
-          dispatch_started_at: null,
-          created_at: timestamp,
-          updated_at: timestamp,
-        })
-        .returning();
-
-      await recordQueuedSubmission(tx, input, input.id, entry);
-      return entry ?? null;
-    });
-  };
-
   const get = createSessionRead(db);
 
   const update = (id: string, input: UpdateInput) => updateSession(db, id, input);
@@ -358,8 +268,8 @@ export const createSessionsDBService = (db: DbClient) => {
     ...createSessionImportOperations(db),
     create,
     createQueuedWithEntry,
-    queueExistingWithEntry,
-    insertEntryForActive,
+    queueExistingWithEntry: (input: QueueExistingInput) => queueExistingWithEntry(db, input),
+    insertEntryForActive: (input: QueueExistingInput) => insertEntryForActive(db, input),
     claimQueuedForDispatch: (id: string, queuePosition: number) => claimQueuedForDispatch(db, id, queuePosition),
     recoverQueuedDispatchClaim: (id: string, queuePosition: number, expectedLastRequestStarted: string | null) =>
       recoverQueuedDispatchClaim(db, id, queuePosition, expectedLastRequestStarted),

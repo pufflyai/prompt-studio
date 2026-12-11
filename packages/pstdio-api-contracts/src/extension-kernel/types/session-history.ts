@@ -12,7 +12,9 @@ export interface SessionHistoryQuery {
   /** Explicit authorized session IDs, at most 50 per selection. */
   selection: { sessionIds: string[] };
   query?: string;
+  /** Inclusive UTC ISO timestamp with zero to three fractional second digits; finer precision is rejected. */
   createdFrom?: string;
+  /** Inclusive UTC ISO timestamp with zero to three fractional second digits; finer precision is rejected. */
   createdTo?: string;
   outcome?: "completed" | "failed" | "cancelled";
   /** Default 50; maximum 200. */
