@@ -1,4 +1,4 @@
-import { InvalidRecordUpdateError, type OrderedBatch } from "pstdio-records";
+import { InvalidRecordUpdateError, type Meta, type OrderedBatch } from "pstdio-records";
 import { openBlob, openSummary, openUpdate } from "pstdio-sync/encryption";
 import { type ReadResult, type StoredUpdate, syncIdSchema } from "pstdio-sync-contracts";
 import { z } from "zod";
@@ -33,15 +33,23 @@ const readBatch = async (input: StateInput, update: StoredUpdate) => {
   return decoded(() => decodeBatch(bytes, update.sequence));
 };
 
+const knownState = (meta: Meta) => meta.relayStateId !== null || meta.manifest !== null || meta.epoch > 0;
+const requireKnownStream = (meta: Meta, result: ReadResult) => {
+  if (result.state) return;
+  if (knownState(meta)) throw new Error("Relay canonical state disappeared");
+  if (meta.joined && meta.appliedSeq > result.lastSequence) throw new Error("Relay canonical head moved backward");
+};
+
 const alignState = async (input: StateInput, result: ReadResult) => {
   const { replica } = input;
   const meta = replica.meta();
   const empty = !result.state && result.lastSequence === 0;
-  if (empty && (meta.appliedSeq > 0 || meta.epoch > 0)) {
+  if (empty && (meta.appliedSeq > 0 || knownState(meta))) {
     if (meta.quarantined.length) throw new Error("Incomplete replica cannot rebuild the relay");
     await publishLatestState(input, null, true);
     return true;
   }
+  requireKnownStream(meta, result);
   if (!empty && !meta.joined && meta.appliedSeq > 0) {
     if (meta.quarantined.length) throw new Error("Incomplete local data cannot join as a canonical copy");
     replica.prepareJoin();
@@ -52,6 +60,8 @@ const alignState = async (input: StateInput, result: ReadResult) => {
   if (!result.state) return false;
   const summary = summarySchema.parse(decode(await openSummary(input.space, input.documentId, result.state)));
   if (summary.upToSeq !== result.state.through) throw new Error("State summary position mismatch");
+  if (meta.joined && meta.appliedSeq > result.lastSequence && summary.epoch === meta.epoch)
+    throw new Error("Relay canonical head moved backward");
   // The join-intent marker can survive an interrupted initial download. Only a
   // previously accepted canonical position/epoch can be rebased as an old stream.
   const refound = meta.joined && (meta.epoch > 0 || meta.appliedSeq > 0) && summary.epoch !== meta.epoch;

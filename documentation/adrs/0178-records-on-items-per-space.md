@@ -91,6 +91,22 @@ does not establish cross-node HTTP/live fanout. Performance qualification still
 requires the unchanged 100k/200-sample CI workload; local focused checks do not
 replace that gate.
 
+## Relay restore boundary
+
+Canonical history is immutable within an epoch. A joined replica rejects an
+authoritative head that moved backward in the same authenticated epoch. A
+nonempty stream without the replica's previously known state also fails closed:
+it provides no authenticated epoch for replacing that canonical prefix. The
+reader retains canonical data, cursor and pending edits, and blocks uploads
+across restart until the known history returns or a different authenticated
+epoch is adopted. A truly empty relay can still be founded by a complete survivor.
+
+Head and state metadata cannot detect a same-epoch rollback after its tail has
+regrown past the device's accepted head while retaining the same state. Restore
+operators must refound the epoch before accepting writes to restored history.
+This boundary does not implement canonical rewind or recover drafts from lost
+relay history.
+
 ## API and rollout
 
 The later extension API transition introduces manifest `kinds` and
