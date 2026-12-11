@@ -27,6 +27,7 @@ import { createSessionAccess, type SessionApiScope } from "./session-access";
 import { createSessionAttachments } from "./session-attachments";
 import { createSessionControls } from "./session-controls";
 import { createScopedSession } from "./session-create";
+import { createSessionHistoryApi } from "./session-history";
 import { createRemoteSessionAccess } from "./session-remote";
 
 export const createSessionsApi = (
@@ -39,6 +40,7 @@ export const createSessionsApi = (
 
   return {
     submissions: createSessionSubmissionsApi(deps, input),
+    history: createSessionHistoryApi(deps, input),
     ...createSessionControls(deps, input),
     ...createSessionAttachments(deps, input),
     getDraftHarnessCommands: async (request) => {

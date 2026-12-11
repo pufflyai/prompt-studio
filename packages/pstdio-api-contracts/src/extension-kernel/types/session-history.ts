@@ -1,5 +1,3 @@
-import type { ResourceRef } from "./resources";
-
 export interface SessionHistoryHit {
   sessionId: string;
   /** Absent when historical source data cannot prove request correlation. */
@@ -11,8 +9,8 @@ export interface SessionHistoryHit {
   truncated: boolean;
 }
 export interface SessionHistoryQuery {
-  /** Exactly one authorized bounded selection: explicit session IDs or a resource anchor. */
-  selection: { sessionIds: string[] } | { anchor: Pick<ResourceRef, "type" | "id" | "extensionId" | "projectId"> };
+  /** Explicit authorized session IDs, at most 50 per selection. */
+  selection: { sessionIds: string[] };
   query?: string;
   createdFrom?: string;
   createdTo?: string;

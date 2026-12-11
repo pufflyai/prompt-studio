@@ -1,0 +1,120 @@
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { SessionMessage } from "pstdio-api-contracts";
+import { createDb, createFilesDBService, createProjectsDBService, createSessionsDBService } from "pstdio-db";
+import type { ExtensionsRouteDeps } from "../deps";
+import { createSessionHistoryApi } from "./session-history";
+
+let connection: Awaited<ReturnType<typeof createDb>>;
+let root: string;
+let projects: ReturnType<typeof createProjectsDBService>;
+let sessions: ReturnType<typeof createSessionsDBService>;
+let files: ReturnType<typeof createFilesDBService>;
+let deps: ExtensionsRouteDeps;
+beforeEach(async () => {
+  connection = await createDb({ path: ":memory:" });
+  root = await mkdtemp(join(tmpdir(), "pstdio-history-service-"));
+  projects = createProjectsDBService(connection.db);
+  sessions = createSessionsDBService(connection.db);
+  files = createFilesDBService(connection.db);
+  deps = {
+    projectService: projects,
+    sessionService: sessions,
+    fileService: files,
+    personalHistoryService: { getSession: async () => null },
+  } as unknown as ExtensionsRouteDeps;
+});
+afterEach(async () => {
+  await connection.close();
+  await rm(root, { recursive: true, force: true });
+});
+async function fixture(messages: SessionMessage[]) {
+  const project = await projects.create({ name: "Bounded history" });
+  const data = Buffer.from(JSON.stringify(messages));
+  const file = {
+    id: crypto.randomUUID(),
+    project_id: project.id,
+    file_name: "checkpoint.json",
+    file_kind: "session",
+    storage_path: join(root, crypto.randomUUID()),
+    size_bytes: data.length,
+    hash: "fixture",
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  };
+  await writeFile(file.storage_path, data);
+  await files.insert(file);
+  const session = await sessions.create({
+    project_id: project.id,
+    title: "Session",
+    status: "completed",
+    agent: "historical.fixture",
+  });
+  await sessions.update(session.id, { session_file_id: file.id });
+  return {
+    project,
+    file,
+    session,
+    api: createSessionHistoryApi(deps, { projectId: project.id, extensionId: "test.reader" }),
+  };
+}
+const message = (id: string, text: string): SessionMessage => ({
+  id,
+  role: "assistant",
+  parts: [{ type: "text", text }],
+  createdAt: 1000,
+});
+
+test("returns bounded source excerpts and follows authenticated continuation without tool/reasoning text", async () => {
+  const f = await fixture([
+    message("1", "😀".repeat(40)),
+    {
+      id: "tool",
+      role: "assistant",
+      parts: [
+        { type: "reasoning", text: "private scratch" },
+        { type: "tool", tool: "read", state: { output: "tool result" } },
+      ],
+    },
+    message("2", "last"),
+  ]);
+  const query = { selection: { sessionIds: [f.session.id] }, maxBytes: 9, limit: 1 };
+  const first = await f.api.search(query);
+  expect(first.items).toMatchObject([{ sessionId: f.session.id, messageId: "1", excerpt: "😀😀", truncated: true }]);
+  const second = await f.api.search({ ...query, cursor: first.nextCursor! });
+  expect(second.items).toMatchObject([{ messageId: "2", excerpt: "last" }]);
+  expect(second.scannedBytes).toBeLessThanOrEqual(256 * 1024);
+  expect(second.items.map((hit) => hit.excerpt).join()).not.toContain("private scratch");
+});
+
+test("rejects unauthorized sessions, forged cursors, changed query scope and obsolete snapshots", async () => {
+  const f = await fixture([message("1", "one"), message("2", "two")]);
+  const other = await projects.create({ name: "Other" });
+  const denied = createSessionHistoryApi(deps, { projectId: other.id, extensionId: "test.reader" });
+  const query = { selection: { sessionIds: [f.session.id] }, limit: 1 };
+  await expect(denied.search(query)).rejects.toThrow("Session not found");
+  const first = await f.api.search(query);
+  await expect(f.api.search({ ...query, cursor: `${first.nextCursor}x` })).rejects.toThrow("stale_history_cursor");
+  await expect(f.api.search({ ...query, query: "changed", cursor: first.nextCursor! })).rejects.toThrow(
+    "stale_history_cursor",
+  );
+  await writeFile(f.file.storage_path, JSON.stringify([message("new", "new")]));
+  await expect(f.api.search({ ...query, cursor: first.nextCursor! })).rejects.toThrow("stale_history_cursor");
+});
+
+test("reports oversized messages as partial and never materializes native history", async () => {
+  const f = await fixture([message("large", "x".repeat(70_000)), message("small", "saved")]);
+  const result = await f.api.search({ selection: { sessionIds: [f.session.id] } });
+  expect(result.coverage).toBe("partial");
+  expect(result.unavailable).toMatchObject([{ sessionId: f.session.id, code: "oversized_message" }]);
+  expect(result.items).toMatchObject([{ messageId: "small", excerpt: "saved" }]);
+});
+
+test("search excerpts retain a late match within their UTF-8 output budget", async () => {
+  const f = await fixture([message("late", `${"😀".repeat(2000)}the Needle appears here`)]);
+  const result = await f.api.search({ selection: { sessionIds: [f.session.id] }, query: "needle", maxBytes: 512 });
+  expect(result.items[0]?.excerpt).toContain("Needle");
+  expect(new TextEncoder().encode(result.items[0]?.excerpt).byteLength).toBeLessThanOrEqual(512);
+});

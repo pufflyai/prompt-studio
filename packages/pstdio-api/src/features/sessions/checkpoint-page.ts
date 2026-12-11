@@ -8,6 +8,8 @@ export interface CheckpointCursor {
   string: boolean;
   escaped: boolean;
   skipping: boolean;
+  separator: "start" | "value" | "separator";
+  closed: boolean;
 }
 interface ReadCheckpointPage {
   cursor?: CheckpointCursor;
@@ -23,7 +25,11 @@ const initialCursor = (): CheckpointCursor => ({
   string: false,
   escaped: false,
   skipping: false,
+  separator: "start",
+  closed: false,
 });
+
+const whitespace = (byte: number) => byte === 32 || byte === 9 || byte === 10 || byte === 13;
 
 class CheckpointReader {
   state: CheckpointCursor;
@@ -40,21 +46,33 @@ class CheckpointReader {
   beginValue(byte: number) {
     const state = this.state;
     if (!state.started) {
-      if (byte <= 32) return false;
+      if (whitespace(byte)) return false;
       if (byte !== 91) throw new Error("Checkpoint must be a JSON array.");
       state.started = true;
       return false;
     }
     if (state.depth) return true;
-    if (byte <= 32 || byte === 44) return false;
-    if (byte === 93) {
-      this.complete = true;
-      return false;
-    }
+    if (!this.betweenValues(byte)) return false;
     if (byte !== 123) throw new Error("Checkpoint messages must be JSON objects.");
     this.valueStart = state.offset - 1;
     this.captured = [];
     state.skipping = false;
+    return true;
+  }
+  betweenValues(byte: number) {
+    if (whitespace(byte)) return false;
+    if (this.state.closed) throw new Error("Checkpoint contains trailing data.");
+    if (this.state.separator === "separator") {
+      if (byte === 44) {
+        this.state.separator = "value";
+        return false;
+      }
+      if (byte !== 93) throw new Error("Checkpoint messages need a comma.");
+    }
+    if (byte === 93 && this.state.separator !== "value") {
+      this.state.closed = true;
+      return false;
+    }
     return true;
   }
   advanceStructure(byte: number) {
@@ -83,6 +101,7 @@ class CheckpointReader {
     this.advanceStructure(byte);
     if (this.state.depth) return;
     this.processed++;
+    this.state.separator = "separator";
     if (this.state.skipping) this.omittedValues++;
     else this.values.push(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(new Uint8Array(this.captured))));
     this.captured = [];
@@ -129,7 +148,11 @@ export async function readCheckpointPage(path: string, input: ReadCheckpointPage
       const buffer = Buffer.alloc(Math.min(8192, input.maxScanBytes - scannedBytes));
       const { bytesRead } = await file.read(buffer, 0, buffer.length, reader.state.offset);
       scannedBytes += bytesRead;
-      if (!bytesRead) throw new Error("Checkpoint JSON is incomplete.");
+      if (!bytesRead) {
+        if (!reader.state.closed) throw new Error("Checkpoint JSON is incomplete.");
+        reader.complete = true;
+        break;
+      }
       for (let index = 0; index < bytesRead; index++) {
         reader.consume(buffer[index]!);
         if (reader.complete || reader.processed === input.limit) break;
