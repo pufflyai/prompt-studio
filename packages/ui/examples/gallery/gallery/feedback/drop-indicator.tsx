@@ -1,4 +1,4 @@
-import { Box, Button, HStack, Stack, Text, useSlotRecipe } from "@chakra-ui/react";
+import { Box, Button, Flex, HStack, Stack, Text, useSlotRecipe } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { ListRow } from "@/components/list-row/list-row";
@@ -29,9 +29,9 @@ const SurfaceFeedback = () => {
   return (
     <Stack gap="md">
       <Text>
-        Existing panels show an outline only when targeted. Panel alignment and insertion marks stay compact and
-        borderless. Widgets and bubble alignment use matching 6px dots, the same thickness as panel drop indicators.
-        Drop areas keep their original size and share the floating-panel drop colors.
+        Existing panels show an outline only when targeted. A targeted panel edge previews the docked panel at its size.
+        Widgets and bubble alignment use matching 6px dots, the same thickness as panel drop indicators. Drop areas keep
+        their original size and share the floating-panel drop colors.
       </Text>
       <Button onClick={() => setActive((value) => !value)}>{active ? "Show idle" : "Show active"}</Button>
       <HStack gap="lg" align="start">
@@ -46,14 +46,14 @@ const SurfaceFeedback = () => {
             data-drop-active={active || undefined}
           />
           <Text>Panel edge</Text>
-          <Box
-            position="relative"
-            w="3"
-            h="24"
-            data-orientation="vertical"
-            layerStyle="panelDropZone"
-            data-drop-active={active || undefined}
-          />
+          <Flex w="48" h="24">
+            {active ? (
+              <Flex flex="0 0 5rem" pr="panel-gap">
+                <Box layerStyle="panelDropPreview" flex="1" />
+              </Flex>
+            ) : null}
+            <Box flex="1" layerStyle="panel" />
+          </Flex>
         </Stack>
         <Stack>
           <Text>Floating panel</Text>

@@ -93,7 +93,9 @@ export const createCiTestPlan = (
   }
   for (const row of scope.packagedMatrix) {
     const request = packagedRequest(row);
-    add(request.job, request.files, request.extra);
+    // Production has a dedicated browser quarantine job. PR and queue shards own this evidence for their files.
+    const lane = row.suite === "browser" && !scope.production ? undefined : "stable";
+    add(request.job, request.files, { ...request.extra, lane });
   }
   if (scope.production && !scope.diagnosticPlatform && scope.harnessCli)
     add(

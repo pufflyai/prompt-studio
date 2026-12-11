@@ -15,6 +15,7 @@ import { createExtensionSourceCache } from "./project-extension-runtime-sources"
 
 const previousHome = process.env.PSTDIO_HOME;
 const previousPath = process.env.PATH;
+const previousCli = process.env.E2E_PREBUILT_HARNESS_CLI;
 const roots: string[] = [];
 const fixtureContext = {} as HarnessContext;
 
@@ -24,6 +25,8 @@ afterEach(async () => {
   else process.env.PSTDIO_HOME = previousHome;
   if (previousPath === undefined) delete process.env.PATH;
   else process.env.PATH = previousPath;
+  if (previousCli === undefined) delete process.env.E2E_PREBUILT_HARNESS_CLI;
+  else process.env.E2E_PREBUILT_HARNESS_CLI = previousCli;
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
@@ -32,7 +35,7 @@ const installFixture = (path: string) => {
   if (result.exitCode !== 0) throw new Error(result.stderr.toString());
 };
 
-const packagedHarness = async (keepInstalledCli: boolean) => {
+const packagedHarness = async (keepInstalledCli: boolean, declaresRuntimeCli = true, declaresHarness = true) => {
   const root = mkdtempSync(join(tmpdir(), "prebuilt-harness-"));
   roots.push(root);
   process.env.PSTDIO_HOME = join(root, "home");
@@ -47,7 +50,7 @@ const packagedHarness = async (keepInstalledCli: boolean) => {
     join(dependency, "package.json"),
     JSON.stringify({ name: "private-cli", version: "1.0.0", main: "index.js" }),
   );
-  writeFileSync(join(dependency, "index.js"), 'export const version = "private CLI";');
+  writeFileSync(join(dependency, "index.js"), 'console.log("private CLI");');
 
   const tarball = join(root, "private-cli-1.0.0.tgz");
   const packed = Bun.spawnSync([process.execPath, "pm", "pack", "--ignore-scripts", "--destination", root], {
@@ -62,7 +65,7 @@ const packagedHarness = async (keepInstalledCli: boolean) => {
     JSON.stringify({
       publisher: "fixture",
       name: "harness-codex",
-      pstdio: { runtimeCli: "codex" },
+      ...(declaresRuntimeCli ? { pstdio: { runtimeCli: "codex" } } : {}),
       version: "1.0.0",
       main: "extension.ts",
       engines: { pstdio: `^${EXTENSION_API_VERSION}` },
@@ -71,21 +74,22 @@ const packagedHarness = async (keepInstalledCli: boolean) => {
   );
   writeFileSync(
     join(source, "extension.ts"),
-    `import { createRequire } from "node:module";
-     export default {
+    declaresHarness
+      ? `export default {
        harnesses: [{
          id: "codex",
          ref: { kind: "harness", id: "codex" },
          label: "Codex",
          capabilities: () => [],
-         detect: () => ({
-           available: true,
-           version: Bun.which("codex", { PATH: process.env.PATH })
-             ? "PATH CLI"
-             : createRequire(import.meta.url)("private-cli").version,
-         }),
+         detect: () => {
+           if (Bun.which("codex", { PATH: process.env.PATH })) return { available: true, version: "PATH CLI" };
+           const cli = Bun.spawnSync([process.execPath, process.env.E2E_PREBUILT_HARNESS_CLI]);
+           if (cli.exitCode) throw new Error(cli.stderr.toString());
+           return { available: true, version: cli.stdout.toString().trim() };
+         },
        }],
-     };`,
+     };`
+      : `export default { harnesses: [], commands: [{ id: "version", title: "Version", run() { return "standalone runtime"; } }] };`,
   );
   installFixture(source);
   const sourceSha256 = "a".repeat(64);
@@ -100,6 +104,7 @@ const packagedHarness = async (keepInstalledCli: boolean) => {
     "s",
   );
   await acceptPreparedRevision(source, revision);
+  process.env.E2E_PREBUILT_HARNESS_CLI = join(revision.packagePath, "node_modules", "private-cli", "index.js");
   return { source, revision, installed, tarball };
 };
 
@@ -141,6 +146,29 @@ test("a prebuilt harness uses an existing PATH CLI without provisioning a privat
   expect(await harness.detect!(fixtureContext)).toEqual({ available: true, version: "PATH CLI" });
   expect(existsSync(join(revision.packagePath, "node_modules"))).toBe(false);
   expect(existsSync(installed)).toBe(false);
+});
+
+test("an accepted prebuilt harness without runtimeCli recovers its private dependencies on first use", async () => {
+  const { source, revision } = await packagedHarness(false, false);
+  const loaded = await createExtensionSourceCache({}).load({ source_path: source, source_kind: "git" });
+  const harness = loaded!.source.definition.harnesses![0]!;
+  const dependencies = join(revision.packagePath, "node_modules");
+  expect(await harness.capabilities(fixtureContext)).toEqual([]);
+  expect(existsSync(dependencies)).toBe(false);
+  await prepareBackendHandler(harness.detect);
+  expect(await harness.detect!(fixtureContext)).toEqual({ available: true, version: "private CLI" });
+  expect(existsSync(dependencies)).toBe(true);
+});
+
+test("an ordinary prebuilt command with an empty harness list runs without dependency downloads", async () => {
+  const { source, revision, tarball } = await packagedHarness(false, false, false);
+  rmSync(tarball);
+  process.env.BUN_INSTALL_CACHE_DIR = join(dirname(tarball), "empty-cache");
+  const loaded = await createExtensionSourceCache({}).load({ source_path: source, source_kind: "registry" });
+  const command = loaded!.source.definition.commands![0]!;
+  await prepareBackendHandler(command.run);
+  expect(await command.run!({} as Parameters<NonNullable<typeof command.run>>[0], {})).toBe("standalone runtime");
+  expect(existsSync(join(revision.packagePath, "node_modules"))).toBe(false);
 });
 
 test("default extension setup reuses an accepted harness without installing its source dependencies", async () => {

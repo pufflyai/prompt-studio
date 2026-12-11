@@ -35,7 +35,7 @@ export interface ExtensionsPanelViewProps {
   onDismissBatch?: (batch: ExtensionUpgradeBatch) => void;
   onRetryAction?: (id: string) => void;
   batch?: ExtensionUpgradeBatch;
-  marketplace: MarketplaceExtension[];
+  marketplace: MarketplaceExtension<true>[];
   diagnostics: ExtensionDiagnostic[];
   automations: WorkbenchExtensionAutomationRecord[];
   harnesses?: WorkbenchExtensionHarnessRecord[];
@@ -49,8 +49,8 @@ export interface ExtensionsPanelViewProps {
   ) => Promise<unknown>;
   onUpgrade?: (extension: ProjectExtensionInstance) => void;
   onOpen?: (extension: ProjectExtensionInstance) => void;
-  onInstallMarketplace?: (extension: MarketplaceExtension) => void;
-  onOpenMarketplace?: (extension: MarketplaceExtension) => void;
+  onInstallMarketplace?: (extension: MarketplaceExtension<true>) => void;
+  onOpenMarketplace?: (extension: MarketplaceExtension<true>) => void;
   onUpgradeAll?: (extensions: ProjectExtensionInstance[]) => void;
   onDropFolder?: (directory: FileSystemDirectoryEntry) => void;
 }
@@ -102,7 +102,7 @@ export const ExtensionsPanelView = (props: ExtensionsPanelViewProps) => {
   const filters = props.filters ?? localFilters;
   const onFiltersChange = props.onFiltersChange ?? setLocalFilters;
   const clearSearch = () => onFiltersChange(defaultExtensionFilters);
-  const matches = (extension: ProjectExtensionInstance | MarketplaceExtension) =>
+  const matches = (extension: ProjectExtensionInstance | MarketplaceExtension<true>) =>
     matchesExtensionSearch(extension, filters.search);
 
   const diagnosticsByExtensionId = getDiagnosticsByExtensionId(extensions, diagnostics);

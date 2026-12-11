@@ -10,7 +10,7 @@ import {
 } from "pstdio-db";
 import type { AppConfig } from "./app-config";
 import type { AppDependencies } from "./app-contracts";
-import { createCatalogInstaller } from "./features/extensions/catalog-installation";
+import { createCatalogInstaller, createSingleCatalogInstaller } from "./features/extensions/catalog-installation";
 import { createFileConnectionSecretStore } from "./features/extensions/connection-secret-store";
 import {
   createExtensionConnectionService,
@@ -21,12 +21,14 @@ import { createExtensionProcessOwners } from "./features/extensions/extension-pr
 import { createExtensionReleasePrefetcher } from "./features/extensions/extension-release-prefetch";
 import type { LoadedExtensionSnapshot } from "./features/extensions/extension-runtime";
 import { createExtensionTargets } from "./features/extensions/extension-targets";
+import { installExtensionPack } from "./features/extensions/install-extension-pack";
 import { installExtensionSource } from "./features/extensions/install-extension-source";
 import { createInstalledExtensionRuntime } from "./features/extensions/installed-extension-runtime";
 import { createProcessEnvironmentPermissions } from "./features/extensions/process-environment/permissions";
 import { completeProjectExtensionInstallation } from "./features/extensions/project-extension-lifecycle";
 import { createProjectExtensionRuntimeCatalog } from "./features/extensions/project-extension-runtime-catalog";
 import { subscribeProjectWorkspaceExtensionRefresh } from "./features/extensions/project-workspace-extension-refresh";
+import type { PackMemberInstaller } from "./features/extensions/upgrade-extension-pack";
 import { createHarnessRegistryService } from "./features/harnesses/harness-registry-service";
 import type { EventBus } from "./features/sync/event-bus";
 import type { WorkspacesRouteDeps } from "./features/workspaces/deps";
@@ -79,13 +81,40 @@ const publishOAuthGrantChange = (
     eventId: "pstdio.host.event.connection-oauth.changed",
   });
 
+const createPackMemberInstaller =
+  (getInstall: () => ReturnType<typeof createSingleCatalogInstaller>): PackMemberInstaller =>
+  async (projectId, pack) => {
+    await installExtensionPack(pack.id, (member) =>
+      member === pack.id ? Promise.resolve(pack) : getInstall()(member, new AbortController().signal, projectId),
+    );
+  };
+
+const createProjectCatalogInstallers = (
+  input: WireExtensionServicesInput,
+  extensionService: ReturnType<typeof createExtensionService>,
+  extensionUpgradeService: ReturnType<typeof createExtensionUpgradeService>,
+) => {
+  const catalogInstallation = {
+    extensionService,
+    extensionUpgradeService,
+    installedExtensionSourcesService: input.installedExtensionSourcesDBService,
+    afterInstall: (id: string, projectId: string) =>
+      completeProjectExtensionInstallation(input.getProjectExtensionDeps(), projectId, id),
+  };
+  return {
+    all: createCatalogInstaller(catalogInstallation),
+    single: createSingleCatalogInstaller(catalogInstallation),
+  };
+};
+
 export const wireAppExtensionServices = async (input: WireExtensionServicesInput) => {
   let installCatalog: ReturnType<typeof createCatalogInstaller>;
+  let installSingleCatalog: ReturnType<typeof createSingleCatalogInstaller>;
   const extensionInstallations = createExtensionInstallations({
     path: join(input.storageRoot, "extension-installations.json"),
-    installCatalog: (name, signal, projectId) => installCatalog(name, signal, projectId),
-    afterCatalogInstall: (name, projectId) =>
-      completeProjectExtensionInstallation(input.getProjectExtensionDeps(), projectId, name),
+    installCatalog: async (name, signal, projectId) => {
+      await installCatalog(name, signal, projectId);
+    },
   });
   let refreshInstalledExtensionProcesses: (
     sourcePath?: string,
@@ -114,15 +143,14 @@ export const wireAppExtensionServices = async (input: WireExtensionServicesInput
     installExtensionSource: input.dependencies.installExtensionSource,
     release: input.config.release,
     prefetchRegistryRelease: releasePrefetch.prefetch,
-    prefetchBundledRelease: releasePrefetch.prefetch,
+    installPackMembers: createPackMemberInstaller(() => installSingleCatalog),
     workspaceService: input.workspaceService,
   });
-  installCatalog = createCatalogInstaller({
+  ({ all: installCatalog, single: installSingleCatalog } = createProjectCatalogInstallers(
+    input,
     extensionService,
     extensionUpgradeService,
-    installedExtensionSourcesService: input.installedExtensionSourcesDBService,
-    releaseRef: extensionUpgradeService.releaseRef,
-  });
+  ));
 
   const extensionRuntimeCatalog = createProjectExtensionRuntimeCatalog({
     extensionService,
