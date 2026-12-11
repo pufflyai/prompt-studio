@@ -81,18 +81,15 @@ Open a pending proposal to read its source message excerpts, reason and complete
 
 Disabling learning fences new admission, cancels queued reviews and requests native cancellation of active reviews. Late output cannot become a pending proposal or update memory under the old policy. An unavailable cancellation remains visible to the dispatcher until acknowledged. Pending proposals expire after 30 days; terminal review files and records are removed after 90 days. Unapproved memory snapshots cannot be read, restored or listed as approved history and are removed after 30 days. Approved memory and its minimal source provenance follow the normal memory retention policy.
 
-Only the project owner may configure learning or approve or reject memory proposals. The host must provide verified project-scoped invocation authority (PS-1497); a command source label or a known revision does not grant owner consent.
+Only the project owner may configure learning or approve or reject memory proposals. Use the verified native owner dashboard for these actions. Ordinary CLI requests cannot perform these writes on the current host. The host must provide verified project-scoped invocation authority (PS-1497); a command source label or a known revision does not grant owner consent.
 
 Read and reflection commands are also available to agents:
 
 ```sh
 pst pstdio.agents learning policy --agent-id <agent>
 pst pstdio.agents learning targets --agent-id <agent> --limit 50
-pst pstdio.agents learning configure --agent-id <agent> --expected-revision <revision> --enabled true --max-reviews-per-day 10 --review-harness-id <selected-harness> --review-target-id <qualified-target-id>
 pst pstdio.agents learning list --agent-id <agent>
 pst pstdio.agents learning show --proposal-id <proposal>
-pst pstdio.agents learning approve --proposal-id <proposal> --expected-revision <proposal-revision> --expected-memory-revision <memory-revision>
-pst pstdio.agents learning reject --proposal-id <proposal> --expected-revision <proposal-revision> --expected-memory-revision <memory-revision>
 pst pstdio.agents reflect --agent-id <agent> --run-id <completed-run> --key <reflection-key>
 ```
 

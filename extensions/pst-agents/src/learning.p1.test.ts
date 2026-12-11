@@ -888,14 +888,14 @@ test("native executor chooser continues past an empty bounded provider page", as
   expect("onValueChange" in policyView.body).toBe(false);
   const first = await policyView.body.query(f.ctx, { renderer });
   expect(first.params?.find(({ id }) => id === "reviewTargetId")).toMatchObject({ options: [] });
-  expect(first.params?.find(({ id }) => id === "targetPage")).toMatchObject({
-    options: [{ id: "next", name: "More review executors" }],
-  });
+  const firstPager = first.params?.find((param) => param.type === "actions");
+  expect(firstPager).toMatchObject({ defaultValue: "", options: [{ id: "next", name: "More review executors" }] });
+  if (!firstPager) throw new Error("Missing first pager.");
   const navigations: Parameters<typeof f.ctx.navigation.open>[0][] = [];
   f.ctx.navigation.open = (target) => {
     navigations.push(target);
   };
-  await policyView.body.onApply!(f.ctx, { renderer, values: { targetPage: "next" } });
+  await policyView.body.onApply!(f.ctx, { renderer, values: { [firstPager.id]: "next" } });
   const navigation = navigations[0];
   if (navigation?.kind !== "dialog" || !navigation.resource) throw new Error("Missing next executor dialog.");
   expect(navigation.resource.metadata?.targetCursor).toBe("after-fifty-handles");
@@ -904,9 +904,9 @@ test("native executor chooser continues past an empty bounded provider page", as
   expect(next.params?.find(({ id }) => id === "reviewTargetId")).toMatchObject({
     options: [{ id: f.reviewTarget().id }],
   });
-  expect(next.params?.find(({ id }) => id === "targetPage")).toMatchObject({
-    options: [{ id: "first", name: "First review executors" }],
-  });
+  const nextPager = next.params?.find((param) => param.type === "actions");
+  expect(nextPager).toMatchObject({ defaultValue: "", options: [{ id: "first", name: "First review executors" }] });
+  expect(nextPager?.id).not.toBe(firstPager.id);
   const target = f.reviewTarget();
   f.ctx.commands.execute = (async (_ref, { params }) => {
     try {
@@ -923,5 +923,10 @@ test("native executor chooser continues past an empty bounded provider page", as
     }),
   ).rejects.toThrow("Choose a qualified review executor");
   expect((await readPolicy(f.ctx, f.agent.id)).enabled).toBe(false);
+  await policyView.body.onApply!(f.ctx, {
+    renderer: nextRenderer,
+    values: { [firstPager.id]: "next", reviewTargetId: f.reviewTarget().id, enabled: true, maxReviewsPerDay: 10 },
+  });
+  expect((await readPolicy(f.ctx, f.agent.id)).enabled).toBe(true);
   expect(cursors.every((cursor) => cursor === undefined || cursor === "after-fifty-handles")).toBe(true);
 });

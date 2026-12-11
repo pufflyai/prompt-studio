@@ -80,3 +80,8 @@ export async function reviewTargetChoices(
   if (selected && !page.items.some(({ id }) => id === selected.id)) page.items.push(selected);
   return page;
 }
+
+export async function reviewTargetPageControlId(cursor?: string) {
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(cursor ?? ""));
+  return `targetPage:${Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
+}

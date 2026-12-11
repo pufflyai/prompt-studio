@@ -3,7 +3,7 @@ import { z } from "zod";
 import { ownedAgent, selectedAgentId } from "./commands";
 import { configureLearningCommand } from "./learning-commands";
 import { readPolicy } from "./learning-storage";
-import { qualifiedReviewApi, reviewTargetChoices } from "./learning-targets";
+import { qualifiedReviewApi, reviewTargetChoices, reviewTargetPageControlId } from "./learning-targets";
 import { agentsPageReference } from "./navigation";
 import { agentKind, agentRef } from "./profiles";
 import { StaleRevision } from "./storage";
@@ -46,7 +46,8 @@ export const policyView = defineView({
           ...(targets.nextCursor || cursor
             ? [
                 {
-                  id: "targetPage",
+                  id: await reviewTargetPageControlId(cursor),
+                  defaultValue: "",
                   type: "actions" as const,
                   name: "Browse review executors",
                   description:
@@ -78,12 +79,12 @@ export const policyView = defineView({
       };
     },
     async onApply(ctx, { renderer, values }): Promise<void> {
-      const value = values.targetPage;
+      const cursor = z.string().optional().parse(renderer.resource?.metadata?.targetCursor);
+      const value = values[await reviewTargetPageControlId(cursor)];
       if (value === "next" || value === "first") {
         const agent = await ownedAgent(ctx, z.string().parse(renderer.resource?.id));
         const policy = await readPolicy(ctx, agent.id);
         if (policy.revision !== renderer.resource?.metadata?.revision) throw new StaleRevision();
-        const cursor = z.string().optional().parse(renderer.resource?.metadata?.targetCursor);
         const targets = await reviewTargetChoices(ctx, policy.reviewHarness, cursor);
         if (value === "next" && !targets.nextCursor)
           throw new Error("Review executors changed. Reopen Learning settings.");
@@ -98,7 +99,6 @@ export const policyView = defineView({
       }
       const agentId = z.string().parse(renderer.resource?.id);
       const policy = await readPolicy(ctx, agentId);
-      const cursor = z.string().optional().parse(renderer.resource?.metadata?.targetCursor);
       const targets = await reviewTargetChoices(ctx, policy.reviewHarness, cursor);
       const selectedId = z.string().parse(values.reviewTargetId ?? "");
       const selected = targets.items.find(({ id }) => id === selectedId);
