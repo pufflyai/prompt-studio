@@ -21,7 +21,17 @@ export interface AgentRunV1 {
 }
 
 export const agentsContractVersion = 1;
+export interface AgentStateV1 {
+  agentId: string;
+  enabled: boolean;
+  revision: string;
+}
 export const agentCommands = {
+  stateShow: commandRef<{ agentId: string }, AgentStateV1>({ extensionId: "pstdio.agents", id: "state.show" }),
+  stateSetEnabled: commandRef<{ agentId: string; enabled: boolean; expectedRevision: string }, AgentStateV1>({
+    extensionId: "pstdio.agents",
+    id: "state.set-enabled",
+  }),
   runsShow: commandRef<{ runId: string }, AgentRunV1>({ extensionId: "pstdio.agents", id: "runs.show" }),
   runsRefresh: commandRef<{ runId: string }, AgentRunV1>({ extensionId: "pstdio.agents", id: "runs.refresh" }),
 };

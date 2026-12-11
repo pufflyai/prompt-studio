@@ -1,6 +1,7 @@
 import type { SessionMessage } from "pstdio-api-contracts";
 import type { SessionsRouteDeps } from "./deps";
 import { getSessionHarness } from "./get-session-harness";
+import { assertUnrestricted } from "./restricted-session-policy";
 import { getSessionHistory } from "./session-history";
 import { persistSessionMessages } from "./session-messages";
 import { withSchedulingLock } from "./session-scheduler-internals";
@@ -66,6 +67,7 @@ export const forkSession = async (deps: SessionsRouteDeps, id: string, messageId
       const source = await deps.sessionService.get(id);
       if (!source) throw new SessionForkError("Session not found.", 404);
       if (!source.project_id || !source.agent) throw new SessionForkError("This session has no agent or project.", 400);
+      await assertUnrestricted(deps, source.project_id, id);
       await assertForkSourceReady(deps, id, source.status, messageId);
       const harness = await getSessionHarness(deps.harnessRegistry, source);
       if (!harness?.supportsFork)

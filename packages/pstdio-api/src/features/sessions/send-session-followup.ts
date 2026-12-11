@@ -4,6 +4,7 @@ import type { SessionsRouteDeps } from "./deps";
 import { buildFollowUpPrompt } from "./follow-up-prompt";
 import { resolveHarnessRunParams } from "./harness-params";
 import { QuestionReplyRejectedError, replyToLiveSessionQuestion } from "./live-question-reply";
+import { assertUnrestricted } from "./restricted-session-policy";
 import { withResolvedSubmittingSessionAttachments } from "./session-attachments";
 import { resolveMessageSender } from "./session-message-sender";
 import { createSessionScheduler } from "./session-scheduler";
@@ -43,6 +44,7 @@ export const sendSessionFollowUp = async (
     expectedRun?: { status: string; startedAt: string | null; endedAt: string | null };
   } = {},
 ) => {
+  await assertUnrestricted(deps, session.project_id ?? undefined, session.id);
   const read = createReadBoundary(options.signal);
   const params = await read(() => resolveFollowUpParams(deps, session, input));
   if (options.expectedRun) {

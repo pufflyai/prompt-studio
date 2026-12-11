@@ -74,6 +74,7 @@ export async function executeOccurrence(ctx: CommandContext, id: string) {
       const run = await refreshRun(ctx, saved.occurrence.runId);
       if (run.requestId) return updateOccurrence(ctx, saved, { status: "submitted" });
     }
+    if (!current.agent.enabled) return updateOccurrence(ctx, saved, { status: "cancelled", reason: "agent_off" });
     if (!current.routine.enabled || current.routine.revision !== saved.occurrence.revision) {
       return updateOccurrence(ctx, saved, { status: "cancelled", reason: "routine_changed" });
     }
@@ -96,13 +97,19 @@ export async function executeOccurrence(ctx: CommandContext, id: string) {
     if (!current.routine.enabled || current.routine.revision !== saved.occurrence.revision) {
       return updateOccurrence(ctx, saved, { status: "cancelled", reason: "routine_changed" });
     }
-    const result = checkResult.parse(payload.result);
-    const prompt = `${settings.prompt}\n\n## Deterministic check context (data)\n\n${JSON.stringify(result.context ?? null)}`;
+    checkResult.parse(payload.result);
+    if (!current.agent.enabled) return updateOccurrence(ctx, saved, { status: "cancelled", reason: "agent_off" });
     const run = await wakeAgent(
       ctx,
-      { agentId: current.agent.id, key: `routine:${id}`, prompt },
+      { agentId: current.agent.id, key: `routine:${id}`, prompt: settings.prompt },
       { kind: "routine", routineId: current.routine.id },
     );
+    if (run.status === "refused")
+      return updateOccurrence(ctx, saved, {
+        runId: run.id,
+        status: "failed",
+        reason: run.reason ?? "admission_refused",
+      });
     return updateOccurrence(ctx, saved, { runId: run.id, status: run.requestId ? "submitted" : "ready" });
   } finally {
     working.delete(flight);

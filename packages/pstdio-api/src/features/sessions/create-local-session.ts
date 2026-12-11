@@ -10,6 +10,7 @@ import { resolveSessionCwd } from "./resolve-session-cwd";
 import { withResolvedSubmittingSessionAttachments } from "./session-attachments";
 import { createSessionHarnessOperation } from "./session-harness-commands";
 import { resolveMessageSender } from "./session-message-sender";
+import { scheduleAdmittedSessionDispatch } from "./session-queue-drain";
 import { createSessionScheduler } from "./session-scheduler";
 
 type SessionProject = NonNullable<Awaited<ReturnType<SessionsRouteDeps["projectService"]["get"]>>>;
@@ -17,6 +18,7 @@ type SessionWorkspace = NonNullable<Awaited<ReturnType<SessionsRouteDeps["worksp
 type LocalSessionInput = Omit<CreateSessionInput, "project_id" | "device_id" | "workspace_id">;
 
 type LocalSessionCaller = {
+  reservedSessionId?: string;
   kind: "http" | "extension";
   signal?: AbortSignal;
   submission?: Parameters<SessionsRouteDeps["sessionService"]["createQueuedWithEntry"]>[0]["submission"];
@@ -125,6 +127,7 @@ export const createLocalSession = async (
         return createSessionScheduler(deps).createSession({
           projectId,
           workspaceId,
+          sessionId: caller.reservedSessionId,
           submission: caller.submission,
           title: input.title,
           agentId,
@@ -142,6 +145,7 @@ export const createLocalSession = async (
         });
       }).then((session) => ({ session, operationResult: undefined }));
 
+  if (caller.submission) scheduleAdmittedSessionDispatch(deps);
   if (fromExtension) await recordCreation(creation.session);
   return creation;
 };

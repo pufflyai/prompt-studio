@@ -1,5 +1,5 @@
 import { defineCommand, defineSchedule, l10n, params } from "@pstdio/sdk/extensions";
-import { ownedAgent } from "./commands";
+import { ownedAgent, selectedAgentId } from "./commands";
 import { requireLocalProject } from "./profiles";
 import {
   configureRoutine,
@@ -16,7 +16,7 @@ const expectedRevision = params.text({ required: true, label: "Current revision"
 const page = { limit: params.number({ label: "Page size" }), cursor: params.text({ label: "Page cursor" }) };
 const config = params.json({ required: true, label: "Routine configuration" });
 const settings = {
-  agentId: params.text({ required: true, resolvedFrom: "resource", label: "Agent" }),
+  agentId: params.text({ resolvedFrom: "resource", label: "Agent" }),
   name: params.text({ required: true, label: "Name" }),
   time: params.text({ required: true, label: "Daily time (HH:mm)" }),
   timezone: params.text({
@@ -44,7 +44,7 @@ export const create = defineCommand({
   title: l10n("routines.create", "Add routine"),
   cli: true,
   params: settings,
-  run: (ctx, input) => createRoutine(ctx, input as never),
+  run: (ctx, input) => createRoutine(ctx, { ...input, agentId: selectedAgentId(ctx, input.agentId) } as never),
 });
 const configure = defineCommand({
   id: "routines.configure",

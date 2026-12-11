@@ -14,6 +14,7 @@ import type { SessionsRouteDeps } from "./deps";
 import { getSessionHarness } from "./get-session-harness";
 import { type HarnessCommandDiscovery, unavailableWorkspaceCommands } from "./harness-command-discovery";
 import { initializeConversation } from "./initialize-conversation";
+import { assertUnrestricted } from "./restricted-session-policy";
 import { emitSessionCommandsChanged } from "./session-command-events";
 import {
   bindSessionCancellation,
@@ -44,6 +45,7 @@ class HarnessOperationRefused extends HarnessOperationError {
 const resolve = async (deps: SessionsRouteDeps, id: string, operation = false) => {
   const session = await deps.sessionService.get(id);
   if (!session) throw new HarnessOperationError("Session not found.", 404);
+  if (operation) await assertUnrestricted(deps, session.project_id ?? undefined, id);
   const record = await deps.workspaceSessionService.getWorkspaceBySessionId(
     id,
     operation ? { forLaunch: true } : undefined,

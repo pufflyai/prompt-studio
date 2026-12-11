@@ -26,6 +26,7 @@ export const AGENT_CAPABILITIES = [
   "Approvals",
   "SessionReattach",
   "Attachments",
+  "PromptOnlySessions",
 ] as const;
 
 export type AgentCapability = (typeof AGENT_CAPABILITIES)[number];
@@ -162,7 +163,18 @@ export type HarnessSession = {
   pid?: number;
 };
 
+/** Immutable host admission policy. Providers may advertise PromptOnlySessions
+ * only after qualifying native prompt-only execution: no tools, workspace access,
+ * network/MCP/apps, inherited credentials or further submissions. */
+export type PromptOnlySessionRestriction = {
+  kind: "prompt-only-v1";
+  deadline: string;
+  maxOutputBytes: number;
+};
+
 export type HarnessStartInput = {
+  /** Present only for qualified restricted admission. Never weaken or ignore it. */
+  restriction?: PromptOnlySessionRestriction;
   prompt: string;
   /** Host session id (correlation / env injection). */
   sessionId: string;
