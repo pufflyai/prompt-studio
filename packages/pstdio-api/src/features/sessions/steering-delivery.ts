@@ -109,6 +109,8 @@ export const deliverSteering = async (
     const previousOrigin = owner.workbenchOrigin;
     const idle = Boolean(owner.idleTurn);
     if (idle) owner.workbenchOrigin = (entry.sender_json as WorkbenchSender | null)?.workbenchOrigin;
+    // A native live turn cannot inherit the initiating request’s delegated identity.
+    owner.invocationRequestId = undefined;
     const result = await steer({ deliveryId, prompt: entry.prompt, attachments, signal: control.abort.signal });
     if (idle && result.status === "rejected") owner.workbenchOrigin = previousOrigin;
     if (result.status === "rejected") {

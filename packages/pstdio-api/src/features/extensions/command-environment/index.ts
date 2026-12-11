@@ -60,6 +60,7 @@ export const createCommandEnvironment = (
   deps: ExtensionsRouteDeps,
   enabledSources: EnabledSource[],
   input: {
+    invocationAuthority?: import("pstdio-api-contracts/extension-kernel").InvocationAuthority;
     artifactMounts?: RuntimeArtifactMount[];
     extensionId: string;
     eventId?: string;
@@ -221,6 +222,7 @@ export const createCommandEnvironment = (
   };
   const hostApis = scopedHostApis();
   return {
+    invocationAuthority: input.invocationAuthority,
     project: input.project,
     workspaceId: input.workspaceId,
     ...hostApis,

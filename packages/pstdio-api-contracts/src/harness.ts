@@ -163,6 +163,8 @@ export type HarnessSession = {
 };
 
 export type HarnessStartInput = {
+  /** Opaque host credential for this exact request. Forward only to this request’s tool environment. */
+  invocationToken?: string;
   prompt: string;
   /** Host session id (correlation / env injection). */
   sessionId: string;
