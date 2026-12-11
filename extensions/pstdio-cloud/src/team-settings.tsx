@@ -112,7 +112,7 @@ const SignedInTeamSettings = (props: SignedInTeamSettingsProps) => {
         display="flex"
         flexDirection="column"
       >
-        <Stack px="lg" pt="lg" maxW="3xl" w="full" mx="auto" flexShrink="0">
+        <Stack px="lg" maxW="3xl" w="full" mx="auto" flexShrink="0">
           <TeamNavigation selection={picker} actions={actions} />
         </Stack>
         <Tabs.Content value={tab} flex="1" minH="0" p="0">

@@ -6,7 +6,7 @@ import type {
   TeamMember,
   TeamMembershipWrite,
 } from "@pstdio/sdk/extensions";
-import { DeleteConfirmationModal, SettingsPage } from "@pstdio/ui";
+import { DeleteConfirmationModal } from "@pstdio/ui";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "./button";
 import { useCloudContext } from "./cloud-context";
@@ -16,6 +16,7 @@ import { InviteMember } from "./invite-member";
 import { TeamActions } from "./team-actions";
 import { TeamPeople } from "./team-people";
 import { useTeamQuery } from "./team-query";
+import { TeamSection } from "./team-section";
 
 interface TeamMembersProps {
   team: TeamAccount;
@@ -93,9 +94,8 @@ export const TeamMembers = (props: TeamMembersProps) => {
   };
   const failure = error ?? roster.error?.message ?? ownership.error?.message;
   return (
-    <SettingsPage
+    <TeamSection
       title={t("members.title", "Members")}
-      icon={<CloudIcon name="users" />}
       description={selection}
       headerActions={
         team.role === "owner" && (
@@ -191,6 +191,6 @@ export const TeamMembers = (props: TeamMembersProps) => {
           {error && <CloudError inline message={error} onClose={() => setError(undefined)} />}
         </DeleteConfirmationModal>
       )}
-    </SettingsPage>
+    </TeamSection>
   );
 };

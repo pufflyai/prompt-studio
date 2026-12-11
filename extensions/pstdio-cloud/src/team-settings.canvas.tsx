@@ -5,7 +5,7 @@ import {
   type TeamInvitationView,
   type TeamMember,
 } from "@pstdio/sdk/extensions";
-import { DeleteConfirmationModal, SettingsPage } from "@pstdio/ui";
+import { DeleteConfirmationModal } from "@pstdio/ui";
 import { type ReactNode, useState } from "react";
 import { Button } from "./button";
 import { CloudContext } from "./cloud-context";
@@ -18,10 +18,12 @@ import { TeamNavigation, type TeamTab } from "./team-navigation";
 import { TeamPeople } from "./team-people";
 import { TeamPicker } from "./team-picker";
 import { TeamProjectRows } from "./team-projects";
+import { TeamSection } from "./team-section";
 
 export default {
   title: "Cloud/Team settings",
-  description: "Shared parameter editor rows for team, people and policy, with synthetic data; no account calls.",
+  description:
+    "Compact team settings sections with content-sized parameter rows and nearby administration actions; synthetic data only.",
 };
 
 const inviteCode = "c".repeat(43);
@@ -87,10 +89,8 @@ const TeamFrame = (props: { owner: boolean; joined?: boolean }) => {
   return (
     <Context>
       <Stack h="2xl" maxH="full" minH="0">
-        <SettingsPage
+        <TeamSection
           title="Members"
-          icon={<CloudIcon name="users" />}
-          description={<Text color="fg.muted">Studio Team</Text>}
           headerActions={
             owner && (
               <Button size="sm" variant="primary" onClick={() => setInviting(true)}>
@@ -107,7 +107,7 @@ const TeamFrame = (props: { owner: boolean; joined?: boolean }) => {
               <CloudIcon name="chevron-down" />
             </Button>
           </HStack>
-        </SettingsPage>
+        </TeamSection>
         {inviting && (
           <InviteMember
             invitation={{
@@ -148,12 +148,12 @@ const InviteRecipientFrame = () => {
   if (joined) return <TeamFrame owner={false} joined />;
   return (
     <Context>
-      <SettingsPage title="Members" icon={<CloudIcon name="users" />}>
+      <TeamSection title="Members">
         <Text color="fg.muted">Create a team or join with an invite code.</Text>
         <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
           Join team
         </Button>
-      </SettingsPage>
+      </TeamSection>
       {open && (
         <TeamEnrollment
           mode="join"
@@ -190,9 +190,8 @@ const ManagedFrame = (props: { owner: boolean }) => {
   return (
     <Context>
       <Stack h="2xl" maxH="full" minH="0">
-        <SettingsPage
+        <TeamSection
           title="Managed extensions"
-          icon={<CloudIcon name="package-check" />}
           description={
             <Stack gap="sm">
               <Text color="fg.muted">Studio Team</Text>
@@ -220,7 +219,7 @@ const ManagedFrame = (props: { owner: boolean }) => {
               setRequired(managed ? [...required, row.extensionId] : required.filter((id) => id !== row.extensionId))
             }
           />
-        </SettingsPage>
+        </TeamSection>
       </Stack>
     </Context>
   );
@@ -244,14 +243,14 @@ export const Teams = () => {
         display="flex"
         flexDirection="column"
       >
-        <Stack px="lg" pt="lg" maxW="3xl" w="full" mx="auto" flexShrink="0">
+        <Stack px="lg" maxW="3xl" w="full" mx="auto" flexShrink="0">
           <TeamNavigation selection={<TeamPicker teams={[team]} selected={team.accountId} onSelect={() => {}} />} />
         </Stack>
         <Tabs.Content value={tab} flex="1" minH="0" p="0">
           {tab === "members" && <TeamFrame owner />}
           {tab === "managed" && <ManagedFrame owner />}
           {tab === "projects" && (
-            <SettingsPage title="Projects" icon={<CloudIcon name="folder" />}>
+            <TeamSection title="Projects">
               <TeamProjectRows
                 projects={[
                   { workbenchId: "launch", name: "Product launch", userIds: ["alex", "morgan"] },
@@ -263,7 +262,7 @@ export const Teams = () => {
               {selectedProject && (
                 <Text>Project access: Alex Morgan{selectedProject === "launch" ? ", Morgan Lee" : ""}</Text>
               )}
-            </SettingsPage>
+            </TeamSection>
           )}
         </Tabs.Content>
       </Tabs.Root>

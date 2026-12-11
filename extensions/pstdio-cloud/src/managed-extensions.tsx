@@ -1,15 +1,15 @@
 import { HStack, Stack, Text } from "@chakra-ui/react";
 import { type DeviceLogin, type TeamAccount, type TeamExtensionPolicy, viewDataEvents } from "@pstdio/sdk/extensions";
 import { useWebviewCommandQuery, useWebviewVisibility } from "@pstdio/sdk/extensions/react";
-import { Checkbox, SettingsPage } from "@pstdio/ui";
+import { Checkbox } from "@pstdio/ui";
 import { ParamEditor } from "@pstdio/ui/param-editor";
 import { type ReactNode, useRef, useState } from "react";
 import { Button } from "./button";
 import { useCloudContext } from "./cloud-context";
 import { CloudError } from "./cloud-error";
-import { CloudIcon } from "./cloud-label";
 import type { cloudCommands } from "./project-state";
 import { useTeamQuery } from "./team-query";
+import { TeamSection } from "./team-section";
 
 type Source = Awaited<ReturnType<(typeof cloudCommands)["extension-sources"]["run"]>>[number];
 interface ManagedRow {
@@ -96,9 +96,8 @@ export const ManagedExtensions = (props: ManagedExtensionsProps) => {
       );
   };
   return (
-    <SettingsPage
+    <TeamSection
       title={t("managed.title", "Managed extensions")}
-      icon={<CloudIcon name="package-check" />}
       description={
         <Stack gap="sm">
           {selection}
@@ -138,7 +137,7 @@ export const ManagedExtensions = (props: ManagedExtensionsProps) => {
           }
         />
       )}
-    </SettingsPage>
+    </TeamSection>
   );
 };
 

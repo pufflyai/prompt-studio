@@ -1,6 +1,6 @@
-import { Button, HStack, Stack } from "@chakra-ui/react";
+import { Button, HStack, Stack, Text } from "@chakra-ui/react";
 import type { AccountStatus } from "@pstdio/sdk/client";
-import { AlertMessage, DeleteConfirmationModal, SimpleCard, SimpleCardBody } from "@pstdio/ui";
+import { AlertMessage, DeleteConfirmationModal } from "@pstdio/ui";
 import { ParamEditor } from "@pstdio/ui/param-editor";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
@@ -39,43 +39,41 @@ export const CloudProjectControls = ({ account, projectId }: { account: AccountS
   if (!name || (!canManage && !syncing)) return null;
   return (
     <>
-      <SimpleCard>
-        <SimpleCardBody>
-          <Stack gap="sm">
-            <HStack justify="space-between" flexWrap="wrap">
-              <ParamEditor
-                params={[
-                  {
-                    id: "project",
-                    type: "property",
-                    name: t("cloud.currentProject", { defaultValue: "Current project" }),
-                    value: name,
-                  },
-                  {
-                    id: "sync",
-                    type: "property",
-                    name: t("cloud.projectSync", { defaultValue: "Sync" }),
-                    value: syncDescription,
-                  },
-                ]}
-              />
-              {canManage && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  loading={membership.isPending}
-                  onClick={() => (syncing ? setConfirm(true) : membership.mutate(false))}
-                >
-                  {syncing
-                    ? t("cloud.makeLocal", { defaultValue: "Make local" })
-                    : t("cloud.syncProject", { defaultValue: "Sync with Cloud" })}
-                </Button>
-              )}
-            </HStack>
-            {membership.error && !confirm && <AlertMessage compact status="error" title={membership.error.message} />}
-          </Stack>
-        </SimpleCardBody>
-      </SimpleCard>
+      <Stack gap="sm">
+        <ParamEditor
+          params={[
+            {
+              id: "project",
+              type: "property",
+              name: t("cloud.currentProject", { defaultValue: "Current project" }),
+              value: name,
+            },
+            {
+              id: "sync",
+              type: "property",
+              name: t("cloud.projectSync", { defaultValue: "Sync" }),
+              value: (
+                <HStack gap="sm" flexWrap="wrap">
+                  <Text>{syncDescription}</Text>
+                  {canManage && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      loading={membership.isPending}
+                      onClick={() => (syncing ? setConfirm(true) : membership.mutate(false))}
+                    >
+                      {syncing
+                        ? t("cloud.makeLocal", { defaultValue: "Make local" })
+                        : t("cloud.syncProject", { defaultValue: "Sync with Cloud" })}
+                    </Button>
+                  )}
+                </HStack>
+              ),
+            },
+          ]}
+        />
+        {membership.error && !confirm && <AlertMessage compact status="error" title={membership.error.message} />}
+      </Stack>
       {confirm && (
         <DeleteConfirmationModal
           open

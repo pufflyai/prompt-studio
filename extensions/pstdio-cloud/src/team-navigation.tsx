@@ -10,10 +10,21 @@ export const TeamNavigation = (props: { selection: ReactNode; actions?: ReactNod
   const { t } = useCloudContext();
   return (
     <Stack gap="sm">
-      <HStack justify="space-between" flexWrap="wrap">
-        <ParamEditor params={[{ id: "team", type: "property", name: t("teams.selected", "Team"), value: selection }]} />
-        {actions}
-      </HStack>
+      <ParamEditor
+        params={[
+          {
+            id: "team",
+            type: "property",
+            name: t("teams.selected", "Team"),
+            value: (
+              <HStack gap="xs" flexWrap="wrap">
+                {selection}
+                {actions}
+              </HStack>
+            ),
+          },
+        ]}
+      />
       <Tabs.List>
         <Tabs.Trigger value="members">{t("members.title", "Members")}</Tabs.Trigger>
         <Tabs.Trigger value="managed">{t("managed.title", "Managed extensions")}</Tabs.Trigger>

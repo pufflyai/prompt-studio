@@ -1,6 +1,6 @@
 import { HStack, Stack, Text } from "@chakra-ui/react";
 import { commandRef, type DeviceLogin, type TeamAccount, type TeamProjectAccess } from "@pstdio/sdk/extensions";
-import { EmptyState, SettingsPage } from "@pstdio/ui";
+import { EmptyState } from "@pstdio/ui";
 import { ParamEditor } from "@pstdio/ui/param-editor";
 import { useState } from "react";
 import { Button } from "./button";
@@ -9,6 +9,7 @@ import { CloudError } from "./cloud-error";
 import { CloudIcon } from "./cloud-label";
 import { TeamProjectSharing } from "./team-project-sharing";
 import { useTeamQuery } from "./team-query";
+import { TeamSection } from "./team-section";
 
 const createProject = commandRef<{ teamAccountId: string }, void>({
   extensionId: "pstdio",
@@ -39,9 +40,8 @@ export const TeamProjects = (props: { team: TeamAccount; login: DeviceLogin; ref
   };
   const failure = error ?? projects.error?.message;
   return (
-    <SettingsPage
+    <TeamSection
       title={t("projects.title", "Projects")}
-      icon={<CloudIcon name="folder" />}
       headerActions={
         team.role === "owner" && (
           <Button size="sm" variant="primary" disabled={busy || !team.features.relay} onClick={() => void create()}>
@@ -80,7 +80,7 @@ export const TeamProjects = (props: { team: TeamAccount; login: DeviceLogin; ref
           }
         />
       )}
-    </SettingsPage>
+    </TeamSection>
   );
 };
 
