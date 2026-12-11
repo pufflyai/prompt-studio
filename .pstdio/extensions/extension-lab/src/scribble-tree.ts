@@ -39,7 +39,7 @@ export const scribbleTree = defineView({
                 .map((document) => ({
                   id: document.id,
                   label: document.title,
-                  icon: "file-text",
+                  icon: document.icon,
                   canDrag: true,
                   canDrop: true,
                   metadata: { book },
@@ -60,7 +60,8 @@ export const scribbleTree = defineView({
                       submitLabel: "Rename",
                     },
                   ],
-                  resource: scribbleResource(document.id, document.title, ctx),
+                  // The tree shows a resource's own icon, so the icon picker's choice appears here too.
+                  resource: { ...scribbleResource(document.id, document.title, ctx), icon: document.icon },
                   target: {
                     kind: "page" as const,
                     page: scribbleDocumentPage,

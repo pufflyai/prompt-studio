@@ -1,4 +1,5 @@
-import { Button, HStack, Tabs, Text } from "@chakra-ui/react";
+import { Box, Button, HStack, Input, InputGroup, Tabs, Text } from "@chakra-ui/react";
+import { EmptyState } from "@pstdio/ui";
 import { KanbanRenderer } from "@pstdio/ui/kanban-renderer";
 import { useState } from "react";
 import { useExampleStore } from "../example-store";
@@ -26,8 +27,14 @@ export const ReleaseBoard = (props: { input: ExampleViewInput }) => {
   const state = useExampleStore(ziplineStore);
   const [tab, setTab] = useState("issues");
   const [creating, setCreating] = useState(false);
+  const [query, setQuery] = useState("");
   const selectedId = usePageSelection(input.host);
   const issues = allZiplineIssues(state);
+  const search = query.trim().toLowerCase();
+  // The board's search and filters live inside the shared kanban, so the dashboard keeps its own search.
+  const found = issues.filter((issue) =>
+    [issue.id, issue.title, issue.assignee, issue.team].join(" ").toLowerCase().includes(search),
+  );
   const rows = issues.map((issue) => ({
     id: issue.id,
     title: issue.title,
@@ -88,10 +95,31 @@ export const ReleaseBoard = (props: { input: ExampleViewInput }) => {
         />
       </Tabs.Content>
       <Tabs.Content value="dashboard" flex="1" minH="0" p="0" overflowY="auto">
-        <HStack h="view-bar" px="xs" borderBottomWidth="1px" borderColor="border.subtle">
+        <HStack h="view-bar" px="xs" gap="sm" borderBottomWidth="1px" borderColor="border.subtle">
           <ReleaseTabs />
+          <Box flex="1" />
+          <Text fontSize="xs" color="fg.muted" aria-live="polite">
+            {found.length} of {issues.length}
+          </Text>
+          <InputGroup maxW="56" startElement={<ExampleIcon name="Search" size={14} color="fg.muted" />}>
+            <Input
+              aria-label="Find issue"
+              placeholder="Find issue"
+              size="xs"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </InputGroup>
         </HStack>
-        <ZiplineDashboard issues={issues} onOpen={(issue) => void openZiplineIssue(input.host, issue.id)} />
+        {found.length ? (
+          <ZiplineDashboard issues={found} onOpen={(issue) => void openZiplineIssue(input.host, issue.id)} />
+        ) : (
+          <EmptyState title="No matching issues">
+            <Button variant="outline" size="sm" onClick={() => setQuery("")}>
+              Clear search
+            </Button>
+          </EmptyState>
+        )}
       </Tabs.Content>
       <NewIssueDialog host={input.host} open={creating} onOpenChange={setCreating} />
     </Tabs.Root>

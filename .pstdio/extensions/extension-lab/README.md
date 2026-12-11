@@ -57,10 +57,10 @@ Some differences remain because the host, not the example, draws them:
 - The host sizes sidebars and side panels and remembers sizes people choose, so widths can differ from the showcase.
 - With `nav: false`, the host still reserves its header row, and it draws its own tab bars, such as Scribble's note tabs.
 - Pressed buttons, such as Boombox and Pigeon's like and star, use the shared pressed background.
-- Zipline's board uses the shared kanban, so its saved-views tab appears beside Issues and Dashboard, and its cards follow the shared card style.
+- Zipline's board uses the shared kanban, so its saved-views tab appears beside Issues and Dashboard, and its cards follow the shared card style. The kanban keeps its search and filters internal, so the dashboard has its own search and board filters do not narrow it.
 - The Zipline inspector is closed with the host panel's own control, because webviews cannot close panels.
 - Scribble's rich text editor uses the theme's display serif (Playfair Display) and the shared heading weights.
-- Marmalade keeps its layer groups, rotation, blend mode and layer toolbar, which the showcase does not have.
+- Marmalade keeps its layer groups, rotation, blend mode and layer toolbar, which the showcase does not have. The showcase's transform handles and text effects are not ported: Marmalade's canvas has no resize handles, and effects would need new document data and export support.
 
 `src/apps/example-apps.canvas.tsx` shows each example's real views in its own theme and sample data, laid out as the host arranges them. `src/apps/example-improvements.canvas.tsx` covers the compose dialog, record player and decimal transform controls. Canvas frames never save records.
 

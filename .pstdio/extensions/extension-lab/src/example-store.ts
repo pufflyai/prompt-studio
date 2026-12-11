@@ -16,7 +16,10 @@ export const createExampleStore = <State extends object>(name: ExampleName, init
   const listeners = new Set<() => void>();
   let onError: (error: unknown) => void = () => {};
   let refreshCurrent = async () => {};
-  const getState = () => session?.getSnapshot().value ?? initial;
+  // Canvas frames have no host editing session; once detached, their edits stay in memory.
+  let detached = false;
+  let local: State | undefined;
+  const getState = () => session?.getSnapshot().value ?? local ?? initial;
   return {
     getState,
     refresh: () => refreshCurrent(),
@@ -28,7 +31,15 @@ export const createExampleStore = <State extends object>(name: ExampleName, init
       const state = getState();
       const next = typeof update === "function" ? update(state) : { ...state, ...update };
       const changes = diffEditingState(state, next);
-      if (changes.length) return session?.commit(changes).catch(onError);
+      if (!changes.length) return;
+      if (session) return session.commit(changes).catch(onError);
+      if (!detached) return;
+      local = next;
+      for (const listener of listeners) listener();
+    },
+    /** Keeps edits in memory without a host, so Canvas frames stay explorable. Views never call this. */
+    detach() {
+      detached = true;
     },
     subscribe(listener: () => void) {
       listeners.add(listener);

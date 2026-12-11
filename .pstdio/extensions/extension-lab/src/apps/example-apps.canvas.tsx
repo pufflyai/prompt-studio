@@ -4,10 +4,12 @@ import { lazy, Suspense } from "react";
 import { Playlist } from "./boombox";
 import { SongDetails } from "./boombox-details";
 import { BoomboxNav, BoomboxRail } from "./boombox-navigation";
+import { boomboxStore } from "./boombox-state";
 import { BoomboxTransport } from "./boombox-transport";
 import { ExampleAppFrame, Region } from "./example-app-frame";
 import { KilnNav } from "./kiln-chrome";
 import { KilnInspector } from "./kiln-inspector";
+import { kilnStore } from "./kiln-state";
 import { KilnTimeline } from "./kiln-timeline";
 import { KilnViewport } from "./kiln-viewport";
 import { MarmaladeCanvas } from "./marmalade/marmalade-canvas";
@@ -15,8 +17,11 @@ import { MarmaladeNav, MarmaladeStatus } from "./marmalade/marmalade-chrome";
 import { MarmaladeInspectorPanel } from "./marmalade/marmalade-inspector";
 import { Inbox, ReadingPane } from "./pigeon";
 import { Mailboxes, PigeonStatus } from "./pigeon-navigation";
+import { pigeonStore } from "./pigeon-state";
+import { scribbleStore } from "./scribble-store";
 import { IssueInspector } from "./zipline";
 import { ReleaseBoard } from "./zipline-board";
+import { ziplineStore } from "./zipline-state";
 
 // The rich text editor needs Prism before its module loads, as the Scribble webview does.
 const ScribbleDocument = lazy(async () => {
@@ -24,13 +29,16 @@ const ScribbleDocument = lazy(async () => {
   return { default: (await import("./scribble")).DocumentCanvas };
 });
 
+// Frames have no host session; keep their edits in memory so likes, queues, filters and controls respond.
+for (const store of [boomboxStore, pigeonStore, ziplineStore, kilnStore, scribbleStore]) store.detach();
+
 // Canvas has no host preferences, so the layers group keeps its default size for the session.
 const canvasInspectorLayout = { size: 240, save: () => {}, error: "", retry: () => {} };
 
 export default {
   title: "Product/Extension Lab/Apps",
   description:
-    "Each example's real views in its own theme and sample data, laid out as the host arranges them. Compare with the UI Core showcases from PR #2799. Edits stay in the frame; host-drawn chrome such as tab bars, the Scribble notebook tree and the Marmalade tool rail is omitted.",
+    "Each example's real views in its own theme and sample data, laid out as the host arranges them. Compare with the UI Core showcases from PR #2799. Edits stay in memory inside the frame, except Marmalade, whose document edits need the host editing session. Host-drawn chrome such as tab bars, the Scribble notebook tree and the Marmalade tool rail is omitted.",
   fullscreen: true,
 } satisfies CanvasMeta;
 

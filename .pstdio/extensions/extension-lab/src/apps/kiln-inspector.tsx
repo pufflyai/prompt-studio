@@ -12,6 +12,7 @@ import {
   Text,
 } from "@chakra-ui/react";
 import { ScrollArea } from "@pstdio/ui";
+import { useState } from "react";
 import { useExampleStore } from "../example-store";
 import { ExampleIcon } from "../icon";
 import { type ExampleViewInput, usePageSelection } from "../view-context";
@@ -27,6 +28,34 @@ const Micro = (props: { children: string }) => (
 );
 
 const step = (value: number, delta: number) => Math.round((value + delta) * 100) / 100;
+
+/** Keeps partial hex text while typing; Enter or leaving commits a complete colour, otherwise the last one returns. */
+const HexInput = (props: { label: string; value: string; onCommit(value: string): void }) => {
+  const { label, value, onCommit } = props;
+  const [draft, setDraft] = useState({ source: value, text: value });
+  const text = draft.source === value ? draft.text : value;
+  const restore = () => setDraft({ source: value, text: value });
+  const commit = () => {
+    const hex = (text.startsWith("#") ? text : `#${text}`).toLowerCase();
+    if (/^#[0-9a-f]{6}$/.test(hex) && hex !== value) onCommit(hex);
+    else restore();
+  };
+  return (
+    <Input
+      aria-label={label}
+      size="xs"
+      w="24"
+      fontFamily="mono"
+      value={text}
+      onChange={(event) => setDraft({ source: value, text: event.target.value })}
+      onBlur={commit}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") commit();
+        if (event.key === "Escape") restore();
+      }}
+    />
+  );
+};
 
 export const KilnInspector = (props: { input: ExampleViewInput }) => {
   const { input } = props;
@@ -121,15 +150,10 @@ export const KilnInspector = (props: { input: ExampleViewInput }) => {
           <HStack justify="space-between" gap="xs">
             <Text>Material</Text>
             <HStack gap="1">
-              <Input
-                aria-label={`${object.name} material hex`}
-                size="xs"
-                w="24"
-                fontFamily="mono"
+              <HexInput
+                label={`${object.name} material hex`}
                 value={objectState.color}
-                onChange={(event) => {
-                  if (/^#[0-9a-f]{6}$/i.test(event.target.value)) setKilnColor(object.id, event.target.value);
-                }}
+                onCommit={(color) => setKilnColor(object.id, color)}
               />
               <Input
                 type="color"

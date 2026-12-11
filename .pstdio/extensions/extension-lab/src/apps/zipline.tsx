@@ -42,9 +42,12 @@ const IssueField = <Value extends string>(props: IssueFieldProps<Value>) => (
 export const IssueInspector = (props: { input: ExampleViewInput }) => {
   const { input } = props;
   const state = useExampleStore(ziplineStore);
-  const [comment, setComment] = useState("");
   const issues = allZiplineIssues(state);
   const selectedId = usePageSelection(input.host);
+  // A draft belongs to the issue it was typed on; opening another issue starts a fresh one.
+  const [draft, setDraft] = useState({ id: selectedId, text: "" });
+  const comment = draft.id === selectedId ? draft.text : "";
+  const setComment = (text: string) => setDraft({ id: selectedId, text });
   const issue = issues.find((item) => item.id === selectedId);
   if (!issue) return <EmptyState title="Open an issue to inspect it." />;
   const assignees = [...new Set(["Ari Park", ...issues.map((item) => item.assignee)])];

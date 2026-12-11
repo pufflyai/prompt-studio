@@ -15,7 +15,7 @@ export const scribbleDocuments: readonly ScribbleDocument[] = [
   {
     id: "north-star",
     title: "North star",
-    icon: "Compass",
+    icon: "FileText",
     book: "Studio",
     intro: "A small map of the work we want to be proud of this autumn.",
     sections: [
@@ -30,7 +30,7 @@ export const scribbleDocuments: readonly ScribbleDocument[] = [
   {
     id: "field-notes",
     title: "Field notes",
-    icon: "NotebookPen",
+    icon: "FileText",
     book: "Studio",
     intro: "Loose observations from a week spent watching people plan their work.",
     sections: [
@@ -42,7 +42,7 @@ export const scribbleDocuments: readonly ScribbleDocument[] = [
   {
     id: "oslo-weekend",
     title: "Oslo weekend",
-    icon: "Map",
+    icon: "FileText",
     book: "Personal",
     intro: "Coffee, long walks, and enough empty time to get pleasantly lost.",
     sections: [
@@ -54,7 +54,7 @@ export const scribbleDocuments: readonly ScribbleDocument[] = [
   {
     id: "reading-list",
     title: "Reading list",
-    icon: "Library",
+    icon: "FileText",
     book: "Personal",
     intro: "Books and essays worth returning to, with the useful bits close at hand.",
     sections: [

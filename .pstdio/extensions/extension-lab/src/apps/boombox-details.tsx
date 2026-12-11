@@ -1,4 +1,4 @@
-import { Button, HStack, Separator, Stack, Text } from "@chakra-ui/react";
+import { Button, HStack, IconButton, Separator, Stack, Text } from "@chakra-ui/react";
 import { ScrollArea } from "@pstdio/ui";
 import { useExampleStore } from "../example-store";
 import { ExampleIcon } from "../icon";
@@ -37,28 +37,50 @@ export const SongDetails = (props: { host: ExampleHost }) => {
           <Text fontWeight="bold">Up next</Text>
         </HStack>
         {upNext.map((item, index) => (
-          <RowButton
-            key={`${item.id}-${index}`}
-            aria-label={`Play ${item.title} by ${item.artist}`}
-            onClick={async () => {
-              await boomboxStore.setState({
-                playing: true,
-                playbackStartedAt: Date.now(),
-                queueIds: state.queueIds.slice(index + 1),
-              });
-              await host.page.updateParams({ selection: item.id });
-            }}
-          >
-            <Cover track={item} />
-            <Stack gap="0" minW="0" textAlign="start">
-              <Text truncate fontWeight="bold">
-                {item.title}
-              </Text>
-              <Text truncate fontSize="xs" color="fg.muted" fontWeight="medium">
-                {item.artist}
-              </Text>
-            </Stack>
-          </RowButton>
+          <HStack key={`${item.id}-${index}`} gap="1" className="group">
+            <RowButton
+              flex="1"
+              minW="0"
+              aria-label={`Play ${item.title} by ${item.artist}`}
+              onClick={async () => {
+                await boomboxStore.setState({
+                  playing: true,
+                  playbackStartedAt: Date.now(),
+                  queueIds: state.queueIds.slice(index + 1),
+                });
+                await host.page.updateParams({ selection: item.id });
+              }}
+            >
+              <Cover track={item} />
+              <Stack gap="0" minW="0" textAlign="start">
+                <Text truncate fontWeight="bold">
+                  {item.title}
+                </Text>
+                <Text truncate fontSize="xs" color="fg.muted" fontWeight="medium">
+                  {item.artist}
+                </Text>
+              </Stack>
+            </RowButton>
+            {/* Only queued tracks can be removed; the implied next track has no queue entry. Shown on hover or focus to keep the showcase row. */}
+            {state.queueIds.length ? (
+              <IconButton
+                aria-label={`Remove ${item.title} from the queue`}
+                size="xs"
+                variant="ghost"
+                opacity={0}
+                _groupHover={{ opacity: 1 }}
+                _focusVisible={{ opacity: 1 }}
+                onClick={() =>
+                  boomboxStore.setState((current) => ({
+                    ...current,
+                    queueIds: current.queueIds.filter((_, position) => position !== index),
+                  }))
+                }
+              >
+                <ExampleIcon name="X" />
+              </IconButton>
+            ) : null}
+          </HStack>
         ))}
         <Button
           variant="outline"
