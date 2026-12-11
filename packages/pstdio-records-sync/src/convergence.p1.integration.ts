@@ -9,7 +9,9 @@ import {
   type SaveOutcome,
   textEdit,
 } from "pstdio-records";
+import { openUpdate } from "pstdio-sync/encryption";
 import { openCluster, recordsFixture } from "./relay.fixture";
+import { decodeBatch } from "./wire";
 
 setDefaultTimeout(60_000);
 const fixture = recordsFixture();
@@ -154,6 +156,7 @@ const seedOne = (cluster: Cluster) => {
   const original = documents.appendUpdate;
   type Wire = Parameters<typeof original>;
   const accepted = new Map<string, [Wire[0], Wire[1], Wire[2]]>();
+  const submitted = new Map<string, Save>();
   const publications: { device: number; through: number }[] = [];
   const duplicates: { device: number; sequence: number; duplicate: boolean }[] = [];
   const generations = [0, 0, 0];
@@ -184,10 +187,16 @@ const seedOne = (cluster: Cluster) => {
   const offline = new Set<number>();
   // Retain the accepted encrypted envelope, not a pending save which resend() may no longer have.
   documents.appendUpdate = async (...args) => {
+    const batch = decodeBatch(await openUpdate(cluster.space, args[0].documentId, args[2]), 0);
     const result = await original(...args);
     if (!result.duplicate) {
       acceptedUpdates++;
       latestSequence = Math.max(latestSequence, result.sequence);
+      for (const save of batch.saves) {
+        // History stores the effective folded draft under each alias, without duplicating aliases inside it.
+        const draft = JSON.parse(JSON.stringify({ ...save, supersedes: undefined })) as Save;
+        for (const id of [save.id, ...(save.supersedes ?? [])]) submitted.set(id, draft);
+      }
       if (!accepted.has(args[1].deviceId)) accepted.set(args[1].deviceId, structuredClone([args[0], args[1], args[2]]));
     }
     return result;
@@ -204,6 +213,16 @@ const seedOne = (cluster: Cluster) => {
         publications.push({ device, through: publishedThrough });
       }
     })();
+  };
+  const observe = (device: number, id: string) => {
+    void cluster.devices[device]!.replica.outcome(id).then((outcome) => {
+      if (outcome) observed.set(id, outcome);
+    });
+  };
+  const reattach = (device: number) => {
+    // A replacement may apply a pre-restart pending save; retain only actual results across its next restart.
+    for (const entry of saves)
+      if (entry.device === device && !observed.has(entry.save.id)) observe(device, entry.save.id);
   };
   const write = (device: number, step: number, id: string, k: number) => {
     let change: Change;
@@ -229,9 +248,7 @@ const seedOne = (cluster: Cluster) => {
     const save = replica.save([change], { conditional: k > 0.95 });
     if (!save.id.endsWith(":noop")) {
       saves.push({ device, save, generation: generations[device]! });
-      void replica.outcome(save.id).then((outcome) => {
-        if (outcome) observed.set(save.id, outcome);
-      });
+      observe(device, save.id);
     }
   };
   const replay = async (device: number) => {
@@ -252,6 +269,7 @@ const seedOne = (cluster: Cluster) => {
     acceptedUpdates,
     compactionThresholdUpdates: 150,
     publications,
+    duplicateReplayBoundary: "relay documents.appendUpdate with an accepted encrypted envelope",
     duplicateReplays: duplicates,
     nonnoopSaves: saves.length,
     checkedOutcomes: outcomes,
@@ -273,11 +291,13 @@ const seedOne = (cluster: Cluster) => {
     generations,
     saves,
     observed,
+    submitted,
     outcomes,
     publications,
     compact,
     write,
     replay,
+    reattach,
     report,
     restore,
   };
@@ -299,6 +319,7 @@ const exerciseSeedOne = async (cluster: Cluster, run: ReturnType<typeof seedOne>
     } else if (x < 0.035) {
       run.attempts.restart++;
       await cluster.restart(device);
+      run.reattach(device);
       run.generations[device] = run.generations[device]! + 1;
       run.offline.delete(device);
     } else if (x < 0.04) {
@@ -361,9 +382,9 @@ const checkSeedOneOutcomes = async (cluster: Cluster, run: ReturnType<typeof see
       }
       if (!result || result.status === "refused" || result.dropped?.length) {
         const detail = retained?.detail as { save?: Save } | undefined;
-        expect(detail?.save?.changes.length, `missing recoverable draft for ${save.id}`).toBeGreaterThan(0);
-        expect(detail?.save?.device).toBe(replica.device);
-        expect(detail?.save?.changes.some((change) => change.id === save.changes[0]!.id)).toBe(true);
+        const submitted = run.submitted.get(save.id);
+        expect(submitted, `missing accepted effective draft for ${save.id}`).toBeDefined();
+        expect(detail?.save, `incorrect recoverable draft for ${save.id}`).toEqual(submitted);
       }
     } finally {
       clearTimeout(timer);
