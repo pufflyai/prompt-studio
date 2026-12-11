@@ -1,26 +1,23 @@
-import { Box, HStack, Input, Stack, Table, Text } from "@chakra-ui/react";
-import { EmptyState, SearchableMenu } from "@pstdio/ui";
-import { useState } from "react";
+import { Box, HStack, Input, Stack, Text } from "@chakra-ui/react";
+import { type ReactNode, useState } from "react";
 import { Button } from "../../src/button";
-import { CloudIcon } from "../../src/cloud-label";
-import { UserEditor } from "../../src/user-editor";
 import type { Person } from "./fixtures";
 import { ProposalDialog } from "./proposal-dialog";
+import { MemberCell, TeamTable } from "./team-table";
 
 interface TeamPeopleProps {
   people: Person[];
   owner: boolean;
   userId: string;
-  query: string;
+  actions?: ReactNode;
   remove: (id: string) => void;
 }
-export const TeamPeople = ({ people, owner, userId, query, remove }: TeamPeopleProps) => {
+export const TeamPeople = ({ people, owner, userId, actions, remove }: TeamPeopleProps) => {
   const [action, setAction] = useState<{ person: Person; kind: string }>();
   const [offer, setOffer] = useState<string>();
-  const filtered = people.filter((p) => `${p.name} ${p.handle}`.toLowerCase().includes(query.toLowerCase()));
   const current = userId;
   return (
-    <Stack gap="md">
+    <Stack gap="0" h="full" minH="0">
       {offer && (
         <HStack bg="bg.muted" p="md" justify="space-between" borderRadius="xs">
           <Text textStyle="label/M/regular">Ownership offered to {offer}. Waiting for acceptance.</Text>
@@ -29,58 +26,35 @@ export const TeamPeople = ({ people, owner, userId, query, remove }: TeamPeopleP
           </Button>
         </HStack>
       )}
-      <Table.Root size="sm" variant="line">
-        <Table.Header>
-          <Table.Row>
-            <Table.ColumnHeader>Member</Table.ColumnHeader>
-            <Table.ColumnHeader w="1/4">Role</Table.ColumnHeader>
-            <Table.ColumnHeader w="12">
-              <Box srOnly>Actions</Box>
-            </Table.ColumnHeader>
-          </Table.Row>
-        </Table.Header>
-        <Table.Body>
-          {filtered.map((person) => (
-            <Table.Row key={person.userId}>
-              <Table.Cell py="md">
-                <UserEditor name={person.name} handle={person.handle} current={person.userId === current} />
-              </Table.Cell>
-              <Table.Cell>
-                <Text textStyle="label/M/regular" color="fg.muted">
-                  {person.role === "owner" ? "Owner" : "Member"}
-                </Text>
-              </Table.Cell>
-              <Table.Cell>
-                {owner && person.role !== "owner" && (
-                  <SearchableMenu
-                    trigger={
-                      <Button size="xs" variant="ghost" aria-label={`Actions for ${person.name}`}>
-                        <CloudIcon name="ellipsis" />
-                      </Button>
-                    }
-                    searchPlaceholder="Find action"
-                    emptyState="No actions"
-                    showSearch={false}
-                    items={[
-                      {
-                        id: "transfer",
-                        label: "Transfer ownership…",
-                        onSelect: () => setAction({ person, kind: "transfer" }),
-                      },
-                      {
-                        id: "remove",
-                        label: "Remove from team…",
-                        onSelect: () => setAction({ person, kind: "remove" }),
-                      },
-                    ]}
-                  />
-                )}
-              </Table.Cell>
-            </Table.Row>
-          ))}
-        </Table.Body>
-      </Table.Root>
-      {!filtered.length && <EmptyState title="No members found" description="Try another name or handle." />}
+      <TeamTable
+        title="Members"
+        hiddenColumns={["id"]}
+        toolbarActions={actions}
+        getRowId={(row) => String(row.id)}
+        data={people.map((person) => ({
+          id: person.userId,
+          Member: {
+            display: (
+              <MemberCell person={person} current={person.userId === current}>
+                {person.name}
+              </MemberCell>
+            ),
+            sortValue: person.name,
+          },
+          Handle: `@${person.handle}`,
+          Role: person.role === "owner" ? "Owner" : "Member",
+        }))}
+        columnTypes={{ Member: "string", Handle: "string", Role: "string" }}
+        groupableColumns={["Role"]}
+        getRowActions={(row) => {
+          const person = people.find((person) => person.userId === row.id);
+          if (!owner || !person || person.role === "owner") return [];
+          return [
+            { label: "Transfer ownership…", onSelect: () => setAction({ person, kind: "transfer" }) },
+            { label: "Remove from team…", destructive: true, onSelect: () => setAction({ person, kind: "remove" }) },
+          ];
+        }}
+      />
       {action && (
         <ProposalDialog
           title={`${action.kind === "remove" ? "Remove" : "Transfer ownership to"} ${action.person.name}?`}
