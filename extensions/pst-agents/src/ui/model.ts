@@ -26,6 +26,25 @@ export function createTaskSender<T extends { requestId?: string; status?: string
   };
 }
 
+export function createReflectionSender(submit: (request: { runId: string; key: string }) => Promise<void>) {
+  const keys = new Map<string, string>();
+  let pending: Promise<void> | undefined;
+  return (runId: string) => {
+    if (pending) return pending;
+    const key = keys.get(runId) ?? crypto.randomUUID();
+    keys.set(runId, key);
+    pending = Promise.resolve()
+      .then(async () => {
+        await submit({ runId, key });
+        keys.delete(runId);
+      })
+      .finally(() => {
+        pending = undefined;
+      });
+    return pending;
+  };
+}
+
 export function createLoader<T>(read: () => Promise<T>, subscribe: (refresh: () => void) => () => void) {
   let state: { data?: T; error?: string; loading: boolean } = { loading: true };
   let generation = 0;
