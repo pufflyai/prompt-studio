@@ -28,6 +28,7 @@ import { logStartupFailure } from "./session-startup-failure";
 import { spawnAgentSession } from "./spawn-agent";
 
 type CreateSessionInput = {
+  id?: string;
   sender?: SessionMessageSender;
   projectId: string;
   workspaceId?: string;
@@ -176,6 +177,7 @@ export const createSessionScheduler = (deps: SessionsRouteDeps) => {
         if (!hasCapacity) {
           const queued = await deps.sessionService.createQueuedWithEntry(
             {
+              id: input.id,
               project_id: input.projectId,
               title: input.title,
               agent: input.agentId,
@@ -202,6 +204,7 @@ export const createSessionScheduler = (deps: SessionsRouteDeps) => {
 
         const started = await deps.sessionService.create(
           {
+            id: input.id,
             project_id: input.projectId,
             title: input.title,
             agent: input.agentId,

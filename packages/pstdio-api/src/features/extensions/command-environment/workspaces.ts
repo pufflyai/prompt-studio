@@ -62,6 +62,7 @@ export const createExtensionWorkspace = async (
     "providerId" in input.workspaceInput
       ? input.workspaceInput
       : {
+          id: input.workspaceInput.id,
           projectId: input.workspaceInput.project_id,
           providerId: input.workspaceInput.provider_id,
           shorthandBase: input.workspaceInput.shorthand_base,
@@ -76,6 +77,7 @@ export const createExtensionWorkspace = async (
   const shorthandBase = workspaceInput.shorthandBase;
 
   const workspace = await createProviderBackedWorkspace(deps, {
+    id: workspaceInput.id,
     projectId,
     shorthandBase,
     anchors,

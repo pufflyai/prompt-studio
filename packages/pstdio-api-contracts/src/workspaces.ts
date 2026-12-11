@@ -117,6 +117,7 @@ export const workspaceSchema = z.object({
 export const workspaceListItemSchema = workspaceSchema;
 
 export const createWorkspaceInputSchema = z.object({
+  id: z.uuid().optional().describe("Chosen workspace UUID, for retry-safe automation effects."),
   device_id: z.string().min(1).optional(),
   project_id: z.string().min(1),
   /** Provider responsible for creating the workspace. */
@@ -130,6 +131,7 @@ export const createWorkspaceInputSchema = z.object({
 });
 
 export const extensionWorkspaceCreateInputSchema = z.object({
+  id: z.uuid().optional(),
   deviceId: z.string().min(1).optional(),
   projectId: z.string().min(1),
   providerId: z.string().min(1),

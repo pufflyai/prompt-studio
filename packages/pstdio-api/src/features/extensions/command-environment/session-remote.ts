@@ -48,6 +48,7 @@ export const createRemoteSession = async (
         type: "session.create",
         workbenchOrigin: await forwardingWorkbenchOrigin(deps, input.workbenchOrigin),
         input: {
+          id: sessionInput.id,
           projectId: input.projectId,
           title: sessionInput.title,
           prompt: sessionInput.prompt,

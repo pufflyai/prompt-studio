@@ -3,6 +3,7 @@ import type { createSessionsDBService } from "pstdio-db";
 import { createSessionStore } from "../features/sessions/session-store";
 import type { EventBus } from "../features/sync/event-bus";
 import { apiLogger } from "../lib/logger";
+import { createWithChosenId } from "./creation-id";
 import { publishCreatedResourceAnchors, publishResourceAnchorChanges } from "./resource-anchor-events";
 import { removeSession } from "./session-removal";
 import { releasesCapacity, type TransitionStatusOptions, writeSessionTransition } from "./session-status-transition";
@@ -77,6 +78,14 @@ const createSessionAnchorMethods = (
   },
 });
 
+const validateCreationAnchors =
+  (deps: SessionServiceDeps, input: { anchors?: ResourceAnchor[] }) =>
+  (row: { id: string; project_id: string | null }) =>
+    deps.validateCreatedAnchors?.(
+      { type: "session", id: row.id, projectId: row.project_id!, extensionId: "pstdio" },
+      input.anchors ?? [],
+    ) ?? Promise.resolve();
+
 export const createSessionService = (deps: SessionServiceDeps) => {
   const raw = deps.sessionsDb;
   const store = createSessionStore({ onIdleTurn: deps.onIdleTurn });
@@ -142,13 +151,8 @@ export const createSessionService = (deps: SessionServiceDeps) => {
   const emitStatusChanged = sessionHook(deps.onSessionStatusChanged);
 
   const create = async (input: Parameters<typeof raw.create>[0], options: CreateSessionOptions = {}) => {
-    const session = await raw.create(
-      input,
-      (row) =>
-        deps.validateCreatedAnchors?.(
-          { type: "session", id: row.id, projectId: row.project_id!, extensionId: "pstdio" },
-          input.anchors ?? [],
-        ) ?? Promise.resolve(),
+    const session = await createWithChosenId(input.id, raw.get, () =>
+      raw.create(input, validateCreationAnchors(deps, input)),
     );
     deps.eventBus.emit("sessions", "set", session);
     publishCreatedResourceAnchors(deps.eventBus, "session", session);
@@ -162,13 +166,8 @@ export const createSessionService = (deps: SessionServiceDeps) => {
     input: Parameters<typeof raw.createQueuedWithEntry>[0],
     options: CreateSessionOptions = {},
   ) => {
-    const session = await raw.createQueuedWithEntry(
-      input,
-      (row) =>
-        deps.validateCreatedAnchors?.(
-          { type: "session", id: row.id, projectId: row.project_id!, extensionId: "pstdio" },
-          input.anchors ?? [],
-        ) ?? Promise.resolve(),
+    const session = await createWithChosenId(input.id, raw.get, () =>
+      raw.createQueuedWithEntry(input, validateCreationAnchors(deps, input)),
     );
     deps.eventBus.emit("sessions", "set", session);
     publishCreatedResourceAnchors(deps.eventBus, "session", session);

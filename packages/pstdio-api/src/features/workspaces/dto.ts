@@ -19,6 +19,7 @@ export const workspaceListItemResponseSchema = workspaceListItemSchema.extend(ex
 export const createWorkspaceBodySchema = z.union([
   createWorkspaceInputSchema.strict(),
   extensionWorkspaceCreateInputSchema.strict().transform((input) => ({
+    id: input.id,
     project_id: input.projectId,
     device_id: input.deviceId,
     provider_id: input.providerId,

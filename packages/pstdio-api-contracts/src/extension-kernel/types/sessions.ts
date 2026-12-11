@@ -165,6 +165,8 @@ export interface ExtensionSessionsApi extends ExtensionSessionControlsApi {
   query(input?: ExtensionSessionQuery): Promise<ExtensionSessionPage>;
 
   create(input: {
+    /** Choose a run-derived UUID for retry-safe creation. An existing ID is refused. */
+    id?: string;
     title: string;
     prompt?: string;
     harness?: ExtensionHarnessInput;

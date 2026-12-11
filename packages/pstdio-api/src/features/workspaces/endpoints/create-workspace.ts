@@ -1,5 +1,6 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import type { JsonObject } from "pstdio-api-contracts/extension-kernel";
+import { CreationIdConflict } from "../../../services/creation-id";
 import type { AppRouteHandler } from "../../../types";
 import { deviceCommandResponse, remoteCreationDevice } from "../../account/device-command-response";
 import { ProjectFolderMissingError } from "../../projects/project-folder-missing";
@@ -59,6 +60,7 @@ export const createWorkspaceHandler = (deps: WorkspacesRouteDeps): AppRouteHandl
         {
           type: "workspace.create",
           input: {
+            id: input.id,
             projectId: input.project_id,
             providerId: input.provider_id,
             shorthandBase: input.shorthand_base,
@@ -72,6 +74,7 @@ export const createWorkspaceHandler = (deps: WorkspacesRouteDeps): AppRouteHandl
     let workspace: Awaited<ReturnType<typeof createProviderBackedWorkspace>>;
     try {
       workspace = await createProviderBackedWorkspace(deps, {
+        id: input.id,
         projectId: input.project_id,
         providerId: input.provider_id,
         params: input.params as JsonObject | undefined,
@@ -82,6 +85,7 @@ export const createWorkspaceHandler = (deps: WorkspacesRouteDeps): AppRouteHandl
           runWorkspaceProvisioning(deps, { projectId: input.project_id, workspace, repoPath }),
       });
     } catch (error) {
+      if (error instanceof CreationIdConflict) return c.json({ error: error.message, code: error.code }, 409);
       if (error instanceof InvalidWorkspaceShorthandError || error instanceof InvalidWorkspaceParamsError)
         return c.json({ error: error.message }, 400);
       if (error instanceof WorkspaceSourceNotFoundError) return c.json({ error: error.message }, 404);

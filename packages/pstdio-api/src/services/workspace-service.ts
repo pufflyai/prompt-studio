@@ -3,6 +3,7 @@ import type { createWorkspacesDBService } from "pstdio-db";
 import type { EventBus } from "../features/sync/event-bus";
 import { catalogProviderId } from "../features/workspaces/workspace-provider-identity";
 import { apiLogger } from "../lib/logger";
+import { createWithChosenId } from "./creation-id";
 import {
   publishCreatedResourceAnchors,
   publishResourceAnchorChanges,
@@ -66,13 +67,15 @@ export const createWorkspaceService = (deps: WorkspaceServiceDeps) => {
   // --- mutations (orchestrated) ---
   const create = async (input: Parameters<typeof raw.create>[0]) => {
     const workspace = canonicalWorkspace(
-      await raw.create(
-        input,
-        (row) =>
-          deps.validateCreatedAnchors?.(
-            { type: "workspace", id: row.id, projectId: row.project_id!, extensionId: "pstdio" },
-            input.anchors ?? [],
-          ) ?? Promise.resolve(),
+      await createWithChosenId(input.id, raw.get, () =>
+        raw.create(
+          input,
+          (row) =>
+            deps.validateCreatedAnchors?.(
+              { type: "workspace", id: row.id, projectId: row.project_id!, extensionId: "pstdio" },
+              input.anchors ?? [],
+            ) ?? Promise.resolve(),
+        ),
       ),
     );
     deps.eventBus.emit("workspaces", "set", workspace);
@@ -83,13 +86,15 @@ export const createWorkspaceService = (deps: WorkspaceServiceDeps) => {
 
   const createStandalone = async (input: Parameters<typeof raw.createStandalone>[0]) => {
     const workspace = canonicalWorkspace(
-      await raw.createStandalone(
-        input,
-        (row) =>
-          deps.validateCreatedAnchors?.(
-            { type: "workspace", id: row.id, projectId: row.project_id!, extensionId: "pstdio" },
-            input.anchors ?? [],
-          ) ?? Promise.resolve(),
+      await createWithChosenId(input.id, raw.get, () =>
+        raw.createStandalone(
+          input,
+          (row) =>
+            deps.validateCreatedAnchors?.(
+              { type: "workspace", id: row.id, projectId: row.project_id!, extensionId: "pstdio" },
+              input.anchors ?? [],
+            ) ?? Promise.resolve(),
+        ),
       ),
     );
     deps.eventBus.emit("workspaces", "set", workspace);

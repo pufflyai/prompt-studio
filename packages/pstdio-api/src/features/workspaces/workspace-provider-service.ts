@@ -10,7 +10,7 @@ import {
   rootProviderId,
   worktreeProviderId,
 } from "./workspace-provider-identity";
-import { resolveWorkspaceParams } from "./workspace-provider-params";
+import { InvalidWorkspaceParamsError, resolveWorkspaceParams } from "./workspace-provider-params";
 import type { WorkspaceRecord } from "./workspace-provider-projection";
 import { assertWorkspaceShorthand } from "./workspace-shorthand";
 
@@ -37,6 +37,7 @@ const requireSuccessfulSetup = (workspace: WorkspaceRecord) => {
 export const createProviderBackedWorkspace = async (
   deps: WorkspacesRouteDeps,
   input: {
+    id?: string;
     projectId: string;
     shorthandBase?: string;
     name?: string;
@@ -58,6 +59,7 @@ export const createProviderBackedWorkspace = async (
   });
   const home = await deps.workspaceService.getDefault(input.projectId);
   if (providerId === rootProviderId && !input.isDefault) {
+    if (input.id) throw new InvalidWorkspaceParamsError("A root workspace cannot use a caller-chosen ID.");
     if (home) return home;
     throw new WorkspaceSourceNotFoundError("The project has no default workspace.");
   }
@@ -69,6 +71,7 @@ export const createProviderBackedWorkspace = async (
       : params;
   const operationId = crypto.randomUUID();
   const createInput = {
+    id: input.id,
     project_id: input.projectId,
     anchors: input.anchors,
     name: input.name,

@@ -51,6 +51,7 @@ export const createWorkspacesDBService = (db: DbClient) => {
     );
 
     const record = buildWorkspaceRecord({
+      id: input.id,
       project_id: input.project_id,
       shorthand,
       name: input.name,
@@ -91,6 +92,7 @@ export const createWorkspacesDBService = (db: DbClient) => {
     );
 
     const record = buildWorkspaceRecord({
+      id: input.id,
       project_id: input.project_id,
       shorthand,
       anchors: input.anchors,

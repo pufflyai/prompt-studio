@@ -31,7 +31,12 @@ test("public extension sessions allow optional-cwd chat in a cloud project while
     await expectRejection(
       api.create({ title: "Code", prompt: "Hello", harness: { harnessId: testHarnessId("coder") } }),
     ).toThrow("folder");
-    const chatInput = { title: "Chat", prompt: "Hello", harness: { harnessId: testHarnessId("chat") } };
+    const chatInput = {
+      id: crypto.randomUUID(),
+      title: "Chat",
+      prompt: "Hello",
+      harness: { harnessId: testHarnessId("chat") },
+    };
     await expectRejection(api.create(chatInput)).toMatchObject({
       name: "SessionCreateRefused",
       message: "Model catalog unavailable",
@@ -39,8 +44,10 @@ test("public extension sessions allow optional-cwd chat in a cloud project while
     expect((await api.query({ limit: 10 })).items).toEqual([]);
     catalogAvailable = true;
     const chat = await api.create(chatInput);
+    expect(chat.id).toBe(chatInput.id);
     expect(chat.cwd).toBeNull();
     expect(chat.workspaceId).toBeTruthy();
+    await expectRejection(api.create(chatInput)).toMatchObject({ name: "CreationIdConflict" });
   } finally {
     await handle.close();
   }

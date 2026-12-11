@@ -93,6 +93,7 @@ export const createLocalSession = async (
     ? await createSessionHarnessOperation(
         deps,
         {
+          id: input.id,
           workspaceId,
           project_id: projectId,
           title: input.title,
@@ -112,6 +113,7 @@ export const createLocalSession = async (
         requestSignal?.throwIfAborted();
         const getSender = () => resolveMessageSender(deps, projectId, input.source, caller.workbenchOrigin());
         return createSessionScheduler(deps).createSession({
+          id: input.id,
           projectId,
           workspaceId,
           title: input.title,

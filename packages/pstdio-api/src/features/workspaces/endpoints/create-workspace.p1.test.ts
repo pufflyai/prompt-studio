@@ -67,6 +67,36 @@ afterAll(async () => {
   rmSync(tempRoot, { recursive: true, force: true });
 });
 
+test("keeps a chosen workspace ID and refuses duplicate creation before provisioning", async () => {
+  const repoRoot = createGitRepo("chosen-workspace-id");
+  await openProjectFolder(repoRoot);
+  const id = crypto.randomUUID();
+  const create = () =>
+    app.request("/v1/workspaces", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ id, project_id: projectId, provider_id: "pstdio.worktree" }),
+    });
+  const first = await create();
+  expect(first.status).toBe(201);
+  const workspace = await first.json();
+  expect(workspace.id).toBe(id);
+  const retry = await create();
+  expect(retry.status).toBe(409);
+  expect(await retry.json()).toMatchObject({ code: "id_already_exists" });
+  expect(await appHandle.deps.workspaceService.get(id)).toMatchObject({ root_path: workspace.root_path });
+  expect(existsSync(workspace.root_path)).toBe(true);
+});
+
+test("refuses a chosen ID when the root provider only returns the existing default workspace", async () => {
+  const response = await app.request("/v1/workspaces", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ id: crypto.randomUUID(), project_id: projectId, provider_id: "pstdio.root" }),
+  });
+  expect(response.status).toBe(400);
+});
+
 test("creates from an explicit Git commit without loading branch choices", async () => {
   const repoRoot = createGitRepo("explicit-base-without-branch-options");
   const base = execFileSync("git", ["-C", repoRoot, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();

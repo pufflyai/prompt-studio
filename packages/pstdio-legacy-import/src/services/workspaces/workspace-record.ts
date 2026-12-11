@@ -15,6 +15,7 @@ import { workspaceColumns, writeLegacyResourceLinks } from "../legacy-resource-l
 export type JsonObject = Record<string, unknown>;
 
 export type CreateInput = {
+  id?: string;
   project_id: string;
   shorthand_base: string;
   anchors?: ResourceAnchor[];
@@ -72,6 +73,7 @@ export const nextStandaloneWorkspaceShorthand = (existingShorthands: string[]) =
 };
 
 export const buildWorkspaceRecord = (input: {
+  id?: string;
   project_id: string;
   shorthand: string;
   name?: string;
@@ -92,7 +94,7 @@ export const buildWorkspaceRecord = (input: {
 }) => {
   const timestamp = nowTimestamp();
   return {
-    id: crypto.randomUUID(),
+    id: input.id ?? crypto.randomUUID(),
     project_id: input.project_id,
     name: input.name ?? input.shorthand,
     branch: input.branch ?? null,
