@@ -2,4 +2,4 @@
 "pstdio": patch
 ---
 
-Show a reload button when an extension webview command fails because its backend or a dependency needs to be reloaded.
+Show a reload button at the bottom of the extension view when its backend or a dependency needs to be reloaded.

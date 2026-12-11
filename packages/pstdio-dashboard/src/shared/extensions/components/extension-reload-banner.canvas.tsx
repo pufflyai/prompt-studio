@@ -1,4 +1,5 @@
 import { Box, Button, Checkbox, Stack, Text } from "@chakra-ui/react";
+import { ActionErrorSlot } from "@pstdio/ui";
 import { useState } from "react";
 import { ExtensionReloadBanner } from "./extension-reload-banner";
 
@@ -18,7 +19,7 @@ export const ReloadExtension = () => {
   }
   return (
     <Box position="relative" h="280px" borderWidth="1px">
-      <Stack position="absolute" bottom="md" insetInline="md" align="start">
+      <Stack position="absolute" top="md" insetInline="md" align="start">
         <Text>Writers’ Room</Text>
         <Checkbox.Root checked={fail} onCheckedChange={({ checked }) => setFail(checked === true)}>
           <Checkbox.HiddenInput />
@@ -28,22 +29,24 @@ export const ReloadExtension = () => {
         <Button onClick={() => setState("required")}>Show error</Button>
       </Stack>
       {state !== "dismissed" && (
-        <ExtensionReloadBanner
-          title={title}
-          detail={detail}
-          reloadLabel="Reload extension"
-          pending={state === "pending"}
-          reloaded={state === "reloaded"}
-          onDismiss={() => setState("dismissed")}
-          onReload={
-            state === "reloaded"
-              ? undefined
-              : () => {
-                  setState("pending");
-                  setTimeout(() => setState(fail ? "failed" : "reloaded"), 600);
-                }
-          }
-        />
+        <ActionErrorSlot>
+          <ExtensionReloadBanner
+            title={title}
+            detail={detail}
+            reloadLabel="Reload extension"
+            pending={state === "pending"}
+            reloaded={state === "reloaded"}
+            onDismiss={() => setState("dismissed")}
+            onReload={
+              state === "reloaded"
+                ? undefined
+                : () => {
+                    setState("pending");
+                    setTimeout(() => setState(fail ? "failed" : "reloaded"), 600);
+                  }
+            }
+          />
+        </ActionErrorSlot>
       )}
     </Box>
   );

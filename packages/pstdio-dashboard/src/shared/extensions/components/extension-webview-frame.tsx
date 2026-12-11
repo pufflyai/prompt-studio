@@ -125,9 +125,9 @@ const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
   const { extensionId, extensionInstanceId, installName, projectId, resource, terminal, title, webview, webviewId } =
     props;
   const { themePreference, themePreferences } = useThemePreference();
-  const { showError, errorNotice, clearError } = useActionError();
   const projectExtensions = useProjectExtensions(projectId);
   const recovery = useWebviewExtensionReload(projectId, projectExtensions.data?.extensions);
+  const { showError, errorNotice, clearError } = useActionError("bottom", recovery.notice);
   const showNotice = (notice: { type?: "info" | "success" | "warning"; title?: string; description?: string }) => {
     if (!notice.title && !notice.description) return;
     props.workbench?.notifications.show({
@@ -288,7 +288,6 @@ const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
 
   return (
     <>
-      {errorNotice}
       <BridgedWebviewSurface
         key={JSON.stringify([view.id, view.webview.runtimeUrl, view.webview.moduleUrl])}
         visible={props.visible}
@@ -330,7 +329,7 @@ const ActiveExtensionWebviewFrame = (props: ExtensionWebviewFrameProps) => {
         capabilities={capabilities}
         hostEvents={hostEvents}
       />
-      {recovery.notice}
+      {errorNotice}
     </>
   );
 };
