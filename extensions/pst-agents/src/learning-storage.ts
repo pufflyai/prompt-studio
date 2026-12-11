@@ -1,6 +1,8 @@
 import type { ExtensionContextBase, StorageRecordIndex } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { changed } from "./events";
+import { type LearningOwnerContext, requireLearningOwner } from "./learning-authority";
+import { chooseReviewHarness, reviewHarnessSchema } from "./learning-targets";
 import { loadAgent, requireDevice } from "./profiles";
 import { readMarkdown, requireRecord, requireSaved, StaleRevision, saveRecords } from "./storage";
 
@@ -14,6 +16,7 @@ export const policySchema = z.strictObject({
   maxReviewsPerDay: z.number().int().min(1).max(10),
   day: z.string(),
   used: z.number().int().nonnegative(),
+  reviewHarness: reviewHarnessSchema.optional(),
 });
 export const reviewSchema = z.strictObject({
   id: z.string(),
@@ -29,6 +32,7 @@ export const reviewSchema = z.strictObject({
   identityRevision: z.string(),
   memoryRevision: z.string(),
   sourceMemoryRevision: z.string(),
+  reviewHarness: reviewHarnessSchema.optional(),
   mode: z.enum(["automatic", "reflect"]),
   key: z.string(),
   state: z.enum([
@@ -75,7 +79,7 @@ export async function policyRecord(ctx: ExtensionContextBase, agentId: string) {
   const { agent, record: agentRecord } = await loadAgent(ctx.storage, agentId);
   await requireDevice(ctx, agent);
   const record = await ctx.storage.records.read(ctx.storage.records.id(policyKey(agentId)));
-  const policy =
+  const policy: z.infer<typeof policySchema> =
     record.exists && !record.deleted
       ? policySchema.parse(record.value)
       : {
@@ -150,14 +154,29 @@ export async function cancelLearning(ctx: ExtensionContextBase, id: string) {
   return review;
 }
 export async function configureLearning(
-  ctx: ExtensionContextBase,
-  input: { agentId: string; expectedRevision: string; enabled: boolean; maxReviewsPerDay: number },
+  ctx: LearningOwnerContext,
+  input: {
+    agentId: string;
+    expectedRevision: string;
+    enabled: boolean;
+    maxReviewsPerDay: number;
+    reviewHarnessId?: string;
+    reviewTargetId?: string;
+  },
 ) {
+  requireLearningOwner(ctx);
   const { record, policy } = await policyRecord(ctx, input.agentId);
   if (input.expectedRevision !== policy.revision) throw new StaleRevision();
   // expectedRevision is the command guard, not persisted policy data.
-  const { expectedRevision: _expected, ...configuration } = input;
-  const updated = policySchema.parse({ ...policy, ...configuration, revision: crypto.randomUUID() });
+  const reviewHarness = await chooseReviewHarness(ctx, policy.reviewHarness, input);
+  const { expectedRevision: _expected, reviewHarnessId: _harness, reviewTargetId: _target, ...configuration } = input;
+  const { reviewHarness: _previous, ...preserved } = policy;
+  const updated = policySchema.parse({
+    ...preserved,
+    ...configuration,
+    ...(reviewHarness ? { reviewHarness } : {}),
+    revision: crypto.randomUUID(),
+  });
   if (record.exists)
     requireSaved(
       await ctx.storage.records.commitIfCurrent({

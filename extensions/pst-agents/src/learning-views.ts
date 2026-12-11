@@ -18,6 +18,7 @@ import {
   reflectCommand,
 } from "./learning-commands";
 import { learningIndex, learningKind, readLearning, readPolicy } from "./learning-storage";
+import { qualifiedReviewApi, reviewTargetChoices } from "./learning-targets";
 import { agentsPageReference } from "./navigation";
 import { agentKind, agentRef } from "./profiles";
 import { StaleRevision } from "./storage";
@@ -31,17 +32,30 @@ const policyView = defineView({
       const agent = await ownedAgent(ctx, z.string().parse(renderer.resource?.id));
       const policy = await readPolicy(ctx, agent.id);
       if (policy.revision !== renderer.resource?.metadata?.revision) throw new StaleRevision();
-      const capability = await ctx.sessions.restricted?.capability({ harnessId: agent.harness.harnessId });
+      const available = !!(await qualifiedReviewApi(ctx, policy.reviewHarness));
+      const targets = await reviewTargetChoices(ctx, policy.reviewHarness);
       return {
         params: [
           {
             id: "capability",
             type: "readOnly",
             name: "Review execution",
-            value:
-              capability?.contractVersion === 1 && capability.supported
-                ? "Qualified restricted review available"
-                : "Unavailable. The harness must enforce restricted execution before a review can start.",
+            value: available
+              ? "Qualified restricted review available"
+              : "Choose an available qualified review executor before enabling learning.",
+          },
+          {
+            id: "reviewTargetId",
+            type: "selection",
+            name: "Review executor",
+            description:
+              "Send completed task excerpts and current project memory only to this selected destination and model. The ordinary task harness is unchanged.",
+            options: targets.items.map((target) => ({
+              id: target.id,
+              name: `${target.label} · ${target.harness.model}`,
+            })),
+            defaultValue: policy.reviewHarness?.id ?? "",
+            clearable: true,
           },
           {
             id: "enabled",
@@ -63,12 +77,19 @@ const policyView = defineView({
       };
     },
     async onApply(ctx, { renderer, values }) {
+      const agentId = z.string().parse(renderer.resource?.id);
+      const policy = await readPolicy(ctx, agentId);
+      const targets = await reviewTargetChoices(ctx, policy.reviewHarness);
+      const selectedId = z.string().parse(values.reviewTargetId ?? "");
+      const selected = targets.items.find(({ id }) => id === selectedId);
       const outcome = await ctx.commands.execute(configureLearningCommand.ref, {
         params: {
-          agentId: z.string().parse(renderer.resource?.id),
+          agentId,
           expectedRevision: z.string().parse(renderer.resource?.metadata?.revision),
           enabled: z.boolean().parse(values.enabled),
           maxReviewsPerDay: z.number().parse(values.maxReviewsPerDay),
+          reviewHarnessId: selected?.harness.harnessId,
+          reviewTargetId: selectedId,
         },
       });
       if (!outcome.ok) throw new Error(outcome.reason);
@@ -120,6 +141,14 @@ export const proposalView = defineView({
       return {
         readOnly: review.state !== "pending",
         params: [
+          {
+            id: "reviewExecutor",
+            type: "readOnly",
+            name: "Review executor",
+            value: review.reviewHarness
+              ? `${review.reviewHarness.label} · ${review.reviewHarness.harness.model}`
+              : "Previously accepted review",
+          },
           { id: "reason", type: "readOnly", name: "Reason", value: proposal.candidate.reason },
           {
             id: "source",

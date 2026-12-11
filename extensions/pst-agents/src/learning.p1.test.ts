@@ -25,6 +25,13 @@ async function fixture() {
   });
   let successful = true;
   let capability = true;
+  let targetVersion = 1;
+  const reviewTarget = () => ({
+    contractVersion: 1 as const,
+    id: `qualified-v1:fixture-${targetVersion}`,
+    label: "Owner-approved local review fixture",
+    harness: { harnessId: "review-only", model: "exact-review-model", params: { thinking: "off" } },
+  });
   let triggerKind = "manual";
   let sourceCreatedAt = new Date().toISOString();
   let beforeSubmit: (() => Promise<void>) | undefined;
@@ -40,6 +47,8 @@ async function fixture() {
     exitCause: "completed",
   };
   const restricted: RestrictedSessionsApi = {
+    qualifiedTarget: async ({ harnessId }) => (capability && harnessId === "review-only" ? reviewTarget() : null),
+    qualifiedTargets: async () => ({ items: capability ? [reviewTarget()] : [], nextCursor: null }),
     capability: async () => {
       await beforeCapability?.();
       return { contractVersion: 1, supported: capability };
@@ -53,6 +62,7 @@ async function fixture() {
     }),
     submit: async (input) => {
       await beforeSubmit?.();
+      if (input.qualifiedTargetId !== reviewTarget().id) throw new Error("restricted_target_changed");
       if (input.precondition) {
         const current = await storage.records.read(input.precondition.recordId);
         if (current.revision !== input.precondition.revision) throw new Error("saved state changed");
@@ -73,6 +83,14 @@ async function fixture() {
     params: {},
     overrides: {
       extensionId: "pstdio.agents",
+      invocation: {
+        authority: {
+          version: 1,
+          projectId: "project",
+          deviceId: "device",
+          subject: { kind: "human", principalId: "fixture-owner" },
+        },
+      },
       account: { projectSyncStatus: async () => ({ state: "local", offlineReady: true }) },
       workspaces: {
         get: async () => ({ id: "workspace", projectId: "project", rootPath: "/fixture" }),
@@ -118,6 +136,10 @@ async function fixture() {
     agent,
     submissions,
     cancelled,
+    reviewTarget,
+    changeReviewTarget: () => {
+      targetVersion++;
+    },
     setOutput: (text: string) => {
       output = text;
     },
@@ -150,9 +172,121 @@ async function fixture() {
         expectedRevision: (await readPolicy(ctx, agent.id)).revision,
         enabled: true,
         maxReviewsPerDay,
+        reviewHarnessId: "review-only",
+        reviewTargetId: reviewTarget().id,
       }),
   };
 }
+
+describe("explicit review executor consent", () => {
+  test("requires explicit qualified review selection before enablement", async () => {
+    const f = await fixture();
+    await expect(
+      configureLearning(f.ctx, { agentId: f.agent.id, expectedRevision: "off", enabled: true, maxReviewsPerDay: 10 }),
+    ).rejects.toThrow("Choose a qualified review executor");
+    expect((await readPolicy(f.ctx, f.agent.id)).enabled).toBe(false);
+    expect(f.submissions).toHaveLength(0);
+  });
+  test("uses the explicitly selected separate review executor without changing the ordinary Agent", async () => {
+    const f = await fixture();
+    await f.enable();
+    const policy = await readPolicy(f.ctx, f.agent.id);
+    expect(policy.reviewHarness).toEqual(f.reviewTarget());
+    const review = await admitLearning(f.ctx, "foreground");
+    expect(review?.reviewHarness).toEqual(f.reviewTarget());
+    await processLearning(f.ctx, review!.id);
+    expect(f.submissions).toEqual([
+      expect.objectContaining({ harness: f.reviewTarget().harness, qualifiedTargetId: f.reviewTarget().id }),
+    ]);
+    expect((await loadAgent(f.ctx.storage, f.agent.id)).agent.harness).toEqual({ harnessId: "fixture" });
+  });
+  test("a changed review destination requires a new owner selection and cannot debit or infer", async () => {
+    const f = await fixture();
+    await f.enable();
+    f.changeReviewTarget();
+    const review = await admitLearning(f.ctx, "foreground");
+    expect(review?.state).toBe("skipped");
+    expect((await readPolicy(f.ctx, f.agent.id)).used).toBe(0);
+    expect(f.submissions).toHaveLength(0);
+  });
+  test("an enabled legacy policy without explicit review consent cannot use the ordinary harness", async () => {
+    const f = await fixture();
+    await f.ctx.storage.records.commit({
+      operationId: "legacy-policy",
+      edits: [
+        {
+          recordId: f.ctx.storage.records.id(`learning-policy:${f.agent.id}`),
+          replace: { agentId: f.agent.id, revision: "legacy", enabled: true, maxReviewsPerDay: 10, day: "", used: 0 },
+        },
+      ],
+    });
+    f.setBeforeCapability(async () => {
+      throw new Error("Ordinary harness capability must not be used.");
+    });
+    expect((await admitLearning(f.ctx, "foreground"))?.state).toBe("skipped");
+    expect((await readPolicy(f.ctx, f.agent.id)).used).toBe(0);
+    expect(f.submissions).toHaveLength(0);
+  });
+  test("target changes after review admission prevent source reads and native submission", async () => {
+    const f = await fixture();
+    await f.enable();
+    const review = await admitLearning(f.ctx, "foreground");
+    let reads = 0;
+    f.ctx.sessions.restricted!.source = async () => {
+      reads++;
+      throw new Error("No source read after target change.");
+    };
+    f.changeReviewTarget();
+    expect((await processLearning(f.ctx, review!.id)).state).toBe("failed");
+    expect(reads).toBe(0);
+    expect(f.submissions).toHaveLength(0);
+  });
+  test("accepted review recovery and approval survive Off and unavailable current target", async () => {
+    const f = await fixture();
+    await f.enable();
+    const review = await admitLearning(f.ctx, "foreground");
+    const submit = f.ctx.sessions.restricted!.submit;
+    f.ctx.sessions.restricted!.submit = async (input) => {
+      await submit(input);
+      throw new Error("Lost admission response");
+    };
+    expect((await processLearning(f.ctx, review!.id)).state).toBe("running");
+    await f.setEnabled(false);
+    f.changeReviewTarget();
+    f.setCapability(false);
+    const pending = await processLearning(f.ctx, review!.id);
+    expect(pending.state).toBe("pending");
+    expect(pending.reviewHarness?.id).toBe("qualified-v1:fixture-1");
+    await decideLearning(f.ctx, {
+      proposalId: pending.id,
+      expectedRevision: pending.revision,
+      expectedMemoryRevision: pending.memoryRevision,
+      decision: "approve",
+    });
+    expect((await readMemory(f.ctx.storage, f.agent.id)).entries[0]?.content).toBe("Use public APIs");
+    expect((await loadAgent(f.ctx.storage, f.agent.id)).agent.enabled).toBe(false);
+    expect(f.submissions).toHaveLength(1);
+  });
+  test("disabling learning remains possible when its saved executor is unavailable", async () => {
+    const f = await fixture();
+    await f.enable();
+    const review = await admitLearning(f.ctx, "foreground");
+    f.setCapability(false);
+    const policy = await readPolicy(f.ctx, f.agent.id);
+    const off = await configureLearning(f.ctx, {
+      agentId: f.agent.id,
+      expectedRevision: policy.revision,
+      enabled: false,
+      maxReviewsPerDay: 10,
+      reviewHarnessId: "review-only",
+      reviewTargetId: f.reviewTarget().id,
+    });
+    expect(off.enabled).toBe(false);
+    expect(off.reviewHarness).toEqual(policy.reviewHarness);
+    expect((await readLearning(f.ctx, review!.id)).review.state).toBe("cancelled");
+    expect(f.submissions).toHaveLength(0);
+  });
+});
 
 describe("approval-only learning", () => {
   test("starts off and fails closed before source or model work on an unqualified host", async () => {
@@ -266,6 +400,66 @@ describe("approval-only learning", () => {
     expect((await readLearning(f.ctx, r!.id)).review.state).toBe("failed");
     expect((await readMemory(f.ctx.storage, f.agent.id)).markdown).toBe("");
   });
+});
+
+describe("owner-only learning changes", () => {
+  for (const kind of ["anonymous", "session-request", "automation", "other-project"] as const)
+    test(`known revisions and a forged CLI source cannot authorize ${kind}`, async () => {
+      const f = await fixture();
+      await f.enable();
+      const review = await admitLearning(f.ctx, "foreground");
+      const pending = await processLearning(f.ctx, review!.id);
+      const policy = await readPolicy(f.ctx, f.agent.id);
+      const subject =
+        kind === "session-request"
+          ? {
+              kind: "session-request" as const,
+              sessionId: "source-session",
+              requestId: "source-request",
+              deviceId: "device",
+            }
+          : {
+              kind: "automation" as const,
+              runId: "run",
+              commandRef: "pstdio.agents.command.learning.process",
+              deviceId: "device",
+            };
+      const ctx = {
+        ...f.ctx,
+        invocation: {
+          source: "cli" as const,
+          authority:
+            kind === "anonymous"
+              ? undefined
+              : {
+                  version: 1 as const,
+                  projectId: kind === "other-project" ? "different" : "project",
+                  deviceId: "device",
+                  subject: kind === "other-project" ? { kind: "human" as const, principalId: "forged-owner" } : subject,
+                },
+        },
+      };
+      await expect(
+        configureLearning(ctx, {
+          agentId: f.agent.id,
+          expectedRevision: policy.revision,
+          enabled: false,
+          maxReviewsPerDay: 1,
+        }),
+      ).rejects.toThrow("Only the project owner");
+      for (const decision of ["approve", "reject"] as const)
+        await expect(
+          decideLearning(ctx, {
+            proposalId: pending.id,
+            expectedRevision: pending.revision,
+            expectedMemoryRevision: pending.memoryRevision,
+            decision,
+          }),
+        ).rejects.toThrow("Only the project owner");
+      expect((await readPolicy(f.ctx, f.agent.id)).revision).toBe(policy.revision);
+      expect((await readLearning(f.ctx, pending.id)).review.state).toBe("pending");
+      expect((await readMemory(f.ctx.storage, f.agent.id)).entries).toHaveLength(0);
+    });
 });
 
 describe("learning publication races", () => {
@@ -563,9 +757,24 @@ test("durable source catch-up handles completion before foreground receipt persi
   const { routineFixture } = await import("./routine.test-fixture");
   const { wakeAgent, refreshRun } = await import("./runs");
   const f = await routineFixture();
+  f.ctx.invocation = {
+    authority: {
+      version: 1,
+      projectId: f.ctx.projectId,
+      deviceId: "device",
+      subject: { kind: "human", principalId: "fixture-owner" },
+    },
+  };
   await f.ctx.storage.records.defineIndexes([agentIndex, memoryIndex, runIndex, learningIndex]);
-  await configureLearning(f.ctx, { agentId: f.agent.id, expectedRevision: "off", enabled: true, maxReviewsPerDay: 10 });
+  const target = {
+    contractVersion: 1 as const,
+    id: "qualified-v1:catch-up",
+    label: "Inert catch-up review",
+    harness: { harnessId: "review-only", model: "exact-review-model" },
+  };
   f.ctx.sessions.restricted = {
+    qualifiedTarget: async () => target,
+    qualifiedTargets: async () => ({ items: [target], nextCursor: null }),
     capability: async () => ({ contractVersion: 1, supported: true }),
     source: async () => {
       throw new Error("No native inference in this fixture");
@@ -577,6 +786,14 @@ test("durable source catch-up handles completion before foreground receipt persi
     output: async () => null,
     cancel: async () => {},
   };
+  await configureLearning(f.ctx, {
+    agentId: f.agent.id,
+    expectedRevision: "off",
+    enabled: true,
+    maxReviewsPerDay: 10,
+    reviewHarnessId: target.harness.harnessId,
+    reviewTargetId: target.id,
+  });
   let runId = "";
   f.ctx.automation.enqueue = async () => ({}) as never;
   f.ctx.commands.execute = (async () => ({

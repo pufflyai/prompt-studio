@@ -16,11 +16,32 @@ export const configureLearningCommand = defineCommand({
   cli: true,
   params: {
     agentId,
-    expectedRevision: revision,
+    expectedRevision: params.text({ required: true, label: "Observed learning policy revision" }),
     enabled: params.boolean({ required: true, label: "Review completed tasks" }),
     maxReviewsPerDay: params.number({ required: true, label: "Daily review limit" }),
+    reviewHarnessId: params.text({ label: "Selected review harness" }),
+    reviewTargetId: params.text({ label: "Selected qualified review target" }),
   },
   run: configureLearning,
+});
+const learningTargetsCommand = defineCommand({
+  id: "learning.targets",
+  title: "List qualified review executors",
+  cli: true,
+  params: {
+    agentId,
+    harnessId: params.text({ label: "Harness for exact lookup" }),
+    limit: params.number({ label: "Provider page size" }),
+    cursor: params.text({ label: "Cursor" }),
+  },
+  async run(ctx, input) {
+    await readPolicy(ctx, input.agentId);
+    const api = ctx.sessions.restricted;
+    if (input.harnessId) return (await api?.qualifiedTarget?.({ harnessId: input.harnessId })) ?? null;
+    return (
+      (await api?.qualifiedTargets?.({ limit: input.limit, cursor: input.cursor })) ?? { items: [], nextCursor: null }
+    );
+  },
 });
 export const learningPolicyCommand = defineCommand({
   id: "learning.policy",
@@ -109,6 +130,7 @@ export const reflectCommand = defineCommand({
 });
 export const learningCommands = [
   configureLearningCommand,
+  learningTargetsCommand,
   learningPolicyCommand,
   learningListCommand,
   learningShowCommand,

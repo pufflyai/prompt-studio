@@ -1,6 +1,7 @@
 import type { ExtensionContextBase } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { changed } from "./events";
+import { type LearningOwnerContext, requireLearningOwner } from "./learning-authority";
 import { policyRecord, readLearning, reviewFile, updateReview } from "./learning-storage";
 import { type MemoryOperation, planMemory, readMemory } from "./memory";
 import { loadAgent, requireDevice } from "./profiles";
@@ -138,7 +139,7 @@ async function requireFreshProposal(ctx: ExtensionContextBase, saved: Awaited<Re
 }
 
 export async function decideLearning(
-  ctx: ExtensionContextBase,
+  ctx: LearningOwnerContext,
   input: {
     proposalId: string;
     expectedRevision: string;
@@ -146,6 +147,7 @@ export async function decideLearning(
     decision: "approve" | "reject";
   },
 ) {
+  requireLearningOwner(ctx);
   const saved = await readLearning(ctx, input.proposalId);
   const { agent, record: profile } = await loadAgent(ctx.storage, saved.review.agentId);
   await requireDevice(ctx, agent);

@@ -69,25 +69,35 @@ pst extensions check ./extensions/pst-agents
 
 ## Review learned memory
 
-Learning starts off. Open an agent, choose **Learning**, then **Learning settings** to opt in. A successfully completed foreground request can reserve one restricted review. The daily limit is 1–10 reviews per agent per UTC day (10 by default). Reviews use an additional model session and may incur model costs. Each review has a 10 minute limit, at most 128 KiB of selected request context and 16 KiB of candidate output.
+Learning starts off. Open an agent, choose **Learning**, then **Learning settings**. Explicitly select a qualified **Review executor**, check its displayed destination and exact model, and opt in. Completed task excerpts and current project memory go only to that saved choice. The ordinary task harness is unchanged. An unset, changed or unavailable choice cannot start new inference or silently choose another provider. Existing enabled policies without a saved choice also fail closed.
 
-The host must provide qualified version 1 `sessions.restricted` execution. Without it, reviews show an unavailable reason and no model session starts. Ordinary session permissions and prompt instructions do not satisfy this boundary. Host and native harness qualification is tracked separately in PS-1508. Current production hosts do not advertise this capability.
+A successfully completed foreground request can reserve one restricted review. The daily limit is 1–10 reviews per agent per UTC day (10 by default). Reviews use an additional model session and may incur model costs. Each review has a 10 minute limit, at most 128 KiB of selected request context and 16 KiB of candidate output.
+
+The host must provide qualified version 1 `sessions.restricted` execution and explicit qualified-target discovery. Without them, reviews show an unavailable reason and no model session starts. Ordinary session permissions and prompt instructions do not satisfy this boundary. Host and native harness qualification is tracked separately in PS-1508; their SDK/host release remains a prerequisite. Follow the selected provider's setup instructions. Agents saves only its opaque qualified identity, safe label, exact model and settings; credentials are not part of this policy.
+
+Each review freezes that owner-approved executor with its source and memory revisions. The host rechecks the native destination policy immediately before launch. A provider configuration change requires a new owner selection for future work. Already accepted review receipts remain recoverable without redirecting work to the new configuration.
 
 Open a pending proposal to read its source message excerpts, reason and complete before/after memory. Choose **Approve proposed memory** or **Reject proposed memory**, then apply. No choice is selected by default. Approval publishes only the exact proposed MEMORY.md revision. A stale memory or learning policy leaves published memory unchanged; reject the stale proposal and request a new reflection. Learning cannot change SOUL.md, harness settings, privileges or routines, and never publishes skills.
 
 Disabling learning fences new admission, cancels queued reviews and requests native cancellation of active reviews. Late output cannot become a pending proposal or update memory under the old policy. An unavailable cancellation remains visible to the dispatcher until acknowledged. Pending proposals expire after 30 days; terminal review files and records are removed after 90 days. Unapproved memory snapshots cannot be read, restored or listed as approved history and are removed after 30 days. Approved memory and its minimal source provenance follow the normal memory retention policy.
 
-People and agents use the same commands:
+Only the project owner may configure learning or approve or reject memory proposals. The host must provide verified project-scoped invocation authority (PS-1497); a command source label or a known revision does not grant owner consent.
+
+Read and reflection commands are also available to agents:
 
 ```sh
 pst pstdio.agents learning policy --agent-id <agent>
-pst pstdio.agents learning configure --agent-id <agent> --expected-revision <revision> --enabled true --max-reviews-per-day 10
+pst pstdio.agents learning targets --agent-id <agent> --limit 50
+pst pstdio.agents learning configure --agent-id <agent> --expected-revision <revision> --enabled true --max-reviews-per-day 10 --review-harness-id <selected-harness> --review-target-id <qualified-target-id>
 pst pstdio.agents learning list --agent-id <agent>
 pst pstdio.agents learning show --proposal-id <proposal>
 pst pstdio.agents learning approve --proposal-id <proposal> --expected-revision <proposal-revision> --expected-memory-revision <memory-revision>
 pst pstdio.agents learning reject --proposal-id <proposal> --expected-revision <proposal-revision> --expected-memory-revision <memory-revision>
 pst pstdio.agents reflect --agent-id <agent> --run-id <completed-run> --key <reflection-key>
 ```
+
+`learning targets` returns bounded provider pages; continue with `--cursor` when present. `--harness-id` reads one exact qualified choice. The configure command resolves the current target on the server and rejects a stale or forged identity. Disable learning without changing its saved executor even when that executor is offline.
+
 ## Conditional daily routines
 
 Open an agent, select **Routines**, then **Add routine**. Choose a daily `HH:mm`
