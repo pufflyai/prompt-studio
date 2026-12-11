@@ -11,7 +11,7 @@ import {
 import { ownedAgent } from "./commands";
 import { agentsChanged } from "./events";
 import { agentsPageReference } from "./navigation";
-import { agentRef } from "./profiles";
+import { agentKind, agentRef } from "./profiles";
 import { create } from "./routine-commands";
 import { occurrenceIndex, routineIndex } from "./routine-indexes";
 import { dispatchOccurrence, loadRoutine, pauseRoutine, reconcileRoutine } from "./routines";
@@ -177,6 +177,7 @@ const routinesPage = definePage({
   path: "routines",
   mode: workbenchModes.project,
   parent: agentsPageReference,
+  resource: { kinds: [{ kind: "resource-kind", id: agentKind }] },
   main: { kind: "view", view: routines.ref, cardinality: "one", presentation: "page" },
   slots: [],
 });
