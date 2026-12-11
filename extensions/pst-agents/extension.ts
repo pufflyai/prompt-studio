@@ -1,16 +1,21 @@
 import { defineExtension, defineKeybinding, defineSkill, l10n, packageAsset } from "@pstdio/sdk/extensions";
 import { commands, create } from "./src/commands";
 import { editorCommands, editorPages, editorViews } from "./src/editors";
+import { historyCommands } from "./src/history-commands";
 import { agentIndex, memoryIndex, runIndex } from "./src/indexes";
+import { routineCommands, routineSchedule } from "./src/routine-commands";
+import { occurrenceIndex, routineIndex } from "./src/routine-indexes";
+import { routinePages, routineResources, routineViewCommands, routineViews } from "./src/routine-views";
 import { agentResource, agentsNavigation, agentsPage, pages, runResource, views } from "./src/views";
 
 export default defineExtension({
   translations: { fr: packageAsset("./l10n/fr.json", import.meta.url) },
-  commands: [...commands, ...editorCommands],
-  storageIndexes: [agentIndex, memoryIndex, runIndex],
-  resourceKinds: [agentResource, runResource],
-  views: [...views, ...editorViews],
-  pages: [...pages, ...editorPages],
+  commands: [...commands, ...editorCommands, ...routineCommands, ...historyCommands, ...routineViewCommands],
+  schedules: [routineSchedule],
+  storageIndexes: [agentIndex, memoryIndex, runIndex, routineIndex, occurrenceIndex],
+  resourceKinds: [agentResource, runResource, ...routineResources],
+  views: [...views, ...editorViews, ...routineViews],
+  pages: [...pages, ...editorPages, ...routinePages],
   navigationItems: [agentsNavigation],
   keybindings: [
     defineKeybinding({

@@ -59,3 +59,65 @@ bun run --cwd extensions/pst-agents test
 bun run --cwd extensions/pst-agents typecheck
 pst extensions check ./extensions/pst-agents
 ```
+
+## Conditional daily routines
+
+Open an agent, select **Routines**, then **Add routine**. Choose a daily `HH:mm`
+local time, an IANA timezone such as `Europe/Stockholm`, a task, a fixed check
+executable/argument list, and **Skip** or **Keep one continuation** for overlap.
+The host owns the minute schedule and durable workers; enable its Agent routines
+schedule on the agent's assigned device. No model runs while the check is false
+or fails. Pause stops future checks and drops a queued continuation; accepted
+host requests remain visible and can be stopped through `runs stop`.
+
+The check receives one JSON line on stdin containing `successfulCheckpoint` and
+must write one strict JSON object to stdout:
+
+```json
+{"wakeAgent":true,"context":{"changedResources":3},"checkpointCandidate":"position-42"}
+```
+
+Only `wakeAgent` is required. Context is data added to the task, never executable
+configuration. The default timeout is 10 seconds (100 ms–30 seconds configurable),
+and combined stdout/stderr is capped at 16 KiB. Invalid JSON, nonzero exit,
+timeout, output overflow and cancellation create inspectable occurrence results.
+They start no model or learning work. Check executables must be deterministic and
+must not perform agent inference. Arguments are owner-configured, never shell
+interpolation or incoming-message instructions.
+
+```sh
+pst pstdio.agents routines create --agent-id <agent> --name Review \
+  --time 09:00 --timezone Europe/Stockholm --overlap coalesce \
+  --prompt 'Review the changes.' --check '{"command":["check-tool"],"timeoutMs":10000}'
+pst pstdio.agents routines list --agent-id <agent>
+pst pstdio.agents routines history --routine-id <routine>
+pst pstdio.agents runs refresh --run-id <run>
+```
+
+Occurrences use routine revision plus UTC timestamp as their identity. Repeated
+fall-back local minutes are distinct UTC occurrences; missing spring-forward
+minutes do not run. Missed offline times are skipped, with no inferred backlog.
+Each dispatcher admits at most 50 due/active routines per minute; remaining due
+work is visible as `moreDue` and missed work is skipped on its next evaluation.
+One routine may retain one coalesced continuation. Other triggers are skipped,
+and a manual task is separately admitted or explicitly refused while busy.
+
+A successful checkpoint is separate from the last evaluated occurrence. Only
+`completed` plus `exitCause: completed` on the exact G1 session/request receipt
+advances it. Automation completion and a session's latest status do not prove
+that request succeeded. The evaluated task, identity and memory snapshots remain
+frozen across lost admission responses and host restarts. Old pre-G1 uncertain
+receipts retain their explicit reconciliation workflow.
+
+## Recall and release qualification
+
+`recall --agent-id <agent>` returns a bounded page of associated host session
+metadata (default 50, maximum 200), including original session links. Full-text
+`--query` returns `bounded_history_unavailable`: the current public title search
+and whole-conversation read cannot satisfy bounded authoritative recall. PS-1509
+owns the additive host prerequisite. Agents keeps no transcript database or copy.
+
+This revision requires public extension API 0.6.6 and the G1 submission methods.
+Candidate source checks do not qualify an older installed host. Publish the
+supporting host/SDK and pin a supporting public SDK dependency before releasing
+this extension. USER.md and cross-device/shared private knowledge remain gated.

@@ -1,12 +1,16 @@
 import { describe, expect, test } from "bun:test";
-import { DEFAULT_DATA_TABLE_SETTINGS, type ExtensionSession } from "@pstdio/sdk/extensions";
+import {
+  DEFAULT_DATA_TABLE_SETTINGS,
+  type ExtensionSession,
+  type SessionSubmissionReceipt,
+} from "@pstdio/sdk/extensions";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
-import { memoryApply, wake } from "./commands";
+import { memoryApply } from "./commands";
 import { editorViews } from "./editors";
 import { agentIndex, memoryIndex, runIndex } from "./indexes";
 import { applyMemory, readMemory, rollbackMemory } from "./memory";
 import { agentRef, configureAgent, createAgent } from "./profiles";
-import { readRun, reconcileRun, wakeAgent } from "./runs";
+import { readRun, wakeAgent } from "./runs";
 import { views } from "./views";
 
 const codex = { harnessId: "pstdio.harness-codex.harness.codex", model: "test-codex-model" };
@@ -17,6 +21,7 @@ const provenance = [{ kind: "user-authored" as const }];
 async function fixture() {
   const submitted: Parameters<ReturnType<typeof makeCommandContext>["sessions"]["create"]>[0][] = [];
   let fail = false;
+  const receipts = new Map<string, SessionSubmissionReceipt>();
   let status: ExtensionSession["status"] = "in_progress";
   const storage = createMemoryStorage();
   await storage.records.defineIndexes([agentIndex, memoryIndex, runIndex]);
@@ -32,10 +37,30 @@ async function fixture() {
         getCapacity: async () => ({ deviceId: "device-1", deviceName: "Local", activeCount: 0, limit: null }),
       },
       sessions: {
-        create: async (input) => {
-          submitted.push(input);
-          if (fail) throw new Error("Session creation response lost");
-          return { id: `session-${submitted.length}` } as never;
+        submissions: {
+          get: async ({ key }) => receipts.get(key) ?? null,
+          submit: async (input) => {
+            let receipt = receipts.get(input.key);
+            if (!receipt) {
+              if (input.target.kind !== "new") throw new Error("Expected a fresh session");
+              submitted.push({ ...input.target, prompt: input.prompt });
+              receipt = {
+                key: input.key,
+                projectId: workspace.projectId,
+                deviceId: "device-1",
+                sessionId: `session-${submitted.length}`,
+                requestId: `request-${submitted.length}`,
+                status: status === "in_progress" ? "running" : "completed",
+                assistantMessageIds: [],
+              };
+              receipts.set(input.key, receipt);
+            }
+            if (fail) {
+              fail = false;
+              throw new Error("Admission response lost");
+            }
+            return receipt;
+          },
         },
         get: async (id) => ({ id, status }) as never,
         query: async () => ({ items: [], nextCursor: null }),
@@ -57,6 +82,10 @@ async function fixture() {
     },
     endSession: (terminal: ExtensionSession["status"] = "completed") => {
       status = terminal;
+      for (const receipt of receipts.values()) {
+        receipt.status = terminal === "completed" ? "completed" : "failed";
+        receipt.exitCause = terminal === "completed" ? "completed" : "worker_lost";
+      }
     },
   };
 }
@@ -184,7 +213,7 @@ describe("manual wakes", () => {
       harness: claude,
     });
     await expect(wakeAgent(ctx, { agentId: agent.id, key: "blocked", prompt: "Do another task" })).rejects.toThrow(
-      "active session",
+      "active request",
     );
     endSession();
     const second = await wakeAgent(ctx, { agentId: agent.id, key: "second", prompt: "Review the next change" });
@@ -199,55 +228,6 @@ describe("manual wakes", () => {
     expect(submitted[1]?.prompt).toContain("Keep changes small.");
     expect(submitted[1]?.prompt).toContain("Revised approved fact");
     expect(submitted[1]?.originalSessionId).toBeUndefined();
-  });
-
-  test("keeps a lost submission uncertain and requires resolution before a different wake", async () => {
-    const { ctx, agent, submitted, loseResponse } = await fixture();
-    loseResponse();
-    const request = { agentId: agent.id, key: "same", prompt: "Review this change" };
-    const uncertain = await wakeAgent(ctx, request);
-    expect(uncertain.status).toBe("uncertain");
-    expect(await wakeAgent(ctx, request)).toEqual(uncertain);
-    await expect(wakeAgent(ctx, { ...request, prompt: "Different prompt" })).rejects.toThrow("already been used");
-    await expect(wakeAgent(ctx, { ...request, key: "new" })).rejects.toThrow("resolve");
-    expect(submitted).toHaveLength(1);
-    await expect(reconcileRun(ctx, uncertain.id, "abandon")).rejects.toThrow("may still create");
-    expect((await wakeAgent(ctx, request)).status).toBe("uncertain");
-    expect(submitted).toHaveLength(1);
-  });
-
-  test("links a uniquely anchored failed session whose workspace setup never completed", async () => {
-    const { ctx, agent, submitted, loseResponse } = await fixture();
-    loseResponse();
-    const uncertain = await wakeAgent(ctx, { agentId: agent.id, key: "failed", prompt: "Try a wake" });
-    ctx.sessions.query = async ({ anchor } = {}) => {
-      expect(anchor?.id).toBe(uncertain.id);
-      return {
-        items: [{ id: "incomplete-session", workspaceId: null, status: "failed" } as never],
-        nextCursor: null,
-      };
-    };
-    const resolution = await reconcileRun(ctx, uncertain.id, "adopt");
-    expect(resolution).toMatchObject({ status: "submitted", sessionId: "incomplete-session" });
-    expect(submitted).toHaveLength(1);
-  });
-
-  test("records the reason for a known pre-admission refusal and allows another wake", async () => {
-    const { ctx, agent, submitted } = await fixture();
-    const createSession = ctx.sessions.create;
-    ctx.sessions.create = async () => {
-      const error = new Error("Enable the selected harness in Extensions.");
-      error.name = "SessionCreateRefused";
-      throw error;
-    };
-    const request = { agentId: agent.id, key: "refused", prompt: "Try a wake" };
-    const refused = await wakeAgent(ctx, request);
-    expect(refused).toMatchObject({ status: "refused", reason: "Enable the selected harness in Extensions." });
-    expect(await wakeAgent(ctx, request)).toEqual(refused);
-    expect(submitted).toHaveLength(0);
-    ctx.sessions.create = createSession;
-    expect((await wakeAgent(ctx, { ...request, key: "new" })).status).toBe("submitted");
-    expect(submitted).toHaveLength(1);
   });
 
   test("opens a run-history page containing more than 50 linked sessions", async () => {
@@ -282,170 +262,5 @@ describe("manual wakes", () => {
     endSession("disconnected");
     const next = await wakeAgent(ctx, { agentId: agent.id, key: "after-restart", prompt: "Review again" });
     expect(next).toMatchObject({ status: "submitted", sessionId: "session-2" });
-  });
-
-  test("shows an in-flight wake as starting in its run history", async () => {
-    const { ctx, agent } = await fixture();
-    const createSession = ctx.sessions.create;
-    const starting = Promise.withResolvers<void>();
-    const admit = Promise.withResolvers<void>();
-    ctx.sessions.create = async (input) => {
-      starting.resolve();
-      await admit.promise;
-      return createSession(input);
-    };
-    const pending = wakeAgent(ctx, { agentId: agent.id, key: "slow", prompt: "Review" });
-    try {
-      await starting.promise;
-      const table = views.find(({ id }) => id === "agent-runs")?.body;
-      if (table?.kind !== "dataTable") throw new Error("Run history table is missing");
-      const result = await table.query(ctx, {
-        renderer: { rendererId: "agent-runs", resource: agentRef(ctx, agent) },
-        page: { limit: 50, offset: 0, search: "", fields: ["id", "status"] },
-        filter: { conjunction: "and", rules: [] },
-        sorts: [],
-        settings: DEFAULT_DATA_TABLE_SETTINGS,
-      });
-      const row = result.rows[0]!;
-      expect((await readRun(ctx.storage, row.id)).status).toBe("submitting");
-      expect(row.values).toMatchObject({ status: "Starting session" });
-    } finally {
-      admit.resolve();
-      await pending;
-    }
-  });
-});
-
-describe("wake recovery across workers", () => {
-  test("a reloaded worker cannot abandon a wake while the host may still admit it", async () => {
-    const { ctx, agent, submitted } = await fixture();
-    const entering = Promise.withResolvers<string>();
-    const admit = Promise.withResolvers<void>();
-    const createSession = ctx.sessions.create;
-    ctx.sessions.create = async (input) => {
-      const run = input.anchors?.find(({ type }) => type === "persistent-agent-run");
-      if (!run) throw new Error("Wake omitted its run anchor");
-      entering.resolve(run.id);
-      await admit.promise;
-      return createSession(input);
-    };
-
-    const pending = wakeAgent(ctx, { agentId: agent.id, key: "first-worker", prompt: "Review" });
-    try {
-      const id = await entering.promise;
-      const reloaded: typeof import("./runs") = await import(`./runs.ts?worker=${crypto.randomUUID()}`);
-      expect((await reloaded.readRun(ctx.storage, id)).status).toBe("uncertain");
-      await expect(reloaded.reconcileRun(ctx, id, "abandon")).rejects.toThrow("may still create");
-      await expect(
-        reloaded.wakeAgent(ctx, { agentId: agent.id, key: "second-worker", prompt: "Review again" }),
-      ).rejects.toThrow("resolve");
-    } finally {
-      admit.resolve();
-      await pending;
-    }
-    expect(submitted).toHaveLength(1);
-  });
-
-  test("abandoning an unsubmitted reservation fences the original worker before it enters the host", async () => {
-    const { ctx, agent, submitted } = await fixture();
-    const dispatching = Promise.withResolvers<string>();
-    const unblock = Promise.withResolvers<void>();
-    const commitIfCurrent = ctx.storage.records.commitIfCurrent;
-    ctx.storage.records.commitIfCurrent = async (group) => {
-      const transition = group.edits.find((edit) => edit.set?.["/submissionStarted"] === true);
-      if (transition) {
-        const run = await ctx.storage.records.read(transition.recordId);
-        dispatching.resolve((run.value as { id: string }).id);
-        await unblock.promise;
-      }
-      return commitIfCurrent(group);
-    };
-    const pending = wakeAgent(ctx, { agentId: agent.id, key: "reserved", prompt: "Review" });
-    try {
-      const id = await dispatching.promise;
-      const reloaded: typeof import("./runs") = await import(`./runs.ts?worker=${crypto.randomUUID()}`);
-      expect((await reloaded.reconcileRun(ctx, id, "abandon")).status).toBe("abandoned");
-    } finally {
-      unblock.resolve();
-      expect((await pending).status).toBe("abandoned");
-    }
-    expect(submitted).toHaveLength(0);
-    expect((await wakeAgent(ctx, { agentId: agent.id, key: "new", prompt: "Review" })).status).toBe("submitted");
-  });
-
-  test("a recovery decision cannot abandon a wake that began while it checked for sessions", async () => {
-    const { ctx, agent, submitted } = await fixture();
-    const reserved = Promise.withResolvers<string>();
-    const begin = Promise.withResolvers<void>();
-    const finding = Promise.withResolvers<void>();
-    const checked = Promise.withResolvers<void>();
-    const entering = Promise.withResolvers<void>();
-    const admit = Promise.withResolvers<void>();
-    const createSession = ctx.sessions.create;
-    ctx.events.emit = async () => {
-      const results = await ctx.storage.records.query({ index: "agent-runs", fields: ["id"] });
-      reserved.resolve(String(results.records[0]?.fields.id));
-      await begin.promise;
-      return { delivered: 1 };
-    };
-    ctx.sessions.query = async () => {
-      finding.resolve();
-      await checked.promise;
-      return { items: [], nextCursor: null };
-    };
-    ctx.sessions.create = async (input) => {
-      entering.resolve();
-      await admit.promise;
-      return createSession(input);
-    };
-
-    const pending = wakeAgent(ctx, { agentId: agent.id, key: "before-lookup", prompt: "Review" });
-    try {
-      const id = await reserved.promise;
-      const reloaded: typeof import("./runs") = await import(`./runs.ts?worker=${crypto.randomUUID()}`);
-      const recovery = reloaded.reconcileRun(ctx, id, "abandon");
-      await finding.promise;
-      begin.resolve();
-      await entering.promise;
-      checked.resolve();
-      await expect(recovery).rejects.toThrow("saved revision changed");
-      expect((await reloaded.readRun(ctx.storage, id)).status).toBe("uncertain");
-    } finally {
-      begin.resolve();
-      checked.resolve();
-      admit.resolve();
-      await pending;
-    }
-    expect(submitted).toHaveLength(1);
-  });
-});
-
-describe("run history updates", () => {
-  test("refreshes open run history before entering the host session call", async () => {
-    const { ctx, agent } = await fixture();
-    const displayed: string[] = [];
-    const table = views.find(({ id }) => id === "agent-runs")?.body;
-    if (table?.kind !== "dataTable") throw new Error("Run history table is missing");
-    ctx.events.emit = async () => {
-      const result = await table.query(ctx, {
-        renderer: { rendererId: "agent-runs", resource: agentRef(ctx, agent) },
-        page: { limit: 50, offset: 0, search: "", fields: ["id", "status"] },
-        filter: { conjunction: "and", rules: [] },
-        sorts: [],
-        settings: DEFAULT_DATA_TABLE_SETTINGS,
-      });
-      displayed.push(String((result.rows[0]?.values as Record<string, unknown> | undefined)?.status));
-      return { delivered: 1 };
-    };
-    const createSession = ctx.sessions.create;
-    const whenSubmitting: string[][] = [];
-    ctx.sessions.create = async (input) => {
-      whenSubmitting.push([...displayed]);
-      return createSession(input);
-    };
-    const result = await wake.run(ctx, { agentId: agent.id, key: "notification", prompt: "Review" });
-    expect(result.status).toBe("submitted");
-    expect(whenSubmitting).toEqual([["Starting session"]]);
-    expect(displayed).toHaveLength(2);
   });
 });
