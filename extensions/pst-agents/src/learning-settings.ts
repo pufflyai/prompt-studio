@@ -51,7 +51,7 @@ export const policyView = defineView({
                   type: "actions" as const,
                   name: "Browse review executors",
                   description:
-                    "Browse another bounded page before selecting an executor. Settings are saved only with Apply.",
+                    "Choose a page action and Apply to browse without saving settings. Then select an executor and Apply your settings.",
                   options: [
                     ...(targets.nextCursor ? [{ id: "next", name: "More review executors" }] : []),
                     ...(cursor ? [{ id: "first", name: "First review executors" }] : []),
@@ -78,25 +78,25 @@ export const policyView = defineView({
         ],
       };
     },
-    async onValueChange(ctx, { renderer, controlId, value }) {
-      if (controlId !== "targetPage" || (value !== "next" && value !== "first")) return;
-      const agent = await ownedAgent(ctx, z.string().parse(renderer.resource?.id));
-      const policy = await readPolicy(ctx, agent.id);
-      if (policy.revision !== renderer.resource?.metadata?.revision) throw new StaleRevision();
-      const cursor = z.string().optional().parse(renderer.resource?.metadata?.targetCursor);
-      const targets = await reviewTargetChoices(ctx, policy.reviewHarness, cursor);
-      if (value === "next" && !targets.nextCursor)
-        throw new Error("Review executors changed. Reopen Learning settings.");
-      ctx.navigation.open({
-        kind: "dialog",
-        page: policyPage.ref,
-        resource: {
-          ...agentRef(ctx, agent),
-          metadata: { revision: policy.revision, ...(value === "next" ? { targetCursor: targets.nextCursor } : {}) },
-        },
-      });
-    },
-    async onApply(ctx, { renderer, values }) {
+    async onApply(ctx, { renderer, values }): Promise<void> {
+      const value = values.targetPage;
+      if (value === "next" || value === "first") {
+        const agent = await ownedAgent(ctx, z.string().parse(renderer.resource?.id));
+        const policy = await readPolicy(ctx, agent.id);
+        if (policy.revision !== renderer.resource?.metadata?.revision) throw new StaleRevision();
+        const cursor = z.string().optional().parse(renderer.resource?.metadata?.targetCursor);
+        const targets = await reviewTargetChoices(ctx, policy.reviewHarness, cursor);
+        if (value === "next" && !targets.nextCursor)
+          throw new Error("Review executors changed. Reopen Learning settings.");
+        return ctx.navigation.open({
+          kind: "dialog",
+          page: policyPage.ref,
+          resource: {
+            ...agentRef(ctx, agent),
+            metadata: { revision: policy.revision, ...(value === "next" ? { targetCursor: targets.nextCursor } : {}) },
+          },
+        });
+      }
       const agentId = z.string().parse(renderer.resource?.id);
       const policy = await readPolicy(ctx, agentId);
       const cursor = z.string().optional().parse(renderer.resource?.metadata?.targetCursor);

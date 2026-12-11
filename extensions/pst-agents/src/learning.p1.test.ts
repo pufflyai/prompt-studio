@@ -885,6 +885,7 @@ test("native executor chooser continues past an empty bounded provider page", as
       : { items: [], nextCursor: "after-fifty-handles" };
   };
   const renderer = { resource: { id: f.agent.id, metadata: { revision: "off" } } } as never;
+  expect("onValueChange" in policyView.body).toBe(false);
   const first = await policyView.body.query(f.ctx, { renderer });
   expect(first.params?.find(({ id }) => id === "reviewTargetId")).toMatchObject({ options: [] });
   expect(first.params?.find(({ id }) => id === "targetPage")).toMatchObject({
@@ -894,7 +895,7 @@ test("native executor chooser continues past an empty bounded provider page", as
   f.ctx.navigation.open = (target) => {
     navigations.push(target);
   };
-  await policyView.body.onValueChange!(f.ctx, { renderer, controlId: "targetPage", value: "next", values: {} });
+  await policyView.body.onApply!(f.ctx, { renderer, values: { targetPage: "next" } });
   const navigation = navigations[0];
   if (navigation?.kind !== "dialog" || !navigation.resource) throw new Error("Missing next executor dialog.");
   expect(navigation.resource.metadata?.targetCursor).toBe("after-fifty-handles");
