@@ -236,6 +236,48 @@ test("work without a Git commit can be handed in and independently reviewed", as
   expect(review.author.id).toBe(reviewer.id);
 });
 
+test("each finding in a review can have its own reply and resolution", async () => {
+  const resource = { ...ref, id: "finding-discussion" };
+  const author = createResourceActivityApi(app.deps, { projectId: project.id });
+  const reviewer = createResourceActivityApi(app.deps, { projectId: project.id, extensionId: ref.extensionId });
+  const implementation = await author.publish(resource, { key: "hand-in", kind: "implementation", body: "Ready" });
+  const review = await reviewer.publish(resource, {
+    key: "initial-review",
+    kind: "review",
+    body: "Two findings",
+    verdict: "changes_requested",
+    implementationId: implementation.id,
+    findings: [
+      { severity: "minor", body: "First finding" },
+      { severity: "minor", body: "Second finding" },
+    ],
+  });
+  const replyToFinding = (findingIndex: number) => ({
+    key: `response-${findingIndex}`,
+    kind: "comment" as const,
+    body: "Addressed",
+    reviewFinding: { reviewId: review.id, index: findingIndex },
+  });
+  const first = await author.publish(resource, replyToFinding(0));
+  const second = await author.publish(resource, replyToFinding(1));
+  await expectRejection(author.publish(resource, replyToFinding(2))).toThrow("finding");
+  await expectRejection(author.publish({ ...resource, id: "different-resource" }, replyToFinding(0))).toThrow(
+    "finding",
+  );
+  await reviewer.publish(resource, { key: "first-reply", kind: "comment", body: "Verified", replyToId: first.id });
+  await author.resolve(resource, first.id, true);
+
+  expect(await author.get(resource, first.id)).toMatchObject({
+    resolved: true,
+    reviewFinding: { reviewId: review.id, index: 0 },
+  });
+  expect(await author.get(resource, second.id)).toMatchObject({
+    resolved: false,
+    reviewFinding: { reviewId: review.id, index: 1 },
+  });
+  expect(await author.get(resource, review.id)).toMatchObject({ verdict: "changes_requested" });
+});
+
 test("Activity checks owner capabilities and permissions, preserves evidence, and excludes sessions", async () => {
   const api = createResourceActivityApi(app.deps, { projectId: project.id });
   const owner = createResourceActivityApi(app.deps, { projectId: project.id, extensionId: ref.extensionId });

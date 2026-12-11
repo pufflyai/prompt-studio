@@ -49,6 +49,7 @@ export const activityChangeSchema = z.object({
   beforeLabel: z.string().optional(),
   afterLabel: z.string().optional(),
 });
+const reviewFindingRefSchema = z.object({ reviewId: z.string().min(1), index: z.number().int().nonnegative() });
 const markdownPassageSchema = z.object({
   document: z.string().min(1).max(2048),
   start: z.string().min(1).max(256),
@@ -61,6 +62,7 @@ export const historicalResourceActivitySchema = z
     kind: z.enum(["comment", "change", "implementation", "review"]),
     body: z.string(),
     replyToId: z.string().optional(),
+    reviewFinding: reviewFindingRefSchema.optional(),
     quote: z.string().max(10000).optional(),
     passage: markdownPassageSchema.optional(),
     attachmentIds: z.array(z.string()).optional(),
@@ -79,6 +81,8 @@ export const historicalResourceActivitySchema = z
     const issue = (message: string) => ctx.addIssue({ code: "custom", message });
     if (value.passage && (value.kind !== "comment" || value.replyToId || !value.quote?.trim()))
       issue("A Markdown passage requires a quoted root comment.");
+    if (value.reviewFinding && (value.kind !== "comment" || value.replyToId || value.passage))
+      issue("A finding discussion must start with its own comment.");
     if (value.kind === "review" && (!value.verdict || !value.implementationId))
       issue("Reviews require a verdict and implementation entry.");
     if (value.kind !== "comment" && (value.replyToId || value.target))
@@ -102,6 +106,7 @@ export const resourceActivityEntrySchema = z.object({
   author: activityAuthorSchema,
   createdAt: z.string(),
   replyToId: z.string().optional(),
+  reviewFinding: reviewFindingRefSchema.optional(),
   quote: z.string().optional(),
   passage: markdownPassageSchema.optional(),
   resolved: z.boolean(),

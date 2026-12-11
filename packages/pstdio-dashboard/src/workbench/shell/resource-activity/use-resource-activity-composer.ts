@@ -9,10 +9,17 @@ export const useResourceActivityComposer = (
   workbench: WorkbenchCore,
   binding: ResourceActivityBinding,
   resource: ResourceRef,
-  options: { replyToId?: string; onPublished?(): Promise<unknown>; onAction?(): void } = {},
+  options: {
+    replyToId?: string;
+    reviewFinding?: PublishResourceActivity["reviewFinding"];
+    quote?: string;
+    onPublished?(): Promise<unknown>;
+    onAction?(): void;
+  } = {},
 ) => {
-  const { replyToId, onPublished, onAction } = options;
-  const store = resourceActivityDraft(workbench, resourceKey(resource), replyToId);
+  const { replyToId, reviewFinding, quote, onPublished, onAction } = options;
+  const draftKey = reviewFinding ? `finding:${reviewFinding.reviewId}:${reviewFinding.index}` : replyToId;
+  const store = resourceActivityDraft(workbench, resourceKey(resource), draftKey);
   const draft = useSyncExternalStore(store.subscribe, store.get, store.get);
   const changeDraft = (next: ActivityDraft) => store.set(next);
   const action = async <T>(run: () => Promise<T>, upload?: string) => {
@@ -58,6 +65,7 @@ export const useResourceActivityComposer = (
         kind: "comment",
         body: current.body,
         replyToId,
+        ...(reviewFinding ? { reviewFinding, quote } : {}),
         attachmentIds: current.attachments.map((file) => file.id),
       };
       const entry = await binding.api.publish(resource, input);

@@ -8,6 +8,7 @@ import type { ResourceActivityBinding } from "../../model/registries/resources/r
 import { activityActor, activityChangeSummary, activityTime } from "./activity-presentation";
 import { revealActivityPassage } from "./markdown-activity";
 import { ResourceActivityComposer, ResourceActivityReplyButton } from "./resource-activity-composer";
+import { ReviewFindingRows } from "./review-finding-rows";
 import { useActivityHistory } from "./use-activity-history";
 import { useResourceActivity } from "./use-resource-activity";
 
@@ -65,12 +66,6 @@ const EntryBody = (props: {
       {entry.validation?.map((validation, index) => (
         <Text key={index}>
           {validation.command} — {validation.result}
-        </Text>
-      ))}
-      {entry.findings?.map((finding, index) => (
-        <Text key={index}>
-          {finding.severity}
-          {finding.path ? ` · ${finding.path}:${finding.startLine}` : ""}: {finding.body}
         </Text>
       ))}
       {[entry.unfinished, entry.shortcuts, entry.blockers].filter(Boolean).map((detail, index) => (
@@ -151,7 +146,14 @@ const ActivityEntries = (props: {
 }) => {
   const { binding, controller, workbench, ownerInstanceId } = props;
   const replies = new Map<string, ResourceActivityEntry[]>();
+  const findingThreads = new Map<string, ResourceActivityEntry[]>();
   for (const entry of controller.items) {
+    if (entry.reviewFinding) {
+      const id = entry.reviewFinding.reviewId;
+      const threads = findingThreads.get(id) ?? [];
+      threads.push(entry);
+      findingThreads.set(id, threads);
+    }
     if (!entry.replyToId) continue;
     const group = replies.get(entry.replyToId) ?? [];
     group.push(entry);
@@ -188,13 +190,30 @@ const ActivityEntries = (props: {
               ))}
               actions={
                 entry.kind === "comment" && !entry.replyToId && controller.capabilities.comments ? (
-                  <ResourceActivityReplyButton
-                    workbench={workbench}
-                    binding={binding}
-                    resource={controller.resource}
-                    replyToId={entry.id}
-                    onPublished={() => controller.refresh()}
-                  />
+                  <HStack gap="xs">
+                    {entry.reviewFinding && (
+                      <Button
+                        variant="ghost"
+                        size="xs"
+                        disabled={controller.busy}
+                        onClick={() =>
+                          void controller.action(async () => {
+                            await controller.api.resolve(controller.resource, entry.id, !entry.resolved);
+                            await controller.refresh();
+                          })
+                        }
+                      >
+                        {entry.resolved ? "Reopen finding" : "Resolve finding"}
+                      </Button>
+                    )}
+                    <ResourceActivityReplyButton
+                      workbench={workbench}
+                      binding={binding}
+                      resource={controller.resource}
+                      replyToId={entry.id}
+                      onPublished={() => controller.refresh()}
+                    />
+                  </HStack>
                 ) : undefined
               }
             >
@@ -204,6 +223,15 @@ const ActivityEntries = (props: {
                 workbench={workbench}
                 ownerInstanceId={ownerInstanceId}
               />
+              {entry.kind === "review" && (
+                <ReviewFindingRows
+                  review={entry}
+                  threads={findingThreads.get(entry.id) ?? []}
+                  workbench={workbench}
+                  binding={binding}
+                  controller={controller}
+                />
+              )}
             </Activity.Comment>
           ),
         )}

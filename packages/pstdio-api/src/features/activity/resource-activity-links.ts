@@ -40,6 +40,20 @@ export const activityEntryLinks = async (
     if (resourceKey(parent.resource) !== resourceKey(resource) || parent.kind !== "comment" || parent.replyToId)
       throw new Error("Reply requires a discussion on this resource.");
   }
+  if (input.reviewFinding) {
+    const { reviewId, index } = input.reviewFinding;
+    const reference = await records.read(`entry/${reviewId}`);
+    const review = resourceActivityEntrySchema.safeParse(reference.value);
+    if (
+      !reference.exists ||
+      reference.deleted ||
+      !review.success ||
+      review.data.kind !== "review" ||
+      resourceKey(review.data.resource) !== resourceKey(resource) ||
+      !review.data.findings?.[index]
+    )
+      throw new Error("The review finding does not exist on this resource.");
+  }
   if (input.kind === "review") await reviewReference(records, resource, input, author);
   const attachments: ResourceActivityEntry["attachments"] = [];
   for (const attachmentId of input.attachmentIds ?? []) {
