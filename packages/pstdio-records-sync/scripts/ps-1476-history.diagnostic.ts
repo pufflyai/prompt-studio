@@ -55,6 +55,7 @@ const observe = async (label: string) => {
     blobs: Number(row.blobs),
     blobBytes: Number(row.blobBytes),
     totalRetainedBytes: Number(row.updateBytes) + Number(row.stateBytes) + Number(row.blobBytes),
+    physicalObjects: await fixture.objectStats(),
   };
   observations.push(observation);
   console.log(JSON.stringify({ historyObservation: observation }));
@@ -78,7 +79,7 @@ try {
     );
   await cluster.settle();
   const before = await observe("initial-500-records");
-  let peakRetainedBytes = before.totalRetainedBytes;
+  let peakPhysicalBytes = before.physicalObjects.bytes;
   for (let index = 0; index < 20000; index++) {
     source.replica.save([
       { id: ids[index % 500]!, kind: "test/ticket", set: { "/priority": index, "/updatedAt": index } },
@@ -88,7 +89,7 @@ try {
       // Exercise published latest-state retirement while keeping the real grace policy.
       await source.link.buildLatestState();
       const current = await observe(`after-${index + 1}-edits`);
-      peakRetainedBytes = Math.max(peakRetainedBytes, current.totalRetainedBytes);
+      peakPhysicalBytes = Math.max(peakPhysicalBytes, current.physicalObjects.bytes);
     }
   }
   await cluster.settle();
@@ -97,7 +98,7 @@ try {
   result.referenceObservations = {
     localDatabaseGrowth: after.local[0]!.databaseBytes / before.local[0]!.databaseBytes,
     retainedTailUpdates: after.updates,
-    peakRetainedBytes,
+    peakPhysicalBytes,
     originalLimits: { localGrowthExclusive: 2.5, tailUpdatesExclusive: 400, peakRetainedBytesExclusive: 5000000 },
   };
   result.gracePeriodMs = cluster.context.limits.gracePeriodMs;

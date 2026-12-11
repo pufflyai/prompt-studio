@@ -129,6 +129,21 @@ export const createTransportFixture = () => {
       const objectsPage = await objects.send(new ListObjectsV2Command({ Bucket: bucket }));
       return (objectsPage.Contents ?? []).map(({ Key }) => Key!).sort();
     },
+    // Temporary PS-1476 qualification; removed after retaining the raw observations.
+    async objectStats() {
+      let continuation: string | undefined;
+      let count = 0;
+      let bytes = 0;
+      do {
+        const page = await objects.send(new ListObjectsV2Command({ Bucket: bucket, ContinuationToken: continuation }));
+        for (const entry of page.Contents ?? []) {
+          count++;
+          bytes += entry.Size ?? 0;
+        }
+        continuation = page.NextContinuationToken;
+      } while (continuation);
+      return { count, bytes };
+    },
     async multipartKeys() {
       const uploads = await objects.send(new ListMultipartUploadsCommand({ Bucket: bucket }));
       return (uploads.Uploads ?? []).map(({ Key }) => Key!).sort();
