@@ -1,7 +1,8 @@
 import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import type { DbClient } from "../../db/connection.pglite";
-import { session_queue_entries, sessions } from "../../db/schemas.pg";
+import { session_queue_entries, session_submissions, sessions } from "../../db/schemas.pg";
 import { sessionColumns } from "../legacy-resource-links";
+import { settleSubmissions } from "../session-queue-entries/submissions";
 import { insertSessionExit } from "./session-exit";
 import { nextSessionRunStart } from "./session-run-start";
 
@@ -42,6 +43,10 @@ export const claimQueuedForDispatch = async (db: DbClient, id: string, queuePosi
         .returning();
 
       if (!entry) throw new QueueClaimFailed();
+      await tx
+        .update(session_submissions)
+        .set({ status: "running" })
+        .where(and(eq(session_submissions.session_id, id), eq(session_submissions.queue_position, queuePosition)));
 
       return updated;
     });
@@ -75,6 +80,16 @@ export const recoverQueuedDispatchClaim = async (
       .returning();
 
     if (!entry) return null;
+    await tx
+      .update(session_submissions)
+      .set({ status: "queued" })
+      .where(
+        and(
+          eq(session_submissions.session_id, id),
+          eq(session_submissions.queue_position, queuePosition),
+          eq(session_submissions.status, "running"),
+        ),
+      );
 
     const [updated] = await tx
       .update(sessions)
@@ -110,6 +125,7 @@ export const cancelQueued = async (db: DbClient, id: string) => {
 
     if (!updated) return null;
     await insertSessionExit(tx, updated, "user_stop");
+    await settleSubmissions(tx, id, "cancelled", "user_stop", true);
 
     await tx
       .delete(session_queue_entries)

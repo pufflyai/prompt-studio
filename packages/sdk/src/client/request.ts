@@ -157,6 +157,8 @@ export const createRequest = (options: ClientOptions): RequestFn => {
       signal: reqOpts.signal,
       cache: reqOpts.cache,
       credentials: "same-origin",
+      // Custom task headers are not stripped by fetch when it follows cross-origin redirects.
+      redirect: headers.has("x-pstdio-invocation-token") ? "error" : "follow",
     };
     try {
       const response = await fetchFn(url, requestInit);

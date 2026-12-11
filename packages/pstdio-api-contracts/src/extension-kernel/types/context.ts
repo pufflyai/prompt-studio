@@ -116,6 +116,9 @@ export type {
   SessionExit,
   SessionExitCause,
   SessionRunSnapshot,
+  SessionSubmissionInput,
+  SessionSubmissionReceipt,
+  SessionSubmissionsApi,
 } from "./sessions";
 
 export interface ExtensionEventsApi {

@@ -5,7 +5,7 @@ const origin = "http://127.0.0.1:43123";
 
 const createSecurity = (now?: () => number) => {
   const browserSessions = createBrowserSessions(now);
-  const secret = browserSessions.redeemLoginCode(browserSessions.createLoginCode())!;
+  const secret = browserSessions.redeemLoginCode(browserSessions.createLoginCode({ owner: true }))!;
   return { browserSessions, secret, security: { browserSessions, origin: () => origin, token: "runtime-secret" } };
 };
 
@@ -49,4 +49,14 @@ test("only a signed-in browser authenticates an owner, regardless of claimed sou
   expect(isRuntimeBrowserAuthorized(request(secret), security)).toBe(true);
   expect(isRuntimeBrowserAuthorized(request("runtime-secret"), security)).toBe(false);
   expect(isRuntimeBrowserAuthorized(request("made-up-owner"), security)).toBe(false);
+});
+
+test("ordinary browser sign-in never becomes owner identity", async () => {
+  const { isRuntimeBrowserAuthorized } = await import("./runtime-auth");
+  const browserSessions = createBrowserSessions();
+  const secret = browserSessions.redeemLoginCode(browserSessions.createLoginCode())!;
+  const request = new Request("http://127.0.0.1/", { headers: { authorization: `Bearer ${secret}` } });
+  const security = { token: "runtime-secret", browserSessions };
+  expect(isRuntimeRequestAuthorized(request, security)).toBe(true);
+  expect(isRuntimeBrowserAuthorized(request, security)).toBe(false);
 });
