@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { index, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import type { NotificationPriority, NotificationStatus } from "pstdio-api-contracts";
 import { isoTimestamp } from "./iso-timestamp";
 import { projects } from "./projects";
 import { jsonText } from "./types";
@@ -19,8 +20,8 @@ export const notifications = sqliteTable(
     title: text("title").notNull(),
     body: text("body"),
     kind: text("kind").notNull(),
-    priority: text("priority").notNull().default("normal"),
-    status: text("status").notNull().default("open"),
+    priority: text("priority").$type<NotificationPriority>().notNull().default("normal"),
+    status: text("status").$type<NotificationStatus>().notNull().default("open"),
     target_json: jsonText("target_json").$type<Record<string, unknown> | null>(),
     related_json: jsonText("related_json").$type<unknown[]>().notNull().default([]),
     actions_json: jsonText("actions_json").$type<unknown[]>().notNull().default([]),

@@ -21,7 +21,11 @@ refused. Reopening its own SQLite home is supported. There is no conversion or
 fallback from an existing database.
 
 The generated baseline has the ten retained core tables and `projections`,
-`device_preferences`, `schedule_cursors`, and `meta`. It contains no records,
+`device_preferences`, `schedule_cursors`, and `meta`. It also includes the
+device-local `session_submissions` admission receipts added on `main` after
+the fourteen-table Phase 0 inventory, bringing the core to fifteen tables.
+These retain session submission identity, not prompts or transcript bytes,
+and leave with their project. It contains no records,
 activity, automation run history, or binary payload columns. SQLite services use
 synchronous prepared statements, immediate transactions, WAL, full durability,
 foreign keys, and an OS-backed lifetime writer lock. The new service interface

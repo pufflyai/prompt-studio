@@ -34,7 +34,7 @@ describe("experimental local SQLite database", () => {
     expect(readFileSync(join(path, "pstdio.db"), "utf8")).toBe("preserve me");
   });
 
-  test("opens the fourteen-table core with durable constraints", () => {
+  test("opens the local core with durable constraints", () => {
     const connection = open();
     const tables = connection.sqlite
       .query<{ name: string }, []>(
@@ -56,6 +56,7 @@ describe("experimental local SQLite database", () => {
       "projects",
       "schedule_cursors",
       "session_queue_entries",
+      "session_submissions",
       "sessions",
       "workspaces",
     ]);

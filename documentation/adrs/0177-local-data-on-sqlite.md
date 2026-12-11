@@ -29,7 +29,11 @@ the publication of session history.
 extension sources, project extension instances, credential metadata, automation
 token digests, notifications, and the local file index. It also holds generic
 file projection metadata, device preferences, schedule cursors, and engine
-metadata. File projection content, transcripts, assets, and recovery snapshots
+metadata. The later `main` addition of device-local `session_submissions`
+admission receipts brings this inventory from fourteen to fifteen tables.
+Submission identity belongs to local session execution under RB 1.A.3; its
+prompt and transcript bytes keep their existing file owners. Receipts leave
+with their project. File projection content, transcripts, assets, and recovery snapshots
 remain files. JSON values and merge metadata necessary to reconstruct records
 are part of the records engine; they are not a cache of remote payloads.
 

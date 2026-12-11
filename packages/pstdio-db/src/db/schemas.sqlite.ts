@@ -6,5 +6,6 @@ export * from "./sqlite-schema/local-state";
 export * from "./sqlite-schema/notifications";
 export * from "./sqlite-schema/projects";
 export * from "./sqlite-schema/session-queue-entries";
+export * from "./sqlite-schema/session-submissions";
 export * from "./sqlite-schema/sessions";
 export * from "./sqlite-schema/workspaces";

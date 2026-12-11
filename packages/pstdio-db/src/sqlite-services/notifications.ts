@@ -7,10 +7,10 @@ type NewNotification = Pick<typeof rows.$inferInsert, "project_id" | "source" | 
   Partial<
     Omit<typeof rows.$inferInsert, "project_id" | "source" | "origin" | "title" | "kind" | "created_at" | "updated_at">
   > & { terminalCooldownMs?: number };
-const live = ["open", "read", "snoozed"];
-const terminal = ["done", "dismissed", "expired"];
+const live: Status[] = ["open", "read", "snoozed"];
+const terminal: Status[] = ["done", "dismissed", "expired"];
 
-const findDedupe = (db: CoreClient, projectId: string, key: string, statuses: string[]) =>
+const findDedupe = (db: CoreClient, projectId: string, key: string, statuses: Status[]) =>
   db
     .select()
     .from(rows)
