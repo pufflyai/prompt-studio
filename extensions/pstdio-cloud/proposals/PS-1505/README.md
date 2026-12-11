@@ -4,7 +4,7 @@ Interactive Canvas: `team-settings.canvas.tsx`, export `TeamManagement`.
 
 Reference: [Linear's member roster](https://linear.app/changelog/2022-07-14-guest-accounts) and [member actions](https://linear.app/docs/members-roles). Adapt the avatar/name-first rows, aligned role column, subtle separators and contextual actions to Prompt Studio's shared theme. No reference artwork or branding is copied.
 
-The Cloud group and selected-team model remain. Members, Projects and Managed extensions use one stable page structure. Team selection is a heading control instead of a parameter row. Members and projects are collections; bounded extension requirements continue to use ParamEditor. The proposal shows the surrounding Settings navigation for context. It introduces no card containers.
+The Cloud group and selected-team model remain. Members, Projects and Managed extensions use one stable page structure. Team selection and create/join/leave actions live in the final segment of Cloud → Teams → <Team>. Members and projects are collections. Extension rows follow the Extensions page: icon tile, name/version, description, publisher chip and trailing switch under Required. There are no surrounding card containers or explanatory footer labels. The proposal shows the surrounding Settings navigation for context.
 
 Explore tabs, search, invitations, removal, ownership offers, project creation/access and extension requirements. Canvas controls select owner/member, no-team, loading and failure states; switching these resets the fixture. All actions affect local synthetic data only. No account requests, package publication, filesystem access or production imports from this folder.
 

@@ -17,9 +17,30 @@ export const projects = [
   { id: "website", name: "Website", userIds: ["alex", "drew"] },
 ];
 export const extensions = [
-  { id: "pstdio.notes", name: "Notes", publisher: "Prompt Studio", version: "0.48.0", icon: "notebook-pen" },
-  { id: "pstdio.planner", name: "Planner", publisher: "Prompt Studio", version: "0.48.0", icon: "list-checks" },
-  { id: "pstdio.files", name: "Files", publisher: "Prompt Studio", version: "0.48.0", icon: "folder" },
+  {
+    id: "pstdio.notes",
+    name: "Notes",
+    description: "Write and share notes.",
+    publisher: "Prompt Studio",
+    version: "0.48.0",
+    icon: "notebook-pen",
+  },
+  {
+    id: "pstdio.planner",
+    name: "Planner",
+    description: "Plan work and track tickets.",
+    publisher: "Prompt Studio",
+    version: "0.48.0",
+    icon: "list-checks",
+  },
+  {
+    id: "pstdio.files",
+    name: "Files",
+    description: "Browse and edit project files.",
+    publisher: "Prompt Studio",
+    version: "0.48.0",
+    icon: "folder",
+  },
 ];
 
 // Every action in the proposal stays in React state. Even accidental API calls fail closed.
