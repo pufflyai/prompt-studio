@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { makeCommandContext } from "@pstdio/sdk/testing";
+import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { evaluateCheck } from "./routine-check";
 import { routineSettings } from "./routine-config";
 
@@ -18,7 +18,7 @@ test("bounds output and rejects nonzero exits with inspectable failure codes", a
     ["x".repeat(16 * 1024 + 1), 0, "precheck_output_limit"],
     ['{"wakeAgent":true}', 1, "precheck_failed"],
   ] as const) {
-    const ctx = makeCommandContext({ params: {} });
+    const ctx = makeCommandContext({ params: {}, storage: createMemoryStorage() });
     let stopped = false;
     ctx.process.spawn = () => ({
       id: "check",
@@ -40,7 +40,7 @@ test("bounds output and rejects nonzero exits with inspectable failure codes", a
 });
 
 test("stops a timed-out check before returning and never accepts its partial output", async () => {
-  const ctx = makeCommandContext({ params: {} });
+  const ctx = makeCommandContext({ params: {}, storage: createMemoryStorage() });
   const stopped = Promise.withResolvers<void>();
   ctx.process.spawn = () => ({
     id: "check",
