@@ -27,6 +27,7 @@ function Instructions({ client, agentId, t, data, refresh }: SectionProps) {
         {dirty ? ` · ${t("agents.unsaved", "Unsaved changes")}` : ""}
       </Text>
       <MarkdownEditor
+        isEditable
         ariaLabel={t("agents.identity", "Instructions")}
         defaultState={base.markdown}
         onChange={setDraft}
@@ -145,6 +146,7 @@ function Memory({ client, agentId, t, data, refresh }: SectionProps) {
               <Text>{t("agents.confirmRemoveMemory", "Remove this memory entry?")}</Text>
             ) : (
               <MarkdownEditor
+                isEditable
                 key={edit.entryId}
                 ariaLabel={t("agents.memoryEntry", "Memory entry")}
                 defaultState={edit.content}

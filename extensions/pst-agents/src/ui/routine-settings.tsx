@@ -110,6 +110,7 @@ export function RoutineSettings({ client, agentId, t }: ScreenProps) {
             <Text color="fg.muted">{t("agents.unsaved", "Unsaved changes")}</Text>
             <ErrorMessage error={error} t={t} />
             <MarkdownEditor
+              isEditable
               ariaLabel={t("routines.prompt", "Routine prompt")}
               defaultState={edit.prompt}
               onChange={(prompt) => setEdit((current) => current && { ...current, prompt })}

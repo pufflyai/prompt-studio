@@ -26,6 +26,7 @@ export function Agent() {
               <Stack gap="md">
                 <Text>Instructions (SOUL.md)</Text>
                 <MarkdownEditor
+                  isEditable
                   ariaLabel="Instructions"
                   defaultState={instructions}
                   onChange={setInstructions}
@@ -38,7 +39,13 @@ export function Agent() {
               <Card.Root variant="outline">
                 <Card.Body gap="md">
                   <RichMessage key={memory} defaultState={memory} fullWidth />
-                  <MarkdownEditor ariaLabel="Memory entry" defaultState={memory} onChange={setMemory} fullWidth />
+                  <MarkdownEditor
+                    isEditable
+                    ariaLabel="Memory entry"
+                    defaultState={memory}
+                    onChange={setMemory}
+                    fullWidth
+                  />
                   <HStack>
                     <Button size="sm">Save entry</Button>
                     <Button size="sm" variant="ghost" colorPalette="red" onClick={() => setMemory("")}>
@@ -52,7 +59,13 @@ export function Agent() {
               <Card.Root variant="outline">
                 <Card.Body gap="md">
                   <Text>Daily at 09:00 · Europe/Stockholm</Text>
-                  <MarkdownEditor ariaLabel="Routine prompt" defaultState={prompt} onChange={setPrompt} fullWidth />
+                  <MarkdownEditor
+                    isEditable
+                    ariaLabel="Routine prompt"
+                    defaultState={prompt}
+                    onChange={setPrompt}
+                    fullWidth
+                  />
                   <Button size="sm">Save routine</Button>
                 </Card.Body>
               </Card.Root>
