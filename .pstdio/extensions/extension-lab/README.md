@@ -100,4 +100,4 @@ The examples' layouts, data, and themes come from the UI Core showcases. Host co
 
 Example saves commit the complete field batch to one shared record. A failed batch leaves earlier saved values intact, and replacing a parent clears its older child patches. Existing example fields migrate once; Scribble keeps its native page records.
 
-_Updated at: 2026-12-11_
+*Updated at: 2026-12-11*
