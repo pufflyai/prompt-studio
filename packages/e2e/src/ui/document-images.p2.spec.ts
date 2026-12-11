@@ -7,6 +7,11 @@ import { uiOrigin } from "../ui-server";
 
 const png =
   "iVBORw0KGgoAAAANSUhEUgAAAAwAAAAICAIAAABChommAAAANklEQVR4nGN49OIDQcQAZ1k3fUOWQOaiK4LLIXMZ0PhwEqciZDlkBgOyNJocHDGg8bEiohQBALyizkc72HIbAAAAAElFTkSuQmCC";
+const pngBytes = Buffer.from(png, "base64");
+// One directory entry pointing to the PNG at offset 22 in the ICO container.
+const icoHeader = Buffer.from("0000010001000c080000010020000000000016000000", "hex");
+icoHeader.writeUInt32LE(pngBytes.length, 14);
+const ico = Buffer.concat([icoHeader, pngBytes]).toString("base64");
 
 for (const kind of ["note", "ticket"] as const) {
   test(`picks and drops inline images in a ${kind} and shows them after reload`, async ({ page, request }) => {
@@ -48,15 +53,19 @@ for (const kind of ["note", "ticket"] as const) {
       await expect(picked).toBeVisible();
       const target = editor.locator("p").last();
       const bounds = (await target.boundingBox())!;
-      const data = await page.evaluateHandle((encoded) => {
+      const droppedImage =
+        kind === "ticket"
+          ? { name: "dropped.ico", mimeType: "image/vnd.microsoft.icon", encoded: ico }
+          : { name: "dropped.png", mimeType: "image/png", encoded: png };
+      const data = await page.evaluateHandle(({ encoded, name, mimeType }) => {
         const transfer = new DataTransfer();
         transfer.items.add(
-          new File([Uint8Array.from(atob(encoded), (byte) => byte.charCodeAt(0))], "dropped.png", {
-            type: "image/png",
+          new File([Uint8Array.from(atob(encoded), (byte) => byte.charCodeAt(0))], name, {
+            type: mimeType,
           }),
         );
         return transfer;
-      }, png);
+      }, droppedImage);
       await target.dispatchEvent("dragover", { dataTransfer: data, clientX: bounds.x + 2, clientY: bounds.y + 2 });
       const committed = page.waitForResponse(async (response) => {
         if (!response.url().endsWith("/text-editing/request") || !response.ok()) return false;
@@ -67,14 +76,14 @@ for (const kind of ["note", "ticket"] as const) {
         try {
           applyUpdate(saved, Buffer.from(outcome.value.state, "base64"));
           const markdown = saved.getText("content").toString();
-          return markdown.includes("![picked.png]") && markdown.includes("![dropped.png]");
+          return markdown.includes("![picked.png]") && markdown.includes(`![${droppedImage.name}]`);
         } finally {
           saved.destroy();
         }
       });
       await target.dispatchEvent("drop", { dataTransfer: data, clientX: bounds.x + 2, clientY: bounds.y + 2 });
       await data.dispose();
-      const dropped = editor.getByRole("img", { name: "dropped.png", exact: true });
+      const dropped = editor.getByRole("img", { name: droppedImage.name, exact: true });
       await expect(dropped).toBeVisible();
       await expect(editor).toContainText("Illustrations");
       await committed;
@@ -82,6 +91,23 @@ for (const kind of ["note", "ticket"] as const) {
       for (const image of [picked, dropped]) {
         await expect(image).toBeVisible();
         await expect.poll(() => image.evaluate((node: HTMLImageElement) => node.naturalWidth)).toBe(12);
+      }
+
+      if (kind === "note") {
+        const isImageRead = (url: URL) => url.pathname.includes("/files/") && url.pathname.endsWith("/content");
+        await page.route(isImageRead, (route) => route.fulfill({ status: 503 }));
+        await page.reload();
+        await expect(editor.getByRole("button", { name: "Retry loading dropped.png" })).toBeVisible();
+        const retry = editor.getByRole("button", { name: "Retry loading picked.png" });
+        await retry.focus();
+        const failedAgain = page.waitForResponse((response) => isImageRead(new URL(response.url())));
+        await page.keyboard.press("Enter");
+        expect((await failedAgain).status()).toBe(503);
+        await expect(retry).toBeEnabled();
+        await expect(retry).toBeFocused();
+        await page.unroute(isImageRead);
+        await page.keyboard.press("Enter");
+        await expect.poll(() => picked.evaluate((node: HTMLImageElement) => node.naturalWidth)).toBe(12);
       }
     } finally {
       await request.delete(`${uiOrigin}/v1/projects/${projectId}`);

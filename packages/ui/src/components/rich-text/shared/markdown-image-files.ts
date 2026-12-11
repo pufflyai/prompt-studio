@@ -21,4 +21,5 @@ export const markdownImageFileTypes = [
   "image/avif",
   "image/bmp",
   "image/x-icon",
+  "image/vnd.microsoft.icon",
 ];

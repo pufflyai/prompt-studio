@@ -4,7 +4,12 @@ import { MarkdownImageFilesContext, markdownImageFileTypes } from "./markdown-im
 export const useMarkdownFileImage = (source: string, direct: string | null) => {
   const files = useContext(MarkdownImageFilesContext);
   const [attempt, setAttempt] = useState(0);
-  const [loaded, setLoaded] = useState<{ source: string; files: typeof files; attempt: number; url: string | null }>();
+  const [loaded, setLoaded] = useState<{
+    source: string;
+    files: typeof files;
+    attempt: number;
+    url: string | null | undefined;
+  }>();
 
   useEffect(() => {
     if (direct || !files) return;
@@ -13,8 +18,8 @@ export const useMarkdownFileImage = (source: string, direct: string | null) => {
     void files
       .read(source, controller.signal)
       .then((blob) => {
-        if (controller.signal.aborted || !blob || !markdownImageFileTypes.includes(blob.type)) return;
-        url = URL.createObjectURL(blob);
+        if (controller.signal.aborted) return;
+        if (blob && markdownImageFileTypes.includes(blob.type)) url = URL.createObjectURL(blob);
         setLoaded({ source, files, attempt, url });
       })
       .catch(() => {
@@ -26,10 +31,11 @@ export const useMarkdownFileImage = (source: string, direct: string | null) => {
     };
   }, [attempt, direct, files, source]);
 
-  const current =
-    loaded?.source === source && loaded.files === files && loaded.attempt === attempt ? loaded : undefined;
+  const current = loaded?.source === source && loaded.files === files ? loaded : undefined;
+  const pending = current?.attempt !== attempt;
   return {
-    url: current?.url,
-    retry: current?.url === null ? () => setAttempt((value) => value + 1) : undefined,
+    url: pending ? undefined : current?.url,
+    retry: current?.url === null ? () => setAttempt(attempt + 1) : undefined,
+    retrying: pending && current?.url === null,
   };
 };
