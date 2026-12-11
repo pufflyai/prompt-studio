@@ -1,6 +1,6 @@
 import type { Change, JsonObject, Store } from "pstdio-records";
 import { applyVisible, references, valueAt } from "pstdio-records";
-import { kindName, recordId } from "./identity";
+import { kindName, recordId, requestHash } from "./identity";
 import { coreReferenceTarget } from "./references";
 import type { LocalRecordServices } from "./types";
 
@@ -18,6 +18,18 @@ const changedRecords = (store: Store, changes: Change[]) => {
     visible.set(change.id, { kind: change.kind, val: applyVisible(previous?.val ?? {}, change, {}) });
   }
   return visible;
+};
+
+export const assertUnchangedRecordReferences = (store: Store, changes: Change[]) => {
+  for (const [id, row] of changedRecords(store, changes)) {
+    const previous = store.get(id);
+    const field = store.schema[row?.kind ?? previous?.kind ?? ""]?.refs;
+    if (!field) continue;
+    const before = previous && !previous.vdeleted ? valueAt(previous.val, field) : undefined;
+    const after = row ? valueAt(row.val, field) : undefined;
+    if (requestHash(before ?? null) !== requestHash(after ?? null))
+      throw new Error("Anchor validators cannot mutate resource links.");
+  }
 };
 
 const validateCoreTargets = (store: Store, row: VisibleRecord, visible: ReturnType<typeof changedRecords>) => {

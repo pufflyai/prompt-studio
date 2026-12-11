@@ -1,6 +1,7 @@
 import { gunzipSync, gzipSync } from "node:zlib";
-import type { OrderedBatch, PageRecord, Save } from "pstdio-records";
+import type { PageRecord, Save } from "pstdio-records";
 import { z } from "zod";
+import { batchAssetUses, pageAssetUses, scopedAssetDescriptorSchema, validateAssetDescriptors } from "./asset-wire";
 
 const counter = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 export const manifestSchema = z.strictObject({
@@ -36,7 +37,12 @@ const save = z.object({
   actor: z.string().optional(),
   supersedes: z.array(z.string()).optional(),
 });
-const batch = z.strictObject({ device: z.string().min(1), counter: counter.min(1), saves: z.array(save).max(4096) });
+const batch = z.strictObject({
+  device: z.string().min(1),
+  counter: counter.min(1),
+  saves: z.array(save).max(4096),
+  assets: z.array(scopedAssetDescriptorSchema).optional(),
+});
 const record = z.object({
   id: z.string().min(1),
   kind: z.string().min(1),
@@ -52,6 +58,18 @@ export const decode = (bytes: Uint8Array) => JSON.parse(gunzipSync(bytes).toStri
 export const decodeBatch = (bytes: Uint8Array, seq: number) => {
   const value = batch.parse(decode(bytes));
   if (value.saves.some((save) => save.device !== value.device)) throw new Error("Invalid batch author");
-  return { ...value, saves: value.saves as Save[], seq } as OrderedBatch;
+  const saves = value.saves as Save[];
+  const assets = validateAssetDescriptors(batchAssetUses(saves), value.assets ?? []);
+  return { ...value, saves, seq, assets };
 };
-export const decodePage = (bytes: Uint8Array) => z.array(record).parse(decode(bytes)) as PageRecord[];
+export const decodePagePayload = (bytes: Uint8Array) => {
+  const value = decode(bytes);
+  const page = Array.isArray(value)
+    ? { records: z.array(record).parse(value), assets: [] }
+    : z
+        .strictObject({ format: z.literal(2), records: z.array(record), assets: z.array(scopedAssetDescriptorSchema) })
+        .parse(value);
+  const records = page.records as PageRecord[];
+  return { records, assets: validateAssetDescriptors(pageAssetUses(records), page.assets) };
+};
+export const decodePage = (bytes: Uint8Array) => decodePagePayload(bytes).records;

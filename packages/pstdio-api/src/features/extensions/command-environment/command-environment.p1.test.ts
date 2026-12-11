@@ -547,7 +547,12 @@ describe("createCommandEnvironment workspaces", () => {
           }),
           create: async (input: unknown) => {
             created.push(input);
-            return { id: "ws-1", workspace_shorthand: "T-1_A1", anchors_json: [], ...(input as object) };
+            return {
+              workspace_shorthand: "T-1_A1",
+              anchors_json: [],
+              ...(input as object),
+              id: (input as { id?: string }).id ?? "ws-1",
+            };
           },
           updateProviderOperationProjection: async (id: string, input: { patch: unknown }) => ({
             id,
@@ -863,10 +868,10 @@ describe("createCommandEnvironment workspaces worktree mode", () => {
             provider_state: "ready",
           }),
           create: async (input: unknown) => ({
-            id: "ws-1",
             workspace_shorthand: "T-1_A1",
             anchors_json: [],
             ...(input as object),
+            id: (input as { id?: string }).id ?? "ws-1",
           }),
           updateProviderOperationProjection: async (id: string, input: { patch: unknown }) => ({
             id,

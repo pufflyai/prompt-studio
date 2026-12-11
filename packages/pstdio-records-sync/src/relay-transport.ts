@@ -3,10 +3,14 @@ import { type SyncSpace, sealBlob, sealUpdate } from "pstdio-sync/encryption";
 import {
   createDocumentRelay,
   createDocumentRelayConnection,
+  DocumentBlobsMissing,
   type DocumentRelay,
   type LiveConnection,
 } from "pstdio-sync/relay";
 import { inlineUpdateMaxBytes, type StateInfo, type StoredUpdate } from "pstdio-sync-contracts";
+import { flatBlobIds } from "./asset-pages";
+import type { RecordsAssetTransport } from "./asset-types";
+import { batchAssetUses, validateAssetDescriptors } from "./asset-wire";
 import { publishLatestState } from "./latest-state";
 import { withObjectSlot } from "./object-requests";
 import { applyInlineUpdate, readRemote } from "./remote-reader";
@@ -21,6 +25,8 @@ export interface RelayTransportOptions {
   live?: LiveConnection;
   compact?: boolean;
   onError?: (error: unknown) => void;
+  assets?: RecordsAssetTransport;
+  onStatusChange?: () => void;
 }
 
 /** Durable pending batches feed one relay-ordered stream per project space. */
@@ -35,6 +41,7 @@ export class RelayTransport implements Orderer {
   private compaction?: ReturnType<typeof setTimeout>;
   private tailBytes = 0;
   private connecting?: Promise<void>;
+  private firstDownloaded = false;
 
   constructor(
     readonly replica: Replica,
@@ -65,6 +72,7 @@ export class RelayTransport implements Orderer {
       live: this.options.live,
       liveProtocolVersion: 3,
       onError: this.options.onError,
+      onStatusChange: this.options.onStatusChange,
       onDisconnect: () => {
         this.replica.online = false;
       },
@@ -158,6 +166,7 @@ export class RelayTransport implements Orderer {
       space: this.options.space,
       documentId: this.documentId,
       signal: this.currentSignal,
+      assets: this.options.assets,
     };
   }
 
@@ -165,12 +174,32 @@ export class RelayTransport implements Orderer {
     const result = await readRemote(this.stateInput(), this.options.onError);
     this.latest = result.state;
     this.tailBytes += result.bytesRead;
+    if (!this.replica.meta().quarantined.length) this.firstDownloaded = true;
+  }
+
+  status() {
+    const state = this.connection?.status();
+    const incomplete = this.replica.meta().quarantined.length > 0;
+    return {
+      firstDownloaded: this.firstDownloaded,
+      downloaded: this.firstDownloaded && !incomplete,
+      pending: this.replica.pendingCount() > 0,
+      pendingItems: this.replica.pendingCount(),
+      needsAttention: incomplete,
+      connected: state?.connected ?? false,
+      busy: state?.busy ?? false,
+    };
   }
 
   private async upload(counter: number, saves: Save[]) {
     const relay = this.stateInput().relay;
-    let bytes = encode({ device: this.replica.device, counter, saves });
-    const blobIds: string[] = [];
+    const uses = batchAssetUses(saves);
+    if (uses.length && !this.options.assets) throw new Error("Records asset transport is unavailable");
+    const assets = uses.length
+      ? validateAssetDescriptors(uses, await this.options.assets!.prepare(uses, "resume", this.currentSignal))
+      : [];
+    let bytes = encode({ device: this.replica.device, counter, saves, ...(assets.length && { assets }) });
+    const blobIds = assets.map((reference) => reference.blobId);
     // Keep the existing relay's 1 MiB update bound while preserving a whole 4 MiB atomic save.
     if (bytes.length > 900 * 1024) {
       const blob = await sealBlob(this.options.space, bytes);
@@ -181,7 +210,12 @@ export class RelayTransport implements Orderer {
     const updateId = await this.options.space.documentId(
       JSON.stringify(["records-v2-batch", this.replica.device, counter]),
     );
-    await relay.update(await sealUpdate(this.options.space, this.documentId, bytes, blobIds, updateId));
+    try {
+      await relay.update(await sealUpdate(this.options.space, this.documentId, bytes, flatBlobIds(blobIds), updateId));
+    } catch (error) {
+      if (error instanceof DocumentBlobsMissing) await this.options.assets?.missing(error.blobIds);
+      throw error;
+    }
   }
 
   private async cycle() {

@@ -8,6 +8,7 @@ export type ExtensionsRouteDeps = Pick<
   | "extensionApiMode"
   | "recordsService"
   | "resourceNumberRecords"
+  | "resourceSeenRecords"
   | "resourceActivityStore"
   | "publishedExtensionCatalog"
   | "environmentService"

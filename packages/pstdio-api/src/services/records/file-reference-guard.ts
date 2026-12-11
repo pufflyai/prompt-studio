@@ -2,9 +2,11 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { storedReferenceExists } from "pstdio-records";
 import type { SpaceHandle } from "./service";
+import type { RecordsSpace } from "./types";
 
 export interface OpenRecordsSpace {
   projectId: string;
+  space?: RecordsSpace;
   promise: Promise<SpaceHandle>;
   path?: string;
   handle?: SpaceHandle;

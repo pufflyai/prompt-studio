@@ -12,8 +12,8 @@ const projectInfo = (value: Record<string, unknown> = {}) => ({
 });
 
 /** Project description updates touch only supplied paths; local registry fields remain app-owned. */
-export const createCoreProjectInfo = (records: RecordsService) => {
-  const owner = (projectId: string) => records.forOwner({ projectId, ownerId: "core" });
+export const createCoreProjectInfo = (records: RecordsService, signal?: AbortSignal) => {
+  const owner = (projectId: string) => records.forOwner({ projectId, ownerId: "core", signal });
   const read = async (projectId: string) => projectInfo((await owner(projectId).get("project"))?.value);
   return {
     read,

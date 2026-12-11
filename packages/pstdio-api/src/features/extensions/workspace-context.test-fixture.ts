@@ -1,8 +1,7 @@
 import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { canonicalExtensionId, legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { createMemoryDocumentStore, type StorageOwner } from "pstdio-sync";
 import { createDocumentStorage } from "pstdio-sync/records";
 import { createProjectWork } from "../../services/project-work";
@@ -21,7 +20,7 @@ export const createWorkspaceContextFixture = async (identity = { name: "context"
       ...identity,
       version: "1.0.0",
       main: "./extension.ts",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
     }),
   );
   await writeFile(
@@ -103,6 +102,7 @@ export const createWorkspaceContextFixture = async (identity = { name: "context"
     validate?.();
   };
   const deps = {
+    extensionApiMode: legacyExtensionApi,
     accountService: createTestLocalAccount(),
     workspaceService: { get: async () => workspace, getDefault: async () => workspace, list: async () => [workspace] },
     projectService: {

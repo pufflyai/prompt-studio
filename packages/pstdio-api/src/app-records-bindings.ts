@@ -10,6 +10,7 @@ export const createAppRecordsBindings = (manager: ReturnType<typeof createAppRec
     recordsService: manager.records,
     projectInfoService: manager.core.projectInfo,
     resourceNumberRecords: manager.core.resourceNumbers,
+    resourceSeenRecords: manager.core.seen,
     resourceActivityStore: (projectId: string) =>
       manager.core.resourceActivity({
         projectId,
@@ -34,6 +35,7 @@ export const createAppRecordsBindings = (manager: ReturnType<typeof createAppRec
     | "recordsService"
     | "projectInfoService"
     | "resourceNumberRecords"
+    | "resourceSeenRecords"
     | "resourceActivityStore"
     | "publishedExtensionCatalog"
   >;

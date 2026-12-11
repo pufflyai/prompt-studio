@@ -17,6 +17,7 @@ import { startRelayPersonalHistory } from "./personal";
 import { projectOwnerProgress, readOwnerStatus } from "./project-owner-progress";
 import { createProjectSyncRetry } from "./project-sync-retry";
 import { startPublishedExtensions } from "./publications";
+import { startRecordsRelayRuntime } from "./records-runtime";
 import { createStorageChangeAnnouncer } from "./storage-changes";
 import { createWorkbenchConnections } from "./workbench-connections";
 import { type createWorkbenchAccess, createWorkbenchUpdates, drainOwnerStarts } from "./workbench-updates";
@@ -74,7 +75,7 @@ const stopRelayConnection = async (
 
 // `denied` runs when the manager rejects a device credential, for example after another device removed this one.
 // `statusChanged` runs when a project's sync status may have changed. Read `status` to get the new value.
-interface RelayRuntimeInput {
+export interface RelayRuntimeInput {
   deps: RelayDeps;
   denied?: () => void;
   statusChanged?: (workbenchId: string) => void;
@@ -128,6 +129,7 @@ const createSeenConnections = (
   );
 
 export const startRelayRuntime = async (input: RelayRuntimeInput) => {
+  if (input.deps.extensionApiMode.storage === "records") return startRecordsRelayRuntime(input);
   const workbenches = new Map<string, RelayWorkbench>();
   const access = new Map<string, ReturnType<typeof createWorkbenchAccess>>();
   const controller = new AbortController();
@@ -277,6 +279,7 @@ export const startRelayRuntime = async (input: RelayRuntimeInput) => {
     statusChanged,
     refresh,
     denied: input.denied,
+    beforeUpdate: () => deps.personalHistoryService.refreshIdentity(),
   });
   await refresh();
   return {

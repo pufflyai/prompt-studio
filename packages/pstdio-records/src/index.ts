@@ -10,6 +10,7 @@ export { InvalidRecordUpdateError } from "./engine/ordered";
 export type { OrderedPolicy } from "./engine/ordered-policy";
 export * from "./engine/replica";
 export { valueChange } from "./engine/state";
+export type * from "./store/asset-metadata-types";
 export { decodeStamps, decodeTexts, encodeStamps, encodeTexts } from "./store/codec";
 export { references } from "./store/references";
 export { SqliteIndex } from "./store/sqlite-index";

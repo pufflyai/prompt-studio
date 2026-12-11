@@ -9,6 +9,7 @@ import {
 import { announceProjectCompositionChange } from "../../features/projects/project-composition";
 import type { RelayDeps } from "./deps";
 import { documentProgress } from "./document-progress";
+import { legacyProjectInfo } from "./legacy-project-info";
 import { createNativeDocumentChannel } from "./native-document-channel";
 import { fetchNativeSyncSpaces } from "./native-relay-access";
 import { reconcileProjectInfo } from "./project-info-owner";
@@ -31,6 +32,7 @@ export const startCoreDocumentSync = (input: {
   statusChanged?: () => void;
 }) => {
   const { config, deps } = input;
+  const projectInfo = legacyProjectInfo(deps);
   const activity = createSourceActivity(input.statusChanged);
   const owner = { workbenchId: config.workbenchId, extensionId: coreOwnerId };
   // Project info first: a new device needs the project's name and git remote before its data.
@@ -112,7 +114,7 @@ export const startCoreDocumentSync = (input: {
             owner,
             space,
             documentId,
-            store: deps.projectInfoService.documentStore,
+            store: projectInfo.documentStore,
             relay: relay(documentId),
             quarantine: quarantine(documentId),
           }),
@@ -156,7 +158,7 @@ export const startCoreDocumentSync = (input: {
   };
   const stops = [
     deps.extensionResourceSequencesService.watchChanges(changed),
-    deps.projectInfoService.watchChanges((event, origin) => {
+    projectInfo.watchChanges((event, origin) => {
       changed(event);
       if (
         origin === "relay" &&

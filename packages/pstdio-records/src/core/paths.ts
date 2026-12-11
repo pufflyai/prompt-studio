@@ -8,12 +8,12 @@ const unesc = (k: string) => k.replace(/~1/g, "/").replace(/~0/g, "~");
 export const joinPath = (...keys: string[]) => keys.map((k) => `/${esc(k)}`).join("");
 export const splitPath = (p: string) => (p === "" ? [] : p.slice(1).split("/").map(unesc));
 
-/** Flatten an object into leaf paths. Arrays, strings, scalars and empty objects are leaves. */
+/** Asset identities, arrays, scalars and empty objects are leaves; ordinary maps retain per-field merging. */
 export function flatten(obj: JsonObject, prefix = "", out: Record<string, Json> = {}) {
   for (const key of Object.keys(obj)) {
     const v = obj[key];
     const p = `${prefix}/${esc(key)}`;
-    if (isPlainObject(v) && Object.keys(v).length > 0) flatten(v, p, out);
+    if (key !== "$asset" && isPlainObject(v) && Object.keys(v).length > 0) flatten(v, p, out);
     else out[p] = v;
   }
   return out;

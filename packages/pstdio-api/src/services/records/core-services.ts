@@ -7,6 +7,7 @@ import { createCoreProjectInfo } from "../core-records/project-info";
 import { createCorePublishedExtensions } from "../core-records/published-extension";
 import type { PublishedExtensionInput } from "../core-records/published-extension-types";
 import { createCoreResourceNumbers } from "../core-records/resource-numbers/service";
+import { createCoreSeen } from "../core-records/seen";
 import { createFileReferenceGuard, type OpenRecordsSpace } from "./file-reference-guard";
 import type { SpaceHandle } from "./service";
 import type { AppRecordsInput, RecordsOwner, RecordsService } from "./types";
@@ -21,6 +22,13 @@ export const createCoreRecordServices = (input: {
 }) => {
   const { context, records, open, serial } = input;
   return {
+    seen: createCoreSeen({
+      records,
+      local: context.local,
+      deviceId: context.deviceId,
+      privateOwner: context.privateOwner,
+      serial: (projectId, principal, run) => records.withProjectAdmission(projectId, `seen:${principal}`, run),
+    }),
     resourceNumbers: createCoreResourceNumbers({
       records,
       deviceId: context.deviceId,

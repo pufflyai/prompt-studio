@@ -171,7 +171,11 @@ export class SqliteIndex {
       this.stmt("INSERT OR REPLACE INTO staged VALUES (?, ?, ?, ?, ?)").run(
         entry.owner,
         entry.operation,
-        JSON.stringify(entry.assets ? { expected: entry.expected, assets: entry.assets } : entry.expected),
+        JSON.stringify(
+          entry.assets || entry.internal
+            ? { expected: entry.expected, assets: entry.assets, internal: entry.internal }
+            : entry.expected,
+        ),
         entry.cancelled ?? null,
         entry.at ?? Date.now(),
       );
@@ -247,7 +251,9 @@ export class SqliteIndex {
     const data = JSON.parse(row.expected);
     return {
       ...row,
-      ...(Array.isArray(data) ? { expected: data as string[] } : (data as Pick<StagedEntry, "expected" | "assets">)),
+      ...(Array.isArray(data)
+        ? { expected: data as string[] }
+        : (data as Pick<StagedEntry, "expected" | "assets" | "internal">)),
     };
   }
 

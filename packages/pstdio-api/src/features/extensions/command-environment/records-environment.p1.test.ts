@@ -1,0 +1,202 @@
+import { expect, test } from "bun:test";
+import { recordsExtensionApi } from "pstdio-api-contracts/extension-host";
+import {
+  createInvocationScope,
+  type HostCommandRunnerEnvironment,
+  type RecordsCommandRunnerEnvironment,
+} from "pstdio-extensions";
+import { createAppRecordsBindings } from "../../../app-records-bindings";
+import { createSqliteRecordsFixture } from "../../../test-utils/sqlite-records.fixture";
+import { createWorkspaceContextFixture } from "../workspace-context.test-fixture";
+import { createCommandEnvironment } from "./index";
+
+const requireRecords = (environment: HostCommandRunnerEnvironment): RecordsCommandRunnerEnvironment => {
+  if (environment.extensionApiMode?.storage !== "records") throw new Error("Records mode required");
+  return environment as RecordsCommandRunnerEnvironment;
+};
+
+const setup = async () => {
+  const local = createSqliteRecordsFixture();
+  const host = await createWorkspaceContextFixture();
+  local.local.projects.create({ id: "project-1", name: "Project" });
+  await local.records.registerKinds({
+    projectId: "project-1",
+    ownerId: "example.context",
+    kinds: { task: { indexes: [{ orderBy: ["title"] }], refs: "links" } },
+  });
+  const bind = () =>
+    Object.assign(host.deps, createAppRecordsBindings({ records: local.records, core: local.core }), {
+      extensionApiMode: recordsExtensionApi,
+      extensionRuntimeCatalog: {
+        get: async () => ({
+          project: { shorthand: "TK" },
+          runtime: {
+            resourceKinds: [{ extensionId: "example.context", localId: "ticket", contribution: { prefix: "TK" } }],
+          },
+        }),
+      },
+    });
+  bind();
+  const environment = (resourceLinksReadOnly = false) =>
+    createCommandEnvironment(host.deps, [host.source] as never, {
+      project: { id: "project-1", name: "Project", shorthand: "TK" },
+      projectId: "project-1",
+      extensionId: "example.context",
+      name: "context",
+      runId: "stable-run",
+      resourceLinksReadOnly,
+    });
+  return {
+    local,
+    deps: host.deps,
+    environment,
+    bind,
+    async close() {
+      await host.cleanup();
+      await local.close();
+    },
+  };
+};
+
+test("the Records provider exposes owner-bound records and atomic initial resource creation", async () => {
+  const f = await setup();
+  try {
+    const env = requireRecords(f.environment());
+    expect(env.extensionApiMode).toEqual(recordsExtensionApi);
+    expect("scope" in env.storage).toBe(false);
+    expect("record" in env.activity).toBe(false);
+    expect("listActivity" in env.sessions).toBe(false);
+    if (env.extensionApiMode?.storage !== "records") throw new Error("Records mode required");
+    const request = {
+      operationId: "create-ticket",
+      kind: "ticket",
+      record: { kind: "task", value: { title: "First" } },
+    };
+    const identity = await env.resources.allocate(request);
+    expect(identity.shorthand).toBe("TK-1");
+    expect((await env.storage.records.get(identity.id))?.value).toEqual({ title: "First" });
+    const derived = env.storage.records.ids.derive("child");
+    await f.local.restart();
+    f.bind();
+    const reopened = requireRecords(f.environment());
+    if (reopened.extensionApiMode?.storage !== "records") throw new Error("Records mode required");
+    expect(reopened.storage.records.ids.derive("child")).toBe(derived);
+    expect(await reopened.resources.allocate(request)).toEqual(identity);
+    await expect(
+      reopened.resources.allocate({ ...request, record: { kind: "task", value: { title: "Changed" } } }),
+    ).rejects.toThrow("operation_id_reused");
+  } finally {
+    await f.close();
+  }
+});
+
+test("resource allocation forwards only declared data and the captured host owner", async () => {
+  const f = await setup();
+  try {
+    const numbers = f.deps.resourceNumberRecords!;
+    const ownerFields = ["projectId", "extensionId", "signal", "prefix"];
+    const check = (request: { projectId: string; extensionId: string; signal?: AbortSignal }, fields: string[]) => {
+      expect(request.projectId).toBe("project-1");
+      expect(request.extensionId).toBe("example.context");
+      expect(request.signal).toBeUndefined();
+      expect(Object.keys(request).sort()).toEqual([...ownerFields, ...fields].sort());
+    };
+    f.deps.resourceNumberRecords = {
+      ...numbers,
+      async allocate(request) {
+        check(request, ["kind", "operationId", "record", "id", "idPrefix"]);
+        return numbers.allocate(request);
+      },
+      async allocateMany(request) {
+        check(request, ["kind", "operationId", "records"]);
+        return numbers.allocateMany(request);
+      },
+    };
+    const env = requireRecords(f.environment());
+    const single = {
+      kind: "ticket",
+      operationId: "bound-one",
+      id: "one",
+      record: { kind: "task", value: { title: "One" } },
+      ignored: "not a host field",
+    };
+    expect((await env.resources.allocate(single)).id).toBe("one");
+    const many = {
+      kind: "ticket",
+      operationId: "bound-many",
+      records: [{ id: "two", record: { kind: "task", value: { title: "Two" } } }],
+      ignored: "not a host field",
+    };
+    expect((await env.resources.allocateMany(many)).map((row) => row.id)).toEqual(["two"]);
+    expect((await env.storage.records.getMany(["one", "two"])).map((row) => row?.value.title)).toEqual(["One", "Two"]);
+  } finally {
+    await f.close();
+  }
+});
+
+test("Records invocation storage owns watch cancellation and does not create legacy storage", async () => {
+  const f = await setup();
+  try {
+    const env = requireRecords(f.environment());
+    if (env.extensionApiMode?.storage !== "records") throw new Error("Records mode required");
+    const scope = createInvocationScope({ logger: { info() {}, warn() {}, error() {} } });
+    const scoped = env.withScope(scope);
+    const seen: string[][] = [];
+    const observed = Promise.withResolvers<void>();
+    scoped.storage.records.watch({ kind: "task", limit: 10 }, (event) => {
+      seen.push(event.rows.map((row) => row.id));
+      if (event.rows.some((row) => row.id === "one")) observed.resolve();
+    });
+    await scoped.storage.records.commit({
+      operationId: "one",
+      edits: [{ id: "one", kind: "task", replace: { title: "One" } }],
+    });
+    await observed.promise;
+    expect(seen.at(-1)).toEqual(["one"]);
+    const count = seen.length;
+    await scope.close();
+    await env.storage.records.commit({
+      operationId: "two",
+      edits: [{ id: "two", kind: "task", replace: { title: "Two" } }],
+    });
+    expect(seen.length).toBe(count);
+  } finally {
+    await f.close();
+  }
+});
+
+test("anchor validator Records writes preserve refs while allowing independent fields", async () => {
+  const f = await setup();
+  try {
+    const normal = requireRecords(f.environment()).storage.records;
+    await normal.commit({
+      operationId: "seed",
+      edits: [{ id: "one", kind: "task", replace: { title: "One", links: { "context:other": true } } }],
+    });
+    const restricted = requireRecords(f.environment(true));
+    await restricted.storage.records.commit({
+      operationId: "title",
+      edits: [{ id: "one", kind: "task", set: { "/title": "Updated" } }],
+    });
+    await expect(
+      restricted.storage.records.commit({
+        operationId: "erase-links",
+        edits: [
+          { id: "one", kind: "task", replace: { title: "Lost" } },
+          { id: "extra", kind: "task", replace: { title: "Extra" } },
+        ],
+      }),
+    ).rejects.toThrow("cannot mutate resource links");
+    expect((await normal.get("one"))?.value.title).toBe("Updated");
+    expect(await normal.get("extra")).toBeUndefined();
+    await expect(
+      restricted.resources.allocate({
+        operationId: "blocked-create",
+        kind: "ticket",
+        record: { kind: "task", value: { title: "Blocked" } },
+      }),
+    ).rejects.toThrow("cannot create resources");
+  } finally {
+    await f.close();
+  }
+});

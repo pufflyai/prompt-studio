@@ -47,6 +47,7 @@ export const createAssetTransferOperations = () => {
     }).finally(() => queue.controllers.delete(controller));
   };
   const interrupt = <T>(owner: AssetOwner, operationId: string, action: () => Promise<T>) => {
+    if (closed) return Promise.reject<T>(new AssetTransferError("ASSET_TRANSFER_CANCELLED"));
     const { key, queue } = queueFor(owner, operationId);
     for (const controller of queue.controllers) controller.abort(new AssetTransferError("ASSET_TRANSFER_CANCELLED"));
     return enqueue(key, queue, action);

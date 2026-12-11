@@ -213,3 +213,64 @@ test("project teardown closes a retained asset stream before removing its space"
     await state.close();
   }
 });
+
+test("asset cancellation admitted before manager close persists while new cancellation is refused", async () => {
+  const state = await recordStorageFixture();
+  const waiting = Promise.withResolvers<void>();
+  const released = Promise.withResolvers<void>();
+  let pulls = 0;
+  const source = new ReadableStream<Uint8Array>(
+    {
+      async pull(controller) {
+        if (!pulls++) controller.enqueue(new TextEncoder().encode("first"));
+        else {
+          waiting.resolve();
+          await released.promise;
+        }
+      },
+      cancel() {
+        released.resolve();
+      },
+    },
+    { highWaterMark: 0 },
+  );
+  try {
+    const transfers = state.records.forAssetTransfers(state.owner);
+    await transfers.begin("closing-cancel", asset("firstsecond"));
+    const upload = transfers.append("closing-cancel", 0, source).catch((error: unknown) => error);
+    await waiting.promise;
+    const cancellation = transfers.cancel("closing-cancel");
+    const closing = state.records.close();
+    try {
+      expect(await cancellation).toMatchObject({ status: "cancelled" });
+      expect(await upload).toMatchObject({ code: "ASSET_TRANSFER_CANCELLED" });
+    } finally {
+      await closing;
+    }
+    await expect(transfers.cancel("closing-cancel")).rejects.toThrow();
+    await state.reopen();
+    expect(await state.records.forAssetTransfers(state.owner).get("closing-cancel")).toMatchObject({
+      status: "cancelled",
+    });
+  } finally {
+    released.resolve();
+    await state.close();
+  }
+});
+
+test("an aborted asset consumer can cancel its durable partial transfer", async () => {
+  const state = await recordStorageFixture();
+  const consumer = new AbortController();
+  try {
+    const transfers = state.records.forAssetTransfers({ ...state.owner, signal: consumer.signal });
+    await transfers.begin("consumer-cleanup", asset("complete"));
+    await transfers.append("consumer-cleanup", 0, bytes("part"));
+    consumer.abort();
+    expect(await transfers.cancel("consumer-cleanup")).toMatchObject({ status: "cancelled" });
+    expect(await state.records.forAssetTransfers(state.owner).get("consumer-cleanup")).toMatchObject({
+      status: "cancelled",
+    });
+  } finally {
+    await state.close();
+  }
+});

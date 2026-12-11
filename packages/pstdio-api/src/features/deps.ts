@@ -19,6 +19,7 @@ import type { createCoreProjectInfo } from "../services/core-records/project-inf
 import type { createCorePublishedExtensions } from "../services/core-records/published-extension";
 import type { PublishedExtensionInput } from "../services/core-records/published-extension-types";
 import type { createCoreResourceNumbers } from "../services/core-records/resource-numbers/service";
+import type { createCoreSeen } from "../services/core-records/seen";
 import type { createExtensionAutomationPreferencesService } from "../services/extension-automation-preferences-service";
 import type { createExtensionFileService } from "../services/extension-file-service";
 import type { ExtensionInstallations } from "../services/extension-installations";
@@ -67,6 +68,7 @@ export interface RouteDeps {
   extensionApiMode: ExtensionApiMode;
   recordsService?: RecordsService;
   resourceNumberRecords?: ReturnType<typeof createCoreResourceNumbers>;
+  resourceSeenRecords?: ReturnType<typeof createCoreSeen>;
   resourceActivityStore?: (projectId: string) => ReturnType<typeof createCoreResourceActivity>;
   publishedExtensionCatalog?: (
     projectId: string,

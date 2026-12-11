@@ -1,0 +1,146 @@
+import { createDocumentRelayConnection, type LiveConnection } from "pstdio-sync/relay";
+import { announceProjectCompositionChange } from "../../features/projects/project-composition";
+import { historyOwnerKey } from "../core-records/history/identity";
+import { createCoreProjectInfo } from "../core-records/project-info";
+import type { RecordsService, RecordsSpaceConnection } from "../records/types";
+import type { RelayDeps } from "./deps";
+import { fetchNativeSyncSpaces } from "./native-relay-access";
+import { reconcileProjectInfo } from "./project-info-owner";
+import type { RelayWorkbench } from "./runtime";
+
+const incomplete = () => ({
+  firstDownloaded: false,
+  downloaded: false,
+  pending: false,
+  pendingItems: 0,
+  needsAttention: false,
+  connected: false,
+  busy: false,
+});
+
+/** A shared socket/access generation owns the two Records files; no legacy stream owner starts here. */
+export const startRecordsProjectSync = (input: {
+  config: RelayWorkbench;
+  deps: RelayDeps;
+  records: RecordsService;
+  access: () => Promise<{ token: string; expiresAt: string }>;
+  live: LiveConnection;
+  signal: AbortSignal;
+  statusChanged(): void;
+}) => {
+  const controller = new AbortController();
+  const signal = AbortSignal.any([controller.signal, input.signal]);
+  let spaces: RecordsSpaceConnection[] = [];
+  const checkedFolders = new Set<string>();
+  let lease: AbortSignal | undefined;
+  let projection = Promise.resolve();
+  const reconcile = (active: AbortSignal) =>
+    reconcileProjectInfo(
+      { ...input.deps, projectInfoService: createCoreProjectInfo(input.records, active) },
+      input.config.workbenchId,
+      checkedFolders,
+      active,
+    );
+  const stopChanges = input.records.subscribeProjectChanges((event) => {
+    if (
+      event.projectId !== input.config.workbenchId ||
+      !event.kinds.includes("core/project") ||
+      !lease ||
+      !spaces[0]?.status().downloaded
+    )
+      return;
+    const active = lease;
+    projection = projection
+      .then(async () => {
+        active.throwIfAborted();
+        await reconcile(active);
+        active.throwIfAborted();
+        if (event.origin !== "local") announceProjectCompositionChange(input.deps, input.config.workbenchId);
+      })
+      .catch(() => {
+        if (!active.aborted) connection.wake();
+      });
+  });
+  const closeSpaces = async () => {
+    const previous = spaces;
+    spaces = [];
+    const results = await Promise.allSettled(previous.map((space) => space.disconnect()));
+    const failures = results.filter((result) => result.status === "rejected").map((result) => result.reason);
+    if (failures.length) throw new AggregateError(failures, "Records project connection cleanup failed");
+  };
+  const connection = createDocumentRelayConnection({
+    origin: input.config.relayOrigin,
+    projectId: input.config.workbenchId,
+    access: input.access,
+    live: input.live,
+    signal,
+    // The child transports subscribe to their actual Records documents. This owner refreshes keys only.
+    acceptsChange: () => false,
+    synchronize: async (attempt) => {
+      await closeSpaces();
+      lease = attempt;
+      const keys = await fetchNativeSyncSpaces({
+        ...input.config,
+        credential: input.config.renewalGrant,
+        signal: attempt,
+      });
+      attempt.throwIfAborted();
+      const common = {
+        projectId: input.config.workbenchId,
+        origin: input.config.relayOrigin,
+        access: input.access,
+        live: input.live,
+        signal: attempt,
+        onStatusChange: input.statusChanged,
+      };
+      const results = await Promise.allSettled([
+        input.records.connectSpace({ ...common, syncSpace: keys.project }),
+        input.records.connectSpace({
+          ...common,
+          syncSpace: keys.personal,
+          onChange(event) {
+            if (event.origin === "local" || !event.kinds.includes("core/seen") || attempt.aborted) return;
+            input.deps.eventBus.emit("extension_events", "set", {
+              id: crypto.randomUUID(),
+              projectId: input.config.workbenchId,
+              eventId: "pstdio.event.resource-seen-changed",
+            });
+          },
+          space: {
+            type: "private",
+            userId: historyOwnerKey({
+              managerOrigin: input.config.managerOrigin,
+              accountId: input.config.userId ?? input.config.accountId,
+            }),
+          },
+        }),
+      ]);
+      spaces = results.flatMap((result) => (result.status === "fulfilled" ? [result.value] : []));
+      const failure = results.find((result) => result.status === "rejected");
+      if (failure?.status === "rejected") {
+        await closeSpaces();
+        throw failure.reason;
+      }
+      attempt.throwIfAborted();
+      await reconcile(attempt);
+      input.statusChanged();
+    },
+    onStatusChange: input.statusChanged,
+  });
+  return {
+    close: () => controller.abort(),
+    done: connection.done.finally(async () => {
+      stopChanges();
+      await closeSpaces();
+      await projection;
+    }),
+    retry: connection.retry,
+    restart: connection.restart,
+    prepareRetry: connection.prepareRetry,
+    spaceStatuses: () => [spaces[0]?.status() ?? incomplete(), spaces[1]?.status() ?? incomplete()],
+    async status() {
+      const statuses = [spaces[0]?.status() ?? incomplete(), spaces[1]?.status() ?? incomplete()];
+      return { ...connection.status(), needsAttention: statuses.some((status) => status.needsAttention) };
+    },
+  };
+};

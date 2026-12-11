@@ -1,5 +1,6 @@
 import { apiLogger } from "../../lib/logger";
 import { readCloudProjectInfo } from "../../services/relay/cloud-project-info";
+import { legacyProjectInfo } from "../../services/relay/legacy-project-info";
 import type { RelayWorkbench } from "../../services/relay/runtime";
 import type { ProjectsRouteDeps } from "./deps";
 import { recordNewProjectExtensionDefaults, setupProjectExtensions } from "./project-extension-setup";
@@ -16,10 +17,12 @@ export const recoverCloudProject = async (
   signal: AbortSignal,
   created?: () => void,
 ) => {
-  const { info, state } = await readCloudProjectInfo(
+  const discovery = await readCloudProjectInfo(
     connection,
     AbortSignal.any([signal, AbortSignal.timeout(RECOVERY_TIMEOUT_MS)]),
+    deps.extensionApiMode,
   );
+  const { info } = discovery;
   if (!info.name) {
     // A device that has the project publishes its info after its next full sync.
     apiLogger.info(
@@ -35,7 +38,11 @@ export const recoverCloudProject = async (
   await deps.projectService.create({ id: connection.workbenchId, name: info.name }, async (project) => {
     await recordNewProjectExtensionDefaults(deps, project.id);
     // Keep the downloaded history, so a rename here before the first full sync builds on it.
-    await deps.projectInfoService.merge(project.id, state);
+    if (discovery.storage === "legacy") await legacyProjectInfo(deps).merge(project.id, discovery.state);
+    else {
+      if (!deps.recordsService) throw new Error("Records project bootstrap is unavailable");
+      await discovery.initialize(deps.recordsService, signal);
+    }
     await deps.workspaceService.ensureDefault({ project_id: project.id, name: "Project folder" });
     signal.throwIfAborted();
     created?.();

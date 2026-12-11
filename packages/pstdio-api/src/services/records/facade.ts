@@ -9,9 +9,10 @@ import type {
   RecordWindowQuery,
 } from "pstdio-api-contracts/extension-kernel";
 import type { RecordState, SaveOutcome } from "pstdio-records";
-import { assetsIn } from "./asset-references";
+import { assetsInEdits } from "./asset-references";
 import { authorChanges } from "./author";
 import { prepareEdits, rewriteRefs } from "./edits";
+import { assertUnchangedRecordReferences } from "./file-references";
 import {
   decodeCursor,
   encodeCursor,
@@ -122,9 +123,10 @@ export const createOwnerRecords = (input: {
       const previous = replayOperation(space, id, hash, () => result(space, owned.operationId));
       if (previous) return previous;
       if (!Array.isArray(owned.edits)) throw new Error("Record edits must be an array");
-      await input.assets.verifyComplete(assetsIn(owned.edits));
+      await input.assets.verifyComplete(assetsInEdits(owned.edits));
       signal?.throwIfAborted();
       const changes = prepareEdits(space, ownerId, owned.edits);
+      if (input.owner.linksReadOnly) assertUnchangedRecordReferences(space.store, changes);
       const base = observedBase(owned.observed, key, space.store.meta());
       const admission = { fingerprint: hash, result: { localOnly: !!space.replica.orderer?.immediate } };
       const conflicts =

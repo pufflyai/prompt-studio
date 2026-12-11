@@ -10,18 +10,22 @@ import { createAssetTransferOperations } from "../asset-transfer-operations";
 import { coreKinds } from "../core-records/kinds";
 import { createPreferenceUsage } from "../core-records/preference-usage";
 import { resourceNumberPolicy } from "../core-records/resource-numbers/ordered-policy";
-import { createSpaceAssets, createSpaceAssetTransfers, type SpaceAssetsInput } from "./assets";
+import type { SpaceAssetBinding } from "../record-storage/asset-binding";
+import { cleanRecordSpaceAssets } from "./asset-cleanup";
+import { createManagerAssetInput } from "./asset-input";
+import { createSpaceAssets, createSpaceAssetTransfers } from "./assets";
 import { createCoreRecordServices } from "./core-services";
 import { createOwnerRecords } from "./facade";
 import type { OpenRecordsSpace } from "./file-reference-guard";
 import { validateFileReferences } from "./file-references";
 import { readHostReferences } from "./host-references";
 import { assertOwner, kindName, ownerKey, requestHash } from "./identity";
-import { closeRecordSpaces } from "./lifecycle";
+import { drainRecordSpaces } from "./lifecycle";
 import { LocalObservations } from "./local-observations";
 import { createRecordPositions } from "./positions";
 import { createProjectObservers, kindRegistry } from "./project-observers";
-import type { AppRecordsInput, RecordsOwner, RecordsService } from "./types";
+import { connectRecordsSpace } from "./relay";
+import type { AppRecordsInput, RecordsOwner, RecordsService, RecordsSpaceConnection } from "./types";
 
 export interface SpaceHandle {
   store: Store;
@@ -30,6 +34,8 @@ export interface SpaceHandle {
   disposers: Set<() => void | Promise<void>>;
   local: LocalObservations;
   validateReferences: (changes: Change[]) => void;
+  assets?: SpaceAssetBinding;
+  connection?: RecordsSpaceConnection;
 }
 const segment = (value: string) => {
   if (!value || value === "." || value === ".." || /[/\\\0]/.test(value))
@@ -72,8 +78,7 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
     if (owner.space?.type === "private") privateFile(owner.space.userId);
   };
   const positions = createRecordPositions(input.local.meta, input.deviceId);
-  const serial = <T>(key: string, run: () => Promise<T>) => {
-    if (closed) return Promise.reject<T>(new Error("Records service is closed"));
+  const serialize = <T>(key: string, run: () => Promise<T>) => {
     const next = (locks.get(key) ?? Promise.resolve()).then(run);
     const tail = next.then(
       () => {},
@@ -85,6 +90,8 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
     });
     return next;
   };
+  const serial = <T>(key: string, run: () => Promise<T>) =>
+    closed ? Promise.reject<T>(new Error("Records service is closed")) : serialize(key, run);
   const spaceFor = (owner: RecordsOwner) => {
     assertOwner(owner.ownerId);
     owner.signal?.throwIfAborted();
@@ -127,28 +134,24 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
       if (owner.space?.type !== "private") projectObservers.attach(owner.projectId, handle);
       return handle;
     });
-    spaces.set(key, { projectId: owner.projectId, promise });
+    spaces.set(key, { projectId: owner.projectId, space: owner.space, promise });
     void promise.catch(() => {
       if (spaces.get(key)?.promise === promise) spaces.delete(key);
     });
     return promise;
   };
-  const assetInput = (owner: RecordsOwner) => {
-    assertProject(owner);
-    const space = () => spaceFor(owner);
-    const scoped: SpaceAssetsInput = {
+  const assetInput = (owner: RecordsOwner) =>
+    createManagerAssetInput({
       owner,
       storageRoot: input.storageRoot,
-      space,
-      cleanupSpace: () => spaceFor({ ...owner, signal: undefined }),
+      assertProject,
+      open: spaceFor,
+      serial,
+      cleanupSerial: serialize,
       operations: assetOperations,
-      serial: (key, action) => {
-        if (closed || closing.has(owner.projectId)) return Promise.reject(new Error("Records project is closing"));
-        return serial(`${owner.projectId}\0${ownerKey(owner)}\0${owner.ownerId}\0${key}`, action);
-      },
-    };
-    return scoped;
-  };
+    });
+  const cleanAssets = (entry: OpenRecordsSpace, handle: SpaceHandle) =>
+    cleanRecordSpaceAssets({ ...entry, store: handle.store, storageRoot: input.storageRoot });
   const forOwner = (owner: RecordsOwner) => {
     const scoped = assetInput(owner);
     const { space, serial: run } = scoped;
@@ -184,6 +187,14 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
     });
   };
   const records: RecordsService = {
+    connectSpace(options) {
+      const owner = { projectId: options.projectId, ownerId: "core", space: options.space, signal: options.signal };
+      assertProject(owner);
+      return serial(`${options.projectId}\0binding\0${ownerKey(owner)}`, async () => {
+        assertProject(owner);
+        return connectRecordsSpace({ options, handle: await spaceFor(owner), assets: assetInput });
+      });
+    },
     referencePage: (query) => readHostReferences(spaceFor, query),
     withProjectAdmission(projectId, key, run) {
       assertProject({ projectId, ownerId: "core" });
@@ -233,9 +244,7 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
     async closeProject(projectId) {
       closing.add(projectId);
       try {
-        await assetOperations.interruptProject(projectId, new Error("Records project is closing"));
-        await Promise.all([...locks].filter(([key]) => key.startsWith(`${projectId}\0`)).map(([, tail]) => tail));
-        await closeRecordSpaces(spaces, projectId);
+        await drainRecordSpaces({ spaces, locks, operations: assetOperations, projectId, cleanAssets });
       } finally {
         closing.delete(projectId);
       }
@@ -243,9 +252,7 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
     async close() {
       closed = true;
       projectObservers.clear();
-      await assetOperations.close();
-      await Promise.all(locks.values());
-      await closeRecordSpaces(spaces);
+      await drainRecordSpaces({ spaces, locks, operations: assetOperations, cleanAssets });
     },
   };
   const measure = createPreferenceUsage({

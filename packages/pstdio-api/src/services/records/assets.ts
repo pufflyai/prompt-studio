@@ -5,6 +5,7 @@ import { AssetIntegrityError } from "pstdio-storage";
 import { AssetTransferError } from "../asset-transfer-errors";
 import type { createAssetTransferOperations } from "../asset-transfer-operations";
 import { openAssetTransferSource } from "../asset-transfer-source";
+import { prepareAssetBinding, type SpaceAssetBinding } from "../record-storage/asset-binding";
 import { createAssetState } from "../record-storage/asset-state";
 import type { AssetStagingSource, RecordAssetTransfers } from "../record-storage/asset-types";
 import { ownByteStream } from "../record-storage/owned-byte-stream";
@@ -18,6 +19,9 @@ export interface SpaceAssetsInput {
   cleanupSpace: () => Promise<SpaceHandle>;
   serial: <T>(key: string, run: () => Promise<T>) => Promise<T>;
   operations: ReturnType<typeof createAssetTransferOperations>;
+  transport?: () => Promise<SpaceAssetBinding | undefined>;
+  admitCleanup?: () => void;
+  cleanupSerial?: <T>(key: string, run: () => Promise<T>) => Promise<T>;
 }
 const hashSource = async (source: AssetStagingSource, signal: AbortSignal) => {
   const hash = createHash("sha256");
@@ -46,7 +50,10 @@ const requireStaging = (transfer: Awaited<ReturnType<RecordAssetTransfers["get"]
 };
 
 export const createSpaceAssetTransfers = (input: SpaceAssetsInput): RecordAssetTransfers => {
-  const state = createAssetState(input);
+  const state = createAssetState(input, async (asset, signal) => {
+    const prepared = await prepareAssetBinding(input, [asset], signal, "upload");
+    return prepared.check;
+  });
   const combined = (request?: AbortSignal) => {
     const signals = [input.owner.signal, request].filter((signal): signal is AbortSignal => !!signal);
     return signals.length ? AbortSignal.any(signals) : undefined;
@@ -89,7 +96,12 @@ export const createSpaceAssetTransfers = (input: SpaceAssetsInput): RecordAssetT
   };
   const complete = async (id: string, signal: AbortSignal) => {
     const transfer = requireStaging(await state.get(id, signal));
-    if (transfer.status === "complete") return transfer;
+    if (transfer.status === "complete") {
+      const prepared = await prepareAssetBinding(input, [transfer.asset], signal, "upload");
+      await input.space();
+      await prepared.check();
+      return transfer;
+    }
     if (transfer.uploadedByteLength !== transfer.expected.byteLength)
       throw new AssetTransferError("ASSET_INTEGRITY_MISMATCH");
     try {
@@ -101,7 +113,7 @@ export const createSpaceAssetTransfers = (input: SpaceAssetsInput): RecordAssetT
       throw error;
     }
     signal.throwIfAborted();
-    return state.finish(id, transfer.expected);
+    return state.finish(id, transfer.expected, signal);
   };
   const receive = async (
     id: string,
@@ -118,7 +130,9 @@ export const createSpaceAssetTransfers = (input: SpaceAssetsInput): RecordAssetT
   };
   const read = async (asset: AssetReference, signal?: AbortSignal) => {
     const handle = await input.space();
-    const active = combined(signal);
+    const prepared = await prepareAssetBinding(input, [asset], combined(signal), "local");
+    await prepared.check();
+    const active = prepared.signal;
     const source = await state.bytes.open(state.owner, assetReferenceSchema.parse(asset), active);
     let owned: ReturnType<typeof ownByteStream> | undefined;
     owned = ownByteStream(source, {
@@ -139,10 +153,16 @@ export const createSpaceAssetTransfers = (input: SpaceAssetsInput): RecordAssetT
         throw error;
       }),
     complete: (id, signal) => run(id, (active) => complete(id, active), signal),
-    cancel: (id) =>
-      input.operations.interrupt(state.owner, id, () =>
-        input.serial(`asset:${input.owner.ownerId}:${id}`, () => state.cancel(id)),
-      ),
+    cancel: (id) => {
+      try {
+        input.admitCleanup?.();
+      } catch (error) {
+        return Promise.reject(error);
+      }
+      return input.operations.interrupt(state.owner, id, () =>
+        (input.cleanupSerial ?? input.serial)(`asset:${input.owner.ownerId}:${id}`, () => state.cancel(id)),
+      );
+    },
     receive: (id, asset, open, signal) => run(id, (active) => receive(id, asset, open, active), signal),
     stage: (id, source, signal) =>
       run(
@@ -168,6 +188,8 @@ export const createSpaceAssetTransfers = (input: SpaceAssetsInput): RecordAssetT
           reader.releaseLock();
         }
       }
+      const prepared = await prepareAssetBinding(input, assets, combined(signal), "upload");
+      await prepared.check();
     },
   };
 };

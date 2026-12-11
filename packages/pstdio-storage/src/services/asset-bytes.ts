@@ -133,8 +133,15 @@ export const createAssetBytesStorage = (root: string, historicalExtensionId?: (i
     }
   };
 
-  const publish = async (owner: AssetBytesOwner, operationId: string, asset: Asset, signal?: AbortSignal) => {
-    const transfer = await transferPath(owner, operationId);
+  const publishFrom = async (
+    transferOwner: AssetBytesOwner,
+    operationId: string,
+    owner: AssetBytesOwner,
+    asset: Asset,
+    signal?: AbortSignal,
+  ) => {
+    if (transferOwner.workbenchId !== owner.workbenchId) throw new Error("Asset publication must stay in one project");
+    const transfer = await transferPath(transferOwner, operationId);
     const version = assetBytePaths(root, owner).version(asset.sha256);
     await verifyFile(transfer, asset, signal);
     await mkdir(dirname(version), { recursive: true });
@@ -149,6 +156,8 @@ export const createAssetBytesStorage = (root: string, historicalExtensionId?: (i
     await rm(transfer);
     return asset;
   };
+  const publish = (owner: AssetBytesOwner, operationId: string, asset: Asset, signal?: AbortSignal) =>
+    publishFrom(owner, operationId, owner, asset, signal);
 
   const openVersion = async (owner: AssetBytesOwner, asset: Asset, signal?: AbortSignal) => {
     const { file, stats } = await locateVersion(owner, asset.sha256);
@@ -167,13 +176,22 @@ export const createAssetBytesStorage = (root: string, historicalExtensionId?: (i
     if (previous) await rm(previous, { force: true });
   };
 
+  const removeVersion = async (owner: AssetBytesOwner, asset: Asset, signal?: AbortSignal) => {
+    const file = assetBytePaths(root, owner).version(asset.sha256);
+    await verifyFile(file, asset, signal);
+    signal?.throwIfAborted();
+    await rm(file);
+  };
+
   return {
     append,
     progress,
     publish,
+    publishFrom,
     open: openVersion,
     verify,
     removeTransfer,
+    removeVersion,
     removeProject: (id: string) => rm(projectAssetByteRoot(root, id), { recursive: true, force: true }),
   };
 };

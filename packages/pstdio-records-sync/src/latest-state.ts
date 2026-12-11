@@ -1,9 +1,18 @@
 import { BUCKETS, type PageRecord, type Replica } from "pstdio-records";
-import { openBlob, openState, type SyncSpace, sealBlob, sealState } from "pstdio-sync/encryption";
-import type { DocumentRelay } from "pstdio-sync/relay";
+import { openState, type SyncSpace, sealBlob, sealState } from "pstdio-sync/encryption";
+import { DocumentBlobsMissing, type DocumentRelay } from "pstdio-sync/relay";
 import type { StateInfo } from "pstdio-sync-contracts";
+import {
+  allPageRoots,
+  downloadPage,
+  invalidateMissingPages,
+  preparePageAssets,
+  rememberPageAssets,
+  retirePageAssets,
+} from "./asset-pages";
+import type { RecordsAssetTransport } from "./asset-types";
 import { withObjectSlot } from "./object-requests";
-import { decode, decodePage, encode, type Manifest, manifestSchema } from "./wire";
+import { decode, encode, type Manifest, manifestSchema } from "./wire";
 
 export interface StateInput {
   replica: Replica;
@@ -12,6 +21,9 @@ export interface StateInput {
   relay: DocumentRelay;
   origin: string;
   signal: AbortSignal;
+  assets?: RecordsAssetTransport;
+  /** Discovery clients must not refound missing canonical history. */
+  readOnly?: boolean;
 }
 const buckets = Array.from({ length: BUCKETS }, (_, index) => index);
 const object = <T>(input: StateInput, work: () => Promise<T>) => withObjectSlot(input.origin, input.signal, work);
@@ -31,11 +43,13 @@ export const adoptLatestState = async (input: StateInput, state: StateInfo, refo
       changed.slice(index, index + 16).map(async (bucket) => {
         const id = manifest.pages[String(bucket)];
         if (!id) return [];
-        return decodePage(await openBlob(space, id, await object(input, () => relay.blobs!.get(id))));
+        return (await downloadPage(input, bucket, id)).records;
       }),
     );
     for (const page of pages) records.push(...page);
   }
+  // Restore exact associations even when an unchanged canonical page needs no row reapplication.
+  await allPageRoots(input, manifest.pages);
   replica.adopt({
     ...manifest,
     buckets: changed,
@@ -45,6 +59,7 @@ export const adoptLatestState = async (input: StateInput, state: StateInfo, refo
     refound,
   });
   await replica.store.durable();
+  await retirePageAssets(replica.store, mine, manifest.pages);
 };
 
 const uploadPages = async (
@@ -72,8 +87,10 @@ const uploadPages = async (
           delete pages[String(bucket)];
           return;
         }
-        const blob = await sealBlob(input.space, encode(rows));
+        const assets = await preparePageAssets(input, rows);
+        const blob = await sealBlob(input.space, encode(assets.length ? { format: 2, records: rows, assets } : rows));
         await object(input, () => input.relay.blobs!.put(blob.blobId, blob.bytes));
+        await rememberPageAssets(input.replica.store, blob.blobId, bucket, assets);
         pages[String(bucket)] = blob.blobId;
       }),
     );
@@ -105,9 +122,14 @@ export const publishLatestState = async (input: StateInput, baseStateId: string 
     through: manifest.upToSeq,
     state: encode(manifest),
     summary: encode(summary),
-    blobIds: Object.values(pages),
+    blobIds: await allPageRoots(input, pages),
   });
-  if (!(await relay.replace(envelope))) return false;
+  try {
+    if (!(await relay.replace(envelope))) return false;
+  } catch (error) {
+    if (error instanceof DocumentBlobsMissing) await invalidateMissingPages(input, pages, error.blobIds);
+    throw error;
+  }
   if (reset)
     replica.adopt({
       ...manifest,
@@ -132,5 +154,6 @@ export const publishLatestState = async (input: StateInput, baseStateId: string 
       },
     });
   await replica.store.durable();
+  await retirePageAssets(replica.store, meta.pages, pages);
   return true;
 };

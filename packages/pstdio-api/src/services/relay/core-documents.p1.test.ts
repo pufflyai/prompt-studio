@@ -4,6 +4,7 @@ import { createLiveConnection } from "pstdio-sync/relay";
 import { documentPeer } from "../../features/extensions/publication/document-peer.fixture";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { startCoreDocumentSync } from "./core-documents";
+import { legacyProjectInfo } from "./legacy-project-info";
 
 test("Retry finishes core download after a relay response stops arriving", async () => {
   const app = await createTestApp();
@@ -140,22 +141,20 @@ test("remote project info changes refresh project composition metadata", async (
     entered.resolve();
     return renewal.promise;
   };
-  let notify: Parameters<typeof app.deps.projectInfoService.watchChanges>[0] | undefined;
+  let notify: Parameters<ReturnType<typeof legacyProjectInfo>["watchChanges"]>[0] | undefined;
   const invalidations: unknown[] = [];
   const stop = app.deps.extensionRuntimeCatalog.subscribeInvalidation((event) => invalidations.push(event));
-  const connection = startCoreDocumentSync({
-    deps: {
-      ...app.deps,
-      projectInfoService: {
-        ...app.deps.projectInfoService,
-        watchChanges(listener) {
-          notify = listener;
-          return () => {
-            notify = undefined;
-          };
-        },
-      },
+  const projectInfoService = {
+    ...legacyProjectInfo(app.deps),
+    watchChanges(listener: Parameters<ReturnType<typeof legacyProjectInfo>["watchChanges"]>[0]) {
+      notify = listener;
+      return () => {
+        notify = undefined;
+      };
     },
+  };
+  const connection = startCoreDocumentSync({
+    deps: { ...app.deps, projectInfoService },
     config: {
       accountId: "account",
       workbenchId: "project",

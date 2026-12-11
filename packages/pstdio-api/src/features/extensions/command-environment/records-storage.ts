@@ -13,6 +13,7 @@ export const createRecordsStorageApi = (input: {
   runId?: string;
   signal?: AbortSignal;
   scope?: InvocationScope;
+  resourceLinksReadOnly?: boolean;
   files: RecordsStorageApi["files"];
   access: { write(): Promise<void>; migrate(): Promise<boolean> };
 }) => {
@@ -21,6 +22,7 @@ export const createRecordsStorageApi = (input: {
     ownerId: canonicalExtensionId(input.extensionId),
     runId: input.runId,
     signal: input.signal,
+    linksReadOnly: input.resourceLinksReadOnly,
   };
   const records = input.records.forOwner(owner);
   const assets = input.records.forAssets(owner);

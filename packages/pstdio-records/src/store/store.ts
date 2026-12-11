@@ -1,6 +1,8 @@
 import { existsSync, mkdirSync, realpathSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import type { CountQuery, Schema, WindowQuery } from "../core/types";
+import type { InternalAssetMetadata } from "./asset-metadata-types";
+import { assetMetadataPage, retainedAssetDrafts, retainedAssetStages } from "./asset-retention";
 import { acquireWriter } from "./lock";
 import { SqliteIndex } from "./sqlite-index";
 import type { CommitBatch, ReferenceQuery } from "./types";
@@ -72,6 +74,10 @@ export class Store {
   outcome = (save: string) => this.idx.outcome(save);
   hasPending = (id: string) => this.idx.hasPending(id);
   staged = (owner: string, operation: string) => this.idx.staged(owner, operation);
+  assetMetadataPage = (type: InternalAssetMetadata["type"], after?: [string, string]) =>
+    assetMetadataPage(this.idx.db, type, after);
+  retainedAssetDrafts = () => retainedAssetDrafts(this.idx.db);
+  retainedAssetStages = () => retainedAssetStages(this.idx.db);
   kinds = () => structuredClone(this.idx.schema);
 
   registerKinds(schema: Schema) {

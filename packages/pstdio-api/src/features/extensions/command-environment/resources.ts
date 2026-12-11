@@ -10,7 +10,7 @@ import { createResourceLinksApi } from "./resource-links";
 import { resolveResources } from "./resource-resolution";
 
 // The kind's declared prefix, or the project shorthand when the kind uses the project's.
-const allocationPrefix = async (
+export const allocationPrefix = async (
   deps: ExtensionsRouteDeps,
   input: { projectId: string; extensionId: string },
   kind: string,
@@ -28,7 +28,7 @@ const allocationPrefix = async (
   return resolved;
 };
 
-const readOwnedKind = async <T>(
+export const readOwnedKind = async <T>(
   deps: ExtensionsRouteDeps,
   input: { projectId: string; extensionId: string; signal?: AbortSignal },
   kind: string,
@@ -41,10 +41,10 @@ const readOwnedKind = async <T>(
   return read(load);
 };
 
-export const createResourcesApi = (
+export const createResourceCommonApi = (
   deps: ExtensionsRouteDeps,
   input: { projectId: string; extensionId: string; signal?: AbortSignal; resourceLinksReadOnly?: boolean },
-): ExtensionResourcesApi => {
+): Omit<ExtensionResourcesApi, "allocate" | "allocateMany" | "identity" | "identityMany" | "findByShorthand"> => {
   // Each invocation retains its original reader, including a long-lived viewer stream.
   let reader: Promise<string>;
   try {
@@ -106,30 +106,37 @@ export const createResourcesApi = (
         resource: { ...resource, extensionId: input.extensionId, projectId: input.projectId },
       });
     },
-    identity: ({ kind, id }) =>
-      readOwnedKind(deps, input, kind, () => deps.extensionResourceSequencesService.identity({ ...input, kind, id })),
-    identityMany: ({ kind, ids }) =>
-      readOwnedKind(deps, input, kind, () =>
-        deps.extensionResourceSequencesService.identityMany({ ...input, kind, ids }),
-      ),
-    findByShorthand: ({ kind, shorthand }) =>
-      readOwnedKind(deps, input, kind, () =>
-        deps.extensionResourceSequencesService.findByShorthand({ ...input, kind, shorthand }),
-      ),
-    allocate: async ({ kind, idPrefix }) =>
-      deps.extensionResourceSequencesService.allocate({
-        ...input,
-        kind,
-        prefix: await allocationPrefix(deps, input, kind),
-        idPrefix,
-      }),
-    allocateMany: async ({ kind, count, idPrefix }) =>
-      deps.extensionResourceSequencesService.allocateMany({
-        ...input,
-        kind,
-        count,
-        prefix: await allocationPrefix(deps, input, kind),
-        idPrefix,
-      }),
   };
 };
+
+export const createResourcesApi = (
+  deps: ExtensionsRouteDeps,
+  input: { projectId: string; extensionId: string; signal?: AbortSignal; resourceLinksReadOnly?: boolean },
+): ExtensionResourcesApi => ({
+  ...createResourceCommonApi(deps, input),
+  identity: ({ kind, id }) =>
+    readOwnedKind(deps, input, kind, () => deps.extensionResourceSequencesService.identity({ ...input, kind, id })),
+  identityMany: ({ kind, ids }) =>
+    readOwnedKind(deps, input, kind, () =>
+      deps.extensionResourceSequencesService.identityMany({ ...input, kind, ids }),
+    ),
+  findByShorthand: ({ kind, shorthand }) =>
+    readOwnedKind(deps, input, kind, () =>
+      deps.extensionResourceSequencesService.findByShorthand({ ...input, kind, shorthand }),
+    ),
+  allocate: async ({ kind, idPrefix }) =>
+    deps.extensionResourceSequencesService.allocate({
+      ...input,
+      kind,
+      prefix: await allocationPrefix(deps, input, kind),
+      idPrefix,
+    }),
+  allocateMany: async ({ kind, count, idPrefix }) =>
+    deps.extensionResourceSequencesService.allocateMany({
+      ...input,
+      kind,
+      count,
+      prefix: await allocationPrefix(deps, input, kind),
+      idPrefix,
+    }),
+});

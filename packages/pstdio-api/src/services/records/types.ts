@@ -1,5 +1,7 @@
 import type { ExtensionAssetsApi, RecordKindDeclarations, Records } from "pstdio-api-contracts/extension-kernel";
 import type { createSqliteCoreServices, LocalResourceLinks } from "pstdio-db/sqlite";
+import type { ChangeEvent } from "pstdio-records";
+import type { RelayTransportOptions } from "pstdio-records-sync";
 import type { EventBus } from "../../features/sync/event-bus";
 import type { PrivateHistoryLinks } from "../core-records/links-types";
 import type { PrivateRecordOwner } from "../core-records/preferences-store";
@@ -13,9 +15,12 @@ export interface RecordsOwner {
   space?: RecordsSpace;
   runId?: string;
   signal?: AbortSignal;
+  /** Host-only anchor-validator boundary, including direct item ref writes. */
+  linksReadOnly?: boolean;
 }
 
 export interface RecordsService {
+  connectSpace(input: RecordsConnectInput): Promise<RecordsSpaceConnection>;
   /** Host admission for one project's core operations; no transaction spans different files. */
   withProjectAdmission<T>(projectId: string, key: string, run: () => Promise<T>): Promise<T>;
   /** Trusted host lookup over the same space's maintained reference index. */
@@ -37,6 +42,29 @@ export interface RecordsService {
   projectDeleted(projectId: string): Promise<void>;
   closeProject(projectId: string): Promise<void>;
   close(): Promise<void>;
+}
+
+export interface RecordsConnectInput extends Omit<RelayTransportOptions, "space" | "assets"> {
+  projectId: string;
+  space?: RecordsSpace;
+  syncSpace: RelayTransportOptions["space"];
+  /** Per-space host notifications; private kinds never enter the shared project observer. */
+  onChange?: (event: ChangeEvent) => void;
+}
+export interface RecordsSpaceConnection {
+  synchronize(): Promise<void>;
+  buildLatestState(): Promise<boolean>;
+  status(): {
+    firstDownloaded: boolean;
+    downloaded: boolean;
+    pending: boolean;
+    pendingItems: number;
+    needsAttention: boolean;
+    connected: boolean;
+    busy: boolean;
+  };
+  disconnect(): Promise<void>;
+  done: Promise<void>;
 }
 
 export interface HostRecordReferences {

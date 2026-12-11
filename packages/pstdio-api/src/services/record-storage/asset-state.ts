@@ -4,18 +4,19 @@ import { AssetIntegrityError, createAssetBytesStorage } from "pstdio-storage";
 import { AssetTransferError } from "../asset-transfer-errors";
 import type { SpaceAssetsInput } from "../records/assets";
 import { requestHash } from "../records/identity";
+import { recordAssetByteOwner } from "./asset-identity";
 
 const missing = (error: unknown) => ["ENOENT", "ENOTDIR"].includes((error as NodeJS.ErrnoException).code ?? "");
 const sameReference = (first: AssetReference, second: AssetReference) => requestHash(first) === requestHash(second);
 
 /** Durable transfer metadata and ordered file/receipt repair inside one bound Records space. */
-export const createAssetState = (input: SpaceAssetsInput) => {
-  const { ownerId, projectId, space: selected } = input.owner;
+export const createAssetState = (
+  input: SpaceAssetsInput,
+  prepareFinish?: (asset: AssetReference, signal?: AbortSignal) => Promise<() => Promise<void>>,
+) => {
+  const { ownerId } = input.owner;
   const bytes = createAssetBytesStorage(input.storageRoot);
-  const owner = {
-    workbenchId: projectId,
-    extensionId: selected?.type === "private" ? `private:${requestHash([ownerId, selected.userId])}` : ownerId,
-  };
+  const owner = recordAssetByteOwner(input.owner);
   const receiptId = (id: string) => `asset:${ownerId}:${id}`;
   const metadata = async (id: string, cleanup = false) => {
     const handle = await (cleanup ? input.cleanupSpace() : input.space());
@@ -35,8 +36,11 @@ export const createAssetState = (input: SpaceAssetsInput) => {
       status: stored.status === "asset-complete" ? "complete" : "cancelled",
     };
   };
-  const finish = async (id: string, asset: AssetReference, cleanup = false) => {
-    const handle = await (cleanup ? input.cleanupSpace() : input.space());
+  const finish = async (id: string, asset: AssetReference, signal?: AbortSignal) => {
+    const fence = await prepareFinish?.(asset, signal);
+    const handle = await input.space();
+    await fence?.();
+    signal?.throwIfAborted();
     handle.store.commit({
       stagedRemove: [{ owner: ownerId, operation: id }],
       outcomes: [{ save: receiptId(id), status: "asset-complete", detail: { asset } }],
@@ -51,23 +55,27 @@ export const createAssetState = (input: SpaceAssetsInput) => {
     });
     await handle.store.durable();
   };
-  const get = async (id: string, signal?: AbortSignal, cleanup = false): Promise<AssetTransfer | undefined> => {
-    const saved = await metadata(id, cleanup);
+  const get = async (id: string, signal?: AbortSignal): Promise<AssetTransfer | undefined> => {
+    const saved = await metadata(id);
     if (!saved) return;
     if (saved.status === "cancelled") {
       await bytes.removeTransfer(owner, id);
       return { status: "cancelled", operationId: id, expected: saved.asset };
     }
+    let present = true;
     try {
       await bytes.verify(owner, saved.asset, signal);
-      // Publication can survive a crash before its same-space completion receipt.
-      if (saved.status !== "complete") return finish(id, saved.asset, cleanup);
-      await bytes.removeTransfer(owner, id);
-      return { status: "complete", operationId: id, asset: saved.asset };
     } catch (error) {
       if (error instanceof AssetIntegrityError)
         throw new AssetTransferError("ASSET_INTEGRITY_MISMATCH", { cause: error });
       if (!missing(error) || saved.status === "complete") throw error;
+      present = false;
+    }
+    if (present) {
+      // Publication can survive a crash before its same-space completion receipt.
+      if (saved.status !== "complete") return finish(id, saved.asset, signal);
+      await bytes.removeTransfer(owner, id);
+      return { status: "complete", operationId: id, asset: saved.asset };
     }
     return {
       status: "staging",
@@ -95,12 +103,8 @@ export const createAssetState = (input: SpaceAssetsInput) => {
       return { status: "complete" as const, operationId: id, asset: saved.asset };
     }
     if (saved.status === "staging") {
-      try {
-        await bytes.verify(owner, saved.asset);
-        return finish(id, saved.asset, true);
-      } catch (error) {
-        if (!(error instanceof AssetIntegrityError) && !missing(error)) throw error;
-      }
+      // Local publication alone does not establish a completed relay admission.
+      // Cancellation retires this intent while retaining every immutable version.
       saved.handle.store.commit({
         stagedRemove: [{ owner: ownerId, operation: id }],
         outcomes: [{ save: receiptId(id), status: "asset-cancelled", detail: { asset: saved.asset } }],

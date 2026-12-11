@@ -1,5 +1,5 @@
 import { createLiveConnection, type LiveConnection } from "pstdio-sync/relay";
-import { canonicalJson } from "pstdio-sync-contracts";
+import { canonicalJson, type LiveProtocolVersion } from "pstdio-sync-contracts";
 import { apiLogger } from "../../lib/logger";
 import type { RelayDeps } from "./deps";
 import type { startRelayExtension } from "./extension-owner";
@@ -58,6 +58,8 @@ interface WorkbenchUpdateInput {
   statusChanged(id: string): void;
   refresh(): Promise<void>;
   denied?: () => void;
+  beforeUpdate?: () => Promise<unknown>;
+  liveProtocolVersion?: LiveProtocolVersion;
 }
 export const createWorkbenchUpdates = (input: WorkbenchUpdateInput) => {
   const {
@@ -75,7 +77,7 @@ export const createWorkbenchUpdates = (input: WorkbenchUpdateInput) => {
   } = input;
   // Replaces the synced workbenches. Only workbenches whose login changed restart their connections.
   const update = async (next: RelayWorkbench[]) => {
-    await deps.personalHistoryService.refreshIdentity();
+    await input.beforeUpdate?.();
     const admitted = await Promise.all(
       next.map(async (connection) =>
         (await deps.accountService.acceptsRelayWorkbench(connection)) ? connection : undefined,
@@ -117,6 +119,7 @@ export const createWorkbenchUpdates = (input: WorkbenchUpdateInput) => {
           discardAccess: workbenchAccess.discard,
           restartSyncOnRenewal: !!connection.userId,
           signal: signal,
+          protocolVersion: input.liveProtocolVersion,
           onError: (error) => {
             const entry = { err: error, event: "relay.live.disconnected", workbenchId: id };
             if (failing) apiLogger.warn(entry, "Relay live connection is still reconnecting");

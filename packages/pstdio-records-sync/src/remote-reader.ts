@@ -2,6 +2,7 @@ import { InvalidRecordUpdateError, type Meta, type OrderedBatch } from "pstdio-r
 import { openBlob, openSummary, openUpdate } from "pstdio-sync/encryption";
 import { type ReadResult, type StoredUpdate, syncIdSchema } from "pstdio-sync-contracts";
 import { z } from "zod";
+import { batchAssetUses } from "./asset-wire";
 import { adoptLatestState, publishLatestState, type StateInput } from "./latest-state";
 import { withObjectSlot } from "./object-requests";
 import { decode, decodeBatch, summarySchema } from "./wire";
@@ -45,6 +46,7 @@ const alignState = async (input: StateInput, result: ReadResult) => {
   const meta = replica.meta();
   const empty = !result.state && result.lastSequence === 0;
   if (empty && (meta.appliedSeq > 0 || knownState(meta))) {
+    if (input.readOnly) throw new Error("Relay canonical history disappeared during discovery");
     if (meta.quarantined.length) throw new Error("Incomplete replica cannot rebuild the relay");
     await publishLatestState(input, null, true);
     return true;
@@ -87,6 +89,12 @@ const applyOrderedUpdate = (input: StateInput, batch: OrderedBatch) => {
   input.signal.throwIfAborted();
   input.replica.applyBatches([batch], "remote", { joined: true });
 };
+const ingestBatchAssets = async (input: StateInput, batch: Awaited<ReturnType<typeof readBatch>>) => {
+  if (!batch.assets.length) return;
+  if (!input.assets) throw new Error("Records asset transport is unavailable");
+  // Provider I/O is outside authenticated malformed-wire classification and retries this position.
+  await input.assets.ingest(batchAssetUses(batch.saves), batch.assets, input.signal);
+};
 
 const durableBytes = async (input: StateInput, update: StoredUpdate) => {
   await input.replica.store.durable();
@@ -104,6 +112,7 @@ export const applyInlineUpdate = async (input: StateInput, update: StoredUpdate)
     if (!(error instanceof UnreadableRecordsUpdate)) throw error;
     return undefined;
   }
+  await ingestBatchAssets(input, batch);
   try {
     applyOrderedUpdate(input, batch);
   } catch (error) {
@@ -130,6 +139,7 @@ const applyUpdate = async (input: StateInput, update: StoredUpdate, onError?: (e
     onError?.(error);
     return 0;
   }
+  await ingestBatchAssets(input, batch);
   applyOrderedUpdate(input, batch);
   return durableBytes(input, update);
 };

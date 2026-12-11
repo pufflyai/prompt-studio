@@ -1,6 +1,41 @@
+import type { createAssetTransferOperations } from "../asset-transfer-operations";
 import type { OpenRecordsSpace } from "./file-reference-guard";
+import type { SpaceHandle } from "./service";
 
-export const closeRecordSpaces = async (spaces: Map<string, OpenRecordsSpace>, projectId?: string) => {
+type AssetCleanup = (entry: OpenRecordsSpace, handle: SpaceHandle) => Promise<unknown>;
+
+export const drainRecordSpaces = async (input: {
+  spaces: Map<string, OpenRecordsSpace>;
+  locks: Map<string, Promise<void>>;
+  operations: ReturnType<typeof createAssetTransferOperations>;
+  projectId?: string;
+  cleanAssets?: AssetCleanup;
+}) => {
+  const failures: unknown[] = [];
+  const collect = async (work: Promise<unknown>[]) => {
+    for (const result of await Promise.allSettled(work)) if (result.status === "rejected") failures.push(result.reason);
+  };
+  const entries = [...input.spaces.values()].filter((entry) => !input.projectId || entry.projectId === input.projectId);
+  await collect(entries.map(async (entry) => (await entry.promise.catch(() => undefined))?.connection?.disconnect()));
+  await collect([
+    input.projectId
+      ? input.operations.interruptProject(input.projectId, new Error("Records project is closing"))
+      : input.operations.close(),
+  ]);
+  await collect(
+    [...input.locks]
+      .filter(([key]) => !input.projectId || key.startsWith(`${input.projectId}\0`))
+      .map(([, tail]) => tail),
+  );
+  await collect([closeRecordSpaces(input.spaces, input.projectId, failures.length ? undefined : input.cleanAssets)]);
+  if (failures.length) throw new AggregateError(failures, "Records operations cleanup failed");
+};
+
+export const closeRecordSpaces = async (
+  spaces: Map<string, OpenRecordsSpace>,
+  projectId?: string,
+  cleanAssets?: AssetCleanup,
+) => {
   const entries = [...spaces].filter(([, entry]) => !projectId || entry.projectId === projectId);
   for (const [key] of entries) spaces.delete(key);
   const results = await Promise.allSettled(
@@ -14,6 +49,7 @@ export const closeRecordSpaces = async (spaces: Map<string, OpenRecordsSpace>, p
       const failures = disposed.filter((result) => result.status === "rejected").map((result) => result.reason);
       try {
         await handle.store.durable();
+        if (!failures.length) await cleanAssets?.(entry, handle);
       } catch (error) {
         failures.push(error);
       }

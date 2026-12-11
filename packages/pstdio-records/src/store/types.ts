@@ -1,4 +1,5 @@
 import type { RecordState, Save } from "../core/types";
+import type { InternalAssetMetadata } from "./asset-metadata-types";
 
 export const BUCKETS = 256;
 export interface Meta {
@@ -56,6 +57,7 @@ export interface StagedEntry {
   operation: string;
   expected: string[];
   assets?: { sha256: string; byteLength: number; mediaType: string }[];
+  internal?: InternalAssetMetadata;
   cancelled?: number | null;
   at?: number;
 }
