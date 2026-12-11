@@ -2,4 +2,4 @@
 "pstdio": patch
 ---
 
-Group built-in Cloud settings with optional Teams administration, preserving the core controls when the extension is disabled.
+Group built-in Cloud settings with optional Teams administration, preserving core controls when the extension is disabled. Register team projects before preparing tools, and display verified Google and Microsoft account emails beside Sign out.

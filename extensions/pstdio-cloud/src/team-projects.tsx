@@ -1,6 +1,7 @@
-import { Stack, Table, Text } from "@chakra-ui/react";
+import { HStack, Stack, Text } from "@chakra-ui/react";
 import { commandRef, type DeviceLogin, type TeamAccount, type TeamProjectAccess } from "@pstdio/sdk/extensions";
 import { EmptyState, SettingsPage } from "@pstdio/ui";
+import { ParamEditor } from "@pstdio/ui/param-editor";
 import { useState } from "react";
 import { Button } from "./button";
 import { useCloudContext } from "./cloud-context";
@@ -93,38 +94,31 @@ export const TeamProjectRows = (props: {
   if (!projects.length)
     return <EmptyState title={t("projects.empty", "No projects")} icon={<CloudIcon name="folder" />} />;
   return (
-    <Table.Root size="sm" variant="line">
-      <Table.Header>
-        <Table.Row>
-          <Table.ColumnHeader>{t("projects.project", "Project")}</Table.ColumnHeader>
-          <Table.ColumnHeader>{t("members.title", "Members")}</Table.ColumnHeader>
-          <Table.ColumnHeader>
-            <Text srOnly>{t("sharing.title", "Project access")}</Text>
-          </Table.ColumnHeader>
-        </Table.Row>
-      </Table.Header>
-      <Table.Body>
-        {projects.map((project) => {
-          const name = project.name ?? project.workbenchId;
-          return (
-            <Table.Row key={project.workbenchId}>
-              <Table.Cell>{name}</Table.Cell>
-              <Table.Cell>{project.userIds.length}</Table.Cell>
-              <Table.Cell textAlign="end">
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  aria-label={t("projects.accessNamed", "Project access for {{name}}", { name })}
-                  aria-pressed={selected === project.workbenchId}
-                  onClick={() => select(project.workbenchId)}
-                >
-                  {t("sharing.title", "Project access")}
-                </Button>
-              </Table.Cell>
-            </Table.Row>
-          );
-        })}
-      </Table.Body>
-    </Table.Root>
+    <ParamEditor
+      params={projects.map((project) => {
+        const name = project.name ?? project.workbenchId;
+        return {
+          id: project.workbenchId,
+          type: "property" as const,
+          name,
+          value: (
+            <HStack gap="sm">
+              <Text color="fg.muted">
+                {t("projects.memberCount", "{{count}} with access", { count: project.userIds.length })}
+              </Text>
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-label={t("projects.accessNamed", "Project access for {{name}}", { name })}
+                aria-pressed={selected === project.workbenchId}
+                onClick={() => select(project.workbenchId)}
+              >
+                {t("sharing.title", "Project access")}
+              </Button>
+            </HStack>
+          ),
+        };
+      })}
+    />
   );
 };

@@ -114,6 +114,9 @@ const createProjectInFolder = async (
   const project = await deps.projectService
     .create({ id, name: initial.name }, async (project) => {
       await deps.projectInfoService.write(project.id, { dataOwnerInventoryComplete: true });
+      // Required tools verify a current team grant while the local folder is prepared.
+      // Publish only after the local project exists, so discovery cannot create a competing copy.
+      await team?.sync(project.id);
       await initializeProjectWorkspace(deps, project.id, initial.initial, async () => {
         extensionWarnings = [...preparationWarnings, ...(await setupProjectExtensions(deps, project.id, false))];
         if (input.agents)
@@ -133,7 +136,6 @@ const createProjectInFolder = async (
           );
       throw error;
     });
-  await team?.sync(project.id);
   const response = { ...toProjectResponse(project), created: true };
   return context.json(
     extensionWarnings.length ? { ...response, extension_warnings: extensionWarnings, extensionWarnings } : response,

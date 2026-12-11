@@ -1,4 +1,5 @@
 import { HStack, Stack, Tabs } from "@chakra-ui/react";
+import { ParamEditor } from "@pstdio/ui/param-editor";
 import type { ReactNode } from "react";
 import { useCloudContext } from "./cloud-context";
 
@@ -10,7 +11,7 @@ export const TeamNavigation = (props: { selection: ReactNode; actions?: ReactNod
   return (
     <Stack gap="sm">
       <HStack justify="space-between" flexWrap="wrap">
-        {selection}
+        <ParamEditor params={[{ id: "team", type: "property", name: t("teams.selected", "Team"), value: selection }]} />
         {actions}
       </HStack>
       <Tabs.List>

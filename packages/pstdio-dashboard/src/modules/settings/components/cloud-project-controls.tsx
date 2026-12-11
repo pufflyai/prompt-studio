@@ -1,6 +1,7 @@
-import { Button, HStack, Stack, Text } from "@chakra-ui/react";
+import { Button, HStack, Stack } from "@chakra-ui/react";
 import type { AccountStatus } from "@pstdio/sdk/client";
 import { AlertMessage, DeleteConfirmationModal, SimpleCard, SimpleCardBody } from "@pstdio/ui";
+import { ParamEditor } from "@pstdio/ui/param-editor";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -25,6 +26,12 @@ export const CloudProjectControls = ({ account, projectId }: { account: AccountS
   const hasTeamAccess = account.teamProjects?.[projectId] === teamId;
   const canManageTeam = team?.features.relay && (team.role === "owner" || (syncing && hasTeamAccess));
   const canManage = Boolean(account.cloudProjectsLoaded && (teamId ? canManageTeam : account.features?.relay));
+  let syncDescription = t("cloud.projectSyncOff", { defaultValue: "Cloud sync is off" });
+  if (syncing) {
+    syncDescription = team
+      ? t("cloud.sharedWithTeam", { defaultValue: "Shared with {{team}}", team: team.name })
+      : t("cloud.syncsAcrossDevices", { defaultValue: "Syncs across your devices" });
+  }
   const membership = useMutation({
     mutationFn: (local: boolean) => (local ? actions.stopProjectSync(projectId) : actions.syncProject(projectId)),
   });
@@ -36,14 +43,22 @@ export const CloudProjectControls = ({ account, projectId }: { account: AccountS
         <SimpleCardBody>
           <Stack gap="sm">
             <HStack justify="space-between" flexWrap="wrap">
-              <Stack gap="2xs" minW="0">
-                <Text textStyle="label/M/medium">{name}</Text>
-                <Text textStyle="label/S/regular" color="fg.muted">
-                  {syncing
-                    ? t("cloud.projectSynced", { defaultValue: "Cloud project" })
-                    : t("cloud.projectLocal", { defaultValue: "Local project" })}
-                </Text>
-              </Stack>
+              <ParamEditor
+                params={[
+                  {
+                    id: "project",
+                    type: "property",
+                    name: t("cloud.currentProject", { defaultValue: "Current project" }),
+                    value: name,
+                  },
+                  {
+                    id: "sync",
+                    type: "property",
+                    name: t("cloud.projectSync", { defaultValue: "Sync" }),
+                    value: syncDescription,
+                  },
+                ]}
+              />
               {canManage && (
                 <Button
                   size="sm"

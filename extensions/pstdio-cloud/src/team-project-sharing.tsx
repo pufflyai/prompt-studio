@@ -1,11 +1,13 @@
-import { Avatar, HStack, Stack, Text } from "@chakra-ui/react";
+import { Stack, Text } from "@chakra-ui/react";
 import type { DeviceLogin, TeamMember } from "@pstdio/sdk/extensions";
 import { Checkbox, DeleteConfirmationModal } from "@pstdio/ui";
+import { ParamEditor } from "@pstdio/ui/param-editor";
 import { useRef, useState } from "react";
 import { Button } from "./button";
 import { useCloudContext } from "./cloud-context";
 import { CloudError } from "./cloud-error";
 import { useTeamQuery } from "./team-query";
+import { UserEditor } from "./user-editor";
 
 interface TeamProjectSharingProps {
   accountId: string;
@@ -58,31 +60,30 @@ export const TeamProjectSharing = (props: TeamProjectSharingProps) => {
       {(!projects.data || !members.data) && !failure && (
         <Text role="status">{t("sharing.loading", "Loading project access…")}</Text>
       )}
-      {project &&
-        members.data?.map((member) => {
-          const granted = project.userIds.includes(member.userId);
-          return (
-            <HStack key={member.userId} justify="space-between">
-              <HStack gap="sm">
-                <Avatar.Root size="xs">
-                  <Avatar.Fallback name={member.name} />
-                </Avatar.Root>
-                <Text>{member.name}</Text>
-              </HStack>
-              <Checkbox
-                checked={granted}
-                disabled={busy}
-                inputProps={{
-                  "aria-label": t("sharing.accessNamed", "Project access for {{name}}", { name: member.name }),
-                }}
-                onCheckedChange={({ checked }) => {
-                  if (checked) void change(member, true).catch(() => {});
-                  else setConfirmation(member);
-                }}
-              />
-            </HStack>
-          );
-        })}
+      {project && members.data && (
+        <ParamEditor
+          params={members.data.map((member) => ({
+            id: member.userId,
+            type: "property" as const,
+            name: t("sharing.access", "Access"),
+            value: (
+              <UserEditor name={member.name} current={member.userId === login.accountId}>
+                <Checkbox
+                  checked={project.userIds.includes(member.userId)}
+                  disabled={busy}
+                  inputProps={{
+                    "aria-label": t("sharing.accessNamed", "Project access for {{name}}", { name: member.name }),
+                  }}
+                  onCheckedChange={({ checked }) => {
+                    if (checked) void change(member, true).catch(() => {});
+                    else setConfirmation(member);
+                  }}
+                />
+              </UserEditor>
+            ),
+          }))}
+        />
+      )}
       {projects.data && members.data && !project && (
         <Text color="fg.muted">{t("sharing.unavailable", "This project is no longer available to your account.")}</Text>
       )}

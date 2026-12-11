@@ -21,7 +21,7 @@ import { TeamProjectRows } from "./team-projects";
 
 export default {
   title: "Cloud/Team settings",
-  description: "Production presentation components with synthetic people and policy; no account calls.",
+  description: "Shared parameter editor rows for team, people and policy, with synthetic data; no account calls.",
 };
 
 const inviteCode = "c".repeat(43);

@@ -290,6 +290,10 @@ test("Cloud groups settings and a team's members, extensions and projects", asyn
   const dialog = page.getByRole("dialog", { name: "Create project", exact: true });
   await expect(dialog.getByText("Account Studio Team", { exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await settings.click();
+  const identity = page.getByRole("group", { name: "Cloud account", exact: true });
+  await expect(identity.getByText("alex@example.test", { exact: true })).toBeVisible();
+  await expect(identity.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
 });
 
 test("a membership write completing after switching tabs refreshes the retained invitation list", async ({
@@ -330,4 +334,17 @@ test("a membership write completing after switching tabs refreshes the retained 
   } finally {
     release.resolve();
   }
+});
+
+test("Teams loads member data before requesting advanced team administration", async ({ page, request }) => {
+  const fixture = await teamSettingsFixture(page, request);
+  const reads: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/v1/account/team-membership/read")) reads.push(request.postDataJSON().request.op);
+  });
+  const team = await fixture.open("Teams");
+  await expect(team.getByText("Riley Chen", { exact: true })).toBeVisible();
+  expect(reads).toEqual(["members"]);
+  await team.getByRole("button", { name: "Team actions", exact: true }).click();
+  await expect.poll(() => reads.includes("inviteCodes") && reads.includes("ownershipOffer")).toBe(true);
 });

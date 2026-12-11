@@ -1,7 +1,8 @@
-import { HStack, Stack, Table, Text } from "@chakra-ui/react";
+import { HStack, Stack, Text } from "@chakra-ui/react";
 import { type DeviceLogin, type TeamAccount, type TeamExtensionPolicy, viewDataEvents } from "@pstdio/sdk/extensions";
 import { useWebviewCommandQuery, useWebviewVisibility } from "@pstdio/sdk/extensions/react";
 import { Checkbox, SettingsPage } from "@pstdio/ui";
+import { ParamEditor } from "@pstdio/ui/param-editor";
 import { type ReactNode, useRef, useState } from "react";
 import { Button } from "./button";
 import { useCloudContext } from "./cloud-context";
@@ -151,62 +152,38 @@ export const ManagedExtensionRows = (props: {
   const { rows, owner, ready, busy, change } = props;
   const { t } = useCloudContext();
   return (
-    <Table.Root size="sm" variant="line">
-      <Table.Header>
-        <Table.Row>
-          <Table.ColumnHeader>{t("managed.extension", "Extension")}</Table.ColumnHeader>
-          <Table.ColumnHeader>{t("managed.version", "Version")}</Table.ColumnHeader>
-          <Table.ColumnHeader textAlign="end">{t("managed.managed", "Managed")}</Table.ColumnHeader>
-        </Table.Row>
-      </Table.Header>
-      <Table.Body>
-        {rows.map((row) => (
-          <Table.Row key={row.extensionId}>
-            <Table.Cell py="sm">
-              <HStack gap="sm">
-                <CloudIcon name={row.icon ?? "package"} />
-                <Stack gap="0" minW="0">
-                  <Text textStyle="label/M/medium" truncate>
-                    {row.name}
-                  </Text>
-                  <Text color="fg.muted" textStyle="label/S/regular">
-                    {row.publisher ?? row.extensionId.split(".")[0]}
-                  </Text>
-                  {owner && row.source && row.decision?.required && (
-                    <Button
-                      variant="ghost"
-                      size="xs"
-                      alignSelf="start"
-                      disabled={!!busy || !ready}
-                      onClick={() => change(row, true)}
-                    >
-                      {row.source.version
-                        ? t("managed.updateVersion", "Use version {{version}} from this project", {
-                            version: row.source.version,
-                          })
-                        : t("managed.updateFromProject", "Update from this project")}
-                    </Button>
-                  )}
-                  {owner && !row.source && row.decision?.required && (
-                    <Text color="fg.muted" textStyle="label/S/regular">
-                      {t("managed.prepareUpdate", "To update, install the new version in a personal project first.")}
-                    </Text>
-                  )}
-                </Stack>
-              </HStack>
-            </Table.Cell>
-            <Table.Cell color="fg.muted">{row.version ?? "—"}</Table.Cell>
-            <Table.Cell textAlign="end">
-              <Checkbox
-                inputProps={{ "aria-label": t("managed.manageNamed", "Manage {{name}}", { name: row.name }) }}
-                checked={!!row.decision?.required}
-                disabled={!owner || !!busy || !ready || (!row.source && !row.decision?.required)}
-                onCheckedChange={({ checked }) => change(row, checked === true)}
-              />
-            </Table.Cell>
-          </Table.Row>
-        ))}
-      </Table.Body>
-    </Table.Root>
+    <ParamEditor
+      params={rows.map((row) => ({
+        id: row.extensionId,
+        type: "property" as const,
+        name: row.name,
+        description: row.publisher ?? row.extensionId.split(".")[0],
+        value: (
+          <HStack gap="sm" flexWrap="wrap" justify="end">
+            <Text color="fg.muted">{row.version ?? "—"}</Text>
+            {owner && row.source && row.decision?.required && (
+              <Button variant="ghost" size="xs" disabled={!!busy || !ready} onClick={() => change(row, true)}>
+                {row.source.version
+                  ? t("managed.updateVersion", "Use version {{version}} from this project", {
+                      version: row.source.version,
+                    })
+                  : t("managed.updateFromProject", "Update from this project")}
+              </Button>
+            )}
+            {owner && !row.source && row.decision?.required && (
+              <Text color="fg.muted" textStyle="label/S/regular">
+                {t("managed.prepareUpdate", "To update, install the new version in a personal project first.")}
+              </Text>
+            )}
+            <Checkbox
+              inputProps={{ "aria-label": t("managed.manageNamed", "Manage {{name}}", { name: row.name }) }}
+              checked={!!row.decision?.required}
+              disabled={!owner || !!busy || !ready || (!row.source && !row.decision?.required)}
+              onCheckedChange={({ checked }) => change(row, checked === true)}
+            />
+          </HStack>
+        ),
+      }))}
+    />
   );
 };

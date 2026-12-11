@@ -1,7 +1,8 @@
-import { Button, Field, HStack, Input, Stack, Text } from "@chakra-ui/react";
+import { Button, HStack, Stack, Text } from "@chakra-ui/react";
 import type { AccountStatus } from "@pstdio/sdk/client";
 import { useScopedQuery } from "@pstdio/sdk/extensions/react";
 import { AlertMessage, ItemSection, ReadErrorRecovery, SettingsContentSkeleton } from "@pstdio/ui";
+import { ParamEditor } from "@pstdio/ui/param-editor";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -27,13 +28,22 @@ const CloudManagerSettings = ({
   return (
     <ItemSection title={t("cloud.advanced", { defaultValue: "Advanced" })} defaultOpen={false}>
       <Stack gap="sm" py="sm">
-        <Field.Root>
-          <Field.Label>{t("cloud.managerUrl", { defaultValue: "Account manager URL" })}</Field.Label>
-          <Input value={origin} onChange={(event) => setDraft(event.currentTarget.value)} />
-          <Field.HelperText>
-            {t("cloud.managerUrlDescription", { defaultValue: "Used the next time you sign in." })}
-          </Field.HelperText>
-        </Field.Root>
+        <ParamEditor
+          changeDelay={0}
+          readOnly={disabled}
+          params={[
+            {
+              id: "managerOrigin",
+              type: "text",
+              name: t("cloud.managerUrl", { defaultValue: "Account manager URL" }),
+              description: t("cloud.managerUrlDescription", { defaultValue: "Used the next time you sign in." }),
+              defaultValue: origin,
+            },
+          ]}
+          onChange={(_, value) => {
+            if (typeof value === "string") setDraft(value);
+          }}
+        />
         <HStack>
           <Button
             variant="outline"
@@ -121,12 +131,28 @@ export const CloudSettingsPanel = ({ projectId }: { projectId?: string }) => {
     <Stack gap="md">
       <Stack gap="sm" align="start">
         {login && (
-          <Text textStyle="paragraph/S/regular" color="fg.muted">
-            {t("cloud.connected", {
-              defaultValue: "Connected to {{account}}",
-              account: login.email ?? login.managerOrigin,
-            })}
-          </Text>
+          <HStack
+            role="group"
+            aria-label={t("cloud.account", { defaultValue: "Cloud account" })}
+            w="full"
+            flexWrap="wrap"
+          >
+            <ParamEditor
+              params={[
+                {
+                  id: "email",
+                  type: "property",
+                  name: t("cloud.signedInAs", { defaultValue: "Signed in as" }),
+                  value: login.email ?? t("cloud.emailUnavailable", { defaultValue: "Email unavailable" }),
+                },
+              ]}
+            />
+            {!pending && (
+              <Button variant="ghost" disabled={busy} onClick={() => signOut.mutate()}>
+                {t("cloud.signOut", { defaultValue: "Sign out" })}
+              </Button>
+            )}
+          </HStack>
         )}
         {pending && (
           <Button disabled={busy} onClick={() => cancel.mutate(attempt.id)}>
@@ -149,11 +175,6 @@ export const CloudSettingsPanel = ({ projectId }: { projectId?: string }) => {
                   {t("cloud.signInMicrosoft", { defaultValue: "Sign in with Microsoft" })}
                 </Button>
               </>
-            )}
-            {login && (
-              <Button variant="ghost" disabled={busy} onClick={() => signOut.mutate()}>
-                {t("cloud.signOut", { defaultValue: "Sign out" })}
-              </Button>
             )}
           </HStack>
         )}

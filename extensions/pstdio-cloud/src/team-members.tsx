@@ -29,9 +29,14 @@ export const TeamMembers = (props: TeamMembersProps) => {
   const { team, login, refresh, selection, actions } = props;
   const { client, t } = useCloudContext();
   const expected = { accountId: login.accountId, managerOrigin: login.managerOrigin };
+  const [advanced, setAdvanced] = useState(false);
   const roster = useTeamQuery({ op: "members", accountId: team.accountId }, login);
-  const codes = useTeamQuery({ op: "inviteCodes", accountId: team.accountId }, login, team.role === "owner");
-  const ownership = useTeamQuery({ op: "ownershipOffer", accountId: team.accountId }, login);
+  const codes = useTeamQuery(
+    { op: "inviteCodes", accountId: team.accountId },
+    login,
+    advanced && team.role === "owner",
+  );
+  const ownership = useTeamQuery({ op: "ownershipOffer", accountId: team.accountId }, login, advanced);
   const [busy, setBusy] = useState(false);
   const working = useRef(false);
   // Each opened invite dialog is a session; a code returned after its dialog closed is never shown.
@@ -40,7 +45,6 @@ export const TeamMembers = (props: TeamMembersProps) => {
   const [error, setError] = useState<string>();
   const [inviting, setInviting] = useState(false);
   const [invitation, setInvitation] = useState<CreatedTeamInviteCode>();
-  const [advanced, setAdvanced] = useState(false);
   const [confirm, setConfirm] = useState<{ member?: TeamMember }>();
   useEffect(() => {
     const owner = { open: true };
