@@ -1,5 +1,4 @@
 import { Badge, Button, Flex, useSlotRecipe } from "@chakra-ui/react";
-import type { ReactNode } from "react";
 import { ChatMessage } from "./ai-message";
 import { useMessageFadeIn } from "./chat-message-animation";
 import type { ChatMessagePartRange } from "./chat-message-rows";
@@ -73,18 +72,16 @@ interface StickyMessageToggleProps {
   expanded: boolean;
   label: string;
   onClick: () => void;
-  actionPanel?: ReactNode;
 }
 
 export const StickyMessageToggle = (props: StickyMessageToggleProps) => {
-  const { expanded, label, onClick, actionPanel } = props;
+  const { expanded, label, onClick } = props;
   const recipe = useSlotRecipe({ key: "stickyUserMessage" });
   const styles = recipe({ expanded });
 
   return (
     <Flex css={styles.footer}>
-      {actionPanel}
-      <Button size="2xs" variant="outline" pointerEvents="auto" onClick={onClick}>
+      <Button size="2xs" variant="outline" pointerEvents="auto" ms="auto" onClick={onClick}>
         {label}
       </Button>
     </Flex>
