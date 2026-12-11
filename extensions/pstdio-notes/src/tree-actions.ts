@@ -5,7 +5,7 @@ import type { listFolders } from "./folders";
 
 type Folder = Awaited<ReturnType<typeof listFolders>>[number];
 
-const noteTitleInput = { label: l10n("params.title", "Title") };
+const noteTitleInput = params.text({ label: l10n("params.title", "Title"), required: true });
 
 export const newNoteAction = (writable: boolean, folderId?: string): TreeAction => ({
   id: "create",
@@ -18,7 +18,7 @@ export const newNoteAction = (writable: boolean, folderId?: string): TreeAction 
 
 export const newNamedNoteAction = (writable: boolean, folderId?: string): TreeAction => ({
   ...newNoteAction(writable, folderId),
-  input: { title: params.text(noteTitleInput) },
+  input: { title: noteTitleInput },
   inputPresentation: { kind: "inline", field: "title", placement: "child" },
 });
 
@@ -29,7 +29,7 @@ export const renameNoteAction = (noteId: string, writable: boolean): TreeAction 
   command: renameNoteCommand.ref,
   disabled: !writable,
   params: { noteId },
-  input: { title: params.text({ ...noteTitleInput, required: true }) },
+  input: { title: noteTitleInput },
   inputPresentation: { kind: "inline", field: "title", placement: "replace" },
 });
 

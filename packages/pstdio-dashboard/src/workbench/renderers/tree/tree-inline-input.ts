@@ -28,7 +28,6 @@ export const withTreeInlineInput = (
       const name = value.trim();
       if (descriptor.required && !name) throw new Error(`${descriptor.label ?? field} is required`);
       const params = { ...(args && typeof args === "object" ? args : {}), [field]: name };
-      if (!name) delete params[field];
       const optimisticRename = resourceMutation?.kind === "rename";
       await request.run(params, optimisticRename ? close : undefined);
       close();
