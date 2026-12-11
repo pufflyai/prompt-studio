@@ -187,6 +187,8 @@ export type PromptOnlySessionRestriction = {
 export type HarnessStartInput = {
   /** Present only for qualified restricted admission. Never weaken or ignore it. */
   restriction?: PromptOnlySessionRestriction;
+  /** Opaque host credential for this exact request. Forward only to this request’s tool environment. */
+  invocationToken?: string;
   prompt: string;
   /** Host session id (correlation / env injection). */
   sessionId: string;

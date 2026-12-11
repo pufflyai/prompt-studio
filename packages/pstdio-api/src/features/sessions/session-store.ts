@@ -20,6 +20,8 @@ export type SessionChannelHooks = {
 };
 
 export type ActiveSession = {
+  /** Exact delegated request; live steering invalidates it until a new provider run. */
+  invocationRequestId?: string;
   workbenchOrigin?: import("pstdio-api-contracts").WorkbenchOrigin;
   eventStore: ReturnType<typeof createEventStore>;
   approvalService: ReturnType<typeof createApprovalService>;

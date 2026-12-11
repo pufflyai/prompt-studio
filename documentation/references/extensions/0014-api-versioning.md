@@ -674,4 +674,13 @@ may see. Each resource identifies the request project with `projectId` and inclu
 kind and command must belong to the same extension. The command must declare `readOnly: true`. The optional
 `activity.refreshEvents` and `activity.refreshFields` narrow when the workbench checks again. See [changed since last seen](../sdk/0002-resources.md#changed-since-last-seen).
 
-*Updated at: 2026-12-09*
+
+## Verified invocation identity (API 0.6.6)
+
+Supporting hosts expose optional `ctx.invocation.authority` with a versioned
+verified subject, and optional `HarnessStartInput.invocationToken` for exact task
+delegation. This shares the current additive step. Publish the matching host and
+SDK, and separately qualify the harness credential transport, before consumers
+enable authorized sends. See [invocation authority](0030-invocation-authority.md).
+
+*Updated at: 2026-12-11*
