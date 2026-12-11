@@ -16,23 +16,6 @@ const dropDot = {
   "&[data-drop-active]::after": { bg: "bg.drop" },
 } as const;
 
-const compactDropZone = {
-  _after: {
-    content: '""',
-    position: "absolute",
-    top: "50%",
-    left: "50%",
-    width: "12",
-    height: "1.5",
-    transform: "translate(-50%, -50%)",
-    borderRadius: "pill",
-    bg: "bg.drop.muted/40",
-    pointerEvents: "none",
-  },
-  "&[data-orientation=vertical]::after": { width: "1.5", height: "12" },
-  "&[data-drop-active]::after": { bg: "bg.drop" },
-} as const;
-
 export const layerStyles = defineLayerStyles({
   // Compact navigation text needs an optical drop beside centered icons.
   navigationLabel: { value: { position: "relative", top: "navigation-label-offset" } },
@@ -115,7 +98,16 @@ export const layerStyles = defineLayerStyles({
       },
     },
   },
-  panelDropZone: { value: compactDropZone },
+  // A targeted panel edge previews the docked panel's card.
+  panelDropPreview: {
+    value: {
+      borderRadius: "sm",
+      borderWidth: "1px",
+      borderColor: "bg.drop",
+      bg: "bg.drop/10",
+      overflow: "hidden",
+    },
+  },
   widgetDropIndicator: { value: dropDot },
   bubbleButton: { value: { aspectRatio: "square" } },
   dropTarget: {

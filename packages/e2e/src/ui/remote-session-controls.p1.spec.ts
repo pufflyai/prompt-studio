@@ -271,16 +271,17 @@ test.describe(() => {
     await page.goto(
       `${fixture.origin}/projects/${fixture.projectId}/extensions/pstdio.session-browser/conversations/compose`,
     );
-    // Drafts expose the shared device selector only when this account has multiple devices.
+    // Drafts browse devices in the workspace menu; choosing one lists that device's workspaces.
     await expect(main.getByRole("button", { name: "Open workspace", exact: true })).toHaveCount(0);
-    await main.getByRole("button", { name: "Select device", exact: true }).click();
+    const workspaceMenu = main.getByRole("button", { name: "Select workspace", exact: true });
+    await workspaceMenu.click();
     await page.getByRole("menuitem", { name: "Laptop", exact: true }).click();
-    await expect(main.getByRole("button", { name: "Select workspace", exact: true })).toContainText("Laptop workspace");
+    await expect(workspaceMenu).toContainText("Laptop workspace");
     const editor = main.locator('[data-testid="content-editable"][contenteditable="true"]').filter({ visible: true });
     await editor.fill("New session on Laptop");
     await page.reload();
     await expect(editor).toHaveText("New session on Laptop");
-    await expect(main.getByRole("button", { name: "Select device", exact: true })).toContainText("Laptop");
+    await expect(main.getByTestId("session-device").filter({ visible: true })).toHaveText("Laptop");
     await expect(main.getByRole("button", { name: "Open workspace", exact: true })).toHaveCount(0);
     await main.getByTestId("send-message-button").filter({ visible: true }).click();
     await expect(main.getByText("Working on Laptop.", { exact: true }).filter({ visible: true }).first()).toBeVisible();

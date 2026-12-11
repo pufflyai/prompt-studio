@@ -118,7 +118,7 @@ test("an existing viewer cannot mint an observation for a replacement account", 
   );
 });
 
-test("Sessions reports only committed conversation changes through its installed extension", async () => {
+test("the Sessions entry reports unseen conversation changes until the reader sees or archives them", async () => {
   const sourcePath = resolve(import.meta.dir, "../../../../../extensions/pstdio-session-browser");
   const manifest = await Bun.file(join(sourcePath, "package.json")).json();
   await app.deps.extensionService.enableInstalledSourceForProject({
@@ -138,6 +138,8 @@ test("Sessions reports only committed conversation changes through its installed
   });
   const resource = { type: "session", extensionId: "pstdio", projectId: project.id, id: session.id };
   const api = createResourceChanges(app.deps, project.id);
+  const navigationItem = "pstdio.session-browser.navigation-item.sessions";
+  expect(await api.forNavigationItem(navigationItem)).toBe(false);
   expect(await api.query([resource])).toMatchObject([{ changedSinceSeen: false, stamp: { revision: "0" } }]);
   const rendered = await executeProjectExtensionCommand(app.deps, {
     commandId: "pstdio.session-browser.view.conversation.chat.query",
@@ -156,8 +158,26 @@ test("Sessions reports only committed conversation changes through its installed
   await app.deps.sessionService.update(session.id, { title: "Renamed" });
   expect((await api.query([resource]))[0]?.changedSinceSeen).toBe(false);
   await app.deps.sessionService.update(session.id, { contentEvent: { kind: "input", id: "question" } });
-  expect((await api.query([resource]))[0]?.changedSinceSeen).toBe(true);
+  const [unseen] = await api.query([resource]);
+  expect(unseen?.changedSinceSeen).toBe(true);
+  for (let i = 0; i < 50; i++) {
+    await app.deps.sessionService.create({
+      project_id: project.id,
+      title: `Newer conversation ${i + 1}`,
+      agent: "example.activity-test.harness.agent",
+    });
+  }
+  expect(await api.forNavigationItem(navigationItem)).toBe(true);
   expect((await api.acknowledge(observed.receipt, resource)).changedSinceSeen).toBe(true);
+  expect(await api.forNavigationItem(navigationItem)).toBe(true);
+  const viewer = createResourcesApi(app.deps, { projectId: project.id, extensionId: "pstdio.session-browser" });
+  const latestReceipt = await viewer.observeChange!(resource, unseen!.stamp);
+  await api.acknowledge(latestReceipt, resource);
+  expect(await api.forNavigationItem(navigationItem)).toBe(false);
+  await app.deps.sessionService.update(session.id, { contentEvent: { kind: "input", id: "another question" } });
+  expect(await api.forNavigationItem(navigationItem)).toBe(true);
+  await app.deps.sessionService.archive(session.id);
+  expect(await api.forNavigationItem(navigationItem)).toBe(false);
 });
 
 test("command changes preserve human UI authors without misattributing CLI and automation", async () => {

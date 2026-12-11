@@ -12,6 +12,7 @@ import { checkCloudProjectUpgrade } from "./project-upgrade-cloud";
 import {
   assertProjectToolsRetained,
   assertUpgradeEdit,
+  availableProjectToolVersions,
   candidateToolVersions,
   editUpgradeProject,
   installedProjectTools,
@@ -198,7 +199,7 @@ const run = async (
     from: string;
     candidate: string;
     candidateRef: string;
-    expectedVersions?: Map<string, string>;
+    expectedVersions?: Awaited<ReturnType<typeof candidateToolVersions>>;
     baseline: string;
   },
 ) => {
@@ -217,6 +218,7 @@ const run = async (
     from: pair.from,
     candidateVersion,
     candidateRef: pair.candidateRef,
+    extensionApiVersion: pair.expectedVersions?.apiVersion,
     profile: input.profile,
     baselineDigest: baselineIdentity.payloadDigest,
     candidateDigest: candidateIdentity.payloadDigest,
@@ -293,23 +295,24 @@ const run = async (
     const restoreTicket = await verifyFirstProjectEdit(runtime, state.fixture, start, input.evidence, limitMs);
     await restoreTicket();
     await assertCurrentDatabase(input.home);
+    const expectedVersions = await availableProjectToolVersions(
+      upgradeApi(runtime.descriptor),
+      state.fixture.id,
+      pair.expectedVersions,
+    );
+    await record(input.evidence, "available-tool-versions", Object.fromEntries(expectedVersions ?? []));
     const edited = await verify(
       runtime.descriptor,
       input.evidence,
       state,
-      pair.expectedVersions,
+      expectedVersions,
       /^pstdio@0\.(46|47|48)\./.test(pair.from) && candidateVersion.startsWith("0.49."),
     );
     const routes = await workbenchRoutes(runtime.descriptor, state.fixture);
     await stopUpgradeProcess(runtime.child);
     runtime = await launch(candidate, "restart");
     await openSavedWork(runtime.descriptor, state.fixture, input.evidence, routes, layouts);
-    await assertProjectToolsRetained(
-      upgradeApi(runtime.descriptor),
-      state.fixture.id,
-      state.tools,
-      pair.expectedVersions,
-    );
+    await assertProjectToolsRetained(upgradeApi(runtime.descriptor), state.fixture.id, state.tools, expectedVersions);
     await verifyRestart(runtime.descriptor, input.evidence, state.fixture, edited);
     await stopUpgradeProcess(runtime.child);
     runtime = undefined;

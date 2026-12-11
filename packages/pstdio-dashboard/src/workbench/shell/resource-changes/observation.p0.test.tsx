@@ -13,6 +13,7 @@ test("a retained hidden or unfocused viewer acknowledges only the receipt displa
     projectId: "project",
     metadata: { resourceChangeProviders: [{ ...ref, refreshEvents: [] }] },
     resourceChanges: {
+      forNavigationItem: async () => false,
       query: async () => [],
       read: async () => {
         throw Error("No duplicate content read");

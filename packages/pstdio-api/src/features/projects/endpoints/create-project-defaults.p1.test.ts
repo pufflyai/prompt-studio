@@ -5,6 +5,50 @@ import { join } from "node:path";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import * as defaultInstallQueue from "../../extensions/default-extension-install-queue";
+import * as provisioning from "../../workspaces/provision-coordinator";
+
+test("acknowledges a new local project for onboarding while its workspace is still initializing", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "early-project-setup-"));
+  const handle = await createTestApp();
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const runProvisioning = provisioning.runWorkspaceProvisioning;
+  const provision = spyOn(provisioning, "runWorkspaceProvisioning").mockImplementation(async (...args) => {
+    entered.resolve();
+    await release.promise;
+    return runProvisioning(...args);
+  });
+  const request = async () =>
+    handle.app.request("/v1/projects", {
+      method: "POST",
+      headers: { "content-type": "application/json", prefer: "respond-async" },
+      body: JSON.stringify({ initial_workspace: { provider_id: "pstdio.root", params: { path: folder } } }),
+    });
+  const opening = request();
+  let reopening: Promise<Response> | undefined;
+  try {
+    await entered.promise;
+    const receipt = await Promise.race([opening, Bun.sleep(500).then(() => null)]);
+    expect(receipt?.status).toBe(201);
+    const project = await receipt!.json();
+    expect(project).toMatchObject({ created: true, setupPending: true });
+    expect(await handle.deps.workspaceService.getDefault(project.id)).toMatchObject({ initializing: true });
+
+    reopening = request();
+    release.resolve();
+    const reopened = await reopening;
+    expect(reopened.status).toBe(200);
+    expect(await reopened.json()).toMatchObject({ id: project.id, created: false });
+    expect(await handle.deps.workspaceService.getDefault(project.id)).toMatchObject({ initializing: false });
+    expect(provision).toHaveBeenCalledTimes(1);
+  } finally {
+    release.resolve();
+    await Promise.allSettled([opening, reopening]);
+    provision.mockRestore();
+    await handle.close();
+    await rm(folder, { recursive: true, force: true });
+  }
+});
 
 test("concurrent projects open with complete defaults after a held installation", async () => {
   const root = await mkdtemp(join(tmpdir(), "concurrent-project-defaults-"));
@@ -93,5 +137,61 @@ test("concurrent projects open with complete defaults after a held installation"
     else process.env.PSTDIO_HOME = previous.home;
     if (previous.defaults === undefined) delete process.env.PSTDIO_DEFAULT_EXTENSIONS;
     else process.env.PSTDIO_DEFAULT_EXTENSIONS = previous.defaults;
+  }
+});
+
+test("folder setup stays pending until extension activation has settled", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "project-activation-pending-"));
+  const handle = await createTestApp();
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const activate = spyOn(handle.deps.extensionRuntimeCatalog, "activate").mockImplementation(async () => {
+    entered.resolve();
+    await release.promise;
+    throw new Error("Project tools did not activate");
+  });
+  const opening = handle.app.request("/v1/projects", {
+    method: "POST",
+    headers: { "content-type": "application/json", prefer: "respond-async" },
+    body: JSON.stringify({ initial_workspace: { provider_id: "pstdio.root", params: { path: folder } } }),
+  });
+  try {
+    const response = await opening;
+    expect(response.status).toBe(201);
+    const { id } = await response.json();
+    await entered.promise;
+    const status = async () => (await handle.app.request(`/v1/projects/${id}`)).json();
+    // Project hooks use the default workspace after filesystem provisioning releases its lease.
+    expect(await handle.deps.workspaceService.getDefault(id)).toMatchObject({ initializing: false });
+    expect(await status()).toMatchObject({ setupPending: true });
+    const joined = Promise.withResolvers<void>();
+    const ongoingSetup = handle.deps.projectService.ongoingSetup;
+    const observeOpen = spyOn(handle.deps.projectService, "ongoingSetup").mockImplementation((id) => {
+      joined.resolve();
+      return ongoingSetup(id);
+    });
+    const selecting = handle.app.request(`/v1/projects/${id}/open`, { method: "POST" });
+    try {
+      await joined.promise;
+      release.resolve();
+      const selected = await selecting;
+      expect(selected.ok).toBe(false);
+      expect(await selected.json()).toMatchObject({ error: "Project tools did not activate" });
+    } finally {
+      observeOpen.mockRestore();
+    }
+    expect(activate).toHaveBeenCalledTimes(1);
+    await handle.deps.projectService.drainSetups();
+    expect(await status()).not.toHaveProperty("setupPending");
+    expect(await handle.deps.workspaceService.getDefault(id)).toMatchObject({
+      initializing: false,
+      setup_error: "Project tools did not activate",
+    });
+  } finally {
+    release.resolve();
+    await handle.deps.projectService.drainSetups();
+    activate.mockRestore();
+    await handle.close();
+    await rm(folder, { recursive: true, force: true });
   }
 });

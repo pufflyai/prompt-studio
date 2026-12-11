@@ -1,8 +1,9 @@
 import { PstdioConnectionError } from "@pstdio/sdk/client";
 import type { QueryDependency, QueryScope } from "@pstdio/sdk/extensions";
-import { type RefObject, startTransition, useEffect, useRef, useState } from "react";
+import { type RefObject, startTransition, useContext, useEffect, useRef, useState } from "react";
 import type { Disposable, RendererReadBinding, WorkbenchCore } from "../model";
 import type { RendererReadRequest } from "../model/registries/views/renderer-read-registry";
+import { ViewPreviewContext } from "../shell/shared/view-activity-context";
 import { createRendererMutationBinding } from "./renderer-mutations";
 import { useWorkbenchReadNotice } from "./use-workbench-read-notice";
 import { useWorkbenchConnection } from "./workbench-connection-provider";
@@ -73,7 +74,8 @@ const useRefreshHold = (bindingRef: RefObject<RendererReadBinding | undefined>) 
 };
 
 export const useRendererRead = <T>(options: RendererReadOptions<T>) => {
-  const { workbench, ownerKey, queryKey, refreshKey, enabled = true } = options;
+  const { workbench, ownerKey, queryKey, refreshKey } = options;
+  const enabled = !useContext(ViewPreviewContext) && options.enabled !== false;
   const connected = useWorkbenchConnection();
   const scopeKey = JSON.stringify([options.queryScope, options.sourceId, options.dependency, options.queryEvents]);
   const [scopeRevision, setScopeRevision] = useState(0);

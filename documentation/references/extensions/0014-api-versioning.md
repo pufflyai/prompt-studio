@@ -10,7 +10,7 @@ Three version numbers matter when you build or install an extension. They answer
 
 | Version | What it is | Where to see it |
 | --- | --- | --- |
-| App version | The Prompt Studio release you run: the desktop app, the `pstdio` CLI, and the runtime and dashboard inside them. Core extensions install from the same release. | **Help** at the bottom of the dashboard sidebar shows the version of the running runtime. `pst --version` shows the version of the `pst` you ran. |
+| App version | The Prompt Studio release you run: the desktop app, the `pstdio` CLI, and the runtime and dashboard inside them. Extensions have independent PSX releases; the host includes four compatible starter versions. | **Help** at the bottom of the dashboard sidebar shows the version of the running runtime. `pst --version` shows the version of the `pst` you ran. |
 | SDK package version | The `@pstdio/sdk` package in your extension's `package.json`. It gives your code its types and helpers. | `version` in `node_modules/@pstdio/sdk/package.json`. |
 | Extension API version | `EXTENSION_API_VERSION`, the extension contract that a host supports. Your manifest's `engines.pstdio` names the API versions your extension works with. | `pst extensions check` prints the API version of the `pst` you ran. The runtime's version is not printed; find it from the app version. `@pstdio/sdk/extensions` exports the constant. |
 
@@ -31,6 +31,15 @@ API 0.6.6, after 0.51.0, adds the `device` scope to webview preferences. A value
 saved with `{ scope: "device" }` belongs to the active project in this Prompt Studio
 runtime and is never shared with other devices. Older hosts reject the scope, so extensions
 that use it must require `^0.6.6` and pin a supporting published SDK.
+The same pending API step adds `ctx.extensions.list({ registryOrigins: true })`
+for publisher-neutral PSX discovery and full-ID `ctx.extensions.install` selection.
+These need the supporting host and published SDK; older calls retain their declared
+Git-origin catalog response. The same pending API step supports the `extensionPack` manifest field and exposes pack membership in PSX discovery. Pack authors must require `^0.6.6`; older published hosts do not install pack members.
+
+API 0.6.6 also lets a token-based HTTP connection declare a fixed endpoint with
+`baseUrl` and a custom credential header prefix with `auth.valuePrefix`. Use a
+published SDK containing these declarations and a host that supports API 0.6.6.
+See [Connections](0003-command-and-process-api.md#named-connections).
 
 An installed extension outside the host's supported API range keeps its identity
 and compatibility diagnostic, but contributes no commands, views, hooks, or other
@@ -626,6 +635,12 @@ when present and fall back on older hosts. See [status bar widgets](0004-contrib
 
 A collection index may set `movedToKeyPrefix` to page remaining collection items and already moved records together. This additive option shares the unreleased API step on main. Older hosts index the original collection. See [storage indexes](../sdk/0004-storage.md).
 
+## Queue drop placement (API 0.6.6)
+
+Native chat queue move actions can include an optional `placement` of `before` or `after`
+relative to `target`. This identifies the intended drop edge when the saved queue order
+changes during a drag. Existing providers and older hosts can use `direction` and `steps`.
+
 ## Fixed tabs in Main (API 0.6.3)
 
 Panel pages can set `main.fixedTabs` to keep their declared static slots open. Extensions that require this behavior should declare `engines.pstdio: "^0.6.3"`. See [Main panel tabs](0009-modes-and-layout.md).
@@ -647,4 +662,20 @@ need its presentation. Extensions using the new declaration should require `^0.6
 
 Cloud folder copies were removed. The six `/client` folder copy methods and their contract types are deprecated, and the methods now always reject because the host no longer serves them. No first-party extension, dashboard or client calls them. Artifact mounts no longer sync `node_modules`, `.git`, `.DS_Store` or `Thumbs.db` in any letter case: writes through those names throw, and records already synced under them are hidden. The change rules would count these as breaking. The product owner kept them in this additive step, because nothing calls the folder methods and the removed sync never worked on every platform. Existing `^0.6.0` ranges still load.
 
-*Updated at: 2026-12-07*
+## Navigation activity (API 0.6.6)
+
+`client.resourceChanges.forNavigationItem(projectId, itemId)` in `@pstdio/sdk/client` reports whether any
+resource behind a navigation item changed since the current reader last saw it. Workbench metadata from
+`@pstdio/sdk/api` adds the optional `navigationItems[].activityRefreshEvents` and
+`navigationItems[].activityRefreshFields`, which name the events and changed row fields that refresh the item's
+activity. These additions share the additive API 0.6.6 step. Older hosts omit both fields and show no navigation
+activity for existing items. Extensions that add an `activity` declaration must require `^0.6.6` and pin a
+supporting published SDK. A navigation contribution opts in with `activity.resourceKind` and its own
+`activity.browseHeads` command. The command accepts an optional opaque `cursor` and returns
+`{ heads, nextCursor }`. Return at most 50 `{ resource, stamp }` heads for resources the reader
+may see. Each resource identifies the request project with `projectId` and includes its canonical
+`extensionId`, `type`, and `id`. Return `nextCursor: null` after the last page. The resource
+kind and command must belong to the same extension. The command must declare `readOnly: true`. The optional
+`activity.refreshEvents` and `activity.refreshFields` narrow when the workbench checks again. See [changed since last seen](../sdk/0002-resources.md#changed-since-last-seen).
+
+*Updated at: 2026-12-09*

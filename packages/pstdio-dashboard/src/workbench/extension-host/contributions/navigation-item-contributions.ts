@@ -2,6 +2,7 @@ import type { WorkbenchExtensionMetadata } from "@pstdio/sdk/api";
 import type { NavigationTarget as ExtensionNavigationTarget } from "@pstdio/sdk/extensions";
 import { contributionRefId } from "@pstdio/sdk/extensions";
 import { text } from "pstdio-extensions/workbench";
+import { createElement } from "react";
 import type {
   Disposable,
   NavigationTreeOwner,
@@ -11,6 +12,7 @@ import type {
   WorkbenchModuleContext,
 } from "../../model";
 import { navigationSlotRootSectionId } from "../../model";
+import { NavigationActivityDot } from "../../shell/resource-changes/activity-dot";
 import { toWorkbenchNavigationTarget } from "../host/extension-navigation-target";
 
 type NavigationItem = WorkbenchExtensionMetadata["navigationItems"][number];
@@ -38,12 +40,16 @@ const isVisible = (
   return workbench.context.matches(expression);
 };
 
-const toNode = (item: NavigationItem): TreeNode => ({
+const toNode = (workbench: WorkbenchModuleContext, item: NavigationItem): TreeNode => ({
   id: item.id,
   label: text(item.label, item.id),
   icon: item.icon,
   canHide: true,
   canReorder: true,
+  endContent:
+    item.activityRefreshEvents !== undefined
+      ? createElement(NavigationActivityDot, { workbench, itemId: item.id })
+      : undefined,
   target: toWorkbenchNavigationTarget(item.action as ExtensionNavigationTarget, { extensionId: item.extensionId }),
 });
 
@@ -65,7 +71,7 @@ const toSections = (
       canReorder: true,
       nodes: [],
     };
-    section.nodes.push(toNode(item));
+    section.nodes.push(toNode(workbench, item));
     sections.set(id, section);
   }
   return [...sections.values()];

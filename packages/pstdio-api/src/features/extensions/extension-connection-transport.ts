@@ -1,4 +1,6 @@
+import { isLoopbackExtensionConnectionHost, readExtensionConnectionOrigin } from "pstdio-api-contracts/extension-host";
 import type {
+  DeclaredExtensionConnection,
   ExtensionConnectionRequest,
   HttpExtensionConnection,
   JsonValue,
@@ -7,6 +9,7 @@ import type {
 const DEFAULT_TIMEOUT_MS = 30_000;
 const MAX_TIMEOUT_MS = 120_000;
 const MAX_REQUEST_BYTES = 1024 * 1024;
+const AUTHORITY_HEADERS = ["host", "forwarded", "x-forwarded-host", "x-original-host"];
 export const MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
 
 const pathAllowed = (pathname: string, prefixes: readonly string[]) =>
@@ -178,13 +181,10 @@ export const timeoutSignal = (timeoutMs: number | undefined, signal: AbortSignal
   return signal ? AbortSignal.any([timeout, signal]) : timeout;
 };
 
-const isLoopbackHost = (hostname: string) =>
-  hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]" || hostname === "::1";
-
 export const validateBaseUrl = (value: string) => {
   const url = new URL(value);
   if (url.username || url.password) throw new Error("Connection URL must not contain credentials.");
-  if (url.protocol !== "https:" && !(url.protocol === "http:" && isLoopbackHost(url.hostname))) {
+  if (url.protocol !== "https:" && !(url.protocol === "http:" && isLoopbackExtensionConnectionHost(url.hostname))) {
     throw new Error("Connection URL must use HTTPS outside loopback development.");
   }
   url.hash = "";
@@ -195,14 +195,35 @@ export const validateBaseUrl = (value: string) => {
 export class ConnectionInputError extends Error {}
 
 export const validateSharedOrigin = (value: string) => {
-  try {
-    const origin = new URL(value);
-    validateBaseUrl(value);
-    if (origin.pathname === "/" && !origin.search && !origin.hash) return origin.origin;
-  } catch {
-    // Report one actionable error for malformed or unauthorized origin forms.
-  }
+  const origin = readExtensionConnectionOrigin(value);
+  if (origin) return origin;
   throw new ConnectionInputError("Use an HTTPS or loopback HTTP server origin without a path, query, or fragment.");
+};
+
+export const fixedConnectionOrigin = (contribution: DeclaredExtensionConnection) => {
+  if (!("baseUrl" in contribution) || contribution.baseUrl === undefined) return undefined;
+  if (contribution.auth.type === "header" && AUTHORITY_HEADERS.includes(contribution.auth.headerName.toLowerCase())) {
+    throw new ConnectionInputError("The fixed endpoint reserves the configured credential header for routing.");
+  }
+  return validateSharedOrigin(contribution.baseUrl);
+};
+
+export const configurationEndpoint = (url: string, fixedOrigin?: string) => {
+  const baseUrl = validateBaseUrl(url);
+  const origin = new URL(baseUrl).origin;
+  if (fixedOrigin === undefined) return { baseUrl, origin };
+  if (origin !== fixedOrigin)
+    throw new ConnectionInputError("This connection uses the endpoint declared by the extension.");
+  return { baseUrl: new URL(fixedOrigin).href, origin };
+};
+
+export const matchesConnectionOrigin = (contribution: DeclaredExtensionConnection, baseUrl: string) => {
+  try {
+    const fixed = fixedConnectionOrigin(contribution);
+    return fixed === undefined || new URL(baseUrl).origin === fixed;
+  } catch {
+    return false;
+  }
 };
 
 export const resolveRequestUrl = (
@@ -227,10 +248,24 @@ export const authenticatedHeaders = (
 ) => {
   const secretHeader = contribution.auth.type === "header" ? contribution.auth.headerName : "authorization";
   const headers = new Headers(request.headers);
+  if ("baseUrl" in contribution && contribution.baseUrl !== undefined) {
+    fixedConnectionOrigin(contribution);
+    // The URL supplies the request authority. Headers must not override it.
+    for (const header of AUTHORITY_HEADERS) headers.delete(header);
+  }
   headers.delete("authorization");
   headers.delete(secretHeader);
-  headers.set(secretHeader, contribution.auth.type === "header" ? secret : `Bearer ${secret}`);
-  return { headers, secretHeader };
+  const prefix = contribution.auth.type === "header" ? contribution.auth.valuePrefix : undefined;
+  const token = prefix && secret.startsWith(prefix) ? secret.slice(prefix.length) : secret;
+  try {
+    headers.set(secretHeader, contribution.auth.type === "header" ? `${prefix ?? ""}${token}` : `Bearer ${secret}`);
+  } catch {
+    throw new ConnectionInputError("The connection credential cannot be sent in the configured header.");
+  }
+  const credentialValue = headers.get(secretHeader);
+  const normalizedToken = contribution.auth.type === "header" ? token.trim() : secret.trim();
+  const credentialValues = [credentialValue, token, normalizedToken].filter((value): value is string => Boolean(value));
+  return { headers, secretHeader, credentialValues };
 };
 
 export const serializeRequestBody = (request: ExtensionConnectionRequest, headers: Headers) => {

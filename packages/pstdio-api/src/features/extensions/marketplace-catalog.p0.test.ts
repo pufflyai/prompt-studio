@@ -113,15 +113,6 @@ describe("extension catalog", () => {
       .filter((catalogEntry) => catalogEntry.default)
       .map((catalogEntry) => catalogEntry.installName);
 
-    expect(defaults).toEqual([
-      "home",
-      "session-browser",
-      "onboarding",
-      "workspaces",
-      "base-themes",
-      "skills",
-      "agent-quotas",
-      "pstdio-terminal",
-    ]);
+    expect(defaults).toEqual(["home", "session-browser", "onboarding", "skills"]);
   });
 });

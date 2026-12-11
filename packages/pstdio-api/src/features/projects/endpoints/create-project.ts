@@ -11,6 +11,7 @@ import type { ProjectsRouteDeps } from "../deps";
 import { createProjectBodySchema, projectResponseSchema, toProjectResponse } from "../dto";
 import {
   prepareDefaultProjectExtensions,
+  recordNewProjectExtensionDefaults,
   retryProjectExtensions,
   setupProjectExtensions,
 } from "../project-extension-setup";
@@ -41,9 +42,15 @@ export const createProjectRoute = createRoute({
       description: "Invalid project folder.",
       content: { "application/json": { schema: z.object({ error: z.string() }) } },
     },
+    503: {
+      description: "The application is shutting down.",
+      content: { "application/json": { schema: z.object({ error: z.string() }) } },
+    },
     201: {
-      description: "Project created.",
-      content: { "application/json": { schema: projectResponseSchema } },
+      description: "Project created. An early response can indicate that workspace setup is still pending.",
+      content: {
+        "application/json": { schema: projectResponseSchema.extend({ setupPending: z.boolean().optional() }) },
+      },
     },
   },
 });
@@ -102,6 +109,7 @@ const createProjectInFolder = async (
   input: ReturnType<typeof createProjectBodySchema.parse>,
   initial: Awaited<ReturnType<typeof resolveInitialWorkspace>>,
   team?: Awaited<ReturnType<ProjectsRouteDeps["accountService"]["prepareTeamProject"]>>,
+  onSetupAvailable?: (project: ReturnType<typeof toProjectResponse>) => void,
 ) => {
   const existingProjects = await deps.projectService.list();
   // A visible first project means its shared defaults are ready for later
@@ -112,13 +120,27 @@ const createProjectInFolder = async (
   if (team) await team.reserve(id);
   else await deps.accountService.registerLocalProject(id);
   const project = await deps.projectService
-    .create({ id, name: initial.name }, async (project) => {
-      await initializeProjectWorkspace(deps, project.id, initial.initial, async () => {
-        extensionWarnings = [...preparationWarnings, ...(await setupProjectExtensions(deps, project.id, false))];
-        if (input.agents)
-          await applyProjectHarnessSelection(deps, { projectId: project.id, selectedHarnessIds: input.agents });
-        return extensionWarnings;
-      });
+    .create({ id, name: initial.name }, async (project, publishProject) => {
+      await recordNewProjectExtensionDefaults(deps, project.id);
+      await initializeProjectWorkspace(
+        deps,
+        project.id,
+        initial.initial,
+        async () => {
+          extensionWarnings = [...preparationWarnings, ...(await setupProjectExtensions(deps, project.id, false))];
+          if (input.agents)
+            await applyProjectHarnessSelection(deps, { projectId: project.id, selectedHarnessIds: input.agents });
+          return extensionWarnings;
+        },
+        {
+          onSetupAvailable:
+            onSetupAvailable &&
+            (() => {
+              publishProject();
+              onSetupAvailable(toProjectResponse(project));
+            }),
+        },
+      );
     })
     .catch(async (error) => {
       if (!team)
@@ -145,6 +167,7 @@ const openOrCreateProject = async (
   context: Parameters<AppRouteHandler<typeof createProjectRoute>>[0],
   input: ReturnType<typeof createProjectBodySchema.parse>,
   initial: Awaited<ReturnType<typeof resolveInitialWorkspace>>,
+  onSetupAvailable?: (project: ReturnType<typeof toProjectResponse>) => void,
 ) => {
   if (input.teamAccountId && !initial.path)
     return context.json({ error: "Choose a local folder for the team project" }, 400);
@@ -152,8 +175,26 @@ const openOrCreateProject = async (
   return await withFolderCreation(initial.path, async () => {
     const existing = await openExistingProject(deps, initial);
     if (existing) return openExistingForTeam(context, existing, team);
-    return createProjectInFolder(deps, context, input, initial, team);
+    return createProjectInFolder(deps, context, input, initial, team, onSetupAvailable);
   });
+};
+
+const openProjectWithEarlyReceipt = async (
+  deps: ProjectsRouteDeps,
+  context: Parameters<AppRouteHandler<typeof createProjectRoute>>[0],
+  input: ReturnType<typeof createProjectBodySchema.parse>,
+  initial: Awaited<ReturnType<typeof resolveInitialWorkspace>>,
+) => {
+  const available = Promise.withResolvers<ReturnType<typeof toProjectResponse>>();
+  // Keep the folder lock and project work lease until initialization finishes.
+  const opening = deps.projectService.trackSetup(() =>
+    openOrCreateProject(deps, context, input, initial, available.resolve),
+  );
+  if (!opening) return context.json({ error: "Prompt Studio is shutting down." }, 503);
+  return Promise.race([
+    opening,
+    available.promise.then((project) => context.json({ ...project, created: true, setupPending: true }, 201)),
+  ]);
 };
 
 export const createProjectHandler = (deps: ProjectsRouteDeps): AppRouteHandler<typeof createProjectRoute> => {
@@ -167,6 +208,8 @@ export const createProjectHandler = (deps: ProjectsRouteDeps): AppRouteHandler<t
         return c.json({ error: error instanceof Error ? error.message : String(error) }, 400);
       }
       try {
+        if (initial.path && !input.teamAccountId && c.req.header("prefer") === "respond-async")
+          return await openProjectWithEarlyReceipt(deps, c, input, initial);
         return await openOrCreateProject(deps, c, input, initial);
       } catch (error) {
         if (error instanceof InvalidWorkspaceParamsError || error instanceof AccountRequestError)

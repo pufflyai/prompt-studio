@@ -8,7 +8,7 @@ Every tool in Prompt Studio is an extension, including the first-party ones such
 
 An extension has a scope. A user extension is installed once for your user and can be turned on in any project. A repo extension lives in one project folder, under `.pstdio/extensions/`, and belongs to that repository.
 
-New projects start with a few default extensions: Home, Onboarding, Workspaces, the session browser, the terminal, the base themes, and Prompt Studio Skills. Onboarding offers agent harnesses and optional tools.
+New projects start with Home, Onboarding, the session browser, the base themes, and Prompt Studio Skills. Onboarding enables the agent harnesses and tool groups you select. Choose **Coding** to enable Terminal and Workspaces. Other optional tools stay off unless you select their group or enable them in Extensions, even if they’re already installed on this device.
 
 ## Manage extensions in Prompt Studio
 

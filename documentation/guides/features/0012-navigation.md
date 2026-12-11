@@ -16,6 +16,7 @@ Prompt Studio remembers your layout per project. Back and Forward work like in a
 - **Tabs.** Drag a tab to another panel or position. A link to another item opens as a preview tab, and the next preview in that panel replaces it. Drag the tab, or choose **Pin tab** in its menu, to keep it. **Reset layout** in the same menu restores the default layout.
 - **Related items.** When you open a ticket or a workspace, its latest session opens in Side. Turn this off with **Open related resources** in **Settings → Workbench → Appearance**.
 - **Panels.** Drag empty header space to move a whole panel to another edge. The fullscreen control expands Main over the workbench.
+- **Panel dividers.** Drag a divider to resize the sidebar, Side, or Bottom panel. Drag it toward the edge to close the panel. A closed panel leaves the content flush with the edge; drag inward from the narrow strip at that edge to reopen and size it.
 
 Keyboard shortcuts:
 

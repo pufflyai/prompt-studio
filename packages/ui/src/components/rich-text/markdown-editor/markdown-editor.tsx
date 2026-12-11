@@ -14,6 +14,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { ContentEditable } from "../shared/components/content-editable";
 import { editorNodes, editorTheme, editorTransformers } from "../shared/editor-config";
 import { type MarkdownDocumentBinding, MarkdownDocumentContext } from "../shared/markdown-document-context";
+import type { MarkdownImageFiles } from "../shared/markdown-image-files";
 import { createMarkdownSourceDocument } from "../shared/markdown-source-document";
 import type { MarkdownUrlResolver } from "../shared/markdown-url";
 import { MarkdownUrlProvider } from "../shared/markdown-url-context";
@@ -59,6 +60,8 @@ export interface MarkdownEditorProps {
   scrollable?: boolean;
   sectionNavigation?: MarkdownSectionNavigation;
   resolveMarkdownUrl?: MarkdownUrlResolver;
+  /** Storage for image files added to the document. */
+  imageFiles?: MarkdownImageFiles;
   onActiveSectionChange?: (sectionId: string | null) => void;
   onChange?: (value: string) => void;
   /** When set, Enter submits the current Markdown and Shift+Enter starts a new line or list item. */
@@ -136,6 +139,7 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
     scrollable = true,
     sectionNavigation,
     resolveMarkdownUrl,
+    imageFiles,
     onActiveSectionChange,
     onChange,
     onSubmit,
@@ -190,7 +194,12 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
       <MarkdownUrlProvider resolver={resolveMarkdownUrl}>
         <MarkdownDocumentContext.Provider value={collaboration ? collaborationRef : null}>
           <LexicalComposer initialConfig={initialConfig}>
-            <MarkdownEditorProvider source={sourceDocument} frontmatter={frontmatter} bindingRef={collaborationRef}>
+            <MarkdownEditorProvider
+              source={sourceDocument}
+              frontmatter={frontmatter}
+              bindingRef={collaborationRef}
+              imageFiles={imageFiles}
+            >
               {plugins}
               {isEditable ? <MarkdownSlashCommandPlugin /> : null}
               {sectionNavigation ? (
