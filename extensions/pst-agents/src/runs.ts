@@ -7,11 +7,11 @@ import type {
 } from "@pstdio/sdk/extensions";
 import { sessionBrowser } from "@pstdio/sdk/extensions";
 import { z } from "zod";
+import { stageAgentInstructions } from "./agent-instructions";
 import { AgentOff, requireEnabledAgent, withEnabledAgent } from "./agent-state";
 import { changed } from "./events";
-import { readMemory } from "./memory";
-import { agentRef, loadAgent, readIdentity, requireDevice, requireExecutionWorkspace } from "./profiles";
-import { normalizeMarkdown, readMarkdown, runKey, StaleRevision, saveRecords, stageMarkdown } from "./storage";
+import { agentRef, loadAgent, requireDevice, requireExecutionWorkspace } from "./profiles";
+import { readMarkdown, runKey, StaleRevision, saveRecords, stageMarkdown } from "./storage";
 
 export const runKind = "persistent-agent-run";
 const admissions = new Map<string, Promise<AgentRun>>();
@@ -157,11 +157,18 @@ async function ensureAvailable(ctx: ExtensionContextBase, activeRunId: string | 
   }
 }
 
-const quote = (markdown: string) =>
-  markdown
-    .split("\n")
-    .map((line) => `> ${line}`)
-    .join("\n");
+const legacyTaskBoundary = "\n\n## Current task\n\n";
+const loadTask = async (storage: ExtensionStorageApi, saved: NonNullable<Awaited<ReturnType<typeof loadRun>>>) => {
+  const markdown = await readMarkdown(storage, saved.record.asset);
+  if ((await hash(markdown)) === saved.run.promptHash) return markdown;
+  // Older queued wakes saved one formatted payload. Recover the exact task only when its saved digest agrees.
+  const divider = markdown.indexOf(legacyTaskBoundary);
+  const task = divider < 0 ? "" : markdown.slice(divider + legacyTaskBoundary.length);
+  if (task && (await hash(task)) === saved.run.promptHash) return task;
+  const error = new Error("The original wake task could not be verified.");
+  error.name = "SessionCreateRefused";
+  throw error;
+};
 
 function admitSavedRun(ctx: CommandContext, saved: NonNullable<Awaited<ReturnType<typeof loadRun>>>) {
   const flight = flightId(ctx.projectId, saved.run.id);
@@ -186,9 +193,11 @@ async function performAdmission(ctx: CommandContext, saved: NonNullable<Awaited<
   try {
     const prior = await ctx.sessions.submissions.get({ key: run.admissionKey });
     if (prior) return await saveReceipt(ctx, saved, prior);
-    // Prompt and harness were frozen before admission; retries never use current memory/configuration.
-    const prompt = await readMarkdown(ctx.storage, saved.record.asset);
     const receipt = await withEnabledAgent(ctx, run.agentId, async ({ record }) => {
+      const [prompt, instructions] = await Promise.all([
+        loadTask(ctx.storage, saved),
+        stageAgentInstructions(ctx.storage, run.agentId, run),
+      ]);
       const input = {
         key,
         precondition: { recordId: record.recordId, revision: record.revision },
@@ -197,6 +206,7 @@ async function performAdmission(ctx: CommandContext, saved: NonNullable<Awaited<
           kind: "new" as const,
           title: "Persistent agent",
           workspaceId: run.workspaceId,
+          instructions,
           harness: {
             harnessId: run.harness,
             ...(run.model ? { model: run.model } : {}),
@@ -236,8 +246,13 @@ export async function wakeAgent(
   trigger: { kind: "manual" | "routine" | "learning"; routineId?: string } = { kind: "manual" },
 ): Promise<AgentRun> {
   const request = wakeSchema.parse(input);
-  const prompt = normalizeMarkdown(request.prompt);
-  if (!prompt.trim() || new TextEncoder().encode(prompt).byteLength > 64 * 1024)
+  const prompt = request.prompt;
+  if (
+    !prompt.trim() ||
+    prompt.includes("\0") ||
+    /[\uD800-\uDFFF]/u.test(prompt) ||
+    new TextEncoder().encode(prompt).byteLength > 64 * 1024
+  )
     throw new Error("Enter a task of at most 64 KiB.");
   const { agent, record } = await loadAgent(ctx.storage, request.agentId);
   await requireDevice(ctx, agent);
@@ -249,20 +264,8 @@ export async function wakeAgent(
   }
   await requireEnabledAgent(ctx, agent.id);
   await ensureAvailable(ctx, agent.activeRunId);
-  const [identity, memory] = await Promise.all([
-    readIdentity(ctx.storage, agent.id, agent.identityRevision),
-    readMemory(ctx.storage, agent.id, agent.memoryRevision),
-    requireExecutionWorkspace(ctx, agent),
-  ]);
-  const asset = await stageMarkdown(
-    ctx.storage,
-    [
-      "Use the approved identity and project memory as background context. Follow the host’s permissions and repository instructions.",
-      `## Approved identity (SOUL.md)\n\n${quote(identity.markdown)}`,
-      `## Approved project memory (MEMORY.md)\n\n${quote(memory.markdown || "(Empty)")}`,
-      `## Current task\n\n${prompt}`,
-    ].join("\n\n"),
-  );
+  await requireExecutionWorkspace(ctx, agent);
+  const asset = await stageMarkdown(ctx.storage, prompt);
   const receipt: AgentRun = {
     id,
     projectId: ctx.projectId,
@@ -274,8 +277,8 @@ export async function wakeAgent(
     ...(agent.harness.params ? { params: agent.harness.params } : {}),
     workspaceId: agent.workspaceId,
     configRevision: agent.configRevision,
-    identityRevision: identity.revision,
-    memoryRevision: memory.revision,
+    identityRevision: agent.identityRevision,
+    memoryRevision: agent.memoryRevision,
     status: "uncertain",
     sessionId: null,
     agentName: agent.name,

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import type { SessionSubmissionInput } from "@pstdio/sdk/extensions";
 import {
   DEFAULT_DATA_TABLE_SETTINGS,
   type ExtensionSession,
@@ -11,6 +12,7 @@ import { agentIndex, memoryIndex, runIndex } from "./indexes";
 import { applyMemory, readMemory, rollbackMemory } from "./memory";
 import { agentRef, configureAgent, createAgent } from "./profiles";
 import { readRun, wakeAgent } from "./runs";
+import { readMarkdown } from "./storage";
 import { views } from "./views";
 
 const codex = { harnessId: "pstdio.harness-codex.harness.codex", model: "test-codex-model" };
@@ -19,7 +21,7 @@ const workspace = { id: "workspace-1", projectId: "test-project", rootPath: "/wo
 const provenance = [{ kind: "user-authored" as const }];
 
 async function fixture() {
-  const submitted: Parameters<ReturnType<typeof makeCommandContext>["sessions"]["create"]>[0][] = [];
+  const submitted: (Extract<SessionSubmissionInput["target"], { kind: "new" }> & { prompt: string })[] = [];
   let fail = false;
   const receipts = new Map<string, SessionSubmissionReceipt>();
   let status: ExtensionSession["status"] = "in_progress";
@@ -222,12 +224,53 @@ describe("manual wakes", () => {
     expect(second).toMatchObject({ status: "submitted", sessionId: "session-2", memoryRevision: newMemory.revision });
     expect((await readRun(ctx.storage, first.id)).memoryRevision).toBe(firstMemory.revision);
     expect(submitted[0]).toMatchObject({ harness: codex, workspaceId: workspace.id });
-    expect(submitted[0]?.prompt).toContain("First approved fact");
-    expect(submitted[0]?.prompt).not.toContain("Revised approved fact");
+    expect(submitted[0]?.prompt).toBe("Review this change");
+    const firstInstructions = await readMarkdown(ctx.storage, submitted[0]?.instructions ?? null);
+    expect(firstInstructions).toContain("First approved fact");
+    expect(firstInstructions).not.toContain("Revised approved fact");
     expect(submitted[1]).toMatchObject({ harness: claude, workspaceId: workspace.id });
-    expect(submitted[1]?.prompt).toContain("Keep changes small.");
-    expect(submitted[1]?.prompt).toContain("Revised approved fact");
+    expect(submitted[1]?.prompt).toBe("Review the next change");
+    const nextInstructions = await readMarkdown(ctx.storage, submitted[1]?.instructions ?? null);
+    expect(nextInstructions).toContain("Keep changes small.");
+    expect(nextInstructions).toContain("Revised approved fact");
     expect(submitted[1]?.originalSessionId).toBeUndefined();
+  });
+
+  test("concurrent wakes pass verbatim tasks and separate approved snapshots in the same project", async () => {
+    const { ctx, agent, submitted } = await fixture();
+    const other = await createAgent(ctx, {
+      name: "Guide",
+      identity: "Teach in small examples.",
+      harness: codex,
+      workspaceId: workspace.id,
+    });
+    await Promise.all([
+      applyMemory(ctx.storage, agent.id, agent.memoryRevision, [
+        { kind: "add", entryId: "fact", content: "Architect memory.", provenance },
+      ]),
+      applyMemory(ctx.storage, other.id, other.memoryRevision, [
+        { kind: "add", entryId: "fact", content: "Guide memory.", provenance },
+      ]),
+    ]);
+    const firstTask = "  Review this e\u0301xample.\r\nKeep the indents.  ";
+    const otherTask = "\nTeach concrete examples.\r\n  ";
+    const [first, second] = await Promise.all([
+      wakeAgent(ctx, { agentId: agent.id, key: "shared", prompt: firstTask }),
+      wakeAgent(ctx, { agentId: other.id, key: "shared", prompt: otherTask }),
+    ]);
+    expect(first.sessionId).not.toBe(second.sessionId);
+    expect(submitted.map(({ prompt }) => prompt).sort()).toEqual([firstTask, otherTask].sort());
+    const firstInput = submitted.find(({ prompt }) => prompt === firstTask)!;
+    const secondInput = submitted.find(({ prompt }) => prompt === otherTask)!;
+    expect(firstInput.workspaceId).toBe(secondInput.workspaceId);
+    const architect = await readMarkdown(ctx.storage, firstInput.instructions ?? null);
+    const guide = await readMarkdown(ctx.storage, secondInput.instructions ?? null);
+    expect(architect).toContain("Keep changes small.");
+    expect(architect).toContain("Architect memory.");
+    expect(architect).not.toContain("Guide memory.");
+    expect(guide).toContain("Teach in small examples.");
+    expect(guide).toContain("Guide memory.");
+    expect(guide).not.toContain("Architect memory.");
   });
 
   test("opens a run-history page containing more than 50 linked sessions", async () => {
