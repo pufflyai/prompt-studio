@@ -90,6 +90,10 @@ test("pending inline rows cannot alias provider IDs", () => {
   expect(["workbench:inline-input", "workbench:inline-input:1"]).not.toContain(result[0].nodes[0].id);
   expect(result[0].nodes[0].inlineInput).toBeDefined();
   expect(result[0].nodes[1].id).toBe("workbench:inline-input");
+
+  const pendingId = result[0].nodes[0].id;
+  expect(withTreeInlineInput(sections, request, () => {})[0].nodes[0].id).toBe(pendingId);
+  expect(withTreeInlineInput(sections, { ...request }, () => {})[0].nodes[0].id).not.toBe(pendingId);
 });
 
 test("tree actions retain their parameter dialog when an inline editor cannot be placed", () => {

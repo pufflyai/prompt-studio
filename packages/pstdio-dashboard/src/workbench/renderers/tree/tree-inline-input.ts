@@ -5,6 +5,17 @@ import { WorkbenchIcon } from "../../shell/shared/icon";
 import type { TreeActionParamsRequest } from "./tree-actions";
 
 const actionInputOwner = Symbol("tree action input owner");
+const pendingInputIds = new WeakMap<TreeActionParamsRequest, number>();
+let nextPendingInputId = 0;
+
+const pendingInputBaseId = (request: TreeActionParamsRequest) => {
+  let id = pendingInputIds.get(request);
+  if (id === undefined) {
+    id = nextPendingInputId++;
+    pendingInputIds.set(request, id);
+  }
+  return `workbench:inline-input:${id}`;
+};
 
 /** The native tree owns pending edits; extensions receive only the completed command. */
 export const withTreeInlineInput = (
@@ -42,8 +53,9 @@ export const withTreeInlineInput = (
     }
   };
   for (const section of sections) collectIds(section.nodes);
-  let pendingId = "workbench:inline-input";
-  for (let suffix = 1; existingIds.has(pendingId); suffix++) pendingId = `workbench:inline-input:${suffix}`;
+  const pendingBaseId = pendingInputBaseId(request);
+  let pendingId = pendingBaseId;
+  for (let suffix = 1; existingIds.has(pendingId); suffix++) pendingId = `${pendingBaseId}:${suffix}`;
   const pending: TreeListNode = {
     id: pendingId,
     label: "",
