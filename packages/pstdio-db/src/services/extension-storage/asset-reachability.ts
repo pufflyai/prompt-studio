@@ -68,11 +68,18 @@ const transferPage = async (
   };
 };
 
-const collectReferences = (value: unknown, candidates: Set<string>) => {
+const collectReferences = (value: unknown, candidates: Set<string>, orderedChanges = false) => {
   const pending = [value];
   while (pending.length && candidates.size) {
     const next = pending.pop();
     if (!next || typeof next !== "object") continue;
+    // Authored saves split objects into leaf changes before publication. Their
+    // digest field still pins the bytes even when no whole reference is present.
+    if (orderedChanges) {
+      const change = next as { path?: unknown; set?: unknown };
+      if (Array.isArray(change.path) && change.path.at(-1) === "sha256" && typeof change.set === "string")
+        candidates.delete(change.set);
+    }
     const parsed = assetReferenceSchema.safeParse(next);
     if (parsed.success) candidates.delete(parsed.data.sha256);
     for (const child of Object.values(next)) pending.push(child);
@@ -130,8 +137,8 @@ const retainPending = async (tx: OrderedTransaction, ownerId: number, candidates
       .orderBy(operations.operation_id)
       .limit(recordPage);
     for (const row of page) {
-      if (row.envelope) collectReferences(decodeOrderedJson(row.envelope), candidates);
-      if (row.admission) collectReferences(decodeOrderedJson(row.admission), candidates);
+      if (row.envelope) collectReferences(decodeOrderedJson(row.envelope), candidates, true);
+      if (row.admission) collectReferences(decodeOrderedJson(row.admission), candidates, true);
     }
     if (page.length < recordPage) break;
     after = page.at(-1)!.id;

@@ -15,6 +15,7 @@ import {
   storage_ordered_operations,
 } from "pstdio-db";
 import { createAssetBytesStorage } from "pstdio-storage";
+import { prepareOrderedOperation } from "pstdio-sync/records";
 import { createRecordAssets } from "../features/extensions/command-environment/record-assets";
 import { createAssetTransferService } from "./asset-transfer-service";
 
@@ -102,20 +103,48 @@ test("unreadable recovery content prevents all version deletion on the candidate
   }
 });
 
-test("pending publication and a frozen session snapshot independently pin deleted record assets", async () => {
+test.each([
+  "envelope",
+  "admission",
+] as const)("pending %s and a frozen session snapshot independently pin unreferenced assets", async (column) => {
   const f = await fixture();
   try {
     const pending = await f.stage("pending publication");
     const frozen = await f.stage("frozen session instruction");
     const orphan = await f.stage("unreferenced version");
-    await f.records.commit({ operationId: "pending", edits: [{ recordId: "pending", asset: pending }] });
-    await f.records.commit({ operationId: "delete", edits: [{ recordId: "pending", deleted: true }] });
+    const queued = await prepareOrderedOperation(
+      {
+        operationId: "pending-publication",
+        edits: [{ recordId: "pending", replace: { asset: pending } }],
+      },
+      new Map(),
+    );
+    const [owner] = await f.db.select().from(owners);
+    // A pre-open authored save has its envelope but no published current record or receipt.
+    await f.db.insert(storage_ordered_operations).values({
+      owner_id: owner!.id,
+      operation_id: queued.operationId,
+      fingerprint: queued.fingerprint,
+      request_fingerprint: queued.fingerprint,
+      ...(column === "envelope"
+        ? { envelope: new TextEncoder().encode(JSON.stringify(queued)) }
+        : {
+            admission: new TextEncoder().encode(
+              JSON.stringify({ epoch: "synthetic-pending", operation: queued, dependencies: [] }),
+            ),
+          }),
+    });
     await createSessionsDBService(f.db).create({
       project_id: f.owner.workbenchId,
       title: "Synthetic frozen session",
       agent: "native-instructions",
       instructionBinding: { extension_id: f.owner.extensionId, asset: frozen },
     });
+    expect(
+      (await f.db.select().from(storage_ordered_operations)).some(
+        (row) => row.envelope !== null || row.admission !== null,
+      ),
+    ).toBe(true);
     expect(await f.service.collect(f.owner, {})).toMatchObject({ examined: 3, removed: 1 });
     await expect(f.service.read(f.owner, orphan)).rejects.toMatchObject({ code: "ENOENT" });
     expect(await new Response(await f.service.read(f.owner, pending)).text()).toBe("pending publication");
@@ -132,6 +161,8 @@ test("recovery content pins a deleted asset after pending journal references are
     const orphan = await f.stage("unreferenced version");
     await f.records.commit({ operationId: "saved", edits: [{ recordId: "saved", asset: recovered }] });
     await f.storage.recovery.capture(f.owner.workbenchId, new Date());
+    await f.records.commit({ operationId: "clear", edits: [{ recordId: "saved", asset: null }] });
+    expect((await f.records.read("saved")).asset).toBeNull();
     await f.records.commit({ operationId: "delete", edits: [{ recordId: "saved", deleted: true }] });
     // Isolate recovery reachability from the independently qualified pending-save root.
     await f.db.delete(storage_ordered_operations);
