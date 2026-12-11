@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,6 +7,7 @@ import {
   createInstalledExtensionSourcesDBService,
   createSqliteCoreServices,
   createSqliteExtensionAutomationPreferencesAppService,
+  createSqliteExtensionConnectionsAppService,
   createSqliteExtensionSettingsAppService,
   createSqliteExtensionSkillPreferencesAppService,
   createSqliteWebviewPreferencesAppService,
@@ -16,14 +17,29 @@ import { createAppRecordsServices } from "./records/service";
 
 const fixture = () => {
   const home = mkdtempSync(join(tmpdir(), "sqlite-preference-adapters-"));
-  const connection = openSqliteDatabase({ home, experimental: true });
-  const local = createSqliteCoreServices(connection.db);
+  let connection = openSqliteDatabase({ home, experimental: true });
+  let local = createSqliteCoreServices(connection.db);
   local.projects.create({ id: "p", name: "Project" });
-  const manager = createAppRecordsServices({ home, storageRoot: join(home, "storage"), deviceId: "device-a", local });
+  const open = () =>
+    createAppRecordsServices({ home, storageRoot: join(home, "storage"), deviceId: "device-a", local });
+  let manager = open();
   return {
-    connection,
-    local,
-    core: manager.core,
+    get connection() {
+      return connection;
+    },
+    get local() {
+      return local;
+    },
+    get core() {
+      return manager.core;
+    },
+    async restart() {
+      await manager.records.close();
+      connection.close();
+      connection = openSqliteDatabase({ home, experimental: true });
+      local = createSqliteCoreServices(connection.db);
+      manager = open();
+    },
     async close() {
       try {
         await manager.records.close();
@@ -72,6 +88,94 @@ test("project settings keep their canonical owner and creation identity when a l
     expect(await settings.getValue(owner)).toBeNull();
     await settings.setValue({ ...owner, value_json: "third" });
     expect((await settings.getValue(next))?.value_json).toBe("third");
+  } finally {
+    await state.close();
+  }
+});
+
+test("connection metadata resolves exact credential origins and repairs an interrupted cross-file removal after reopen", async () => {
+  const state = fixture();
+  try {
+    let connections = createSqliteExtensionConnectionsAppService(state.connection.db, state.core.preferences);
+    const key = { projectId: "p", extensionId: "example.tools", contributionId: "api" };
+    const input = {
+      ...key,
+      baseUrl: "https://first.example/api",
+      authType: "bearer" as const,
+      secretRef: "secret:first",
+    };
+    const first = await connections.upsert(input);
+    expect(first.secret_ref).toBe("secret:first");
+    await connections.recordCheck(
+      key,
+      { ok: true, status: 200, error: null, checkedAt: "2026-12-01T00:00:00.000Z" },
+      first,
+    );
+    expect((await connections.get(key))?.last_check_json?.ok).toBe(true);
+    const changed = await connections.upsert({ ...input, baseUrl: "https://other.example/api", secretRef: undefined });
+    expect(changed.id).toBe(first.id);
+    expect(changed.secret_ref).toBeNull();
+    expect(changed.last_check_json).toBeNull();
+    await connections.upsert(input);
+    const remove = state.core.preferences.remove;
+    spyOn(state.core.preferences, "remove").mockImplementation(async (address) => {
+      const row = await remove(address);
+      if (address.key === "connection:api") throw new Error("Lost config removal acknowledgement");
+      return row;
+    });
+    await expect(connections.remove(key)).rejects.toThrow("Lost config removal acknowledgement");
+    expect((await connections.credentials.get(key))?.secret_ref).toBe("secret:first");
+    await state.restart();
+    connections = createSqliteExtensionConnectionsAppService(state.connection.db, state.core.preferences);
+    await connections.recover();
+    expect(await connections.get(key)).toBeNull();
+    expect(await connections.credentials.get(key)).toBeNull();
+    expect(await connections.listByProject("p")).toEqual([]);
+  } finally {
+    await state.close();
+  }
+});
+
+test("shared and global connection sign-ins stay distinct and old removal receipts preserve newer credentials", async () => {
+  const state = fixture();
+  try {
+    let connections = createSqliteExtensionConnectionsAppService(state.connection.db, state.core.preferences);
+    const project = { projectId: "p", extensionId: "example.tools", contributionId: "api" };
+    const global = { ...project, projectId: null };
+    const configuration = { baseUrl: "https://server.example/api", authType: "bearer" as const };
+    await connections.upsert({ ...project, ...configuration, secretRef: "shared", credentialProjectId: null });
+    await connections.upsert({ ...global, ...configuration, secretRef: "global" });
+    expect((await connections.get(project))?.secret_ref).toBe("shared");
+    expect((await connections.get(global))?.secret_ref).toBe("global");
+    expect((await connections.listAll()).map(({ project_id }) => project_id)).toEqual([null, "p"]);
+    expect(await connections.removeCredentialAtOrigin(project, "https://server.example")).toEqual({
+      status: "ambiguous",
+    });
+    expect(await connections.removeCredentialAtOrigin(project, "https://server.example", "global")).toEqual({
+      status: "removed",
+      secretRef: "global",
+    });
+    expect((await connections.get(project))?.secret_ref).toBe("shared");
+    await connections.upsert({ ...project, ...configuration, secretRef: "old-project", credentialProjectId: "p" });
+    const remove = state.core.preferences.remove;
+    spyOn(state.core.preferences, "remove").mockImplementation(async (key) => {
+      const result = await remove(key);
+      if (key.key === "connection:api") throw new Error("Interrupted after record removal");
+      return result;
+    });
+    await expect(connections.remove(project)).rejects.toThrow("Interrupted after record removal");
+    await connections.credentials.upsert({
+      ...project,
+      provider: "https://server.example",
+      authType: "bearer",
+      secretRef: "new-project",
+    });
+    await state.restart();
+    connections = createSqliteExtensionConnectionsAppService(state.connection.db, state.core.preferences);
+    await connections.recover();
+    expect((await connections.credentials.get(project))?.secret_ref).toBe("new-project");
+    await connections.upsert({ ...project, ...configuration });
+    expect((await connections.get(project))?.secret_ref).toBe("new-project");
   } finally {
     await state.close();
   }

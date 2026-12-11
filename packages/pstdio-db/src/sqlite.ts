@@ -1,5 +1,6 @@
 export { and, eq, sql } from "drizzle-orm";
 export { createSqliteAutomationTokensAppService } from "./app-services/automation-tokens";
+export { createSqliteExtensionConnectionsAppService } from "./app-services/connections";
 export type {
   CorePreferenceAdmission,
   CorePreferenceKey,
