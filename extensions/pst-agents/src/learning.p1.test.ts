@@ -9,6 +9,7 @@ import { learningApproveCommand, learningRejectCommand } from "./learning-comman
 import { collectLearning } from "./learning-retention";
 import { policyView } from "./learning-settings";
 import { configureLearning, learningIndex, readLearning, readPolicy } from "./learning-storage";
+import { reviewTargetPageActionValue, reviewTargetSelectionValue } from "./learning-targets";
 import { proposalView } from "./learning-views";
 import { applyMemory, readMemory } from "./memory";
 import { createAgent, loadAgent } from "./profiles";
@@ -889,24 +890,37 @@ test("native executor chooser continues past an empty bounded provider page", as
   const first = await policyView.body.query(f.ctx, { renderer });
   expect(first.params?.find(({ id }) => id === "reviewTargetId")).toMatchObject({ options: [] });
   const firstPager = first.params?.find((param) => param.type === "actions");
-  expect(firstPager).toMatchObject({ defaultValue: "", options: [{ id: "next", name: "More review executors" }] });
+  expect(firstPager).toMatchObject({
+    defaultValue: "",
+    options: [{ id: reviewTargetPageActionValue("next"), name: "More review executors" }],
+  });
   if (!firstPager) throw new Error("Missing first pager.");
   const navigations: Parameters<typeof f.ctx.navigation.open>[0][] = [];
   f.ctx.navigation.open = (target) => {
     navigations.push(target);
   };
-  await policyView.body.onApply!(f.ctx, { renderer, values: { [firstPager.id]: "next" } });
+  await policyView.body.onApply!(f.ctx, { renderer, values: { [firstPager.id]: reviewTargetPageActionValue("next") } });
   const navigation = navigations[0];
   if (navigation?.kind !== "dialog" || !navigation.resource) throw new Error("Missing next executor dialog.");
   expect(navigation.resource.metadata?.targetCursor).toBe("after-fifty-handles");
   const nextRenderer = { rendererId: "learning-settings", resource: navigation.resource };
   const next = await policyView.body.query(f.ctx, { renderer: nextRenderer });
   expect(next.params?.find(({ id }) => id === "reviewTargetId")).toMatchObject({
-    options: [{ id: f.reviewTarget().id }],
+    options: [{ id: reviewTargetSelectionValue(f.reviewTarget()) }],
   });
   const nextPager = next.params?.find((param) => param.type === "actions");
-  expect(nextPager).toMatchObject({ defaultValue: "", options: [{ id: "first", name: "First review executors" }] });
+  expect(nextPager).toMatchObject({
+    defaultValue: "",
+    options: [{ id: reviewTargetPageActionValue("first", "after-fifty-handles"), name: "First review executors" }],
+  });
   expect(nextPager?.id).not.toBe(firstPager.id);
+  if (!nextPager) throw new Error("Missing next pager.");
+  await policyView.body.onApply!(f.ctx, {
+    renderer,
+    values: { [nextPager.id]: reviewTargetPageActionValue("first", "after-fifty-handles") },
+  });
+  expect(navigations[1]).toMatchObject({ resource: { metadata: { revision: "off" } } });
+  expect((await readPolicy(f.ctx, f.agent.id)).revision).toBe("off");
   const target = f.reviewTarget();
   f.ctx.commands.execute = (async (_ref, { params }) => {
     try {
@@ -915,18 +929,37 @@ test("native executor chooser continues past an empty bounded provider page", as
       return { ok: false, reason: (error as Error).message };
     }
   }) as typeof f.ctx.commands.execute;
+  for (const forged of [
+    { ...target, harness: { ...target.harness, harnessId: "unselected-harness" } },
+    { ...target, id: "qualified-v1:forged" },
+  ])
+    await expect(
+      policyView.body.onApply!(f.ctx, {
+        renderer,
+        values: { reviewTargetId: reviewTargetSelectionValue(forged), enabled: true, maxReviewsPerDay: 10 },
+      }),
+    ).rejects.toThrow("changed or is unavailable");
   f.changeReviewTarget();
   await expect(
     policyView.body.onApply!(f.ctx, {
-      renderer: nextRenderer,
-      values: { reviewTargetId: target.id, enabled: true, maxReviewsPerDay: 10 },
+      renderer,
+      values: { reviewTargetId: reviewTargetSelectionValue(target), enabled: true, maxReviewsPerDay: 10 },
     }),
-  ).rejects.toThrow("Choose a qualified review executor");
+  ).rejects.toThrow("changed or is unavailable");
   expect((await readPolicy(f.ctx, f.agent.id)).enabled).toBe(false);
   await policyView.body.onApply!(f.ctx, {
-    renderer: nextRenderer,
-    values: { [firstPager.id]: "next", reviewTargetId: f.reviewTarget().id, enabled: true, maxReviewsPerDay: 10 },
+    renderer,
+    values: { reviewTargetId: reviewTargetSelectionValue(f.reviewTarget()), enabled: true, maxReviewsPerDay: 10 },
   });
   expect((await readPolicy(f.ctx, f.agent.id)).enabled).toBe(true);
+  await policyView.body.onApply!(f.ctx, {
+    renderer: {
+      rendererId: "learning-settings",
+      resource: { id: f.agent.id, metadata: { revision: (await readPolicy(f.ctx, f.agent.id)).revision } },
+    },
+    values: { reviewTargetId: "", enabled: false, maxReviewsPerDay: 10 },
+  });
+  expect((await readPolicy(f.ctx, f.agent.id)).enabled).toBe(false);
+  expect((await readPolicy(f.ctx, f.agent.id)).reviewHarness).toBeUndefined();
   expect(cursors.every((cursor) => cursor === undefined || cursor === "after-fifty-handles")).toBe(true);
 });
