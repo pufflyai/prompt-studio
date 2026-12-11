@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createRelay } from "pstdio-db/test-fixtures/record-stream-relay";
+import { createRelay } from "pstdio-db/test-fixtures";
 import { createSyncSpace } from "pstdio-sync/encryption";
 import { createRecordStreamSync } from "pstdio-sync/relay";
 import { createAccountHostFixture } from "./native-host.fixture";
