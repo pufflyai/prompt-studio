@@ -124,7 +124,10 @@ import { PublicationChangedError, PublicationUpdateRequiredError } from "./publi
 
 type ExtensionRoutes = OpenAPIHono<AppBindings>;
 
-const registerInstalledExtensionRoutes = (routes: ExtensionRoutes, deps: ExtensionsRouteDeps) => {
+const registerInstalledExtensionRoutes = (
+  routes: ExtensionRoutes,
+  deps: Parameters<typeof enableInstalledExtensionHandler>[0],
+) => {
   routes.openapi(enableInstalledExtensionRoute, enableInstalledExtensionHandler(deps));
 };
 

@@ -46,7 +46,10 @@ test("preserves reading position when hidden during a keyboard scroll", async ({
   );
   const latest = preview.getByText(/^Response 24\./);
   const jump = preview.getByRole("button", { name: "Scroll to latest message" });
-  const viewport = preview.getByRole("log").locator(':scope > [data-scope="scroll-area"] > [data-part="viewport"]');
+  // The panel retains its transcript while hidden; read its captured row after the hide completes.
+  const viewport = preview
+    .getByRole("log", { includeHidden: true })
+    .locator(':scope > [data-scope="scroll-area"] > [data-part="viewport"]');
   await expect(latest).toBeInViewport();
 
   const hide = await preview.getByRole("button", { name: "Hide panel", exact: true }).elementHandle();
@@ -76,11 +79,11 @@ test("preserves reading position when hidden during a keyboard scroll", async ({
     });
   }, hide);
   await viewport.press("PageUp");
+  await expect(viewport).toBeHidden();
   const readingRow = await viewport.evaluate(
     (element) => (element.ownerDocument.defaultView as Window & { readingRow?: Promise<string> }).readingRow ?? "",
   );
   expect(readingRow).toMatch(/^Response \d+\.$/);
-  await expect(viewport).toBeHidden();
   await preview.getByRole("button", { name: "Show panel", exact: true }).click();
   await expect(preview.getByText(new RegExp(`^${readingRow.replace(".", "\\.")}`))).toBeInViewport();
   await expect(jump).toBeVisible();

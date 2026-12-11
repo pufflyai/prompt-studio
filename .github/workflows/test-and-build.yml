@@ -1059,16 +1059,15 @@ jobs:
     name: packaged_and_vite_e2e_${{ matrix.priority }} (${{ matrix.suite }} ${{ matrix.shard }})
     needs: scope
     if: needs.scope.outputs.packaged_matrix != '[]'
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.suite == 'cli' && 'ubuntu-24.04' || 'ubuntu-latest' }}
     # The production P2 browser shard runs serially and needs time to publish its report.
     timeout-minutes: ${{ needs.scope.outputs.production == 'true' && matrix.suite == 'browser' && matrix.priority == 'P2' && 35 || 18 }}
     strategy:
       fail-fast: false
       matrix:
         include: ${{ fromJSON(needs.scope.outputs.packaged_matrix) }}
-    container:
-      image: mcr.microsoft.com/playwright:v1.60.0-noble
-      options: --user 1001 --init --ipc=host
+    # CLI publishing exercises real PSX containers and needs the host's Docker daemon.
+    container: ${{ matrix.suite != 'cli' && fromJSON('{"image":"mcr.microsoft.com/playwright:v1.60.0-noble","options":"--user 1001 --init --ipc=host"}') || '' }}
     env:
       BUN_INSTALL_CACHE_DIR: /tmp/pstdio-ci-bun-cache
       E2E_BUN_CACHE_DIR: /tmp/pstdio-ci-bun-cache
@@ -1089,11 +1088,20 @@ jobs:
         with:
           node-version: "26.7.0"
       - name: Setup Bun
+        if: matrix.suite != 'cli'
         run: node scripts/ci/setup-container-bun.ts
+      - name: Setup native Bun for Docker-backed CLI tests
+        if: matrix.suite == 'cli'
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - name: Provision Chromium for packaged CLI checks
+        if: matrix.suite == 'cli'
+        run: bunx playwright@1.60.0 install --with-deps chromium
       - name: "[phase:install] Install dependencies and restore build cache"
         uses: ./.github/actions/setup-ci-cache
         with:
-          profile: playwright
+          profile: ${{ matrix.suite == 'cli' && 'host' || 'playwright' }}
       - name: "[phase:build] Build packaged and Vite test dependencies"
         run: bun "$GITHUB_WORKSPACE/scripts/ci/run-ci-checks.ts" --priority "$CI_PRIORITY" --observe-peers -- bash -eo pipefail -c
           "$CI_CHECK_COMMAND"
@@ -1334,7 +1342,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     env:
-      PSTDIO_EXTENSION_RELEASE_REF: ${{ inputs.source_sha || github.sha }}
+      PSTDIO_EXTENSION_RELEASE_REF: psx:https://base.prompt.studio/psx
       CI_PRIORITY: ${{ needs.scope.outputs.production == 'true' && 'P2' || 'P1' }}
       TEST_PRIORITIES: ${{ needs.scope.outputs.production == 'true' && 'P0,P1,P2' || 'P1' }}
       GH_TOKEN: ${{ github.token }}

@@ -133,6 +133,7 @@ export const Onboarding = (props: OnboardingProps) => {
             ) : (
               <WorkChoices
                 inventory={props.extensionInventory}
+                packs={info.packs}
                 disabled={saving}
                 selected={workAreas}
                 onChange={setWorkAreas}

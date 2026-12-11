@@ -32,14 +32,14 @@ const installedSource = {
 };
 
 describe("toProjectExtensionInstance", () => {
-  test("reports first-party, personal and other publishers independently of installation scope", () => {
+  test("reports each publisher by the same source and scope rules", () => {
     const previousHome = process.env.PSTDIO_HOME;
     process.env.PSTDIO_HOME = "/home/user/.pstdio";
     try {
       for (const scope of ["repo", "global"] as const) {
         const sourcePath = scope === "repo" ? "/repo/.pstdio/extensions/tool" : "/home/user/.pstdio/extensions/tool";
         for (const [extensionId, sourceKind, author] of [
-          ["pstdio.planner", "local_path", { kind: "publisher", publisher: "pstdio" }],
+          ["pstdio.planner", "local_path", { kind: "self" }],
           ["pstdio.my-tool", "local_path", { kind: "self" }],
           ["acme.imported", "git", { kind: "publisher", publisher: "acme" }],
         ] as const) {
@@ -64,7 +64,17 @@ describe("toProjectExtensionInstance", () => {
       extension_id: "pstdio.planner",
       source_kind: "local_path",
     });
-    expect(publicLocal).toMatchObject({ ownership: "mine", visibility: "public" });
+    expect(publicLocal).toMatchObject({ ownership: "mine", visibility: "unknown" });
+    for (const publisher of ["pstdio", "example"]) {
+      expect(
+        toProjectExtensionInstance(instance, {
+          ...installedSource,
+          extension_id: `${publisher}.tool`,
+          source_kind: "registry",
+          source_ref: `psx:${JSON.stringify({ registry: "https://registry.example", id: `${publisher}.tool`, version: "1.0.0" })}`,
+        }),
+      ).toMatchObject({ visibility: "public", author: { kind: "publisher", publisher } });
+    }
     const imported = toProjectExtensionInstance(instance, {
       ...installedSource,
       extension_id: "example.imported",

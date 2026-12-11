@@ -35,6 +35,22 @@ export const startRegistryService = async () => {
     S3_ACCESS_KEY_ID: "psx-test-access",
     S3_SECRET_ACCESS_KEY: "psx-test-secret-only",
     PSX_PUBLISH_TOKEN: "psx-test-publisher",
+    ALICE_PUBLISH_TOKEN: "psx-alice-test-only",
+    PSX_ACCOUNT_ISSUER: "https://accounts.fixture.test",
+    PSX_PUBLISHER_BOOTSTRAP: JSON.stringify([
+      {
+        namespace: "pstdio",
+        ownerIssuer: "https://accounts.fixture.test",
+        ownerSubject: "fixture-publisher",
+        tokenEnv: "PSX_PUBLISH_TOKEN",
+      },
+      {
+        namespace: "alice",
+        ownerIssuer: "https://accounts.fixture.test",
+        ownerSubject: "fixture-alice",
+        tokenEnv: "ALICE_PUBLISH_TOKEN",
+      },
+    ]),
     NO_PROXY: "database,objects,localhost,127.0.0.1",
   };
   const image = process.env.E2E_PSX_TEST_IMAGE ?? "pstdio-psx-smoke";
@@ -73,9 +89,6 @@ export const startRegistryService = async () => {
           },
         },
       },
-      networks: {
-        default: { ipam: { config: [{ subnet: process.env.E2E_PSX_TEST_SUBNET ?? "10.254.226.0/24" }] } },
-      },
     }),
   );
   const close = async () => {
@@ -113,6 +126,7 @@ export const startRegistryService = async () => {
     return {
       origin,
       close,
+      publisherTokens: { pstdio: environment.PSX_PUBLISH_TOKEN, alice: environment.ALICE_PUBLISH_TOKEN },
       publishBundle: async (version: string, bytes: Uint8Array) => {
         const response = await fetch(`${origin}/api/pstdio/notes/${version}/bundles`, {
           method: "POST",
@@ -122,7 +136,7 @@ export const startRegistryService = async () => {
         if (!response.ok)
           throw new Error(`PSX runtime publication failed: ${response.status} ${await response.text()}`);
       },
-      publish: async (path: string) => {
+      publish: async (path: string, _metadata?: unknown) => {
         const response = await fetch(`${origin}/api/-/publish`, {
           method: "POST",
           headers: { authorization: `Bearer ${environment.PSX_PUBLISH_TOKEN}` },

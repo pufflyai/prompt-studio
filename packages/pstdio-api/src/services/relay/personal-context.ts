@@ -130,6 +130,20 @@ export const createPersonalReaders = (
       deps.personalHistoryService.messageReceived(sessionId, { index, message, live: false });
     },
   });
+  const verifyReceivedHeads = async (ids: string[], heads: Map<string, number>) => {
+    // Reaching the relay's current end does not prove that the advertised history arrived.
+    // Keep this source incomplete and use its normal retry when a log trails its index.
+    const behind = new Set(await receiver.behind(ids, heads));
+    for (const id of ids) if (!behind.has(id)) progress.received(id);
+    statusChanged?.();
+    if (behind.size) throw new Error("Session history has not reached its published head");
+  };
+  const received = async (id: string, heads: Map<string, number>) => {
+    const behind = await receiver.behind([id], heads);
+    if (!behind.length) progress.received(id);
+    statusChanged?.();
+    return behind;
+  };
 
   const requested = new Map<string, { format?: "append-log-v1" }>();
   // Logs a read left for local changes, and the heads it compared them with.
@@ -189,17 +203,19 @@ export const createPersonalReaders = (
             ]
           : await receiver.behind(remote, heads);
         const reading = [...new Set([...requested.keys(), ...behind])];
+        const incomplete: string[] = [];
         progress.receive(own, remote, new Set(reading));
         statusChanged?.();
         started ??= performance.now();
         for (const [index, id] of reading.entries()) {
           if ((index > 0 && stop()) || !(await catchUp(id, personal, relay, requested.get(id)?.format, stop))) {
-            unread = { heads, ids: reading.slice(index) };
+            // Unread logs get their turn before retrying earlier gaps; neither may vanish from progress.
+            unread = { heads, ids: [...reading.slice(index), ...incomplete] };
             return;
           }
-          progress.received(id);
-          statusChanged?.();
+          incomplete.push(...(await received(id, heads)));
         }
+        await verifyReceivedHeads(reading, heads);
         unread = undefined;
         if (!saved) return;
         saved = undefined;

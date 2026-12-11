@@ -1,27 +1,26 @@
-import { resolve } from "node:path";
-import { extensionIconAssetName, readExtensionIcon } from "pstdio-extensions";
-import { type ExtensionCatalogEntry, packagedExtensionCatalog } from "./extension-catalog";
+import { MAX_EXTENSION_ICON_BYTES } from "pstdio-extensions";
+import type { ExtensionCatalogEntry } from "./extension-catalog";
 
 /** Catalog icons are public display metadata, never host filesystem paths. */
-export const resolveCatalogIcon = async (entry: ExtensionCatalogEntry, files = Bun.embeddedFiles) => {
-  if (!entry.icon?.startsWith("./")) return entry.icon;
-  const suffix = `extension-sources/icons/${extensionIconAssetName(entry)}`;
-  const asset = files.find((file) => (file as File).name?.replaceAll("\\", "/").endsWith(suffix));
-  if (asset) return `data:image/svg+xml;base64,${Buffer.from(await asset.arrayBuffer()).toString("base64")}`;
-  // Source development reads only a matching repository-owned catalog entry.
-  const packaged = packagedExtensionCatalog.extensions.find(
-    (source) =>
-      source.installName === entry.installName &&
-      source.origin.url === entry.origin.url &&
-      source.origin.path === entry.origin.path &&
-      source.origin.ref === entry.origin.ref &&
-      source.extensionId === entry.extensionId &&
-      source.icon === entry.icon,
-  );
-  if (!packaged) return undefined;
-  try {
-    return readExtensionIcon(resolve(import.meta.dir, "../../../../..", entry.origin.path), entry.icon);
-  } catch {
-    return undefined;
+export const resolveCatalogIcon = async (entry: ExtensionCatalogEntry) => {
+  const { icon } = entry;
+  if (entry.origin.kind === "registry" && icon?.startsWith(`${entry.origin.url.replace(/\/$/, "")}/api/`)) {
+    try {
+      const response = await fetch(icon, { signal: AbortSignal.timeout(10_000), redirect: "error" });
+      if (!response.ok || response.headers.get("content-type") !== "image/svg+xml" || !response.body) return undefined;
+      const chunks: Uint8Array[] = [];
+      let size = 0;
+      for await (const chunk of response.body) {
+        size += chunk.byteLength;
+        if (size > MAX_EXTENSION_ICON_BYTES) {
+          return undefined;
+        }
+        chunks.push(chunk);
+      }
+      return `data:image/svg+xml;base64,${Buffer.concat(chunks).toString("base64")}`;
+    } catch {
+      return undefined;
+    }
   }
+  return icon?.startsWith("./") ? undefined : icon;
 };
