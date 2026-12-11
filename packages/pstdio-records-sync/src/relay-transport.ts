@@ -6,10 +6,10 @@ import {
   type DocumentRelay,
   type LiveConnection,
 } from "pstdio-sync/relay";
-import type { StateInfo } from "pstdio-sync-contracts";
+import { inlineUpdateMaxBytes, type StateInfo, type StoredUpdate } from "pstdio-sync-contracts";
 import { publishLatestState } from "./latest-state";
 import { withObjectSlot } from "./object-requests";
-import { readRemote } from "./remote-reader";
+import { applyInlineUpdate, readRemote } from "./remote-reader";
 import { encode } from "./wire";
 
 export interface RelayTransportOptions {
@@ -63,29 +63,24 @@ export class RelayTransport implements Orderer {
       access: this.options.access,
       signal,
       live: this.options.live,
+      liveProtocolVersion: 3,
       onError: this.options.onError,
       onDisconnect: () => {
         this.replica.online = false;
       },
       acceptsChange: (event) =>
         event.spaceOwner === this.options.space.spaceOwner && event.documentId === this.documentId,
-      synchronizeChanged: (change, attemptSignal) =>
-        this.enqueue(async () => {
-          attemptSignal.throwIfAborted();
-          // A receipt may already be queued when its notice arrives. Compare the durable result.
-          await this.replica.store.durable();
-          attemptSignal.throwIfAborted();
-          const meta = this.replica.meta();
-          // Subscription admission's 0/null marker does not identify a known relay head.
-          return (
-            (change.lastSequence > 0 || change.stateId !== null) &&
-            this.replica.online &&
-            meta.joined &&
-            !meta.quarantined.length &&
-            meta.appliedSeq === change.lastSequence &&
-            meta.relayStateId === change.stateId
-          );
-        }),
+      synchronizeChanged: (change, attemptSignal) => {
+        const update = "update" in change ? change.update : undefined;
+        // Metadata queues freely; retain at most one optional body in the owner's targeted work.
+        const inline =
+          !this.connection?.status().busy &&
+          update &&
+          Buffer.byteLength(update.payload, "base64") <= inlineUpdateMaxBytes
+            ? update
+            : undefined;
+        return this.noticeHead({ lastSequence: change.lastSequence, stateId: change.stateId }, attemptSignal, inline);
+      },
       synchronize: (attemptSignal, subscribe) => {
         subscribe(this.options.space.spaceOwner, this.documentId);
         this.currentSignal = attemptSignal;
@@ -110,6 +105,43 @@ export class RelayTransport implements Orderer {
       () => {},
     );
     return result;
+  }
+
+  private noticeHead(
+    head: { lastSequence: number; stateId: string | null },
+    signal: AbortSignal,
+    update?: StoredUpdate,
+  ) {
+    return this.enqueue(async () => {
+      signal.throwIfAborted();
+      await this.replica.store.durable();
+      signal.throwIfAborted();
+      const meta = this.replica.meta();
+      const ready = this.replica.online && meta.joined && !meta.quarantined.length;
+      if (
+        ready &&
+        update &&
+        signal === this.currentSignal &&
+        head.stateId === meta.relayStateId &&
+        head.stateId === (this.latest?.stateId ?? null) &&
+        update.sequence === head.lastSequence &&
+        update.sequence === meta.appliedSeq + 1
+      ) {
+        const bytes = await applyInlineUpdate(this.stateInput(), update);
+        if (bytes !== undefined) {
+          this.tailBytes += bytes;
+          this.maybeCompact();
+          return true;
+        }
+      }
+      // Admission's 0/null marker is unknown, even when the previous HTTP read found an empty stream.
+      return (
+        (head.lastSequence > 0 || head.stateId !== null) &&
+        ready &&
+        meta.appliedSeq === head.lastSequence &&
+        meta.relayStateId === head.stateId
+      );
+    });
   }
 
   // The actual saves are read from the durable queue, never from transient push arguments.
@@ -167,6 +199,10 @@ export class RelayTransport implements Orderer {
       await this.upload(counter, saves);
       await this.pull();
     }
+    this.maybeCompact();
+  }
+
+  private maybeCompact() {
     const meta = this.replica.meta();
     if (
       this.options.compact !== false &&

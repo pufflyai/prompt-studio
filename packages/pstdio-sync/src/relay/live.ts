@@ -1,5 +1,7 @@
 import {
+  type LiveProtocolVersion,
   type LiveServerMessage,
+  live3ServerMessageSchema,
   liveProtocolHeader,
   liveProtocolVersion,
   liveServerMessageSchema,
@@ -18,10 +20,14 @@ export type LiveEvent =
   | { type: "disconnected"; reason: "renewal" | "offline" }
   | ({ type: "subscribed" } & LiveTopic);
 const keyOf = (topic: LiveTopic) => JSON.stringify([topic.spaceOwner, topic.topic]);
+const liveHeaders = (version: LiveProtocolVersion = liveProtocolVersion) => ({
+  [syncProtocolHeader]: String(syncProtocolVersion),
+  [liveProtocolHeader]: String(version),
+});
 
 // WebSocket errors hide HTTP bodies. Probe only failed handshakes to expose the R29 update message and the status.
 const probeHandshake = async (
-  input: { origin: string; projectId: string },
+  input: { origin: string; projectId: string; protocolVersion?: LiveProtocolVersion },
   token: string,
   signal: AbortSignal,
   unsupported: () => void,
@@ -32,8 +38,7 @@ const probeHandshake = async (
       signal,
       headers: {
         authorization: `Bearer ${token}`,
-        [syncProtocolHeader]: String(syncProtocolVersion),
-        [liveProtocolHeader]: String(liveProtocolVersion),
+        ...liveHeaders(input.protocolVersion),
       },
     },
   );
@@ -68,6 +73,7 @@ const liveStatus = (
 interface LiveConnectionInput {
   origin: string;
   projectId: string;
+  protocolVersion?: LiveProtocolVersion;
   access: () => Promise<{ token: string; expiresAt: string }>;
   signal: AbortSignal;
   /** Drop old team sync attempts and their keys when the socket lease expires. */
@@ -79,6 +85,9 @@ interface LiveConnectionInput {
   timeouts?: { accessMs?: number; readyMs?: number; closeMs?: number; probeMs?: number; staleMs?: number };
   onStatusChange?: () => void;
 }
+
+const parseServerMessage = (body: unknown, version = liveProtocolVersion as LiveProtocolVersion) =>
+  (version === 3 ? live3ServerMessageSchema : liveServerMessageSchema).parse(body);
 
 export const createLiveConnection = (input: LiveConnectionInput) => {
   const controller = new AbortController();
@@ -193,12 +202,12 @@ export const createLiveConnection = (input: LiveConnectionInput) => {
     ...input,
     signal,
     path: syncPath({ kind: "live", projectId: input.projectId }),
-    headers: { [syncProtocolHeader]: String(syncProtocolVersion), [liveProtocolHeader]: String(liveProtocolVersion) },
+    headers: liveHeaders(input.protocolVersion),
     message(body) {
-      const event = liveServerMessageSchema.parse(body);
+      const event = parseServerMessage(body, input.protocolVersion);
       // Mark ready before replaying subscriptions (send requires a ready socket).
       if (event.type === "ready") {
-        if (event.protocolVersion !== liveProtocolVersion) {
+        if (event.protocolVersion !== (input.protocolVersion ?? liveProtocolVersion)) {
           unsupported();
           return null;
         }

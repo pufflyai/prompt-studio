@@ -58,6 +58,39 @@ that capability even to read, and old states still need their descendants retain
 Changes to `/live` payloads require evidence that notice-then-read misses the
 visibility gate. The forced per-project cutover and HTTP 426 belong to Phase 6.
 
+## Optional committed live updates
+
+The Phase 2 metadata-only path still missed its 30 ms visibility target: the
+retained 100k fixture observation at `3c3a503b2b` was 53.086 ms p50. Different CI
+hosts do not establish a regression from the independently proven head-read skip.
+The optional path in plan §3.4 therefore uses explicit live protocol 3; live 2
+remains the default, with its strict metadata-only schema and unchanged clients.
+The relay accepts both versions and echoes the requested version. Records-owned
+connections request 3. A supplied shared live-2 connection remains a correct
+metadata fallback; the later host integration must explicitly create live 3.
+
+Only fresh HTTP-v2 append commits opt into an internal stored-update notice.
+Direct storage and v1 callers keep metadata-only notices. Referenced blob batches
+stay on HTTP. The entire serialized inline frame must fit both the configured
+live-message limit and 64 KiB. One optional frame per hub may wait behind the
+existing project permission fence; excess notices degrade to metadata. A busy
+records owner discards further optional bodies before queueing metadata. No
+payload cache, new topic, client-published authority or cross-process notification
+channel is introduced. Existing private/project permission and socket backpressure
+rules still apply.
+
+The receiver applies only the next sequence at its known state ID, after current
+attempt and durability checks. Invalid optional bytes fall back to canonical HTTP
+without advancing or quarantining; SQLite failures still propagate. Fast applies
+use the same durable merge and existing byte-based compaction scheduling. Lost,
+large, gapped, new-state and live-2 notices keep the ordinary catch-up path.
+
+Deploy server support before opting clients into 3; there is no silent protocol
+upgrade or downgrade. The existing document watch is process-local, so this path
+does not establish cross-node HTTP/live fanout. Performance qualification still
+requires the unchanged 100k/200-sample CI workload; local focused checks do not
+replace that gate.
+
 ## API and rollout
 
 The later extension API transition introduces manifest `kinds` and

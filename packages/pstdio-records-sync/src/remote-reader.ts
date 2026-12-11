@@ -1,3 +1,4 @@
+import { InvalidRecordUpdateError, type OrderedBatch } from "pstdio-records";
 import { openBlob, openSummary, openUpdate } from "pstdio-sync/encryption";
 import { type ReadResult, type StoredUpdate, syncIdSchema } from "pstdio-sync-contracts";
 import { z } from "zod";
@@ -15,9 +16,14 @@ const decoded = async <T>(read: () => T | Promise<T>) => {
 };
 const blobReference = z.strictObject({ blobId: syncIdSchema });
 
-const readBatch = async (input: StateInput, update: StoredUpdate) => {
-  let bytes = await decoded(() => openUpdate(input.space, input.documentId, update));
+const openBatch = async (input: StateInput, update: StoredUpdate) => {
+  const bytes = await decoded(() => openUpdate(input.space, input.documentId, update));
   const value = await decoded(() => decode(bytes));
+  return { bytes, value };
+};
+
+const readBatch = async (input: StateInput, update: StoredUpdate) => {
+  let { bytes, value } = await openBatch(input, update);
   if (value && typeof value === "object" && "blobId" in value) {
     const { blobId } = await decoded(() => blobReference.parse(value));
     // Transport failures retry this sequence. Only authenticated but unreadable bytes are quarantined.
@@ -67,6 +73,36 @@ const alignState = async (input: StateInput, result: ReadResult) => {
   return true;
 };
 
+const applyOrderedUpdate = (input: StateInput, batch: OrderedBatch) => {
+  input.signal.throwIfAborted();
+  input.replica.applyBatches([batch], "remote", { joined: true });
+};
+
+const durableBytes = async (input: StateInput, update: StoredUpdate) => {
+  await input.replica.store.durable();
+  return (update.payload.length * 3) / 4;
+};
+
+/** Optional live bytes never quarantine or advance a cursor until they fully decode. */
+export const applyInlineUpdate = async (input: StateInput, update: StoredUpdate) => {
+  let batch: Awaited<ReturnType<typeof readBatch>>;
+  try {
+    const { bytes, value } = await openBatch(input, update);
+    if (value && typeof value === "object" && "blobId" in value) return undefined;
+    batch = await decoded(() => decodeBatch(bytes, update.sequence));
+  } catch (error) {
+    if (!(error instanceof UnreadableRecordsUpdate)) throw error;
+    return undefined;
+  }
+  try {
+    applyOrderedUpdate(input, batch);
+  } catch (error) {
+    if (!(error instanceof InvalidRecordUpdateError)) throw error;
+    return undefined;
+  }
+  return durableBytes(input, update);
+};
+
 const applyUpdate = async (input: StateInput, update: StoredUpdate, onError?: (error: unknown) => void) => {
   const { replica } = input;
   const current = replica.meta();
@@ -84,10 +120,8 @@ const applyUpdate = async (input: StateInput, update: StoredUpdate, onError?: (e
     onError?.(error);
     return 0;
   }
-  // Each durable cursor advance belongs to this stream, including a partial read.
-  replica.applyBatches([batch], "remote", { joined: true });
-  await replica.store.durable();
-  return (update.payload.length * 3) / 4;
+  applyOrderedUpdate(input, batch);
+  return durableBytes(input, update);
 };
 
 /** Drain a contiguous relay tail; adopt complete states before crossing a pruned gap. */

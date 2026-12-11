@@ -4,6 +4,7 @@ import {
   liveProtocolVersion,
   type SyncError,
   type SyncRoute,
+  supportedLiveProtocolVersions,
   supportedSyncProtocolVersions,
   syncProtocolHeader,
   syncProtocolVersion,
@@ -66,17 +67,20 @@ const upgradeLive = (
   request: Request,
   identity: Parameters<RelayOwners["live"]["connect"]>[0],
 ) => {
-  if (request.headers.get(liveProtocolHeader) !== String(liveProtocolVersion))
+  const protocolVersion = supportedLiveProtocolVersions.find(
+    (version) => request.headers.get(liveProtocolHeader) === String(version),
+  );
+  if (!protocolVersion)
     return relayResponse(
       {
         error: "protocol-unsupported",
-        supported: [liveProtocolVersion],
+        supported: [...supportedLiveProtocolVersions],
         message: "Update Prompt Studio or the relay to use the live channel.",
       },
       426,
       { [liveProtocolHeader]: String(liveProtocolVersion) },
     );
-  const socket = owners.live.connect(identity);
+  const socket = owners.live.connect({ ...identity, protocolVersion });
   if (upgrade(request, socket)) return;
   socket.close();
   return relayResponse({ error: "invalid-request" }, 426, { upgrade: "websocket" });

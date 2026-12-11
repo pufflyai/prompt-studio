@@ -6,6 +6,21 @@ import type { Store } from "../store/store";
 import { BUCKETS, type Meta, type PendingEntry } from "../store/types";
 import { canonicalOf, pendingIndex, type SaveOutcome, visible } from "./state";
 
+/** Invalid ordered input, distinct from failures reading or committing the store. */
+export class InvalidRecordUpdateError extends Error {
+  constructor(cause: unknown) {
+    super(cause instanceof Error ? cause.message : "Invalid record update", { cause });
+  }
+}
+
+const validateUpdate = <T>(work: () => T): T => {
+  try {
+    return work();
+  } catch (error) {
+    throw new InvalidRecordUpdateError(error);
+  }
+};
+
 const kindConflicts = (save: Save, canon: Map<string, RecordState | undefined>) => {
   const kinds = new Map<string, string>();
   const hits: { id: string; path: string }[] = [];
@@ -82,9 +97,9 @@ const loadRecords = (context: OrderedContext, changes: Change[]) => {
 
 const applyBatch = (context: OrderedContext, batch: OrderedBatch) => {
   for (const [index, save] of batch.saves.entries()) {
-    validateChanges(save.changes, context.store.schema, false);
+    validateUpdate(() => validateChanges(save.changes, context.store.schema, false));
     loadRecords(context, save.changes);
-    const outcome = applySave(save, pos(batch.seq, index), context.canon, context.dirty);
+    const outcome = validateUpdate(() => applySave(save, pos(batch.seq, index), context.canon, context.dirty));
     if (save.device !== context.device) continue;
     const ids = [save.id, ...(save.supersedes ?? [])];
     for (const id of ids) context.outcomes.set(id, outcome);
@@ -130,7 +145,7 @@ export const planBatches = (
   let sequence = meta.appliedSeq;
   let position = meta.appliedPos;
   for (const batch of batches) {
-    validateBatch(batch, sequence);
+    validateUpdate(() => validateBatch(batch, sequence));
     sequence = batch.seq;
     position = pos(batch.seq, Math.max(0, batch.saves.length - 1));
     // A compacted relay may accept the same counter again under a fresh sequence.

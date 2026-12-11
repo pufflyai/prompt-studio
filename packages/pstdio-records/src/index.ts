@@ -5,6 +5,7 @@ export { diff, flatten, joinPath, splitPath, unflatten, valueAt } from "./core/p
 export { between } from "./core/positions";
 export { mergeText, textEdit } from "./core/text";
 export * from "./core/types";
+export { InvalidRecordUpdateError } from "./engine/ordered";
 export * from "./engine/replica";
 export { decodeStamps, decodeTexts, encodeStamps, encodeTexts } from "./store/codec";
 export { SqliteIndex } from "./store/sqlite-index";

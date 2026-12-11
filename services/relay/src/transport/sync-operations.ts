@@ -89,7 +89,15 @@ const documentOperation = async (
   }
   if (route.operation === "updates") {
     const envelope = await readJson(request, updateEnvelopeSchema, jsonBound(limits.maxUpdateBytes), signal);
-    return relayResponse(await documents.appendUpdate(address, caller, envelope, signal));
+    return relayResponse(
+      await documents.appendUpdate(
+        address,
+        caller,
+        envelope,
+        signal,
+        request.headers.get(syncProtocolHeader) === String(recordsSyncProtocolVersion),
+      ),
+    );
   }
   if (route.operation === "state") {
     const bound = jsonBound(limits.maxStateBytes + limits.maxSummaryBytes);
