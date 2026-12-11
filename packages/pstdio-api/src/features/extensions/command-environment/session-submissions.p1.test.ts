@@ -177,17 +177,24 @@ test("admission atomically checks every owned record and recovers receipts befor
     expect(f.starts()).toBe(1);
     const guards = [await save("agent", true), await save("routine", true)];
     await save("routine", false);
-    await expectRejection(
-      f.api.submissions.submit({
-        key: "continuation",
-        target: { kind: "existing", sessionId: accepted.sessionId },
-        prompt: "Next task",
-        preconditions: guards,
-      }),
-    ).toThrow("saved state changed");
+    const previousSession = await f.app.deps.sessionService.update(accepted.sessionId, {
+      params_json: { retiredOption: true },
+    });
+    const continuation = {
+      key: "continuation",
+      target: { kind: "existing" as const, sessionId: accepted.sessionId },
+      prompt: "Next task",
+      preconditions: guards,
+    };
+    await expectRejection(f.api.submissions.submit(continuation)).toThrow("saved state changed");
+    expect(await f.app.deps.sessionService.get(accepted.sessionId)).toEqual(previousSession!);
     expect(await f.app.deps.sessionQueueEntriesService.listPendingBySession(accepted.sessionId)).toHaveLength(0);
     expect(await f.api.submissions.get({ key: "continuation" })).toBeNull();
     expect(f.starts()).toBe(1);
+
+    await f.api.submissions.submit({ ...continuation, preconditions: [guards[0]!, await save("routine", true)] });
+    await settled(f, accepted.sessionId);
+    expect((await f.app.deps.sessionService.get(accepted.sessionId))?.params_json).toEqual({});
   } finally {
     release.resolve();
     await f.app.close();
@@ -377,6 +384,7 @@ test("a keyed continuation queues without answering an active host question", as
     title: "Waiting",
     agent: testHarnessId("receipts"),
     status: "awaiting_input",
+    params_json: { retiredOption: true },
   });
   const owner = f.app.deps.sessionService.store.create(session.id, {
     onApprovalRequest: () => {},
@@ -392,9 +400,14 @@ test("a keyed continuation queues without answering an active host question", as
       target: { kind: "existing" as const, sessionId: session.id },
       prompt: "Another task",
     };
+    await expectRejection(
+      f.api.submissions.submit({ ...request, precondition: { recordId: "missing", revision: "stale" } }),
+    ).toThrow("saved state changed");
+    expect(await f.app.deps.sessionService.get(session.id)).toEqual(session);
     const result = await f.api.submissions.submit(request).catch((error) => error);
     expect(owner.questionService.hasPending()).toBe(true);
     expect(result).toMatchObject({ sessionId: session.id, status: "queued" });
+    expect((await f.app.deps.sessionService.get(session.id))?.params_json).toEqual({});
     expect(await f.api.submissions.submit(request)).toMatchObject({ requestId: result.requestId, status: "queued" });
     expect(await f.app.deps.sessionQueueEntriesService.listPendingBySession(session.id)).toHaveLength(1);
   } finally {
