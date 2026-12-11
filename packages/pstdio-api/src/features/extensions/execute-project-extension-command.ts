@@ -150,7 +150,12 @@ const executeCommand = async (
   const runner = createCommandRunner(snapshot.runtime, {
     guardInvocation: runtimeInvocationGuard(snapshot),
     authorizeInvocation: authorizeRuntimeInvocation(snapshot),
-    onExtensionReloadRequired: (extensionId) => reloadRequired.add(canonicalExtensionId(extensionId)),
+    onExtensionReloadRequired: (extensionId) => {
+      const id = canonicalExtensionId(extensionId);
+      // Keep the most recent mismatch last, even if a command called this dependency earlier.
+      reloadRequired.delete(id);
+      reloadRequired.add(id);
+    },
     createLogger: createExtensionLogger,
     onDidDispatchEvent: (id, refresh) => {
       eventIds.add(id);

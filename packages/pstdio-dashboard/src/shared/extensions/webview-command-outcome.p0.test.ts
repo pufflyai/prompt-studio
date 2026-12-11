@@ -31,6 +31,31 @@ describe("webview command reports", () => {
     expect(reloads).toEqual([{ extensionId: "dev", instanceId: "dev-instance" }]);
   });
 
+  test("prioritizes the last dependency mismatch over an earlier handled mismatch", () => {
+    const reloads: ExtensionReloadTarget[] = [];
+    surfaceWebviewCommandOutcome(
+      {
+        commandId: "writers.command.runs",
+        extensionId: "writers",
+        outcome: {
+          ok: false,
+          status: "error",
+          reason: "Command failed",
+          diagnostics: ["handled", "failed"].map((extensionId) => ({
+            code: "extension_reload_required",
+            severity: "error" as const,
+            message: "The extension needs to be reloaded.",
+            extensionId,
+            metadata: { instanceId: `${extensionId}-instance` },
+          })),
+        },
+      },
+      () => {},
+      (target) => reloads.push(target),
+    );
+    expect(reloads).toEqual([{ extensionId: "failed", instanceId: "failed-instance" }]);
+  });
+
   for (const status of ["error", "rejected"] as const) {
     test(`forwards notices and leaves a ${status} outcome for the caller to report`, () => {
       const notices: unknown[] = [];

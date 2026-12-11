@@ -46,7 +46,12 @@ export const useWebviewExtensionReload = (projectId?: string, extensions?: Proje
     );
   };
 
+  const dismiss = () => {
+    if (!reload.isPending) setRequired(undefined);
+  };
+
   return {
+    dismiss,
     requireReload: (target: ExtensionReloadTarget) =>
       setRequired((latest) =>
         latest?.extensionId === target.extensionId && latest.instanceId === target.instanceId && !latest.reloaded
@@ -61,7 +66,7 @@ export const useWebviewExtensionReload = (projectId?: string, extensions?: Proje
         pending={reload.isPending}
         reloaded={required.reloaded}
         onReload={!required.reloaded && extension && !extension.sourceRestriction ? reloadExtension : undefined}
-        onDismiss={() => setRequired(undefined)}
+        onDismiss={dismiss}
       />
     ),
   };
