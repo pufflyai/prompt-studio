@@ -47,16 +47,6 @@ export const routineSchema = routineSettings.omit({ prompt: true, check: true })
 export type Routine = z.infer<typeof routineSchema>;
 export type RoutineSettings = z.input<typeof routineSettings>;
 
-export function localTime(timezone: string, date: Date) {
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: timezone,
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(date);
-  return `${parts.find((part) => part.type === "hour")?.value}:${parts.find((part) => part.type === "minute")?.value}`;
-}
-
 // UTC minutes distinguish the repeated autumn hour. A missing spring minute has no occurrence.
 export function nextOccurrence(time: string, timezone: string, after: Date) {
   const formatter = new Intl.DateTimeFormat("en-GB", {

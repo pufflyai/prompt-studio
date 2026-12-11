@@ -31,7 +31,11 @@ export const KanbanRendererAttributeBadge = (props: KanbanRendererAttributeBadge
       <Switch
         size="xs"
         checked={badge.value}
-        inputProps={{ "aria-label": badge.attributeLabel ?? badge.attributeId, role: "switch" }}
+        inputProps={{
+          "aria-label": badge.attributeLabel ?? badge.attributeId,
+          "aria-labelledby": "",
+          role: "switch",
+        }}
         onCheckedChange={({ checked }) => onChange(badge.attributeId, checked)}
         onClick={stopRowActivation}
         onPointerDown={stopRowActivation}

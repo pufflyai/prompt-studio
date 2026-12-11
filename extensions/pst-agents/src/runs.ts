@@ -30,6 +30,8 @@ export async function hash(input: string) {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+export const wakeRunId = (agentId: string, key: string) => hash(JSON.stringify([agentId, key]));
+
 const flightId = (projectId: string, id: string) => `${projectId}/${id}`;
 
 export function projectRunStatus<T extends string>(projectId: string, id: string, status: T) {
@@ -229,7 +231,7 @@ export async function wakeAgent(
     throw new Error("Enter a task of at most 64 KiB.");
   const { agent, record } = await loadAgent(ctx.storage, request.agentId);
   await requireDevice(ctx, agent);
-  const [id, promptHash] = await Promise.all([hash(JSON.stringify([agent.id, request.key])), hash(prompt)]);
+  const [id, promptHash] = await Promise.all([wakeRunId(agent.id, request.key), hash(prompt)]);
   const existing = await loadRun(ctx.storage, id);
   if (existing) {
     checkRepeatedWake(existing.run, promptHash);
