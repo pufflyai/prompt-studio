@@ -198,3 +198,5 @@ Extension API 0.6.6 adds [session submission receipts](../extensions/0003-comman
 The stable request identity is the existing `${sessionId}:${queuePosition}` sender identity. Dispatch marks the matching receipt running. Checkpoint publication records only assistant IDs following that request's attributed user message, stopping at the next user message. Terminal session transitions save request status and exit cause in their transaction. Queue cleanup cannot erase a terminal receipt. Initial/continuation submissions always enter the durable scheduler queue; they do not steer into a running native execution.
 
 Live keys last as long as their session; session deletion clears output IDs and starts a 90-day no-content tombstone window. Reads opportunistically delete expired tombstones for their exact owner/extension/project scope. Project deletion cascades receipt metadata. Existing create and follow-up APIs keep their behavior.
+
+*Updated at: 2026-12-11*

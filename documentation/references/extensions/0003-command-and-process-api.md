@@ -1033,7 +1033,6 @@ Installation continues in the background and survives a runtime restart. Selecti
 
 The call takes no project argument. Older hosts omit `ctx.extensions`; extensions that need it declare API `^0.3.1`.
 
-*Updated at: 2026-11-25*
 
 ### Recover a session submission
 
@@ -1064,3 +1063,5 @@ A receipt supplies `projectId`, `deviceId`, `sessionId`, `requestId`, `status`, 
 Submissions keep immutable queue payloads and wait for the preceding native execution to finish. They cannot be combined, edited, moved across another submission or delivered as live steering. Explicitly removing pending work records a cancelled receipt. This keeps request identity and terminal results stable while existing create/followup callers retain their queue behavior.
 
 Keys remain while their session is retained. Deleting a session clears output references and retains a no-content tombstone for 90 days; a known tombstoned key throws `expired_submission_key`. Expired tombstones are removed on the next read in that owner/extension/project scope. Use a fresh key for genuinely new work. Project erasure removes its receipt metadata with the project.
+
+*Updated at: 2026-12-11*
