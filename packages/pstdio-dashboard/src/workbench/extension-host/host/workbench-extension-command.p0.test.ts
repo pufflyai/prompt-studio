@@ -49,13 +49,12 @@ test.each([
     });
     await expect(result).rejects.toThrow("Harness unavailable");
     expect(admitted).toBe(true);
-    expect(operations.getSnapshot().recovery[0]).toMatchObject({
-      status: "rejected",
-      draft: { commandId: id, ticket: "PS-1" },
-    });
-    expect(operations.getSnapshot().recovery[0]?.draft?.workspace).toEqual({
-      providerId: "pstdio.worktree",
-      params: { base: "feature/base" },
+    const [recovery] = operations.getSnapshot().recovery;
+    expect(recovery?.status).toBe("rejected");
+    expect(recovery?.draft).toEqual({
+      commandId: id,
+      ticket: "PS-1",
+      workspace: { providerId: "pstdio.worktree", params: { base: "feature/base" } },
     });
   } finally {
     queries.dispose();
