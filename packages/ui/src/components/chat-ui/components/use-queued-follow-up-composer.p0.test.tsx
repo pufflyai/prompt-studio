@@ -170,6 +170,24 @@ test("settings and attachment edits survive a row disappearing after switching e
   }
 });
 
+test("a completed attachment can restore an editor after the request leaves the queue", async () => {
+  const editor = await mountEditor();
+  const read = editor.read;
+  try {
+    await act(() => read().edit(first));
+    const key = read().editorKey;
+    await act(() => read().edit(second));
+    await editor.update([second]);
+    expect(read().retainedEdits).toEqual([]);
+    await editor.update([second], [key]);
+    expect(read().retainedEdits).toEqual([{ key, text: first.prompt }]);
+    await act(() => read().resumeEdit(key));
+    expect(read().editorKey).toBe(key);
+  } finally {
+    await editor.close();
+  }
+});
+
 test("a keyboard drop preserves the chosen edge when the target moves to a different slot", () => {
   const drop = { kind: "before", item: first } as const;
   expect(resolveKeyboardQueueDropId([first, second], drop)).toBe("slot-1:before");

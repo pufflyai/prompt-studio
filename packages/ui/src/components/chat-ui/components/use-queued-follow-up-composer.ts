@@ -40,7 +40,7 @@ export const useQueuedFollowUpComposer = (input: QueuedFollowUpComposerInput) =>
     onDiscard,
   } = input;
   const [editing, setEditing] = useState<QueuedEditIdentity | null>(null);
-  const [retainedEdits, setRetainedEdits] = useState<Record<string, QueuedEditIdentity>>({});
+  const [retainedEdits, setRetainedEdits] = useState<Record<string, QueuedEditIdentity & { detached: boolean }>>({});
   const [identities, setIdentities] = useState(() => reconcileQueuedEditIdentities(queuedFollowUps, []));
   if (
     identities.length !== queuedFollowUps.length ||
@@ -67,9 +67,12 @@ export const useQueuedFollowUpComposer = (input: QueuedFollowUpComposerInput) =>
   const savedDraftState = draftState?.text === defaultValue ? draftState.state : undefined;
   const editorState = editKey ? edits[editKey]?.state : savedDraftState;
   const select = (entry: QueuedEditIdentity | null, retainCurrent = true) => {
-    const hasEdits = editing && (edits[editing.key] || unsavedEditKeys?.includes(editing.key));
-    if (retainCurrent && editing && entry?.key !== editing.key && (createNew || hasEdits)) {
-      setRetainedEdits((current) => ({ ...current, [editing.key]: editing }));
+    if (retainCurrent && editing && entry?.key !== editing.key) {
+      // Files can finish uploading after the user switches to another queue item.
+      setRetainedEdits((current) => ({
+        ...current,
+        [editing.key]: { ...editing, detached: createNew || Boolean(current[editing.key]?.detached) },
+      }));
     }
     setEditing(entry);
     setError(null);
@@ -194,7 +197,12 @@ export const useQueuedFollowUpComposer = (input: QueuedFollowUpComposerInput) =>
     editingItemId: savedItem?.id ?? null,
     itemKeys: new Map(identities.map(({ item, key }) => [item.id, key])),
     retainedEdits: Object.values(retainedEdits)
-      .filter(({ key }) => key !== editKey && !identities.some((entry) => entry.key === key))
+      .filter(
+        ({ key, detached }) =>
+          key !== editKey &&
+          (detached || edits[key] || unsavedEditKeys?.includes(key)) &&
+          !identities.some((entry) => entry.key === key),
+      )
       .map(({ key, item }) => ({ key, text: edits[key]?.text ?? item.prompt })),
     resumeEdit: (key: string) => {
       const entry = retainedEdits[key];
