@@ -119,6 +119,7 @@ describe("createRequest", () => {
     const request = createRequest({
       baseUrl: "http://127.0.0.1:4321",
       token: "runtime-secret",
+      invocationToken: "task-secret",
       fetch: mockFetchFn((...args) => {
         calls.push(args);
         return Promise.resolve(jsonResponse({}));
@@ -130,6 +131,7 @@ describe("createRequest", () => {
     const [url, init] = calls[0] as [string, RequestInit];
     expect(url).toBe("https://attacker.example/collect");
     expect((init.headers as Record<string, string>).authorization).toBeUndefined();
+    expect((init.headers as Record<string, string>)["x-pstdio-invocation-token"]).toBeUndefined();
   });
 
   it("uses the discovered CLI token without exposing it in the request URL", async () => {

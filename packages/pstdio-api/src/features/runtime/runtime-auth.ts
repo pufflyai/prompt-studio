@@ -78,3 +78,7 @@ export const isRuntimeRequestAuthorized = (request: Request, security: RuntimeSe
   if (tokenMatches(credential, security.token)) return true;
   return security.browserSessions?.matches(credential) ?? false;
 };
+
+/** Runtime bearer holders are programs; only the distinct signed-in browser credential is owner evidence. */
+export const isRuntimeBrowserAuthorized = (request: Request, security: RuntimeSecurity) =>
+  isRuntimeOriginAllowed(request, security) && (security.browserSessions?.matches(requestCredential(request)) ?? false);

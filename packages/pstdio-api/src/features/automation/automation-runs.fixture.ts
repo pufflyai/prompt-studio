@@ -120,6 +120,10 @@ const writeAutomationExtension = (root: string) => {
         },
       ],
       commands: [
+        { id: "authority", ref: {kind:"command",id:"authority"}, title:"Authority", automation:true,
+          run: (ctx) => ctx.commands.execute({kind:"command",id:"authority-subject"}) },
+        { id:"authority-subject", ref:{kind:"command",id:"authority-subject"}, title:"Subject",
+          run: (ctx) => ctx.invocation.authority },
         {
           id: "launch",
           ref: { kind: "command", id: "launch" },

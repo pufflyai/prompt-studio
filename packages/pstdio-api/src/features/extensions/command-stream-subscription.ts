@@ -8,6 +8,7 @@ import { executeProjectExtensionCommand } from "./execute-project-extension-comm
 export const prepareCommandSubscription = async (
   deps: ExtensionsRouteDeps,
   command: { project_id: string; command_id: string; body: CommandExecuteBody },
+  authority?: import("pstdio-api-contracts/extension-kernel").InvocationAuthority,
 ) => {
   const { project_id: projectId, body } = command;
   let commandId = command.command_id;
@@ -38,6 +39,7 @@ export const prepareCommandSubscription = async (
           projectId,
           commandId,
           body,
+          authority,
           signal: controller.signal,
           onChunk: (chunk) => sink.write("chunk", chunk),
         });

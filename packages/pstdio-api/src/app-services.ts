@@ -25,6 +25,7 @@ import type { RouteDeps } from "./features/deps";
 import { createArtifactMountWriteLedger } from "./features/extensions/artifact-mount-watch/write-ledger";
 import { provisionWorkspacesUsingSource } from "./features/extensions/extension-skill-cleanup";
 import { createExtensionWebviewAccess } from "./features/extensions/extension-webview-access";
+import { createInvocationAuthority } from "./features/invocation-authority/authority";
 import { runtimeOperationOrigin } from "./features/performance/operation-origin";
 import type { RuntimeRouteDeps } from "./features/runtime/routes";
 import { deliverIdleFollowUp } from "./features/sessions/idle-turn";
@@ -245,6 +246,7 @@ export const buildApp = async (
 
   deps = {
     ...core,
+    invocationAuthority: createInvocationAuthority(environmentId),
     personalHistoryService: createAppPersonalHistory(extensionStorageDBService, {
       eventBus,
       account: account.accountService,

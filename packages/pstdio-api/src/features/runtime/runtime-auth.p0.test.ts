@@ -40,3 +40,13 @@ describe("browser sessions", () => {
     expect(browserSessions.redeemLoginCode(code)).toBeNull();
   });
 });
+
+test("only a signed-in browser authenticates an owner, regardless of claimed source", async () => {
+  const { isRuntimeBrowserAuthorized } = await import("./runtime-auth");
+  const { secret, security } = createSecurity();
+  const request = (credential: string) =>
+    new Request("http://127.0.0.1/", { headers: { authorization: `Bearer ${credential}` } });
+  expect(isRuntimeBrowserAuthorized(request(secret), security)).toBe(true);
+  expect(isRuntimeBrowserAuthorized(request("runtime-secret"), security)).toBe(false);
+  expect(isRuntimeBrowserAuthorized(request("made-up-owner"), security)).toBe(false);
+});

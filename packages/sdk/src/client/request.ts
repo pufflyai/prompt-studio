@@ -146,7 +146,10 @@ export const createRequest = (options: ClientOptions): RequestFn => {
       headers: reqOpts.headers,
       hasJsonBody: reqOpts.body !== undefined && !isRawBody(reqOpts.body),
     });
-    if (!isSameOriginTarget(baseUrl, path, url)) headers.delete("authorization");
+    if (!isSameOriginTarget(baseUrl, path, url)) {
+      headers.delete("authorization");
+      headers.delete("x-pstdio-invocation-token");
+    }
     const requestInit: RequestInit = {
       method: reqOpts.method ?? "GET",
       headers: Object.fromEntries(headers.entries()),
