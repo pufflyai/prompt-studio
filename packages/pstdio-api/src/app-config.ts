@@ -59,7 +59,7 @@ const resolveRelease = (input: ResolveAppConfigInput): ExtensionRelease | null =
   if (root && ref) return { source: "workspace", ref, root };
   if (ref?.startsWith("psx:")) return { source: "registry", ref };
   if (ref) return { source: "git", ref };
-  return null;
+  return { source: "registry", ref: "psx:https://base.prompt.studio/psx" };
 };
 
 export const resolveAppConfig = (input: ResolveAppConfigInput): AppConfig => {

@@ -3,6 +3,13 @@ import { resolve } from "node:path";
 import { resolveAppConfig } from "./app-config";
 
 describe("resolveAppConfig", () => {
+  test("standalone hosts default to the public registry", () => {
+    expect(resolveAppConfig({ env: {} }).extensions.release).toEqual({
+      source: "registry",
+      ref: "psx:https://base.prompt.studio/psx",
+    });
+  });
+
   test("resolves supported environment values", () => {
     const config = resolveAppConfig({
       env: {
@@ -60,6 +67,9 @@ describe("resolveAppConfig", () => {
     expect(
       resolveAppConfig({ ...defaults, env: { PSTDIO_EXTENSION_RELEASE_REF: "pstdio@0.49.0" } }).extensions.release,
     ).toEqual({ source: "git", ref: "pstdio@0.49.0" });
-    expect(resolveAppConfig({ ...defaults, env: { PSTDIO_EXTENSION_RELEASE_REF: "" } }).extensions.release).toBeNull();
+    expect(resolveAppConfig({ ...defaults, env: { PSTDIO_EXTENSION_RELEASE_REF: "" } }).extensions.release).toEqual({
+      source: "registry",
+      ref: "psx:https://base.prompt.studio/psx",
+    });
   });
 });

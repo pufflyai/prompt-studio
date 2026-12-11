@@ -22,6 +22,13 @@
       "when": 1796651123261,
       "tag": "0002_low_patriot",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796856604829,
+      "tag": "0003_black_chameleon",
+      "breakpoints": true
     }
   ]
 }

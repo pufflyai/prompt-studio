@@ -1,6 +1,6 @@
 import { Code2, SquareKanban } from "lucide-react";
 import type { ComponentType } from "react";
-import { type OnboardingHarness, type OnboardingWorkArea, onboardingExtensions } from "./types";
+import { type OnboardingHarness, type OnboardingInfo, type OnboardingWorkArea, onboardingExtensions } from "./types";
 
 export const harnessChoices: { id: OnboardingHarness; name: string }[] = [
   { id: "codex", name: "Codex" },
@@ -29,6 +29,7 @@ export const workChoices: { id: OnboardingWorkArea; key: string; icon: Component
 type ExtensionChoice = { name: string; icon?: string | null };
 const extensions: Record<string, ExtensionChoice> = {
   home: { name: "Home" },
+  "session-browser": { name: "Sessions" },
   onboarding: { name: "Onboarding" },
   "base-themes": { name: "Themes" },
   skills: { name: "Prompt Studio Skills" },
@@ -41,20 +42,27 @@ const extensions: Record<string, ExtensionChoice> = {
   notes: { name: "Notes" },
 };
 export const resolveExtensionChoices = (inventory?: Parameters<typeof resolveHarnessIcons>[0]) =>
-  Object.fromEntries(
-    Object.entries(extensions).map(([name, fallback]) => {
+  Object.fromEntries([
+    ...Object.entries(extensions).flatMap(([name, fallback]) => {
       const id = `pstdio.${name}`;
       const installed = inventory?.extensions.find((entry) => entry.extensionId === id);
       const catalog = inventory?.marketplace.find((entry) => entry.extensionId === id);
+      const value = {
+        name: catalog?.displayName ?? installed?.displayName ?? fallback.name,
+        icon: installed?.icon || catalog?.icon || undefined,
+      };
       return [
-        name,
-        {
-          name: catalog?.displayName ?? installed?.displayName ?? fallback.name,
-          icon: installed?.icon || catalog?.icon || undefined,
-        },
+        [name, value],
+        [id, value],
       ];
     }),
-  );
+    ...(inventory?.marketplace ?? [])
+      .filter((entry) => entry.extensionId)
+      .map((entry) => [
+        entry.extensionId!,
+        { name: entry.displayName ?? entry.extensionId!, icon: entry.icon || undefined },
+      ]),
+  ]);
 
 type ExtensionEntry = { displayName: string; icon?: string | null };
 export interface WorkExtensionInventory {
@@ -67,6 +75,7 @@ const isHarness = (id?: string) => id?.startsWith("pstdio.harness-");
 export const resolveWorkExtensionSections = (
   selected: readonly OnboardingWorkArea[],
   inventory: WorkExtensionInventory,
+  packs?: OnboardingInfo["packs"],
 ) => {
   const choices = resolveExtensionChoices(inventory);
   const installed = new Map<string, WorkExtensionInventory["extensions"][number]>();
@@ -74,17 +83,13 @@ export const resolveWorkExtensionSections = (
     if (!isHarness(entry.extensionId) && (entry.enabled || !installed.has(entry.extensionId)))
       installed.set(entry.extensionId, entry);
   }
-  const skillBrowserAvailable = inventory.marketplace.some(
-    ({ extensionId }) => extensionId === "pstdio.pstdio-skill-browser",
-  );
   const toAdd = new Map<string, ExtensionChoice>([
     ...[...installed.values()]
       .filter(({ enabled }) => enabled)
       .map(({ extensionId, displayName, icon }) => [extensionId, { name: displayName, icon }] as const),
-    ...onboardingExtensions(selected)
-      .filter((name) => name !== "pstdio-skill-browser" || skillBrowserAvailable)
-      .filter((name) => !installed.get(`pstdio.${name}`)?.enabled)
-      .map((name) => [`pstdio.${name}`, choices[name]!] as const),
+    ...onboardingExtensions(selected, packs)
+      .filter((id) => !installed.get(id)?.enabled)
+      .map((id) => [id, choices[id] ?? { name: id }] as const),
   ]);
   const installedNames = new Set([...installed.values()].map(({ installName }) => installName));
   return {

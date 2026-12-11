@@ -1,17 +1,5 @@
-import { existsSync } from "node:fs";
-import { join, resolve } from "node:path";
-import { CLI_VERSION } from "./cli-version";
-import { shouldLoadEmbedManifest } from "./should-load-embed-manifest";
-
-// A release can default to PSX independently of the bundled source commit. A nightly uses
-// its main commit, because its own tag is deleted once a newer nightly is published.
 declare const PSTDIO_BUILD_EXTENSION_RELEASE_REF: string | undefined;
-
 export const DEFAULT_EXTENSION_RELEASE_REF =
-  typeof PSTDIO_BUILD_EXTENSION_RELEASE_REF === "string" ? PSTDIO_BUILD_EXTENSION_RELEASE_REF : `pstdio@${CLI_VERSION}`;
-
-export const resolveDefaultExtensionSourceRoot = () => {
-  if (shouldLoadEmbedManifest()) return;
-  const root = resolve(import.meta.dir, "../../../..");
-  if (existsSync(join(root, "extensions", "pstdio-home", "package.json"))) return root;
-};
+  typeof PSTDIO_BUILD_EXTENSION_RELEASE_REF === "string"
+    ? PSTDIO_BUILD_EXTENSION_RELEASE_REF
+    : "psx:https://base.prompt.studio/psx";
