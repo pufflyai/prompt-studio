@@ -15,6 +15,8 @@ export interface RestrictedSessionInputV1 {
   anchors?: ResourceAnchor[];
   /** Optional fresh caller-record guard, checked atomically only for new admission. */
   precondition?: SessionSubmissionInput["precondition"];
+  /** Explicit owner-selected target, independently re-resolved by the host. Never selects a fallback. */
+  qualifiedTargetId?: string;
   limits: { timeoutMs: number; maxOutputBytes: number };
 }
 
@@ -22,6 +24,14 @@ export interface RestrictedSessionCapabilityV1 {
   contractVersion: 1;
   supported: boolean;
   reason?: string;
+}
+
+export interface RestrictedSessionQualifiedTargetV1 {
+  contractVersion: 1;
+  /** Opaque identity scoped to caller owner/project/extension/device and the fresh provider policy. */
+  id: string;
+  label: string;
+  harness: ExtensionHarnessInput & { model: string };
 }
 
 /** Optional until host admission and a provider are qualified. Absence means
@@ -41,6 +51,13 @@ export interface RestrictedSessionsApi {
     messages: { id: string; text: string }[];
   }>;
   capability(input: { harnessId: string }): Promise<RestrictedSessionCapabilityV1>;
+  /** Owner-visible exact review destination/model. Absence means explicit selection is unavailable. */
+  qualifiedTarget?(input: { harnessId: string }): Promise<RestrictedSessionQualifiedTargetV1 | null>;
+  /** Bounded provider metadata for an explicit owner chooser. A page may contain no qualified targets. */
+  qualifiedTargets?(input: { limit?: number; cursor?: string }): Promise<{
+    items: RestrictedSessionQualifiedTargetV1[];
+    nextCursor: string | null;
+  }>;
   submit(input: RestrictedSessionInputV1): Promise<SessionSubmissionReceipt>;
   get(input: { key: string }): Promise<SessionSubmissionReceipt | null>;
   /** Only a successful terminal request returns output. The host excludes tool,

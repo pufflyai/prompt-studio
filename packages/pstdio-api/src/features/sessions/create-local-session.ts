@@ -18,6 +18,8 @@ type SessionWorkspace = NonNullable<Awaited<ReturnType<SessionsRouteDeps["worksp
 type LocalSessionInput = Omit<CreateSessionInput, "project_id" | "device_id" | "workspace_id">;
 
 type LocalSessionCaller = {
+  /** Core-only admission marker: preserve the validated restricted model/params without ordinary discovery/defaults. */
+  restricted?: boolean;
   reservedSessionId?: string;
   kind: "http" | "extension";
   signal?: AbortSignal;
@@ -66,14 +68,18 @@ export const createLocalSession = async (
     throw error;
   }
 
-  const model = await resolveCreateSessionModel(input.model, project, agentId, deps.harnessRegistry, {
-    requestAgentWasOmitted: !input.agent,
-  }).catch((error: unknown) => {
-    if (!fromExtension) throw error;
-    requestSignal?.throwIfAborted();
-    throw new SessionCreateRefused(error);
-  });
-  const params = await resolveHarnessRunParams(deps, { projectId, agentId, model, overrides: input.params });
+  const model = caller.restricted
+    ? input.model
+    : await resolveCreateSessionModel(input.model, project, agentId, deps.harnessRegistry, {
+        requestAgentWasOmitted: !input.agent,
+      }).catch((error: unknown) => {
+        if (!fromExtension) throw error;
+        requestSignal?.throwIfAborted();
+        throw new SessionCreateRefused(error);
+      });
+  const params = caller.restricted
+    ? input.params
+    : await resolveHarnessRunParams(deps, { projectId, agentId, model, overrides: input.params });
   if (fromExtension) cwd = await resolveSessionCwd(deps, projectId, workspaceId);
 
   const recordCreation = (session: { id: string; title: string; status: string }) =>
