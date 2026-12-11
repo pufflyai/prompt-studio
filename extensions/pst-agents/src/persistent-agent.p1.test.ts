@@ -9,6 +9,7 @@ import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { memoryApply } from "./commands";
 import { editorViews } from "./editors";
 import { agentIndex, memoryIndex, runIndex } from "./indexes";
+import { seedLegacyAgent } from "./legacy-agent.test-fixture";
 import { applyMemory, readMemory, rollbackMemory } from "./memory";
 import { agentRef, configureAgent, createAgent } from "./profiles";
 import { readRun, wakeAgent } from "./runs";
@@ -235,13 +236,12 @@ describe("manual wakes", () => {
     expect(submitted[1]).not.toHaveProperty("originalSessionId");
   });
 
-  test("concurrent wakes pass verbatim tasks and separate approved snapshots in the same project", async () => {
+  test("legacy concurrent wakes pass verbatim tasks and separate approved snapshots in the same project", async () => {
     const { ctx, agent, submitted } = await fixture();
-    const other = await createAgent(ctx, {
+    const other = await seedLegacyAgent(ctx, agent, {
+      id: "legacy-guide",
       name: "Guide",
       identity: "Teach in small examples.",
-      harness: codex,
-      workspaceId: workspace.id,
     });
     await Promise.all([
       applyMemory(ctx.storage, agent.id, agent.memoryRevision, [
