@@ -15,6 +15,20 @@
       "when": 1795730466786,
       "tag": "0001_striped_red_ghost",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796947414957,
+      "tag": "0002_lean_marvel_boy",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796976818847,
+      "tag": "0003_clammy_hitman",
+      "breakpoints": true
     }
   ]
 }

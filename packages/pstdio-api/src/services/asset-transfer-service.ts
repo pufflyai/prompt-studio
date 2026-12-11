@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { type AssetOwner, type AssetReference, assetOwnerSchema, assetReferenceSchema } from "pstdio-api-contracts";
 import type { createAssetTransfersDBService } from "pstdio-db";
 import { AssetIntegrityError, type createAssetBytesStorage } from "pstdio-storage";
+import { createAssetCollection } from "./asset-collection";
 import { AssetTransferError } from "./asset-transfer-errors";
 import { createAssetTransferOperations } from "./asset-transfer-operations";
 import { openAssetTransferSource } from "./asset-transfer-source";
@@ -13,6 +14,7 @@ interface AssetTransferServiceDeps {
   transfers: ReturnType<typeof createAssetTransfersDBService>;
   bytes: ReturnType<typeof createAssetBytesStorage>;
   projectWork?: ReturnType<typeof createProjectWork>;
+  now?: () => number;
 }
 
 const sameReference = (first: AssetReference, second: AssetReference) =>
@@ -25,6 +27,7 @@ type AssetStagingSource = Pick<Blob, "size" | "type" | "stream"> & {
 
 export const createAssetTransferService = (deps: AssetTransferServiceDeps) => {
   const operations = createAssetTransferOperations();
+  const collect = createAssetCollection(deps, operations);
   const get = async (owner: AssetOwner, operationId: string, signal?: AbortSignal) => {
     assetOwnerSchema.parse(owner);
     const record = await deps.transfers.get(owner, operationId);
@@ -152,7 +155,13 @@ export const createAssetTransferService = (deps: AssetTransferServiceDeps) => {
       },
       requestSignal,
     );
-  const stage = async (owner: AssetOwner, operationId: string, source: AssetStagingSource, signal?: AbortSignal) => {
+  const stage = async (
+    owner: AssetOwner,
+    operationId: string,
+    source: AssetStagingSource,
+    signal?: AbortSignal,
+    assertWriteLocations?: (paths: readonly string[]) => Promise<void>,
+  ) => {
     const hash = createHash("sha256");
     const reader = source.stream().getReader();
     const abort = () => {
@@ -176,6 +185,7 @@ export const createAssetTransferService = (deps: AssetTransferServiceDeps) => {
       byteLength: source.size,
       mediaType: source.type || "application/octet-stream",
     };
+    await assertWriteLocations?.(deps.bytes.writeLocations(owner, operationId, expected.sha256));
     return receive(owner, operationId, expected, async (offset) => source.slice(offset).stream(), signal);
   };
   const scoped = <Result>(
@@ -185,6 +195,21 @@ export const createAssetTransferService = (deps: AssetTransferServiceDeps) => {
   ) => (deps.projectWork ? deps.projectWork.run(owner.workbenchId, action, signal) : action(signal));
 
   return {
+    collect: (...[owner, input, signal]: Parameters<typeof collect>) =>
+      scoped(owner, signal, (active) => collect(owner, input, active)),
+    purgeOwner: (owner: AssetOwner, clear: () => Promise<boolean>, afterPurge?: () => Promise<void>) =>
+      scoped(owner, undefined, () =>
+        operations.retire(owner, async () => {
+          if (await clear()) {
+            await deps.bytes.purgeOwner(
+              owner,
+              async (hashes) =>
+                new Set((await deps.transfers.sessionAssetPins(owner, hashes)).map(({ sha256 }) => sha256)),
+            );
+          }
+          await afterPurge?.();
+        }),
+      ),
     removeProjectBytes: deps.bytes.removeProject,
     begin: (owner: AssetOwner, id: string, asset: AssetReference, signal?: AbortSignal) =>
       scoped(owner, signal, (active) =>
@@ -196,8 +221,8 @@ export const createAssetTransferService = (deps: AssetTransferServiceDeps) => {
       scoped(owner, signal, (active) => complete(owner, id, active)),
     receive: (...[owner, id, asset, source, signal]: Parameters<typeof receive>) =>
       scoped(owner, signal, (active) => receive(owner, id, asset, source, active)),
-    stage: (...[owner, id, source, signal]: Parameters<typeof stage>) =>
-      scoped(owner, signal, (active) => stage(owner, id, source, active)),
+    stage: (...[owner, id, source, signal, assertWriteLocations]: Parameters<typeof stage>) =>
+      scoped(owner, signal, (active) => stage(owner, id, source, active, assertWriteLocations)),
     cancel,
     get,
     read,

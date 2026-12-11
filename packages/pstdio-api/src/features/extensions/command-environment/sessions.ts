@@ -17,6 +17,7 @@ import { queryExtensionSessions } from "../../sessions/query-sessions";
 import { combineQueuedRequests, updateQueuedRequest } from "../../sessions/queued-request-operations";
 import { steerQueuedFollowUp } from "../../sessions/queued-steering";
 import { sendSessionFollowUp } from "../../sessions/send-session-followup";
+import { createSessionSubmissionsApi } from "../../sessions/session-submissions";
 import { forwardingWorkbenchOrigin } from "../../sessions/workbench-context";
 import type { ExtensionsRouteDeps } from "../deps";
 import { resolveExtensionPrompt } from "./prompt";
@@ -37,6 +38,7 @@ export const createSessionsApi = (
   const { getProjectSession, requireProjectSession, requireProjectWorkspace } = createSessionAccess(deps, input);
 
   return {
+    submissions: createSessionSubmissionsApi(deps, input),
     ...createSessionControls(deps, input),
     ...createSessionAttachments(deps, input),
     getDraftHarnessCommands: async (request) => {
