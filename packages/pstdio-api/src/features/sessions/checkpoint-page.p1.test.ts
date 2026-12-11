@@ -68,3 +68,11 @@ test("restarts an incomplete bounded value at its boundary without losing Unicod
   });
   expect(second.values).toEqual([values[1]]);
 });
+
+test("refuses malformed separators and trailing source data", async () => {
+  for (const text of ['[{"id":"a"}{"id":"b"}]', '[{"id":"a"},]', '[{"id":"a"}]secret']) {
+    const path = await checkpoint([]);
+    await writeFile(path, text);
+    await expect(readCheckpointPage(path, { limit: 50, maxScanBytes: 1024, maxValueBytes: 512 })).rejects.toThrow();
+  }
+});

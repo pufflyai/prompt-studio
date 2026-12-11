@@ -144,8 +144,9 @@ export const serviceSurfaces: Members = {
       "delete",
     ),
   ),
-  sessions: object(
-    calls(
+  sessions: object({
+    history: object(calls("search", "read")),
+    ...calls(
       "getQueuedFollowUps",
       "updateQueuedFollowUp",
       "combineQueuedFollowUps",

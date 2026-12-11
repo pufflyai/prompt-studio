@@ -89,6 +89,7 @@ export const stubEnvironment = (
       create: async () => createSessionResource(),
       followup: async () => {},
       stop: async () => {},
+      history: { search: queuedRequestsRequireHost, read: queuedRequestsRequireHost },
       getQueuedFollowUps: queuedRequestsRequireHost,
       updateQueuedFollowUp: queuedRequestsRequireHost,
       combineQueuedFollowUps: queuedRequestsRequireHost,

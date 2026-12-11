@@ -1032,4 +1032,44 @@ Installation continues in the background and survives a runtime restart. Selecti
 
 The call takes no project argument. Older hosts omit `ctx.extensions`; extensions that need it declare API `^0.3.1`.
 
-*Updated at: 2026-11-25*
+## Bounded saved-history reads
+
+`ctx.sessions.history.search(input)` searches a selection of at most 50 authorized
+session IDs. `ctx.sessions.history.read({sessionId,messageId?,cursor?,limit?,maxBytes?})`
+reads source messages from the named message onward. These additive methods need
+the host and SDK containing `SessionHistoryApi`; publish both before adopting them
+in an independently released extension. Existing conversation reads are unchanged.
+
+```ts
+const page = await ctx.sessions.history.search({
+  selection: { sessionIds: [sessionId] },
+  query: "approved change",
+  limit: 50,
+  maxBytes: 65536,
+});
+// Repeat the same selection and filters with page.nextCursor for the next page.
+```
+
+Each call scans at most 256 KiB of host-owned checkpoint bytes and returns at most
+200 hits with at most 64 KiB of UTF-8 excerpt text. Each excerpt is at most 4 KiB.
+Only user and assistant text parts are returned; reasoning, tools and attachments
+are excluded. Hits retain original session/message IDs. `requestId` is included
+only where the saved source explicitly records it; absence is unknown correlation,
+never a guessed request. Optional date filters apply to message timestamps;
+`outcome` selects the session's current completed, failed or cancelled state.
+
+The host does not read every transcript or call an unbounded native-history
+backend. Saved messages larger than 64 KiB are skipped within the scan budget and
+reported as `coverage: partial` with `oversized_message`. A local session without
+a readable checkpoint, or a remote/native-only source without a bounded backend,
+returns `coverage: unavailable` and an explicit per-session reason. Consumers must
+keep these limits visible and must not present partial coverage as complete recall.
+No transcript index, cache or duplicate content authority is created.
+
+Continuation cursors contain only authenticated parser/snapshot metadata, scoped
+to the invoking extension, project, selection and filters. Snapshot replacement,
+forgery, query changes or host restart cause `stale_history_cursor`; restart the
+bounded query. Every page rechecks session access and snapshot identity before
+returning text. Closing or cancelling an invocation stops its reads.
+
+*Updated at: 2026-12-11*
