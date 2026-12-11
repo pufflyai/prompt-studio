@@ -211,8 +211,11 @@ export const prepareExistingDispatch = async (deps: SessionsRouteDeps, input: Di
 
   return async () => {
     if (deps.sessionQueueLifecycle.isClosing()) return;
+    let owner: ActiveSession | null = null;
+    const onInitialized = (entry: ActiveSession) => {
+      owner = entry;
+    };
     const launch = async (starting: Promise<unknown>) => {
-      const owner = deps.sessionService.store.get(session.id);
       if (!input.signal && !input.questionResponse) {
         void deps.sessionQueueLifecycle.run(() =>
           starting.then(
@@ -243,6 +246,7 @@ export const prepareExistingDispatch = async (deps: SessionsRouteDeps, input: Di
       await launch(
         resumeAgentSession(
           {
+            onInitialized,
             sessionId: session.id,
             projectId: projectIdForAgentEnv(session),
             agentSessionId: session.agent_session_id,
@@ -267,6 +271,7 @@ export const prepareExistingDispatch = async (deps: SessionsRouteDeps, input: Di
     await launch(
       spawnAgentSession(
         {
+          onInitialized,
           sessionId: session.id,
           projectId: projectIdForAgentEnv(session),
           agentId,

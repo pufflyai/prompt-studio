@@ -69,6 +69,9 @@ export const dispatchQueuedEntry = async (
   if (entry.request_kind === "start") {
     const settled = spawnAgentSession(
       {
+        onInitialized: (entry) => {
+          owner = entry;
+        },
         sessionId: session.id,
         projectId: session.project_id ?? undefined,
         agentId,
@@ -83,7 +86,6 @@ export const dispatchQueuedEntry = async (
       },
       deps,
     ).then(removeEntry, fail);
-    owner = deps.sessionService.store.get(session.id);
     deps.sessionService.emitStartedHook?.(dispatchSession);
     return { settled };
   }
@@ -91,6 +93,9 @@ export const dispatchQueuedEntry = async (
   if (session.agent_session_id) {
     const settled = resumeAgentSession(
       {
+        onInitialized: (entry) => {
+          owner = entry;
+        },
         sessionId: session.id,
         projectId: session.project_id ?? undefined,
         agentSessionId: session.agent_session_id,
@@ -106,13 +111,15 @@ export const dispatchQueuedEntry = async (
       },
       deps,
     ).then(removeEntry, fail);
-    owner = deps.sessionService.store.get(session.id);
     deps.sessionService.emitResumedHook?.(dispatchSession);
     return { settled };
   }
 
   const settled = spawnAgentSession(
     {
+      onInitialized: (entry) => {
+        owner = entry;
+      },
       sessionId: session.id,
       projectId: session.project_id ?? undefined,
       agentId,
@@ -126,7 +133,6 @@ export const dispatchQueuedEntry = async (
     },
     deps,
   ).then(removeEntry, fail);
-  owner = deps.sessionService.store.get(session.id);
   if (session.last_request_started === null) deps.sessionService.emitStartedHook?.(dispatchSession);
   else deps.sessionService.emitResumedHook?.(dispatchSession);
   return { settled };
