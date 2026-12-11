@@ -1,4 +1,4 @@
-import { HStack, Text } from "@chakra-ui/react";
+import { Text, useCollapsibleContext } from "@chakra-ui/react";
 import type {
   CreatedTeamInviteCode,
   DeviceLogin,
@@ -6,8 +6,8 @@ import type {
   TeamMember,
   TeamMembershipWrite,
 } from "@pstdio/sdk/extensions";
-import { DeleteConfirmationModal, SettingsPage } from "@pstdio/ui";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { DeleteConfirmationModal, ItemSection, SettingsPage } from "@pstdio/ui";
+import { type ComponentProps, type ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "./button";
 import { useCloudContext } from "./cloud-context";
 import { CloudError, cloudErrorMessage } from "./cloud-error";
@@ -25,6 +25,9 @@ interface TeamMembersProps {
   actions?: ReactNode;
 }
 
+const TeamActionsContent = (props: ComponentProps<typeof TeamActions>) =>
+  useCollapsibleContext().open ? <TeamActions {...props} /> : null;
+
 export const TeamMembers = (props: TeamMembersProps) => {
   const { team, login, refresh, selection, actions } = props;
   const { client, t } = useCloudContext();
@@ -40,7 +43,6 @@ export const TeamMembers = (props: TeamMembersProps) => {
   const [error, setError] = useState<string>();
   const [inviting, setInviting] = useState(false);
   const [invitation, setInvitation] = useState<CreatedTeamInviteCode>();
-  const [advanced, setAdvanced] = useState(false);
   const [confirm, setConfirm] = useState<{ member?: TeamMember }>();
   useEffect(() => {
     const owner = { open: true };
@@ -125,15 +127,9 @@ export const TeamMembers = (props: TeamMembersProps) => {
           }
         />
       )}
-      <HStack justify="space-between" flexWrap="wrap">
-        <Button size="sm" variant="ghost" aria-expanded={advanced} onClick={() => setAdvanced(!advanced)}>
-          {t("teams.actions", "Team actions")}
-          <CloudIcon name="chevron-down" />
-        </Button>
-        {actions}
-      </HStack>
-      {advanced && (
-        <TeamActions
+      {actions}
+      <ItemSection title={t("teams.actions", "Team actions")} defaultOpen={false}>
+        <TeamActionsContent
           team={team}
           userId={login.accountId}
           members={roster.data}
@@ -144,7 +140,7 @@ export const TeamMembers = (props: TeamMembersProps) => {
           mutate={mutate}
           leave={() => setConfirm({})}
         />
-      )}
+      </ItemSection>
       {inviting && (
         <InviteMember
           invitation={invitation}

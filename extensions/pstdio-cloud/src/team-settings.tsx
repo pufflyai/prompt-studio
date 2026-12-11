@@ -83,7 +83,7 @@ const SignedInTeamSettings = (props: SignedInTeamSettingsProps) => {
     teams.find(({ accountId }) => accountId === preferred) ??
     teams[0];
   const actions = (
-    <HStack gap="xs">
+    <HStack gap="xs" flexWrap="wrap">
       <Button size="sm" variant="ghost" onClick={() => setEnrollment("create")}>
         {t("teams.create", "Create team")}
       </Button>

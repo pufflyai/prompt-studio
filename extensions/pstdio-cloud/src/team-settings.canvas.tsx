@@ -1,11 +1,11 @@
-import { HStack, Stack, Text } from "@chakra-ui/react";
+import { Stack, Text } from "@chakra-ui/react";
 import {
   createWebviewClient,
   type DeviceLogin,
   type TeamInvitationView,
   type TeamMember,
 } from "@pstdio/sdk/extensions";
-import { DeleteConfirmationModal, SettingsPage } from "@pstdio/ui";
+import { DeleteConfirmationModal, ItemSection, SettingsPage } from "@pstdio/ui";
 import { type ReactNode, useState } from "react";
 import { Button } from "./button";
 import { CloudContext } from "./cloud-context";
@@ -13,6 +13,7 @@ import { CloudIcon } from "./cloud-label";
 import { InviteMember } from "./invite-member";
 import { ManagedExtensionRows } from "./managed-extensions";
 import type { cloudCommands } from "./project-state";
+import { TeamActions } from "./team-actions";
 import { TeamEnrollment } from "./team-enrollment";
 import { TeamPeople } from "./team-people";
 
@@ -98,12 +99,22 @@ const TeamFrame = (props: { owner: boolean; joined?: boolean }) => {
           }
         >
           <TeamPeople members={members} userId={userId} owner={owner} remove={setRemoving} />
-          <HStack>
-            <Button size="sm" variant="ghost">
-              Team actions
-              <CloudIcon name="chevron-down" />
-            </Button>
-          </HStack>
+          <ItemSection title="Team actions" defaultOpen={false}>
+            <TeamActions
+              team={{
+                accountId: "studio-team",
+                name: "Studio Team",
+                role: owner ? "owner" : "member",
+                features: { relay: true },
+              }}
+              userId={userId}
+              members={members}
+              offer={null}
+              busy={false}
+              mutate={async () => {}}
+              leave={() => {}}
+            />
+          </ItemSection>
         </SettingsPage>
         {inviting && (
           <InviteMember
