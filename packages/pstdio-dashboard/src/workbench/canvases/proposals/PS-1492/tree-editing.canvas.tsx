@@ -32,11 +32,10 @@ export const InlineEditing = () => {
     defaultValue: item.name,
     onCancel: () => setEditing(undefined),
     onCommit: (name: string) => {
-      if (!name && item.kind !== "note") throw new Error(`${names[item.kind]} is required.`);
-      const title = name || "New note";
-      if (items.some((other) => other.id !== item.id && other.parent === item.parent && other.name === title))
+      if (!name) throw new Error(`${names[item.kind]} is required.`);
+      if (items.some((other) => other.id !== item.id && other.parent === item.parent && other.name === name))
         throw new Error("That name is already in use.");
-      const saved = { ...item, name: title };
+      const saved = { ...item, name };
       setItems((previous) =>
         previous.some((other) => other.id === item.id)
           ? previous.map((other) => (other.id === item.id ? saved : other))
