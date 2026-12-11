@@ -165,20 +165,21 @@ export const createExtensionUpgradeService = (deps: ExtensionUpgradeServiceDeps)
   const install = deps.installExtensionSource ?? installExtensionSourceDefault;
   const registry = createRegistryExtensionSource(deps, install);
   const configuredCatalog = deps.catalog;
-  const catalog =
+  const sourceCatalog =
     typeof configuredCatalog === "function"
       ? configuredCatalog
-      : async () => {
-          const recommendations = configuredCatalog ?? (await getExtensionCatalog());
-          if (
-            configuredCatalog ||
-            process.env.PSTDIO_EXTENSION_CATALOG ||
-            process.env.PSTDIO_SIGNED_EXTENSION_CATALOG ||
-            deps.release?.source !== "registry"
-          )
-            return recommendations;
-          return loadRegistryCatalog(deps.release.ref.slice(4), recommendations);
-        };
+      : async () => configuredCatalog ?? (await getExtensionCatalog());
+  const catalog = async () => {
+    const recommendations = await sourceCatalog();
+    if (
+      configuredCatalog ||
+      process.env.PSTDIO_EXTENSION_CATALOG ||
+      process.env.PSTDIO_SIGNED_EXTENSION_CATALOG ||
+      deps.release?.source !== "registry"
+    )
+      return recommendations;
+    return loadRegistryCatalog(deps.release.ref.slice(4), recommendations);
+  };
   const separateLocalProvider = (projectId: string, current: UpgradeInstance) =>
     findLocalProvider(catalog, deps.extensionService, projectId, current);
   const publishedAlternative = createPublishedExtensionAlternative(catalog, deps.release);
@@ -250,6 +251,7 @@ export const createExtensionUpgradeService = (deps: ExtensionUpgradeServiceDeps)
     deps,
     install,
     catalogEntry,
+    developmentCatalogEntry: async (name) => selectExtensionCatalogEntry(await sourceCatalog(), name),
     releaseRefFor: catalogReleaseRef,
   });
 

@@ -26,6 +26,11 @@ The Extensions Upgrade action uses the same update path. Each
 extension shows its own version. Explicitly selected Git origins and local
 development folders keep their chosen source.
 
+For a catalog entry with a known Git source, explicitly choose a development branch
+with `pst extensions add planner --branch my-branch`. The branch uses that catalog's
+Git source. Ordinary installs continue to use PSX. For registry-only extensions,
+install a local development folder instead.
+
 ## Extension packs
 
 PSX packs group extensions under a normal versioned package. Install one through
