@@ -19,6 +19,7 @@ import { waitForOpencodeIdle } from "./opencode-session-wait";
 import { toSessionSnapshot } from "./opencode-snapshot";
 
 type OpencodeServiceDeps = {
+  instructionsPath?: string;
   reuseExisting?: boolean;
   startServer: OpencodeServerStarter;
   serverStore: OpencodeServerStore;
@@ -71,7 +72,8 @@ const toFilePart = async (attachment: HarnessAttachment) => {
 
 export const createOpencodeService = (overrides: Partial<OpencodeServiceDeps> = {}) => {
   const deps: OpencodeServiceDeps = {
-    reuseExisting: overrides.reuseExisting,
+    reuseExisting: overrides.instructionsPath ? false : overrides.reuseExisting,
+    instructionsPath: overrides.instructionsPath,
     startServer: overrides.startServer ?? defaultStartServer,
     serverStore: overrides.serverStore ?? { read: async () => null, write: async () => {}, clear: async () => {} },
     pingServer: overrides.pingServer ?? defaultPingServer,
@@ -156,7 +158,7 @@ export const createOpencodeService = (overrides: Partial<OpencodeServiceDeps> = 
       return { sessionId: mockSessionId, messageComplete: Promise.resolve() };
     }
 
-    const prompt = input.prompt.trim() || "New session";
+    const prompt = input.prompt;
     const directory = input.cwd?.trim() || process.cwd();
 
     const createAndPrompt = async (baseUrl: string) => {
@@ -197,7 +199,7 @@ export const createOpencodeService = (overrides: Partial<OpencodeServiceDeps> = 
 
   const sendSessionMessage = (input: OpencodeSessionMessageInput) => {
     const directory = input.cwd?.trim() || process.cwd();
-    const prompt = input.prompt.trim();
+    const prompt = input.prompt;
 
     const admitted = withServerUrl((baseUrl) =>
       postSessionMessage(
