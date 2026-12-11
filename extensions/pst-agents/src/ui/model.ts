@@ -27,21 +27,20 @@ export function createTaskSender<T extends { requestId?: string; status?: string
 }
 
 export function createReflectionSender(submit: (request: { runId: string; key: string }) => Promise<void>) {
-  const keys = new Map<string, string>();
-  let pending: Promise<void> | undefined;
+  const attempts = new Map<string, { key: string; pending?: Promise<void> }>();
   return (runId: string) => {
-    if (pending) return pending;
-    const key = keys.get(runId) ?? crypto.randomUUID();
-    keys.set(runId, key);
-    pending = Promise.resolve()
+    const attempt = attempts.get(runId) ?? { key: crypto.randomUUID() };
+    if (attempt.pending) return attempt.pending;
+    attempts.set(runId, attempt);
+    attempt.pending = Promise.resolve()
       .then(async () => {
-        await submit({ runId, key });
-        keys.delete(runId);
+        await submit({ runId, key: attempt.key });
+        attempts.delete(runId);
       })
       .finally(() => {
-        pending = undefined;
+        attempt.pending = undefined;
       });
-    return pending;
+    return attempt.pending;
   };
 }
 

@@ -19,10 +19,13 @@ test("rapid reflection clicks share one request and a retry reuses its key", asy
   });
   const pending = send("completed-task");
   expect(send("completed-task")).toBe(pending);
+  await send("another-task");
+  expect(requests.map(({ runId }) => runId)).toEqual(["completed-task", "another-task"]);
   first.reject(new Error("Lost reflection response"));
   await expect(pending).rejects.toThrow("Lost reflection response");
   await send("completed-task");
-  expect(requests).toEqual([requests[0], requests[0]]);
+  expect(requests[2]).toEqual(requests[0]!);
+  expect(requests).toHaveLength(3);
 });
 
 test("refresh rereads the loaded window and its cursor, including a changed routine on an exhausted second page", async () => {
