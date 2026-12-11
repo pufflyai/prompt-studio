@@ -1,6 +1,6 @@
 # Persistent Agents
 
-Persistent Agents keeps an approved identity and project memory as you start new Prompt Studio sessions. Use it in a local, single-owner project with an installed, authenticated harness and a ready local workspace. The agent stays on the device where you create it.
+Persistent Agents keeps an approved instructions and project memory as you start new Prompt Studio sessions. Use it in a local, single-owner project with an installed, authenticated harness and a ready local workspace. The agent stays on the device where you create it.
 
 Install the extension from the project directory with the path to this package.
 
@@ -8,9 +8,16 @@ Install the extension from the project directory with the path to this package.
 pst extensions add /path/to/extensions/pst-agents
 ```
 
-Open **Persistent Agents** in the project navigation and choose **Add agent**. Give the profile a name, choose a harness and workspace, and write its responsibility and preferences in **Identity (SOUL.md)**. Enter a workspace ID or shorthand to select a workspace outside the recent choices. Open the agent to edit its settings, identity, or project memory. **Wake agent** starts a session with the saved profile and the task you enter. Select a past run to open its conversation in **Sessions**.
+Open **Persistent Agents** in the project navigation and choose **Add agent**. Give the profile a name, choose a harness and workspace, and write its responsibility and preferences in **Instructions (SOUL.md)**. Enter a workspace ID or shorthand to select a workspace outside the recent choices. Open the agent to edit its settings, instructions, or project memory. **Wake agent** starts a session with the saved profile and the task you enter. Select a past run to open its conversation in **Sessions**.
 
 Each wake freezes its harness settings, SOUL.md, and MEMORY.md revisions. Select another harness in **Agent settings** to use it on the next wake. Earlier sessions retain their own harness and context. Prompt Studio applies its usual workspace permissions and repository instructions.
+
+The native directory includes an **Agent On** switch. Existing agents default On.
+Off prevents new manual, scheduled and channel admissions without deleting settings,
+Instructions (SOUL.md), MEMORY.md, run history or sessions. Accepted requests and
+reviews may finish and their receipts remain readable. Turn the agent On to resume
+new work; missed routine times are skipped. The switch changes only operational
+state, preserving the saved configuration and document revisions.
 
 ## Commands
 
@@ -50,7 +57,7 @@ pst pstdio.agents runs reconcile --run-id <run-id> --decision adopt
 pst pstdio.agents runs reconcile --run-id <run-id> --decision abandon
 ```
 
-The first increment supports manual wakes and linked run history. Production automatic recovery depends on host session-submission receipts. Scheduled routines, learning, and external channel targets are later increments.
+Legacy uncertain receipts retain their reconciliation flow. New wakes use durable host request receipts for automatic recovery.
 
 ## Validation
 
@@ -77,8 +84,8 @@ must write one strict JSON object to stdout:
 {"wakeAgent":true,"context":{"changedResources":3},"checkpointCandidate":"position-42"}
 ```
 
-Only `wakeAgent` is required. Context is data added to the task, never executable
-configuration. The default timeout is 10 seconds (100 ms–30 seconds configurable),
+Only `wakeAgent` is required. Context is retained as occurrence data. The configured
+task is submitted verbatim, without embedding check output. The default timeout is 10 seconds (100 ms–30 seconds configurable),
 and combined stdout/stderr is capped at 16 KiB. Invalid JSON, nonzero exit,
 timeout, output overflow and cancellation create inspectable occurrence results.
 They start no model or learning work. Check executables must be deterministic and
@@ -105,7 +112,7 @@ and a manual task is separately admitted or explicitly refused while busy.
 A successful checkpoint is separate from the last evaluated occurrence. Only
 `completed` plus `exitCause: completed` on the exact G1 session/request receipt
 advances it. Automation completion and a session's latest status do not prove
-that request succeeded. The evaluated task, identity and memory snapshots remain
+that request succeeded. The evaluated task, instructions and memory snapshots remain
 frozen across lost admission responses and host restarts. Old pre-G1 uncertain
 receipts retain their explicit reconciliation workflow.
 

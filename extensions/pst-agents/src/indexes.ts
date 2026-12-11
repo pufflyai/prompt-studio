@@ -6,6 +6,7 @@ export const agentIndex = {
   fields: {
     id: { path: ["id"], type: "string" },
     name: { path: ["name"], type: "string" },
+    enabled: { path: ["enabled"], type: "boolean" },
     deviceId: { path: ["deviceId"], type: "string" },
     harness: { path: ["harness", "harnessId"], type: "string" },
     model: { path: ["harness", "model"], type: "string" },

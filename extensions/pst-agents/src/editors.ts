@@ -89,7 +89,7 @@ const settingsView = defineView({
 
 const identityView = defineView({
   id: identityPageId,
-  title: l10n("agents.identity", "Identity (SOUL.md)"),
+  title: l10n("agents.identity", "Instructions (SOUL.md)"),
   body: {
     kind: "controls",
     async query(ctx, { renderer }) {

@@ -80,7 +80,7 @@ export const create = defineCommand({
   palette: [{ group: "Persistent Agents", icon: "bot" }],
   params: {
     ...agentSettings,
-    identity: params.markdown({ required: true, label: l10n("agents.identity", "Identity (SOUL.md)") }),
+    identity: params.markdown({ required: true, label: l10n("agents.identity", "Instructions (SOUL.md)") }),
   },
   async run(ctx, input) {
     const saved = await createAgent(ctx, input);
@@ -139,7 +139,7 @@ const list = defineCommand({
 
 const identityRead = defineCommand({
   id: "identity.read",
-  title: l10n("agents.identityRead", "Read identity"),
+  title: l10n("agents.identityRead", "Read instructions"),
   cli: true,
   params: { agentId },
   async run(ctx, input) {
@@ -150,12 +150,12 @@ const identityRead = defineCommand({
 
 export const identityUpdate = defineCommand({
   id: "identity.update",
-  title: l10n("agents.identityUpdate", "Save identity"),
+  title: l10n("agents.identityUpdate", "Save instructions"),
   cli: true,
   params: {
     agentId,
     expectedRevision: revision,
-    markdown: params.markdown({ required: true, label: l10n("agents.identity", "Identity (SOUL.md)") }),
+    markdown: params.markdown({ required: true, label: l10n("agents.identity", "Instructions (SOUL.md)") }),
   },
   async run(ctx, input) {
     const result = await updateIdentity(ctx, input.agentId, input.expectedRevision, input.markdown);
@@ -239,7 +239,7 @@ export const wake = defineCommand({
   title: l10n("agents.wake", "Wake agent"),
   description: l10n(
     "agents.wakeDescription",
-    "Start a session on the local agent’s device with its approved identity and project memory. Use the same key and task to check a prior wake.",
+    "Start a session on the local agent’s device with its approved instructions and project memory. Use the same key and task to check a prior wake.",
   ),
   cli: true,
   params: {
