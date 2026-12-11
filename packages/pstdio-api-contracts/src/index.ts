@@ -4,6 +4,7 @@ export * from "./agents";
 export * from "./artifact-file-projections";
 export * from "./assets";
 export * from "./automation";
+export * from "./board-view-errors";
 export * from "./board-views";
 export { resolveCommandResourceParams, resourceContextValue } from "./command-resource-params";
 export * from "./conversation-changes";

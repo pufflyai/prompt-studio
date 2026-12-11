@@ -4,9 +4,9 @@ import {
   boardDefaultSyncRow,
   boardViewSyncRow,
   EMPTY_VIEW_FILTER,
+  LastBoardViewError,
   type PageQuery,
 } from "pstdio-api-contracts";
-import { LastBoardViewError } from "pstdio-db";
 import { catalogPage } from "../../services/catalog-page";
 import { createBoardViewReader } from "./board-view-reader";
 import { type BoardViewsDeps, getBoards, requireBoard, resolveBoardFields } from "./resolve-board";

@@ -108,6 +108,7 @@ const extensionKanbanRendererRowActionSchema = z.object({
 });
 
 export const extensionKanbanRendererRecordSchema = extensionRendererRecordBaseSchema.extend({
+  views: z.object({ kind: z.string().min(1) }).optional(),
   kind: z.enum(["kanban", "resourceList"]).optional(),
   queryMode: z.literal("paged").optional(),
   initialPageSize: z.number().int().positive().optional(),
