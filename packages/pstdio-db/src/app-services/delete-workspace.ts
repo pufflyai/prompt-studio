@@ -1,6 +1,7 @@
 import { and, eq, isNull } from "drizzle-orm";
 import type { SqliteDbClient as DbClient } from "../db/connection.sqlite";
 import { workspaces } from "../db/schemas.sqlite";
+import { createSqliteResourceRemovals } from "../sqlite-services/resource-removals";
 import { workspaceColumns } from "./local-columns";
 import { nowTimestamp } from "./workspace-record";
 export const softDeleteWorkspace = (
@@ -33,5 +34,6 @@ export const softDeleteWorkspace = (
       .returning(workspaceColumns)
       .all();
     if (!row) return null;
+    createSqliteResourceRemovals(tx).enqueue({ kind: "workspace", id: row.id, projectId: row.project_id });
     return { workspace: row, changes: [] };
   });
