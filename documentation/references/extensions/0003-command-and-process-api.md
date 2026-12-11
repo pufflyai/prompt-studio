@@ -1064,7 +1064,6 @@ Submissions keep immutable queue payloads and wait for the preceding native exec
 
 Keys remain while their session is retained. Deleting a session clears output references and retains a no-content tombstone for 90 days; a known tombstoned key throws `expired_submission_key`. Expired tombstones are removed on the next read in that owner/extension/project scope. Use a fresh key for genuinely new work. Project erasure removes its receipt metadata with the project.
 
-*Updated at: 2026-12-11*
 
 ## Bounded saved-history reads
 
@@ -1105,3 +1104,5 @@ to the invoking extension, project, selection and filters. Snapshot replacement,
 forgery, query changes or host restart cause `stale_history_cursor`; restart the
 bounded query. Every page rechecks session access and snapshot identity before
 returning text. Closing or cancelling an invocation stops its reads.
+
+*Updated at: 2026-12-11*
