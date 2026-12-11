@@ -93,8 +93,9 @@ export const serviceSurfaces: Members = {
     ...calls("request", "oauthStatus", "callTool"),
     stream: { kind: "iterate", signalArg: 1 },
   }),
-  account: object(
-    calls(
+  account: object({
+    projectPrivacy: object(calls("status", "delete")),
+    ...calls(
       "status",
       "createTeam",
       "readTeamMembership",
@@ -112,7 +113,7 @@ export const serviceSurfaces: Members = {
       "stopProjectSync",
       "resolveReturnedChanges",
     ),
-  ),
+  }),
   extensions: object(calls("list", "install")),
   workspaces: object(
     calls(

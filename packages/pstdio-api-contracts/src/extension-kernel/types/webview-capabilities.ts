@@ -380,7 +380,12 @@ export type WebviewHostCapabilityResult<
       : Capability extends "account.read" | "account.manage"
         ? Params extends { op: "query" }
           ? WebviewCommandQuerySnapshot | undefined
-          : Params extends { op: keyof ExtensionAccountApi }
+          : Params extends {
+                op:
+                  | "projectPrivacyStatus"
+                  | "deleteProjectPrivateData"
+                  | Exclude<keyof ExtensionAccountApi, "projectPrivacy">;
+              }
             ? WebviewAccountResult<Params>
             : WebviewHostCapabilityResults[Capability]
         : Capability extends "artifacts.read"

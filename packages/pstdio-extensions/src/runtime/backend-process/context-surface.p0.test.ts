@@ -1,6 +1,9 @@
 import { expect, test } from "bun:test";
+import type { ExtensionStorageApi } from "pstdio-api-contracts/extension-kernel";
 import { makeRunner } from "../runner/runner.test-fixture";
+import { extensionContextSurface } from "./context-surface";
 import { uncoveredContextFunctions } from "./context-surface-coverage";
+import { collectSurfaceValues, createSurfaceFacade, resolveSurfaceCall } from "./surface";
 
 test("the process-mode ctx surface accounts for every ctx function", async () => {
   let captured: { projectId: string } | undefined;
@@ -31,4 +34,35 @@ test("surface coverage reports an unexpectedly failed factory and an undescribed
     },
   };
   expect(uncoveredContextFunctions(ctx)).toEqual(["storage.collection", "storage.extra"]);
+});
+
+test("private storage capability and calls survive the backend scope boundary", async () => {
+  let text: string | undefined;
+  const privateData = {
+    version: 1 as const,
+    read: async () => text,
+    write: async (_key: string, value: string) => {
+      text = value;
+    },
+    delete: async () => {
+      text = undefined;
+    },
+  };
+  const host = { projectId: "project", storage: { private: privateData, scope: () => ({ private: privateData }) } };
+  const surface = extensionContextSurface(host);
+  const context = createSurfaceFacade(surface, collectSurfaceValues(host, surface), {
+    signal: new AbortController().signal,
+    call: async (path, args) => resolveSurfaceCall(host, surface, path, args, "async"),
+    notify: () => {},
+  }) as { storage: ExtensionStorageApi };
+  expect(context.storage.private?.version).toBe(1);
+  const scoped = context.storage.scope({
+    type: "resource",
+    resource: { extensionId: "example.private", type: "note", id: "note" },
+  });
+  expect(scoped.private?.version).toBe(1);
+  await scoped.private!.write("opaque", "synthetic private text");
+  expect(await context.storage.private!.read("opaque")).toBe("synthetic private text");
+  await context.storage.private!.delete("opaque");
+  expect(await scoped.private!.read("opaque")).toBeUndefined();
 });

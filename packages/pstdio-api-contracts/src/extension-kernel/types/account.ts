@@ -54,6 +54,12 @@ export type {
  * Listen to `accountEvents.changed` for account changes, including `signInRequired`.
  */
 export interface ExtensionAccountApi {
+  /** Verified device owner only; works signed out. Deletion seals private storage permanently for this project.
+   * Owner export uses the finite HTTP client download, rather than a durable extension command result. */
+  projectPrivacy?: {
+    status(projectId?: string): Promise<ProjectPrivacyStatus>;
+    delete(projectId?: string): Promise<void>;
+  };
   status(): Promise<AccountStatus>;
   /** Creates a team owned by the signed-in person. Pass the displayed identity to reject a changed sign-in. */
   createTeam(name: string, expected?: Pick<DeviceLogin, "accountId" | "managerOrigin">): Promise<TeamAccount>;
@@ -101,4 +107,10 @@ export interface ExtensionAccountApi {
    * Cloud's copy. `dismiss` clears the list of replaced changes.
    */
   resolveReturnedChanges(action: ProjectReturnAction, projectId?: string): Promise<void>;
+}
+
+export interface ProjectPrivacyStatus {
+  sealed: boolean;
+  decisionRequired: boolean;
+  entries: { extensionId: string; key: string }[];
 }

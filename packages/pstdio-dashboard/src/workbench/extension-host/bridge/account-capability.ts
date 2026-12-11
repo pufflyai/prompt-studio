@@ -12,6 +12,12 @@ const runAccountOperation = (
   request: WebviewAccountReadParams | WebviewAccountManageParams,
 ) => {
   switch (request.op) {
+    case "projectPrivacyStatus":
+      if (!account.projectPrivacy) throw new Error("Project privacy controls are unavailable.");
+      return account.projectPrivacy.status(request.projectId);
+    case "deleteProjectPrivateData":
+      if (!account.projectPrivacy) throw new Error("Project privacy controls are unavailable.");
+      return account.projectPrivacy.delete(request.projectId);
     case "status":
       return account.status();
     case "loginStatus":

@@ -54,6 +54,15 @@ export interface ExtensionStorageTextApi {
 }
 
 export interface ExtensionStorageApi {
+  /** Device-local, extension-owned text. Never synced or retained in project recovery/history.
+   * Requires verified invocation identity and an independently local project. Feature-detect on older hosts.
+   * Never copy these values or their source references into shared records, logs, receipts or run context. */
+  private?: {
+    version: 1;
+    read(key: string): Promise<string | undefined>;
+    write(key: string, text: string): Promise<void>;
+    delete(key: string): Promise<void>;
+  };
   /** Observe committed structured records in this project and extension, including local signed-out writes.
    * IDs are opaque records.id() identities. Missing scope is conservative. Subscribe before a finite read. */
   observe(

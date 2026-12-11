@@ -37,6 +37,10 @@ API 0.6.6 also lets a token-based HTTP connection declare a fixed endpoint with
 published SDK containing these declarations and a host that supports API 0.6.6.
 See [Connections](0003-command-and-process-api.md#named-connections).
 
+API 0.6.6 also introduces optional device-local `storage.private` and owner-only
+`account.projectPrivacy` settlement. These require the matching published host and
+SDK; feature detection and adoption limits are in [private project conversion](0031-private-project-data.md).
+
 An installed extension outside the host's supported API range keeps its identity
 and compatibility diagnostic, but contributes no commands, views, hooks, or other
 runtime capabilities. The host does not import its entry module or build its

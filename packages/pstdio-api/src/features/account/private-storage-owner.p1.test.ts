@@ -1,0 +1,82 @@
+import { expect, test } from "bun:test";
+import { createTestApp } from "../../test-utils/create-test-app";
+import { createStorageApi } from "../extensions/command-environment/storage";
+
+test("the signed-out runtime owner can settle private data without publishing it as project storage", async () => {
+  const origin = "http://127.0.0.1:43124";
+  const host = await createTestApp({
+    host: {
+      kind: "runtime",
+      runtime: {
+        token: "synthetic-runtime-token",
+        browserOwnerToken: "synthetic-owner-token",
+        instanceId: "private-test-runtime",
+        origin: () => origin,
+        ownerType: () => "persistent",
+        promote: async () => {},
+        shutdown: async () => {},
+        announceShutdown: () => {},
+        subscribe: () => () => {},
+      },
+    },
+  });
+  try {
+    const project = await host.deps.projectService.create({ name: "Private synthetic project" });
+    await host.deps.accountService.registerLocalProject(project.id);
+    const context = (extensionId: string, privateAuthority = true) =>
+      createStorageApi(host.deps, {
+        projectId: project.id,
+        extensionId,
+        extensionInstanceId: "synthetic-instance",
+        privateAuthority,
+      });
+    const storage = context("example.private");
+    await storage.private!.write("opaque-key", "synthetic owner-only content");
+    expect(await storage.get("opaque-key")).toBeUndefined();
+    const shared = await host.deps.extensionStorageService.open({
+      owner: { workbenchId: project.id, extensionId: "example.private" },
+    });
+    expect(await shared.scopedRecords("project", project.id).read(storage.records.id("opaque-key"))).toMatchObject({
+      exists: false,
+      value: null,
+      asset: null,
+    });
+    expect(await context("example.other").private!.read("opaque-key")).toBeUndefined();
+    expect(() => context("example.private", false).private!.read("opaque-key")).toThrow("verified invocation");
+    const path = `/v1/account/projects/${project.id}/private-data`;
+    const ordinary = await host.app.request(`${origin}${path}/delete`, {
+      method: "POST",
+      headers: { authorization: "Bearer synthetic-runtime-token" },
+    });
+    expect(ordinary.status).toBe(400);
+    const bootstrap = await host.app.request(`${origin}/runtime/browser-login`, {
+      method: "POST",
+      headers: {
+        authorization: "Bearer synthetic-runtime-token",
+        "x-pstdio-owner-bootstrap": "synthetic-owner-token",
+      },
+    });
+    const { url } = (await bootstrap.json()) as { url: string };
+    const code = new URLSearchParams(new URL(url).hash.slice(1)).get("browser-login");
+    const redemption = await host.app.request(`${origin}/runtime/browser-session`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        origin,
+      },
+      body: JSON.stringify({ code }),
+    });
+    const { secret } = (await redemption.json()) as { secret: string };
+    const headers = { authorization: `Bearer ${secret}`, origin };
+    const exported = await host.app.request(`${origin}${path}/export`, { method: "POST", headers });
+    expect(exported.status).toBe(200);
+    expect(await exported.json()).toEqual([
+      { extensionId: "example.private", key: "opaque-key", text: "synthetic owner-only content" },
+    ]);
+    const deleted = await host.app.request(`${origin}${path}/delete`, { method: "POST", headers });
+    expect(deleted.status).toBe(200);
+    await expect(storage.private!.write("opaque-key", "late content")).rejects.toThrow();
+  } finally {
+    await host.close();
+  }
+});

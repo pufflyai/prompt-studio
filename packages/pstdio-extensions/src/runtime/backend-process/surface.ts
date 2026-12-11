@@ -13,6 +13,8 @@ import { markCleanupFunction } from "./remote-markers";
 export type BackendSurface =
   /** A cloneable value copied into the worker when an invocation starts. */
   | { kind: "value" }
+  /** Host-declared capability version, also available on synchronous factory results. */
+  | { kind: "constant"; value: number }
   /** The invocation's host cancellation. The worker receives a local signal that the host aborts. */
   | { kind: "signal" }
   /** An asynchronous host method. The worker awaits the host's reply. */
@@ -308,6 +310,8 @@ export const createSurfaceFacade = (
 ): unknown => {
   const build = (current: BackendSurface, path: SurfaceStep[], valuePath: string[] | undefined): unknown => {
     switch (current.kind) {
+      case "constant":
+        return current.value;
       case "value":
         return valuePath ? values[valueKey(valuePath)] : undefined;
       case "signal":
