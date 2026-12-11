@@ -31,6 +31,7 @@ import { QueuedFollowUpRow } from "./queued-follow-up-row";
 interface QueuedFollowUpListProps {
   items: QueuedFollowUp[];
   editingItemId?: string | null;
+  itemKeys?: ReadonlyMap<string, string>;
   editor?: ReactNode;
   retainedEditor?: ReactNode;
   retainedEditorPosition?: number;
@@ -58,6 +59,7 @@ export const QueuedFollowUpList = (props: QueuedFollowUpListProps) => {
   const {
     items,
     editingItemId,
+    itemKeys,
     editor,
     retainedEditor,
     retainedEditorPosition,
@@ -196,7 +198,7 @@ export const QueuedFollowUpList = (props: QueuedFollowUpListProps) => {
         <QueueSendNow visible={showSendNow} targeted={destination?.kind === "steer"} reason={steerReason} />
         <ScrollArea maxH="queue-viewport" minH="0" viewportProps={{ maxH: "queue-viewport" }}>
           {items.map((item, index) => (
-            <Fragment key={item.id}>
+            <Fragment key={itemKeys?.get(item.id) ?? item.id}>
               {retainedEditor && index === retainedIndex ? <RetainedEditor>{retainedEditor}</RetainedEditor> : null}
               <QueuedFollowUpRow
                 item={item}

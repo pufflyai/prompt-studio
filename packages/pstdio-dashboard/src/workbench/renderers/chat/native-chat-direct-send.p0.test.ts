@@ -128,7 +128,15 @@ test("an unconfirmed direct send retains editable text without claiming delivery
     writes++;
     return { status: "uncertain", deliveryId, message: "Internal delivery state" };
   });
+  const heldRow = {
+    id: "held-row",
+    prompt: draft.text,
+    attachments: draft.attachments,
+    steeringDelivery: { id: deliveryId, runStartedAt: "run" },
+  };
+  session.accept({ revision: 1, snapshot: { queuedFollowUps: [heldRow] } });
   await handlers().onSubmitNow!(draft.text, []);
+  expect(session.getSnapshot().queuedFollowUps).toMatchObject([heldRow]);
   expect(session.getSnapshot().draft).toEqual(draft);
   expect(session.getSnapshot().messages).toEqual([]);
   expect(session.getSnapshot().error).toBeUndefined();
@@ -136,12 +144,14 @@ test("an unconfirmed direct send retains editable text without claiming delivery
   await expect(handlers().onSubmitNow!(draft.text, [])).rejects.toThrow();
   expect(writes).toBe(1);
   session.accept({
-    revision: 1,
+    revision: 2,
     snapshot: { messages: [{ id: deliveryId, role: "user", parts: [{ type: "text", text: draft.text }] }] },
   });
   expect(session.hasUnresolvedSubmission()).toBe(true);
   expect(session.getSnapshot().draft).toEqual(draft);
-  session.accept({ revision: 2, snapshot: { messages: [nativeEcho(deliveryId)] } });
+  expect(session.getSnapshot().queuedFollowUps).toMatchObject([heldRow]);
+  session.accept({ revision: 3, snapshot: { messages: [nativeEcho(deliveryId)] } });
+  expect(session.getSnapshot().queuedFollowUps).toEqual([]);
   expect(session.hasUnresolvedSubmission()).toBe(false);
   expect(session.getSnapshot().draft).toEqual({ text: "", attachments: [], values: {} });
   expect(session.getSnapshot().messages).toHaveLength(1);

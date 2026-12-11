@@ -120,7 +120,7 @@ export const ChatPanelComposer = (props: ChatPanelComposerProps) => {
             <QueuedFollowUpList
               items={queuedFollowUps}
               readOnly={readOnlyQueue}
-              editor={editing ? editor : undefined}
+              editor={editing && !queuedComposer.createNew ? editor : undefined}
               retainedEditor={editing && queuedComposer.createNew ? editor : undefined}
               retainedEditorPosition={queuedComposer.editingItem?.position}
               dirtyItemIds={[...queuedComposer.dirtyItemIds, ...unsavedQueueItemIds]}
@@ -128,6 +128,7 @@ export const ChatPanelComposer = (props: ChatPanelComposerProps) => {
               onSteer={onQueuedFollowUpSteer}
               onCombine={onQueuedFollowUpCombine}
               editingItemId={queuedComposer.editingItemId}
+              itemKeys={queuedComposer.itemKeys}
               onEdit={onQueuedFollowUpUpdate && !keepDraftVisibleForQuestion ? queuedComposer.edit : undefined}
               onRemove={onQueuedFollowUpRemove}
               onMove={onQueuedFollowUpMove}

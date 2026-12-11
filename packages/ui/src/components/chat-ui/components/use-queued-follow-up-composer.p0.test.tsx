@@ -34,8 +34,11 @@ test("an unsaved edit follows the moved request and stays separate from the repl
   try {
     await act(() => read().edit(first));
     await act(() => read().change("Unsaved edit"));
+    const requestKey = read().itemKeys.get(first.id);
     await editor.update(reordered);
     expect(read().editingItemId).toBe(second.id);
+    expect(read().itemKeys.get(second.id)).toBe(requestKey);
+    expect(read().itemKeys.get(first.id)).not.toBe(requestKey);
     expect(read().inputValue).toBe("Unsaved edit");
     expect(read().stale).toBe(false);
     expect(read().dirtyItemIds).toEqual([second.id]);
@@ -112,6 +115,7 @@ test("a coalesced reorder and removal cannot attach the removed request edit to 
     await act(() => read().change("Unsaved edit"));
     await editor.update([survivor, third]);
     expect(read().createNew).toBe(true);
+    expect(read().editingItemId).toBeNull();
     expect(read().inputValue).toBe("Unsaved edit");
     await act(() => read().edit(survivor));
     expect(read().inputValue).toBe(survivor.prompt);

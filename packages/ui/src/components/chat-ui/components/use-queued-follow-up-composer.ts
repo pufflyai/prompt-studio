@@ -176,7 +176,8 @@ export const useQueuedFollowUpComposer = (input: QueuedFollowUpComposerInput) =>
     },
     discard,
     editingItem: editingItem ?? null,
-    editingItemId: savedItem?.id ?? editingItem?.id ?? null,
+    editingItemId: savedItem?.id ?? null,
+    itemKeys: new Map(identities.map(({ item, key }) => [item.id, key])),
     editorKey: selectionKey,
     focusSignal,
     inputValue,
@@ -184,7 +185,9 @@ export const useQueuedFollowUpComposer = (input: QueuedFollowUpComposerInput) =>
     isEditing: Boolean(editingItem),
     submit,
     error,
-    notice: notice ?? (createNew ? "This request was sent. Create a new queue item to keep your edits." : null),
+    notice:
+      notice ??
+      (createNew ? "This edit no longer matches a saved queue item. Create a new queue item to keep it." : null),
     createNew,
     updating,
     stale,

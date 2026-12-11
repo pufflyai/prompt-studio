@@ -70,7 +70,10 @@ export const createPendingChatQueuePresentation = (messageClaims: Map<string, st
       ({ steeringDelivery, attachments }) =>
         !steeringDelivery ||
         (!hasDeliveredChatMessage(messages, steeringDelivery.id, attachments) &&
-          !pending.some((item) => item.direct && item.accepted && item.deliveryId === steeringDelivery.id)),
+          !pending.some(
+            (item) =>
+              item.direct && item.accepted && !item.uncertainDelivery && item.deliveryId === steeringDelivery.id,
+          )),
     );
     const waiting: ChatPendingSubmission[] = [];
     const transcript: ChatPendingSubmission[] = [];
