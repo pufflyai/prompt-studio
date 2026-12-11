@@ -93,7 +93,7 @@ test("publishes one complete summary for a ticket with more attempts than a page
   expect(await attempts.get("ws-149")).toBeUndefined();
 });
 
-test("keeps every attempt when a summary cannot be published and resumes on the next open", async () => {
+test("keeps unsummarized attempts when Activity is unavailable and resumes on the next open", async () => {
   const storage = createMemoryStorage();
   const ctx = makeCommandContext({ storage, params: {}, overrides: { activity: createMemoryActivity() } });
   const failing = await createTicketCommand.run(ctx, { title: "Failing" });
@@ -127,9 +127,9 @@ test("resumes a migration interrupted while deleting a ticket's attempts without
   const attempts = storage.collection<Record<string, unknown>>("planner-attempts");
   for (let index = 0; index < 150; index += 1)
     await attempts.put(`ws-${index}`, { ticketId: ticket.id, workspaceShorthand: `WS-${index}`, revisions: [] });
-  const commit = storage.records.commit;
+  const commit = storage.records.commitIfCurrent;
   let deletes = 0;
-  storage.records.commit = (group) => {
+  storage.records.commitIfCurrent = (group) => {
     if (group.edits.every((edit) => edit.deleted) && ++deletes === 2) throw new Error("Interrupted");
     return commit(group);
   };
@@ -154,9 +154,9 @@ test("resumes after an interrupted delete when two tickets' attempts interleave"
     await attempts.put(`ws-${id}-a`, { ticketId: first.id, workspaceShorthand: `A-${index}`, revisions: [] });
     await attempts.put(`ws-${id}-b`, { ticketId: second.id, workspaceShorthand: `B-${index}`, revisions: [] });
   }
-  const commit = storage.records.commit;
+  const commit = storage.records.commitIfCurrent;
   let deletes = 0;
-  storage.records.commit = (group) => {
+  storage.records.commitIfCurrent = (group) => {
     if (group.edits.every((edit) => edit.deleted) && ++deletes === 2) throw new Error("Interrupted");
     return commit(group);
   };
@@ -197,6 +197,76 @@ test("finishes when an attempt syncs in after its ticket's summary was published
   await migrateAttempts(ctx);
 
   const summaries = (await commentsOn(ctx, early!)).map(({ body }) => body);
-  expect(summaries.some((body) => body.includes("WS-1") && body.includes("WS-3"))).toBe(true);
+  expect(summaries.join("\n")).toContain("WS-1");
+  expect(summaries.join("\n")).toContain("WS-3");
   expect(await attempts.get("ws-3")).toBeUndefined();
+});
+
+test("summarizes attempts synced in just before deletion and keeps a newer unreviewed revision unreviewed", async () => {
+  const storage = createMemoryStorage();
+  const ctx = makeCommandContext({ storage, params: {}, overrides: { activity: createMemoryActivity() } });
+  const ticket = await createTicketCommand.run(ctx, { title: "Late sync" });
+  const attempts = storage.collection<Record<string, unknown>>("planner-attempts");
+  await attempts.put("ws-1", {
+    ticketId: ticket.id,
+    workspaceShorthand: "WS-1",
+    revisions: [{ revision: 1, headSha: "first-head", reviews: [{ verdict: "passed" }] }],
+  });
+  const syncLateAttempt = async () => {
+    await attempts.put("ws-2", {
+      ticketId: ticket.id,
+      workspaceShorthand: "WS-2",
+      revisions: [
+        { revision: 1, headSha: "old-head", reviews: [{ verdict: "passed" }] },
+        {
+          revision: 2,
+          headSha: "new-head",
+          reviews: [
+            { verdict: "passed", state: "dismissed", reviewedHeadSha: "new-head" },
+            { verdict: "passed", state: "submitted", reviewedHeadSha: "wrong-head" },
+          ],
+        },
+      ],
+    });
+  };
+  let synced = false;
+  const { commit, commitIfCurrent } = storage.records;
+  const injectSync = async (group: Parameters<typeof commit>[0]) => {
+    if (!synced && group.edits.some(({ recordId, deleted }) => deleted && recordId.includes("planner-attempts"))) {
+      synced = true;
+      await syncLateAttempt();
+    }
+  };
+  storage.records.commit = async (group) => {
+    await injectSync(group);
+    return commit(group);
+  };
+  storage.records.commitIfCurrent = async (group) => {
+    await injectSync(group);
+    return commitIfCurrent(group);
+  };
+
+  await migrateAttempts(ctx);
+
+  expect(synced).toBe(true);
+  expect((await commentsOn(ctx, ticket.id)).map(({ body }) => body).join("\n")).toContain(
+    "WS-2 revision 2, base unknown, head new-head, review none",
+  );
+  expect(await attempts.get("ws-2")).toBeUndefined();
+});
+
+test("waits for a synced ticket's number before removing its attempt history", async () => {
+  const storage = createMemoryStorage();
+  const ctx = makeCommandContext({ storage, params: {}, overrides: { activity: createMemoryActivity() } });
+  const ticket = await createTicketCommand.run(ctx, { title: "Syncing" });
+  const original = ctx.resources.identity;
+  ctx.resources.identity = async () => null;
+  const attempts = storage.collection<Record<string, unknown>>("planner-attempts");
+  await attempts.put("ws-1", { ticketId: ticket.id, workspaceShorthand: "WS-1", revisions: [] });
+  await expect(migrateAttempts(ctx)).rejects.toThrow("still syncing");
+  expect(await attempts.get("ws-1")).toBeDefined();
+  ctx.resources.identity = original;
+  await migrateAttempts(ctx);
+  expect((await commentsOn(ctx, ticket.id))[0]?.body).toContain("WS-1 no submitted revision");
+  expect(await attempts.get("ws-1")).toBeUndefined();
 });

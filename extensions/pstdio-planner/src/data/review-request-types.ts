@@ -43,7 +43,8 @@ export type ReviewOutcome =
   | { kind: "cancelled"; at: string; by: ActorRef; reason: string };
 
 // Stored under the request ID; the copy of the ID lets one list read join every outcome.
-export type StoredReviewOutcome = ReviewOutcome & { requestId: string };
+export type StoredReviewRequest = ReviewRequest & { activityPending?: boolean };
+export type StoredReviewOutcome = ReviewOutcome & { requestId: string; activityPending?: boolean };
 
 export type ReviewRequestState = "open" | "answered" | "cancelled";
 

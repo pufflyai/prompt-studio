@@ -171,6 +171,7 @@ test("an unconfirmed Implement ticket has one recovery entry after its dialog cl
   await page.getByRole("menuitem", { name: "Implement ticket", exact: true }).click();
   const dialog = page.getByRole("dialog").filter({ has: page.getByText("Implement ticket", { exact: true }) });
   await expect(dialog).toBeVisible();
+  await expect(dialog.getByText("Automatic", { exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: "Run", exact: true }).click();
   await expect(dialog).toBeHidden();
   await page.locator('[data-status-bar-item="workbench.system-activity"]').click();

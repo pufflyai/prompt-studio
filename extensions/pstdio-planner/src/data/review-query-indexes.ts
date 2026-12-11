@@ -5,7 +5,20 @@ import {
   validStoredRequestExpression,
 } from "./review-query-expressions";
 
+const pendingActivity = (name: string, collection: string, requestIdField: string): StorageRecordIndex => ({
+  name,
+  collection,
+  fields: {
+    requestId: { path: [requestIdField], type: "string" },
+    pending: { path: ["activityPending"], type: "boolean" },
+  },
+  equality: ["pending"],
+  orderBy: [{ field: "requestId", direction: "asc" }],
+});
+
 export const reviewQueryIndexes: StorageRecordIndex[] = [
+  pendingActivity("review-request-pending-activity", "planner-review-requests", "id"),
+  pendingActivity("review-outcome-pending-activity", "planner-review-request-outcomes", "requestId"),
   {
     name: "review-request-state",
     collection: "planner-review-requests",

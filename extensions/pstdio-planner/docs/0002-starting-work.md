@@ -22,7 +22,7 @@ pst pstdio.planner start-work --ticket PS-12
 
 Planner then:
 
-1. Creates a workspace linked to the ticket. With no workspace type chosen it tries a Git worktree, and uses the project folder when the project cannot host one. Choose another type with `--workspace`.
+1. Creates a workspace linked to the ticket. With no workspace type chosen it tries a Git worktree, and uses the project folder when the project cannot host one. Choose another type in the dashboard or with `--workspace`.
 2. Starts an implementation conversation in that workspace, linked to the ticket, with the [implement-ticket prompt](../templates/prompts/implement-ticket.prompt.md).
 3. Returns the workspace, the conversation, and any warnings.
 
@@ -56,10 +56,10 @@ Version control is the agent's job. In a Git worktree, the agent builds on a pre
 The agent hands in by publishing an `implementation` entry on the ticket:
 
 ```sh
-pst resources activity publish --kind implementation ...
+pst resources activity publish --resource '<ticket-resource-json>' --file outcome.json
 ```
 
-Git work names its exact head and base commit SHAs as the entry's `revision`, with the validation evidence and anything unfinished. Work in a project without Git omits `revision` and describes the handed-in changes in the body; this needs a host with extension API 0.6.6 or later ([#2832](https://github.com/pufflyai/prompt-studio/pull/2832)). An independent review is a separate conversation, started with `pst sessions create`, that publishes a `review` entry naming the implementation it checked by `implementationId`. A review of a hand-in without a revision omits `revision` too. See the [use-resource-activity skill](../../pstdio-skills/skills/use-resource-activity/SKILL.md).
+Set `kind` to `implementation` in `outcome.json`. Git work names its exact head and base commit SHAs as the entry's `revision`, with the validation evidence and anything unfinished. Work in a project without Git omits `revision` and describes the handed-in changes in the body; this needs a host with extension API 0.6.6 or later ([#2832](https://github.com/pufflyai/prompt-studio/pull/2832)). An independent review is a separate conversation, started with `pst sessions create`, that publishes a `review` entry naming the implementation it checked by `implementationId`. A review of a hand-in without a revision omits `revision` too. Reply to a finding in Activity and resolve its discussion after addressing it. See the [use-resource-activity skill](../../pstdio-skills/skills/use-resource-activity/SKILL.md).
 
 A pull request is linked to the ticket as a result: import it with `pst pstdio.github pull-requests import --url <pr>`, then run `pst resources link --role result`.
 

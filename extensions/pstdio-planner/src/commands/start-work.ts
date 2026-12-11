@@ -76,23 +76,24 @@ export async function startWork(ctx: CommandContext, commandParams: ParamsOf<typ
     ? await existingWorkspace(ctx, stored, commandParams.workspaceId)
     : await prepareTicketWorkspace(ctx, stored.id, commandParams.workspace);
   const { anchor, ticket, workspace } = target;
-  const launch = async () => {
+  const launch = async (prompt: string) => {
     const session = await ctx.sessions.create({
       title: `Implement ticket: ${stored.shorthand}`,
       workspaceId: workspace.id,
       anchors: [anchor],
       ...harnessInput(commandParams.agent),
-      prompt: await renderOwnedTemplate(ctx, "implement-ticket", {
-        ticket: stored.shorthand,
-        workspaceId: workspace.id,
-        warnings: warnings.map(({ message }) => `- ${message}`).join("\n"),
-      }),
+      prompt,
     });
     return { ticket, workspace, session: { ...session, workspace_id: workspace.id }, warnings };
   };
+  const prompt = await renderOwnedTemplate(ctx, "implement-ticket", {
+    ticket: stored.shorthand,
+    workspaceId: workspace.id,
+    warnings: warnings.map(({ message }) => `- ${message}`).join("\n"),
+  });
   if (!target.inProjectFolder) {
     await requireReadyWorkspace(ctx, workspace);
-    return launch();
+    return launch(prompt);
   }
   // One project-folder start at a time, so two quick starts cannot both find the folder idle,
   // and a start that fails removes only the link it added itself.
@@ -106,15 +107,22 @@ export async function startWork(ctx: CommandContext, commandParams: ParamsOf<typ
       const adds = target.linkFolder && !(await ticketLinksWorkspace(ctx, ticket.id, workspace.id));
       if (adds) await ctx.resources.addAnchors(folderRef, [{ ...anchor, role: "context" }]);
       try {
-        return await launch();
+        return await launch(prompt);
       } catch (error) {
-        if (adds) await ctx.resources.removeAnchors(folderRef, [{ type: "ticket", id: ticket.id }]);
+        // A failed response can follow session admission. Keep the link unless the host explicitly refused the start.
+        if (error instanceof Error && error.name === "SessionCreateRefused") {
+          if (adds) await ctx.resources.removeAnchors(folderRef, [{ type: "ticket", id: ticket.id }]);
+          throw new Error(error.message, { cause: ctx.commands.reject({ reason: error.message }) });
+        }
         throw error;
       }
     },
     () => busy,
   );
-  if (result === busy) throw new Error("Another ticket is starting in the project folder. Retry when it has started.");
+  if (result === busy) {
+    const reason = "Another ticket is starting in the project folder. Retry when it has started.";
+    throw new Error(reason, { cause: ctx.commands.reject({ code: "project_folder_busy", reason }) });
+  }
   return result;
 }
 

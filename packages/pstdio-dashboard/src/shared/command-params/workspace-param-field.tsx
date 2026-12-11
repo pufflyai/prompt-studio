@@ -27,6 +27,8 @@ interface WorkspaceParamFieldProps extends CommandParamFieldProps {
   workbench: WorkbenchCore;
 }
 
+const automaticProvider: WorkspaceProviderDescriptor = { id: "$automatic", label: "Automatic", params: {} };
+
 export const WorkspaceParamField = (props: WorkspaceParamFieldProps) => {
   const { entry, value, onChange, workbench } = props;
   const projectId = getDashboardSelectedProjectId(workbench);
@@ -34,14 +36,14 @@ export const WorkspaceParamField = (props: WorkspaceParamFieldProps) => {
   const providers = (query.data ?? []).filter((provider) => !entry.providers || entry.providers.includes(provider.id));
   const stored = readWorkspace(value);
   const provider = providers.find((candidate) => candidate.id === stored.providerId);
-  const fallback = providers[0];
+  const fallback = entry.required ? providers[0] : automaticProvider;
 
   useEffect(() => {
-    // The dialog starts without a choice; commit the first offered provider and
-    // its defaults so the command receives what the form shows.
-    if (provider || !fallback) return;
-    onChange(serializeWorkspace(fallback, defaultWorkspaceValues(fallback)));
-  }, [fallback, onChange, provider]);
+    if (provider || !query.data) return;
+    // Optional params keep provider selection with the command until the person chooses one.
+    if (entry.required && fallback) onChange(serializeWorkspace(fallback, defaultWorkspaceValues(fallback)));
+    else if (!entry.required && stored.providerId) onChange(undefined);
+  }, [entry.required, fallback, onChange, provider, query.data, stored.providerId]);
 
   // A refetch failure keeps the last known providers on screen.
   if (query.error && !query.data) {
@@ -63,10 +65,14 @@ export const WorkspaceParamField = (props: WorkspaceParamFieldProps) => {
       key={JSON.stringify([projectId, selected])}
       {...props}
       projectId={projectId}
-      providers={providers}
+      providers={entry.required ? providers : [automaticProvider, ...providers]}
       provider={selected}
       values={values}
       onProviderChange={(providerId) => {
+        if (providerId === automaticProvider.id) {
+          onChange(undefined);
+          return;
+        }
         const next = providers.find((candidate) => candidate.id === providerId);
         if (next) onChange(serializeWorkspace(next, defaultWorkspaceValues(next)));
       }}

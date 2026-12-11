@@ -132,17 +132,21 @@ export const requireReadyWorkspace = async (ctx: Pick<CommandContext, "workspace
 };
 
 // The project folder has no isolation, so ticket work there runs one session at a time.
-export const requireIdleProjectFolder = async (ctx: Pick<CommandContext, "sessions">, folder: ExtensionWorkspace) => {
+export const requireIdleProjectFolder = async (
+  ctx: Pick<CommandContext, "commands" | "sessions">,
+  folder: ExtensionWorkspace,
+) => {
   const writers = await ctx.sessions.query({
     workspaceId: folder.id,
     status: ["queued", "in_progress", "awaiting_input"],
     includeArchived: true,
     limit: 1,
   });
-  if (writers.items.length)
-    throw new Error(
-      "Another session is running in the project folder. Wait for it to finish, or start the work in another workspace.",
-    );
+  if (writers.items.length) {
+    const reason =
+      "Another session is running in the project folder. Wait for it to finish, or start the work in another workspace.";
+    throw new Error(reason, { cause: ctx.commands.reject({ code: "project_folder_busy", reason }) });
+  }
 };
 
 type WorkspaceContext = Pick<

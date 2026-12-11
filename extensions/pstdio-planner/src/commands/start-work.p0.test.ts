@@ -74,10 +74,14 @@ test("refuses the project folder while another session runs in it", async () => 
     items: input.workspaceId === "home" ? [{ id: "writer" }] : [],
     nextCursor: null,
   })) as never;
-  await expect(startWorkCommand.run(f.ctx, { ticket: ticket.id })).rejects.toThrow(
-    "Another session is running in the project folder",
-  );
+  const refusal = await Promise.resolve(startWorkCommand.run(f.ctx, { ticket: ticket.id })).catch((error) => error);
+  expect(refusal).toMatchObject({
+    message: expect.stringContaining("Another session is running in the project folder"),
+    cause: { type: "reject", code: "project_folder_busy" },
+  });
   expect(f.sessions).toEqual([]);
+  f.ctx.sessions.query = (async () => ({ items: [], nextCursor: null })) as never;
+  expect((await startWorkCommand.run(f.ctx, { ticket: ticket.id })).workspace.id).toBe("home");
 });
 
 test("creates a worktree when the project can host one and reports its failures", async () => {
@@ -213,7 +217,7 @@ test("links the project folder only once it is ready and removes the link when t
 
   f.ctx.workspaces.getDefault = (async () => home) as never;
   f.ctx.sessions.create = (async () => {
-    throw new Error("Harness unavailable");
+    throw Object.assign(new Error("Harness unavailable"), { name: "SessionCreateRefused" });
   }) as never;
   await expect(startWorkCommand.run(f.ctx, { ticket: ticket.id })).rejects.toThrow("Harness unavailable");
   expect(await linkedTicketIds(f, "home")).toEqual([]);
@@ -260,5 +264,20 @@ test("a provider that hands back the busy project folder is refused and keeps it
   await expect(
     startWorkCommand.run(f.ctx, { ticket: ticket.id, workspace: { providerId: "pstdio.folder" } }),
   ).rejects.toThrow("Another session is running in the project folder");
+  expect(await linkedTicketIds(f, "home")).toEqual([ticket.id]);
+});
+
+test("keeps the ticket linked to the project folder when the launch response is uncertain", async () => {
+  const f = await setup();
+  const ticket = await f.ticket("Interrupted reply");
+  const create = f.ctx.sessions.create;
+  f.ctx.sessions.create = async (input) => {
+    await create(input);
+    throw new Error("Could not record the session event");
+  };
+  await expect(startWorkCommand.run(f.ctx, { ticket: ticket.id })).rejects.toThrow(
+    "Could not record the session event",
+  );
+  expect(f.sessions).toHaveLength(1);
   expect(await linkedTicketIds(f, "home")).toEqual([ticket.id]);
 });

@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { flushRequestActivity, recoverRequestActivity } from "../data/request-activity";
 import { fixture } from "./project.fixture";
 import {
   cancelReviewRequestCommand,
@@ -29,6 +30,11 @@ async function ownedWork() {
     instructions: "Choose the required behavior.",
     request: { kind: "task" as const },
   };
+  const emit = f.ctx.events.emit;
+  f.ctx.events.emit = (async (event: { id: string }, value: { requestId: string }) => {
+    if (event.id === "request.activity") await flushRequestActivity(f.ctx, value.requestId);
+    return emit(event as never, value as never);
+  }) as typeof emit;
   const feed = async () => {
     const page = await f.ctx.activity.query({
       resource: { projectId: f.ctx.projectId, extensionId: f.ctx.extensionId, type: "ticket", id: ticket.id },
@@ -63,4 +69,25 @@ test("opening and withdrawing a request add entries to the ticket's Activity", a
   const bodies = (await f.feed()).map(({ body }) => body);
   expect(bodies).toHaveLength(2);
   expect(bodies[0]).toBe('withdrew request "Resolve the conflict": Superseded');
+});
+
+test("recovers missing request history after a transient Activity failure without duplicates", async () => {
+  const f = await ownedWork();
+  const publish = f.ctx.activity.publish;
+  let available = false;
+  f.ctx.activity.publish = (...args) => {
+    if (!available) throw new Error("Activity offline");
+    return publish(...args);
+  };
+  const request = await requestReviewCommand.run(f.ctx, f.input);
+  await cancelReviewRequestCommand.run(f.ctx, { requestId: request.id, reason: "Superseded" });
+  expect(await f.feed()).toEqual([]);
+
+  available = true;
+  await recoverRequestActivity(f.ctx);
+  await recoverRequestActivity(f.ctx);
+  const entries = await f.feed();
+  expect(entries).toHaveLength(2);
+  expect(entries.some(({ body }) => body.startsWith("opened request"))).toBe(true);
+  expect(entries.some(({ body }) => body.startsWith("withdrew request"))).toBe(true);
 });

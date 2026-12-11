@@ -1,7 +1,7 @@
 // Save review requests without starting or continuing an agent session.
 import type { CommandContext } from "@pstdio/sdk/extensions";
 import { actorFromSource } from "./actors";
-import { publishRequestActivity } from "./request-activity";
+import { notifyRequestActivity } from "./request-activity";
 import { findTicket } from "./resolve";
 import { keepOwnedRequest, publishRequestChange } from "./review-request-service";
 import { readReviewRequest, reviewRequestsCollection } from "./review-request-storage";
@@ -61,7 +61,10 @@ export const createReviewRequest = async (ctx: CommandContext, input: CreateRevi
       },
     });
     const id = selected.records[0]?.fields.id;
-    if (typeof id === "string") return (await readReviewRequest(ctx.storage, id))!;
+    if (typeof id === "string") {
+      await notifyRequestActivity(ctx, id);
+      return (await readReviewRequest(ctx.storage, id))!;
+    }
   }
 
   const requestId = ctx.storage.ids.create();
@@ -81,9 +84,9 @@ export const createReviewRequest = async (ctx: CommandContext, input: CreateRevi
       relatedSessionId: input.sessionId ?? null,
     },
   };
-  await reviewRequestsCollection(ctx.storage).createIfAbsent(request.id, request);
+  await reviewRequestsCollection(ctx.storage).createIfAbsent(request.id, { ...request, activityPending: true });
   await keepOwnedRequest(ctx, request);
   await publishRequestChange(ctx, ticket.id);
-  await publishRequestActivity(ctx, request, "open");
+  await notifyRequestActivity(ctx, request.id);
   return (await readReviewRequest(ctx.storage, request.id))!;
 };

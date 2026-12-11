@@ -15,6 +15,7 @@ import { queryTicketResources } from "./src/commands/query-ticket-resources";
 import { savePlannerSettings } from "./src/commands/save-planner-settings";
 import { templateCommands } from "./src/commands/template-commands";
 import { migrateAttemptsHook } from "./src/data/migrate-attempts";
+import { recoverRequestActivityHook, requestActivityHook } from "./src/data/request-activity";
 import { findTicket } from "./src/data/resolve";
 import { plannerStorageIndexes } from "./src/data/storage-indexes";
 import { ticketsPageTarget } from "./src/data/ticket-page-target";
@@ -156,6 +157,8 @@ export default defineExtension({
     migrateAttemptsHook,
     worktreeCreatedHook,
     reviewRequestCleanupHook,
+    requestActivityHook,
+    recoverRequestActivityHook,
     gateCleanup,
     defineHook({
       id: "session-awaiting-input",

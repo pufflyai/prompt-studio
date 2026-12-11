@@ -108,7 +108,10 @@ export const runWorkbenchCommandOperation = <T>(input: {
     typeof input.params?.requestId === "string"
       ? input.params.requestId
       : undefined;
-  const identity = requestId ?? gateTicket;
+  const plannerStart = isPlannerStartWork(command);
+  const start = plannerStart ? startWorkDraftSchema.safeParse(input.params).data : undefined;
+  const startTicket = source?.type === "ticket" ? source.id : (start?.rowId ?? start?.ticket);
+  const identity = requestId ?? gateTicket ?? (plannerStart ? startTicket : undefined);
   const subjects = identity ? [command.id, identity] : [command.id];
   const subject = operationSubject(extensionCommandOperation, projectId, ...subjects);
   const { pending, recovery } = operations.getSnapshot();
