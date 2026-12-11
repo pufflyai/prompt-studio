@@ -140,7 +140,15 @@ export interface SessionSubmissionInput {
   /** Stable caller key, scoped by the host to owner, extension and project. */
   key: string;
   target:
-    | { kind: "new"; title: string; workspaceId: string; harness: ExtensionHarnessInput; anchors?: ResourceAnchor[] }
+    | {
+        kind: "new";
+        title: string;
+        workspaceId: string;
+        harness: ExtensionHarnessInput;
+        anchors?: ResourceAnchor[];
+        /** This extension's frozen AGENTS.md asset. The host requires native instruction-file support. */
+        instructions?: import("../../assets").AssetReference;
+      }
     | { kind: "existing"; sessionId: string; expectedRun?: SessionRunSnapshot };
   prompt: string;
   attachments?: SessionAttachmentRef[];
