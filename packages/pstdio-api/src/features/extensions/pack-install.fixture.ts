@@ -9,9 +9,9 @@ import { setupProjectExtensions } from "../projects/project-extension-setup";
 export const withPacks = async (
   run: (fixture: {
     handle: Awaited<ReturnType<typeof createTestApp>>;
-    createProject: () => Promise<string>;
+    createProject: (setup?: boolean) => Promise<string>;
     root: string;
-    publish: (id: string, members?: string[], version?: string) => Promise<void>;
+    publish: (id: string, members?: string[], version?: string, scope?: "repo" | "user") => Promise<void>;
     unavailable: Set<string>;
   }) => Promise<void>,
 ) => {
@@ -24,7 +24,7 @@ export const withPacks = async (
   process.env.PSTDIO_DEFAULT_EXTENSIONS = "[]";
   const packages = new Map<string, Awaited<ReturnType<typeof packExtensionSource>>>();
   const versions = new Map<string, Awaited<ReturnType<typeof packExtensionSource>>[]>();
-  const publish = async (id: string, members?: string[], version = "1.0.0") => {
+  const publish = async (id: string, members?: string[], version = "1.0.0", scope?: "repo" | "user") => {
     const [publisher, name] = id.split(".");
     const dir = join(root, id);
     await mkdir(dir, { recursive: true });
@@ -35,6 +35,7 @@ export const withPacks = async (
         publisher,
         version,
         main: "extension.ts",
+        ...(scope ? { pstdio: { scope } } : {}),
         engines: { pstdio: `^${EXTENSION_API_VERSION}` },
         ...(members ? { extensionPack: members } : {}),
       }),
@@ -94,7 +95,7 @@ export const withPacks = async (
       root,
       publish,
       unavailable,
-      createProject: async () => {
+      createProject: async (setup = true) => {
         const project = await handle.deps.projectService.create({ name: "Pack project" });
         const folder = join(root, project.id);
         await mkdir(folder);
@@ -103,7 +104,7 @@ export const withPacks = async (
           root_path: folder,
           name: "Project folder",
         });
-        await setupProjectExtensions(handle.deps, project.id, false);
+        if (setup) await setupProjectExtensions(handle.deps, project.id, false);
         return project.id;
       },
     });

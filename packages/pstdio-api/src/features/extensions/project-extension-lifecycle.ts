@@ -146,7 +146,7 @@ export const createProjectExtensionLifecycle = (deps: LifecycleDeps) => {
     const source = await deps.extensionUpgradeService.installSource(projectId, input);
     try {
       if (source.metadata.extensionPack) {
-        const previous = await deps.extensionService.getInstalledSource(source.installName);
+        const previous = await deps.installedExtensionSourcesService.getBySourcePath(source.targetPath);
         const projects =
           previous?.extension_id === source.metadata.id && previous.source_hash !== source.sourceHash
             ? await enabledPackProjectIds(deps.extensionService, previous.id)
@@ -173,7 +173,12 @@ export const createProjectExtensionLifecycle = (deps: LifecycleDeps) => {
     }
   };
 
-  const setEnabled = async (projectId: string, instanceId: string, enabled: boolean) => {
+  const setEnabled = async (
+    projectId: string,
+    instanceId: string,
+    enabled: boolean,
+    options?: { defaultSelection?: boolean },
+  ) => {
     const existing = await deps.extensionService.getProjectExtensionInstance(projectId, instanceId);
     if (!existing) return null;
     const requiresProvisioning = await changesWorkspaceProvisioning(existing.installedSource);
@@ -185,7 +190,9 @@ export const createProjectExtensionLifecycle = (deps: LifecycleDeps) => {
         id: extensionId,
         extensionPack: (existing.installedSource.manifest_json as { extensionPack?: string[] }).extensionPack,
       });
-    const updated = await deps.extensionService.setProjectExtensionEnabled(instanceId, enabled);
+    const updated = options?.defaultSelection
+      ? await deps.extensionService.setProjectExtensionEnabled(instanceId, enabled, options)
+      : await deps.extensionService.setProjectExtensionEnabled(instanceId, enabled);
     if (!updated) return null;
     await refreshProviderWorkspaces(deps, projectId, extensionId);
     // Shared only after this device accepted the change, so other devices never get a state it refused.
@@ -282,8 +289,10 @@ export const createProjectExtensionLifecycle = (deps: LifecycleDeps) => {
   return {
     install,
     setAutomationEnabled,
-    setEnabled: (projectId: string, instanceId: string, enabled: boolean) =>
-      withProjectExtensionChoices(deps.extensionService, projectId, () => setEnabled(projectId, instanceId, enabled)),
+    setEnabled: (projectId: string, instanceId: string, enabled: boolean, options?: { defaultSelection?: boolean }) =>
+      withProjectExtensionChoices(deps.extensionService, projectId, () =>
+        setEnabled(projectId, instanceId, enabled, options),
+      ),
     uninstall: (input: Parameters<typeof uninstall>[0]) =>
       withProjectExtensionChoices(deps.extensionService, input.projectId, () => uninstall(input)),
   };
