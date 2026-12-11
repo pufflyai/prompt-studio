@@ -54,9 +54,7 @@ const inputSchema = z
         .strict(),
     ]),
     prompt: z.string().min(1).max(2_000_000),
-    precondition: z
-      .strictObject({ recordId: z.string().min(1), revision: z.string().min(1) })
-      .optional(),
+    precondition: z.strictObject({ recordId: z.string().min(1), revision: z.string().min(1) }).optional(),
     attachments: z
       .array(z.object({ file_id: z.string().min(1) }).strict())
       .max(100)
