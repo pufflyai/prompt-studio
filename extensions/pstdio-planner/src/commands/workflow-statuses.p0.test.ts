@@ -24,9 +24,10 @@ const setup = async () => {
   return { ctx, storage, settings };
 };
 test("arbitrary ID selections survive rename, reorder, and report a deleted choice", async () => {
-  const { ctx, storage } = await setup();
+  const { ctx, storage, settings } = await setup();
   const selections = { ...emptyWorkflowStatuses(), completedStatusIds: ["custom"] };
   await saveWorkflowStatusesCommand.run(ctx, { selections });
+  expect(settings["workflow.statuses"]).toEqual({ ...selections, mergeTargetStatusId: null });
   await statusesCollection(storage).put("custom", { id: "custom", name: "Anything", sortOrder: 19 } as never);
   expect(await readWorkflowStatusesCommand.run(ctx, {})).toMatchObject({
     selections,

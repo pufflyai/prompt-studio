@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { flushRequestActivity, recoverRequestActivity } from "../data/request-activity";
+import { reviewRequestsCollection } from "../data/review-request-storage";
 import { fixture } from "./project.fixture";
 import {
   cancelReviewRequestCommand,
@@ -56,6 +57,15 @@ test("a request resumes the ticket's owning session only when opened", async () 
   const opened = await readReviewRequestCommand.run(f.ctx, { requestId: request.id });
   expect(opened.context.sessionId).toBe(f.input.sessionId);
   expect(f.followups).toEqual([f.input.sessionId]);
+});
+
+test("new requests keep the legacy revision placeholder for synced readers", async () => {
+  const f = await ownedWork();
+  const request = await requestReviewCommand.run(f.ctx, f.input);
+  expect((await reviewRequestsCollection(f.ctx.storage).get(request.id))?.context).toMatchObject({
+    attemptRevision: null,
+  });
+  expect(request.context).not.toHaveProperty("attemptRevision");
 });
 
 test("opening a saved legacy code-review request resumes its original conversation", async () => {

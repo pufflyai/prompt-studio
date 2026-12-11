@@ -39,7 +39,7 @@ test("native workflow controls expose current status IDs, icons, colors, and sav
   });
   await saveWorkflowSettings(ctx, result.values);
   expect(settings["implementation.adversarialReview"]).toBe(true);
-  expect(settings["workflow.statuses"]).toEqual(selections);
+  expect(settings["workflow.statuses"]).toEqual({ ...selections, mergeTargetStatusId: null });
 });
 
 test("the reviewer model stays unselected until chosen, and turning the review off returns to the default", async () => {

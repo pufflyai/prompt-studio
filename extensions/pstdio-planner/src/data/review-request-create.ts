@@ -84,7 +84,12 @@ export const createReviewRequest = async (ctx: CommandContext, input: CreateRevi
       relatedSessionId: input.sessionId ?? null,
     },
   };
-  await reviewRequestsCollection(ctx.storage).createIfAbsent(request.id, { ...request, activityPending: true });
+  await reviewRequestsCollection(ctx.storage).createIfAbsent(request.id, {
+    ...request,
+    // Older Planner installations still require this field when they read synced requests.
+    context: { ...request.context, attemptRevision: null },
+    activityPending: true,
+  });
   await keepOwnedRequest(ctx, request);
   await publishRequestChange(ctx, ticket.id);
   await notifyRequestActivity(ctx, request.id);

@@ -123,9 +123,13 @@ test("uses a chosen provider and starts without warnings when the ticket is read
 test("continues only in an existing workspace linked to the ticket", async () => {
   const f = await setup();
   const ticket = await f.ticket("Follow-up");
-  await expect(startWorkCommand.run(f.ctx, { ticket: ticket.id, workspaceId: "workspace-7" })).rejects.toThrow(
-    `Workspace "workspace-7" is not linked to ${ticket.shorthand}`,
-  );
+  const refusal = await Promise.resolve(
+    startWorkCommand.run(f.ctx, { ticket: ticket.id, workspaceId: "workspace-7" }),
+  ).catch((error) => error);
+  expect(refusal).toMatchObject({
+    message: expect.stringContaining(`Workspace "workspace-7" is not linked to ${ticket.shorthand}`),
+    cause: { type: "reject" },
+  });
   await f.ctx.resources.addAnchors(
     { type: "workspace", id: "workspace-7", extensionId: "pstdio", projectId: "proj-1" },
     [{ type: "ticket", id: ticket.id, extensionId: f.ctx.extensionId, projectId: "proj-1", role: "context" }],

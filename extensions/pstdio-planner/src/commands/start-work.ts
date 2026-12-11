@@ -47,21 +47,24 @@ const ticketLinksWorkspace = async (ctx: CommandContext, ticketId: string, works
   return false;
 };
 
+const startRefused = (ctx: CommandContext, reason: string) =>
+  new Error(reason, { cause: ctx.commands.reject({ reason }) });
+
 const existingWorkspace = async (
   ctx: CommandContext,
   ticket: { id: string; shorthand: string },
   workspaceId: string,
 ) => {
   const workspace = await ctx.workspaces.get(workspaceId);
-  if (!workspace || workspace.project_id !== ctx.projectId) throw new Error(`Unknown workspace "${workspaceId}".`);
+  if (!workspace || workspace.project_id !== ctx.projectId)
+    throw startRefused(ctx, `Unknown workspace "${workspaceId}".`);
   if (!(await isLinked(ctx, workspace.id, ticket.id)))
-    throw new Error(
+    throw startRefused(
+      ctx,
       `Workspace "${workspaceId}" is not linked to ${ticket.shorthand}. Link it with pst pstdio.planner link first.`,
     );
-  if (workspace.device && (workspace.isDefault || workspace.is_default || workspace.provider_id === "pstdio.root")) {
-    const reason = `Start work from ${workspace.device.name} to use its project folder.`;
-    throw new Error(reason, { cause: ctx.commands.reject({ reason }) });
-  }
+  if (workspace.device && (workspace.isDefault || workspace.is_default || workspace.provider_id === "pstdio.root"))
+    throw startRefused(ctx, `Start work from ${workspace.device.name} to use its project folder.`);
   const home = await ctx.workspaces.getDefault();
   return {
     ...(await resolveTicketAnchor(ctx, ticket.id)),
@@ -95,7 +98,7 @@ export async function startWork(ctx: CommandContext, commandParams: ParamsOf<typ
       // A failed response can follow session admission. Roll back only an explicit refusal.
       if (error instanceof Error && error.name === "SessionCreateRefused") {
         await onRefused?.();
-        throw new Error(error.message, { cause: ctx.commands.reject({ reason: error.message }) });
+        throw startRefused(ctx, error.message);
       }
       throw error;
     }

@@ -10,6 +10,7 @@ import { operationSubject, type WorkbenchOperations } from "../../model/registri
 export const extensionCommandOperation = "extension.command";
 const artifactPublication = "pstdio.artifacts.command.publish";
 const plannerStartWork = "pstdio.planner.command.start-work";
+const legacyPlannerAttempt = "pstdio.planner.command.run-attempt";
 const plannerReview = "pstdio.planner.command.review";
 const plannerTimelineTicketCreate = "pstdio.planner.command.timeline.ticket.create";
 const plannerTimelineGateCreate = "pstdio.planner.command.timeline.gate.create";
@@ -47,12 +48,15 @@ const timelineCreateDraftSchema = z.object({
 });
 const plannerDraftSchemas = new Map<string, z.ZodType<Record<string, unknown>>>([
   [plannerStartWork, startWorkDraftSchema],
+  [legacyPlannerAttempt, startWorkDraftSchema.extend({ newVariant: z.boolean().optional() })],
   [plannerReview, reviewDraftSchema],
   [plannerTimelineTicketCreate, timelineCreateDraftSchema],
   [plannerTimelineGateCreate, timelineCreateDraftSchema],
 ]);
 const isPlannerStartWork = (command: ExtensionCommandRecord) =>
   command.id === plannerStartWork && command.extensionId === "pstdio.planner";
+const isLegacyPlannerAttempt = (command: ExtensionCommandRecord) =>
+  command.id === legacyPlannerAttempt && command.extensionId === "pstdio.planner";
 const isPlannerGateLaunch = (command: ExtensionCommandRecord) =>
   command.id === plannerGateLaunch && command.extensionId === "pstdio.planner";
 
@@ -136,6 +140,7 @@ export const runWorkbenchCommandOperation = <T>(input: {
     classify: (error) => {
       if (error instanceof CommandOutcomeError && error.outcome.status === "error") {
         const name = error.outcome.error?.name;
+        if (isLegacyPlannerAttempt(command) && name === "AttemptLaunchRefused") return "rejected";
         // Older Planner releases forward the session owner's definitive preflight refusal.
         if (isPlannerGateLaunch(command) && (name === "GateLaunchRefused" || name === "SessionCreateRefused"))
           return "rejected";
@@ -146,7 +151,8 @@ export const runWorkbenchCommandOperation = <T>(input: {
     write: input.write,
   }).result;
   if (
-    isPlannerStartWork(command) ||
+    plannerStart ||
+    isLegacyPlannerAttempt(command) ||
     (command.id === artifactPublication &&
       command.extensionId === "pstdio.artifacts" &&
       typeof input.params?.file_path === "string" &&
