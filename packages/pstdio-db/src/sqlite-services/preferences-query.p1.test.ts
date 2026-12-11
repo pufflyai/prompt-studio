@@ -20,10 +20,32 @@ test("device preference queries page one exact canonical namespace without cross
     const last = preferences.query({ ...namespace, limit: 2, after: first.next! });
     expect(last.rows.map(({ key }) => key)).toEqual(["c"]);
     expect(last.next).toBeNull();
+    expect(preferences.query({ ...namespace, limit: 2, afterKey: "b" }).rows.map(({ key }) => key)).toEqual(["c"]);
     expect(() =>
       preferences.query({ ...namespace, extension_id: "example.other", limit: 2, after: first.next! }),
     ).toThrow("another preference namespace");
     expect(() => preferences.query({ ...namespace, limit: 201 })).toThrow("page");
+  } finally {
+    connection.close();
+  }
+});
+
+test("preference admission measures UTF-8 JSON bytes across a canonical owner's device namespaces", () => {
+  const connection = openSqliteDatabase({ home: ":memory:", experimental: true });
+  try {
+    const { preferences } = createSqliteCoreServices(connection.db);
+    const owner = { scope: "device" as const, scope_id: "device-a", extension_id: "example.tools" };
+    preferences.set({ ...owner, key: "webview:first" }, "é🙂");
+    preferences.set({ ...owner, scope_id: "device-b", key: "webview:second" }, { zoom: 2 });
+    preferences.set({ ...owner, key: "webview:null" }, null);
+    preferences.set({ ...owner, key: "setting:other" }, true);
+    preferences.set({ ...owner, extension_id: "other.owner", key: "webview:first" }, "other");
+    const bytes = ["é🙂", { zoom: 2 }, null].reduce(
+      (size, value) => size + Buffer.byteLength(JSON.stringify(value)),
+      0,
+    );
+    expect(preferences.usage("example.tools", { keyPrefix: "webview:" })).toEqual({ bytes, entries: 3 });
+    expect(preferences.usage("example.tools")).toEqual({ bytes: bytes + 4, entries: 4 });
   } finally {
     connection.close();
   }

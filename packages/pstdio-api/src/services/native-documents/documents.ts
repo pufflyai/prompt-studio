@@ -1,5 +1,5 @@
 import type { NativeDocumentSelection, NativeTextTarget } from "pstdio-api-contracts";
-import { NativeDocumentRoomError } from "pstdio-db";
+import { NativeDocumentRoomError } from "pstdio-api-contracts";
 import {
   NativeSourcePendingError,
   NativeSourceRecoveryError,

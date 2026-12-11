@@ -1,4 +1,4 @@
-import { and, asc, eq, gt } from "drizzle-orm";
+import { and, asc, eq, gt, sql } from "drizzle-orm";
 import {
   schedule_cursors as cursors,
   meta,
@@ -33,11 +33,13 @@ const preferenceBoundary = (after: string | undefined, namespace: string) => {
 };
 export const createSqlitePreferencesService = (db: CoreClient) => ({
   get: (key: PreferenceKey) => db.select().from(preferences).where(preferenceCondition(key)).get() ?? null,
-  query(input: PreferenceNamespace & { limit: number; after?: string }) {
+  query(input: PreferenceNamespace & { limit: number; after?: string; afterKey?: string }) {
     if (!Number.isInteger(input.limit) || input.limit < 1 || input.limit > 200)
       throw new Error("Invalid preference page");
     const namespace = preferenceNamespace(input);
-    const after = preferenceBoundary(input.after, namespace);
+    if (input.after !== undefined && input.afterKey !== undefined)
+      throw new Error("Choose one preference page boundary");
+    const after = input.afterKey ?? preferenceBoundary(input.after, namespace);
     const rows = db
       .select()
       .from(preferences)
@@ -61,6 +63,24 @@ export const createSqlitePreferencesService = (db: CoreClient) => ({
           ? Buffer.from(JSON.stringify({ namespace, key: last.key })).toString("base64url")
           : null,
     };
+  },
+  usage(extensionId: string, input: { keyPrefix?: string } = {}) {
+    const row = db
+      .select({
+        bytes: sql<number>`coalesce(sum(coalesce(length(cast(${preferences.value} AS blob)), 4)), 0)`,
+        entries: sql<number>`count(*)`,
+      })
+      .from(preferences)
+      .where(
+        and(
+          eq(preferences.extension_id, extensionId),
+          input.keyPrefix === undefined
+            ? undefined
+            : sql`substr(${preferences.key}, 1, ${input.keyPrefix.length}) = ${input.keyPrefix}`,
+        ),
+      )
+      .get()!;
+    return { bytes: Number(row.bytes), entries: Number(row.entries) };
   },
   set: (key: PreferenceKey, value: unknown) =>
     db

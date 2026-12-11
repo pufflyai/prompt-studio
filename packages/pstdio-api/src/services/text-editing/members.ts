@@ -1,6 +1,5 @@
-import { nativePresenceLimits } from "pstdio-api-contracts";
+import { NativeDocumentRoomError, nativePresenceLimits } from "pstdio-api-contracts";
 import type { TextEditingRequest, TextWireSnapshot } from "pstdio-api-contracts/extension-kernel";
-import { NativeDocumentRoomError } from "pstdio-db";
 import { validateTextEditorFrame } from "pstdio-sync/text";
 import { validateTextGrant } from "./admission";
 import { textFailure } from "./errors";

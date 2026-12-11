@@ -1,16 +1,12 @@
 import { eq, getTableColumns, sql } from "drizzle-orm";
+import { legacyResourceOwner } from "pstdio-api-contracts/extension-host";
 import type { ResourceAnchor, ResourceRef } from "pstdio-api-contracts/extension-kernel";
 import type { DbClient } from "../db/connection.pglite";
 import { sessions, workspaces } from "../db/schemas.pg";
 import { resourceLinkRows } from "./resource-link-rows";
 import { createResourceLinksDBService, writeResourceLinks } from "./resource-links";
 
-export const legacyResourceOwner = (ref: ResourceRef) => {
-  if (ref.extensionId) return ref.extensionId;
-  if (["workspace", "session", "project"].includes(ref.type)) return "pstdio";
-  if (["ticket", "planner-attempt", "planner-review"].includes(ref.type)) return "pstdio.planner";
-  throw new Error(`Resource owner is required for "${ref.type}".`);
-};
+export { legacyResourceOwner } from "pstdio-api-contracts/extension-host";
 
 export const hostResourceRef = (kind: "workspace" | "session", row: { id: string; project_id: string | null }) => {
   if (!row.project_id) throw new Error("Resource has no project.");

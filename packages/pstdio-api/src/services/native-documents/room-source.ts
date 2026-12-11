@@ -1,5 +1,5 @@
 import type { NativeTextTarget } from "pstdio-api-contracts";
-import { NativeDocumentRoomError } from "pstdio-db";
+import { NativeDocumentRoomError } from "pstdio-api-contracts";
 import { NativeSourceRecoveryError, type StorageOwner } from "pstdio-sync";
 import type { ExtensionsRouteDeps } from "../../features/extensions/deps";
 import { type loadNativeMarkdownFile, NativeDocumentSourceError } from "./file-source";

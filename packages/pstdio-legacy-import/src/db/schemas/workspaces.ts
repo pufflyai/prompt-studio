@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { boolean, jsonb, pgTable, text, uniqueIndex } from "drizzle-orm/pg-core";
+import { defaultLocalWorkspaceCapabilities, type WorkspaceCapabilities } from "pstdio-api-contracts";
 import { files } from "./files";
 import { isoTimestamp } from "./iso-timestamp";
 import { projects } from "./projects";
@@ -21,29 +22,11 @@ export type WorkspaceProviderState =
   | "deleting"
   | "provider_missing";
 
-export type WorkspaceCapabilities = {
-  files: "none" | "read" | "write";
-  diff: boolean;
-  merge: boolean;
-  rebase: boolean;
-  delete: boolean;
-};
-
-export const defaultLocalWorkspaceCapabilities: WorkspaceCapabilities = {
-  files: "write",
-  diff: true,
-  merge: true,
-  rebase: true,
-  delete: true,
-};
-
-export const folderWorkspaceCapabilities: WorkspaceCapabilities = {
-  files: "write",
-  diff: false,
-  merge: false,
-  rebase: false,
-  delete: false,
-};
+export {
+  defaultLocalWorkspaceCapabilities,
+  folderWorkspaceCapabilities,
+  type WorkspaceCapabilities,
+} from "pstdio-api-contracts";
 
 export type WorkspaceProviderError = {
   code: string;

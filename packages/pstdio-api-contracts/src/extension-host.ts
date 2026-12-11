@@ -4,6 +4,7 @@ import { canonicalExtensionId } from "./extension-identity.ts";
 export * from "./extension-identity.ts";
 export { createExtensionUpgradePool } from "./extension-upgrade-pool.ts";
 export * from "./extension-webview-path.ts";
+export { legacyResourceOwner } from "./legacy-resource-owner.ts";
 
 export const isLoopbackExtensionConnectionHost = (hostname: string) =>
   hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]" || hostname === "::1";

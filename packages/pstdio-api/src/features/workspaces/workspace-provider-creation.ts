@@ -1,5 +1,5 @@
+import { folderWorkspaceCapabilities } from "pstdio-api-contracts";
 import type { JsonObject, WorkspaceProviderRef, WorkspaceProviderResult } from "pstdio-api-contracts/extension-kernel";
-import { folderWorkspaceCapabilities } from "pstdio-db";
 import type { WorkspacesRouteDeps } from "./deps";
 import { failWorkspaceCreation } from "./workspace-provider-create-failure";
 import { isBuiltInProviderId, remoteReadOnlyCapabilities, rootProviderId } from "./workspace-provider-identity";
