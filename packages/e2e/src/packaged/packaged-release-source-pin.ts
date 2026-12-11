@@ -77,7 +77,7 @@ export const expectPackagedReleaseSourcePin = () => {
         "source",
         "--compile",
         "--define",
-        `PSTDIO_BUILD_EXTENSION_SOURCE_COMMIT=${JSON.stringify(revision.commit)}`,
+        `FIXTURE_EXPECTED_COMMIT=${JSON.stringify(revision.commit)}`,
         join(
           dirname(Bun.resolveSync("pstdio-api/app", import.meta.dir)),
           "features/extensions/release-source-pin.fixture.ts",
@@ -96,7 +96,6 @@ export const expectPackagedReleaseSourcePin = () => {
             GIT_CONFIG_VALUE_0: "https://github.com/pufflyai/prompt-studio",
             PSTDIO_HOME: root,
             PSTDIO_EXTENSION_CATALOG: "",
-            PSTDIO_BUILD_EXTENSION_SOURCE_COMMIT: git("rev-parse", "HEAD"),
             PSTDIO_SIGNED_EXTENSION_CATALOG: url,
             PSTDIO_EXTENSION_CATALOG_TRUST_FILE: trust,
           },

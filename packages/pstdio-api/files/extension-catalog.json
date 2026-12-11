@@ -153,7 +153,7 @@
         "path": "extensions/pstdio-base-themes",
         "ref": "{hostRelease}"
       },
-      "default": true,
+      "default": false,
       "extensionId": "pstdio.base-themes",
       "icon": "Palette"
     },
@@ -328,6 +328,34 @@
       },
       "default": false,
       "icon": "square-terminal"
+    },
+    {
+      "installName": "code",
+      "displayName": "Code",
+      "description": "Workspaces, Terminal and tools for building software.",
+      "icon": "Package",
+      "origin": {
+        "kind": "git",
+        "url": "https://github.com/pufflyai/prompt-studio",
+        "path": "extensions/pstdio-code-pack",
+        "ref": "{hostRelease}"
+      },
+      "default": false,
+      "extensionId": "pstdio.code"
+    },
+    {
+      "installName": "planning",
+      "displayName": "Planning",
+      "description": "Plan projects, take notes and review agent reports.",
+      "icon": "Package",
+      "origin": {
+        "kind": "git",
+        "url": "https://github.com/pufflyai/prompt-studio",
+        "path": "extensions/pstdio-planning-pack",
+        "ref": "{hostRelease}"
+      },
+      "default": false,
+      "extensionId": "pstdio.planning"
     }
   ]
 }
