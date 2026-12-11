@@ -18,6 +18,7 @@ export interface ScreenProps {
   client: Client;
   agentId: string;
   section?: string;
+  locale?: string;
   t: Translate;
 }
 export function ErrorMessage({ error, onRetry, t }: { error?: string; onRetry?: () => void; t?: Translate }) {
@@ -158,6 +159,7 @@ export function entry(Screen: ComponentType<ScreenProps>) {
           client={client}
           agentId={agentId}
           section={typeof props.pageParams["settings-tab"] === "string" ? props.pageParams["settings-tab"] : undefined}
+          locale={props.locale}
           t={context.t}
         />
       </ChakraProvider>

@@ -248,7 +248,7 @@ function Memory({ client, agentId, t, data, refresh }: SectionProps) {
   );
 }
 export function AgentSettings(props: ScreenProps) {
-  const { client, agentId, section, t } = props;
+  const { client, agentId, section, locale, t } = props;
   const [navigationError, setNavigationError] = useState<string>();
   const query = useRead(client, () => client.commands["ui.settings.read"]({ agentId }));
   return (
@@ -262,6 +262,12 @@ export function AgentSettings(props: ScreenProps) {
       onConfiguration={() => {
         setNavigationError(undefined);
         void client.commands["open-configuration"]({ agentId }).catch((cause) => setNavigationError(String(cause)));
+      }}
+      onExternalApproval={() => {
+        setNavigationError(undefined);
+        void client.commands["open-external-approval"]({ agentId, locale }).catch((cause) =>
+          setNavigationError(String(cause)),
+        );
       }}
       instructions={query.data && <Instructions {...props} data={query.data} refresh={query.refresh} />}
       memory={query.data && <Memory {...props} data={query.data} refresh={query.refresh} />}

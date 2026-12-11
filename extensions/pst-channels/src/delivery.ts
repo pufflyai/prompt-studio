@@ -31,8 +31,14 @@ export type PostResult =
   | { kind: "rejected" }
   | { kind: "uncertain" };
 
+export type SlackStreamAction =
+  | { kind: "start"; recipientId: string; text: string }
+  | { kind: "append"; messageId: string; text: string }
+  | { kind: "stop"; messageId: string };
+
 export interface DeliveryTransport {
   post(input: { target: SlackTarget; text: string }): Promise<PostResult>;
+  stream?(input: { target: SlackTarget; action: SlackStreamAction }): Promise<PostResult>;
 }
 
 export const slackMessageId = /^\d{10,}\.\d{6}$/;

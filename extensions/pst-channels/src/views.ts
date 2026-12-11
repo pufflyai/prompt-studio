@@ -7,11 +7,11 @@ import {
   l10n,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
-import french from "../l10n/fr.json" with { type: "json" };
 import { bindingParams, inboundAppParams, inboundCommands } from "./bindings";
 import { channelCommands, destinationParams, resolveParams } from "./commands";
 import { configurationCommands } from "./configuration";
 import { connectionCommands, connectionCreateParams } from "./connection";
+import { conversationProblem } from "./conversation-problems";
 import { grantCommands, issueGrantParams } from "./grant-commands";
 import { channelsChanged, listDeliveries, readConnection } from "./store";
 
@@ -238,6 +238,7 @@ const bindings = defineView({
       { id: "channelId", label: l10n("destinations.channel", "Slack channel ID"), filterable: false },
       { id: "harnessId", label: l10n("bindings.harness", "Harness ID"), filterable: false },
       { id: "model", label: l10n("bindings.model", "Model ID"), filterable: false },
+      { id: "agentId", label: l10n("bindings.agent", "Approved persistent agent ID"), filterable: false },
       { id: "enabled", label: l10n("views.desired", "Enabled"), type: "boolean", filterable: false },
       {
         id: "generation",
@@ -271,11 +272,6 @@ const bindings = defineView({
   },
 });
 
-const admissionRefused = l10n(
-  "conversations.admissionRefused",
-  "Check the harness, model, and workspace in the Slack binding.",
-);
-
 const conversations = defineView({
   id: "conversations",
   title: l10n("views.conversations", "Conversations"),
@@ -295,14 +291,10 @@ const conversations = defineView({
     refreshEvents: [channelsChanged],
     async query(ctx, { page }) {
       const result = await readCollectionPage(ctx.storage, { index: "slack-inbox", page });
-      const message =
-        page?.viewer?.locale.toLowerCase().split("-")[0] === "fr"
-          ? french["conversations.admissionRefused"]
-          : (admissionRefused.default ?? "");
       return {
         rows: result.records.map(({ fields }) => ({
           id: String(fields.id),
-          values: { ...fields, diagnostic: fields.diagnostic === "admission_refused" ? message : null },
+          values: { ...fields, diagnostic: conversationProblem(fields.diagnostic, page?.viewer?.locale) },
         })),
         page: result.page,
       };

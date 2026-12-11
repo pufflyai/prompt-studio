@@ -105,5 +105,16 @@
   "activity.status.failed": "Échec",
   "activity.status.stopped": "Arrêté",
   "agents.taskPlaceholder": "Donnez une tâche à l’agent",
-  "routines.pauseCommand": "Mettre la routine en pause"
+  "routines.pauseCommand": "Mettre la routine en pause",
+  "external.fenceBinding": "Mettre fin à une génération de liaison Slack",
+  "external.agent": "Identifiant de l’agent",
+  "external.app": "Identifiant de l’application Slack",
+  "external.approve": "Autoriser un agent pour un canal Slack",
+  "external.channel": "Identifiant du canal Slack",
+  "external.continue": "Poursuivre une session externe approuvée",
+  "external.enabled": "Autoriser ce canal",
+  "external.policy": "Lire la cible Slack approuvée",
+  "external.receipt": "Lire le reçu d’une demande externe approuvée",
+  "external.start": "Démarrer une session externe approuvée",
+  "external.team": "Identifiant de l’espace Slack"
 }

@@ -55,3 +55,64 @@ test("the pinned adapter verifies the installation, posts one final message and 
     rmSync(stateRoot, { recursive: true, force: true });
   }
 });
+
+test("uses the qualified Slack stream methods with the exact same recipient, thread and returned message", async () => {
+  const calls: [string, Record<string, FormDataEntryValue>][] = [];
+  const messageId = "1710000000.000002";
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(request) {
+      const method = new URL(request.url).pathname;
+      if (method === "/api/auth.test") return Response.json({ ok: true, team_id: "T123", user_id: "U123" });
+      calls.push([method, Object.fromEntries(await request.formData())]);
+      return Response.json({ ok: true, ts: messageId });
+    },
+  });
+  const stateRoot = mkdtempSync(join(tmpdir(), "channels-stream-"));
+  const threadTs = "1710000000.000001";
+  const target = { teamId: "T123", channelId: "C123", generation: 1, threadTs };
+  try {
+    const transport = await openSlackOutbound({
+      teamId: target.teamId,
+      token: "xoxb-fake-for-loopback-only",
+      apiUrl: new URL("api/", server.url).href,
+      stateRoot,
+    });
+    try {
+      expect(
+        await transport.stream!({ target, action: { kind: "start", recipientId: "U456", text: "first" } }),
+      ).toEqual({
+        kind: "delivered",
+        messageId,
+      });
+      expect(await transport.stream!({ target, action: { kind: "append", messageId, text: "second" } })).toEqual({
+        kind: "delivered",
+        messageId,
+      });
+      expect(await transport.stream!({ target, action: { kind: "stop", messageId } })).toEqual({
+        kind: "delivered",
+        messageId,
+      });
+      expect(calls).toEqual([
+        [
+          "/api/chat.startStream",
+          {
+            channel: target.channelId,
+            thread_ts: threadTs,
+            recipient_team_id: target.teamId,
+            recipient_user_id: "U456",
+            markdown_text: "first",
+          },
+        ],
+        ["/api/chat.appendStream", { channel: target.channelId, ts: messageId, markdown_text: "second" }],
+        ["/api/chat.stopStream", { channel: target.channelId, ts: messageId }],
+      ]);
+    } finally {
+      await transport.close();
+    }
+  } finally {
+    await server.stop(true);
+    rmSync(stateRoot, { recursive: true, force: true });
+  }
+});

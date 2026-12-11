@@ -1,0 +1,47 @@
+import type { DeliveryStatus } from "./delivery";
+import { maxSlackMessageLength } from "./gateway-protocol";
+
+type ReplySegment = { id: string; text: string };
+
+export const maxSlackReplySegments = 8;
+export const maxSlackReplyLength = (maxSlackMessageLength - 100) * maxSlackReplySegments;
+const highSurrogate = /[\uD800-\uDBFF]/;
+
+export const planReplySegments = (conversationId: string, requestId: string, text: string): ReplySegment[] => {
+  if (text.length > maxSlackReplyLength) throw new Error("The Slack reply exceeds the supported segment limit.");
+  const parts: ReplySegment[] = [];
+  let start = 0;
+  while (start < text.length) {
+    let end = Math.min(start + maxSlackMessageLength, text.length);
+    if (end < text.length) {
+      // Prefer a complete paragraph without splitting a Unicode code point.
+      const paragraph = text.lastIndexOf("\n\n", end - 2);
+      if (paragraph >= end - 100) end = paragraph + 2;
+      if (highSurrogate.test(text[end - 1] ?? "") && text.length > end) end--;
+    }
+    const ordinal = parts.length;
+    const id = Bun.CryptoHasher.hash("sha256", JSON.stringify([conversationId, requestId, ordinal]), "hex");
+    parts.push({ id, text: text.slice(start, end) });
+    start = end;
+  }
+  if (parts.length > maxSlackReplySegments) throw new Error("The Slack reply exceeds the supported segment limit.");
+  return parts;
+};
+
+export const reconcileReplySegments = async (
+  segments: ReplySegment[],
+  receipts: {
+    read(id: string): Promise<DeliveryStatus | undefined>;
+    send(segment: ReplySegment): Promise<DeliveryStatus>;
+  },
+): Promise<DeliveryStatus> => {
+  for (const segment of segments) {
+    const status = await receipts.read(segment.id);
+    if (status === "delivered") continue;
+    if (status === "sending" || status === "uncertain") return "uncertain";
+    if (status === "abandoned") return "abandoned";
+    const next = await receipts.send(segment);
+    if (next !== "delivered") return next;
+  }
+  return "delivered";
+};

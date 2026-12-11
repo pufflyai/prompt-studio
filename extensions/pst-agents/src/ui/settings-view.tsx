@@ -1,4 +1,4 @@
-import { Button, Stack, Tabs, Text } from "@chakra-ui/react";
+import { Button, HStack, Stack, Tabs, Text } from "@chakra-ui/react";
 import { ScrollArea } from "@pstdio/ui";
 import type { ReactNode } from "react";
 import { ErrorMessage, type Translate } from "./shared";
@@ -9,19 +9,29 @@ interface SettingsViewProps {
   error?: string;
   onRetry?(): void;
   onConfiguration?(): void;
+  onExternalApproval?(): void;
   instructions?: ReactNode;
   memory?: ReactNode;
   routines?: ReactNode;
 }
 export function SettingsView(props: SettingsViewProps) {
-  const { t, section, error, onRetry, onConfiguration, instructions, memory, routines } = props;
+  const { t, section, error, onRetry, onConfiguration, onExternalApproval, instructions, memory, routines } = props;
   return (
     <Stack h="100dvh" minH="0" p="md" gap="sm">
       <ErrorMessage error={error} onRetry={onRetry} t={t} />
-      {onConfiguration && (
-        <Button size="sm" variant="outline" alignSelf="start" onClick={onConfiguration}>
-          {t("agents.configuration", "Agent configuration")}
-        </Button>
+      {(onConfiguration || onExternalApproval) && (
+        <HStack flexWrap="wrap">
+          {onConfiguration && (
+            <Button size="sm" variant="outline" onClick={onConfiguration}>
+              {t("agents.configuration", "Agent configuration")}
+            </Button>
+          )}
+          {onExternalApproval && (
+            <Button size="sm" variant="outline" onClick={onExternalApproval}>
+              {t("external.approve", "Approve an agent for a Slack channel")}
+            </Button>
+          )}
+        </HStack>
       )}
       {instructions ? (
         <Tabs.Root

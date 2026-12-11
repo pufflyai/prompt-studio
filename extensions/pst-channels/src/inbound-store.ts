@@ -11,7 +11,9 @@ export type Binding = {
   channelId: string;
   senderIds: string[];
   workspaceId: string;
-  harness: { harnessId: string; model?: string; params?: Record<string, string | boolean> };
+  replyMode?: "multipart" | "stream";
+  harness?: { harnessId: string; model?: string; params?: Record<string, string | boolean> };
+  agentTarget?: { agentId: string; revision: string };
 };
 export type InboundStatus =
   | "queued"
@@ -55,6 +57,7 @@ export const inboxIndexes: StorageRecordIndex[] = [
       generation: { path: ["generation"], type: "number" },
       harnessId: { path: ["harness", "harnessId"], type: "string" },
       model: { path: ["harness", "model"], type: "string" },
+      agentId: { path: ["agentTarget", "agentId"], type: "string" },
     },
   },
   {

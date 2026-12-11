@@ -48,7 +48,7 @@ export async function routineFixture() {
                 key: input.key,
                 projectId: "test-project",
                 deviceId: "device",
-                sessionId: `s${inputs.length}`,
+                sessionId: input.target.kind === "existing" ? input.target.sessionId : `s${inputs.length}`,
                 requestId: `r${inputs.length}`,
                 status: "running",
                 assistantMessageIds: [],

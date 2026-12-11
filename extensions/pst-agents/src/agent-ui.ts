@@ -3,6 +3,7 @@ import { showAgentState } from "./agent-state";
 import { identityUpdate, memoryApply, ownedAgent, wake, wakePrompt } from "./commands";
 import { openConfiguration, openSettings, runPage } from "./editors";
 import { changed } from "./events";
+import { openExternalApproval } from "./external-approval-ui";
 import { runIndex } from "./indexes";
 import { readMemory } from "./memory";
 import { readIdentity } from "./profiles";
@@ -152,7 +153,14 @@ export const activityOpen = defineCommand({
   },
 });
 
-export const uiCommands = [activitySubmit, activityList, settingsRead, routinesList, activityOpen];
+export const uiCommands = [
+  activitySubmit,
+  activityList,
+  settingsRead,
+  routinesList,
+  activityOpen,
+  openExternalApproval,
+];
 export const uiCommandMap = {
   "ui.activity.submit": activitySubmit,
   "ui.activity.list": activityList,
@@ -168,4 +176,5 @@ export const uiCommandMap = {
   "routines.pause": pause,
   "open-settings": openSettings,
   "open-configuration": openConfiguration,
+  "open-external-approval": openExternalApproval,
 };
