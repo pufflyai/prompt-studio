@@ -25,3 +25,4 @@ export * from "./schemas/storage-personal-history";
 export * from "./schemas/storage-records";
 export type { JsonObject, ResourceRef } from "./schemas/types";
 export * from "./schemas/workspaces";
+export * from "./schemas/session-submissions";
