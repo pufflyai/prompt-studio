@@ -19,6 +19,14 @@ export async function routineFixture() {
         getCapacity: async () => ({ deviceId: "device", deviceName: "Local", activeCount: 0, limit: null }),
       },
       sessions: {
+        history: {
+          search: async () => {
+            throw new Error("This fixture has no saved history source.");
+          },
+          read: async () => {
+            throw new Error("This fixture has no saved history source.");
+          },
+        },
         submissions: {
           get: async ({ key }) => receipts.get(key) ?? null,
           submit: async (input) => {
