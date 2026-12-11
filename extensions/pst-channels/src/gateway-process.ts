@@ -1,10 +1,13 @@
 import { fileURLToPath } from "node:url";
 import type { CommandContext } from "@pstdio/sdk/extensions";
 import { supportsTaskAuthority } from "./authorization";
-import { gatewayStream, readGatewayHealth, slackTokenVariable } from "./gateway-protocol";
+import { readGatewayIngress } from "./gateway-ingress";
+import { encodeGatewayFrame, gatewayStream, readGatewayHealth, slackTokenVariable } from "./gateway-protocol";
 import { gatewayRequests } from "./gateway-transport";
-import { outboundWorker } from "./outbound";
-import type { Connection, Health } from "./store";
+import { acceptInbound } from "./inbound-store";
+import { outboundWorker, ownsGateway } from "./outbound";
+import { slackAppTokenVariable } from "./slack-ingress";
+import { type Connection, type Health, readConnection } from "./store";
 
 export const runGateway = async (
   ctx: CommandContext,
@@ -12,7 +15,8 @@ export const runGateway = async (
   rootPath: string,
   reportHealth: (health: Health) => Promise<Connection | undefined>,
 ) => {
-  const { generation } = running;
+  const { generation, teamId, inboundAppId } = running;
+  const address = { generation, teamId };
   const child = ctx.process.spawn({
     command: [
       process.execPath,
@@ -21,9 +25,10 @@ export const runGateway = async (
       fileURLToPath(new URL("./gateway.ts", import.meta.url)),
       running.teamId,
       String(generation),
+      ...(inboundAppId ? [inboundAppId] : []),
     ],
     env: { BUN_BE_BUN: "1" },
-    envFromHost: [slackTokenVariable],
+    envFromHost: [slackTokenVariable, ...(inboundAppId ? [slackAppTokenVariable] : [])],
     workspaceId: running.workspaceId,
     cwd: rootPath,
     // The supervisor stays active for the whole gateway lifetime. The host can
@@ -36,15 +41,34 @@ export const runGateway = async (
   const controller = new AbortController();
   const requestStop = () => {
     controller.abort();
+    transport.close();
     void child.kill().catch(() => undefined);
   };
-  const transport = gatewayRequests(running, (frame) => child.write(frame), requestStop);
+  const transport = gatewayRequests(address, (frame) => child.write(frame), requestStop);
   ctx.signal.addEventListener("abort", requestStop, { once: true });
-  const timeout = setTimeout(requestStop, 15_000);
+  const timeout = setTimeout(requestStop, inboundAppId ? 25_000 : 15_000);
   const acceptFrame = async (frame: unknown) => {
     const status = readGatewayHealth(frame, running);
     if (!status) {
-      transport.receive(frame);
+      const ingress = inboundAppId && readGatewayIngress(frame, address);
+      if (ingress && ingress.message.appId === inboundAppId) {
+        const active = ownsGateway((await readConnection(ctx.storage)).value, running);
+        const local = (await ctx.account.projectSyncStatus()).state === "local";
+        const disposition =
+          active && local && !controller.signal.aborted
+            ? await acceptInbound(ctx.storage, ingress.message).catch(() => "retry" as const)
+            : "retry";
+        const reply = {
+          version: 1 as const,
+          ...address,
+          kind: "ingressReceipt",
+          correlationId: ingress.correlationId,
+          disposition,
+        };
+        await child.write(encodeGatewayFrame(reply));
+      } else {
+        transport.receive(frame);
+      }
       return;
     }
     clearTimeout(timeout);

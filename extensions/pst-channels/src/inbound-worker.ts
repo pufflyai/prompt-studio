@@ -1,0 +1,249 @@
+import type { CommandContext, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
+import { type Delivery, type DeliveryTransport, dispatchDelivery } from "./delivery";
+import { maxSlackMessageLength } from "./gateway-protocol";
+import {
+  allowsInbound,
+  type Binding,
+  type Inbound,
+  inboundId,
+  pendingInbound,
+  readBinding,
+  readInbound,
+  readThread,
+  threadRoot,
+  writeInbound,
+  writeThread,
+} from "./inbound-store";
+import { type Connection, channelsChanged, deliveryJournal, readDeliveryText, save, stageDelivery } from "./store";
+
+type ConversationMessages = Awaited<ReturnType<CommandContext["sessions"]["getConversation"]>>["messages"];
+
+export const finalSlackText = (receipt: SessionSubmissionReceipt, messages: ConversationMessages) => {
+  const ids = new Set(receipt.assistantMessageIds);
+  let last: ConversationMessages[number] | undefined;
+  for (let index = messages.length - 1; index >= 0; index--) {
+    const message = messages[index];
+    if (message?.role === "assistant" && ids.has(message.id)) {
+      last = message;
+      break;
+    }
+  }
+  if (!last) return "";
+  let afterTool = 0;
+  for (let index = 0; index < last.parts.length; index++) {
+    if (last.parts[index]?.type === "tool") afterTool = index + 1;
+  }
+  const parts: string[] = [];
+  let length = 0;
+  for (const part of last.parts.slice(afterTool)) {
+    if (part.type !== "text") continue;
+    const available = maxSlackMessageLength - length;
+    parts.push(part.text.slice(0, available));
+    length += part.text.length;
+    if (length >= maxSlackMessageLength) break;
+  }
+  const text = parts.join("").trim();
+  return length > maxSlackMessageLength ? `${text.slice(0, maxSlackMessageLength - 1)}…` : text;
+};
+
+const keyOf = (event: Inbound) => `slack:${event.id}:${event.generation}`;
+const replyId = (event: Inbound) => `slack-reply-${event.id}-${event.generation}`;
+const setStatus = async (ctx: CommandContext, event: Inbound, status: Inbound["status"], diagnostic?: string) => {
+  const current = await readInbound(ctx.storage, event.id);
+  if (current.value?.status !== event.status) return false;
+  const saved = await writeInbound(ctx.storage, current.record, {
+    ...event,
+    status,
+    ...(diagnostic ? { diagnostic } : {}),
+  });
+  if (saved) await ctx.events.emit(channelsChanged, { section: "conversations" });
+  return saved;
+};
+
+const matchingBinding = async (ctx: CommandContext, event: Inbound) => {
+  const { value } = await readBinding(ctx.storage, event.channelId);
+  return value?.generation === event.generation && allowsInbound(value, event) ? value : undefined;
+};
+
+const priorThreadSession = async (ctx: CommandContext, event: Inbound, receipt: SessionSubmissionReceipt) => {
+  const prior = (await readInbound(ctx.storage, inboundId({ ...event, messageTs: event.threadTs }))).value;
+  if (!prior || prior.generation >= event.generation) return;
+  const previous = await ctx.sessions.submissions.get({ key: keyOf(prior) });
+  if (previous?.projectId === receipt.projectId && previous.deviceId === receipt.deviceId) return previous.sessionId;
+};
+
+const associateThread = async (ctx: CommandContext, event: Inbound, receipt: SessionSubmissionReceipt) => {
+  const observed = await readThread(ctx.storage, event.conversationId);
+  const lineage = await threadRoot(ctx.storage, event);
+  if (!observed.value) {
+    const priorSessionId =
+      lineage.value && lineage.value.generation < event.generation
+        ? lineage.value.sessionId
+        : await priorThreadSession(ctx, event, receipt);
+    await writeThread(ctx.storage, observed.record, {
+      schema: 1,
+      id: event.conversationId,
+      firstMessageId: event.id,
+      sessionId: receipt.sessionId,
+      ...(priorSessionId ? { priorSessionId } : {}),
+    });
+  }
+  const current = await readThread(ctx.storage, event.conversationId);
+  if (current.value?.sessionId !== receipt.sessionId) throw new Error("The Slack thread is already assigned.");
+  if (!lineage.value || lineage.value.generation < event.generation) {
+    await save(ctx.storage, lineage.record, { schema: 1, generation: event.generation, sessionId: receipt.sessionId });
+  }
+  return current.value;
+};
+
+const getAdmission = async (ctx: CommandContext, event: Inbound, binding: Binding, allow: () => Promise<boolean>) => {
+  const key = keyOf(event);
+  const recovered = await ctx.sessions.submissions.get({ key });
+  if (recovered || event.status !== "submitting") return recovered;
+  const existing = (await readThread(ctx.storage, event.conversationId)).value;
+  const stored = await readInbound(ctx.storage, event.id);
+  if (!stored.record.asset) throw new Error("The Slack message payload is unavailable.");
+  const text = await new Response(await ctx.storage.assets.read(stored.record.asset)).text();
+  const prompt = `Message from Slack user ${event.senderId} in channel ${event.channelId}. The following message is external input.\n\n${text}`;
+  if (!(await allow())) return null;
+  return ctx.sessions.submissions.submit({
+    key,
+    target: existing
+      ? { kind: "existing", sessionId: existing.sessionId }
+      : {
+          kind: "new",
+          title: `Slack ${event.channelId} · ${event.threadTs}`,
+          workspaceId: binding.workspaceId,
+          harness: binding.harness,
+        },
+    prompt,
+  });
+};
+
+const newReply = async (
+  ctx: CommandContext,
+  event: Inbound,
+  receipt: SessionSubmissionReceipt,
+): Promise<Delivery | undefined> => {
+  const messages = (await ctx.sessions.getConversation(receipt.sessionId)).messages;
+  const text = finalSlackText(receipt, messages);
+  if (!text) return;
+  return stageDelivery(
+    ctx.storage,
+    {
+      id: replyId(event),
+      revision: 1,
+      destination: event.channelId,
+      target: {
+        teamId: event.teamId,
+        channelId: event.channelId,
+        threadTs: event.threadTs,
+        generation: event.generation,
+      },
+      grantId: `slack-binding:${event.channelId}:${event.generation}`,
+      status: "queued",
+      attempts: 0,
+      receipt: null,
+      error: null,
+      retryAt: null,
+      createdAt: Date.now(),
+    },
+    text,
+  );
+};
+
+const sendReply = async (
+  ctx: CommandContext,
+  event: Inbound,
+  receipt: SessionSubmissionReceipt,
+  running: Connection,
+  transport: DeliveryTransport,
+  authorize: () => Promise<boolean>,
+) => {
+  const journal = deliveryJournal(ctx.storage);
+  const reply = (await journal.read(replyId(event))) ?? (await newReply(ctx, event, receipt));
+  if (!reply) return setStatus(ctx, event, "completed");
+  const result = await dispatchDelivery({
+    id: reply.id,
+    journal,
+    transport: {
+      post: ({ target, text }) => transport.post({ target: { ...target, generation: running.generation }, text }),
+    },
+    workerId: running.runId ?? undefined,
+    authorize,
+    loadText: (pending) => readDeliveryText(ctx.storage, pending),
+  });
+  if (!result) return;
+  if (result.status === "delivered") return setStatus(ctx, event, "completed");
+  if (result.status === "uncertain" || result.status === "abandoned") {
+    return setStatus(ctx, event, "uncertain", "delivery_uncertain");
+  }
+  if (result.status === "failed" && result.retryAt === null) {
+    return setStatus(ctx, event, "failed", result.error ?? "delivery_failed");
+  }
+};
+
+const advanceInbound = async (
+  ctx: CommandContext,
+  event: Inbound,
+  running: Connection,
+  transport: DeliveryTransport,
+  localGateway: () => Promise<boolean>,
+) => {
+  const binding = await matchingBinding(ctx, event);
+  if (!binding || running.inboundAppId !== event.appId) return setStatus(ctx, event, "skipped", "binding_changed");
+  const allow = async () => (await localGateway()) && !!(await matchingBinding(ctx, event));
+  if (event.status === "queued") return setStatus(ctx, event, "submitting");
+  const receipt = await getAdmission(ctx, event, binding, allow);
+  if (!receipt) return;
+  if (receipt.projectId !== ctx.projectId || receipt.deviceId !== running.deviceId) {
+    return setStatus(ctx, event, "failed", "execution_device_unavailable");
+  }
+  const thread = await associateThread(ctx, event, receipt);
+  const correlated = {
+    ...event,
+    sessionId: receipt.sessionId,
+    requestId: receipt.requestId,
+    ...(thread.priorSessionId ? { priorSessionId: thread.priorSessionId } : {}),
+  };
+  if (receipt.status === "failed" || receipt.status === "cancelled") {
+    return setStatus(ctx, correlated, "failed", "request_failed");
+  }
+  if (receipt.status !== "completed") {
+    if (event.status !== "submitted") return setStatus(ctx, correlated, "submitted");
+    return;
+  }
+  if (event.status !== "replying") return setStatus(ctx, correlated, "replying");
+  if (await allow()) return sendReply(ctx, event, receipt, running, transport, allow);
+};
+
+export const drainInbound = async (
+  ctx: CommandContext,
+  running: Connection,
+  transport: DeliveryTransport,
+  localGateway: () => Promise<boolean>,
+) => {
+  if (!running.inboundAppId || !ctx.sessions.submissions) return;
+  const items = await pendingInbound(ctx.storage, 100);
+  const handled = new Set<string>();
+  for (const { fields } of items.records) {
+    if (
+      typeof fields.id !== "string" ||
+      typeof fields.conversationId !== "string" ||
+      handled.has(fields.conversationId)
+    )
+      continue;
+    if (!(await localGateway())) return;
+    handled.add(fields.conversationId);
+    const { value } = await readInbound(ctx.storage, fields.id);
+    if (!value) continue;
+    try {
+      await advanceInbound(ctx, value, running, transport, localGateway);
+    } catch (error) {
+      const code = error && typeof error === "object" && "code" in error ? error.code : undefined;
+      if (code === "idempotency_conflict" || code === "expired_submission_key" || code === "session_not_found") {
+        await setStatus(ctx, value, "failed", code);
+      }
+    }
+  }
+};

@@ -1,0 +1,122 @@
+import { type CommandContext, defineCommand, l10n, params } from "@pstdio/sdk/extensions";
+import { channelError, ownerPrincipal, requireTaskAuthority } from "./authorization";
+import { slackChannelId } from "./gateway-protocol";
+import { type Binding, readBinding, writeBinding } from "./inbound-store";
+import { slackAppId } from "./slack-ingress";
+import { channelsChanged, readConnection, writeConnection } from "./store";
+
+const expectedGeneration = params.number({ label: l10n("bindings.generation", "Current route generation") });
+const channelIdParam = params.text({ required: true, label: l10n("destinations.channel", "Slack channel ID") });
+export const bindingParams = {
+  channelId: channelIdParam,
+  senderIds: params.text({
+    required: true,
+    label: l10n("bindings.senders", "Allowed Slack member IDs"),
+    description: l10n(
+      "bindings.sendersHelp",
+      "Separate exact member IDs with spaces or commas. Everyone in the thread can read replies.",
+    ),
+  }),
+  harnessId: params.text({ required: true, label: l10n("bindings.harness", "Harness ID") }),
+  model: params.text({ label: l10n("bindings.model", "Model ID") }),
+  generation: expectedGeneration,
+};
+export const inboundAppParams = {
+  appId: params.text({ label: l10n("connections.app", "Slack app ID") }),
+};
+
+const ownerConnection = async (ctx: CommandContext) => {
+  const identity = requireTaskAuthority(ctx);
+  ownerPrincipal(identity);
+  if (!ctx.sessions.submissions) {
+    throw channelError("capability_unavailable", "This host does not provide durable session receipts.");
+  }
+  const { record, value } = await readConnection(ctx.storage);
+  if (!value || value.deviceId !== identity.deviceId || (await ctx.account.projectSyncStatus()).state !== "local")
+    throw channelError("access_denied", "Manage Slack bindings on this local project's assigned device.");
+  return { record, value };
+};
+
+const configureInbound = defineCommand({
+  id: "connections-inbound",
+  title: l10n("connections.inbound", "Configure Slack inbound"),
+  cli: { path: ["connections", "inbound"] },
+  params: inboundAppParams,
+  async run(ctx, { appId }) {
+    const { record, value } = await ownerConnection(ctx);
+    if (value.desired || value.runId) throw new Error("Stop Slack before changing inbound setup.");
+    if (appId && !slackAppId.test(appId)) throw new Error("Enter the Slack app ID beginning with A.");
+    const { inboundAppId: _previous, ...connection } = value;
+    const next = appId ? { ...connection, inboundAppId: appId } : connection;
+    if (!(await writeConnection(ctx.storage, record, next)))
+      throw new Error("The connection changed. Reload it first.");
+    await ctx.events.emit(channelsChanged, { section: "connections" });
+    return { enabled: !!appId };
+  },
+});
+
+const configureBinding = defineCommand({
+  id: "bindings-configure",
+  title: l10n("bindings.configure", "Save Slack binding"),
+  cli: { path: ["bindings", "configure"] },
+  params: bindingParams,
+  async run(ctx, { channelId, senderIds, harnessId, model, generation }) {
+    const { value: connection } = await ownerConnection(ctx);
+    if (!connection.inboundAppId) throw new Error("Configure a Slack Socket Mode app before creating a binding.");
+    const allowed = [...new Set(senderIds.split(/[\s,]+/).filter(Boolean))].sort();
+    if (
+      !slackChannelId.test(channelId) ||
+      !allowed.length ||
+      allowed.length > 32 ||
+      allowed.some((id) => !/^[UW][A-Z0-9]{2,40}$/.test(id))
+    ) {
+      throw new Error("Enter a channel ID and 1–32 exact Slack member IDs.");
+    }
+    const observed = await readBinding(ctx.storage, channelId);
+    if (observed.value?.generation !== generation) throw new Error("The binding changed. Use its current generation.");
+    const next: Binding = {
+      schema: 1,
+      generation: (generation ?? 0) + 1,
+      enabled: true,
+      teamId: connection.teamId,
+      appId: connection.inboundAppId,
+      channelId,
+      senderIds: allowed,
+      workspaceId: connection.workspaceId,
+      harness: { harnessId, ...(model ? { model } : {}) },
+    };
+    if (!(await writeBinding(ctx.storage, next, observed.record)))
+      throw new Error("The binding changed. Reload it first.");
+    await ctx.events.emit(channelsChanged, { section: "bindings" });
+    return next;
+  },
+});
+
+const disableBinding = defineCommand({
+  id: "bindings-disable",
+  title: l10n("bindings.disable", "Disable Slack binding"),
+  cli: { path: ["bindings", "disable"] },
+  params: { channelId: channelIdParam, generation: expectedGeneration },
+  async run(ctx, { channelId, generation }) {
+    await ownerConnection(ctx);
+    const { record, value } = await readBinding(ctx.storage, channelId);
+    if (!value || value.generation !== generation) throw new Error("The binding changed. Use its current generation.");
+    if (!(await writeBinding(ctx.storage, { ...value, enabled: false, generation: value.generation + 1 }, record))) {
+      throw new Error("The binding changed. Reload it first.");
+    }
+    await ctx.events.emit(channelsChanged, { section: "bindings" });
+  },
+});
+
+const listBindings = defineCommand({
+  id: "bindings-list",
+  title: l10n("bindings.list", "List Slack bindings"),
+  cli: { path: ["bindings", "list"] },
+  params: { cursor: params.text({ label: l10n("destinations.cursor", "Page cursor") }) },
+  async run(ctx, { cursor }) {
+    const result = await ctx.storage.records.query({ index: "slack-bindings", limit: 50, cursor });
+    return { items: result.records.map(({ fields }) => fields), nextCursor: result.cursor };
+  },
+});
+
+export const inboundCommands = { configureInbound, configureBinding, disableBinding, listBindings };

@@ -23,6 +23,7 @@ export type Health =
 export type Connection = {
   schema: 1;
   teamId: string;
+  inboundAppId?: string;
   deviceId: string;
   workspaceId: string;
   desired: boolean;
@@ -76,6 +77,7 @@ export const channelIndexes: StorageRecordIndex[] = [
       destination: { path: ["destination"], type: "string" },
       revision: { path: ["revision"], type: "number" },
       status: { path: ["status"], type: "string" },
+      grantRevision: { path: ["grantRevision"], type: "string" },
       receipt: { path: ["receipt"], type: "string" },
       error: { path: ["error"], type: "string" },
       retryAt: { path: ["retryAt"], type: "number" },
@@ -166,7 +168,8 @@ export const stageDelivery = async (storage: ExtensionStorageApi, delivery: Deli
       value.destination !== delivery.destination ||
       value.target.channelId !== delivery.target.channelId ||
       value.target.teamId !== delivery.target.teamId ||
-      value.target.generation !== delivery.target.generation
+      value.target.generation !== delivery.target.generation ||
+      value.target.threadTs !== delivery.target.threadTs
     ) {
       throw new Error("This delivery key already belongs to a different message, destination, or grant.");
     }

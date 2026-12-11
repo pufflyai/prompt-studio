@@ -1,0 +1,183 @@
+import { expect, test } from "bun:test";
+import type { CommandContext, SessionSubmissionInput, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
+import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import type { DeliveryTransport } from "./delivery";
+import { acceptInbound, type Binding, inboundId, inboxIndexes, readInbound, writeBinding } from "./inbound-store";
+import { drainInbound } from "./inbound-worker";
+import type { SlackMessage } from "./slack-ingress";
+import { type Connection, channelIndexes } from "./store";
+
+const binding: Binding = {
+  schema: 1,
+  generation: 1,
+  enabled: true,
+  teamId: "T123",
+  appId: "A123",
+  channelId: "C123",
+  senderIds: ["U123"],
+  workspaceId: "workspace-a",
+  harness: { harnessId: "fake-harness", model: "fake-model" },
+};
+const running: Connection = {
+  schema: 1,
+  generation: 1,
+  desired: true,
+  teamId: "T123",
+  inboundAppId: "A123",
+  workspaceId: "workspace-a",
+  deviceId: "device-a",
+  health: "verified",
+  runId: "gateway-run",
+};
+const root: SlackMessage = {
+  appId: "A123",
+  teamId: "T123",
+  channelId: "C123",
+  senderId: "U123",
+  kind: "app_mention",
+  eventId: "Ev123",
+  messageTs: "1710000000.000001",
+  threadTs: "1710000000.000001",
+  text: "start task",
+};
+const reply: SlackMessage = {
+  ...root,
+  kind: "message",
+  eventId: "Ev124",
+  messageTs: "1710000001.000001",
+  text: "follow up",
+};
+
+const setup = async () => {
+  const submitted: SessionSubmissionInput[] = [];
+  const completed = new Map<string, SessionSubmissionReceipt>();
+  const posts: Parameters<DeliveryTransport["post"]>[0][] = [];
+  const storage = createMemoryStorage({ indexes: [...channelIndexes, ...inboxIndexes] });
+  await writeBinding(storage, binding);
+  const defaults = makeCommandContext({ storage, params: {} });
+  const conversation: Awaited<ReturnType<CommandContext["sessions"]["getConversation"]>> = {
+    session: {
+      id: "native-session",
+      title: "Test",
+      status: "completed",
+      archived: false,
+      agent: "fake-harness",
+      cwd: null,
+      lastSelectedModel: "fake-model",
+      workspaceId: "workspace-a",
+      originalSessionId: null,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      lastRequestStarted: null,
+      lastRequestEnded: null,
+      usage: null,
+      projectId: "project-a",
+      agentSessionId: null,
+      sessionFileId: null,
+      params: null,
+    },
+    messages: [
+      {
+        id: "first",
+        role: "assistant",
+        parts: [
+          { type: "text", text: "Private preamble" },
+          { type: "tool", tool: "sample" },
+          { type: "reasoning", text: "Private reasoning" },
+          { type: "text", text: "Final text" },
+        ],
+      },
+      { id: "unrelated", role: "assistant", parts: [{ type: "text", text: "Unrelated output" }] },
+    ],
+  };
+  let loseAdmissionResponse = true;
+  const ctx = makeCommandContext({
+    storage,
+    params: {},
+    overrides: {
+      projectId: "project-a",
+      sessions: {
+        ...defaults.sessions,
+        submissions: {
+          async get({ key }) {
+            return completed.get(key) ?? null;
+          },
+          async submit(input) {
+            submitted.push(input);
+            const sessionId = input.target.kind === "existing" ? input.target.sessionId : `session-${submitted.length}`;
+            const receipt: SessionSubmissionReceipt = {
+              key: input.key,
+              sessionId,
+              requestId: `request-${submitted.length}`,
+              projectId: "project-a",
+              deviceId: "device-a",
+              assistantMessageIds: [],
+              status: "running",
+            };
+            completed.set(input.key, receipt);
+            if (loseAdmissionResponse) {
+              loseAdmissionResponse = false;
+              throw new Error("Response lost after durable admission");
+            }
+            return receipt;
+          },
+        },
+        getConversation: async () => conversation,
+      },
+    },
+  });
+  const transport: DeliveryTransport = {
+    async post(value) {
+      posts.push(value);
+      return { kind: "delivered", messageId: "1710000010.123456" };
+    },
+  };
+  const drain = (connection = running) => drainInbound(ctx, connection, transport, async () => true);
+  const finish = (index: number) => {
+    const key = submitted[index]!.key;
+    completed.set(key, { ...completed.get(key)!, status: "completed", assistantMessageIds: ["first"] });
+  };
+  return { storage, drain, submitted, posts, finish };
+};
+
+test("a lost admission response is recovered, ordered replies reuse the one thread session, and only correlated final text posts", async () => {
+  const { storage, drain, submitted, posts, finish } = await setup();
+  await acceptInbound(storage, root);
+  await acceptInbound(storage, reply);
+  const other = { ...root, eventId: "Ev125", messageTs: "1710000002.000001", threadTs: "1710000002.000001" };
+  await acceptInbound(storage, other);
+  await drain();
+  await drain();
+  await drain();
+  expect(submitted).toHaveLength(2);
+  expect(submitted[0]?.target).toMatchObject({ kind: "new", harness: binding.harness });
+  expect(submitted[1]?.target).toMatchObject({ kind: "new" });
+  expect(posts).toHaveLength(0);
+  finish(0);
+  await drain({ ...running, generation: 2, runId: "restarted" });
+  await drain({ ...running, generation: 2, runId: "restarted" });
+  expect(posts).toEqual([
+    { target: { teamId: "T123", channelId: "C123", threadTs: root.threadTs, generation: 2 }, text: "Final text" },
+  ]);
+  await drain();
+  await drain();
+  expect(submitted[2]?.target).toEqual({ kind: "existing", sessionId: "session-1" });
+  expect((await readInbound(storage, inboundId(root))).value?.status).toBe("completed");
+});
+
+test("reset after admission suppresses the old response and gives follow-ups a fresh session", async () => {
+  const { storage, drain, submitted, posts, finish } = await setup();
+  await acceptInbound(storage, root);
+  await drain();
+  await drain();
+  finish(0);
+  await writeBinding(storage, { ...binding, generation: 2 });
+  await drain();
+  expect(posts).toHaveLength(0);
+  expect((await readInbound(storage, inboundId(root))).value?.status).toBe("skipped");
+  await acceptInbound(storage, reply);
+  await drain();
+  await drain();
+  expect(submitted[1]?.target).toMatchObject({ kind: "new" });
+  expect((await readInbound(storage, inboundId(reply))).value?.priorSessionId).toBe("session-1");
+});

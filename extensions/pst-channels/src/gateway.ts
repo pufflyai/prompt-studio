@@ -1,8 +1,17 @@
 import { lstatSync, mkdirSync, realpathSync } from "node:fs";
 import { join } from "node:path";
-import { encodeGatewayFrame, type GatewayFrame, slackTeamId, slackTokenVariable } from "./gateway-protocol";
-import { serveGatewayRequests } from "./gateway-transport";
+import { gatewayIngress } from "./gateway-ingress";
+import {
+  encodeGatewayFrame,
+  type GatewayFrame,
+  gatewayStream,
+  slackTeamId,
+  slackTokenVariable,
+} from "./gateway-protocol";
+import { serveGatewayPost } from "./gateway-transport";
+import { slackAppId, slackAppTokenVariable } from "./slack-ingress";
 import { openSlackOutbound, SlackConnectionError } from "./slack-outbound";
+import { openSlackIngress } from "./slack-socket";
 
 const stateDirectory = () => {
   let root = realpathSync(process.cwd());
@@ -19,27 +28,65 @@ const stateDirectory = () => {
 };
 
 const run = async () => {
-  const [teamId, generationText] = process.argv.slice(2);
+  const [teamId, generationText, appId] = process.argv.slice(2);
   const generation = Number(generationText);
   if (!teamId || !slackTeamId.test(teamId) || !Number.isSafeInteger(generation) || generation < 1) return 1;
   const report = (health: GatewayFrame["health"]) => {
     process.stdout.write(encodeGatewayFrame({ version: 1, generation, teamId, health }));
   };
+  if (appId && !slackAppId.test(appId)) return 1;
+  const address = { teamId, generation };
   try {
     const transport = await openSlackOutbound({
       stateRoot: stateDirectory(),
       teamId,
       token: process.env[slackTokenVariable],
     });
+    const reader = Bun.stdin.stream().getReader();
+    const read = gatewayStream();
+    const ingress = gatewayIngress(address, (frame) => {
+      process.stdout.write(frame);
+    });
+    let closeInbound: (() => Promise<void>) | undefined;
+    let posting: Promise<void> | undefined;
     try {
-      const serve = serveGatewayRequests({ teamId, generation }, transport);
+      if (appId) {
+        closeInbound = await openSlackIngress({
+          token: process.env[slackAppTokenVariable],
+          installation: { teamId, appId, botUserId: transport.botUserId },
+          ingest: ingress.ingest,
+          disconnected: () => {
+            void reader.cancel();
+          },
+        });
+      }
       report("verified");
-      for await (const chunk of Bun.stdin.stream()) {
-        for await (const response of serve(chunk)) {
-          process.stdout.write(encodeGatewayFrame(response));
+      for (;;) {
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        for (const frame of read(chunk.value)) {
+          if (ingress.receive(frame)) continue;
+          if (posting) throw new Error("Unexpected concurrent Slack post.");
+          // Keep the read loop available for Slack ingress acknowledgements while a post is in flight.
+          posting = serveGatewayPost(address, transport, frame)
+            .then(
+              (receipt) => {
+                process.stdout.write(encodeGatewayFrame(receipt));
+              },
+              () => {
+                void reader.cancel();
+              },
+            )
+            .finally(() => {
+              posting = undefined;
+            });
         }
       }
     } finally {
+      ingress.close();
+      await closeInbound?.();
+      await reader.cancel();
+      await posting;
       await transport.close();
     }
   } catch (error) {
