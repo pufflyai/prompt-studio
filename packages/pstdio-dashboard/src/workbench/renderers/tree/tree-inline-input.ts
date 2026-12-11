@@ -1,5 +1,6 @@
 import type { TreeListNode, TreeListSection } from "@pstdio/ui";
 import { createElement, useState } from "react";
+import { buildCommandParamInitialValues } from "../../shell/command-palette/command-palette-params";
 import { WorkbenchIcon } from "../../shell/shared/icon";
 import type { TreeActionParamsRequest } from "./tree-actions";
 
@@ -13,20 +14,22 @@ export const withTreeInlineInput = (
 ) => {
   const presentation = request?.inlineInput;
   if (!presentation || !request) return sections;
-  const descriptor = request.request.record.command.params?.[presentation.field];
+  const { field } = presentation;
+  const { record, context, args } = request.request;
+  const { resourceMutation } = record.command;
+  const descriptor = record.command.params?.[field];
   if (!descriptor || descriptor.type !== "text") return sections;
-  const args = request.request.args && typeof request.request.args === "object" ? request.request.args : {};
-  const initial = (args as Record<string, unknown>)[presentation.field] ?? descriptor.defaultValue;
+  const initial = buildCommandParamInitialValues({ [field]: descriptor }, args, context, resourceMutation)[field];
   const input = {
     [actionInputOwner]: request,
     ariaLabel: descriptor.label ?? request.request.label,
     defaultValue: typeof initial === "string" ? initial : undefined,
     onCommit: async (value: string) => {
       const name = value.trim();
-      if (descriptor.required && !name) throw new Error(`${descriptor.label ?? presentation.field} is required`);
-      const params = { ...args, [presentation.field]: name };
-      if (!name) delete params[presentation.field];
-      const optimisticRename = request.request.record.command.resourceMutation?.kind === "rename";
+      if (descriptor.required && !name) throw new Error(`${descriptor.label ?? field} is required`);
+      const params = { ...(args && typeof args === "object" ? args : {}), [field]: name };
+      if (!name) delete params[field];
+      const optimisticRename = resourceMutation?.kind === "rename";
       await request.run(params, optimisticRename ? close : undefined);
       close();
     },

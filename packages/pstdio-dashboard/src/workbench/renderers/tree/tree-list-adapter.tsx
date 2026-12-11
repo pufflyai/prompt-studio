@@ -198,7 +198,7 @@ const toTreeListNode = (
       const item = inline && treeActions.find((action) => action.id === inline.id);
       if (!item) return shared;
       replaced.add(item);
-      return { ...shared, ...item };
+      return { ...shared, disabled: shared.disabled || item.disabled, onAction: item.onAction };
     });
     menuItems.push(...treeActions.filter((item) => !replaced.has(item)));
     return menuItems;

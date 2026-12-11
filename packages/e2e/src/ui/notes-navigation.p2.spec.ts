@@ -388,6 +388,10 @@ test("keeps note titles independent of the body and renames them through the con
       await expect(title).toHaveCount(0);
       await expect(renamed).toHaveAttribute("aria-selected", "true");
       await expectOpenNote(page, "Renamed title");
+      await renamed.click({ button: "right" });
+      await page.getByRole("menuitem", { name: "Rename note", exact: true }).click();
+      await expect(title).toHaveValue("Renamed title");
+      await title.press("Escape");
     } finally {
       releaseRename.resolve();
     }
@@ -470,7 +474,6 @@ test("keeps typing in the same editor when the first line names a new note", asy
     const sidebar = page.locator('[data-workbench-region="sidenav"]');
     await sidebar.getByRole("option", { name: "Notes", exact: true }).click();
     await sidebar.getByRole("button", { name: "New note", exact: true }).click();
-    await sidebar.getByRole("textbox", { name: "Title", exact: true }).press("Enter");
     const editor = nativePublicTextEditor(page);
     await expect(editor).toBeEmpty({ timeout: 15_000 });
     await expect(editor).toBeFocused();
@@ -524,7 +527,6 @@ test("keeps focus on a navigation control chosen while a note opens", async ({ p
     const sidebar = page.locator('[data-workbench-region="sidenav"]');
     await sidebar.getByRole("option", { name: "Notes", exact: true }).click();
     await sidebar.getByRole("button", { name: "New note", exact: true }).click();
-    await sidebar.getByRole("textbox", { name: "Title", exact: true }).press("Enter");
     await opening.promise;
     const back = page.getByRole("button", { name: "Navigate back", exact: true });
     await back.focus();

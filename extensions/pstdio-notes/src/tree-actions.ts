@@ -14,17 +14,21 @@ export const newNoteAction = (writable: boolean, folderId?: string): TreeAction 
   command: createNoteCommand.ref,
   disabled: !writable,
   params: { folderId },
+});
+
+export const newNamedNoteAction = (writable: boolean, folderId?: string): TreeAction => ({
+  ...newNoteAction(writable, folderId),
   input: { title: params.text(noteTitleInput) },
   inputPresentation: { kind: "inline", field: "title", placement: "child" },
 });
 
-export const renameNoteAction = (noteId: string, title: string, writable: boolean): TreeAction => ({
+export const renameNoteAction = (noteId: string, writable: boolean): TreeAction => ({
   id: "rename-note",
   label: l10n("tree.actions.renameNote", "Rename note"),
   icon: "pencil",
   command: renameNoteCommand.ref,
   disabled: !writable,
-  params: { noteId, title },
+  params: { noteId },
   input: { title: params.text({ ...noteTitleInput, required: true }) },
   inputPresentation: { kind: "inline", field: "title", placement: "replace" },
 });
