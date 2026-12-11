@@ -26,13 +26,14 @@ import { ExtensionHostAccess, hasExtensionHostAccess } from "./extension-host-ac
 import { ExtensionIcon } from "./extension-icon";
 import { ExtensionAuthorBadge, ExtensionScopeBadge } from "./extension-labels";
 import { ExtensionManagementNotice } from "./extension-management-notice";
+import { ExtensionPackMembers } from "./extension-pack-members";
 import { ExtensionSettingsForm } from "./extension-settings-form";
 import { settingsToParams } from "./extension-settings-params";
 
 export interface ExtensionDetailProps {
   projectId?: string;
   workbench?: WorkbenchCore;
-  extension: ProjectExtensionInstance;
+  extension: ProjectExtensionInstance & { extensionPack?: readonly string[] };
   metadata: DashboardExtensionMetadata | undefined;
   hasStaleEnvironmentGrant?: boolean;
   automations: WorkbenchExtensionAutomationRecord[];
@@ -303,6 +304,7 @@ export const ExtensionDetail = (props: ExtensionDetailProps) => {
 
           <Tabs.Content value="contributions">
             <Stack paddingX="lg">
+              <ExtensionPackMembers members={extension.extensionPack} />
               <ExtensionContributions
                 resolveString={resolveString}
                 workbench={props.workbench}

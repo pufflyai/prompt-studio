@@ -19,7 +19,7 @@
     "typecheck": "bun check"
   },
   "dependencies": {
-    "@pstdio/sdk": "0.52.0-preview.sha-d203c27f2bf9c507b518cedf8536e27a32baefd6",
+    "@pstdio/sdk": "0.52.0-preview.sha-7ca2b005aa15165bcc9e1a88a8e0889097c149fb",
     "@tanstack/react-query": "^5.90.21",
     "react": "19.2.4"
   },

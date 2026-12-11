@@ -1,5 +1,5 @@
 import { IconButton, type IconButtonProps, Kbd } from "@chakra-ui/react";
-import { ArrowUp, Pause } from "lucide-react";
+import { CornerLeftUp, Square } from "lucide-react";
 import { PaletteShortcut } from "@/components/command-palette/palette-shortcut";
 import { Tooltip } from "@/components/primitives/tooltip";
 
@@ -15,16 +15,16 @@ export const SendButton = (props: SendButtonProps) => {
   const ariaLabel = rest["aria-label"] ?? title;
 
   const icon = canInterrupt ? (
-    <Pause size={16} strokeWidth={2} fill="currentColor" />
+    <Square size={12} strokeWidth={2} fill="currentColor" />
   ) : (
-    <ArrowUp size={16} strokeWidth={2} />
+    <CornerLeftUp size={16} strokeWidth={2} />
   );
 
   const button = (
     <IconButton
       data-testid="send-message-button"
       size="xs"
-      variant="primary"
+      variant="ghost"
       aria-label={ariaLabel}
       title={title}
       {...rest}

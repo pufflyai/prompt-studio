@@ -18,7 +18,7 @@ export interface ChatPanelComposerProps {
   conversationKey?: string;
   recentUserMessages: string[];
   actions?: ReactNode;
-  /** Attachment controls shown only while editing a message draft. */
+  /** Attachment controls at the start of the input row. */
   attachmentActions?: ReactNode;
   composerHeader?: ReactNode;
   composerFallback?: ReactNode;
@@ -96,7 +96,7 @@ export const ChatPanelComposer = (props: ChatPanelComposerProps) => {
   const editing = queuedComposer.isEditing && !hasPendingResponse;
   const editor = <QueuedComposerInput {...props} editing={editing} hasQueuedFollowUps={hasQueuedFollowUps} />;
   return (
-    <Stack css={composerStyles.root} data-workbench-composer="">
+    <Stack gap="0" css={composerStyles.root} data-workbench-composer="">
       <Box className="ps-chat-composer__workspace" css={composerStyles.workspace}>
         <Flex align="center" minW="0">
           {workspaceHub && (

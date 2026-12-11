@@ -92,7 +92,7 @@ test("a workspace menu opened before another control edit dispatches the latest 
     changeValues: (next) =>
       session.changeDraft({ values: typeof next === "function" ? next(session.getSnapshot().draft.values) : next }),
   });
-  const selector = view.props.children[0].props.workspaceControl.props.children[1];
+  const selector = view.props.children[0].props.workspaceControl;
   session.changeDraft({ values: { ...session.getSnapshot().draft.values, model: "model-b" } });
   selector.props.onSelectWorkspace("a");
   expect(session.getSnapshot().draft.values.model).toBe("model-b");
@@ -156,6 +156,39 @@ test("device selection exists only with multiple choices; saved remote identity 
   const saved = render([{ id: "laptop", name: "Laptop" }], true);
   expect(saved).toContain('data-testid="session-device"');
   expect(saved).not.toContain('aria-label="Select device"');
+});
+
+test("with several devices, one hub button names the device before its workspace", () => {
+  const conversation = {
+    ...initial,
+    controls: initial.controls.map((control) =>
+      control.id === "machine"
+        ? {
+            ...control,
+            options: [
+              { id: "", name: "This device" },
+              { id: "laptop", name: "Laptop" },
+            ],
+          }
+        : control,
+    ),
+    values: { ...initial.values, machine: "laptop" },
+  };
+  const markup = renderToStaticMarkup(
+    <WorkbenchThemeProvider>
+      <NativeChatWorkspace
+        conversation={conversation}
+        draft={{ text: "", attachments: [], values: conversation.values }}
+        run={async () => ({})}
+        changeValues={() => {}}
+      />
+    </WorkbenchThemeProvider>,
+  );
+  expect(markup).toContain('data-testid="session-device"');
+  expect(markup).toContain("Laptop");
+  expect(markup).toContain("Existing workspace");
+  // Devices are browsed in the workspace menu, so there is no separate device button.
+  expect(markup).not.toContain('aria-label="Select device"');
 });
 
 test("clearing draft attachments removes the tray even while attachment metadata is stale", () => {

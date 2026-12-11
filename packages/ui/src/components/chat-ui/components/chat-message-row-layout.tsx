@@ -56,25 +56,23 @@ export const ChatMessageRowLayout = (props: ChatMessageRowLayoutProps) => {
     return (
       <div className="ps-chat-user-row-layout" style={{ top: start, height }}>
         {/* Native sticky layout follows every scroll frame, including within one response. */}
-        <div
-          className="ps-chat-sticky-row-layout"
-          ref={measureElement}
-          data-index={index}
-          data-chat-message-list-item="user"
-          data-chat-message-id={message.id}
-          data-chat-row-key={rowId}
-          data-chat-row-gap={hasGap ? "" : undefined}
-        >
-          {unreadMarker}
-          <StickyUserMessage
-            message={message}
-            rowKey={rowId}
-            occurrences={props.occurrences}
-            expanded={expanded}
-            animatedKeys={animatedKeys}
-            onToggle={onToggleStickyMessage}
-          />
-        </div>
+        <StickyUserMessage
+          message={message}
+          rowKey={rowId}
+          occurrences={props.occurrences}
+          expanded={expanded}
+          animatedKeys={animatedKeys}
+          onToggle={onToggleStickyMessage}
+          leading={unreadMarker}
+          layoutRef={measureElement}
+          layoutProps={{
+            "data-index": index,
+            "data-chat-message-list-item": "user",
+            "data-chat-message-id": message.id,
+            "data-chat-row-key": rowId,
+            "data-chat-row-gap": hasGap ? "" : undefined,
+          }}
+        />
       </div>
     );
   }

@@ -183,12 +183,11 @@ await ctx.diagnostics.capture({
   rejects with the abort reason.
 - One recording uses the host profiler at a time. An overlapping recording rejects with `diagnostics_busy`. Invalid input or a
   duration above the limit rejects with `diagnostics_invalid_input`.
-- Only first-party extensions may capture: an id with the `pstdio.` publisher that is listed in
-  the packaged extension catalog. It must run from the host's checkout or an adopted revision the installer
-  verified from the catalog's Git release, the host's release registry, or the host's checkout. Update or
-  reinstall a catalog extension whose current revision predates install verification before using this API.
-  Other sources reject with `diagnostics_forbidden`. Profiles contain host source paths, call stacks and
-  runtime identifiers, so keep them in extension-owned local storage.
+- All publishers use the same permission rule: capture requires the active accepted
+  revision of a verified install from the host's configured registry. A manifest
+  publisher name, a checkout or an arbitrary folder cannot grant access. Other
+  sources reject with `diagnostics_forbidden`. Profiles expose host source paths,
+  call stacks and runtime identifiers.
 
 ## Host environment values
 
@@ -1025,9 +1024,9 @@ Use `workbenchCommands.openWorkspaceTerminal` with a workspace resource to open 
 
 ## Project extension management (API 0.3.1 on main)
 
-`ctx.extensions.list()` returns the invoking project's installed instances, including disabled ones, and the configured catalog with resolved icons.
+`ctx.extensions.list()` returns the invoking project's installed instances, including disabled ones, and the configured catalog with resolved icons. On hosts implementing registry discovery, use `ctx.extensions.list({ registryOrigins: true })` to include every publisher's PSX tools and registry origins. Calls without this option retain the older Git-origin response shape.
 
-`ctx.extensions.install(installNames)` accepts catalog extensions for the invoking project and returns once the selection is saved, without waiting for installation. It rejects the whole call if any name is not in the catalog. The host installs each source once, reuses an installed source, enables it only in this project, and provisions the project's workspaces when the extension needs it. Other projects keep their own choices.
+`ctx.extensions.install(installNames)` accepts catalog extensions for the invoking project and returns once the selection is saved, without waiting for installation. It also accepts published full IDs such as `alice.notes` without a compiled catalog entry. It validates every name before saving any selection and rejects the whole call if any selection cannot resolve. The host installs each source once, reuses an installed source, enables it only in this project, and provisions the project's workspaces when the extension needs it. Other projects keep their own choices.
 
 Installation continues in the background and survives a runtime restart. Selecting an extension again while it is pending has no effect. Selecting it again after it finished re-enables it in this project; after it failed, it runs again. Restarting the runtime does not replay finished work or retry failures on its own. Use `ctx.extensions.list()` to see which extensions the project has enabled.
 

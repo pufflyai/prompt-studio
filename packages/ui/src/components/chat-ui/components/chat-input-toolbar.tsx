@@ -16,7 +16,6 @@ interface ChatInputToolbarProps {
   submitTitle?: string;
   submitLabel?: string;
   messageTitle: string;
-  directShortcut?: boolean;
   runAction: (action: ChatInputAction) => void;
 }
 export const ChatInputToolbar = (props: ChatInputToolbarProps) => {
@@ -31,7 +30,6 @@ export const ChatInputToolbar = (props: ChatInputToolbarProps) => {
     submitTitle,
     submitLabel,
     messageTitle,
-    directShortcut,
     runAction,
   } = props;
   return (
@@ -56,7 +54,6 @@ export const ChatInputToolbar = (props: ChatInputToolbarProps) => {
           canInterrupt={buttonAction === "interrupt"}
           title={buttonAction === "interrupt" ? "Interrupt response" : (submitTitle ?? messageTitle)}
           shortcut={buttonAction === "submit" ? "Enter" : undefined}
-          directShortcut={buttonAction === "submit" && directShortcut}
           onClick={() => runAction(buttonAction)}
           disabled={buttonAction === "none"}
         />

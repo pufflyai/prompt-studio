@@ -62,7 +62,15 @@ export const BasePromptEditor: ForwardRefRenderFunction<PromptEditorRef, PromptE
 
   const previousTextRef = useRef<string>(getTextFromSerializedEditorState(defaultState));
   const placeholderNode: ReactElement | ((isEditable: boolean) => ReactElement | null) = placeholder ?? (
-    <Text textStyle="label/M/regular" color="fg.subtle" pointerEvents="none" position="absolute" top="0">
+    <Text
+      // Match the editor's text so typing replaces the placeholder in place.
+      textStyle="paragraph/M/regular"
+      fontSize="calc(var(--chakra-font-sizes-md) * var(--rich-text-font-scale))"
+      color="fg.subtle"
+      pointerEvents="none"
+      position="absolute"
+      top="0"
+    >
       Type your message here.
     </Text>
   );

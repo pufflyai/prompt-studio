@@ -5,6 +5,7 @@ import { chatComposerRecipe } from "@/theme/recipes/chat-composer";
 import { type PromptCommand, PromptEditor } from "../../rich-text";
 import type { PromptSelectionSnapshot } from "../../rich-text/prompt-input/plugins/preserve-selection-plugin";
 import { createSerializedPromptState } from "../utils/editor-state";
+import { ChatInputActionRow } from "./chat-input-action-row";
 import {
   type ChatInputAction,
   resolveChatInputButtonAction,
@@ -12,7 +13,6 @@ import {
 } from "./chat-input-actions";
 import { createAttachmentEventHandlers, DEFAULT_TEXT_ATTACHMENT_PASTE_LINE_THRESHOLD } from "./chat-input-attachments";
 import type { ChatInputQuestionPrompt, ChatInputQuestionResponse } from "./chat-input-question-prompt";
-import { ChatInputToolbar } from "./chat-input-toolbar";
 import { COMPOSER_CONTROL_HEIGHT } from "./composer-constants";
 import { type ComposerDecision, submitComposerResponse } from "./composer-decision";
 import { ComposerTakeover } from "./composer-takeover";
@@ -52,10 +52,11 @@ export interface ChatInputProps {
   questionSubmitDisabled?: boolean;
   onChange?: (text: string) => void;
   attachmentList?: ReactNode;
+  /** Model and harness controls, in a row underneath the message inside the input. */
   actions?: ReactNode;
   /** Secondary actions immediately before the submit button. */
   submitActions?: ReactNode;
-  /** Attachment controls shown only while editing a message draft. */
+  /** Attachment controls at the start of the input row. */
   attachmentActions?: ReactNode;
   attachedToTop?: boolean;
   questionPrompt?: ChatInputQuestionPrompt;
@@ -78,7 +79,15 @@ const ChatInputPlaceholder = (props: { placeholder?: string }) => {
   if (!placeholder) return null;
 
   return (
-    <Text textStyle="label/M/regular" color="fg.subtle" pointerEvents="none" position="absolute" top="0">
+    <Text
+      // Match the editor's text so typing replaces the placeholder in place.
+      textStyle="paragraph/M/regular"
+      fontSize="calc(var(--chakra-font-sizes-md) * var(--rich-text-font-scale))"
+      color="fg.subtle"
+      pointerEvents="none"
+      position="absolute"
+      top="0"
+    >
       {placeholder}
     </Text>
   );
@@ -249,7 +258,7 @@ export const ChatInput = (props: ChatInputProps) => {
         {/* Keep the editor mounted so a takeover preserves selection, composition and undo history. */}
         <Box display={occupied ? "none" : undefined} {...(showDraftWithQuestion ? attachmentEventHandlers : {})}>
           {attachmentList ? <Box mb="xs">{attachmentList}</Box> : null}
-          <ScrollArea maxH="10rem" showHorizontalScrollbar={false} contentProps={{ pr: "2xs" }}>
+          <ScrollArea minW="0" maxH="10rem" showHorizontalScrollbar={false} contentProps={{ pr: "2xs" }}>
             <Flex ref={editorContainer} minH={COMPOSER_CONTROL_HEIGHT} align="center">
               <PromptEditor
                 key={editorKey}
@@ -274,28 +283,22 @@ export const ChatInput = (props: ChatInputProps) => {
               />
             </Flex>
           </ScrollArea>
+          {/* A takeover unmounts the row so an open settings popover or menu closes with it. */}
+          {!occupied && (
+            <ChatInputActionRow
+              attachmentActions={attachmentActions}
+              actions={actions}
+              controlsCss={styles.controls}
+              submitActions={submitActions}
+              buttonAction={buttonAction}
+              submitLabel={submitLabel}
+              submitTitle={submitTitle}
+              messageTitle={messageTitle}
+              directShortcut={Boolean(submitDirectly)}
+              runAction={runAction}
+            />
+          )}
         </Box>
-        {!occupied ? (
-          <ChatInputToolbar
-            actions={
-              <>
-                {attachmentActions}
-                {actions}
-              </>
-            }
-            questionPrompt={false}
-            skipDisabled={false}
-            skipTitle=""
-            onSkip={() => {}}
-            buttonAction={buttonAction}
-            submitTitle={submitTitle}
-            submitLabel={submitLabel}
-            submitActions={submitActions}
-            messageTitle={messageTitle}
-            directShortcut={Boolean(submitDirectly)}
-            runAction={runAction}
-          />
-        ) : null}
       </Flex>
     </Box>
   );

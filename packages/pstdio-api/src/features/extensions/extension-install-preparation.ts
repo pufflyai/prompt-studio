@@ -295,9 +295,7 @@ export const prepareAndInstallExtensionSource = async (input: InstallExtensionSo
     await Bun.sleep(0);
     input.signal?.throwIfAborted();
     const origin =
-      !input.reviewedUpgrade &&
-      !reuseExisting &&
-      verifiedInstallOrigin(input, resolvedSource, loaded.metadata.id, targetPath);
+      !input.reviewedUpgrade && !reuseExisting && verifiedInstallOrigin(resolvedSource, loaded.metadata.id, targetPath);
     const trusted =
       origin && loaded.preparedRevision
         ? { ...loaded, preparedRevision: { ...loaded.preparedRevision, verifiedInstall: origin } }
