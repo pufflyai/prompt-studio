@@ -11,6 +11,7 @@ import { composeAgentInstructions } from "./agent-instructions";
 import { AgentOff, requireEnabledAgent, withEnabledAgent } from "./agent-state";
 import { changed } from "./events";
 import { agentRef, loadAgent, requireDevice, requireExecutionWorkspace } from "./profiles";
+import { loadRoutine } from "./routine-store";
 import { type AgentRun, runSchema } from "./run-schema";
 import { readMarkdown, runKey, StaleRevision, saveRecords, stageMarkdown } from "./storage";
 
@@ -133,7 +134,10 @@ async function ensureAvailable(ctx: ExtensionContextBase, activeRunId: string | 
 }
 
 const legacyTaskBoundary = "\n\n## Current task\n\n";
-const loadTask = async (storage: ExtensionStorageApi, saved: NonNullable<Awaited<ReturnType<typeof loadRun>>>) => {
+export const loadTask = async (
+  storage: ExtensionStorageApi,
+  saved: NonNullable<Awaited<ReturnType<typeof loadRun>>>,
+) => {
   const markdown = await readMarkdown(storage, saved.record.asset);
   if ((await hash(markdown)) === saved.run.promptHash) return markdown;
   // Older queued wakes saved one formatted payload. Recover the exact task only when its saved digest agrees.
@@ -173,8 +177,19 @@ async function performAdmission(ctx: CommandContext, saved: NonNullable<Awaited<
         loadTask(ctx.storage, saved),
         composeAgentInstructions(ctx.storage, run.agentId, run),
       ]);
+      const preconditions = [];
+      if (run.triggerKind === "routine" || run.routineId) {
+        const current = run.routineId ? await loadRoutine(ctx, run.routineId) : null;
+        if (!current?.routine.enabled || current.routine.revision !== run.routineRevision) {
+          const error = new Error("routine_changed: This routine was paused or changed before admission.");
+          error.name = "SessionCreateRefused";
+          throw error;
+        }
+        preconditions.push({ recordId: current.record.recordId, revision: current.record.revision });
+      }
       const input = {
         key,
+        ...(preconditions.length ? { preconditions } : {}),
         precondition: { recordId: record.recordId, revision: record.revision },
         prompt,
         target: {
@@ -218,7 +233,9 @@ async function performAdmission(ctx: CommandContext, saved: NonNullable<Awaited<
 export async function wakeAgent(
   ctx: CommandContext,
   input: z.input<typeof wakeSchema>,
-  trigger: { kind: "manual" | "routine" | "learning"; routineId?: string } = { kind: "manual" },
+  trigger: { kind: "manual" | "routine" | "learning"; routineId?: string; routineRevision?: string } = {
+    kind: "manual",
+  },
 ): Promise<AgentRun> {
   const request = wakeSchema.parse(input);
   const prompt = request.prompt;
@@ -261,6 +278,7 @@ export async function wakeAgent(
     deviceId: agent.deviceId,
     triggerKind: trigger.kind,
     ...(trigger.routineId ? { routineId: trigger.routineId } : {}),
+    ...(trigger.routineRevision ? { routineRevision: trigger.routineRevision } : {}),
   };
   await requireDevice(ctx, agent);
   ctx.signal.throwIfAborted();

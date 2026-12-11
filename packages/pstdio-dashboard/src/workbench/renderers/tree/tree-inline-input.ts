@@ -1,8 +1,24 @@
 import type { TreeListNode, TreeListSection } from "@pstdio/ui";
-import { useState } from "react";
+import { createElement, useState } from "react";
+import {
+  buildCommandParamInitialValues,
+  resolveCommandResourceParams,
+} from "../../shell/command-palette/command-palette-params";
+import { WorkbenchIcon } from "../../shell/shared/icon";
 import type { TreeActionParamsRequest } from "./tree-actions";
 
 const actionInputOwner = Symbol("tree action input owner");
+const pendingInputIds = new WeakMap<TreeActionParamsRequest, number>();
+let nextPendingInputId = 0;
+
+const pendingInputBaseId = (request: TreeActionParamsRequest) => {
+  let id = pendingInputIds.get(request);
+  if (id === undefined) {
+    id = nextPendingInputId++;
+    pendingInputIds.set(request, id);
+  }
+  return `workbench:inline-input:${id}`;
+};
 
 /** The native tree owns pending edits; extensions receive only the completed command. */
 export const withTreeInlineInput = (
@@ -12,18 +28,26 @@ export const withTreeInlineInput = (
 ) => {
   const presentation = request?.inlineInput;
   if (!presentation || !request) return sections;
-  const descriptor = request.request.record.command.params?.[presentation.field];
+  const { field } = presentation;
+  const { record, context, args } = request.request;
+  const { resourceMutation } = record.command;
+  const descriptor = record.command.params?.[field];
   if (!descriptor || descriptor.type !== "text") return sections;
-  const args = request.request.args && typeof request.request.args === "object" ? request.request.args : {};
-  const initial = (args as Record<string, unknown>)[presentation.field] ?? descriptor.defaultValue;
+  const initial = buildCommandParamInitialValues({ [field]: descriptor }, args, context, resourceMutation)[field];
   const input = {
     [actionInputOwner]: request,
     ariaLabel: descriptor.label ?? request.request.label,
     defaultValue: typeof initial === "string" ? initial : undefined,
     onCommit: async (value: string) => {
-      if (descriptor.required && !value.trim())
-        throw new Error(`${descriptor.label ?? presentation.field} is required`);
-      await request.run({ ...args, [presentation.field]: value });
+      const name = value.trim();
+      if (descriptor.required && !name) throw new Error(`${descriptor.label ?? field} is required`);
+      const params = {
+        ...(args && typeof args === "object" ? args : {}),
+        ...resolveCommandResourceParams(record.command.params, args, context),
+        [field]: name,
+      };
+      const optimisticRename = resourceMutation?.kind === "rename";
+      await request.run(params, optimisticRename ? close : undefined);
       close();
     },
     onCancel: close,
@@ -36,14 +60,16 @@ export const withTreeInlineInput = (
     }
   };
   for (const section of sections) collectIds(section.nodes);
-  let pendingId = "workbench:inline-input";
-  for (let suffix = 1; existingIds.has(pendingId); suffix++) pendingId = `workbench:inline-input:${suffix}`;
+  const pendingBaseId = pendingInputBaseId(request);
+  let pendingId = pendingBaseId;
+  for (let suffix = 1; existingIds.has(pendingId); suffix++) pendingId = `${pendingBaseId}:${suffix}`;
   const pending: TreeListNode = {
     id: pendingId,
     label: "",
+    icon: request.icon ? createElement(WorkbenchIcon, { name: request.icon }) : undefined,
     rowVariant: "file",
     canReorder: false,
-    inlineInput: input,
+    inlineInput: { ...input, returnFocusId: presentation.nodeId },
   };
   const nodes = (values: TreeListNode[]): TreeListNode[] =>
     values.map((node) => {
@@ -90,7 +116,7 @@ export const treeActionParamsFallback = (
   return inlineVisible ? null : request;
 };
 
-export const useTreeActionInput = (scope: string, expandedNodeIds: string[]) => {
+export const useTreeActionInput = (scope: string) => {
   const [current, setCurrent] = useState<{ scope: string; request: TreeActionParamsRequest | null }>({
     scope,
     request: null,
@@ -98,12 +124,10 @@ export const useTreeActionInput = (scope: string, expandedNodeIds: string[]) => 
   if (current.scope !== scope) setCurrent({ scope, request: null });
   const request = current.scope === scope ? current.request : null;
   const close = () => setCurrent((value) => (value.request === request ? { scope, request: null } : value));
-  const parent = request?.inlineInput?.placement === "child" ? request.inlineInput.nodeId : undefined;
   return {
     request,
     setRequest: (request: TreeActionParamsRequest | null) => setCurrent({ scope, request }),
     close,
-    expandedNodeIds: parent ? [...expandedNodeIds, parent] : expandedNodeIds,
     sections: (sections: TreeListSection[]) => withTreeInlineInput(sections, request, close),
   };
 };

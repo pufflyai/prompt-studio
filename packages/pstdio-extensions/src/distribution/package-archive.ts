@@ -8,7 +8,11 @@ export const createPackageArchive = async (files: Record<string, Uint8Array>) =>
     archive.entry({ name, type: "file", mode: 0o644, mtime: new Date(0) }, Buffer.from(files[name]!));
   }
   archive.finalize();
-  return new Uint8Array(gzipSync(await buffer(archive)));
+  const bytes = new Uint8Array(gzipSync(await buffer(archive)));
+  // Gzip's OS header varies by publishing machine. Preserve the Linux release format
+  // so native runtime backfills reproduce the existing immutable source digest.
+  bytes[9] = 3;
+  return bytes;
 };
 
 import { buffer } from "node:stream/consumers";

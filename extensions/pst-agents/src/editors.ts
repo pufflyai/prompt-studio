@@ -7,6 +7,7 @@ import type {
 } from "@pstdio/sdk/extensions";
 import { defineCommand, definePage, defineView, l10n, params, workbenchModes } from "@pstdio/sdk/extensions";
 import { z } from "zod";
+import { agentSettingsView, agentSettingsPage as richSettingsPage } from "./agent-ui-views";
 import {
   configure,
   identityUpdate,
@@ -37,7 +38,7 @@ function presentEditor(ctx: ExtensionContextBase, pageId: string, resource: Reso
   });
 }
 
-const settingsPageId = "agent-settings";
+const settingsPageId = "agent-configuration";
 const identityPageId = "agent-identity";
 const memoryPageId = "agent-memory";
 
@@ -47,7 +48,7 @@ const resourceId = (renderer: RendererContext) => z.string().parse(renderer.reso
 
 const settingsView = defineView({
   id: settingsPageId,
-  title: l10n("agents.settings", "Agent settings"),
+  title: l10n("agents.configuration", "Agent configuration"),
   body: {
     kind: "controls",
     async query(ctx, { renderer }) {
@@ -89,7 +90,7 @@ const settingsView = defineView({
 
 const identityView = defineView({
   id: identityPageId,
-  title: l10n("agents.identity", "Instructions (SOUL.md)"),
+  title: l10n("agents.identity", "Instructions"),
   body: {
     kind: "controls",
     async query(ctx, { renderer }) {
@@ -124,7 +125,7 @@ const reviewedRevision = "reviewedRevision";
 
 const memoryView = defineView({
   id: memoryPageId,
-  title: l10n("agents.memory", "Project memory (MEMORY.md)"),
+  title: l10n("agents.memory", "Memory"),
   body: {
     kind: "controls",
     async query(ctx, { renderer }) {
@@ -232,7 +233,7 @@ const memoryView = defineView({
 
 const runView = defineView({
   id: "run-reconciliation",
-  title: l10n("agents.runDetails", "Run details"),
+  title: l10n("agents.runDetails", "Task details"),
   body: {
     kind: "controls",
     async query(ctx, { renderer }) {
@@ -316,9 +317,32 @@ const openEditor = (
     },
   });
 
-export const openSettings = openEditor("open-settings", settingsPage, "configRevision");
+export const openConfiguration = openEditor("open-configuration", settingsPage, "configRevision");
+export const openSettings = defineCommand({
+  id: "open-settings",
+  title: richSettingsPage.title,
+  params: {
+    agentId: agentParam,
+    section: params.select({
+      options: [
+        { value: "instructions", label: "Instructions" },
+        { value: "memory", label: "Memory" },
+        { value: "routines", label: "Routines" },
+      ],
+    }),
+  },
+  async run(ctx, { agentId, section }) {
+    const agent = await ownedAgent(ctx, selectedAgentId(ctx, agentId));
+    ctx.navigation.open({
+      kind: "dialog",
+      page: richSettingsPage.ref,
+      resource: agentRef(ctx, agent),
+      params: { "settings-tab": section ?? "instructions" },
+    });
+  },
+});
 export const openIdentity = openEditor("open-identity", identityPage, "identityRevision");
 export const openMemory = openEditor("open-memory", memoryPage, "memoryRevision");
-export const editorCommands = [openSettings, openIdentity, openMemory];
-export const editorViews = [settingsView, identityView, memoryView, runView];
-export const editorPages = [settingsPage, identityPage, memoryPage, runPage];
+export const editorCommands = [openSettings, openConfiguration, openIdentity, openMemory];
+export const editorViews = [agentSettingsView, settingsView, identityView, memoryView, runView];
+export const editorPages = [richSettingsPage, settingsPage, identityPage, memoryPage, runPage];

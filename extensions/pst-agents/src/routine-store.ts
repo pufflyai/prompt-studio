@@ -1,9 +1,9 @@
-import type { ExtensionContextBase, StorageGroup } from "@pstdio/sdk/extensions";
+import type { AssetReference, ExtensionContextBase, ExtensionStorageApi, StorageGroup } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { changed } from "./events";
 import { loadAgent, requireDevice } from "./profiles";
-import { routineSchema } from "./routine-config";
-import { requireRecord, saveRecords } from "./storage";
+import { routinePrompt, routineSchema } from "./routine-config";
+import { readMarkdown, requireRecord, saveRecords } from "./storage";
 export const routineKey = (id: string) => `routine:${id}`;
 export const occurrenceKey = (id: string) => `occurrence:${id}`;
 export const occurrenceSchema = z.object({
@@ -17,6 +17,12 @@ export const occurrenceSchema = z.object({
   checkpointCandidate: z.string().optional(),
 });
 export type Occurrence = z.infer<typeof occurrenceSchema>;
+
+export async function readRoutinePrompt(storage: ExtensionStorageApi, asset: AssetReference | null) {
+  // Old assets can also contain executable checks and results. They remain historical data only.
+  const payload = JSON.parse(await readMarkdown(storage, asset));
+  return routinePrompt.parse(payload.prompt);
+}
 
 export async function loadRoutine(ctx: ExtensionContextBase, id: string) {
   const record = requireRecord(

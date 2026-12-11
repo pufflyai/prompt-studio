@@ -1,0 +1,253 @@
+import { expect, test } from "bun:test";
+import { viewDataEvents, type WebviewEventsClient } from "@pstdio/sdk/extensions";
+import { acknowledgeDraft, createLoader, createTaskSender, mergePage, readPages, subscribeAgentData } from "./model";
+
+test("refresh rereads the loaded window and its cursor, including a changed routine on an exhausted second page", async () => {
+  let enabled = true;
+  let revision = "before";
+  const calls: (string | undefined)[] = [];
+  const read = async (cursor?: string) => {
+    calls.push(cursor);
+    return cursor
+      ? { items: [{ id: "older", enabled, revision }], nextCursor: null }
+      : { items: [{ id: "newer", enabled: true, revision: "first" }], nextCursor: "second" };
+  };
+  const loader = createLoader(
+    () => readPages(read, 2),
+    () => () => {},
+  );
+  const stop = loader.start();
+  await loader.refresh();
+  expect(loader.get().data?.nextCursor).toBeNull();
+  enabled = false;
+  revision = "paused";
+  calls.length = 0;
+  await loader.refresh();
+  expect(calls).toEqual([undefined, "second"]);
+  expect(loader.get().data?.items[1]).toEqual({ id: "older", enabled: false, revision: "paused" });
+  stop();
+});
+
+test("incremental pages cannot replace a newer refresh or publish after disposal", async () => {
+  const later = Promise.withResolvers<string>();
+  let reads = 0;
+  const loader = createLoader(
+    async () => (reads++ ? later.promise : "initial"),
+    () => () => {},
+  );
+  const stop = loader.start();
+  await Promise.resolve();
+  const before = loader.get();
+  const refreshed = loader.refresh();
+  expect(loader.get()).not.toBe(before);
+  later.resolve("refreshed");
+  await refreshed;
+  stop();
+  loader.replaceData("stale page");
+  expect(loader.get().data).toBe("refreshed");
+});
+
+test("pending memory and routine acknowledgements preserve B typed while A saves, with their saved identity/revision", async () => {
+  const memoryA = { entryId: "stable-entry", isNew: true, content: "A", revision: "before" };
+  let memory: typeof memoryA | undefined = memoryA;
+  const savedMemory = Promise.withResolvers<string>();
+  const savingMemory = savedMemory.promise.then((revision) => {
+    memory = acknowledgeDraft(memory, memoryA, { revision, isNew: false });
+  });
+  memory = { ...memoryA, content: "  B\r\n" };
+  savedMemory.resolve("own-memory-revision");
+  await savingMemory;
+  expect(memory).toEqual({
+    entryId: "stable-entry",
+    isNew: false,
+    content: "  B\r\n",
+    revision: "own-memory-revision",
+  });
+  const routineA = { id: "", revision: "", prompt: "A", time: "09:00", timezone: "UTC" };
+  let routine: typeof routineA | undefined = routineA;
+  const savedRoutine = Promise.withResolvers<string>();
+  const savingRoutine = savedRoutine.promise.then((revision) => {
+    routine = acknowledgeDraft(routine, routineA, { id: "created-routine", revision });
+  });
+  routine = { ...routineA, prompt: "B", time: "10:00", timezone: "Europe/Stockholm" };
+  savedRoutine.resolve("own-routine-revision");
+  await savingRoutine;
+  expect(routine).toEqual({
+    id: "created-routine",
+    revision: "own-routine-revision",
+    prompt: "B",
+    time: "10:00",
+    timezone: "Europe/Stockholm",
+  });
+  expect(acknowledgeDraft(memoryA, memoryA, { revision: "saved" })).toBeUndefined();
+  expect(acknowledgeDraft(undefined, routineA, { revision: "saved" })).toBeUndefined();
+});
+
+test("Activity observes host completion/waiting/failure and workspace changes; Settings does not subscribe to them", async () => {
+  const handlers = new Map<Parameters<WebviewEventsClient["subscribe"]>[0], () => void>();
+  const events: WebviewEventsClient = {
+    subscribe(event, listener) {
+      handlers.set(event, listener);
+      return () => {
+        handlers.delete(event);
+      };
+    },
+  };
+  let status = "running";
+  const loader = createLoader(
+    async () => status,
+    (refresh) => subscribeAgentData(events, refresh, true),
+  );
+  const stop = loader.start();
+  await loader.refresh();
+  for (const next of ["completed", "awaiting-input", "failed"]) {
+    status = next;
+    handlers.get(viewDataEvents.sessionsChanged)?.();
+    await Promise.resolve();
+    expect(loader.get().data).toBe(next);
+  }
+  status = "workspace changed";
+  handlers.get(viewDataEvents.workspacesChanged)?.();
+  await Promise.resolve();
+  expect(loader.get().data).toBe(status);
+  stop();
+  expect(handlers.size).toBe(0);
+  const stopSettings = subscribeAgentData(events, () => {}, false);
+  expect(handlers.has(viewDataEvents.sessionsChanged)).toBe(false);
+  expect(handlers.has(viewDataEvents.workspacesChanged)).toBe(false);
+  stopSettings();
+  expect(handlers.size).toBe(0);
+});
+
+test("explicit retry after confirmed refusal uses a fresh key; transport uncertainty preserves exact bytes and identity", async () => {
+  const inputs: { key: string; prompt: string }[] = [];
+  let mode = "offline";
+  const send = createTaskSender(async (input) => {
+    inputs.push(input);
+    if (mode === "offline") throw new Error("offline");
+    return mode === "accepted" ? { requestId: "accepted" } : { status: mode };
+  });
+  const prompt = " \tKeep CRLF\r\n ";
+  await expect(send(prompt, false)).rejects.toThrow("Turn the agent On");
+  expect(inputs).toHaveLength(0);
+  await expect(send(prompt, true)).rejects.toThrow("offline");
+  mode = "uncertain";
+  await send(prompt, true);
+  mode = "refused";
+  await send(prompt, true);
+  expect(inputs).toHaveLength(3);
+  mode = "accepted";
+  await send(prompt, true);
+  expect(inputs.map((input) => input.prompt)).toEqual([prompt, prompt, prompt, prompt]);
+  expect(new Set(inputs.slice(0, 3).map((input) => input.key)).size).toBe(1);
+  expect(inputs[3]?.key).not.toBe(inputs[2]?.key);
+  await send(prompt, true);
+  expect(inputs[4]?.key).not.toBe(inputs[3]?.key);
+});
+
+test("repeated Send while awaiting a receipt cannot create a second submission", async () => {
+  const accepted = Promise.withResolvers<{ requestId: string }>();
+  let calls = 0;
+  const send = createTaskSender(() => {
+    calls++;
+    return accepted.promise;
+  });
+  const first = send("first", true);
+  await send("changed draft", true);
+  expect(calls).toBe(1);
+  accepted.resolve({ requestId: "accepted" });
+  expect(await first).toEqual({ requestId: "accepted" });
+});
+
+test("first-page refresh retains older loaded history, deduplicates stable IDs and replaces changed status", () => {
+  const loaded = [
+    { id: "current", status: "running" },
+    { id: "older", status: "completed" },
+  ];
+  const merged = mergePage(
+    [
+      { id: "new", status: "accepted" },
+      { id: "current", status: "completed" },
+    ],
+    loaded,
+  );
+  expect(merged).toEqual([
+    { id: "new", status: "accepted" },
+    { id: "current", status: "completed" },
+    { id: "older", status: "completed" },
+  ]);
+  expect(
+    mergePage(merged, [
+      { id: "older", status: "completed" },
+      { id: "oldest", status: "failed" },
+    ]).map(({ id }) => id),
+  ).toEqual(["new", "current", "older", "oldest"]);
+});
+
+const pending = <T>() => Promise.withResolvers<T>();
+test("subscription precedes initial read and a newer event response wins over an older read", async () => {
+  const first = pending<number>();
+  const second = pending<number>();
+  let subscribed = false;
+  let refresh = () => {};
+  let reads = 0;
+  const loader = createLoader(
+    () => {
+      expect(subscribed).toBe(true);
+      return reads++ ? second.promise : first.promise;
+    },
+    (listener) => {
+      subscribed = true;
+      refresh = listener;
+      return () => {
+        subscribed = false;
+      };
+    },
+  );
+  const stop = loader.start();
+  refresh();
+  second.resolve(2);
+  await second.promise;
+  await Promise.resolve();
+  expect(loader.get().data).toBe(2);
+  first.resolve(1);
+  await first.promise;
+  await Promise.resolve();
+  expect(loader.get().data).toBe(2);
+  stop();
+  expect(subscribed).toBe(false);
+});
+
+test("a disposed resource never publishes an old response into its replacement", async () => {
+  const read = pending<string>();
+  const loader = createLoader(
+    () => read.promise,
+    () => () => {},
+  );
+  let notifications = 0;
+  loader.subscribe(() => notifications++);
+  const stop = loader.start();
+  stop();
+  read.resolve("old agent");
+  await read.promise;
+  await Promise.resolve();
+  expect(loader.get().data).toBeUndefined();
+  expect(notifications).toBe(1);
+});
+
+test("an unsuccessful refresh keeps the last visible data and exposes its error", async () => {
+  let fail = false;
+  const loader = createLoader(
+    async () => {
+      if (fail) throw new Error("offline");
+      return "saved";
+    },
+    () => () => {},
+  );
+  const stop = loader.start();
+  await loader.refresh();
+  fail = true;
+  await loader.refresh();
+  expect(loader.get()).toMatchObject({ data: "saved", error: "Error: offline", loading: false });
+  stop();
+});
