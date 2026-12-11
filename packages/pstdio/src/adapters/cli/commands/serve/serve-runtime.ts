@@ -22,6 +22,7 @@ export const createServeRuntime = (options: ServeRuntimeOptions, shutdown: () =>
 
   const instanceId = options.instanceId ?? randomUUID();
   const token = options.token ?? randomBytes(32).toString("base64url");
+  const browserOwnerToken = randomBytes(32).toString("base64url");
   const descriptorPath = options.descriptorPath ?? resolvePstdioRuntimeDescriptorPath();
   const listeners = new Set<Parameters<RuntimeHost["subscribe"]>[0]>();
   let ownerType = options.ownerType;
@@ -30,6 +31,7 @@ export const createServeRuntime = (options: ServeRuntimeOptions, shutdown: () =>
   const host: RuntimeHost = {
     instanceId,
     token,
+    browserOwnerToken,
     origin: () => descriptor?.origin ?? null,
     ownerType: () => ownerType,
     promote: async () => {
@@ -62,6 +64,7 @@ export const createServeRuntime = (options: ServeRuntimeOptions, shutdown: () =>
       ownerType,
       origin,
       token,
+      browserOwnerToken,
       appVersion: CLI_VERSION,
       startedAt: new Date().toISOString(),
     };

@@ -260,7 +260,7 @@ const bootstrap = async () => {
             logPath: resolveDefaultLogPath(),
             detail: runtimeManager.diagnosticsDetail(),
           },
-          runtime ? [runtime.token] : [],
+          runtime ? [runtime.token, runtime.browserOwnerToken ?? ""] : [],
         ),
       );
     },
@@ -297,8 +297,11 @@ const bootstrap = async () => {
       }
     },
     reportWorkbenchError: (controller, report) => {
-      const token = runtimeManager.lastDescriptor?.token;
-      const details = workbenchErrorDetails(report, token ? [token] : []);
+      const descriptor = runtimeManager.lastDescriptor;
+      const details = workbenchErrorDetails(
+        report,
+        descriptor ? [descriptor.token, descriptor.browserOwnerToken ?? ""] : [],
+      );
       if (!details) return;
       logger.error(details, "Workbench render failed");
       if (!details.projectId) {
