@@ -30,7 +30,6 @@ export type * from "./renderer-base";
 export type * from "./resource-activity";
 export type * from "./resource-binding";
 export type * from "./resource-list-renderer";
-export type * from "./restricted-sessions";
 export type * from "./resources";
 export type * from "./restricted-sessions";
 export type * from "./saved-views";

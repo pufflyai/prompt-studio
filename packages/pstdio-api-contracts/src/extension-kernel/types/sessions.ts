@@ -9,7 +9,6 @@ import type {
 } from "../../queued-follow-ups";
 import type { SessionMessageSource } from "../../session-messages";
 import type { SessionAttachmentRef, SessionDetails, SessionFollowUpRequest, SessionStatus } from "../../sessions";
-import type { RestrictedSessionsApi } from "./restricted-sessions";
 import type { ResourceAnchor, ResourceRef } from "./resources";
 import type { RestrictedSessionsApi } from "./restricted-sessions";
 import type { ExtensionSessionControlsApi } from "./session-controls";
@@ -168,8 +167,6 @@ export interface SessionSubmissionsApi {
 }
 
 export interface ExtensionSessionsApi extends ExtensionSessionControlsApi {
-  /** Qualified prompt-only inference. Missing means unsupported; never downgrade. */
-  restricted?: RestrictedSessionsApi;
   submissions: SessionSubmissionsApi;
   /** Qualified prompt-only inference. Missing means unsupported; never downgrade. */
   restricted?: RestrictedSessionsApi;
