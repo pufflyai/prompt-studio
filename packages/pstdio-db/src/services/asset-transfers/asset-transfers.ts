@@ -2,6 +2,11 @@ import { and, eq, isNull } from "drizzle-orm";
 import type { AssetOwner, AssetReference } from "pstdio-api-contracts";
 import type { DbClient } from "../../db/connection.pglite";
 import { assetTransfers } from "../../db/schemas.pg";
+import {
+  type AssetCollectionActions,
+  type AssetCollectionInput,
+  collectProvenAssetPage,
+} from "../extension-storage/asset-reachability";
 import { ensureStorageOwner, storageOwnerKey } from "../extension-storage/storage-owner-key";
 
 const matches = (owner: AssetOwner, operationId: string) =>
@@ -36,5 +41,11 @@ export const createAssetTransfersDBService = (db: DbClient) => {
       .where(and(matches(owner, operationId), isNull(assetTransfers.cancelled_at)));
     return get(owner, operationId);
   };
-  return { begin, get, cancel };
+  return {
+    begin,
+    get,
+    cancel,
+    collect: (owner: AssetOwner, input: AssetCollectionInput, actions: AssetCollectionActions) =>
+      collectProvenAssetPage(db, owner, input, actions),
+  };
 };

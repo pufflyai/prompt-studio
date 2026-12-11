@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { link, mkdir, open, rm, stat } from "node:fs/promises";
+import { link, lstat, mkdir, open, rm, stat } from "node:fs/promises";
 import { dirname } from "node:path";
 import type { Asset } from "pstdio-sync-contracts";
 import { type AssetBytesOwner, assetBytePaths, projectAssetByteRoot } from "../storage/asset-byte-paths";
@@ -167,6 +167,41 @@ export const createAssetBytesStorage = (root: string, historicalExtensionId?: (i
     if (previous) await rm(previous, { force: true });
   };
 
+  const removeOldFiles = async (paths: Array<string | undefined>, olderThan: number) => {
+    let removed = false;
+    for (const file of paths) {
+      if (!file) continue;
+      const stats = await lstat(file).catch((error: unknown) => {
+        if (!hasCode(error, "ENOENT")) throw error;
+      });
+      // Keep newly published files and unrecognized filesystem objects.
+      if (!stats?.isFile() || stats.mtimeMs > olderThan) continue;
+      await rm(file);
+      removed = true;
+    }
+    return removed;
+  };
+
+  const removeUnreachableVersion = (owner: AssetBytesOwner, sha256: string, olderThan: number) => {
+    if (!/^[a-f0-9]{64}$/.test(sha256)) throw new Error("Invalid asset hash");
+    return removeOldFiles(
+      [assetBytePaths(root, owner).version(sha256), historicalPaths(owner)?.version(sha256)],
+      olderThan,
+    );
+  };
+
+  const removeStaleTransfer = async (owner: AssetBytesOwner, operationId: string, asset: Asset, olderThan: number) => {
+    const removed = await removeOldFiles(
+      [assetBytePaths(root, owner).transfer(operationId), historicalPaths(owner)?.transfer(operationId)],
+      olderThan,
+    );
+    if (!removed) return { removed, expire: false };
+    const exists = await locateVersion(owner, asset.sha256).catch((error: unknown) => {
+      if (!hasCode(error, "ENOENT")) throw error;
+    });
+    return { removed, expire: !exists };
+  };
+
   return {
     append,
     progress,
@@ -174,6 +209,8 @@ export const createAssetBytesStorage = (root: string, historicalExtensionId?: (i
     open: openVersion,
     verify,
     removeTransfer,
+    removeUnreachableVersion,
+    removeStaleTransfer,
     removeProject: (id: string) => rm(projectAssetByteRoot(root, id), { recursive: true, force: true }),
   };
 };
