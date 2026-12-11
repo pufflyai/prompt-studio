@@ -249,7 +249,7 @@ test("cancellation waits for a delayed native start and its cleanup before repor
     const cancelling = f.sessions.restricted!.cancel({ key: f.input.key }).then(() => {
       acknowledged = true;
     });
-    await Bun.sleep(50);
+    await waitFor(() => f.starts[0]?.signal?.aborted === true);
     expect(acknowledged).toBe(false);
     expect(f.stopped()).toBe(0);
     expect(f.starts[0]?.signal?.aborted).toBe(true);
@@ -303,6 +303,33 @@ test("a synchronous native stop error stays a failed cleanup promise and can be 
     expect(f.stopped()).toBe(1);
     expect((await f.sessions.restricted!.get({ key: f.input.key }))?.status).toBe("cancelled");
   } finally {
+    f.failStops(false);
+    await f.app.close();
+  }
+});
+
+test("failed cleanup after delayed startup retains the native handle for a real retry", async () => {
+  const gate = Promise.withResolvers<void>();
+  const f = await fixture(true, gate.promise);
+  try {
+    f.failStops(true);
+    const receipt = await f.sessions.restricted!.submit(f.input);
+    await waitFor(() => f.starts.length === 1);
+    const cancelling = f.sessions.restricted!.cancel({ key: f.input.key });
+    const rejected = expectRejection(cancelling).toThrow("Inert cleanup failure");
+    await waitFor(() => f.starts[0]?.signal?.aborted === true);
+    gate.resolve();
+    await rejected;
+    await Bun.sleep(50);
+    expect(f.stopped()).toBe(0);
+    expect((await f.sessions.restricted!.get({ key: receipt.key }))?.status).not.toBe("cancelled");
+    expect(f.app.deps.sessionService.store.get(receipt.sessionId)?.session).toBeTruthy();
+    f.failStops(false);
+    await f.sessions.restricted!.cancel({ key: f.input.key });
+    expect(f.stopped()).toBe(1);
+    expect((await f.sessions.restricted!.get({ key: receipt.key }))?.status).toBe("cancelled");
+  } finally {
+    gate.resolve();
     f.failStops(false);
     await f.app.close();
   }
