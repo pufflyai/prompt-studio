@@ -25,6 +25,8 @@ export interface RuntimeDescriptor {
   ownerType: RuntimeOwnerType;
   origin: `http://127.0.0.1:${number}`;
   token: string;
+  /** Native desktop bootstrap only; CLI API discovery does not export it. */
+  browserOwnerToken?: string;
   appVersion: string;
   startedAt: string;
 }
@@ -77,6 +79,11 @@ export const parseRuntimeDescriptor = (value: unknown): RuntimeDescriptor | null
   if (typeof value.instanceId !== "string" || !value.instanceId) return null;
   if (!isOwnerType(value.ownerType) || !isLoopbackOrigin(value.origin)) return null;
   if (typeof value.token !== "string" || !value.token) return null;
+  if (
+    value.browserOwnerToken !== undefined &&
+    (typeof value.browserOwnerToken !== "string" || !value.browserOwnerToken)
+  )
+    return null;
   if (typeof value.appVersion !== "string" || !value.appVersion) return null;
   if (!isIsoDate(value.startedAt)) return null;
   return value as unknown as RuntimeDescriptor;

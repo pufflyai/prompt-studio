@@ -1,7 +1,8 @@
 import type { HarnessAttachment, HarnessParams, HarnessSession, QuestionResponse } from "pstdio-api-contracts";
 import { sessionLogger } from "../../lib/logger";
+import { withSessionInvocation } from "../invocation-authority/session";
 import type { SessionsRouteDeps } from "./deps";
-import { resolveHarnessWorkspace } from "./harness-workspace-readiness";
+import { resolveHarnessExecutionCwd, resolveHarnessWorkspace } from "./harness-workspace-readiness";
 import { initializeConversation } from "./initialize-conversation";
 import { assertUnrestricted } from "./restricted-session-policy";
 import { restrictSessionRun } from "./restricted-session-run";
@@ -13,6 +14,7 @@ import {
   withStartupCleanup,
 } from "./session-request-cancellation";
 import type { ActiveSession } from "./session-store";
+import { markSubmittedAttachments, submittedAttachmentFileIds } from "./submitted-attachments";
 import { submittedMessageSender } from "./submitted-message-identity";
 import { prepareSubmittedSender } from "./submitted-message-sender";
 import { trackHarnessSession } from "./track-harness-session";
@@ -35,6 +37,7 @@ type SpawnInput = {
 };
 
 type SpawnDeps = Pick<SessionsRouteDeps, "harnessRegistry" | "eventBus" | "fileService" | "sessionService"> & {
+  invocationAuthority?: SessionsRouteDeps["invocationAuthority"];
   processExitTimeoutMs?: number;
   extensionStorageService?: SessionsRouteDeps["extensionStorageService"];
   accountService?: SessionsRouteDeps["accountService"];
@@ -69,20 +72,6 @@ const discoverInstructions = async (
   return instructionsPath;
 };
 
-const markSubmittedAttachments = (
-  entry: ReturnType<SpawnDeps["sessionService"]["store"]["create"]>,
-  attachments: HarnessAttachment[] | undefined,
-) => {
-  for (const attachment of attachments ?? []) {
-    entry.submittedAttachmentFileIds.add(attachment.fileId);
-  }
-};
-
-const executionCwd = (workspace: Awaited<ReturnType<typeof resolveHarnessWorkspace>>, fallback?: string) => {
-  if (!workspace) return fallback;
-  return workspace.executionTarget.kind === "local" ? workspace.executionTarget.rootPath : undefined;
-};
-
 // Spawns a new harness session and tracks its lifecycle
 export const spawnAgentSession = async (input: SpawnInput, deps: SpawnDeps) => {
   input.signal?.throwIfAborted();
@@ -108,7 +97,7 @@ export const spawnAgentSession = async (input: SpawnInput, deps: SpawnDeps) => {
     entry.workbenchOrigin = (input.sender as WorkbenchSender | undefined)?.workbenchOrigin;
     startupSignal.throwIfAborted();
 
-    const cwd = executionCwd(workspace, input.cwd);
+    const cwd = resolveHarnessExecutionCwd(workspace, input.cwd);
     const restricted = await restrictSessionRun(
       deps,
       { ...input, signal: startupSignal, events: conversation },
@@ -117,30 +106,33 @@ export const spawnAgentSession = async (input: SpawnInput, deps: SpawnDeps) => {
     );
     let session: HarnessSession;
     try {
-      session = await harness.start(
-        {
-          instructionsPath: await discoverInstructions(
-            deps,
-            { ...input, signal: startupSignal, restricted: Boolean(restricted) },
-            harness,
-            workspace,
-          ),
-          prompt: input.prompt,
-          attachments: input.attachments,
-          model: input.model,
-          params: input.params,
-          cwd: restricted ? undefined : cwd,
-          workspace: restricted ? undefined : workspace,
-          restriction: restricted?.restriction,
-          sessionId: input.sessionId,
-          events: restricted?.events ?? conversation,
-          approvals: entry.approvalService,
-          questions: entry.questionService,
-          turns: entry.turns,
-          signal: restricted?.signal ?? startupSignal,
-        },
-        { projectId: input.projectId },
-      );
+      const start = async (invocationToken?: string) =>
+        harness.start(
+          {
+            ...(invocationToken ? { invocationToken } : {}),
+            instructionsPath: await discoverInstructions(
+              deps,
+              { ...input, signal: startupSignal, restricted: Boolean(restricted) },
+              harness,
+              workspace,
+            ),
+            prompt: input.prompt,
+            attachments: input.attachments,
+            model: input.model,
+            params: input.params,
+            cwd: restricted ? undefined : cwd,
+            workspace: restricted ? undefined : workspace,
+            restriction: restricted?.restriction,
+            sessionId: input.sessionId,
+            events: restricted?.events ?? conversation,
+            approvals: entry.approvalService,
+            questions: entry.questionService,
+            turns: entry.turns,
+            signal: restricted?.signal ?? startupSignal,
+          },
+          { projectId: input.projectId },
+        );
+      session = restricted ? await start() : await withSessionInvocation(input, deps, entry, start);
       if (restricted) session = restricted.wrap(session);
     } catch (error) {
       await restricted?.reject();
@@ -219,26 +211,29 @@ export const resumeAgentSession = async (input: ResumeInput, deps: SpawnDeps) =>
   input.signal?.throwIfAborted();
 
   const instructionsPath = await discoverInstructions(deps, input, harness, workspace);
-  const session = await harness.resume(
-    {
-      agentSessionId: input.agentSessionId,
-      instructionsPath,
-      prompt: input.prompt,
-      attachments: input.attachments,
-      model: input.model,
-      params: input.params,
-      cwd: input.cwd,
-      workspace: workspace!,
-      sessionId: input.sessionId,
-      events: conversation,
-      messageOffset: conversation.getMessages().length,
-      questionResponse: input.questionResponse,
-      approvals: entry.approvalService,
-      questions: entry.questionService,
-      turns: entry.turns,
-      signal: input.signal,
-    },
-    { projectId: input.projectId },
+  const session = await withSessionInvocation(input, deps, entry, (invocationToken) =>
+    harness.resume(
+      {
+        ...(invocationToken ? { invocationToken } : {}),
+        agentSessionId: input.agentSessionId,
+        instructionsPath,
+        prompt: input.prompt,
+        attachments: input.attachments,
+        model: input.model,
+        params: input.params,
+        cwd: input.cwd,
+        workspace: workspace!,
+        sessionId: input.sessionId,
+        events: conversation,
+        messageOffset: conversation.getMessages().length,
+        questionResponse: input.questionResponse,
+        approvals: entry.approvalService,
+        questions: entry.questionService,
+        turns: entry.turns,
+        signal: input.signal,
+      },
+      { projectId: input.projectId },
+    ),
   );
   const throwIfCancelled = await bindSessionCancellation(input.signal, session, deps, input.sessionId, entry);
   await throwIfCancelled();
@@ -377,6 +372,3 @@ export const reattachAgentSession = async (input: ReattachInput, deps: SpawnDeps
 
   return session;
 };
-
-const submittedAttachmentFileIds = (attachments: HarnessAttachment[] | undefined) =>
-  attachments?.map((attachment) => attachment.fileId) ?? [];

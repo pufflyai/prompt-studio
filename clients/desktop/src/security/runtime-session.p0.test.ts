@@ -23,3 +23,17 @@ describe("runtime browser login", () => {
     ).rejects.toThrow("status 401");
   });
 });
+
+test("the native shell uses its separate owner bootstrap without exposing it in the URL", async () => {
+  let headers = new Headers();
+  const url = await createRuntimeLoginUrl(
+    async (_url, init) => {
+      headers = new Headers(init.headers);
+      return Response.json({ url: "http://127.0.0.1:43127/#browser-login=owner-code" });
+    },
+    { origin: "http://127.0.0.1:43127", token: "api-token", browserOwnerToken: "native-bootstrap" },
+  );
+  expect(headers.get("authorization")).toBe("Bearer api-token");
+  expect(headers.get("x-pstdio-owner-bootstrap")).toBe("native-bootstrap");
+  expect(url).not.toContain("native-bootstrap");
+});

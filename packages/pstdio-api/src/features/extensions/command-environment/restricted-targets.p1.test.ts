@@ -190,6 +190,7 @@ test("qualified launch preserves exact params and never reads ordinary model or 
       restriction: { qualifiedTarget: { authorityRevision: "native-policy-one", model: target.harness.model } },
     });
     expect(f.starts[0]?.cwd).toBeUndefined();
+    expect(f.starts[0]).not.toHaveProperty("invocationToken");
     f.change();
     expect((await f.api.get({ key: f.input.key }))?.requestId).toBe(receipt.requestId);
     expect((await f.api.submit({ ...f.input, harness: target.harness, qualifiedTargetId: target.id })).requestId).toBe(

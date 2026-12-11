@@ -283,6 +283,7 @@ export const createContextFactory = (
       invocationId,
       signal: scope.signal,
       invocation: {
+        authority: env.invocationAuthority,
         source,
         attachment: invocation.attachment,
         slot: invocation.slot,

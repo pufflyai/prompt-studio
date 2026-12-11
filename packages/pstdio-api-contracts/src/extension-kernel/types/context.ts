@@ -277,6 +277,21 @@ export interface CommandStreamWriter<TChunk extends JsonValue = JsonValue> {
   write(chunk: TChunk): Promise<void>;
 }
 
+/** Identity verified by this host. Source strings and invocation metadata never establish it. */
+export type InvocationSubject =
+  | { kind: "human"; principalId: string }
+  | { kind: "session-request"; sessionId: string; requestId: string; deviceId: string }
+  | { kind: "automation"; runId: string; commandRef: string; deviceId: string };
+
+/** Authentication evidence only; extensions still own domain permissions and grants. */
+export interface InvocationAuthority {
+  version: 1;
+  projectId: string;
+  deviceId: string;
+  /** Null means the host supports this contract but the caller has no verified subject. */
+  subject: InvocationSubject | null;
+}
+
 export interface CommandContext<
   TSettings extends Record<string, unknown> = Record<string, unknown>,
   TChunk extends JsonValue = JsonValue,
@@ -287,6 +302,8 @@ export interface CommandContext<
   /** Aborts when the host cancels this command run. Handlers must stop external side effects when it fires. */
   signal: AbortSignal;
   invocation: {
+    /** Present on supporting hosts, including when subject is null. Never supplied by command params. */
+    readonly authority?: InvocationAuthority;
     readonly source?: CommandSource;
     readonly attachment?: WorkbenchAttachmentInvocationContext;
     readonly slot?: SlotInvocationContext;
