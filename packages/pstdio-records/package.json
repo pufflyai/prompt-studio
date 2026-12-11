@@ -1,0 +1,21 @@
+{
+  "name": "pstdio-records",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "bun build ./src/index.ts --outdir ./dist --target bun",
+    "typecheck": "bun check",
+    "lint": "bun run typecheck && biome check .",
+    "test": "bun test src"
+  },
+  "dependencies": {
+    "yjs": "^13.6.29"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.4",
+    "typescript": "6.0.2"
+  }
+}

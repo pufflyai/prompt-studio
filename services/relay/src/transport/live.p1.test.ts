@@ -1,4 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
+import { setImmediate } from "node:timers/promises";
 import type { LiveServerMessage } from "pstdio-sync-contracts";
 import { defaultRelayLimits } from "../limits";
 import { createLiveHub } from "./live";
@@ -9,29 +10,37 @@ const cleanup: (() => void)[] = [];
 afterEach(() => {
   for (const close of cleanup.splice(0)) close();
 });
-const fixture = (limits = defaultRelayLimits) => {
-  const hub = createLiveHub(limits, () => true);
-  const connect = (deviceId: string, accountId = "owner", projectKey = "project") => {
+const fixture = (limits = defaultRelayLimits, access?: Parameters<typeof createLiveHub>[2]) => {
+  const hub = createLiveHub(limits, () => true, access);
+  const connect = (deviceId: string, accountId = "owner", projectKey = "project", protocolVersion: 2 | 3 = 2) => {
     const messages: LiveServerMessage[] = [];
     const codes: number[] = [];
-    const socket = hub.connect({
+    let writable = true;
+    const identity = {
       projectKey,
       accountId,
       deviceId,
       expiresAt: new Date(Date.now() + 60_000).toISOString(),
-    });
+      protocolVersion,
+    };
+    const socket = hub.connect(identity);
     socket.open({
       send: (data) => {
         messages.push(JSON.parse(String(data)));
-        return 1;
+        return writable ? 1 : 0;
       },
       close: (code) => {
         codes.push(code!);
       },
     });
     cleanup.push(socket.close);
+    const ready = messages[0];
     messages.length = 0;
     return {
+      ready,
+      backpressure: () => {
+        writable = false;
+      },
       messages,
       codes,
       close: socket.close,
@@ -40,6 +49,110 @@ const fixture = (limits = defaultRelayLimits) => {
   };
   return { hub, connect };
 };
+
+test("live 3 opts into committed updates while live 2 keeps its exact metadata frame", () => {
+  const f = fixture();
+  const legacy = f.connect("legacy");
+  const modern = f.connect("modern", "owner", "project", 3);
+  expect(legacy.ready).toEqual({ type: "ready", protocolVersion: 2 });
+  expect(modern.ready).toEqual({ type: "ready", protocolVersion: 3 });
+  for (const reader of [legacy, modern]) reader.send({ type: "subscribe", spaceOwner: null, topic });
+  const update = {
+    sequence: 1,
+    updateId: "update_0123456789",
+    deviceId: "sender",
+    payload,
+    createdAt: new Date().toISOString(),
+  };
+  const change = { projectKey: "project", spaceOwner: null, documentId: topic, lastSequence: 1, stateId: null, update };
+  f.hub.changed(change);
+  const metadata = { type: "changed", spaceOwner: null, documentId: topic, lastSequence: 1, stateId: null } as const;
+  expect(legacy.messages).toEqual([metadata]);
+  expect(modern.messages).toEqual([{ ...metadata, update }]);
+});
+
+const committed = (sequence: number, spaceOwner: string | null = null) => ({
+  projectKey: "project",
+  spaceOwner,
+  documentId: topic,
+  lastSequence: sequence,
+  stateId: null,
+  update: { sequence, updateId: "update_0123456789", deviceId: "sender", payload, createdAt: new Date().toISOString() },
+});
+
+test("inline bodies obey private and project scope, discovery, whole-frame limits and backpressure", () => {
+  const f = fixture();
+  const reader = f.connect("reader", "owner", "project", 3);
+  const stranger = f.connect("stranger", "stranger", "project", 3);
+  const other = f.connect("other", "owner", "other-project", 3);
+  const discovery = f.connect("discovery", "owner", "project", 3);
+  reader.send({ type: "subscribe", spaceOwner: "owner", topic });
+  stranger.send({ type: "subscribe", spaceOwner: "owner", topic });
+  other.send({ type: "subscribe", spaceOwner: "owner", topic });
+  discovery.send({ type: "discover", spaceOwner: "owner" });
+  f.hub.changed({ ...committed(1, "owner"), created: true });
+  expect(reader.messages[0]).toMatchObject({ type: "changed", update: { sequence: 1 } });
+  expect(stranger.messages).toEqual([]);
+  expect(stranger.codes).toEqual([1008]);
+  expect(other.messages).toEqual([]);
+  expect(discovery.messages).toEqual([
+    { type: "discovered", spaceOwner: "owner", documentId: topic, lastSequence: 1, stateId: null },
+  ]);
+  reader.send({ ...committed(2), type: "changed" });
+  expect(reader.codes).toEqual([1008]);
+
+  const bounded = fixture({ ...defaultRelayLimits, maxLiveMessageBytes: 300 });
+  const small = bounded.connect("small", "owner", "project", 3);
+  small.send({ type: "subscribe", spaceOwner: null, topic });
+  const large = committed(1);
+  large.update.payload = Buffer.alloc(128).toString("base64");
+  bounded.hub.changed(large);
+  expect(small.messages).toEqual([
+    { type: "changed", spaceOwner: null, documentId: topic, lastSequence: 1, stateId: null },
+  ]);
+  const slow = f.connect("slow", "owner", "project", 3);
+  slow.send({ type: "subscribe", spaceOwner: null, topic });
+  slow.backpressure();
+  f.hub.changed(committed(2));
+  expect(slow.codes).toEqual([1013]);
+});
+
+test("a stalled or rejected permission fence retains one inline body and releases its admission", async () => {
+  let held: Promise<void> | undefined;
+  let refuse = false;
+  const f = fixture(defaultRelayLimits, async (_key, dispatch) => {
+    await held;
+    if (refuse) throw new Error("retired");
+    dispatch();
+  });
+  const reader = f.connect("reader", "owner", "project", 3);
+  await setImmediate();
+  reader.send({ type: "subscribe", spaceOwner: null, topic });
+  await setImmediate();
+  reader.messages.length = 0;
+  const gate = Promise.withResolvers<void>();
+  held = gate.promise;
+  f.hub.changed(committed(1));
+  f.hub.changed(committed(2));
+  expect(reader.messages).toEqual([]);
+  gate.resolve();
+  await setImmediate();
+  expect(reader.messages.map((message) => "update" in message)).toEqual([true, false]);
+  held = undefined;
+  refuse = true;
+  f.hub.changed(committed(3));
+  await setImmediate();
+  expect(reader.codes).toEqual([1008]);
+  refuse = false;
+  const returning = f.connect("returning", "owner", "project", 3);
+  await setImmediate();
+  returning.send({ type: "subscribe", spaceOwner: null, topic });
+  await setImmediate();
+  returning.messages.length = 0;
+  f.hub.changed(committed(4));
+  await setImmediate();
+  expect(returning.messages[0]).toMatchObject({ update: { sequence: 4 } });
+});
 
 test("publishes reach only current topic subscribers in the project and space", () => {
   const f = fixture();

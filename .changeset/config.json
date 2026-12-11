@@ -49,7 +49,10 @@
     "pstdio-theme",
     "design-studies",
     "remote-testing",
-    "pocketcoder"
+    "pocketcoder",
+    "pstdio-records",
+    "pstdio-records-sync",
+    "pstdio-legacy-import"
   ],
   "snapshot": {
     "useCalculatedVersion": true,

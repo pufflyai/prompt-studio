@@ -1,0 +1,27 @@
+{
+  "name": "pstdio-records-sync",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "bun build ./src/index.ts --outdir ./dist --target bun",
+    "typecheck": "bun check",
+    "lint": "bun run typecheck && biome check .",
+    "test": "bun ../../scripts/test.ts --scope pstdio-records-sync"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.4",
+    "typescript": "6.0.2",
+    "pstdio-relay": "workspace:*",
+    "pg": "^8.20.0",
+    "@types/pg": "^8.18.0"
+  },
+  "dependencies": {
+    "pstdio-records": "workspace:*",
+    "pstdio-sync": "workspace:*",
+    "pstdio-sync-contracts": "workspace:*",
+    "zod": "^4.3.6"
+  }
+}
