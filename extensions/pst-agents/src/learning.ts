@@ -65,7 +65,10 @@ export async function admitLearning(
     throw new Error("The source request belongs to a different execution device or workspace.");
   const id = await digest([run.id, run.sessionId, run.requestId, run.memoryRevision, request.mode, request.key]);
   const record = await ctx.storage.records.read(ctx.storage.records.id(reviewKey(id)));
-  if (record.exists && !record.deleted) return (await readLearning(ctx, id)).review;
+  if (record.exists && !record.deleted) {
+    await reserveBudget(ctx, id);
+    return (await readLearning(ctx, id)).review;
+  }
   if (!observed.agent.enabled) return null;
   const api = await capability(ctx, observed.agent.harness.harnessId);
   const day = new Date().toISOString().slice(0, 10);
@@ -112,6 +115,10 @@ async function reserveBudget(ctx: ExtensionContextBase, id: string) {
       await cancelLearning(ctx, id);
       return;
     }
+    if (!observed.agent.enabled) {
+      await updateReview(ctx, saved, { state: "skipped", reason: "The Agent was turned Off before review admission." });
+      return;
+    }
     const day = new Date().toISOString().slice(0, 10);
     const used = observed.policy.day === day ? observed.policy.used : 0;
     if (used >= observed.policy.maxReviewsPerDay) {
@@ -121,6 +128,11 @@ async function reserveBudget(ctx: ExtensionContextBase, id: string) {
     const result = await ctx.storage.records.commitIfCurrent({
       operationId: crypto.randomUUID(),
       edits: [
+        {
+          recordId: observed.agentRecord.recordId,
+          expectedRevision: observed.agentRecord.revision,
+          set: { "/enabled": true },
+        },
         {
           recordId: observed.record.recordId,
           expectedRevision: observed.record.revision,
@@ -179,6 +191,10 @@ async function sourceContext(ctx: ExtensionContextBase, api: RestrictedSessionsA
 }
 export async function processLearning(ctx: ExtensionContextBase, id: string) {
   let saved = await readLearning(ctx, id);
+  if (saved.review.state === "admitting") {
+    await reserveBudget(ctx, id);
+    saved = await readLearning(ctx, id);
+  }
   if (!["queued", "running"].includes(saved.review.state)) return saved.review;
   if (Date.now() - Date.parse(saved.review.createdAt) >= 600000) return cancelLearning(ctx, id);
   let observed = await currentPolicy(ctx, saved.review);

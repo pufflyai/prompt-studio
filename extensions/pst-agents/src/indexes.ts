@@ -28,7 +28,10 @@ export const runIndex = {
     model: { path: ["model"], type: "string" },
   },
   equality: ["agentId", "sessionId"],
-  orderBy: [{ field: "createdAt", direction: "desc" }],
+  orderBy: [
+    { field: "createdAt", direction: "desc" },
+    { field: "id", direction: "desc" },
+  ],
 } satisfies StorageRecordIndex;
 
 export const memoryIndex = {

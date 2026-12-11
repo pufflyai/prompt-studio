@@ -65,11 +65,14 @@ export const learningIndex = {
     state: { path: ["state"], type: "string" },
   },
   equality: ["agentId", "state", "cancellationPending"],
-  orderBy: [{ field: "createdAt", direction: "desc" }],
+  orderBy: [
+    { field: "createdAt", direction: "desc" },
+    { field: "id", direction: "desc" },
+  ],
 } satisfies StorageRecordIndex;
 
 export async function policyRecord(ctx: ExtensionContextBase, agentId: string) {
-  const { agent } = await loadAgent(ctx.storage, agentId);
+  const { agent, record: agentRecord } = await loadAgent(ctx.storage, agentId);
   await requireDevice(ctx, agent);
   const record = await ctx.storage.records.read(ctx.storage.records.id(policyKey(agentId)));
   const policy =
@@ -83,7 +86,7 @@ export async function policyRecord(ctx: ExtensionContextBase, agentId: string) {
           day: "",
           used: 0,
         };
-  return { agent, record, policy };
+  return { agent, agentRecord, record, policy };
 }
 export async function readPolicy(ctx: ExtensionContextBase, agentId: string) {
   return (await policyRecord(ctx, agentId)).policy;

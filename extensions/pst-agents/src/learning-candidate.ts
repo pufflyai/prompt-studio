@@ -127,6 +127,16 @@ export async function showProposal(ctx: ExtensionContextBase, id: string) {
   return { ...saved.review, ...proposalFileSchema.parse(saved.file) };
 }
 
+async function requireFreshProposal(ctx: ExtensionContextBase, saved: Awaited<ReturnType<typeof readLearning>>) {
+  const created = Date.parse(saved.review.createdAt);
+  if (Number.isFinite(created) && Date.now() - created < 30 * 86400000) return;
+  await updateReview(ctx, saved, {
+    state: "expired",
+    reason: "This proposal expired after 30 days. Request a new reflection.",
+  });
+  throw new Error("This proposal expired after 30 days. Request a new reflection.");
+}
+
 export async function decideLearning(
   ctx: ExtensionContextBase,
   input: {
@@ -156,6 +166,7 @@ export async function decideLearning(
     await changed(ctx, agent.id);
     return review;
   }
+  await requireFreshProposal(ctx, saved);
   const { policy, record } = await policyRecord(ctx, agent.id);
   if (!policy.enabled || policy.revision !== saved.review.policyRevision)
     throw new Error("Learning is disabled or its policy changed. Reject this proposal and request a new review.");
@@ -182,6 +193,7 @@ export async function decideLearning(
     revision: crypto.randomUUID(),
   };
   await requireDevice(ctx, agent);
+  await requireFreshProposal(ctx, saved);
   requireSaved(
     await ctx.storage.records.commitIfCurrent({
       operationId: crypto.randomUUID(),

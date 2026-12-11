@@ -4,7 +4,7 @@ import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { setAgentEnabled } from "./agent-state";
 import { agentIndex, memoryIndex, runIndex } from "./indexes";
 import { admitLearning, decideLearning, processLearning } from "./learning";
-import { learningDispatch } from "./learning-automation";
+import { learningCompletionHook, learningDispatch } from "./learning-automation";
 import { learningApproveCommand, learningRejectCommand } from "./learning-commands";
 import { collectLearning } from "./learning-retention";
 import { configureLearning, learningIndex, readLearning, readPolicy } from "./learning-storage";
@@ -28,6 +28,7 @@ async function fixture() {
   let triggerKind = "manual";
   let sourceCreatedAt = new Date().toISOString();
   let beforeSubmit: (() => Promise<void>) | undefined;
+  let beforeCapability: (() => Promise<void>) | undefined;
   const receipt: SessionSubmissionReceipt = {
     key: "review",
     projectId: "project",
@@ -39,7 +40,10 @@ async function fixture() {
     exitCause: "completed",
   };
   const restricted: RestrictedSessionsApi = {
-    capability: async () => ({ contractVersion: 1, supported: capability }),
+    capability: async () => {
+      await beforeCapability?.();
+      return { contractVersion: 1, supported: capability };
+    },
     source: async ({ sessionId, requestId }) => ({
       projectId: "project",
       deviceId: "device",
@@ -75,6 +79,7 @@ async function fixture() {
         getCapacity: async () => ({ deviceId: "device", deviceName: "Fixture", activeCount: 0, limit: null }),
       },
       sessions: { restricted },
+      automation: { enqueue: async () => ({}) as never },
       commands: {
         execute: async () =>
           ({
@@ -133,6 +138,9 @@ async function fixture() {
     },
     setEnabled: async (enabled: boolean) =>
       setAgentEnabled(ctx, agent.id, enabled, (await loadAgent(storage, agent.id)).record.revision),
+    setBeforeCapability: (fn: () => Promise<void>) => {
+      beforeCapability = fn;
+    },
     setBeforeSubmit: (fn?: () => Promise<void>) => {
       beforeSubmit = fn;
     },
@@ -370,7 +378,7 @@ describe("learning publication races", () => {
     expect((await readMemory(f.ctx.storage, f.agent.id)).markdown).toBe("Use public APIs");
     expect((await readLearning(f.ctx, proposal.id)).review.state).toBe("applied");
   });
-  test("expiration cannot overwrite approval after selecting a pending proposal", async () => {
+  test("an expired proposal cannot publish memory before the collector runs", async () => {
     const f = await fixture();
     await f.enable();
     const r = await admitLearning(f.ctx, "foreground");
@@ -392,17 +400,20 @@ describe("learning publication races", () => {
       const page = await query(input);
       if (input.index === learningIndex.name && page.records.length && !selected) {
         selected = true;
-        await decideLearning(f.ctx, {
-          proposalId: saved.review.id,
-          expectedRevision: saved.review.revision,
-          expectedMemoryRevision: saved.review.memoryRevision,
-          decision: "approve",
-        });
+        await expect(
+          decideLearning(f.ctx, {
+            proposalId: saved.review.id,
+            expectedRevision: saved.review.revision,
+            expectedMemoryRevision: saved.review.memoryRevision,
+            decision: "approve",
+          }),
+        ).rejects.toThrow("expired");
       }
       return page;
     };
     await collectLearning(f.ctx);
-    expect((await readLearning(f.ctx, saved.review.id)).review.state).toBe("applied");
+    expect((await readLearning(f.ctx, saved.review.id)).review.state).toBe("expired");
+    expect((await readMemory(f.ctx.storage, f.agent.id)).markdown).toBe("");
   });
   test("a late worker cannot overwrite the proposal published by another worker", async () => {
     const f = await fixture();
@@ -505,4 +516,89 @@ test("automatic hints cannot re-admit sources beyond deduplication retention", a
   expect(await admitLearning(f.ctx, "foreground")).toBeNull();
   expect((await readPolicy(f.ctx, f.agent.id)).used).toBe(0);
   expect((await admitLearning(f.ctx, "foreground", { mode: "reflect", key: "owner-request" }))?.state).toBe("queued");
+});
+
+test("Off during capability lookup cannot reserve budget or queue a new review", async () => {
+  const f = await fixture();
+  await f.enable();
+  f.setBeforeCapability(() => f.setEnabled(false).then(() => undefined));
+  const review = await admitLearning(f.ctx, "foreground");
+  expect(review?.state).toBe("skipped");
+  expect((await readPolicy(f.ctx, f.agent.id)).used).toBe(0);
+  expect(f.submissions).toHaveLength(0);
+});
+test("failed newest cancellations cannot starve older cleanup receipts", async () => {
+  const f = await fixture();
+  await f.enable();
+  const base = await admitLearning(f.ctx, "foreground");
+  const attempts = new Set<string>();
+  f.ctx.sessions.restricted!.cancel = async ({ key }) => {
+    attempts.add(key);
+    throw new Error("inert failure");
+  };
+  for (let index = 0; index < 51; index++) {
+    const id = `cancellation-${index}`;
+    await f.ctx.storage.records.commit({
+      operationId: crypto.randomUUID(),
+      edits: [
+        {
+          recordId: f.ctx.storage.records.id(`learning:${id}`),
+          replace: {
+            ...base!,
+            id,
+            state: "cancelling",
+            cancellationPending: true,
+            createdAt: new Date(Date.now() - index * 1000).toISOString(),
+          },
+        },
+      ],
+    });
+  }
+  await learningDispatch.run(f.ctx, {});
+  await learningDispatch.run(f.ctx, {});
+  expect(attempts.size).toBe(51);
+  expect(attempts.has("learning:cancellation-50")).toBe(true);
+});
+test("durable source catch-up handles completion before foreground receipt persistence", async () => {
+  const { routineFixture } = await import("./routine.test-fixture");
+  const { wakeAgent, refreshRun } = await import("./runs");
+  const f = await routineFixture();
+  await f.ctx.storage.records.defineIndexes([agentIndex, memoryIndex, runIndex, learningIndex]);
+  await configureLearning(f.ctx, { agentId: f.agent.id, expectedRevision: "off", enabled: true, maxReviewsPerDay: 10 });
+  f.ctx.sessions.restricted = {
+    capability: async () => ({ contractVersion: 1, supported: true }),
+    source: async () => {
+      throw new Error("No native inference in this fixture");
+    },
+    submit: async () => {
+      throw new Error("No native inference in this fixture");
+    },
+    get: async () => null,
+    output: async () => null,
+    cancel: async () => {},
+  };
+  let runId = "";
+  f.ctx.automation.enqueue = async () => ({}) as never;
+  f.ctx.commands.execute = (async () => ({
+    ok: true,
+    status: "success",
+    value: await refreshRun(f.ctx, runId),
+  })) as typeof f.ctx.commands.execute;
+  const submit = f.ctx.sessions.submissions.submit;
+  f.ctx.sessions.submissions.submit = async (input) => {
+    const receipt = await submit(input);
+    receipt.status = "completed";
+    receipt.exitCause = "completed";
+    await learningCompletionHook.run(
+      { ...f.ctx, eventId: "completed", deliveryId: "early" },
+      { sessionId: receipt.sessionId, projectId: f.ctx.projectId },
+    );
+    return receipt;
+  };
+  const run = await wakeAgent(f.ctx, { agentId: f.agent.id, key: "fast", prompt: "Inert task" });
+  runId = run.id;
+  expect((await f.ctx.storage.records.query({ index: learningIndex.name, fields: ["id"] })).records).toHaveLength(0);
+  await learningDispatch.run(f.ctx, {});
+  expect((await f.ctx.storage.records.query({ index: learningIndex.name, fields: ["id"] })).records).toHaveLength(1);
+  expect((await readPolicy(f.ctx, f.agent.id)).used).toBe(1);
 });

@@ -1,6 +1,7 @@
 import { defineCommand, defineHook, defineSchedule, sessionEvents } from "@pstdio/sdk/extensions";
 import { admitLearning } from "./learning";
 import { learningProcessCommand } from "./learning-commands";
+import { learningPage } from "./learning-pages";
 import { collectLearning } from "./learning-retention";
 import { cancelLearning, learningIndex } from "./learning-storage";
 
@@ -31,11 +32,29 @@ export const learningDispatch = defineCommand({
   title: "Resume learning reviews",
   async run(ctx) {
     await collectLearning(ctx);
-    const cancellations = await ctx.storage.records.query({
-      index: learningIndex.name,
-      where: { field: "cancellationPending", op: "eq", value: true },
-      limit: 50,
-      fields: ["id"],
+    const sources = await learningPage(ctx, "sources", "agent-runs", {
+      all: [
+        { field: "createdAt", op: "gte", value: new Date(Date.now() - 90 * 86400000).toISOString() },
+        { field: "status", op: "in", value: ["submitting", "uncertain", "submitted"] },
+      ],
+    });
+    for (const row of sources.records) {
+      try {
+        const review = await admitLearning(ctx, String(row.fields.id));
+        if (review?.state === "queued")
+          await ctx.automation.enqueue({
+            command: learningProcessCommand.ref,
+            input: { params: { proposalId: review.id } },
+            key: `learning:${review.id}`,
+          });
+      } catch {
+        /* Revisit this source in a later bounded cycle. */
+      }
+    }
+    const cancellations = await learningPage(ctx, "cancellations", learningIndex.name, {
+      field: "cancellationPending",
+      op: "eq",
+      value: true,
     });
     for (const row of cancellations.records) {
       try {
@@ -44,11 +63,10 @@ export const learningDispatch = defineCommand({
         /* Keep processing other independently owned reviews. */
       }
     }
-    const page = await ctx.storage.records.query({
-      index: learningIndex.name,
-      where: { field: "state", op: "in", value: ["queued", "running"] },
-      limit: 50,
-      fields: ["id"],
+    const page = await learningPage(ctx, "reviews", learningIndex.name, {
+      field: "state",
+      op: "in",
+      value: ["admitting", "queued", "running"],
     });
     for (const row of page.records)
       await ctx.automation.enqueue({
