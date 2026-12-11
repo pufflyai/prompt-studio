@@ -58,6 +58,22 @@ test("a request resumes the ticket's owning session only when opened", async () 
   expect(f.followups).toEqual([f.input.sessionId]);
 });
 
+test("opening a saved legacy code-review request resumes its original conversation", async () => {
+  const f = await ownedWork();
+  const request = await requestReviewCommand.run(f.ctx, f.input);
+  f.ctx.sessions.get = async (id) =>
+    sessionRecord({
+      id,
+      title: "Legacy reviewer",
+      status: "completed",
+      anchors_json: [
+        { type: "planner-review", id: "legacy-review", metadata: { ticketId: f.input.ticket, phase: "review" } },
+      ],
+    });
+  await openReviewRequestCommand.run(f.ctx, { requestId: request.id });
+  expect(f.followups).toEqual([f.input.sessionId]);
+});
+
 test("opening and withdrawing a request add entries to the ticket's Activity", async () => {
   const f = await ownedWork();
   const request = await requestReviewCommand.run(f.ctx, f.input);
@@ -80,6 +96,7 @@ test("recovers missing request history after a transient Activity failure withou
     return publish(...args);
   };
   const request = await requestReviewCommand.run(f.ctx, f.input);
+  await openReviewRequestCommand.run(f.ctx, { requestId: request.id });
   await cancelReviewRequestCommand.run(f.ctx, { requestId: request.id, reason: "Superseded" });
   expect(await f.feed()).toEqual([]);
 

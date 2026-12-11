@@ -1,4 +1,5 @@
 import {
+  accountEvents,
   defineHook,
   type ExtensionContextBase,
   projectEvents,
@@ -6,9 +7,10 @@ import {
   type StorageRecordIndex,
 } from "@pstdio/sdk/extensions";
 import { preparePlannerIndexes } from "./storage-indexes";
-import { ticketRecords } from "./ticket-records";
+import { isDeletedTicket, ticketRecords } from "./ticket-records";
+import { withQueuedWriteGuard } from "./write-guard";
 
-// One-time move of attempt-era and Auto Build records: each ticket keeps a summary comment, then the records go.
+// Retire attempt-era and Auto Build records after preserving each ticket's summary in Activity.
 interface LegacyAttempt {
   workspaceShorthand?: string;
   workspaceId?: string;
@@ -44,7 +46,7 @@ export const legacyAttemptIndexes: StorageRecordIndex[] = [
       ticketId: { path: ["ticketId"], type: "string" as const },
       value: { path: [], type: "object" as const },
     },
-    ...(collection === "planner-attempts" ? { equality: ["ticketId"] } : {}),
+    ...(collection === "planner-attempts" ? { orderBy: [{ field: "ticketId", direction: "asc" as const }] } : {}),
   })),
   {
     name: autoBuildScopeIndex,
@@ -74,12 +76,8 @@ const progressScope = { type: "planner-migration", id: "attempts" };
 // The key carries a hash of the summary: a rerun with the same attempts republishes the same entry,
 // while an attempt synced in from an older device publishes a new entry instead of reusing the key.
 const publishSummary = async (ctx: MigrationContext, ticketId: string, lines: string[]) => {
-  if (!(await ticketRecords(ctx.storage).get(ticketId))) return;
-  if (!(await ctx.resources.identity({ kind: "ticket", id: ticketId }))) {
-    throw new Error(
-      `Ticket ${ticketId} is still syncing. Its attempts will be migrated once the ticket number arrives.`,
-    );
-  }
+  if (!(await ticketRecords(ctx.storage).get(ticketId))) return isDeletedTicket(ctx.storage, ticketId);
+  if (!(await ctx.resources.identity({ kind: "ticket", id: ticketId }))) return false;
   const body = `kept earlier implementation attempts: ${lines.join("; ")}`;
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body)));
   const hash = [...digest.slice(0, 6)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -87,6 +85,7 @@ const publishSummary = async (ctx: MigrationContext, ticketId: string, lines: st
     { type: "ticket", id: ticketId, extensionId: ctx.extensionId, projectId: ctx.projectId },
     { key: `migration:attempts:${ticketId}:${hash}`, kind: "change", body },
   );
+  return true;
 };
 
 const attemptIndex = legacyIndex("planner-attempts");
@@ -130,6 +129,7 @@ const deleteSummarizedAttempts = async (ctx: MigrationContext, summarized: Summa
 // without rebuilding a partial summary. New or changed records receive their own summary.
 const migrateLegacyAttempts = async (ctx: MigrationContext, progress: MigrationProgress) => {
   const checkpointId = progress.records.id("summarized-attempts");
+  let deferredThrough: string | undefined;
   while (true) {
     const checkpoint = await progress.records.read(checkpointId);
     if (checkpoint.exists && !checkpoint.deleted) {
@@ -141,7 +141,9 @@ const migrateLegacyAttempts = async (ctx: MigrationContext, progress: MigrationP
     }
     const { records } = await ctx.storage.records.query({
       index: attemptIndex,
-      where: { field: "ticketId", op: "notEmpty" },
+      where: deferredThrough
+        ? { field: "ticketId", op: "gt", value: deferredThrough }
+        : { field: "ticketId", op: "notEmpty" },
       fields: ["ticketId"],
       limit: 1,
     });
@@ -149,11 +151,16 @@ const migrateLegacyAttempts = async (ctx: MigrationContext, progress: MigrationP
     if (typeof ticketId !== "string") return;
     const attempts = await readTicketAttempts(ctx, ticketId);
     if (!attempts.length) continue;
-    await publishSummary(
+    const ready = await publishSummary(
       ctx,
       ticketId,
       attempts.map(({ line }) => line),
     );
+    if (!ready) {
+      // Ticket data and identity can arrive in a different sync batch. Process the other tickets now.
+      deferredThrough = ticketId;
+      continue;
+    }
     await progress.records.commit({
       operationId: crypto.randomUUID(),
       edits: [
@@ -179,12 +186,11 @@ const deletePage = async (ctx: MigrationContext, index: string) => {
 
 const legacyIndexes = [...legacyCollections.slice(1).map(legacyIndex), autoBuildScopeIndex];
 
-export const migrateAttempts = async (ctx: MigrationContext) => {
-  if (!(await ctx.storage.canMigrate())) return;
-  // Planner's own storage upgrade must finish first; it cannot run inside another migration.
-  await preparePlannerIndexes(ctx.storage);
-  const progress = ctx.storage.scope(progressScope);
-  await progress.migrate(1, async () => {
+export const migrateAttempts = (ctx: MigrationContext) =>
+  withQueuedWriteGuard(ctx, "migrate-attempts", async () => {
+    if (!(await ctx.storage.canMigrate())) return;
+    await preparePlannerIndexes(ctx.storage);
+    const progress = ctx.storage.scope(progressScope);
     await migrateLegacyAttempts(ctx, progress);
     // Remove unowned attempt records without touching any valid rows that synced in late.
     let records: StorageQueryRecord[];
@@ -201,10 +207,17 @@ export const migrateAttempts = async (ctx: MigrationContext) => {
     for (const key of legacyAutoBuildKeys)
       if ((await ctx.storage.get(key)) !== undefined) await ctx.storage.delete(key);
   });
-};
 
 export const migrateAttemptsHook = defineHook({
   id: "migrate-attempts",
   event: projectEvents.opened,
   run: (ctx) => migrateAttempts(ctx),
+});
+
+export const reconcileSyncedAttemptsHook = defineHook({
+  id: "reconcile-synced-attempts",
+  event: accountEvents.projectSyncChanged,
+  run: async (ctx, status) => {
+    if (status.state === "synced") await migrateAttempts(ctx);
+  },
 });

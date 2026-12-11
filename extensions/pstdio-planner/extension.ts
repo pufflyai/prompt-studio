@@ -14,7 +14,7 @@ import { plannerCommands } from "./src/commands";
 import { queryTicketResources } from "./src/commands/query-ticket-resources";
 import { savePlannerSettings } from "./src/commands/save-planner-settings";
 import { templateCommands } from "./src/commands/template-commands";
-import { migrateAttemptsHook } from "./src/data/migrate-attempts";
+import { migrateAttemptsHook, reconcileSyncedAttemptsHook } from "./src/data/migrate-attempts";
 import { recoverRequestActivityHook, requestActivityHook } from "./src/data/request-activity";
 import { findTicket } from "./src/data/resolve";
 import { plannerStorageIndexes } from "./src/data/storage-indexes";
@@ -155,6 +155,7 @@ export default defineExtension({
     ticketRenumberedHook,
     ...dependencyBlockerHooks,
     migrateAttemptsHook,
+    reconcileSyncedAttemptsHook,
     worktreeCreatedHook,
     reviewRequestCleanupHook,
     requestActivityHook,

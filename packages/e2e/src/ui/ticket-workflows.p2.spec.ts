@@ -205,7 +205,8 @@ test("Implement ticket starts from the chosen base branch", async ({ page, fixtu
     .click();
   await page.getByRole("menuitem", { name: "Implement ticket", exact: true }).click();
   const dialog = page.getByRole("dialog").filter({ has: page.getByText("Implement ticket", { exact: true }) });
-  await expect(dialog.getByRole("button", { name: "Git worktree", exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "Automatic", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Git worktree", exact: true }).click();
   await dialog.getByRole("button", { name: "main", exact: true }).click();
   await page.getByRole("menuitem", { name: "feature/base", exact: true }).click();
   const response = page.waitForResponse(

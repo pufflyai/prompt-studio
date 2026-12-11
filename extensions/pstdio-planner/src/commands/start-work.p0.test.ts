@@ -98,6 +98,19 @@ test("creates a worktree when the project can host one and reports its failures"
   expect(f.sessions).toHaveLength(1);
 });
 
+test("reports a definite worktree launch refusal so it can be retried", async () => {
+  const f = await setup({ worktrees: true });
+  const ticket = await f.ticket("Worktree launch");
+  const create = f.ctx.sessions.create;
+  f.ctx.sessions.create = async () => {
+    throw Object.assign(new Error("Harness unavailable"), { name: "SessionCreateRefused" });
+  };
+  const refusal = await Promise.resolve(startWorkCommand.run(f.ctx, { ticket: ticket.id })).catch((error) => error);
+  expect(refusal).toMatchObject({ message: "Harness unavailable", cause: { type: "reject" } });
+  f.ctx.sessions.create = create;
+  expect((await startWorkCommand.run(f.ctx, { ticket: ticket.id })).session.workspace_id).toBe("chosen");
+});
+
 test("uses a chosen provider and starts without warnings when the ticket is ready", async () => {
   const f = await setup();
   const ticket = await f.ticket("Independent");
@@ -124,6 +137,29 @@ test("continues only in an existing workspace linked to the ticket", async () =>
   await expect(startWorkCommand.run(f.ctx, { ticket: ticket.id, workspaceId: "elsewhere" })).rejects.toThrow(
     'Unknown workspace "elsewhere"',
   );
+});
+
+test("starts a linked worktree on the device that owns it", async () => {
+  const f = await setup();
+  const ticket = await f.ticket("Remote worktree");
+  const remote = {
+    ...home,
+    id: "remote",
+    provider_id: "pstdio.worktree",
+    execution_kind: "local" as const,
+    root_path: null,
+    device: { ownerId: "account", id: "other-device", name: "Other device" },
+    anchors_json: [{ type: "ticket", id: ticket.id }],
+  };
+  f.ctx.workspaces.get = async () => remote;
+  await startWorkCommand.run(f.ctx, { ticket: ticket.id, workspaceId: remote.id });
+  expect(f.sessions[0]).toMatchObject({ workspaceId: "remote", deviceId: "other-device" });
+
+  f.ctx.workspaces.get = async () => ({ ...remote, provider_id: "pstdio.root", is_default: true });
+  await expect(startWorkCommand.run(f.ctx, { ticket: ticket.id, workspaceId: remote.id })).rejects.toThrow(
+    "Start work from Other device",
+  );
+  expect(f.sessions).toHaveLength(1);
 });
 
 test("refuses the project folder chosen as an existing workspace while another session runs in it", async () => {

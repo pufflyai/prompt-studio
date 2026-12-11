@@ -20,7 +20,12 @@ const startWorkDraftSchema = z.object({
   rowId: z.string().optional(),
   workspaceId: z.string().optional(),
   agent: z.object({ harnessId: z.string(), model: z.string().optional() }).optional(),
-  workspace: z.object({ providerId: z.string() }).optional(),
+  workspace: z
+    .object({ providerId: z.string(), params: z.object({ base: z.string().optional() }).optional() })
+    .transform(({ providerId, params }) =>
+      providerId === "pstdio.worktree" && params?.base ? { providerId, params: { base: params.base } } : { providerId },
+    )
+    .optional(),
 });
 const reviewDraftSchema = z.object({
   requestId: z.string(),

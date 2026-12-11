@@ -5,7 +5,11 @@ import { renderOwnedTemplate } from "../data/template-store";
 import { resolveTicketAnchor } from "./ticket-actions";
 
 const isAdversarialReviewSession = (session: { anchors_json?: ResourceAnchor[] }) =>
-  session.anchors_json?.some(({ type, metadata }) => type === "ticket" && metadata?.purpose === "adversarial-review");
+  session.anchors_json?.some(
+    ({ type, metadata }) =>
+      (type === "ticket" && metadata?.purpose === "adversarial-review") ||
+      (type === "planner-review" && metadata?.purpose === "adversarial"),
+  );
 
 const isLiveSession = (session: { status: string }) =>
   ["queued", "in_progress", "awaiting_input"].includes(session.status);

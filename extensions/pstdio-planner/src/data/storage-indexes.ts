@@ -21,7 +21,7 @@ const probe: StorageRecordIndex = {
 const indexes = () => [
   ...plannerNavigationIndexes,
   ...ticketSelectionIndexes,
-  // The one-time attempts migration pages through and deletes old records with these.
+  // The attempts migration pages through and deletes legacy records with these.
   ...legacyAttemptIndexes,
   ...reviewQueryIndexes,
   ...placementIndexes,

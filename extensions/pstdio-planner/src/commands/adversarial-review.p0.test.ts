@@ -157,6 +157,11 @@ const read = (status: string, type = "ticket", purpose: string | null = "adversa
 test("returns the reviewer's final reply only after it completes", async () => {
   expect(await read("in_progress")).toEqual({ status: "in_progress", finished: false, findings: null });
   expect(await read("completed")).toEqual({ status: "completed", finished: true, findings: "Critical: a.ts:1" });
+  expect(await read("completed", "planner-review", "adversarial")).toEqual({
+    status: "completed",
+    finished: true,
+    findings: "Critical: a.ts:1",
+  });
 });
 
 test("a review that stops early has no findings", async () => {

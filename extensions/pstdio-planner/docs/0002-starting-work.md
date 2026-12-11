@@ -77,6 +77,6 @@ Archiving or deleting a ticket deletes linked workspaces once no active ticket u
 
 ## Earlier attempts
 
-Older Planner versions stored implementation attempts, review threads and Auto Build records. The first time a project opens with this version, Planner adds one Activity entry per ticket summarizing its attempts, then deletes those records. If an entry cannot be published, Planner keeps the records and tries again the next time the project opens. Attempts of deleted tickets are removed without a summary.
+Older Planner versions stored implementation attempts, review threads and Auto Build records. When a project opens, Planner summarizes each ticket's attempts in Activity before deleting the original records. It checks again after Cloud sync so attempts that arrive later also get a summary. Planner keeps the attempts while their ticket is still syncing or Activity is unavailable. It removes attempts without a summary when the ticket has been deleted.
 
 *Updated at: 2026-12-09*

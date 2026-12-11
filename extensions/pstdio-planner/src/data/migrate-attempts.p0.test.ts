@@ -3,19 +3,22 @@ import { createMemoryActivity, createMemoryStorage } from "@pstdio/sdk/testing";
 import { makeCommandContext } from "../commands/command-context.fixture";
 import { createTicketCommand } from "../commands/create-ticket";
 import { migrateAttempts } from "./migrate-attempts";
+import { ticketRecords } from "./ticket-records";
 
 test("summarizes each ticket's attempts in Activity and removes attempt and Auto Build records", async () => {
   const storage = createMemoryStorage();
   const activity = createMemoryActivity();
   const ctx = makeCommandContext({ storage, params: {}, overrides: { activity } });
   const ticket = await createTicketCommand.run(ctx, { title: "Migrated" });
+  const removed = await createTicketCommand.run(ctx, { title: "Removed" });
+  await ticketRecords(storage).delete(removed.id);
   const attempts = storage.collection<Record<string, unknown>>("planner-attempts");
   await attempts.put("ws-1", {
     ticketId: ticket.id,
     workspaceShorthand: "WS-1",
     revisions: [{ revision: 2, baseSha: "aaa", headSha: "bbb", reviews: [{ verdict: "passed" }] }],
   });
-  await attempts.put("ws-2", { ticketId: "removed-ticket", workspaceShorthand: "WS-2", revisions: [] });
+  await attempts.put("ws-2", { ticketId: removed.id, workspaceShorthand: "WS-2", revisions: [] });
   await storage.collection("planner-review-threads").put("thread", { ticketId: ticket.id });
   await storage.set("auto-build", { enabled: true });
   await storage.set("auto-build-supervisor", { sessionId: "supervisor" });
@@ -24,14 +27,7 @@ test("summarizes each ticket's attempts in Activity and removes attempt and Auto
   await supervisor.collection("pull-request-notifications").put("ws-1", { evidenceKey: "pr" });
 
   await migrateAttempts(ctx);
-  const query = storage.records.query;
-  let reads = 0;
-  storage.records.query = (input) => {
-    reads += 1;
-    return query(input);
-  };
   await migrateAttempts(ctx);
-  expect(reads).toBe(0);
 
   const page = await activity.query({
     resource: { projectId: ctx.projectId, extensionId: ctx.extensionId, type: "ticket", id: ticket.id },
@@ -263,10 +259,35 @@ test("waits for a synced ticket's number before removing its attempt history", a
   ctx.resources.identity = async () => null;
   const attempts = storage.collection<Record<string, unknown>>("planner-attempts");
   await attempts.put("ws-1", { ticketId: ticket.id, workspaceShorthand: "WS-1", revisions: [] });
-  await expect(migrateAttempts(ctx)).rejects.toThrow("still syncing");
+  await migrateAttempts(ctx);
   expect(await attempts.get("ws-1")).toBeDefined();
   ctx.resources.identity = original;
   await migrateAttempts(ctx);
   expect((await commentsOn(ctx, ticket.id))[0]?.body).toContain("WS-1 no submitted revision");
+  expect(await attempts.get("ws-1")).toBeUndefined();
+});
+
+test("reconciles an attempt synced after the initial migration and waits for its ticket record", async () => {
+  const storage = createMemoryStorage();
+  const ctx = makeCommandContext({ storage, params: {}, overrides: { activity: createMemoryActivity() } });
+  const ticket = await createTicketCommand.run(ctx, { title: "Still syncing" });
+  const owningTicket = (await ticketRecords(storage).get(ticket.id))!;
+  await migrateAttempts(ctx);
+
+  const attempts = storage.collection<Record<string, unknown>>("planner-attempts");
+  const lateId = "a-late-ticket";
+  await attempts.put("ws-1", { ticketId: lateId, workspaceShorthand: "WS-1", revisions: [] });
+  await attempts.put("ws-2", { ticketId: ticket.id, workspaceShorthand: "WS-2", revisions: [] });
+  await migrateAttempts(ctx);
+
+  expect(await attempts.get("ws-1")).toBeDefined();
+  expect(await attempts.get("ws-2")).toBeUndefined();
+  expect(await commentsOn(ctx, ticket.id)).toHaveLength(1);
+
+  await ticketRecords(storage).put(lateId, { ...owningTicket, id: lateId });
+  const original = ctx.resources.identity;
+  ctx.resources.identity = (input) => original({ ...input, id: ticket.id });
+  await migrateAttempts(ctx);
+  expect((await commentsOn(ctx, lateId))[0]?.body).toContain("WS-1 no submitted revision");
   expect(await attempts.get("ws-1")).toBeUndefined();
 });
