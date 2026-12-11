@@ -233,7 +233,7 @@ describe("manual wakes", () => {
     const nextInstructions = await readMarkdown(ctx.storage, submitted[1]?.instructions ?? null);
     expect(nextInstructions).toContain("Keep changes small.");
     expect(nextInstructions).toContain("Revised approved fact");
-    expect(submitted[1]?.originalSessionId).toBeUndefined();
+    expect(submitted[1]).not.toHaveProperty("originalSessionId");
   });
 
   test("concurrent wakes pass verbatim tasks and separate approved snapshots in the same project", async () => {
