@@ -1,6 +1,6 @@
-import { Button, HStack, Popover, Portal, Stack, Text } from "@chakra-ui/react";
+import { Button, HStack, Stack, Text } from "@chakra-ui/react";
 import type { ResourceActivityEntry } from "@pstdio/sdk/extensions";
-import { AlertMessage } from "@pstdio/ui";
+import { AlertMessage, ScopedPopover as Popover, Portal } from "@pstdio/ui";
 import { useRef, useState } from "react";
 import type { WorkbenchCore } from "../../model";
 import type { ResourceActivityBinding } from "../../model/registries/resources/resource-activity";
@@ -70,15 +70,15 @@ export const FindingResolutionButton = (props: {
         if (!open) setError(undefined);
       }}
     >
-      <Popover.Anchor asChild>
-        <Button ref={button} variant="ghost" size="xs" onClick={() => void resolve()}>
+      <Popover.Trigger asChild>
+        <Button ref={button} variant="ghost" size="xs" onClick={() => !error && void resolve()}>
           {entry.resolved ? "Reopen finding" : "Resolve finding"}
         </Button>
-      </Popover.Anchor>
+      </Popover.Trigger>
       {error && (
         <Portal>
           <Popover.Positioner>
-            <Popover.Content>
+            <Popover.Content aria-label="Finding update error">
               <AlertMessage
                 compact
                 status="error"
