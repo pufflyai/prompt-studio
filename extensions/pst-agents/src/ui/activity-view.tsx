@@ -17,7 +17,7 @@ export interface ActivityViewProps {
   onSubmit(): void;
   onSettings(): void;
   onToggle(enabled: boolean): void;
-  onOpen(id: string): void;
+  onAction(actionId: string, itemId: string): void;
   onRetry?(): void;
 }
 export function ActivityView(props: ActivityViewProps) {
@@ -34,7 +34,7 @@ export function ActivityView(props: ActivityViewProps) {
     onSubmit,
     onSettings,
     onToggle,
-    onOpen,
+    onAction,
     onRetry,
   } = props;
   return (
@@ -58,7 +58,7 @@ export function ActivityView(props: ActivityViewProps) {
             isLoading={loading}
             emptyTitle={t("agents.emptyActivity", "No activity yet")}
             emptyDescription={t("agents.startTask", "Give the agent a task to get started.")}
-            onActionSelect={(_, item) => onOpen(item.id)}
+            onActionSelect={(action, item) => onAction(action.id, item.id)}
           />
           {end}
         </Stack>

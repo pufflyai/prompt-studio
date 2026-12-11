@@ -48,7 +48,10 @@ export function AgentActivity({ client, agentId, t }: ScreenProps) {
         ...item,
         attention: {
           statusLabel: activityStatus(item.status, t),
-          actions: item.canOpen ? [{ id: "open", label: t("agents.openActivity", "Open") }] : undefined,
+          actions: [
+            ...(item.canOpen ? [{ id: "open", label: t("agents.openActivity", "Open") }] : []),
+            ...(item.canReflect ? [{ id: "reflect", label: t("agents.reflectActivity", "Reflect") }] : []),
+          ],
         },
       }))}
       end={query.end}
@@ -76,8 +79,13 @@ export function AgentActivity({ client, agentId, t }: ScreenProps) {
           await query.refresh();
         });
       }}
-      onOpen={(itemId) => {
-        void run(() => client.commands["ui.activity.open"]({ agentId, itemId }));
+      onAction={(actionId, itemId) => {
+        void run(async () => {
+          if (actionId === "reflect") {
+            await client.commands.reflect({ agentId, runId: itemId });
+            await client.commands["learning.open"]({ agentId });
+          } else await client.commands["ui.activity.open"]({ agentId, itemId });
+        });
       }}
     />
   );

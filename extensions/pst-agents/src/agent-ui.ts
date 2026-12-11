@@ -4,6 +4,8 @@ import { identityUpdate, memoryApply, ownedAgent, wake, wakePrompt } from "./com
 import { openConfiguration, openSettings, runPage } from "./editors";
 import { changed } from "./events";
 import { runIndex } from "./indexes";
+import { reflectCommand } from "./learning-commands";
+import { readPolicy } from "./learning-storage";
 import { openLearning } from "./learning-views";
 import { readMemory } from "./memory";
 import { readIdentity } from "./profiles";
@@ -35,6 +37,7 @@ export const activityList = defineCommand({
   async run(ctx, input) {
     const agent = await ownedAgent(ctx, input.agentId);
     const state = await showAgentState(ctx, agent.id);
+    const learning = state.enabled && (await readPolicy(ctx, agent.id)).enabled;
     const page = await ctx.storage.records.query({
       index: runIndex.name,
       fields: ["id"],
@@ -63,6 +66,11 @@ export const activityList = defineCommand({
           actor: { name: agent.name },
           markdown: Array.from(task).slice(0, 600).join(""),
           status,
+          canReflect:
+            learning &&
+            run.triggerKind !== "learning" &&
+            receipt?.status === "completed" &&
+            receipt.exitCause === "completed",
           canOpen: Boolean(run.sessionId) || run.status === "uncertain" || run.status === "refused",
           needsResolution: !run.sessionId && (run.status === "uncertain" || run.status === "refused"),
         };
@@ -169,5 +177,6 @@ export const uiCommandMap = {
   "routines.pause": pause,
   "open-settings": openSettings,
   "learning.open": openLearning,
+  reflect: reflectCommand,
   "open-configuration": openConfiguration,
 };

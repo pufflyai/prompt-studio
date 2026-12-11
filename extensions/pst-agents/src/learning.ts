@@ -101,14 +101,28 @@ export async function admitLearning(
     ...(reason ? { reason } : {}),
   };
   // Admission receipts remain small; source bytes and later candidate bytes are assets.
-  await saveRecords(ctx.storage, [{ recordId: record.recordId, expectedRevision: record.revision, replace: review }]);
-  if (reason) {
+  const admitted = await saveLearningAdmission(ctx, record, review);
+  if (admitted.state === "skipped") {
     await changed(ctx, review.agentId);
-    return review;
+    return admitted;
   }
   await reserveBudget(ctx, id);
   await changed(ctx, review.agentId);
   return (await readLearning(ctx, id)).review;
+}
+
+async function saveLearningAdmission(
+  ctx: ExtensionContextBase,
+  record: Awaited<ReturnType<ExtensionContextBase["storage"]["records"]["read"]>>,
+  review: LearningReview,
+) {
+  try {
+    await saveRecords(ctx.storage, [{ recordId: record.recordId, expectedRevision: record.revision, replace: review }]);
+    return review;
+  } catch (error) {
+    if (!(error instanceof StaleRevision)) throw error;
+    return (await readLearning(ctx, review.id)).review;
+  }
 }
 
 async function sourceHasConsent(ctx: ExtensionContextBase, review: LearningReview) {
@@ -189,7 +203,7 @@ export async function processLearning(ctx: ExtensionContextBase, id: string) {
   }
   if (!["queued", "running"].includes(saved.review.state)) return saved.review;
   if (Date.now() - Date.parse(saved.review.createdAt) >= 600000) return cancelLearning(ctx, id);
-  let observed = await currentPolicy(ctx, saved.review);
+  const observed = await currentPolicy(ctx, saved.review);
   if (!observed) return cancelLearning(ctx, id);
   const api = ctx.sessions.restricted;
   if (!api) return updateReview(ctx, saved, { state: "failed", reason: "Restricted review execution is unavailable." });
@@ -203,28 +217,7 @@ export async function processLearning(ctx: ExtensionContextBase, id: string) {
       });
     if (!accepted) await requireExecutionWorkspace(ctx, observed.agent);
     if (!accepted && saved.review.state === "queued") {
-      const source = await sourceContext(ctx, api, saved.review);
-      const asset = await stageMarkdown(ctx.storage, JSON.stringify(source));
-      observed = await currentPolicy(ctx, saved.review);
-      if (!observed) return cancelLearning(ctx, id);
-      requireSaved(
-        await ctx.storage.records.commitIfCurrent({
-          operationId: crypto.randomUUID(),
-          edits: [
-            {
-              recordId: saved.record.recordId,
-              expectedRevision: saved.record.revision,
-              set: { "/state": "running", "/revision": crypto.randomUUID() },
-              asset,
-            },
-            {
-              recordId: observed.record.recordId,
-              expectedRevision: observed.record.revision,
-              set: { "/revision": observed.policy.revision },
-            },
-          ],
-        }),
-      );
+      if (!(await prepareReviewSource(ctx, api, saved))) return cancelLearning(ctx, id);
       saved = await readLearning(ctx, id);
     }
     const prompt = accepted ? "" : await reviewPrompt(ctx, saved);
@@ -235,6 +228,37 @@ export async function processLearning(ctx: ExtensionContextBase, id: string) {
   } catch (error) {
     return processFailure(ctx, id, error);
   }
+}
+
+async function prepareReviewSource(
+  ctx: ExtensionContextBase,
+  api: RestrictedSessionsApi,
+  saved: Awaited<ReturnType<typeof readLearning>>,
+) {
+  if (!(await currentPolicy(ctx, saved.review))) return false;
+  const source = await sourceContext(ctx, api, saved.review);
+  const observed = await currentPolicy(ctx, saved.review);
+  if (!observed) return false;
+  const asset = await stageMarkdown(ctx.storage, JSON.stringify(source));
+  requireSaved(
+    await ctx.storage.records.commitIfCurrent({
+      operationId: crypto.randomUUID(),
+      edits: [
+        {
+          recordId: saved.record.recordId,
+          expectedRevision: saved.record.revision,
+          set: { "/state": "running", "/revision": crypto.randomUUID() },
+          asset,
+        },
+        {
+          recordId: observed.record.recordId,
+          expectedRevision: observed.record.revision,
+          set: { "/revision": observed.policy.revision },
+        },
+      ],
+    }),
+  );
+  return true;
 }
 
 async function settleAdmittedReview(

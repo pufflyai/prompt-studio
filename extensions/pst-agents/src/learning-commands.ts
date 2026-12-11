@@ -1,4 +1,4 @@
-import { defineCommand, params } from "@pstdio/sdk/extensions";
+import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { selectedAgentId } from "./commands";
 import { admitLearning, decideLearning, processLearning } from "./learning";
@@ -99,7 +99,7 @@ export const learningProcessCommand = defineCommand({
 });
 export const reflectCommand = defineCommand({
   id: "reflect",
-  title: "Reflect on a completed task",
+  title: l10n("learning.reflect", "Reflect on a completed task"),
   cli: true,
   params: {
     agentId: params.text({ resolvedFrom: "resource", label: "Agent" }),
@@ -108,7 +108,7 @@ export const reflectCommand = defineCommand({
   },
   async run(ctx, input) {
     const id = selectedAgentId(ctx, input.agentId);
-    await readPolicy(ctx, id);
+    if (!(await readPolicy(ctx, id)).enabled) throw new Error("Enable learning before requesting a reflection.");
     const run = await ctx.commands.execute(agentCommands.runsShow, {
       params: { runId: input.runId },
     });
@@ -119,7 +119,8 @@ export const reflectCommand = defineCommand({
       mode: "reflect",
       key: z.string().parse(input.key ?? ctx.invocationId),
     });
-    if (review?.state === "queued")
+    if (!review) throw new Error("Turn the agent On and choose a successfully completed task.");
+    if (review.state === "queued")
       await ctx.automation.enqueue({
         command: learningProcessCommand.ref,
         input: { params: { proposalId: review.id } },

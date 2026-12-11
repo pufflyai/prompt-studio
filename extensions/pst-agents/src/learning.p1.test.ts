@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { RestrictedSessionsApi, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { setAgentEnabled } from "./agent-state";
+import { activityList } from "./agent-ui";
 import { memoryApply } from "./commands";
 import { agentIndex, memoryIndex, runIndex } from "./indexes";
 import { admitLearning, decideLearning, processLearning } from "./learning";
@@ -291,6 +292,37 @@ describe("explicit review executor consent", () => {
       throw new Error("This review has no source consent.");
     };
     expect((await processLearning(f.ctx, review!.id)).state).toBe("cancelled");
+    expect(reads).toBe(0);
+    expect(f.submissions).toHaveLength(0);
+  });
+  test("disabling a queued review during executor lookup prevents reading its source", async () => {
+    const f = await fixture();
+    const policy = await f.enable();
+    const review = await admitLearning(f.ctx, "foreground");
+    const reached = Promise.withResolvers<void>();
+    const resume = Promise.withResolvers<void>();
+    let reads = 0;
+    f.setBeforeCapability(async () => {
+      reached.resolve();
+      await resume.promise;
+    });
+    f.ctx.sessions.restricted!.source = async () => {
+      reads++;
+      throw new Error("This review was cancelled.");
+    };
+    const processing = processLearning(f.ctx, review!.id);
+    await reached.promise;
+    try {
+      await configureLearning(f.ctx, {
+        agentId: f.agent.id,
+        expectedRevision: policy.revision,
+        enabled: false,
+        maxReviewsPerDay: 10,
+      });
+    } finally {
+      resume.resolve();
+    }
+    expect((await processing).state).toBe("cancelled");
     expect(reads).toBe(0);
     expect(f.submissions).toHaveLength(0);
   });
@@ -594,6 +626,27 @@ test("requires an explicit native approval choice and preserves the dialog on er
 });
 
 describe("learning publication races", () => {
+  test("a committed proposal still has its memory snapshot after a lost response", async () => {
+    const f = await fixture();
+    await f.enable();
+    const review = await admitLearning(f.ctx, "foreground");
+    const commit = f.ctx.storage.records.commitIfCurrent;
+    f.ctx.storage.records.commitIfCurrent = async (input) => {
+      const saved = await commit(input);
+      if (saved && input.edits.some((edit) => (edit.replace as { state?: string } | undefined)?.state === "pending"))
+        throw new Error("Lost publication response");
+      return saved;
+    };
+    const pending = await processLearning(f.ctx, review!.id);
+    expect(pending.state).toBe("pending");
+    await decideLearning(f.ctx, {
+      proposalId: pending.id,
+      expectedRevision: pending.revision,
+      expectedMemoryRevision: pending.memoryRevision,
+      decision: "approve",
+    });
+    expect((await readMemory(f.ctx.storage, f.agent.id)).markdown).toBe("Use public APIs");
+  });
   test("competing reflections reserve capacity conditionally", async () => {
     const f = await fixture();
     await f.enable(1);
@@ -602,6 +655,26 @@ describe("learning publication races", () => {
     );
     expect(reviews.filter((review) => review?.state === "queued")).toHaveLength(1);
     expect(reviews.filter((review) => review?.state === "skipped")).toHaveLength(1);
+    expect((await readPolicy(f.ctx, f.agent.id)).used).toBe(1);
+  });
+  test("simultaneous reflections with the same key recover one admission", async () => {
+    const f = await fixture();
+    await f.enable();
+    const both = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    let lookups = 0;
+    f.setBeforeCapability(async () => {
+      if (++lookups === 2) both.resolve();
+      await release.promise;
+    });
+    const requests = Promise.all(
+      [1, 2].map(() => admitLearning(f.ctx, "foreground", { mode: "reflect", key: "same" })),
+    );
+    await both.promise;
+    release.resolve();
+    const [first, second] = await requests;
+    expect(first?.state).toBe("queued");
+    expect(second?.id).toBe(first?.id);
     expect((await readPolicy(f.ctx, f.agent.id)).used).toBe(1);
   });
   test("keeps pending snapshots out of reads, restore targets and approved history", async () => {
@@ -907,6 +980,8 @@ test("durable source catch-up reviews tasks from the enabled policy after early 
     reviewTargetId: target.id,
   });
   const run = await wakeAgent(f.ctx, { agentId: f.agent.id, key: "fast", prompt: "Inert task" });
+  const activity = await activityList.run(f.ctx, { agentId: f.agent.id });
+  expect(activity.items.find((item) => item.id === beforeOptIn.id)).toMatchObject({ canReflect: true });
   expect((await f.ctx.storage.records.query({ index: learningIndex.name, fields: ["id"] })).records).toHaveLength(0);
   await learningDispatch.run(f.ctx, {});
   const reviews = await f.ctx.storage.records.query({ index: learningIndex.name, fields: ["id"] });

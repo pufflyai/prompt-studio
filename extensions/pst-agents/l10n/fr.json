@@ -92,6 +92,7 @@
   "agents.loading": "Chargement…",
   "agents.taskUnaccepted": "La tâche n’a pas été acceptée. Votre brouillon est conservé.",
   "agents.openActivity": "Ouvrir",
+  "agents.reflectActivity": "Réexaminer",
   "agents.agentOn": "Agent activé",
   "agents.activity": "Activité",
   "agents.emptyActivity": "Aucune activité",
@@ -106,5 +107,9 @@
   "activity.status.failed": "Échec",
   "activity.status.stopped": "Arrêté",
   "agents.taskPlaceholder": "Donnez une tâche à l’agent",
-  "routines.pauseCommand": "Mettre la routine en pause"
+  "routines.pauseCommand": "Mettre la routine en pause",
+  "learning.title": "Apprentissage",
+  "learning.settings": "Paramètres d’apprentissage",
+  "learning.proposal": "Vérifier la proposition de mémoire",
+  "learning.reflect": "Réexaminer une tâche terminée"
 }

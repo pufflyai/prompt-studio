@@ -83,7 +83,7 @@ export function Agent() {
           onSubmit={() => setDraft("")}
           onToggle={setEnabled}
           onSettings={() => setSettings(true)}
-          onOpen={() => {}}
+          onAction={() => {}}
           items={[
             {
               id: "finished",
@@ -91,7 +91,13 @@ export function Agent() {
               createdAt: "2026-12-11T09:00:00Z",
               actor: { name: "Project agent" },
               markdown: "Reviewed the open tickets and found two that need attention.",
-              attention: { statusLabel: "Completed", actions: [{ id: "open", label: "Open session" }] },
+              attention: {
+                statusLabel: "Completed",
+                actions: [
+                  { id: "open", label: "Open session" },
+                  { id: "reflect", label: "Reflect" },
+                ],
+              },
             },
           ]}
         />

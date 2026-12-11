@@ -95,36 +95,29 @@ export async function publishCandidate(ctx: ExtensionContextBase, id: string, te
     revision: crypto.randomUUID(),
     candidateRevision: prepared.metadata.revision,
   };
-  // The pending immutable snapshot is never a readable/rollback target. A single
-  // conditional publication below makes it approved together with the memory head.
+  const snapshotId = ctx.storage.records.id(memoryKey(review.candidateRevision));
   await saveRecords(ctx.storage, [
-    {
-      recordId: ctx.storage.records.id(memoryKey(prepared.metadata.revision)),
-      replace: { ...prepared.metadata, pendingLearning: true },
-      asset: prepared.asset,
-    },
+    { recordId: snapshotId, replace: { ...prepared.metadata, pendingLearning: true }, asset: prepared.asset },
   ]);
-  try {
-    requireSaved(
-      await ctx.storage.records.commitIfCurrent({
-        operationId: crypto.randomUUID(),
-        edits: [
-          { recordId: saved.record.recordId, expectedRevision: saved.record.revision, replace: review, asset },
-          {
-            recordId: policySnapshot.recordId,
-            expectedRevision: policySnapshot.revision,
-            set: { "/revision": policy.revision },
-          },
-        ],
-      }),
-    );
-  } catch (error) {
-    const snapshot = await ctx.storage.records.read(ctx.storage.records.id(memoryKey(prepared.metadata.revision)));
+  const result = await ctx.storage.records.commitIfCurrent({
+    operationId: crypto.randomUUID(),
+    edits: [
+      { recordId: saved.record.recordId, expectedRevision: saved.record.revision, replace: review, asset },
+      {
+        recordId: policySnapshot.recordId,
+        expectedRevision: policySnapshot.revision,
+        set: { "/revision": policy.revision },
+      },
+    ],
+  });
+  // A thrown error may hide a committed proposal. Only a confirmed refusal permits eager cleanup.
+  if (!result) {
+    const snapshot = await ctx.storage.records.read(snapshotId);
     await saveRecords(ctx.storage, [
-      { recordId: snapshot.recordId, expectedRevision: snapshot.revision, deleted: true, asset: null },
+      { recordId: snapshotId, expectedRevision: snapshot.revision, deleted: true, asset: null },
     ]);
-    throw error;
   }
+  requireSaved(result);
   await changed(ctx, review.agentId);
   return review;
 }

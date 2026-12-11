@@ -4,6 +4,7 @@ import {
   definePage,
   defineResourceKind,
   defineView,
+  l10n,
   params,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
@@ -11,17 +12,20 @@ import { z } from "zod";
 import { ownedAgent, selectedAgentId } from "./commands";
 import { agentsChanged } from "./events";
 import { showProposal } from "./learning-candidate";
-import { learningApproveCommand, learningRejectCommand, reflectCommand } from "./learning-commands";
+import { learningApproveCommand, learningRejectCommand } from "./learning-commands";
 import { learningProposalDecision, learningProposalTextFields } from "./learning-proposal-fields";
-import { openPolicy, policyPage, policyView } from "./learning-settings";
+import { learningSettingsTitle, openPolicy, policyPage, policyView } from "./learning-settings";
 import { learningIndex, learningKind, readLearning } from "./learning-storage";
 import { agentsPageReference } from "./navigation";
 import { agentKind, agentRef } from "./profiles";
 import { StaleRevision } from "./storage";
 
+const learningTitle = l10n("learning.title", "Learning");
+const learningProposalTitle = l10n("learning.proposal", "Review proposed memory");
+
 export const proposalView = defineView({
   id: "learning-proposal",
-  title: "Review proposed memory",
+  title: learningProposalTitle,
   body: {
     kind: "controls",
     async query(ctx, { renderer }) {
@@ -76,7 +80,7 @@ export const proposalView = defineView({
 });
 const proposalPage = definePage({
   id: "learning-proposal",
-  title: "Review proposed memory",
+  title: learningProposalTitle,
   path: "learning-proposal",
   mode: workbenchModes.project,
   parent: agentsPageReference,
@@ -86,7 +90,7 @@ const proposalPage = definePage({
 });
 const learningTable = defineView({
   id: "learning-reviews",
-  title: "Learning",
+  title: learningTitle,
   body: {
     kind: "dataTable",
     queryMode: "paged",
@@ -101,16 +105,7 @@ const learningTable = defineView({
       { id: "state", label: "Status" },
       { id: "mode", label: "Review" },
     ],
-    toolbarActions: [
-      { id: "settings", label: "Learning settings", command: openPolicy.ref, icon: "settings" },
-      {
-        id: "reflect",
-        label: reflectCommand.title,
-        command: reflectCommand.ref,
-        input: { runId: params.text({ required: true, label: "Completed run" }) },
-        submitLabel: "Request reflection",
-      },
-    ],
+    toolbarActions: [{ id: "settings", label: learningSettingsTitle, command: openPolicy.ref, icon: "settings" }],
     async query(ctx, { renderer, page, filter, sorts }) {
       const agent = await ownedAgent(ctx, z.string().parse(renderer.resource?.id));
       const result = await readCollectionViewPage(ctx.storage, {
@@ -150,7 +145,7 @@ const learningTable = defineView({
 });
 export const learningPage = definePage({
   id: "agent-learning",
-  title: "Learning",
+  title: learningTitle,
   path: "agent-learning",
   mode: workbenchModes.project,
   parent: agentsPageReference,
@@ -160,7 +155,7 @@ export const learningPage = definePage({
 });
 export const openLearning = defineCommand({
   id: "learning.open",
-  title: "Learning",
+  title: learningTitle,
   params: { agentId: params.text({ resolvedFrom: "resource" }) },
   async run(ctx, input) {
     const agent = await ownedAgent(ctx, selectedAgentId(ctx, input.agentId));

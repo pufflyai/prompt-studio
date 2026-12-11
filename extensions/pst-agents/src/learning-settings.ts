@@ -1,4 +1,4 @@
-import { defineCommand, definePage, defineView, params, workbenchModes } from "@pstdio/sdk/extensions";
+import { defineCommand, definePage, defineView, l10n, params, workbenchModes } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { ownedAgent, selectedAgentId } from "./commands";
 import { configureLearningCommand } from "./learning-commands";
@@ -16,9 +16,10 @@ import { agentsPageReference } from "./navigation";
 import { agentKind, agentRef } from "./profiles";
 import { StaleRevision } from "./storage";
 
+export const learningSettingsTitle = l10n("learning.settings", "Learning settings");
 export const policyView = defineView({
   id: "learning-settings",
-  title: "Learning settings",
+  title: learningSettingsTitle,
   body: {
     kind: "controls",
     async query(ctx, { renderer }) {
@@ -138,7 +139,7 @@ export const policyView = defineView({
 });
 export const policyPage = definePage({
   id: "learning-settings",
-  title: "Learning settings",
+  title: learningSettingsTitle,
   path: "learning-settings",
   mode: workbenchModes.project,
   parent: agentsPageReference,
@@ -148,7 +149,7 @@ export const policyPage = definePage({
 });
 export const openPolicy = defineCommand({
   id: "learning.open-settings",
-  title: "Learning settings",
+  title: learningSettingsTitle,
   params: { agentId: params.text({ resolvedFrom: "resource" }) },
   async run(ctx, input) {
     const agent = await ownedAgent(ctx, selectedAgentId(ctx, input.agentId));
