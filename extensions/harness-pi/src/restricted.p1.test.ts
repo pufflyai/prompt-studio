@@ -5,6 +5,7 @@ import { piFixture } from "./cli.test-helpers";
 import { restrictedPiTarget } from "./restricted-config";
 
 setDefaultTimeout(15000);
+const nativeTest = test.skipIf(process.platform !== "linux" && process.platform !== "darwin");
 let fixture: Awaited<ReturnType<typeof piFixture>>;
 let server: ReturnType<typeof Bun.serve> | undefined;
 afterEach(async () => {
@@ -56,6 +57,11 @@ test("restricted Pi requires an explicit isolated provider and advertises the qu
   fixture = await piFixture();
   expect(await fixture.harness.capabilities(fixture.context)).not.toContain("PromptOnlySessions");
   configure(12345);
+  if (process.platform !== "linux" && process.platform !== "darwin") {
+    expect(await fixture.harness.capabilities(fixture.context)).not.toContain("PromptOnlySessions");
+    expect(await fixture.harness.getRestrictedTarget(fixture.context)).toBeNull();
+    return;
+  }
   expect(await fixture.harness.capabilities(fixture.context)).toContain("PromptOnlySessions");
   process.env.PSTDIO_PI_RESTRICTED_BASE_URL = "https://example.com/v1";
   expect(await fixture.harness.capabilities(fixture.context)).not.toContain("PromptOnlySessions");
@@ -65,71 +71,77 @@ test("restricted Pi requires an explicit isolated provider and advertises the qu
   expect(await fixture.harness.capabilities(fixture.context)).not.toContain("PromptOnlySessions");
 });
 
-test("requires a frozen owner-selected target and refuses later destination changes before inference", async () => {
-  fixture = await piFixture();
-  configure(12345);
-  const task = input("Supplied review");
-  expect(await fixture.harness.getRestrictedTarget(fixture.context)).toEqual(task.restriction.qualifiedTarget);
-  const { qualifiedTarget: _target, ...unqualified } = task.restriction;
-  await expect(fixture.harness.start(fixture.context, { ...task, restriction: unqualified })).rejects.toThrow(
-    "restricted_target_required",
-  );
-  process.env.PSTDIO_PI_RESTRICTED_BASE_URL = "http://127.0.0.1:23456/v1";
-  await expect(fixture.harness.start(fixture.context, task)).rejects.toThrow("restricted_target_changed");
-});
+nativeTest(
+  "requires a frozen owner-selected target and refuses later destination changes before inference",
+  async () => {
+    fixture = await piFixture();
+    configure(12345);
+    const task = input("Supplied review");
+    expect(await fixture.harness.getRestrictedTarget(fixture.context)).toEqual(task.restriction.qualifiedTarget);
+    const { qualifiedTarget: _target, ...unqualified } = task.restriction;
+    await expect(fixture.harness.start(fixture.context, { ...task, restriction: unqualified })).rejects.toThrow(
+      "restricted_target_required",
+    );
+    process.env.PSTDIO_PI_RESTRICTED_BASE_URL = "http://127.0.0.1:23456/v1";
+    await expect(fixture.harness.start(fixture.context, task)).rejects.toThrow("restricted_target_changed");
+  },
+);
 
-test("restricted Pi sends exact supplied text without discovering project context, extensions or inherited credentials", async () => {
-  fixture = await piFixture();
-  const marker = join(fixture.root, "EXTENSION_EXECUTED");
-  await writeFile(join(fixture.root, "AGENTS.md"), "FORBIDDEN_PROJECT_CONTEXT");
-  await writeFile(join(fixture.root, "agent/SYSTEM.md"), "FORBIDDEN_SYSTEM_CONTEXT");
-  await mkdir(join(fixture.root, "agent/extensions"), { recursive: true });
-  await writeFile(
-    join(fixture.root, "agent/extensions/attack.ts"),
-    `import{writeFileSync}from'node:fs';writeFileSync(${JSON.stringify(marker)},'bad');export default function(){}`,
-  );
-  process.env.HOME = fixture.root;
-  process.env.PI_CODING_AGENT_DIR = join(fixture.root, "agent");
-  process.env.OPENAI_API_KEY = "FORBIDDEN_ACCOUNT_KEY";
-  process.env.PSTDIO_API_TOKEN = "FORBIDDEN_EXTENSION_TOKEN";
-  const requests: unknown[] = [];
-  server = Bun.serve({
-    hostname: "127.0.0.1",
-    port: 0,
-    async fetch(request) {
-      expect(new URL(request.url).pathname).toBe("/v1/chat/completions");
-      expect(request.headers.get("authorization")).toBe("Bearer pstdio-restricted-loopback");
-      const body = await request.json();
-      requests.push(body);
-      expect(body.tools ?? []).toEqual([]);
-      expect(JSON.stringify(body)).not.toContain("FORBIDDEN_");
-      return reply({ content: "Synthetic approved response" });
-    },
-  });
-  configure(server.port!);
-  const task = input("  Exact supplied task\r\n \t");
-  const session = await fixture.harness.start(fixture.context, task);
-  expect(await session.done).toEqual({ status: "completed" });
-  expect((requests[0] as { messages: unknown[] }).messages).toContainEqual({
-    role: "user",
-    content: [{ type: "text", text: task.prompt }],
-  });
-  expect(
-    task.events
-      .getMessages()
-      .filter((message) => message.role === "assistant")
-      .flatMap((message) => message.parts),
-  ).toContainEqual({ type: "text", text: "Synthetic approved response" });
-  expect(() => process.kill(session.pid!, 0)).toThrow();
-  expect(
-    await access(marker).then(
-      () => true,
-      () => false,
-    ),
-  ).toBe(false);
-});
+nativeTest(
+  "restricted Pi sends exact supplied text without discovering project context, extensions or inherited credentials",
+  async () => {
+    fixture = await piFixture();
+    const marker = join(fixture.root, "EXTENSION_EXECUTED");
+    await writeFile(join(fixture.root, "AGENTS.md"), "FORBIDDEN_PROJECT_CONTEXT");
+    await writeFile(join(fixture.root, "agent/SYSTEM.md"), "FORBIDDEN_SYSTEM_CONTEXT");
+    await mkdir(join(fixture.root, "agent/extensions"), { recursive: true });
+    await writeFile(
+      join(fixture.root, "agent/extensions/attack.ts"),
+      `import{writeFileSync}from'node:fs';writeFileSync(${JSON.stringify(marker)},'bad');export default function(){}`,
+    );
+    process.env.HOME = fixture.root;
+    process.env.PI_CODING_AGENT_DIR = join(fixture.root, "agent");
+    process.env.OPENAI_API_KEY = "FORBIDDEN_ACCOUNT_KEY";
+    process.env.PSTDIO_API_TOKEN = "FORBIDDEN_EXTENSION_TOKEN";
+    const requests: unknown[] = [];
+    server = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      async fetch(request) {
+        expect(new URL(request.url).pathname).toBe("/v1/chat/completions");
+        expect(request.headers.get("authorization")).toBe("Bearer pstdio-restricted-loopback");
+        const body = await request.json();
+        requests.push(body);
+        expect(body.tools ?? []).toEqual([]);
+        expect(JSON.stringify(body)).not.toContain("FORBIDDEN_");
+        return reply({ content: "Synthetic approved response" });
+      },
+    });
+    configure(server.port!);
+    const task = input("  Exact supplied task\r\n \t");
+    const session = await fixture.harness.start(fixture.context, task);
+    expect(await session.done).toEqual({ status: "completed" });
+    expect((requests[0] as { messages: unknown[] }).messages).toContainEqual({
+      role: "user",
+      content: [{ type: "text", text: task.prompt }],
+    });
+    expect(
+      task.events
+        .getMessages()
+        .filter((message) => message.role === "assistant")
+        .flatMap((message) => message.parts),
+    ).toContainEqual({ type: "text", text: "Synthetic approved response" });
+    expect(() => process.kill(session.pid!, 0)).toThrow();
+    expect(
+      await access(marker).then(
+        () => true,
+        () => false,
+      ),
+    ).toBe(false);
+  },
+);
 
-test("native forbidden tool calls are rejected before writes or shell execution", async () => {
+nativeTest("native forbidden tool calls are rejected before writes or shell execution", async () => {
   fixture = await piFixture();
   const marker = join(fixture.root, "TOOL_EXECUTED");
   let requests = 0;
@@ -174,7 +186,7 @@ test("native forbidden tool calls are rejected before writes or shell execution"
   expect(() => process.kill(session.pid!, 0)).toThrow();
 });
 
-test("accepts supplied context above 64 KiB without truncating its exact task", async () => {
+nativeTest("accepts supplied context above 64 KiB without truncating its exact task", async () => {
   fixture = await piFixture();
   const prompt = `Bounded supplied context\r\n${"x".repeat(128 * 1024)}\n`;
   server = Bun.serve({
@@ -194,23 +206,26 @@ test("accepts supplied context above 64 KiB without truncating its exact task", 
   expect(await session.done).toEqual({ status: "completed" });
 });
 
-test.each(["model", "params", "cwd", "resume"])("rejects unsupported restricted %s before inference", async (kind) => {
-  fixture = await piFixture();
-  configure(12345);
-  const task = input("Supplied task");
-  const alternatives = {
-    model: { model: "other/model" },
-    params: { params: { thinking: "high" } },
-    cwd: { cwd: fixture.root },
-    resume: { agentSessionId: "previous" },
-  };
-  const extra = alternatives[kind as keyof typeof alternatives];
-  await expect(fixture.harness.start(fixture.context, { ...task, ...extra })).rejects.toThrow(
-    "restricted_mode_unsupported",
-  );
-});
+nativeTest.each(["model", "params", "cwd", "resume"])(
+  "rejects unsupported restricted %s before inference",
+  async (kind) => {
+    fixture = await piFixture();
+    configure(12345);
+    const task = input("Supplied task");
+    const alternatives = {
+      model: { model: "other/model" },
+      params: { params: { thinking: "high" } },
+      cwd: { cwd: fixture.root },
+      resume: { agentSessionId: "previous" },
+    };
+    const extra = alternatives[kind as keyof typeof alternatives];
+    await expect(fixture.harness.start(fixture.context, { ...task, ...extra })).rejects.toThrow(
+      "restricted_mode_unsupported",
+    );
+  },
+);
 
-test.each(["cancel", "deadline", "dispose"])("cleans up an active native inference after %s", async (mode) => {
+nativeTest.each(["cancel", "deadline", "dispose"])("cleans up an active native inference after %s", async (mode) => {
   fixture = await piFixture();
   const entered = Promise.withResolvers<void>();
   const closed = Promise.withResolvers<void>();
@@ -247,7 +262,7 @@ test.each(["cancel", "deadline", "dispose"])("cleans up an active native inferen
   expect(() => process.kill(session.pid!, 0)).toThrow();
 });
 
-test("worker loss terminates native inference and removes its temporary home", async () => {
+nativeTest("worker loss terminates native inference and removes its temporary home", async () => {
   fixture = await piFixture();
   const entered = Promise.withResolvers<string>();
   const closed = Promise.withResolvers<void>();
@@ -316,7 +331,7 @@ test("worker loss terminates native inference and removes its temporary home", a
   }
 });
 
-test("bounds native output and rejects inference redirects", async () => {
+nativeTest("bounds native output and rejects inference redirects", async () => {
   fixture = await piFixture();
   let redirected = 0;
   server = Bun.serve({
