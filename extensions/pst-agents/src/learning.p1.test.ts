@@ -3,7 +3,9 @@ import type { RestrictedSessionsApi, SessionSubmissionReceipt } from "@pstdio/sd
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { agentIndex, memoryIndex, runIndex } from "./indexes";
 import { admitLearning, decideLearning, processLearning } from "./learning";
+import { learningApproveCommand, learningRejectCommand } from "./learning-commands";
 import { configureLearning, learningIndex, readLearning, readPolicy } from "./learning-storage";
+import { proposalView } from "./learning-views";
 import { applyMemory, readMemory } from "./memory";
 import { createAgent, loadAgent } from "./profiles";
 
@@ -235,6 +237,81 @@ describe("approval-only learning", () => {
     const r = await admitLearning(f.ctx, "foreground");
     await processLearning(f.ctx, r!.id);
     expect((await readLearning(f.ctx, r!.id)).review.state).toBe("failed");
+    expect((await readMemory(f.ctx.storage, f.agent.id)).markdown).toBe("");
+  });
+  test("competing reflections reserve capacity conditionally", async () => {
+    const f = await fixture();
+    await f.enable(1);
+    const reviews = await Promise.all(
+      ["one", "two"].map((key) => admitLearning(f.ctx, "foreground", { mode: "reflect", key })),
+    );
+    expect(reviews.filter((review) => review?.state === "queued")).toHaveLength(1);
+    expect(reviews.filter((review) => review?.state === "skipped")).toHaveLength(1);
+    expect((await readPolicy(f.ctx, f.agent.id)).used).toBe(1);
+  });
+  test("keeps pending snapshots out of reads, restore targets and approved history", async () => {
+    const f = await fixture();
+    await f.enable();
+    const r = await admitLearning(f.ctx, "foreground");
+    await processLearning(f.ctx, r!.id);
+    const pending = (await readLearning(f.ctx, r!.id)).review;
+    await expect(readMemory(f.ctx.storage, f.agent.id, pending.candidateRevision)).rejects.toThrow("not been approved");
+    const history = await f.ctx.storage.records.query({
+      index: memoryIndex.name,
+      where: {
+        all: [
+          { field: "agentId", op: "eq", value: f.agent.id },
+          { field: "visible", op: "eq", value: true },
+        ],
+      },
+      fields: [],
+    });
+    expect(history.records).toHaveLength(1);
+  });
+  test("requires an explicit native approval choice and preserves the dialog on errors", async () => {
+    const f = await fixture();
+    await f.enable();
+    const r = await admitLearning(f.ctx, "foreground");
+    await processLearning(f.ctx, r!.id);
+    const p = (await readLearning(f.ctx, r!.id)).review;
+    const renderer = {
+      rendererId: "proposal",
+      resource: {
+        type: "agent-learning",
+        id: p.id,
+        projectId: "project",
+        extensionId: "pstdio.agents",
+        metadata: { revision: p.revision },
+      },
+    };
+    const body = proposalView.body;
+    if (body.kind !== "controls" || !body.onApply) throw new Error("Missing proposal controls");
+    const form = await body.query(f.ctx, { renderer });
+    expect(form.params?.find((param) => param.id === "decision")).toMatchObject({
+      defaultValue: "",
+      options: [
+        { id: "approve", name: "Approve proposed memory" },
+        { id: "reject", name: "Reject proposed memory" },
+      ],
+    });
+    await expect(body.onApply(f.ctx, { renderer, values: { decision: "" } })).rejects.toThrow(
+      "Choose Approve or Reject",
+    );
+    expect((await readMemory(f.ctx.storage, f.agent.id)).markdown).toBe("");
+    f.ctx.commands.execute = async (command, input) => {
+      const action = command.id === learningApproveCommand.id ? learningApproveCommand : learningRejectCommand;
+      return { ok: true, status: "success", value: await action.run(f.ctx, input.params as never) } as never;
+    };
+    await body.onApply(f.ctx, { renderer, values: { decision: "approve" } });
+    expect((await readMemory(f.ctx.storage, f.agent.id)).markdown).toBe("Use public APIs");
+  });
+  test("returns no-change reflection without creating a memory proposal", async () => {
+    const f = await fixture();
+    await f.enable();
+    f.setOutput(JSON.stringify({ reason: "No durable changes", operations: [] }));
+    const r = await admitLearning(f.ctx, "foreground");
+    await processLearning(f.ctx, r!.id);
+    expect((await readLearning(f.ctx, r!.id)).review.state).toBe("skipped");
     expect((await readMemory(f.ctx.storage, f.agent.id)).markdown).toBe("");
   });
 });
