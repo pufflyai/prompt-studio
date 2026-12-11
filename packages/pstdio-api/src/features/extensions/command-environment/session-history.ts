@@ -37,7 +37,22 @@ const fileFingerprint = async (file: { id: string; storage_path: string; hash: u
     return null;
   }
 };
-function matchStart(text: string, query?: string) {
+function precedingStart(text: string, position: number, budget: number) {
+  let start = position;
+  let used = 0;
+  while (start > 0) {
+    const last = text.charCodeAt(start - 1);
+    const previous = text.charCodeAt(start - 2);
+    const pair = last >= 0xdc00 && last <= 0xdfff && previous >= 0xd800 && previous <= 0xdbff;
+    const width = pair ? 2 : 1;
+    const bytes = textBytes.encode(text.slice(start - width, start)).byteLength;
+    if (used + bytes > budget) break;
+    used += bytes;
+    start -= width;
+  }
+  return start;
+}
+function matchStart(text: string, maximumBytes: number, query?: string) {
   if (!query) return 0;
   const foldedPosition = text.toLowerCase().indexOf(query.toLowerCase());
   if (foldedPosition < 0) return null;
@@ -48,10 +63,8 @@ function matchStart(text: string, query?: string) {
     folded += character.toLowerCase().length;
     original += character.length;
   }
-  let start = Math.max(0, original - 120);
-  const code = text.charCodeAt(start);
-  if (code >= 0xdc00 && code <= 0xdfff) start--;
-  return start;
+  const contextBytes = Math.min(120, Math.max(0, maximumBytes - textBytes.encode(query).byteLength * 2));
+  return precedingStart(text, original, contextBytes);
 }
 function matchingHit(
   value: unknown,
@@ -71,9 +84,10 @@ function matchingHit(
     .filter((part) => part.type === "text")
     .map((part) => part.text)
     .join("\n");
-  const start = matchStart(text, query.query);
+  const maximumBytes = Math.min(remaining, excerptBudget);
+  const start = matchStart(text, maximumBytes, query.query);
   if (!text || start === null) return null;
-  const rendered = excerpt(text.slice(start), Math.min(remaining, excerptBudget));
+  const rendered = excerpt(text.slice(start), maximumBytes);
   const hit: SessionHistoryHit = {
     sessionId,
     messageId: message.id,
