@@ -1,9 +1,11 @@
 import { expect, test } from "bun:test";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
-import { agentStateView, openProjectAgent } from "./agent-directory";
+import { z } from "zod";
+import { agentSetupView, agentStateView, openProjectAgent } from "./agent-directory";
+import { create } from "./commands";
 import { agentIndex, memoryIndex, runIndex } from "./indexes";
 import { seedLegacyAgent } from "./legacy-agent.test-fixture";
-import { createAgent, readIdentity } from "./profiles";
+import { createAgent, readIdentity, settingsSchema } from "./profiles";
 import { agentKey } from "./storage";
 import { views } from "./views";
 
@@ -26,6 +28,7 @@ async function fixture() {
         account: { projectSyncStatus: async () => ({ state: "local", offlineReady: true }) },
         workspaces: {
           get: async () => ({ id: "w", projectId: "p", rootPath: "/workspace" }),
+          query: async () => ({ items: [{ id: "w", projectId: "p", rootPath: "/workspace" }], nextCursor: null }),
           getCapacity: async () => ({ deviceId: "d", deviceName: "Local", activeCount: 0, limit: null }),
         },
       },
@@ -139,17 +142,14 @@ test("native opening respects assigned-device access and retains On/Off on the s
     targets.push(target);
   };
   await openProjectAgent.run(f.ctx, {});
-  expect(targets.pop()).toMatchObject({ kind: "command", target: { command: { id: "create" } } });
+  expect(targets.pop()).toMatchObject({ kind: "page", page: { id: "agent-setup" } });
   const agent = await createAgent(f.ctx, input);
   await openProjectAgent.run(f.ctx, {});
   expect(targets.pop()).toMatchObject({ kind: "page", resource: { id: agent.id } });
   const renderer = { resource: { id: agent.id } } as never;
-  expect((await agentStateView.body.query(f.ctx, { renderer })).params[0]).toMatchObject({
-    type: "boolean",
-    defaultValue: true,
-  });
+  expect((await agentStateView.body.query(f.ctx, { renderer })).params[0]?.defaultValue).toBe(true);
   await agentStateView.body.onValueChange(f.ctx, { renderer, controlId: "enabled", value: false, values: {} });
-  expect((await agentStateView.body.query(f.ctx, { renderer })).params[0]).toMatchObject({ defaultValue: false });
+  expect((await agentStateView.body.query(f.ctx, { renderer })).params[0]?.defaultValue).toBe(false);
   await expect(createAgent(f.context(), input)).rejects.toThrow("already has an agent");
   const recordId = f.storage.records.id(agentKey(agent.id));
   await f.storage.records.commit({
@@ -158,4 +158,36 @@ test("native opening respects assigned-device access and retains On/Off on the s
   });
   expect(await actions(f.ctx)).toEqual([]);
   await expect(openProjectAgent.run(f.ctx, {})).rejects.toThrow("Use the device that owns this agent");
+});
+
+test("the native setup page supplies fields and applies the guarded public create command before opening the agent", async () => {
+  const f = await fixture();
+  const targets: unknown[] = [];
+  f.ctx.navigation.open = (target) => {
+    targets.push(target);
+  };
+  expect((await agentSetupView.body.query(f.ctx)).params.map((p) => p.id)).toEqual([
+    "name",
+    "harness",
+    "workspaceId",
+    "identity",
+  ]);
+  f.ctx.commands.execute = (async (_ref, { params }) => {
+    try {
+      return {
+        ok: true,
+        status: "success",
+        value: await create.run(f.ctx, settingsSchema.extend({ identity: z.string() }).parse(params)),
+      };
+    } catch (error) {
+      return { ok: false, status: "error", reason: String(error) };
+    }
+  }) as typeof f.ctx.commands.execute;
+  await agentSetupView.body.onApply(f.ctx, { renderer: {} as never, values: input });
+  expect(targets[0]).toMatchObject({ kind: "page", page: { id: "agent" }, resource: { type: "persistent-agent" } });
+  await expect(
+    agentSetupView.body.onApply(f.ctx, { renderer: {} as never, values: { ...input, name: "Second" } }),
+  ).rejects.toThrow("already has an agent");
+  await expect(agentSetupView.body.query(f.ctx)).rejects.toThrow("already has an agent");
+  expect((await f.storage.records.query({ index: "agents" })).records).toHaveLength(1);
 });

@@ -3,7 +3,6 @@ import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { changed } from "./events";
 import { applyMemory, readMemory, rollbackMemory } from "./memory";
-import { openAgent } from "./navigation";
 import {
   agentKind,
   agentSchema,
@@ -86,7 +85,6 @@ export const create = defineCommand({
   async run(ctx, input) {
     const saved = await createAgent(ctx, input);
     await changed(ctx, saved.id);
-    openAgent(ctx, saved);
     return saved;
   },
 });

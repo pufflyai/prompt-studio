@@ -1,9 +1,10 @@
-import { defineCommand, defineView, l10n } from "@pstdio/sdk/extensions";
+import { defineCommand, definePage, defineView, l10n, workbenchModes } from "@pstdio/sdk/extensions";
+import { z } from "zod";
 import { setAgentEnabled, showAgentState } from "./agent-state";
-import { create } from "./commands";
+import { create, localWorkspaces } from "./commands";
 import { agentsChanged } from "./events";
-import { agentPageReference, agentsPageReference, openAgent } from "./navigation";
-import { agentRef, projectAgents, requireLocalProject } from "./profiles";
+import { agentPageReference, agentSetupPageReference, agentsPageReference, openAgent } from "./navigation";
+import { agentRef, projectAgents, requireLocalProject, settingsSchema } from "./profiles";
 
 export const openProjectAgent = defineCommand({
   id: "open",
@@ -13,7 +14,7 @@ export const openProjectAgent = defineCommand({
   async run(ctx) {
     await requireLocalProject(ctx);
     const saved = await projectAgents(ctx.storage);
-    if (!saved.length) return ctx.navigation.open({ kind: "command", target: { command: create.ref } });
+    if (!saved.length) return ctx.navigation.open({ kind: "page", page: agentSetupPageReference });
     if (saved.length > 1) return ctx.navigation.open({ kind: "page", page: agentsPageReference });
     if (saved[0]!.deviceId !== (await ctx.workspaces.getCapacity()).deviceId)
       throw new Error("Use the device that owns this agent.");
@@ -37,7 +38,7 @@ export const agentHeader = defineView({
               id: "setup-agent",
               label: create.title,
               icon: "plus",
-              action: { kind: "command" as const, target: { command: create.ref } },
+              action: { kind: "page" as const, page: agentSetupPageReference },
             },
           ],
         };
@@ -55,6 +56,52 @@ export const agentHeader = defineView({
       };
     },
   },
+});
+
+export const agentSetupView = defineView({
+  id: "agent-setup-form",
+  title: create.title,
+  body: {
+    kind: "controls",
+    refreshEvents: [agentsChanged],
+    async query(ctx) {
+      await requireLocalProject(ctx);
+      if ((await projectAgents(ctx.storage)).length)
+        throw new Error("This project already has an agent. Open the saved agent on its assigned device.");
+      const workspaces = await localWorkspaces(ctx);
+      return {
+        params: [
+          { type: "text" as const, id: "name", name: "Name", defaultValue: "" },
+          { type: "harness" as const, id: "harness", name: "Harness and model", defaultValue: { harnessId: "" } },
+          {
+            type: "selection" as const,
+            id: "workspaceId",
+            name: "Workspace",
+            defaultValue: workspaces[0]?.id ?? "",
+            options: workspaces.map(({ id, label }) => ({ id, name: label })),
+            allowCustomValues: true,
+          },
+          { type: "markdown" as const, id: "identity", name: "Instructions (SOUL.md)", defaultValue: "" },
+        ],
+      };
+    },
+    async onApply(ctx, { values }) {
+      const input = settingsSchema.extend({ identity: z.string() }).parse(values);
+      const outcome = await ctx.commands.execute(create.ref, { params: input });
+      if (!outcome.ok) throw new Error(outcome.reason);
+      openAgent(ctx, outcome.value);
+    },
+  },
+});
+
+export const agentSetupPage = definePage({
+  id: agentSetupPageReference.id,
+  title: create.title,
+  path: "setup",
+  mode: workbenchModes.project,
+  parent: agentsPageReference,
+  main: { kind: "view", view: agentSetupView.ref, cardinality: "one", presentation: "page" },
+  slots: [],
 });
 
 export const agentStateView = defineView({

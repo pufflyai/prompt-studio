@@ -69,7 +69,7 @@ export function agentRef(
 
 export async function requireLocalProject(ctx: Pick<ExtensionContextBase, "account">) {
   if ((await ctx.account.projectSyncStatus()).state !== "local") {
-    throw new Error("Persistent Agents currently requires a local single-owner project.");
+    throw new Error("The project agent currently requires a local single-owner project.");
   }
 }
 

@@ -8,7 +8,7 @@ import {
   viewDataEvents,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
-import { agentHeader, agentStateView, openProjectAgent } from "./agent-directory";
+import { agentHeader, agentSetupPage, agentSetupView, agentStateView, openProjectAgent } from "./agent-directory";
 import { setAgentEnabled, showAgentState } from "./agent-state";
 import { ownedAgent, wake, wakePrompt } from "./commands";
 import { openIdentity, openMemory, openSettings, runPage } from "./editors";
@@ -262,5 +262,5 @@ export const agentsNavigation = defineNavigationItem({
   action: { kind: "command", target: { command: openProjectAgent.ref } },
 });
 
-export const views = [agentHeader, agentStateView, agentTable, agentRuns];
-export const pages = [agentsPage, agentPage];
+export const views = [agentHeader, agentSetupView, agentStateView, agentTable, agentRuns];
+export const pages = [agentsPage, agentSetupPage, agentPage];
