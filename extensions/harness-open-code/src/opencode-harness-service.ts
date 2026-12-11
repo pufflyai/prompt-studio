@@ -10,8 +10,9 @@ type Scope = {
 };
 
 export const createOpencodeHarnessService = (overrides: Parameters<typeof createOpencodeService>[0] = {}) => {
-  const scopes = new Map<HarnessContext, Scope>();
-  const retired = new WeakSet<HarnessContext>();
+  // Native lifecycle spans host calls, whose narrowed context objects have distinct identities.
+  const scopes = new Map<string | undefined, Scope>();
+  const retired = new Set<string | undefined>();
   const services = new Map<string | undefined, Promise<ReturnType<typeof createOpencodeService>>>();
   const previous = new Set<Promise<ReturnType<typeof createOpencodeService>>>();
   let reuseExisting = true;
@@ -32,11 +33,11 @@ export const createOpencodeHarnessService = (overrides: Parameters<typeof create
   };
 
   const scopeFor = (ctx: HarnessContext) => {
-    if (retired.has(ctx)) throw new Error("OpenCode project context has been disposed.");
-    let scope = scopes.get(ctx);
+    if (retired.has(ctx.projectId)) throw new Error("OpenCode project context has been disposed.");
+    let scope = scopes.get(ctx.projectId);
     if (!scope) {
       scope = { abort: new AbortController(), pending: new Set(), sessions: new Map(), services: new Set() };
-      scopes.set(ctx, scope);
+      scopes.set(ctx.projectId, scope);
     }
     return scope;
   };
@@ -57,7 +58,7 @@ export const createOpencodeHarnessService = (overrides: Parameters<typeof create
       return pending;
     },
     track: async (ctx: HarnessContext, session: HarnessSession, instructionsPath?: string) => {
-      if (retired.has(ctx)) {
+      if (retired.has(ctx.projectId)) {
         await session.stop();
         throw new Error("OpenCode project context has been disposed.");
       }
@@ -93,9 +94,10 @@ export const createOpencodeHarnessService = (overrides: Parameters<typeof create
     },
     releaseSession: async (ctx: HarnessContext, instructionsPath?: string) => {
       if (!instructionsPath) return false;
-      const scope = scopes.get(ctx);
+      const scope = scopes.get(ctx.projectId);
       if (!scope || scope.pending.size || [...scope.sessions.values()].includes(instructionsPath)) return false;
-      if ([...scopes].some(([other, active]) => other !== ctx && active.services.has(instructionsPath))) return false;
+      if ([...scopes].some(([other, active]) => other !== ctx.projectId && active.services.has(instructionsPath)))
+        return false;
       const service = services.get(instructionsPath);
       if (!service) return false;
       services.delete(instructionsPath);
@@ -112,8 +114,8 @@ export const createOpencodeHarnessService = (overrides: Parameters<typeof create
       await closing;
     },
     dispose: async (ctx: HarnessContext) => {
-      retired.add(ctx);
-      const scope = scopes.get(ctx);
+      retired.add(ctx.projectId);
+      const scope = scopes.get(ctx.projectId);
       scope?.abort.abort();
       for (const key of scope?.services ?? []) {
         const service = services.get(key);
@@ -125,7 +127,7 @@ export const createOpencodeHarnessService = (overrides: Parameters<typeof create
       const stopped = await Promise.allSettled([...(scope?.sessions.keys() ?? [])].map((session) => session.stop()));
       // Pending native creation still needs this connection to abort a late session.
       await Promise.allSettled([...(scope?.pending ?? [])]);
-      scopes.delete(ctx);
+      scopes.delete(ctx.projectId);
       const unused = [];
       for (const [key, service] of services) {
         if ([...scopes.values()].some((active) => active.services.has(key))) continue;

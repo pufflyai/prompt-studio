@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -16,6 +17,16 @@ describe.if(process.env.INSTALLED_CLI_TESTS === "1")("installed OpenCode instruc
     const paths = ["a", "b"].map((name) => join(root, name, "AGENTS.md"));
     for (const dir of [cwd, join(project, ".git"), ...paths.map((path) => join(path, ".."))])
       mkdirSync(dir, { recursive: true });
+    expect(
+      spawnSync("git", ["init", "--quiet", "--template=", "--initial-branch=main", project], {
+        env: {
+          PATH: process.env.PATH,
+          HOME: root,
+          GIT_CONFIG_NOSYSTEM: "1",
+          GIT_CONFIG_GLOBAL: join(root, "empty-git-config"),
+        },
+      }).status,
+    ).toBe(0);
     writeFileSync(join(project, "AGENTS.md"), "PROJECT_DISCOVERY_MARKER");
     writeFileSync(join(cwd, "AGENTS.md"), "NESTED_DISCOVERY_MARKER");
     writeFileSync(configured, "CONFIGURED_DISCOVERY_MARKER");

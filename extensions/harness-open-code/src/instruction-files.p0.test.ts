@@ -64,3 +64,32 @@ test("distinct frozen instruction files own isolated servers and cleanup preserv
   }
   expect(stopped).toHaveLength(2);
 });
+
+test("host calls sharing project identity can release and dispose workers across narrowed contexts", async () => {
+  const instance = { ...ctx, projectId: "stable-project" };
+  const call = { ...instance, process: { ...instance.process } };
+  let stopped = 0;
+  const services = createOpencodeHarnessService({
+    startServer: async () => ({
+      running: true,
+      url: "http://127.0.0.1:5000",
+      dispose: async () => {
+        stopped++;
+      },
+    }),
+    isPortOpen: async () => false,
+    fetcher: async () => Response.json({ data: [], cursor: {} }),
+  });
+  try {
+    await (await services.get(call, "/private/stable/AGENTS.md")).getSessionMessages("native");
+    expect(await services.releaseSession(instance, "/private/stable/AGENTS.md")).toBe(true);
+    expect(stopped).toBe(1);
+    await (await services.get({ ...call }, "/private/stable/AGENTS.md")).getSessionMessages("native");
+    await services.dispose(instance);
+    expect(stopped).toBe(2);
+    await expect(services.get({ ...call }, "/private/stable/AGENTS.md")).rejects.toThrow("disposed");
+  } finally {
+    await services.dispose(instance);
+    await services.dispose(call);
+  }
+});
