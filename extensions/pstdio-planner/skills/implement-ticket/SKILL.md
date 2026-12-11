@@ -2,7 +2,7 @@
 name: implement-ticket
 description: "Implement a ticket end-to-end. Use when asked to implement or complete a ticket."
 metadata:
-  version: 0.0.26
+  version: 0.0.27
 ---
 
 Implement Planner tickets in a Prompt Studio workspace. You own version control, validation, the hand-in Activity entry, the configured review and pull request steps, and the ticket status.
@@ -95,7 +95,9 @@ If a cloud provider is unavailable or cannot support a required dependency, such
 
 Read `pst pstdio.planner implementation-policy` again after implementation and validation. When `adversarialReview` is enabled, run an adversarial review automatically before the final commit and handoff. The setting controls this step; do not ask for confirmation. When disabled, skip the review unless the user explicitly requested it.
 
-Use an independent reviewer when available: start one with `pst sessions create --workspace-id <workspace>`, link it with `pst pstdio.planner link --id <ticket> --session <session-id>`, and ask it to follow `use-resource-activity` and publish a `review` entry naming your implementation entry. Repository rules that require an independent review still apply when the setting is off or no reviewer is available. Fix relevant findings before handoff. Review evidence never moves ticket progress.
+Start a fresh reviewer with the full diff, ticket and governing rules. When `reviewHarness` is configured, start the reviewer with `pst pstdio.planner start-adversarial-review --ticket <ticket> --workspace-id <workspace-id>` so it uses the selected provider, model and options. In a Git workspace, pass `--base <comparison-commit>`. Wait for its report with `pst pstdio.planner read-adversarial-review --session-id <session-id>`. Otherwise use `pst sessions create --workspace-id <workspace-id> --prompt <review-request>`, link the reviewer with `pst pstdio.planner link --id <ticket> --session <session-id>`, and wait with `pst sessions view` or `pst sessions stream`.
+
+Fix relevant findings and follow the project’s review rules before handoff. Record the review against the exact checked revision. Only the reviewer may publish a `review` outcome. Review evidence does not move ticket progress.
 
 ## Completion
 

@@ -54,10 +54,19 @@ test("a blocked shutdown records its entered phase when ordinary request logs ar
 const harnessShutdownCases: Array<
   [
     string,
-    { runtimeFails?: boolean; stopFails?: boolean; dbFails?: boolean; harnessOutcome?: "rejected" | "timed_out" },
+    {
+      runtimeFails?: boolean;
+      stopFails?: boolean;
+      dbFails?: boolean;
+      projectSetupNeedsProcess?: boolean;
+      projectSetupNeedsWorker?: boolean;
+      harnessOutcome?: "rejected" | "timed_out";
+    },
   ]
 > = [
   ["the runtime stops cleanly", {}],
+  ["project setup waits for its extension-owned subprocess", { projectSetupNeedsProcess: true }],
+  ["project setup waits for its backend worker", { projectSetupNeedsWorker: true }],
   ["the runtime fails to stop", { runtimeFails: true }],
   ["runtime, process, and worker cleanup fail", { runtimeFails: true, stopFails: true }],
   ["runtime, process, worker, and database cleanup fail", { runtimeFails: true, stopFails: true, dbFails: true }],
@@ -76,17 +85,25 @@ test.each(
   const databaseFailure = new Error("database cleanup failed");
   const harnessEntered = Promise.withResolvers<void>();
   const releaseHarness = Promise.withResolvers<void>();
+  const processDisposed = Promise.withResolvers<void>();
+  const workerDisposed = Promise.withResolvers<void>();
   const order: string[] = [];
   const done = async () => {};
   const close = createAppCloser({
     harnessShutdownGraceMs: harnessOutcome === "timed_out" ? 0 : undefined,
     closeBackendWorkers: async () => {
       order.push("workers");
+      workerDisposed.resolve();
       if (stopFails) throw workerFailure;
     },
     startupAbort: new AbortController(),
     startupDone: Promise.resolve(),
     getStartupBackgroundDone: done,
+    drainProjectSetups: () => {
+      if (options.projectSetupNeedsProcess) return processDisposed.promise;
+      if (options.projectSetupNeedsWorker) return workerDisposed.promise;
+      return done();
+    },
     notificationWakeTimer: setInterval(() => {}, 60_000),
     stopDeadRowCleanup: done,
     unsubscribeExtensionEvents: () => {},
@@ -99,6 +116,7 @@ test.each(
     extensionProcessOwners: {
       dispose: async () => {
         order.push("processes");
+        processDisposed.resolve();
         if (stopFails) throw processFailure;
       },
     },

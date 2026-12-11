@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { buildVirtualRows } from "./tree-list";
 import type { TreeListSection } from "./tree-list.types";
-import { resolveTreeListKeyboardNavigation } from "./tree-list-model";
+import { findTreeListTypeaheadRow, resolveTreeListKeyboardNavigation } from "./tree-list-model";
 
 const sections: TreeListSection[] = [
   {
@@ -167,5 +167,47 @@ describe("resolveTreeListKeyboardNavigation", () => {
         key: "Enter",
       }),
     ).toEqual({ type: "toggle-section", sectionId: "open" });
+  });
+});
+
+describe("tree-list keyboard parity with UI SDK trees", () => {
+  const navigate = (input: { focusedRowId: string; key: string; dir?: "ltr" | "rtl"; expanded?: string[] }) =>
+    resolveTreeListKeyboardNavigation({
+      rows: buildVirtualRows(sections, [], input.expanded ?? ["folder:src"]),
+      focusedRowId: input.focusedRowId,
+      expandedNodeIds: input.expanded ?? ["folder:src"],
+      key: input.key,
+      dir: input.dir,
+    });
+
+  it("mirrors Left and Right in a right-to-left layout", () => {
+    expect(navigate({ focusedRowId: "folder:src", key: "ArrowLeft", dir: "rtl" })).toEqual({
+      type: "focus",
+      rowId: "file:src/a.ts",
+    });
+    expect(navigate({ focusedRowId: "file:src/a.ts", key: "ArrowRight", dir: "rtl" })).toEqual({
+      type: "focus",
+      rowId: "folder:src",
+    });
+    expect(navigate({ focusedRowId: "folder:src", key: "ArrowRight", dir: "rtl" })).toEqual({
+      type: "toggle-node",
+      nodeId: "folder:src",
+    });
+  });
+
+  it("moves a page with PageDown and PageUp, stopping at the ends", () => {
+    expect(navigate({ focusedRowId: "folder:src", key: "PageDown" })).toEqual({
+      type: "focus",
+      rowId: "file:readme.md",
+    });
+    expect(navigate({ focusedRowId: "file:readme.md", key: "PageUp" })).toEqual({ type: "focus", rowId: "folder:src" });
+  });
+
+  it("finds the next visible row by typing its name", () => {
+    const rows = buildVirtualRows(sections, [], ["folder:src", "folder:src/components"]);
+    expect(findTreeListTypeaheadRow(rows, "folder:src", "b")).toBe("file:src/components/button.tsx");
+    expect(findTreeListTypeaheadRow(rows, "folder:src", "re")).toBe("file:readme.md");
+    expect(findTreeListTypeaheadRow(rows, "file:readme.md", "c")).toBe("folder:src/components");
+    expect(findTreeListTypeaheadRow(buildVirtualRows(labeledSections, [], []), undefined, "f")).toBe("header:files");
   });
 });

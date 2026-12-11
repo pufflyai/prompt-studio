@@ -1,4 +1,4 @@
-import { Box, Tabs, Text } from "@chakra-ui/react";
+import { Box, Tabs, Text, useLocaleContext } from "@chakra-ui/react";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { useRef } from "react";
 import { type ResourceContextAction, ResourceContextMenu } from "@/components/overlays/resource-context-menu";
@@ -12,7 +12,7 @@ interface CollectionViewTabProps {
   actions: ResourceContextAction[];
   reorderable: boolean;
   dropEdge?: "before" | "after";
-  onMove: (direction: "left" | "right") => void;
+  onMove: (direction: "previous" | "next") => void;
 }
 
 export const CollectionViewTab = (props: CollectionViewTabProps) => {
@@ -20,6 +20,7 @@ export const CollectionViewTab = (props: CollectionViewTabProps) => {
   const labelRef = useRef<HTMLSpanElement>(null);
   const drag = useDraggable({ id, disabled: !reorderable });
   const target = useDroppable({ id, disabled: !reorderable });
+  const { dir } = useLocaleContext();
   return (
     <ResourceContextMenu actions={actions} positioning={{ placement: "bottom-start" }}>
       <Box
@@ -45,7 +46,9 @@ export const CollectionViewTab = (props: CollectionViewTabProps) => {
                   event.preventDefault();
                   event.stopPropagation();
                   const tab = event.currentTarget;
-                  onMove(event.key === "ArrowLeft" ? "left" : "right");
+                  // Left and Right follow the reading direction, like the tab list's own arrows.
+                  const forward = (event.key === "ArrowRight") !== (dir === "rtl");
+                  onMove(forward ? "next" : "previous");
                   // The optimistic move renders before the next frame, retaining this node.
                   requestAnimationFrame(() => tab.scrollIntoView({ block: "nearest", inline: "nearest" }));
                 }}

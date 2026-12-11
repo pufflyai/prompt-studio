@@ -7,7 +7,7 @@ Use the live Canvas designs as the source of truth for appearance, component sta
 - Use [Preview Authoring](src/docs/agents/preview-authoring.md) when adding or changing examples.
 - Verify props against source types and, on frames that declare `controls`, the Frame editor's Props JSON details.
 - Prefer exported `@pstdio/ui` components when an equivalent exists.
-- Keep examples in colocated `*.canvas.tsx` files. Use deterministic local fixtures. Add interaction tests only for critical behavior; examples do not each need a test.
+- Keep examples in the grouped gallery under `examples/gallery`; follow [its rules](examples/README.md) to add one. Use deterministic local fixtures. Add interaction tests only for critical behavior; examples do not each need a test.
 - Keep `bun run canvas` running while you work, then run isolated browser checks only for critical risks.
 
 ## Styling

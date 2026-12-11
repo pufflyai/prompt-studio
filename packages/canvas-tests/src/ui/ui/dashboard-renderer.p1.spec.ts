@@ -4,7 +4,8 @@ import { openCanvasPreview } from "../preview";
 test("edits widget descriptions and chooses colors for individual chart series", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/dashboard-renderer/dashboard.canvas.tsx#Dashboard",
+    "packages/ui/examples/gallery/recipes/dashboards.canvas.tsx#Dashboard",
+    "Editable dashboard",
   );
   await preview.getByRole("button", { name: "Edit dashboard", exact: true }).click();
   const metric = preview.getByRole("article", { name: "Agent conversations", exact: true });
@@ -43,7 +44,8 @@ test("edits widget descriptions and chooses colors for individual chart series",
 test("chooses independent stacked bar colors for named and ungrouped values", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/dashboard-renderer/dashboard.canvas.tsx#GroupedBarColors",
+    "packages/ui/examples/gallery/recipes/dashboards.canvas.tsx#Dashboard",
+    "Grouped bar colors",
   );
   const widget = preview.getByRole("article", { name: "Grouped bars", exact: true });
   await expect(widget).toBeVisible();
@@ -75,7 +77,8 @@ test("chooses independent stacked bar colors for named and ungrouped values", as
 test("offers the sole Data option only when it would replace the current source", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/dashboard-renderer/dashboard.canvas.tsx#WidgetSourceChoices",
+    "packages/ui/examples/gallery/recipes/dashboards.canvas.tsx#Dashboard",
+    "Widget source choices",
   );
   const selected = preview.getByRole("article", { name: "Selected source", exact: true });
   const missing = preview.getByRole("article", { name: "Missing source", exact: true });
@@ -100,7 +103,8 @@ test("offers the sole Data option only when it would replace the current source"
 test("shows grouped scatter points and ring shares on the dashboard", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/dashboard-renderer/dashboard.canvas.tsx#Dashboard",
+    "packages/ui/examples/gallery/recipes/dashboards.canvas.tsx#Dashboard",
+    "Editable dashboard",
   );
   const scatter = preview.getByRole("article", { name: "Conversation clusters", exact: true });
   const scatterPlot = scatter.getByRole("img", { name: "Conversation clusters", exact: true });
@@ -125,7 +129,8 @@ test("shows grouped scatter points and ring shares on the dashboard", async ({ p
 test("distinguishes ungrouped observations from caller-named groups", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/dashboard-renderer/dashboard.canvas.tsx#ChartEdgeCases",
+    "packages/ui/examples/gallery/recipes/dashboards.canvas.tsx#Dashboard",
+    "Chart precision and group labels",
   );
   const scatter = preview.getByRole("article", { name: "Scatter precision", exact: true });
   const legend = scatter.locator(".ts-chart__legend");
@@ -137,7 +142,8 @@ test("distinguishes ungrouped observations from caller-named groups", async ({ p
 test("reports distinct small coordinates during keyboard navigation", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/dashboard-renderer/dashboard.canvas.tsx#ChartEdgeCases",
+    "packages/ui/examples/gallery/recipes/dashboards.canvas.tsx#Dashboard",
+    "Chart precision and group labels",
   );
   const scatter = preview.getByRole("img", { name: "Scatter precision", exact: true });
   await scatter.press("Home");
@@ -151,7 +157,8 @@ test("reports distinct small coordinates during keyboard navigation", async ({ p
 test("shows a small ring value alongside its share", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/dashboard-renderer/dashboard.canvas.tsx#ChartEdgeCases",
+    "packages/ui/examples/gallery/recipes/dashboards.canvas.tsx#Dashboard",
+    "Chart precision and group labels",
   );
   const ring = preview.getByRole("img", { name: "Ring precision", exact: true });
   await ring.press("Home");
@@ -164,7 +171,8 @@ test("shows a small ring value alongside its share", async ({ page }) => {
 test("edits custom widgets from the page toolbar", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/dashboard-renderer/dashboard.canvas.tsx#EmbeddedDashboard",
+    "packages/ui/examples/gallery/recipes/dashboards.canvas.tsx#Dashboard",
+    "Dashboard in a page",
   );
   const widget = preview.getByRole("article", { name: "Build history", exact: true });
   await expect(widget.getByLabel("Build count with a release marker")).toBeVisible();
@@ -217,7 +225,8 @@ test("edits custom widgets from the page toolbar", async ({ page }) => {
 test("cancel restores the state of a removed custom widget", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/dashboard-renderer/dashboard.canvas.tsx#EmbeddedDashboard",
+    "packages/ui/examples/gallery/recipes/dashboards.canvas.tsx#Dashboard",
+    "Dashboard in a page",
   );
   const widget = preview.locator('[data-widget-id="releases"]');
   const toolbar = preview.getByRole("toolbar", { name: "Build history controls" });
@@ -248,7 +257,8 @@ test("cancel restores the state of a removed custom widget", async ({ page }) =>
 test("cancel restores custom content after previewing another widget type", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/dashboard-renderer/dashboard.canvas.tsx#EmbeddedDashboard",
+    "packages/ui/examples/gallery/recipes/dashboards.canvas.tsx#Dashboard",
+    "Dashboard in a page",
   );
   const widget = preview.locator('[data-widget-id="releases"]');
   const toolbar = preview.getByRole("toolbar", { name: "Build history controls" });
@@ -270,7 +280,8 @@ test("cancel restores custom content after previewing another widget type", asyn
 test("keeps the correct custom content state when canceling or applying a data source change", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/dashboard-renderer/dashboard.canvas.tsx#EmbeddedDashboard",
+    "packages/ui/examples/gallery/recipes/dashboards.canvas.tsx#Dashboard",
+    "Dashboard in a page",
   );
   const widget = preview.locator('[data-widget-id="releases"]');
   const toolbar = preview.getByRole("toolbar", { name: "Build history controls" });
@@ -306,7 +317,8 @@ test("keeps the correct custom content state when canceling or applying a data s
 test("dismisses custom widget popovers when removal or a preview hides their owner", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/dashboard-renderer/dashboard.canvas.tsx#EmbeddedDashboard",
+    "packages/ui/examples/gallery/recipes/dashboards.canvas.tsx#Dashboard",
+    "Dashboard in a page",
   );
   const widget = preview.locator('[data-widget-id="releases"]');
   const toolbar = preview.getByRole("toolbar", { name: "Build history controls" });
@@ -346,7 +358,8 @@ test("dismisses custom widget popovers when removal or a preview hides their own
 async function openDelayedDashboardSave(page: Page) {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/dashboard-renderer/dashboard.canvas.tsx#DelayedDashboardSave",
+    "packages/ui/examples/gallery/recipes/dashboards.canvas.tsx#Dashboard",
+    "Dashboard with a delayed refresh",
   );
   const widget = preview.locator('[data-widget-id="releases"]');
   const toolbar = preview.getByRole("toolbar", { name: "Build history controls" });
@@ -532,7 +545,8 @@ test("apply and cancel dashboard edits through the caller-owned definition", asy
   page.on("pageerror", (error) => errors.push(error.message));
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/dashboard-renderer/dashboard.canvas.tsx#Dashboard",
+    "packages/ui/examples/gallery/recipes/dashboards.canvas.tsx#Dashboard",
+    "Editable dashboard",
   );
   const chooseBehavior = async (name: string) => {
     await preview.getByRole("button", { name: /^(Editable|Save failure)$/ }).click();
@@ -578,7 +592,8 @@ test("apply and cancel dashboard edits through the caller-owned definition", asy
 test("Cancel cancels an active resize before its pointer is released", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/dashboard-renderer/dashboard.canvas.tsx#Dashboard",
+    "packages/ui/examples/gallery/recipes/dashboards.canvas.tsx#Dashboard",
+    "Editable dashboard",
   );
   await preview.getByRole("button", { name: "Edit dashboard", exact: true }).click();
   const metric = preview.locator('[data-widget-id="conversations"]');

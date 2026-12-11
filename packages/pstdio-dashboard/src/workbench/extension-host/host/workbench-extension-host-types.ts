@@ -27,6 +27,7 @@ import type {
   WorkbenchExtensionMenuSlotConfig,
   WorkbenchExtensionMenuWhenBuilder,
 } from "../contributions/extension-contributions";
+import type { RegisterWorkbenchExtensionFileRenderersInput } from "../contributions/file-renderer-contributions";
 import type { WorkbenchExtensionKanbanRendererAdapter } from "../contributions/kanban-renderer-adapter";
 import type { TerminalRendererOwners } from "../contributions/terminal-renderer-contributions";
 import type { RegisterWorkbenchExtensionTreeRenderersInput } from "../contributions/tree-renderer-contributions";
@@ -38,9 +39,12 @@ export interface WorkbenchExtensionHostMenuRegistration
   menuItems: Array<{ menuItem: MenuItem; menuPath: MenuPath }>;
 }
 
+type SdkResourceChanges = import("@pstdio/sdk/client").PstdioClient["resourceChanges"];
+
 export interface RegisterWorkbenchExtensionContributionsInput extends ChatCommandTransport {
   queries?: ScopedQueryClient;
-  resourceChanges?: import("@pstdio/sdk/client").PstdioClient["resourceChanges"];
+  resourceChanges?: Omit<SdkResourceChanges, "forNavigationItem"> &
+    Partial<Pick<SdkResourceChanges, "forNavigationItem">>;
   resourceActivity?: Omit<
     import("../../model/registries/resources/resource-activity").ResourceActivityBinding,
     "capabilities"
@@ -61,6 +65,7 @@ export interface RegisterWorkbenchExtensionContributionsInput extends ChatComman
   dataTableAdapter?: WorkbenchExtensionDataTableRendererAdapter;
   nativeDocuments?: NativeDocumentsClient;
   textEditing?: TextEditingTransportClient;
+  createDocumentImageFiles?: RegisterWorkbenchExtensionFileRenderersInput["createDocumentImageFiles"];
   menuSlotsById?: ReadonlyMap<string, WorkbenchExtensionMenuSlotConfig>;
   menuTargetsById?: ReadonlyMap<string, WorkbenchExtensionMenuSlotConfig>;
   menuRegistrations?: readonly WorkbenchExtensionHostMenuRegistration[];

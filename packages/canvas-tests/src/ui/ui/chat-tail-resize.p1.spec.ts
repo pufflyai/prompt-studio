@@ -22,10 +22,7 @@ test.afterEach(async ({ page }, testInfo) => {
 
 // Critical regression: layout-driven scroll clamping must not hide new messages or seize history reading.
 test("chat follows a resizing stream and respects deliberate history reading", async ({ page }) => {
-  const preview = await openCanvasPreview(
-    page,
-    "packages/ui/src/components/chat-ui/components/chat-panel-resize.canvas.tsx#StreamingResize",
-  );
+  const preview = await openCanvasPreview(page, "packages/ui/examples/gallery/recipes/chat-panel.canvas.tsx#Resize");
   const viewport = preview.getByRole("log").locator(':scope > [data-scope="scroll-area"] > [data-part="viewport"]');
   const latest = preview.getByRole("button", { name: "Scroll to latest message" });
   await preview.getByText(/^Step 2\./).waitFor();
@@ -69,10 +66,7 @@ test("chat follows a resizing stream and respects deliberate history reading", a
 
 // Critical regression: measured row corrections must preserve tail following and keyboard history reading.
 test("chat follows batched responses and preserves history through row remeasurement", async ({ page }) => {
-  const preview = await openCanvasPreview(
-    page,
-    "packages/ui/src/components/chat-ui/components/chat-panel-resize.canvas.tsx#StreamingResize",
-  );
+  const preview = await openCanvasPreview(page, "packages/ui/examples/gallery/recipes/chat-panel.canvas.tsx#Resize");
   const viewport = preview.getByRole("log").locator(':scope > [data-scope="scroll-area"] > [data-part="viewport"]');
   const latest = preview.getByRole("button", { name: "Scroll to latest message" });
   await preview.getByText(/^Step 2\./).waitFor();
@@ -98,10 +92,7 @@ test("chat follows batched responses and preserves history through row remeasure
 
 // The public follower can change its lock near the tail without rerendering message-list consumers.
 test("chat measures against a live follow lock after stopping and returning near the tail", async ({ page }) => {
-  const preview = await openCanvasPreview(
-    page,
-    "packages/ui/src/components/chat-ui/components/chat-panel-resize.canvas.tsx#StreamingResize",
-  );
+  const preview = await openCanvasPreview(page, "packages/ui/examples/gallery/recipes/chat-panel.canvas.tsx#Resize");
   const viewport = preview.getByRole("log").locator(':scope > [data-scope="scroll-area"] > [data-part="viewport"]');
   const latest = preview.getByRole("button", { name: "Scroll to latest message" });
   const batch = preview.getByRole("button", { name: "Append response batch", exact: true });
@@ -148,10 +139,7 @@ test("chat measures against a live follow lock after stopping and returning near
 
 // Retained panels must preserve either the reader's position or the existing tail-following intent.
 test("chat restores hidden history and a hidden following tail independently", async ({ page }) => {
-  const preview = await openCanvasPreview(
-    page,
-    "packages/ui/src/components/chat-ui/components/chat-panel-resize.canvas.tsx#StreamingResize",
-  );
+  const preview = await openCanvasPreview(page, "packages/ui/examples/gallery/recipes/chat-panel.canvas.tsx#Resize");
   const viewport = preview.getByRole("log").locator(':scope > [data-scope="scroll-area"] > [data-part="viewport"]');
   const latest = preview.getByRole("button", { name: "Scroll to latest message" });
   const batch = preview.getByRole("button", { name: "Append response batch", exact: true });
@@ -196,10 +184,7 @@ test("chat restores hidden history and a hidden following tail independently", a
 
 // Critical regression: hiding at the tail must preserve an explicit stop independently of its current pixels.
 test("chat preserves stopped following at the tail across hidden arrivals", async ({ page }) => {
-  const preview = await openCanvasPreview(
-    page,
-    "packages/ui/src/components/chat-ui/components/chat-panel-resize.canvas.tsx#StreamingResize",
-  );
+  const preview = await openCanvasPreview(page, "packages/ui/examples/gallery/recipes/chat-panel.canvas.tsx#Resize");
   const viewport = preview.getByRole("log").locator(':scope > [data-scope="scroll-area"] > [data-part="viewport"]');
   const batch = preview.getByRole("button", { name: "Append response batch", exact: true });
   await batch.click();
@@ -220,10 +205,7 @@ test("chat preserves stopped following at the tail across hidden arrivals", asyn
 
 // Restoring pixels must not turn a deliberate stop into a fresh tail-follow request.
 test("chat stays stopped after a hidden round trip without arrivals", async ({ page }) => {
-  const preview = await openCanvasPreview(
-    page,
-    "packages/ui/src/components/chat-ui/components/chat-panel-resize.canvas.tsx#StreamingResize",
-  );
+  const preview = await openCanvasPreview(page, "packages/ui/examples/gallery/recipes/chat-panel.canvas.tsx#Resize");
   const viewport = preview.getByRole("log").locator(':scope > [data-scope="scroll-area"] > [data-part="viewport"]');
   const batch = preview.getByRole("button", { name: "Append response batch", exact: true });
   await batch.click();
@@ -247,10 +229,7 @@ test("chat stays stopped after a hidden round trip without arrivals", async ({ p
 
 // A requested follow may not have moved pixels when the retained conversation becomes hidden.
 test("chat resumes a follow requested immediately before hiding", async ({ page }) => {
-  const preview = await openCanvasPreview(
-    page,
-    "packages/ui/src/components/chat-ui/components/chat-panel-resize.canvas.tsx#StreamingResize",
-  );
+  const preview = await openCanvasPreview(page, "packages/ui/examples/gallery/recipes/chat-panel.canvas.tsx#Resize");
   const viewport = preview.getByRole("log").locator(':scope > [data-scope="scroll-area"] > [data-part="viewport"]');
   const batch = preview.getByRole("button", { name: "Append response batch", exact: true });
   const latest = preview.getByRole("button", { name: "Scroll to latest message" });
@@ -279,10 +258,7 @@ test("chat resumes a follow requested immediately before hiding", async ({ page 
 
 // Critical risk: a visible shrink may clamp pixels, but must not cancel an explicit stop.
 test("chat stays stopped when a visible content shrink brings the tail near the reader", async ({ page }) => {
-  const preview = await openCanvasPreview(
-    page,
-    "packages/ui/src/components/chat-ui/components/chat-panel-resize.canvas.tsx#StreamingResize",
-  );
+  const preview = await openCanvasPreview(page, "packages/ui/examples/gallery/recipes/chat-panel.canvas.tsx#Resize");
   const viewport = preview.getByRole("log").locator(':scope > [data-scope="scroll-area"] > [data-part="viewport"]');
   const latest = preview.getByRole("button", { name: "Scroll to latest message" });
   const batch = preview.getByRole("button", { name: "Append response batch", exact: true });
@@ -323,10 +299,7 @@ test("chat stays stopped when a visible content shrink brings the tail near the 
 });
 
 test("zooming over message text preserves following the latest response", async ({ page }) => {
-  const preview = await openCanvasPreview(
-    page,
-    "packages/ui/src/components/chat-ui/components/chat-panel-resize.canvas.tsx#StreamingResize",
-  );
+  const preview = await openCanvasPreview(page, "packages/ui/examples/gallery/recipes/chat-panel.canvas.tsx#Resize");
   const batch = preview.getByRole("button", { name: "Append response batch", exact: true });
   await batch.click();
   const response = preview.getByText(/^Step 30\./);

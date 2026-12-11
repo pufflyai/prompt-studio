@@ -1,7 +1,8 @@
-import { Box, Stack, Text, useSlotRecipe } from "@chakra-ui/react";
+import { Box, Stack, Text, useLocaleContext, useSlotRecipe } from "@chakra-ui/react";
 import { defaultRangeExtractor } from "@tanstack/react-virtual";
-import { type DragEvent, type KeyboardEvent, useLayoutEffect, useRef, useState } from "react";
+import { type DragEvent, type FocusEvent, type KeyboardEvent, useLayoutEffect, useRef, useState } from "react";
 import { ScrollArea } from "@/components/primitives/scroll-area";
+import { findRecoveryTarget, getRovingTarget, ROVING_PAGE_SIZE } from "@/utils/roving-focus";
 import { useVirtualizer } from "@/utils/use-virtualizer";
 import { CollectionPageBoundary } from "../collection-view/collection-page-boundary";
 import type { KanbanRendererBoardColumn } from "./kanban-renderer-board";
@@ -21,10 +22,14 @@ interface BoardColumnCardsProps {
   onDragEnd: () => void;
   onDragTarget: () => void;
   onDrop: (event: DragEvent<HTMLDivElement>, beforeItemId?: string, groupKey?: string) => void;
+  /** Moves focus to the neighbouring column with Left and Right. */
+  onLeaveColumn?: (direction: "previous" | "next") => void;
 }
 
 export const BoardColumnCards = (props: BoardColumnCardsProps) => {
   const { column, selectedItemId, draggedKey, revealedItemId, onDragStart, onDragEnd, onDragTarget, onDrop } = props;
+  const { onLeaveColumn } = props;
+  const { dir } = useLocaleContext();
   // With no aggregate count, populated columns can still request the next page.
   const hasMoreCards = column.count ? column.count > column.items.length : column.items.length > 0;
   const recipe = useSlotRecipe({ key: "kanbanBoardColumn" });
@@ -69,6 +74,23 @@ export const BoardColumnCards = (props: BoardColumnCardsProps) => {
       return [...indexes].sort((a, b) => a - b);
     },
   });
+  // One Tab stop per column: the focused card while focus is in the column, else the selected card, else the first.
+  const entryKeys = entries.map((entry) => entry.key);
+  const tabStopKey =
+    [focusedKey, entries.find((entry) => entry.item && entry.item.id === selectedItemId)?.key].find(
+      (key) => key && entryKeys.includes(key),
+    ) ?? entryKeys[0];
+  const previousKeys = useRef(entryKeys);
+  useLayoutEffect(() => {
+    const previous = previousKeys.current;
+    previousKeys.current = entryKeys;
+    if (!focusedKey || entryKeys.includes(focusedKey)) return;
+    const document = viewport.current?.ownerDocument;
+    // A card that moved away took focus with it. Keep the keyboard in this column.
+    if (!document?.hasFocus() || document.activeElement !== document.body) return;
+    const neighbour = findRecoveryTarget(previous, entryKeys, focusedKey);
+    if (neighbour) setFocusTarget(neighbour);
+  });
   const revealIndex = entries.findIndex((entry) => entry.item?.id === revealedItemId);
   const revealKey = revealIndex >= 0 ? entries[revealIndex]?.key : undefined;
   useLayoutEffect(() => {
@@ -92,13 +114,21 @@ export const BoardColumnCards = (props: BoardColumnCardsProps) => {
   }, [focusTarget, virtualize]);
 
   const handleKeyboard = (event: KeyboardEvent<HTMLDivElement>, index: number) => {
-    if (event.target !== event.currentTarget) return;
-    let target = index;
-    if (event.key === "ArrowDown") target = Math.min(index + 1, entries.length - 1);
-    else if (event.key === "ArrowUp") target = Math.max(index - 1, 0);
-    else if (event.key === "Home") target = 0;
-    else if (event.key === "End") target = entries.length - 1;
-    else return;
+    if (event.target !== event.currentTarget || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      event.preventDefault();
+      const forward = (event.key === "ArrowRight") !== (dir === "rtl");
+      onLeaveColumn?.(forward ? "next" : "previous");
+      return;
+    }
+    const target = getRovingTarget({
+      key: event.key,
+      index,
+      count: entries.length,
+      orientation: "vertical",
+      pageSize: ROVING_PAGE_SIZE,
+    });
+    if (target === undefined) return;
     event.preventDefault();
     if (virtualize) virtualizer.scrollToIndex(target, { align: "auto" });
     setFocusTarget(entries[target].key);
@@ -123,6 +153,11 @@ export const BoardColumnCards = (props: BoardColumnCardsProps) => {
       viewportProps={{
         ...{ "data-board-column-viewport": column.id },
         "aria-label": column.label,
+        // Focus left the column: its Tab stop goes back to the selected card. A card that moved away leaves no
+        // related target, so focus recovery below still knows which card had focus.
+        onBlur: (event: FocusEvent<HTMLDivElement>) => {
+          if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget as Node)) setFocusedKey(null);
+        },
       }}
       verticalScrollbarProps={{ css: styles.scrollbar }}
     >
@@ -163,6 +198,7 @@ export const BoardColumnCards = (props: BoardColumnCardsProps) => {
                 selectedItemId={selectedItemId}
                 collapsed={Boolean(group && collapsed[group.key])}
                 dropTarget={dropKey === entry.key}
+                tabIndex={entry.key === tabStopKey ? 0 : -1}
                 onFocus={() => setFocusedKey(entry.key)}
                 onKeyboard={handleKeyboard}
                 onToggle={() => {

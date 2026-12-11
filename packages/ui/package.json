@@ -12,7 +12,7 @@
   "files": [
     "dist",
     "dist-monaco",
-    "examples"
+    "examples/performance"
   ],
   "type": "module",
   "sideEffects": [
@@ -189,6 +189,7 @@
     "@emotion/react": "11.14.0",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
+    "@types/react-test-renderer": "^19.1.0",
     "@vitejs/plugin-react": "^5.2.0",
     "babel-plugin-react-compiler": "^1.0.0",
     "pstdio-api-contracts": "workspace:*",

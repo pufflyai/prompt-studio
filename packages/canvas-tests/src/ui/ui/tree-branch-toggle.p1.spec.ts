@@ -6,7 +6,7 @@ import { openCanvasPreview } from "../preview";
 test("a page branch expands from its chevron without opening the page", async ({ page }) => {
   const frame = await openCanvasPreview(
     page,
-    "packages/ui/src/components/tree-list/tree-list-branch-navigation.canvas.tsx#PageAndChildren",
+    "packages/ui/examples/gallery/gallery/tree-list.canvas.tsx#BranchNavigation",
   );
   const notes = frame.getByRole("option", { name: "Notes", exact: true });
   const child = frame.getByRole("option", { name: "First note", exact: true });

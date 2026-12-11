@@ -5,7 +5,7 @@ import { openCanvasPreview } from "../preview";
 test("run option menus stay usable inside a dialog", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/param-editor/harness-param-editor.canvas.tsx#InsideDialog",
+    "packages/ui/examples/gallery/recipes/parameter-editor.canvas.tsx#HarnessRunOptionsInDialog",
   );
   await expect(preview.getByRole("button", { name: "GPT-5.3 Codex", exact: true })).toBeVisible();
   await expect(preview.getByRole("button", { name: "PS-10_A1", exact: true })).toBeVisible();
@@ -30,7 +30,8 @@ test("run option menus stay usable inside a dialog", async ({ page }) => {
 test("title bar controls fit the native window reservation", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/tab-strip/window-title-bar.canvas.tsx#EmbeddedNativeGeometry",
+    "packages/ui/examples/gallery/gallery/navigation.canvas.tsx#WindowTitleBar",
+    "Embedded native geometry",
   );
   const geometry = await preview.locator("[data-window-title-bar]").evaluate((element) => {
     const bar = element.getBoundingClientRect();
@@ -61,7 +62,7 @@ test("title bar controls fit the native window reservation", async ({ page }) =>
 test("long resource dropdowns stay inside their field and remain selectable", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/param-editor/inputs/resource-input.canvas.tsx#Demo",
+    "packages/ui/examples/gallery/recipes/parameter-editor.canvas.tsx#ResourceInput",
     "Long milestone",
   );
   const trigger = preview.getByRole("button", { name: /Launch milestone/ });

@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test";
+import type { ControlParam } from "@pstdio/sdk/extensions";
 import { createMemoryStorage } from "@pstdio/sdk/testing";
 import { makeCommandContext } from "../commands/command-context.fixture";
 import { statusesCollection } from "../data/collections";
+import { selectedReviewHarness } from "../data/review-harness";
 import { emptyWorkflowStatuses } from "../data/workflow-statuses";
 import { queryWorkflowSettings, saveWorkflowSettings } from "./workflow-settings";
 
@@ -38,6 +40,46 @@ test("native workflow controls expose current status IDs, icons, colors, and sav
   await saveWorkflowSettings(ctx, result.values);
   expect(settings["implementation.adversarialReview"]).toBe(true);
   expect(settings["workflow.statuses"]).toEqual(selections);
+});
+
+test("the reviewer model stays unselected until chosen, and turning the review off returns to the default", async () => {
+  const settings: Record<string, unknown> = { "workflow.statuses": emptyWorkflowStatuses() };
+  const ctx = makeCommandContext({
+    storage: createMemoryStorage(),
+    params: {},
+    overrides: {
+      settings: {
+        all: async () => settings,
+        set: async (key, value) => {
+          settings[key] = value;
+        },
+      },
+    },
+  });
+  const picker = async () =>
+    (await queryWorkflowSettings(ctx)).groups
+      .flatMap(({ params }): ControlParam[] => params)
+      .find(({ id }) => id === "implementation.reviewHarness");
+  const initial = await queryWorkflowSettings(ctx);
+  expect(initial.values).toMatchObject({ "implementation.reviewHarness": { harnessId: "" } });
+  const values = { ...initial.values, "implementation.adversarialReview": true };
+  await saveWorkflowSettings(ctx, values);
+  expect(await picker()).toMatchObject({ readOnly: false, name: "Reviewer model (Runtime default)" });
+  expect(selectedReviewHarness(settings)).toBeUndefined();
+
+  const harness = { harnessId: "codex", model: "example-model", params: { effort: "high" } };
+  const chosen = { ...values, "implementation.reviewHarness": harness };
+  await saveWorkflowSettings(ctx, chosen);
+  expect(selectedReviewHarness(settings)).toEqual(harness);
+  expect(await picker()).toMatchObject({ name: "Reviewer model" });
+  expect((await queryWorkflowSettings(ctx)).values).toMatchObject({ "implementation.reviewHarness": harness });
+
+  await saveWorkflowSettings(ctx, { ...chosen, "implementation.adversarialReview": false });
+  expect(selectedReviewHarness(settings)).toBeUndefined();
+  expect((await queryWorkflowSettings(ctx)).values).toMatchObject({
+    "implementation.reviewHarness": { harnessId: "" },
+  });
+  expect(await picker()).toMatchObject({ readOnly: true });
 });
 
 test("workflow settings keep the target branch as free text", async () => {

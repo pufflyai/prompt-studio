@@ -483,6 +483,7 @@ test("returning to a Planner authority cannot replay an unconfirmed start", asyn
   const transmitted = Promise.withResolvers<void>();
   const firstReply = Promise.withResolvers<unknown>();
   let writes = 0;
+  let admitted = false;
   const run = () =>
     executeWorkbenchExtensionCommand(
       {
@@ -499,12 +500,19 @@ test("returning to a Planner authority cannot replay an unconfirmed start", asyn
         },
       },
       command.id,
-      { foreground: true, params: { ticket: "PS-289" } },
+      {
+        foreground: true,
+        params: { ticket: "PS-289", agent: { harnessId: "codex", params: { token: "private" } } },
+        onAdmitted: () => {
+          admitted = true;
+        },
+      },
     );
   try {
     const first = run();
     const settled = first.catch((error: unknown) => error);
     await transmitted.promise;
+    expect(admitted).toBe(true);
     queries.setAuthority({ accountId: "other" });
     queries.setAuthority({ accountId: "original" });
     firstReply.resolve({ outcome: { ok: true, status: "success", value: { id: "first" } } });
@@ -512,6 +520,7 @@ test("returning to a Planner authority cannot replay an unconfirmed start", asyn
     expect(operations.getSnapshot().pending).toHaveLength(0);
     const [recovery] = operations.getSnapshot().recovery;
     expect(recovery).toMatchObject({ status: "unknown", canCheck: false });
+    expect(recovery?.draft).toEqual({ commandId: command.id, ticket: "PS-289", agent: { harnessId: "codex" } });
     await expect(run()).rejects.toThrow("System activity");
     expect(writes).toBe(1);
     operations.discard(recovery.id);

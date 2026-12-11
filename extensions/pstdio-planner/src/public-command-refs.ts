@@ -62,5 +62,12 @@ export const planner = {
     { ticket: string; workspaceId?: string },
     { workspace: { id: string }; session: { id: string }; warnings: { message: string }[] }
   >("start-work"),
+  startAdversarialReview: plannerCommand<{ ticket: string; workspaceId: string; base?: string }, { sessionId: string }>(
+    "start-adversarial-review",
+  ),
+  readAdversarialReview: plannerCommand<
+    { sessionId: string },
+    { status: string; finished: boolean; findings: string | null }
+  >("read-adversarial-review"),
   ticketWorkspaces: plannerCommand<{ id: string }, TicketWorkspaceRow[]>("ticket-workspaces"),
 };

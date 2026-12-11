@@ -1,5 +1,8 @@
+import { useLocaleContext } from "@chakra-ui/react";
 import { type KeyboardEvent, useContext, useEffect, useRef, useState } from "react";
+import { findRecoveryTarget, useTypeahead } from "@/utils/roving-focus";
 import {
+  findTreeListTypeaheadRow,
   getFocusableRows,
   getRowFocusId,
   isFocusableRow,
@@ -9,7 +12,7 @@ import {
 } from "./tree-list-model";
 import { TreeListSelectionContext } from "./tree-list-selection-context";
 
-const findRowElement = (root: HTMLElement | null, focusId: string) => {
+export const findRowElement = (root: HTMLElement | null, focusId: string) => {
   if (!root) return null;
   const elements = root.querySelectorAll<HTMLElement>("[data-tree-list-focus-id]");
   return [...elements].find((element) => element.dataset.treeListFocusId === focusId) ?? null;
@@ -51,6 +54,8 @@ export const useTreeListKeyboardNavigation = (input: {
 }) => {
   const { rows, activeNodeId, expandedNodeIds, onToggleNode, onToggleSection, scrollToRow } = input;
   const selection = useContext(TreeListSelectionContext);
+  const { dir } = useLocaleContext();
+  const typeahead = useTypeahead();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const focusedElement = useRef<HTMLElement | null>(null);
   const [focusedRowId, setFocusedRowId] = useState<string>();
@@ -65,18 +70,34 @@ export const useTreeListKeyboardNavigation = (input: {
     })),
   );
 
+  const previousFocusableIds = useRef<string[]>([]);
   useEffect(() => {
+    const previousIds = previousFocusableIds.current;
+    const ids = (JSON.parse(focusableRows) as { id: string }[]).map((row) => row.id);
+    previousFocusableIds.current = ids;
     if (!focusedRowId) return;
-    if (!(JSON.parse(focusableRows) as { id: string }[]).some((row) => row.id === focusedRowId)) {
+    const previous = focusedElement.current;
+    // Removal or reparenting unmounts the focused row. Recover only when that left focus on the document body.
+    const lostFocus = Boolean(
+      previous &&
+        !previous.isConnected &&
+        previous.ownerDocument.hasFocus() &&
+        previous.ownerDocument.activeElement === previous.ownerDocument.body,
+    );
+    if (!ids.includes(focusedRowId)) {
       setFocusedRowId(undefined);
+      if (!lostFocus) return;
+      focusedElement.current = null;
+      const neighbour = findRecoveryTarget(previousIds, ids, focusedRowId);
+      if (neighbour) {
+        setFocusedRowId(neighbour);
+        findRowElement(rootRef.current, neighbour)?.focus();
+      }
       return;
     }
-    const previous = focusedElement.current;
     if (!previous || previous.isConnected) return;
     focusedElement.current = null;
-    // Reparenting remounts a row. Restore its focus only when removal left focus on the document body.
-    if (previous.ownerDocument.hasFocus() && previous.ownerDocument.activeElement === previous.ownerDocument.body)
-      findRowElement(rootRef.current, focusedRowId)?.focus();
+    if (lostFocus) findRowElement(rootRef.current, focusedRowId)?.focus();
   }, [focusedRowId, focusableRows]);
 
   useEffect(() => {
@@ -110,6 +131,28 @@ export const useTreeListKeyboardNavigation = (input: {
     setPendingFocusRowId(rowId);
   };
 
+  const findByTyping = (event: KeyboardEvent<HTMLElement>, currentRowId: string | undefined) => {
+    const query = typeahead(event);
+    if (query === undefined) return;
+    const match = findTreeListTypeaheadRow(rows, currentRowId, query);
+    // A space that joins a query must not also activate the row.
+    if (match !== undefined || event.key === " ") event.preventDefault();
+    if (match !== undefined) focusRow(match);
+  };
+
+  // Rows act on Space themselves (activate, select, open a menu) before the root sees it. A space that joins a
+  // query ("new s") belongs to the query, so take it on the way down, before it reaches the row.
+  // Only on the row itself: a control inside a row, or a menu portaled from one, keeps its own Space.
+  const handleKeyDownCapture = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key !== " " || !typeahead.active()) return;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const rowId = findFocusedRowId(rootRef.current, event.target);
+    if (!rowId || (event.target as HTMLElement).dataset.treeListFocusId !== rowId) return;
+    findByTyping(event, rowId);
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
   const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.defaultPrevented || isTextEditingTarget(event.target)) return;
     if (selection && isRangeNavigation(event)) {
@@ -123,14 +166,19 @@ export const useTreeListKeyboardNavigation = (input: {
     }
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
 
+    const currentRowId = findFocusedRowId(rootRef.current, event.target) ?? focusRowId;
     const navigation = resolveTreeListKeyboardNavigation({
       rows,
-      focusedRowId: findFocusedRowId(rootRef.current, event.target) ?? focusRowId,
+      focusedRowId: currentRowId,
       activeNodeId,
       expandedNodeIds,
       key: event.key,
+      dir,
     });
-    if (!navigation) return;
+    if (!navigation) {
+      findByTyping(event, currentRowId);
+      return;
+    }
 
     event.preventDefault();
     if (navigation.type === "toggle-node") {
@@ -149,6 +197,7 @@ export const useTreeListKeyboardNavigation = (input: {
     focusRowId,
     rootRef,
     handleKeyDown,
+    handleKeyDownCapture,
     onRowFocus: (rowId: string) => {
       focusedElement.current = rootRef.current?.ownerDocument.activeElement as HTMLElement | null;
       setFocusedRowId(rowId);

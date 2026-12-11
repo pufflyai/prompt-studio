@@ -28,12 +28,11 @@ const linkProps = {
   minW: "0",
   maxW: "100%",
   overflow: "hidden",
-  outline: "none",
   textOverflow: "ellipsis",
   whiteSpace: "nowrap",
-  _active: { outline: "none" },
+  // Pointer focus stays quiet; keyboard focus needs a visible ring. Clipped text keeps it inside the link.
   _focus: { outline: "none" },
-  _focusVisible: { outline: "none" },
+  focusVisibleRing: "inside",
 } as const;
 
 const staticProps = {

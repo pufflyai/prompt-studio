@@ -5,7 +5,7 @@ import { openCanvasPreview } from "../preview";
 test("scrolling over alerts continues through the article", async ({ page }) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/primitives/alert.canvas.tsx#Actions",
+    "packages/ui/examples/gallery/gallery/feedback.canvas.tsx#Alert",
     "Page scrolling",
   );
   const article = preview.getByRole("region", { name: "Article", exact: true });

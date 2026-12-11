@@ -1,4 +1,5 @@
 import { defineCommand, l10n } from "@pstdio/sdk/extensions";
+import { selectedReviewHarness } from "../data/review-harness";
 import { readWorkflowStatuses } from "../data/workflow-statuses";
 
 export const implementationPolicyCommand = defineCommand({
@@ -10,6 +11,7 @@ export const implementationPolicyCommand = defineCommand({
     return {
       workflow: await readWorkflowStatuses(ctx),
       adversarialReview: settings["implementation.adversarialReview"],
+      reviewHarness: selectedReviewHarness(settings) ?? null,
       openPr: settings["implementation.openPr"],
       defaultTargetBranch: (settings["implementation.defaultTargetBranch"] as string | undefined) || null,
     };

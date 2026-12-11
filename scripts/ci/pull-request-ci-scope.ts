@@ -18,6 +18,7 @@ import { sourceCoverageArtifacts } from "./source-coverage-artifacts";
 import { discoverTestFiles, priorityFromFile } from "./test-discovery";
 import { testPlanSource } from "./test-plan-source";
 import type { TestPriority } from "./test-policy";
+import { quarantineFiles } from "./test-quarantine";
 import { createTestRuns } from "./test-runs";
 import { selectCiTests, selectEditedTests } from "./test-selection";
 import { compatibleTestTimings, type TestTimingSnapshot } from "./test-timing-snapshot";
@@ -31,6 +32,7 @@ interface CiScopeInput {
   profile?: string;
   releaseChannel?: string;
   signedCandidate?: boolean;
+  legacyNativeUiQuarantine?: boolean;
   timingSnapshot?: TestTimingSnapshot;
   coverage?: boolean;
 }
@@ -98,9 +100,15 @@ const requiredEditedRows = (
   source: ReturnType<typeof selectCiTests>,
   integrations: ReturnType<typeof selectCiTests>["packagedMatrix"],
 ) => {
-  const covered = new Set<string>(
-    integrations.flatMap((row) => (JSON.parse(row.files) as string[]).map((file) => `packages/e2e/${file}`)),
-  );
+  const covered = new Set<string>();
+  const packagedBrowserFiles = new Set<string>();
+  for (const row of integrations) {
+    for (const file of JSON.parse(row.files) as string[]) {
+      const path = `packages/e2e/${file}`;
+      covered.add(path);
+      if (row.suite === "browser") packagedBrowserFiles.add(path);
+    }
+  }
   for (const row of source.databaseMatrix) {
     const owner = input.packages.find((pkg) => pkg.name === row.package)!;
     for (const file of JSON.parse(row.files) as string[]) covered.add(`${owner.dir}/${file}`);
@@ -122,10 +130,17 @@ const requiredEditedRows = (
         for (const file of run.files) covered.add(file);
   const edited = input.tests.filter(
     (file) =>
-      input.changedFiles.includes(file) && priorityFromFile(file) !== "P3" && !file.startsWith("clients/desktop/"),
+      input.changedFiles.includes(file) &&
+      !packagedBrowserFiles.has(file) &&
+      priorityFromFile(file) !== "P3" &&
+      !file.startsWith("clients/desktop/"),
   );
   return selectEditedTests(edited, input.packages, covered).filter((row) => row.platform === "linux");
 };
+
+const selectsNativeUiQuarantine = (input: CiScopeInput) =>
+  input.legacyNativeUiQuarantine ||
+  quarantineFiles("playwright-ui", { platform: "darwin", arch: "arm64" }).some((file) => input.tests.includes(file));
 
 export const resolveBaseScope = (input: CiScopeInput) => {
   const { event, changedFiles, packages, tests, profile, releaseChannel = "stable", signedCandidate = false } = input;
@@ -193,6 +208,7 @@ export const resolveBaseScope = (input: CiScopeInput) => {
     toolchainMatrix: production ? productionToolchainPlatforms(releaseChannel) : [],
     windows: production && clientMatrix.some((row) => row.platform === "win32"),
     quarantineBunOs: production ? quarantineBunHosts(releaseChannel) : [],
+    quarantineNativeUi: production && selectsNativeUiQuarantine(input),
     harnessMatrix: production ? harnessCliLanes(releaseChannel) : [],
     componentChecks: componentMatrix.length > 0,
     databaseTests: matrices.databaseMatrix.length > 0,
@@ -244,6 +260,11 @@ if (import.meta.main) {
     profile,
     releaseChannel: process.env.RELEASE_CHANNEL || undefined,
     signedCandidate: process.env.SIGNED_CANDIDATE === "true",
+    // Diagnostics may run this source under an older workflow that schedules the lane unconditionally.
+    legacyNativeUiQuarantine:
+      process.env.GITHUB_ACTIONS === "true" &&
+      Boolean(process.env.GITHUB_OUTPUT) &&
+      process.env.NATIVE_UI_QUARANTINE_SELECTION !== "true",
   });
   const packages = readWorkspacePackages(process.cwd()).map((pkg) => ({ ...pkg, scripts: {} }));
   const plan = createCiTestPlan(scope, packages, discoverTestFiles(process.cwd()), testPlanSource(process.cwd()));

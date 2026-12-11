@@ -359,7 +359,7 @@ In another terminal:
 
 ```sh
 pst canvas list
-pst canvas open --canvas packages/ui/src/foundations/foundations.canvas.tsx
+pst canvas open --canvas packages/ui/examples/gallery/gallery/foundations.canvas.tsx
 ```
 
 Run the critical Canvas browser checks with `bun run --cwd packages/canvas-tests test` in the isolated Docker tools container.

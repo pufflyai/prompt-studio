@@ -61,7 +61,7 @@ const failCommand = async (page: Page, commandId: string, transport = false) => 
 
 const openBoard = async (page: Page, projectId: string) => {
   await prepareResourceActionsDashboard(page, projectId);
-  await page.goto(`/projects/${projectId}/tickets`);
+  await page.goto(`/projects/${projectId}/extensions/pstdio.planner/tickets`);
   await page
     .locator('[data-workbench-region="sidenav"]')
     .getByRole("option", { name: "Tickets", exact: true })

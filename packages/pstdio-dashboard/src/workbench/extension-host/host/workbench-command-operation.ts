@@ -9,11 +9,19 @@ import { operationSubject, type WorkbenchOperations } from "../../model/registri
 
 export const extensionCommandOperation = "extension.command";
 const artifactPublication = "pstdio.artifacts.command.publish";
+const plannerStartWork = "pstdio.planner.command.start-work";
 const plannerReview = "pstdio.planner.command.review";
 const plannerTimelineTicketCreate = "pstdio.planner.command.timeline.ticket.create";
 const plannerTimelineGateCreate = "pstdio.planner.command.timeline.gate.create";
 export const plannerGateLaunch = "pstdio.planner.command.timeline.gate.launch";
 export const plannerGateLaunchCheck = "pstdio.planner.command.timeline.gate.check-launch";
+const startWorkDraftSchema = z.object({
+  ticket: z.string().optional(),
+  rowId: z.string().optional(),
+  workspaceId: z.string().optional(),
+  agent: z.object({ harnessId: z.string(), model: z.string().optional() }).optional(),
+  workspace: z.object({ providerId: z.string() }).optional(),
+});
 const reviewDraftSchema = z.object({
   requestId: z.string(),
   response: z.union([
@@ -33,10 +41,13 @@ const timelineCreateDraftSchema = z.object({
     .optional(),
 });
 const plannerDraftSchemas = new Map<string, z.ZodType<Record<string, unknown>>>([
+  [plannerStartWork, startWorkDraftSchema],
   [plannerReview, reviewDraftSchema],
   [plannerTimelineTicketCreate, timelineCreateDraftSchema],
   [plannerTimelineGateCreate, timelineCreateDraftSchema],
 ]);
+const isPlannerStartWork = (command: ExtensionCommandRecord) =>
+  command.id === plannerStartWork && command.extensionId === "pstdio.planner";
 const isPlannerGateLaunch = (command: ExtensionCommandRecord) =>
   command.id === plannerGateLaunch && command.extensionId === "pstdio.planner";
 
@@ -127,10 +138,11 @@ export const runWorkbenchCommandOperation = <T>(input: {
     write: input.write,
   }).result;
   if (
-    command.id === artifactPublication &&
-    command.extensionId === "pstdio.artifacts" &&
-    typeof input.params?.file_path === "string" &&
-    input.params.file_path.trim()
+    isPlannerStartWork(command) ||
+    (command.id === artifactPublication &&
+      command.extensionId === "pstdio.artifacts" &&
+      typeof input.params?.file_path === "string" &&
+      input.params.file_path.trim())
   )
     input.onAdmitted?.();
   return result;

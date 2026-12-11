@@ -191,9 +191,11 @@ test("the Side launcher leaves the session composer operable beside its resource
     .getByRole("option", { name: "Relationship test", exact: true })
     .click();
   await expect(main).toContainText("Ticket collection");
+  // Tickets adds its closed Bottom divider; compare reattachment within the same page.
+  const beforeReattach = (await main.boundingBox())!;
   await floating.getByRole("button", { name: "Reattach Side Panel", exact: true }).click();
   await expect(preview.getByTestId("workbench-side-panel-attached")).toBeVisible();
-  await expect.poll(async () => (await main.boundingBox())!.height).toBe(before.height);
+  await expect.poll(async () => (await main.boundingBox())!.height).toBe(beforeReattach.height);
 });
 
 // Critical: compound resource destinations must remain usable from either Main layout.

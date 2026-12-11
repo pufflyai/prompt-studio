@@ -259,7 +259,16 @@ export interface ExtensionConnectionContribution extends ContributionDefinition<
   scope?: "project" | "global";
   label: Localizable<string>;
   transport: "http";
-  auth: { type: "bearer" } | { type: "header"; headerName: string };
+  /** A fixed server origin. Leave this unset to let users configure the endpoint. */
+  baseUrl?: string;
+  auth:
+    | { type: "bearer" }
+    | {
+        type: "header";
+        headerName: string;
+        /** Prefix added to the credential in requests. Already-prefixed credentials are accepted. */
+        valuePrefix?: string;
+      };
   allowedMethods: readonly ("GET" | "POST" | "PUT" | "PATCH" | "DELETE")[];
   allowedPathPrefixes: readonly string[];
   check?: {
@@ -282,7 +291,8 @@ export interface RestOAuthConnectionAuth {
   scopes?: readonly string[];
 }
 
-export interface RestOAuthExtensionConnection extends Omit<ExtensionConnectionContribution, "scope" | "auth"> {
+export interface RestOAuthExtensionConnection
+  extends Omit<ExtensionConnectionContribution, "scope" | "auth" | "baseUrl"> {
   scope?: "project";
   auth: RestOAuthConnectionAuth;
 }

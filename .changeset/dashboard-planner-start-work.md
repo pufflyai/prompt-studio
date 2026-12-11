@@ -2,4 +2,4 @@
 "pstdio": patch
 ---
 
-The dashboard no longer special-cases Planner's removed Run attempt and Auto Build actions. Implement ticket now behaves like other extension actions.
+The Implement ticket dialog closes when the dashboard accepts the action. If the result is uncertain, System activity shows one recovery entry for the ticket.

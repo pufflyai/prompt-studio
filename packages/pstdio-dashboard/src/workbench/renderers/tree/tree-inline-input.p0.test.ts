@@ -1,7 +1,93 @@
 import { expect, test } from "bun:test";
 import type { TreeListSection } from "@pstdio/ui";
+import { createWorkbench, resourceContextMenuPath } from "../../model";
 import type { TreeActionParamsRequest } from "./tree-actions";
 import { treeActionParamsFallback, withTreeInlineInput } from "./tree-inline-input";
+import { toTreeListSection } from "./tree-list-adapter";
+
+test.each([
+  { visible: true, compatible: true, editablePreset: false },
+  { visible: false, compatible: true, editablePreset: false },
+  { visible: true, compatible: false, editablePreset: false },
+  { visible: true, compatible: false, editablePreset: true },
+])("resource tree menus preserve presets, visibility, and form requirements", async ({
+  visible,
+  compatible,
+  editablePreset,
+}) => {
+  const workbench = createWorkbench();
+  workbench.context.set("rename.inline", visible);
+  const params = {
+    title: { type: "text", required: true },
+    noteId: { type: "text", resolvedFrom: "resource" },
+    ...(editablePreset ? { mode: { type: "text" } as const } : {}),
+  } as const;
+  const preset = editablePreset ? { mode: "draft" } : undefined;
+  const results: unknown[] = [];
+  for (const [id, args] of [
+    ["rename.default", preset],
+    ["rename.alternative", { title: "Draft preset" }],
+  ] as const) {
+    workbench.commands.registerCommand(
+      { id, label: "Rename", params: compatible || args ? params : undefined },
+      { execute: (args) => void results.push(args) },
+    );
+    workbench.layout.registerMenuItem(resourceContextMenuPath("note"), {
+      commandId: id,
+      sourceCommandId: "rename",
+      label: "Rename",
+      args,
+    });
+  }
+  workbench.commands.registerCommand(
+    { id: "rename", label: "Rename", params },
+    { execute: (args) => void results.push(args) },
+  );
+  let action: TreeActionParamsRequest | undefined;
+  const section = toTreeListSection(
+    {
+      id: "notes",
+      nodes: [
+        {
+          id: "note",
+          label: "Original",
+          resource: { type: "note", id: "resource-note" },
+          contextMenuActions: [
+            {
+              id: "inline-rename",
+              commandId: "rename",
+              label: "Rename",
+              when: "rename.inline",
+              args: { noteId: "resource-note", ...preset },
+              params: { title: params.title },
+              inlineInput: { nodeId: "note", field: "title", placement: "replace" },
+            },
+          ],
+        },
+      ],
+    },
+    {},
+    {
+      workbench,
+      onRequestParams: (request) => {
+        action = request;
+      },
+    },
+  );
+  const entries = section.nodes[0].contextMenuItems!;
+  expect(entries.map((item) => item.label)).toEqual(compatible ? ["Rename", "Rename"] : ["Rename", "Rename", "Rename"]);
+  entries[compatible ? 0 : 2].onAction?.();
+  if (visible) {
+    const editor = withTreeInlineInput([section], action!, () => {})[0].nodes[0].inlineInput!;
+    await editor.onCommit("Updated");
+    expect(results).toEqual([{ noteId: "resource-note", title: "Updated", ...preset }]);
+  } else {
+    expect(action?.inlineInput).toBeUndefined();
+  }
+  entries[1].onAction?.();
+  expect(action?.inlineInput).toBeUndefined();
+  expect(action?.request.args).toEqual({ title: "Draft preset" });
+});
 
 test("inline tree actions keep failed edits and preserve the supplied command arguments", async () => {
   const sections: TreeListSection[] = [
@@ -90,6 +176,10 @@ test("pending inline rows cannot alias provider IDs", () => {
   expect(["workbench:inline-input", "workbench:inline-input:1"]).not.toContain(result[0].nodes[0].id);
   expect(result[0].nodes[0].inlineInput).toBeDefined();
   expect(result[0].nodes[1].id).toBe("workbench:inline-input");
+
+  const pendingId = result[0].nodes[0].id;
+  expect(withTreeInlineInput(sections, request, () => {})[0].nodes[0].id).toBe(pendingId);
+  expect(withTreeInlineInput(sections, { ...request }, () => {})[0].nodes[0].id).not.toBe(pendingId);
 });
 
 test("tree actions retain their parameter dialog when an inline editor cannot be placed", () => {

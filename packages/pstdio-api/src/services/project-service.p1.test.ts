@@ -60,6 +60,20 @@ describe("ProjectService", () => {
     ]);
   });
 
+  test("published defaults do not make a project joinable before its early setup receipt", async () => {
+    const id = crypto.randomUUID();
+    const events = recordEvents();
+    await service.create({ id, name: "Project setup" }, async (_project, publishProject) => {
+      await service.setDefaults(id, { default_agent_id: "test.harness.agent" });
+      expect(events).toContainEqual({ table: "projects", op: "set", data: expect.objectContaining({ id }) });
+      expect(service.isSettingUp(id)).toBe(true);
+      expect(service.ongoingSetup(id)).toBeUndefined();
+      publishProject();
+      expect(service.ongoingSetup(id)).toBeInstanceOf(Promise);
+    });
+    expect(service.ongoingSetup(id)).toBeUndefined();
+  });
+
   test("setDefaults publishes the changed project", async () => {
     const project = await service.create({ name: "Defaults" });
     const events = recordEvents();

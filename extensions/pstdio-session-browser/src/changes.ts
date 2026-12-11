@@ -1,6 +1,7 @@
 import {
   type CommandContext,
   defineCommand,
+  l10n,
   params,
   type ResourceRef,
   type SessionMessage,
@@ -18,6 +19,9 @@ const stamp = (session: SessionChanges, position: number) => ({
   lineage: `conversation-v1/${session.createdAt}`,
   revision: String(position),
 });
+
+const headPosition = (session: SessionChanges) =>
+  Math.max(session.changePositions?.reply?.position ?? 0, session.changePositions?.input?.position ?? 0);
 
 export const observedSessionChange = async (
   session: SessionChanges,
@@ -146,11 +150,33 @@ export const changeHeads = defineCommand({
     const { items } = await ctx.sessions.query(query);
     return items.map((session: (typeof items)[number] & SessionChanges) => ({
       resource: sessionResource(session, ctx.projectId),
-      stamp: stamp(
-        session,
-        Math.max(session.changePositions?.reply?.position ?? 0, session.changePositions?.input?.position ?? 0),
-      ),
+      stamp: stamp(session, headPosition(session)),
     }));
+  },
+});
+
+export const browseChangeHeads = defineCommand({
+  id: "browse-change-heads",
+  readOnly: true,
+  title: l10n("commands.browseChangeHeads", "Browse session change positions"),
+  params: { cursor: params.text() },
+  async run(ctx, { cursor }) {
+    // Creation order keeps each session in place while it changes mid-walk, so the walk cannot skip it.
+    const page = await ctx.sessions.query({ limit: 50, orderBy: "created", cursor });
+    return {
+      nextCursor: page.nextCursor,
+      heads: page.items.flatMap((session) => {
+        const position = headPosition(session);
+        return position > 0
+          ? [
+              {
+                resource: { id: session.id, type: "session", extensionId: "pstdio", projectId: ctx.projectId },
+                stamp: stamp(session, position),
+              },
+            ]
+          : [];
+      }),
+    };
   },
 });
 

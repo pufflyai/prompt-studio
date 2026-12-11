@@ -11,6 +11,7 @@ interface WorkbenchSidePanelBoundaryProps {
   sideHeader: ReactNode;
   contentMinSizePx: number;
   onAttachedSlotChange(slot: HTMLDivElement | null): void;
+  onReopenPreview?(): (() => void) | undefined;
 }
 
 interface WorkbenchKeyboardFrameProps {
@@ -76,7 +77,15 @@ const WorkbenchKeyboardFrame = (props: WorkbenchKeyboardFrameProps) => {
 };
 
 export const WorkbenchSidePanelBoundary = (props: WorkbenchSidePanelBoundaryProps) => {
-  const { workbench, showAttachedSidePanel, contentFrame, sideHeader, contentMinSizePx, onAttachedSlotChange } = props;
+  const {
+    workbench,
+    showAttachedSidePanel,
+    contentFrame,
+    sideHeader,
+    contentMinSizePx,
+    onAttachedSlotChange,
+    onReopenPreview,
+  } = props;
 
   return (
     <WorkbenchKeyboardFrame>
@@ -87,7 +96,7 @@ export const WorkbenchSidePanelBoundary = (props: WorkbenchSidePanelBoundaryProp
         contentMinSizePx={contentMinSizePx}
         header={sideHeader}
         onAttachedSlotChange={onAttachedSlotChange}
-        onCollapse={() => workbench.shell.setRegionOpen("side", false)}
+        onReopenPreview={onReopenPreview}
       />
     </WorkbenchKeyboardFrame>
   );

@@ -40,7 +40,7 @@ export {
   type DirectoryTreeWatcher,
   type WatchDirectory,
 } from "./fs-watch/directory-tree-watcher";
-export { resourceChangeProviders } from "./resource-change-providers";
+export { navigationChangeProvider, resourceChangeProviders } from "./resource-change-providers";
 export {
   type BuildEnvironmentInput,
   buildCliHelpTree,
@@ -110,7 +110,7 @@ export * from "./runtime/backend-process";
 export { canonicalNavigationOwners } from "./runtime/canonical-navigation-owners";
 export { canonicalRuntimeId, contributionAliases } from "./runtime/contribution-aliases";
 export { collectConventionDiagnostics } from "./runtime/conventions";
-export { extensionIconAssetName, readExtensionIcon } from "./runtime/extension-icon";
+export { extensionIconAssetName, MAX_EXTENSION_ICON_BYTES, readExtensionIcon } from "./runtime/extension-icon";
 export { mirrorNodeModules } from "./runtime/mirror-node-modules";
 export { collectIconFontAssets } from "./runtime/normalize/icon-fonts";
 export { isRuntimeNavigationTargetAvailable } from "./runtime/normalize/page-target-validation";

@@ -24,7 +24,7 @@ export const checkGroupedFolders = async (page: Frame, browserPage: Page) => {
   await sibling.getByRole("button", { name: "Select Empty", exact: true }).click();
   await expect(sibling.locator("iframe")).toHaveAttribute(
     "data-frame-story",
-    "packages/ui/src/components/overlays/folder-picker-dialog.canvas.tsx#Empty",
+    "packages/ui/examples/gallery/gallery/folder-picker.canvas.tsx#Empty",
   );
   await expect(sibling.locator("iframe")).toHaveAttribute("data-frame-ready", "true");
   await expect(sibling.frameLocator("iframe").getByRole("option", { name: "canvas-interactive" })).toHaveCount(0);

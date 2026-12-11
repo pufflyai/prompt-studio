@@ -1,3 +1,4 @@
+import { readAdversarialReviewCommand, startAdversarialReviewCommand } from "./adversarial-review";
 import { applyTicketTemplateCommand } from "./apply-ticket-template";
 import { archiveTicketColumnActionCommand, archiveTicketCommand } from "./archive-ticket";
 import { attachTicketFileCommand, detachTicketFileCommand } from "./attach-ticket-file";
@@ -118,6 +119,8 @@ export const plannerCommands = [
   cancelReviewRequestCommand,
   openReviewRequestCommand,
   startWorkCommand,
+  startAdversarialReviewCommand,
+  readAdversarialReviewCommand,
   createWorkspaceCommand,
   refineTicketCommand,
   proposalRefinedCommand,

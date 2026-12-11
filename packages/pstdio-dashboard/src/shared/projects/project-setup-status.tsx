@@ -7,7 +7,7 @@ interface ProjectSetupStatusProps {
   onRetry: () => void;
 }
 
-// Setup can fail on the folder or on the default extension download, which needs Git and a network.
+// Setup can fail on the folder or on the default extension download, which needs a network.
 // A person who never reads the docs needs the fix where they see the problem.
 export const ProjectSetupStatus = (props: ProjectSetupStatusProps) => {
   const { error, retrying, onRetry } = props;
@@ -30,7 +30,7 @@ export const ProjectSetupStatus = (props: ProjectSetupStatusProps) => {
         <Stack gap="xs" minW="0">
           <Text>
             Agents and extension commands cannot run in this folder until setup finishes. Fix the problem below, then
-            retry. If it mentions Git or GitHub, check that Git is installed and that this computer is online.
+            retry. If it mentions the extension registry, check that this computer is online.
           </Text>
           <Text textStyle="mono/XS" whiteSpace="pre-wrap" wordBreak="break-word">
             {error}

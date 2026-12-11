@@ -1,7 +1,7 @@
 import { expect, type Locator, test } from "@playwright/test";
 import { openCanvasPreview } from "../preview";
 
-const frame = "packages/ui/src/utils/scoped-overlays-modal-view.canvas.tsx#RetainedView";
+const frame = "packages/ui/examples/gallery/gallery/overlays.canvas.tsx#RetainedModalViews";
 
 const holdFramesOnClick = (trigger: Locator) => {
   // Hold animation frames from the reopening click until the Escape keydown has reached the page.

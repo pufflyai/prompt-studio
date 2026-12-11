@@ -5,7 +5,8 @@ import { openCanvasPreview } from "../preview";
 test("tree rows retain selection and keyboard moves after changing the active row", async ({ page }) => {
   const frame = await openCanvasPreview(
     page,
-    "packages/ui/src/components/tree-list/tree-list-outliner.canvas.tsx#ControlledAuthoringRows",
+    "packages/ui/examples/gallery/gallery/tree-list.canvas.tsx#Outliner",
+    "Controlled authoring rows",
   );
   const title = frame.getByRole("option", { name: "Title", exact: true });
   const artwork = frame.getByRole("option", { name: "Artwork", exact: true });
@@ -25,7 +26,8 @@ test("tree rows retain selection and keyboard moves after changing the active ro
 test("virtual tree selection follows keyboard focus to a row outside the viewport", async ({ page }) => {
   const frame = await openCanvasPreview(
     page,
-    "packages/ui/src/components/tree-list/tree-list-outliner.canvas.tsx#VirtualRangeSelection",
+    "packages/ui/examples/gallery/gallery/tree-list.canvas.tsx#Outliner",
+    "Virtual range selection",
   );
   const first = frame.getByRole("option", { name: "Layer 0", exact: true });
   await first.click();

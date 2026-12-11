@@ -10,6 +10,7 @@ import {
   type PaletteSearchEntry,
   resolvePaletteMode,
 } from "@/components/command-palette/palette-filter";
+import { paletteHighlightTarget } from "@/components/command-palette/palette-keys";
 import { PaletteList } from "@/components/command-palette/palette-list";
 import { SearchModalContent } from "@/components/overlays/search-modal-content";
 import { ScopedDialog as Dialog } from "@/utils/scoped-overlays";
@@ -220,15 +221,11 @@ export const Palette = <T extends PaletteEntry>(props: PaletteProps<T>) => {
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === "ArrowDown") {
+    if (event.nativeEvent.isComposing) return;
+    const target = paletteHighlightTarget(event.key, activeIndex, filteredEntries.length);
+    if (target !== undefined) {
       event.preventDefault();
-      setActiveIndex((current) => Math.min(current + 1, Math.max(filteredEntries.length - 1, 0)));
-      return;
-    }
-
-    if (event.key === "ArrowUp") {
-      event.preventDefault();
-      setActiveIndex((current) => Math.max(current - 1, 0));
+      setActiveIndex(target);
       return;
     }
 

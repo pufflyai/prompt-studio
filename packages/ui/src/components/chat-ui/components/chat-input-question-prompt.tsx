@@ -1,5 +1,6 @@
 import { HStack, Stack } from "@chakra-ui/react";
 import { useEffect, useRef, useState } from "react";
+import { useRovingFocus } from "@/utils/roving-focus";
 import {
   type ChatInputQuestion,
   type ChatInputQuestionCustomAnswers,
@@ -59,6 +60,13 @@ const QuestionPromptStepper = (props: QuestionPromptStepperProps) => {
   const renderQuestionIndex = Math.min(selection?.index ?? activeQuestionIndex, questions.length - 1);
   const activeQuestion = questions[renderQuestionIndex];
   const hasMultipleQuestions = questions.length > 1;
+  const stepFocus = useRovingFocus<HTMLButtonElement>({
+    ids: questions.map((question) => question.id),
+    selectedId: activeQuestion?.id,
+    loop: true,
+    // Steps behave like tabs: moving to a step shows it.
+    onMove: (id) => selectStep(questions.findIndex((question) => question.id === id)),
+  });
 
   return (
     <Stack gap="xs" pb="sm" pt={hasMultipleQuestions ? "0" : "xs"}>
@@ -73,6 +81,7 @@ const QuestionPromptStepper = (props: QuestionPromptStepperProps) => {
               selectedOptionsByQuestion={selectedOptionsByQuestion}
               customAnswersByQuestion={customAnswersByQuestion}
               onSelectStep={selectStep}
+              focus={stepFocus.getItemProps(question.id)}
             />
           ))}
         </HStack>

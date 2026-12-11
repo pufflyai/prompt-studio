@@ -83,7 +83,10 @@ export const nativeCiRequests = (scope: Scope, tests: string[]) => {
       ["quarantine-browser", { platform: "linux", arch: "x64" }, "playwright-ui"],
       ["quarantine-browser", { platform: "linux", arch: "x64" }, "playwright"],
     ] as const)
-      if (!scope.diagnosticPlatform || target.platform === scope.diagnosticPlatform)
+      if (
+        (job !== "quarantine-ui-native" || scope.quarantineNativeUi) &&
+        (!scope.diagnosticPlatform || target.platform === scope.diagnosticPlatform)
+      )
         requests.push({ job, files: quarantineFiles(runner, target), extra: { target, lane: "quarantine" } });
   }
   for (const row of scope.toolchainMatrix) {

@@ -5,7 +5,8 @@ import { openCanvasPreview } from "../preview";
 test("menu layout keeps the newer keyboard selection when an old hovered item moves away", async ({ page }, info) => {
   const preview = await openCanvasPreview(
     page,
-    "packages/ui/src/components/overlays/resource-context-menu.canvas.tsx#Default",
+    "packages/ui/examples/gallery/gallery/overlays.canvas.tsx#ResourceContextMenu",
+    "Default",
   );
   await preview.getByText("Right-click here", { exact: true }).click({ button: "right" });
   const first = preview.getByRole("menuitem", { name: "Sidenav entry 1", exact: true });

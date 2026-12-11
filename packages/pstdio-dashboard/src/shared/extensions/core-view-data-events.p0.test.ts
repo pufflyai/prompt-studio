@@ -142,3 +142,29 @@ test("coalescing preserves the association between each resource and its changed
     writer.remove("field-two");
   }
 });
+
+test("session status updates leave unchanged activity positions out of refresh events", async () => {
+  const writer = getWriter("sessions")!;
+  const sessionId = "status-only-session";
+  const row = {
+    id: sessionId,
+    project_id: "activity",
+    status: "idle",
+    change_positions: { input: { id: "m", position: 1 } },
+  };
+  writer.upsert(row);
+  const events: import("./extension-webview-broadcast").ExtensionRefreshEvent[] = [];
+  const stop = subscribeCoreViewDataEvents((event) => events.push(event));
+  try {
+    writer.upsert({ ...row, status: "running", change_positions: { input: { id: "m", position: 1 } } });
+    await Promise.resolve();
+    expect(events).toMatchObject([{ changedFields: ["status"] }]);
+    events.length = 0;
+    writer.upsert({ ...row, status: "running", change_positions: { input: { id: "n", position: 2 } } });
+    await Promise.resolve();
+    expect(events).toMatchObject([{ changedFields: ["change_positions"] }]);
+  } finally {
+    stop();
+    writer.remove(sessionId);
+  }
+});
