@@ -50,3 +50,22 @@ test("does not announce shutdown when its intent cannot be persisted", () => {
     rmSync(home, { recursive: true, force: true });
   }
 });
+
+test("publishes a separate native owner bootstrap in the protected descriptor", () => {
+  const home = mkdtempSync(join(tmpdir(), "serve-owner-bootstrap-"));
+  const descriptorPath = join(home, "runtime.json");
+  const runtime = createServeRuntime(
+    { ownerType: "desktop", descriptorPath, token: "generic-api-token" },
+    async () => {},
+  )!;
+  try {
+    const descriptor = runtime.publish("http://127.0.0.1:43127");
+    expect(descriptor.browserOwnerToken).toBeString();
+    expect(descriptor.browserOwnerToken).not.toBe(descriptor.token);
+    expect(runtime.host.browserOwnerToken).toBe(descriptor.browserOwnerToken);
+    if (process.platform !== "win32") expect(statSync(descriptorPath).mode & 0o777).toBe(0o600);
+  } finally {
+    runtime.cleanup();
+    rmSync(home, { recursive: true, force: true });
+  }
+});

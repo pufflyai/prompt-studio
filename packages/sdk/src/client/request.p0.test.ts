@@ -300,3 +300,23 @@ describe("createRequest multipart bodies", () => {
     expect((init.headers as Record<string, string>)["content-type"]).toBeUndefined();
   });
 });
+
+it("does not follow a redirect with a delegated invocation credential", async () => {
+  let received = false;
+  const destination = Bun.serve({
+    port: 0,
+    fetch: () => {
+      received = true;
+      return Response.json({});
+    },
+  });
+  const source = Bun.serve({ port: 0, fetch: () => Response.redirect(destination.url, 302) });
+  try {
+    const request = createRequest({ baseUrl: source.url.origin, invocationToken: "delegated-secret" });
+    await expect(request("/redirect")).rejects.toBeInstanceOf(Error);
+    expect(received).toBe(false);
+  } finally {
+    source.stop(true);
+    destination.stop(true);
+  }
+});
