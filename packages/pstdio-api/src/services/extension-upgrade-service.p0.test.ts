@@ -543,6 +543,94 @@ describe("catalog Git installs on a registry host", () => {
   };
 
   test.each([
+    "planner",
+    "pstdio.planner",
+  ])("keeps explicit branch installation for %s after registry discovery", async (name) => {
+    const install = mock(async (_input: unknown) => installed);
+    const host = registryHost(["0.8.1"], {
+      installExtensionSource: install as never,
+      workspaceService: { getDefault: async () => ({ root_path: "/project", execution_kind: "local" }) },
+    });
+    try {
+      expect((await host.service.getCatalog()).extensions[0]?.origin.kind).toBe("registry");
+      await host.service.installSource("project-1", {
+        source: { kind: "catalog", name, ref: "development/explicit" },
+        installName: "my-planner",
+      });
+      const original = packagedExtensionCatalog.extensions.find((entry) => entry.extensionId === "pstdio.planner")!;
+      expect(install).toHaveBeenCalledWith(
+        expect.objectContaining({
+          source: name,
+          installName: "my-planner",
+          ref: "development/explicit",
+          originSource: { kind: "git", origin: original.origin },
+          retainBackup: true,
+        }),
+      );
+      expect(install.mock.calls[0]?.[0]).not.toHaveProperty("registrySource");
+    } finally {
+      host.stop();
+    }
+  });
+
+  test("ordinary installation still selects the discovered registry", async () => {
+    const install = mock(async (_input: unknown) => installed);
+    const host = registryHost(["0.8.1"], {
+      installExtensionSource: install as never,
+      workspaceService: { getDefault: async () => ({ root_path: "/project", execution_kind: "local" }) },
+    });
+    try {
+      await host.service.getCatalog();
+      await host.service.installSource("project-1", { source: { kind: "catalog", name: "planner" } });
+      expect(install).toHaveBeenCalledWith(
+        expect.objectContaining({
+          source: "pstdio.planner",
+          registrySource: { url: host.origin, id: "pstdio.planner" },
+        }),
+      );
+      expect(install.mock.calls[0]?.[0]).not.toHaveProperty("originSource");
+    } finally {
+      host.stop();
+    }
+  });
+
+  test("a registry-only entry cannot invent a Git development source", async () => {
+    const install = mock(async (_input: unknown) => installed);
+    const host = registryHost(["0.8.1"], {
+      catalog: {
+        version: 1,
+        extensions: [
+          {
+            installName: "alice.notes",
+            extensionId: "alice.notes",
+            displayName: "Notes",
+            description: "",
+            default: false,
+            origin: {
+              kind: "registry",
+              url: "https://registry.example",
+              path: "alice.notes",
+              ref: "psx:https://registry.example",
+            },
+          },
+        ],
+      },
+      installExtensionSource: install as never,
+      workspaceService: { getDefault: async () => ({ root_path: "/project", execution_kind: "local" }) },
+    });
+    try {
+      await expect(
+        host.service.installSource("project-1", {
+          source: { kind: "catalog", name: "alice.notes", ref: "development" },
+        }),
+      ).rejects.toThrow("cannot select a Git branch");
+      expect(install).not.toHaveBeenCalled();
+    } finally {
+      host.stop();
+    }
+  });
+
+  test.each([
     "git",
     "local_path",
   ])("upgrades a managed %s install after successful registry discovery", async (kind) => {
@@ -683,6 +771,11 @@ test("full-ID installation preserves an operator's pinned Git origin", async () 
       expect.objectContaining({ originSource: { kind: "release", origin }, ref: origin.ref }),
     );
     expect(install.mock.calls[0]?.[0]).not.toHaveProperty("registrySource");
+    await service.installSource("project", { source: { kind: "catalog", name: "alice.notes", ref: "development" } });
+    expect(install).toHaveBeenLastCalledWith(
+      expect.objectContaining({ originSource: { kind: "git", origin }, ref: "development" }),
+    );
+    expect(install.mock.calls[1]?.[0]).not.toHaveProperty("registrySource");
   } finally {
     if (previous === undefined) delete process.env.PSTDIO_SIGNED_EXTENSION_CATALOG;
     else process.env.PSTDIO_SIGNED_EXTENSION_CATALOG = previous;

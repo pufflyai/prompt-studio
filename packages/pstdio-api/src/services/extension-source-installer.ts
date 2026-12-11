@@ -19,6 +19,7 @@ interface ExtensionSourceInstallerDeps {
   deps: ExtensionUpgradeServiceDeps;
   install: NonNullable<ExtensionUpgradeServiceDeps["installExtensionSource"]>;
   catalogEntry: (name: string) => Promise<ExtensionCatalogEntry | undefined>;
+  developmentCatalogEntry?: (name: string) => Promise<ExtensionCatalogEntry | undefined>;
   releaseRefFor: (entry: ExtensionCatalogEntry) => string;
 }
 type ProjectFolderSource = Extract<InstallExtensionRequest["source"], { kind: "project-folder" }>;
@@ -99,7 +100,10 @@ export const createExtensionSourceInstaller = (input: ExtensionSourceInstallerDe
   const installCatalog = async (source: CatalogSource, options: Omit<InstallExtensionSourceInput, "source">) => {
     const direct = directRegistryInstall(source, options);
     if (direct) return direct;
-    const entry = await catalogEntry(source.name);
+    // An explicit branch selects the original development source, even after discovery replaces delivery origins.
+    const entry =
+      (source.ref ? await input.developmentCatalogEntry?.(source.name) : undefined) ??
+      (await catalogEntry(source.name));
     if (!entry) throw new ExtensionNotInCatalogError(source.name);
     if (
       !source.ref &&
