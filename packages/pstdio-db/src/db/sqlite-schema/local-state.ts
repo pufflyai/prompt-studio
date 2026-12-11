@@ -16,7 +16,12 @@ export const projections = sqliteTable(
     baseline_sha256: text("baseline_sha256"),
     pending_sha256: text("pending_sha256"),
   },
-  (table) => [primaryKey({ columns: [table.project_id, table.item_id] })],
+  (table) => [
+    primaryKey({ columns: [table.project_id, table.item_id] }),
+    index("projections_pending_page_idx")
+      .on(table.project_id, table.item_id)
+      .where(sql`${table.pending_sha256} IS NOT NULL`),
+  ],
 );
 
 // Replaced by key and removed with its project, or explicitly reset for device/global values.

@@ -15,6 +15,13 @@
       "when": 1797018873301,
       "tag": "0001_preference_pages",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797021329011,
+      "tag": "0002_projection_repair_pages",
+      "breakpoints": true
     }
   ]
 }

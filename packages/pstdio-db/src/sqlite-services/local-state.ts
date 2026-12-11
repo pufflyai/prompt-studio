@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, gte, lt, sql } from "drizzle-orm";
+import { and, asc, eq, gt, gte, isNotNull, lt, sql } from "drizzle-orm";
 import {
   schedule_cursors as cursors,
   meta,
@@ -152,6 +152,33 @@ export const createSqlitePreferencesService = (db: CoreClient) => ({
 });
 
 export const createSqliteProjectionsService = (db: CoreClient) => ({
+  page(input: {
+    projectId?: string;
+    after?: { projectId: string; itemId: string };
+    limit: number;
+    pendingOnly?: boolean;
+  }) {
+    if (!Number.isInteger(input.limit) || input.limit < 1 || input.limit > 200)
+      throw new Error("Invalid projection page");
+    return db
+      .select()
+      .from(projections)
+      .where(
+        and(
+          input.projectId === undefined ? undefined : eq(projections.project_id, input.projectId),
+          input.pendingOnly ? isNotNull(projections.pending_sha256) : undefined,
+          input.after
+            ? sql`(${projections.project_id}, ${projections.item_id}) > (${input.after.projectId}, ${input.after.itemId})`
+            : undefined,
+        ),
+      )
+      .orderBy(projections.project_id, projections.item_id)
+      .limit(input.limit)
+      .all();
+  },
+  removeProject(projectId: string) {
+    db.delete(projections).where(eq(projections.project_id, projectId)).run();
+  },
   get: (projectId: string, itemId: string) =>
     db
       .select()
