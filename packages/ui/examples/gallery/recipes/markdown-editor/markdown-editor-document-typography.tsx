@@ -16,6 +16,10 @@ Document text uses the theme's document typeface, while the interface around it 
 
 1. Numbered items follow the same type.
 2. Another [link inside a list](https://prompt.studio).
+
+| Source | Note |
+| ------ | ---- |
+| [Theme guide](https://prompt.studio/docs) | Table text and links follow the theme too. |
 `;
 
 const DocumentTypography = () => (
