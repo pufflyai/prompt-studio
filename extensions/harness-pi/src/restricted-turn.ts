@@ -98,7 +98,7 @@ export const startRestrictedPiTurn = async (input: HarnessStartInput & { agentSe
           PI_CODING_AGENT_DIR: agent,
           PI_OFFLINE: "1",
           PI_SKIP_VERSION_CHECK: "1",
-          PSTDIO_RESTRICTED_PROVIDER_KEY: config.key,
+          PSTDIO_RESTRICTED_PROVIDER_KEY: "pstdio-restricted-loopback",
           PSTDIO_RESTRICTED_INFERENCE_URL: config.inferenceUrl,
           PSTDIO_RESTRICTED_DEADLINE: String(Date.parse(policy.deadline)),
         },

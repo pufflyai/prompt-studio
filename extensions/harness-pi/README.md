@@ -50,15 +50,13 @@ Set these variables on the Prompt Studio runtime before starting it:
 
 ```sh
 export PSTDIO_PI_RESTRICTED_ENABLED=1
-export PSTDIO_PI_RESTRICTED_BASE_URL=https://api.openai.com/v1
-export PSTDIO_PI_RESTRICTED_MODEL=openai/gpt-4.1-mini
-# Supply a dedicated key through the runtime's protected launch environment:
-# PSTDIO_RESTRICTED_PROVIDER_KEY
+export PSTDIO_PI_RESTRICTED_BASE_URL=http://127.0.0.1:8080/v1
+export PSTDIO_PI_RESTRICTED_MODEL=local/review-model
 ```
 
-The configured endpoint must implement OpenAI chat completions. HTTPS is required, except HTTP to the literal loopback address `127.0.0.1` for a local inference provider. URL credentials, queries, fragments and configuration substitutions are rejected. Only the exact configured `provider/model` is accepted, with Thinking Off or absent. Ordinary Pi authentication, model discovery and sessions are unchanged; their credentials are never borrowed for restricted inference.
+The configured endpoint must implement OpenAI chat completions. Only HTTP to the literal loopback address `127.0.0.1` is qualified. Remote endpoints and HTTPS are unavailable until a scoped credential path is separately implemented and proven. URL credentials, queries, fragments and configuration substitutions are rejected. Only the exact configured `provider/model` is accepted, with Thinking Off or absent. Ordinary Pi authentication, model discovery and sessions are unchanged; their credentials are never borrowed for restricted inference.
 
-The adapter authors one disposable `models.json` provider named `pstdio-restricted`. Its API-key field is the literal **`$PSTDIO_RESTRICTED_PROVIDER_KEY`** environment reference, never arbitrary Pi configuration or a shell command. Only that dedicated credential reaches the child. No normal account file, model configuration, extension credential, proxy variable or inherited environment is copied. The inference request is limited to POST at the configured `/chat/completions` endpoint; redirects and other fetch paths fail closed.
+The adapter authors one disposable `models.json` provider named `pstdio-restricted`. Its API-key field is the literal **`$PSTDIO_RESTRICTED_PROVIDER_KEY`** environment reference, never arbitrary Pi configuration or a shell command. The child binds it to the fixed inert protocol value `pstdio-restricted-loopback`; no host credential is read. The local provider must accept this inert value and must not require a reusable credential. No normal account file, model configuration, extension credential, proxy variable or inherited environment is copied. The inference request is limited to POST at the configured `/chat/completions` endpoint; redirects and other fetch paths fail closed.
 
 Each restricted run uses its own private temporary HOME, agent directory and empty working directory outside the repository. RPC mode disables tools, native extensions, skills, prompt templates, themes, context-file discovery and native session persistence, with offline discovery. Supplied task bytes travel as one RPC text input. Unexpected tool calls and non-text output fail the run. The adapter enforces the host deadline/output ceiling, terminates the process group on cancellation and removes its temporary files. A parent-worker loss also terminates inference by a native watchdog; no restricted session can resume or fork into ordinary Pi.
 

@@ -16,7 +16,7 @@ const configure = (port: number) => {
   process.env.PSTDIO_PI_RESTRICTED_ENABLED = "1";
   process.env.PSTDIO_PI_RESTRICTED_BASE_URL = `http://127.0.0.1:${port}/v1`;
   process.env.PSTDIO_PI_RESTRICTED_MODEL = "fixture/test";
-  process.env.PSTDIO_RESTRICTED_PROVIDER_KEY = "synthetic-only";
+  process.env.PSTDIO_RESTRICTED_PROVIDER_KEY = "FORBIDDEN_HOST_CREDENTIAL";
 };
 const input = (prompt: string, maxOutputBytes = 1024, timeoutMs = 10000) => ({
   prompt,
@@ -55,6 +55,8 @@ test("restricted Pi requires an explicit isolated provider and advertises the qu
   expect(await fixture.harness.capabilities()).not.toContain("PromptOnlySessions");
   configure(12345);
   expect(await fixture.harness.capabilities()).toContain("PromptOnlySessions");
+  process.env.PSTDIO_PI_RESTRICTED_BASE_URL = "https://example.com/v1";
+  expect(await fixture.harness.capabilities()).not.toContain("PromptOnlySessions");
   process.env.PSTDIO_PI_RESTRICTED_BASE_URL = "!printf forbidden";
   expect(await fixture.harness.capabilities()).not.toContain("PromptOnlySessions");
 });
@@ -79,7 +81,7 @@ test("restricted Pi sends exact supplied text without discovering project contex
     port: 0,
     async fetch(request) {
       expect(new URL(request.url).pathname).toBe("/v1/chat/completions");
-      expect(request.headers.get("authorization")).toBe("Bearer synthetic-only");
+      expect(request.headers.get("authorization")).toBe("Bearer pstdio-restricted-loopback");
       const body = await request.json();
       requests.push(body);
       expect(body.tools ?? []).toEqual([]);
