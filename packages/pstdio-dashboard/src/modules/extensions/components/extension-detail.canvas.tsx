@@ -367,3 +367,5 @@ export const EnvironmentAccessRequested: Story = {
     },
   },
 };
+
+export const ExportAboveDangerZone: Story = { args: { onExport: () => undefined } };

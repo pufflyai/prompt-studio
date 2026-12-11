@@ -224,7 +224,7 @@ test("renames a moved session and restores its destination after reload", async 
   const dialog = page.getByRole("dialog", { name: "Rename session", exact: true });
   const title = "Renamed session";
   await dialog.getByRole("textbox").fill(title);
-  await dialog.getByRole("button", { name: "Rename", exact: true }).click();
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
   const renamed = bottom.getByRole("tab", { name: title, exact: true });
   await expect(renamed).toBeVisible();
   // The tab updates optimistically while the rename is still being saved.

@@ -268,13 +268,18 @@ const renameNoteCommand = registerCommand({
 });
 
 export const RenameNoteWithPendingSave: Story = {
+  args: { onClose: () => false },
   render: (args) => {
     const [title, setTitle] = useState("Meeting notes");
+    const [customLabel, setCustomLabel] = useState(false);
     const [pending, setPending] = useState(false);
     const finish = useRef<(() => void) | undefined>(undefined);
     return (
       <Stack gap="sm" p="md">
         <Text>{title}</Text>
+        <Button variant="outline" aria-pressed={customLabel} onClick={() => setCustomLabel((value) => !value)}>
+          Use extension-provided label
+        </Button>
         {pending ? (
           <Button
             onClick={() => {
@@ -290,7 +295,7 @@ export const RenameNoteWithPendingSave: Story = {
           request={{
             label: "Rename note",
             record: renameNoteCommand,
-            submitLabel: "Rename",
+            submitLabel: customLabel ? "Enregistrer" : undefined,
             args: { title },
           }}
           onRun={({ args: values, context }) => {

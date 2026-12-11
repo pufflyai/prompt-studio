@@ -84,6 +84,16 @@ package, preview and runtime bytes are immutable; publish a new version to chang
 an extension. Stable installs exclude prereleases. Namespace registration and token
 management need the account manager and PSX versions implementing publisher identity.
 
+## Export a ZIP
+
+```sh
+pst extensions export ./my-extension --out-dir .
+```
+
+This writes `<publisher>.<name>-<version>.zip` and prints its path. The default source and output folders are the current folder. Export uses the same manifest validation and `files` selection as packaging. It excludes dependencies, Git files, ignored files and its previous ZIP output and package archives. A broken entry point or a symbolic link prevents export.
+
+You can also open an installed extension's details and choose **Export extension** above **Danger zone** to download its ZIP.
+
 ## Share a package
 
 ~~~bash
@@ -107,4 +117,4 @@ The namespace is the extension's full publisher and name. A deprecated name-only
 namespace works while exactly one enabled extension uses that name. Ambiguous
 names fail and list the full-ID choices. Extension commands use their full publisher-qualified namespace. The API 0.5.0 release removes extension-defined global shortcuts such as `pst tickets`; use `pst pstdio.planner` instead.
 
-*Updated at: 2026-12-09*
+*Updated at: 2026-12-11*

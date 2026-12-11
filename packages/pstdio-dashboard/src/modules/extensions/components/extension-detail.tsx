@@ -21,6 +21,7 @@ import { ExtensionContributions } from "./extension-contributions";
 import { ExtensionDeleteSection } from "./extension-delete-section";
 import { ExtensionDetailControls } from "./extension-detail-controls";
 import { ExtensionDetailHealth } from "./extension-detail-health";
+import { ExtensionExportSection } from "./extension-export-section";
 import { ExtensionHealthPopover } from "./extension-health-popover";
 import { ExtensionHostAccess, hasExtensionHostAccess } from "./extension-host-access";
 import { ExtensionIcon } from "./extension-icon";
@@ -52,6 +53,8 @@ export interface ExtensionDetailProps {
   sourceChanging?: boolean;
   upgrading?: boolean;
   uninstalling?: boolean;
+  exporting?: boolean;
+  onExport?: () => void;
   togglingAutomation?: boolean;
   onToggle: (enabled: boolean) => void;
   onToggleAutomation: (automation: WorkbenchExtensionAutomationRecord, enabled: boolean) => void;
@@ -314,6 +317,9 @@ export const ExtensionDetail = (props: ExtensionDetailProps) => {
               />
             </Stack>
           </Tabs.Content>
+          {props.onExport && (
+            <ExtensionExportSection exporting={props.exporting} disabled={changingSource} onExport={props.onExport} />
+          )}
           <ExtensionDeleteSection
             scope={extension.scope}
             uninstalling={uninstalling}

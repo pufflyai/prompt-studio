@@ -167,11 +167,10 @@ test("shared session actions rename another row without changing the selected se
   const input = page.getByRole("textbox", { name: "Session name" });
   await expect(input).toHaveValue("Other conversation");
   await input.fill("  ");
-  await page.getByRole("button", { name: "Rename", exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText(/title cannot be empty/i);
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
   await input.fill("  Renamed conversation  ");
   await rejectCommand(page, "rename", b.id, "Save unavailable. Try again.");
-  await page.getByRole("button", { name: "Rename", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(row(page, "Other conversation")).toBeVisible();
   const recovery = page.locator('[data-status-bar-item="workbench.system-activity"]');
@@ -188,7 +187,7 @@ test("shared session actions rename another row without changing the selected se
   await row(page, "Other conversation").click({ button: "right" });
   await menuItem(page, "Rename session").click();
   await input.fill(await readClipboard());
-  await page.getByRole("button", { name: "Rename", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(row(page, "Renamed conversation")).toBeVisible();
   await expect(page).toHaveURL(new RegExp(a.id));

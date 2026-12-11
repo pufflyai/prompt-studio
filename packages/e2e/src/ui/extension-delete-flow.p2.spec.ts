@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
 import { folderProjectInput } from "../helpers/folder-project";
@@ -84,6 +84,22 @@ test("delete extension flow survives clicks inside the confirmation modal", asyn
   await expect(row).toBeVisible();
   await row.click();
   await expect(page.getByTestId("extension-detail")).toBeVisible();
+  const exportButton = page.getByTestId("extension-export");
+  await expect(exportButton).toBeVisible();
+  expect(
+    await exportButton.evaluate((node) =>
+      Boolean(
+        node.compareDocumentPosition(document.querySelector('[data-testid="extension-delete"]')!) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ),
+    ),
+  ).toBe(true);
+  const downloadPromise = page.waitForEvent("download");
+  await exportButton.click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe(`e2e.${installName}-0.0.1.zip`);
+  expect(Array.from(readFileSync((await download.path())!).subarray(0, 4))).toEqual([80, 75, 3, 4]);
+  expect(existsSync(sourcePath)).toBe(true);
   await page.getByTestId("extension-delete").click();
 
   const dialog = page.getByRole("dialog").last();

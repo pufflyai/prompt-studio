@@ -113,3 +113,20 @@ test("registry discovery is explicit and retains cancellation", async () => {
   controller.abort();
   expect(calls[1]!.signal.aborted).toBe(true);
 });
+
+test("downloads extension exports as bytes through the authenticated client", async () => {
+  let requested: Request | undefined;
+  const client = createClient({
+    baseUrl: "http://host",
+    token: "token",
+    fetch: (async (url, init) => {
+      requested = new Request(url, init);
+      return new Response(new Uint8Array([80, 75, 3, 4]), { headers: { "content-type": "application/zip" } });
+    }) as typeof fetch,
+  });
+  const bytes = await client.extensions.export("project/id", "instance/id");
+  expect(new URL(requested!.url).pathname).toBe("/v1/projects/project%2Fid/extensions/instance%2Fid/export");
+  expect(requested!.headers.get("authorization")).toBe("Bearer token");
+  expect(bytes).toBeInstanceOf(Uint8Array);
+  expect(Array.from(bytes)).toEqual([80, 75, 3, 4]);
+});

@@ -160,7 +160,11 @@
           "commandPaletteResources": "명령 팔레트 리소스",
           "workspaceTypes": "작업 공간 유형"
         },
-        "deleteHintShared": "이 확장의 파일을 삭제합니다. 이 확장을 사용하는 모든 프로젝트에서 제거됩니다."
+        "deleteHintShared": "이 확장의 파일을 삭제합니다. 이 확장을 사용하는 모든 프로젝트에서 제거됩니다.",
+        "exportTitle": "내보내기",
+        "exportHint": "공유할 수 있도록 이 확장 기능을 ZIP 파일로 다운로드합니다.",
+        "exportAction": "확장 기능 내보내기",
+        "exportFailed": "확장 기능을 내보낼 수 없습니다"
       },
       "toggleAriaLabel": "{{name}} 전환",
       "toggleErrorTitle": "확장 업데이트 실패",

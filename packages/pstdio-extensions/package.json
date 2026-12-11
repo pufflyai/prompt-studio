@@ -47,13 +47,14 @@
   "dependencies": {
     "@pstdio/sdk": "workspace:*",
     "@tanstack/hotkeys": "0.30.0",
+    "fflate": "0.8.3",
     "pstdio-api-contracts": "workspace:*",
+    "pstdio-diagnostics": "workspace:*",
     "pstdio-paths": "workspace:*",
+    "pstdio-theme": "workspace:*",
     "rimless": "0.8.3",
     "tar-stream": "3.2.2",
-    "zod": "^4.1.12",
-    "pstdio-theme": "workspace:*",
-    "pstdio-diagnostics": "workspace:*"
+    "zod": "^4.1.12"
   },
   "peerDependencies": {
     "react": "19.2.4"

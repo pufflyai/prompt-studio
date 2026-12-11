@@ -45,6 +45,11 @@ export const createExtensionManagementClient = (request: RequestFn) => ({
       `${projectExtensionPath(projectId, instanceId)}/upgrade-review`,
       { method: "POST", body: input },
     ),
+  export: (projectId: string, instanceId: string, options?: { signal?: AbortSignal }) =>
+    request<Uint8Array>(`${projectExtensionPath(projectId, instanceId)}/export`, {
+      ...options,
+      response: "bytes",
+    }),
   reload: (projectId: string, instanceId: string) =>
     request<ProjectExtensionInstance>(`${projectExtensionPath(projectId, instanceId)}/reload`, { method: "POST" }),
   uninstall: (projectId: string, instanceId: string, deleteUserData = false) =>
