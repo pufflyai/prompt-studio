@@ -35,6 +35,34 @@ export class SessionCreateRefused extends Error {
   }
 }
 
+const validateSessionInstructions = async (
+  deps: SessionsRouteDeps,
+  workspace: SessionWorkspace,
+  caller: LocalSessionCaller,
+  harness: Awaited<ReturnType<SessionsRouteDeps["harnessRegistry"]["get"]>> | undefined,
+  signal?: AbortSignal,
+) => {
+  const { submission } = caller;
+  if (!submission?.instructions) return;
+  try {
+    if (workspace.execution_kind !== "local" || !workspace.root_path)
+      throw new Error("Agent instructions require an available local workspace.");
+    const projectId = submission.project_id;
+    const supported = await harness?.capabilities({ projectId });
+    if (!supported?.includes("SessionInstructionFile") || !deps.sessionInstructionFiles)
+      throw new Error("This harness cannot discover a session-scoped AGENTS.md file.");
+    await deps.sessionInstructionFiles.assertOutsideWorkspace(workspace.root_path);
+    await deps.sessionInstructionFiles.validate(
+      { workbenchId: projectId, extensionId: submission.extension_id },
+      submission.instructions,
+      signal,
+    );
+  } catch (error) {
+    signal?.throwIfAborted();
+    throw new SessionCreateRefused(error);
+  }
+};
+
 export const createLocalSession = async (
   deps: SessionsRouteDeps,
   context: { project: SessionProject; workspace: SessionWorkspace },
@@ -64,6 +92,8 @@ export const createLocalSession = async (
     if (fromExtension) error.name = "SessionCreateRefused";
     throw error;
   }
+
+  await validateSessionInstructions(deps, workspace, caller, harness, requestSignal);
 
   const model = await resolveCreateSessionModel(input.model, project, agentId, deps.harnessRegistry, {
     requestAgentWasOmitted: !input.agent,

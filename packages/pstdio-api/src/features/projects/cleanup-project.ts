@@ -51,7 +51,9 @@ export const summarizeProjectCopyCleanup = async (
 };
 
 export const evictProjectCopy = (
-  deps: ProjectsRouteDeps & Pick<import("../deps").RouteDeps, "assetTransferService">,
+  deps: ProjectsRouteDeps &
+    Pick<import("../deps").RouteDeps, "assetTransferService"> &
+    Pick<Partial<import("../deps").RouteDeps>, "sessionInstructionFiles">,
   id: string,
 ) =>
   withFolderCreation(`project-folder:${id}`, async () => {
@@ -65,6 +67,7 @@ export const evictProjectCopy = (
               await deps.fileService.removeProjectStorage(id);
               await deps.fileService.removeOwnedBytes(id);
               await deps.assetTransferService.removeProjectBytes(id);
+              await deps.sessionInstructionFiles?.removeProject(id);
             },
           }),
         );
