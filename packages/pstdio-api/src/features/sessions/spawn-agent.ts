@@ -3,6 +3,7 @@ import { sessionLogger } from "../../lib/logger";
 import type { SessionsRouteDeps } from "./deps";
 import { resolveHarnessWorkspace } from "./harness-workspace-readiness";
 import { initializeConversation } from "./initialize-conversation";
+import { resolveSessionInstructionPath } from "./session-instruction-files";
 import {
   bindSessionCancellation,
   rejectPersistedSessionCancellation,
@@ -30,6 +31,7 @@ type SpawnInput = {
 
 type SpawnDeps = Pick<SessionsRouteDeps, "harnessRegistry" | "eventBus" | "fileService" | "sessionService"> & {
   processExitTimeoutMs?: number;
+  sessionInstructionFiles?: SessionsRouteDeps["sessionInstructionFiles"];
   sessionQueueEntriesService?: SessionsRouteDeps["sessionQueueEntriesService"];
   workspaceSessionService?: SessionsRouteDeps["workspaceSessionService"];
 };
@@ -42,6 +44,20 @@ const resolveHarness = async (deps: SpawnDeps, agentId: string, projectId?: stri
     throw new Error(`Harness not enabled for this project: ${agentId}`);
   }
   throw new Error(`Harness not found: ${agentId}`);
+};
+
+const discoverInstructions = async (
+  deps: SpawnDeps,
+  input: { sessionId: string; projectId?: string; signal?: AbortSignal },
+  harness: Awaited<ReturnType<typeof resolveHarness>>,
+  workspace: Awaited<ReturnType<typeof resolveHarnessWorkspace>>,
+) => {
+  const root = workspace?.executionTarget.kind === "local" ? workspace.executionTarget.rootPath : undefined;
+  const instructionsPath = await resolveSessionInstructionPath(deps, input.sessionId, root, input.signal);
+  if (!instructionsPath) return undefined;
+  if (!(await harness.capabilities({ projectId: input.projectId })).includes("SessionInstructionFile"))
+    throw new Error("This harness cannot discover the session's AGENTS.md file.");
+  return instructionsPath;
 };
 
 const markSubmittedAttachments = (
@@ -78,8 +94,10 @@ export const spawnAgentSession = async (input: SpawnInput, deps: SpawnDeps) => {
 
   let cwd = input.cwd;
   if (workspace) cwd = workspace.executionTarget.kind === "local" ? workspace.executionTarget.rootPath : undefined;
+  const instructionsPath = await discoverInstructions(deps, input, harness, workspace);
   const session = await harness.start(
     {
+      instructionsPath,
       prompt: input.prompt,
       attachments: input.attachments,
       model: input.model,
@@ -163,9 +181,11 @@ export const resumeAgentSession = async (input: ResumeInput, deps: SpawnDeps) =>
   entry.workbenchOrigin = (input.sender as WorkbenchSender | undefined)?.workbenchOrigin;
   input.signal?.throwIfAborted();
 
+  const instructionsPath = await discoverInstructions(deps, input, harness, workspace);
   const session = await harness.resume(
     {
       agentSessionId: input.agentSessionId,
+      instructionsPath,
       prompt: input.prompt,
       attachments: input.attachments,
       model: input.model,
@@ -276,9 +296,11 @@ export const reattachAgentSession = async (input: ReattachInput, deps: SpawnDeps
   input.signal?.throwIfAborted();
 
   if (!harness.supportsReattach) throw new Error(`Harness does not support reattach: ${input.agentId}`);
+  const instructionsPath = await discoverInstructions(deps, input, harness, workspace);
   const session = await waitForHarnessReattach(
     harness.reattach(
       {
+        instructionsPath,
         sessionId: input.sessionId,
         agentSessionId: input.agentSessionId,
         cwd: input.cwd,

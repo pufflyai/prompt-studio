@@ -9,6 +9,7 @@ import { fireExtensionEventAsync } from "./features/extensions/extension-event-r
 import { createExtensionSettingsService } from "./features/extensions/extension-settings-service";
 import { selectPublicationSource } from "./features/extensions/publication/prepare-activation";
 import { createPublicationStorageAccess } from "./features/extensions/publication/storage-access";
+import { createSessionInstructionFiles } from "./features/sessions/session-instruction-files";
 import type { EventBus } from "./features/sync/event-bus";
 import { createWorkspaceMergeReceipts } from "./features/workspaces/workspace-merge-receipts";
 import { createAssetTransferService } from "./services/asset-transfer-service";
@@ -97,6 +98,11 @@ export const createCoreDomainServices = (input: {
     fileService,
     workspaceMergeReceipts: createWorkspaceMergeReceipts(storageRoot),
     assetTransferService,
+    sessionInstructionFiles: createSessionInstructionFiles(
+      join(storageRoot, "session-instructions"),
+      assetTransferService,
+      workspaceService.getDefault,
+    ),
     projectService,
     extensionFileService: createExtensionFileService({
       beforeWrite: async (file) => {

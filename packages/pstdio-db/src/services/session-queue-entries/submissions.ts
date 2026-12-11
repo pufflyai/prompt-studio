@@ -1,9 +1,23 @@
 import { and, eq, inArray, isNull, lt } from "drizzle-orm";
+import type { AssetReference } from "pstdio-api-contracts";
 import type { DbClient } from "../../db/connection.pglite";
-import { session_queue_entries, session_submissions } from "../../db/schemas.pg";
+import { session_instruction_files, session_queue_entries, session_submissions, sessions } from "../../db/schemas.pg";
+import type { OrderedTransaction } from "../extension-storage/ordered-sql";
+import { lockRecordOwner } from "../extension-storage/record-changes";
+import { readProjectedRevisions } from "../extension-storage/record-point-queries";
 
 export type SubmissionIdentity = { project_id: string; owner_id: string; extension_id: string; key: string };
-export type SubmissionAdmission = SubmissionIdentity & { fingerprint: string; device_id: string };
+export type SubmissionAdmission = SubmissionIdentity & {
+  fingerprint: string;
+  device_id: string;
+  instructions?: AssetReference;
+  precondition?: { recordId: string; revision: string };
+};
+export type SessionInstructionBinding = { extension_id: string; asset: AssetReference };
+export const bindSessionInstructions = (db: DbClient, sessionId: string, value: SessionInstructionBinding) =>
+  db
+    .insert(session_instruction_files)
+    .values({ session_id: sessionId, extension_id: value.extension_id, asset: value.asset });
 export const submissionWhere = (scope: SubmissionIdentity) =>
   and(
     eq(session_submissions.project_id, scope.project_id),
@@ -11,11 +25,52 @@ export const submissionWhere = (scope: SubmissionIdentity) =>
     eq(session_submissions.extension_id, scope.extension_id),
     eq(session_submissions.key, scope.key),
   );
-export const insertSubmission = (db: DbClient, input: SubmissionAdmission, sessionId: string, position: number) =>
-  db
-    .insert(session_submissions)
-    .values({ ...input, session_id: sessionId, queue_position: position, created_at: new Date().toISOString() });
+export class SessionSubmissionPreconditionError extends Error {
+  constructor() {
+    super("The saved state changed before session admission.");
+  }
+}
+
+const assertSubmissionPrecondition = async (tx: OrderedTransaction, input: SubmissionAdmission) => {
+  const { precondition } = input;
+  if (!precondition) return;
+  const owner = { workbenchId: input.project_id, extensionId: input.extension_id };
+  await lockRecordOwner(tx, owner);
+  const [record] = await readProjectedRevisions(tx, owner, [precondition.recordId]);
+  if (!record?.exists || record.deleted || record.revision !== precondition.revision)
+    throw new SessionSubmissionPreconditionError();
+};
+
+const insertSubmission = async (
+  tx: OrderedTransaction,
+  input: SubmissionAdmission,
+  sessionId: string,
+  position: number,
+) => {
+  await assertSubmissionPrecondition(tx, input);
+  const { instructions, precondition: _guard, ...scope } = input;
+  await tx.insert(session_submissions).values({
+    ...scope,
+    session_id: sessionId,
+    queue_position: position,
+    created_at: new Date().toISOString(),
+  });
+  if (instructions)
+    await bindSessionInstructions(tx, sessionId, { extension_id: scope.extension_id, asset: instructions });
+};
 export const createSubmissionOperations = (db: DbClient) => ({
+  getSessionInstruction: async (sessionId: string) => {
+    const [bound] = await db
+      .select({
+        project_id: sessions.project_id,
+        extension_id: session_instruction_files.extension_id,
+        asset: session_instruction_files.asset,
+      })
+      .from(session_instruction_files)
+      .innerJoin(sessions, eq(sessions.id, session_instruction_files.session_id))
+      .where(eq(session_instruction_files.session_id, sessionId));
+    return bound ?? null;
+  },
   isSubmission: async (sessionId: string, position: number) =>
     (
       await db
@@ -95,7 +150,7 @@ export const settleSubmissions = async (
 };
 
 export const recordQueuedSubmission = (
-  db: DbClient,
+  db: OrderedTransaction,
   input: { submission?: SubmissionAdmission },
   sessionId: string,
   entry?: { queue_position: number },

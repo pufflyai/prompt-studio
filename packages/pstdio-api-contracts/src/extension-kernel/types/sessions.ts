@@ -146,8 +146,8 @@ export interface SessionSubmissionInput {
         workspaceId: string;
         harness: ExtensionHarnessInput;
         anchors?: ResourceAnchor[];
-        /** This extension's frozen AGENTS.md asset. The host requires native instruction-file support. */
-        instructions?: import("../../assets").AssetReference;
+        /** Approved Markdown for the session-scoped AGENTS.md. Requires native instruction-file support. */
+        instructions?: string;
       }
     | { kind: "existing"; sessionId: string; expectedRun?: SessionRunSnapshot };
   /** Compare this extension's saved record revision in the admission transaction before enqueueing. */
