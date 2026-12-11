@@ -3,6 +3,7 @@ import { lstat, mkdir, readFile, realpath, rename, rm, writeFile } from "node:fs
 import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 import type { AssetOwner, AssetReference } from "pstdio-api-contracts";
 import type { createAssetTransferService } from "../../services/asset-transfer-service";
+import { hasWorkspaceBinding } from "../workspaces/workspace-config";
 import type { SessionsRouteDeps } from "./deps";
 
 const maxInstructionBytes = 64 * 1024;
@@ -14,18 +15,25 @@ const inside = (parent: string, child: string) => {
   return path !== ".." && !path.startsWith(`..${sep}`) && !isAbsolute(path);
 };
 
-const repositoryRoot = async (workspace: string) => {
-  const cwd = await realpath(workspace);
-  let ancestor = cwd;
-  for (;;) {
-    const marker = await lstat(join(ancestor, ".git")).catch((error: unknown) => {
-      if (!missing(error)) throw error;
-    });
-    if (marker) return ancestor;
-    const parent = dirname(ancestor);
-    if (parent === ancestor) return cwd;
-    ancestor = parent;
+const directoryExists = (path: string) =>
+  lstat(path).then(
+    () => true,
+    (error: unknown) => {
+      if (missing(error) || (error as NodeJS.ErrnoException).code === "ENOTDIR") return false;
+      throw error;
+    },
+  );
+
+const enclosingWorkspaces = async (directory: string, known: Map<string, boolean>) => {
+  const trees: string[] = [];
+  for (let ancestor = directory; ancestor !== dirname(ancestor); ancestor = dirname(ancestor)) {
+    if (!known.has(ancestor)) {
+      const shared = (await directoryExists(join(ancestor, ".git"))) || (await hasWorkspaceBinding(ancestor));
+      known.set(ancestor, shared);
+    }
+    if (known.get(ancestor)) trees.push(ancestor);
   }
+  return trees;
 };
 
 const canonicalPath = async (path: string): Promise<string> => {
@@ -39,7 +47,8 @@ const canonicalPath = async (path: string): Promise<string> => {
 
 export const createSessionInstructionFiles = (
   root: string,
-  assets: Pick<ReturnType<typeof createAssetTransferService>, "read">,
+  assets: Pick<ReturnType<typeof createAssetTransferService>, "read" | "stage">,
+  getDefaultWorkspace: SessionsRouteDeps["workspaceService"]["getDefault"],
 ) => {
   const read = async (owner: AssetOwner, asset: AssetReference, signal?: AbortSignal) => {
     if (asset.mediaType !== "text/markdown" || asset.byteLength === 0 || asset.byteLength > maxInstructionBytes)
@@ -50,13 +59,29 @@ export const createSessionInstructionFiles = (
     if (!text.trim() || text.includes("\0")) throw new Error("The agent instructions must be valid UTF-8 Markdown.");
     return bytes;
   };
-  const boundary = async (workspaceRoot: string, components: string[] = []) => {
-    const repo = await repositoryRoot(workspaceRoot);
-    const storage = await canonicalPath(root);
-    const output = await canonicalPath(join(storage, ...components));
-    if (inside(repo, storage) || inside(repo, output))
-      throw new Error("The agent instruction file must live outside the shared project tree.");
-    return output;
+  const boundary = async (projectId: string, workspaceRoot: string) => {
+    const home = await getDefaultWorkspace(projectId);
+    if (!home?.root_path) throw new Error("Cannot identify the shared project tree for agent instructions.");
+    const known = new Map<string, boolean>();
+    const roots = await Promise.all([canonicalPath(home.root_path), canonicalPath(workspaceRoot)]);
+    const trees = [...roots];
+    for (const root of roots) trees.push(...(await enclosingWorkspaces(root, known)));
+    return async (locations: readonly string[]) => {
+      for (const location of locations) {
+        const canonical = await canonicalPath(location);
+        if (trees.some((tree) => inside(tree, canonical)) || (await enclosingWorkspaces(canonical, known)).length)
+          throw new Error("The agent instruction file must live outside the shared project tree.");
+      }
+    };
+  };
+
+  const stage = async (owner: AssetOwner, workspaceRoot: string, markdown: string, signal?: AbortSignal) => {
+    const blob = new Blob([markdown], { type: "text/markdown" });
+    if (!markdown.trim() || markdown.includes("\0") || blob.size > maxInstructionBytes)
+      throw new Error("Choose nonempty UTF-8 Markdown for AGENTS.md of at most 64 KiB.");
+    const assertOutside = await boundary(owner.workbenchId, workspaceRoot);
+    await assertOutside([root]);
+    return assets.stage(owner, randomUUID(), blob, signal, assertOutside);
   };
 
   const path = async (
@@ -68,12 +93,11 @@ export const createSessionInstructionFiles = (
   ) => {
     signal?.throwIfAborted();
     if (!/^[a-f0-9]{64}$/.test(asset.sha256)) throw new Error("Invalid agent instruction asset.");
-    const destination = await boundary(workspaceRoot, [
-      segment(owner.workbenchId),
-      segment(sessionId),
-      asset.sha256,
-      "AGENTS.md",
-    ]);
+    const destination = await canonicalPath(
+      join(root, segment(owner.workbenchId), segment(sessionId), asset.sha256, "AGENTS.md"),
+    );
+    const assertOutside = await boundary(owner.workbenchId, workspaceRoot);
+    await assertOutside([root, destination]);
     const cached = await lstat(destination).catch((error: unknown) => {
       if (!missing(error)) throw error;
     });
@@ -95,10 +119,7 @@ export const createSessionInstructionFiles = (
     return destination;
   };
   return {
-    assertOutsideWorkspace: boundary,
-    validate: async (...input: Parameters<typeof read>) => {
-      await read(...input);
-    },
+    stage,
     path,
     removeSession: (projectId: string, sessionId: string) =>
       rm(join(root, segment(projectId), segment(sessionId)), { recursive: true, force: true }),

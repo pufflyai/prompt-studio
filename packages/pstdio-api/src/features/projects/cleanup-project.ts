@@ -31,6 +31,7 @@ export const cleanupProjectArtifacts = async (
   }
 
   await options.removeProjectStorage(projectId);
+  await deps.sessionInstructionFiles?.removeProject(projectId);
   await deps.workspaceMergeReceipts.removeProject(projectId);
   const home = projectWorkspaces.find((workspace) => workspace.is_default);
   if (home?.root_path) await removeWorkspaceConfig(home.root_path, projectId, home.id);
@@ -51,9 +52,7 @@ export const summarizeProjectCopyCleanup = async (
 };
 
 export const evictProjectCopy = (
-  deps: ProjectsRouteDeps &
-    Pick<import("../deps").RouteDeps, "assetTransferService"> &
-    Pick<Partial<import("../deps").RouteDeps>, "sessionInstructionFiles">,
+  deps: ProjectsRouteDeps & Pick<import("../deps").RouteDeps, "assetTransferService">,
   id: string,
 ) =>
   withFolderCreation(`project-folder:${id}`, async () => {
@@ -67,7 +66,6 @@ export const evictProjectCopy = (
               await deps.fileService.removeProjectStorage(id);
               await deps.fileService.removeOwnedBytes(id);
               await deps.assetTransferService.removeProjectBytes(id);
-              await deps.sessionInstructionFiles?.removeProject(id);
             },
           }),
         );
