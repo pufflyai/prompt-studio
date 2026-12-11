@@ -18,10 +18,26 @@ const importsTransport = (node: ts.Node, file: string) => {
   if (/(?:^|\/)sse(?:\.[jt]s)?$/.test(module)) return true;
   return file !== "packages/sdk/src/client/client.ts" && /(?:^|\/)session-stream(?:\.[jt]s)?$/.test(module);
 };
+const readsBunStdin = (expression: ts.Expression) => {
+  if (!ts.isCallExpression(expression) || !ts.isPropertyAccessExpression(expression.expression)) return false;
+  const { name, expression: stdin } = expression.expression;
+  return (
+    name.text === "stream" &&
+    ts.isPropertyAccessExpression(stdin) &&
+    stdin.name.text === "stdin" &&
+    ts.isIdentifier(stdin.expression) &&
+    stdin.expression.text === "Bun"
+  );
+};
+
 const consumesStream = (node: ts.Node, parsed: ts.SourceFile) => {
-  if (ts.isPropertyAccessExpression(node)) return node.name.text === "getReader";
+  if (ts.isPropertyAccessExpression(node)) return node.name.text === "getReader" && !readsBunStdin(node.expression);
   if (ts.isElementAccessExpression(node))
-    return ts.isStringLiteralLike(node.argumentExpression) && node.argumentExpression.text === "getReader";
+    return (
+      ts.isStringLiteralLike(node.argumentExpression) &&
+      node.argumentExpression.text === "getReader" &&
+      !readsBunStdin(node.expression)
+    );
   return (
     ts.isPropertyAssignment(node) &&
     node.name.getText(parsed).replaceAll(/["']/g, "") === "response" &&

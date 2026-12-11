@@ -67,6 +67,7 @@ export const gatewayRequests = (
         kind: "post",
         correlationId,
         channelId: target.channelId,
+        threadTs: target.threadTs,
         text,
       };
       const frame = encodeGatewayFrame(request);
@@ -90,26 +91,33 @@ export const gatewayRequests = (
   };
 };
 
+export const serveGatewayPost = async (
+  address: GatewayAddress,
+  transport: DeliveryTransport,
+  value: unknown,
+): Promise<PostReceipt> => {
+  if (
+    !matchesGateway(value, address) ||
+    value.kind !== "post" ||
+    typeof value.correlationId !== "string" ||
+    !correlationPattern.test(value.correlationId) ||
+    typeof value.channelId !== "string" ||
+    !slackChannelId.test(value.channelId) ||
+    (value.threadTs !== undefined && (typeof value.threadTs !== "string" || !slackMessageId.test(value.threadTs))) ||
+    typeof value.text !== "string" ||
+    !value.text.trim() ||
+    value.text.length > maxSlackMessageLength
+  ) {
+    throw new Error("Invalid gateway request.");
+  }
+  const target = { ...address, channelId: value.channelId, ...(value.threadTs ? { threadTs: value.threadTs } : {}) };
+  const result = await transport.post({ target, text: value.text }).catch(() => uncertain);
+  return { version: 1, ...address, kind: "receipt", correlationId: value.correlationId, result };
+};
+
 export const serveGatewayRequests = (address: GatewayAddress, transport: DeliveryTransport) => {
   const read = gatewayStream();
   return async function* (data: Uint8Array): AsyncGenerator<PostReceipt> {
-    for (const value of read(data)) {
-      if (
-        !matchesGateway(value, address) ||
-        value.kind !== "post" ||
-        typeof value.correlationId !== "string" ||
-        !correlationPattern.test(value.correlationId) ||
-        typeof value.channelId !== "string" ||
-        !slackChannelId.test(value.channelId) ||
-        typeof value.text !== "string" ||
-        !value.text.trim() ||
-        value.text.length > maxSlackMessageLength
-      ) {
-        throw new Error("Invalid gateway request.");
-      }
-      const target = { ...address, channelId: value.channelId };
-      const result = await transport.post({ target, text: value.text }).catch(() => uncertain);
-      yield { version: 1, ...address, kind: "receipt", correlationId: value.correlationId, result };
-    }
+    for (const value of read(data)) yield await serveGatewayPost(address, transport, value);
   };
 };

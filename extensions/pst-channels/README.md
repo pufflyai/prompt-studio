@@ -14,7 +14,7 @@ In a linked local project, install this package with `pst extensions add /absolu
 4. Choose **Verify and start Slack** on the connection row. **Verified** means Slack accepted the token and confirmed its workspace. Stop or restart from the same row. To correct the workspace ID, stop first and choose **Change Slack workspace**. The verification gateway runs while the local host and extension are active.
 5. Under **Destinations**, add a lowercase alias and the exact Slack channel or DM ID. Check who can see that destination before saving it. Use **Change Slack destination** to correct its channel ID.
 
-The gateway comes up with an outbound-only Slack adapter. Socket Mode and incoming Slack events are deferred until the adapter can acknowledge persisted ingress. Stop the connection before changing its Slack workspace or revoking the credentials in Slack. Removing the project extension stops its host-owned gateway. Source updates require a new environment grant.
+Slack connections can handle outbound delivery alone or also accept threads through Socket Mode. Stop the connection before changing its Slack workspace or revoking the credentials in Slack. Removing the project extension stops its host-owned gateway. Source updates require a new environment grant.
 
 ```sh
 pst pstdio.channels connections create --team-id T123
@@ -44,6 +44,17 @@ Choose the dashboard test command or run `pstdio.channels test` from an authoriz
 A lost response after a post is uncertain. Check the original Slack destination before recording a disposition under **Deliveries**. Use **Resolve uncertain delivery** and enter the delivery ID and revision. Confirm the Slack message timestamp if you find the post, or abandon the delivery. There is no automatic resend for uncertain outcomes. A definitive rate limit can become retryable after its provider delay.
 
 The adapter state stores expiry, subscription, lock and queue metadata in local SQLite and keeps serialized values in files under the project's extension directory. Reconnect preserves unexpired entries. The extension has no native Slack analytics, routes, or bot-to-bot dispatch. A test transport verifies the first increment with loopback requests and synthetic tokens.
+
+## Accept Slack threads
+
+1. Enable Socket Mode and event subscriptions in the same Slack app. Give its app-level token the `connections:write` scope. Set `CHANNELS_SLACK_APP_TOKEN` in the Prompt Studio launch environment and grant it for this project and extension source.
+2. Subscribe to `app_mention` and the message events for conversations the bot will handle, such as `message.channels`, `message.groups` or `message.im`. Give the bot the corresponding read scopes and invite it to the authorized channels. Use the same app installation for both tokens.
+3. Stop the connection, set the exact Slack App ID through **Configure Slack inbound**, and restart. In **Bindings**, choose the exact channel or DM, allowed Slack member IDs, and installed harness and model. All members who can see that thread can see the assistant's replies.
+4. Mention the bot in a new channel message to start a conversation. An authorized member can reply in that same thread without another mention. In an allowed DM, a top-level message starts a conversation.
+
+The first accepted message creates a dedicated native session. Replies wait for their own thread's earlier requests and reuse that session after a local restart. Other threads use other sessions. Changing the binding starts a new session generation and preserves the prior session ID for inspection. Disable a binding to stop future execution and replies from its old generation.
+
+Incoming payloads are staged before Slack receives an acknowledgement. Queue pressure leaves the event for Slack to retry. Slack Connect and bot messages are ignored. Assistant replies include the correlated final text, capped at 3,000 characters, and are addressed to the original thread. Session failures, missing final text and uncertain Slack deliveries remain visible in Channels.
 
 ## Verify the package
 

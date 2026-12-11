@@ -7,6 +7,8 @@ import {
   l10n,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
+import french from "../l10n/fr.json" with { type: "json" };
+import { bindingParams, inboundAppParams, inboundCommands } from "./bindings";
 import { channelCommands, destinationParams, resolveParams } from "./commands";
 import { configurationCommands } from "./configuration";
 import { connectionCommands, connectionCreateParams } from "./connection";
@@ -28,6 +30,7 @@ const connectionView = defineView({
       { id: "teamId", label: l10n("connections.team", "Slack workspace ID") },
       { id: "health", label: l10n("views.health", "Status") },
       { id: "desired", label: l10n("views.desired", "Enabled"), type: "boolean" },
+      { id: "inboundAppId", label: l10n("connections.app", "Slack app ID") },
       { id: "deviceId", label: l10n("views.device", "Assigned device") },
     ],
     refreshEvents: [channelsChanged],
@@ -39,6 +42,12 @@ const connectionView = defineView({
         presentation: "primary",
         command: connectionCommands.createConnection.ref,
         input: connectionCreateParams,
+      },
+      {
+        id: "inbound",
+        label: inboundCommands.configureInbound.title,
+        command: inboundCommands.configureInbound.ref,
+        input: inboundAppParams,
       },
     ],
     rowActions: [
@@ -79,6 +88,7 @@ const connectionView = defineView({
                   health: value.health,
                   desired: value.desired,
                   deviceId: value.deviceId,
+                  inboundAppId: value.inboundAppId ?? null,
                 },
               },
             ]
@@ -216,7 +226,91 @@ const grants = defineView({
   },
 });
 
-const channelViews = [connectionView, destinations, grants, deliveries];
+const bindings = defineView({
+  id: "bindings",
+  title: l10n("views.bindings", "Bindings"),
+  body: {
+    kind: "dataTable",
+    queryMode: "paged",
+    initialPageSize: 25,
+    pageSizeOptions: [25, 50, 100],
+    columns: [
+      { id: "channelId", label: l10n("destinations.channel", "Slack channel ID"), filterable: false },
+      { id: "harnessId", label: l10n("bindings.harness", "Harness ID"), filterable: false },
+      { id: "model", label: l10n("bindings.model", "Model ID"), filterable: false },
+      { id: "enabled", label: l10n("views.desired", "Enabled"), type: "boolean", filterable: false },
+      {
+        id: "generation",
+        label: l10n("bindings.generation", "Current route generation"),
+        type: "number",
+        filterable: false,
+      },
+    ],
+    refreshEvents: [channelsChanged],
+    toolbarActions: [
+      {
+        id: "save",
+        label: inboundCommands.configureBinding.title,
+        command: inboundCommands.configureBinding.ref,
+        input: bindingParams,
+      },
+      {
+        id: "disable",
+        label: inboundCommands.disableBinding.title,
+        command: inboundCommands.disableBinding.ref,
+        input: inboundCommands.disableBinding.params,
+      },
+    ],
+    async query(ctx, { page }) {
+      const result = await readCollectionPage(ctx.storage, { index: "slack-bindings", page });
+      return {
+        rows: result.records.map(({ fields }) => ({ id: String(fields.channelId), values: fields })),
+        page: result.page,
+      };
+    },
+  },
+});
+
+const admissionRefused = l10n(
+  "conversations.admissionRefused",
+  "Check the harness, model, and workspace in the Slack binding.",
+);
+
+const conversations = defineView({
+  id: "conversations",
+  title: l10n("views.conversations", "Conversations"),
+  body: {
+    kind: "dataTable",
+    queryMode: "paged",
+    initialPageSize: 25,
+    pageSizeOptions: [25, 50, 100],
+    columns: [
+      { id: "channelId", label: l10n("destinations.channel", "Slack channel ID"), filterable: false },
+      { id: "threadTs", label: l10n("conversations.thread", "Thread timestamp"), filterable: false },
+      { id: "status", label: l10n("views.health", "Status"), filterable: false },
+      { id: "diagnostic", label: l10n("views.error", "Problem"), filterable: false },
+      { id: "sessionId", label: l10n("grants.session", "Session ID"), filterable: false },
+      { id: "priorSessionId", label: l10n("conversations.priorSession", "Prior session ID"), filterable: false },
+    ],
+    refreshEvents: [channelsChanged],
+    async query(ctx, { page }) {
+      const result = await readCollectionPage(ctx.storage, { index: "slack-inbox", page });
+      const message =
+        page?.viewer?.locale.toLowerCase().split("-")[0] === "fr"
+          ? french["conversations.admissionRefused"]
+          : (admissionRefused.default ?? "");
+      return {
+        rows: result.records.map(({ fields }) => ({
+          id: String(fields.id),
+          values: { ...fields, diagnostic: fields.diagnostic === "admission_refused" ? message : null },
+        })),
+        page: result.page,
+      };
+    },
+  },
+});
+
+const channelViews = [connectionView, destinations, grants, bindings, conversations, deliveries];
 
 const channelsPage = definePage({
   id: "channels",

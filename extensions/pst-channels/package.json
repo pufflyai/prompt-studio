@@ -11,7 +11,8 @@
   "pstdio": {
     "scope": "repo",
     "processEnvironment": [
-      "CHANNELS_SLACK_BOT_TOKEN"
+      "CHANNELS_SLACK_BOT_TOKEN",
+      "CHANNELS_SLACK_APP_TOKEN"
     ]
   },
   "private": true,
@@ -24,6 +25,7 @@
   "dependencies": {
     "@chat-adapter/slack": "4.47.0",
     "@pstdio/sdk": "0.51.0",
+    "@slack/socket-mode": "2.0.7",
     "@slack/web-api": "7.18.0",
     "chat": "4.47.0"
   },

@@ -2,28 +2,31 @@ import { setTimeout as sleep } from "node:timers/promises";
 import type { CommandContext } from "@pstdio/sdk/extensions";
 import { deliveryGrantAllows } from "./authorization";
 import { type Delivery, type DeliveryTransport, dispatchDelivery } from "./delivery";
+import { drainInbound } from "./inbound-worker";
 import { type Connection, channelsChanged, deliveryJournal, readConnection, readDeliveryText } from "./store";
 
 const lookupPending = async (ctx: CommandContext, status: "queued" | "failed") =>
   ctx.storage.records.query({
     index: "deliveries",
-    where:
-      status === "queued"
-        ? { field: "status", op: "eq", value: status }
-        : {
-            all: [
-              { field: "status", op: "eq", value: status },
-              { field: "retryAt", op: "notEmpty" },
-              { field: "retryAt", op: "lte", value: Date.now() },
-            ],
-          },
+    where: {
+      all: [
+        { field: "status", op: "eq", value: status },
+        { field: "grantRevision", op: "notEmpty" },
+        ...(status === "failed"
+          ? [
+              { field: "retryAt", op: "notEmpty" as const },
+              { field: "retryAt", op: "lte" as const, value: Date.now() },
+            ]
+          : []),
+      ],
+    },
     orderBy: [{ field: "createdAt", direction: "asc" }],
     fields: ["id"],
     limit: 20,
   });
 
-const ownsGateway = (current: Connection | undefined, running: Connection) =>
-  current?.desired &&
+export const ownsGateway = (current: Connection | undefined, running: Connection) =>
+  !!current?.desired &&
   current.health === "verified" &&
   current.teamId === running.teamId &&
   current.generation === running.generation &&
@@ -56,6 +59,7 @@ export const outboundWorker = async (
   };
 
   while (await localGateway()) {
+    await drainInbound(ctx, running, transport, localGateway);
     const [queued, retryable] = await Promise.all([lookupPending(ctx, "queued"), lookupPending(ctx, "failed")]);
     for (const { fields } of [...queued.records, ...retryable.records]) {
       if (signal.aborted) return;

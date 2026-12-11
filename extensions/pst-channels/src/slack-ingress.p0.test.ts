@@ -1,0 +1,151 @@
+import { expect, test } from "bun:test";
+import { acknowledgeSlackEvent, readSlackMessage, type SlackInstallation } from "./slack-ingress";
+
+import { openSlackIngress } from "./slack-socket";
+
+const install: SlackInstallation = { teamId: "T123", appId: "A123", botUserId: "U999" };
+const input = {
+  type: "event_callback",
+  team_id: "T123",
+  api_app_id: "A123",
+  event_id: "Ev123",
+  authorizations: [{ team_id: "T123", user_id: "U999", is_bot: true }],
+  event: {
+    type: "message",
+    channel: "C123",
+    user: "U123",
+    ts: "1710000003.000001",
+    thread_ts: "1710000000.000001",
+    text: "follow up",
+  },
+};
+
+test("a trusted workspace event carries an exact sender, channel, message and thread", () => {
+  expect(readSlackMessage(input, install)).toEqual({
+    appId: "A123",
+    teamId: "T123",
+    channelId: "C123",
+    senderId: "U123",
+    eventId: "Ev123",
+    messageTs: "1710000003.000001",
+    threadTs: "1710000000.000001",
+    kind: "message",
+    text: "follow up",
+  });
+  const root = { ...input, event: { ...input.event, type: "app_mention", thread_ts: undefined } };
+  expect(readSlackMessage(root, install)).toMatchObject({ threadTs: root.event.ts, kind: "app_mention" });
+});
+
+test("wrong installation, connected workspaces and bot or edit events cannot dispatch", () => {
+  for (const body of [
+    { ...input, team_id: "T234" },
+    { ...input, api_app_id: "A234" },
+    { ...input, authorizations: [{ team_id: "T123", user_id: "U654", is_bot: true }] },
+    { ...input, is_ext_shared_channel: true },
+    { ...input, event: { ...input.event, user_team: "T234" } },
+    { ...input, event: { ...input.event, user: "U999" } },
+    { ...input, event: { ...input.event, bot_id: "B123" } },
+    { ...input, event: { ...input.event, subtype: "message_changed" } },
+  ]) {
+    expect(readSlackMessage(body, install)).toBeUndefined();
+  }
+});
+
+test("Slack ack waits for the durable acceptance and is withheld on failure or backpressure", async () => {
+  const calls: string[] = [];
+  let release!: () => void;
+  const save = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const ack = async () => {
+    calls.push("ack");
+  };
+  const working = acknowledgeSlackEvent(
+    input,
+    install,
+    async () => {
+      calls.push("persisting");
+      await save;
+      calls.push("persisted");
+      return "persisted";
+    },
+    ack,
+  );
+  expect(calls).toEqual(["persisting"]);
+  release();
+  await working;
+  expect(calls).toEqual(["persisting", "persisted", "ack"]);
+  await acknowledgeSlackEvent(input, install, async () => "retry", ack);
+  await expect(
+    acknowledgeSlackEvent(
+      input,
+      install,
+      async () => {
+        throw new Error("storage");
+      },
+      ack,
+    ),
+  ).rejects.toThrow("storage");
+  expect(calls).toEqual(["persisting", "persisted", "ack"]);
+});
+
+test("the pinned Socket Mode SDK waits to send envelope acknowledgements on the wire", async () => {
+  let release!: () => void;
+  const durable = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let saved!: () => void;
+  const received = new Promise<void>((resolve) => {
+    saved = resolve;
+  });
+  const acks: unknown[] = [];
+  let acknowledged!: () => void;
+  const sent = new Promise<void>((resolve) => {
+    acknowledged = resolve;
+  });
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch(req, socket) {
+      if (new URL(req.url).pathname.endsWith("apps.connections.open")) {
+        return Response.json({ ok: true, url: `ws://127.0.0.1:${socket.port}/socket` });
+      }
+      if (socket.upgrade(req)) return;
+      return new Response(null, { status: 404 });
+    },
+    websocket: {
+      open(socket) {
+        socket.send(JSON.stringify({ type: "hello" }));
+        socket.send(JSON.stringify({ type: "events_api", envelope_id: "envelope-1", payload: input }));
+      },
+      message(_socket, raw) {
+        acks.push(JSON.parse(String(raw)));
+        acknowledged();
+      },
+    },
+  });
+  let close: (() => Promise<void>) | undefined;
+  try {
+    close = await openSlackIngress({
+      apiUrl: `http://127.0.0.1:${server.port}/api/`,
+      token: "xapp-test-fixture",
+      installation: install,
+      disconnected: () => {},
+      async ingest(message) {
+        expect(message.senderId).toBe("U123");
+        saved();
+        await durable;
+        return "persisted";
+      },
+    });
+    await received;
+    expect(acks).toEqual([]);
+    release();
+    await sent;
+    expect(acks).toEqual([{ envelope_id: "envelope-1", payload: {} }]);
+  } finally {
+    release();
+    await close?.();
+    await server.stop(true);
+  }
+});

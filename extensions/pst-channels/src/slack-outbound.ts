@@ -5,7 +5,7 @@ import { type DeliveryTransport, type PostResult, slackMessageId } from "./deliv
 import { slackChannelId } from "./gateway-protocol";
 import { SlackState } from "./slack-state";
 
-const quiet: Logger = {
+export const slackLogger: Logger = {
   debug() {},
   info() {},
   warn() {},
@@ -16,7 +16,7 @@ const quiet: Logger = {
 };
 
 const webClientOptions: WebClientOptions = {
-  logger: quiet,
+  logger: slackLogger,
   timeout: 8000,
   retryConfig: { retries: 0 },
   rejectRateLimitedCalls: true,
@@ -41,7 +41,7 @@ export const openSlackOutbound = async ({
   stateRoot: string;
   teamId: string;
   token: string | undefined;
-}): Promise<DeliveryTransport & { close(): Promise<void> }> => {
+}): Promise<DeliveryTransport & { botUserId: string; close(): Promise<void> }> => {
   if (!token?.startsWith("xoxb-")) {
     throw new SlackConnectionError("credential_unavailable", "Grant a Slack bot token to start this connection.");
   }
@@ -75,14 +75,20 @@ export const openSlackOutbound = async ({
   }
 
   return {
+    botUserId: auth.user_id,
     close: () => chat.shutdown(),
     async post({ target, text }): Promise<PostResult> {
-      // C1 has no thread replies or live ingress. Bound one final post before handing it to Slack.
-      if (target.teamId !== teamId || !slackChannelId.test(target.channelId) || !text.trim() || text.length > 3000) {
+      if (
+        target.teamId !== teamId ||
+        !slackChannelId.test(target.channelId) ||
+        (target.threadTs !== undefined && !slackMessageId.test(target.threadTs)) ||
+        !text.trim() ||
+        text.length > 3000
+      ) {
         return { kind: "rejected" };
       }
       try {
-        const thread = adapter.encodeThreadId({ channel: target.channelId, threadTs: "" });
+        const thread = adapter.encodeThreadId({ channel: target.channelId, threadTs: target.threadTs ?? "" });
         const receipt = await adapter.postMessage(thread, { markdown: text });
         return slackMessageId.test(receipt.id) ? { kind: "delivered", messageId: receipt.id } : { kind: "uncertain" };
       } catch (error) {
