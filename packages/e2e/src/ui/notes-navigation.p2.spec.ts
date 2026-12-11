@@ -349,7 +349,7 @@ test("keeps note titles independent of the body and renames them through the con
     );
     const renamed = sidebar.getByRole("option", { name: "Renamed title", exact: true });
     try {
-      await dialog.getByRole("button", { name: "Rename", exact: true }).click();
+      await dialog.getByRole("button", { name: "Save", exact: true }).click();
       await heldRename.promise;
       await expect(dialog).toBeHidden();
       await expect(renamed).toHaveAttribute("aria-selected", "true");

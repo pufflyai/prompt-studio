@@ -3,9 +3,11 @@ import { Checkbox, DeleteConfirmationModal } from "@pstdio/ui";
 import type { AgentInfo } from "pstdio-api-contracts";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { getApiClient } from "@/lib/api";
 import { useActionError } from "@/shared/components/use-action-error";
 import { executeExtensionCommandValue } from "@/shared/extensions/api";
 import { useProjectedAutomationPreferences } from "@/shared/extensions/automation-preferences";
+import { saveExtensionFile } from "@/shared/extensions/save-extension-file";
 import type { DashboardExtensionMetadata } from "@/shared/extensions/types";
 import {
   useExtensionContributions,
@@ -72,6 +74,27 @@ export const ExtensionDetailContainer = (props: ExtensionDetailContainerProps) =
   const updateSetting = useUpdateProjectExtensionSetting(projectId);
   const reload = useReloadProjectExtension(projectId);
   const uninstall = useUninstallProjectExtension(projectId);
+  const [exporting, setExporting] = useState(false);
+  const handleExport = async () => {
+    if (!projectId || exporting) return;
+    setExporting(true);
+    clearError();
+    try {
+      const stream = await getApiClient().extensions.export(projectId, extension.id);
+      await saveExtensionFile({
+        data: await new Response(stream).arrayBuffer(),
+        name: `${extension.extensionId}-${extension.version ?? "export"}.zip`,
+        mimeType: "application/zip",
+      });
+    } catch (error) {
+      showError({
+        title: t("projectSettings.extensionsPanel.detail.exportFailed"),
+        description: error instanceof Error ? error.message : String(error),
+      });
+    } finally {
+      setExporting(false);
+    }
+  };
   const [confirmingUninstall, setConfirmingUninstall] = useState(false);
   const [deleteUserData, setDeleteUserData] = useState(false);
 
@@ -123,6 +146,8 @@ export const ExtensionDetailContainer = (props: ExtensionDetailContainerProps) =
   return (
     <>
       <ExtensionDetail
+        exporting={exporting}
+        onExport={projectId ? () => void handleExport() : undefined}
         workbench={settingsInput?.workbench}
         projectId={projectId}
         extension={extension}

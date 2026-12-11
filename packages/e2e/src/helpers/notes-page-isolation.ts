@@ -39,7 +39,7 @@ export const verifyNotesPageIsolation = async (page: Page, tabbedUrl: string) =>
     await page.getByRole("menuitem", { name: "Rename note", exact: true }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("textbox").fill(title);
-    await dialog.getByRole("button", { name: "Rename", exact: true }).click();
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
     await expectNote(title);
   };
   await renameSelected("Isolation first");

@@ -48,3 +48,7 @@ Each extension declares the extension API versions it supports in `engines.pstdi
 - [Project extension management](../../references/extensions/0003-command-and-process-api.md#project-extension-management-api-031-on-main) describes `ctx.extensions`.
 
 *Updated at: 2026-11-22*
+
+## Export an extension
+
+Open an installed extension’s details and click **Export extension**, above **Danger zone**, to download a ZIP containing its shareable files. Agents can use `pst extensions export <folder> --out-dir <folder>` for the same archive format. Export respects the manifest’s `files` list and ignore rules; dependencies and previous archives are excluded.

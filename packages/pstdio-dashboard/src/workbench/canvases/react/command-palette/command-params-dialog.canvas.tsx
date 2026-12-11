@@ -290,7 +290,7 @@ export const RenameNoteWithPendingSave: Story = {
           request={{
             label: "Rename note",
             record: renameNoteCommand,
-            submitLabel: "Rename",
+            submitLabel: "Save",
             args: { title },
           }}
           onRun={({ args: values, context }) => {

@@ -61,8 +61,15 @@ test("Note actions share identity and rename the inactive subject across navigat
     await page.getByRole("menuitem", { name: "Rename note", exact: true }).click();
     const title = page.getByRole("textbox", { name: "Title", exact: true });
     await expect(title).toHaveValue(b.title);
+    await expect(title).toBeFocused();
+    expect(await title.evaluate((input: HTMLInputElement) => [input.selectionStart, input.selectionEnd])).toEqual([
+      0,
+      b.title.length,
+    ]);
+    await title.fill("   ");
+    await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
     await title.fill("Renamed while inactive");
-    await page.getByRole("button", { name: "Rename", exact: true }).click();
+    await title.press("Enter");
     const renamed = nav.getByRole("option", { name: "Renamed while inactive", exact: true });
     await expect(renamed).toBeVisible();
     const breadcrumb = page.getByRole("navigation", { name: "breadcrumb" });
@@ -105,7 +112,7 @@ test("Artifact actions keep rename defaults and refresh breadcrumb names through
     const name = page.getByRole("textbox", { name: "Artifact name", exact: true });
     await expect(name).toHaveValue("Artifact B");
     await name.fill("Artifact B renamed");
-    await page.getByRole("button", { name: "Rename", exact: true }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByRole("navigation", { name: "breadcrumb" })).toContainText("Artifact B renamed");
     await expect(page).toHaveURL(route);
     await page.locator("[data-workbench-breadcrumb-resource-actions]").click();

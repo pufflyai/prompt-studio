@@ -21,7 +21,14 @@ export const ExtensionExportSection = ({ exporting, disabled, onExport }: Extens
           <Text textStyle="label/XS" color="fg.muted">
             {t("projectSettings.extensionsPanel.detail.exportHint", "Download this extension as a ZIP file to share.")}
           </Text>
-          <Button variant="outline" size="2xs" onClick={onExport} loading={exporting} disabled={disabled} data-testid="extension-export">
+          <Button
+            variant="outline"
+            size="2xs"
+            onClick={onExport}
+            loading={exporting}
+            disabled={disabled}
+            data-testid="extension-export"
+          >
             <Download size={12} />
             {t("projectSettings.extensionsPanel.detail.exportAction", "Export extension")}
           </Button>
