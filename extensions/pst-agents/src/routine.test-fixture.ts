@@ -1,0 +1,65 @@
+import type { SessionSubmissionInput, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
+import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { createAgent } from "./profiles";
+
+export async function routineFixture() {
+  const storage = createMemoryStorage();
+  const receipts = new Map<string, SessionSubmissionReceipt>();
+  const inputs: SessionSubmissionInput[] = [];
+  let loseResponse = false;
+  const ctx = makeCommandContext({
+    storage,
+    params: {},
+    projectId: "test-project",
+    overrides: {
+      extensionId: "pstdio.agents",
+      account: { projectSyncStatus: async () => ({ state: "local", offlineReady: true }) },
+      workspaces: {
+        get: async () => ({ id: "workspace", projectId: "test-project", rootPath: "/workspace" }),
+        getCapacity: async () => ({ deviceId: "device", deviceName: "Local", activeCount: 0, limit: null }),
+      },
+      sessions: {
+        submissions: {
+          get: async ({ key }) => receipts.get(key) ?? null,
+          submit: async (input) => {
+            let receipt = receipts.get(input.key);
+            if (!receipt) {
+              inputs.push(input);
+              receipt = {
+                key: input.key,
+                projectId: "test-project",
+                deviceId: "device",
+                sessionId: `s${inputs.length}`,
+                requestId: `r${inputs.length}`,
+                status: "running",
+                assistantMessageIds: [],
+              };
+              receipts.set(input.key, receipt);
+            }
+            if (loseResponse) {
+              loseResponse = false;
+              throw new Error("lost response");
+            }
+            return receipt;
+          },
+        },
+        get: async () => ({ status: "completed", lastExit: { cause: "completed" } }) as never,
+      },
+    },
+  });
+  const agent = await createAgent(ctx, {
+    name: "Reviewer",
+    identity: "Stay precise",
+    harness: { harnessId: "test" },
+    workspaceId: "workspace",
+  });
+  return {
+    ctx,
+    agent,
+    receipts,
+    inputs,
+    loseResponse: () => {
+      loseResponse = true;
+    },
+  };
+}

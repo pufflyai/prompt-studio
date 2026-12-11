@@ -16,6 +16,7 @@ import { agentIndex, runIndex } from "./indexes";
 import { openLearning } from "./learning-views";
 import { agentsPageReference } from "./navigation";
 import { agentKind, agentRef, requireLocalProject } from "./profiles";
+import { openRoutines } from "./routine-views";
 import { openRunSession, projectRunStatus, readRun, runKind } from "./runs";
 
 export const agentResource = defineResourceKind({ id: agentKind, label: l10n("agents.agent", "Agent"), icon: "bot" });
@@ -129,6 +130,7 @@ const agentRuns = defineView({
         submitLabel: "Wake agent",
       },
       { id: "learning", label: openLearning.title, command: openLearning.ref, icon: "book-open" },
+      { id: "routines", label: openRoutines.title, command: openRoutines.ref, icon: "clock" },
       { id: "settings", label: openSettings.title, command: openSettings.ref, icon: "settings" },
       { id: "identity", label: openIdentity.title, command: openIdentity.ref, icon: "file-text" },
       { id: "memory", label: openMemory.title, command: openMemory.ref, icon: "book-open" },
