@@ -168,6 +168,11 @@ export const createAssetBytesStorage = (root: string, historicalExtensionId?: (i
   };
 
   return {
+    writeLocations: (owner: AssetBytesOwner, id: string, sha256: string) => {
+      const current = assetBytePaths(root, owner);
+      const legacy = historicalPaths(owner);
+      return [current.transfer(id), current.version(sha256), ...(legacy ? [legacy.transfer(id)] : [])];
+    },
     append,
     progress,
     publish,

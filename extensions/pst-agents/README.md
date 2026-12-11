@@ -1,6 +1,6 @@
 # Persistent Agents
 
-Persistent Agents keeps an approved identity and project memory as you start new Prompt Studio sessions. Use it in a local, single-owner project with an installed, authenticated harness and a ready local workspace. The agent stays on the device where you create it.
+Persistent Agents keeps an approved instructions and project memory as you start new Prompt Studio sessions. Use it in a local, single-owner project with an installed, authenticated harness and a ready local workspace. The agent stays on the device where you create it.
 
 Install the extension from the project directory with the path to this package.
 
@@ -8,16 +8,23 @@ Install the extension from the project directory with the path to this package.
 pst extensions add /path/to/extensions/pst-agents
 ```
 
-Open **Persistent Agents** in the project navigation and choose **Add agent**. Give the profile a name, choose a harness and workspace, and write its responsibility and preferences in **Identity (SOUL.md)**. Enter a workspace ID or shorthand to select a workspace outside the recent choices. Open the agent to edit its settings, identity, or project memory. **Wake agent** starts a session with the saved profile and the task you enter. Select a past run to open its conversation in **Sessions**.
+Open **Persistent Agents** in the project navigation and choose **Add agent**. Give the profile a name, choose a harness and workspace, and write its responsibility and preferences in **Instructions (SOUL.md)**. Enter a workspace ID or shorthand to select a workspace outside the recent choices. Open the agent to edit its settings, instructions, or project memory. **Wake agent** starts a session with the saved profile and the task you enter. Select a past run to open its conversation in **Sessions**.
 
-Each wake freezes its harness settings, SOUL.md, and MEMORY.md revisions. Select another harness in **Agent settings** to use it on the next wake. Earlier sessions retain their own harness and context. Prompt Studio applies its usual workspace permissions and repository instructions.
+Each wake freezes its harness settings, SOUL.md, and MEMORY.md revisions. The task is submitted verbatim. The host supplies the approved instructions and project memory as separate agent-scoped context outside the project tree; repository AGENTS.md discovery and normal permissions still apply. Choose a harness advertising native instruction-file support; unsupported hosts/providers refuse new work before model admission. Select another harness in **Agent settings** to use it on the next wake. Earlier sessions retain their own harness and context. Prompt Studio applies its usual workspace permissions and repository instructions.
+
+The native directory includes an **Agent On** switch. Existing agents default On.
+Off prevents new manual, scheduled and channel admissions without deleting settings,
+Instructions (SOUL.md), MEMORY.md, run history or sessions. Accepted requests and
+reviews may finish and their receipts remain readable. Turn the agent On to resume
+new work; missed routine times are skipped. The switch changes only operational
+state, preserving the saved configuration and document revisions.
 
 ## Commands
 
 Use the qualified namespace so the existing `pst agents` harness commands remain available.
 
 ```sh
-pst pstdio.agents create --name Architect --harness '{"harnessId":"pstdio.harness-codex.harness.codex"}' --identity 'Review changes for correctness and maintainability.'
+pst pstdio.agents create --name Architect --harness '{"harnessId":"<supported-harness-id>"}' --identity 'Review changes for correctness and maintainability.'
 pst pstdio.agents list
 pst pstdio.agents show --agent-id <agent-id>
 pst pstdio.agents wake --agent-id <agent-id> --key review-2026-12-10 --prompt 'Summarize the current worktree changes.'
@@ -50,7 +57,7 @@ pst pstdio.agents runs reconcile --run-id <run-id> --decision adopt
 pst pstdio.agents runs reconcile --run-id <run-id> --decision abandon
 ```
 
-The first increment supports manual wakes and linked run history. Production automatic recovery depends on host session-submission receipts. Scheduled routines, learning, and external channel targets are later increments.
+Legacy uncertain receipts retain their reconciliation flow. New wakes use durable host request receipts for automatic recovery.
 
 ## Validation
 
@@ -77,8 +84,8 @@ must write one strict JSON object to stdout:
 {"wakeAgent":true,"context":{"changedResources":3},"checkpointCandidate":"position-42"}
 ```
 
-Only `wakeAgent` is required. Context is data added to the task, never executable
-configuration. The default timeout is 10 seconds (100 ms–30 seconds configurable),
+Only `wakeAgent` is required. Context is retained as occurrence data. The configured
+task is submitted verbatim, without embedding check output. The default timeout is 10 seconds (100 ms–30 seconds configurable),
 and combined stdout/stderr is capped at 16 KiB. Invalid JSON, nonzero exit,
 timeout, output overflow and cancellation create inspectable occurrence results.
 They start no model or learning work. Check executables must be deterministic and
@@ -105,19 +112,27 @@ and a manual task is separately admitted or explicitly refused while busy.
 A successful checkpoint is separate from the last evaluated occurrence. Only
 `completed` plus `exitCause: completed` on the exact G1 session/request receipt
 advances it. Automation completion and a session's latest status do not prove
-that request succeeded. The evaluated task, identity and memory snapshots remain
+that request succeeded. The evaluated task, instructions and memory snapshots remain
 frozen across lost admission responses and host restarts. Old pre-G1 uncertain
 receipts retain their explicit reconciliation workflow.
 
 ## Recall and release qualification
 
-`recall --agent-id <agent>` returns a bounded page of associated host session
-metadata (default 50, maximum 200), including original session links. Full-text
-`--query` returns `bounded_history_unavailable`: the current public title search
-and whole-conversation read cannot satisfy bounded authoritative recall. PS-1509
-owns the additive host prerequisite. Agents keeps no transcript database or copy.
+`recall --agent-id <agent> --query <text>` searches bounded host-owned saved history,
+with optional `--created-from`, `--created-to`, and terminal `--outcome` filters.
+Each call resolves at most 50 associated sessions and scans at most 256 KiB of
+checkpoint bytes; output is at most 200 hits and 64 KiB of excerpt text. Original
+session/message IDs and source session links are retained. Continue with the same
+filters and returned `--cursor`. Restart after a stale cursor or host restart.
 
-This revision requires public extension API 0.6.6 and the G1 submission methods.
+Coverage is explicit for each selection. Remote/native-only or missing checkpoints
+are unavailable; oversized messages are omitted with partial coverage. Request IDs
+are included only when the historical source proves them. Agents keeps no transcript
+database or copy. Recall remains available while the agent is Off. This capability
+requires the separately released PS-1509 host/SDK prerequisite.
+
+This revision requires public extension API 0.6.6, G1 conditional submission admission,
+bounded saved-history reads, host-owned instruction snapshots and a supporting native harness.
 Candidate source checks do not qualify an older installed host. Publish the
 supporting host/SDK and pin a supporting public SDK dependency before releasing
 this extension. USER.md and cross-device/shared private knowledge remain gated.

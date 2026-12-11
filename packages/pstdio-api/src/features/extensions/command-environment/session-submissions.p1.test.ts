@@ -95,6 +95,49 @@ test("concurrent same-key admissions recover the same durable session and correl
   }
 });
 
+test("switch-off racing a guarded admission rolls it back and existing receipts remain recoverable", async () => {
+  const f = await fixture();
+  const storage = await f.app.deps.extensionStorageService.open({
+    owner: { workbenchId: f.project.id, extensionId: f.scope.extensionId },
+  });
+  const switchState = async (enabled: boolean) => {
+    await storage.records.commit({
+      operationId: crypto.randomUUID(),
+      edits: [{ recordId: "agent-state", replace: { enabled } }],
+    });
+    const row = await storage.records.read("agent-state");
+    return { recordId: row.recordId, revision: row.revision };
+  };
+  const reachedWorkspace = Promise.withResolvers<void>();
+  const resumeAdmission = Promise.withResolvers<void>();
+  const loadWorkspace = f.app.deps.workspaceService.get;
+  try {
+    const precondition = await switchState(true);
+    const lookup = spyOn(f.app.deps.workspaceService, "get").mockImplementationOnce(async (id) => {
+      reachedWorkspace.resolve();
+      await resumeAdmission.promise;
+      return loadWorkspace(id);
+    });
+    const pending = f.api.submissions.submit({ ...f.request, precondition });
+    await reachedWorkspace.promise;
+    await switchState(false);
+    resumeAdmission.resolve();
+    await expectRejection(pending).toThrow("saved state changed");
+    lookup.mockRestore();
+    expect(await f.api.submissions.get({ key: f.request.key })).toBeNull();
+    expect(f.starts()).toBe(0);
+    const accepted = await f.api.submissions.submit({ ...f.request, precondition: await switchState(true) });
+    await switchState(false);
+    const recovered = await f.api.submissions.submit({ ...f.request, precondition });
+    expect(recovered.requestId).toBe(accepted.requestId);
+    await settled(f, accepted.sessionId);
+    expect(f.starts()).toBe(1);
+  } finally {
+    resumeAdmission.resolve();
+    await f.app.close();
+  }
+});
+
 test("receipt keys isolate extensions and reject replay after session deletion", async () => {
   const f = await fixture();
   try {
