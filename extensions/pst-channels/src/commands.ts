@@ -1,5 +1,13 @@
 import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
-import { resolveDelivery } from "./delivery";
+import {
+  admitAuthorizedDelivery,
+  channelError,
+  ownerPrincipal,
+  requireDeliverySubject,
+  requireTaskAuthority,
+  supportsTaskAuthority,
+} from "./authorization";
+import { requeueDelivery, resolveDelivery } from "./delivery";
 import { slackChannelId } from "./gateway-protocol";
 import {
   channelsChanged,
@@ -86,41 +94,42 @@ const destinations = defineCommand({
   },
 });
 
-export const requireProductionAuthorization = () => {
-  throw Object.assign(new Error("Slack sends need host-verified authorization for this task and destination."), {
-    code: "capability_unavailable",
-  });
-};
+const sendKey = params.text({ label: l10n("send.key", "Delivery key"), required: true });
+const authorizationGrant = params.text({ label: l10n("send.grant", "Authorization grant ID"), required: true });
 
 const send = defineCommand({
   id: "send",
   title: l10n("send.title", "Send a Slack message"),
-  description: l10n(
-    "send.unavailable",
-    "Slack sends are unavailable until Prompt Studio can verify authorization for each task and destination.",
-  ),
+  description: l10n("send.authorized", "Queue a final message using the grant issued for this task and destination."),
   cli: true,
   params: {
     destination: destinationAlias,
-    key: params.text({ label: l10n("send.key", "Delivery key"), required: true }),
+    key: sendKey,
     message: params.markdown({ label: l10n("send.message", "Message") }),
-    messageFile: params.text({ label: l10n("send.messageFile", "Message file") }),
-    authorizationGrant: params.text({ label: l10n("send.grant", "Authorization grant"), required: true }),
+    messageFile: params.text({ label: l10n("send.messageFile", "Project Markdown file ID") }),
+    authorizationGrant,
   },
-  // This gate precedes payload reads, publication, retries and all transport access.
-  run: requireProductionAuthorization,
+  async run(ctx, { destination, key, message, messageFile, authorizationGrant: grantId }) {
+    const authority = requireTaskAuthority(ctx);
+    if ((await ctx.account.projectSyncStatus()).state !== "local") {
+      throw channelError("access_denied", "This Slack grant belongs to a local project.");
+    }
+    if (Boolean(message) === Boolean(messageFile)) {
+      throw channelError("invalid_delivery", "Provide a message or one project Markdown file.");
+    }
+    const text = messageFile ? () => ctx.files.readText(messageFile) : (message ?? "");
+    const delivery = await admitAuthorizedDelivery(ctx.storage, authority, { destination, grantId, key, text });
+    await ctx.events.emit(channelsChanged, { section: "deliveries" });
+    return publicDelivery(delivery);
+  },
 });
 
 const testDestination = defineCommand({
   id: "test",
   title: l10n("send.test", "Test a Slack destination"),
-  description: l10n(
-    "send.unavailable",
-    "Slack sends are unavailable until Prompt Studio can verify authorization for each task and destination.",
-  ),
   cli: true,
-  params: { destination: destinationAlias },
-  run: requireProductionAuthorization,
+  params: { destination: destinationAlias, key: sendKey, authorizationGrant },
+  run: (ctx, input) => send.run(ctx, { ...input, message: "Prompt Studio Slack connection test." }),
 });
 
 const deliveries = defineCommand({
@@ -170,6 +179,7 @@ const resolve = defineCommand({
     }
     const resolution =
       decision === "confirm" ? { kind: "confirm" as const, messageId: messageId ?? "" } : { kind: "abandon" as const };
+    if (supportsTaskAuthority(ctx)) ownerPrincipal(requireTaskAuthority(ctx));
     const delivery = await resolveDelivery(deliveryJournal(ctx.storage), id, revision, resolution);
     await ctx.events.emit(channelsChanged, { section: "deliveries" });
     return publicDelivery(delivery);
@@ -181,7 +191,27 @@ const retryDelivery = defineCommand({
   title: l10n("deliveries.retry", "Retry Slack delivery"),
   cli: { path: ["deliveries", "retry"] },
   params: { id: deliveryId },
-  run: requireProductionAuthorization,
+  async run(ctx, { id }) {
+    const authority = requireTaskAuthority(ctx);
+    if ((await ctx.account.projectSyncStatus()).state !== "local") {
+      throw channelError("access_denied", "This Slack grant belongs to a local project.");
+    }
+    const journal = deliveryJournal(ctx.storage);
+    const delivery = await journal.read(id);
+    await requireDeliverySubject(ctx.storage, delivery, authority);
+    if (!delivery) throw channelError("access_denied", "This delivery is not available for this task.");
+    const { value: connection } = await readConnection(ctx.storage);
+    if (
+      !connection?.desired ||
+      connection.generation !== delivery.target.generation ||
+      connection.deviceId !== authority.deviceId
+    ) {
+      throw channelError("connection_disabled", "The original connection generation is no longer active.");
+    }
+    const next = await requeueDelivery(journal, delivery);
+    await ctx.events.emit(channelsChanged, { section: "deliveries" });
+    return publicDelivery(next);
+  },
 });
 
 const publicDelivery = <T extends import("./delivery").Delivery>(item: T) => ({

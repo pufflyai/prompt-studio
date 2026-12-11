@@ -1,3 +1,5 @@
+import type { GrantSubject } from "./authorization";
+
 export type SlackTarget = { teamId: string; channelId: string; generation: number };
 export type DeliveryStatus = "queued" | "sending" | "delivered" | "failed" | "uncertain" | "abandoned";
 
@@ -7,6 +9,9 @@ export type Delivery = {
   destination: string;
   target: SlackTarget;
   grantId: string;
+  grantRevision?: string;
+  grantSubject?: GrantSubject;
+  workerId?: string;
   status: DeliveryStatus;
   attempts: number;
   receipt: string | null;
@@ -45,6 +50,7 @@ export const dispatchDelivery = async ({
   transport,
   authorize,
   loadText,
+  workerId,
   now = Date.now,
 }: {
   id: string;
@@ -52,6 +58,7 @@ export const dispatchDelivery = async ({
   transport: DeliveryTransport;
   authorize(delivery: Delivery): Promise<boolean>;
   loadText(delivery: Delivery): Promise<string>;
+  workerId?: string;
   now?: () => number;
 }) => {
   const pending = await journal.read(id);
@@ -69,6 +76,7 @@ export const dispatchDelivery = async ({
   const text = await loadText(pending);
   const sending = await update(journal, pending, {
     status: "sending",
+    ...(workerId ? { workerId } : {}),
     attempts: pending.attempts + 1,
     error: null,
     retryAt: null,
@@ -104,9 +112,9 @@ export const dispatchDelivery = async ({
 };
 
 // The supervisor calls this only after confirming the old worker is gone.
-export const recoverDelivery = async (journal: DeliveryJournal, id: string) => {
-  const sending = await journal.read(id);
-  if (sending?.status === "sending") {
+export const recoverDelivery = async (journal: DeliveryJournal, id: string, observed?: Delivery) => {
+  const sending = observed ?? (await journal.read(id));
+  if (sending?.status === "sending" && sending.id === id) {
     return update(journal, sending, { status: "uncertain", error: "delivery_uncertain" });
   }
   return sending;
@@ -133,5 +141,19 @@ export const resolveDelivery = async (
       : { status: "delivered", receipt: decision.messageId, error: null },
   );
   if (!next) throw new Error("The delivery changed. Reload it before resolving the outcome.");
+  return next;
+};
+
+export const requeueDelivery = async (journal: DeliveryJournal, current: Delivery) => {
+  if (
+    current.status !== "failed" ||
+    current.error !== "platform_rejected" ||
+    current.attempts >= maxAttempts ||
+    Date.now() >= current.createdAt + deliveryWindowMs
+  ) {
+    throw new Error("This Slack delivery is not eligible for retry. Check its current outcome.");
+  }
+  const next = await update(journal, current, { status: "queued", error: null, retryAt: null });
+  if (!next) throw new Error("The delivery changed. Reload it before retrying.");
   return next;
 };
