@@ -46,18 +46,21 @@ const insertFiles = async (
   const owner = editor.getRootElement();
   if (!editor.isEditable() || !owner) return;
   setError(undefined);
+  const imageFiles = files.filter((file) => markdownImageFileTypes.includes(file.type));
   const results = await Promise.allSettled(
-    files.map(async (file) => {
-      if (!markdownImageFileTypes.includes(file.type)) throw new Error("Unsupported image format");
-      return { source: await storage.upload(file), alt: file.name };
-    }),
+    imageFiles.map(async (file) => ({ ...(await storage.upload(file)), alt: file.name })),
   );
-  if (!editor.isEditable() || editor.getRootElement() !== owner) return;
+  const images = results.flatMap((result) => (result.status === "fulfilled" ? [result.value] : []));
+  if (!editor.isEditable() || editor.getRootElement() !== owner) {
+    await Promise.allSettled(images.map((image) => image.discard()));
+    return;
+  }
 
   if (results.some((result) => result.status === "rejected")) {
-    setError("Try adding the image again using a PNG, JPEG, GIF, WebP, AVIF, BMP, or ICO file.");
+    setError("Try adding the image again.");
+  } else if (imageFiles.length !== files.length) {
+    setError("Choose a PNG, JPEG, GIF, WebP, AVIF, BMP, or ICO file.");
   }
-  const images = results.flatMap((result) => (result.status === "fulfilled" ? [result.value] : []));
   if (images.length === 0) return;
 
   editor.update(() => {
@@ -137,7 +140,7 @@ export const useMarkdownImagePicker = (imageFiles?: MarkdownImageFiles) => {
         />
         {error ? (
           <ActionErrorSlot>
-            <AlertMessage compact status="error" title="Could not add every image" onClose={() => setError(undefined)}>
+            <AlertMessage compact status="error" title="Could not add image" onClose={() => setError(undefined)}>
               {error}
             </AlertMessage>
           </ActionErrorSlot>

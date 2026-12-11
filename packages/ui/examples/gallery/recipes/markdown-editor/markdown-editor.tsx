@@ -311,7 +311,12 @@ const ImageFilesExample = () => {
       async upload(file: File) {
         const source = `canvas-image:${images.size + 1}`;
         images.set(source, file);
-        return source;
+        return {
+          source,
+          async discard() {
+            images.delete(source);
+          },
+        };
       },
       async read(source: string) {
         return images.get(source) ?? null;

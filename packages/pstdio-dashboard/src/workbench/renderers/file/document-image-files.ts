@@ -17,24 +17,30 @@ export const getDocumentImageOwner = (file: LoadedFile | null, scope: Partial<Qu
   }
 };
 
-const imageSource = /^pstdio-image:([a-f0-9-]{36})$/i;
+const imageSource = /^pstdio-image:([a-z0-9][a-z0-9_.-]*)\/([a-f0-9-]{36})$/i;
 
 export const documentImageFiles = (owner: DocumentImageOwner) => {
   const { projectId, extensionId, resourceId } = owner;
-  const path = `/v1/projects/${encodeURIComponent(projectId)}/extensions/${encodeURIComponent(extensionId)}/files`;
+  const extensionsPath = `/v1/projects/${encodeURIComponent(projectId)}/extensions`;
   return {
     async upload(file) {
-      const uploaded = await getApiClient().extensions.files.upload(projectId, extensionId, {
+      const files = getApiClient().extensions.files;
+      const uploaded = await files.upload(projectId, extensionId, {
         name: file.name,
         data: await file.arrayBuffer(),
         mimeType: file.type,
         scope: { type: "resource", id: resourceId },
       });
-      return `pstdio-image:${uploaded.id}`;
+      return {
+        source: `pstdio-image:${extensionId}/${uploaded.id}`,
+        discard: () => files.delete(projectId, extensionId, uploaded.id),
+      };
     },
     async read(source, signal) {
-      const fileId = imageSource.exec(source)?.[1];
-      return fileId ? fetchApiFileBlob(`${path}/${fileId}/content`, signal) : null;
+      const match = imageSource.exec(source);
+      if (!match) return null;
+      const [, fileOwner, fileId] = match;
+      return fetchApiFileBlob(`${extensionsPath}/${encodeURIComponent(fileOwner!)}/files/${fileId}/content`, signal);
     },
   } satisfies NonNullable<MarkdownEditorProps["imageFiles"]>;
 };

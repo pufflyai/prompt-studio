@@ -1,4 +1,4 @@
-import { Box, Image, Text } from "@chakra-ui/react";
+import { Box, Button, Image, Text } from "@chakra-ui/react";
 import {
   $applyNodeReplacement,
   $getNodeByKey,
@@ -38,7 +38,7 @@ export const MarkdownImage = (props: MarkdownImageProps) => {
   const captured = capturedChatImageSource(useChatImageSources(), source, handler);
   const [loaded, setLoaded] = useState<{ source: string; handler: ChatLinkHandler; value: string | null }>();
   const direct = captured ?? resolveMarkdownUrl(source, "image", resolver);
-  const file = useMarkdownFileImage(source, direct);
+  const { url: file, retry } = useMarkdownFileImage(source, direct);
   const resolved =
     direct ??
     file ??
@@ -65,6 +65,17 @@ export const MarkdownImage = (props: MarkdownImageProps) => {
         <Text as="span" textStyle="label/S/regular" color="fg.muted">
           {alt || "Image"}
         </Text>
+        {retry ? (
+          <Button
+            size="2xs"
+            variant="ghost"
+            marginStart="xs"
+            onClick={retry}
+            aria-label={`Retry loading ${alt || "image"}`}
+          >
+            Retry
+          </Button>
+        ) : null}
       </Box>
     );
   }
@@ -76,7 +87,7 @@ export const MarkdownImage = (props: MarkdownImageProps) => {
       title={title ?? undefined}
       loading="lazy"
       referrerPolicy="no-referrer"
-      onLoad={onLoad}
+      onLoad={file ? undefined : onLoad}
     />
   );
 };

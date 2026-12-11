@@ -6,6 +6,7 @@ import { type ElementType, type RefObject, useContext, useEffect, useId, useStat
 import * as ReactDOM from "react-dom";
 import { MarkdownImageFilesContext } from "../../shared/markdown-image-files";
 import { useTypeaheadScope } from "../../shared/use-typeahead-scope";
+import { MarkdownImageUrlDialog } from "./markdown-image-url-dialog";
 import { $replaceSlashWithBlock } from "./slash-command-blocks";
 import { useMarkdownImagePicker } from "./use-markdown-image-picker";
 
@@ -111,11 +112,9 @@ export const MarkdownSlashCommandPlugin = () => {
   const imageFiles = useContext(MarkdownImageFilesContext);
   const imagePicker = useMarkdownImagePicker(imageFiles);
   const [query, setQuery] = useState<string | null>(null);
+  const [imageParagraphKey, setImageParagraphKey] = useState<string>();
   const options = commandDefinitions
-    .filter(
-      (option) =>
-        (option.id !== "image" || imageFiles) && (!query || option.label.toLowerCase().includes(query.toLowerCase())),
-    )
+    .filter((option) => !query || option.label.toLowerCase().includes(query.toLowerCase()))
     .map((option) => ({ ...option, key: option.id, setRefElement: () => {} }));
 
   return (
@@ -132,7 +131,8 @@ export const MarkdownSlashCommandPlugin = () => {
             queryNode.remove();
             paragraph.selectStart();
             closeMenu();
-            imagePicker.open();
+            if (imageFiles) imagePicker.open();
+            else setImageParagraphKey(paragraph.getKey());
             return;
           }
 
@@ -158,6 +158,9 @@ export const MarkdownSlashCommandPlugin = () => {
         }}
       />
       {imagePicker.controls}
+      {imageParagraphKey ? (
+        <MarkdownImageUrlDialog paragraphKey={imageParagraphKey} onClose={() => setImageParagraphKey(undefined)} />
+      ) : null}
     </>
   );
 };

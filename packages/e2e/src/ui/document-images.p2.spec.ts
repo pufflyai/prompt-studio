@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { applyUpdate, Doc } from "yjs";
 import { folderProjectInput } from "../helpers/folder-project";
 import { createPlannerTicket } from "../helpers/planner-api";
 import { nativePublicTextEditor } from "../helpers/verify-public-text-editor";
@@ -37,7 +38,10 @@ for (const kind of ["note", "ticket"] as const) {
       await page.keyboard.type("/image");
       const imageOption = page.getByRole("option", { name: "Image", exact: true });
       await expect(imageOption).toBeVisible();
-      const [picker] = await Promise.all([page.waitForEvent("filechooser", { timeout: 5000 }), imageOption.click()]);
+      const opened = page.waitForEvent("filechooser", { timeout: 5000 });
+      if (kind === "note") await imageOption.click();
+      else await page.keyboard.press("Enter");
+      const picker = await opened;
       await picker.setFiles({ name: "picked.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
 
       const picked = editor.getByRole("img", { name: "picked.png", exact: true });
@@ -54,12 +58,26 @@ for (const kind of ["note", "ticket"] as const) {
         return transfer;
       }, png);
       await target.dispatchEvent("dragover", { dataTransfer: data, clientX: bounds.x + 2, clientY: bounds.y + 2 });
+      const committed = page.waitForResponse(async (response) => {
+        if (!response.url().endsWith("/text-editing/request") || !response.ok()) return false;
+        if (response.request().postDataJSON().request.operation !== "submit") return false;
+        const outcome = await response.json();
+        if (!outcome.ok) return false;
+        const saved = new Doc();
+        try {
+          applyUpdate(saved, Buffer.from(outcome.value.state, "base64"));
+          const markdown = saved.getText("content").toString();
+          return markdown.includes("![picked.png]") && markdown.includes("![dropped.png]");
+        } finally {
+          saved.destroy();
+        }
+      });
       await target.dispatchEvent("drop", { dataTransfer: data, clientX: bounds.x + 2, clientY: bounds.y + 2 });
       await data.dispose();
       const dropped = editor.getByRole("img", { name: "dropped.png", exact: true });
       await expect(dropped).toBeVisible();
       await expect(editor).toContainText("Illustrations");
-      // Receiving an image response requires the saved Markdown to have a resolvable file reference.
+      await committed;
       await page.reload();
       for (const image of [picked, dropped]) {
         await expect(image).toBeVisible();

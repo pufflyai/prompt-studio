@@ -1,7 +1,13 @@
 import { createContext } from "react";
 
+export interface MarkdownUploadedImage {
+  source: string;
+  /** Release an upload that the editor closed before it could insert. */
+  discard(): Promise<void>;
+}
+
 export interface MarkdownImageFiles {
-  upload(file: File): Promise<string>;
+  upload(file: File): Promise<MarkdownUploadedImage>;
   read(source: string, signal: AbortSignal): Promise<Blob | null>;
 }
 
