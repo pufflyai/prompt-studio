@@ -1,6 +1,8 @@
 export type ClientOptions = {
   baseUrl?: string;
   token?: string;
+  /** Exact task credential supplied by a supporting host. Never derives from session IDs. */
+  invocationToken?: string;
   fetch?: typeof fetch;
 };
 
@@ -102,6 +104,8 @@ export const createRequestHeaders = (
   if (reqOpts.hasJsonBody && !headers.has("content-type")) headers.set("content-type", "application/json");
   const token = resolveToken(options);
   if (token) headers.set("authorization", `Bearer ${token}`);
+  const invocationToken = options.invocationToken ?? processEnvironment()?.PSTDIO_INVOCATION_TOKEN;
+  if (invocationToken) headers.set("x-pstdio-invocation-token", invocationToken);
   return headers;
 };
 
