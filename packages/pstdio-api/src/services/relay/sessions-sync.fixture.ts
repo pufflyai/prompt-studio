@@ -72,7 +72,7 @@ export const sessionsSyncFixture = () => {
         return new Response(null);
       }
       if (route.kind === "blob") return readBlob(route, request);
-      if (route.kind === "live") return new Response(null, { status: 404 });
+      if (route.kind === "live" || route.kind === "blob-put") return new Response(null, { status: 404 });
       return readDocument(route, request);
     },
   });
