@@ -111,8 +111,8 @@ export async function loadAgent(storage: ExtensionStorageApi, id: string) {
 
 function identityText(input: string) {
   const markdown = normalizeMarkdown(input);
-  if (!markdown.trim() || Array.from(markdown).length > identityLimit) {
-    throw new Error(`SOUL.md must contain between 1 and ${identityLimit} characters.`);
+  if (Array.from(markdown).length > identityLimit) {
+    throw new Error(`Keep SOUL.md within ${identityLimit} characters.`);
   }
   return markdown;
 }

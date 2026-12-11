@@ -133,7 +133,10 @@ async function ensureAvailable(ctx: ExtensionContextBase, activeRunId: string | 
 }
 
 const legacyTaskBoundary = "\n\n## Current task\n\n";
-const loadTask = async (storage: ExtensionStorageApi, saved: NonNullable<Awaited<ReturnType<typeof loadRun>>>) => {
+export const loadTask = async (
+  storage: ExtensionStorageApi,
+  saved: NonNullable<Awaited<ReturnType<typeof loadRun>>>,
+) => {
   const markdown = await readMarkdown(storage, saved.record.asset);
   if ((await hash(markdown)) === saved.run.promptHash) return markdown;
   // Older queued wakes saved one formatted payload. Recover the exact task only when its saved digest agrees.

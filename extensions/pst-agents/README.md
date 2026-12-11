@@ -8,11 +8,11 @@ Install the extension from the project directory with the path to this package.
 pst extensions add /path/to/extensions/pst-agents
 ```
 
-Open **Agent** in the project navigation. If this project has no agent, choose **Set up agent**. Give the profile a name, choose a harness and workspace, and write its responsibility and preferences in **Instructions (SOUL.md)**. Enter a workspace ID or shorthand to select a workspace outside the recent choices. The saved agent opens directly from navigation; edit its settings, instructions, or project memory there. **Wake agent** starts a session with the saved profile and the task you enter. Select a past run to open its conversation in **Sessions**.
+Open **Agent** in the project navigation. If this project has no agent, choose **Set up agent**. Give the profile a name and choose its harness and workspace. Write its responsibility and preferences later in **Settings → Instructions (SOUL.md)**. Enter a workspace ID or shorthand to select a workspace outside the recent choices. The saved agent opens directly into **Activity**. Write a task in the rich text composer to start a session. Open its Activity entry to return to the conversation. **Settings** contains Instructions, individual memory cards and routines. Each uses a rich text editor.
 
 Each wake freezes its harness settings, SOUL.md, and MEMORY.md revisions. The task is submitted verbatim. The host supplies the approved instructions and project memory as separate agent-scoped context outside the project tree; repository AGENTS.md discovery and normal permissions still apply. Choose a harness advertising native instruction-file support; unsupported hosts/providers refuse new work before model admission. Select another harness in **Agent settings** to use it on the next wake. Earlier sessions retain their own harness and context. Prompt Studio applies its usual workspace permissions and repository instructions.
 
-The native directory includes an **Agent On** switch. Existing agents default On.
+Activity includes an **Agent On** switch. Existing agents default On.
 Off prevents new manual, scheduled and channel admissions without deleting settings,
 Instructions (SOUL.md), MEMORY.md, run history or sessions. Accepted requests and
 reviews may finish and their receipts remain readable. Turn the agent On to resume
@@ -69,54 +69,21 @@ bun run --cwd extensions/pst-agents typecheck
 pst extensions check ./extensions/pst-agents
 ```
 
-## Conditional daily routines
+## Daily routines
 
-Open an agent, select **Routines**, then **Add routine**. Choose a daily `HH:mm`
-local time, an IANA timezone such as `Europe/Stockholm`, a task, a fixed check
-executable/argument list, and **Skip** or **Keep one continuation** for overlap.
-The host owns the minute schedule and durable workers; enable its Agent routines
-schedule on the agent's assigned device. No model runs while the check is false
-or fails. Pause stops future checks and drops a queued continuation; accepted
-host requests remain visible and can be stopped through `runs stop`.
+Open **Settings → Routines → Add routine**. Write a prompt and choose its daily time and timezone. There is no executable or JSON check to configure. The prompt is submitted verbatim with the agent’s separately frozen Instructions and approved memory.
 
-The check receives one JSON line on stdin containing `successfulCheckpoint` and
-must write one strict JSON object to stdout:
-
-```json
-{"wakeAgent":true,"context":{"changedResources":3},"checkpointCandidate":"position-42"}
-```
-
-Only `wakeAgent` is required. Context is retained as occurrence data. The configured
-task is submitted verbatim, without embedding check output. The default timeout is 10 seconds (100 ms–30 seconds configurable),
-and combined stdout/stderr is capped at 16 KiB. Invalid JSON, nonzero exit,
-timeout, output overflow and cancellation create inspectable occurrence results.
-They start no model or learning work. Check executables must be deterministic and
-must not perform agent inference. Arguments are owner-configured, never shell
-interpolation or incoming-message instructions.
+Pause stops future scheduled tasks. Agent Off prevents new manual, scheduled and channel-triggered work while preserving accepted sessions, configuration and history. The host retains durable occurrence identities and receipt-first recovery across reloads. New routines skip an overlapping occurrence by default; the CLI also supports one coalesced continuation.
 
 ```sh
-pst pstdio.agents routines create --agent-id <agent> --name Review \
-  --time 09:00 --timezone Europe/Stockholm --overlap coalesce \
-  --prompt 'Review the changes.' --check '{"command":["check-tool"],"timeoutMs":10000}'
+pst pstdio.agents routines create --agent-id <agent> \
+  --time 09:00 --timezone Europe/Stockholm --prompt 'Review the changes.'
 pst pstdio.agents routines list --agent-id <agent>
 pst pstdio.agents routines history --routine-id <routine>
-pst pstdio.agents runs refresh --run-id <run>
 ```
 
-Occurrences use routine revision plus UTC timestamp as their identity. Repeated
-fall-back local minutes are distinct UTC occurrences; missing spring-forward
-minutes do not run. Missed offline times are skipped, with no inferred backlog.
-Each dispatcher admits at most 50 due/active routines per minute; remaining due
-work is visible as `moreDue` and missed work is skipped on its next evaluation.
-One routine may retain one coalesced continuation. Other triggers are skipped,
-and a manual task is separately admitted or explicitly refused while busy.
+Earlier saved prompts, configuration revisions and occurrence payloads remain readable. Legacy executable checks are no longer invoked. Already accepted work still recovers from its original receipt and frozen prompt.
 
-A successful checkpoint is separate from the last evaluated occurrence. Only
-`completed` plus `exitCause: completed` on the exact G1 session/request receipt
-advances it. Automation completion and a session's latest status do not prove
-that request succeeded. The evaluated task, instructions and memory snapshots remain
-frozen across lost admission responses and host restarts. Old pre-G1 uncertain
-receipts retain their explicit reconciliation workflow.
 
 ## Recall and release qualification
 
