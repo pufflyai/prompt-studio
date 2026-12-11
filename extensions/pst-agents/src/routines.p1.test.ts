@@ -159,3 +159,25 @@ test("a delayed reconciliation cannot clear a newer running occurrence", async (
   await oldReconcile;
   expect(await readRoutine(f.ctx, f.routine.id)).toMatchObject({ active: true, activeOccurrenceId: next.id });
 });
+
+test("a proven admission refusal fails its occurrence and releases the routine for a later attempt", async () => {
+  const f = await fixture();
+  const submit = f.ctx.sessions.submissions.submit;
+  f.ctx.sessions.submissions.submit = async () => {
+    const error = new Error("Harness unavailable");
+    error.name = "SessionCreateRefused";
+    throw error;
+  };
+  const refused = await dispatchOccurrence(f.ctx, f.routine.id, "2026-12-11T08:00:00.000Z", { manual: true });
+  expect(refused).toMatchObject({ status: "failed", reason: "Harness unavailable" });
+  await reconcileRoutine(f.ctx, f.routine.id);
+  expect(await readRoutine(f.ctx, f.routine.id)).toMatchObject({
+    active: false,
+    activeOccurrenceId: null,
+    successfulCheckpoint: null,
+  });
+  f.ctx.sessions.submissions.submit = submit;
+  expect((await dispatchOccurrence(f.ctx, f.routine.id, "2026-12-12T08:00:00.000Z", { manual: true })).status).toBe(
+    "submitted",
+  );
+});

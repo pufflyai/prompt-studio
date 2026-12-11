@@ -103,6 +103,12 @@ export async function executeOccurrence(ctx: CommandContext, id: string) {
       { agentId: current.agent.id, key: `routine:${id}`, prompt },
       { kind: "routine", routineId: current.routine.id },
     );
+    if (run.status === "refused")
+      return updateOccurrence(ctx, saved, {
+        runId: run.id,
+        status: "failed",
+        reason: run.reason ?? "admission_refused",
+      });
     return updateOccurrence(ctx, saved, { runId: run.id, status: run.requestId ? "submitted" : "ready" });
   } finally {
     working.delete(flight);
