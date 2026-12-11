@@ -1033,4 +1033,39 @@ Installation continues in the background and survives a runtime restart. Selecti
 
 The call takes no project argument. Older hosts omit `ctx.extensions`; extensions that need it declare API `^0.3.1`.
 
-*Updated at: 2026-11-25*
+
+### Recover a session submission
+
+`ctx.sessions.submissions.submit(input)` admits a new session or continuation with a caller key. `ctx.sessions.submissions.get({ key })` reads its receipt. These additive methods require the host exposing extension API **0.6.6** and an SDK release containing `SessionSubmissionInput` and `SessionSubmissionReceipt`. Published SDK 0.51.0 predates them; publish the host and SDK before enabling a consumer. Existing `create` and `followup` remain supported. This is general session infrastructure under RB 1.A.3 and RB 1.A.4.
+
+```ts
+const request = {
+  key: "external-event-42",
+  target: {
+    kind: "new" as const,
+    title: "Review changes",
+    workspaceId,
+    harness: { harnessId },
+  },
+  prompt: "Review the changes.",
+};
+const receipt = await ctx.sessions.submissions.submit(request);
+// Retry this same request after a lost response, including after host restart.
+const recovered = await ctx.sessions.submissions.get({ key: request.key });
+```
+
+For a continuation, set `target` to `{ kind: "existing", sessionId, expectedRun? }`. The optional guard contains `status`, `startedAt` and `endedAt` from the observed session. A first submission checks the guard atomically with queue admission; an identical retry recovers the admitted request without reapplying a stale guard. An existing target executes on this host. Remote forwarding and exclusive session reservations are outside this capability.
+
+A caller can include `precondition: { recordId, revision }` with the revision of a saved record in its own extension storage. The host checks that record inside the queue-admission transaction. A changed or removed record refuses a fresh request. Repeating an accepted key recovers its existing receipt, even if the record has changed.
+
+To bind approved instructions to a new session, pass the frozen Markdown in `target.instructions`. The host checks both the owning project and the execution workspace before it stores any approved Markdown. It materializes an `AGENTS.md` for the exact local session in host-managed storage outside those trees. The harness must declare `SessionInstructionFile` and load that file through native discovery with the original working directory and permissions. The host sends `prompt` verbatim as the user task and reuses the saved instruction revision across continuations and recovery. A harness without this capability refuses admission before a session is created.
+
+The host scopes keys to its authenticated owner, invoking extension and project. A supplied identity cannot change that scope. Input object keys are canonicalized before hashing; changing the task or target under an admitted key throws `idempotency_conflict`. Save and reuse the exact input and key. Receipt reads recheck project/session access and cancellation. The session, queued request, receipt identity and initial workspace association are durable before execution starts. Caller cancellation after admission does not retract the saved work.
+
+A receipt supplies `projectId`, `deviceId`, `sessionId`, `requestId`, `status`, `assistantMessageIds` and, on termination, `exitCause`. The device identity matches local workspace capacity, including when signed out. Status is `queued`, `running`, `awaiting-input`, `completed`, `failed` or `cancelled`; `accepted` is reserved for admission acknowledgement. Read assistant messages through the existing conversation API and select only the receipt's IDs. These IDs exclude user, tool-role and unrelated request messages. Assistant messages retain their normal parts, so consumers deliver only the supported assistant text parts. A completed request can have no output. Terminal receipts survive queue cleanup.
+
+Submissions keep immutable queue payloads and wait for the preceding native execution to finish. They cannot be combined, edited, moved across another submission or delivered as live steering. Explicitly removing pending work records a cancelled receipt. This keeps request identity and terminal results stable while existing create/followup callers retain their queue behavior.
+
+Keys remain while their session is retained. Deleting a session clears output references and retains a no-content tombstone for 90 days; a known tombstoned key throws `expired_submission_key`. Expired tombstones are removed on the next read in that owner/extension/project scope. Use a fresh key for genuinely new work. Project erasure removes its receipt metadata with the project.
+
+*Updated at: 2026-12-11*

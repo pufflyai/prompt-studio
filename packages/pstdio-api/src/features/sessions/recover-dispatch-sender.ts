@@ -40,8 +40,10 @@ export const recoverDispatchSender = async (
     return { messages: checkpoint.messages, fingerprint: checkpoint.fingerprint };
   };
   const saveCheckpoint = async (messages: SessionMessage[]) => {
-    if (await persistSessionMessages(session.id, messages, deps))
+    if (await persistSessionMessages(session.id, messages, deps)) {
+      await deps.sessionQueueEntriesService.recordSubmissionMessages(session.id, messages);
       await deps.sessionQueueEntriesService.remove(entry.queue_position);
+    }
   };
   const initial = await withSchedulingLock(async () => {
     const checkpoint = await readCurrentCheckpoint();

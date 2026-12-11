@@ -144,8 +144,9 @@ export const serviceSurfaces: Members = {
       "delete",
     ),
   ),
-  sessions: object(
-    calls(
+  sessions: object({
+    submissions: object(calls("submit", "get")),
+    ...calls(
       "getQueuedFollowUps",
       "updateQueuedFollowUp",
       "combineQueuedFollowUps",
@@ -182,7 +183,7 @@ export const serviceSurfaces: Members = {
       "stream",
       "retainResources",
     ),
-  ),
+  }),
 };
 
 /** Context functions process mode does not offer. Storage entries apply at every `storage.scope(...)` depth. */
