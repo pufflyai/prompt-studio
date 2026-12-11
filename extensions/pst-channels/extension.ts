@@ -4,7 +4,7 @@ import { configurationCommands, configurationPages, configurationViews } from ".
 import { connectionCommands, connectionOpened, connectionSchedule } from "./src/connection";
 import { grantCommands } from "./src/grant-commands";
 import { channelIndexes } from "./src/store";
-import { channelNavigation, channelPages, channelViews } from "./src/views";
+import { channelKeybindings, channelNavigation, channelPages, channelViews } from "./src/views";
 
 export default defineExtension({
   commands: [
@@ -18,6 +18,8 @@ export default defineExtension({
   views: [...channelViews, ...configurationViews],
   pages: [...channelPages, ...configurationPages],
   navigationItems: channelNavigation,
+  keybindings: channelKeybindings,
+  translations: { fr: packageAsset("./l10n/fr.json", import.meta.url) },
   storageIndexes: channelIndexes,
   skills: [
     defineSkill({

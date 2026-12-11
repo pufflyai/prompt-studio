@@ -160,8 +160,16 @@ export const resolveParams = {
   decision: params.select({
     label: l10n("deliveries.decision", "Resolution"),
     options: [
-      { value: "confirm", label: "Confirm the message in Slack" },
-      { value: "abandon", label: "Abandon this delivery" },
+      {
+        value: "confirm",
+        label: "Confirm the message in Slack",
+        localizedLabel: l10n("deliveries.confirm", "Confirm the message in Slack"),
+      },
+      {
+        value: "abandon",
+        label: "Abandon this delivery",
+        localizedLabel: l10n("deliveries.abandon", "Abandon this delivery"),
+      },
     ],
     required: true,
   }),
