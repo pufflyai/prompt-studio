@@ -21,7 +21,7 @@ const services = (state: ReturnType<typeof createSqliteRecordsFixture>) => {
   });
   const sessions = createSessionService({ sessionsDb: raw, eventBus });
   const files = createFileService({
-    filesDBService: createSqliteFilesAppService(state.connection.db),
+    filesDBService: createSqliteFilesAppService(state.connection.db, state.core.links),
     filesStorageService: createFilesStorageService(join(state.home, "storage")),
     eventBus,
   });
@@ -43,7 +43,7 @@ test("preparing a SQLite checkpoint removal retains its readable source until th
   const state = createSqliteRecordsFixture();
   try {
     const files = createFileService({
-      filesDBService: createSqliteFilesAppService(state.connection.db),
+      filesDBService: createSqliteFilesAppService(state.connection.db, state.core.links),
       filesStorageService: createFilesStorageService(join(state.home, "storage")),
       eventBus: new EventBus(),
     });

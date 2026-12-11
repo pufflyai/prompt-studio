@@ -24,7 +24,9 @@ test("file updates serialize byte writers and capture matching transcript metada
     await sessions.create({ id: "s", project_id: "p", title: "Session", agent: "test" });
     await sessions.update("s", { session_file_id: "f" });
     const first = local.history.pending()[0]!;
-    const service = createSqliteFilesAppService(connection.db);
+    const service = createSqliteFilesAppService(connection.db, {
+      runWithFileReferences: async (_projectId, _fileId, run) => run(false),
+    });
     const entered = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();
     let nextWriter = false;

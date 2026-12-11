@@ -40,7 +40,9 @@ test("extension files remain accessible through another provider for the same st
       created_at: stamp,
       updated_at: stamp,
     };
-    await createSqliteFilesAppService(store.db).insert(file);
+    await createSqliteFilesAppService(store.db, {
+      runWithFileReferences: async (_projectId, _fileId, run) => run(false),
+    }).insert(file);
     const service = createSqliteExtensionFilesAppService(store.db);
     const scope = {
       project_id: project.id,

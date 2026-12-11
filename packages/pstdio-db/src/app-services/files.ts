@@ -6,6 +6,7 @@ import type { CoreClient } from "../sqlite-services/client";
 import { withHistoryJournal } from "../sqlite-services/history-journal";
 import { withSqliteFile } from "./file-operations";
 import { fileColumns } from "./local-columns";
+import type { LocalResourceLinks } from "./local-resource-links";
 
 type FileRow = typeof files.$inferSelect;
 const hasReferences = (db: CoreClient, id: string) =>
@@ -17,7 +18,10 @@ const sameFile = (before: FileRow, current: FileRow) =>
   );
 const changedFile = () => new Error("File changed while its bytes were being updated; retry.");
 
-export const createSqliteFilesAppService = (db: SqliteDbClient) => {
+export const createSqliteFilesAppService = (
+  db: SqliteDbClient,
+  links: Pick<LocalResourceLinks, "runWithFileReferences">,
+) => {
   const read = (id: string) => db.select().from(files).where(eq(files.id, id)).get() ?? null;
   const writes = withHistoryJournal(db, "file", {
     updateMetadata(id: string, input: { size_bytes: number; hash: string; updated_at: string }, expected: FileRow) {
@@ -55,14 +59,20 @@ export const createSqliteFilesAppService = (db: SqliteDbClient) => {
         await beforeWrite?.(current);
         return writes.updateMetadata(id, input, current);
       }),
-    remove: (id: string, beforeDelete?: (file: FileRow) => void | Promise<void>) =>
+    remove: (
+      id: string,
+      beforeDelete?: (file: FileRow, options?: { retainSourceUntilCommit?: boolean }) => void | Promise<void>,
+    ) =>
       withSqliteFile(db, id, async () => {
         const current = read(id);
         if (!current) return false;
         if (current.owner?.startsWith("skill:")) throw new Error("File belongs to a skill.");
         if (hasReferences(db, id)) throw new Error("File is in use by a session or workspace.");
-        await beforeDelete?.(current);
-        return writes.remove(id, current);
+        await beforeDelete?.(current, { retainSourceUntilCommit: true });
+        return links.runWithFileReferences(current.project_id, current.id, (used) => {
+          if (used) throw new Error("File is in use by a record.");
+          return writes.remove(id, current);
+        });
       }),
   };
 };

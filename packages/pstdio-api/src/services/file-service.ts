@@ -151,8 +151,8 @@ export const createFileService = (deps: FileServiceDeps) => {
     return withProject(existing.project_id, async () => {
       let staged: Awaited<ReturnType<typeof removals.stage>> | undefined;
       try {
-        const removed = await db.remove(fileId, async (file) => {
-          staged = await removals.stage(file);
+        const removed = await db.remove(fileId, async (file, options?: { retainSourceUntilCommit?: boolean }) => {
+          staged = await (options?.retainSourceUntilCommit ? removals.prepare(file) : removals.stage(file));
         });
         if (!removed) return false;
       } catch (error) {
