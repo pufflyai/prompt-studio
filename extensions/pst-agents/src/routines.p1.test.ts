@@ -137,6 +137,48 @@ test("pausing during a check stops model admission and discards coalesced work",
   expect(f.inputs).toHaveLength(0);
 });
 
+test("a completed pause fences a suspended host admission without starting a request", async () => {
+  const f = await fixture();
+  const held = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const submit = f.ctx.sessions.submissions.submit;
+  f.ctx.sessions.submissions.submit = async (input) => {
+    held.resolve();
+    await release.promise;
+    return submit(input);
+  };
+  const running = dispatchOccurrence(f.ctx, f.routine.id, "2026-12-11T08:00:00.000Z", { manual: true });
+  await held.promise;
+  const { pauseRoutine } = await import("./routines");
+  await pauseRoutine(f.ctx, f.routine.id, f.routine.revision, false);
+  release.resolve();
+  expect((await running).status).toBe("failed");
+  expect(f.inputs).toHaveLength(0);
+  expect(f.receipts.size).toBe(0);
+  expect(f.checks()).toBe(1);
+  await reconcileRoutine(f.ctx, f.routine.id);
+  expect(await readRoutine(f.ctx, f.routine.id)).toMatchObject({ enabled: false, active: false });
+});
+
+test("an unaccepted saved routine intent cannot resume after pause changes its frozen revision", async () => {
+  const f = await fixture();
+  const submit = f.ctx.sessions.submissions.submit;
+  f.ctx.sessions.submissions.submit = async () => {
+    throw new Error("Interrupted before host admission");
+  };
+  const occurrence = await dispatchOccurrence(f.ctx, f.routine.id, "2026-12-11T08:00:00.000Z", { manual: true });
+  expect(occurrence.status).toBe("ready");
+  const { pauseRoutine } = await import("./routines");
+  const paused = await pauseRoutine(f.ctx, f.routine.id, f.routine.revision, false);
+  await pauseRoutine(f.ctx, f.routine.id, paused.revision, true);
+  f.ctx.sessions.submissions.submit = submit;
+  const { wakeAgent } = await import("./runs");
+  expect(
+    await wakeAgent(f.ctx, { agentId: f.agent.id, key: `routine:${occurrence.id}`, prompt: "Review" }),
+  ).toMatchObject({ status: "refused" });
+  expect(f.inputs).toHaveLength(0);
+});
+
 test("a delayed reconciliation cannot clear a newer running occurrence", async () => {
   const f = await fixture();
   const first = await dispatchOccurrence(f.ctx, f.routine.id, "2026-12-11T08:00:00.000Z", { manual: true });
@@ -250,6 +292,8 @@ test("accepted routine recovery survives a lost occurrence link and a fresh gene
   const { setAgentEnabled, showAgentState } = await import("./agent-state");
   const state = await showAgentState(f.ctx, f.agent.id);
   await setAgentEnabled(f.ctx, f.agent.id, false, state.revision);
+  const { pauseRoutine } = await import("./routines");
+  await pauseRoutine(f.ctx, f.routine.id, f.routine.revision, false);
   const active = (await readRoutine(f.ctx, f.routine.id)).activeOccurrenceId!;
   // Bun aliases query-string imports; a separate module file gives recovery fresh local state.
   const directory = await mkdtemp(join(tmpdir(), "pstdio-routine-generation-"));
