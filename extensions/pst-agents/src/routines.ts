@@ -1,7 +1,7 @@
 import type { CommandContext, ExtensionContextBase, StorageGroup } from "@pstdio/sdk/extensions";
 import { changed } from "./events";
 import { loadAgent, requireDevice } from "./profiles";
-import { nextOccurrence, type RoutineSettings, routineSettings } from "./routine-config";
+import { nextOccurrence, type Routine, type RoutineSettings, routineSettings } from "./routine-config";
 import { executeOccurrence } from "./routine-execution";
 import {
   loadOccurrence,
@@ -96,30 +96,35 @@ export async function pauseRoutine(ctx: ExtensionContextBase, id: string, expect
   return updated;
 }
 
-export async function dispatchOccurrence(
-  ctx: CommandContext,
-  routineId: string,
-  dueAt: string,
-  options: { manual?: boolean } = {},
-) {
-  const { routine, record } = await loadRoutine(ctx, routineId);
-  const due = new Date(dueAt);
-  if (!Number.isFinite(due.getTime()) || due.toISOString() !== dueAt) throw new Error("Use an exact UTC occurrence.");
-  const id = await hash(JSON.stringify([routineId, routine.revision, dueAt]));
-  const existing = await loadOccurrence(ctx, id);
-  if (existing) return executeOccurrence(ctx, id);
+function occurrenceDisposition(routine: Routine, agentEnabled: boolean, due: Date, manual?: boolean) {
   let status: Occurrence["status"] = "checking";
   let reason: string | undefined;
-  if (!routine.enabled) {
+  if (!agentEnabled || !routine.enabled) {
     status = "skipped";
-    reason = "routine_paused";
-  } else if (!options.manual && Math.floor(due.getTime() / 60_000) !== Math.floor(Date.now() / 60_000)) {
+    reason = agentEnabled ? "routine_paused" : "agent_off";
+  } else if (!manual && Math.floor(due.getTime() / 60_000) !== Math.floor(Date.now() / 60_000)) {
     status = "skipped";
     reason = "missed_occurrence";
   } else if (routine.activeOccurrenceId) {
     status = routine.overlap === "coalesce" && !routine.pendingOccurrenceId ? "coalesced" : "skipped";
     reason = "overlap";
   }
+  return { status, reason };
+}
+
+export async function dispatchOccurrence(
+  ctx: CommandContext,
+  routineId: string,
+  dueAt: string,
+  options: { manual?: boolean } = {},
+) {
+  const { routine, record, agent } = await loadRoutine(ctx, routineId);
+  const due = new Date(dueAt);
+  if (!Number.isFinite(due.getTime()) || due.toISOString() !== dueAt) throw new Error("Use an exact UTC occurrence.");
+  const id = await hash(JSON.stringify([routineId, routine.revision, dueAt]));
+  const existing = await loadOccurrence(ctx, id);
+  if (existing) return executeOccurrence(ctx, id);
+  const { status, reason } = occurrenceDisposition(routine, agent.enabled, due, options.manual);
   const occurrence: Occurrence = {
     id,
     routineId,
@@ -187,6 +192,7 @@ export async function reconcileRoutine(ctx: CommandContext, id: string) {
   }
   if (["checking", "ready", "submitted"].includes(saved.occurrence.status)) return current.routine;
   current = await loadRoutine(ctx, id);
+  if (current.routine.activeOccurrenceId !== saved.occurrence.id) return current.routine;
   const pending = current.routine.pendingOccurrenceId
     ? await loadOccurrence(ctx, current.routine.pendingOccurrenceId)
     : null;
