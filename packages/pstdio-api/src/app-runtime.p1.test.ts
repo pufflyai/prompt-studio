@@ -304,3 +304,58 @@ describe("app host ownership", () => {
     }
   });
 });
+
+test("normal browser command actions carry local owner proof into isolated handlers", async () => {
+  const { mkdtemp, writeFile, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { EXTENSION_API_VERSION } = await import("pstdio-api-contracts/extension-kernel");
+  const source = await mkdtemp(join(tmpdir(), "owner-authority-"));
+  try {
+    await writeFile(
+      join(source, "package.json"),
+      JSON.stringify({
+        name: "owner-authority",
+        publisher: "example",
+        version: "1.0.0",
+        main: "./extension.ts",
+        engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      }),
+    );
+    await writeFile(
+      join(source, "extension.ts"),
+      `export default { commands:[{id:"inspect",ref:{kind:"command",id:"inspect"},title:"Inspect",run:ctx=>ctx.invocation.authority}] };`,
+    );
+    const project = await handle.deps.projectService.create({ name: "Local owner authority" });
+    await handle.deps.extensionService.enableInstalledSourceForProject({
+      projectId: project.id,
+      installName: "owner-authority",
+      extensionId: "example.owner-authority",
+      name: "owner-authority",
+      displayName: "Owner authority",
+      sourcePath: source,
+      sourceKind: "local_path",
+      manifest: {},
+    });
+    const call = async (token: string) => {
+      const response = await handle.app.request(
+        `${runtimeOrigin}/v1/projects/${project.id}/extensions/commands/example.owner-authority.command.inspect/execute`,
+        {
+          method: "POST",
+          headers: { authorization: `Bearer ${token}`, "content-type": "application/json", origin: runtimeOrigin },
+          body: JSON.stringify({ source: "dashboard", metadata: { principalId: "forged" } }),
+        },
+      );
+      expect(response.status).toBe(200);
+      return (await response.json()).outcome.value;
+    };
+    expect(await call("runtime-secret")).toMatchObject({ version: 1, subject: null });
+    expect(await call(await signInBrowser())).toMatchObject({
+      version: 1,
+      projectId: project.id,
+      subject: { kind: "human" },
+    });
+  } finally {
+    await rm(source, { recursive: true, force: true });
+  }
+});

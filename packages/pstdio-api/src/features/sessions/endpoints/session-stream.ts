@@ -8,6 +8,7 @@ import { streamResourceActivity } from "../../activity/resource-activity-stream"
 import type { RouteDeps } from "../../deps";
 import { prepareCommandSubscription } from "../../extensions/command-stream-subscription";
 import type { ExtensionsRouteDeps } from "../../extensions/deps";
+import { resolveHttpInvocationAuthority } from "../../invocation-authority/http";
 import { streamNativeDocumentEvents } from "../../native-documents/shared-stream";
 import { streamTextEditingEvents } from "../../text-editing/shared-stream";
 import { streamWorkspaceChanges } from "../../workspaces/workspace-change-stream";
@@ -181,7 +182,11 @@ export const subscribeSessionStreamHandler = (
       return subscriptionResponse(c, connectionId, started);
     }
     if ("command" in input) {
-      const prepared = await prepareCommandSubscription(deps, input.command);
+      const prepared = await prepareCommandSubscription(
+        deps,
+        input.command,
+        await resolveHttpInvocationAuthority(deps, c, input.command.project_id),
+      );
       if ("error" in prepared) return c.json({ error: prepared.error, code: prepared.code }, prepared.status);
       const started = connections.subscribe(connectionId, input.subscription_id, prepared.run);
       return subscriptionResponse(c, connectionId, started);

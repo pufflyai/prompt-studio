@@ -58,6 +58,7 @@ export interface ReadinessChecks {
 // and handlers should accept the narrow per-feature deps so adding a service
 // here does not silently widen every feature's surface.
 export interface RouteDeps {
+  invocationAuthority: import("./invocation-authority/authority").HostInvocationAuthority;
   accountService: ReturnType<typeof createNativeAccount>;
   personalHistoryService: ReturnType<typeof createPersonalHistoryService>;
   assetTransferService: ReturnType<typeof createAssetTransferService>;

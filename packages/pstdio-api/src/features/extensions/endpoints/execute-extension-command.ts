@@ -7,6 +7,7 @@ import {
 } from "pstdio-api-contracts";
 import { ProjectNotFoundError } from "../../../services/extension-service";
 import type { AppBindings, AppRouteHandler } from "../../../types";
+import { resolveHttpInvocationAuthority } from "../../invocation-authority/http";
 import type { ExtensionsRouteDeps } from "../deps";
 import {
   CommandWorkspaceNotFoundError,
@@ -65,6 +66,7 @@ export const executeExtensionCommandHandler = (
         projectId,
         commandId,
         body,
+        authority: await resolveHttpInvocationAuthority(deps, c, projectId),
         signal: c.req.raw.signal,
       });
       return c.body(JSON.stringify(response), 200, { "Content-Type": "application/json" });
