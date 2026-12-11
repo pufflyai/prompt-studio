@@ -10,7 +10,7 @@ pst extensions add /path/to/extensions/pst-agents
 
 Open **Persistent Agents** in the project navigation and choose **Add agent**. Give the profile a name, choose a harness and workspace, and write its responsibility and preferences in **Instructions (SOUL.md)**. Enter a workspace ID or shorthand to select a workspace outside the recent choices. Open the agent to edit its settings, instructions, or project memory. **Wake agent** starts a session with the saved profile and the task you enter. Select a past run to open its conversation in **Sessions**.
 
-Each wake freezes its harness settings, SOUL.md, and MEMORY.md revisions. Select another harness in **Agent settings** to use it on the next wake. Earlier sessions retain their own harness and context. Prompt Studio applies its usual workspace permissions and repository instructions.
+Each wake freezes its harness settings, SOUL.md, and MEMORY.md revisions. The task is submitted verbatim. The host supplies the approved instructions and project memory as separate agent-scoped context outside the project tree; repository AGENTS.md discovery and normal permissions still apply. Choose a harness advertising native instruction-file support; unsupported hosts/providers refuse new work before model admission. Select another harness in **Agent settings** to use it on the next wake. Earlier sessions retain their own harness and context. Prompt Studio applies its usual workspace permissions and repository instructions.
 
 The native directory includes an **Agent On** switch. Existing agents default On.
 Off prevents new manual, scheduled and channel admissions without deleting settings,
@@ -24,7 +24,7 @@ state, preserving the saved configuration and document revisions.
 Use the qualified namespace so the existing `pst agents` harness commands remain available.
 
 ```sh
-pst pstdio.agents create --name Architect --harness '{"harnessId":"pstdio.harness-codex.harness.codex"}' --identity 'Review changes for correctness and maintainability.'
+pst pstdio.agents create --name Architect --harness '{"harnessId":"<supported-harness-id>"}' --identity 'Review changes for correctness and maintainability.'
 pst pstdio.agents list
 pst pstdio.agents show --agent-id <agent-id>
 pst pstdio.agents wake --agent-id <agent-id> --key review-2026-12-10 --prompt 'Summarize the current worktree changes.'
@@ -131,7 +131,8 @@ are included only when the historical source proves them. Agents keeps no transc
 database or copy. Recall remains available while the agent is Off. This capability
 requires the separately released PS-1509 host/SDK prerequisite.
 
-This revision requires public extension API 0.6.6 and the G1 submission methods.
+This revision requires public extension API 0.6.6, G1 conditional submission admission,
+bounded saved-history reads, host-owned instruction snapshots and a supporting native harness.
 Candidate source checks do not qualify an older installed host. Publish the
 supporting host/SDK and pin a supporting public SDK dependency before releasing
 this extension. USER.md and cross-device/shared private knowledge remain gated.

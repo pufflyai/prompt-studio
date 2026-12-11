@@ -7,7 +7,7 @@ import type {
 } from "@pstdio/sdk/extensions";
 import { sessionBrowser } from "@pstdio/sdk/extensions";
 import { z } from "zod";
-import { stageAgentInstructions } from "./agent-instructions";
+import { composeAgentInstructions } from "./agent-instructions";
 import { AgentOff, requireEnabledAgent, withEnabledAgent } from "./agent-state";
 import { changed } from "./events";
 import { agentRef, loadAgent, requireDevice, requireExecutionWorkspace } from "./profiles";
@@ -169,7 +169,7 @@ async function performAdmission(ctx: CommandContext, saved: NonNullable<Awaited<
     const receipt = await withEnabledAgent(ctx, run.agentId, async ({ record }) => {
       const [prompt, instructions] = await Promise.all([
         loadTask(ctx.storage, saved),
-        stageAgentInstructions(ctx.storage, run.agentId, run),
+        composeAgentInstructions(ctx.storage, run.agentId, run),
       ]);
       const input = {
         key,

@@ -30,7 +30,7 @@ export const settingsSchema = z.object({
 });
 type AgentSettings = z.input<typeof settingsSchema>;
 
-const agentSchema = settingsSchema.extend({
+export const agentSchema = settingsSchema.extend({
   workspaceId: workspaceParam,
   id: z.string(),
   configRevision: z.string(),
@@ -164,10 +164,10 @@ export async function readIdentity(storage: ExtensionStorageApi, agentId: string
   const selected = revision ?? (await loadAgent(storage, agentId)).agent.identityRevision;
   const record = requireRecord(
     await storage.records.read(storage.records.id(identityKey(selected))),
-    "Identity revision not found.",
+    "Instructions revision not found.",
   );
   if (!z.object({ agentId: z.literal(agentId) }).safeParse(record.value).success)
-    throw new Error("Identity revision not found.");
+    throw new Error("Instructions revision not found.");
   return { revision: selected, markdown: await readMarkdown(storage, record.asset) };
 }
 
