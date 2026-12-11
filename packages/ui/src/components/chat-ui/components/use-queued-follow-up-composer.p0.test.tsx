@@ -132,6 +132,25 @@ test("a coalesced reorder and removal cannot attach the removed request edit to 
   }
 });
 
+test("an unsaved edit remains available when its row disappears after switching editors", async () => {
+  const editor = await mountEditor();
+  const read = editor.read;
+  try {
+    await act(() => read().edit(first));
+    await act(() => read().change("Unsaved edit"));
+    const key = read().editorKey;
+    await act(() => read().edit(second));
+    await editor.update([second]);
+    expect(read().inputValue).toBe(second.prompt);
+    expect(read().retainedEdits).toEqual([{ key, text: "Unsaved edit" }]);
+    await act(() => read().resumeEdit(key));
+    expect(read().inputValue).toBe("Unsaved edit");
+    expect(read().createNew).toBe(true);
+  } finally {
+    await editor.close();
+  }
+});
+
 test("a keyboard drop preserves the chosen edge when the target moves to a different slot", () => {
   const drop = { kind: "before", item: first } as const;
   expect(resolveKeyboardQueueDropId([first, second], drop)).toBe("slot-1:before");

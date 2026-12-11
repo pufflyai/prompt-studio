@@ -181,9 +181,10 @@ export const createChatSession = (input: ChatSessionInput) => {
     expectedValues?: Map<string, number>,
     action?: ChatRendererAction,
     capturedSave?: ChatSessionInput["saveDraft"],
+    queueAtIssue?: ChatRendererSnapshot["queuedFollowUps"],
   ) => {
     const pending = state.pending;
-    const merged = snapshots.merge(state, incoming, issued, expectedValues, action);
+    const merged = snapshots.merge(state, incoming, issued, expectedValues, action, queueAtIssue);
     const transcriptOnly = isTranscriptUpdate(hasLoaded, incoming);
     hasLoaded = true;
     publish({ ...merged.state, loading: false }, transcriptOnly);
@@ -259,10 +260,11 @@ export const createChatSession = (input: ChatSessionInput) => {
     const changed = drafts.edits();
     const expectedValues = snapshots.values.capture();
     const removed = present.captureQueuedRemoval(action, state.pending);
+    const queueAtIssue = action.type === "queue" ? (state.conversation.queuedFollowUps ?? []) : undefined;
     const result = await executeChatAction(action, handler, state.conversation);
     const pending = removed(state.pending);
     if (pending) publish({ pending });
-    if (result.snapshot) merge(result.snapshot, issued, expectedValues, action, capturedSave);
+    if (result.snapshot) merge(result.snapshot, issued, expectedValues, action, capturedSave, queueAtIssue);
     applyChatActionDraft(drafts, result.draft, changed, capturedSave);
     return result;
   };

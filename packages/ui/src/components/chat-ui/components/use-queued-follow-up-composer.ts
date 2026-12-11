@@ -65,7 +65,7 @@ export const useQueuedFollowUpComposer = (input: QueuedFollowUpComposerInput) =>
   const savedDraftState = draftState?.text === defaultValue ? draftState.state : undefined;
   const editorState = editKey ? edits[editKey]?.state : savedDraftState;
   const select = (entry: QueuedEditIdentity | null, retainCurrent = true) => {
-    if (retainCurrent && createNew && editing && entry?.key !== editing.key) {
+    if (retainCurrent && editing && entry?.key !== editing.key && (createNew || edits[editing.key])) {
       setRetainedEdits((current) => ({ ...current, [editing.key]: editing }));
     }
     setEditing(entry);

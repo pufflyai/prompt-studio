@@ -2,9 +2,25 @@ import type { ChatDraft, ChatRendererAction, ChatRendererSnapshot } from "@pstdi
 import { createChatDecisions } from "./chat-decisions";
 import { createChatDraftValues } from "./chat-draft-values";
 
-const latestChatFields = (incoming: ChatRendererSnapshot, clocks: Map<string, number>, issued: number) => {
+type SavedQueue = NonNullable<ChatRendererSnapshot["queuedFollowUps"]>;
+
+const sameSavedQueue = (before: SavedQueue, current: SavedQueue) =>
+  before === current ||
+  (before.length === current.length &&
+    before.every((row, index) => {
+      const saved = current[index]!;
+      if (row.id !== saved.id || row.revision !== saved.revision) return false;
+      return Boolean(row.revision) || JSON.stringify(row) === JSON.stringify(saved);
+    }));
+
+const latestChatFields = (
+  incoming: ChatRendererSnapshot,
+  clocks: Map<string, number>,
+  issued: number,
+  unchangedQueue: boolean,
+) => {
   const current = (key: string) => {
-    if ((clocks.get(key) ?? -1) > issued) return false;
+    if ((clocks.get(key) ?? -1) > issued) return key === "queuedFollowUps" && unchangedQueue;
     clocks.set(key, issued);
     return true;
   };
@@ -26,10 +42,15 @@ export const createChatSnapshot = (initial?: ChatRendererSnapshot) => {
       issued: number,
       expectedValues?: Map<string, number>,
       action?: ChatRendererAction,
+      queueAtIssue?: SavedQueue,
     ) {
+      // A watch can acknowledge no change while the queue write is in flight. Its later
+      // clock must preserve a genuinely different queue without suppressing a saved result.
+      const unchangedQueue =
+        queueAtIssue !== undefined && sameSavedQueue(queueAtIssue, state.conversation.queuedFollowUps ?? []);
       const snapshot = decisions(
         state.conversation,
-        latestChatFields(incoming, clocks, issued),
+        latestChatFields(incoming, clocks, issued, unchangedQueue),
         action?.type === "decision" && incoming.decision === null ? action.id : undefined,
         Boolean(action && incoming.decision),
         issued,

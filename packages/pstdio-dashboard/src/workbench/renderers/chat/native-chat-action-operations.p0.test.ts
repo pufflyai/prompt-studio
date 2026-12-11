@@ -74,6 +74,43 @@ test("another drag uses the first move receipt when the watch still shows the ol
   }
 });
 
+test("a queue acknowledgement advances an unchanged watch but preserves a newer queue", async () => {
+  const moved = [queue[1]!, queue[0]!];
+  const newer = [{ ...queue[0]!, prompt: "Edited elsewhere", revision: "newer" }, queue[1]!];
+  for (const watched of [[...queue], newer]) {
+    const response = Promise.withResolvers<{ snapshot: { queuedFollowUps: typeof queue } }>();
+    const started = Promise.withResolvers<void>();
+    const chat = createChatSession({
+      initial: { queuedFollowUps: queue },
+      query: async () => ({}),
+      action: () => {
+        started.resolve();
+        return response.promise;
+      },
+    });
+    try {
+      const move = chat.run({
+        type: "queue",
+        operation: "move",
+        item: queue[1]!,
+        target: queue[0]!,
+        placement: "before",
+        direction: "up",
+        values: {},
+        attachments: [],
+      });
+      await started.promise;
+      chat.accept({ revision: 1, snapshot: { queuedFollowUps: watched } });
+      response.resolve({ snapshot: { queuedFollowUps: moved } });
+      await move;
+      expect(chat.getSnapshot().queuedFollowUps).toEqual(watched === newer ? newer : moved);
+    } finally {
+      response.resolve({ snapshot: { queuedFollowUps: moved } });
+      await chat.dispose();
+    }
+  }
+});
+
 test("queue reordering shares its immediate display and restores the acknowledged rows after a lost response", async () => {
   const queries = createScopedQueryClient({ runtimeId: "dashboard", extensionId: "pstdio" });
   const first = createChatActionOperations(queries, session, "project");
