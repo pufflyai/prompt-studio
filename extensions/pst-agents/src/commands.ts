@@ -3,6 +3,7 @@ import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { changed } from "./events";
 import { applyMemory, readMemory, rollbackMemory } from "./memory";
+import { openAgent } from "./navigation";
 import {
   agentKind,
   agentSchema,
@@ -75,10 +76,9 @@ const agentSettings = {
 
 export const create = defineCommand({
   id: "create",
-  title: l10n("agents.create", "Add agent"),
+  title: l10n("agents.create", "Set up agent"),
   description: l10n("agents.createDescription", "Create a persistent agent on this device with an approved SOUL.md."),
   cli: true,
-  palette: [{ group: "Persistent Agents", icon: "bot" }],
   params: {
     ...agentSettings,
     identity: params.markdown({ required: true, label: l10n("agents.identity", "Instructions (SOUL.md)") }),
@@ -86,6 +86,7 @@ export const create = defineCommand({
   async run(ctx, input) {
     const saved = await createAgent(ctx, input);
     await changed(ctx, saved.id);
+    openAgent(ctx, saved);
     return saved;
   },
 });

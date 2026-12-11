@@ -1,5 +1,6 @@
 import type { ExtensionContextBase, ExtensionStorageApi, ResourceRef } from "@pstdio/sdk/extensions";
 import { z } from "zod";
+import { agentIndex } from "./indexes";
 import {
   agentKey,
   identityKey,
@@ -43,6 +44,21 @@ export const agentSchema = settingsSchema.extend({
 });
 
 export type Agent = z.infer<typeof agentSchema>;
+
+export async function projectAgents(storage: ExtensionStorageApi) {
+  const { records } = await storage.records.query({
+    index: agentIndex.name,
+    limit: 2,
+    fields: ["id", "name", "deviceId"],
+  });
+  return records.map(({ fields }) => ({
+    id: String(fields.id),
+    name: String(fields.name),
+    deviceId: String(fields.deviceId),
+  }));
+}
+
+const existingAgentMessage = "This project already has an agent. Open the saved agent on its assigned device.";
 
 export function agentRef(
   ctx: Pick<ExtensionContextBase, "projectId" | "extensionId">,
@@ -103,6 +119,17 @@ function identityText(input: string) {
 
 export async function createAgent(ctx: ExtensionContextBase, input: AgentSettings & { identity: string }) {
   await requireLocalProject(ctx);
+  const existing = await projectAgents(ctx.storage);
+  if (existing.length) {
+    const { deviceId } = await ctx.workspaces.getCapacity();
+    if (existing.length === 1 && existing[0]!.deviceId !== deviceId)
+      throw new Error("This project already has an agent. Use the device that owns this agent.");
+    throw new Error(existingAgentMessage);
+  }
+  // Storage is already scoped to this project/extension. Every creation surface shares this CAS.
+  const id = "project-agent";
+  const baseline = await ctx.storage.records.read(ctx.storage.records.id(agentKey(id)));
+  if (baseline.exists && !baseline.deleted) throw new Error(existingAgentMessage);
   const settings = settingsSchema.parse(input);
   const markdown = identityText(input.identity);
   const [workspace, { deviceId }] = await Promise.all([
@@ -110,7 +137,6 @@ export async function createAgent(ctx: ExtensionContextBase, input: AgentSetting
     ctx.workspaces.getCapacity(),
   ]);
   if (workspace.device && workspace.device.id !== deviceId) throw new Error("Choose a workspace on this device.");
-  const id = ctx.storage.ids.create("ag");
   const identityRevision = crypto.randomUUID();
   const memoryRevision = crypto.randomUUID();
   const createdAt = new Date().toISOString();
@@ -129,19 +155,24 @@ export async function createAgent(ctx: ExtensionContextBase, input: AgentSetting
     enabled: true,
   };
   const { records } = ctx.storage;
-  await saveRecords(ctx.storage, [
-    { recordId: records.id(agentKey(id)), replace: agent },
-    {
-      recordId: records.id(identityKey(identityRevision)),
-      replace: { agentId: id, createdAt, provenance: "user-authored" },
-      asset: identity,
-    },
-    {
-      recordId: records.id(memoryKey(memoryRevision)),
-      replace: { agentId: id, revision: memoryRevision, createdAt, used: 0, entries: [] },
-      asset: memory,
-    },
-  ]);
+  try {
+    await saveRecords(ctx.storage, [
+      { recordId: records.id(agentKey(id)), expectedRevision: baseline.revision, replace: agent, deleted: false },
+      {
+        recordId: records.id(identityKey(identityRevision)),
+        replace: { agentId: id, createdAt, provenance: "user-authored" },
+        asset: identity,
+      },
+      {
+        recordId: records.id(memoryKey(memoryRevision)),
+        replace: { agentId: id, revision: memoryRevision, createdAt, used: 0, entries: [] },
+        asset: memory,
+      },
+    ]);
+  } catch (error) {
+    if (error instanceof StaleRevision) throw new Error(existingAgentMessage);
+    throw error;
+  }
   return agent;
 }
 
