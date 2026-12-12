@@ -4,6 +4,7 @@ import claudeLogo from "./preview-assets/claude-code.svg?raw";
 import codexLogo from "./preview-assets/codex.svg?raw";
 import opencodeLogo from "./preview-assets/open-code.svg?raw";
 import piLogo from "./preview-assets/pi.svg?raw";
+import { previewPacks } from "./preview-inventory";
 
 const harnessIcons = Object.fromEntries(
   [
@@ -16,13 +17,8 @@ const harnessIcons = Object.fromEntries(
 const info: OnboardingInfo = {
   platform: "darwin",
   detectedHarnesses: ["codex", "open-code"],
-  installedExtensions: [
-    "pstdio.home",
-    "pstdio.session-browser",
-    "pstdio.onboarding",
-    "pstdio.base-themes",
-    "pstdio.skills",
-  ],
+  installedExtensions: ["pstdio.home", "pstdio.session-browser", "pstdio.onboarding", "pstdio.skills"],
+  packs: previewPacks,
   state: { completed: false, hidden: false, harnesses: null, workAreas: null },
 };
 

@@ -23,6 +23,20 @@ interface TeamSettingsFixtureOptions {
   inspect?: (code: string) => Promise<TeamInvitationView>;
 }
 
+const openTeamSettings = async (page: Page, name: "Teams" | "Managed extensions", hasTeams: boolean) => {
+  const navigation = page.getByRole("region", { name: "Settings navigation" });
+  const entry = navigation.getByRole("option", { name: "Teams", exact: true });
+  await expect(navigation).toBeVisible();
+  await expect.poll(() => revealTreeEntry(page, navigation, entry)).toBe(true);
+  await entry.click();
+  const frame = page.frameLocator('iframe[title="Teams"]');
+  if (hasTeams)
+    await frame
+      .getByRole("tab", { name: name === "Managed extensions" ? "Managed Extensions" : "Members", exact: true })
+      .click();
+  return frame;
+};
+
 /** Browser/bridge fixture only. Manager authority and automatic installation have separate service/native qualification. */
 export const teamSettingsFixture = async (
   page: Page,
@@ -105,11 +119,46 @@ export const teamSettingsFixture = async (
     account.teamAccounts?.push(created);
     return route.fulfill({ json: created });
   });
+  const inspectInvite = async (code: string) => {
+    if (options.joinWithLostResponse)
+      return {
+        state: joined ? "joined" : "pending",
+        teamName: options.joinWithLostResponse.name,
+        signedInEmail: account.login?.email,
+      };
+    return options.inspect
+      ? options.inspect(code)
+      : { state: "pending", teamName: team.name, signedInEmail: account.login?.email };
+  };
+  const answerOwnership = (input: Extract<TeamMembershipWrite, { op: "answerOwnership" }>) => {
+    expect(input.offerId).toBe(offer?.id);
+    if (input.decision === "accept" && offer) {
+      team.role = offer.recipientUserId === expected.accountId ? "owner" : "member";
+      for (const member of members) member.role = member.userId === offer.recipientUserId ? "owner" : "member";
+    }
+    offer = null;
+  };
+  const setProjectAccess = (input: Extract<TeamMembershipWrite, { op: "setProjectAccess" }>) => {
+    expect(input.workbenchId).toBe(projectId);
+    const index = grants.indexOf(input.userId);
+    if (input.granted && index < 0) grants.push(input.userId);
+    if (!input.granted && index >= 0) grants.splice(index, 1);
+  };
   await page.route("**/v1/account/team-membership/read", async (route) => {
     const body = route.request().postDataJSON();
     expect(body.expected).toEqual(expected);
     const input = body.request;
     let result: unknown;
+    if (input.accountId === "created-team") {
+      if (input.op === "members")
+        return route.fulfill({
+          json: members
+            .filter((member) => member.userId === expected.accountId)
+            .map((member) => ({ ...member, role: "owner" })),
+        });
+      if (["projectAccess", "extensionPolicy", "inviteCodes"].includes(input.op)) return route.fulfill({ json: [] });
+      if (input.op === "ownershipOffer") return route.fulfill({ json: null });
+    }
     switch (input.op) {
       case "members":
         result = members;
@@ -124,21 +173,11 @@ export const teamSettingsFixture = async (
         result = policy;
         break;
       case "projectAccess":
-        result = [{ workbenchId: projectId, userIds: grants }];
+        result = [{ workbenchId: projectId, name: "Team settings journey", userIds: grants }];
         break;
       case "inspectInviteCode":
         expect(route.request().url()).not.toContain(input.code);
-        if (options.joinWithLostResponse) {
-          result = {
-            state: joined ? "joined" : "pending",
-            teamName: options.joinWithLostResponse.name,
-            signedInEmail: account.login?.email,
-          };
-          break;
-        }
-        result = options.inspect
-          ? await options.inspect(input.code)
-          : { state: "pending", teamName: team.name, signedInEmail: account.login?.email };
+        result = await inspectInvite(input.code);
         break;
       default:
         throw new Error(`Unexpected membership read: ${input.op}`);
@@ -176,19 +215,19 @@ export const teamSettingsFixture = async (
         expect(input.extensionId).toBe(descriptor.extensionId);
         policy = [{ extensionId: descriptor.extensionId, selectionId: "released-selection", required: null }];
         break;
-      case "setProjectAccess": {
-        expect(input.workbenchId).toBe(projectId);
-        const index = grants.indexOf(input.userId);
-        if (input.granted && index < 0) grants.push(input.userId);
-        if (!input.granted && index >= 0) grants.splice(index, 1);
+      case "setProjectAccess":
+        setProjectAccess(input);
         break;
-      }
       case "acceptInviteCode":
         return acceptInvite(route);
+      case "offerOwnership":
+        offer = { id: "offered-ownership", ownerUserId: expected.accountId, recipientUserId: input.recipientUserId };
+        break;
       case "answerOwnership":
-        expect(input.offerId).toBe(offer?.id);
-        team.role = "owner";
-        offer = null;
+        answerOwnership(input);
+        break;
+      case "leave":
+        account.teamAccounts = account.teamAccounts?.filter((item) => item.accountId !== input.accountId);
         break;
       default:
         throw new Error(`Unexpected membership write: ${input.op}`);
@@ -199,15 +238,7 @@ export const teamSettingsFixture = async (
     if (window === window.top) localStorage.setItem("onboarding-complete", "true");
   });
   await page.goto(`/projects/${projectId}/`);
-  await page.locator("footer").getByRole("button", { name: "Prompt Studio Cloud", exact: true }).click();
-  await page.frameLocator('iframe[title="Cloud details"]').getByRole("button", { name: "Cloud settings" }).click();
-  const open = async (name: "Team" | "Managed extensions") => {
-    const navigation = page.getByRole("region", { name: "Settings navigation" });
-    const entry = navigation.getByRole("option", { name, exact: true });
-    await expect(navigation).toBeVisible();
-    await expect.poll(() => revealTreeEntry(page, navigation, entry)).toBe(true);
-    await entry.click();
-    return page.frameLocator(`iframe[title="${name}"]`);
-  };
+  await page.getByRole("option", { name: "Settings", exact: true }).click();
+  const open = (name: "Teams" | "Managed extensions") => openTeamSettings(page, name, !!account.teamAccounts?.length);
   return { projectId, expected, team, account, members, writes, open };
 };

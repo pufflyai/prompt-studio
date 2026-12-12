@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { folderProjectInput } from "../helpers/folder-project";
-import { createPlannerAttempt, createPlannerTicket } from "../helpers/planner-api";
+import { createPlannerTicket, startPlannerWork } from "../helpers/planner-api";
 import { expect, test } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
 
@@ -61,7 +61,7 @@ const createAttemptViaApi = async (
   projectId: string,
   ticketId: string,
 ) => {
-  return createPlannerAttempt(request, apiBase, projectId, {
+  return startPlannerWork(request, apiBase, projectId, {
     ticketId,
   }) as Promise<AttemptResponse>;
 };

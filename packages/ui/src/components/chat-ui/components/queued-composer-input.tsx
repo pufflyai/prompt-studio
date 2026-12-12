@@ -59,12 +59,13 @@ export const QueuedComposerInput = (props: QueuedComposerInputProps) => {
       }}
     >
       <ChatInput
-        key={`${conversationKey ?? ""}:${queuedComposer.editingItemId ?? "draft"}`}
+        key={`${conversationKey ?? ""}:${queuedComposer.editorKey}`}
         recentUserMessages={recentUserMessages}
         placeholder={placeholder}
         defaultState={queuedComposer.editorState ?? createSerializedPromptState(queuedComposer.inputValue)}
         streaming={running}
         onSubmit={queuedComposer.submit}
+        onSubmitNow={editing ? undefined : props.onSubmitNow}
         onInterrupt={editing ? undefined : onInterrupt}
         onAttachFiles={onAttachFiles}
         onAttachText={onAttachText}

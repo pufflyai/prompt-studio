@@ -45,14 +45,7 @@ export const validStoredRequestExpression = all(
   ...["id", "ticketId", "title", "instructions", "requestedAt"].map((key) => operation("nonblank", get(root, key))),
   actor(get(root, "requestedBy")),
   operation("isObject", context),
-  any(operation("missing", get(context, "attemptId")), operation("nonblank", get(context, "attemptId"))),
   ...["reason", "workspaceId", "sessionId", "relatedSessionId"].map((key) => nullable(get(context, key))),
-  any(eq(get(context, "attemptRevision"), null), operation("isInteger", get(context, "attemptRevision"))),
-  any(
-    operation("missing", get(context, "affectedAction")),
-    eq(get(context, "affectedAction"), "implementation"),
-    eq(get(context, "affectedAction"), "merge"),
-  ),
   operation("isObject", body),
   any(
     eq(get(body, "kind"), "task"),

@@ -1,4 +1,9 @@
-import type { MenuPath, WorkbenchCommandExecutionContext, WorkbenchCoreContributionContext } from "../../model";
+import type {
+  MenuPath,
+  RegisteredMenuItem,
+  WorkbenchCommandExecutionContext,
+  WorkbenchCoreContributionContext,
+} from "../../model";
 import { scopeWorkbenchResourceContextValues } from "../../model";
 import type { TreeActionParamsRequest } from "../../renderers/tree/tree-actions";
 import { hasCommandParameters, resolveCommandResourceParams } from "../command-palette/command-palette-params";
@@ -8,7 +13,7 @@ export interface ResolveMenuEntriesInput {
   workbench: WorkbenchCoreContributionContext;
   menuPath: MenuPath;
   context?: WorkbenchCommandExecutionContext;
-  onRequestParams?: (request: TreeActionParamsRequest) => void;
+  onRequestParams?: (request: TreeActionParamsRequest, item: RegisteredMenuItem) => void;
 }
 
 const commandContextValues = (
@@ -49,12 +54,15 @@ export const resolveMenuEntries = (input: ResolveMenuEntriesInput) => {
     const requestParams =
       hasCommandParameters(record.command.params) && onRequestParams
         ? () =>
-            onRequestParams({
-              request: { record: { command: record.command }, label, args, context },
-              run: async (nextArgs, onAdmitted) => {
-                await workbench.commands.executeCommand(record.command.id, nextArgs, { ...context, onAdmitted });
+            onRequestParams(
+              {
+                request: { record: { command: record.command }, label, args, context },
+                run: async (nextArgs, onAdmitted) => {
+                  await workbench.commands.executeCommand(record.command.id, nextArgs, { ...context, onAdmitted });
+                },
               },
-            })
+              action,
+            )
         : undefined;
     // Resolves when the command finishes or the parameter form opens; rejects when the command fails.
     const run = async () => {

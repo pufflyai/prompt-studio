@@ -1,7 +1,7 @@
 // Explain the free-form agent review and let a failed or completed run be relaunched while the gate is open.
 import { Button, Stack, Text } from "@chakra-ui/react";
 import { useState } from "react";
-import { isLiveSession } from "../../commands/auto-build-sessions";
+import { isLiveSession } from "../../session-status";
 import type { PlanRow } from "../contracts";
 import { isDefiniteGateLaunchRefusal } from "./gate-launch-recovery";
 import { Instructions } from "./instructions";

@@ -2,7 +2,7 @@
 name: create-ticket
 description: "Create a planner ticket or bug report. Use when asked to make changes unrelated to an existing ticket, to create a new ticket, or to report a bug."
 metadata:
-  version: 0.0.8
+  version: 0.0.9
 ---
 
 Manage Planner tickets with the `pst pstdio.planner` commands.
@@ -36,7 +36,7 @@ Before saving a new ticket that adds or changes UI, read `pst pstdio.planner ref
    - The work in scope and out of scope.
    - The real files or modules involved.
    - The tests or checks that will prove it works, and the documentation to update, or `None`.
-5. Set `depends_on` in the frontmatter. List tickets that supply required code or other prerequisites. Planner checks their current attempts and Git integration before starting dependent work.
+5. Set `depends_on` in the frontmatter. List tickets that supply required code or other prerequisites. `start-work` warns when they are not completed; the implementing agent stacks on or rebases onto their code.
 6. Put priority and type in tags from `pst pstdio.planner ticket-tag read`. Repeat `--tags` when needed.
 7. Check unfinished tickets with `pst pstdio.planner list-tickets`. Keep dependency waiting in `depends_on`; do not copy it into `blocked_reason` or change the ticket to Blocked for that reason alone. Planner derives readiness from the current prerequisites; see [Dependencies](https://prompt.studio/docs/extensions/planner/cli/#dependencies). Use `--blocked-reason "<why>"` only for an independent blocker, such as missing credentials. Clear that text with `pst pstdio.planner update-ticket --id <shorthand> --blocked-reason ''` when the independent blocker is resolved; keep the dependency links.
 8. Before saving, read the title alone. If it does not say what gets better, rewrite it.

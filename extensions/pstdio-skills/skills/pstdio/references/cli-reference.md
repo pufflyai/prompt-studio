@@ -64,7 +64,7 @@ pst workspaces merge --id <id> [--delete-workspace]
 pst workspaces delete --id <id>
 ```
 
-Run these inside a linked project. `--id` takes a workspace short name such as `default`, `WS-1`, or `PS-12_A1`. Core workspace creation is standalone and gets a `WS-<n>` name. Link it to one or more tickets with `pst pstdio.planner link --id <ticket> --workspace <workspace>`. Planner also creates linked workspaces through managed attempts.
+Run these inside a linked project. `--id` takes a workspace short name such as `default`, `WS-1`, or `PS-12_A1`. Core workspace creation is standalone and gets a `WS-<n>` name. Link it to one or more tickets with `pst pstdio.planner link --id <ticket> --workspace <workspace>`. `pst pstdio.planner start-work --ticket <ticket>` creates a linked workspace and starts its implementation agent.
 
 `delete` removes the workspace. For a Git worktree it also removes the branch and any uncommitted changes. There is no archive that keeps a workspace readable. See [Workspaces](https://prompt.studio/docs/references/cli/workspaces/).
 
@@ -103,7 +103,6 @@ pst pstdio.planner create-ticket [--title <title>] [--content <markdown>] [--sta
 pst pstdio.planner create-ticket [same options as create]
 pst pstdio.planner get-ticket --id <id>
 pst pstdio.planner update-ticket --id <id> [--content <markdown>] [--status <status>] [--tags <tag>...] [--parent <id>] [--unlink-parent] [--depends-on <id>...] [--clear-depends-on] [--blocked-reason <text>]
-pst pstdio.planner link-review --id <id> --url <url> [--title <title>]
 pst pstdio.planner archive-ticket --id <id>
 pst pstdio.planner unarchive-ticket --id <id>
 pst pstdio.planner delete-ticket --id <id>
@@ -111,7 +110,7 @@ pst pstdio.planner write-ticket --title <title> [--status <status>] [--tags <tag
 pst pstdio.planner save-ticket --id <id> [--status <status>]
 pst pstdio.planner pull-ticket [--id <id>] [--force]
 pst pstdio.planner list-ticket-files --id <id>
-pst pstdio.planner implement-ticket --id <id> [--agent '{"harnessId":"<harness>"}']
+pst pstdio.planner start-work --ticket <id> [--workspace-id <workspace>] [--agent '{"harnessId":"<harness>"}']
 pst pstdio.planner link --id <id> (--workspace <workspace> | --session <session-id>)
 pst pstdio.planner unlink --id <id> (--workspace <workspace> | --session <session-id>)
 pst pstdio.planner ticket-workspaces --id <id>
@@ -143,7 +142,7 @@ pst pstdio.planner ticket-tag delete --tag <tag>
 
 ## Historical Reports compatibility
 
-`pst reports read --id <RP-reference>` remains available with the Reports compatibility extension. Migrate linked historical evidence with `pst pstdio.planner migrate-ticket-outcomes --id <ticket>`. New implementation and review handoffs use resource Activity; see the shipped `use-resource-activity` skill.
+`pst reports read --id <RP-reference>` remains available with the Reports compatibility extension. New implementation and review handoffs use resource Activity; see the shipped `use-resource-activity` skill.
 
 Workspace params must match the provider declaration. Unknown keys, invalid values, and missing required values fail before creation. Omitted params use declared defaults. For Git worktrees, `base` defaults to the current branch; pass `base: main` explicitly to start from `main`. Errors list the accepted params and options.
 
