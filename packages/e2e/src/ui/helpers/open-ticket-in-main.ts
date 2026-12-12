@@ -1,6 +1,8 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import { type APIRequestContext, expect, type Locator, type Page } from "@playwright/test";
 import type { NavigationTargetPage, PageLocation } from "@pstdio/sdk/extensions";
 import type { WorkbenchCore } from "pstdio-dashboard/testing";
+import { executePlannerCommand } from "../../helpers/planner-api";
+import { uiOrigin } from "../../ui-server";
 
 export const openSelectedTicketInMain = (page: Page) =>
   page.evaluate(async () => {
@@ -23,4 +25,29 @@ export const openTicketInMain = async (page: Page, card: Locator) => {
   const side = page.locator('[data-workbench-panel="side"]');
   await expect(side.getByRole("tab", { selected: true })).toBeVisible();
   await openSelectedTicketInMain(page);
+};
+
+export const openTicketPageInMain = async (
+  page: Page,
+  request: APIRequestContext,
+  projectId: string,
+  ticketId: string,
+) => {
+  const target = await executePlannerCommand<NavigationTargetPage>(
+    request,
+    uiOrigin,
+    projectId,
+    "resolve-ticket-opening",
+    {},
+    { resource: { type: "ticket", id: ticketId, extensionId: "pstdio.planner", projectId } },
+  );
+  await page.evaluate(
+    async (target) => {
+      const host = window as Window & { __pstdioDashboardWorkbench?: WorkbenchCore };
+      const workbench = host.__pstdioDashboardWorkbench;
+      if (!workbench) throw new Error("Dashboard workbench is not ready");
+      await workbench.navigation.openTarget(target);
+    },
+    { ...target, region: "main" },
+  );
 };

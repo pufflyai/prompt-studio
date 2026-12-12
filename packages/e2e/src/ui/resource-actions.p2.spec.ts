@@ -1,9 +1,10 @@
 import { rmSync } from "node:fs";
 import { defaultPageResourceCodec } from "@pstdio/sdk/extensions";
 import { createPlannerTicket, getPlannerTicketStatuses, startPlannerWork } from "../helpers/planner-api";
+import { nativePublicTextEditor } from "../helpers/verify-public-text-editor";
 import { expect, test } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
-import { openTicketInMain } from "./helpers/open-ticket-in-main";
+import { openTicketPageInMain } from "./helpers/open-ticket-in-main";
 import {
   createResourceActionsProject as createProject,
   expectResourceMenuItems as expectMenuItems,
@@ -38,7 +39,7 @@ test("shows the same ticket and workspace actions on rows and open page headers"
     await sidenav.getByRole("option", { name: "Tickets", exact: true }).first().click();
     const ticketCard = page.locator('[data-testid="renderer-card"]:visible').filter({ hasText: ticket.title }).first();
     await expect(ticketCard).toBeVisible({ timeout: 30_000 });
-    await openTicketInMain(page, ticketCard.getByText(ticket.title, { exact: true }));
+    await openTicketPageInMain(page, request, project.id, ticket.id);
     await expect(
       sidenav.getByRole("option", {
         name: `${ticket.shorthand} ${ticket.title}`,
@@ -57,7 +58,7 @@ test("shows the same ticket and workspace actions on rows and open page headers"
     await expectMenuItems(page, ["Implement ticket", "Refine ticket", "Break into sub-tickets"]);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("menuitem", { name: "Implement ticket", exact: true })).toBeHidden();
-    await openTicketInMain(page, ticketCard.getByText(ticket.title, { exact: true }));
+    await openTicketPageInMain(page, request, project.id, ticket.id);
     await expect(
       sidenav.getByRole("option", {
         name: `${ticket.shorthand} ${ticket.title}`,
@@ -90,13 +91,13 @@ test("shows the same ticket and workspace actions on rows and open page headers"
     await bugMenuItem.click();
     await updateResponse;
     await expect(bugMenuItem).toBeHidden();
-    await openTicketInMain(page, ticketCard.getByText(ticket.title, { exact: true }));
+    await openTicketPageInMain(page, request, project.id, ticket.id);
     const selectedTicketRow = sidenav.getByRole("option", {
       name: `${ticket.shorthand} ${ticket.title}`,
       exact: true,
     });
     await expect(selectedTicketRow).toBeVisible();
-    await expect(page.getByTestId("content-editable").first()).toContainText("Keep actions beside resources");
+    await expect(nativePublicTextEditor(page)).toContainText("Keep actions beside resources");
     const breadcrumbAction = page.locator("[data-workbench-breadcrumb-resource-actions]");
     await expect(breadcrumbAction).toBeVisible();
     await breadcrumbAction.click();
