@@ -60,7 +60,7 @@ visibility gate. The forced per-project cutover and HTTP 426 belong to Phase 6.
 
 ## Optional committed live updates
 
-The Phase 2 metadata-only path still missed its 30 ms visibility target: the
+The Phase 2 metadata-only path missed its original 30 ms visibility estimate: the
 retained 100k fixture observation at `3c3a503b2b` was 53.086 ms p50. Different CI
 hosts do not establish a regression from the independently proven head-read skip.
 The optional path in plan §3.4 therefore uses explicit live protocol 3; live 2
@@ -78,6 +78,15 @@ records owner discards further optional bodies before queueing metadata. No
 payload cache, new topic, client-published authority or cross-process notification
 channel is introduced. Existing private/project permission and socket backpressure
 rules still apply.
+
+On 2026-12-12 the user set the Phase 2 visibility criterion to p50 ≤ 40 ms and
+p95 ≤ 60 ms on the unchanged 100k-row/200-sample workload. The superseded 30 ms
+figure came from a prototype estimate (13 ms plus one read round trip), not a user
+requirement. Keep the existing bootstrap, correctness and cleanup criteria.
+PS-1494 is parked without implementation: its unmerged writer-readback-skipping
+spike measured 31.909067 ms p50, and the roughly 6 ms benefit does not justify the
+guarded-append protocol risk. Retain the failed spike as evidence; it does not
+qualify the production path under either criterion.
 
 The receiver applies only the next sequence at its known state ID, after current
 attempt and durability checks. Invalid optional bytes fall back to canonical HTTP

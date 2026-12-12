@@ -32,7 +32,7 @@ export const createSqliteExtensionSettingsAppService = (db: SqliteDbClient, core
     }
     if (input.owner_type === "installed_extension") {
       if (owners.resolveInstalled(input.owner_id)?.extensionId !== extensionId) return null;
-      return { scope: "global", scopeId: extensionId, extensionId, sync: "personal" as CorePreferenceSync };
+      return { scope: "global", scopeId: extensionId, extensionId, sync: "device" as CorePreferenceSync };
     }
     const owner = owners.resolveInstance(input.owner_id);
     return owner?.extensionId === extensionId

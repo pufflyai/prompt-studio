@@ -49,7 +49,8 @@ export const createCorePreferences = (
     return lease ? privateRecordSpace(lease) : undefined;
   };
   const targets = async (key: Omit<CorePreferenceKey, "key">) => {
-    const selected: PreferenceTargets = { projectId: preferenceProject(key), privateOwner: await privateSpace() };
+    const projectId = preferenceProject(key);
+    const selected: PreferenceTargets = { projectId, privateOwner: projectId ? await privateSpace() : undefined };
     return selected;
   };
   const intents = () => (input.local.meta.get(intentsKey) ?? {}) as Record<string, Intent>;
@@ -100,10 +101,12 @@ export const createCorePreferences = (
       withOwnerAdmission(value.extensionId, async () => {
         const selected = await targets(value);
         await recover(value, selected);
-        if (value.sync === "personal" && !selected.privateOwner) throw new Error("private_owner_unavailable");
-        if (value.sync !== "device" && !selected.projectId)
+        // Account-wide preferences need a separate storage surface. This release keeps them local.
+        const sync = value.sync === "personal" && !selected.projectId ? "device" : value.sync;
+        if (sync === "personal" && !selected.privateOwner) throw new Error("private_owner_unavailable");
+        if (sync !== "device" && !selected.projectId)
           throw new Error("Record-backed preferences require project context");
-        const { value: json, sync, ...key } = value;
+        const { value: json, sync: _requestedSync, ...key } = value;
         const operation = `preference:${crypto.randomUUID()}`;
         const id = requestHash([selected.projectId ?? null, preferenceNamespace(key), key.key]);
         const intent: Intent = {

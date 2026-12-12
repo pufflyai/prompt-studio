@@ -39,10 +39,24 @@ are part of the records engine; they are not a cache of remote payloads.
 
 Readable numbers, shared project information, resource Activity, preferences,
 and personal history become core-owned items. Team preferences use the project
-space; personal preferences and history use the user's private space. Device
+space; project-scoped personal preferences and history use the user's private
+space. Global preferences stay device-local in `app.db device_preferences` for
+this release, as decided on 2026-12-12. Account-wide preferences need a new storage
+surface outside one stream per project space and are deferred to PS-1499. Device
 preferences stay local. Saved views belong to the board's extension. Project
 skills belong to `pstdio.skill-browser`, supplied through a public records-backed
 skill contribution. Views, team preferences, and project skills start syncing.
+
+A device has one user; several accounts on a device is an edge case. Sessions and
+workspaces keep their original account ownership through sign-out, restart and
+later local edits. The first authenticated sign-in adopts genuinely unclaimed
+history, matching `claimLocalRecords`; no adoption screen or shared-machine
+workflow is introduced. Existing claims never move to the next signed-in account.
+
+Declared text will have a separate, measured budget; its exact value remains
+unapproved. Other record data keeps the 256 KiB limit. Documents are not split.
+Planner's release migration may add only its needed bounded, index-backed read
+models, each checked with bug-class 6 `EXPLAIN QUERY PLAN` coverage (PS-1496).
 
 `activity_events`, its write API, and session/workspace activity lists are
 retired at the breaking API transition. Resource Activity stays. Session

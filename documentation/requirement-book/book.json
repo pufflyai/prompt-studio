@@ -3486,6 +3486,19 @@
       "acceptance": [],
       "related": ["RB 9.A.40", "RB 9.A.67"],
       "governing": ["RB 1.A.3"]
+    },
+    {
+      "ref": "RB 9.A.70",
+      "chapter": 9,
+      "title": "One device belongs to one user",
+      "level": 2,
+      "statement": "One device has one user. Several accounts on one device is an edge case; do not add shared-machine workflows or architecture. An account's own sessions and workspaces stay with that account through sign-out, restart and later local edits. The first authenticated sign-in adopts genuinely unclaimed local history without an explicit adoption step. Existing account claims do not move to a later signed-in account.",
+      "rationale": "User decision on 2026-12-12 in PS-1476.",
+      "status": "accepted",
+      "section": "Cloud requirements",
+      "acceptance": [],
+      "related": ["RB 9.A.46", "RB 9.A.67"],
+      "governing": ["RB 1.A.3"]
     }
   ],
   "retired": [

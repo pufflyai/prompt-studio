@@ -1,8 +1,13 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createSqliteCoreServices, openSqliteDatabase } from "pstdio-db/sqlite";
+import {
+  createSqliteCoreServices,
+  createSqliteExtensionSettingsAppService,
+  createSqliteWebviewPreferencesAppService,
+  openSqliteDatabase,
+} from "pstdio-db/sqlite";
 import { createAppRecordsServices } from "../records/service";
 
 const fixture = () => {
@@ -12,16 +17,24 @@ const fixture = () => {
   local.projects.create({ id: "p", name: "Project" });
   local.projects.create({ id: "q", name: "Second project" });
   let active: { owner: { managerOrigin: string; accountId: string }; controller: AbortController } | undefined;
+  let ownerLookups = 0;
   const open = () =>
     createAppRecordsServices({
       home,
       storageRoot: join(home, "storage"),
       deviceId: "device-a",
       local,
-      privateOwner: async () => active && { owner: active.owner, signal: active.controller.signal },
+      privateOwner: async () => {
+        ownerLookups++;
+        return active && { owner: active.owner, signal: active.controller.signal };
+      },
     });
   let services = open();
   return {
+    home,
+    get ownerLookups() {
+      return ownerLookups;
+    },
     get preferences() {
       return services.core.preferences;
     },
@@ -33,6 +46,9 @@ const fixture = () => {
     },
     get db() {
       return connection.db.$client;
+    },
+    get appDb() {
+      return connection.db;
     },
     login(accountId: string, managerOrigin = "https://manager.example") {
       active?.controller.abort();
@@ -57,6 +73,84 @@ const fixture = () => {
   };
 };
 const key = { scope: "project", scopeId: "p", extensionId: "example.a", key: "config" };
+
+test("global personal preferences stay in device_preferences without sign-in or a records stream", async () => {
+  const f = fixture();
+  const global = { ...key, scope: "global", scopeId: "global" };
+  try {
+    expect(await f.preferences.set({ ...global, sync: "personal", value: { enabled: true } })).toMatchObject({
+      sync: "device",
+      projectId: null,
+    });
+    expect(
+      f.local.preferences.get({ scope: "global", scope_id: "global", extension_id: key.extensionId, key: key.key })
+        ?.value,
+    ).toEqual({ enabled: true });
+    await f.restart();
+    f.login("alice");
+    expect(await f.preferences.get(global)).toMatchObject({ sync: "device", value: { enabled: true } });
+    expect((await f.preferences.query({ ...global, limit: 1 })).rows).toHaveLength(1);
+    f.logout();
+    await f.preferences.set({ ...global, sync: "personal", value: { enabled: false } });
+    expect(await f.preferences.get(global)).toMatchObject({ sync: "device", value: { enabled: false } });
+    expect(f.ownerLookups).toBe(0);
+    expect(existsSync(join(f.home, "records"))).toBe(false);
+    await f.preferences.remove(global);
+    expect(await f.preferences.get(global)).toBeNull();
+  } finally {
+    await f.close();
+  }
+});
+
+test("installed settings and user webview preferences work before sign-in and persist locally after reopen", async () => {
+  const f = fixture();
+  try {
+    const installed = f.local.extensions.register({
+      install_name: "a",
+      extension_id: key.extensionId,
+      display_name: "Example",
+      source_kind: "local_path",
+      source_path: join(f.home, "extension"),
+    });
+    const setting = {
+      owner_type: "installed_extension" as const,
+      owner_id: installed.id,
+      extension_id: key.extensionId,
+      key: "theme",
+    };
+    const webview = { extension_id: key.extensionId, scope_type: "user", scope_id: "global", name: "range" };
+    const adapters = () => ({
+      settings: createSqliteExtensionSettingsAppService(f.appDb, f.preferences),
+      webview: createSqliteWebviewPreferencesAppService(f.appDb, f.preferences),
+    });
+    await adapters().settings.setValue({ ...setting, value_json: "dark" });
+    await adapters().webview.set({ ...webview, value_json: "now-6h" });
+    expect(
+      f.local.preferences.get({
+        scope: "global",
+        scope_id: key.extensionId,
+        extension_id: key.extensionId,
+        key: "setting:theme",
+      })?.value,
+    ).toMatchObject({ value: "dark" });
+    expect(
+      f.local.preferences.get({
+        scope: "user",
+        scope_id: "global",
+        extension_id: key.extensionId,
+        key: "webview:range",
+      })?.value,
+    ).toBe("now-6h");
+    await f.restart();
+    expect(await adapters().settings.getValue(setting)).toMatchObject({ value_json: "dark" });
+    expect(await adapters().webview.get(webview)).toBe("now-6h");
+    await adapters().webview.set({ ...webview, value_json: "now-24h" });
+    expect(await adapters().webview.get(webview)).toBe("now-24h");
+    expect(existsSync(join(f.home, "records"))).toBe(false);
+  } finally {
+    await f.close();
+  }
+});
 
 test("preference scope moves keep one reusable logical slot and survive app and records reopen", async () => {
   const f = fixture();

@@ -29,6 +29,14 @@ device, personal, then team precedence and ordered, resumable scope transitions.
 owner admission serializes local quota checks and writes. Usage sums actual encoded JSON
 bytes in SQL across owned spaces. These operations are not cross-file transactions.
 
-Global personal preferences without project context and logged-out private history
-links still depend on the explicitly tracked namespace/lifecycle decisions. There is no
-pseudo account, shared-space substitute, or host preference/link table.
+Global preferences without project context remain in `app.db device_preferences`
+for this release; direct global core preference operations need no sign-in.
+Webview quota checks retain the aggregate usage calculation, including current
+private project preferences when an account lease is available. Account-wide
+preference storage is deferred to PS-1499. Project-scoped personal preferences
+keep the private-space route.
+
+A device has one user. Sessions and workspaces keep their persisted account claim
+through sign-out, restart and later edits; genuinely unclaimed history is adopted
+by the first authenticated sign-in. Private history link composition still needs
+its implementation before whole-app SQLite qualification.

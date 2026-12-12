@@ -54,7 +54,6 @@ export const createSqliteWebviewPreferencesAppService = (db: SqliteDbClient, cor
           throw new Error("preference_too_large: extension exceeds 256 KiB");
         let sync: CorePreferenceSync = "device";
         if (key.scope === "project") sync = "team";
-        if (key.scope === "user") sync = "personal";
         await core.set({ ...key, sync, value: input.value_json as JsonValue });
       });
     },
