@@ -1,6 +1,7 @@
 import {
   defineExtension,
   defineKeybinding,
+  type NavigationItemContribution,
   type PageContribution,
   type ViewContribution,
 } from "@pstdio/sdk/extensions";
@@ -37,5 +38,5 @@ export default defineExtension({
       ),
     ),
   ],
-  navigationItems: examples.flatMap((example) => example.navigationItems),
+  navigationItems: examples.flatMap<NavigationItemContribution>((example) => example.navigationItems),
 });
