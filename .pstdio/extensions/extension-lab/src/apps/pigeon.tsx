@@ -118,7 +118,7 @@ export const ReadingPane = (props: { input: ExampleViewInput }) => {
         </HStack>
         <Separator />
         {thread.body.map((paragraph) => (
-          <Text key={paragraph} fontFamily="display" fontSize="lg" lineHeight="1.7">
+          <Text key={paragraph} fontFamily="document" fontSize="lg" lineHeight="1.7">
             {paragraph}
           </Text>
         ))}

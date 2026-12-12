@@ -1,4 +1,4 @@
-import { Box, Editable, HStack, Stack, Text } from "@chakra-ui/react";
+import { Editable, HStack, Stack, Text } from "@chakra-ui/react";
 import { AlertMessage, IconPicker, optionIcons, ScrollArea } from "@pstdio/ui";
 import { MarkdownEditor } from "@pstdio/ui/rich-text";
 import type { ReactNode } from "react";
@@ -98,25 +98,16 @@ export const ScribbleEditor = (props: ScribbleEditorProps) => {
           <Editable.Input aria-label="Note title" h="auto" p="0" {...titleType} />
         </Editable.Root>
         {error ? <AlertMessage status="error" title={error} /> : null}
-        {/* The editor sets its text from the body font and its links from blue; the notebook page
-            rebinds both to the theme's serif display font and accent, as in the UI Core showcase. */}
-        <Box
-          css={{
-            "--chakra-fonts-body": "var(--chakra-fonts-display)",
-            "--chakra-colors-blue-600": "var(--chakra-colors-border-accent)",
-          }}
-        >
-          <MarkdownEditor
-            ariaLabel={`Edit ${title}`}
-            key={id}
-            defaultState={content}
-            fullWidth
-            isEditable={!disabled}
-            padding="0"
-            scrollable={false}
-            onChange={onContentChange}
-          />
-        </Box>
+        <MarkdownEditor
+          ariaLabel={`Edit ${title}`}
+          key={id}
+          defaultState={content}
+          fullWidth
+          isEditable={!disabled}
+          padding="0"
+          scrollable={false}
+          onChange={onContentChange}
+        />
         {footer}
       </Stack>
     </ScrollArea>

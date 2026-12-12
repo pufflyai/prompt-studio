@@ -9,6 +9,13 @@
     "editorWidget.background": "#f3eee1",
     "focusBorder": "#866747",
     "button.background": "#866747",
-    "button.foreground": "#ffffff"
+    "button.foreground": "#ffffff",
+    "textLink.foreground": "#866747"
+  },
+  "pstdio": {
+    "uiCore": {
+      "displayFontFamily": ["Georgia", "serif"],
+      "documentFontFamily": ["Georgia", "serif"]
+    }
   }
 }

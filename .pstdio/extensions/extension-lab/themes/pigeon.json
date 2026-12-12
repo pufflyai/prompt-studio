@@ -10,5 +10,11 @@
     "focusBorder": "#286455",
     "button.background": "#286455",
     "button.foreground": "#ffffff"
+  },
+  "pstdio": {
+    "uiCore": {
+      "displayFontFamily": ["Georgia", "serif"],
+      "documentFontFamily": ["Georgia", "serif"]
+    }
   }
 }
