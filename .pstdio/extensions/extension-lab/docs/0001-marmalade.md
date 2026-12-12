@@ -21,7 +21,7 @@ Use **Document actions** at the end of the tool rail for Undo, Redo, Duplicate s
 - Undo and Redo restore document edits across all views, including after reopening. The last 20 edits are retained. Selecting layers, changing tools, expanding groups, and panning or zooming do not consume history.
 - New clears the sample document. Restore sample brings it back. Document edits survive reopening.
 
-The sample includes paired image/mask previews and an unavailable reference row. The mask preview represents a full-image mask; this example does not edit masks. Brush strokes are vector paths. PSD files, raster retouching, and advanced masks are outside this example.
+The sample matches the UI Core showcase: a locked Great Wave image, a caption card, and the title and credit text. Image layers saved with a mask show a paired mask preview; this example does not edit masks. Brush strokes are vector paths. PSD files, raster retouching, and advanced masks are outside this example.
 
 Use the shared shortcut mode (Alt+Shift+Space), then **Current view** (A), followed by V, T, R, E, B, H, or Z to select tools. Ctrl/Cmd+Z undoes; Ctrl/Cmd+Shift+Z redoes; Ctrl/Cmd+D duplicates; Ctrl/Cmd+G groups; Ctrl/Cmd+Shift+G ungroups; Delete removes selected layers. Text fields and IME keep their normal editing shortcuts. Menus and modals keep keyboard ownership.
 
@@ -98,4 +98,4 @@ For this inspector composition, use `ResizableSplitLayout` with a bottom panel, 
 
 The bundled [Great Wave image](../assets/great-wave.jpg) is Katsushika Hokusai's *Under the Wave off Kanagawa*, ca. 1830–32, Metropolitan Museum of Art, accession JP1847, [collection object 45434](https://www.metmuseum.org/art/collection/search/45434). The museum marks it public domain. Its Open Access image is bundled so editing does not require network access.
 
-*Updated at: 2026-12-11*
+*Updated at: 2026-12-12*

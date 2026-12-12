@@ -87,9 +87,7 @@ export const Playlist = (props: { input: ExampleViewInput }) => {
         align={{ base: "center", sm: "end" }}
         gap={{ base: "md", md: "2xl" }}
         p={{ base: "lg", md: "2xl" }}
-        bgGradient="to-b"
-        gradientFrom="bg.accent-subtle"
-        gradientTo="bg"
+        bgImage="linear-gradient(160deg, {colors.bg.accent-subtle}, {colors.bg} 85%)"
       >
         <Box w={{ base: "24", sm: "40", md: "52" }} flexShrink={0} boxShadow="md">
           <RecordPoster />

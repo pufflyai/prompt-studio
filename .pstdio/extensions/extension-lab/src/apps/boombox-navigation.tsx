@@ -9,6 +9,9 @@ export const BoomboxNav = () => (
     <BackToProject />
     <ExampleIcon name="Disc3" />
     <Text fontWeight="bold">Boombox</Text>
+    <Text ms="auto" pe="xs" color="fg.muted">
+      Record collection
+    </Text>
   </HStack>
 );
 

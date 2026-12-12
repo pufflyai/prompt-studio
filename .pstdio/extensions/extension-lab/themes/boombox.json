@@ -12,8 +12,8 @@
     "button.foreground": "#121510"
   },
   "pstdio": {
-    "uiCore": {
-      "fontFamily": ["Onest", "sans-serif"]
+    "colors": {
+      "bg.accent-subtle": "#3c3c28"
     }
   }
 }

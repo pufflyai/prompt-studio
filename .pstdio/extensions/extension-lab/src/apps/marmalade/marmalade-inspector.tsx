@@ -109,7 +109,7 @@ export const MarmaladeInspectorPanel = ({ layout }: { layout: MarmaladeInspector
     { type: "delete", label: "Delete layers", icon: "Trash2", disabled: !roots.length || protectedSelection },
   ] as const;
   return (
-    <Stack h="full" minH="0" gap="0" bg="bg.panel" aria-label="Marmalade inspector">
+    <Stack h="full" minH="0" gap="0" aria-label="Marmalade inspector">
       {error ? <EditingError error={error} retry={() => marmaladeStore.retry()} /> : null}
       {layout.error ? <EditingError error={layout.error} retry={layout.retry} /> : null}
       <ResizableSplitLayout

@@ -44,7 +44,7 @@ export const Inbox = (props: { input: ExampleViewInput }) => {
   return (
     <Stack h="full" gap="0" fontFamily="heading">
       <Stack gap="comfortable" p="sm" flexShrink={0}>
-        <Text as="h1" fontFamily="display" fontSize={{ base: "3xl", md: "4xl" }} lineHeight="1" letterSpacing="tight">
+        <Text as="h1" fontFamily="display" fontSize="4xl" lineHeight="1.04" letterSpacing="tight">
           {state.folder}
         </Text>
         <InputGroup startElement={<ExampleIcon name="Search" size={14} color="fg.muted" />}>
@@ -100,7 +100,7 @@ export const ReadingPane = (props: { input: ExampleViewInput }) => {
   return (
     <ScrollArea h="full">
       <Stack as="article" gap="5" p="sm" fontFamily="heading">
-        <Text as="h1" fontFamily="display" fontSize={{ base: "3xl", md: "4xl" }} lineHeight="1.1" letterSpacing="tight">
+        <Text as="h1" fontFamily="display" fontSize="4xl" lineHeight="1.04" letterSpacing="tight">
           {thread.subject}
         </Text>
         <HStack gap="xs">

@@ -190,6 +190,7 @@ export const MarmaladeProperties = (props: { state: MarmaladeState; layer: Marma
                     defaultValue: layer.fontWeight ?? "400",
                     options: [
                       { id: "400", name: "Regular" },
+                      { id: "600", name: "Semibold" },
                       { id: "700", name: "Bold" },
                     ],
                   },

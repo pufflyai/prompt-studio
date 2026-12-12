@@ -60,10 +60,10 @@ export const Boombox = () => (
         <Region area="main">
           <Playlist input={input} />
         </Region>
-        <Region area="side" bg="bg.panel">
+        <Region area="side">
           <SongDetails host={input.host} />
         </Region>
-        <Region area="player" bg="bg.panel">
+        <Region area="player">
           <BoomboxTransport host={input.host} />
         </Region>
       </>
@@ -104,7 +104,7 @@ export const Zipline = () => (
         <Region area="board">
           <ReleaseBoard input={input} />
         </Region>
-        <Region area="inspector" bg="bg.panel">
+        <Region area="inspector">
           <IssueInspector input={input} />
         </Region>
       </>
@@ -127,10 +127,10 @@ export const Kiln = () => (
         <Region area="viewport">
           <KilnViewport input={input} />
         </Region>
-        <Region area="timeline" bg="bg.panel">
+        <Region area="timeline">
           <KilnTimeline host={input.host} />
         </Region>
-        <Region area="inspector" bg="bg.panel">
+        <Region area="inspector">
           <KilnInspector input={input} />
         </Region>
       </>
@@ -153,7 +153,7 @@ export const Marmalade = () => (
         <Region area="canvas">
           <MarmaladeCanvas />
         </Region>
-        <Region area="inspector" bg="bg.panel">
+        <Region area="inspector">
           <MarmaladeInspectorPanel layout={canvasInspectorLayout} />
         </Region>
         <Region area="status" bg="transparent">

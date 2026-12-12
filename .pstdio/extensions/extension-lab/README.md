@@ -52,7 +52,7 @@ The six examples reproduce the [UI Core showcases from PR #2799](https://github.
 | Marmalade | `marmalade.tsx` | `marmalade-nav`, `marmalade-canvas`, `marmalade-inspector`, `marmalade-status`         |
 | Scribble  | `scribble.tsx`  | Native notebook tree, `scribble-document`                                              |
 
-Some differences remain because the host, not the example, draws them:
+Some differences remain because the host or the shared components, not the example, draw them:
 
 - The host sizes sidebars and side panels and remembers sizes people choose, so widths can differ from the showcase.
 - With `nav: false`, the host still reserves its header row, and it draws its own tab bars, such as Scribble's note tabs.
@@ -60,6 +60,7 @@ Some differences remain because the host, not the example, draws them:
 - Zipline's board uses the shared kanban, so its saved-views tab appears beside Issues and Dashboard, and its cards follow the shared card style. The kanban keeps its search and filters internal, so the dashboard has its own search and board filters do not narrow it.
 - The Zipline inspector is closed with the host panel's own control, because webviews cannot close panels.
 - Scribble and Pigeon set Georgia as their display and document typefaces in their themes, as in the showcases. Scribble's links use its accent through `textLink.foreground`.
+- Scribble's note text keeps the shared editor's sizes: 14px paragraphs and medium-weight headings, where the showcase uses 16px paragraphs and 22px semibold H2s. Themes cannot set document text sizes yet (PS-1501).
 - Marmalade keeps its layer groups, rotation, blend mode and layer toolbar, which the showcase does not have. The showcase's transform handles and text effects are not ported: Marmalade's canvas has no resize handles, and effects would need new document data and export support.
 
 `src/apps/example-apps.canvas.tsx` shows each example's real views in its own theme and sample data, laid out as the host arranges them. `src/apps/example-improvements.canvas.tsx` covers the compose dialog, record player and decimal transform controls. Canvas frames never save records.
@@ -100,4 +101,4 @@ The examples' layouts, data, and themes come from the UI Core showcases. Host co
 
 Example saves commit the complete field batch to one shared record. A failed batch leaves earlier saved values intact, and replacing a parent clears its older child patches. Existing example fields migrate once; Scribble keeps its native page records.
 
-*Updated at: 2026-12-11*
+*Updated at: 2026-12-12*
