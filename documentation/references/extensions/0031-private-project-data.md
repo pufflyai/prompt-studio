@@ -20,6 +20,8 @@ For an owner export use `client.account.projectPrivacy.export(projectId)` throug
 
 Deletion seals first, removes every private file including interrupted temporary writes, then clears the decision requirement. Interrupted deletion remains fenced and can be retried. Explicit owner deletion can settle a corrupt manifest; ordinary sync admission cannot repair unknown state. The seal remains after deletion and across restart, retry, stop-sync and re-enrollment.
 
+Project deletion also waits for the owner to settle device-local private data. After settlement, the ordinary project deletion route can proceed.
+
 Native personal enrollment, team-project reservation/enrollment, background Cloud activation and recovery admission all consult the same host boundary. Private writes and conversion serialize on the same per-device/project manifest. If a private write wins, enrollment waits for explicit owner settlement. If conversion wins, the later private write rejects. Disabled or uninstalled extensions cannot bypass this check. A second device has no access to the first device's private files; any private files already on that second device must be settled there before activation.
 
 ## Agents qualification remains pending

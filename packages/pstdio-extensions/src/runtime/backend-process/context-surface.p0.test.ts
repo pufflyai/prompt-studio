@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { ExtensionStorageApi } from "pstdio-api-contracts/extension-kernel";
+import type { ExtensionAccountApi, ExtensionStorageApi } from "pstdio-api-contracts/extension-kernel";
 import { makeRunner } from "../runner/runner.test-fixture";
 import { extensionContextSurface } from "./context-surface";
 import { uncoveredContextFunctions } from "./context-surface-coverage";
@@ -65,4 +65,25 @@ test("private storage capability and calls survive the backend scope boundary", 
   expect(await context.storage.private!.read("opaque")).toBe("synthetic private text");
   await context.storage.private!.delete("opaque");
   expect(await scoped.private!.read("opaque")).toBeUndefined();
+});
+
+test("the process context omits private operations that the host does not provide", () => {
+  const host = {
+    projectId: "project",
+    storage: { scope: () => ({}) },
+    account: { projectPrivacy: { status: async () => ({ sealed: false, decisionRequired: false, entries: [] }) } },
+  };
+  const surface = extensionContextSurface(host);
+  const context = createSurfaceFacade(surface, collectSurfaceValues(host, surface), {
+    signal: new AbortController().signal,
+    call: async () => {},
+    notify: () => {},
+  }) as { storage: ExtensionStorageApi; account: ExtensionAccountApi };
+  const scoped = context.storage.scope({
+    type: "resource",
+    resource: { extensionId: "example.private", type: "note", id: "note" },
+  });
+  expect(context.storage.private).toBeUndefined();
+  expect(scoped.private).toBeUndefined();
+  expect(context.account.projectPrivacy?.delete).toBeUndefined();
 });

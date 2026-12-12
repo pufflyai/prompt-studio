@@ -118,13 +118,17 @@ const createPublisherIdentity =
   };
 
 const bindPrivateProjectFiles = (
-  input: { file: string; environment: RouteDeps["environmentService"] },
+  input: {
+    file: string;
+    environment: RouteDeps["environmentService"];
+    projects: Pick<RouteDeps["projectService"], "get">;
+  },
   localProjectIds: () => Promise<string[]>,
 ) =>
   createProjectPrivateData({
     accountFile: input.file,
     deviceId: async () => (await input.environment.get()).environmentId,
-    isLocal: async (id) => (await localProjectIds()).includes(id),
+    isLocal: async (id) => Boolean(await input.projects.get(id)) && (await localProjectIds()).includes(id),
   });
 
 export const createNativeAccount = (input: {

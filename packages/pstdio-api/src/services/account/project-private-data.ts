@@ -34,6 +34,17 @@ export const createProjectPrivateData = (input: {
   };
   const read = (manifest: string) =>
     readPrivateFile(manifest, schema, { sealed: false, decisionRequired: false, entries: [] });
+  const hasPrivateFiles = async (root: string) => {
+    const files = await readdir(root).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") return [];
+      throw error;
+    });
+    return files.some((file) => file !== "manifest.json");
+  };
+  const needsOwnerDecision = async ({ root, manifest }: Awaited<ReturnType<typeof paths>>) => {
+    const state = await read(manifest);
+    return state.decisionRequired || state.entries.length > 0 || (await hasPrivateFiles(root));
+  };
   const assertLocal = async (projectId: string, sealed: boolean) => {
     if (sealed || !(await input.isLocal(projectId)))
       throw new AccountRequestError("Private storage is available only in an independently local project.");
@@ -114,15 +125,18 @@ export const createProjectPrivateData = (input: {
           if (file !== "manifest.json") await rm(join(root, file), { force: true });
         await writePrivateFile(manifest, { sealed: true, decisionRequired: false, entries: [] });
       }),
+    requiresRemovalDecision: (projectId: string) =>
+      locked(projectId, (path) => needsOwnerDecision(path).catch(() => true)),
+    withProjectRemoval: <T>(projectId: string, remove: () => Promise<T>) =>
+      locked(projectId, async (path) => {
+        if (await needsOwnerDecision(path).catch(() => true)) return null;
+        return remove();
+      }),
     seal: (projectId: string) =>
       locked(projectId, async ({ root, manifest }) => {
         const state = await read(manifest);
         if (state.decisionRequired || state.entries.length) throw conversionRequired();
-        const files = await readdir(root).catch((error: NodeJS.ErrnoException) => {
-          if (error.code === "ENOENT") return [];
-          throw error;
-        });
-        if (files.some((file) => file !== "manifest.json")) throw conversionRequired();
+        if (await hasPrivateFiles(root)) throw conversionRequired();
         if (state.sealed) return;
         await writePrivateFile(manifest, { sealed: true, decisionRequired: false, entries: [] });
       }),

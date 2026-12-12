@@ -94,7 +94,7 @@ export const serviceSurfaces: Members = {
     stream: { kind: "iterate", signalArg: 1 },
   }),
   account: object({
-    projectPrivacy: object(calls("status", "delete")),
+    projectPrivacy: object(calls("status")),
     ...calls(
       "status",
       "createTeam",
