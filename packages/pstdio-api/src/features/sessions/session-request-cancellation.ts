@@ -12,12 +12,17 @@ const checkpointCancelledConversation = async (sessionId: string, entry: ActiveS
   const position = entry.submissionCheckpointPosition;
   if (saved && position !== undefined)
     await deps.sessionQueueEntriesService?.finishSubmissionAfterCheckpoint?.(sessionId, position);
+  return saved;
 };
 
 const finalizeCancellation = async (sessionId: string, entry: ActiveSession | null, deps: CancellationDeps) => {
   if (!entry || deps.sessionService.store.get(sessionId) !== entry) return;
   cancelSessionControls(entry);
-  await checkpointCancelledConversation(sessionId, entry, deps);
+  const saved = await checkpointCancelledConversation(sessionId, entry, deps);
+  const position = entry.submissionCheckpointPosition;
+  const queue = deps.sessionQueueEntriesService;
+  if (saved && position !== undefined && queue && (await queue.isSubmission?.(sessionId, position)))
+    await queue.remove(position);
   deps.sessionService.store.remove(sessionId, entry);
 };
 
