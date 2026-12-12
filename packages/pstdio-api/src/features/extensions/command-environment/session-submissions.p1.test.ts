@@ -441,7 +441,7 @@ test("stopping while the provider reply is being saved preserves it in the cance
 test("stopping during provider startup keeps output emitted before the provider returned", async () => {
   const entered = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
-  const settledReceipt = Promise.withResolvers<void>();
+  const guardRemoved = Promise.withResolvers<void>();
   const f = await fixture(undefined, {
     beforeProviderReturns: async () => {
       entered.resolve();
@@ -449,10 +449,11 @@ test("stopping during provider startup keeps output emitted before the provider 
     },
   });
   const queue = f.app.deps.sessionQueueEntriesService;
-  const finish = queue.finishSubmissionAfterCheckpoint;
-  const settlement = spyOn(queue, "finishSubmissionAfterCheckpoint").mockImplementationOnce(async (...args) => {
-    await finish(...args);
-    settledReceipt.resolve();
+  const remove = queue.remove;
+  const retirement = spyOn(queue, "remove").mockImplementationOnce(async (...args) => {
+    const result = await remove(...args);
+    guardRemoved.resolve();
+    return result;
   });
   try {
     const submitted = await f.api.submissions.submit(f.request);
@@ -460,7 +461,7 @@ test("stopping during provider startup keeps output emitted before the provider 
     await f.app.deps.sessionService.cancel(submitted.sessionId);
     expect(await f.api.submissions.get({ key: submitted.key })).toMatchObject({ status: "running" });
     release.resolve();
-    await settledReceipt.promise;
+    await guardRemoved.promise;
     expect(await f.api.submissions.get({ key: submitted.key })).toMatchObject({
       status: "cancelled",
       exitCause: "user_stop",
@@ -468,7 +469,7 @@ test("stopping during provider startup keeps output emitted before the provider 
     });
   } finally {
     release.resolve();
-    settlement.mockRestore();
+    retirement.mockRestore();
     await f.app.close();
   }
 });
