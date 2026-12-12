@@ -41,13 +41,11 @@ export const openTicketPageInMain = async (
     {},
     { resource: { type: "ticket", id: ticketId, extensionId: "pstdio.planner", projectId } },
   );
-  await page.evaluate(
-    async (target) => {
-      const host = window as Window & { __pstdioDashboardWorkbench?: WorkbenchCore };
-      const workbench = host.__pstdioDashboardWorkbench;
-      if (!workbench) throw new Error("Dashboard workbench is not ready");
-      await workbench.navigation.openTarget(target);
-    },
-    { ...target, region: "main" },
-  );
+  await page.evaluate(async (canonicalOpening) => {
+    const host = window as Window & { __pstdioDashboardWorkbench?: WorkbenchCore };
+    const workbench = host.__pstdioDashboardWorkbench;
+    if (!workbench) throw new Error("Dashboard workbench is not ready");
+    const target = JSON.parse(canonicalOpening) as NavigationTargetPage;
+    await workbench.navigation.openTarget({ ...target, region: "main" });
+  }, JSON.stringify(target));
 };
