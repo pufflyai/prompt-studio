@@ -11,6 +11,13 @@ export class BackendUnavailableError extends Error {
   }
 }
 
+export class ExtensionDefinitionMismatchError extends BackendUnavailableError {
+  constructor(readonly extensionId: string) {
+    super(`Extension ${extensionId} reported a different definition than when it was loaded. Reload the extension.`);
+    this.name = "ExtensionDefinitionMismatchError";
+  }
+}
+
 // Kept beside the error, so neither extension code nor a serialized error can claim a stop.
 const backendStops = new WeakMap<object, () => Promise<void>>();
 

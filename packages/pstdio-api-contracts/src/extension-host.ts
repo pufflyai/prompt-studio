@@ -17,6 +17,8 @@ export const readExtensionConnectionOrigin = (value: unknown) => {
 };
 
 export const extensionUpgradeNeedsReviewCode = "extension_upgrade_needs_review";
+export const extensionReloadRequiredCode = "extension_reload_required";
+export type ExtensionReloadTarget = { extensionId: string; instanceId?: string };
 
 export const selectExtensionUpgradeCandidates = <
   T extends { extensionId: string; canUpgrade: boolean; hasPublishedAlternative?: boolean },
