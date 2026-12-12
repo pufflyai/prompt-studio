@@ -38,6 +38,8 @@ export const createPublishedExtensionAlternative = (
     const entry = await lookup(id);
     if (!release || !entry?.extensionId)
       throw new ExtensionUpgradeUnavailableError("This local copy has no published alternative.");
+    if (entry.origin.kind === "registry")
+      return { source: entry.origin.path, registrySource: { url: entry.origin.url, id: entry.origin.path } };
     if (release.source === "registry" && entry.origin.ref === "{hostRelease}") {
       return {
         source: entry.installName,

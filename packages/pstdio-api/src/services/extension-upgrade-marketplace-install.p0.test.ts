@@ -73,6 +73,7 @@ describe("marketplace extension installation", () => {
         getInstalledSource: async () => null as never,
         getProjectExtensionInstance: async () => null as never,
         listProjectExtensionInstances: async () => [],
+        installedSourceProjectIds: async () => [],
         assertInstalledSourceChoice: async () => {},
         registerInstalledSource: async () => {
           throw new Error("should not register");
@@ -117,6 +118,7 @@ describe("marketplace extension installation", () => {
         getInstalledSource: async () => null as never,
         getProjectExtensionInstance: async () => null as never,
         listProjectExtensionInstances: async () => [],
+        installedSourceProjectIds: async () => [],
         assertInstalledSourceChoice: async () => {},
         registerInstalledSource: async () => null as never,
       },

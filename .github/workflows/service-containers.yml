@@ -48,7 +48,7 @@ jobs:
           E2E_PACKAGED_BINARY_PATH: ${{ github.workspace }}/packages/pstdio/dist/platforms/cli-linux-x64/bin/pstdio
           E2E_PSX_REAL_SERVICE: "1"
           E2E_PSX_TEST_IMAGE: pstdio-psx-smoke
-        run: bun run --cwd packages/e2e test:packaged:cli -- --test-name-pattern "independently published|identical archives across time"
+        run: bun run --cwd packages/e2e test:packaged:cli -- --test-name-pattern "independently published|identical archives across time|every publisher uses the public CLI|a packaged Planner install"
       - name: Provision Chromium for the UI delivery smoke
         run: packages/pstdio/dist/platforms/cli-linux-x64/bin/pstdio extensions install-browser
       - name: Upgrade through Settings

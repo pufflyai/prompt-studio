@@ -1,10 +1,11 @@
-import { Avatar, HStack, Stack, Text } from "@chakra-ui/react";
+import { Avatar, HStack, Stack, Text, VisuallyHidden } from "@chakra-ui/react";
 import type { DeviceLogin, TeamMember } from "@pstdio/sdk/extensions";
-import { Checkbox, DeleteConfirmationModal } from "@pstdio/ui";
+import { DeleteConfirmationModal, Palette } from "@pstdio/ui";
 import { useRef, useState } from "react";
 import { Button } from "./button";
 import { useCloudContext } from "./cloud-context";
 import { CloudError } from "./cloud-error";
+import { CloudIcon } from "./cloud-label";
 import { useTeamQuery } from "./team-query";
 
 interface TeamProjectSharingProps {
@@ -12,10 +13,12 @@ interface TeamProjectSharingProps {
   projectId: string;
   login: DeviceLogin;
   refresh: () => void;
+  name: string;
+  close: () => void;
 }
 
 export const TeamProjectSharing = (props: TeamProjectSharingProps) => {
-  const { accountId, projectId, refresh, login } = props;
+  const { accountId, projectId, refresh, login, name, close } = props;
   const { client, t } = useCloudContext();
   const expected = { accountId: login.accountId, managerOrigin: login.managerOrigin };
   const projects = useTeamQuery({ op: "projectAccess", accountId }, login);
@@ -53,51 +56,82 @@ export const TeamProjectSharing = (props: TeamProjectSharingProps) => {
   };
   const failure = error ?? projects.error?.message ?? members.error?.message;
   return (
-    <Stack gap="sm">
-      <Text textStyle="label/M/medium">{t("sharing.title", "Project access")}</Text>
-      {(!projects.data || !members.data) && !failure && (
-        <Text role="status">{t("sharing.loading", "Loading project access…")}</Text>
-      )}
-      {project &&
-        members.data?.map((member) => {
-          const granted = project.userIds.includes(member.userId);
-          return (
-            <HStack key={member.userId} justify="space-between">
-              <HStack gap="sm">
-                <Avatar.Root size="xs">
-                  <Avatar.Fallback name={member.name} />
-                </Avatar.Root>
-                <Text>{member.name}</Text>
-              </HStack>
-              <Checkbox
-                checked={granted}
-                disabled={busy}
-                inputProps={{
-                  "aria-label": t("sharing.accessNamed", "Project access for {{name}}", { name: member.name }),
-                }}
-                onCheckedChange={({ checked }) => {
-                  if (checked) void change(member, true).catch(() => {});
-                  else setConfirmation(member);
-                }}
+    <>
+      <Palette
+        open
+        label={t("sharing.titleNamed", "Project access: {{name}}", { name })}
+        placeholder={t("sharing.search", "Search members…")}
+        inputIcon={<CloudIcon name="search" />}
+        emptyLabel={
+          (!projects.data || !members.data) && !failure
+            ? t("sharing.loading", "Loading project access…")
+            : t("sharing.noMembers", "No members found.")
+        }
+        onClose={close}
+        footerStart={
+          <Stack gap="xs" minW="0">
+            <Text textStyle="label/S/regular" color="fg.muted" truncate>
+              {name}
+            </Text>
+            {projects.data && members.data && !project && (
+              <Text color="fg.muted">
+                {t("sharing.unavailable", "This project is no longer available to your account.")}
+              </Text>
+            )}
+            {!confirmation && failure && (
+              <CloudError
+                inline
+                message={failure}
+                onClose={error ? () => setError(undefined) : undefined}
+                action={
+                  <Button size="sm" disabled={busy} onClick={reload}>
+                    {t("actions.retry", "Retry")}
+                  </Button>
+                }
               />
+            )}
+          </Stack>
+        }
+        footerEnd={
+          <Button size="xs" variant="ghost" onClick={close}>
+            {t("members.done", "Done")}
+          </Button>
+        }
+        entries={(project && members.data ? members.data : []).map((member) => ({
+          id: member.userId,
+          searchText: member.name,
+          icon: (
+            <Avatar.Root size="2xs">
+              <Avatar.Fallback name={member.name} />
+            </Avatar.Root>
+          ),
+          label: (
+            <HStack gap="sm" minW="0">
+              <Text truncate>{member.name}</Text>
+              <VisuallyHidden>
+                {project!.userIds.includes(member.userId)
+                  ? t("sharing.hasAccess", "Has access")
+                  : t("sharing.noAccess", "No access")}
+              </VisuallyHidden>
             </HStack>
-          );
-        })}
-      {projects.data && members.data && !project && (
-        <Text color="fg.muted">{t("sharing.unavailable", "This project is no longer available to your account.")}</Text>
-      )}
-      {!confirmation && failure && (
-        <CloudError
-          inline
-          message={failure}
-          onClose={error ? () => setError(undefined) : undefined}
-          action={
-            <Button size="sm" disabled={busy} onClick={reload}>
-              {t("actions.retry", "Retry")}
-            </Button>
-          }
-        />
-      )}
+          ),
+          isSelected: project!.userIds.includes(member.userId),
+          endContent:
+            member.role === "owner" ? (
+              <HStack gap="xs">
+                <Text textStyle="label/XS" color="fg.muted">
+                  {t("teams.owner", "Owner")}
+                </Text>
+                {project!.userIds.includes(member.userId) && <CloudIcon name="check" compact />}
+              </HStack>
+            ) : undefined,
+          onActivate: () => {
+            if (working.current || projects.error || members.error) return;
+            if (project!.userIds.includes(member.userId)) setConfirmation(member);
+            else void change(member, true).catch(() => {});
+          },
+        }))}
+      />
       {confirmation && (
         <DeleteConfirmationModal
           open
@@ -114,6 +148,19 @@ export const TeamProjectSharing = (props: TeamProjectSharingProps) => {
           {error && <CloudError inline message={error} onClose={() => setError(undefined)} />}
         </DeleteConfirmationModal>
       )}
-    </Stack>
+    </>
+  );
+};
+
+export const TeamProjectAccessAction = (props: Omit<TeamProjectSharingProps, "name" | "close">) => {
+  const [open, setOpen] = useState(false);
+  const { t } = useCloudContext();
+  return (
+    <>
+      <Button size="sm" variant="ghost" onClick={() => setOpen(true)}>
+        {t("sharing.title", "Project access")}
+      </Button>
+      {open && <TeamProjectSharing {...props} name={t("project.title", "This project")} close={() => setOpen(false)} />}
+    </>
   );
 };

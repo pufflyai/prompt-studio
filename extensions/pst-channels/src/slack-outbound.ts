@@ -1,0 +1,134 @@
+import { createSlackAdapter } from "@chat-adapter/slack";
+import { ErrorCode, type Logger, LogLevel, WebClient, type WebClientOptions } from "@slack/web-api";
+import { Chat, ConsoleLogger } from "chat";
+import { type DeliveryTransport, type PostResult, slackMessageId } from "./delivery";
+import { slackChannelId } from "./gateway-protocol";
+import { SlackState } from "./slack-state";
+
+const quiet: Logger = {
+  debug() {},
+  info() {},
+  warn() {},
+  error() {},
+  setLevel() {},
+  setName() {},
+  getLevel: () => LogLevel.ERROR,
+};
+
+const webClientOptions: WebClientOptions = {
+  logger: quiet,
+  timeout: 8000,
+  retryConfig: { retries: 0 },
+  rejectRateLimitedCalls: true,
+};
+
+export class SlackConnectionError extends Error {
+  constructor(
+    readonly code: "credential_unavailable" | "wrong_workspace" | "offline",
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export const openSlackOutbound = async ({
+  apiUrl,
+  stateRoot,
+  teamId,
+  token,
+}: {
+  apiUrl?: string;
+  stateRoot: string;
+  teamId: string;
+  token: string | undefined;
+}): Promise<DeliveryTransport & { close(): Promise<void> }> => {
+  if (!token?.startsWith("xoxb-")) {
+    throw new SlackConnectionError("credential_unavailable", "Grant a Slack bot token to start this connection.");
+  }
+  const client = new WebClient(token, { ...webClientOptions, slackApiUrl: apiUrl });
+  const auth = await client.auth.test().catch((error: unknown) => {
+    const code = errorCode(error);
+    throw code === ErrorCode.PlatformError
+      ? new SlackConnectionError("credential_unavailable", "Slack did not accept the bot token.")
+      : new SlackConnectionError("offline", "Could not reach Slack.");
+  });
+  if (!auth.user_id || auth.team_id !== teamId || auth.is_enterprise_install === true) {
+    throw new SlackConnectionError("wrong_workspace", "The token must belong to this Slack workspace.");
+  }
+
+  const adapter = createSlackAdapter({
+    apiUrl,
+    mode: "webhook",
+    webhookVerifier: async () => null,
+    botToken: token,
+    botUserId: auth.user_id,
+    logger: new ConsoleLogger("silent"),
+    webClientOptions,
+  });
+  const state = new SlackState(stateRoot);
+  const chat = new Chat({ adapters: { slack: adapter }, state, userName: "Prompt Studio", logger: "silent" });
+  try {
+    await chat.initialize();
+  } catch {
+    await state.disconnect();
+    throw new SlackConnectionError("offline", "Could not open Slack adapter state.");
+  }
+
+  return {
+    close: () => chat.shutdown(),
+    async post({ target, text }): Promise<PostResult> {
+      // C1 has no thread replies or live ingress. Bound one final post before handing it to Slack.
+      if (target.teamId !== teamId || !slackChannelId.test(target.channelId) || !text.trim() || text.length > 3000) {
+        return { kind: "rejected" };
+      }
+      try {
+        const thread = adapter.encodeThreadId({ channel: target.channelId, threadTs: "" });
+        const receipt = await adapter.postMessage(thread, { markdown: text });
+        return slackMessageId.test(receipt.id) ? { kind: "delivered", messageId: receipt.id } : { kind: "uncertain" };
+      } catch (error) {
+        return postFailure(error);
+      }
+    },
+  };
+};
+
+const definitiveRejection = new Set([
+  "channel_not_found",
+  "not_in_channel",
+  "is_archived",
+  "invalid_auth",
+  "account_inactive",
+  "token_revoked",
+  "missing_scope",
+  "no_permission",
+  "msg_too_long",
+  "no_text",
+]);
+
+const errorCode = (error: unknown) => (error && typeof error === "object" && "code" in error ? error.code : undefined);
+
+const postFailure = (error: unknown): PostResult => {
+  const code = errorCode(error);
+  if (!error || typeof error !== "object") return { kind: "uncertain" };
+  if (code === ErrorCode.RateLimitedError || code === "RATE_LIMITED") {
+    const after = "retryAfter" in error ? error.retryAfter : undefined;
+    if (typeof after === "number" && Number.isFinite(after) && after >= 0) {
+      return { kind: "rateLimited", retryAfterMs: after * 1000 };
+    }
+    return { kind: "rateLimited", retryAfterMs: 0 };
+  }
+
+  // Only a documented rejection from Slack is safe to classify as a definite failure.
+  const response = "data" in error ? error.data : undefined;
+  if (
+    code === ErrorCode.PlatformError &&
+    response &&
+    typeof response === "object" &&
+    "error" in response &&
+    typeof response.error === "string" &&
+    definitiveRejection.has(response.error)
+  ) {
+    return { kind: "rejected" };
+  }
+  return { kind: "uncertain" };
+};

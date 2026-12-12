@@ -1,0 +1,137 @@
+export type SlackTarget = { teamId: string; channelId: string; generation: number };
+export type DeliveryStatus = "queued" | "sending" | "delivered" | "failed" | "uncertain" | "abandoned";
+
+export type Delivery = {
+  id: string;
+  revision: number;
+  destination: string;
+  target: SlackTarget;
+  grantId: string;
+  status: DeliveryStatus;
+  attempts: number;
+  receipt: string | null;
+  error: string | null;
+  retryAt: number | null;
+  createdAt: number;
+};
+
+export interface DeliveryJournal {
+  read(id: string): Promise<Delivery | undefined>;
+  save(previous: Delivery, next: Delivery): Promise<boolean>;
+}
+
+export type PostResult =
+  | { kind: "delivered"; messageId: string }
+  | { kind: "rateLimited"; retryAfterMs: number }
+  | { kind: "rejected" }
+  | { kind: "uncertain" };
+
+export interface DeliveryTransport {
+  post(input: { target: SlackTarget; text: string }): Promise<PostResult>;
+}
+
+export const slackMessageId = /^\d{10,}\.\d{6}$/;
+const deliveryWindowMs = 15 * 60 * 1000;
+const maxAttempts = 5;
+
+const update = async (journal: DeliveryJournal, previous: Delivery, patch: Partial<Delivery>) => {
+  const next = { ...previous, ...patch, revision: previous.revision + 1 };
+  return (await journal.save(previous, next)) ? next : undefined;
+};
+
+export const dispatchDelivery = async ({
+  id,
+  journal,
+  transport,
+  authorize,
+  loadText,
+  now = Date.now,
+}: {
+  id: string;
+  journal: DeliveryJournal;
+  transport: DeliveryTransport;
+  authorize(delivery: Delivery): Promise<boolean>;
+  loadText(delivery: Delivery): Promise<string>;
+  now?: () => number;
+}) => {
+  const pending = await journal.read(id);
+  if (!pending) return;
+  if (pending.status !== "queued" && !(pending.status === "failed" && pending.retryAt !== null)) return pending;
+  if (pending.retryAt !== null && now() < pending.retryAt) return pending;
+  if (pending.attempts >= maxAttempts || now() >= pending.createdAt + deliveryWindowMs) {
+    return update(journal, pending, { status: "failed", error: "retry_window_expired", retryAt: null });
+  }
+  if (!(await authorize(pending))) {
+    return update(journal, pending, { status: "failed", error: "access_denied", retryAt: null });
+  }
+
+  // Read the immutable payload before claiming the external attempt. A failed read is safe to retry.
+  const text = await loadText(pending);
+  const sending = await update(journal, pending, {
+    status: "sending",
+    attempts: pending.attempts + 1,
+    error: null,
+    retryAt: null,
+  });
+  if (!sending) return;
+  if (!(await authorize(sending))) {
+    return update(journal, sending, { status: "failed", error: "access_denied" });
+  }
+
+  let outcome: PostResult;
+  try {
+    outcome = await transport.post({ target: sending.target, text });
+  } catch {
+    // A transport exception may occur after Slack accepted the post. Never retry it automatically.
+    outcome = { kind: "uncertain" };
+  }
+  switch (outcome.kind) {
+    case "delivered":
+      if (slackMessageId.test(outcome.messageId)) {
+        return update(journal, sending, { status: "delivered", receipt: outcome.messageId });
+      }
+      break;
+    case "rateLimited": {
+      const backoffMs = 1000 * 2 ** (sending.attempts - 1);
+      const retryAt = now() + Math.max(backoffMs, outcome.retryAfterMs);
+      const canRetry = sending.attempts < maxAttempts && retryAt < sending.createdAt + deliveryWindowMs;
+      return update(journal, sending, { status: "failed", error: "rate_limited", retryAt: canRetry ? retryAt : null });
+    }
+    case "rejected":
+      return update(journal, sending, { status: "failed", error: "platform_rejected" });
+  }
+  return update(journal, sending, { status: "uncertain", error: "delivery_uncertain" });
+};
+
+// The supervisor calls this only after confirming the old worker is gone.
+export const recoverDelivery = async (journal: DeliveryJournal, id: string) => {
+  const sending = await journal.read(id);
+  if (sending?.status === "sending") {
+    return update(journal, sending, { status: "uncertain", error: "delivery_uncertain" });
+  }
+  return sending;
+};
+
+export const resolveDelivery = async (
+  journal: DeliveryJournal,
+  id: string,
+  expectedRevision: number,
+  decision: { kind: "abandon" } | { kind: "confirm"; messageId: string },
+) => {
+  const current = await journal.read(id);
+  if (current?.status !== "uncertain" || current.revision !== expectedRevision) {
+    throw new Error("The delivery changed. Reload it before resolving the outcome.");
+  }
+  if (decision.kind === "confirm" && !slackMessageId.test(decision.messageId)) {
+    throw new Error("Enter the Slack message timestamp from the confirmed post.");
+  }
+  const next = await update(
+    journal,
+    current,
+    decision.kind === "abandon"
+      ? { status: "abandoned", error: null }
+      : { status: "delivered", receipt: decision.messageId, error: null },
+  );
+  if (!next) throw new Error("The delivery changed. Reload it before resolving the outcome.");
+  return next;
+};

@@ -94,6 +94,9 @@ export const loadExtensionCatalog = async (input: LoadExtensionCatalogInput = {}
 // One load per configured catalog source, so policy checks do not fetch a remote catalog each time.
 const catalogPromises = new Map<string, Promise<ExtensionCatalog>>();
 
+export const hasConfiguredExtensionCatalog = () =>
+  Boolean(process.env.PSTDIO_EXTENSION_CATALOG?.trim() || process.env.PSTDIO_SIGNED_EXTENSION_CATALOG?.trim());
+
 export const getExtensionCatalog = () => {
   if (process.env.PSTDIO_SIGNED_EXTENSION_CATALOG?.trim()) return loadExtensionCatalog();
   const key = process.env.PSTDIO_EXTENSION_CATALOG?.trim() ?? "";

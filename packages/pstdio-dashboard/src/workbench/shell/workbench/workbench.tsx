@@ -137,6 +137,7 @@ const WorkbenchContent = (props: WorkbenchProps) => {
   const sidePanelMode = useWorkbenchStore(workbench.layout.store, () => workbench.sidePanel.getMode());
   const fullscreen = useWorkbenchStore(workbench.fullscreen.store, (state) => state);
   const fullscreenTitleBar = fullscreen.active && keepTitleBarInFullscreen;
+  const titleBarVisible = Boolean(titleBar) && (!fullscreen.active || fullscreenTitleBar);
   const presentedSideMode = presentSidePanelMode(sidePanelMode, fullscreen.active, fullscreen.sideOpen);
 
   const { hasActivityBarWidgets, hasNavWidgets, hasSideHeaderWidgets, hasSidenavWidgets, hasDockedStatusBar } =
@@ -239,13 +240,14 @@ const WorkbenchContent = (props: WorkbenchProps) => {
   return (
     <WorkbenchThemeScope h="full" minH="0" minW="0" w="full">
       <Flex direction="column" h="full" minH="0" minW="0" position="relative" w="full">
-        <Flex display={fullscreen.active && !fullscreenTitleBar ? "none" : "contents"}>{titleBar}</Flex>
+        <Flex display={titleBarVisible ? "contents" : "none"}>{titleBar}</Flex>
         <Flex
           flex="1"
           minH="0"
           minW="0"
           overflow="hidden"
-          pt="panel-gap"
+          // Panels sit directly under the title bar; without one they keep the outer gap.
+          pt={titleBarVisible ? "0" : "panel-gap"}
           // The status bar owns the space under the panels, so its items center in it.
           pb={showStatus ? "0" : "panel-gap"}
           pr="panel-gap"

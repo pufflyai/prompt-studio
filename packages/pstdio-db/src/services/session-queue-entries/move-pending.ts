@@ -58,7 +58,8 @@ export const movePending = (db: DbClient, input: MovePendingInput) =>
           question_response_json: entry.question_response_json,
           created_at: entry.created_at,
           updated_at: timestamp,
-          revision: crypto.randomUUID(),
+          // The revision belongs to the request payload and follows it to its new slot.
+          revision: entry.revision,
         })
         .where(eq(session_queue_entries.queue_position, entries[offset].queue_position));
     }

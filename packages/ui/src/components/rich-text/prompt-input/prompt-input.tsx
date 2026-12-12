@@ -37,6 +37,7 @@ export interface PromptEditorProps {
   onChange?: (text: string, state: object) => void;
   onError?: (error: Error) => void;
   onSubmit?: () => void;
+  onSubmitNow?: () => void;
   onRecallPrevious?: () => boolean;
   onRecallNext?: () => boolean;
   /** Native command suggestions shown in the slash popover. Selection inserts plain text. */
@@ -64,6 +65,7 @@ export const BasePromptEditor: ForwardRefRenderFunction<PromptEditorRef, PromptE
     <Text
       // Match the editor's text so typing replaces the placeholder in place.
       textStyle="paragraph/M/regular"
+      fontFamily="document"
       fontSize="calc(var(--chakra-font-sizes-md) * var(--rich-text-font-scale))"
       color="fg.subtle"
       pointerEvents="none"
@@ -109,7 +111,12 @@ export const BasePromptEditor: ForwardRefRenderFunction<PromptEditorRef, PromptE
         {/* After selection preservation, so the restore listener exists before this plugin focuses. */}
         <FocusRequestPlugin requested={focusRequested} isEditable={isEditable} onComplete={onFocusRequestComplete} />
         <CommentPlugin />
-        <KeyboardShortcutPlugin onSubmit={onSubmit} onRecallPrevious={onRecallPrevious} onRecallNext={onRecallNext} />
+        <KeyboardShortcutPlugin
+          onSubmit={onSubmit}
+          onSubmitNow={props.onSubmitNow}
+          onRecallPrevious={onRecallPrevious}
+          onRecallNext={onRecallNext}
+        />
         <CommandMenuPlugin key={commands.map((command) => command.name).join("\n")} commands={commands} />
         {debug ? <TreeViewPlugin /> : ""}
       </LexicalComposer>

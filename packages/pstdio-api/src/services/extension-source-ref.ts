@@ -1,5 +1,4 @@
 import { requireGitExecutable } from "pstdio-wt";
-import { resolveBundledExtensionCommit } from "../features/extensions/bundled-extension-source";
 import { extensionSourceGitConfig, isExtensionSourceUrl } from "../features/extensions/extension-source-checkout";
 import { runCommand } from "../features/extensions/install-extension-dependencies";
 
@@ -21,11 +20,9 @@ export const parseExtensionSourceRef = (sourceRef: string | null) => {
 export const resolveExtensionReleaseCommit = async (
   originUrl: string,
   releaseRef: string,
-  sourcePath: string,
+  _sourcePath: string,
   run = runCommand,
 ) => {
-  const bundled = await resolveBundledExtensionCommit({ url: originUrl, path: sourcePath }, releaseRef);
-  if (bundled) return bundled;
   if (gitCommitPattern.test(releaseRef)) return releaseRef.toLowerCase();
 
   const tagRef = releaseRef.startsWith("refs/") ? releaseRef : `refs/tags/${releaseRef}`;

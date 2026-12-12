@@ -73,6 +73,7 @@ export const draftSnapshot = async (
       ? `New work will run on ${device.name}.`
       : `${device?.name ?? deviceId} is offline. Reconnect it before sending.`;
   return {
+    readOnly: false,
     nativeLinks: true,
     nativeHarnessAccount: { controlId: "harness", ...(remote ? { remote: true } : {}) },
     workspaceId: workspace || undefined,

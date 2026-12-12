@@ -1,5 +1,5 @@
 import type { ChildProcess } from "node:child_process";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { folderProjectInput } from "../helpers/folder-project";
@@ -7,12 +7,90 @@ import { type Browser, chromium, expect, test } from "../scripts/playwright-test
 import { PROVISIONED_CHROMIUM } from "./packaged-chromium";
 import { buildBinary, runPackagedAsync } from "./packaged-helpers";
 import { runtimeAuthorization, signInBrowser, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
-import { writeRegistryNotes } from "./registry-notes.fixture";
+import { registryNotesEngines, writeRegistryNotes } from "./registry-notes.fixture";
 import { startRegistryService } from "./registry-service.fixture";
 import { startRegistryWireFixture } from "./registry-wire.fixture";
 
 test.beforeAll(() => {
   if (!process.env.E2E_PACKAGED_BINARY_PATH) buildBinary();
+});
+test("a published extension pack shows its members and installs them through Extensions", async () => {
+  const root = await mkdtemp(join(tmpdir(), "packaged-pack-ui-"));
+  const registry =
+    process.env.E2E_PSX_REAL_SERVICE === "1" ? await startRegistryService() : await startRegistryWireFixture();
+  let host: Awaited<ReturnType<typeof startPackagedServe>> | undefined;
+  let browser: Browser | undefined;
+  try {
+    const home = join(root, "home");
+    const repo = join(root, "project");
+    await mkdir(home);
+    await mkdir(repo);
+    const notes = join(root, "notes");
+    await writeRegistryNotes(notes, "1.0.0");
+    const pack = join(root, "pack");
+    await mkdir(pack);
+    const metadata = {
+      id: "pstdio.writing",
+      version: "1.0.0",
+      enginesPstdio: registryNotesEngines,
+      displayName: "Writing pack",
+      description: "Notes for writing",
+      extensionPack: ["pstdio.notes"],
+    };
+    await writeFile(
+      join(pack, "package.json"),
+      JSON.stringify({
+        publisher: "pstdio",
+        name: "writing",
+        main: "extension.ts",
+        engines: { pstdio: registryNotesEngines },
+        ...metadata,
+      }),
+    );
+    await writeFile(join(pack, "extension.ts"), "export default {};");
+    for (const [source, info] of [
+      [notes, undefined],
+      [pack, metadata],
+    ] as const) {
+      const path = (
+        await runPackagedAsync(["extensions", "pack", source, "--out-dir", root], root, { PSTDIO_HOME: home })
+      ).trim();
+      await registry.publish(path, info);
+    }
+    host = await startPackagedServe(home, { PSTDIO_EXTENSION_RELEASE_REF: `psx:${registry.origin}` });
+    const created = await fetch(`${host.baseUrl}/v1/projects`, {
+      method: "POST",
+      headers: { ...runtimeAuthorization(host.descriptor), "content-type": "application/json" },
+      body: JSON.stringify(folderProjectInput({ name: "Pack installation" }, repo)),
+    });
+    expect(created.status).toBe(201);
+    const project = await created.json();
+    browser = await chromium.launch({ headless: true, ...PROVISIONED_CHROMIUM });
+    const page = await browser.newPage();
+    await signInBrowser(page, host.descriptor);
+    await page.goto(`${host.baseUrl}/projects/${project.id}`);
+    await page.getByRole("option", { name: "Extensions", exact: true }).click();
+    await page.getByText("Writing pack", { exact: true }).filter({ visible: true }).click();
+    const available = page.getByTestId("available-extension-detail").filter({ visible: true });
+    await expect(available.getByTestId("extension-pack-members")).toContainText("pstdio.notes");
+    await available.getByTestId("available-extension-install").click();
+    await expect(
+      page.getByTestId("extension-detail").filter({ visible: true }).getByTestId("extension-pack-members"),
+    ).toContainText("pstdio.notes");
+    expect(
+      await runPackagedAsync(["pstdio.notes", "version", "--project-id", project.id], repo, {
+        PSTDIO_HOME: home,
+        PSTDIO_API_URL: host.baseUrl,
+        PSTDIO_API_TOKEN: host.descriptor.token,
+      }),
+    ).toContain("1.0.0");
+    await page.screenshot({ path: test.info().outputPath("installed-extension-pack.png") });
+  } finally {
+    await browser?.close();
+    if (host) await stopProcess(host.child);
+    await registry.close();
+    await rm(root, { recursive: true, force: true });
+  }
 });
 test("Upgrade installs an independently published Notes version while the packaged host stays unchanged", async () => {
   const testInfo = test.info();

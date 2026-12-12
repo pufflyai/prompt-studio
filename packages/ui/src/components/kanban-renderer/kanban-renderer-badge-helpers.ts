@@ -13,7 +13,7 @@ export interface AttributeBadge {
   label: string;
   color?: string;
   icon?: string | null;
-  value?: string | string[];
+  value?: string | string[] | boolean;
   options?: EnumOption[];
   isEditable?: boolean;
 }
