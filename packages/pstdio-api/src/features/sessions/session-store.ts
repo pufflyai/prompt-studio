@@ -22,6 +22,7 @@ export type SessionChannelHooks = {
 export type ActiveSession = {
   /** Exact delegated request; live steering invalidates it until a new provider run. */
   invocationRequestId?: string;
+  invocationSteeringCount: number;
   workbenchOrigin?: import("pstdio-api-contracts").WorkbenchOrigin;
   eventStore: ReturnType<typeof createEventStore>;
   approvalService: ReturnType<typeof createApprovalService>;
@@ -101,6 +102,7 @@ export const createSessionStore = (options: { onIdleTurn?: (sessionId: string) =
       submittedAttachmentFileIds: new Set(),
       conversationReady: ready.promise,
       controlInvocations: new Set(),
+      invocationSteeringCount: 0,
       contentPublications: Promise.resolve(),
       idleTurn: null,
       idleDelivery: Promise.resolve(),

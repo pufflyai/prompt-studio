@@ -279,6 +279,30 @@ describe("createRequest", () => {
   });
 });
 
+it("uses the environment task credential only for the configured runtime", async () => {
+  const previousUrl = process.env.PSTDIO_API_URL;
+  const previousCredential = process.env.PSTDIO_INVOCATION_TOKEN;
+  process.env.PSTDIO_API_URL = "http://127.0.0.1:19840";
+  process.env.PSTDIO_INVOCATION_TOKEN = "test-task";
+  const captured: Headers[] = [];
+  const fetch = mockFetchFn((_input, init) => {
+    captured.push(new Headers((init as RequestInit | undefined)?.headers));
+    return Promise.resolve(jsonResponse({}));
+  });
+
+  try {
+    await createRequest({ fetch })("/v1/extensions");
+    await createRequest({ baseUrl: "http://127.0.0.1:19841", token: "other-runtime", fetch })("/v1/projects");
+    expect(captured.map((headers) => headers.get("x-pstdio-invocation-token"))).toEqual(["test-task", null]);
+    expect(captured[1]?.get("authorization")).toBe("Bearer other-runtime");
+  } finally {
+    if (previousUrl === undefined) delete process.env.PSTDIO_API_URL;
+    else process.env.PSTDIO_API_URL = previousUrl;
+    if (previousCredential === undefined) delete process.env.PSTDIO_INVOCATION_TOKEN;
+    else process.env.PSTDIO_INVOCATION_TOKEN = previousCredential;
+  }
+});
+
 describe("createRequest multipart bodies", () => {
   it("sends FormData bodies as multipart uploads", async () => {
     const calls: unknown[][] = [];

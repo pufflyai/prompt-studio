@@ -35,6 +35,7 @@ export const withSessionInvocation = async (
       !entry.cancellationRequested &&
       entry.invocationRequestId === requestId &&
       !input.signal?.aborted,
+    () => entry.invocationSteeringCount > 0,
   );
   input.signal?.addEventListener("abort", lease.revoke, { once: true });
   const revoke = () => {

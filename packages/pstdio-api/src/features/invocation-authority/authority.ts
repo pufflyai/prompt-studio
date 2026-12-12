@@ -6,7 +6,10 @@ const digest = (token: string) => createHash("sha256").update(token).digest("hex
 
 /** Ephemeral credentials die with their host/request. Only host execution code can issue them. */
 export const createInvocationAuthority = (deviceId: string, now = Date.now) => {
-  const credentials = new Map<string, { authority: InvocationAuthority; expiresAt: number; active: () => boolean }>();
+  const credentials = new Map<
+    string,
+    { authority: InvocationAuthority; expiresAt: number; active: () => boolean; suspended?: () => boolean }
+  >();
   const anonymous = (projectId: string): InvocationAuthority => ({ version: 1, projectId, deviceId, subject: null });
   const prune = () => {
     for (const [key, lease] of credentials) {
@@ -23,7 +26,12 @@ export const createInvocationAuthority = (deviceId: string, now = Date.now) => {
       ...anonymous(projectId),
       subject: { kind: "automation", runId, commandRef, deviceId },
     }),
-    issue(projectId: string, subject: Extract<InvocationSubject, { kind: "session-request" }>, active: () => boolean) {
+    issue(
+      projectId: string,
+      subject: Extract<InvocationSubject, { kind: "session-request" }>,
+      active: () => boolean,
+      suspended?: () => boolean,
+    ) {
       prune();
       const token = randomBytes(32).toString("base64url");
       const key = digest(token);
@@ -31,6 +39,7 @@ export const createInvocationAuthority = (deviceId: string, now = Date.now) => {
         authority: { ...anonymous(projectId), subject: { ...subject } },
         expiresAt: now() + MAX_AGE_MS,
         active,
+        suspended,
       });
       return {
         token,
@@ -42,7 +51,7 @@ export const createInvocationAuthority = (deviceId: string, now = Date.now) => {
     async verify(token: string, projectId: string) {
       prune();
       const lease = credentials.get(digest(token));
-      if (!lease || lease.authority.projectId !== projectId) return null;
+      if (!lease || lease.authority.projectId !== projectId || lease.suspended?.()) return null;
       return structuredClone(lease.authority);
     },
   };
