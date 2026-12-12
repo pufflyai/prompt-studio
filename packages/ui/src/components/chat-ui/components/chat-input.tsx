@@ -81,6 +81,7 @@ const ChatInputPlaceholder = (props: { placeholder?: string }) => {
     <Text
       // Match the editor's text so typing replaces the placeholder in place.
       textStyle="paragraph/M/regular"
+      fontFamily="document"
       fontSize="calc(var(--chakra-font-sizes-md) * var(--rich-text-font-scale))"
       color="fg.subtle"
       pointerEvents="none"

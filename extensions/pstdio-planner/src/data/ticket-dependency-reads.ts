@@ -50,15 +50,20 @@ const readDependencySummaries = async (ctx: TicketContext, ids: string[]) => {
   });
 };
 
-const readDependencyBatch = async (ctx: TicketContext, refs: string[]) => {
+// Records which ticket ID each reference resolved to, so callers match shorthands the same way.
+const readDependencyBatch = async (ctx: TicketContext, refs: string[], resolved: Map<string, string>) => {
   const records = await readDependencySummaries(ctx, refs);
   const found = new Set(records.map(({ id }) => id));
   const aliases: string[] = [];
   for (const ref of refs)
-    if (!found.has(ref)) {
+    if (found.has(ref)) resolved.set(ref, ref);
+    else {
       const matches = await ctx.resources.findByShorthand({ kind: "ticket", shorthand: ref.trim().toUpperCase() });
       if (matches.length > 1) throw new Error(`Ticket "${ref}" matches several tickets. Use a ticket ID.`);
-      if (matches[0]) aliases.push(matches[0].id);
+      if (matches[0]) {
+        aliases.push(matches[0].id);
+        resolved.set(ref, matches[0].id);
+      }
     }
   return aliases.length ? [...records, ...(await readDependencySummaries(ctx, [...new Set(aliases)]))] : records;
 };
@@ -83,14 +88,15 @@ export const readTicketDependencyClosure = async (ctx: TicketContext, ref: strin
   const selected = stored ? dependencyTicket(stored) : undefined;
   const tickets = new Map<string, DependencyTicket>();
   const seen = new Set<string>();
+  const resolved = new Map<string, string>();
   let pending = selected ? [selected] : [];
   await preparePlannerIndexes(ctx.storage);
   while (pending.length) {
     const refs = nextReferences(pending, tickets, seen);
     pending = [];
     for (let offset = 0; offset < refs.length; offset += 100) {
-      pending.push(...(await readDependencyBatch(ctx, refs.slice(offset, offset + 100))));
+      pending.push(...(await readDependencyBatch(ctx, refs.slice(offset, offset + 100), resolved)));
     }
   }
-  return { selected, tickets: [...tickets.values()] };
+  return { selected, tickets: [...tickets.values()], resolved };
 };

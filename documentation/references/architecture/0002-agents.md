@@ -109,9 +109,9 @@ Host-channel answers with a pending question tool part return success only after
 
 ## Planner workflows
 
-Planner owns ticket attempts and reviews. `run-attempt`, `run-review`, `submit-change-request`, and `submit-review` operate on explicit revisions and verdicts. A session finishing does not prove that implementation or review succeeded.
+Planner's `start-work` creates a ticket workspace and starts the implementation session. Agents record hand-ins and reviews as `implementation` and `review` entries in the ticket's Activity and set the ticket status themselves. A session finishing does not prove that implementation or review succeeded.
 
-See [Planner attempts](../../../extensions/pstdio-planner/docs/0002-attempts.md). Core session hooks must not recreate removed ticket or workspace attempt-status APIs.
+See [Starting work](../../../extensions/pstdio-planner/docs/0002-starting-work.md). Core session hooks must not recreate removed ticket or workspace attempt-status APIs.
 
 ## Rules
 
