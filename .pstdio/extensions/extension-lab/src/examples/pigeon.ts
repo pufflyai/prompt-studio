@@ -1,4 +1,4 @@
-import { defineExtension, defineNavigationItem } from "@pstdio/sdk/extensions";
+import { defineExtension } from "@pstdio/sdk/extensions";
 import { definePageExample, webview } from "../definition";
 import { pigeonReader } from "../pigeon-refs";
 
@@ -32,22 +32,11 @@ export const example = definePageExample({
     },
   ],
 });
-const { ref: _ref, ...launcher } = example.navigation;
-const navigation = defineNavigationItem({
-  ...launcher,
-  action: {
-    kind: "compound",
-    targets: [
-      { kind: "page", page: example.page.ref },
-      { kind: "panel", panel: pigeonReader },
-    ],
-  },
-});
 export default defineExtension({
   modes: [example.mode],
   themes: [example.theme],
   resourceKinds: [example.resourceKind],
   pages: [example.page],
   views: [...views],
-  navigationItems: [navigation],
+  navigationItems: [example.navigation],
 });
