@@ -93,6 +93,11 @@ export const createSubmissionOperations = (db: DbClient) => ({
       .update(session_submissions)
       .set({ status: sql`substr(${session_submissions.status}, 11)` })
       .where(awaitingOutput(sessionId, position)),
+  failSubmissionWithoutCheckpoint: (sessionId: string, position: number) =>
+    db
+      .update(session_submissions)
+      .set({ status: "failed", exit_cause: "worker_lost" })
+      .where(awaitingOutput(sessionId, position)),
   recordSubmissionMessages: async (
     sessionId: string,
     messages: { id: string; role: string; sender?: { requestId?: string } }[],

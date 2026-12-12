@@ -88,6 +88,7 @@ export const trackHarnessSession = (
   submitted?: SubmittedMessages,
   entry: ActiveSession | null = deps.sessionService.store.get(sessionId),
 ) => {
+  if (entry) entry.submissionCheckpointPosition = submitted?.submittedQueuePosition;
   let timedOut = false;
   return resolveHarnessExit({
     session,

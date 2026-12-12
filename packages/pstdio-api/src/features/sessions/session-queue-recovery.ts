@@ -19,7 +19,7 @@ export const prepareQueuedSessionRecovery = async (deps: SessionsRouteDeps) => {
           entry.queue_position,
         );
         if (outputPending) {
-          await recoverDispatchSender(deps, session, entry);
+          await recoverDispatchSender(deps, session, entry, true);
           continue;
         }
         if (session.status === "in_progress" && !(await recoverDispatchSender(deps, session, entry))) {
