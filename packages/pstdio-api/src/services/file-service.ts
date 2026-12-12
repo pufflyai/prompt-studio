@@ -8,6 +8,7 @@ import type { createProjectWork } from "./project-work";
 type FilesDatabase = ReturnType<typeof createFilesDBService>;
 type FileDatabase = Omit<FilesDatabase, "get"> & {
   get(id: string): Promise<Awaited<ReturnType<FilesDatabase["get"]>> | null>;
+  withRemoval?<T>(id: string, run: () => Promise<T>): Promise<T>;
 };
 export type FileServiceDeps = {
   filesDBService: FileDatabase;
@@ -145,27 +146,30 @@ export const createFileService = (deps: FileServiceDeps) => {
   };
 
   const remove = async (fileId: string) => {
-    await recoverRemovals({ fileId });
-    const existing = await db.get(fileId);
-    if (!existing) return false;
-    return withProject(existing.project_id, async () => {
-      let staged: Awaited<ReturnType<typeof removals.stage>> | undefined;
-      try {
-        const removed = await db.remove(fileId, async (file, options?: { retainSourceUntilCommit?: boolean }) => {
-          staged = await (options?.retainSourceUntilCommit ? removals.prepare(file) : removals.stage(file));
-        });
-        if (!removed) return false;
-      } catch (error) {
+    const run = async () => {
+      await recoverRemovals({ fileId });
+      const existing = await db.get(fileId);
+      if (!existing) return false;
+      return withProject(existing.project_id, async () => {
+        let staged: Awaited<ReturnType<typeof removals.stage>> | undefined;
         try {
-          await staged?.rollback();
-        } catch (rollback) {
-          throw new AggregateError([error, rollback], "File deletion failed and byte rollback is pending.");
+          const removed = await db.remove(fileId, async (file, options?: { retainSourceUntilCommit?: boolean }) => {
+            staged = await (options?.retainSourceUntilCommit ? removals.prepare(file) : removals.stage(file));
+          });
+          if (!removed) return false;
+        } catch (error) {
+          try {
+            await staged?.rollback();
+          } catch (rollback) {
+            throw new AggregateError([error, rollback], "File deletion failed and byte rollback is pending.");
+          }
+          throw error;
         }
-        throw error;
-      }
-      await commitRemoval(fileId, staged);
-      return true;
-    });
+        await commitRemoval(fileId, staged);
+        return true;
+      });
+    };
+    return db.withRemoval ? db.withRemoval(fileId, run) : run();
   };
 
   return {

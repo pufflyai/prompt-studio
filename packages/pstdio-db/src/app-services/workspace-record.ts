@@ -27,6 +27,7 @@ export type CreateInput = {
   provider_operation_kind?: "create" | "cancel" | "archive" | "delete";
 };
 export interface DefaultWorkspaceInput {
+  id?: string;
   project_id: string;
   name: string;
   branch?: string | null;

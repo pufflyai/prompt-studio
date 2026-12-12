@@ -4,6 +4,8 @@ export type LocalResourceKind = "session" | "workspace";
 export type LocalResource = ResourceRef & { projectId: string; extensionId: string };
 export type LocalLinkChange = { source: ResourceRef; target: ResourceAnchor };
 export interface LocalResourceLinks {
+  /** Source/file ownership is acquired before this project gate; it spans final app SQL too. */
+  withSourceAdmission<T>(resource: LocalResource, run: () => Promise<T>, options?: { create?: boolean }): Promise<T>;
   readAnchors(
     kind: LocalResourceKind,
     projectId: string,

@@ -37,15 +37,19 @@ export const withLocalResourceViews = <T extends Methods>(
   kind: LocalResourceKind,
   links: LocalResourceLinks,
   methods: T,
+  admit?: <R>(name: string, args: unknown[], run: () => Promise<R>) => Promise<R>,
 ) =>
   Object.fromEntries(
     Object.entries(methods).map(([name, method]) => [
       name,
       async (...args: never[]) => {
-        const options = args[name === "query" ? 2 : 1] as { includeIncomingAnchors?: boolean } | undefined;
-        return enrichLocalResource(kind, links, await method(...args), {
-          includeIncoming: options?.includeIncomingAnchors,
-        });
+        const run = async () => {
+          const options = args[name === "query" ? 2 : 1] as { includeIncomingAnchors?: boolean } | undefined;
+          return enrichLocalResource(kind, links, await method(...args), {
+            includeIncoming: options?.includeIncomingAnchors,
+          });
+        };
+        return admit ? admit(name, args, run) : run();
       },
     ]),
   ) as unknown as { [K in keyof T]: (...args: Parameters<T[K]>) => Promise<Awaited<ReturnType<T[K]>>> };

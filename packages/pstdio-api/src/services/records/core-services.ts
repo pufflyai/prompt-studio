@@ -4,6 +4,7 @@ import { createCoreResourceLinks } from "../core-records/links";
 import type { createPreferenceUsage } from "../core-records/preference-usage";
 import { createCorePreferences } from "../core-records/preferences";
 import { createCoreProjectInfo } from "../core-records/project-info";
+import type { createProjectLinkAdmission } from "../core-records/project-link-admission";
 import { createCorePublishedExtensions } from "../core-records/published-extension";
 import type { PublishedExtensionInput } from "../core-records/published-extension-types";
 import { createCoreResourceNumbers } from "../core-records/resource-numbers/service";
@@ -17,6 +18,7 @@ export const createCoreRecordServices = (input: {
   records: RecordsService;
   open(owner: RecordsOwner): Promise<SpaceHandle>;
   serial<T>(key: string, run: () => Promise<T>): Promise<T>;
+  sourceAdmission: ReturnType<typeof createProjectLinkAdmission>;
   measure: ReturnType<typeof createPreferenceUsage>;
   spaces(): Iterable<OpenRecordsSpace>;
 }) => {
@@ -53,6 +55,7 @@ export const createCoreRecordServices = (input: {
     links: createCoreResourceLinks({
       open: (projectId) => open({ projectId, ownerId: "core" }),
       serial,
+      admission: input.sourceAdmission,
       history: context.historyLinks?.(records),
       fileReferences: createFileReferenceGuard({ home: context.home, spaces: input.spaces }),
     }),

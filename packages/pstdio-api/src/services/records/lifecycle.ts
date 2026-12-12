@@ -4,6 +4,19 @@ import type { SpaceHandle } from "./service";
 
 type AssetCleanup = (entry: OpenRecordsSpace, handle: SpaceHandle) => Promise<unknown>;
 
+export const serializeRecordWork = <T>(locks: Map<string, Promise<void>>, key: string, run: () => Promise<T>) => {
+  const next = (locks.get(key) ?? Promise.resolve()).then(run);
+  const tail = next.then(
+    () => {},
+    () => {},
+  );
+  locks.set(key, tail);
+  void tail.then(() => {
+    if (locks.get(key) === tail) locks.delete(key);
+  });
+  return next;
+};
+
 export const drainRecordSpaces = async (input: {
   spaces: Map<string, OpenRecordsSpace>;
   locks: Map<string, Promise<void>>;

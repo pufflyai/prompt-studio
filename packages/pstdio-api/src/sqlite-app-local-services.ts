@@ -1,5 +1,6 @@
 import {
   type CorePreferenceAdmission,
+  closeSqliteAppOperations,
   createExtensionInstancesDBService,
   createInstalledExtensionSourcesDBService,
   createNotificationsDBService,
@@ -58,6 +59,7 @@ export const createSqliteAppLocalServices = (input: {
     webviewPreferencesDBService: createSqliteWebviewPreferencesAppService(db, core.preferences),
     extensionOwners: createSqliteExtensionOwners(db),
     syncState: createSqliteSyncState(db, core.links),
+    close: () => closeSqliteAppOperations(db),
     async recover() {
       await extensionConnectionsDBService.recover();
       // The one bounded journal includes both session and workspace cleanup receipts.

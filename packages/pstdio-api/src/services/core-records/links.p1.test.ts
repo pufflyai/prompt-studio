@@ -1,8 +1,16 @@
 import { expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createSqliteCoreServices, openSqliteDatabase } from "pstdio-db/sqlite";
+import { setImmediate as nextTurn } from "node:timers/promises";
+import {
+  closeSqliteAppOperations,
+  createSqliteCoreServices,
+  createSqliteFilesAppService,
+  createSqliteSessionsAppService,
+  openSqliteDatabase,
+} from "pstdio-db/sqlite";
 import { createAppRecordsServices } from "../records/service";
 
 const fixture = () => {
@@ -14,6 +22,8 @@ const fixture = () => {
   const input = { home, storageRoot: join(home, "storage"), deviceId: "device-a", local };
   let services = createAppRecordsServices(input);
   return {
+    local,
+    connection,
     get records() {
       return services.records;
     },
@@ -23,7 +33,7 @@ const fixture = () => {
     createFile(id: string) {
       const path = join(home, id);
       writeFileSync(path, "checkpoint");
-      local.files.insert({
+      return local.files.insert({
         id,
         project_id: "p",
         file_name: id,
@@ -214,6 +224,189 @@ test("explicit extension-resource cleanup clears both item directions using reso
     expect(await records.refs(middle.id, { dir: "out" })).toEqual([]);
     expect((await records.get(middle.id))?.value.title).toBe("Middle");
   } finally {
+    await f.close();
+  }
+});
+
+test("a source edit owns its link reads and final app insertion through project close", async () => {
+  const f = fixture();
+  const inserted = Promise.withResolvers<void>();
+  const finish = Promise.withResolvers<void>();
+  let writing: Promise<unknown> | undefined;
+  let closing: Promise<unknown> | undefined;
+  try {
+    await f.records.registerKinds({ ...owner, kinds: { record: { refs: "links" } } });
+    await f.records.forOwner(owner).commit({
+      operationId: "create",
+      edits: [{ id: "one", kind: "record", replace: {} }],
+    });
+    writing = f.links.withSourceAdmission(session, async () => {
+      await f.links.add(session, [ticket]);
+      expect(await f.links.readAnchors("session", "p", "s1")).toEqual([{ ...ticket, role: "context" }]);
+      inserted.resolve();
+      await finish.promise;
+      return f.local.sessions.create({ id: "s1", project_id: "p", title: "Admitted source" });
+    });
+    await inserted.promise;
+    let closed = false;
+    closing = f.records.closeProject("p").then(() => {
+      closed = true;
+    });
+    await nextTurn();
+    expect(closed).toBe(false);
+    await expect(f.links.withSourceAdmission(session, async () => {})).rejects.toThrow("closing");
+    finish.resolve();
+    await writing;
+    await closing;
+    expect(f.local.sessions.get("s1")?.title).toBe("Admitted source");
+    expect(await f.links.readAnchors("session", "p", "s1")).toEqual([{ ...ticket, role: "context" }]);
+  } finally {
+    finish.resolve();
+    await Promise.allSettled([writing, closing].filter((value) => value !== undefined));
+    await f.close();
+  }
+});
+
+test("an admitted source edit serializes relation readers without reusing an expired background admission", async () => {
+  const f = fixture();
+  const admitted = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const startLater = Promise.withResolvers<void>();
+  let writing: Promise<unknown> | undefined;
+  let background: Promise<unknown> | undefined;
+  try {
+    await f.records.registerKinds({ ...owner, kinds: { record: { refs: "links" } } });
+    await f.records.forOwner(owner).commit({
+      operationId: "create",
+      edits: [{ id: "one", kind: "record", replace: {} }],
+    });
+    let read = false;
+    await f.links.withSourceAdmission(session, async () => {
+      await f.links.add(session, [ticket]);
+      // The continuation inherits this admission's async context but outlives it.
+      background = startLater.promise.then(async () => {
+        const anchors = await f.links.readAnchors("session", "p", "s1");
+        read = true;
+        return anchors;
+      });
+    });
+    writing = f.links.withSourceAdmission(session, async () => {
+      admitted.resolve();
+      await release.promise;
+    });
+    await admitted.promise;
+    startLater.resolve();
+    await nextTurn();
+    expect(read).toBe(false);
+    release.resolve();
+    await writing;
+    expect(await background).toEqual([{ ...ticket, role: "context" }]);
+  } finally {
+    startLater.resolve();
+    release.resolve();
+    await writing?.catch(() => {});
+    await background?.catch(() => {});
+    await f.close();
+  }
+});
+
+test("session creation finishes preinsert anchors, app insertion and its DTO before project close", async () => {
+  const f = fixture();
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const owned: Promise<unknown>[] = [];
+  try {
+    await f.records.registerKinds({ ...owner, kinds: { record: { refs: "links" } } });
+    await f.records.forOwner(owner).commit({
+      operationId: "create",
+      edits: [{ id: "one", kind: "record", replace: {} }],
+    });
+    const sessions = createSqliteSessionsAppService(f.connection.db, f.links, {
+      onCleanupError: (error) => {
+        throw error;
+      },
+      onRepaired: () => {},
+    });
+    const creating = sessions.create(
+      { id: "s1", project_id: "p", title: "Admitted source", agent: "test", anchors: [ticket] },
+      async () => {
+        entered.resolve();
+        await release.promise;
+      },
+    );
+    owned.push(creating);
+    void creating.catch(entered.reject);
+    await entered.promise;
+    let closed = false;
+    const closing = f.records.closeProject("p").then(() => {
+      closed = true;
+    });
+    owned.push(closing);
+    await nextTurn();
+    expect(closed).toBe(false);
+    release.resolve();
+    const created = await creating;
+    expect(created.anchors_json).toEqual([{ ...ticket, role: "context" }]);
+    await closing;
+    expect(f.local.sessions.get("s1")?.title).toBe("Admitted source");
+  } finally {
+    release.resolve();
+    await Promise.allSettled(owned);
+    await f.close();
+  }
+});
+
+test("app close drains file preparation and an already-admitted file attachment through final SQL", async () => {
+  const f = fixture();
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const owned: Promise<unknown>[] = [];
+  try {
+    const sessions = createSqliteSessionsAppService(f.connection.db, f.links, {
+      onCleanupError: (error) => {
+        throw error;
+      },
+      onRepaired: () => {},
+    });
+    await sessions.create({ id: "s1", project_id: "p", title: "Saved", agent: "test" });
+    const file = f.createFile("checkpoint");
+    const files = createSqliteFilesAppService(f.connection.db, f.links);
+    const bytes = "checkpoint updated";
+    const hash = createHash("sha256").update(bytes).digest("hex");
+    const updating = files.updateMetadata(
+      file.id,
+      { size_bytes: bytes.length, hash, updated_at: new Date().toISOString() },
+      async () => {
+        entered.resolve();
+        await release.promise;
+        writeFileSync(file.storage_path, bytes);
+      },
+    );
+    owned.push(updating);
+    void updating.catch(entered.reject);
+    await entered.promise;
+    const attaching = sessions.update("s1", { session_file_id: file.id });
+    owned.push(attaching);
+    await nextTurn();
+    expect(f.local.sessions.get("s1")?.session_file_id).toBeNull();
+    let closed = false;
+    const closing = closeSqliteAppOperations(f.connection.db).then(() => {
+      closed = true;
+    });
+    owned.push(closing);
+    await nextTurn();
+    expect(closed).toBe(false);
+    await expect(sessions.update("s1", { title: "After close" })).rejects.toThrow("closing");
+    release.resolve();
+    expect(await updating).toBe(true);
+    expect((await attaching)?.session_file_id).toBe(file.id);
+    await closing;
+    expect(f.local.files.get(file.id)?.hash).toBe(hash);
+    expect(await Bun.file(file.storage_path).text()).toBe(bytes);
+    expect(f.local.sessions.get("s1")?.title).toBe("Saved");
+  } finally {
+    release.resolve();
+    await Promise.allSettled(owned);
     await f.close();
   }
 });

@@ -9,6 +9,7 @@ import { createAssetBytesStorage } from "pstdio-storage";
 import { createAssetTransferOperations } from "../asset-transfer-operations";
 import { coreKinds } from "../core-records/kinds";
 import { createPreferenceUsage } from "../core-records/preference-usage";
+import { createProjectLinkAdmission } from "../core-records/project-link-admission";
 import { resourceNumberPolicy } from "../core-records/resource-numbers/ordered-policy";
 import type { SpaceAssetBinding } from "../record-storage/asset-binding";
 import { cleanRecordSpaceAssets } from "./asset-cleanup";
@@ -20,7 +21,7 @@ import type { OpenRecordsSpace } from "./file-reference-guard";
 import { validateFileReferences } from "./file-references";
 import { readHostReferences } from "./host-references";
 import { assertOwner, kindName, ownerKey, requestHash } from "./identity";
-import { drainRecordSpaces } from "./lifecycle";
+import { drainRecordSpaces, serializeRecordWork } from "./lifecycle";
 import { LocalObservations } from "./local-observations";
 import { createRecordPositions } from "./positions";
 import { createProjectObservers, kindRegistry } from "./project-observers";
@@ -74,10 +75,14 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
   const projectObservers = createProjectObservers((handle) => !closed && spaces.get(handle.key)?.handle === handle);
   const locks = new Map<string, Promise<void>>();
   const assetOperations = createAssetTransferOperations();
+  const sourceAdmission = createProjectLinkAdmission((projectId, run) =>
+    records.withProjectAdmission(projectId, "links", run),
+  );
   const assertProject = (owner: RecordsOwner) => {
     assertOwner(owner.ownerId);
     owner.signal?.throwIfAborted();
-    if (closed || closing.has(owner.projectId)) throw new Error("Records service is closed or project is closing");
+    if ((closed || closing.has(owner.projectId)) && !sourceAdmission.active(owner.projectId))
+      throw new Error("Records service is closed or project is closing");
     const project = input.local.projects.get(owner.projectId);
     if (!project || project.deleted_at) throw new Error("Records project not found");
     if (owner.space?.type === "private") privateFile(owner.space.userId);
@@ -85,20 +90,13 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
       throw new Error("Unclaimed history is host-internal");
   };
   const positions = createRecordPositions(input.local.meta, input.deviceId);
-  const serialize = <T>(key: string, run: () => Promise<T>) => {
-    const next = (locks.get(key) ?? Promise.resolve()).then(run);
-    const tail = next.then(
-      () => {},
-      () => {},
-    );
-    locks.set(key, tail);
-    void tail.then(() => {
-      if (locks.get(key) === tail) locks.delete(key);
-    });
-    return next;
+  const serialize = <T>(key: string, run: () => Promise<T>) => serializeRecordWork(locks, key, run);
+  const serial = <T>(key: string, run: () => Promise<T>) => {
+    const projectId = key.slice(0, key.indexOf("\0"));
+    return closed && !sourceAdmission.active(projectId)
+      ? Promise.reject<T>(new Error("Records service is closed"))
+      : serialize(key, run);
   };
-  const serial = <T>(key: string, run: () => Promise<T>) =>
-    closed ? Promise.reject<T>(new Error("Records service is closed")) : serialize(key, run);
   const spaceFor = (owner: RecordsOwner) => {
     assertProject(owner);
     const key = ownerKey(owner);
@@ -108,7 +106,7 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
       const project = await input.local.projects.get(owner.projectId);
       owner.signal?.throwIfAborted();
       if (!project || project.deleted_at) throw new Error("Records project not found");
-      if (closed || closing.has(owner.projectId)) throw new Error("Records project is closing");
+      assertProject(owner);
       const file = spaceFile(owner.space);
       const path = join(input.home, "records", segment(owner.projectId), file);
       const store = openStore({
@@ -278,6 +276,7 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
       records,
       open: spaceFor,
       serial,
+      sourceAdmission,
       measure,
       spaces: () => spaces.values(),
     }),

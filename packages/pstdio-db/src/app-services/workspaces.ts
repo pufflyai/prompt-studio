@@ -2,6 +2,7 @@ import type { ResourceAnchor, ResourceRef } from "pstdio-api-contracts/extension
 import type { SqliteDbClient } from "../db/connection.sqlite";
 import { withSqliteFile } from "./file-operations";
 import type { LocalResourceCleanupHandlers, LocalResourceLinks } from "./local-resource-links";
+import { admitLocalSource, createLocalSourceMutations } from "./local-source-admission";
 import { createSqliteResourceCleanup } from "./resource-cleanup";
 import { enrichLocalResource, withLocalResourceViews } from "./resource-views";
 import { withWorkspaceOperation } from "./session-operations";
@@ -15,10 +16,18 @@ export const createSqliteWorkspacesAppService = (
 ) => {
   const raw = createLocalWorkspaceOperations(db);
   const cleanup = createSqliteResourceCleanup(db, links, handlers);
-  const service = withLocalResourceViews("workspace", links, {
-    ...raw,
-    query: createLocalWorkspaceQuery(db, links.relatedLocalIds),
-  });
+  const service = withLocalResourceViews(
+    "workspace",
+    links,
+    { ...raw, query: createLocalWorkspaceQuery(db, links.relatedLocalIds) },
+    createLocalSourceMutations({
+      db,
+      kind: "workspace",
+      links,
+      get: raw.get,
+      custom: ["create", "createStandalone", "createDefault", "softDelete", "setStartupLogFileId"],
+    }),
+  );
   const create = async <T extends Parameters<typeof raw.create>[0] | Parameters<typeof raw.createStandalone>[0]>(
     input: T,
     run: (value: T & { id: string }) => ReturnType<typeof raw.create>,
@@ -28,31 +37,48 @@ export const createSqliteWorkspacesAppService = (
     return withWorkspaceOperation(db, id, async () => {
       if (raw.get(id)) return run({ ...input, id });
       await cleanup.beforeCreate("workspace", id);
-      await beforeInsert?.({ id, project_id: input.project_id });
-      const anchors = "anchors" in input ? input.anchors : undefined;
-      if (anchors?.length)
-        await links.add({ type: "workspace", id, projectId: input.project_id, extensionId: "pstdio" }, anchors);
-      return enrichLocalResource("workspace", links, run({ ...input, id }));
+      return admitLocalSource(
+        links,
+        "workspace",
+        { id, project_id: input.project_id },
+        async () => {
+          await beforeInsert?.({ id, project_id: input.project_id });
+          const anchors = "anchors" in input ? input.anchors : undefined;
+          if (anchors?.length)
+            await links.add({ type: "workspace", id, projectId: input.project_id, extensionId: "pstdio" }, anchors);
+          return enrichLocalResource("workspace", links, run({ ...input, id }));
+        },
+        { create: true },
+      );
     });
   };
-  const mutateAnchors = async (id: string, refs: ResourceAnchor[] | ResourceRef[], operation: "add" | "remove") => {
-    const current = raw.get(id);
-    if (!current) return null;
-    const resource = { type: "workspace", id, projectId: current.project_id, extensionId: "pstdio" };
-    const changes =
-      operation === "add" ? await links.add(resource, refs as ResourceAnchor[]) : await links.remove(resource, refs);
-    return changes.length ? { record: await service.get(id), changes } : null;
-  };
+  const mutateAnchors = (id: string, refs: ResourceAnchor[] | ResourceRef[], operation: "add" | "remove") =>
+    withWorkspaceOperation(db, id, async () => {
+      const current = raw.get(id);
+      if (!current || current.deleted_at !== null) return null;
+      return admitLocalSource(links, "workspace", current, async () => {
+        const resource = { type: "workspace", id, projectId: current.project_id, extensionId: "pstdio" };
+        const changes =
+          operation === "add"
+            ? await links.add(resource, refs as ResourceAnchor[])
+            : await links.remove(resource, refs);
+        return changes.length ? { record: await service.get(id), changes } : null;
+      });
+    });
   return {
     ...service,
     recoverResourceRemovals: cleanup.drain,
     softDelete: (id: string, options?: Parameters<typeof raw.softDelete>[1]) =>
       withWorkspaceOperation(db, id, async () => {
-        const deleted = raw.softDelete(id, options);
-        if (!deleted) return null;
-        const { workspace } = deleted;
-        const changes = await cleanup.afterRemove({ kind: "workspace", id, projectId: workspace.project_id });
-        return { workspace, changes };
+        const source = raw.get(id);
+        if (!source) return null;
+        return admitLocalSource(links, "workspace", source, async () => {
+          const deleted = raw.softDelete(id, options);
+          if (!deleted) return null;
+          const { workspace } = deleted;
+          const changes = await cleanup.afterRemove({ kind: "workspace", id, projectId: workspace.project_id });
+          return { workspace, changes };
+        });
       }),
     create: (input: Parameters<typeof raw.create>[0], beforeInsert?: Parameters<typeof create>[2]) =>
       create(input, raw.create, beforeInsert),
@@ -60,6 +86,15 @@ export const createSqliteWorkspacesAppService = (
       input: Parameters<typeof raw.createStandalone>[0],
       beforeInsert?: Parameters<typeof create>[2],
     ) => create(input, raw.createStandalone, beforeInsert),
+    createDefault: (input: Parameters<typeof raw.createDefault>[0]) => {
+      const id = input.id ?? crypto.randomUUID();
+      return withWorkspaceOperation(db, id, async () => {
+        await cleanup.beforeCreate("workspace", id);
+        return admitLocalSource(links, "workspace", { ...input, id }, () => service.createDefault({ ...input, id }), {
+          create: true,
+        });
+      });
+    },
     get: (id: string, options: { includeIncomingAnchors?: boolean } = {}) =>
       enrichLocalResource("workspace", links, raw.get(id), { includeIncoming: options.includeIncomingAnchors }),
     listForProviderReconciliation: (projectId: string, options: { includeIncomingAnchors?: boolean } = {}) =>
@@ -67,7 +102,13 @@ export const createSqliteWorkspacesAppService = (
         includeIncoming: options.includeIncomingAnchors,
       }),
     setStartupLogFileId: (id: string, fileId: string) =>
-      withSqliteFile(db, fileId, () => service.setStartupLogFileId(id, fileId)),
+      withWorkspaceOperation(db, id, () =>
+        withSqliteFile(db, fileId, async () => {
+          const source = raw.get(id);
+          const attach = () => service.setStartupLogFileId(id, fileId);
+          return source ? admitLocalSource(links, "workspace", source, attach) : attach();
+        }),
+      ),
     addAnchors: (id: string, refs: ResourceAnchor[]) => mutateAnchors(id, refs, "add"),
     removeAnchors: (id: string, refs: ResourceRef[]) => mutateAnchors(id, refs, "remove"),
   };

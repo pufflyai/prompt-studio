@@ -20,6 +20,7 @@ export { createSqliteFilesAppService } from "./app-services/files";
 export { createInstalledExtensionSourcesDBService } from "./app-services/installed-sources";
 export type { LocalResourceCleanupHandlers, LocalResourceLinks } from "./app-services/local-resource-links";
 export { createNotificationsDBService } from "./app-services/notifications";
+export { closeSqliteAppOperations } from "./app-services/operation-owner";
 export { createSqlitePreferencesAppService } from "./app-services/preferences";
 export { createSqliteProjectsAppService } from "./app-services/projects";
 export { createSessionQueueEntriesDBService } from "./app-services/session-queue-entries";

@@ -40,6 +40,7 @@ export const createSqliteFilesAppService = (
   });
   return {
     authority: databaseAuthorityFor(db),
+    withRemoval: <T>(id: string, run: () => Promise<T>) => withSqliteFile(db, id, run),
     get: async (id: string) => db.select(fileColumns).from(files).where(eq(files.id, id)).get() ?? null,
     list: async (projectId: string) =>
       db.select(fileColumns).from(files).where(eq(files.project_id, projectId)).orderBy(files.created_at).all(),

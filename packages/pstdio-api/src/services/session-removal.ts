@@ -1,6 +1,7 @@
 import { withSchedulingLock } from "../features/sessions/session-scheduler-internals";
 import type { ActiveSession, createSessionStore } from "../features/sessions/session-store";
 import type { createFileService } from "./file-service";
+import { publishRemoval } from "./removal-publication";
 import { publishResourceAnchorChanges } from "./resource-anchor-events";
 import type { SessionServiceDeps } from "./session-service";
 
@@ -13,35 +14,35 @@ const ownerIsBusy = async (owner: ActiveSession | null) => {
   return !conversation?.closed || Boolean(owner.session || owner.controlInvocations.size || owner.checkpointPromise);
 };
 
-export const removeSession = (
+const completeSessionRemoval = async (
   deps: SessionServiceDeps,
   store: ReturnType<typeof createSessionStore>,
   id: string,
   files: Pick<ReturnType<typeof createFileService>, "prepareRemoval" | "recoverRemovals">,
-) =>
-  withSchedulingLock(async () => {
-    await files.recoverRemovals();
-    const owner = store.get(id);
-    if (await ownerIsBusy(owner)) return { status: "busy" as const };
-    let checkpoint: (Awaited<ReturnType<typeof files.prepareRemoval>> & { fileId: string }) | undefined;
-    let result: Awaited<ReturnType<typeof deps.sessionsDb.remove>>;
-    try {
-      result = await deps.sessionsDb.remove(id, async (file, options?: { retainSourceUntilCommit?: boolean }) => {
-        const prepared = await files.prepareRemoval(file, options);
-        checkpoint = { ...prepared, fileId: file.id };
-        return prepared;
-      });
-    } catch (error) {
-      await checkpoint?.rollback();
-      throw error;
-    }
-    if (result.status !== "removed") {
-      await checkpoint?.rollback();
-      return result;
-    }
-    if (owner) store.remove(id, owner);
-    const cleanup =
-      checkpoint && (result.checkpointId === checkpoint.fileId ? checkpoint.commit() : checkpoint.rollback());
+) => {
+  await files.recoverRemovals();
+  const owner = store.get(id);
+  if (await ownerIsBusy(owner)) return { status: "busy" as const };
+  let checkpoint: (Awaited<ReturnType<typeof files.prepareRemoval>> & { fileId: string }) | undefined;
+  let result: Awaited<ReturnType<typeof deps.sessionsDb.remove>>;
+  try {
+    result = await deps.sessionsDb.remove(id, async (file, options?: { retainSourceUntilCommit?: boolean }) => {
+      const prepared = await files.prepareRemoval(file, options);
+      checkpoint = { ...prepared, fileId: file.id };
+      return prepared;
+    });
+  } catch (error) {
+    await checkpoint?.rollback();
+    throw error;
+  }
+  if (result.status !== "removed") {
+    await checkpoint?.rollback();
+    return result;
+  }
+  if (owner) store.remove(id, owner);
+  const cleanup =
+    checkpoint && (result.checkpointId === checkpoint.fileId ? checkpoint.commit() : checkpoint.rollback());
+  await publishRemoval(cleanup, () => {
     publishResourceAnchorChanges(deps.eventBus, result.changes, "remove");
     for (const link of result.links) deps.eventBus.emit("workspace_sessions", "delete", { id: link.id });
     for (const row of result.sessionSources) deps.eventBus.emit("sessions", "set", row);
@@ -51,6 +52,13 @@ export const removeSession = (
       id: crypto.randomUUID(),
       resource: { type: "session", id, extensionId: "pstdio", projectId: result.session.project_id },
     });
-    await cleanup;
-    return result;
+  });
+  return result;
+};
+
+export const removeSession = (...args: Parameters<typeof completeSessionRemoval>) =>
+  withSchedulingLock(async () => {
+    const [deps, , id] = args;
+    const remove = () => completeSessionRemoval(...args);
+    return "withRemoval" in deps.sessionsDb ? deps.sessionsDb.withRemoval(id, remove) : remove();
   });

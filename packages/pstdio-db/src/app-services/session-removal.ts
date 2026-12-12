@@ -6,6 +6,7 @@ import { createSqliteResourceRemovals } from "../sqlite-services/resource-remova
 import { withSqliteFile } from "./file-operations";
 import { sessionColumns, workspaceColumns } from "./local-columns";
 import type { LocalLinkChange, LocalResourceCleanupHandlers, LocalResourceLinks } from "./local-resource-links";
+import { admitLocalSource } from "./local-source-admission";
 import type { createSqliteResourceCleanup } from "./resource-cleanup";
 import { enrichLocalResource } from "./resource-views";
 import {
@@ -99,12 +100,18 @@ const prepareAndCommit = async (input: RemovalInput, source: Session, candidate:
   let prepared: unknown;
   try {
     if (candidate) prepared = await prepare(candidate, { retainSourceUntilCommit: true });
-    const result = candidate
-      ? await input.links.runWithFileReferences(candidate.project_id, candidate.id, (used) =>
-          commitRemoval(input.db, source, candidate, used),
-        )
-      : commitRemoval(input.db, source, null, false);
-    return { prepared, result };
+    return await admitLocalSource(input.links, "session", source, async () => {
+      const result = candidate
+        ? await input.links.runWithFileReferences(candidate.project_id, candidate.id, (used) =>
+            commitRemoval(input.db, source, candidate, used),
+          )
+        : commitRemoval(input.db, source, null, false);
+      const changes =
+        result.status === "removed" && source.project_id
+          ? await input.cleanup.afterRemove({ kind: "session", id: source.id, projectId: source.project_id })
+          : [];
+      return { prepared, result, changes };
+    });
   } catch (error) {
     try {
       await rollback(prepared);
@@ -120,8 +127,9 @@ const finishRemoval = async (
   candidate: File | null,
   prepared: unknown,
   result: Extract<ReturnType<typeof commitRemoval>, { status: "removed" }>,
+  changes: LocalLinkChange[],
 ) => {
-  const { db, links, cleanup, handlers } = input;
+  const { db, links, handlers } = input;
   const resource = { type: "session", id: source.id, projectId: source.project_id!, extensionId: "pstdio" };
   if (result.checkpointId !== candidate?.id) {
     try {
@@ -130,9 +138,6 @@ const finishRemoval = async (
       handlers.onCleanupError(error, resource);
     }
   }
-  const changes = source.project_id
-    ? await cleanup.afterRemove({ kind: "session", id: source.id, projectId: source.project_id })
-    : [];
   let sources: Awaited<ReturnType<typeof readSources>> = { sessionSources: [], workspaceSources: [] };
   try {
     sources = await readSources(db, links, changes, source.id, source.project_id);
@@ -141,6 +146,15 @@ const finishRemoval = async (
   }
   return { ...result, changes, ...sources };
 };
+
+export const createSqliteSessionRemovalOwner =
+  (db: SqliteDbClient) =>
+  <T>(id: string, run: () => Promise<T>) =>
+    withSessionOperation(db, id, () => {
+      const source = db.select().from(sessions).where(eq(sessions.id, id)).get();
+      const file = source ? sessionCheckpoint(db, source) : null;
+      return file ? withSqliteFile(db, file.id, run) : run();
+    });
 
 export const createSqliteSessionRemoval = (input: RemovalInput) => (id: string, prepare: Prepare) =>
   withSessionOperation(input.db, id, async () => {
@@ -151,12 +165,12 @@ export const createSqliteSessionRemoval = (input: RemovalInput) => (id: string, 
     const file = sessionCheckpoint(db, source);
     const candidate = file && !checkpointHasLocalReferences(db, id, file.id) ? file : null;
     const remove = async () => {
-      const { result, prepared } = await prepareAndCommit(input, source, candidate, prepare);
+      const { result, prepared, changes } = await prepareAndCommit(input, source, candidate, prepare);
       if (result.status !== "removed") {
         await rollback(prepared);
         return result;
       }
-      return finishRemoval(input, source, candidate, prepared, result);
+      return finishRemoval(input, source, candidate, prepared, result, changes);
     };
     return candidate ? withSqliteFile(db, candidate.id, remove) : remove();
   });

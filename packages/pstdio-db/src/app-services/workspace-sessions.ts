@@ -4,6 +4,7 @@ import { sessions, workspaces } from "../db/schemas.sqlite";
 import { markHistoryChange } from "../sqlite-services/history-changes";
 import { sessionColumns, workspaceColumns } from "./local-columns";
 import type { LocalResourceLinks } from "./local-resource-links";
+import { admitLocalSource } from "./local-source-admission";
 import { enrichLocalResource } from "./resource-views";
 import { withSessionOperation } from "./session-operations";
 import { workspaceSessionLink } from "./workspace-link";
@@ -27,36 +28,41 @@ export const createSqliteWorkspaceSessionsAppService = (db: SqliteDbClient, link
   link: (workspaceId: string, sessionId: string) =>
     withSessionOperation(db, sessionId, async () => {
       const { session, workspace } = readSource(db, workspaceId, sessionId);
-      if (session.workspace_id) {
-        const previous = db
-          .select()
-          .from(workspaces)
-          .where(and(eq(workspaces.id, session.workspace_id), eq(workspaces.project_id, workspace.project_id)))
-          .get();
-        if (previous)
-          await links.add({ type: "session", id: session.id, extensionId: "pstdio", projectId: workspace.project_id }, [
-            {
-              type: "workspace",
-              id: previous.id,
-              projectId: workspace.project_id,
-              extensionId: "pstdio",
-              role: "context",
-              label: previous.name,
-              shorthand: previous.workspace_shorthand,
-            },
-          ]);
-      }
-      return db.transaction(
-        (tx) => {
-          const current = readSource(db, workspaceId, sessionId).session;
-          if (current.workspace_id !== session.workspace_id)
-            throw new Error("Session workspace changed during the move; retry.");
-          tx.update(sessions).set({ workspace_id: workspaceId }).where(eq(sessions.id, sessionId)).run();
-          markHistoryChange(tx, "session", sessionId);
-          return workspaceSessionLink({ ...session, workspace_id: workspaceId })!;
-        },
-        { behavior: "immediate" },
-      );
+      return admitLocalSource(links, "session", session, async () => {
+        if (session.workspace_id) {
+          const previous = db
+            .select()
+            .from(workspaces)
+            .where(and(eq(workspaces.id, session.workspace_id), eq(workspaces.project_id, workspace.project_id)))
+            .get();
+          if (previous)
+            await links.add(
+              { type: "session", id: session.id, extensionId: "pstdio", projectId: workspace.project_id },
+              [
+                {
+                  type: "workspace",
+                  id: previous.id,
+                  projectId: workspace.project_id,
+                  extensionId: "pstdio",
+                  role: "context",
+                  label: previous.name,
+                  shorthand: previous.workspace_shorthand,
+                },
+              ],
+            );
+        }
+        return db.transaction(
+          (tx) => {
+            const current = readSource(db, workspaceId, sessionId).session;
+            if (current.workspace_id !== session.workspace_id)
+              throw new Error("Session workspace changed during the move; retry.");
+            tx.update(sessions).set({ workspace_id: workspaceId }).where(eq(sessions.id, sessionId)).run();
+            markHistoryChange(tx, "session", sessionId);
+            return workspaceSessionLink({ ...session, workspace_id: workspaceId })!;
+          },
+          { behavior: "immediate" },
+        );
+      });
     }),
   getWorkspaceBySessionId: async (id: string) => {
     const row = db
