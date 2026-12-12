@@ -14,12 +14,13 @@ export const prepareQueuedSessionRecovery = async (deps: SessionsRouteDeps) => {
       try {
         const session = await deps.sessionService.get(entry.session_id);
         if (!session || deps.sessionService.store.get(session.id)) continue;
-        const outputPending = await deps.sessionQueueEntriesService.hasPendingSubmissionOutput?.(
+        const outputPending = await deps.sessionQueueEntriesService.pendingSubmissionOutput?.(
           session.id,
           entry.queue_position,
         );
         if (outputPending) {
-          await recoverDispatchSender(deps, session, entry, true);
+          if (!(await recoverDispatchSender(deps, session, entry, outputPending)))
+            await deps.sessionQueueEntriesService.failSubmissionWithoutCheckpoint?.(session.id, entry.queue_position);
           continue;
         }
         if (session.status === "in_progress" && !(await recoverDispatchSender(deps, session, entry))) {

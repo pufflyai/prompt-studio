@@ -130,7 +130,7 @@ export const createSessionService = (deps: SessionServiceDeps) => {
     const updated = await transitionStatus(id, "cancelled", {
       expectedLastRequestStarted: existing?.last_request_started ?? null,
       exitCause: "user_stop",
-      submissionOutputPending: entry?.submissionCheckpointPosition !== undefined,
+      submissionOutputPending: entry?.submissionCheckpointPosition === undefined ? undefined : "pending",
     });
     if (updated) entry?.eventStore.push({ op: "replace", path: "/status", value: "cancelled" });
 

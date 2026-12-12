@@ -13,21 +13,32 @@ import {
 import { writeHarnessProjectDefaults } from "../../sessions/harness-params";
 import { createSessionsApi } from "./sessions";
 
-const fixture = async (root?: string) => {
+const fixture = async (
+  root?: string,
+  {
+    emptyConversation = false,
+    beforeProviderReturns,
+  }: {
+    emptyConversation?: boolean;
+    beforeProviderReturns?: () => Promise<void>;
+  } = {},
+) => {
   let starts = 0;
   const turn = (input: HarnessStartInput | HarnessResumeInput) => {
     starts++;
     const offset = "messageOffset" in input ? (input.messageOffset ?? 0) : 0;
-    input.events.push({
-      op: "add",
-      path: `/messages/${offset}`,
-      value: { id: `user-${starts}`, role: "user", parts: [{ type: "text", text: input.prompt }] },
-    });
-    input.events.push({
-      op: "add",
-      path: `/messages/${offset + 1}`,
-      value: { id: `answer-${starts}`, role: "assistant", parts: [{ type: "text", text: input.prompt }] },
-    });
+    if (!emptyConversation) {
+      input.events.push({
+        op: "add",
+        path: `/messages/${offset}`,
+        value: { id: `user-${starts}`, role: "user", parts: [{ type: "text", text: input.prompt }] },
+      });
+      input.events.push({
+        op: "add",
+        path: `/messages/${offset + 1}`,
+        value: { id: `answer-${starts}`, role: "assistant", parts: [{ type: "text", text: input.prompt }] },
+      });
+    }
     return { agentSessionId: "native", done: Promise.resolve({ status: "completed" as const }), stop: () => {} };
   };
   const registry = () =>
@@ -36,7 +47,11 @@ const fixture = async (root?: string) => {
         provider: {
           cwdRequirement: "optional",
           params: { planning: { type: "boolean" } },
-          start: (_ctx, input) => turn(input),
+          start: async (_ctx, input) => {
+            const result = turn(input);
+            await beforeProviderReturns?.();
+            return result;
+          },
           resume: (_ctx, input) => turn(input),
         },
       }),
@@ -301,9 +316,12 @@ test("continuation guards apply once and assistant output stays with its own req
   }
 });
 
-test("a completed receipt recovers its saved reply after an interrupted receipt write", async () => {
+test.each([
+  { output: "a reply", ids: ["answer-1"] },
+  { output: "an empty conversation", ids: [] },
+])("a completed receipt recovers $output after an interrupted receipt write", async ({ ids }) => {
   const root = mkdtempSync(join(tmpdir(), "submission-output-restart-"));
-  const f = await fixture(root);
+  const f = await fixture(root, { emptyConversation: ids.length === 0 });
   let reopened: Awaited<ReturnType<typeof createTestApp>> | undefined;
   const recordOutput = spyOn(f.app.deps.sessionQueueEntriesService, "recordSubmissionMessages")
     .mockRejectedValueOnce(new Error("Temporary receipt write failure"))
@@ -318,7 +336,7 @@ test("a completed receipt recovers its saved reply after an interrupted receipt 
     const api = createSessionsApi(reopened.deps, f.scope);
     expect(await api.submissions.get({ key: submitted.key })).toMatchObject({
       status: "completed",
-      assistantMessageIds: ["answer-1"],
+      assistantMessageIds: ids,
     });
     expect(f.starts()).toBe(1);
   } finally {
@@ -416,6 +434,42 @@ test("stopping while the provider reply is being saved preserves it in the cance
   } finally {
     release.resolve();
     delay.mockRestore();
+    settlement.mockRestore();
+    await f.app.close();
+  }
+});
+
+test("stopping during provider startup keeps output emitted before the provider returned", async () => {
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const settledReceipt = Promise.withResolvers<void>();
+  const f = await fixture(undefined, {
+    beforeProviderReturns: async () => {
+      entered.resolve();
+      await release.promise;
+    },
+  });
+  const queue = f.app.deps.sessionQueueEntriesService;
+  const finish = queue.finishSubmissionAfterCheckpoint;
+  const settlement = spyOn(queue, "finishSubmissionAfterCheckpoint").mockImplementationOnce(async (...args) => {
+    const result = await finish(...args);
+    settledReceipt.resolve();
+    return result;
+  });
+  try {
+    const submitted = await f.api.submissions.submit(f.request);
+    await entered.promise;
+    await f.app.deps.sessionService.cancel(submitted.sessionId);
+    expect(await f.api.submissions.get({ key: submitted.key })).toMatchObject({ status: "running" });
+    release.resolve();
+    await settledReceipt.promise;
+    expect(await f.api.submissions.get({ key: submitted.key })).toMatchObject({
+      status: "cancelled",
+      exitCause: "user_stop",
+      assistantMessageIds: ["answer-1"],
+    });
+  } finally {
+    release.resolve();
     settlement.mockRestore();
     await f.app.close();
   }

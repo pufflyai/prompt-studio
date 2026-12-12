@@ -25,7 +25,14 @@ export const submissionWhere = (scope: SubmissionIdentity) =>
     eq(session_submissions.extension_id, scope.extension_id),
     eq(session_submissions.key, scope.key),
   );
-const pendingOutput = ["finishing_completed", "finishing_failed", "finishing_cancelled"];
+const pendingOutput = [
+  "finishing_completed",
+  "finishing_failed",
+  "finishing_cancelled",
+  "finishing_saved_completed",
+  "finishing_saved_failed",
+  "finishing_saved_cancelled",
+];
 const awaitingOutput = (sessionId: string, position: number) =>
   and(
     eq(session_submissions.session_id, sessionId),
@@ -101,23 +108,27 @@ export const createSubmissionOperations = (db: DbClient) => ({
     const [row] = await db.select().from(session_submissions).where(submissionWhere(scope));
     return row ?? null;
   },
-  hasPendingSubmissionOutput: async (sessionId: string, position: number) =>
-    (
-      await db
-        .select({ position: session_submissions.queue_position })
-        .from(session_submissions)
-        .where(awaitingOutput(sessionId, position))
-        .limit(1)
-    ).length > 0,
+  pendingSubmissionOutput: async (sessionId: string, position: number) => {
+    const [row] = await db
+      .select({ status: session_submissions.status })
+      .from(session_submissions)
+      .where(awaitingOutput(sessionId, position))
+      .limit(1);
+    if (!row) return undefined;
+    return row.status.startsWith("finishing_saved_") ? ("saved" as const) : ("pending" as const);
+  },
   finishSubmissionAfterCheckpoint: (sessionId: string, position: number) =>
     db
       .update(session_submissions)
-      .set({ status: sql`substr(${session_submissions.status}, 11)` })
+      .set({ status: sql`regexp_replace(${session_submissions.status}, '^finishing_(saved_)?', '')` })
       .where(awaitingOutput(sessionId, position)),
   failSubmissionWithoutCheckpoint: (sessionId: string, position: number) =>
     db
       .update(session_submissions)
-      .set({ status: "failed", exit_cause: "worker_lost" })
+      .set({
+        status: sql`CASE WHEN ${session_submissions.exit_cause} = 'user_stop' THEN 'cancelled' ELSE 'failed' END`,
+        exit_cause: sql`CASE WHEN ${session_submissions.exit_cause} = 'user_stop' THEN 'user_stop' ELSE 'worker_lost' END`,
+      })
       .where(awaitingOutput(sessionId, position)),
   recordSubmissionMessages: async (
     sessionId: string,
@@ -158,15 +169,16 @@ export const settleSubmissions = async (
   sessionId: string,
   status: string,
   cause?: string,
-  options: { queued?: boolean; outputPending?: boolean } = {},
+  options: { queued?: boolean; outputPending?: "pending" | "saved" } = {},
 ) => {
   const terminal = ["completed", "failed", "cancelled", "disconnected"].includes(status);
   if (!terminal) return;
   const settledStatus = status === "disconnected" ? "failed" : status;
+  const statusPrefix = options.outputPending === "saved" ? "finishing_saved_" : "finishing_";
   await db
     .update(session_submissions)
     .set({
-      status: options.outputPending ? `finishing_${settledStatus}` : settledStatus,
+      status: options.outputPending ? `${statusPrefix}${settledStatus}` : settledStatus,
       exit_cause:
         cause ??
         { completed: "completed", failed: "failed", cancelled: "user_stop", disconnected: "worker_lost" }[status] ??

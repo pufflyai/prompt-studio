@@ -5,6 +5,12 @@ import type { ActiveSession } from "./session-store";
 type CheckpointDeps = Pick<SessionsRouteDeps, "sessionService" | "fileService"> &
   Partial<Pick<SessionsRouteDeps, "sessionQueueEntriesService">>;
 
+export class SubmissionOutputWriteError extends Error {
+  constructor(cause: unknown) {
+    super("The session transcript was saved but the receipt output could not be recorded.", { cause });
+  }
+}
+
 export const checkpointConversation = async (
   sessionId: string,
   entry: ActiveSession,
@@ -34,7 +40,11 @@ export const checkpointConversation = async (
       const queue = deps.sessionQueueEntriesService;
       const recordOutput = () => queue.recordSubmissionMessages(sessionId, persisted);
       // The transcript is already durable. Retry the separate, idempotent receipt write once.
-      await recordOutput().catch(recordOutput);
+      await recordOutput()
+        .catch(recordOutput)
+        .catch((error: unknown) => {
+          throw new SubmissionOutputWriteError(error);
+        });
     }
     return persisted;
   })();
