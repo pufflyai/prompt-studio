@@ -68,7 +68,7 @@ export const ListRow = forwardRef<HTMLElement, ListRowProps>((props, ref) => {
   } = props;
   const [menuOpen, setMenuOpen] = useState(false);
   const labelId = useId();
-  const labelRef = useRef<HTMLElement>(null);
+  const labelRef = useRef<HTMLParagraphElement>(null);
   const overflowRef = showClippedLabel && !tooltip && typeof label === "string" ? labelRef : undefined;
 
   const item: ListRowItem = {

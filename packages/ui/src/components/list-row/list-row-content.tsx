@@ -62,7 +62,7 @@ interface RowLabelProps {
   textStyle: string;
   color: string;
   labelId: string;
-  labelRef?: Ref<HTMLElement>;
+  labelRef?: Ref<HTMLParagraphElement>;
 }
 
 const RowLabel = (props: RowLabelProps) => {
@@ -232,7 +232,7 @@ const RowContent = (
 
 export const ListRowContent = (props: {
   labelId: string;
-  labelRef?: Ref<HTMLElement>;
+  labelRef?: Ref<HTMLParagraphElement>;
   item: ListRowItem;
   isExpanded: boolean;
   showChevron: boolean;

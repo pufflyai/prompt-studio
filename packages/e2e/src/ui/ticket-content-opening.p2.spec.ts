@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { folderProjectInput } from "../helpers/folder-project";
 import { createPlannerTicket, executePlannerCommand } from "../helpers/planner-api";
 import { uiOrigin } from "../ui-server";
+import { openSelectedTicketInMain } from "./helpers/open-ticket-in-main";
 
 // Prepare a project, create its review request and load the two cold content surfaces.
 test.setTimeout(120_000);
@@ -49,8 +50,7 @@ test("ticket content opens with pending requests while navigation details are st
     await expect(page).toHaveURL(boardPath);
     const body = page.getByTestId("content-editable").filter({ visible: true }).first();
     await expect(body).toContainText("The description is available before navigation details.");
-    await ticketTab.click({ button: "right" });
-    await page.getByRole("menuitem", { name: "Move to Main", exact: true }).click();
+    await openSelectedTicketInMain(page);
     await expect(page).toHaveURL(/\/ticket\?resource=/);
     await expect.poll(() => sidebarRequested).toBe(true);
     await expect(body).toContainText("The description is available before navigation details.");
