@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
 import type { ChildProcess } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -105,6 +105,14 @@ test("loads a shared extension across projects and reloads edited transitive imp
   }
 });
 
+let cleanInstallGate: (() => Promise<void>) | undefined;
+
+afterEach(async () => {
+  const cleanup = cleanInstallGate;
+  cleanInstallGate = undefined;
+  await cleanup?.();
+});
+
 test(
   "a compiled host validates two independent installs before either evaluation is released",
   async () => {
@@ -125,74 +133,75 @@ test(
     });
     let child: ChildProcess | undefined;
     const installs: Promise<Response>[] = [];
-    try {
-      for (let index = 0; index < 2; index++) {
-        const source = join(repo, `source-${index}`);
-        mkdirSync(source, { recursive: true });
-        writeFileSync(
-          join(source, "package.json"),
-          JSON.stringify({
-            name: `concurrent-${index}`,
-            publisher: "test",
-            version: "1.0.0",
-            main: "./extension.ts",
-            engines: { pstdio: `^${EXTENSION_API_VERSION}` },
-          }),
-        );
-        writeFileSync(
-          join(source, "extension.ts"),
-          `await fetch(${JSON.stringify(new URL(String(index), gate.url).href)}); export default {};`,
-        );
-      }
-      const host = await startPackagedServe(root);
-      child = host.child;
-      const headers = { ...runtimeAuthorization(host.descriptor), "content-type": "application/json" };
-      const created = await fetch(`${host.baseUrl}/v1/projects`, {
-        method: "POST",
-        headers,
-        body: JSON.stringify(folderProjectInput({ name: "Concurrent installs" }, repo)),
-      });
-      expect(created.status).toBe(201);
-      const project = (await created.json()) as { id: string };
-      const path = `${host.baseUrl}/v1/projects/${project.id}/extensions`;
-      const initial = await fetch(path, { headers });
-      expect(initial.status).toBe(200);
-      for (let index = 0; index < 2; index++)
-        installs.push(
-          fetch(`${path}/install`, {
-            method: "POST",
-            headers,
-            body: JSON.stringify({
-              source: { kind: "project-folder", path: `source-${index}` },
-              installName: `concurrent-${index}`,
-              skipInstall: true,
-            }),
-          }),
-        );
-      // Both native worker evaluations must enter while neither can complete.
-      // The existing whole-test allowance owns failure; this is not a speed budget.
-      await Promise.all(entered.map((entry) => entry.promise));
-      const ready = await fetch(`${host.baseUrl}/runtime/ready`, { headers });
-      expect(ready.status).toBe(200);
+    cleanInstallGate = async () => {
+      const responses = Promise.allSettled(installs);
       release.resolve();
-      for (const response of await Promise.all(installs)) {
-        expect(response.status).toBe(201);
-        await response.json();
-      }
-      const inventory = await fetch(path, { headers });
-      expect(inventory.status).toBe(200);
-      const result = (await inventory.json()) as { extensions: { installName: string; enabled: boolean }[] };
-      for (let index = 0; index < 2; index++)
-        expect(result.extensions).toContainEqual(
-          expect.objectContaining({ installName: `concurrent-${index}`, enabled: true }),
-        );
-    } finally {
-      release.resolve();
-      await Promise.allSettled(installs);
-      if (child) await stopProcess(child);
       await gate.stop(true);
+      if (child) await stopProcess(child);
+      await responses;
       await removeTestDirectory(root);
+    };
+
+    for (let index = 0; index < 2; index++) {
+      const source = join(repo, `source-${index}`);
+      mkdirSync(source, { recursive: true });
+      writeFileSync(
+        join(source, "package.json"),
+        JSON.stringify({
+          name: `concurrent-${index}`,
+          publisher: "test",
+          version: "1.0.0",
+          main: "./extension.ts",
+          engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+        }),
+      );
+      writeFileSync(
+        join(source, "extension.ts"),
+        `await fetch(${JSON.stringify(new URL(String(index), gate.url).href)}); export default {};`,
+      );
     }
+    const host = await startPackagedServe(root);
+    child = host.child;
+    const headers = { ...runtimeAuthorization(host.descriptor), "content-type": "application/json" };
+    const created = await fetch(`${host.baseUrl}/v1/projects`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(folderProjectInput({ name: "Concurrent installs" }, repo)),
+    });
+    expect(created.status).toBe(201);
+    const project = (await created.json()) as { id: string };
+    const path = `${host.baseUrl}/v1/projects/${project.id}/extensions`;
+    const initial = await fetch(path, { headers });
+    expect(initial.status).toBe(200);
+    for (let index = 0; index < 2; index++)
+      installs.push(
+        fetch(`${path}/install`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            source: { kind: "project-folder", path: `source-${index}` },
+            installName: `concurrent-${index}`,
+            skipInstall: true,
+          }),
+        }),
+      );
+    // Both native worker evaluations must enter while neither can complete.
+    // The existing whole-test allowance owns failure; this is not a speed budget.
+    await Promise.all(entered.map((entry) => entry.promise));
+    const ready = await fetch(`${host.baseUrl}/runtime/ready`, { headers });
+    expect(ready.status).toBe(200);
+    release.resolve();
+    for (const response of await Promise.all(installs)) {
+      expect(response.status).toBe(201);
+      await response.json();
+    }
+    const inventory = await fetch(path, { headers });
+    expect(inventory.status).toBe(200);
+    const result = (await inventory.json()) as { extensions: { installName: string; enabled: boolean }[] };
+    for (let index = 0; index < 2; index++)
+      expect(result.extensions).toContainEqual(
+        expect.objectContaining({ installName: `concurrent-${index}`, enabled: true }),
+      );
   },
   PACKAGED_TEST_TIMEOUT,
 );
