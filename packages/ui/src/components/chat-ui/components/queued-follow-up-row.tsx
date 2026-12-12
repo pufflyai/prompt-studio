@@ -17,7 +17,7 @@ interface QueuedFollowUpRowProps {
   editing: boolean;
   readOnly?: boolean;
   onEdit?: (item: QueuedFollowUp) => void;
-  onRemove?: (id: string) => void;
+  onRemove?: (id: string, item: QueuedFollowUp) => void;
 }
 const QueuedFollowUpText = (props: {
   item: QueuedFollowUp;
@@ -26,19 +26,21 @@ const QueuedFollowUpText = (props: {
 }) => {
   const { item, destination, unavailableReason } = props;
   const details = [
-    item.sending ? "Sending…" : null,
     item.model,
     ...Object.values(item.params ?? {}).map(String),
     ...(item.attachments?.map((attachment) => attachment.name) ?? []),
   ].filter(Boolean);
+  let description = details.join(" · ") || (item.sending ? "" : "Saved request");
+  if (item.steeringDelivery) description = "Delivery pending";
+  if (destination === "combine") description = unavailableReason ?? "Release to combine";
   return (
     <>
       <Text lineClamp={2}>{item.prompt}</Text>
-      <Text color="fg.muted" textStyle="label/XS" lineClamp={1}>
-        {destination === "combine"
-          ? (unavailableReason ?? "Release to combine")
-          : details.join(" · ") || "Saved request"}
-      </Text>
+      {description ? (
+        <Text color="fg.muted" textStyle="label/XS" lineClamp={1}>
+          {description}
+        </Text>
+      ) : null}
     </>
   );
 };
@@ -72,7 +74,6 @@ export const QueuedFollowUpRow = (props: QueuedFollowUpRowProps) => {
       data-combine-target={destination === "combine" && !unavailableReason}
       data-queued-follow-up-id={item.id}
       data-read-only={readOnly || undefined}
-      aria-busy={item.sending || undefined}
       onPointerEnter={reveal}
       onPointerLeave={() => {
         exit.current = setTimeout(() => setHovered(false), 150);
@@ -85,7 +86,7 @@ export const QueuedFollowUpRow = (props: QueuedFollowUpRowProps) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
       }}
       onClick={(event) => {
-        if (!readOnly && !item.sending && compact && !(event.target as Element).closest("button")) onEdit?.(item);
+        if (!disabled && compact && !(event.target as Element).closest("button")) onEdit?.(item);
       }}
     >
       {readOnly ? null : (
@@ -113,7 +114,7 @@ export const QueuedFollowUpRow = (props: QueuedFollowUpRowProps) => {
             <Box asChild css={styles.content}>
               <button
                 type="button"
-                disabled={item.sending || !onEdit}
+                disabled={disabled || !onEdit}
                 aria-label={`Edit queued message: ${item.prompt}`}
                 onClick={() => onEdit?.(item)}
               >
@@ -130,7 +131,7 @@ export const QueuedFollowUpRow = (props: QueuedFollowUpRowProps) => {
             variant="destructive-ghost"
             onClick={(event) => {
               event.stopPropagation();
-              onRemove(item.id);
+              onRemove(item.id, item);
             }}
           >
             <Trash2 size={14} />

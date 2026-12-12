@@ -5,6 +5,7 @@ import {
   type ResourceRef,
   resourceKey,
 } from "@pstdio/sdk/extensions";
+import { chatDraftSchema } from "pstdio-api-contracts";
 import type { WorkbenchPanelRenderInput } from "../../model";
 import { classifyApiWrite } from "../../model/registries/mutations/operation-failures";
 import type { OperationRecovery } from "../../model/registries/mutations/operation-types";
@@ -24,7 +25,10 @@ const trackChatSubmissions = (
   resource: ResourceRef | undefined,
   extensionId: string,
   projectId: string,
-): Pick<ChatSessionInput, "hasRetainedSubmission" | "trackSubmission" | "subscribeSubmissions"> => {
+): Pick<
+  ChatSessionInput,
+  "hasRetainedSubmission" | "restoreRetainedSubmission" | "trackSubmission" | "subscribeSubmissions"
+> => {
   if (
     !resource ||
     (resource.type !== "session-draft" && (resource.type !== "session" || extensionId !== "pstdio.session-browser"))
@@ -37,7 +41,16 @@ const trackChatSubmissions = (
     recovery.find(
       (entry) => entry.domain === "resource.create" && entry.status === "unknown" && entry.subjects.includes(subject),
     );
+  const retainedMessage = chatDraftSchema.pick({ text: true, attachments: true });
   return {
+    restoreRetainedSubmission: async (receive) => {
+      const entry = findUnresolved(operations.getSnapshot().recovery);
+      if (!entry) return false;
+      return operations.transfer(entry.id, (value) => {
+        const message = retainedMessage.safeParse(value);
+        return message.success && receive(message.data);
+      });
+    },
     hasRetainedSubmission: () => Boolean(findUnresolved(operations.getSnapshot().recovery)),
     trackSubmission: (action, execute, discard) =>
       runTrackedCreate(
@@ -56,7 +69,7 @@ const trackChatSubmissions = (
           onDiscard: discard,
         },
         findUnresolved,
-        creating ? "Session creation could not be confirmed." : "Message delivery could not be confirmed.",
+        creating ? "Check Sessions before starting again." : "Check your last message before sending again.",
       ),
     subscribeSubmissions: operations.subscribe,
   };
@@ -99,7 +112,6 @@ export const createChatSessionProvider = (source: {
         ? createChatActionOperations(queries, sourceResource, input.projectId)
         : undefined,
     ...trackChatSubmissions(queries, sourceResource, view.extensionId, input.projectId),
-    inspectResources: () => render.workbench.commandPalette.open(),
     queryContext: {
       queries,
       scope: { projectId: input.projectId, extensionId: view.extensionId },

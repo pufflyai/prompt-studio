@@ -6,6 +6,8 @@ This page describes the session menu from the release after 0.43.x. In 0.43.x, y
 
 Choosing **New session** opens its composer. Opening a ticket or workspace previews its latest related session as an unpinned tab. This follows the shared **Open related resources** setting in Appearance, which is on by default. Turn it off to open related sessions only when you choose them. Creating a session from the UI opens it in either setting.
 
+While a response is running, press Enter to queue the draft. Press Command+Enter on macOS or Ctrl+Enter on other platforms to send it directly to the active response when the harness accepts live input. Direct sends use the active response’s settings.
+
 ## Keep sessions nearby
 
 Choose **Pin session** from a navigation row's menu to keep it in the **Pinned** section above recent sessions. **Unpin session** returns it to its date group.

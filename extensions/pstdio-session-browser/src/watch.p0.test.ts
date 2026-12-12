@@ -200,7 +200,7 @@ test("live reply patches keep 67 unchanged 4KiB history messages in the native o
   expect(frames.every((frame) => Buffer.byteLength(JSON.stringify(frame)) <= 64 * 1024)).toBe(true);
 });
 
-test("steering projection falls back for canonical acknowledgment and reorder, then resumes live patches", async () => {
+test("canonical steering acknowledgment clears the held queue entry before live patches resume", async () => {
   const controller = new AbortController();
   const frames: import("@pstdio/sdk/extensions").ChatRendererEvent[] = [];
   const answer = { id: "answer", role: "assistant" as const, parts: [{ type: "text" as const, text: "answer" }] };
@@ -265,14 +265,19 @@ test("steering projection falls back for canonical acknowledgment and reorder, t
   });
   await watchConversation(ctx, { type: "session", id: "s" });
   const updates = frames.filter((event) => "patch" in event || ("snapshot" in event && event.snapshot.messages));
-  expect(updates).toHaveLength(6);
+  const held = frames.find((event) => "snapshot" in event && event.snapshot.queuedFollowUps?.length);
+  expect(held).toMatchObject({
+    snapshot: { queuedFollowUps: [{ id: "queued-prompt-s-1", steeringDelivery: { id: "delivery" } }] },
+  });
+  expect(held).not.toHaveProperty("snapshot.messages");
+  expect(updates).toHaveLength(5);
+  expect(updates[0]).toMatchObject({ snapshot: { messages: [answer], queuedFollowUps: [] } });
   expect(updates[1]).toMatchObject({ snapshot: { messages: [answer, delivery], queuedFollowUps: [] } });
-  expect(updates[2]).toMatchObject({ snapshot: { messages: [answer, delivery] } });
-  expect(updates[3]).toMatchObject({
+  expect(updates[2]).toMatchObject({
     patch: { path: "/messages/1", value: { ...delivery, createdAt: 1793923200000 } },
   });
-  expect(updates[4]).toMatchObject({ snapshot: { messages: [delivery, answer] } });
-  expect(updates[5]).toMatchObject({
+  expect(updates[3]).toMatchObject({ snapshot: { messages: [delivery, answer] } });
+  expect(updates[4]).toMatchObject({
     patch: { path: "/messages/0", value: { ...delivery, createdAt: 1793923201000 } },
   });
   expect(frames.map((event) => event.revision)).toEqual(frames.map((_, index) => index));

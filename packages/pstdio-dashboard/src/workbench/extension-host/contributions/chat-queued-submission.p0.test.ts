@@ -12,6 +12,44 @@ const deferred = () => {
 const file = { id: "file-A", name: "A.txt" };
 const action = { type: "submit" as const, text: "Queued work", attachments: [file], values: { model: "B" } };
 
+test("an early direct echo cannot clear a separate ordinary follow-up with the same text", async () => {
+  const response = Promise.withResolvers<{ status: "accepted"; deliveryId: string }>();
+  const chat = createChatSession({ initial: { streaming: true }, query: async () => ({}), action: async () => ({}) });
+  const input = { ...action, attachments: [] };
+  await chat.run(input);
+  expect(chat.getSnapshot().queuedFollowUps).toHaveLength(1);
+  const sending = chat.run(input, undefined, () => response.promise);
+  chat.accept({
+    revision: 1,
+    snapshot: { messages: [{ id: "direct", role: "user", parts: [{ type: "text", text: input.text }] }] },
+  });
+  expect(chat.getSnapshot().queuedFollowUps).toHaveLength(1);
+  response.resolve({ status: "accepted", deliveryId: "direct" });
+  await sending;
+  expect(chat.getSnapshot().messages).toHaveLength(1);
+  expect(chat.getSnapshot().queuedFollowUps).toHaveLength(1);
+  await chat.dispose();
+});
+
+test("a direct send acceptance replaces its held row before the transcript echo arrives", async () => {
+  const response = Promise.withResolvers<{ status: "accepted"; deliveryId: string }>();
+  const chat = createChatSession({ initial: { streaming: true }, query: async () => ({}), action: async () => ({}) });
+  const input = { ...action, attachments: [] };
+  const sending = chat.run(input, undefined, () => response.promise);
+  chat.accept({
+    revision: 1,
+    snapshot: {
+      queuedFollowUps: [{ id: "held", prompt: input.text, steeringDelivery: { id: "direct", runStartedAt: "run" } }],
+    },
+  });
+  expect(chat.getSnapshot().queuedFollowUps).toHaveLength(1);
+  response.resolve({ status: "accepted", deliveryId: "direct" });
+  await sending;
+  expect(chat.getSnapshot().messages).toHaveLength(1);
+  expect(chat.getSnapshot().queuedFollowUps).toHaveLength(0);
+  await chat.dispose();
+});
+
 test("a send queued while the chat was idle leaves the transcript when its queue row arrives", async () => {
   const held = deferred();
   const session = createChatSession({
@@ -345,4 +383,61 @@ test("sending a returned message again replaces its failed copy", async () => {
   fail = false;
   await session.run(action);
   expect(session.getSnapshot().pending?.some((item) => item.failure)).toBeFalsy();
+});
+
+test("an identical transcript echo cannot confirm an ordinary follow-up before its write settles", async () => {
+  let reject!: (error: Error) => void;
+  const response = new Promise((_, fail) => {
+    reject = fail;
+  });
+  const session = createChatSession({ initial: { streaming: true }, query: async () => ({}), action: () => response });
+  const sending = session.run(action);
+  session.accept({
+    revision: 1,
+    snapshot: {
+      messages: [
+        {
+          id: "other-tab",
+          role: "user",
+          parts: [
+            { type: "text", text: action.text },
+            { type: "file", fileId: file.id, filename: file.name, url: "" },
+          ],
+        },
+      ],
+    },
+  });
+  expect(session.getSnapshot().queuedFollowUps).toMatchObject([{ sending: true }]);
+  reject(new Error("Could not queue follow-up"));
+  await expect(sending).rejects.toThrow("Could not queue follow-up");
+  expect(session.getSnapshot().draft).toMatchObject({ text: action.text, attachments: action.attachments });
+  expect(session.getSnapshot().pending?.[0]?.failure).toBe("Could not queue follow-up");
+  await session.dispose();
+});
+
+test("a held direct request never confirms a separate ordinary follow-up", async () => {
+  let reject!: (error: Error) => void;
+  const response = new Promise((_, fail) => {
+    reject = fail;
+  });
+  const session = createChatSession({ initial: { streaming: true }, query: async () => ({}), action: () => response });
+  const sending = session.run(action);
+  session.accept({
+    revision: 1,
+    snapshot: {
+      queuedFollowUps: [
+        {
+          id: "held-direct",
+          prompt: action.text,
+          attachments: action.attachments,
+          steeringDelivery: { id: "other-delivery", runStartedAt: "run" },
+        },
+      ],
+    },
+  });
+  reject(new Error("Could not queue follow-up"));
+  await expect(sending).rejects.toThrow("Could not queue follow-up");
+  expect(session.getSnapshot().draft).toMatchObject({ text: action.text, attachments: action.attachments });
+  expect(session.getSnapshot().queuedFollowUps).toMatchObject([{ id: "held-direct" }]);
+  await session.dispose();
 });

@@ -1,12 +1,12 @@
 import { chakra, Icon, Kbd } from "@chakra-ui/react";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Command, type LucideIcon, Option, Redo } from "lucide-react";
 import { Fragment } from "react";
+import { getShortcutPlatform } from "@/utils/shortcut-platform";
 import { shortcutKeysRecipe } from "../../theme/recipes/shortcut-keys";
 
 const ShortcutKeys = chakra("span", shortcutKeysRecipe);
 
 export type PaletteShortcutBinding = string | string[];
-type ShortcutPlatform = "linux" | "mac" | "win";
 
 interface ShortcutDisplayPart {
   label: string;
@@ -36,15 +36,6 @@ const keyLabels: Record<string, ShortcutDisplayPart> = {
   arrowright: { label: "Arrow Right", Icon: ArrowRight },
   arrowup: { label: "Arrow Up", Icon: ArrowUp },
   arrowdown: { label: "Arrow Down", Icon: ArrowDown },
-};
-
-const getShortcutPlatform = (): ShortcutPlatform => {
-  if (typeof navigator === "undefined") return "linux";
-
-  const platform = navigator.platform?.toLowerCase() ?? "";
-  if (platform.includes("mac")) return "mac";
-  if (platform.includes("win")) return "win";
-  return "linux";
 };
 
 export const resolveShortcutDisplayPart = (label: string, platform = getShortcutPlatform()): ShortcutDisplayPart => {

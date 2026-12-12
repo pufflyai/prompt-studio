@@ -1,9 +1,10 @@
 import type { ChatQueuedRequest } from "@pstdio/sdk/extensions";
 import type { SessionMessage } from "@pstdio/ui/chat-ui";
 import type { ChatPendingSubmission } from "./chat-pending-submission";
-import { chatMessageIdentity } from "./chat-submission-identity";
+import { chatMessageIdentity, hasDeliveredChatMessage } from "./chat-submission-identity";
 
 const matchesQueuedRequest = (item: ChatPendingSubmission, request: ChatQueuedRequest) =>
+  !request.steeringDelivery &&
   !item.knownQueued.has(request.id) &&
   request.prompt === item.text &&
   (request.attachments?.length ?? 0) === item.attachments.length &&
@@ -17,7 +18,7 @@ const findQueuedReceipt = (
   item: ChatPendingSubmission,
   echo: boolean,
 ) => {
-  if (!item.queue && echo) return undefined;
+  if (item.direct || (!item.queue && echo)) return undefined;
   return saved.find((request) => canClaim(claims, request.id, item.message.id) && matchesQueuedRequest(item, request));
 };
 const claimQueuedReceipt = (
@@ -28,7 +29,7 @@ const claimQueuedReceipt = (
   echoed: boolean,
 ) => {
   claims.set(request.id, item.message.id);
-  if (!echoed) receipts.set(request.id, item);
+  if (!echoed) receipts.set(request.id, { ...item, echoed: true });
 };
 
 /** Queue receipts can disappear before their canonical history arrives. */
@@ -65,7 +66,15 @@ export const createPendingChatQueuePresentation = (messageClaims: Map<string, st
   const present = (saved: ChatQueuedRequest[], pending: ChatPendingSubmission[], messages: SessionMessage[]) => {
     const echoed = new Set(messages.map((message) => messageClaims.get(chatMessageIdentity(message))));
     for (const [id, item] of receipts) if (echoed.has(item.message.id)) receipts.delete(id);
-    const items = [...saved];
+    const items = saved.filter(
+      ({ steeringDelivery, attachments }) =>
+        !steeringDelivery ||
+        (!hasDeliveredChatMessage(messages, steeringDelivery.id, attachments) &&
+          !pending.some(
+            (item) =>
+              item.direct && item.accepted && !item.uncertainDelivery && item.deliveryId === steeringDelivery.id,
+          )),
+    );
     const waiting: ChatPendingSubmission[] = [];
     const transcript: ChatPendingSubmission[] = [];
     // Give sends already presented in the queue first claim on matching queue rows.

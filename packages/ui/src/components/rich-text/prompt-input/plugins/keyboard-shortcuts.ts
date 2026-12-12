@@ -1,3 +1,5 @@
+import { getShortcutPlatform } from "@/utils/shortcut-platform";
+
 type KeyDownLikeEvent = {
   key: string;
   ctrlKey: boolean;
@@ -17,3 +19,8 @@ export const shouldRecallPrevious = (event: KeyDownLikeEvent) =>
 
 export const shouldRecallNext = (event: KeyDownLikeEvent) =>
   event.key === "ArrowDown" && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
+
+export const shouldSubmitDirectly = (event: KeyDownLikeEvent & { isComposing: boolean }) => {
+  if (event.key !== "Enter" || event.shiftKey || event.altKey || event.isComposing) return false;
+  return getShortcutPlatform() === "mac" ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
+};

@@ -53,6 +53,7 @@ export interface ChatPanelProps extends ChatLinkProps {
     attachments: string[],
     questionResponse?: ChatInputQuestionResponse,
   ) => void | Promise<void>;
+  onSubmitNow?: (text: string, attachments: string[]) => void | Promise<void>;
   onInterrupt?: () => void;
   /** Open an independent conversation through the selected agent reply. */
   onForkMessage?: (messageId: string) => void | Promise<void>;
@@ -104,19 +105,26 @@ export interface ChatPanelProps extends ChatLinkProps {
   onQueuedFollowUpRestoreDraft?: (itemId: string) => void;
   /** Allow recovery only when the normal draft has no files or uploads and the host can transfer the edit. */
   canRestoreQueuedEditToDraft?: boolean;
-  onQueuedFollowUpSelect?: (item: QueuedFollowUp | null) => void;
+  onQueuedFollowUpSelect?: (item: QueuedFollowUp | null, editKey?: string) => void;
   onQueuedFollowUpDiscard?: (itemId: string) => void;
   onQueuedFollowUpSteer?: (item: QueuedFollowUp) => void | Promise<void>;
   onQueuedFollowUpCombine?: (source: QueuedFollowUp, target: QueuedFollowUp) => void | Promise<void>;
   queueSteeringUnavailableReason?: string | null;
   unsavedQueueItemIds?: string[];
+  /** Edit keys from onQueuedFollowUpSelect with unsaved settings or attachments. */
+  unsavedQueueEditKeys?: string[];
 
-  onQueuedFollowUpRemove?: (itemId: string) => void;
+  onQueuedFollowUpRemove?: (itemId: string, item?: QueuedFollowUp) => void;
   onQueuedFollowUpMove?: (
     itemId: string,
     direction: QueuedFollowUpMoveDirection,
     steps?: number,
-    selection?: { source: QueuedFollowUp; items: QueuedFollowUp[] },
+    selection?: {
+      source: QueuedFollowUp;
+      items: QueuedFollowUp[];
+      target?: QueuedFollowUp;
+      placement?: "before" | "after";
+    },
   ) => void;
   chatInputCommands?: PromptCommand[];
 }
@@ -183,9 +191,6 @@ export const ChatPanel = (props: ChatPanelProps) => {
     onQueuedFollowUpUpdate,
     onQueuedFollowUpCreate,
     onQueuedFollowUpRestoreDraft,
-    canRestoreQueuedEditToDraft,
-    onQueuedFollowUpSelect,
-    onQueuedFollowUpDiscard,
     onQueuedFollowUpSteer,
     onQueuedFollowUpCombine,
     queueSteeringUnavailableReason,
@@ -226,7 +231,6 @@ export const ChatPanel = (props: ChatPanelProps) => {
     showAgentQuestionAlongsideDraft,
     agentQuestionSubmitDisabled,
   );
-  const hideActiveQuestionForms = Boolean(activeQuestionPrompt);
   const showWorkingIndicator = streaming && !workspaceInitializing && !activeQuestionPrompt && !approvalActive;
   const isMessageViewportReady = !messageListIdentity || readyMessageListKey === messageListIdentity;
   const onVisibleMessageIdsChange = useChatVisibility(
@@ -238,15 +242,16 @@ export const ChatPanel = (props: ChatPanelProps) => {
   const queuedComposer = useQueuedFollowUpComposer({
     queuedFollowUps,
     defaultValue: chatInputDefaultValue,
+    unsavedEditKeys: props.unsavedQueueEditKeys,
     onChange: onChatInputChange,
     onSubmit: onSubmitMessage,
     onUpdate: onQueuedFollowUpUpdate,
     onCreate: onQueuedFollowUpCreate,
     onRestoreDraft: onQueuedFollowUpRestoreDraft,
-    canRestoreDraft: canRestoreQueuedEditToDraft,
+    canRestoreDraft: props.canRestoreQueuedEditToDraft,
     disabled: inputDisabled,
-    onSelect: onQueuedFollowUpSelect,
-    onDiscard: onQueuedFollowUpDiscard,
+    onSelect: props.onQueuedFollowUpSelect,
+    onDiscard: props.onQueuedFollowUpDiscard,
   });
   const toggleStickyMessageExpanded = (rowKey: string) =>
     setExpandedStickyMessageKeys((current) => {
@@ -279,7 +284,7 @@ export const ChatPanel = (props: ChatPanelProps) => {
                         key={messageListIdentity}
                         outlineHost={outlineHost}
                         rows={rows}
-                        hideActiveQuestionForms={hideActiveQuestionForms}
+                        hideActiveQuestionForms={Boolean(activeQuestionPrompt)}
                         expandedStickyMessageKeys={expandedStickyMessageKeys}
                         onToggleStickyMessage={toggleStickyMessageExpanded}
                         onReady={() => setReadyMessageListKey(messageListIdentity)}
@@ -337,6 +342,7 @@ export const ChatPanel = (props: ChatPanelProps) => {
                   queueSteeringUnavailableReason={queueSteeringUnavailableReason}
                   unsavedQueueItemIds={unsavedQueueItemIds}
                   queuedComposer={queuedComposer}
+                  onSubmitNow={props.onSubmitNow}
                   queuedFollowUps={queuedFollowUps}
                   streaming={streaming}
                   workspaceHub={workspaceHub}

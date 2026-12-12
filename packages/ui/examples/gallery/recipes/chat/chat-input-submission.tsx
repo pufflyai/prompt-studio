@@ -7,9 +7,13 @@ import { createExamples } from "../../create-examples";
 
 const StreamingComposer = (props: { fail?: boolean; slow?: boolean; question?: boolean }) => {
   const { fail, slow, question } = props;
-  const [messages, setMessages] = useState<string[]>([]);
+  const [messages, setMessages] = useState<{ text: string; direct: boolean }[]>([]);
   const [streaming, setStreaming] = useState(true);
-  const [pending, setPending] = useState(false);
+  const send = async (text: string, direct: boolean) => {
+    if (!fail) setMessages((current) => [...current, { text, direct }]);
+    if (slow) await new Promise((resolve) => setTimeout(resolve, 1000));
+    if (fail) throw new Error("Submission failed");
+  };
   return (
     <Box w="full">
       <ChatInput
@@ -31,18 +35,14 @@ const StreamingComposer = (props: { fail?: boolean; slow?: boolean; question?: b
         }
         streaming={streaming}
         onInterrupt={() => setStreaming(false)}
-        onSubmit={async (text) => {
-          setPending(true);
-          if (!fail) setMessages((current) => [...current, text]);
-          if (slow) await new Promise((resolve) => setTimeout(resolve, 1000));
-          setPending(false);
-          if (fail) throw new Error("Submission failed");
-        }}
+        onSubmit={(text) => send(text, false)}
+        onSubmitNow={streaming ? (text) => send(text, true) : undefined}
       />
-      <Text>{pending ? "Sending" : "Ready"}</Text>
       <Text>{streaming ? "Current turn is running" : "Response stopped"}</Text>
       {messages.map((message, index) => (
-        <Text key={`${index}-${message}`}>Waiting: {message}</Text>
+        <Text key={`${index}-${message.text}`}>
+          {message.direct ? "Sent directly" : "Waiting"}: {message.text}
+        </Text>
       ))}
     </Box>
   );

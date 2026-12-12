@@ -13,6 +13,7 @@ import {
   operationSubject,
   resourceOperationSubject,
 } from "../../model/registries/mutations/operations";
+import { createQueueReceipt, rebaseQueueAction, unchangedQueueAddress } from "./chat-queue-receipts";
 
 export type TrackedChatAction = Extract<ChatRendererAction, { type: "queue" | "approve" | "stop" }>;
 type ChatActionIntent = { resource: string; action: TrackedChatAction; runStartedAt?: number };
@@ -39,32 +40,8 @@ const draftFor = (action: TrackedChatAction) => {
 };
 
 // Queue changes for one conversation run one after another, across every view of it.
-const queueTails = new Map<string, Promise<boolean>>();
+const queueTails = new Map<string, Promise<typeof unchangedQueueAddress | undefined>>();
 let queueSequence = 0;
-
-const sameFiles = (left: ChatQueuedRequest, right: ChatQueuedRequest) =>
-  (left.attachments ?? []).map((file) => file.id).join() === (right.attachments ?? []).map((file) => file.id).join();
-
-/** The queue addresses messages by position and revision, which change after every move. */
-const findQueuedRequest = (item: ChatQueuedRequest, queue: readonly ChatQueuedRequest[]) => {
-  if (queue.some((entry) => entry.position === item.position && entry.revision === item.revision)) return item;
-  const matches = queue.filter((entry) => entry.prompt === item.prompt && sameFiles(entry, item));
-  if (matches.length !== 1) throw new Error("The queue changed. Try again.");
-  return matches[0]!;
-};
-
-const rebaseQueueAction = <A extends Extract<ChatRendererAction, { type: "queue" }>>(
-  action: A,
-  queue: readonly ChatQueuedRequest[],
-): A => {
-  // A new item is created from the request's content; it addresses no existing message.
-  if (!queue.length || action.operation === "create") return action;
-  return {
-    ...action,
-    item: findQueuedRequest(action.item, queue),
-    ...(action.target ? { target: findQueuedRequest(action.target, queue) } : {}),
-  };
-};
 
 export const createChatActionOperations = (queries: ScopedQueryClient, source: ResourceRef, projectId: string) => {
   const operations = getWorkbenchOperations(queries);
@@ -96,33 +73,47 @@ export const createChatActionOperations = (queries: ScopedQueryClient, source: R
         // Each queue change shows at once and waits for the one before it, then finds its
         // message again in the queue that change returned.
         const waiting = queueTails.get(resource);
-        const previous = waiting ?? Promise.resolve(true);
-        const settled = Promise.withResolvers<boolean>();
+        let receipt = unchangedQueueAddress;
+        const settled = Promise.withResolvers<typeof unchangedQueueAddress | undefined>();
         queueTails.set(resource, settled.promise);
-        const result = operations.submit({
-          domain,
-          projectId,
-          source,
-          title: titles.queue,
-          subjects: [operationSubject(domain, resource, "queue", `${++queueSequence}`)],
-          draft: draftFor(action),
-          intent,
-          releaseOnDiscard: true,
-          classify: classifyApiWrite,
-          write: async () => {
-            if (!(await previous)) throw new Error("An earlier queue change did not go through. Try again.");
-            // Only a change that waited behind another one can address a moved message.
-            return execute(waiting ? rebaseQueueAction(action, readQueue()) : action);
-          },
-        }).result;
-        // A lost response counts as failed for the changes waiting behind it.
-        result.then(
-          () => settled.resolve(true),
-          () => settled.resolve(false),
-        );
         void settled.promise.then(() => {
           if (queueTails.get(resource) === settled.promise) queueTails.delete(resource);
         });
+        let submitted: ReturnType<typeof operations.submit<T>>;
+        try {
+          submitted = operations.submit<T>({
+            domain,
+            projectId,
+            source,
+            title: titles.queue,
+            subjects: [operationSubject(domain, resource, "queue", `${++queueSequence}`)],
+            draft: draftFor(action),
+            intent,
+            releaseOnDiscard: true,
+            classify: classifyApiWrite,
+            write: async (signal) => {
+              const previous = waiting ? await waiting : unchangedQueueAddress;
+              signal.throwIfAborted();
+              if (!previous) throw new Error("An earlier queue change did not go through. Try again.");
+              const before = readQueue();
+              const next = waiting ? rebaseQueueAction(action, before, previous) : action;
+              if (next !== action) submitted.updateIntent({ ...intent, action: next });
+              const result = await execute(next);
+              receipt = createQueueReceipt(next, result, previous, before);
+              return result;
+            },
+          });
+        } catch (error) {
+          if (waiting && queueTails.get(resource) === settled.promise) queueTails.set(resource, waiting);
+          settled.resolve(undefined);
+          throw error;
+        }
+        const { result } = submitted;
+        // A lost response counts as failed for the changes waiting behind it.
+        result.then(
+          () => settled.resolve(receipt),
+          () => settled.resolve(undefined),
+        );
         return result;
       }
       const subject = keyFor(intent);

@@ -104,7 +104,7 @@ export const expectPackagedQueuedEditRecovery = async (
     });
     expect(result.status, JSON.stringify(result)).toBe("accepted");
     const notice = page.getByRole("status", { name: "Queued edit notice" });
-    await expect(notice).toContainText("sent");
+    await expect(notice).toBeVisible();
     expect(
       await notice.evaluate((element) =>
         Boolean(element.previousElementSibling?.querySelector('[contenteditable="true"]')),

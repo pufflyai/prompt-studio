@@ -1,6 +1,6 @@
 import { Box, Button, Flex, Text } from "@chakra-ui/react";
 import type { ChatRendererSnapshot } from "@pstdio/sdk/extensions";
-import { ActionErrorSlot, AlertMessage, UnresolvedSubmission } from "@pstdio/ui";
+import { ActionErrorSlot, AlertMessage } from "@pstdio/ui";
 import type { ChatSession } from "../../extension-host/contributions/chat-session";
 import type { NativeChatHostServices } from "./native-chat-host";
 
@@ -22,34 +22,22 @@ export const NativeChatNotices = ({ host, state }: Omit<NativeChatNoticesProps, 
 };
 
 export const NativeChatErrors = ({ state, session }: Omit<NativeChatNoticesProps, "host">) => {
-  const failures = state.pending?.filter(
-    (item) => item.failure && !item.failureDismissed && (!item.unresolved || item.unresolved.recovery.isRetained()),
-  );
+  const failures = state.pending?.filter((item) => item.failure && !item.failureDismissed && !item.unresolved);
   if (!state.error && !failures?.length) return null;
   return (
     <Box position="relative" h="0">
       <ActionErrorSlot edge="above">
-        {failures?.map((item) =>
-          item.unresolved ? (
-            <UnresolvedSubmission
-              key={item.message.id}
-              submission={item.unresolved}
-              onInspect={session.inspectResources}
-              onClose={() => session.dismissSubmission(item.message.id)}
-              onDiscard={() => session.discardUnresolvedSubmission(item.message.id)}
-            />
-          ) : (
-            <AlertMessage
-              key={item.message.id}
-              compact
-              status="error"
-              title="Message not sent"
-              onClose={() => session.dismissSubmission(item.message.id)}
-            >
-              {item.failure}
-            </AlertMessage>
-          ),
-        )}
+        {failures?.map((item) => (
+          <AlertMessage
+            key={item.message.id}
+            compact
+            status="error"
+            title="Message not sent"
+            onClose={() => session.dismissSubmission(item.message.id)}
+          >
+            {item.failure}
+          </AlertMessage>
+        ))}
         {state.error ? (
           <AlertMessage
             role="alert"
@@ -65,9 +53,28 @@ export const NativeChatErrors = ({ state, session }: Omit<NativeChatNoticesProps
     </Box>
   );
 };
-export const NativeChatComposerHeader = (props: Omit<NativeChatNoticesProps, "host">) => (
-  <NativeChatErrors state={props.state} session={props.session} />
-);
+export const NativeChatComposerHeader = (
+  props: Omit<NativeChatNoticesProps, "host"> & { unresolved: boolean; startingSession: boolean },
+) => {
+  const { state, session, unresolved, startingSession } = props;
+  return (
+    <>
+      <NativeChatErrors state={state} session={session} />
+      {unresolved ? (
+        <Flex align="center" gap="xs" wrap="wrap">
+          <Text role="status" textStyle="label/XS" color="fg.muted">
+            {startingSession
+              ? "Check Sessions before starting again."
+              : "Check your last message before sending again."}
+          </Text>
+          <Button size="xs" variant="ghost" onClick={() => void session.resumeSending()}>
+            Resume sending
+          </Button>
+        </Flex>
+      ) : null}
+    </>
+  );
+};
 
 interface NativeChatResourcesProps {
   resources: ChatRendererSnapshot["resources"];

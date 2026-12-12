@@ -18,6 +18,7 @@ interface ChatInputActionRowProps {
   submitLabel?: string;
   submitTitle?: string;
   messageTitle: string;
+  directShortcut?: boolean;
   runAction: (action: ChatInputAction) => void;
 }
 
@@ -91,6 +92,7 @@ export const ChatInputActionRow = (props: ChatInputActionRowProps) => {
         canInterrupt={interrupt}
         title={interrupt ? "Interrupt response" : (submitTitle ?? messageTitle)}
         shortcut={buttonAction === "submit" ? "Enter" : undefined}
+        directShortcut={buttonAction === "submit" && props.directShortcut}
         onClick={() => runAction(buttonAction)}
         disabled={buttonAction === "none"}
       />

@@ -11,9 +11,13 @@ export const createChatPendingSubmission = (
   queued: ChatQueuedRequest[],
   queue: boolean,
   sequence = 0,
+  direct = false,
 ) => ({
   sequence,
   queue,
+  direct,
+  deliveryId: undefined as string | undefined,
+  uncertainDelivery: false,
   failure: undefined as string | undefined,
   unresolved: undefined as UnresolvedSubmissionError | undefined,
   failureDismissed: false,
@@ -44,8 +48,18 @@ export const createChatPendingSubmission = (
 });
 export type ChatPendingSubmission = ReturnType<typeof createChatPendingSubmission>;
 
-const failedSubmissionMessage = (item: ChatPendingSubmission): SessionMessage =>
-  item.unresolved ? item.message : { ...item.message, delivery: "unsent" };
+const failedSubmissionMessages = (item: ChatPendingSubmission): SessionMessage[] => {
+  if (item.direct || item.unresolved) return [];
+  return [{ ...item.message, delivery: "unsent" }];
+};
+
+const pendingSubmissionMessages = (item: ChatPendingSubmission): SessionMessage[] => {
+  if (item.direct) {
+    // The stream may already show the held delivery while its request is still in flight.
+    return item.deliveryId && !item.uncertainDelivery ? [item.message] : [];
+  }
+  return [item.message, { id: `${item.message.id}-loading`, role: "assistant", parts: [{ type: "loading" }] }];
+};
 
 /** Presentation is separate from canonical indexes so live patches never address optimistic rows. */
 export const createChatSubmissionPresentation = () => {
@@ -98,7 +112,7 @@ export const createChatSubmissionPresentation = () => {
     const waiting: ChatPendingSubmission[] = [...queue.pending];
     for (const item of [...queue.transcript, ...queue.pending.filter((item) => item.failure)]) {
       if (item.failure) {
-        present.push(failedSubmissionMessage(item));
+        present.push(...failedSubmissionMessages(item));
         continue;
       }
       const accepted = canonical.find(
@@ -113,11 +127,7 @@ export const createChatSubmissionPresentation = () => {
         if (!item.accepted) waiting.push(item);
       } else {
         waiting.push(item);
-        present.push(item.message, {
-          id: `${item.message.id}-loading`,
-          role: "assistant",
-          parts: [{ type: "loading" }],
-        });
+        present.push(...pendingSubmissionMessages(item));
       }
     }
     previous = present;
@@ -170,7 +180,7 @@ export const visibleChatDraftAttachments = (
   pending?: ChatPendingSubmission | ChatPendingSubmission[],
 ) => {
   // Failed input is back in the composer, so its files show there again.
-  const submitted = pending ? [pending].flat().filter((item) => !item.failure) : [];
+  const submitted = pending ? [pending].flat().filter((item) => !item.failure && !item.uncertainDelivery) : [];
   return attachments.filter(
     (attachment) => !submitted.some((item) => item.attachments.some((sent) => sent.id === attachment.id)),
   );
