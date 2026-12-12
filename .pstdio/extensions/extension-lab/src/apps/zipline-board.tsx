@@ -67,6 +67,26 @@ export const ReleaseBoard = (props: { input: ExampleViewInput }) => {
           <ExampleIcon name="Plus" /> New issue
         </Button>
       </HStack>
+      <HStack h="view-bar" flexShrink={0} px="xs" gap="sm" borderBottomWidth="1px" borderColor="border.subtle">
+        <ReleaseTabs />
+        {tab === "dashboard" ? (
+          <>
+            <Box flex="1" />
+            <Text fontSize="xs" color="fg.muted" aria-live="polite">
+              {found.length} of {issues.length}
+            </Text>
+            <InputGroup maxW="56" startElement={<ExampleIcon name="Search" size={14} color="fg.muted" />}>
+              <Input
+                aria-label="Find issue"
+                placeholder="Find issue"
+                size="xs"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+            </InputGroup>
+          </>
+        ) : null}
+      </HStack>
       <Tabs.Content value="issues" flex="1" minH="0" p="0">
         <KanbanRenderer
           storageKey="zipline-release-board"
@@ -80,7 +100,6 @@ export const ReleaseBoard = (props: { input: ExampleViewInput }) => {
             rowGrouping: "none",
             displayProperties: ["priority", "assignee"],
           }}
-          toolbarLeading={<ReleaseTabs />}
           emptyTitle="No matching issues"
           onRowClick={(row) => void openZiplineIssue(input.host, row.id)}
           onAttributeChange={(rowId, attributeId, value) => {
@@ -94,22 +113,6 @@ export const ReleaseBoard = (props: { input: ExampleViewInput }) => {
         />
       </Tabs.Content>
       <Tabs.Content value="dashboard" flex="1" minH="0" p="0" overflowY="auto">
-        <HStack h="view-bar" px="xs" gap="sm" borderBottomWidth="1px" borderColor="border.subtle">
-          <ReleaseTabs />
-          <Box flex="1" />
-          <Text fontSize="xs" color="fg.muted" aria-live="polite">
-            {found.length} of {issues.length}
-          </Text>
-          <InputGroup maxW="56" startElement={<ExampleIcon name="Search" size={14} color="fg.muted" />}>
-            <Input
-              aria-label="Find issue"
-              placeholder="Find issue"
-              size="xs"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-          </InputGroup>
-        </HStack>
         {found.length ? (
           <ZiplineDashboard issues={found} onOpen={(issue) => void openZiplineIssue(input.host, issue.id)} />
         ) : (
