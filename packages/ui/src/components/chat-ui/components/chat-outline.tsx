@@ -95,6 +95,10 @@ export const ChatOutline = ({ host, rows, active, onJump }: ChatOutlineProps) =>
     ? entries.findIndex((entry) => entry.index === active && entry.id === selectedEntryId)
     : -1;
   const activeEntry = selectedEntry >= 0 ? selectedEntry : entries.findIndex((entry) => entry.index === active);
+  const selectEntry = (id: string, index: number) => {
+    setSelectedEntryId(id);
+    onJump(index);
+  };
   useEffect(() => {
     const scroller = viewport.current;
     if (scroller && activeEntry >= 0 && !scroller.contains(scroller.ownerDocument.activeElement))
@@ -116,32 +120,17 @@ export const ChatOutline = ({ host, rows, active, onJump }: ChatOutlineProps) =>
             const entry = entries[item.index];
             return (
               <Box key={item.key} data-index={item.index} position="absolute" w="full" style={{ top: item.start }}>
-                <Tooltip
-                  openDelay={0}
-                  closeDelay={0}
-                  positioning={{ placement: "right" }}
-                  content={
-                    <Stack gap="2xs" maxW="xs">
-                      <Text lineClamp={2}>{entry.prompt}</Text>
-                      {entry.reply && <Text lineClamp={3}>{entry.reply}</Text>}
-                    </Stack>
-                  }
-                >
-                  <chakra.button
-                    type="button"
-                    data-outline-entry={item.index}
-                    onKeyDown={(event) => moveFocus(event, item.index)}
-                    aria-label={entry.prompt}
-                    aria-current={activeEntry === item.index ? "location" : undefined}
-                    style={{ height: pitch }}
-                    onClick={() => {
-                      setSelectedEntryId(entry.id);
-                      onJump(entry.index);
-                    }}
-                  >
-                    <Box as="span" />
-                  </chakra.button>
-                </Tooltip>
+                <ChatOutlineButton
+                  index={item.index}
+                  id={entry.id}
+                  rowIndex={entry.index}
+                  prompt={entry.prompt}
+                  reply={entry.reply}
+                  pitch={pitch}
+                  active={activeEntry === item.index}
+                  onMoveFocus={moveFocus}
+                  onSelect={selectEntry}
+                />
               </Box>
             );
           })}
@@ -149,5 +138,46 @@ export const ChatOutline = ({ host, rows, active, onJump }: ChatOutlineProps) =>
       </ScrollArea>
     </Box>,
     host,
+  );
+};
+
+interface ChatOutlineButtonProps {
+  index: number;
+  id: string;
+  rowIndex: number;
+  prompt: string;
+  reply?: string;
+  pitch: number;
+  active: boolean;
+  onMoveFocus: (event: KeyboardEvent<HTMLButtonElement>, index: number) => void;
+  onSelect: (id: string, index: number) => void;
+}
+
+const ChatOutlineButton = (props: ChatOutlineButtonProps) => {
+  const { index, id, rowIndex, prompt, reply, pitch, active, onMoveFocus, onSelect } = props;
+  return (
+    <Tooltip
+      openDelay={0}
+      closeDelay={0}
+      positioning={{ placement: "right" }}
+      content={
+        <Stack gap="2xs" maxW="xs">
+          <Text lineClamp={2}>{prompt}</Text>
+          {reply && <Text lineClamp={3}>{reply}</Text>}
+        </Stack>
+      }
+    >
+      <chakra.button
+        type="button"
+        data-outline-entry={index}
+        onKeyDown={(event) => onMoveFocus(event, index)}
+        aria-label={prompt}
+        aria-current={active ? "location" : undefined}
+        style={{ height: pitch }}
+        onClick={() => onSelect(id, rowIndex)}
+      >
+        <Box as="span" />
+      </chakra.button>
+    </Tooltip>
   );
 };

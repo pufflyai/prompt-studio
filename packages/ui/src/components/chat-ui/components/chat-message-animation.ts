@@ -69,12 +69,12 @@ export const useMessageAnimationKeys = (itemKeys: string[]) => {
   return next.animatedKeys;
 };
 
-export const useMessageFadeIn = (key: string, animatedKeys: Set<string>) => {
+export const useMessageFadeIn = (key: string, animatedKeys?: Set<string>) => {
   const [animate, setAnimate] = useState(false);
   useLayoutEffect(() => {
     // Claim on commit, before paint. The mounted row finishes its fade, while virtual remounts
     // and confirmed copies of this message cannot start it again.
-    if (animatedKeys.delete(key)) setAnimate(true);
+    if (animatedKeys?.delete(key)) setAnimate(true);
   }, [key, animatedKeys]);
   return animate ? messageFadeInProps : undefined;
 };

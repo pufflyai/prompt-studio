@@ -124,7 +124,7 @@ type QueueDraftEdit = { values: ChatDraft["values"]; attachments: ChatAttachment
 
 const NativeChatConversation = (props: NativeChatViewProps & { reading: boolean; unresolved: boolean }) => {
   const { session, conversationKey, renderParamField, unresolved, sourceRegion, sourcePlacement } = props;
-  const state = useSyncExternalStore(session.subscribeToView, session.getSnapshot, session.getSnapshot);
+  const state = useSyncExternalStore(session.subscribeToView, session.getViewSnapshot, session.getViewSnapshot);
   const { conversation, draft, messages, queuedFollowUps, pending, loading, initializing, sending } = state;
   const observation = useNativeChatObservation(props, state);
   const pendingActions = useNativeChatActions(session, conversation);
@@ -194,7 +194,6 @@ const NativeChatConversation = (props: NativeChatViewProps & { reading: boolean;
         const availability = nativeChatComposerAvailability({
           conversation,
           account: host.account,
-          text: draft.text,
           sending,
           resource: props.resource,
           unresolved,
@@ -232,7 +231,8 @@ const NativeChatConversation = (props: NativeChatViewProps & { reading: boolean;
             emptyStateDescription={props.emptyDescription ?? "Send a message to start this session."}
             chatInputPlaceholder="Reply to the agent..."
             chatInputAutoFocus={props.visible !== false}
-            chatInputDefaultValue={draft.text}
+            chatInputDraft={session.draftText}
+            canSubmitDraft={host.account?.blocked ? (text) => host.account?.isCommand(text) === true : undefined}
             onChatInputChange={(text) => session.changeDraft({ text })}
             streaming={conversation.streaming}
             streamingStartedAt={conversation.streamingStartedAt}

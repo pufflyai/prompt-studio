@@ -5,6 +5,7 @@ import { ChatUnreadRowContext } from "./chat-unread-marker";
 import { ChatUnreadSeparator } from "./chat-unread-separator";
 import type { SessionMessage } from "./message-types";
 import { StickyUserMessage } from "./sticky-user-message";
+import type { ToolActivity } from "./working-activity";
 
 interface ChatMessageRowLayoutProps {
   rowType: ChatMessageRow["type"];
@@ -19,7 +20,8 @@ interface ChatMessageRowLayoutProps {
   hasGap: boolean;
   measureElement: (element: HTMLDivElement | null) => void;
   expanded: boolean;
-  animatedKeys: Set<string>;
+  animatedKeys?: Set<string>;
+  toolActivity?: ToolActivity;
   onToggleStickyMessage: (rowKey: string) => void;
   streaming: boolean;
   hideQuestionForms: boolean;
@@ -90,6 +92,7 @@ export const ChatMessageRowLayout = (props: ChatMessageRowLayoutProps) => {
     >
       {unreadMarker}
       <ChatMessageListResponse
+        toolActivity={props.toolActivity}
         message={message}
         animationKey={rowId}
         continues={continues}
