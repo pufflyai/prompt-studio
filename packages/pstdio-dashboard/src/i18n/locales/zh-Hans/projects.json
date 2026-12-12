@@ -73,6 +73,14 @@
       },
       "reload": {
         "action": "重新加载",
+        "extension": "重新加载扩展",
+        "requiredTitle": "需要重新加载 {{name}}",
+        "errorTitle": "无法重新加载 {{name}}",
+        "errorDetail": "无法加载此扩展。",
+        "managedHint": "请让团队所有者重新加载此扩展。",
+        "unavailableHint": "打开「扩展」查看是否可以重新加载此扩展。",
+        "reloadedTitle": "已重新加载 {{name}}",
+        "retryHint": "请重试刚才的操作。",
         "hint": "源文件夹已更改。重新加载以使用新版本。",
         "succeeded": "已加载本地更改",
         "failed": "本地更改被拒绝"

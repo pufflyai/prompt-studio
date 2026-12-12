@@ -73,6 +73,14 @@
       },
       "reload": {
         "action": "重新載入",
+        "extension": "重新載入擴充功能",
+        "requiredTitle": "需要重新載入 {{name}}",
+        "errorTitle": "無法重新載入 {{name}}",
+        "errorDetail": "無法載入此擴充功能。",
+        "managedHint": "請團隊擁有者重新載入此擴充功能。",
+        "unavailableHint": "開啟「擴充功能」查看是否可以重新載入此擴充功能。",
+        "reloadedTitle": "已重新載入 {{name}}",
+        "retryHint": "請重試剛才的操作。",
         "hint": "來源資料夾已變更。重新載入以使用新版本。",
         "succeeded": "已載入本機變更",
         "failed": "本機變更遭拒絕"
