@@ -12,7 +12,7 @@ import {
 } from "./relations-cursors";
 import type { HistoryLinkOwnership } from "./relations-owner";
 import type { createHistoryRemoval } from "./relations-removal";
-import { historyLinksIn, historySourceIn, historyTarget } from "./relations-state";
+import { historyLinksIn, historyRoles, historySourceIn, historyTarget } from "./relations-state";
 import type { HistoryLinkSource, HistoryRelationInput } from "./relations-types";
 
 type Namespace = { owner: RecordsOwner; handle: SpaceHandle };
@@ -101,7 +101,7 @@ export const createHistoryRepair = (
       const target = targetFor(projectId, witness, exact);
       if (!target || !(await terminal(target, exact))) continue;
       const claim = target.deviceId === input.deviceId ? ownership.claimed(target) : undefined;
-      await removal.purge(target, exact ?? claim?.owner);
+      await removal.purge(target, exact ?? claim?.owner, { collectChanges: false });
       const local = target.deviceId === input.deviceId ? await ownership.local(target) : undefined;
       if (local?.row && !local.row.vdeleted) await removal.retire(local);
       repaired.add(witness.ref.dst);
@@ -120,5 +120,39 @@ export const createHistoryRepair = (
       after = page.next;
     }
   };
-  return { repair };
+  const repairDirection = async (
+    space: Namespace,
+    projectId: string,
+    exact: HistorySourceOwner,
+    query: { id: string; role: string; dir: "in" | "out" },
+  ) => {
+    let after: [string, string, string] | undefined;
+    do {
+      const page = await input.admission.fresh(projectId, async () => {
+        const page = space.handle.store.referencePage({
+          ...query,
+          limit: 200,
+          after,
+          ...(query.dir === "out" && { dstPrefix: "core:history-item-" }),
+        });
+        await repairWitnesses(
+          projectId,
+          exact,
+          page.rows.map((ref) => ({ ...space, ref })),
+        );
+        return page;
+      });
+      after = page.next ?? undefined;
+    } while (after);
+  };
+  const repairChanged = async (projectId: string, exact: HistorySourceOwner, ids: readonly string[]) => {
+    const spaces = await namespaces(projectId, exact);
+    for (const id of ids) {
+      if (!id.startsWith("core:history-item-")) continue;
+      for (const space of spaces)
+        for (const role of historyRoles)
+          for (const dir of ["in", "out"] as const) await repairDirection(space, projectId, exact, { id, role, dir });
+    }
+  };
+  return { repair, repairChanged };
 };

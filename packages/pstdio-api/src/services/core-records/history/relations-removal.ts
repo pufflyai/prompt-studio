@@ -19,7 +19,11 @@ export const createHistoryRemoval = (
   ownership: HistoryLinkOwnership,
   incoming: HistoryIncoming,
 ) => {
-  const purge = async (target: HistoryLinkSource, owner?: HistorySourceOwner) => {
+  const purge = async (
+    target: HistoryLinkSource,
+    owner?: HistorySourceOwner,
+    options: { collectChanges?: boolean } = {},
+  ) => {
     const changes: LocalLinkChange[] = [];
     const reader = await incoming.forTarget(target, owner);
     let after: string | undefined;
@@ -29,7 +33,8 @@ export const createHistoryRemoval = (
         const links = structuredClone(historyLinksIn(binding.row!.val));
         for (const key of keys) {
           const anchor = historyTarget(target.projectId, key, links[key]);
-          if (anchor) changes.push({ source: historySourceResource(input, ownership, binding), target: anchor });
+          if (anchor && options.collectChanges !== false)
+            changes.push({ source: historySourceResource(input, ownership, binding), target: anchor });
           delete links[key];
         }
         await writeHistoryLinks(binding, links);

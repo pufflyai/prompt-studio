@@ -39,6 +39,10 @@ export const createHistoryRelations = (input: HistoryRelationInput) => {
     reconcile: createHistoryReconciliation(input, ownership, handoff, repair),
     repair: (projectId: string, owner?: HistorySourceOwner) =>
       input.records.withProjectAdmission(projectId, "history-reference-repair", () => repair.repair(projectId, owner)),
+    repairChanged: (projectId: string, owner: HistorySourceOwner, ids: readonly string[]) =>
+      input.records.withProjectAdmission(projectId, "history-reference-repair", () =>
+        repair.repairChanged(projectId, owner, ids),
+      ),
     readHistoryAnchors: (
       source: HistoryLinkSource & { owner: HistorySourceOwner },
       options?: { includeIncoming?: boolean; signal?: AbortSignal },
