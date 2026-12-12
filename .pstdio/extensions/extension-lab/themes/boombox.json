@@ -14,6 +14,9 @@
   "pstdio": {
     "colors": {
       "bg.accent-subtle": "#3c3c28"
+    },
+    "uiCore": {
+      "fontFamily": ["Onest", "sans-serif"]
     }
   }
 }
