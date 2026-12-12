@@ -1,5 +1,20 @@
 # pstdio-onboarding
 
+## 0.4.0-nightly.20261212030322
+
+_2026-12-12_
+
+### Minor Changes
+
+- a2075f8: Publish, discover and install every publisher's extensions through PSX, with scoped credentials, four bundled starter tools, and publisher-owned extension packs.
+
+### Patch Changes
+
+- 53fce65: Enable Terminal and Workspaces when Coding is selected and keep unselected optional tools off in new projects, even if they are installed.
+  Show the project defaults alongside selected tools in the onboarding preview.
+  Bundle ready-to-run default extensions to speed up project creation.
+  Open onboarding while the project folder finishes setting up.
+
 ## 0.3.1
 
 _2026-11-29_

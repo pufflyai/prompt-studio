@@ -1,5 +1,13 @@
 # harness-claude-code
 
+## 0.48.5-nightly.20261212030322
+
+_2026-12-12_
+
+### Patch Changes
+
+- 2e36f91: Update dashboard and standalone extension dependencies to patched versions of Zod and cross-spawn.
+
 ## 0.48.4
 
 _2026-12-08_

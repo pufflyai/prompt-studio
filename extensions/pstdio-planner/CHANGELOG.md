@@ -1,5 +1,17 @@
 # pstdio-planner
 
+## 0.50.0-nightly.20261212030322
+
+_2026-12-12_
+
+### Minor Changes
+
+- 897e624: Run adversarial reviews in their own session with the Runtime default or a selected provider and model, and retry a disconnected code review with the model it was started with.
+
+### Patch Changes
+
+- 2e36f91: Update dashboard and standalone extension dependencies to patched versions of Zod and cross-spawn.
+
 ## 0.49.3
 
 _2026-12-08_
