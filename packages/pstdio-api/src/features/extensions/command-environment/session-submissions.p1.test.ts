@@ -10,6 +10,7 @@ import {
   createTestHarnessRegistry,
   testHarnessId,
 } from "../../harnesses/test-harness-registry";
+import { writeHarnessProjectDefaults } from "../../sessions/harness-params";
 import { createSessionsApi } from "./sessions";
 
 const fixture = async (root?: string) => {
@@ -34,6 +35,7 @@ const fixture = async (root?: string) => {
       createTestHarnessRecord("receipts", {
         provider: {
           cwdRequirement: "optional",
+          params: { planning: { type: "boolean" } },
           start: (_ctx, input) => turn(input),
           resume: (_ctx, input) => turn(input),
         },
@@ -132,6 +134,24 @@ test("switch-off racing a guarded admission rolls it back and existing receipts 
     expect(recovered.requestId).toBe(accepted.requestId);
     await settled(f, accepted.sessionId);
     expect(f.starts()).toBe(1);
+    const previous = await f.app.deps.sessionService.get(accepted.sessionId);
+    await writeHarnessProjectDefaults(f.app.deps, {
+      projectId: f.project.id,
+      agentId: f.request.target.harness.harnessId,
+      params: { planning: true },
+    });
+    const followUp = {
+      key: "next",
+      target: { kind: "existing" as const, sessionId: accepted.sessionId },
+      prompt: "Continue the previous task",
+    };
+    await expectRejection(f.api.submissions.submit({ ...followUp, precondition })).toThrow("saved state changed");
+    expect(await f.app.deps.sessionService.get(accepted.sessionId)).toMatchObject({
+      params_json: previous?.params_json,
+    });
+    const saved = await f.api.submissions.submit({ ...followUp, precondition: await switchState(true) });
+    await settled(f, saved.sessionId);
+    expect((await f.app.deps.sessionService.get(saved.sessionId))?.params_json).toEqual({ planning: true });
   } finally {
     resumeAdmission.resolve();
     await f.app.close();

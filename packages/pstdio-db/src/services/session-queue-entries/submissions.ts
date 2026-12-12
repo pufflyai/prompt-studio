@@ -77,26 +77,34 @@ export const createSubmissionOperations = (db: DbClient) => ({
     sessionId: string,
     messages: { id: string; role: string; sender?: { requestId?: string } }[],
   ) => {
-    const correlated = new Map<number, string[]>();
-    let position: number | undefined;
+    const activeStatus = inArray(session_submissions.status, ["running", "awaiting-input"]);
+    const active = await db
+      .select({ position: session_submissions.queue_position })
+      .from(session_submissions)
+      .where(and(eq(session_submissions.session_id, sessionId), activeStatus));
+    if (!active.length) return;
+    const correlated = new Map(active.map(({ position }) => [`${sessionId}:${position}`, [] as string[]]));
+    let output: string[] | undefined;
     for (const message of messages) {
       if (message.role === "user") {
-        const prefix = `${sessionId}:`;
-        position = message.sender?.requestId?.startsWith(prefix)
-          ? Number(message.sender.requestId.slice(prefix.length))
-          : undefined;
+        output = message.sender?.requestId ? correlated.get(message.sender.requestId) : undefined;
       }
-      if (position !== undefined && Number.isSafeInteger(position) && message.role === "assistant") {
-        const ids = correlated.get(position) ?? [];
-        ids.push(message.id);
-        correlated.set(position, ids);
-      }
+      if (message.role === "assistant") output?.push(message.id);
     }
-    for (const [position, ids] of correlated)
+    for (const { position } of active) {
+      const ids = correlated.get(`${sessionId}:${position}`);
+      if (!ids?.length) continue;
       await db
         .update(session_submissions)
         .set({ assistant_message_ids: ids })
-        .where(and(eq(session_submissions.session_id, sessionId), eq(session_submissions.queue_position, position)));
+        .where(
+          and(
+            eq(session_submissions.session_id, sessionId),
+            eq(session_submissions.queue_position, position),
+            activeStatus,
+          ),
+        );
+    }
   },
 });
 export const settleSubmissions = async (

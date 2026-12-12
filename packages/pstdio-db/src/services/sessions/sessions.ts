@@ -2,6 +2,7 @@ import { and, count, eq, inArray } from "drizzle-orm";
 import type { ResourceAnchor } from "pstdio-api-contracts/extension-kernel";
 import type { DbClient } from "../../db/connection.pglite";
 import { session_queue_entries, sessions } from "../../db/schemas.pg";
+import type { OrderedTransaction } from "../extension-storage/ordered-sql";
 import { createLegacyAnchorMutations, sessionColumns, writeLegacyResourceLinks } from "../legacy-resource-links";
 import { recordQueuedSubmission, type SubmissionAdmission } from "../session-queue-entries/submissions";
 import { createSessionImportOperations } from "./session-import";
@@ -55,6 +56,7 @@ type CreateQueuedInput = Omit<CreateInput, "status"> & {
 type QueueExistingInput = {
   submission?: SubmissionAdmission;
   expectedRun?: { status: string; startedAt: string | null; endedAt: string | null };
+  selection?: Pick<UpdateInput, "last_selected_model" | "params_json">;
   model?: string | null;
   id: string;
   prompt: string;
@@ -88,6 +90,29 @@ type UpdateInput = Partial<
 > & { contentEvent?: { kind: "reply"; id: string; textDigest: string } | { kind: "input"; id: string } };
 
 const nowTimestamp = () => new Date().toISOString();
+
+const insertFollowUpEntry = async (tx: OrderedTransaction, input: QueueExistingInput, timestamp: string) => {
+  const [entry] = await tx
+    .insert(session_queue_entries)
+    .values({
+      session_id: input.id,
+      model: input.model ?? null,
+      revision: crypto.randomUUID(),
+      prompt: input.prompt,
+      request_kind: input.request_kind,
+      sender_json: input.sender_json ?? null,
+      question_response_json: input.question_response_json ?? null,
+      attachments_json: input.attachments_json ?? null,
+      params_json: input.params_json ?? null,
+      dispatch_started_at: null,
+      created_at: timestamp,
+      updated_at: timestamp,
+    })
+    .returning();
+
+  await recordQueuedSubmission(tx, input, input.id, entry);
+  return entry;
+};
 
 const buildRecord = (input: CreateInput) => {
   const timestamp = nowTimestamp();
@@ -249,32 +274,14 @@ export const createSessionsDBService = (db: DbClient) => {
         return { session: null, entry: null };
       const [row] = await tx
         .update(sessions)
-        .set({ status: "queued", updated_at: timestamp })
+        .set({ ...input.selection, status: "queued", updated_at: timestamp })
         .where(eq(sessions.id, input.id))
         .returning(sessionColumns);
       const updated = row ?? null;
 
       if (!updated) return { session: null, entry: null };
 
-      const [entry] = await tx
-        .insert(session_queue_entries)
-        .values({
-          session_id: input.id,
-          model: input.model ?? null,
-          revision: crypto.randomUUID(),
-          prompt: input.prompt,
-          request_kind: input.request_kind,
-          sender_json: input.sender_json ?? null,
-          question_response_json: input.question_response_json ?? null,
-          attachments_json: input.attachments_json ?? null,
-          params_json: input.params_json ?? null,
-          dispatch_started_at: null,
-          created_at: timestamp,
-          updated_at: timestamp,
-        })
-        .returning();
-
-      await recordQueuedSubmission(tx, input, input.id, entry);
+      const entry = await insertFollowUpEntry(tx, input, timestamp);
       return { session: updated, entry: entry ?? null };
     });
   };
@@ -291,25 +298,13 @@ export const createSessionsDBService = (db: DbClient) => {
       )
         return null;
       const timestamp = nowTimestamp();
-      const [entry] = await tx
-        .insert(session_queue_entries)
-        .values({
-          session_id: input.id,
-          model: input.model ?? null,
-          revision: crypto.randomUUID(),
-          prompt: input.prompt,
-          request_kind: input.request_kind,
-          sender_json: input.sender_json ?? null,
-          question_response_json: input.question_response_json ?? null,
-          attachments_json: input.attachments_json ?? null,
-          params_json: input.params_json ?? null,
-          dispatch_started_at: null,
-          created_at: timestamp,
-          updated_at: timestamp,
-        })
-        .returning();
-
-      await recordQueuedSubmission(tx, input, input.id, entry);
+      const entry = await insertFollowUpEntry(tx, input, timestamp);
+      if (entry && input.selection) {
+        await tx
+          .update(sessions)
+          .set({ ...input.selection, updated_at: timestamp })
+          .where(eq(sessions.id, input.id));
+      }
       return entry ?? null;
     });
   };
