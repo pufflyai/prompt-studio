@@ -1,0 +1,31 @@
+{
+  "name": "agents",
+  "version": "0.1.0",
+  "displayName": "Persistent Agents",
+  "description": "Carry approved identity and project memory into fresh Prompt Studio sessions.",
+  "publisher": "pstdio",
+  "main": "./extension.ts",
+  "icon": "bot",
+  "engines": {
+    "pstdio": "^0.6.5"
+  },
+  "pstdio": {
+    "scope": "repo"
+  },
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "bun test src",
+    "test:coverage": "bun test --coverage src",
+    "typecheck": "tsc --noEmit",
+    "check": "bun run typecheck"
+  },
+  "dependencies": {
+    "@pstdio/sdk": "0.51.0",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.4",
+    "typescript": "6.0.2"
+  }
+}

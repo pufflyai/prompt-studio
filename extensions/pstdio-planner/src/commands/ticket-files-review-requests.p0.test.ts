@@ -14,7 +14,7 @@ const request = (id: string, ticketId: string): ReviewRequest => ({
   request: { kind: "task" },
   requestedAt: "2026-10-12T09:00:00.000Z",
   requestedBy: { type: "agent", id: "agent", displayName: "Agent" },
-  context: { reason: null, workspaceId: null, attemptRevision: null, sessionId: "chat", relatedSessionId: null },
+  context: { reason: null, workspaceId: null, sessionId: "chat", relatedSessionId: null },
 });
 
 const setup = async () => {

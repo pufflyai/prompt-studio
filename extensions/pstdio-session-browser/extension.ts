@@ -57,6 +57,7 @@ const conversation = defineView({
     browserDraft: {},
     initial: {
       messages: [],
+      readOnly: true,
       nativeLinks: true,
       operations: [connectionRefresh],
       nativeHarnessAccount: { controlId: "harness" },

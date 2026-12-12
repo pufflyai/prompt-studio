@@ -12,23 +12,23 @@ export const API_FILE_URL_QUERY_KEY = "api-file-url";
 // files it shows from the API with the header and shows them as blob URLs (ADR 0057).
 const isApiFilePath = (url: string) => url.startsWith("/v1/");
 
-const apiFileUrlQuery = (url: string) => {
+export const fetchApiFileBlob = async (url: string, signal: AbortSignal) => {
   const { baseUrl, token } = apiClientOptions();
-  return {
-    queryKey: [API_FILE_URL_QUERY_KEY, url],
-    queryFn: async ({ signal }: { signal: AbortSignal }) => {
-      const response = await fetch(`${baseUrl}${url}`, {
-        headers: token ? { authorization: `Bearer ${token}` } : {},
-        signal,
-      });
-      if (!response.ok) throw new PstdioApiError(`Request failed: ${response.status}`, response.status);
-      const blob = await response.blob();
-      signal.throwIfAborted();
-      return URL.createObjectURL(safeApiFileBlob(blob));
-    },
-    staleTime: Number.POSITIVE_INFINITY,
-  };
+  const response = await fetch(`${baseUrl}${url}`, {
+    headers: token ? { authorization: `Bearer ${token}` } : {},
+    signal,
+  });
+  if (!response.ok) throw new PstdioApiError(`Request failed: ${response.status}`, response.status);
+  const blob = await response.blob();
+  signal.throwIfAborted();
+  return safeApiFileBlob(blob);
 };
+
+const apiFileUrlQuery = (url: string) => ({
+  queryKey: [API_FILE_URL_QUERY_KEY, url],
+  queryFn: async ({ signal }: { signal: AbortSignal }) => URL.createObjectURL(await fetchApiFileBlob(url, signal)),
+  staleTime: Number.POSITIVE_INFINITY,
+});
 
 const apiFileUrlsIn = (messages: SessionMessage[], allowed: (url: string) => boolean) => [
   ...new Set(

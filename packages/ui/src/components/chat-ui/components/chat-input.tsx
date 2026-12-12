@@ -35,6 +35,7 @@ export interface ChatInputProps {
     attachments: string[],
     questionResponse?: ChatInputQuestionResponse,
   ) => void | Promise<void>;
+  onSubmitNow?: (text: string, attachments: string[]) => void | Promise<void>;
   onInterrupt?: () => void;
   onAttachFiles?: (files: File[]) => void;
   onAttachText?: (text: string) => void;
@@ -81,6 +82,7 @@ const ChatInputPlaceholder = (props: { placeholder?: string }) => {
     <Text
       // Match the editor's text so typing replaces the placeholder in place.
       textStyle="paragraph/M/regular"
+      fontFamily="document"
       fontSize="calc(var(--chakra-font-sizes-md) * var(--rich-text-font-scale))"
       color="fg.subtle"
       pointerEvents="none"
@@ -92,11 +94,18 @@ const ChatInputPlaceholder = (props: { placeholder?: string }) => {
   );
 };
 
+const directSubmission = (
+  streaming: boolean,
+  send: ChatInputProps["onSubmitNow"],
+  submit: (send: NonNullable<ChatInputProps["onSubmitNow"]>) => Promise<void>,
+) => (streaming && send ? () => void submit(send) : undefined);
+
 export const ChatInput = (props: ChatInputProps) => {
   const {
     defaultState,
     recentUserMessages = [],
     onSubmit = () => {},
+    onSubmitNow,
     onInterrupt,
     onAttachFiles,
     onAttachText,
@@ -186,7 +195,7 @@ export const ChatInput = (props: ChatInputProps) => {
   };
   const buttonAction = resolveChatInputButtonAction(actionState);
   const messageTitle = streaming ? "Queue message" : "Send message";
-  const submitMessage = async () => {
+  const submitMessage = async (send = onSubmit) => {
     if (!canSubmit || !text.trim()) return;
     const sentText = text;
     history.reset();
@@ -195,7 +204,12 @@ export const ChatInput = (props: ChatInputProps) => {
     if (!retainTextUntilAcknowledged) replaceDraftText("");
     if (editableWhileSubmitting) focus.request();
     try {
-      await submitComposerResponse({ text: text.trim(), attachments: attachedResources, onSubmit, onClearAttachments });
+      await submitComposerResponse({
+        text: text.trim(),
+        attachments: attachedResources,
+        onSubmit: send,
+        onClearAttachments,
+      });
     } catch {
       if (!retainTextUntilAcknowledged && !editableWhileSubmitting) replaceDraftText(sentText);
       recoverDraftFocus();
@@ -209,6 +223,7 @@ export const ChatInput = (props: ChatInputProps) => {
     if (action === "interrupt") onInterrupt?.();
     if (action === "submit") void submitMessage();
   };
+  const submitDirectly = directSubmission(streaming, onSubmitNow, submitMessage);
 
   const attachmentEventHandlers = createAttachmentEventHandlers({
     onAttachFiles,
@@ -264,6 +279,7 @@ export const ChatInput = (props: ChatInputProps) => {
                   history.change(nextText);
                 }}
                 onSubmit={() => runAction(resolveChatInputKeyboardAction(actionState))}
+                onSubmitNow={submitDirectly}
                 commands={commands}
               />
             </Flex>
@@ -279,6 +295,7 @@ export const ChatInput = (props: ChatInputProps) => {
               submitLabel={submitLabel}
               submitTitle={submitTitle}
               messageTitle={messageTitle}
+              directShortcut={Boolean(submitDirectly)}
               runAction={runAction}
             />
           )}

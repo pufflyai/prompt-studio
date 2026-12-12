@@ -134,6 +134,17 @@ const meta: CanvasMeta<typeof ExtensionDetail> = {
 };
 export default meta;
 type Story = CanvasFrame<typeof ExtensionDetail>;
+export const ExtensionPack: Story = {
+  description: "Installed packs keep their member list visible; deleting the pack keeps those tools.",
+  args: {
+    extension: {
+      ...extension,
+      extensionId: "pstdio.planning",
+      displayName: "Planning",
+      extensionPack: ["pstdio.planner", "pstdio.notes", "pstdio.reports"],
+    },
+  },
+};
 export const HarnessUnavailable: Story = {
   id: "projectsettings-extensiondetail--harness-unavailable",
   args: {

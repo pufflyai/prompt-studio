@@ -23,7 +23,7 @@ export const toInstallInput = (entry: DefaultExtensionEntry, releaseRef?: string
   const local = isLocalExtensionSource(source);
   const ref = entryRef(entry);
   if (typeof entry === "string") {
-    return { allowUnsupportedApiVersion: true, source: entry, ref, hostReleaseRef: releaseRef };
+    return { source: entry, ref, hostReleaseRef: releaseRef };
   }
   return {
     source: entry.source,
@@ -32,7 +32,6 @@ export const toInstallInput = (entry: DefaultExtensionEntry, releaseRef?: string
     hostReleaseRef: local ? undefined : releaseRef,
     skipInstall: entry.skipInstall,
     force: entry.force,
-    ...(!local ? { allowUnsupportedApiVersion: true } : {}),
   };
 };
 
@@ -42,8 +41,9 @@ export const sourceModeDefaultEntry = async (
   entry: DefaultExtensionEntry,
   force: boolean,
   catalog?: ExtensionCatalog,
+  releaseRef?: string,
 ): Promise<DefaultExtensionEntry> => {
-  if (typeof entry !== "string") return entry;
+  if (typeof entry !== "string" || releaseRef?.startsWith("psx:")) return entry;
 
   const catalogEntry =
     (catalog && selectExtensionCatalogEntry(catalog, entry)) ?? (await findExtensionCatalogEntry(entry));
@@ -58,6 +58,7 @@ type LoadScope = "user" | "repo";
 
 const repoDefaultInstallName = (entry: DefaultExtensionEntry, sourcePath: string) => {
   if (typeof entry !== "string" && entry.installName) return entry.installName;
+  if (!isLocalExtensionSource(sourceFor(entry))) return sourceFor(entry);
   return basename(sourcePath);
 };
 
@@ -115,7 +116,7 @@ const prepareDefaultCheckouts = async (
         prepareShared(names, {
           ...(ref ? { ref } : {}),
           hostReleaseRef: input.releaseRef,
-          ...(!ref && input.releaseRef?.startsWith("psx:") ? { preferBundled: true } : {}),
+          initial: true,
           ...(input.signal ? { signal: input.signal } : {}),
         }),
       ),
@@ -153,7 +154,7 @@ export const withResolvedDefaultEntries = async <T>(
   const entries = input.sourceMode
     ? await Promise.all(
         input.config.defaultExtensions.map((entry) =>
-          sourceModeDefaultEntry(entry, input.forceSourceDefaults ?? true, input.catalog),
+          sourceModeDefaultEntry(entry, input.forceSourceDefaults ?? true, input.catalog, input.releaseRef),
         ),
       )
     : input.config.defaultExtensions;

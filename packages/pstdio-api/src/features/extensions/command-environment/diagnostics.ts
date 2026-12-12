@@ -4,38 +4,29 @@ import type { ExtensionDiagnosticsApi } from "pstdio-api-contracts/extension-ker
 import { prepareBackendDiagnosticCapture } from "pstdio-diagnostics";
 import { type InvocationScope, readAcceptedRevision } from "pstdio-extensions";
 import { parseRegistrySourceRef } from "pstdio-extensions/distribution";
-import { parseExtensionSourceRef } from "../../../services/extension-source-ref";
-import { hostCheckoutPath } from "../extension-catalog";
-import { firstPartyCatalogEntry, sameSourcePath } from "../verified-install-origin";
 
 export type DiagnosticsSource = { sourcePath: string; revisionId?: string };
 
-/** Trust the host checkout or a verified install of the revision providing the current handlers. */
-export const isFirstPartySource = async (extensionId: string, source?: DiagnosticsSource, releaseRegistry?: string) => {
-  const entry = firstPartyCatalogEntry(extensionId);
-  if (!entry || !source) return false;
-  if (sameSourcePath(source.sourcePath, hostCheckoutPath(entry))) return true;
-  if (!source.revisionId) return false;
+/** Active, verified registry revisions use the same permission policy for every publisher. */
+export const isVerifiedSource = async (extensionId: string, source?: DiagnosticsSource, releaseRegistry?: string) => {
+  if (!source?.revisionId) return false;
   const revision = await readAcceptedRevision(source.sourcePath);
-  if (revision?.id !== source.revisionId || canonicalExtensionId(revision.manifest.id) !== entry.extensionId)
+  if (
+    revision?.id !== source.revisionId ||
+    canonicalExtensionId(revision.manifest.id) !== canonicalExtensionId(extensionId)
+  )
     return false;
   const install = revision.verifiedInstall;
   if (!install || install.sourcePath !== resolve(source.sourcePath)) return false;
-  if (install.ref === null) return true;
   const release = parseRegistrySourceRef(install.ref);
-  if (release) {
-    // The registry client saves sources without a trailing slash; the host's setting may keep one.
-    const registry = (value?: string) => value?.replace(/\/$/, "");
-    return release.id === entry.extensionId && registry(release.registry) === registry(releaseRegistry);
-  }
-  const git = parseExtensionSourceRef(install.ref);
-  return git?.url === entry.origin.url && git.path === entry.origin.path;
+  return Boolean(
+    release &&
+      canonicalExtensionId(release.id) === canonicalExtensionId(extensionId) &&
+      release.registry.replace(/\/$/, "") === releaseRegistry?.replace(/\/$/, ""),
+  );
 };
 
-/**
- * Profiling exposes host internals such as source paths, call stacks and runtime identifiers, so
- * only first-party extensions installed from their catalog source may capture.
- */
+/** Profiling exposes host internals. A manifest name or arbitrary folder cannot grant access. */
 export const createDiagnosticsApi = (
   input: { extensionId: string; source?: DiagnosticsSource; releaseRegistry?: string },
   scope?: InvocationScope,
@@ -56,7 +47,7 @@ export const createDiagnosticsApi = (
   };
   return {
     capture: async (request) => {
-      if (!(await isFirstPartySource(input.extensionId, input.source, input.releaseRegistry)))
+      if (!(await isVerifiedSource(input.extensionId, input.source, input.releaseRegistry)))
         throw Object.assign(new Error(`${input.extensionId} may not profile the Prompt Studio host.`), {
           code: "diagnostics_forbidden",
         });

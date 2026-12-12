@@ -47,6 +47,7 @@ export type ExtensionMetadata = {
   description?: string;
   icon?: string;
   enginesPstdio: string;
+  extensionPack?: string[];
   pstdio?: PackageManifest["pstdio"];
 };
 
@@ -76,6 +77,7 @@ const manifestSnapshot = (metadata: ExtensionMetadata, definition: UnknownRecord
   description: metadata.description,
   icon: metadata.icon,
   enginesPstdio: metadata.enginesPstdio,
+  ...(metadata.extensionPack ? { extensionPack: metadata.extensionPack } : {}),
   ...(metadata.pstdio ? { pstdio: metadata.pstdio } : {}),
   artifactMounts: Object.keys((definition.artifactMounts as UnknownRecord | undefined) ?? {}),
   themes: Object.keys((definition.themes as UnknownRecord | undefined) ?? {}),
@@ -139,6 +141,7 @@ export const readExtensionSourceMetadata = (sourcePath: string) => {
     description: manifest.description,
     icon: manifest.icon,
     enginesPstdio: manifest.enginesPstdio,
+    extensionPack: manifest.extensionPack,
     pstdio: manifest.pstdio,
   };
 
@@ -170,6 +173,7 @@ const toLoadedExtension = (
     description: loaded.manifest.description,
     icon: loaded.manifest.icon,
     enginesPstdio: loaded.manifest.enginesPstdio,
+    extensionPack: loaded.manifest.extensionPack,
     pstdio: loaded.manifest.pstdio,
   };
 

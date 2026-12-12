@@ -108,3 +108,17 @@ export const LongIdentity: Story = {
   id: "projectsettings-availableextensiondetail--long-identity",
   args: { extension: { ...meta.args!.extension!, extensionId: `acme.${"extension-".repeat(40)}tools` } },
 };
+
+export const ExtensionPack: Story = {
+  description: "Inspect the published pack's member identities before installing its tools.",
+  args: {
+    extension: {
+      ...meta.args!.extension!,
+      extensionId: "pstdio.planning",
+      displayName: "Planning",
+      extensionPack: ["pstdio.planner", "pstdio.notes", "pstdio.reports"],
+    },
+    metadata: undefined,
+    loadingContributions: false,
+  },
+};

@@ -12,7 +12,7 @@ import {
 } from "./tree-list-model";
 import { TreeListSelectionContext } from "./tree-list-selection-context";
 
-const findRowElement = (root: HTMLElement | null, focusId: string) => {
+export const findRowElement = (root: HTMLElement | null, focusId: string) => {
   if (!root) return null;
   const elements = root.querySelectorAll<HTMLElement>("[data-tree-list-focus-id]");
   return [...elements].find((element) => element.dataset.treeListFocusId === focusId) ?? null;

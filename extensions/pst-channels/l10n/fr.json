@@ -1,0 +1,11 @@
+{
+  "deliveries.abandon": "Abandonner cet envoi",
+  "deliveries.confirm": "Confirmer le message dans Slack",
+  "deliveries.decision": "Résolution",
+  "deliveries.id": "Identifiant de l’envoi",
+  "deliveries.messageId": "Horodatage du message Slack",
+  "deliveries.resolve": "Résoudre un envoi incertain",
+  "deliveries.revision": "Révision attendue de l’envoi",
+  "views.deliveries": "Envois",
+  "views.title": "Canaux"
+}

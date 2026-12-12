@@ -5,7 +5,6 @@ import { join } from "node:path";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
 import { closeBackendWorkers } from "pstdio-extensions";
 import { createTestApp } from "../../test-utils/create-test-app";
-import { packagedExtensionCatalog } from "./extension-catalog";
 import { installExtensionSource, toExtensionEnableInput } from "./install-extension-source";
 
 let root: string;
@@ -78,9 +77,6 @@ export default {
 };
 `;
 
-const performanceOrigin = packagedExtensionCatalog.extensions.find(
-  (entry) => entry.installName === "performance",
-)!.origin;
 const writeFixture = async (project: string, publisher: string, name: string) => {
   const folder = join(root, `${project}-${publisher}-${name}`);
   await mkdir(folder);
@@ -121,7 +117,7 @@ const installCatalogFixture = async (project: string) => {
     // verifies and adopts the package before the real extension worker can use it.
     prepareNamedSource: async () => ({
       path: folder,
-      ref: `${performanceOrigin.url}@${"a".repeat(40)}#${performanceOrigin.path}`,
+      ref: `psx:${JSON.stringify({ registry: "https://registry.example.test", id: "pstdio.performance", version: "1.0.0" })}`,
       gitRef: "fixture-release",
     }),
   });
@@ -144,7 +140,11 @@ beforeAll(async () => {
   root = await mkdtemp(join(tmpdir(), "process-diagnostics-"));
   process.env.PSTDIO_HOME = join(root, "home");
   process.env.PSTDIO_DEFAULT_EXTENSIONS = "[]";
-  handle = await createTestApp({ databasePath: ":memory:", storageRoot: join(root, "storage") });
+  handle = await createTestApp({
+    databasePath: ":memory:",
+    storageRoot: join(root, "storage"),
+    release: { source: "registry", ref: "psx:https://registry.example.test" },
+  });
   projectId = await createProject("Diagnostics");
   await installCatalogFixture(projectId);
   await install(projectId, "example", "profiler");

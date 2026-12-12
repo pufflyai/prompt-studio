@@ -470,77 +470,20 @@ test("retiring a board read after a create acknowledgement does not fence new cr
   }
 });
 
-test.each(["AttemptLaunchRefused", "Error"])("classifies a Planner attempt report from %s", async (name) => {
-  const queries = createScopedQueryClient({ runtimeId: "desktop", extensionId: "pstdio" });
-  const operations = getWorkbenchOperations(queries);
-  const workbench = createWorkbench({ queries });
-  const command = {
-    id: "pstdio.planner.command.run-attempt",
-    extensionId: "pstdio.planner",
-    title: "Run attempt",
-    mutating: true,
-  };
-  const response = Promise.withResolvers<unknown>();
-  const ticket = { type: "ticket", id: "ticket-1", projectId: "project", extensionId: "pstdio.planner" };
-  const draft = {
-    ticket: "PS-289",
-    newVariant: true,
-    agent: { harnessId: "codex", model: "model" },
-    workspace: { providerId: "pstdio.worktree", params: { base: "main" } },
-  };
-  let admitted = false;
-  const run = () =>
-    executeWorkbenchExtensionCommand(
-      {
-        workbench,
-        projectId: "project",
-        operations,
-        metadata: { commands: [command] },
-        executeCommand: () => response.promise,
-      },
-      command.id,
-      {
-        resource: ticket,
-        foreground: true,
-        params: { ...draft, agent: { ...draft.agent, params: { token: "private" } } },
-        onAdmitted: () => {
-          admitted = true;
-        },
-      },
-    );
-  try {
-    const pending = run();
-    expect(admitted).toBe(true);
-    expect(operations.getSnapshot().pending[0]).toMatchObject({ title: "Run attempt", showPending: true });
-    response.resolve({
-      outcome: { ok: false, status: "error", reason: "Could not run", error: { name, message: "Could not run" } },
-    });
-    await expect(pending).rejects.toThrow("Could not run");
-    expect(operations.getSnapshot().recovery[0]).toMatchObject({
-      status: name === "AttemptLaunchRefused" ? "rejected" : "unknown",
-      source: ticket,
-      draft: { commandId: command.id, ...draft },
-    });
-    expect(operations.getSnapshot().recovery[0]?.draft).toEqual({ commandId: command.id, ...draft });
-  } finally {
-    await workbench.dispose();
-    queries.dispose();
-  }
-});
-
-test("returning to a Planner authority cannot replay an unconfirmed attempt", async () => {
+test("returning to a Planner authority cannot replay an unconfirmed start", async () => {
   const queries = createScopedQueryClient({ runtimeId: "desktop", extensionId: "pstdio", accountId: "original" });
   const operations = getWorkbenchOperations(queries);
   const workbench = createWorkbench({ queries });
   const command = {
-    id: "pstdio.planner.command.run-attempt",
+    id: "pstdio.planner.command.start-work",
     extensionId: "pstdio.planner",
-    title: "Run attempt",
+    title: "Implement ticket",
     mutating: true,
   };
   const transmitted = Promise.withResolvers<void>();
   const firstReply = Promise.withResolvers<unknown>();
   let writes = 0;
+  let admitted = false;
   const run = () =>
     executeWorkbenchExtensionCommand(
       {
@@ -557,12 +500,19 @@ test("returning to a Planner authority cannot replay an unconfirmed attempt", as
         },
       },
       command.id,
-      { foreground: true, params: { ticket: "PS-289", newVariant: true } },
+      {
+        foreground: true,
+        params: { ticket: "PS-289", agent: { harnessId: "codex", params: { token: "private" } } },
+        onAdmitted: () => {
+          admitted = true;
+        },
+      },
     );
   try {
     const first = run();
     const settled = first.catch((error: unknown) => error);
     await transmitted.promise;
+    expect(admitted).toBe(true);
     queries.setAuthority({ accountId: "other" });
     queries.setAuthority({ accountId: "original" });
     firstReply.resolve({ outcome: { ok: true, status: "success", value: { id: "first" } } });
@@ -570,6 +520,7 @@ test("returning to a Planner authority cannot replay an unconfirmed attempt", as
     expect(operations.getSnapshot().pending).toHaveLength(0);
     const [recovery] = operations.getSnapshot().recovery;
     expect(recovery).toMatchObject({ status: "unknown", canCheck: false });
+    expect(recovery?.draft).toEqual({ commandId: command.id, ticket: "PS-289", agent: { harnessId: "codex" } });
     await expect(run()).rejects.toThrow("System activity");
     expect(writes).toBe(1);
     operations.discard(recovery.id);

@@ -11,7 +11,8 @@ export const saveWorkflowStatusSelections = (ctx: ExtensionContextBase, selectio
     const selected = [...parsed.completedStatusIds, ...parsed.blockedStatusIds, ...parsed.activeStatusIds];
     if (selected.some((id) => !known.has(id)))
       throw new Error("Remove or replace missing status choices before saving.");
-    await ctx.settings.set("workflow.statuses", parsed);
+    // Keep saved selections readable by an older Planner after a publication rollback.
+    await ctx.settings.set("workflow.statuses", { ...parsed, mergeTargetStatusId: null });
     await ctx.events.emit(plannerTicketsChanged, {});
     return readWorkflowStatuses(ctx);
   });

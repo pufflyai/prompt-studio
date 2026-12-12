@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import type { ExtensionSessionsApi, SessionMessage } from "@pstdio/sdk/extensions";
+import extension from "../extension";
 import { nativeSubmissionIndex } from "./native-submission";
 
 type SessionDetails = Awaited<ReturnType<ExtensionSessionsApi["getConversation"]>>["session"];
@@ -238,4 +239,29 @@ test("saved local replies offer the host fork action regardless of native harnes
   expect(snapshot.fork).toEqual({ disabledReason: null });
   expect((await readSnapshot(fixture(true, true), { type: "session", id: "s" })).fork).toBeUndefined();
   expect((await readSnapshot(fixture(false, true))).fork).toBeUndefined();
+});
+
+test.each([
+  "local",
+  "online remote",
+  "offline remote",
+])("a qualified %s draft clears the initial loading guard", async (owner) => {
+  const ctx = fixture(false, true);
+  ctx.account.devices = async () => [
+    {
+      id: "laptop",
+      name: "Laptop",
+      current: false,
+      online: owner === "online remote",
+      platform: "test",
+      createdAt: "",
+      lastSeenAt: "",
+    },
+  ];
+  const view = extension.views?.find(({ id }) => id === "conversation")?.body;
+  if (view?.kind !== "chat") throw new Error("Missing conversation renderer");
+  const snapshot = await readSnapshot(ctx, undefined, { device: owner === "local" ? "" : "laptop" });
+  const shown = { ...view.initial, ...snapshot };
+  expect(shown.readOnly).toBe(false);
+  expect(shown.submitDisabled).toBe(owner === "offline remote");
 });

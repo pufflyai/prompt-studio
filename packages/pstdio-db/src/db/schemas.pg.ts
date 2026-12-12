@@ -17,6 +17,7 @@ export * from "./schemas/resource-links";
 export * from "./schemas/resource-numbers";
 export * from "./schemas/resource-prefixes";
 export * from "./schemas/session-queue-entries";
+export * from "./schemas/session-submissions";
 export * from "./schemas/sessions";
 export * from "./schemas/skills";
 export * from "./schemas/storage-logs";
