@@ -21,19 +21,19 @@ const saves: Save[] = [
 ];
 const batch = { device: "author", counter: 1, saves };
 
-test("authenticated batch metadata names the exact owner and full public asset identity", () => {
-  expect(decodeBatch(encode({ ...batch, assets: [reference] }), 1).assets).toEqual([reference]);
+test("authenticated batch metadata names the exact owner and full public asset identity", async () => {
+  expect((await decodeBatch(encode({ ...batch, assets: [reference] }), 1)).assets).toEqual([reference]);
   for (const assets of [
     [],
     [{ ...reference, ownerId: "example.b" }],
     [{ ...reference, asset: { ...asset, mediaType: "text/html" } }],
     [reference, { ...reference, blobId: "b".repeat(22) }],
   ])
-    expect(() => decodeBatch(encode({ ...batch, assets }), 1)).toThrow();
-  expect(() => validateAssetDescriptors(batchAssetUses(saves), [reference, reference])).not.toThrow();
+    await expect(decodeBatch(encode({ ...batch, assets }), 1)).rejects.toThrow();
+  expect(() => validateAssetDescriptors(batchAssetUses(saves), [reference, reference])).toThrow();
 });
 
-test("page descriptors are bound to exact canonical values, including retained tombstones", () => {
+test("page descriptors are bound to exact canonical values, including retained tombstones", async () => {
   const row: PageRecord = {
     id: "example.a:item",
     kind: "example.a/item",
@@ -42,10 +42,13 @@ test("page descriptors are bound to exact canonical values, including retained t
     rev: 0,
     deleted: true,
   };
-  expect(decodePagePayload(encode({ format: 2, records: [row], assets: [reference] }))).toEqual({
+  expect(await decodePagePayload(encode({ format: 2, records: [row], assets: [reference] }))).toEqual({
     records: [row],
     assets: [reference],
   });
-  expect(() => decodePagePayload(encode([row]))).toThrow("Missing asset descriptor");
-  expect(decodePagePayload(encode([{ ...row, val: {} }]))).toEqual({ records: [{ ...row, val: {} }], assets: [] });
+  await expect(decodePagePayload(encode([row]))).rejects.toThrow("Missing asset descriptor");
+  expect(await decodePagePayload(encode([{ ...row, val: {} }]))).toEqual({
+    records: [{ ...row, val: {} }],
+    assets: [],
+  });
 });

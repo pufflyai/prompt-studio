@@ -187,7 +187,7 @@ const seedOne = (cluster: Cluster) => {
   const offline = new Set<number>();
   // Retain the accepted encrypted envelope, not a pending save which resend() may no longer have.
   documents.appendUpdate = async (...args) => {
-    const batch = decodeBatch(await openUpdate(cluster.space, args[0].documentId, args[2]), 0);
+    const batch = await decodeBatch(await openUpdate(cluster.space, args[0].documentId, args[2]), 0);
     const result = await original(...args);
     if (!result.duplicate) {
       acceptedUpdates++;

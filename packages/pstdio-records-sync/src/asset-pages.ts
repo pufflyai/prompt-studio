@@ -3,7 +3,12 @@ import { openBlob } from "pstdio-sync/encryption";
 import { stateEnvelopeSchema } from "pstdio-sync-contracts";
 import { assetMetadataEntry, internalAssetOwner, readAssetMetadata } from "./asset-metadata";
 import type { ScopedAssetDescriptor } from "./asset-types";
-import { pageAssetUses, scopedAssetDescriptorSchema, validateAssetDescriptors } from "./asset-wire";
+import {
+  collectPageAssetUses,
+  pageAssetUses,
+  scopedAssetDescriptorSchema,
+  validateAssetDescriptors,
+} from "./asset-wire";
 import type { StateInput } from "./latest-state";
 import { withObjectSlot } from "./object-requests";
 import { decodePagePayload } from "./wire";
@@ -27,12 +32,17 @@ const knownPageAssets = (store: Store, pageId: string, bucket: number) => {
 };
 export const downloadPage = async (input: StateInput, bucket: number, pageId: string) => {
   const encrypted = await withObjectSlot(input.origin, input.signal, () => input.relay.blobs!.get(pageId));
-  const page = decodePagePayload(await openBlob(input.space, pageId, encrypted));
+  input.signal.throwIfAborted();
+  const page = await decodePagePayload(await openBlob(input.space, pageId, encrypted), input.signal);
+  input.signal.throwIfAborted();
   if (page.assets.length) {
     if (!input.assets) throw new Error("Records asset transport is unavailable");
-    await input.assets.ingest(pageAssetUses(page.records), page.assets, input.signal);
+    const uses = await collectPageAssetUses(page.records, input.signal);
+    await input.assets.ingest(uses, page.assets, input.signal);
   }
+  input.signal.throwIfAborted();
   await rememberPageAssets(input.replica.store, pageId, bucket, page.assets);
+  input.signal.throwIfAborted();
   return page;
 };
 export const preparePageAssets = async (input: StateInput, records: Parameters<typeof pageAssetUses>[0]) => {

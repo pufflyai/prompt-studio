@@ -1,37 +1,35 @@
 import { InvalidRecordUpdateError, type Meta, type OrderedBatch } from "pstdio-records";
-import { openBlob, openSummary, openUpdate } from "pstdio-sync/encryption";
-import { type ReadResult, type StoredUpdate, syncIdSchema } from "pstdio-sync-contracts";
-import { z } from "zod";
-import { batchAssetUses } from "./asset-wire";
+import { openBlob, openSummary, openUpdate, UnreadableSyncData } from "pstdio-sync/encryption";
+import type { ReadResult, StoredUpdate } from "pstdio-sync-contracts";
+import { collectBatchAssetUses } from "./asset-wire";
+import { InvalidRecordsPayloadError } from "./decoder/errors";
 import { adoptLatestState, publishLatestState, type StateInput } from "./latest-state";
 import { withObjectSlot } from "./object-requests";
-import { decode, decodeBatch, summarySchema } from "./wire";
+import { decode, decodeBatch, decodeUpdatePayload, summarySchema } from "./wire";
 
-class UnreadableRecordsUpdate extends Error {}
-const decoded = async <T>(read: () => T | Promise<T>) => {
+const openSealed = async (input: StateInput, read: () => Promise<Uint8Array>) => {
+  input.signal.throwIfAborted();
   try {
-    return await read();
+    const bytes = await read();
+    input.signal.throwIfAborted();
+    return bytes;
   } catch (error) {
-    throw new UnreadableRecordsUpdate("Unreadable records update", { cause: error });
+    input.signal.throwIfAborted();
+    if (error instanceof UnreadableSyncData) throw new InvalidRecordsPayloadError(error);
+    throw error;
   }
 };
-const blobReference = z.strictObject({ blobId: syncIdSchema });
-
 const openBatch = async (input: StateInput, update: StoredUpdate) => {
-  const bytes = await decoded(() => openUpdate(input.space, input.documentId, update));
-  const value = await decoded(() => decode(bytes));
-  return { bytes, value };
+  const bytes = await openSealed(input, () => openUpdate(input.space, input.documentId, update));
+  return decodeUpdatePayload(bytes, update.sequence, input.signal);
 };
-
 const readBatch = async (input: StateInput, update: StoredUpdate) => {
-  let { bytes, value } = await openBatch(input, update);
-  if (value && typeof value === "object" && "blobId" in value) {
-    const { blobId } = await decoded(() => blobReference.parse(value));
-    // Transport failures retry this sequence. Only authenticated but unreadable bytes are quarantined.
-    const encrypted = await withObjectSlot(input.origin, input.signal, () => input.relay.blobs!.get(blobId));
-    bytes = await decoded(() => openBlob(input.space, blobId, encrypted));
-  }
-  return decoded(() => decodeBatch(bytes, update.sequence));
+  const value = await openBatch(input, update);
+  if (value.type === "batch") return value.batch;
+  // Fetch and provider failures retry this sequence, outside invalid authenticated wire classification.
+  const encrypted = await withObjectSlot(input.origin, input.signal, () => input.relay.blobs!.get(value.blobId));
+  const bytes = await openSealed(input, () => openBlob(input.space, value.blobId, encrypted));
+  return decodeBatch(bytes, update.sequence, input.signal);
 };
 
 const knownState = (meta: Meta) => meta.relayStateId !== null || meta.manifest !== null || meta.epoch > 0;
@@ -90,10 +88,13 @@ const applyOrderedUpdate = (input: StateInput, batch: OrderedBatch) => {
   input.replica.applyBatches([batch], "remote", { joined: true });
 };
 const ingestBatchAssets = async (input: StateInput, batch: Awaited<ReturnType<typeof readBatch>>) => {
+  input.signal.throwIfAborted();
   if (!batch.assets.length) return;
   if (!input.assets) throw new Error("Records asset transport is unavailable");
   // Provider I/O is outside authenticated malformed-wire classification and retries this position.
-  await input.assets.ingest(batchAssetUses(batch.saves), batch.assets, input.signal);
+  const uses = await collectBatchAssetUses(batch.saves, input.signal);
+  await input.assets.ingest(uses, batch.assets, input.signal);
+  input.signal.throwIfAborted();
 };
 
 const durableBytes = async (input: StateInput, update: StoredUpdate) => {
@@ -105,11 +106,12 @@ const durableBytes = async (input: StateInput, update: StoredUpdate) => {
 export const applyInlineUpdate = async (input: StateInput, update: StoredUpdate) => {
   let batch: Awaited<ReturnType<typeof readBatch>>;
   try {
-    const { bytes, value } = await openBatch(input, update);
-    if (value && typeof value === "object" && "blobId" in value) return undefined;
-    batch = await decoded(() => decodeBatch(bytes, update.sequence));
+    const value = await openBatch(input, update);
+    if (value.type === "blob") return undefined;
+    batch = value.batch;
   } catch (error) {
-    if (!(error instanceof UnreadableRecordsUpdate)) throw error;
+    input.signal.throwIfAborted();
+    if (!(error instanceof InvalidRecordsPayloadError)) throw error;
     return undefined;
   }
   await ingestBatchAssets(input, batch);
@@ -131,7 +133,8 @@ const applyUpdate = async (input: StateInput, update: StoredUpdate, onError?: (e
   try {
     batch = await readBatch(input, update);
   } catch (error) {
-    if (!(error instanceof UnreadableRecordsUpdate)) throw error;
+    input.signal.throwIfAborted();
+    if (!(error instanceof InvalidRecordsPayloadError)) throw error;
     replica.store.commit({
       meta: { joined: true, appliedSeq: update.sequence, quarantined: [...current.quarantined, update.sequence] },
     });

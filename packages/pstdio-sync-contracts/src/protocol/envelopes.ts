@@ -9,9 +9,10 @@ export const sequenceSchema = z.number().int().nonnegative().max(Number.MAX_SAFE
 const byteLengthSchema = sequenceSchema;
 // Every payload is ciphertext. The relay stores and forwards it without reading it.
 export const payloadSchema = z.base64();
+export const maxBlobReferences = 100_000;
 const blobIdsSchema = z
   .array(syncIdSchema)
-  .max(100_000)
+  .max(maxBlobReferences)
   .refine((ids) => new Set(ids).size === ids.length, "Blob IDs must be unique");
 
 export const updateEnvelopeSchema = z.strictObject({

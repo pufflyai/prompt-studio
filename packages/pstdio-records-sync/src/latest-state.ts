@@ -27,29 +27,60 @@ export interface StateInput {
 }
 const buckets = Array.from({ length: BUCKETS }, (_, index) => index);
 const object = <T>(input: StateInput, work: () => Promise<T>) => withObjectSlot(input.origin, input.signal, work);
+const pageWave = async <T>(
+  input: StateInput,
+  buckets: number[],
+  work: (wave: StateInput, bucket: number) => Promise<T>,
+) => {
+  input.signal.throwIfAborted();
+  const stopped = new AbortController();
+  const wave = { ...input, signal: AbortSignal.any([input.signal, stopped.signal]) };
+  const results: T[] = [];
+  let failed = false;
+  let failure: unknown;
+  // Every admitted worker resolves here before the primary failure escapes this owner.
+  await Promise.all(
+    buckets.map(async (bucket, index) => {
+      try {
+        wave.signal.throwIfAborted();
+        results[index] = await work(wave, bucket);
+      } catch (error) {
+        if (!failed) {
+          failed = true;
+          failure = error;
+          stopped.abort(error);
+        }
+      }
+    }),
+  );
+  input.signal.throwIfAborted();
+  if (failed) throw failure;
+  return results;
+};
 
 export const adoptLatestState = async (input: StateInput, state: StateInfo, refound: boolean) => {
+  input.signal.throwIfAborted();
   const { replica, relay, space, documentId } = input;
   const manifest = manifestSchema.parse(
     decode(await openState(space, documentId, state, await object(input, () => relay.state(state)))),
   );
+  input.signal.throwIfAborted();
   if (manifest.upToSeq !== state.through) throw new Error("State position mismatch");
   const mine = replica.meta().pages;
   const changed = buckets.filter((bucket) => refound || manifest.pages[String(bucket)] !== mine[String(bucket)]);
   const records: PageRecord[] = [];
   // Bound both the physical request count and the number of decoded pages retained per wave.
   for (let index = 0; index < changed.length; index += 16) {
-    const pages = await Promise.all(
-      changed.slice(index, index + 16).map(async (bucket) => {
-        const id = manifest.pages[String(bucket)];
-        if (!id) return [];
-        return (await downloadPage(input, bucket, id)).records;
-      }),
-    );
+    const pages = await pageWave(input, changed.slice(index, index + 16), async (wave, bucket) => {
+      const id = manifest.pages[String(bucket)];
+      if (!id) return [];
+      return (await downloadPage(wave, bucket, id)).records;
+    });
     for (const page of pages) records.push(...page);
   }
   // Restore exact associations even when an unchanged canonical page needs no row reapplication.
   await allPageRoots(input, manifest.pages);
+  input.signal.throwIfAborted();
   replica.adopt({
     ...manifest,
     buckets: changed,
@@ -59,6 +90,7 @@ export const adoptLatestState = async (input: StateInput, state: StateInfo, refo
     refound,
   });
   await replica.store.durable();
+  input.signal.throwIfAborted();
   await retirePageAssets(replica.store, mine, manifest.pages);
 };
 
@@ -72,28 +104,30 @@ const uploadPages = async (
   const pages: Record<string, string> = reset ? {} : { ...previous };
   const records: PageRecord[] = [];
   for (let index = 0; index < dirty.length; index += 16)
-    await Promise.all(
-      dirty.slice(index, index + 16).map(async (bucket) => {
-        const rows = (snapshot.get(bucket) ?? []).map((row) => {
-          if (!reset) return row;
-          return {
-            ...row,
-            rev: 0,
-            stamps: Object.fromEntries(Object.entries(row.stamps).map(([path, stamp]) => [path, [0, stamp[1]]])),
-          } as PageRecord;
-        });
-        if (reset) records.push(...rows);
-        if (!rows.length) {
-          delete pages[String(bucket)];
-          return;
-        }
-        const assets = await preparePageAssets(input, rows);
-        const blob = await sealBlob(input.space, encode(assets.length ? { format: 2, records: rows, assets } : rows));
-        await object(input, () => input.relay.blobs!.put(blob.blobId, blob.bytes));
-        await rememberPageAssets(input.replica.store, blob.blobId, bucket, assets);
-        pages[String(bucket)] = blob.blobId;
-      }),
-    );
+    await pageWave(input, dirty.slice(index, index + 16), async (wave, bucket) => {
+      const rows = (snapshot.get(bucket) ?? []).map((row) => {
+        if (!reset) return row;
+        return {
+          ...row,
+          rev: 0,
+          stamps: Object.fromEntries(Object.entries(row.stamps).map(([path, stamp]) => [path, [0, stamp[1]]])),
+        } as PageRecord;
+      });
+      if (reset) records.push(...rows);
+      if (!rows.length) {
+        delete pages[String(bucket)];
+        return;
+      }
+      const assets = await preparePageAssets(wave, rows);
+      wave.signal.throwIfAborted();
+      const blob = await sealBlob(wave.space, encode(assets.length ? { format: 2, records: rows, assets } : rows));
+      wave.signal.throwIfAborted();
+      await object(wave, () => wave.relay.blobs!.put(blob.blobId, blob.bytes));
+      wave.signal.throwIfAborted();
+      await rememberPageAssets(wave.replica.store, blob.blobId, bucket, assets);
+      wave.signal.throwIfAborted();
+      pages[String(bucket)] = blob.blobId;
+    });
   return { pages, records };
 };
 

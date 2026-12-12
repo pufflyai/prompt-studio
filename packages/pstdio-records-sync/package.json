@@ -23,6 +23,8 @@
     "pstdio-records": "workspace:*",
     "pstdio-sync": "workspace:*",
     "pstdio-sync-contracts": "workspace:*",
+    "stream-chain": "4.4.2",
+    "stream-json": "3.9.0",
     "zod": "^4.3.6"
   }
 }

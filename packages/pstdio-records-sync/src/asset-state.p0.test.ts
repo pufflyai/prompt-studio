@@ -1,12 +1,13 @@
 import { expect, test } from "bun:test";
 import { bucketOf, LocalOrderer, openStore, Replica } from "pstdio-records";
-import { createSyncSpace } from "pstdio-sync/encryption";
+import { createSyncSpace, sealState } from "pstdio-sync/encryption";
 import { DocumentBlobsMissing, type DocumentRelay } from "pstdio-sync/relay";
 import type { StateEnvelope, StateInfo } from "pstdio-sync-contracts";
 import { flatBlobIds } from "./asset-pages";
 import { createRecordsAssetReferences } from "./asset-references";
 import type { RecordsAssetTransport, ScopedAssetDescriptor } from "./asset-types";
 import { adoptLatestState, publishLatestState } from "./latest-state";
+import { encode } from "./wire";
 
 const asset = (sha256: string) => ({ sha256: sha256.repeat(64), byteLength: 3, mediaType: "text/plain" });
 /** State/metadata unit boundary; actual relay byte verification is covered by the provider integration. */
@@ -158,4 +159,58 @@ test("the flat root union keeps the existing capacity including page and body ro
   const ids = Array.from({ length: 100000 }, (_, i) => `opaque_blob_${String(i).padStart(16, "0")}`);
   expect(flatBlobIds([...ids, ids[0]!])).toHaveLength(100000);
   expect(() => flatBlobIds([...ids, "another_page_blob_123456789"])).toThrow();
+});
+
+test("state adoption refuses a completed read whose owner ended on the page-free fast path", async () => {
+  const store = openStore({ path: ":memory:", schema: {} });
+  const replica = new Replica({ store, device: "reader", schema: {} });
+  const space = await createSyncSpace({
+    projectId: "project",
+    spaceOwner: null,
+    keys: [{ generation: 1, secret: Buffer.alloc(32, 7).toString("base64url") }],
+  });
+  const documentId = await space.documentId("records-v2");
+  const manifest = { format: 2, epoch: 1, upToSeq: 1, upToPos: 4096, devices: {}, pages: {} };
+  const envelope = await sealState(space, documentId, {
+    baseStateId: null,
+    through: 1,
+    state: encode(manifest),
+    summary: encode({}),
+    blobIds: [],
+  });
+  const state: StateInfo = {
+    ...envelope,
+    byteLength: Buffer.from(envelope.payload, "base64").length,
+    deviceId: "author",
+    createdAt: new Date().toISOString(),
+  };
+  const unexpected = async () => {
+    throw new Error("Unexpected state operation");
+  };
+  const reason = new Error("state owner ended");
+  const controller = new AbortController();
+  let reads = 0;
+  const relay = {
+    read: unexpected,
+    update: unexpected,
+    replace: unexpected,
+    state: async () => {
+      reads++;
+      controller.abort(reason);
+      return Buffer.from(envelope.payload, "base64");
+    },
+  } satisfies DocumentRelay;
+  try {
+    await expect(
+      adoptLatestState(
+        { replica, space, documentId, relay, origin: "https://relay.fixture.test", signal: controller.signal },
+        state,
+        false,
+      ),
+    ).rejects.toBe(reason);
+    expect(store.meta().appliedSeq).toBe(0);
+    expect(reads).toBe(1);
+  } finally {
+    store.close();
+  }
 });

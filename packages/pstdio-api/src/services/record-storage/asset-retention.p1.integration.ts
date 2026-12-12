@@ -113,12 +113,12 @@ test("flat roots retain canonical and unchanged page assets across real seven-da
     for (const id of ids.slice(0, 2))
       expect(manifest.pages[String(bucket(id))]).toBe(firstManifest.pages[String(bucket(id))]);
     const pageId = manifest.pages[String(bucket(ids[0]!))]!;
-    const page = decodePagePayload(await openBlob(f.space, pageId, await relay.blobs!.get(pageId)));
+    const page = await decodePagePayload(await openBlob(f.space, pageId, await relay.blobs!.get(pageId)));
     expect(page.records.find((row) => row.id === `${a.owner.ownerId}:${ids[0]}`)?.val.file).toEqual({
       $asset: canonical,
     });
     for (const pageId of Object.values(manifest.pages)) {
-      const contents = decodePagePayload(await openBlob(f.space, pageId, await relay.blobs!.get(pageId)));
+      const contents = await decodePagePayload(await openBlob(f.space, pageId, await relay.blobs!.get(pageId)));
       expect(roots).toContain(pageId);
       for (const reference of contents.assets) expect(roots).toContain(reference.blobId);
     }

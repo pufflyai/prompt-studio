@@ -5,7 +5,10 @@ import { join } from "node:path";
 import { openStore, Replica } from "pstdio-records";
 import { createSyncSpace, sealUpdate } from "pstdio-sync/encryption";
 import { createDocumentRelay } from "pstdio-sync/relay";
-import { applyInlineUpdate } from "./remote-reader";
+import { createRecordsAssetReferences } from "./asset-references";
+import type { RecordsAssetTransport } from "./asset-types";
+import { InvalidRecordsPayloadError } from "./decoder/errors";
+import { applyInlineUpdate, readRemote } from "./remote-reader";
 import { encode } from "./wire";
 
 const close: (() => void)[] = [];
@@ -122,5 +125,74 @@ test("an aborted attempt cannot apply optional bytes after decoding", async () =
   controller.abort(new Error("old attempt"));
   await expect(applyInlineUpdate(input, update)).rejects.toThrow("old attempt");
   expect(input.replica.meta().appliedSeq).toBe(0);
+  expect(input.replica.store.count()).toBe(0);
+});
+
+const assetBatch = (batch: Awaited<ReturnType<typeof setup>>["batch"]) => {
+  const asset = { sha256: "a".repeat(64), byteLength: 3, mediaType: "text/plain" };
+  const reference = {
+    ownerId: "test",
+    asset,
+    blobId: "ordinary_blob_0123456789",
+    encrypted: { sha256: "b".repeat(64), byteLength: 36, mediaType: "application/octet-stream" },
+  };
+  return {
+    ...batch,
+    assets: [reference],
+    saves: [{ ...batch.saves[0]!, changes: [{ id: "item", kind: "test/item", set: { "/file": { $asset: asset } } }] }],
+  };
+};
+
+test("malformed descriptor metadata falls back inline and quarantines canonical HTTP without item exposure", async () => {
+  const { input, envelope, batch } = await setup();
+  const value = assetBatch(batch);
+  const update = await envelope({ ...value, assets: [...value.assets, ...value.assets] });
+  expect(await applyInlineUpdate(input, update)).toBeUndefined();
+  expect(input.replica.meta().appliedSeq).toBe(0);
+  const errors: unknown[] = [];
+  await readRemote(
+    {
+      ...input,
+      relay: {
+        ...input.relay,
+        read: async () => ({ status: "updates", state: null, lastSequence: 1, updates: [update], more: false }),
+      },
+    },
+    (error) => errors.push(error),
+  );
+  expect(errors[0]).toBeInstanceOf(InvalidRecordsPayloadError);
+  expect(input.replica.meta().quarantined).toEqual([1]);
+  expect(input.replica.meta().appliedSeq).toBe(1);
+  expect(input.replica.store.count()).toBe(0);
+});
+
+test("durable descriptor ingest failures propagate on inline and HTTP without quarantine or cursor movement", async () => {
+  const { input, envelope, batch } = await setup();
+  const references = createRecordsAssetReferences(input.replica.store);
+  const assets: RecordsAssetTransport = {
+    prepare: async () => [],
+    ingest: async (_uses, descriptors) => references.remember(descriptors),
+    missing: async () => {},
+    ensureLocal: async () => {},
+    ensureUploaded: async () => {},
+    close: async () => {},
+  };
+  const update = await envelope(assetBatch(batch));
+  input.replica.store.idx.db.exec(
+    "CREATE TRIGGER reject_metadata BEFORE INSERT ON staged BEGIN SELECT RAISE(ABORT, 'metadata storage refused'); END",
+  );
+  await expect(applyInlineUpdate({ ...input, assets }, update)).rejects.toThrow("metadata storage refused");
+  await expect(
+    readRemote({
+      ...input,
+      assets,
+      relay: {
+        ...input.relay,
+        read: async () => ({ status: "updates", state: null, lastSequence: 1, updates: [update], more: false }),
+      },
+    }),
+  ).rejects.toThrow("metadata storage refused");
+  expect(input.replica.meta().appliedSeq).toBe(0);
+  expect(input.replica.meta().quarantined).toEqual([]);
   expect(input.replica.store.count()).toBe(0);
 });
