@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, onTestFinished, test } from "bun:test";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { stopAndKillSurvivor } from "./client";
@@ -8,6 +8,9 @@ test("a runtime that survives stop is forcibly terminated", async () => {
     "-e",
     "process.on('SIGTERM', () => {}); console.log('ready'); setInterval(() => {}, 1000);",
   ]);
+  onTestFinished(() => {
+    if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+  });
   await once(child.stdout, "data");
   const exited = once(child, "exit");
   const errors = await stopAndKillSurvivor(child, async () => {
