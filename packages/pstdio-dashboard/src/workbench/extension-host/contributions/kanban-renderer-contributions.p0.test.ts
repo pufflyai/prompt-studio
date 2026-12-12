@@ -133,10 +133,10 @@ describe("registerWorkbenchExtensionKanbanRenderers actions", () => {
       queryHandlerId: "pstdio-planner.tickets.query",
       rowActions: [
         {
-          id: "run-attempt",
-          label: "Run attempt",
+          id: "start-work",
+          label: "Implement ticket",
           icon: "play",
-          commandId: "pstdio-planner.run-attempt",
+          commandId: "pstdio-planner.start-work",
         },
       ],
     } satisfies WorkbenchExtensionKanbanRendererRecord;
@@ -151,7 +151,7 @@ describe("registerWorkbenchExtensionKanbanRenderers actions", () => {
       attributes: {},
     });
 
-    expect(actions?.[0]).toMatchObject({ key: "run-attempt", label: "Run attempt" });
+    expect(actions?.[0]).toMatchObject({ key: "start-work", label: "Implement ticket" });
     expect(actions?.[0]?.icon).toBeDefined();
   });
 

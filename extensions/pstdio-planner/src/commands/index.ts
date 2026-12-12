@@ -1,27 +1,7 @@
-import { checkAutoBuildCommand } from "../hooks/auto-build";
 import { readAdversarialReviewCommand, startAdversarialReviewCommand } from "./adversarial-review";
 import { applyTicketTemplateCommand } from "./apply-ticket-template";
 import { archiveTicketColumnActionCommand, archiveTicketCommand } from "./archive-ticket";
 import { attachTicketFileCommand, detachTicketFileCommand } from "./attach-ticket-file";
-import {
-  addReviewCommentCommand,
-  dismissReviewCommand,
-  readAttemptHistoryCommand,
-  readReviewThreadCommand,
-  resolveReviewThreadCommand,
-  selectAttemptCommand,
-} from "./attempt-history";
-import { attemptReadinessCommand } from "./attempt-readiness";
-import { autoBuildCommand } from "./auto-build";
-import { autoBuildCandidatesCommand } from "./auto-build-candidates";
-import { autoBuildDispatchCommand } from "./auto-build-dispatch";
-import { pauseAutoBuildCommand, resumeAutoBuildCommand } from "./auto-build-lifecycle";
-import { configureAutoBuildCommand, readAutoBuildCommand } from "./auto-build-mode";
-import { autoBuildScopeCommand } from "./auto-build-scope";
-import { stopAutoBuildCommand } from "./auto-build-stop";
-import { automationPolicyCommand } from "./automation-policy";
-import { submitChangeRequestCommand } from "./change-requests";
-import { checkMergedPullRequestsCommand } from "./check-merged-pull-requests";
 import { cleanupBoardCommand } from "./cleanup-board";
 import { createTicketCommand } from "./create-ticket";
 import { cleanupDeletedTicketCommand, deleteTicketCommand } from "./delete-ticket";
@@ -29,26 +9,18 @@ import { detachTicketFileCliCommand } from "./detach-ticket-file";
 import { documentLinkCommand } from "./document-link";
 import { getTicketCommand } from "./get-ticket";
 import { getTicketContentCommand } from "./get-ticket-content";
-import { implementTicketCommand } from "./implement-ticket";
 import { implementationPolicyCommand } from "./implementation-policy";
-import { implementationTargetsCommand, setImplementationTargetCommand } from "./implementation-targets";
 import { importTicketsCommand } from "./import-tickets";
-import { linkReviewCommand } from "./link-review";
 import { listTicketFilesCommand } from "./list-ticket-files";
 import { listTicketTemplatesCommand } from "./list-ticket-templates";
 import { listTicketsCommand } from "./list-tickets";
-import { migrateTicketOutcomesCommand } from "./migrate-ticket-outcomes";
-import { nextTicketsCommand } from "./next-tickets";
 import { openTicketsCommand } from "./open-tickets";
 import { pullTicketCommand } from "./pull-ticket";
 import { queryTicketsCommand } from "./query-tickets";
 import { readTicketAttachmentCommand } from "./read-ticket-attachment";
 import { readTicketsCommand } from "./read-tickets";
-import { listAttemptsCommand, listVariantsCommand, reconcileAttemptCommand } from "./reconcile-attempt";
-import { recordDeliveryCommand } from "./record-delivery";
 import { refinementPolicyCommand } from "./refinement-policy";
 import { reorderTicketCommand } from "./reorder-ticket";
-import { repairAttemptCommand } from "./repair-attempt";
 import { resolveTicketPathCommand } from "./resolve-ticket-path";
 import { resolveTicketOpeningCommand, resolveTicketResourcesCommand } from "./resolve-ticket-resources";
 import {
@@ -59,13 +31,10 @@ import {
   requestReviewCommand,
   reviewCommand,
 } from "./review-requests";
-import { runAttemptCommand } from "./run-attempt";
-import { runReviewCommand } from "./run-review";
 import { saveTicketCommand } from "./save-ticket";
 import { saveTicketContentCommand } from "./save-ticket-content";
 import { setTicketAttributeCommand } from "./set-ticket-attribute";
-import { submitReviewCommand } from "./submit-review";
-import { submitRevisionCommand } from "./submit-revision";
+import { startWorkCommand } from "./start-work";
 import {
   deleteTemplateCommand,
   listTemplatesCommand,
@@ -118,37 +87,20 @@ import {
   ticketWorktreesRemoveAllCommand,
 } from "./ticket-workspaces";
 import { unarchiveTicketCommand } from "./unarchive-ticket";
-import { updateStackCommand } from "./update-stack";
 import { updateTicketCommand } from "./update-ticket";
 import { readWorkflowStatusesCommand, saveWorkflowStatusesCommand } from "./workflow-statuses";
-import { workspaceActivityCommand } from "./workspace-activity";
 import { writeTicketCommand } from "./write-ticket";
 
 export const plannerCommands = [
   cleanupBoardCommand,
-  migrateTicketOutcomesCommand,
   ticketActivityContextCommand,
   ticketRelatedOpeningsCommand,
   resolveTicketPathCommand,
-  submitRevisionCommand,
-  listVariantsCommand,
-  repairAttemptCommand,
   readWorkflowStatusesCommand,
   saveWorkflowStatusesCommand,
-  autoBuildCommand,
-  autoBuildCandidatesCommand,
-  autoBuildDispatchCommand,
-  autoBuildScopeCommand,
-  pauseAutoBuildCommand,
-  resumeAutoBuildCommand,
-  stopAutoBuildCommand,
-  configureAutoBuildCommand,
-  readAutoBuildCommand,
-  checkAutoBuildCommand,
   documentLinkCommand,
   resolveTicketResourcesCommand,
   resolveTicketOpeningCommand,
-  checkMergedPullRequestsCommand,
   openTicketsCommand,
   linkTicketCommand,
   unlinkTicketCommand,
@@ -158,30 +110,17 @@ export const plannerCommands = [
   saveTemplateCommand,
   deleteTemplateCommand,
   applyTicketTemplateCommand,
-  automationPolicyCommand,
   implementationPolicyCommand,
   refinementPolicyCommand,
-  implementationTargetsCommand,
-  setImplementationTargetCommand,
-  attemptReadinessCommand,
-  recordDeliveryCommand,
-  submitChangeRequestCommand,
-  submitReviewCommand,
-  addReviewCommentCommand,
-  resolveReviewThreadCommand,
-  dismissReviewCommand,
-  readReviewThreadCommand,
-  readAttemptHistoryCommand,
-  selectAttemptCommand,
   requestReviewCommand,
   reviewCommand,
   readReviewRequestCommand,
   listReviewRequestsCommand,
   cancelReviewRequestCommand,
   openReviewRequestCommand,
-  listAttemptsCommand,
-  reconcileAttemptCommand,
-  runAttemptCommand,
+  startWorkCommand,
+  startAdversarialReviewCommand,
+  readAdversarialReviewCommand,
   createWorkspaceCommand,
   refineTicketCommand,
   proposalRefinedCommand,
@@ -190,15 +129,12 @@ export const plannerCommands = [
   queryTicketsCommand,
   readTicketsCommand,
   listTicketsCommand,
-  nextTicketsCommand,
-  updateStackCommand,
   createTicketCommand,
   importTicketsCommand,
   attachTicketFileCommand,
   detachTicketFileCommand,
   getTicketCommand,
   updateTicketCommand,
-  linkReviewCommand,
   getTicketContentCommand,
   saveTicketContentCommand,
   createTicketFileCommand,
@@ -223,14 +159,9 @@ export const plannerCommands = [
   listTicketFilesCommand,
   detachTicketFileCliCommand,
   listTicketTemplatesCommand,
-  implementTicketCommand,
   ticketWorkspacesCommand,
   ticketWorktreesListCommand,
   ticketWorktreesRemoveAllCommand,
-  workspaceActivityCommand,
-  startAdversarialReviewCommand,
-  readAdversarialReviewCommand,
-  runReviewCommand,
   readTicketStatusesCommand,
   createTicketStatusCommand,
   updateTicketStatusCommand,

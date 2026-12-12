@@ -196,7 +196,7 @@ export const createPlannerTicketFile = async (
   return file;
 };
 
-export const createPlannerAttempt = (
+export const startPlannerWork = (
   request: APIRequestContext,
   apiBase: string,
   projectId: string,
@@ -209,7 +209,7 @@ export const createPlannerAttempt = (
     request,
     apiBase,
     projectId,
-    "run-attempt",
+    "start-work",
     {
       ticket: input.ticketId,
       agent: input.agent ?? { harnessId: "pstdio.workbench-fixture.harness.fake" },

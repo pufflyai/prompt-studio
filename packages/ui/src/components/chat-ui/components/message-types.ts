@@ -134,6 +134,7 @@ export type QueuedFollowUp = {
   revision?: string;
   model?: string | null;
   params?: Record<string, string | boolean>;
+  activeRunStartedAt?: string | null;
   steeringUnavailableReason?: string | null;
   steeringDelivery?: { id: string; runStartedAt: string } | null;
   id: string;

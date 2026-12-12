@@ -25,6 +25,11 @@ export interface RegisterWorkbenchExtensionFileRenderersInput {
   workbench: WorkbenchModuleContext;
   nativeDocuments?: NativeDocumentsClient;
   textEditing?: TextEditingTransportClient;
+  createDocumentImageFiles?(owner: {
+    projectId: string;
+    extensionId: string;
+    resourceId: string;
+  }): FileRendererContent["imageFiles"];
 }
 
 const slotContext = (input: { projectId: string; rendererId: string; resource?: ResourceRef }) => ({
@@ -146,7 +151,16 @@ const registerFileRenderer = (input: RegisterWorkbenchExtensionFileRenderersInpu
             signal,
             pageParams,
           );
-          return attachFileStorageVersions((unwrapCommandValue(result) ?? {}) as FileRendererContent, result);
+          const content = (unwrapCommandValue(result) ?? {}) as FileRendererContent;
+          const imageFiles =
+            content.textDocument && resource
+              ? input.createDocumentImageFiles?.({
+                  projectId: input.projectId,
+                  extensionId: record.extensionId,
+                  resourceId: resource.id,
+                })
+              : undefined;
+          return attachFileStorageVersions({ ...content, imageFiles }, result);
         },
         save: record.saveHandlerId
           ? async (resource, content, origin, loaded, signal) => {

@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, lt } from "drizzle-orm";
+import { and, eq, inArray, isNull, lt, sql } from "drizzle-orm";
 import type { DbClient } from "../../db/connection.pglite";
 import { session_queue_entries, session_submissions } from "../../db/schemas.pg";
 import type { OrderedTransaction } from "../extension-storage/ordered-sql";
@@ -18,6 +18,20 @@ export const submissionWhere = (scope: SubmissionIdentity) =>
     eq(session_submissions.owner_id, scope.owner_id),
     eq(session_submissions.extension_id, scope.extension_id),
     eq(session_submissions.key, scope.key),
+  );
+const pendingOutput = [
+  "finishing_completed",
+  "finishing_failed",
+  "finishing_cancelled",
+  "finishing_saved_completed",
+  "finishing_saved_failed",
+  "finishing_saved_cancelled",
+];
+const awaitingOutput = (sessionId: string, position: number) =>
+  and(
+    eq(session_submissions.session_id, sessionId),
+    eq(session_submissions.queue_position, position),
+    inArray(session_submissions.status, pendingOutput),
   );
 export class SessionSubmissionPreconditionError extends Error {
   constructor() {
@@ -78,30 +92,61 @@ export const createSubmissionOperations = (db: DbClient) => ({
     const [row] = await db.select().from(session_submissions).where(submissionWhere(scope));
     return row ?? null;
   },
+  pendingSubmissionOutput: async (sessionId: string, position: number) => {
+    const [row] = await db
+      .select({ status: session_submissions.status })
+      .from(session_submissions)
+      .where(awaitingOutput(sessionId, position))
+      .limit(1);
+    if (!row) return undefined;
+    return row.status.startsWith("finishing_saved_") ? ("saved" as const) : ("pending" as const);
+  },
+  finishSubmissionAfterCheckpoint: async (sessionId: string, position: number) => {
+    await db
+      .update(session_submissions)
+      .set({ status: sql`regexp_replace(${session_submissions.status}, '^finishing_(saved_)?', '')` })
+      .where(awaitingOutput(sessionId, position));
+  },
+  failSubmissionWithoutCheckpoint: (sessionId: string, position: number) =>
+    db
+      .update(session_submissions)
+      .set({
+        status: sql`CASE WHEN ${session_submissions.exit_cause} = 'user_stop' THEN 'cancelled' ELSE 'failed' END`,
+        exit_cause: sql`CASE WHEN ${session_submissions.exit_cause} = 'user_stop' THEN 'user_stop' ELSE 'worker_lost' END`,
+      })
+      .where(awaitingOutput(sessionId, position)),
   recordSubmissionMessages: async (
     sessionId: string,
     messages: { id: string; role: string; sender?: { requestId?: string } }[],
   ) => {
-    const correlated = new Map<number, string[]>();
-    let position: number | undefined;
+    const activeStatus = inArray(session_submissions.status, ["running", "awaiting-input", ...pendingOutput]);
+    const active = await db
+      .select({ position: session_submissions.queue_position })
+      .from(session_submissions)
+      .where(and(eq(session_submissions.session_id, sessionId), activeStatus));
+    if (!active.length) return;
+    const correlated = new Map(active.map(({ position }) => [`${sessionId}:${position}`, [] as string[]]));
+    let output: string[] | undefined;
     for (const message of messages) {
       if (message.role === "user") {
-        const prefix = `${sessionId}:`;
-        position = message.sender?.requestId?.startsWith(prefix)
-          ? Number(message.sender.requestId.slice(prefix.length))
-          : undefined;
+        output = message.sender?.requestId ? correlated.get(message.sender.requestId) : undefined;
       }
-      if (position !== undefined && Number.isSafeInteger(position) && message.role === "assistant") {
-        const ids = correlated.get(position) ?? [];
-        ids.push(message.id);
-        correlated.set(position, ids);
-      }
+      if (message.role === "assistant") output?.push(message.id);
     }
-    for (const [position, ids] of correlated)
+    for (const { position } of active) {
+      const ids = correlated.get(`${sessionId}:${position}`);
+      if (!ids?.length) continue;
       await db
         .update(session_submissions)
         .set({ assistant_message_ids: ids })
-        .where(and(eq(session_submissions.session_id, sessionId), eq(session_submissions.queue_position, position)));
+        .where(
+          and(
+            eq(session_submissions.session_id, sessionId),
+            eq(session_submissions.queue_position, position),
+            activeStatus,
+          ),
+        );
+    }
   },
 });
 export const settleSubmissions = async (
@@ -109,14 +154,16 @@ export const settleSubmissions = async (
   sessionId: string,
   status: string,
   cause?: string,
-  queued = false,
+  options: { queued?: boolean; outputPending?: "pending" | "saved" } = {},
 ) => {
   const terminal = ["completed", "failed", "cancelled", "disconnected"].includes(status);
   if (!terminal) return;
+  const settledStatus = status === "disconnected" ? "failed" : status;
+  const statusPrefix = options.outputPending === "saved" ? "finishing_saved_" : "finishing_";
   await db
     .update(session_submissions)
     .set({
-      status: status === "disconnected" ? "failed" : status,
+      status: options.outputPending ? `${statusPrefix}${settledStatus}` : settledStatus,
       exit_cause:
         cause ??
         { completed: "completed", failed: "failed", cancelled: "user_stop", disconnected: "worker_lost" }[status] ??
@@ -127,7 +174,7 @@ export const settleSubmissions = async (
         eq(session_submissions.session_id, sessionId),
         inArray(
           session_submissions.status,
-          queued ? ["queued", "running", "awaiting-input"] : ["running", "awaiting-input"],
+          options.queued ? ["queued", "running", "awaiting-input"] : ["running", "awaiting-input"],
         ),
       ),
     );

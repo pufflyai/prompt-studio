@@ -6,6 +6,7 @@ const previewTypes = new Set([
   "image/avif",
   "image/bmp",
   "image/x-icon",
+  "image/vnd.microsoft.icon",
   "text/plain",
 ]);
 

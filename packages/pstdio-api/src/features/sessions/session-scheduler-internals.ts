@@ -97,13 +97,16 @@ export const insertFollowUpEntry = async (
   input: DispatchContext & { transitionToQueued: boolean },
 ) => {
   if (!input.submission) await updateExistingDispatchSelection(deps, input);
+  const selection =
+    input.submission && (input.model || input.params)
+      ? { last_selected_model: input.model, params_json: input.params }
+      : undefined;
 
   const payload = {
     id: input.session.id,
     submission: input.submission,
-    // A durable continuation uses the existing harness and model. Save its resolved params only on admission.
-    sessionParams: input.submission ? input.params : undefined,
     expectedRun: input.expectedRun,
+    selection,
     prompt: input.prompt,
     sender_json: input.sender,
     request_kind: "follow_up",

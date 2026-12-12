@@ -27,9 +27,9 @@ When you delete a status, its tickets move to the default status.
 
 ### Who changes a ticket's status
 
-The implementation agent keeps its ticket's status current while it works, and you can change it at any time. Planner does not move tickets when attempts start, sessions stop, or reviews finish. See [Attempts](0002-attempts.md#who-sets-the-ticket-status).
+The implementation agent keeps its ticket's status current while it works, and you can change it at any time. Planner does not move tickets when work starts, sessions stop, or reviews finish. See [Starting work](0002-starting-work.md#who-sets-the-ticket-status).
 
-Planner does not find statuses by name. Choose which statuses count as completed, blocked, and active, and the status after merge, in Planner's workflow settings: open **Settings → Project Planner → Workflow & automation**. Selections use status IDs, so you can rename or reorder columns freely.
+Planner does not find statuses by name. Choose which statuses count as completed, blocked, and active in Planner's workflow settings: open **Settings → Project Planner → Workflow & automation**. Selections use status IDs, so you can rename or reorder columns freely.
 
 ## Tags
 
@@ -67,4 +67,4 @@ Statuses and tag options use the same color names: `gray`, `red`, `orange`, `amb
 
 Planner keeps tickets, statuses, and tags in Prompt Studio's storage for the project, not in your repository. Other tools read and change them through Planner's commands. The [CLI](0004-cli.md) lists them.
 
-*Updated at: 2026-11-04*
+*Updated at: 2026-12-09*
