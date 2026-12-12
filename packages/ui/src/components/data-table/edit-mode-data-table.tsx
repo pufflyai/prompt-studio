@@ -141,7 +141,7 @@ export const EditModeDataTable = (props: DataTableProps) => {
 
   return (
     <Flex direction="column" width="100%" gap="2xs">
-      {toolbarStorageKey ? (
+      {toolbarStorageKey && props.showToolbar !== false ? (
         <DataTableHeader view={view} viewsSource={props.viewsSource} displayControl={rowDisplayControl} />
       ) : null}
       <Box position="relative" width="100%">
