@@ -182,8 +182,17 @@ const MarkdownDataTable = (props: MarkdownDataTableProps) => {
             columns: projectColumns(table),
             onColumnsChange: handleColumnsChange,
             onDataChange: handleDataChange,
-            renderHeader: (column) => <MarkdownInline value={column.label} />,
-            renderCell: (context) => <MarkdownInline value={String(context.value ?? "")} />,
+            // Table text is document text, so it uses the document typeface rather than the table's own.
+            renderHeader: (column) => (
+              <Box as="span" fontFamily="document">
+                <MarkdownInline value={column.label} />
+              </Box>
+            ),
+            renderCell: (context) => (
+              <Box as="span" fontFamily="document">
+                <MarkdownInline value={String(context.value ?? "")} />
+              </Box>
+            ),
             renderCellEditor: ({ value, onChange }) => (
               <LazyMarkdownEditor
                 autoFocus

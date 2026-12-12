@@ -33,6 +33,36 @@ describe("themeGeometryTokens", () => {
     expect(out["pstdio.tab-radius"]).toBe("2px");
   });
 
+  test("a theme font sets the display and document typefaces unless the theme sets its own", () => {
+    const serif = '"Georgia", serif';
+    const out = themeGeometryTokens(tokensFor(windows98));
+    expect(out["fonts.display"]).toBe(out["fonts.body"]);
+    expect(out["fonts.document"]).toBe(out["fonts.body"]);
+
+    const own = themeGeometryTokens(
+      tokensFor({ ...windows98, displayFontFamily: ["Georgia", "serif"], documentFontFamily: ["Georgia", "serif"] }),
+    );
+    expect(own["fonts.display"]).toBe(serif);
+    expect(own["fonts.document"]).toBe(serif);
+    expect(own["fonts.body"]).toBe(out["fonts.body"]);
+
+    const documentOnly = themeGeometryTokens(tokensFor({ documentFontFamily: ["Georgia", "serif"] }));
+    expect(documentOnly).toEqual({ "fonts.document": serif });
+  });
+
+  test("invalid display and document typefaces are ignored", () => {
+    const out = themeGeometryTokens(
+      tokensFor({ displayFontFamily: ["Georgia; color: red"], documentFontFamily: [] } as UiCoreGeometry),
+    );
+    expect(out).toEqual({});
+  });
+
+  test("the document typeface and link color default to the body font and the current blue", () => {
+    const css = JSON.stringify(system.getTokenCss());
+    expect(css).toContain('"--chakra-fonts-document":"var(--chakra-fonts-body)"');
+    expect(css).toContain('"--chakra-colors-fg-link":"var(--chakra-colors-blue-600)"');
+  });
+
   test("spacing scales the layout sizes and leaves purpose-built ones alone", () => {
     const out = themeGeometryTokens(tokensFor({ spacing: 6 }));
 

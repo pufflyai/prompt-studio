@@ -12,7 +12,7 @@ import { spacing } from "./primitives/sizes";
 
 const DEFAULT_SPACING_PX = 4;
 const radiusTokens = ["2xs", "xs", "compact", "sm", "md", "lg", "xl", "2xl", "3xl", "4xl", "l1", "l2", "l3"] as const;
-const fontTokens = ["body", "heading", "label", "brand", "display"] as const;
+const fontTokens = ["body", "heading", "label", "brand", "display", "document"] as const;
 /** Layout names that scale with the theme's spacing unit. Purpose-built sizes keep their value. */
 const scaledSpacing = [
   "3xs",
@@ -66,6 +66,11 @@ export const themeGeometryTokens = (tokens: Readonly<Record<string, string>>) =>
   if (font) for (const name of fontTokens) out[`fonts.${name}`] = font;
   const mono = uiCoreFontStack(geometry.monoFontFamily);
   if (mono) out["fonts.mono"] = mono;
+  // Set after `fontFamily`, so a theme's own display and document typefaces win over its interface font.
+  const display = uiCoreFontStack(geometry.displayFontFamily);
+  if (display) out["fonts.display"] = display;
+  const documentFont = uiCoreFontStack(geometry.documentFontFamily);
+  if (documentFont) out["fonts.document"] = documentFont;
 
   Object.assign(out, spacingTokens(geometry.spacing));
 

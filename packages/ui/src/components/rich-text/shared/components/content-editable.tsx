@@ -37,6 +37,7 @@ export function ContentEditable({
         maxWidth={fullWidth ? "100%" : "document-content"}
         marginInline={fullWidth ? "0" : "auto"}
         textStyle="paragraph/M/regular"
+        fontFamily="document"
         fontSize="calc(var(--chakra-font-sizes-md) * var(--rich-text-font-scale))"
         position="relative"
         outline="none"

@@ -4,6 +4,8 @@ export const fonts = {
   heading: { value: "Onest, sans-serif" },
   label: { value: "Onest, sans-serif" },
   body: { value: "Inter, sans-serif" },
+  /** Long-form document text, such as the rich text editor. Follows the body typeface unless a theme sets its own. */
+  document: { value: "{fonts.body}" },
 };
 
 export const fontSizes = {
