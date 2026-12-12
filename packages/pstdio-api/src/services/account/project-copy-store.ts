@@ -148,7 +148,24 @@ export const createProjectCopyStore = (accountFile: string) => {
         const previous = current.rosters.find((row) => matches(row, identity));
         if (JSON.stringify(previous) === JSON.stringify(next)) return;
         const otherDevices = current.rosters.filter((row) => !matches(row, identity));
-        await writePrivateFile(path, { ...current, rosters: [...otherDevices, next] });
+        // A personal project that left a known roster stopped syncing on another device.
+        // A missing team grant or a never-confirmed partial download has a different lifecycle.
+        const departed = new Set(identity.userId ? [] : previous?.ids);
+        for (const id of next.ids) departed.delete(id);
+        for (const deletion of next.deletions) departed.delete(deletion.workbenchId);
+        const copies = current.copies.filter(
+          (copy) => copy.phase !== "downloading" || !matches(copy, identity) || !departed.has(copy.projectId),
+        );
+        await writePrivateFile(path, { ...current, copies, rosters: [...otherDevices, next] });
+      }),
+    stopDownload: (key: CopyIdentity) =>
+      serializeNativeWrite(path, async () => {
+        const current = await read();
+        const copies = current.copies.filter((copy) => !isCopy(copy, key) || copy.phase !== "downloading");
+        const roster = current.rosters.find((row) => matches(row, key));
+        if (copies.length === current.copies.length && !roster?.ids.includes(key.projectId)) return;
+        if (roster) roster.ids = roster.ids.filter((id) => id !== key.projectId);
+        await writePrivateFile(path, { ...current, copies });
       }),
     recordDiscovery: (record: ProjectCopy) =>
       serializeNativeWrite(path, async () => {

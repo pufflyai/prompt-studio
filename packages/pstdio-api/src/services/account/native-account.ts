@@ -192,6 +192,7 @@ export const createNativeAccount = (input: {
     projectLogin: teams.owner,
     login: readLogin,
     cloud: cloud.snapshot,
+    membershipRemoved: cloud.membershipRemoved,
     projects: input.projects,
     online: cloud.online,
     syncStatus: async (id) => {

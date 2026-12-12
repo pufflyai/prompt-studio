@@ -41,6 +41,7 @@ interface CatalogInput {
   login: () => Promise<DeviceLogin | null>;
   projectLogin?: (login: DeviceLogin, projectId: string) => Promise<ScopedDeviceLogin>;
   cloud: (login: ScopedDeviceLogin) => Awaited<ReturnType<typeof readManagerAccount>> | undefined;
+  membershipRemoved: (login: ScopedDeviceLogin, id: string) => void;
   projects: Pick<RouteDeps["projectService"], "get">;
   online: () => boolean;
   syncStatus: (id: string) => Promise<ProjectSyncStatus>;
@@ -243,8 +244,8 @@ export const createProjectCloudCatalog = (input: CatalogInput) => {
           await requireCurrent(login);
           // Drain discovery before forgetting its download marker. Other copy phases own separate user decisions.
           await input.withdraw?.(id);
-          const choice = (await copies.forAccount(login)).find((copy) => copy.projectId === id);
-          if (choice?.phase === "downloading") await copies.forget(choice);
+          await copies.stopDownload({ ...login, projectId: id });
+          input.membershipRemoved(login, id);
         }
         await input.refresh();
         return { ok: true };
