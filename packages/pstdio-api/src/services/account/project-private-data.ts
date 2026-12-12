@@ -17,6 +17,11 @@ const identity = (value: string) => createHash("sha256").update(value).digest("h
 const ownerRequired = () => new AccountRequestError("Open this project's owner dashboard to manage private data.");
 const conversionRequired = () =>
   new AccountRequestError("Export or delete this project's private data before sharing it.");
+const removingManifests = new Set<string>();
+
+const assertNotRemoving = (manifest: string) => {
+  if (removingManifests.has(manifest)) throw new AccountRequestError("This project is being removed.");
+};
 
 /** Device-owned files never enter project records, snapshots, receipts or relay blob discovery. */
 export const createProjectPrivateData = (input: {
@@ -66,6 +71,7 @@ export const createProjectPrivateData = (input: {
           }),
         write: (key: string, value: string) =>
           locked(projectId, async ({ root, manifest }) => {
+            assertNotRemoving(manifest);
             if (!key || key.length > 256 || typeof value !== "string" || Buffer.byteLength(value) > 1024 * 1024)
               throw new AccountRequestError("Private entries need a key and at most 1 MiB of text.");
             const state = await read(manifest);
@@ -90,19 +96,21 @@ export const createProjectPrivateData = (input: {
           }),
       };
     },
-    status: (projectId: string, owner: boolean) =>
-      locked(projectId, async ({ manifest }) => {
-        requireOwner(owner);
+    status: async (projectId: string, owner: boolean) => {
+      requireOwner(owner);
+      return locked(projectId, async ({ manifest }) => {
         const state = await read(manifest);
         return {
           sealed: state.sealed,
           decisionRequired: state.decisionRequired,
           entries: state.entries.map(({ extensionId, key }) => ({ extensionId, key })),
         };
-      }),
+      });
+    },
     export: (projectId: string, owner: boolean) =>
       locked(projectId, async ({ root, manifest }) => {
         requireOwner(owner);
+        assertNotRemoving(manifest);
         const state = await read(manifest);
         await writePrivateFile(manifest, { ...state, sealed: true });
         // Export is an owner-only finite response, never a project save or durable command receipt.
@@ -118,6 +126,7 @@ export const createProjectPrivateData = (input: {
     delete: (projectId: string, owner: boolean) =>
       locked(projectId, async ({ root, manifest }) => {
         requireOwner(owner);
+        assertNotRemoving(manifest);
         // Persist the seal before removing bytes. Interrupted deletion remains blocked and retryable.
         // Explicit owner deletion also settles corrupt manifests; ordinary admission never repairs one.
         await writePrivateFile(manifest, { sealed: true, decisionRequired: true, entries: [] });
@@ -125,15 +134,23 @@ export const createProjectPrivateData = (input: {
           if (file !== "manifest.json") await rm(join(root, file), { force: true });
         await writePrivateFile(manifest, { sealed: true, decisionRequired: false, entries: [] });
       }),
-    requiresRemovalDecision: (projectId: string) =>
-      locked(projectId, (path) => needsOwnerDecision(path).catch(() => true)),
-    withProjectRemoval: <T>(projectId: string, remove: () => Promise<T>) =>
-      locked(projectId, async (path) => {
-        if (await needsOwnerDecision(path).catch(() => true)) return null;
-        return remove();
-      }),
+    withProjectRemoval: async <T>(projectId: string, remove: () => Promise<T>) => {
+      const admitted = await locked(projectId, async (path) => {
+        if (removingManifests.has(path.manifest) || (await needsOwnerDecision(path).catch(() => true))) return;
+        removingManifests.add(path.manifest);
+        return path.manifest;
+      });
+      if (!admitted) return null;
+      try {
+        // Providers may look up private status during cleanup. Only writes need the fence.
+        return await remove();
+      } finally {
+        removingManifests.delete(admitted);
+      }
+    },
     seal: (projectId: string) =>
       locked(projectId, async ({ root, manifest }) => {
+        assertNotRemoving(manifest);
         const state = await read(manifest);
         if (state.decisionRequired || state.entries.length) throw conversionRequired();
         if (await hasPrivateFiles(root)) throw conversionRequired();

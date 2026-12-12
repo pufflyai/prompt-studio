@@ -64,8 +64,8 @@ const projectDeletionConflict = async (service: ProjectsRouteDeps["accountServic
 };
 
 const deleteProjectData = async (deps: ProjectsRouteDeps, id: string, folder?: string | null) => {
-  const removeConnectionSecrets = await removeProjectAfterProvisioning(deps, id, () =>
-    deps.accountService.privateData.withProjectRemoval(id, async () => {
+  const removeConnectionSecrets = await deps.accountService.privateData.withProjectRemoval(id, () =>
+    removeProjectAfterProvisioning(deps, id, async () => {
       await cleanupProjectArtifacts(deps, id, {
         removeProjectStorage: deps.fileService.removeProjectStorage,
       });
@@ -124,8 +124,6 @@ export const removeProjectHandler = (deps: ProjectsRouteDeps): AppRouteHandler<t
         const conflict = await projectDeletionConflict(deps.accountService, id);
         if (conflict) return c.json({ error: conflict }, 409);
 
-        if (await deps.accountService.privateData.requiresRemovalDecision(id))
-          return c.json({ error: privateDataConflict }, 409);
         if (!(await deleteProjectData(deps, id, home?.root_path))) return c.json({ error: privateDataConflict }, 409);
         return c.body(null, 204);
       }),

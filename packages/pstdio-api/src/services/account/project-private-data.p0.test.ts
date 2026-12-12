@@ -162,3 +162,25 @@ test("owner export keeps saved entries available after an interrupted first writ
     await f.close();
   }
 });
+
+test("project removal allows status checks, rejects concurrent writes, and releases admission after failure", async () => {
+  const f = await fixture();
+  try {
+    const otherOwner = createProjectPrivateData(f.input);
+    const storage = otherOwner.storage("project", "example.private");
+    await expect(
+      f.data.withProjectRemoval("project", async () => {
+        expect(await otherOwner.status("project", true)).toMatchObject({ entries: [] });
+        await expect(otherOwner.status("project", false)).rejects.toThrow("owner dashboard");
+        await expect(storage.write("key", "late write")).rejects.toThrow("being removed");
+        throw new Error("Cleanup failed");
+      }),
+    ).rejects.toThrow("Cleanup failed");
+
+    await storage.write("key", "synthetic private data");
+    expect(await f.data.withProjectRemoval("project", async () => "removed")).toBeNull();
+    expect(await storage.read("key")).toBe("synthetic private data");
+  } finally {
+    await f.close();
+  }
+});
