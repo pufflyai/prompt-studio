@@ -3,8 +3,10 @@ import type { HistorySourceOwner } from "pstdio-db/sqlite";
 import { storageLimits } from "pstdio-sync-contracts";
 import type { z } from "zod";
 import type { RecordsService } from "../../records/types";
+import { type HistoryDtoSource, historyRecordDto } from "./dto";
 import { historyItemId, historyOwnerKey } from "./identity";
 import { historyQueueSchema, historySessionSchema, historyWorkspaceSchema } from "./kinds";
+import type { HistoryLinkReader } from "./relations-types";
 import { readTranscript } from "./transcript";
 
 export interface HistoryQueryInput {
@@ -12,6 +14,8 @@ export interface HistoryQueryInput {
   projectId: string;
   owner: HistorySourceOwner;
   deviceId: string;
+  relations: HistoryLinkReader;
+  deviceName?: (deviceId: string) => string | undefined;
   signal?: AbortSignal;
 }
 export interface HistoryListOptions {
@@ -34,6 +38,8 @@ export const createHistoryQueries = (input: HistoryQueryInput) => {
   };
   const records = input.records.forOwner(owner);
   const assets = input.records.forAssets(owner);
+  const dto = <T extends HistoryDtoSource>(kind: "session" | "workspace", value: T) =>
+    historyRecordDto({ ...input, signal }, kind, value);
   const parse = <T extends { projectId: string; userId: string; deviceId: string; entityId: string }>(
     record: RecordView,
     kind: string,
@@ -49,7 +55,7 @@ export const createHistoryQueries = (input: HistoryQueryInput) => {
       throw new Error("History record does not match its private scope or identity");
     return value;
   };
-  const list = async <T extends { projectId: string; userId: string; deviceId: string; entityId: string }>(
+  const list = async <T extends HistoryDtoSource & { userId: string }>(
     kind: "session" | "workspace",
     schema: z.ZodType<T>,
     options: HistoryListOptions,
@@ -74,7 +80,7 @@ export const createHistoryQueries = (input: HistoryQueryInput) => {
       count: options.count,
     });
     signal.throwIfAborted();
-    return { ...window, rows: window.rows.map((row) => parse(row, kind, schema)) };
+    return { ...window, rows: await Promise.all(window.rows.map((row) => dto(kind, parse(row, kind, schema)))) };
   };
   const get = async <T extends { projectId: string; userId: string; deviceId: string; entityId: string }>(
     kind: string,
@@ -91,8 +97,14 @@ export const createHistoryQueries = (input: HistoryQueryInput) => {
     sessions: (options: HistoryListOptions & { workspaceId?: string } = {}) =>
       list("session", historySessionSchema, options, options.workspaceId),
     workspaces: (options: HistoryListOptions = {}) => list("workspace", historyWorkspaceSchema, options),
-    session: (entityId: string, deviceId?: string) => get("session", historySessionSchema, entityId, deviceId),
-    workspace: (entityId: string, deviceId?: string) => get("workspace", historyWorkspaceSchema, entityId, deviceId),
+    async session(entityId: string, deviceId?: string) {
+      const value = await get("session", historySessionSchema, entityId, deviceId);
+      return value ? dto("session", value) : undefined;
+    },
+    async workspace(entityId: string, deviceId?: string) {
+      const value = await get("workspace", historyWorkspaceSchema, entityId, deviceId);
+      return value ? dto("workspace", value) : undefined;
+    },
     async queue(entityId: string, deviceId?: string) {
       return (await get("queue", historyQueueSchema, entityId, deviceId))?.requests ?? [];
     },

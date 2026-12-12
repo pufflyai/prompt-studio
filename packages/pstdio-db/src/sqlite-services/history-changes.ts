@@ -72,6 +72,14 @@ export const markHistoryChange = (db: CoreClient, kind: Kind, id: string, previo
 };
 
 export const createSqliteHistoryChangesService = (db: CoreClient) => ({
+  change(kind: Kind, id: string) {
+    const value = db
+      .select({ value: meta.value })
+      .from(meta)
+      .where(eq(meta.key, keyFor(kind, id)))
+      .get()?.value;
+    return value === undefined ? null : parseChange(value);
+  },
   owner: (kind: Kind, id: string) => historySourceOwner(db, kind, id),
   claim(kind: Kind, id: string, projectId: string, owner: HistorySourceOwner) {
     return db.transaction(
@@ -120,6 +128,8 @@ export const createSqliteHistoryChangesService = (db: CoreClient) => ({
         if (value === undefined) return null;
         const change = parseChange(value);
         if (change.revision !== revision) return null;
+        // A removed unclaimed source has no history left to adopt; retain its retirement marker.
+        if (change.deleted && !historySourceOwner(tx, kind, id)) return null;
         if (!claimHistorySource(tx, change, owner)) return null;
         return kind === "session" ? captureSessionHistory(tx, change) : captureWorkspaceHistory(tx, change);
       },

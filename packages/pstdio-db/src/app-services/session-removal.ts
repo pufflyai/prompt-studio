@@ -41,7 +41,10 @@ const readSources = async (
   const sources = changes
     .filter(
       ({ source }) =>
-        source.extensionId === "pstdio" && projectId !== null && (!source.projectId || source.projectId === projectId),
+        source.extensionId === "pstdio" &&
+        !source.device &&
+        projectId !== null &&
+        (!source.projectId || source.projectId === projectId),
     )
     .map(({ source }) => source);
   const sessionIds = [

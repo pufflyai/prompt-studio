@@ -19,7 +19,14 @@ import type { ExtensionsRouteDeps } from "../deps";
 import { executeProjectExtensionCommand } from "../execute-project-extension-command";
 import { canonicalResource } from "./resource-link-policy";
 
-const resolveHostResource = async (deps: ExtensionsRouteDeps, ref: ResourceRef, signal?: AbortSignal) => {
+export const resolveHostResource = async (
+  deps: {
+    sessionService: Pick<ExtensionsRouteDeps["sessionService"], "get">;
+    workspaceService: Pick<ExtensionsRouteDeps["workspaceService"], "get">;
+  },
+  ref: ResourceRef,
+  signal?: AbortSignal,
+) => {
   const read = createReadBoundary(signal);
   // Personal history pointers keep their saved identity without exposing another device's data.
   if (ref.device) return;

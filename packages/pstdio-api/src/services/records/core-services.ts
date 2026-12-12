@@ -1,5 +1,6 @@
 import { createCoreResourceActivity } from "../core-records/activity";
 import type { ActivityInput } from "../core-records/activity-types";
+import { createHistoryRelations } from "../core-records/history/relations";
 import { createCoreResourceLinks } from "../core-records/links";
 import type { createPreferenceUsage } from "../core-records/preference-usage";
 import { createCorePreferences } from "../core-records/preferences";
@@ -17,13 +18,24 @@ export const createCoreRecordServices = (input: {
   context: AppRecordsInput;
   records: RecordsService;
   open(owner: RecordsOwner): Promise<SpaceHandle>;
+  exists(owner: RecordsOwner): boolean;
   serial<T>(key: string, run: () => Promise<T>): Promise<T>;
   sourceAdmission: ReturnType<typeof createProjectLinkAdmission>;
   measure: ReturnType<typeof createPreferenceUsage>;
   spaces(): Iterable<OpenRecordsSpace>;
 }) => {
   const { context, records, open, serial } = input;
+  const history = createHistoryRelations({
+    records,
+    open,
+    exists: input.exists,
+    local: context.local,
+    deviceId: context.deviceId,
+    privateOwner: context.privateOwner,
+    admission: input.sourceAdmission,
+  });
   return {
+    history,
     seen: createCoreSeen({
       records,
       local: context.local,
@@ -56,7 +68,7 @@ export const createCoreRecordServices = (input: {
       open: (projectId) => open({ projectId, ownerId: "core" }),
       serial,
       admission: input.sourceAdmission,
-      history: context.historyLinks?.(records),
+      history: history.links,
       fileReferences: createFileReferenceGuard({ home: context.home, spaces: input.spaces }),
     }),
     projectInfo: createCoreProjectInfo(records),

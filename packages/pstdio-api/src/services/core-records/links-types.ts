@@ -7,6 +7,7 @@ export type LocalLinkChange = Awaited<ReturnType<LocalResourceLinks["add"]>>[num
 export interface PrivateHistoryLinks
   extends Pick<LocalResourceLinks, "readAnchors" | "relatedLocalIds" | "add" | "remove"> {
   removeResource(resource: LocalResource): Promise<LocalLinkChange[]>;
+  admit(resource: LocalResource, options?: { create?: boolean }): Promise<void>;
 }
 export interface CoreResourceLinks extends LocalResourceLinks {
   /** Actual deletion clears both directions. Ordinary remove only clears outgoing relations. */

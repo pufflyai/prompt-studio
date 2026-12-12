@@ -44,5 +44,13 @@ export const itemAnchor = (
     : { type: row.kind.slice(owner.length + 1), id: localId(owner, row.id), extensionId: owner };
   return { ...resource, projectId, role: role as ResourceRole };
 };
-export const anchorKey = (anchor: ResourceAnchor) =>
-  JSON.stringify([anchor.extensionId, anchor.type, anchor.id, anchor.role]);
+export const anchorKey = (anchor: ResourceAnchor) => {
+  const identity: unknown[] = [anchor.extensionId, anchor.type, anchor.id, anchor.role];
+  if (
+    (!anchor.extensionId || anchor.extensionId === "pstdio") &&
+    (anchor.type === "session" || anchor.type === "workspace") &&
+    anchor.device
+  )
+    identity.push(anchor.device.ownerId, anchor.device.id);
+  return JSON.stringify(identity);
+};

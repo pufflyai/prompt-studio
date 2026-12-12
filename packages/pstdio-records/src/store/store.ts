@@ -4,6 +4,7 @@ import type { CountQuery, Schema, WindowQuery } from "../core/types";
 import type { InternalAssetMetadata } from "./asset-metadata-types";
 import { assetMetadataPage, retainedAssetDrafts, retainedAssetStages } from "./asset-retention";
 import { acquireWriter } from "./lock";
+import type { ReferenceTargetQuery } from "./ref-query";
 import { SqliteIndex } from "./sqlite-index";
 import type { CommitBatch, ReferenceQuery } from "./types";
 
@@ -81,6 +82,7 @@ export class Store {
   count = (kind?: string) => this.idx.count(kind);
   countMatching = (query: CountQuery) => this.idx.countMatching(query);
   referencePage = (query: ReferenceQuery) => this.idx.referencePage(query);
+  referenceTargetPage = (query: ReferenceTargetQuery) => this.idx.referenceTargetPage(query);
   hasReference = (id: string, dir: "in" | "out" = "in") => this.idx.hasReference(id, dir);
   valueBytes = (query: Omit<CountQuery, "groupBy">, field: string) => this.idx.valueBytes(query, field);
   bucket = (bucket: number) => this.idx.bucket(bucket);

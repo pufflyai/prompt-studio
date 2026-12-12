@@ -42,9 +42,12 @@ export const createCoreResourceLinks = (input: {
     });
   };
   const links: CoreResourceLinks = {
-    withSourceAdmission(resource, run) {
+    withSourceAdmission(resource, run, options) {
       if (!isLocalResource(resource)) return Promise.reject(new Error("Source requires a session or workspace"));
-      return admission.run(resource.projectId, run);
+      return admission.run(resource.projectId, async () => {
+        await input.history?.admit(resource, options);
+        return run();
+      });
     },
     readAnchors: (kind, projectId, id, options = {}) =>
       admission.run(projectId, async () => {

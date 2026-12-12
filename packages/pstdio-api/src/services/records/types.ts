@@ -3,7 +3,6 @@ import type { createSqliteCoreServices, LocalResourceLinks } from "pstdio-db/sql
 import type { ChangeEvent } from "pstdio-records";
 import type { RelayTransportOptions } from "pstdio-records-sync";
 import type { EventBus } from "../../features/sync/event-bus";
-import type { PrivateHistoryLinks } from "../core-records/links-types";
 import type { PrivateRecordOwner } from "../core-records/preferences-store";
 import type { RecordAssetTransfers } from "../record-storage/asset-types";
 
@@ -87,7 +86,7 @@ export interface ProjectRecordsChange {
 
 export type LocalRecordServices = Pick<
   ReturnType<typeof createSqliteCoreServices>,
-  "projects" | "files" | "preferences" | "meta"
+  "projects" | "files" | "preferences" | "meta" | "history" | "sessions" | "workspaces"
 >;
 
 export interface AppRecordsInput {
@@ -98,7 +97,6 @@ export interface AppRecordsInput {
   eventBus?: EventBus;
   /** Active origin+account lease; omitted while logged out. Entity claims remain journal-owned. */
   privateOwner?: () => Promise<PrivateRecordOwner | undefined>;
-  historyLinks?: (records: RecordsService) => PrivateHistoryLinks;
 }
 
 export type RecordsLocalLinks = LocalResourceLinks;

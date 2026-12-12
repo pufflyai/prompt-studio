@@ -275,6 +275,9 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
       context: input,
       records,
       open: spaceFor,
+      exists: (owner) =>
+        spaces.has(ownerKey(owner)) ||
+        existsSync(join(input.home, "records", segment(owner.projectId), spaceFile(owner.space))),
       serial,
       sourceAdmission,
       measure,

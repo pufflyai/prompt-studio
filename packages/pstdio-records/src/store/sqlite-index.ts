@@ -7,7 +7,7 @@ import { decodeStamps, decodeTexts, encodeStamps, encodeTexts } from "./codec";
 import { countMatching, valueBytes } from "./count";
 import { removedPendingIds, writeOutcomes } from "./outcomes";
 import { windowSql } from "./query";
-import { hasReference, referencePage } from "./ref-query";
+import { hasReference, type ReferenceTargetQuery, referencePage, referenceTargetPage } from "./ref-query";
 import { references } from "./references";
 import { ownerOf, readKinds, registerKinds } from "./registry";
 import {
@@ -300,6 +300,7 @@ export class SqliteIndex {
     return referencePage(this.db, { id, dir, limit, role, owner }).rows;
   }
   referencePage = (query: ReferenceQuery) => referencePage(this.db, query);
+  referenceTargetPage = (query: ReferenceTargetQuery) => referenceTargetPage(this.db, query);
   hasReference = (id: string, dir: "in" | "out" = "in") => hasReference(this.db, id, dir);
 
   countMatching = (query: CountQuery) => countMatching(this.db, query);

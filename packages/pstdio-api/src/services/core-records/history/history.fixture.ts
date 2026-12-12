@@ -18,13 +18,13 @@ export const historyFixture = async () => {
   let connection = openSqliteDatabase({ home, experimental: true });
   let local = createSqliteCoreServices(connection.db);
   local.projects.create({ id: "p", name: "Project" });
-  const create = async () =>
-    (await createAppRecordsServices({ home, storageRoot, deviceId: "device-a", local })).records;
-  let records = await create().catch(async (error) => {
+  const create = async () => createAppRecordsServices({ home, storageRoot, deviceId: "device-a", local });
+  let app = await create().catch(async (error) => {
     connection.close();
     await rm(root, { recursive: true, force: true });
     throw error;
   });
+  let records = app.records;
   const owner = (projectId = "p", accountId = "user-a", managerOrigin = historyAccount.managerOrigin) => ({
     projectId,
     ownerId: "core",
@@ -61,6 +61,7 @@ export const historyFixture = async () => {
       projectId: "p",
       owner: historyAccount,
       deviceId: "device-a",
+      relations: app.core.history,
       ...options,
     });
     queries.push(instance);
@@ -111,7 +112,8 @@ export const historyFixture = async () => {
       await stop();
       connection = openSqliteDatabase({ home, experimental: true });
       local = createSqliteCoreServices(connection.db);
-      records = await create();
+      app = await create();
+      records = app.records;
       await register();
     },
     async close() {
