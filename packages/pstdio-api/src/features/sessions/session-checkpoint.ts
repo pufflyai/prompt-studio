@@ -30,7 +30,12 @@ export const checkpointConversation = async (
       deps,
       !sameReply(reply, entry.initialReply) ? reply : undefined,
     );
-    if (persisted) await deps.sessionQueueEntriesService?.recordSubmissionMessages(sessionId, persisted);
+    if (persisted && deps.sessionQueueEntriesService) {
+      const queue = deps.sessionQueueEntriesService;
+      const recordOutput = () => queue.recordSubmissionMessages(sessionId, persisted);
+      // The transcript is already durable. Retry the separate, idempotent receipt write once.
+      await recordOutput().catch(recordOutput);
+    }
     return persisted;
   })();
   entry.checkpointPromise = pending;

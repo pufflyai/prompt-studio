@@ -8,6 +8,7 @@ import { nextSessionRunStart } from "./session-run-start";
 
 export type SessionStatusGuards = {
   exitCause?: string;
+  submissionOutputPending?: boolean;
   expectedLastRequestEnded?: string | null;
   expectedLastRequestStarted?: string | null;
   /** Refuse the write unless the row still holds this status. */
@@ -70,7 +71,10 @@ export const updateSessionStatus = async (
 
     if (terminal && updated) {
       await insertSessionExit(tx, updated, options?.exitCause);
-      await settleSubmissions(tx, id, status, options?.exitCause, current.status === "queued");
+      await settleSubmissions(tx, id, status, options?.exitCause, {
+        queued: current.status === "queued",
+        outputPending: options?.submissionOutputPending,
+      });
     }
 
     // Stopping an active run preserves accepted follow-ups for explicit later use.

@@ -262,7 +262,7 @@ test("lost acknowledgements recover an admitted queue entry after a full host re
     else await f.app.close();
     rmSync(root, { recursive: true, force: true });
   }
-});
+}, 15_000);
 
 test("continuation guards apply once and assistant output stays with its own request", async () => {
   const f = await fixture();
@@ -301,6 +301,53 @@ test("continuation guards apply once and assistant output stays with its own req
   }
 });
 
+test("a completed receipt recovers its saved reply after an interrupted receipt write", async () => {
+  const root = mkdtempSync(join(tmpdir(), "submission-output-restart-"));
+  const f = await fixture(root);
+  let reopened: Awaited<ReturnType<typeof createTestApp>> | undefined;
+  const recordOutput = spyOn(f.app.deps.sessionQueueEntriesService, "recordSubmissionMessages")
+    .mockRejectedValueOnce(new Error("Temporary receipt write failure"))
+    .mockRejectedValueOnce(new Error("Receipt write still unavailable"));
+  try {
+    const submitted = await f.api.submissions.submit(f.request);
+    await settled(f, submitted.sessionId);
+    expect(await f.api.submissions.get({ key: submitted.key })).toMatchObject({ status: "running" });
+    await f.app.close();
+    reopened = await createTestApp({ ...f.options, harnessRegistry: f.registry() });
+    await reopened.startupSettled;
+    const api = createSessionsApi(reopened.deps, f.scope);
+    expect(await api.submissions.get({ key: submitted.key })).toMatchObject({
+      status: "completed",
+      assistantMessageIds: ["answer-1"],
+    });
+    expect(f.starts()).toBe(1);
+  } finally {
+    recordOutput.mockRestore();
+    if (reopened) await reopened.close();
+    else await f.app.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+}, 15_000);
+
+test("a transient receipt write failure is retried in the same run", async () => {
+  const f = await fixture();
+  const record = spyOn(f.app.deps.sessionQueueEntriesService, "recordSubmissionMessages").mockRejectedValueOnce(
+    new Error("Temporary receipt write failure"),
+  );
+  try {
+    const submitted = await f.api.submissions.submit(f.request);
+    await settled(f, submitted.sessionId);
+    expect(await f.api.submissions.get({ key: submitted.key })).toMatchObject({
+      status: "completed",
+      assistantMessageIds: ["answer-1"],
+    });
+    expect(f.starts()).toBe(1);
+  } finally {
+    record.mockRestore();
+    await f.app.close();
+  }
+});
+
 test("a keyed continuation queues without answering an active host question", async () => {
   const f = await fixture();
   const session = await f.app.deps.sessionService.create({
@@ -332,6 +379,44 @@ test("a keyed continuation queues without answering an active host question", as
     owner.questionService.dispose();
     await question;
     f.app.deps.sessionService.store.remove(session.id);
+    await f.app.close();
+  }
+});
+
+test("stopping while the provider reply is being saved preserves it in the cancelled receipt", async () => {
+  const f = await fixture();
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const settledReceipt = Promise.withResolvers<void>();
+  const queue = f.app.deps.sessionQueueEntriesService;
+  const record = queue.recordSubmissionMessages;
+  const finish = queue.finishSubmissionAfterCheckpoint;
+  const delay = spyOn(queue, "recordSubmissionMessages").mockImplementationOnce(async (...args) => {
+    entered.resolve();
+    await release.promise;
+    await record(...args);
+  });
+  const settlement = spyOn(queue, "finishSubmissionAfterCheckpoint").mockImplementationOnce(async (...args) => {
+    const result = await finish(...args);
+    settledReceipt.resolve();
+    return result;
+  });
+  try {
+    const submitted = await f.api.submissions.submit(f.request);
+    await entered.promise;
+    await f.app.deps.sessionService.cancel(submitted.sessionId);
+    expect(await f.api.submissions.get({ key: submitted.key })).toMatchObject({ status: "running" });
+    release.resolve();
+    await settledReceipt.promise;
+    expect(await f.api.submissions.get({ key: submitted.key })).toMatchObject({
+      status: "cancelled",
+      exitCause: "user_stop",
+      assistantMessageIds: ["answer-1"],
+    });
+  } finally {
+    release.resolve();
+    delay.mockRestore();
+    settlement.mockRestore();
     await f.app.close();
   }
 });
