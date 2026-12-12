@@ -1,4 +1,4 @@
-import { Box, Button, HStack, IconButton, Stack } from "@chakra-ui/react";
+import { Box, Button, chakra, HStack, IconButton, Input, Stack, Text } from "@chakra-ui/react";
 import { useWebviewVisibility } from "@pstdio/sdk/extensions/react";
 import { EmptyState, Tooltip } from "@pstdio/ui";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
@@ -10,8 +10,55 @@ import { MarmaladeExport } from "./marmalade-export";
 import { useMarmaladeGesture } from "./marmalade-gesture";
 import { marmaladeLayers } from "./marmalade-layers";
 import { marmaladeStore, useMarmalade } from "./marmalade-store";
+import { marmaladeTools } from "./marmalade-tools";
+
+const defaultDrawingColor = "#f4b860";
 
 type DrawingGesture = MarmaladeDrawing & { boundary: ReturnType<typeof marmaladeStore.getGestureBoundary> };
+
+/** The active tool, its options and undo/redo, above the canvas as in the showcase. */
+const MarmaladeToolOptions = (props: { drawingColor: string; onDrawingColorChange(color: string): void }) => {
+  const { drawingColor, onDrawingColorChange } = props;
+  const state = useMarmalade((projection) => projection.state);
+  const tool = marmaladeTools.find((item) => item.id === state.tool);
+  const drawingTool = state.tool === "rectangle" || state.tool === "ellipse" || state.tool === "brush";
+  return (
+    <HStack px="sm" h="10" gap="xs" flexShrink={0} borderBottomWidth="1px" borderColor="border.subtle">
+      <ExampleIcon name={tool?.icon ?? "MousePointer2"} size={14} />
+      <Text fontWeight="medium">{tool?.label.default}</Text>
+      {drawingTool ? (
+        <HStack gap="1" ms="xs">
+          <chakra.label htmlFor="marmalade-drawing-color" fontSize="xs" color="fg.muted">
+            Drawing color
+          </chakra.label>
+          <Input
+            id="marmalade-drawing-color"
+            type="color"
+            size="xs"
+            w="8"
+            p="0.5"
+            value={drawingColor}
+            onChange={(event) => onDrawingColorChange(event.target.value)}
+          />
+        </HStack>
+      ) : null}
+      <Box flex="1" />
+      {(["undo", "redo"] as const).map((type) => (
+        <Tooltip key={type} content={type === "undo" ? "Undo" : "Redo"}>
+          <IconButton
+            aria-label={type === "undo" ? "Undo" : "Redo"}
+            size="xs"
+            variant="ghost"
+            disabled={!state.history[type]}
+            onClick={() => void marmaladeStore.dispatch({ type })}
+          >
+            <ExampleIcon name={type === "undo" ? "Undo2" : "Redo2"} />
+          </IconButton>
+        </Tooltip>
+      ))}
+    </HStack>
+  );
+};
 
 export const MarmaladeCanvas = () => {
   const visible = useWebviewVisibility();
@@ -26,6 +73,8 @@ const MarmaladeCanvasContent = () => {
   const documentGroup = useRef<SVGGElement>(null);
   const drawing = useRef<DrawingGesture | null>(null);
   const [draft, setDraft] = useState<DrawingGesture>();
+  // The showcase keeps the drawing color with the tool options; it colors new shapes and strokes.
+  const [drawingColor, setDrawingColor] = useState(defaultDrawingColor);
   const boundary = marmaladeStore.getGestureBoundary();
   useEffect(() => {
     const current = drawing.current;
@@ -53,30 +102,8 @@ const MarmaladeCanvasContent = () => {
   const draftStart = draft?.points[0];
   const draftEnd = draft?.points.at(-1);
   return (
-    <Stack h="full" minH="0" gap="0" bg="bg.subtle">
-      <HStack px="sm" py="xs" gap="xs" borderBottomWidth="1px" borderColor="border.subtle">
-        {(["undo", "redo"] as const).map((type) => (
-          <Tooltip key={type} content={type === "undo" ? "Undo" : "Redo"}>
-            <IconButton
-              aria-label={type === "undo" ? "Undo" : "Redo"}
-              size="xs"
-              variant="ghost"
-              disabled={!state.history[type]}
-              onClick={() => void marmaladeStore.dispatch({ type })}
-            >
-              <ExampleIcon name={type === "undo" ? "Undo2" : "Redo2"} />
-            </IconButton>
-          </Tooltip>
-        ))}
-        <Box flex="1" />
-        <Button
-          variant="ghost"
-          size="xs"
-          onClick={() => void marmaladeStore.dispatch({ type: "viewport", zoom: 1, pan: { x: 0, y: 0 } })}
-        >
-          Fit
-        </Button>
-      </HStack>
+    <Stack h="full" minH="0" gap="0" bg="bg">
+      <MarmaladeToolOptions drawingColor={drawingColor} onDrawingColorChange={setDrawingColor} />
       {error ? <EditingError error={error} retry={() => marmaladeStore.retry()} /> : null}
       <Box
         flex="1"
@@ -155,7 +182,10 @@ const MarmaladeCanvasContent = () => {
             if (!current) return;
             const next = point(event, documentGroup.current);
             const points: [number, number][] = [...current.points, [next.x, next.y]];
-            void marmaladeStore.dispatch(marmaladeDrawingAction({ tool: current.tool, points }), current.boundary);
+            void marmaladeStore.dispatch(
+              { ...marmaladeDrawingAction({ tool: current.tool, points }), color: drawingColor },
+              current.boundary,
+            );
             drawing.current = null;
             setDraft(undefined);
           }}
@@ -184,7 +214,7 @@ const MarmaladeCanvasContent = () => {
             {draftStart && draftEnd && draft?.tool === "brush" ? (
               <polyline
                 points={draft.points.map((p) => p.join(",")).join(" ")}
-                stroke="#f4b860"
+                stroke={drawingColor}
                 strokeWidth={8}
                 fill="none"
                 strokeLinecap="round"
@@ -197,7 +227,7 @@ const MarmaladeCanvasContent = () => {
                 y={Math.min(draftStart[1], draftEnd[1])}
                 width={Math.abs(draftStart[0] - draftEnd[0])}
                 height={Math.abs(draftStart[1] - draftEnd[1])}
-                fill="#f4b860"
+                fill={drawingColor}
                 pointerEvents="none"
               />
             ) : null}
@@ -207,7 +237,7 @@ const MarmaladeCanvasContent = () => {
                 cy={(draftStart[1] + draftEnd[1]) / 2}
                 rx={Math.abs(draftStart[0] - draftEnd[0]) / 2}
                 ry={Math.abs(draftStart[1] - draftEnd[1]) / 2}
-                fill="#f4b860"
+                fill={drawingColor}
                 pointerEvents="none"
               />
             ) : null}
@@ -218,6 +248,41 @@ const MarmaladeCanvasContent = () => {
             <EmptyState title="No layers" />
           </Box>
         ) : null}
+        <HStack
+          position="absolute"
+          right="sm"
+          bottom="sm"
+          gap="1"
+          p="1"
+          borderWidth="1px"
+          borderColor="border"
+          borderRadius="xs"
+          bg="bg.panel"
+        >
+          <IconButton
+            aria-label="Zoom out"
+            size="xs"
+            variant="ghost"
+            onClick={() => void marmaladeStore.dispatch({ type: "viewport", zoom: Math.max(0.25, state.zoom - 0.25) })}
+          >
+            <ExampleIcon name="Minus" />
+          </IconButton>
+          <IconButton
+            aria-label="Zoom in"
+            size="xs"
+            variant="ghost"
+            onClick={() => void marmaladeStore.dispatch({ type: "viewport", zoom: Math.min(4, state.zoom + 0.25) })}
+          >
+            <ExampleIcon name="Plus" />
+          </IconButton>
+          <Button
+            variant="ghost"
+            size="xs"
+            onClick={() => void marmaladeStore.dispatch({ type: "viewport", zoom: 1, pan: { x: 0, y: 0 } })}
+          >
+            Fit to content
+          </Button>
+        </HStack>
       </Box>
     </Stack>
   );
