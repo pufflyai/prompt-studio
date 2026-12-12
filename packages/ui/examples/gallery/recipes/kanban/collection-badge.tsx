@@ -81,6 +81,7 @@ function TicketResourceInteraction(props: { list?: boolean }) {
   const [opened, setOpened] = useState("None");
   const [drags, setDrags] = useState(0);
   const [narrow, setNarrow] = useState(false);
+  const [status, setStatus] = useState("Todo");
   const customSlots = [
     <CollectionBadge key="workspace" label="Working copy" icon="folder" onClick={() => setOpened("Workspace")} />,
     <CollectionBadge key="artifact" label="Prototype" icon="file-code" onClick={() => setOpened("Artifact")} />,
@@ -92,7 +93,20 @@ function TicketResourceInteraction(props: { list?: boolean }) {
     draggable: true,
     onClick: () => setOpened("Ticket"),
     customSlots,
-    badges: [{ attributeId: "priority", label: "Medium priority" }],
+    badges: [
+      { attributeId: "priority", label: "Medium priority" },
+      {
+        attributeId: "status",
+        label: status,
+        value: status,
+        isEditable: true,
+        options: [
+          { label: "Todo", value: "Todo" },
+          { label: "Done", value: "Done" },
+        ],
+      },
+    ],
+    onBadgeChange: (_attribute: string, value: unknown) => setStatus(String(value)),
   };
   const listWidth = narrow ? "240px" : "full";
   return (
