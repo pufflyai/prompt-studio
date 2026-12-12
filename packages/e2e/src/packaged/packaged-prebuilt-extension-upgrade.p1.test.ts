@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import type { InstallExtensionResponse, UpgradeProjectExtensionResponse } from "pstdio-api-contracts";
@@ -110,14 +110,21 @@ test("a packaged Planner install serves its compiled views and runs a real comma
   try {
     await mkdir(home);
     await mkdir(folder);
+    const plannerSource = join(import.meta.dirname, "../../../../extensions/pstdio-planner");
+    const manifest = await Bun.file(join(plannerSource, "package.json")).json();
+    let publicationSource = plannerSource;
+    if (manifest.version.includes("-")) {
+      // The catalog selects stable releases. Publish the nightly source under its stable version in this test registry.
+      publicationSource = join(root, "planner");
+      await cp(plannerSource, publicationSource, {
+        recursive: true,
+        filter: (path) => basename(path) !== "node_modules",
+      });
+      const version = manifest.version.split("-", 1)[0];
+      await Bun.write(join(publicationSource, "package.json"), JSON.stringify({ ...manifest, version }));
+    }
     await runPackagedAsync(
-      [
-        "extensions",
-        "publish",
-        join(import.meta.dirname, "../../../../extensions/pstdio-planner"),
-        "--registry",
-        registry.origin,
-      ],
+      ["extensions", "publish", publicationSource, "--registry", registry.origin],
       root,
       { PSTDIO_HOME: home, PSX_PUBLISH_TOKEN: registry.publisherTokens.pstdio },
       // Cold public publication installs dependencies, validates Planner and compiles every view.
