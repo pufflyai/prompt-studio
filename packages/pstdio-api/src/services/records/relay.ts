@@ -13,6 +13,7 @@ export const connectRecordsSpace = async (input: {
   assets(owner: RecordsOwner): SpaceAssetsInput;
 }) => {
   const { options, handle } = input;
+  if (options.space?.type === "local-unclaimed") throw new Error("Unclaimed history cannot sync");
   if (options.syncSpace.projectId !== options.projectId) throw new Error("Records sync project mismatch");
   if ((options.space?.type === "private") !== (options.syncSpace.spaceOwner !== null))
     throw new Error("Records sync realm mismatch");

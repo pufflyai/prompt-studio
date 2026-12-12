@@ -25,7 +25,7 @@ import { LocalObservations } from "./local-observations";
 import { createRecordPositions } from "./positions";
 import { createProjectObservers, kindRegistry } from "./project-observers";
 import { connectRecordsSpace } from "./relay";
-import type { AppRecordsInput, RecordsOwner, RecordsService, RecordsSpaceConnection } from "./types";
+import type { AppRecordsInput, RecordsOwner, RecordsService, RecordsSpace, RecordsSpaceConnection } from "./types";
 
 export interface SpaceHandle {
   store: Store;
@@ -46,6 +46,11 @@ const privateFile = (userId: string) => {
   if (typeof userId !== "string" || !userId || userId.includes("\0")) throw new Error("Invalid private records owner");
   // The opaque identity includes manager origin and account; it is never a pathname segment.
   return `private-${requestHash(userId)}.db`;
+};
+const spaceFile = (space?: RecordsSpace) => {
+  if (space?.type === "private") return privateFile(space.userId);
+  if (space?.type === "local-unclaimed") return "local-unclaimed.db";
+  return "project.db";
 };
 const declarations = (owner: string, kinds: RecordKindDeclarations) => {
   const schema: Schema = {};
@@ -76,6 +81,8 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
     const project = input.local.projects.get(owner.projectId);
     if (!project || project.deleted_at) throw new Error("Records project not found");
     if (owner.space?.type === "private") privateFile(owner.space.userId);
+    if (owner.space?.type === "local-unclaimed" && owner.ownerId !== "core")
+      throw new Error("Unclaimed history is host-internal");
   };
   const positions = createRecordPositions(input.local.meta, input.deviceId);
   const serialize = <T>(key: string, run: () => Promise<T>) => {
@@ -93,9 +100,7 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
   const serial = <T>(key: string, run: () => Promise<T>) =>
     closed ? Promise.reject<T>(new Error("Records service is closed")) : serialize(key, run);
   const spaceFor = (owner: RecordsOwner) => {
-    assertOwner(owner.ownerId);
-    owner.signal?.throwIfAborted();
-    if (closed || closing.has(owner.projectId)) return Promise.reject(new Error("Records project is closing"));
+    assertProject(owner);
     const key = ownerKey(owner);
     const existing = spaces.get(key);
     if (existing) return existing.promise;
@@ -104,7 +109,7 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
       owner.signal?.throwIfAborted();
       if (!project || project.deleted_at) throw new Error("Records project not found");
       if (closed || closing.has(owner.projectId)) throw new Error("Records project is closing");
-      const file = owner.space?.type === "private" ? privateFile(owner.space.userId) : "project.db";
+      const file = spaceFile(owner.space);
       const path = join(input.home, "records", segment(owner.projectId), file);
       const store = openStore({
         path,
@@ -131,7 +136,7 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
         entry.handle = handle;
         entry.path = path;
       }
-      if (owner.space?.type !== "private") projectObservers.attach(owner.projectId, handle);
+      if (!owner.space || owner.space.type === "project") projectObservers.attach(owner.projectId, handle);
       return handle;
     });
     spaces.set(key, { projectId: owner.projectId, space: owner.space, promise });
@@ -188,6 +193,7 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
   };
   const records: RecordsService = {
     connectSpace(options) {
+      if (options.space?.type === "local-unclaimed") throw new Error("Unclaimed history cannot sync");
       const owner = { projectId: options.projectId, ownerId: "core", space: options.space, signal: options.signal };
       assertProject(owner);
       return serial(`${options.projectId}\0binding\0${ownerKey(owner)}`, async () => {
@@ -228,9 +234,11 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
     },
     forOwner,
     forAssets(owner) {
+      if (owner.space?.type === "local-unclaimed") throw new Error("Unclaimed history has no asset API");
       return createSpaceAssets(assetInput(owner));
     },
     forAssetTransfers(owner) {
+      if (owner.space?.type === "local-unclaimed") throw new Error("Unclaimed history has no asset API");
       return createSpaceAssetTransfers(assetInput(owner));
     },
     async projectCreated(projectId) {
@@ -259,7 +267,7 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
     local: input.local,
     open: spaceFor,
     exists: (owner) => {
-      const file = owner.space?.type === "private" ? privateFile(owner.space.userId) : "project.db";
+      const file = spaceFile(owner.space);
       return spaces.has(ownerKey(owner)) || existsSync(join(input.home, "records", segment(owner.projectId), file));
     },
   });

@@ -24,7 +24,7 @@ export const createFileReferenceGuard = (input: { home: string; spaces: () => It
     );
     const directory = join(input.home, "records", projectId);
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
-      if (!entry.isFile() || !/^(?:project|private-[a-f0-9]{64})\.db$/.test(entry.name)) continue;
+      if (!entry.isFile() || !/^(?:project|local-unclaimed|private-[a-f0-9]{64})\.db$/.test(entry.name)) continue;
       const path = join(directory, entry.name);
       if (!paths.has(path) && storedReferenceExists(path, id)) used = true;
     }

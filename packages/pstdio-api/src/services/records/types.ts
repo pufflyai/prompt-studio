@@ -7,7 +7,8 @@ import type { PrivateHistoryLinks } from "../core-records/links-types";
 import type { PrivateRecordOwner } from "../core-records/preferences-store";
 import type { RecordAssetTransfers } from "../record-storage/asset-types";
 
-export type RecordsSpace = { type: "project" } | { type: "private"; userId: string };
+/** Local unclaimed history is host-internal and never attaches to a relay. */
+export type RecordsSpace = { type: "project" } | { type: "private"; userId: string } | { type: "local-unclaimed" };
 
 export interface RecordsOwner {
   projectId: string;

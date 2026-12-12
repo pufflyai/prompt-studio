@@ -2,10 +2,12 @@ import type { AssetByteDomain } from "pstdio-records";
 import { requestHash } from "../records/identity";
 import type { RecordsOwner } from "../records/types";
 
-export const recordAssetByteOwner = ({ ownerId, projectId, space }: RecordsOwner) => ({
-  workbenchId: projectId,
-  extensionId: space?.type === "private" ? `private:${requestHash([ownerId, space.userId])}` : ownerId,
-});
+export const recordAssetByteOwner = ({ ownerId, projectId, space }: RecordsOwner) => {
+  let extensionId = ownerId;
+  if (space?.type === "private") extensionId = `private:${requestHash([ownerId, space.userId])}`;
+  if (space?.type === "local-unclaimed") extensionId = JSON.stringify(["records-local-unclaimed", ownerId]);
+  return { workbenchId: projectId, extensionId };
+};
 
 /** '[' is outside the canonical public owner grammar; caller operation strings cannot select this owner. */
 export const internalAssetByteOwner = (owner: RecordsOwner, domain: AssetByteDomain = "original") => ({
