@@ -115,6 +115,8 @@ test(
     const gate = Bun.serve({
       hostname: "127.0.0.1",
       port: 0,
+      // The gate holds both requests open until the test releases them.
+      idleTimeout: PACKAGED_TEST_TIMEOUT / 1_000,
       fetch: async (request) => {
         entered[Number(new URL(request.url).pathname.slice(1))]!.resolve();
         await release.promise;
