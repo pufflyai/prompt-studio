@@ -6,7 +6,7 @@ This unreleased host/SDK capability implements the storage and trust boundaries 
 
 Feature-detect `ctx.storage.private?.version === 1`. Its `read(key)`, `write(key, text)` and `delete(key)` methods address the current extension, project and host device. Keys should be opaque identities. Each entry holds at most 1 MiB of text; encode structured private values within that text. Storage scopes do not create additional private namespaces.
 
-The host requires a verified invocation and positive independently local project ownership for reads and writes. Caller metadata, a generic runtime bearer and an observed `account.projectSyncStatus()` are insufficient. Signed-out owner commands can use this storage through the authenticated native owner dashboard. A project that has begun conversion cannot accept another private write, even if it later stops syncing.
+The host requires a verified invocation and positive independently local project ownership for reads and writes. Caller metadata, a generic runtime bearer and an observed `account.projectSyncStatus()` are insufficient. Signed-out owner commands can use this storage through the authenticated native owner dashboard. Standalone runtimes without owner settlement do not expose private storage. A project that has begun conversion cannot accept another private write, even if it later stops syncing.
 
 Private payloads live in protected device files beside the native account state, partitioned by device, project and extension. They never enter extension records, assets, synced project folders, pending document saves, operation receipts or project recovery points. Replacement keeps no private version history. Deletion removes the current file. The host tracks only file references in its private manifest, outside the project database.
 
@@ -14,7 +14,7 @@ Extensions must not copy private text, source paths, provenance or run context i
 
 ## Owner settlement before sharing
 
-`ctx.account.projectPrivacy` offers owner-only `status(projectId?)` and `delete(projectId?)`; extension commands are limited to their invocation project. Webviews use the same operations through `account.read` and `account.manage`. Status contains the conversion seal, whether an explicit owner decision remains required, and entry identities. These controls work without Cloud sign-in.
+`ctx.account.projectPrivacy.status(projectId?)` lets an owner check the current project. Webviews read this status through `account.read`. A webview can request deletion for its own project through `account.manage` after the trusted dashboard confirms the choice with the owner. Status contains the conversion seal, whether an explicit owner decision remains required, and entry identities. These controls work without Cloud sign-in.
 
 For an owner export use `client.account.projectPrivacy.export(projectId)` through the authenticated owner HTTP session, then save the returned text outside every project folder. Export is a finite, uncached HTTP response, deliberately absent from the extension command surface so its contents do not become a durable command result. Export seals writes before reading content and preserves the private files until the owner explicitly calls `client.account.projectPrivacy.delete(projectId)`. A lost export response can be requested again after restart. Deleting without exporting is also an explicit owner decision. Verify the export before deleting.
 

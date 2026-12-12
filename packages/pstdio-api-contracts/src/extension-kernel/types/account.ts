@@ -58,7 +58,8 @@ export interface ExtensionAccountApi {
    * Owner export uses the finite HTTP client download, rather than a durable extension command result. */
   projectPrivacy?: {
     status(projectId?: string): Promise<ProjectPrivacyStatus>;
-    delete(projectId?: string): Promise<void>;
+    /** Available through an interactive owner surface. */
+    delete?(projectId?: string): Promise<void>;
   };
   status(): Promise<AccountStatus>;
   /** Creates a team owned by the signed-in person. Pass the displayed identity to reject a changed sign-in. */

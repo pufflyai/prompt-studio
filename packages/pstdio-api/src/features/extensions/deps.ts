@@ -5,6 +5,7 @@ import type { ExtensionWebviewUrlIssuer } from "./extension-webview-access";
 export type ExtensionsRouteDeps = Pick<
   RouteDeps,
   | "invocationAuthority"
+  | "runtime"
   | "environmentService"
   | "accountService"
   | "artifactMountWrites"

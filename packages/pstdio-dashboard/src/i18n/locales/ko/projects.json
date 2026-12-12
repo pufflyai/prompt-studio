@@ -1,4 +1,5 @@
 {
+  "confirmDeletePrivateData": "이 기기에서 이 프로젝트의 모든 비공개 데이터를 삭제할까요?",
   "loading": "프로젝트 로딩 중...",
   "chatInput": {
     "agent": {

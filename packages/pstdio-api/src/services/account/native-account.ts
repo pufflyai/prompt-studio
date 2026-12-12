@@ -117,6 +117,16 @@ const createPublisherIdentity =
     return result;
   };
 
+const bindPrivateProjectFiles = (
+  input: { file: string; environment: RouteDeps["environmentService"] },
+  localProjectIds: () => Promise<string[]>,
+) =>
+  createProjectPrivateData({
+    accountFile: input.file,
+    deviceId: async () => (await input.environment.get()).environmentId,
+    isLocal: async (id) => (await localProjectIds()).includes(id),
+  });
+
 export const createNativeAccount = (input: {
   file: string;
   environment: RouteDeps["environmentService"];
@@ -141,11 +151,7 @@ export const createNativeAccount = (input: {
   );
   const cloud = createNativeCloudState();
   const { projectsFor } = cloud;
-  const privateData = createProjectPrivateData({
-    accountFile: input.file,
-    deviceId: async () => (await input.environment.get()).environmentId,
-    isLocal: async (id) => (await projectMembership.localProjectIds()).includes(id),
-  });
+  const privateData = bindPrivateProjectFiles(input, () => projectMembership.localProjectIds());
   let update: (connections: RelayWorkbench[]) => Promise<void> = async () => {};
   let retryProject: ProjectSyncRetry = async () => {};
   const away = createNativeCloudReturn();

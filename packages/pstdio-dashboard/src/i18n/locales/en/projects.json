@@ -1,4 +1,5 @@
 {
+  "confirmDeletePrivateData": "Delete all private data for this project from this device?",
   "opening": {
     "title": "Opening {{name}}",
     "preparing": "Preparing project files…",

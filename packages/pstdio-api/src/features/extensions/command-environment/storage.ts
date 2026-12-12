@@ -46,23 +46,25 @@ export const createStorageApi = (
   };
 
   const api: CommandRunnerEnvironment["storage"] = {
-    private: {
-      version: 1,
-      read: (key) => {
-        if (!input.privateAuthority) throw new Error("Private storage requires a verified invocation.");
-        return read(() => deps.accountService.privateData.storage(input.projectId, input.extensionId).read(key));
-      },
-      write: (key, text) => {
-        if (!input.privateAuthority) throw new Error("Private storage requires a verified invocation.");
-        input.signal?.throwIfAborted();
-        return deps.accountService.privateData.storage(input.projectId, input.extensionId).write(key, text);
-      },
-      delete: (key) => {
-        if (!input.privateAuthority) throw new Error("Private storage requires a verified invocation.");
-        input.signal?.throwIfAborted();
-        return deps.accountService.privateData.storage(input.projectId, input.extensionId).delete(key);
-      },
-    },
+    private: deps.runtime?.host.browserOwnerToken
+      ? {
+          version: 1,
+          read: (key) => {
+            if (!input.privateAuthority) throw new Error("Private storage requires a verified invocation.");
+            return read(() => deps.accountService.privateData.storage(input.projectId, input.extensionId).read(key));
+          },
+          write: (key, text) => {
+            if (!input.privateAuthority) throw new Error("Private storage requires a verified invocation.");
+            input.signal?.throwIfAborted();
+            return deps.accountService.privateData.storage(input.projectId, input.extensionId).write(key, text);
+          },
+          delete: (key) => {
+            if (!input.privateAuthority) throw new Error("Private storage requires a verified invocation.");
+            input.signal?.throwIfAborted();
+            return deps.accountService.privateData.storage(input.projectId, input.extensionId).delete(key);
+          },
+        }
+      : undefined,
     observe(changed, options) {
       let closed = Boolean(input.signal?.aborted || options?.signal?.aborted);
       const stop = closed

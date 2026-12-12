@@ -1,4 +1,5 @@
 {
+  "confirmDeletePrivateData": "¿Eliminar de este dispositivo todos los datos privados de este proyecto?",
   "loading": "Cargando proyectos...",
   "chatInput": {
     "agent": {
