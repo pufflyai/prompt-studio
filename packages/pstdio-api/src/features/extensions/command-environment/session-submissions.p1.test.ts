@@ -415,9 +415,8 @@ test("stopping while the provider reply is being saved preserves it in the cance
     await record(...args);
   });
   const settlement = spyOn(queue, "finishSubmissionAfterCheckpoint").mockImplementationOnce(async (...args) => {
-    const result = await finish(...args);
+    await finish(...args);
     settledReceipt.resolve();
-    return result;
   });
   try {
     const submitted = await f.api.submissions.submit(f.request);
@@ -452,9 +451,8 @@ test("stopping during provider startup keeps output emitted before the provider 
   const queue = f.app.deps.sessionQueueEntriesService;
   const finish = queue.finishSubmissionAfterCheckpoint;
   const settlement = spyOn(queue, "finishSubmissionAfterCheckpoint").mockImplementationOnce(async (...args) => {
-    const result = await finish(...args);
+    await finish(...args);
     settledReceipt.resolve();
-    return result;
   });
   try {
     const submitted = await f.api.submissions.submit(f.request);
@@ -471,6 +469,42 @@ test("stopping during provider startup keeps output emitted before the provider 
   } finally {
     release.resolve();
     settlement.mockRestore();
+    await f.app.close();
+  }
+});
+
+test("a stopped request settles before its guard is removed after provider startup rejects", async () => {
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const guardRemoved = Promise.withResolvers<void>();
+  const f = await fixture(undefined, {
+    beforeProviderReturns: async () => {
+      entered.resolve();
+      await release.promise;
+      throw new Error("Provider startup stopped");
+    },
+  });
+  const queue = f.app.deps.sessionQueueEntriesService;
+  const remove = queue.remove;
+  const retirement = spyOn(queue, "remove").mockImplementationOnce(async (...args) => {
+    const result = await remove(...args);
+    guardRemoved.resolve();
+    return result;
+  });
+  try {
+    const submitted = await f.api.submissions.submit(f.request);
+    await entered.promise;
+    await f.app.deps.sessionService.cancel(submitted.sessionId);
+    release.resolve();
+    await guardRemoved.promise;
+    expect(await f.api.submissions.get({ key: submitted.key })).toMatchObject({
+      status: "cancelled",
+      exitCause: "user_stop",
+      assistantMessageIds: ["answer-1"],
+    });
+  } finally {
+    release.resolve();
+    retirement.mockRestore();
     await f.app.close();
   }
 });
