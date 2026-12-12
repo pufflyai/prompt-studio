@@ -228,7 +228,7 @@ export const createCommandEnvironment = (
   };
   const hostApis = scopedHostApis();
   return {
-    invocationAuthority: input.invocationAuthority,
+    invocationAuthority: input.invocationAuthority ?? deps.invocationAuthority?.anonymous(input.projectId),
     project: input.project,
     workspaceId: input.workspaceId,
     ...hostApis,

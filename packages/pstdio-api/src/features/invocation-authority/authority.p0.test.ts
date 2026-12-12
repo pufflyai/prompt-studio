@@ -4,6 +4,7 @@ import { createInvocationAuthority } from "./authority";
 test("task credentials bind an exact host-owned subject and expire with its request", async () => {
   let now = 100;
   let active = true;
+  let suspended = false;
   const authority = createInvocationAuthority("device", () => now);
   const subject = {
     kind: "session-request" as const,
@@ -11,10 +12,19 @@ test("task credentials bind an exact host-owned subject and expire with its requ
     sessionId: "session",
     requestId: "session:1",
   };
-  const lease = authority.issue("project", subject, () => active);
+  const lease = authority.issue(
+    "project",
+    subject,
+    () => active,
+    () => suspended,
+  );
   expect(await authority.verify(lease.token, "project")).toMatchObject({ version: 1, subject });
   expect(await authority.verify(lease.token, "unrelated-project")).toBeNull();
   expect(await authority.verify("forged-token", "project")).toBeNull();
+  suspended = true;
+  expect(await authority.verify(lease.token, "project")).toBeNull();
+  suspended = false;
+  expect(await authority.verify(lease.token, "project")).toMatchObject({ subject });
   active = false;
   expect(await authority.verify(lease.token, "project")).toBeNull();
   active = true;

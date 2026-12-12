@@ -83,18 +83,23 @@ export const resolveBaseUrl = (options: ClientOptions) =>
 export const resolveClientUrl = (baseUrl: string, path: string) =>
   path.startsWith("http://") || path.startsWith("https://") ? path : `${baseUrl}${path}`;
 
-const isSameOriginTarget = (baseUrl: string, path: string, url: string) => {
-  if (!path.startsWith("http://") && !path.startsWith("https://")) return true;
+const sameOrigin = (left: string, right: string) => {
   try {
-    return new URL(url).origin === new URL(baseUrl).origin;
+    return new URL(left).origin === new URL(right).origin;
   } catch {
     return false;
   }
 };
 
+const isSameOriginTarget = (baseUrl: string, path: string, url: string) =>
+  (!path.startsWith("http://") && !path.startsWith("https://")) || sameOrigin(url, baseUrl);
+
 export const resolveFetch = (options: ClientOptions) => options.fetch ?? globalThis.fetch;
 
 const resolveToken = (options: ClientOptions) => options.token ?? processEnvironment()?.PSTDIO_API_TOKEN;
+const resolveInvocationToken = (options: ClientOptions, baseUrl: string) =>
+  options.invocationToken ??
+  (sameOrigin(baseUrl, resolveBaseUrl({})) ? processEnvironment()?.PSTDIO_INVOCATION_TOKEN : undefined);
 
 export const createRequestHeaders = (
   options: ClientOptions,
@@ -104,8 +109,6 @@ export const createRequestHeaders = (
   if (reqOpts.hasJsonBody && !headers.has("content-type")) headers.set("content-type", "application/json");
   const token = resolveToken(options);
   if (token) headers.set("authorization", `Bearer ${token}`);
-  const invocationToken = options.invocationToken ?? processEnvironment()?.PSTDIO_INVOCATION_TOKEN;
-  if (invocationToken) headers.set("x-pstdio-invocation-token", invocationToken);
   return headers;
 };
 
@@ -149,6 +152,9 @@ export const createRequest = (options: ClientOptions): RequestFn => {
     if (!isSameOriginTarget(baseUrl, path, url)) {
       headers.delete("authorization");
       headers.delete("x-pstdio-invocation-token");
+    } else {
+      const invocationToken = resolveInvocationToken(options, baseUrl);
+      if (invocationToken) headers.set("x-pstdio-invocation-token", invocationToken);
     }
     const requestInit: RequestInit = {
       method: reqOpts.method ?? "GET",
