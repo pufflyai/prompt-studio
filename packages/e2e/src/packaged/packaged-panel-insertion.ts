@@ -182,31 +182,43 @@ const verifyNearbyTabTargets = async (page: Page) => {
   await expect.poll(async () => (await bottom.boundingBox())!.y < (await main.boundingBox())!.y).toBe(true);
 };
 
-// The panel preview takes the edge and moves Main aside. A large preview can also
-// shrink an open neighbouring panel, so Main only has to stay inside its old bounds.
+type PanelBounds = { x: number; y: number; width: number; height: number };
+type PanelEdge = "left" | "right" | "top" | "bottom";
+
+const isBeside = (first: PanelBounds, second: PanelBounds, edge: PanelEdge) =>
+  ({
+    left: first.x + first.width <= second.x + 0.5,
+    right: second.x + second.width <= first.x + 0.5,
+    top: first.y + first.height <= second.y + 0.5,
+    bottom: second.y + second.height <= first.y + 0.5,
+  })[edge];
+
+const isInside = (content: PanelBounds, bounds: PanelBounds) =>
+  content.x >= bounds.x - 0.5 &&
+  content.y >= bounds.y - 0.5 &&
+  content.x + content.width <= bounds.x + bounds.width + 0.5 &&
+  content.y + content.height <= bounds.y + bounds.height + 0.5;
+
 const previewBesideMain = async (
   target: Locator,
   main: Locator,
-  edge: "left" | "right" | "top" | "bottom",
-  bounds: { x: number; y: number; width: number; height: number },
+  edge: PanelEdge,
+  bounds: PanelBounds,
+  moving?: { panel: Locator; frame: PanelBounds },
 ) => {
   const slot = await target.boundingBox();
   const content = await main.boundingBox();
   if (!slot || !content) return false;
-  const beside = {
-    left: slot.x + slot.width <= content.x + 0.5,
-    right: content.x + content.width <= slot.x + 0.5,
-    top: slot.y + slot.height <= content.y + 0.5,
-    bottom: content.y + content.height <= slot.y + 0.5,
-  }[edge];
   const vertical = edge === "left" || edge === "right";
   const shrunk = vertical ? content.width < bounds.width : content.height < bounds.height;
-  const inside =
-    content.x >= bounds.x - 0.5 &&
-    content.y >= bounds.y - 0.5 &&
-    content.x + content.width <= bounds.x + bounds.width + 0.5 &&
-    content.y + content.height <= bounds.y + bounds.height + 0.5;
-  return beside && shrunk && inside;
+  if (!isBeside(slot, content, edge) || !shrunk || !isInside(content, moving?.frame ?? bounds)) return false;
+  if (!moving) return true;
+
+  // The original panel can shrink to preserve Main's minimum size while the preview is visible.
+  const origin = await moving.panel.boundingBox();
+  return (
+    origin !== null && isBeside(content, origin, edge) && isInside(origin, moving.frame) && isInside(slot, moving.frame)
+  );
 };
 
 const beginTabDrag = async (page: Page, tab: Locator) => {
@@ -236,6 +248,8 @@ const verifyLastTabPanelMove = async (page: Page, region: string, position: "lef
   await tab.hover();
   const before = (await panel.boundingBox())!;
   const bounds = (await main.boundingBox())!;
+  const frame = page.locator(`[data-workbench-panel-drop-frame="${region}"]`);
+  const moving = { panel, frame: (await frame.boundingBox())! };
   const hit = page.locator(`[data-workbench-edge-hit="${region}"]`);
   for (const cancel of [true, false]) {
     await tab.hover();
@@ -251,7 +265,7 @@ const verifyLastTabPanelMove = async (page: Page, region: string, position: "lef
     );
     const target = page.locator(`[data-workbench-edge-drop="${region}"]`);
     await expect
-      .poll(() => previewBesideMain(target, main, position, bounds), {
+      .poll(() => previewBesideMain(target, main, position, bounds, moving), {
         message: `Last-tab preview moves Main aside before ${cancel ? "cancelling" : "dropping"} ${region} at ${position}`,
       })
       .toBe(true);
