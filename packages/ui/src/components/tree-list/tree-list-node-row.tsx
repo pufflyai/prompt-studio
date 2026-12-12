@@ -152,6 +152,7 @@ export const TreeListNodeRow = (props: TreeListNodeRowProps) => {
     isSelected: isActive,
     isExpanded: expanded,
     showExpandToggle: hasChildren,
+    showClippedLabel: true,
     expandOnClick: !selection && !opensPage,
     tabIndex,
     "data-tree-list-focus-id": node.id,

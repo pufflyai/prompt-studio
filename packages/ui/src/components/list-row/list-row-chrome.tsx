@@ -1,7 +1,7 @@
 import { Icon } from "@chakra-ui/react";
-import { type ReactElement, useId } from "react";
+import { type ReactElement, type RefObject, useId } from "react";
 import { type ResourceContextAction, ResourceContextMenu } from "@/components/overlays/resource-context-menu";
-import { tooltipOpenDelay } from "@/components/primitives/tooltip";
+import { tooltipOpenDelay, useTooltipOverflow } from "@/components/primitives/tooltip";
 import { ScopedTooltip as ChakraTooltip } from "@/utils/scoped-overlays";
 import { Portal } from "@/utils/ui-scope";
 import type { ListRowItem } from "./list-row.types";
@@ -26,14 +26,17 @@ export const createResourceContextActions = (
 interface ListRowChromeProps {
   item: ListRowItem;
   menuOpen: boolean;
+  overflowRef?: RefObject<HTMLElement | null>;
   children: ReactElement;
   onMenuOpenChange: (open: boolean) => void;
   onMenuSelect: (item: NonNullable<ListRowItem["menuItems"]>[number]) => void;
 }
 
 export const ListRowChrome = (props: ListRowChromeProps) => {
-  const { children, item, menuOpen, onMenuOpenChange, onMenuSelect } = props;
+  const { children, item, menuOpen, overflowRef, onMenuOpenChange, onMenuSelect } = props;
   const generatedTriggerId = useId();
+  const clipped = useTooltipOverflow(overflowRef);
+  const tooltip = item.tooltip || (overflowRef && item.label);
 
   if (item.menuItems && item.menuItems.length > 0) {
     return (
@@ -53,7 +56,7 @@ export const ListRowChrome = (props: ListRowChromeProps) => {
   // The context menu clones its direct child, so the tooltip trigger part must be that child: both then attach
   // their handlers to the row. The row keeps its own id when the props merge, so the tooltip finds it by that id.
   const triggerId = (children.props as { id?: string }).id ?? generatedTriggerId;
-  const trigger = item.tooltip ? (
+  const trigger = tooltip ? (
     <ChakraTooltip.Trigger asChild id={triggerId}>
       {children}
     </ChakraTooltip.Trigger>
@@ -66,14 +69,19 @@ export const ListRowChrome = (props: ListRowChromeProps) => {
     ) : (
       trigger
     );
-  if (!item.tooltip) return row;
+  if (!tooltip) return row;
 
   return (
-    <ChakraTooltip.Root openDelay={tooltipOpenDelay} closeDelay={100} ids={{ trigger: triggerId }}>
+    <ChakraTooltip.Root
+      openDelay={tooltipOpenDelay}
+      closeDelay={100}
+      disabled={Boolean(overflowRef && !clipped)}
+      ids={{ trigger: triggerId }}
+    >
       {row}
       <Portal>
         <ChakraTooltip.Positioner>
-          <ChakraTooltip.Content>{item.tooltip}</ChakraTooltip.Content>
+          <ChakraTooltip.Content>{tooltip}</ChakraTooltip.Content>
         </ChakraTooltip.Positioner>
       </Portal>
     </ChakraTooltip.Root>

@@ -8,7 +8,7 @@ const NavigableBranch = () => {
   const [expanded, setExpanded] = useState<string[]>([]);
   const [opened, setOpened] = useState("Nothing open");
   return (
-    <Stack>
+    <Stack maxW="60">
       <TreeList
         sections={[
           {
@@ -21,6 +21,7 @@ const NavigableBranch = () => {
                 navigationIntent: { id: "page", payload: "notes" },
                 children: [{ id: "note", label: "First note", navigationIntent: { id: "resource", payload: "note" } }],
               },
+              { id: "long-label", label: "A navigation title that is too long to fit in the sidebar" },
             ],
           },
         ]}

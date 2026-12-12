@@ -31,3 +31,24 @@ for (const example of ["Ticket resources", "List resources"]) {
     await expect(frame.getByRole("status")).toHaveText("Opened: Ticket; Drags: 0");
   });
 }
+
+test("a narrow list keeps the ticket title visible and its badges usable", async ({ page }) => {
+  const frame = await openCanvasPreview(
+    page,
+    "packages/ui/examples/gallery/recipes/kanban.canvas.tsx#CollectionBadgeList",
+    "List resources",
+  );
+  const workspace = frame.getByRole("button", { name: "Working copy" });
+  await expect(workspace).toBeVisible();
+  await frame.getByRole("button", { name: "Narrow list" }).click();
+  const ticket = frame.getByRole("option", { name: "Open related work" });
+  expect(await ticket.getByText("Open related work").evaluate((label) => label.clientWidth)).toBeGreaterThan(50);
+  await expect(workspace).toBeHidden();
+  const more = ticket.getByRole("button", { name: "Show row properties" });
+  await more.press("Enter");
+  await workspace.click();
+  await expect(frame.getByRole("status")).toHaveText("Opened: Workspace; Drags: 0");
+  await frame.getByRole("button", { name: "Widen list" }).click();
+  await expect(more).toBeHidden();
+  await expect(workspace).toBeVisible();
+});

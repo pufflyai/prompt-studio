@@ -31,7 +31,10 @@ test("ticket content opens with pending requests while navigation details are st
     await page.addInitScript(() => {
       if (window.top === window) localStorage.setItem("onboarding-complete", "true");
     });
-    await page.goto(`/projects/${id}/extensions/pstdio.planner/tickets`);
+    await page.goto(`/projects/${id}/`);
+    await page.getByRole("option", { name: "Tickets", exact: true }).click();
+    const boardPath = `/projects/${id}/extensions/pstdio.planner/tickets`;
+    await expect(page).toHaveURL(boardPath);
     const card = page.getByTestId("renderer-card").filter({ hasText: ticket.title }).first();
     await expect(card).toBeVisible();
     await page.route(/ticket-files.*\/execute/, async (route) => {
@@ -40,11 +43,17 @@ test("ticket content opens with pending requests while navigation details are st
       await route.continue();
     });
     await card.getByText(ticket.title, { exact: true }).click();
+    const side = page.locator('[data-workbench-panel="side"]');
+    const ticketTab = side.getByRole("tab", { name: /Read this ticket/ });
+    await expect(ticketTab).toBeVisible();
+    await expect(page).toHaveURL(boardPath);
+    const body = page.getByTestId("content-editable").filter({ visible: true }).first();
+    await expect(body).toContainText("The description is available before navigation details.");
+    await ticketTab.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Move to Main", exact: true }).click();
     await expect(page).toHaveURL(/\/ticket\?resource=/);
     await expect.poll(() => sidebarRequested).toBe(true);
-    await expect(page.getByTestId("content-editable").filter({ visible: true }).first()).toContainText(
-      "The description is available before navigation details.",
-    );
+    await expect(body).toContainText("The description is available before navigation details.");
     sidebar.resolve();
     await page.unrouteAll({ behavior: "wait" });
     await page.getByRole("option", { name: /Needs attention/ }).click();

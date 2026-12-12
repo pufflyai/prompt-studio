@@ -3,6 +3,7 @@ import { createPlannerTicket } from "../helpers/planner-api";
 import { nativePublicTextEditor } from "../helpers/verify-public-text-editor";
 import { expect, test } from "../scripts/session-test";
 import { uiOrigin } from "../ui-server";
+import { openTicketInMain } from "./helpers/open-ticket-in-main";
 import { leaveSidenavLevel, openSidenavPanelMenu } from "./helpers/sidenav-navigation";
 
 // Cold project/tool setup precedes the complete navigation and note-projection journey.
@@ -113,7 +114,7 @@ test("Notes and Sidenav levels keep rows users pinned to the header", async ({ p
   await expect(row("Sessions")).toBeVisible();
 
   await row("Tickets").click();
-  await page.getByTestId("renderer-card").filter({ hasText: ticket.title }).first().click();
+  await openTicketInMain(page, page.getByTestId("renderer-card").filter({ hasText: ticket.title }).first());
   await expect(page).toHaveURL(/\/extensions\/pstdio\.planner\/ticket\?resource=/);
   const ticketUrl = page.url();
   await expect(sidenav.getByRole("option", { name: new RegExp(`^${ticket.shorthand} `) })).toBeVisible();

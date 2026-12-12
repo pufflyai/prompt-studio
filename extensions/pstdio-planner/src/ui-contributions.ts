@@ -23,6 +23,7 @@ import { listTicketFilesPage } from "./commands/ticket-files-page";
 import { queryTicketProperties } from "./commands/ticket-properties/query";
 import { updateTicketProperty } from "./commands/ticket-properties/update";
 import { buildTicketAttributes, TICKET_ARCHIVE_STATE_ACTIVE, TICKET_ARCHIVE_STATE_ATTRIBUTE_ID } from "./data/mappers";
+import { resourceLinkTarget } from "./data/resource-link-target";
 import { REVIEW_REQUEST_ICON } from "./data/review-request-summary";
 import { DEFAULT_TIMELINE_DISPLAY_PROPERTIES, ticketBoard, timelineBoard } from "./data/ticket-board";
 import { ticketPageTarget } from "./data/ticket-page-target";
@@ -181,7 +182,7 @@ export const createPlannerUi = (baseUrl: string) => {
       ],
       onRowActivate: (ctx, { row }) => {
         if (!row.resource) return;
-        ctx.navigation.open(ticketPageTarget(row.resource));
+        ctx.navigation.open(resourceLinkTarget(ticketPageTarget(row.resource)));
       },
       onAttributeChange: setTicketAttribute,
       onMove: moveTicketOnBoard,

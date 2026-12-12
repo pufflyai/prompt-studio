@@ -1,11 +1,12 @@
-import { Box, HStack, Icon, Text, Wrap } from "@chakra-ui/react";
+import { Box, HStack, Icon, Text } from "@chakra-ui/react";
 import { Plus } from "lucide-react";
 import type { DragEvent } from "react";
 import { HighlightedText } from "../collection-view/highlighted-text";
 import { ListRow } from "../list-row/list-row";
 import type { ListRowItem } from "../list-row/list-row.types";
-import { KanbanRendererAttributeBadge } from "./kanban-renderer-attribute-badge";
 import type { FlattenedKanbanRendererListItem, KanbanRendererListItem } from "./kanban-renderer-list";
+
+import { KanbanRendererListBadges } from "./kanban-renderer-list-badges";
 
 const getDropTargetIndicatorProps = (isDropTarget: boolean, isGroup: boolean) => {
   if (!isDropTarget) return undefined;
@@ -51,28 +52,21 @@ const KanbanRendererListLabel = (props: KanbanRendererListItemContentProps) => {
   return (
     <HStack gap="compact" minW="0" maxW="full" flex="1">
       {item.eyebrow ? (
-        <Text data-testid="list-row-eyebrow" flexShrink={0} textStyle="mono/XS" color="fg.muted" truncate>
+        <Text
+          data-testid="list-row-eyebrow"
+          minW="0"
+          maxW="50%"
+          flexShrink={0}
+          textStyle="mono/XS"
+          color="fg.muted"
+          truncate
+        >
           <HighlightedText text={item.eyebrow} query={item.highlight ?? ""} />
         </Text>
       ) : null}
       <Text textStyle="paragraph/S/regular" minW="0" truncate>
         <HighlightedText text={item.title} query={item.highlight ?? ""} />
       </Text>
-    </HStack>
-  );
-};
-
-const KanbanRendererListBadges = (props: KanbanRendererListItemContentProps) => {
-  const { item } = props;
-
-  return (
-    <HStack gap="xs" flexShrink={0}>
-      <Wrap gap="2xs" flexShrink={0}>
-        {item.badges?.map((badge) => (
-          <KanbanRendererAttributeBadge key={badge.attributeId} badge={badge} onChange={item.onBadgeChange} />
-        ))}
-        {item.customSlots}
-      </Wrap>
     </HStack>
   );
 };
@@ -211,6 +205,7 @@ export const KanbanRendererListRow = (props: KanbanRendererListRowProps) => {
 
   return (
     <Box
+      data-kanban-list-row=""
       data-drop-target={isDropTarget ? "true" : undefined}
       position="relative"
       borderBottomWidth="1px"

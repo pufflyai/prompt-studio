@@ -3,6 +3,7 @@ import { defaultPageResourceCodec } from "@pstdio/sdk/extensions";
 import { createPlannerTicket, getPlannerTicketStatuses, startPlannerWork } from "../helpers/planner-api";
 import { expect, test } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
+import { openTicketInMain } from "./helpers/open-ticket-in-main";
 import {
   createResourceActionsProject as createProject,
   expectResourceMenuItems as expectMenuItems,
@@ -37,7 +38,7 @@ test("shows the same ticket and workspace actions on rows and open page headers"
     await sidenav.getByRole("option", { name: "Tickets", exact: true }).first().click();
     const ticketCard = page.locator('[data-testid="renderer-card"]:visible').filter({ hasText: ticket.title }).first();
     await expect(ticketCard).toBeVisible({ timeout: 30_000 });
-    await ticketCard.getByText(ticket.title, { exact: true }).click();
+    await openTicketInMain(page, ticketCard.getByText(ticket.title, { exact: true }));
     await expect(
       sidenav.getByRole("option", {
         name: `${ticket.shorthand} ${ticket.title}`,
@@ -56,7 +57,7 @@ test("shows the same ticket and workspace actions on rows and open page headers"
     await expectMenuItems(page, ["Implement ticket", "Refine ticket", "Break into sub-tickets"]);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("menuitem", { name: "Implement ticket", exact: true })).toBeHidden();
-    await ticketCard.getByText(ticket.title, { exact: true }).click();
+    await openTicketInMain(page, ticketCard.getByText(ticket.title, { exact: true }));
     await expect(
       sidenav.getByRole("option", {
         name: `${ticket.shorthand} ${ticket.title}`,
@@ -89,7 +90,7 @@ test("shows the same ticket and workspace actions on rows and open page headers"
     await bugMenuItem.click();
     await updateResponse;
     await expect(bugMenuItem).toBeHidden();
-    await ticketCard.getByText(ticket.title, { exact: true }).click();
+    await openTicketInMain(page, ticketCard.getByText(ticket.title, { exact: true }));
     const selectedTicketRow = sidenav.getByRole("option", {
       name: `${ticket.shorthand} ${ticket.title}`,
       exact: true,

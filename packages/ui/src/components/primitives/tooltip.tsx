@@ -15,8 +15,7 @@ export interface TooltipProps extends React.ComponentProps<typeof ChakraTooltip.
 
 export const tooltipOpenDelay = 380;
 
-export const Tooltip = React.forwardRef<HTMLDivElement, TooltipProps>(function Tooltip(props, ref) {
-  const { children, disabled, portalled = true, content, contentProps, portalRef, ids, overflowRef, ...rest } = props;
+export const useTooltipOverflow = (overflowRef?: React.RefObject<HTMLElement | null>) => {
   const [overflowing, setOverflowing] = React.useState(false);
 
   React.useLayoutEffect(() => {
@@ -38,6 +37,7 @@ export const Tooltip = React.forwardRef<HTMLDivElement, TooltipProps>(function T
       for (const child of label.querySelectorAll("*")) if (child.textContent?.trim()) observer.observe(child);
     };
     observeLabels();
+    measure();
     const textObserver = new MutationObserver(() => {
       observeLabels();
       measure();
@@ -53,6 +53,13 @@ export const Tooltip = React.forwardRef<HTMLDivElement, TooltipProps>(function T
       textObserver.disconnect();
     };
   }, [overflowRef]);
+
+  return overflowing;
+};
+
+export const Tooltip = React.forwardRef<HTMLDivElement, TooltipProps>(function Tooltip(props, ref) {
+  const { children, disabled, portalled = true, content, contentProps, portalRef, ids, overflowRef, ...rest } = props;
+  const overflowing = useTooltipOverflow(overflowRef);
 
   const isEmptyContent = (node: React.ReactNode): boolean => {
     if (node === null || node === undefined || node === false) return true;

@@ -3,6 +3,7 @@ import { observeEventConnectionBudget } from "../helpers/event-connection-budget
 import { getPlannerTicket } from "../helpers/planner-api";
 import { createResourceStreamFixture } from "../helpers/resource-stream-fixture";
 import { expect, test } from "../scripts/playwright-test";
+import { openTicketInMain } from "./helpers/open-ticket-in-main";
 import { prepareDashboard } from "./helpers/workspace-files";
 
 let fixture: Awaited<ReturnType<typeof createResourceStreamFixture>>;
@@ -136,11 +137,11 @@ test("retained tickets and files keep tools responsive while switching projects 
   await expect(page.frameLocator('iframe[title="Stream fixture"]').locator("output")).toHaveText("Live 10");
   await page.getByRole("option", { name: "Tickets", exact: true }).click();
   for (const ticket of tickets) {
-    await page.getByTestId("renderer-card").filter({ hasText: ticket.title }).first().click();
+    await openTicketInMain(page, page.getByTestId("renderer-card").filter({ hasText: ticket.title }).first());
     await expect(page.locator('[contenteditable="true"]:visible').first()).toContainText("Body");
     await page.goBack();
   }
-  await page.getByTestId("renderer-card").filter({ hasText: tickets[0]!.title }).first().click();
+  await openTicketInMain(page, page.getByTestId("renderer-card").filter({ hasText: tickets[0]!.title }).first());
   for (let index = 0; index < 3; index++) {
     await page.getByRole("option", { name: `file-${index}.md`, exact: true }).click();
     await expect(page.locator('[contenteditable="true"]:visible').first()).toContainText(`Retained file ${index}`);
@@ -166,7 +167,7 @@ test("retained tickets and files keep tools responsive while switching projects 
   await page.getByRole("dialog", { name: "Projects", exact: true }).getByText("Stream source", { exact: true }).click();
   await page.getByRole("button", { name: "Back to project", exact: true }).click();
   await page.getByRole("option", { name: "Tickets", exact: true }).click();
-  await page.getByTestId("renderer-card").filter({ hasText: tickets[0]!.title }).first().click();
+  await openTicketInMain(page, page.getByTestId("renderer-card").filter({ hasText: tickets[0]!.title }).first());
   await expect(page.locator('[contenteditable="true"]:visible').first()).toContainText("Body 0");
   budget.assert();
   await testInfo.attach("dashboard-connection-budget", {

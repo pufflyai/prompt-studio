@@ -2,6 +2,7 @@ import { folderProjectInput } from "../helpers/folder-project";
 import { createPlannerTicket, executePlannerCommand, getPlannerTicketStatuses } from "../helpers/planner-api";
 import { type APIRequestContext, expect, type Page, test } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
+import { openTicketInMain } from "./helpers/open-ticket-in-main";
 
 const deleteAllProjects = async (request: APIRequestContext) => {
   const res = await request.get(`${apiBase}/v1/projects`);
@@ -68,7 +69,7 @@ test.describe("Ticket sidenav sessions", () => {
     await ticketsNav.click();
     const card = page.getByTestId("renderer-card").filter({ hasText: "Sidenav session proof" }).first();
     await expect(card).toBeVisible({ timeout: 15_000 });
-    await card.click();
+    await openTicketInMain(page, card);
 
     // Ticket level renders the open ticket as a selected row in its own left sidenav.
     const sidenav = page.locator('[data-workbench-region="sidenav"]');
