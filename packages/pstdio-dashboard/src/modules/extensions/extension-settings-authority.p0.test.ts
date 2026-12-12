@@ -190,3 +190,40 @@ for (const action of ["close", "navigate", "dispose"] as const) {
     }
   });
 }
+
+// Critical: retiring an extension page temporarily selects another mode and rotates layout storage.
+test("global settings survives a temporary mode layout rotation while its catalog retires", async () => {
+  const f = await fixture();
+  const pending = createExtensionSettingsRetirement(f.workbench);
+  try {
+    pending.retire(() => f.workbench.layout.setPersistenceScope("fallback-mode"));
+    expect(f.shell()?.resource).toEqual({ type: "workbench-settings", id: panelId, metadata: { panelId } });
+    pending.complete();
+    expect(f.shell()?.resource?.metadata?.panelId).toBe(panelId);
+  } finally {
+    pending.dispose();
+    await f.close();
+  }
+});
+
+for (const action of ["close", "navigate"] as const) {
+  test(`a ${action} before a retirement mode rotation takes precedence over the former settings intent`, async () => {
+    const f = await fixture();
+    const pending = createExtensionSettingsRetirement(f.workbench);
+    try {
+      pending.retire(() => {
+        if (action === "close") f.workbench.overlays.closeOverlay(f.shell()!.widgetId);
+        else
+          f.workbench.overlays.openOverlay("workbench.settings", {
+            resource: { type: "workbench-settings", id: "runtime", metadata: { panelId: "runtime" } },
+          });
+        f.workbench.layout.setPersistenceScope("fallback-mode");
+      });
+      pending.complete();
+      expect(f.shell()).toBeUndefined();
+    } finally {
+      pending.dispose();
+      await f.close();
+    }
+  });
+}

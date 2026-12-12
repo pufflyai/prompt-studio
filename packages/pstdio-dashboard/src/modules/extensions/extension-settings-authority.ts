@@ -56,8 +56,34 @@ export const createExtensionSettingsRetirement = (ctx: WorkbenchModuleContext) =
     retire(retire: () => void) {
       batchWorkbenchChanges(() => {
         prepare();
+        const shell = panelId ? selected() : undefined;
+        const projectId = ctx.pages.store.getState().projectId;
+        const scope = ctx.layout.getPersistenceScope();
+        let carryShell = false;
+        const stopScope = ctx.layout.onWillChangePersistenceScope(() => {
+          carryShell = Boolean(shell && current?.());
+        });
         // A repeated account/project retirement keeps the same opaque shell.
-        retire();
+        try {
+          retire();
+        } finally {
+          stopScope.dispose();
+        }
+        // Removing the active extension page can select a fallback mode and rotate
+        // its layout. Carry only the data-free global Settings intent through that
+        // synchronous rotation, never another project or a newer overlay.
+        if (
+          active &&
+          carryShell &&
+          shell?.resource &&
+          scope !== ctx.layout.getPersistenceScope() &&
+          projectId === ctx.pages.store.getState().projectId &&
+          !ctx.layout.getLayout().regions.overlay.widgets.length &&
+          ctx.overlays.captureInvocation(shell.widgetId)
+        ) {
+          instanceId = ctx.overlays.openOverlay(WORKBENCH_SETTINGS_WIDGET_ID, { resource: shell.resource });
+          current = ctx.overlays.captureInvocation(instanceId);
+        }
       });
     },
     complete() {
