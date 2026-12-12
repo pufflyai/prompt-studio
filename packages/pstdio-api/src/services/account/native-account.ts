@@ -266,7 +266,7 @@ export const createNativeAccount = (input: {
   return {
     ...catalog,
     publisherIdentity: createPublisherIdentity(current, call),
-    ...createProjectMembership({ ...input, copies, catalog, current, status, teams }),
+    ...createProjectMembership({ ...input, copies, catalog, current, status }),
     listTeams: teams.list,
     createTeam: teams.create,
     readTeamMembership: membership.read,

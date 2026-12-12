@@ -34,6 +34,7 @@ import {
   syncNeedsRetry,
 } from "./project-copy-retry";
 import { createProjectCopyStore, type ProjectCopy, projectCopyAccount } from "./project-copy-store";
+import { writeProjectMembership } from "./project-membership";
 
 interface CatalogInput {
   accountFile: string;
@@ -234,6 +235,20 @@ export const createProjectCloudCatalog = (input: CatalogInput) => {
   };
 
   return {
+    changeMembership: (id: string, remove = false) =>
+      removal.serialize(id, async () => {
+        const login = await requireDevice(id);
+        await writeProjectMembership(input.call, login, id, remove);
+        if (remove) {
+          await requireCurrent(login);
+          // Drain discovery before forgetting its download marker. Other copy phases own separate user decisions.
+          await input.withdraw?.(id);
+          const choice = (await copies.forAccount(login)).find((copy) => copy.projectId === id);
+          if (choice?.phase === "downloading") await copies.forget(choice);
+        }
+        await input.refresh();
+        return { ok: true };
+      }),
     async acceptsRelayWorkbench(connection: RelayWorkbench) {
       const choices = await copies.forAccount({
         managerOrigin: connection.managerOrigin,
