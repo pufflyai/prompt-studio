@@ -36,7 +36,8 @@ export const ListRowChrome = (props: ListRowChromeProps) => {
   const { children, item, menuOpen, overflowRef, onMenuOpenChange, onMenuSelect } = props;
   const generatedTriggerId = useId();
   const clipped = useTooltipOverflow(overflowRef);
-  const tooltip = item.tooltip || (overflowRef && item.label);
+  // An automatic tooltip needs a browser to measure and anchor its label.
+  const tooltip = item.tooltip || (overflowRef && typeof document !== "undefined" && item.label);
   const tooltipAvailable = !overflowRef || clipped;
 
   if (item.menuItems && item.menuItems.length > 0) {
