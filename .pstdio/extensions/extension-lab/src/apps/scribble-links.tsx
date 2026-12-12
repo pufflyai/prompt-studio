@@ -9,7 +9,13 @@ export const scribbleLinkIds = (markdown: string) =>
   [...markdown.matchAll(/\]\(#note\/([^\s)]+)\)/g)].map((match) => match[1]);
 
 export const openScribbleLink = (host: ExampleHost, id: string, label: string) =>
-  host.navigate({ kind: "page", page: scribbleDocumentPage, resource: { type: "scribble.document", id, label } });
+  host.navigate({
+    kind: "page",
+    page: scribbleDocumentPage,
+    resource: { type: "scribble.document", id, label },
+    region: "side",
+    open: "preview",
+  });
 
 export const ScribbleLinks = (props: { host: ExampleHost; id: string; content: string }) => {
   const { host, id, content } = props;

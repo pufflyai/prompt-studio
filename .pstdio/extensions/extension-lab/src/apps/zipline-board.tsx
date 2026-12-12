@@ -28,7 +28,7 @@ export const ReleaseBoard = (props: { input: ExampleViewInput }) => {
   const [tab, setTab] = useState("issues");
   const [creating, setCreating] = useState(false);
   const [query, setQuery] = useState("");
-  const selectedId = usePageSelection(input.host);
+  const selectedId = usePageSelection(input.host) ?? input.resource?.id;
   const issues = allZiplineIssues(state);
   const search = query.trim().toLowerCase();
   // The board's search and filters live inside the shared kanban, so the dashboard keeps its own search.
@@ -51,7 +51,6 @@ export const ReleaseBoard = (props: { input: ExampleViewInput }) => {
       value={tab}
       onValueChange={({ value }) => setTab(value)}
       lazyMount
-      unmountOnExit
       variant="subtle"
       size="sm"
       h="full"

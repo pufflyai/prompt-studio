@@ -48,6 +48,7 @@ export const useBoomboxAudio = (
   const [elapsed, setElapsed] = useState(0);
   const [error, setError] = useState("");
   const context = useRef<AudioContext | null>(null);
+  const activation = useRef<Promise<boolean> | null>(null);
   const source = useRef<AudioBufferSourceNode | null>(null);
   const offset = useRef(0);
   const origin = useRef(0);
@@ -57,8 +58,16 @@ export const useBoomboxAudio = (
   const enable = () => {
     try {
       context.current ??= new AudioContext();
-      void context.current.resume().catch(() => setError("Audio is unavailable in this browser."));
       setError("");
+      const request = context.current.resume().then(
+        () => true,
+        () => false,
+      );
+      activation.current = request;
+      void request.then((running) => {
+        if (activation.current === request) activation.current = null;
+        if (!running) setError("Audio is unavailable in this browser.");
+      });
     } catch {
       setError("Audio is unavailable in this browser.");
     }
@@ -84,7 +93,6 @@ export const useBoomboxAudio = (
     origin.current = audio.currentTime;
   };
   const startPlayback = useEffectEvent(start);
-  const enablePlayback = useEffectEvent(enable);
   const blocked = useEffectEvent(onBlocked);
   const ended = useEffectEvent(onEnd);
   useEffect(() => {
@@ -94,30 +102,30 @@ export const useBoomboxAudio = (
       setElapsed(0);
     }
     if (!playing) return;
-    let cancelled = false;
-    enablePlayback();
     const audio = context.current;
-    const resume = async () => {
-      if (!audio) {
-        blocked();
-        return;
-      }
-      try {
-        await audio.resume();
-      } catch {
-        blocked();
-        return;
-      }
+    const pending = activation.current;
+    // Clicks in the playlist's sandbox cannot activate audio in the separate player.
+    if (!audio || (audio.state !== "running" && !pending)) {
+      setError(
+        typeof AudioContext === "undefined"
+          ? "Audio is unavailable in this browser."
+          : "Select Play in the player to enable audio.",
+      );
+      blocked();
+      return;
+    }
+    let cancelled = false;
+    void Promise.resolve(pending).then(() => {
       if (cancelled) return;
       if (audio.state !== "running") {
+        setError("Audio is unavailable in this browser.");
         blocked();
         return;
       }
-      if (!cancelled) startPlayback(offset.current);
-    };
-    void resume();
+      startPlayback(offset.current);
+    });
     const timer = window.setInterval(() => {
-      if (!source.current || !audio) return;
+      if (!source.current) return;
       const seconds = offset.current + audio.currentTime - origin.current;
       if (seconds >= duration) {
         stopAudio(source);
@@ -129,7 +137,7 @@ export const useBoomboxAudio = (
     return () => {
       cancelled = true;
       clearInterval(timer);
-      if (source.current && audio) offset.current += audio.currentTime - origin.current;
+      if (source.current) offset.current += audio.currentTime - origin.current;
       stopAudio(source);
     };
   }, [id, restart, playing, duration]);

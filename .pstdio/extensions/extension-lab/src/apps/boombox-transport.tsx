@@ -43,7 +43,7 @@ export const BoomboxTransport = (props: { host: ExampleHost }) => {
         <Text truncate fontWeight="bold">
           {track.title}
         </Text>
-        <Text truncate fontSize="xs" color="fg.muted" fontWeight="medium">
+        <Text aria-live="polite" fontSize="xs" color="fg.muted" fontWeight="medium">
           {player.error || track.artist}
         </Text>
       </Stack>

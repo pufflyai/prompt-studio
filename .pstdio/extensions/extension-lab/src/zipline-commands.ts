@@ -1,7 +1,6 @@
 import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
 import type { IssueStatus, ZiplineIssue } from "./apps/zipline-data";
-import { allZiplineIssues, nextZiplineIssueId } from "./apps/zipline-issues";
-import { readExampleState, writeExampleState } from "./example-state";
+import { writeExampleState } from "./example-state";
 import { examplesChanged } from "./state-events";
 
 export const createZiplineIssue = defineCommand({
@@ -22,7 +21,7 @@ export const createZiplineIssue = defineCommand({
     const status = selectedStatus === "" || selectedStatus == null ? "Backlog" : selectedStatus;
     if (!["Backlog", "In progress", "Done"].includes(String(status))) throw new Error("Unknown issue status");
     const issue: ZiplineIssue = {
-      id: nextZiplineIssueId(allZiplineIssues(await readExampleState(ctx.storage, "zipline"))),
+      id: `ZIP-${ctx.storage.ids.create()}`,
       title,
       summary: input.summary?.trim() ?? "",
       status: status as IssueStatus,

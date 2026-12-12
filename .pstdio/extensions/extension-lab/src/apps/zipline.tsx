@@ -43,7 +43,7 @@ export const IssueInspector = (props: { input: ExampleViewInput }) => {
   const { input } = props;
   const state = useExampleStore(ziplineStore);
   const issues = allZiplineIssues(state);
-  const selectedId = usePageSelection(input.host);
+  const selectedId = usePageSelection(input.host) ?? input.host.page.location()?.resource?.id;
   // A draft belongs to the issue it was typed on; opening another issue starts a fresh one.
   const [draft, setDraft] = useState({ id: selectedId, text: "" });
   const comment = draft.id === selectedId ? draft.text : "";

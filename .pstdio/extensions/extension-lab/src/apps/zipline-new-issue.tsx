@@ -17,8 +17,11 @@ export const NewIssueDialog = (props: NewIssueDialogProps) => {
   const { host, open, onOpenChange } = props;
   const input = useRef<HTMLInputElement>(null);
   const [title, setTitle] = useState("");
+  const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string>();
   const create = async () => {
+    if (creating) return;
+    setCreating(true);
     setError(undefined);
     try {
       const issue = await createWebviewClient<typeof ziplineCommands>(host.bridge).commands["zipline.issues.create"]({
@@ -29,6 +32,8 @@ export const NewIssueDialog = (props: NewIssueDialogProps) => {
       await openZiplineIssue(host, issue.id);
     } catch (error) {
       setError(String(error));
+    } finally {
+      setCreating(false);
     }
   };
   return (
@@ -67,7 +72,7 @@ export const NewIssueDialog = (props: NewIssueDialogProps) => {
                 </Stack>
               </ScopedDialog.Body>
               <ScopedDialog.Footer>
-                <Button type="submit" disabled={!title.trim()}>
+                <Button type="submit" loading={creating} disabled={!title.trim()}>
                   Create issue
                 </Button>
               </ScopedDialog.Footer>

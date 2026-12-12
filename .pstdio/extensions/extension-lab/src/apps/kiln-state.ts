@@ -7,6 +7,7 @@ const stateStore = createExampleStore("kiln", exampleDefaults.kiln);
 let snapshot = stateStore.getState();
 let sourceState = JSON.stringify(snapshot);
 const listeners = new Set<() => void>();
+let playbackTimer: number | undefined;
 const update = () => {
   const state = stateStore.getState();
   const frame = sampleKilnPlayback(state, Date.now());
@@ -24,18 +25,17 @@ export const kilnStore = {
   getState: () => snapshot,
   subscribe(listener: () => void) {
     listeners.add(listener);
+    if (playbackTimer === undefined) {
+      playbackTimer = window.setInterval(() => {
+        if (stateStore.getState().playing) update();
+      }, 1000 / kilnFrameRate);
+    }
     return () => {
       listeners.delete(listener);
-    };
-  },
-  connect(...args: Parameters<typeof stateStore.connect>) {
-    const disconnect = stateStore.connect(...args);
-    const timer = window.setInterval(() => {
-      if (stateStore.getState().playing) update();
-    }, 1000 / kilnFrameRate);
-    return () => {
-      window.clearInterval(timer);
-      disconnect();
+      if (listeners.size === 0) {
+        window.clearInterval(playbackTimer);
+        playbackTimer = undefined;
+      }
     };
   },
 };

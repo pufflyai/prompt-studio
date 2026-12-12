@@ -37,8 +37,7 @@ export const ziplineAttributes: AttributeDescriptor[] = [
       options: ["Product", "Platform", "Design", "Growth"].map((team) => ({ value: team, label: team })),
     },
     filterable: true,
-    groupable: true,
     displayable: true,
   },
-  { id: "assignee", label: "Assignee", type: { kind: "user" }, filterable: true, groupable: true, displayable: true },
+  { id: "assignee", label: "Assignee", type: { kind: "user" }, filterable: true, displayable: true },
 ];

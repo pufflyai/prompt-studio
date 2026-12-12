@@ -70,7 +70,7 @@ export const scribbleTree = defineView({
                   },
                 })),
             }))
-            .filter((folder) => folder.children.length),
+            .filter((folder) => !filter?.trim() || folder.children.length),
         },
       ];
     },
