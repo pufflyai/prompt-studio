@@ -20,5 +20,5 @@ test("immutable asset identities remain complete leaves while ordinary maps merg
     { id: "next", device: "b", base: 1, at: 1, changes: [] },
     2,
   ).state;
-  expect(next.val).toEqual(after);
+  expect(next?.val).toEqual(after);
 });
