@@ -2,7 +2,7 @@
 name: pstdio
 description: Use Prompt Studio and its pst CLI. Covers project setup, .pstdio/config.json, agent setup, commands, extensions, and troubleshooting. Use for Prompt Studio questions, requests to configure a project or agent, or when the shell cannot find the pst command.
 metadata:
-  version: 0.0.10
+  version: 0.0.11
 ---
 
 # Prompt Studio
@@ -46,7 +46,7 @@ Other workspaces come from providers. A Git worktree workspace is a separate fol
 | --- | --- |
 | `default` | The project's default workspace |
 | `WS-1`, `WS-2`, ... | Standalone workspaces, such as those `pst workspaces create` makes |
-| `PS-12_A1`, `PS-12_A2`, ... | Workspaces a tool creates for one item, such as Planner attempts at ticket `PS-12` |
+| `PS-12_A1`, `PS-12_A2`, ... | Workspaces a tool creates for one item, such as workspaces Planner creates for ticket `PS-12` |
 
 `pst workspaces merge` squash-merges a Git workspace into the current branch. `pst workspaces delete` removes a workspace; for a Git worktree this also removes its branch and any uncommitted changes. Planner also deletes linked workspaces when their tickets are archived or deleted, unless the project turns that setting off. Check `git status` in a workspace before any of these. See [Workspaces](https://prompt.studio/docs/references/cli/workspaces/).
 

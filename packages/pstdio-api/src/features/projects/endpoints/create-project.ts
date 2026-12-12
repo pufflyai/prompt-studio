@@ -122,6 +122,8 @@ const createProjectInFolder = async (
   const project = await deps.projectService
     .create({ id, name: initial.name }, async (project, publishProject) => {
       await recordNewProjectExtensionDefaults(deps, project.id);
+      // Required tools need the team grant before setup; the local project must exist before publishing it.
+      await team?.sync(project.id);
       await initializeProjectWorkspace(
         deps,
         project.id,
@@ -154,7 +156,6 @@ const createProjectInFolder = async (
           );
       throw error;
     });
-  await team?.sync(project.id);
   const response = { ...toProjectResponse(project), created: true };
   return context.json(
     extensionWarnings.length ? { ...response, extension_warnings: extensionWarnings, extensionWarnings } : response,

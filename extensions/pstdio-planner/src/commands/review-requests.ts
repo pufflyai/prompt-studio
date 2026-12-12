@@ -1,6 +1,5 @@
-// Expose Planner's review requests to people, agents, the timeline, and attempt workflows.
+// Expose Planner's review requests to people, agents and the timeline.
 import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
-import type { AttemptState } from "../data/attempt-types";
 import { findTicket } from "../data/resolve";
 import { pendingReviewRequest } from "../data/review-query-indexes";
 import { type CreateReviewRequestInput, createReviewRequest } from "../data/review-request-create";
@@ -8,26 +7,7 @@ import { answerReviewRequest, cancelReviewRequest, openReviewRequestSession } fr
 import { readReviewRequest, readReviewRequestPage } from "../data/review-request-storage";
 import type { ReviewRequestBody, ReviewRequestReason, ReviewResponse } from "../data/review-request-types";
 
-const reviewRequestReasons: ReviewRequestReason[] = [
-  "approved-revision",
-  "ambiguous-dependency-attempt",
-  "divergent-dependency-attempts",
-  "dependency-cycle",
-  "dependency-missing",
-  "implementation-disconnected",
-  "review-disconnected",
-  "workspace-adoption-required",
-];
-
-const attemptStates: AttemptState[] = [
-  "implementing",
-  "review_ready",
-  "reviewing",
-  "approved",
-  "changes_requested",
-  "blocked",
-  "abandoned",
-];
+const reviewRequestReasons: ReviewRequestReason[] = ["dependency-cycle", "dependency-missing"];
 
 export const requestReviewCommand = defineCommand({
   id: "request-review",
@@ -44,26 +24,10 @@ export const requestReviewCommand = defineCommand({
     title: params.text({ required: true }),
     instructions: params.longText({ required: true }),
     request: params.json<ReviewRequestBody, { required: true }>({ required: true }),
-    affectedAction: params.select({
-      options: [
-        { label: "Implementation", value: "implementation" },
-        { label: "Merge", value: "merge" },
-      ],
-    }),
     reason: params.select({ options: reviewRequestReasons.map((reason) => ({ label: reason, value: reason })) }),
-    attemptId: params.text(),
     workspaceId: params.text(),
-    revision: params.number(),
     sessionId: params.text(),
     expectedTicketStatusId: params.text(),
-    /** @deprecated Use the workspace owner and revision guard. Removed in 0.45. */
-    expectedAttemptState: params.select({
-      description: l10n(
-        "reviewRequests.expectedAttemptState.deprecated",
-        "Deprecated in 0.44. Use the workspace owner and revision guard. Removed in 0.45.",
-      ),
-      options: attemptStates.map((state) => ({ label: state, value: state })),
-    }),
   },
   async run(ctx, commandParams) {
     return createReviewRequest(ctx, commandParams as CreateReviewRequestInput);
@@ -73,7 +37,9 @@ export const requestReviewCommand = defineCommand({
 export const reviewCommand = defineCommand({
   id: "review",
   title: "Answer a review request",
-  cli: { description: "Save an answer or revise a saved decision. Code reviews use run-review." },
+  cli: {
+    description: "Save an answer or revise a saved decision. Code reviews are review entries in the ticket's Activity.",
+  },
   mutating: true,
   params: {
     requestId: params.text({ required: true }),

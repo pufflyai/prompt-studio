@@ -91,7 +91,7 @@ describe("findTicket", () => {
       request: { kind: "task" },
       requestedAt: "2026-01-01T00:00:00.000Z",
       requestedBy: { type: "agent", id: "agent-1", displayName: "Agent" },
-      context: { reason: null, workspaceId: null, attemptRevision: null, sessionId: null, relatedSessionId: null },
+      context: { reason: null, workspaceId: null, sessionId: null, relatedSessionId: null },
     });
     const observed = observeStorageReads(storage);
 

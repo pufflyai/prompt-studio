@@ -18,8 +18,8 @@ Preparation may run before delivery. Full integrated and hosted acceptance may
 only run against the delivered, correctly deployed candidates. A green component
 test, a submitted prerequisite branch, or an old hosted run does not satisfy that
 condition. PS-735's platform delivery and PS-877's hosted Relay are Done; keep
-PS-789 unfinished until its actual acceptance criteria are met. Do not create a
-competing managed attempt or change dependencies to bypass unfinished acceptance.
+PS-789 unfinished until its actual acceptance criteria are met. Do not start
+competing work or change dependencies to bypass unfinished acceptance.
 
 For each run, save the following under the `filesPath` returned by
 `pst pstdio.reports reports write --kind change_request --name <ticket-purpose-session> --template change-request`:
@@ -43,7 +43,7 @@ its presence alone did not establish delivery or deployment. PS-776 PRs #1718 an
 `0f5974665734db4a88bfea12e73ec93b6030c696`; the later rebase incorporates
 `c7ed8acad`, including delivered PRs #1735 and #1745. Record the final harness HEAD separately.
 Inspect current branches again before final acceptance. Leave other workspaces,
-tickets and managed attempts alone.
+tickets and their sessions alone.
 
 ## Maintained coverage and remaining evidence
 

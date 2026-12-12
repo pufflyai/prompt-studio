@@ -33,8 +33,13 @@ export type UiCoreGeometry = Partial<Record<(typeof uiCoreLengths)[number], numb
   inputBorderStyle?: "solid" | "inset";
   alertStyle?: "plain" | "framed";
   scrollbarStyle?: "overlay" | "beveled";
+  /** Interface text. Headings, labels, display and document text follow it unless set separately. */
   fontFamily?: readonly string[];
   monoFontFamily?: readonly string[];
+  /** Large display text, such as hero titles. */
+  displayFontFamily?: readonly string[];
+  /** Long-form document text, such as the rich text editor. */
+  documentFontFamily?: readonly string[];
   tabStyle?: "flat" | "beveled";
   /** `inverted` paints selected rows in `bg.selected` with `fg.selected` text, like classic desktops. */
   selectionStyle?: "tint" | "inverted";
@@ -57,7 +62,7 @@ type StyleName = keyof typeof styleOptions;
 const styleNames = Object.keys(styleOptions) as StyleName[];
 const isStyle = (name: StyleName, value: unknown): value is string =>
   (styleOptions[name] as readonly unknown[]).includes(value);
-const fontFamilies = ["fontFamily", "monoFontFamily"] as const;
+const fontFamilies = ["fontFamily", "monoFontFamily", "displayFontFamily", "documentFontFamily"] as const;
 const genericFonts = new Set([
   "serif",
   "sans-serif",

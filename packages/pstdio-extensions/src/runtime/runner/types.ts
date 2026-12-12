@@ -121,6 +121,8 @@ export interface CommandRunnerHostDeps {
   guardInvocation?: <T>(signal: AbortSignal | undefined, invoke: (signal?: AbortSignal) => Promise<T>) => Promise<T>;
   /** Rechecks the selected source at the point where its handler is invoked. */
   authorizeInvocation?: ExtensionInvocationAuthorization;
+  /** Reports the source that needs a reload, including failures inside nested commands. */
+  onExtensionReloadRequired?: (extensionId: string, reason: string) => void;
   /** Receives each transient extension event before its hooks run. */
   onWillDispatchEvent?: (
     eventId: string,

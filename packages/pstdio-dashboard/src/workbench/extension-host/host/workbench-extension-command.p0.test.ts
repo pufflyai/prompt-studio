@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { PstdioConnectionError } from "@pstdio/sdk/client";
-import { createScopedQueryClient } from "@pstdio/sdk/extensions";
+import { CommandOutcomeError, createScopedQueryClient } from "@pstdio/sdk/extensions";
 import { createWorkbench } from "../../model";
 import {
   createResourceViewerFixture,
@@ -13,6 +13,53 @@ import {
   executeWorkbenchExtensionCommand,
   executeWorkbenchExtensionCommandResponse,
 } from "./workbench-extension-command";
+
+test.each([
+  "run-attempt",
+  "start-work",
+])("a refused Planner %s closes the dialog and keeps safe retry details", async (commandName) => {
+  const queries = createScopedQueryClient({ runtimeId: "dashboard", accountId: "original", extensionId: "pstdio" });
+  const operations = getWorkbenchOperations(queries);
+  const id = `pstdio.planner.command.${commandName}`;
+  let admitted = false;
+  try {
+    const result = runWorkbenchCommandOperation({
+      operations,
+      projectId: "project",
+      command: { id, extensionId: "pstdio.planner", title: "Implement ticket", mutating: true },
+      params: {
+        ticket: "PS-1",
+        workspace: { providerId: "pstdio.worktree", params: { base: "feature/base", token: "drop" } },
+      },
+      onAdmitted: () => {
+        admitted = true;
+      },
+      write: async () => {
+        throw new CommandOutcomeError(
+          commandName === "run-attempt"
+            ? {
+                ok: false,
+                status: "error",
+                reason: "Harness unavailable",
+                error: { name: "AttemptLaunchRefused", message: "Harness unavailable" },
+              }
+            : { ok: false, status: "rejected", reason: "Harness unavailable" },
+        );
+      },
+    });
+    await expect(result).rejects.toThrow("Harness unavailable");
+    expect(admitted).toBe(true);
+    const [recovery] = operations.getSnapshot().recovery;
+    expect(recovery?.status).toBe("rejected");
+    expect(recovery?.draft).toEqual({
+      commandId: id,
+      ticket: "PS-1",
+      workspace: { providerId: "pstdio.worktree", params: { base: "feature/base" } },
+    });
+  } finally {
+    queries.dispose();
+  }
+});
 
 test.each([
   "ticket",

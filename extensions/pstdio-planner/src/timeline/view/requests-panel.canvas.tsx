@@ -5,11 +5,11 @@ import type { PlanRow } from "../contracts";
 import { ticketTarget } from "../planner";
 import { MilestoneNeedsAttentionPreview } from "./milestone-requests.story-fixture";
 import { RequestsPanel } from "./requests-panel";
-import { AutoBuildPreview, CardNeedsAttentionPreview } from "./requests-panel.story-fixture";
+import { CardNeedsAttentionPreview } from "./requests-panel.story-fixture";
 
 const person = { type: "human" as const, id: "person", displayName: "User" };
 const agent = { type: "agent" as const, id: "agent", displayName: "Agent" };
-const context = { reason: null, workspaceId: null, attemptRevision: null, sessionId: null, relatedSessionId: null };
+const context = { reason: null, workspaceId: null, sessionId: null, relatedSessionId: null };
 const task: ReviewRequestView = {
   id: "task",
   ticketId: "ticket",
@@ -91,13 +91,13 @@ const proposalReview: ReviewRequestView = {
 const handoff: ReviewRequestView = {
   ...task,
   id: "handoff",
-  title: "PS-32_A1 revision 2 is approved.",
-  instructions: "Select, merge, or otherwise handle the approved workspace.",
+  title: "PS-32 depends on a ticket that no longer exists.",
+  instructions: "Choose a replacement prerequisite or remove the dependency.",
   request: {
     kind: "decision",
-    questions: [{ id: "result", label: "Decision and completed action", required: true, input: { kind: "text" } }],
+    questions: [{ id: "result", label: "Decision", required: true, input: { kind: "text" } }],
   },
-  context: { ...context, reason: "approved-revision", workspaceId: "workspace", attemptRevision: 2 },
+  context: { ...context, reason: "dependency-missing", workspaceId: "workspace" },
 };
 const answered: ReviewRequestView = {
   ...task,
@@ -186,8 +186,8 @@ export const ProposalReview: Story = {
   id: "extensions-planner-needs-attention--proposal-review",
   args: { row: { ...row, requests: [proposalReview] } },
 };
-export const AttemptHandoff: Story = {
-  id: "extensions-planner-needs-attention--attempt-handoff",
+export const MissingPrerequisite: Story = {
+  id: "extensions-planner-needs-attention--missing-prerequisite",
   args: { row: { ...row, requests: [handoff] } },
 };
 export const OpenSiblingAfterAnswer: Story = {
@@ -218,22 +218,6 @@ export const UnreadableRequest: Story = {
   args: { row: { ...row, requestErrors: ["Request broken: Request title is required."] } },
 };
 
-export const AutoBuildPopover: Story = {
-  name: "Auto Build requests",
-  render: () => <AutoBuildPreview requests={[proposalReview, decision]} />,
-};
-export const AutoBuildSingleRequest: Story = {
-  name: "Single request",
-  render: () => <AutoBuildPreview requests={[proposalReview]} />,
-};
-export const AutoBuildEmptyLaterPage: Story = {
-  name: "Earlier request after the later page empties",
-  render: () => <AutoBuildPreview requests={[proposalReview]} initialRequestOffset={25} />,
-};
-export const AutoBuildSaveError: Story = {
-  name: "Answer save error",
-  render: () => <AutoBuildPreview requests={[proposalReview]} failSave />,
-};
 export const CardModal: Story = {
   name: "Card requests",
   render: () => <CardNeedsAttentionPreview row={{ ...row, requests: [proposalReview, decision] }} />,
@@ -244,18 +228,6 @@ export const ResolvedCard: Story = {
   render: () => <CardNeedsAttentionPreview row={{ ...row, requests: [answeredDecision] }} />,
 };
 
-export const AutoBuildEmptySessions: Story = {
-  name: "Empty sessions",
-  render: () => <AutoBuildPreview requests={[proposalReview]} empty />,
-};
-export const AutoBuildPauseFailure: Story = {
-  name: "Pause failure",
-  render: () => <AutoBuildPreview requests={[]} failPause />,
-};
-export const AutoBuildWarning: Story = {
-  name: "Warning",
-  render: () => <AutoBuildPreview requests={[proposalReview, decision]} warning />,
-};
 export const MilestoneModal: Story = {
   name: "Milestone requests",
   render: () => (

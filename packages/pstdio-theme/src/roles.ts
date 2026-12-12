@@ -24,6 +24,7 @@ const sources: Record<string, string[]> = {
   "bg.error": ["diffEditor.removedTextBackground"],
   "fg.success": ["gitDecoration.addedResourceForeground"],
   "fg.error": ["errorForeground", "gitDecoration.deletedResourceForeground"],
+  "fg.link": ["textLink.foreground"],
 };
 
 const menuStates = {
