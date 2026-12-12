@@ -61,8 +61,8 @@ The sidebar lists, from top to bottom:
 - **Needs attention** collects ticket actions that need a person. It currently shows review requests and their open count. Select it to answer them while the sidebar stays visible. See [Needs attention](0006-review-requests.md).
 - The **Files** section lists extra Markdown files that belong to the ticket, and its image attachments. Choose **New file** to add a file. Right-click a file to rename or delete it. Images open in a read-only preview.
 - The **Sub-tickets** section appears when the ticket has sub-tickets.
-- The **Workspaces** section lists only workspaces explicitly linked to the ticket. The project folder appears only when linked. Tickets without linked workspaces hide this section. Choose **Create workspace** from the ticket menu to add one. See [Attempts](0002-attempts.md#workspaces-on-a-ticket).
-- The **Sessions** section lists the agent sessions linked to the ticket, including attempt, review, refine, and sub-ticket sessions.
+- The **Workspaces** section lists only workspaces explicitly linked to the ticket. The project folder appears only when linked. Tickets without linked workspaces hide this section. Choose **Create workspace** from the ticket menu to add one. See [Starting work](0002-starting-work.md#workspaces-on-a-ticket).
+- The **Sessions** section lists the agent sessions linked to the ticket, including implementation, review, refine, and sub-ticket sessions.
 
 ### Editor
 
@@ -82,7 +82,7 @@ The ticket's actions menu, in the page header, has these actions:
 
 | Action                 | What it does                                                                                                     |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Implement ticket            | Starts a managed attempt in a new Git worktree. See [Attempts](0002-attempts.md#run-an-attempt).                 |
+| Implement ticket       | Creates a linked workspace and starts the implementation session. See [Starting work](0002-starting-work.md).    |
 | Refine ticket          | Starts an agent session that improves the ticket's description. You can pick a ticket template and add context. |
 | Break into sub-tickets | Starts an agent session that splits the ticket into smaller tickets.                                            |
 | Archive                | Archives the ticket. Shown on active tickets.                                                                    |
@@ -107,16 +107,14 @@ Planner adds these settings for each project:
 - **Settings → Project Planner → Workflow & automation** holds the options for the implement-ticket workflow. See the [Planner overview](../README.md#implementation-options).
 - **Settings → Project Planner → Ticket tags** edits the project's [tags](0001-tags-and-statuses.md#tags).
 - **Settings → Project Planner → Ticket status** edits the project's [statuses](0001-tags-and-statuses.md#statuses).
-- **Settings → Project → Templates** edits Planner's ticket, prompt, and document templates. The prompt templates hold the instructions Planner gives agents, for example when it runs an attempt or a review. Edit them to change how agents work on your tickets.
+- **Settings → Project → Templates** edits Planner's ticket, prompt, and document templates. The prompt templates hold the instructions Planner gives agents, for example when it starts work on a ticket. Edit them to change how agents work on your tickets.
 
 The Ticket tags header keeps **Save** and **Reset** visible while you scroll through tag definitions.
 
-## Ticket cleanup and merge settings
+## Ticket cleanup
 
 Archiving or deleting a ticket deletes linked workspaces once no active ticket uses them and the project setting **Delete linked workspaces** (`tickets.deleteLinkedWorkspaces`) is on. The setting is on by default. Deletion removes the worktree, its branch, and any uncommitted changes. The default project workspace and providers without deletion support stay available. Unarchiving restores the ticket, but does not restore deleted workspaces.
 
 **Archive all** updates the board as soon as the tickets are archived. Linked workspace cleanup continues in the background. The host processes up to two workspace deletions at a time across archive batches, API requests, and extension commands. If a deletion fails, cleanup continues with the remaining workspaces and sends a failure notification. The tickets stay archived.
 
-The project setting **Mark done on merge** (`tickets.markDoneOnMerge`) is also on by default. Local merges move linked tickets to the status after merge chosen in Planner workflow settings. Without that choice, tickets stay unchanged. Planner checks GitHub pull request links and linked workspace branches every five minutes with up to eight parallel checks. Install and authenticate GitHub CLI (`gh`) on the host for these checks. Failed GitHub checks leave tickets unchanged and log the failure. Merges do not archive tickets or delete workspaces.
-
-*Updated at: 2026-11-05*
+*Updated at: 2026-12-09*

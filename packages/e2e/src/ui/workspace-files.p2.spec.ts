@@ -1,8 +1,8 @@
 import { execSync } from "node:child_process";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { folderProjectInput } from "../helpers/folder-project";
-import { createPlannerAttempt, createPlannerTicket } from "../helpers/planner-api";
+import { createPlannerTicket, startPlannerWork } from "../helpers/planner-api";
 import { expect, test } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
 import {
@@ -43,7 +43,7 @@ test("browses and edits workspace files, then refreshes the lazy diff", async ({
       stdio: "pipe",
     });
     const ticket = await createPlannerTicket(request, apiBase, project.id, { content: "Workspace editor" });
-    const attempt = await createPlannerAttempt(request, apiBase, project.id, { ticketId: ticket.id });
+    const attempt = await startPlannerWork(request, apiBase, project.id, { ticketId: ticket.id });
     workspaceId = attempt.workspace.id;
     const worktreePath = attempt.workspace.root_path;
     writeFileSync(join(worktreePath, "changed.ts"), "export const before = true;\n");
@@ -165,6 +165,26 @@ test("Files opens the project folder without Changes and restores its document",
     await page.reload();
     await expect(page.locator(".monaco-editor .view-lines")).toContainText("Edited in the project folder");
     await expect(page).toHaveURL(/document=README.md/);
+
+    const files = page.getByRole("region", { name: "Files", exact: true });
+    await search.fill("");
+    await files.getByText("Files", { exact: true }).hover();
+    await files.getByRole("button", { name: "New folder", exact: true }).click();
+    const folder = files.getByRole("textbox", { name: "Folder name", exact: true });
+    await expect(folder).toBeFocused();
+    await folder.fill("docs");
+    await folder.press("Enter");
+    const docs = files.getByRole("option", { name: "docs", exact: true });
+    await expect(docs).toHaveAttribute("aria-expanded", "false");
+    await docs.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "New file", exact: true }).click();
+    const file = files.getByRole("textbox", { name: "File name", exact: true });
+    await expect(file).toBeFocused();
+    await file.fill("README.md");
+    await file.press("Enter");
+    await expectWorkspaceDocument(page, "docs/README.md");
+    expect(existsSync(join(root, "docs/README.md"))).toBe(true);
+    await expect(files.locator('[data-tree-list-node-id="docs/README.md"]')).toBeVisible();
   } finally {
     await request.delete(`${apiBase}/v1/projects/${project.id}`);
     rmSync(root, { recursive: true, force: true });

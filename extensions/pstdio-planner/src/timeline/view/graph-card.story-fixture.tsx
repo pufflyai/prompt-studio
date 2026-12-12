@@ -14,7 +14,7 @@ export const cardReviewRequest: ReviewRequestView = {
   request: { kind: "task" },
   requestedAt: "2026-10-20T09:00:00.000Z",
   requestedBy: { type: "agent", id: "agent", displayName: "Agent" },
-  context: { reason: null, workspaceId: null, attemptRevision: null, sessionId: "chat", relatedSessionId: null },
+  context: { reason: null, workspaceId: null, sessionId: "chat", relatedSessionId: null },
   state: "open",
   outcome: null,
   outcomeText: null,

@@ -42,13 +42,19 @@ export interface ChatPanelComposerProps {
   onAttachText?: (text: string) => void;
   onClearAttachments?: () => void;
   onInterrupt?: () => void;
+  onSubmitNow?: (text: string, attachments: string[]) => void | Promise<void>;
   onQueuedFollowUpMove?: (
     itemId: string,
     direction: QueuedFollowUpMoveDirection,
     steps?: number,
-    selection?: { source: QueuedFollowUp; items: QueuedFollowUp[] },
+    selection?: {
+      source: QueuedFollowUp;
+      items: QueuedFollowUp[];
+      target?: QueuedFollowUp;
+      placement?: "before" | "after";
+    },
   ) => void;
-  onQueuedFollowUpRemove?: (itemId: string) => void;
+  onQueuedFollowUpRemove?: (itemId: string, item?: QueuedFollowUp) => void;
   onQueuedFollowUpUpdate?: (itemId: string, prompt: string) => void | Promise<void>;
   onQueuedFollowUpSteer?: (item: QueuedFollowUp) => void | Promise<void>;
   onQueuedFollowUpCombine?: (source: QueuedFollowUp, target: QueuedFollowUp) => void | Promise<void>;
@@ -114,7 +120,7 @@ export const ChatPanelComposer = (props: ChatPanelComposerProps) => {
             <QueuedFollowUpList
               items={queuedFollowUps}
               readOnly={readOnlyQueue}
-              editor={editing ? editor : undefined}
+              editor={editing && !queuedComposer.createNew ? editor : undefined}
               retainedEditor={editing && queuedComposer.createNew ? editor : undefined}
               retainedEditorPosition={queuedComposer.editingItem?.position}
               dirtyItemIds={[...queuedComposer.dirtyItemIds, ...unsavedQueueItemIds]}
@@ -122,10 +128,23 @@ export const ChatPanelComposer = (props: ChatPanelComposerProps) => {
               onSteer={onQueuedFollowUpSteer}
               onCombine={onQueuedFollowUpCombine}
               editingItemId={queuedComposer.editingItemId}
+              itemKeys={queuedComposer.itemKeys}
               onEdit={onQueuedFollowUpUpdate && !keepDraftVisibleForQuestion ? queuedComposer.edit : undefined}
               onRemove={onQueuedFollowUpRemove}
               onMove={onQueuedFollowUpMove}
             />
+            {!hasPendingResponse &&
+              queuedComposer.retainedEdits.map(({ key, text }) => (
+                <Box key={key} css={styles.draft} asChild>
+                  <button
+                    type="button"
+                    disabled={queuedComposer.updating}
+                    onClick={() => queuedComposer.resumeEdit(key)}
+                  >
+                    {text ? `Unsaved queue edit · ${text}` : "Unsaved queue edit"}
+                  </button>
+                </Box>
+              ))}
             {editing && (
               <Box css={styles.draft} asChild>
                 <button type="button" onClick={queuedComposer.selectDraft} aria-label="Edit saved draft">

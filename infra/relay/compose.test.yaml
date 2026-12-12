@@ -144,6 +144,11 @@ services:
       ACCESS_LIFETIME_SECONDS: "5"
       MANAGER_HOST: 0.0.0.0
       MANAGER_PORT: "8443"
+      MANAGED_PACKAGE_S3_ENDPOINT: http://objects:9000
+      MANAGED_PACKAGE_S3_BUCKET: relay-test
+      MANAGED_PACKAGE_S3_REGION: us-east-1
+      MANAGED_PACKAGE_S3_ACCESS_KEY_ID: relay_test_access
+      MANAGED_PACKAGE_S3_SECRET_ACCESS_KEY: relay_test_secret_key
       MANAGER_TLS_CERT: /tls-public/authority-cert.pem
       MANAGER_TLS_KEY: /tls-private/authority-key.pem
       NODE_EXTRA_CA_CERTS: /tls-public/authority-cert.pem

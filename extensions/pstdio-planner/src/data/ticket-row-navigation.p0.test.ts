@@ -25,7 +25,7 @@ test("ticket rows open their content even when a review request needs attention"
     request: { kind: "task" },
     requestedAt: "2026-10-20T00:00:00Z",
     requestedBy: { type: "human", id: "user", displayName: "User" },
-    context: { reason: null, workspaceId: null, attemptRevision: null, sessionId: "session", relatedSessionId: null },
+    context: { reason: null, workspaceId: null, sessionId: "session", relatedSessionId: null },
   });
   expect((await query()).rows[0]?.target).toMatchObject({
     kind: "page",

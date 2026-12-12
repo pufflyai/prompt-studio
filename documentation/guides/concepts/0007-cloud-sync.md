@@ -6,7 +6,7 @@ Keep project data in sync between your computers. Cloud access is available to a
 
 Install **Prompt Studio Cloud** from **Extensions**.
 
-Open the Cloud status item in the status bar, then choose **Cloud settings**. Choose **Sign in** and finish signing in in the browser. You can close and reopen settings while sign-in is pending, or choose **Cancel sign-in** to cancel it.
+Open **Settings → Cloud → Cloud settings**, or open the Cloud status item in the status bar and choose **Cloud settings**. Choose **Sign in** and finish signing in in the browser. You can close and reopen settings while sign-in is pending, or choose **Cancel sign-in** to cancel it.
 
 If the status says **Sign in again**, open Cloud settings and sign in again. An account without early access shows **Coming soon** and does not show device or project sync controls.
 
@@ -67,7 +67,7 @@ In a Cloud project's Danger zone, **Delete local version** removes this device's
 
 ## Create a team project
 
-After signing in, create a team through `pst teams create "Studio Team"`. When Cloud early access is enabled for the team, select it in the project picker and create a project in a new folder. Your second signed-in device can select the team and open the same Cloud project. Personal projects remain available under Personal.
+After signing in, open **Settings → Cloud → Teams** and choose **… → Create team…**, or use `pst teams create "Studio Team"`. When Cloud early access is enabled for the team, select it in the project picker and create a project in a new folder. Your second signed-in device can select the team and open the same Cloud project. Personal projects remain available under Personal.
 
 ## Team invitations
 
@@ -79,7 +79,7 @@ An owner can remove a member, and a member can leave. The sole owner needs to tr
 
 ## Share a team project
 
-A team owner can open **Project access** in Cloud settings for the owning team. Choose a project and grant access to the people who should edit it. A team member sees only projects shared with them. If an owner removes their own grant, they can still manage grants and can explicitly grant their access again.
+Open **Settings → Cloud → Teams**, choose the team, then open **Projects → Manage members** beside a project. Search for a member and select them to change their access. A team member sees only projects shared with them. If an owner removes their own grant, they can still manage grants and can explicitly grant their access again.
 
 Revoking project access stops new keys and access renewals. The previously issued access lasts until its expiry. Remaining devices fetch fresh keys before resuming sync with a new lease. Everyone keeps material previously downloaded. Device management, command access and personal sessions stay with their signed-in user.
 

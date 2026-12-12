@@ -59,10 +59,10 @@ test("Note actions share identity and rename the inactive subject across navigat
     expect(expected).toHaveLength(2);
     // Notes open as single pages, so the inactive note is renamed from its navigation row.
     await page.getByRole("menuitem", { name: "Rename note", exact: true }).click();
-    const title = page.getByRole("textbox", { name: "Title", exact: true });
+    const title = nav.getByRole("textbox", { name: "Title", exact: true });
     await expect(title).toHaveValue(b.title);
     await title.fill("Renamed while inactive");
-    await page.getByRole("button", { name: "Rename", exact: true }).click();
+    await title.press("Enter");
     const renamed = nav.getByRole("option", { name: "Renamed while inactive", exact: true });
     await expect(renamed).toBeVisible();
     const breadcrumb = page.getByRole("navigation", { name: "breadcrumb" });

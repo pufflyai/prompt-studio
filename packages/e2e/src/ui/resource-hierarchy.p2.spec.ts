@@ -1,6 +1,6 @@
 import { rmSync } from "node:fs";
 import { folderProjectInput } from "../helpers/folder-project";
-import { createPlannerAttempt, createPlannerTicket, getPlannerTicketStatuses } from "../helpers/planner-api";
+import { createPlannerTicket, getPlannerTicketStatuses, startPlannerWork } from "../helpers/planner-api";
 import { type APIRequestContext, expect, type Page, test } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
 import { createGitRepo } from "./helpers/workspace-session-attempt";
@@ -61,7 +61,7 @@ test("navigates ticket ancestry to a linked workspace and back", async ({ page, 
       statusId,
       parentId: parent.id,
     });
-    const attempt = await createPlannerAttempt(request, apiBase, project.id, {
+    const attempt = await startPlannerWork(request, apiBase, project.id, {
       ticketId: child.id,
     });
 

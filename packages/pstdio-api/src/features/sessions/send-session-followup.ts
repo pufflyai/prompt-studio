@@ -38,6 +38,7 @@ export const sendSessionFollowUp = async (
   input: FollowUpInput,
   options: {
     signal?: AbortSignal;
+    submission?: Parameters<SessionsRouteDeps["sessionService"]["insertEntryForActive"]>[0]["submission"];
     workbenchOrigin?: import("pstdio-api-contracts").WorkbenchOrigin;
     expectedRun?: { status: string; startedAt: string | null; endedAt: string | null };
   } = {},
@@ -72,6 +73,7 @@ export const sendSessionFollowUp = async (
     options.signal?.throwIfAborted();
     return createSessionScheduler(deps).startOrQueueExisting({
       session,
+      submission: options.submission,
       prompt,
       sender: await read(() =>
         resolveMessageSender(

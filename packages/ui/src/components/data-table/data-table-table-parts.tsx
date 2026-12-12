@@ -16,8 +16,8 @@ import type { DataTableCellContext, DataTableProps, RowData } from "./types";
 export interface DataTableFieldMenu {
   sortFor: (columnId: string) => ViewSortDirection | undefined;
   onSort: (columnId: string, direction: ViewSortDirection) => void;
-  onFilterBy: (columnId: string) => void;
-  onHide: (columnId: string) => void;
+  onFilterBy?: (columnId: string) => void;
+  onHide?: (columnId: string) => void;
 }
 
 interface DataTableColumnHeaderProps {
@@ -121,19 +121,23 @@ export const DataTableColumnHeader = (props: DataTableColumnHeaderProps) => {
                       icon={ArrowDownWideNarrow}
                       onActivate={() => fieldMenu.onSort(columnId, "desc")}
                     />
-                    <Menu.Separator />
-                    <FieldMenuItem
-                      value="filter"
-                      label="Filter by this field"
-                      icon={ListFilter}
-                      onActivate={() => fieldMenu.onFilterBy(columnId)}
-                    />
-                    <FieldMenuItem
-                      value="hide"
-                      label="Hide column"
-                      icon={EyeOff}
-                      onActivate={() => fieldMenu.onHide(columnId)}
-                    />
+                    {(fieldMenu.onFilterBy || fieldMenu.onHide) && <Menu.Separator />}
+                    {fieldMenu.onFilterBy && (
+                      <FieldMenuItem
+                        value="filter"
+                        label="Filter by this field"
+                        icon={ListFilter}
+                        onActivate={() => fieldMenu.onFilterBy?.(columnId)}
+                      />
+                    )}
+                    {fieldMenu.onHide && (
+                      <FieldMenuItem
+                        value="hide"
+                        label="Hide column"
+                        icon={EyeOff}
+                        onActivate={() => fieldMenu.onHide?.(columnId)}
+                      />
+                    )}
                   </Menu.Content>
                 </Menu.Positioner>
               </Portal>
@@ -178,6 +182,7 @@ const DataTableCellView = (props: DataTableCellViewProps) => {
       overflow="hidden"
       overflowWrap={wrapRows ? "anywhere" : undefined}
       padding="xs"
+      paddingX={cell.column.id === "rowActions" ? "2xs" : "xs"}
       height="var(--table-row-height)"
       borderRight="1px solid"
       borderColor="border.subtle"
@@ -185,7 +190,7 @@ const DataTableCellView = (props: DataTableCellViewProps) => {
       borderBottom="none"
       key={cell.id}
       textStyle="paragraph/S/regular"
-      textOverflow={wrapRows ? undefined : "ellipsis"}
+      textOverflow={wrapRows || cell.column.id === "rowActions" ? undefined : "ellipsis"}
       verticalAlign={wrapRows ? "top" : "middle"}
       whiteSpace={wrapRows ? "normal" : "nowrap"}
       style={cellStyle}

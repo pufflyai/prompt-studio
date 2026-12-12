@@ -1,0 +1,476 @@
+import { expect, spyOn, test } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { HarnessResumeInput, HarnessStartInput } from "pstdio-api-contracts";
+import { createTestApp } from "../../../test-utils/create-test-app";
+import { expectRejection } from "../../../test-utils/expect-rejection";
+import {
+  createTestHarnessRecord,
+  createTestHarnessRegistry,
+  testHarnessId,
+} from "../../harnesses/test-harness-registry";
+import { writeHarnessProjectDefaults } from "../../sessions/harness-params";
+import { createSessionsApi } from "./sessions";
+
+const fixture = async (
+  root?: string,
+  {
+    emptyConversation = false,
+    beforeProviderReturns,
+  }: {
+    emptyConversation?: boolean;
+    beforeProviderReturns?: () => Promise<void>;
+  } = {},
+) => {
+  let starts = 0;
+  const turn = (input: HarnessStartInput | HarnessResumeInput) => {
+    starts++;
+    const offset = "messageOffset" in input ? (input.messageOffset ?? 0) : 0;
+    if (!emptyConversation) {
+      input.events.push({
+        op: "add",
+        path: `/messages/${offset}`,
+        value: { id: `user-${starts}`, role: "user", parts: [{ type: "text", text: input.prompt }] },
+      });
+      input.events.push({
+        op: "add",
+        path: `/messages/${offset + 1}`,
+        value: { id: `answer-${starts}`, role: "assistant", parts: [{ type: "text", text: input.prompt }] },
+      });
+    }
+    return { agentSessionId: "native", done: Promise.resolve({ status: "completed" as const }), stop: () => {} };
+  };
+  const registry = () =>
+    createTestHarnessRegistry([
+      createTestHarnessRecord("receipts", {
+        provider: {
+          cwdRequirement: "optional",
+          params: { planning: { type: "boolean" } },
+          start: async (_ctx, input) => {
+            const result = turn(input);
+            await beforeProviderReturns?.();
+            return result;
+          },
+          resume: (_ctx, input) => turn(input),
+        },
+      }),
+    ]);
+  const options = {
+    ...(root ? { databasePath: join(root, "db"), storageRoot: join(root, "storage") } : {}),
+    harnessRegistry: registry(),
+  };
+  const app = await createTestApp(options);
+  const project = await app.deps.projectService.create({ name: "Receipt test" });
+  const workspace = await app.deps.workspaceService.ensureDefault({ project_id: project.id, name: "Default" });
+  const scope = { projectId: project.id, project: { ...project, shorthand: "R" }, extensionId: "pstdio.test" };
+  const api = createSessionsApi(app.deps, scope);
+  const request = {
+    key: "first",
+    target: {
+      kind: "new" as const,
+      title: "Receipt",
+      workspaceId: workspace!.id,
+      harness: { harnessId: testHarnessId("receipts") },
+    },
+    prompt: "Hello",
+  };
+  return { app, project, workspace, scope, api, request, starts: () => starts, registry, options };
+};
+
+test("concurrent same-key admissions recover the same durable session and correlated result", async () => {
+  const f = await fixture();
+  const links: unknown[] = [];
+  const detach = f.app.eventBus.subscribe((event) => {
+    if (event.table === "workspace_sessions" && event.op === "set") links.push(event.data);
+  });
+  try {
+    const receipts = await Promise.all(Array.from({ length: 5 }, () => f.api.submissions.submit(f.request)));
+    expect(new Set(receipts.map((r) => r.requestId)).size).toBe(1);
+    expect(new Set(receipts.map((r) => r.sessionId)).size).toBe(1);
+    const capacity = await f.app.deps.workspaceCapacityService.get();
+    expect(receipts[0]!.deviceId).toBe(capacity.deviceId);
+    await settled(f, receipts[0]!.sessionId);
+    const recovered = await createSessionsApi(f.app.deps, f.scope).submissions.get({ key: f.request.key });
+    expect(recovered).toMatchObject({
+      sessionId: receipts[0]!.sessionId,
+      requestId: receipts[0]!.requestId,
+      status: "completed",
+      assistantMessageIds: ["answer-1"],
+      exitCause: "completed",
+    });
+    expect(f.starts()).toBe(1);
+    expect(links).toContainEqual(
+      expect.objectContaining({ session_id: receipts[0]!.sessionId, workspace_id: f.workspace.id }),
+    );
+    await expectRejection(f.api.submissions.submit({ ...f.request, prompt: "Changed" })).toThrow(
+      "idempotency_conflict",
+    );
+  } finally {
+    detach();
+    await f.app.close();
+  }
+});
+
+test("switch-off racing a guarded admission rolls it back and existing receipts remain recoverable", async () => {
+  const f = await fixture();
+  const storage = await f.app.deps.extensionStorageService.open({
+    owner: { workbenchId: f.project.id, extensionId: f.scope.extensionId },
+  });
+  const switchState = async (enabled: boolean) => {
+    await storage.records.commit({
+      operationId: crypto.randomUUID(),
+      edits: [{ recordId: "agent-state", replace: { enabled } }],
+    });
+    const row = await storage.records.read("agent-state");
+    return { recordId: row.recordId, revision: row.revision };
+  };
+  const reachedWorkspace = Promise.withResolvers<void>();
+  const resumeAdmission = Promise.withResolvers<void>();
+  const loadWorkspace = f.app.deps.workspaceService.get;
+  try {
+    const precondition = await switchState(true);
+    const lookup = spyOn(f.app.deps.workspaceService, "get").mockImplementationOnce(async (id) => {
+      reachedWorkspace.resolve();
+      await resumeAdmission.promise;
+      return loadWorkspace(id);
+    });
+    const pending = f.api.submissions.submit({ ...f.request, precondition });
+    await reachedWorkspace.promise;
+    await switchState(false);
+    resumeAdmission.resolve();
+    await expectRejection(pending).toThrow("saved state changed");
+    lookup.mockRestore();
+    expect(await f.api.submissions.get({ key: f.request.key })).toBeNull();
+    expect(f.starts()).toBe(0);
+    const accepted = await f.api.submissions.submit({ ...f.request, precondition: await switchState(true) });
+    await switchState(false);
+    const recovered = await f.api.submissions.submit({ ...f.request, precondition });
+    expect(recovered.requestId).toBe(accepted.requestId);
+    await settled(f, accepted.sessionId);
+    expect(f.starts()).toBe(1);
+    const previous = await f.app.deps.sessionService.get(accepted.sessionId);
+    await writeHarnessProjectDefaults(f.app.deps, {
+      projectId: f.project.id,
+      agentId: f.request.target.harness.harnessId,
+      params: { planning: true },
+    });
+    const followUp = {
+      key: "next",
+      target: { kind: "existing" as const, sessionId: accepted.sessionId },
+      prompt: "Continue the previous task",
+    };
+    await expectRejection(f.api.submissions.submit({ ...followUp, precondition })).toThrow("saved state changed");
+    expect(await f.app.deps.sessionService.get(accepted.sessionId)).toMatchObject({
+      params_json: previous?.params_json,
+    });
+    const saved = await f.api.submissions.submit({ ...followUp, precondition: await switchState(true) });
+    await settled(f, saved.sessionId);
+    expect((await f.app.deps.sessionService.get(saved.sessionId))?.params_json).toEqual({ planning: true });
+  } finally {
+    resumeAdmission.resolve();
+    await f.app.close();
+  }
+});
+
+test("receipt keys isolate extensions and reject replay after session deletion", async () => {
+  const f = await fixture();
+  try {
+    const receipt = await f.api.submissions.submit(f.request);
+    await settled(f, receipt.sessionId);
+    expect(
+      await createSessionsApi(f.app.deps, { ...f.scope, extensionId: "pstdio.other" }).submissions.get({
+        key: f.request.key,
+      }),
+    ).toBeNull();
+    await f.app.deps.sessionService.remove(receipt.sessionId, f.app.deps.fileService);
+    await expectRejection(f.api.submissions.submit(f.request)).toThrow("expired_submission_key");
+  } finally {
+    await f.app.close();
+  }
+});
+
+const settled = async (f: Awaited<ReturnType<typeof fixture>>, id: string) => {
+  const done = Promise.withResolvers<void>();
+  const stop = f.app.eventBus.subscribe((event) => {
+    if (
+      event.table === "sessions" &&
+      (event.data as { id: string; status: string }).id === id &&
+      (event.data as { status: string }).status === "completed"
+    )
+      done.resolve();
+  });
+  try {
+    if ((await f.app.deps.sessionService.get(id))?.status !== "completed") await done.promise;
+  } finally {
+    stop();
+  }
+};
+
+test("the host dispatches a committed request despite a lost activity acknowledgement", async () => {
+  const f = await fixture();
+  const publish = spyOn(f.app.deps.activityEventsService, "create").mockRejectedValueOnce(
+    new Error("activity publication unavailable"),
+  );
+  try {
+    await expectRejection(f.api.submissions.submit(f.request)).toThrow("activity publication unavailable");
+    await f.app.deps.sessionQueueLifecycle.close();
+    expect(f.starts()).toBe(1);
+    const admitted = await f.api.submissions.get({ key: f.request.key });
+    await settled(f, admitted!.sessionId);
+    expect(await f.api.submissions.get({ key: f.request.key })).toMatchObject({
+      status: "completed",
+      assistantMessageIds: ["answer-1"],
+    });
+  } finally {
+    publish.mockRestore();
+    await f.app.close();
+  }
+});
+
+test("retry wakes an admission after the original dispatch wake failed", async () => {
+  const f = await fixture();
+  const dispatch = spyOn(f.app.deps.sessionQueueLifecycle, "run").mockRejectedValueOnce(new Error("lost wake"));
+  try {
+    const saved = await f.api.submissions.submit(f.request);
+    expect(saved).toMatchObject({ status: "queued" });
+    expect(f.starts()).toBe(0);
+    const retried = await f.api.submissions.submit(f.request);
+    expect(retried.requestId).toBe(saved.requestId);
+    await f.app.deps.sessionQueueLifecycle.close();
+    expect(f.starts()).toBe(1);
+    await settled(f, retried.sessionId);
+    expect(await f.api.submissions.get({ key: f.request.key })).toMatchObject({
+      status: "completed",
+      assistantMessageIds: ["answer-1"],
+    });
+  } finally {
+    dispatch.mockRestore();
+    await f.app.close();
+  }
+});
+
+test("lost acknowledgements recover an admitted queue entry after a full host restart", async () => {
+  const root = mkdtempSync(join(tmpdir(), "submission-restart-"));
+  const f = await fixture(root);
+  let reopened: Awaited<ReturnType<typeof createTestApp>> | undefined;
+  try {
+    await f.app.deps.sessionQueueLifecycle.close();
+    const accepted = await f.api.submissions.submit(f.request);
+    expect(f.starts()).toBe(0);
+    await f.app.close();
+    reopened = await createTestApp({ ...f.options, harnessRegistry: f.registry() });
+    await reopened.startupSettled;
+    const api = createSessionsApi(reopened.deps, f.scope);
+    const retried = await api.submissions.submit(f.request);
+    expect(retried.requestId).toBe(accepted.requestId);
+    expect(retried.sessionId).toBe(accepted.sessionId);
+    expect(retried.deviceId).toBe(accepted.deviceId);
+    await settled({ ...f, app: reopened }, accepted.sessionId);
+    expect(await api.submissions.get({ key: f.request.key })).toMatchObject({
+      status: "completed",
+      assistantMessageIds: ["answer-1"],
+    });
+    expect(f.starts()).toBe(1);
+  } finally {
+    if (reopened) await reopened.close();
+    else await f.app.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+}, 15_000);
+
+test("continuation guards apply once and assistant output stays with its own request", async () => {
+  const f = await fixture();
+  try {
+    const first = await f.api.submissions.submit(f.request);
+    await settled(f, first.sessionId);
+    const current = (await f.app.deps.sessionService.get(first.sessionId))!;
+    const target = {
+      kind: "existing" as const,
+      sessionId: first.sessionId,
+      expectedRun: {
+        status: current.status,
+        startedAt: current.last_request_started,
+        endedAt: current.last_request_ended,
+      },
+    };
+    const input = { key: "next", target, prompt: "Second turn" };
+    const next = await f.api.submissions.submit(input);
+    await settled(f, next.sessionId);
+    expect(await f.api.submissions.submit(input)).toMatchObject({
+      requestId: next.requestId,
+      status: "completed",
+      assistantMessageIds: ["answer-2"],
+    });
+    expect(await f.api.submissions.get({ key: first.key })).toMatchObject({ assistantMessageIds: ["answer-1"] });
+    await expectRejection(f.api.submissions.submit({ ...input, key: "stale" })).toThrow("execution changed");
+    expect(await f.api.submissions.get({ key: "stale" })).toBeNull();
+    const controller = new AbortController();
+    controller.abort();
+    await expectRejection(
+      createSessionsApi(f.app.deps, { ...f.scope, signal: controller.signal }).submissions.get({ key: first.key }),
+    ).toThrow();
+    expect(f.starts()).toBe(2);
+  } finally {
+    await f.app.close();
+  }
+});
+
+test.each([
+  { output: "a reply", ids: ["answer-1"] },
+  { output: "an empty conversation", ids: [] },
+])("a completed receipt recovers $output after an interrupted receipt write", async ({ ids }) => {
+  const root = mkdtempSync(join(tmpdir(), "submission-output-restart-"));
+  const f = await fixture(root, { emptyConversation: ids.length === 0 });
+  let reopened: Awaited<ReturnType<typeof createTestApp>> | undefined;
+  const recordOutput = spyOn(f.app.deps.sessionQueueEntriesService, "recordSubmissionMessages")
+    .mockRejectedValueOnce(new Error("Temporary receipt write failure"))
+    .mockRejectedValueOnce(new Error("Receipt write still unavailable"));
+  try {
+    const submitted = await f.api.submissions.submit(f.request);
+    await settled(f, submitted.sessionId);
+    expect(await f.api.submissions.get({ key: submitted.key })).toMatchObject({ status: "running" });
+    await f.app.close();
+    reopened = await createTestApp({ ...f.options, harnessRegistry: f.registry() });
+    await reopened.startupSettled;
+    const api = createSessionsApi(reopened.deps, f.scope);
+    expect(await api.submissions.get({ key: submitted.key })).toMatchObject({
+      status: "completed",
+      assistantMessageIds: ids,
+    });
+    expect(f.starts()).toBe(1);
+  } finally {
+    recordOutput.mockRestore();
+    if (reopened) await reopened.close();
+    else await f.app.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+}, 15_000);
+
+test("a transient receipt write failure is retried in the same run", async () => {
+  const f = await fixture();
+  const record = spyOn(f.app.deps.sessionQueueEntriesService, "recordSubmissionMessages").mockRejectedValueOnce(
+    new Error("Temporary receipt write failure"),
+  );
+  try {
+    const submitted = await f.api.submissions.submit(f.request);
+    await settled(f, submitted.sessionId);
+    expect(await f.api.submissions.get({ key: submitted.key })).toMatchObject({
+      status: "completed",
+      assistantMessageIds: ["answer-1"],
+    });
+    expect(f.starts()).toBe(1);
+  } finally {
+    record.mockRestore();
+    await f.app.close();
+  }
+});
+
+test("a keyed continuation queues without answering an active host question", async () => {
+  const f = await fixture();
+  const session = await f.app.deps.sessionService.create({
+    project_id: f.project.id,
+    title: "Waiting",
+    agent: testHarnessId("receipts"),
+    status: "awaiting_input",
+  });
+  const owner = f.app.deps.sessionService.store.create(session.id, {
+    onApprovalRequest: () => {},
+    onQuestionAsked: async () => {},
+    onQuestionAnswered: () => {},
+  });
+  const question = owner.questionService
+    .ask({ id: "pending-question", toolUseId: "pending-tool", questions: [{ question: "Which option?" }] })
+    .catch(() => undefined);
+  try {
+    const request = {
+      key: "question-continuation",
+      target: { kind: "existing" as const, sessionId: session.id },
+      prompt: "Another task",
+    };
+    const result = await f.api.submissions.submit(request).catch((error) => error);
+    expect(owner.questionService.hasPending()).toBe(true);
+    expect(result).toMatchObject({ sessionId: session.id, status: "queued" });
+    expect(await f.api.submissions.submit(request)).toMatchObject({ requestId: result.requestId, status: "queued" });
+    expect(await f.app.deps.sessionQueueEntriesService.listPendingBySession(session.id)).toHaveLength(1);
+  } finally {
+    owner.questionService.dispose();
+    await question;
+    f.app.deps.sessionService.store.remove(session.id);
+    await f.app.close();
+  }
+});
+
+test("stopping while the provider reply is being saved preserves it in the cancelled receipt", async () => {
+  const f = await fixture();
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const settledReceipt = Promise.withResolvers<void>();
+  const queue = f.app.deps.sessionQueueEntriesService;
+  const record = queue.recordSubmissionMessages;
+  const finish = queue.finishSubmissionAfterCheckpoint;
+  const delay = spyOn(queue, "recordSubmissionMessages").mockImplementationOnce(async (...args) => {
+    entered.resolve();
+    await release.promise;
+    await record(...args);
+  });
+  const settlement = spyOn(queue, "finishSubmissionAfterCheckpoint").mockImplementationOnce(async (...args) => {
+    const result = await finish(...args);
+    settledReceipt.resolve();
+    return result;
+  });
+  try {
+    const submitted = await f.api.submissions.submit(f.request);
+    await entered.promise;
+    await f.app.deps.sessionService.cancel(submitted.sessionId);
+    expect(await f.api.submissions.get({ key: submitted.key })).toMatchObject({ status: "running" });
+    release.resolve();
+    await settledReceipt.promise;
+    expect(await f.api.submissions.get({ key: submitted.key })).toMatchObject({
+      status: "cancelled",
+      exitCause: "user_stop",
+      assistantMessageIds: ["answer-1"],
+    });
+  } finally {
+    release.resolve();
+    delay.mockRestore();
+    settlement.mockRestore();
+    await f.app.close();
+  }
+});
+
+test("stopping during provider startup keeps output emitted before the provider returned", async () => {
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const settledReceipt = Promise.withResolvers<void>();
+  const f = await fixture(undefined, {
+    beforeProviderReturns: async () => {
+      entered.resolve();
+      await release.promise;
+    },
+  });
+  const queue = f.app.deps.sessionQueueEntriesService;
+  const finish = queue.finishSubmissionAfterCheckpoint;
+  const settlement = spyOn(queue, "finishSubmissionAfterCheckpoint").mockImplementationOnce(async (...args) => {
+    const result = await finish(...args);
+    settledReceipt.resolve();
+    return result;
+  });
+  try {
+    const submitted = await f.api.submissions.submit(f.request);
+    await entered.promise;
+    await f.app.deps.sessionService.cancel(submitted.sessionId);
+    expect(await f.api.submissions.get({ key: submitted.key })).toMatchObject({ status: "running" });
+    release.resolve();
+    await settledReceipt.promise;
+    expect(await f.api.submissions.get({ key: submitted.key })).toMatchObject({
+      status: "cancelled",
+      exitCause: "user_stop",
+      assistantMessageIds: ["answer-1"],
+    });
+  } finally {
+    release.resolve();
+    settlement.mockRestore();
+    await f.app.close();
+  }
+});

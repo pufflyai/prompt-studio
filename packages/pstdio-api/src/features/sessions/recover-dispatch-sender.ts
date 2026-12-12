@@ -13,6 +13,7 @@ export const recoverDispatchSender = async (
   deps: SessionsRouteDeps,
   session: ExistingSession,
   entry: PendingQueueEntry,
+  outputPending?: "pending" | "saved",
 ) => {
   if (!entry.sender_json || entry.sender_json.afterTurn === undefined) return false;
   const sender = entry.sender_json;
@@ -40,15 +41,21 @@ export const recoverDispatchSender = async (
     return { messages: checkpoint.messages, fingerprint: checkpoint.fingerprint };
   };
   const saveCheckpoint = async (messages: SessionMessage[]) => {
-    if (await persistSessionMessages(session.id, messages, deps))
+    if (await persistSessionMessages(session.id, messages, deps)) {
+      await deps.sessionQueueEntriesService.recordSubmissionMessages(session.id, messages);
+      await deps.sessionQueueEntriesService.finishSubmissionAfterCheckpoint?.(session.id, entry.queue_position);
       await deps.sessionQueueEntriesService.remove(entry.queue_position);
+    }
   };
   const initial = await withSchedulingLock(async () => {
     const checkpoint = await readCurrentCheckpoint();
     if (!checkpoint) return null;
     // A durable exact request already proves delivery, even after a question
     // advances the run timestamp. Do not consult the provider for that proof.
-    if (hasSubmittedMessageCheckpoint(checkpoint.messages ?? [], checkpointInput)) {
+    if (
+      checkpoint.messages &&
+      (outputPending === "saved" || hasSubmittedMessageCheckpoint(checkpoint.messages, checkpointInput))
+    ) {
       await saveCheckpoint(checkpoint.messages!);
       return null;
     }
@@ -70,6 +77,8 @@ export const recoverDispatchSender = async (
     // Retain this guard rather than overwrite a changed checkpoint with a stale snapshot.
     if (checkpoint.fingerprint !== initial.fingerprint) return true;
     if (hasSubmittedMessageCheckpoint(messages, checkpointInput)) await saveCheckpoint(messages);
+    else if (outputPending)
+      await deps.sessionQueueEntriesService.failSubmissionWithoutCheckpoint?.(session.id, entry.queue_position);
     return true;
   });
 };
