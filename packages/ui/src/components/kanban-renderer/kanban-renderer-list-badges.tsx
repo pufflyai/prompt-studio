@@ -65,7 +65,14 @@ export const KanbanRendererListBadges = (props: { item: KanbanRendererListItem }
           </Popover.Trigger>
           <Portal>
             <Popover.Positioner>
-              <Popover.Content aria-label="Row properties" width="max-content" maxW="xs" p="xs">
+              <Popover.Content
+                aria-label="Row properties"
+                width="max-content"
+                maxW="xs"
+                p="xs"
+                onClick={(event) => event.stopPropagation()}
+                onDragStart={(event) => event.stopPropagation()}
+              >
                 <Wrap gap="2xs">{badges}</Wrap>
               </Popover.Content>
             </Popover.Positioner>

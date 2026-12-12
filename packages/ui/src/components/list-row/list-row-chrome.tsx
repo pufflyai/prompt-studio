@@ -37,6 +37,7 @@ export const ListRowChrome = (props: ListRowChromeProps) => {
   const generatedTriggerId = useId();
   const clipped = useTooltipOverflow(overflowRef);
   const tooltip = item.tooltip || (overflowRef && item.label);
+  const tooltipAvailable = !overflowRef || clipped;
 
   if (item.menuItems && item.menuItems.length > 0) {
     return (
@@ -75,15 +76,18 @@ export const ListRowChrome = (props: ListRowChromeProps) => {
     <ChakraTooltip.Root
       openDelay={tooltipOpenDelay}
       closeDelay={100}
-      disabled={Boolean(overflowRef && !clipped)}
+      disabled={!tooltipAvailable}
+      positioning={overflowRef ? { getAnchorElement: () => overflowRef.current } : undefined}
       ids={{ trigger: triggerId }}
     >
       {row}
-      <Portal>
-        <ChakraTooltip.Positioner>
-          <ChakraTooltip.Content>{tooltip}</ChakraTooltip.Content>
-        </ChakraTooltip.Positioner>
-      </Portal>
+      {tooltipAvailable ? (
+        <Portal>
+          <ChakraTooltip.Positioner>
+            <ChakraTooltip.Content>{tooltip}</ChakraTooltip.Content>
+          </ChakraTooltip.Positioner>
+        </Portal>
+      ) : null}
     </ChakraTooltip.Root>
   );
 };

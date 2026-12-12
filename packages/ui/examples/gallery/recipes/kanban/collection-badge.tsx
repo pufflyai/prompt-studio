@@ -92,6 +92,7 @@ function TicketResourceInteraction(props: { list?: boolean }) {
     draggable: true,
     onClick: () => setOpened("Ticket"),
     customSlots,
+    badges: [{ attributeId: "priority", label: "Medium priority" }],
   };
   const listWidth = narrow ? "240px" : "full";
   return (

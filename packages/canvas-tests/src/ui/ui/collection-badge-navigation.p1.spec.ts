@@ -46,6 +46,8 @@ test("a narrow list keeps the ticket title visible and its badges usable", async
   await expect(workspace).toBeHidden();
   const more = ticket.getByRole("button", { name: "Show row properties" });
   await more.press("Enter");
+  await frame.getByRole("dialog", { name: "Row properties" }).getByText("Medium priority").click();
+  await expect(frame.getByRole("status")).toHaveText("Opened: None; Drags: 0");
   await workspace.click();
   await expect(frame.getByRole("status")).toHaveText("Opened: Workspace; Drags: 0");
   await frame.getByRole("button", { name: "Widen list" }).click();
