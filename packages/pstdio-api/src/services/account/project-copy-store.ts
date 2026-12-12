@@ -1,6 +1,7 @@
 import { serviceAddress } from "pstdio-sync/relay";
 import { identitySchema, projectDeletionStatusSchema } from "pstdio-sync-contracts";
 import { z } from "zod";
+import { AccountRequestError } from "./account-errors";
 import type { ScopedDeviceLogin } from "./native-store";
 import { readPrivateFile, serializeNativeWrite, writePrivateFile } from "./private-file";
 
@@ -61,6 +62,12 @@ const matches = (row: AccountDevice, identity: AccountDevice) =>
 const isCopy = (row: ProjectCopy, key: CopyIdentity) => row.projectId === key.projectId && matches(row, key);
 const sameAdmission = (left: TeamAdmission, right: TeamAdmission) =>
   left.projectId === right.projectId && matches(left, right);
+
+const checkDownloadMembership = (rosters: ProjectRoster[], copy: ProjectCopy) => {
+  const roster = rosters.find((row) => matches(row, copy));
+  if (roster && !roster.ids.includes(copy.projectId))
+    throw new AccountRequestError("This project is no longer available to download");
+};
 
 // The catalog survives logout without putting the choice or device credential into synced content.
 export const createProjectCopyStore = (accountFile: string) => {
@@ -140,20 +147,47 @@ export const createProjectCopyStore = (accountFile: string) => {
       serializeNativeWrite(path, async () => (await read()).copies.filter((row) => row.deviceId === deviceId)),
     roster: (identity: AccountDevice) =>
       serializeNativeWrite(path, async () => (await read()).rosters.find((row) => matches(row, identity))),
-    rememberRoster: (identity: AccountDevice, roster: Pick<ProjectRoster, "ids" | "deletions" | "projectDeletion">) =>
+    rememberRoster: (
+      identity: AccountDevice,
+      roster: Pick<ProjectRoster, "ids" | "deletions" | "projectDeletion">,
+      canConfirmDeparture: boolean,
+    ) =>
       serializeNativeWrite(path, async () => {
         const current = await read();
         const { managerOrigin, accountId, userId, deviceId } = identity;
         const next = rosterSchema.parse({ managerOrigin, accountId, userId, deviceId, ...roster });
         const previous = current.rosters.find((row) => matches(row, identity));
+
+        // A personal project that left a known roster stopped syncing on another device.
+        // A missing team grant or a never-confirmed partial download has a different lifecycle.
+        const departed = new Set(identity.userId ? [] : previous?.ids);
+        for (const id of next.ids) departed.delete(id);
+        for (const deletion of next.deletions) departed.delete(deletion.workbenchId);
+        const copies = current.copies.filter((copy) => {
+          if (copy.phase !== "downloading" || !matches(copy, identity) || !departed.has(copy.projectId)) return true;
+          if (canConfirmDeparture) return false;
+          // Keep the last confirmed membership until Relay access and deletion receipts can both be read.
+          next.ids.push(copy.projectId);
+          return true;
+        });
         if (JSON.stringify(previous) === JSON.stringify(next)) return;
         const otherDevices = current.rosters.filter((row) => !matches(row, identity));
-        await writePrivateFile(path, { ...current, rosters: [...otherDevices, next] });
+        await writePrivateFile(path, { ...current, copies, rosters: [...otherDevices, next] });
+      }),
+    stopDownload: (key: CopyIdentity) =>
+      serializeNativeWrite(path, async () => {
+        const current = await read();
+        const copies = current.copies.filter((copy) => !isCopy(copy, key) || copy.phase !== "downloading");
+        const roster = current.rosters.find((row) => matches(row, key));
+        if (copies.length === current.copies.length && !roster?.ids.includes(key.projectId)) return;
+        if (roster) roster.ids = roster.ids.filter((id) => id !== key.projectId);
+        await writePrivateFile(path, { ...current, copies });
       }),
     recordDiscovery: (record: ProjectCopy) =>
       serializeNativeWrite(path, async () => {
         const current = await read();
         const copy = copySchema.parse(record);
+        checkDownloadMembership(current.rosters, copy);
         const existing = current.copies.find((row) => isCopy(row, copy));
         if (existing) return existing.phase === "downloading";
         await writePrivateFile(path, { ...current, copies: [...current.copies, copy] });
@@ -163,6 +197,7 @@ export const createProjectCopyStore = (accountFile: string) => {
       serializeNativeWrite(path, async () => {
         const current = await read();
         const copy = copySchema.parse(record);
+        if (copy.phase === "downloading") checkDownloadMembership(current.rosters, copy);
         await writePrivateFile(path, {
           ...current,
           copies: [...current.copies.filter((row) => !isCopy(row, copy)), copy],
