@@ -110,6 +110,19 @@ test("durable concurrent wakes bind separate instruction files outside the share
       "nested/AGENTS.md",
     ]);
 
+    const activeId = receipts[0]!.sessionId;
+    const incompatible = await app.app.request(`/v1/sessions/${activeId}/follow-up`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ agent: testHarnessId("unsupported"), prompt: "Continue the same work" }),
+    });
+    expect(incompatible.status).toBe(400);
+    expect(await app.deps.sessionService.get(activeId)).toMatchObject({
+      agent: testHarnessId("instructions"),
+      agent_session_id: "native-0",
+    });
+    expect(await app.deps.sessionQueueEntriesService.listPendingBySession(activeId)).toEqual([]);
+
     const unrelated = { workbenchId: project.id, extensionId: "pstdio.unrelated" };
     const immutable = await app.deps.assetTransferService.stage(unrelated, "unrelated", new Blob(["Stored asset"]));
     finished.resolve();

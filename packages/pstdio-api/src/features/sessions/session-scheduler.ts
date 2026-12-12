@@ -5,6 +5,7 @@ import type { CreateSessionInput, StartOrQueueResult } from "./session-scheduler
 export type { StartOrQueueResult } from "./session-scheduler-types";
 
 import { ANSWER_WITH_FILES_ERROR, hasPendingProviderQuestion, QuestionReplyRejectedError } from "./live-question-reply";
+import { assertSessionInstructionHarness } from "./session-instruction-files";
 import { prepareHostQuestionDelivery } from "./session-question-delivery";
 import { reserveQuestionDispatch } from "./session-question-dispatch";
 import { createSessionQueueDrain } from "./session-queue-drain";
@@ -12,7 +13,6 @@ import { prepareQueuedSessionRecovery } from "./session-queue-recovery";
 import { SessionCancellationCleanupError } from "./session-request-cancellation";
 import {
   createSubmittedDispatchEntry,
-  type DispatchContext,
   type ExistingSession,
   hasCreateCapacity,
   insertAbortAwareFollowUp,
@@ -43,9 +43,10 @@ const runOnCreated = async (
   }
 };
 
-const resolveDispatchContext = (input: StartExistingInput, fresh: ExistingSession): DispatchContext => {
+const resolveDispatchContext = async (deps: SessionsRouteDeps, input: StartExistingInput, fresh: ExistingSession) => {
   const agentId = input.agentId ?? fresh.agent!;
   const switchingAgent = input.agentId != null && input.agentId !== fresh.agent;
+  if (switchingAgent) await assertSessionInstructionHarness(deps, fresh, agentId);
   const model = input.model ?? (switchingAgent ? undefined : (fresh.last_selected_model ?? undefined));
   const params = input.params ?? (switchingAgent ? undefined : (fresh.params_json ?? undefined));
   return { ...input, session: fresh, agentId, switchingAgent, model, params };
@@ -245,7 +246,7 @@ export const createSessionScheduler = (deps: SessionsRouteDeps) => {
     const fresh = await deps.sessionService.get(input.session.id);
     if (!fresh) throw new Error(`Session not found: ${input.session.id}`);
     assertObservedRun(input, fresh);
-    const context = resolveDispatchContext(input, fresh);
+    const context = await resolveDispatchContext(deps, input, fresh);
     const status = fresh.status;
 
     if (input.submission) {

@@ -96,12 +96,17 @@ export const insertFollowUpEntry = async (
   deps: SessionsRouteDeps,
   input: DispatchContext & { transitionToQueued: boolean },
 ) => {
-  await updateExistingDispatchSelection(deps, input);
+  if (!input.submission) await updateExistingDispatchSelection(deps, input);
+  const selection =
+    input.submission && (input.model || input.params)
+      ? { last_selected_model: input.model, params_json: input.params }
+      : undefined;
 
   const payload = {
     id: input.session.id,
     submission: input.submission,
     expectedRun: input.expectedRun,
+    selection,
     prompt: input.prompt,
     sender_json: input.sender,
     request_kind: "follow_up",
