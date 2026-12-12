@@ -41,10 +41,6 @@ export const Inbox = (props: { input: ExampleViewInput }) => {
     await input.host.page.updateParams({ selection: id });
     await input.host.navigate({ kind: "panel", panel: pigeonReader });
   };
-  // The showcase opens with its reading pane visible; reveal it once when the inbox mounts.
-  useEffect(() => {
-    void input.host.navigate({ kind: "panel", panel: pigeonReader });
-  }, [input.host]);
   return (
     <Stack h="full" gap="0" fontFamily="heading">
       <Stack gap="comfortable" p="sm" flexShrink={0}>
