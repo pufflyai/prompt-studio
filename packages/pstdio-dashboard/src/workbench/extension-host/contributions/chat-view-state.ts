@@ -40,25 +40,23 @@ export const projectChatState = (
     : { ...next, ...present(next.conversation.messages ?? [], next.pending, next.conversation.queuedFollowUps) };
 };
 
-const createChatViewReader = (read: () => ReturnType<typeof initialChatState>) => {
-  let previous: ReturnType<typeof initialChatState> | undefined;
+type ChatState = ReturnType<typeof initialChatState>;
+
+export const sameChatView = (previous: ChatState, next: ChatState) =>
+  previous === next ||
+  (previous.draft.values === next.draft.values &&
+    previous.draft.attachments === next.draft.attachments &&
+    Object.keys(next).every(
+      (key) => key === "draft" || previous[key as keyof ChatState] === next[key as keyof ChatState],
+    ));
+
+const createChatViewReader = (read: () => ChatState) => {
+  let previous: ChatState | undefined;
   let view: ReturnType<typeof chatViewState>;
   return () => {
     const next = read();
-    if (previous !== next) {
-      // Only the composer observes text. Model, attachment and transcript changes still update the chat view.
-      if (
-        !previous ||
-        next.draft.values !== previous.draft.values ||
-        next.draft.attachments !== previous.draft.attachments ||
-        Object.keys(next).some(
-          (key) => key !== "draft" && next[key as keyof typeof next] !== previous?.[key as keyof typeof next],
-        )
-      ) {
-        view = chatViewState(next);
-      }
-      previous = next;
-    }
+    if (!previous || !sameChatView(previous, next)) view = chatViewState(next);
+    previous = next;
     return view;
   };
 };

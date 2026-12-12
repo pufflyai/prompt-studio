@@ -2,10 +2,14 @@ import { createWorkbenchStore } from "../../model/shared/store/workbench-store";
 import { runWorkbenchEffect } from "../../model/shared/workbench-effect";
 
 // Every patch updates the model in order. Views can skip intermediate transcripts before
-// paint, while an edit, approval, or other non-transcript change wakes them immediately.
-export const createChatProjection = <State extends object>(initialState: State) => {
+// paint. Composer-only text updates do not wake the transcript or flush its queued frame.
+export const createChatProjection = <State extends object>(
+  initialState: State,
+  sameView: (previous: State, next: State) => boolean,
+) => {
   const store = createWorkbenchStore({ name: "workbench.chat", initialState });
   const views = new Set<() => void>();
+  let pendingView = false;
   let immediate = false;
   let frame: number | undefined;
   const paint = () => {
@@ -18,8 +22,10 @@ export const createChatProjection = <State extends object>(initialState: State) 
   };
   store.subscribe(() => {
     const transcriptOnly = !immediate;
+    const changed = pendingView;
+    pendingView = false;
     immediate = false;
-    if (!views.size) return;
+    if (!changed || !views.size) return;
     if (transcriptOnly && typeof requestAnimationFrame === "function") {
       frame ??= requestAnimationFrame(paint);
       return;
@@ -39,11 +45,14 @@ export const createChatProjection = <State extends object>(initialState: State) 
       },
     },
     publish(snapshot: State, transcriptOnly = false) {
-      // A later patch in the same workbench batch must not defer an earlier control or draft edit.
-      immediate ||= !transcriptOnly;
+      const changed = !sameView(store.getState(), snapshot);
+      pendingView ||= changed;
+      // A later patch in the same workbench batch must not defer an earlier control change.
+      immediate ||= changed && !transcriptOnly;
       store.setState(snapshot, true, "projectChat");
     },
     retire(snapshot: State) {
+      pendingView = true;
       immediate = true;
       store.setState(snapshot, true, "retireChat");
     },

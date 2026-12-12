@@ -15,7 +15,7 @@ import { createChatSnapshot } from "./chat-snapshot";
 import { createChatProjection } from "./chat-stream-paint";
 import { createChatSubmissionRunner, type DirectChatSubmission, type TrackChatSubmission } from "./chat-submission";
 import { createChatSubmissionHandoff } from "./chat-submission-handoff";
-import { createChatViewReaders, initialChatState, projectChatState } from "./chat-view-state";
+import { createChatViewReaders, initialChatState, projectChatState, sameChatView } from "./chat-view-state";
 
 export interface ChatSessionInput {
   initial?: ChatRendererSnapshot;
@@ -121,7 +121,7 @@ const captureChatWatchError = (
 export const createChatSession = (input: ChatSessionInput) => {
   let state = initialChatState(input.initial);
   let errorRevision = 0;
-  const projection = createChatProjection(state);
+  const projection = createChatProjection(state, sameChatView);
   const present = createChatSubmissionPresentation();
   const publish = (update: Partial<typeof state>, transcriptOnly = false) => {
     if (Object.hasOwn(update, "error")) errorRevision++;
@@ -278,7 +278,7 @@ export const createChatSession = (input: ChatSessionInput) => {
     finite.stop();
   };
   return {
-    ...createChatViewReaders(() => (retired ? retiredState : state), projection.subscriptions.subscribeToView),
+    ...createChatViewReaders(() => (retired ? retiredState : state), projection.subscriptions.subscribe),
     query: finite.query,
     actionOperations: input.actionOperations,
     suspend: stop,

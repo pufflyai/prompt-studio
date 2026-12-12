@@ -41,7 +41,7 @@ export const WorkspaceAvailability = () => {
       <Button onClick={() => setEnabled(!enabled)}>{enabled ? "Remove Workspaces" : "Install Workspaces"}</Button>
       <NativeChatWorkspace
         conversation={conversation}
-        draft={{ text: "", attachments: [], values: {} }}
+        draft={{ values: {} }}
         run={async () => ({})}
         changeValues={() => {}}
       />
