@@ -1,6 +1,6 @@
 import { rmSync } from "node:fs";
 import { defaultPageResourceCodec } from "@pstdio/sdk/extensions";
-import { createPlannerAttempt, createPlannerTicket, getPlannerTicketStatuses } from "../helpers/planner-api";
+import { createPlannerTicket, getPlannerTicketStatuses, startPlannerWork } from "../helpers/planner-api";
 import { expect, test } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
 import {
@@ -26,7 +26,7 @@ test("shows the same ticket and workspace actions on rows and open page headers"
       content: "Keep actions beside resources",
       statusId,
     });
-    const attempt = await createPlannerAttempt(request, apiBase, project.id, {
+    const attempt = await startPlannerWork(request, apiBase, project.id, {
       ticketId: ticket.id,
     });
 

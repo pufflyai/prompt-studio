@@ -4,6 +4,7 @@ import { CollaborativeMarkdownEditorExamples } from "./markdown-editor/collabora
 import { LazyMarkdownEditorExamples } from "./markdown-editor/lazy-markdown-editor";
 import { MarkdownEditorExamples } from "./markdown-editor/markdown-editor";
 import { MarkdownEditorCollaborationExamples } from "./markdown-editor/markdown-editor-collaboration";
+import { MarkdownEditorDocumentTypographyExamples } from "./markdown-editor/markdown-editor-document-typography";
 import { MarkdownEditorLosslessExamples } from "./markdown-editor/markdown-editor-lossless";
 import { MarkdownEditorPresenceExamples } from "./markdown-editor/markdown-editor-presence";
 import { MarkdownEditorTablesExamples } from "./markdown-editor/markdown-editor-tables";
@@ -41,4 +42,12 @@ export const CollaborativeEditor = {
 
 export const LazyEditor = {
   render: () => <Gallery title="Lazy editor" example={LazyMarkdownEditorExamples} />,
+} satisfies CanvasFrame;
+
+export const DocumentTypography = {
+  name: "Document typography",
+  description:
+    "Rich text in a theme that sets `pstdio.uiCore.documentFontFamily` and `displayFontFamily` to Georgia and `textLink.foreground` to violet. Switch the frame's theme to compare with the defaults.",
+  defaultTheme: "document-serif",
+  render: () => <Gallery title="Document typography" example={MarkdownEditorDocumentTypographyExamples} />,
 } satisfies CanvasFrame;

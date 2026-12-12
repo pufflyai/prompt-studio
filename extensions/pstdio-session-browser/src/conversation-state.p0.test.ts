@@ -102,7 +102,7 @@ test("accepted steering uses its native delivery identity exactly once", () => {
   expect(state.queuedFollowUps).toEqual([]);
 });
 
-test("steering handoff keeps attachments until native confirmation includes them", () => {
+test("an incomplete native echo leaves the sent files in the held queue entry", () => {
   const file = { type: "file" as const, fileId: "A", filename: "A.txt", url: "/A" };
   const sender = { type: "user" as const, id: "reader", name: "Reader", requestId: "steered" };
   const state = conversationState(
@@ -128,8 +128,33 @@ test("steering handoff keeps attachments until native confirmation includes them
       ],
     },
   );
-  expect(state.messages).toHaveLength(1);
-  expect(state.messages[0].parts).toContainEqual(file);
+  expect(state.messages).toEqual([]);
+  expect(state.queuedFollowUps).toMatchObject([{ attachments: [{ id: "A", url: "/A" }] }]);
+});
+
+test("a held send stays in the queue until its native message arrives", () => {
+  const state = conversationState(
+    "s",
+    [{ id: "queued-prompt-s-2", role: "user", parts: [{ type: "text", text: "next" }] }],
+    {
+      activeRunStartedAt: "run",
+      steeringAvailable: true,
+      steeringUnavailableReason: null,
+      requests: [
+        {
+          queuePosition: 2,
+          revision: "r",
+          prompt: "next",
+          model: null,
+          params: {},
+          attachments: [],
+          steeringDelivery: { id: "delivery", runStartedAt: "run" },
+        },
+      ],
+    },
+  );
+  expect(state.messages).toEqual([]);
+  expect(state.queuedFollowUps).toMatchObject([{ prompt: "next", steeringDelivery: { id: "delivery" } }]);
 });
 
 test("a delayed queue snapshot skips the delivered request and keeps identical pending prompts", () => {

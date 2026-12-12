@@ -12,6 +12,7 @@
 .rich-text {
   --rich-text-font-scale: 1;
   --rich-text-list-indent: 1.5rem;
+  font-family: var(--chakra-fonts-document);
   font-size: calc(1rem * var(--rich-text-font-scale));
 }
 
@@ -83,9 +84,9 @@
   font-size: 0.94em;
 }
 
-/* Links (use semantic blue) */
+/* Links use the theme's link color */
 .rich-text__link {
-  color: var(--chakra-colors-blue-600);
+  color: var(--chakra-colors-fg-link);
   text-decoration: none;
   cursor: pointer;
 }
@@ -677,7 +678,7 @@ li.rich-text__nestedListItem {
    Headings & paragraphs (migrated to v3 token vars)
    ----------------------------------------------------------------------------- */
 .rich-text__h1 {
-  font-family: var(--chakra-fonts-body);
+  font-family: var(--chakra-fonts-document);
   font-size: calc(var(--chakra-font-sizes-4xl) * var(--rich-text-font-scale));
   font-weight: var(--chakra-font-weights-medium);
   line-height: 120%;
@@ -691,7 +692,7 @@ li.rich-text__nestedListItem {
 }
 
 .rich-text__h1_2 {
-  font-family: var(--chakra-fonts-body);
+  font-family: var(--chakra-fonts-document);
   font-size: calc(var(--chakra-font-sizes-3xl) * var(--rich-text-font-scale));
   font-weight: var(--chakra-font-weights-medium);
   line-height: 120%;
@@ -701,7 +702,7 @@ li.rich-text__nestedListItem {
 }
 
 .rich-text__h2 {
-  font-family: var(--chakra-fonts-body);
+  font-family: var(--chakra-fonts-document);
   font-size: calc(var(--chakra-font-sizes-3xl) * var(--rich-text-font-scale));
   font-weight: var(--chakra-font-weights-medium);
   line-height: 120%;
@@ -711,7 +712,7 @@ li.rich-text__nestedListItem {
 }
 
 .rich-text__h2_2 {
-  font-family: var(--chakra-fonts-body);
+  font-family: var(--chakra-fonts-document);
   font-size: calc(var(--chakra-font-sizes-2xl) * var(--rich-text-font-scale));
   font-weight: var(--chakra-font-weights-medium);
   line-height: 120%;
@@ -721,7 +722,7 @@ li.rich-text__nestedListItem {
 }
 
 .rich-text__h3 {
-  font-family: var(--chakra-fonts-body);
+  font-family: var(--chakra-fonts-document);
   font-size: calc(var(--chakra-font-sizes-lg) * var(--rich-text-font-scale));
   font-weight: var(--chakra-font-weights-medium);
   line-height: 120%;
@@ -731,7 +732,7 @@ li.rich-text__nestedListItem {
 }
 
 .rich-text__h3_2 {
-  font-family: var(--chakra-fonts-body);
+  font-family: var(--chakra-fonts-document);
   font-size: calc(var(--chakra-font-sizes-lg) * var(--rich-text-font-scale));
   font-weight: var(--chakra-font-weights-medium);
   line-height: 120%;
@@ -740,7 +741,7 @@ li.rich-text__nestedListItem {
 }
 
 .rich-text__p {
-  font-family: var(--chakra-fonts-body);
+  font-family: var(--chakra-fonts-document);
   font-size: calc(var(--chakra-font-sizes-md) * var(--rich-text-font-scale));
   line-height: 171%;
   letter-spacing: 0.14px;
@@ -786,7 +787,7 @@ li.rich-text__nestedListItem {
 }
 
 .rich-text__p2 {
-  font-family: var(--chakra-fonts-body);
+  font-family: var(--chakra-fonts-document);
   font-size: calc(var(--chakra-font-sizes-md) * var(--rich-text-font-scale));
   line-height: 171%;
   letter-spacing: 0.14px;
