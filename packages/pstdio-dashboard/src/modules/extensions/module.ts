@@ -211,11 +211,11 @@ export const createExtensionsModule = (input: CreateExtensionsModuleInput = {}) 
           if (refreshed.displaced) restoreExtensionContributionRefreshLayout(ctx, refreshLayout);
           const completedSettings = retiredSettings;
           retiredSettings = undefined;
-          completedSettings?.complete();
           if (pageLocationBeforeRefresh && (refreshed.displaced || displacedPageLocation)) {
             const replay = ctx.pageLocations.replay(pageLocationBeforeRefresh);
             displacedPageLocation = replay.ok ? undefined : pageLocationBeforeRefresh;
           }
+          completedSettings?.complete();
         });
         notifyUnresolvedExtensionMenus(ctx, metadata ?? nextResolvedMetadata);
         if (ctx.views.getView(dashboardWidgetIds.dashboardSidenav)) {

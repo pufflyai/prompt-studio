@@ -1,8 +1,10 @@
 import { expect, test } from "bun:test";
 import type { WorkbenchExtensionMetadata } from "@pstdio/sdk/api";
 import { createScopedQueryClient } from "@pstdio/sdk/extensions";
+import { dashboardHomePage } from "@/home-page.fixture";
 import { selectDashboardProject } from "@/shared/app/project-context";
-import { createWorkbench } from "@/workbench/public/index";
+import { resolveDashboardPersistenceScope } from "@/shared/workbench/dashboard-persistence-scope";
+import { createWorkbench, type WorkbenchLayout } from "@/workbench/public/index";
 import { createWorkbenchSettingsModule, WORKBENCH_SETTINGS_OPEN_COMMAND_ID } from "@/workbench/public/react";
 import { createExtensionSettingsRetirement } from "./extension-settings-authority";
 import { createExtensionsModule } from "./module";
@@ -10,9 +12,9 @@ import { emptyAppearance, flushMicrotasks, metadata } from "./module-test-fixtur
 
 const panelId = "pstdio.extension-lab.settings-panel.account";
 const viewId = metadata.views[0]!.id;
-const accountMetadata = (title: string): WorkbenchExtensionMetadata => ({
+const accountMetadata = (title: string, withPage = false): WorkbenchExtensionMetadata => ({
   ...metadata,
-  pages: [],
+  pages: withPage ? metadata.pages : [],
   navigationItems: [],
   views: [{ ...metadata.views[0]!, title }],
   settingsPanels: [
@@ -25,11 +27,30 @@ const accountMetadata = (title: string): WorkbenchExtensionMetadata => ({
   ],
 });
 
-const fixture = async () => {
+const fixture = async (withPage = false) => {
   const queries = createScopedQueryClient({ runtimeId: crypto.randomUUID(), accountId: "old", extensionId: "pstdio" });
   const fresh = Promise.withResolvers<WorkbenchExtensionMetadata>();
   let reads = 0;
-  const workbench = createWorkbench();
+  const layouts = new Map<string | undefined, WorkbenchLayout>();
+  const workbench = createWorkbench({
+    defaultPage: dashboardHomePage,
+    resolvePagePersistenceScope: resolveDashboardPersistenceScope,
+    layoutPersistence: {
+      getLayout: (scope) => layouts.get(scope),
+      setLayout: (layout, scope) => {
+        layouts.set(scope, structuredClone(layout));
+      },
+    },
+  });
+  workbench.views.registerView({ id: "home", title: "Home", body: { kind: "react", render: () => null } });
+  workbench.pages.registerPage({
+    id: "home",
+    ref: dashboardHomePage,
+    path: "home",
+    modeId: "project",
+    main: { kind: "view", view: { kind: "view", id: "home" }, cardinality: "one" },
+    slots: [],
+  });
   workbench.modes.registerMode({ id: "project", label: "Project", activate: () => {} });
   workbench.registerModule(createWorkbenchSettingsModule());
   selectDashboardProject(workbench, { id: "settings-account", name: "Account settings" });
@@ -37,10 +58,20 @@ const fixture = async () => {
     createExtensionsModule({
       queries,
       loadAppearance: async () => emptyAppearance,
-      loadMetadata: () => (++reads === 1 ? Promise.resolve(accountMetadata("Old private account")) : fresh.promise),
+      loadMetadata: () =>
+        ++reads === 1 ? Promise.resolve(accountMetadata("Old private account", withPage)) : fresh.promise,
     }),
   );
   await flushMicrotasks();
+  if (withPage) {
+    workbench.pageLocations.setProject("settings-account");
+    expect(
+      workbench.pageLocations.navigate({
+        kind: "page",
+        page: { extensionId: "pstdio.extension-lab", kind: "page", id: "labPage" },
+      }).ok,
+    ).toBe(true);
+  }
   await workbench.commands.executeCommand(WORKBENCH_SETTINGS_OPEN_COMMAND_ID, { panelId });
   const shell = () => workbench.layout.getLayout().regions.overlay.widgets[0];
   expect(shell()?.resource?.metadata?.panelId).toBe(panelId);
@@ -57,7 +88,7 @@ const fixture = async () => {
     fresh,
     retire,
     async close() {
-      fresh.resolve(accountMetadata("Fresh signed-out account"));
+      fresh.resolve(accountMetadata("Fresh signed-out account", withPage));
       registration.dispose();
       queries.dispose();
       await workbench.dispose();
@@ -220,10 +251,41 @@ for (const action of ["close", "navigate"] as const) {
         f.workbench.layout.setPersistenceScope("fallback-mode");
       });
       pending.complete();
-      expect(f.shell()).toBeUndefined();
+      if (action === "close") expect(f.shell()).toBeUndefined();
+      else expect(f.shell()?.resource?.metadata?.panelId).toBe("runtime");
     } finally {
       pending.dispose();
       await f.close();
     }
   });
 }
+
+// Critical: an active extension page falls back through more than one layout scope.
+test("global settings survives retirement of the active extension page and its replacement catalog", async () => {
+  const f = await fixture(true);
+  try {
+    await f.retire();
+    expect(f.shell()?.resource).toEqual({ type: "workbench-settings", id: panelId, metadata: { panelId } });
+    f.fresh.resolve(accountMetadata("Fresh signed-out account", true));
+    await flushMicrotasks();
+    await flushMicrotasks();
+    expect(f.workbench.pages.store.getState().location).toEqual({ page: dashboardHomePage });
+    expect(f.shell()?.resource?.metadata?.panelId).toBe(panelId);
+    expect(f.shell()?.resource?.label).toBe("Fresh signed-out account");
+  } finally {
+    await f.close();
+  }
+});
+
+test("global settings survives a layout rotation after its retirement callback returns", async () => {
+  const f = await fixture();
+  const pending = createExtensionSettingsRetirement(f.workbench);
+  try {
+    pending.retire(() => {});
+    f.workbench.layout.setPersistenceScope("later-fallback-mode");
+    expect(f.shell()?.resource).toEqual({ type: "workbench-settings", id: panelId, metadata: { panelId } });
+  } finally {
+    pending.dispose();
+    await f.close();
+  }
+});
