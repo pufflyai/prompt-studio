@@ -57,11 +57,11 @@ export const createExtensionSettingsRetirement = (ctx: WorkbenchModuleContext) =
       !observing ||
       !carry?.opening() ||
       carry.projectId !== ctx.pages.store.getState().projectId ||
-      ctx.layout.getLayout().regions.overlay.widgets.length
+      ctx.layout.getLayout().regions.overlay.widgets.some((widget) => widget.widgetId !== carry.shell.widgetId)
     )
       return;
-    // Keep the prepared opening's identity: the old private viewer was already
-    // retired. A fresh overlay opening here would discard fences for nested rotations.
+    // Replace a restored older Settings destination only while this opening is
+    // current. Explicit navigation rotates the token; unrelated overlays remain.
     const layout = ctx.layout.getLayout();
     ctx.layout.restoreLayout({
       ...layout,

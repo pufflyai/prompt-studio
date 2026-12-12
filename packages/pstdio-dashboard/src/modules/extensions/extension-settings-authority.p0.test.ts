@@ -289,3 +289,48 @@ test("global settings survives a layout rotation after its retirement callback r
     await f.close();
   }
 });
+
+// Critical: a fallback scope can already contain Settings from an earlier visit.
+for (const action of ["retain", "navigate", "close"] as const) {
+  test(`restoring older Settings respects the current opening (${action})`, async () => {
+    const layouts = new Map<string | undefined, WorkbenchLayout>();
+    const workbench = createWorkbench({
+      layoutPersistence: {
+        getLayout: (scope) => layouts.get(scope),
+        setLayout: (layout, scope) => {
+          layouts.set(scope, structuredClone(layout));
+        },
+      },
+    });
+    workbench.registerModule(createWorkbenchSettingsModule());
+    for (const id of ["teams", "runtime", "appearance"])
+      workbench.settings.registerPanel({ id, title: id, scope: "global", kind: "schema", preferences: [] });
+    let pending: ReturnType<typeof createExtensionSettingsRetirement> | undefined;
+    let interruption: { dispose(): void } | undefined;
+    const shell = () => workbench.layout.getLayout().regions.overlay.widgets[0];
+    try {
+      workbench.layout.setPersistenceScope("fallback");
+      await workbench.commands.executeCommand(WORKBENCH_SETTINGS_OPEN_COMMAND_ID, { panelId: "runtime" });
+      workbench.layout.setPersistenceScope("active");
+      await workbench.commands.executeCommand(WORKBENCH_SETTINGS_OPEN_COMMAND_ID, { panelId: "teams" });
+      // A newer user action during the transition must win over the carried opening.
+      interruption = workbench.layout.onDidChangePersistenceScope(() => {
+        if (action === "close") workbench.overlays.closeOverlay(shell()!.widgetId);
+        if (action === "navigate")
+          workbench.overlays.openOverlay("workbench.settings", {
+            resource: { type: "workbench-settings", id: "appearance", metadata: { panelId: "appearance" } },
+          });
+      });
+      pending = createExtensionSettingsRetirement(workbench);
+      pending.retire(() => workbench.layout.setPersistenceScope("fallback"));
+      const expected = { retain: "teams", navigate: "appearance", close: undefined }[action];
+      expect(shell()?.resource?.metadata?.panelId).toBe(expected);
+      pending.complete();
+      expect(shell()?.resource?.metadata?.panelId).toBe(expected);
+    } finally {
+      interruption?.dispose();
+      pending?.dispose();
+      await workbench.dispose();
+    }
+  });
+}
