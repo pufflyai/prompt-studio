@@ -70,7 +70,7 @@ pst sessions create --prompt "Review this repository" --agent pstdio.harness-cod
 pst sessions create --prompt "Review this workspace" --workspace-id WS-1
 ```
 
-`--workspace-id` accepts a workspace ID or a [workspace shorthand](0005-workspaces.md), such as `WS-1` for a standalone workspace or `PS-12_A1` for the first Planner attempt at ticket `PS-12`.
+`--workspace-id` accepts a workspace ID or a [workspace shorthand](0005-workspaces.md), such as `WS-1` for a standalone workspace or `PS-12_A1` for the first workspace created for ticket `PS-12`.
 
 Other create options are `--title`, `--project-id`, `--attach` (repeat it for more files), and `--original-session-id` (the session that started this one).
 

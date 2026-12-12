@@ -1,14 +1,6 @@
-import type { ActorRef } from "./attempt-types";
+import type { ActorRef } from "./actors";
 
-export type ReviewRequestReason =
-  | "approved-revision"
-  | "ambiguous-dependency-attempt"
-  | "divergent-dependency-attempts"
-  | "dependency-cycle"
-  | "dependency-missing"
-  | "implementation-disconnected"
-  | "review-disconnected"
-  | "workspace-adoption-required";
+export type ReviewRequestReason = "dependency-missing" | "dependency-cycle";
 
 export interface ReviewOption {
   id: string;
@@ -39,11 +31,8 @@ export interface ReviewRequest {
   requestedAt: string;
   requestedBy: ActorRef;
   context: {
-    attemptId?: string;
-    affectedAction?: "implementation" | "merge";
     reason: ReviewRequestReason | null;
     workspaceId: string | null;
-    attemptRevision: number | null;
     sessionId: string | null;
     relatedSessionId: string | null;
   };
@@ -54,7 +43,11 @@ export type ReviewOutcome =
   | { kind: "cancelled"; at: string; by: ActorRef; reason: string };
 
 // Stored under the request ID; the copy of the ID lets one list read join every outcome.
-export type StoredReviewOutcome = ReviewOutcome & { requestId: string };
+export type StoredReviewRequest = ReviewRequest & {
+  context: ReviewRequest["context"] & { attemptRevision?: number | null };
+  activityPending?: boolean;
+};
+export type StoredReviewOutcome = ReviewOutcome & { requestId: string; activityPending?: boolean };
 
 export type ReviewRequestState = "open" | "answered" | "cancelled";
 

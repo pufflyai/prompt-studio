@@ -1,6 +1,6 @@
 import { test } from "bun:test";
-import { expectPackagedPlannerAutoBuild } from "./packaged-planner-auto-build-smoke";
-import { withPackagedPlanner } from "./packaged-planner-helpers";
+import { expectPackagedDependencyBlockers } from "./packaged-planner-blockers-smoke";
+import { commandRunner, configurePlannerWorkflow, withPackagedPlanner } from "./packaged-planner-helpers";
 import { expectPackagedPlannerTimeline } from "./packaged-planner-timeline-smoke";
 import { setupPackagedSmokeTests } from "./packaged-smoke-setup";
 
@@ -16,7 +16,15 @@ test(
   plannerTestTimeout,
 );
 test(
-  "packaged Planner keeps supervisor model choices, scoped Auto Build dispatch, and dependency blockers",
-  () => withPackagedPlanner(expectPackagedPlannerAutoBuild, ["pstdio-workspaces"]),
+  "packaged Planner keeps dependency blockers",
+  () =>
+    withPackagedPlanner(
+      async (input) => {
+        const execute = commandRunner(input);
+        await configurePlannerWorkflow(execute);
+        await expectPackagedDependencyBlockers({ ...input, execute });
+      },
+      ["pstdio-workspaces"],
+    ),
   plannerTestTimeout,
 );

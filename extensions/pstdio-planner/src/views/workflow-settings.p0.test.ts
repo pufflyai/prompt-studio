@@ -9,7 +9,7 @@ import { queryWorkflowSettings, saveWorkflowSettings } from "./workflow-settings
 
 test("native workflow controls expose current status IDs, icons, colors, and saved selections", async () => {
   const storage = createMemoryStorage();
-  const selections = { ...emptyWorkflowStatuses(), completedStatusIds: ["custom"], mergeTargetStatusId: "custom" };
+  const selections = { ...emptyWorkflowStatuses(), completedStatusIds: ["custom"] };
   const settings: Record<string, unknown> = { "workflow.statuses": selections };
   const ctx = makeCommandContext({
     storage,
@@ -31,15 +31,14 @@ test("native workflow controls expose current status IDs, icons, colors, and sav
     color: "green",
   } as never);
   const result = await queryWorkflowSettings(ctx);
-  expect(result.values).toMatchObject({ ...selections, mergeTargetStatusId: "custom" });
+  expect(result.values).toMatchObject(selections);
   expect(result.groups?.find((group) => group.id === "workflow")?.params[0]).toMatchObject({
     type: "selection",
     multiSelect: true,
     options: [{ id: "custom", icon: "status-done", color: "green" }],
   });
-  await saveWorkflowSettings(ctx, { ...result.values, mergeTargetStatusId: "" });
+  await saveWorkflowSettings(ctx, result.values);
   expect(settings["implementation.adversarialReview"]).toBe(true);
-  expect(settings["automation.maxInProgress"]).toBe(2);
   expect(settings["workflow.statuses"]).toEqual({ ...selections, mergeTargetStatusId: null });
 });
 
@@ -83,34 +82,25 @@ test("the reviewer model stays unselected until chosen, and turning the review o
   expect(await picker()).toMatchObject({ readOnly: true });
 });
 
-test("workflow settings offer project branches and retain a configured branch that is no longer fetched", async () => {
+test("workflow settings keep the target branch as free text", async () => {
+  const settings: Record<string, unknown> = { "implementation.defaultTargetBranch": "origin/old-release" };
   const ctx = makeCommandContext({
     storage: createMemoryStorage(),
     params: {},
     overrides: {
-      settings: { all: async () => ({ "implementation.defaultTargetBranch": "origin/old-release" }) },
-      process: {
-        run: async () => ({ exitCode: 0, stdout: "true", stderr: "" }),
-        runOrThrow: async () => ({
-          exitCode: 0,
-          stdout: "origin/main\t\norigin/release\t\norigin/HEAD\trefs/remotes/origin/main\n",
-          stderr: "",
-        }),
+      settings: {
+        all: async () => settings,
+        set: async (key, value) => {
+          settings[key] = value;
+        },
       },
     },
   });
   const result = await queryWorkflowSettings(ctx);
-  expect(result.groups?.[0]?.id).toBe("automation");
   const branch = result.groups
     ?.flatMap((group) => group.params)
     .find((param) => param.id === "implementation.defaultTargetBranch");
-  expect(branch).toMatchObject({
-    type: "selection",
-    defaultValue: "origin/old-release",
-    options: [
-      { id: "origin/main", name: "origin/main" },
-      { id: "origin/release", name: "origin/release" },
-      { id: "origin/old-release", name: "origin/old-release (unavailable)" },
-    ],
-  });
+  expect(branch).toMatchObject({ type: "text", singleLine: true, defaultValue: "origin/old-release" });
+  await saveWorkflowSettings(ctx, { ...result.values, "implementation.defaultTargetBranch": "main" });
+  expect(settings["implementation.defaultTargetBranch"]).toBe("main");
 });

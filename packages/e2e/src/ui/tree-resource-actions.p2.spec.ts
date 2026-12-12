@@ -1,9 +1,9 @@
 import { rmSync } from "node:fs";
 import {
-  createPlannerAttempt,
   createPlannerTicket,
   createPlannerTicketFile,
   getPlannerTicket,
+  startPlannerWork,
 } from "../helpers/planner-api";
 import { type APIRequestContext, expect, test } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
@@ -94,7 +94,7 @@ test("tree file menus rename and delete files while workspace menus delete the c
       name: "notes.md",
       content: fileContent,
     });
-    const attempt = await createPlannerAttempt(request, apiBase, project.id, { ticketId: ticket.id });
+    const attempt = await startPlannerWork(request, apiBase, project.id, { ticketId: ticket.id });
     await prepareResourceActionsDashboard(page, project.id);
     await page.goto(`/projects/${project.id}/tickets`);
     const sidenav = page.locator('[data-workbench-region="sidenav"]');

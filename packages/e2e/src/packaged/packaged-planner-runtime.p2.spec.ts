@@ -177,30 +177,6 @@ const expectConflictsPreserved = async (execute: Execute, trackId: string, track
   expect(conflicts.filter((row) => row.attributes.archived === "archived")).toHaveLength(ARCHIVED_CONFLICTS);
 };
 
-const expectAutoBuildFilter = async (page: Page) => {
-  await page
-    .frameLocator('iframe[title="Timeline actions"]:visible')
-    .getByRole("button", { name: "Auto Build", exact: true })
-    .click();
-  const dialog = page.getByRole("dialog", { name: "Auto Build", exact: true });
-  const autoBuild = dialog.frameLocator('iframe[title="Auto Build"]');
-  await expect(autoBuild.getByRole("textbox")).toBeVisible({ timeout: 30_000 });
-  // The lazy editor's initial autofocus must finish before opening another control.
-  await expect(autoBuild.getByRole("textbox")).toBeFocused();
-  await expect(autoBuild.locator(".katex")).toHaveCSS("font-family", /KaTeX_Main/);
-  await autoBuild.getByRole("button", { name: "Filter", exact: true }).click();
-  const filterMenu = autoBuild.getByTestId("filter-menu");
-  await filterMenu.getByRole("button", { name: "Title", exact: true }).click();
-  await filterMenu.getByRole("textbox", { name: "Value", exact: true }).fill("Seeded");
-  await filterMenu.getByRole("button", { name: "Apply filter", exact: true }).click();
-  const titleFilter = autoBuild.getByRole("group", { name: "Title filter", exact: true });
-  await expect(titleFilter).toBeVisible();
-  await titleFilter.getByRole("textbox", { name: "Value", exact: true }).press("Enter");
-  await autoBuild.getByRole("button", { name: "Remove Title filter", exact: true }).click();
-  await expect(autoBuild.getByRole("group", { name: "Title filter", exact: true })).toHaveCount(0);
-  await autoBuild.getByRole("button", { name: "Cancel", exact: true }).click();
-};
-
 const expectCachedPlannerRecovery = async (page: Page, host: Host, projectId: string) => {
   // An asset request republishes a module that disappeared while its signature remained.
   rmSync(join(timelineCache(host), "module.js"));
@@ -266,7 +242,6 @@ browserTest("serves populated Planner projects and recovers cached webviews", as
       seedTrackProject(conflicting.execute, "multi_select"),
       seedTrackProject(valid.execute, "single_select"),
     ]);
-    await valid.execute("auto-build.configure", { enabled: false, prompt: "Check equation \\( x^2 + y^2 \\)." });
     expect(await moduleStatus(host, valid.id, "ticket-tags-settings")).toEqual({ status: 200, body: "" });
 
     // A populated project must serve its complete Timeline module.
@@ -366,8 +341,6 @@ browserTest("serves populated Planner projects and recovers cached webviews", as
     await expect(timeline.getByRole("button", { name: "Save view", exact: true })).toHaveCount(0);
     await timeline.getByRole("tab", { name: "All", exact: true }).click();
     await valid.execute("timeline.views.delete", { id: focusedView.id });
-
-    await expectAutoBuildFilter(page);
 
     phase("views checked; conflict start");
     // Ordinary multi-select tags group Timeline without blocking ticket work.

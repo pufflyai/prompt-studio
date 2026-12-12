@@ -12,7 +12,7 @@ test("saved answers follow question order even when questions were answered out 
     instructions: "Answer each question.",
     requestedAt: "2026-10-15T10:00:00Z",
     requestedBy: { type: "agent", id: "agent-1", displayName: "Agent" },
-    context: { reason: null, workspaceId: null, attemptRevision: null, sessionId: "session-1", relatedSessionId: null },
+    context: { reason: null, workspaceId: null, sessionId: "session-1", relatedSessionId: null },
     request: {
       kind: "decision",
       questions: [

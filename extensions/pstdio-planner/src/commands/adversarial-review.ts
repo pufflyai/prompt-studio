@@ -1,31 +1,19 @@
-import { type CommandContext, defineCommand, l10n, params, type ResourceAnchor } from "@pstdio/sdk/extensions";
-import { attemptId } from "../data/attempt-identity";
-import { readAttempt } from "../data/attempt-storage";
-import { findTicket } from "../data/resolve";
+import { defineCommand, l10n, params, type ResourceAnchor } from "@pstdio/sdk/extensions";
+import { linkedWorkspacePages } from "../data/linked-workspaces";
 import { selectedReviewHarness } from "../data/review-harness";
 import { renderOwnedTemplate } from "../data/template-store";
-import { withQueuedWriteGuard } from "../data/write-guard";
-import { isLiveSession } from "./auto-build-sessions";
+import { resolveTicketAnchor } from "./ticket-actions";
 
-export const isAdversarialReviewSession = (session: { anchors_json?: ResourceAnchor[] }) =>
-  session.anchors_json?.some(({ type, metadata }) => type === "planner-review" && metadata?.purpose === "adversarial");
+const isAdversarialReviewSession = (session: { anchors_json?: ResourceAnchor[] }) =>
+  session.anchors_json?.some(
+    ({ type, metadata }) =>
+      (type === "ticket" && metadata?.purpose === "adversarial-review") ||
+      (type === "planner-review" && metadata?.purpose === "adversarial"),
+  );
 
-export async function* activeAdversarialReviewPages(ctx: CommandContext, id: string) {
-  let cursor: string | undefined;
-  do {
-    const page = await ctx.sessions.query({
-      anchor: { type: "planner-attempt", id, extensionId: ctx.extensionId, projectId: ctx.projectId },
-      status: ["queued", "in_progress", "awaiting_input"],
-      includeArchived: true,
-      limit: 100,
-      cursor,
-    });
-    yield page.items.filter(isAdversarialReviewSession);
-    cursor = page.nextCursor ?? undefined;
-  } while (cursor);
-}
+const isLiveSession = (session: { status: string }) =>
+  ["queued", "in_progress", "awaiting_input"].includes(session.status);
 
-// This step runs inside the implementation, before a revision exists. It records no verdict.
 export const startAdversarialReviewCommand = defineCommand({
   id: "start-adversarial-review",
   title: l10n("commands.startAdversarialReview.title", "Start adversarial review"),
@@ -34,57 +22,41 @@ export const startAdversarialReviewCommand = defineCommand({
   params: {
     ticket: params.text({ required: true }),
     workspaceId: params.text({ required: true }),
-    attemptId: params.text({ label: l10n("params.attemptId", "Attempt ID") }),
+    base: params.text({ description: "Comparison commit for a Git workspace." }),
   },
   async run(ctx, input) {
-    const harness = selectedReviewHarness(await ctx.settings.all());
-    const ticket = await findTicket(ctx, input.ticket);
-    if (!ticket) throw new Error(`Unknown ticket "${input.ticket}"`);
-    const recorded = await readAttempt(ctx.storage, input.attemptId ?? input.workspaceId);
-    if (input.attemptId && !recorded) throw new Error(`Unknown attempt "${input.attemptId}"`);
-    const attempt = recorded?.ticketId === ticket.id && recorded.workspaceId === input.workspaceId ? recorded : null;
-    if (input.attemptId && !attempt) throw new Error("The attempt does not belong to this ticket and workspace.");
-
-    if (!attempt) {
-      const workspace = await ctx.workspaces.get(input.workspaceId);
-      if (!workspace || workspace.project_id !== ctx.projectId)
-        throw new Error("The workspace must belong to this project.");
-      if (!workspace.anchors_json?.some((anchor) => anchor.type === "ticket" && anchor.id === ticket.id))
-        throw new Error("The workspace must be linked to this ticket.");
+    const { anchor, ticket } = await resolveTicketAnchor(ctx, input.ticket);
+    if (!("title" in ticket)) throw new Error(`Unknown ticket "${input.ticket}"`);
+    const workspace = await ctx.workspaces.get(input.workspaceId);
+    if (!workspace || workspace.project_id !== ctx.projectId)
+      throw new Error("The workspace must belong to this project.");
+    let linked = false;
+    for await (const workspaces of linkedWorkspacePages(ctx, [ticket])) {
+      if (workspaces.some(({ id }) => id === workspace.id)) {
+        linked = true;
+        break;
+      }
     }
-    const metadata = { ticketId: ticket.id, workspaceId: input.workspaceId, phase: "review", purpose: "adversarial" };
-    const label = `${ticket.shorthand} adversarial review`;
-    const anchors: ResourceAnchor[] = [{ type: "planner-review", id: ctx.storage.ids.create(), label, metadata }];
-    if (attempt)
-      anchors.push({ type: "planner-attempt", id: attemptId(attempt), label: attempt.workspaceShorthand, metadata });
+    if (!linked) throw new Error("The workspace must be linked to this ticket.");
     const prompt = await renderOwnedTemplate(ctx, "adversarial-review", {
       ticket: ticket.shorthand,
       title: ticket.title,
       content: ticket.content,
-      base: attempt?.base?.headSha ?? "not recorded",
+      base: input.base,
     });
-    const owner = attempt?.implementationSessionId;
-    const ownerWasLive = owner ? isLiveSession(await ctx.sessions.get(owner)) : false;
-    const launch = async () => {
-      const implementation = owner ? await ctx.sessions.get(owner) : null;
-      if (implementation?.status === "cancelled" || (ownerWasLive && !isLiveSession(implementation)))
-        throw new Error("The implementation session has ended.");
-      const session = await ctx.sessions.create({
-        title: `Adversarial review: ${ticket.shorthand}`,
-        workspaceId: input.workspaceId,
-        originalSessionId: attempt?.implementationSessionId,
-        anchors,
-        harness,
-        prompt,
-      });
-      // The implementing session is holding a slot while it waits for the review.
-      if (session.status === "queued") {
-        await ctx.sessions.stop(session.id);
-        throw new Error("The reviewer could not start because all session slots are in use.");
-      }
-      return { sessionId: session.id };
-    };
-    return attempt ? withQueuedWriteGuard(ctx, `attempt:${attemptId(attempt)}`, launch) : launch();
+    const session = await ctx.sessions.create({
+      title: `Adversarial review: ${ticket.shorthand}`,
+      workspaceId: workspace.id,
+      anchors: [{ ...anchor, metadata: { ...anchor.metadata, purpose: "adversarial-review" } }],
+      harness: selectedReviewHarness(await ctx.settings.all()),
+      prompt,
+    });
+    // The implementing session is holding a slot while it waits for the review.
+    if (session.status === "queued") {
+      await ctx.sessions.stop(session.id);
+      throw new Error("The reviewer could not start because all session slots are in use.");
+    }
+    return { sessionId: session.id };
   },
 });
 

@@ -34,7 +34,7 @@ export async function expectPackagedPlannerTimeline(input: PackagedPlanner) {
     }),
   );
   const execute = commandRunner(input);
-  const { statusId } = await configurePlannerWorkflow(execute);
+  await configurePlannerWorkflow(execute);
   await expectIndependentPlannerViews({ ...input, execute });
   await expectAgentOwnedStatus(execute);
   const deadline = await execute("timeline.deadline.create", { date: "2026-10-15", name: "Preview" });
@@ -77,36 +77,6 @@ export async function expectPackagedPlannerTimeline(input: PackagedPlanner) {
     expect.objectContaining({ id: blocked.ticket.id, state: "blocked", flags: expect.arrayContaining(["blocked"]) }),
   );
   await execute("update-ticket", { id: result.ticket.id, status: "Done" });
-  // Only this ticket carries the tag, so the saved scope follows it after it is reopened.
-  await execute("update-ticket", { id: result.ticket.id, tags: ["Urgent"] });
-  // Only completed tickets are eligible, so the run has no new work and starts no supervisor.
-  const { revision } = await execute("auto-build.configure", {
-    enabled: true,
-    prompt: "Finish the preview.",
-    eligible: {
-      conjunction: "and",
-      rules: [{ attributeId: "status", condition: "is-any-of", value: [statusId("Done")] }],
-    },
-  });
-  // The background check that enabling queues can hold the supervisor write guard briefly.
-  for (let attempt = 0; ; attempt++) {
-    try {
-      await execute("auto-build.scope", { revision, queries: [{ tags: ["Urgent"] }] });
-      break;
-    } catch (error) {
-      if (attempt >= 50 || !String(error).includes("Another Planner write is running")) throw error;
-      await Bun.sleep(100);
-    }
-  }
-  expect(await execute("auto-build.read", {})).toMatchObject({ completed: true });
-  await execute("update-ticket", {
-    id: result.ticket.id,
-    status: "Todo",
-    blockedReason: "Hold dispatch during completion validation",
-  });
-  expect(await execute("auto-build.read", {})).toMatchObject({ completed: false });
-  await execute("auto-build.configure", { enabled: false });
-  await execute("update-ticket", { id: result.ticket.id, status: "Done", blockedReason: "" });
   const availablePlan = await execute("timeline.plan.read", {});
   const available = availablePlan.sections.flatMap(
     (section: { rows: { id: string; flags: string[] }[] }) => section.rows,
@@ -140,8 +110,8 @@ type Execute = ReturnType<typeof commandRunner>;
 
 async function expectAgentOwnedStatus(execute: Execute) {
   const ticket = await execute("create-ticket", { content: "# Live implementation status", status: "Todo" });
-  await execute("implement-ticket", {
-    id: ticket.id,
+  await execute("start-work", {
+    ticket: ticket.id,
     agent: { harnessId: "pstdio.workbench-fixture.harness.fake" },
   });
   const plan = await execute("timeline.plan.read", {});
@@ -162,7 +132,6 @@ async function expectReviewRequests(execute: Execute, deadlineId: string) {
   });
   const handoff = await execute("request-review", {
     ticket: ticket.id,
-    reason: "approved-revision",
     title: "Approve the revision",
     instructions: "Select or merge it.",
     request: {

@@ -8,6 +8,7 @@ import type {
   ReviewRequest,
   ReviewRequestView,
   StoredReviewOutcome,
+  StoredReviewRequest,
   TicketReviewRequests,
 } from "./review-request-types";
 import { parseStoredOutcome, parseStoredRequest } from "./review-request-validation";
@@ -18,7 +19,7 @@ export const REVIEW_REQUESTS_COLLECTION = "planner-review-requests";
 export const REVIEW_OUTCOMES_COLLECTION = "planner-review-request-outcomes";
 
 export const reviewRequestsCollection = (storage: ExtensionStorageApi) =>
-  storage.collection<ReviewRequest>(REVIEW_REQUESTS_COLLECTION);
+  storage.collection<StoredReviewRequest>(REVIEW_REQUESTS_COLLECTION);
 
 export const reviewOutcomesCollection = (storage: ExtensionStorageApi) =>
   storage.collection<StoredReviewOutcome>(REVIEW_OUTCOMES_COLLECTION);

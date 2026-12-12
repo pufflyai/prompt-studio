@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
-import { fixture } from "../commands/auto-build.fixture";
-import { nextTicketsCommand } from "../commands/next-tickets";
+import { fixture } from "../commands/project.fixture";
 import { updateTicketCommand } from "../commands/update-ticket";
 import { plannerTicketsChanged } from "../events";
 import { reconcileDependencyBlockers } from "./reconcile-dependency-blockers";
 import { ticketsCollection } from "./ticket-context.fixture";
+import { readReadinessWarnings } from "./ticket-readiness";
 
 test("reconciles an existing dependency-only blocker after its prerequisite was already completed", async () => {
   const { ctx, ticket, storage } = await fixture();
@@ -26,7 +26,7 @@ test("reconciles an existing dependency-only blocker after its prerequisite was 
     blockedReason: null,
     dependsOn: [parent.id],
   });
-  expect((await nextTicketsCommand.run(ctx, {})).tickets.map(({ id }) => id)).toContain(child.id);
+  expect((await readReadinessWarnings(ctx, child.id)).warnings).toEqual([]);
   expect(changes).toEqual([{ event: plannerTicketsChanged, payload: {} }]);
   expect(await reconcileDependencyBlockers(ctx)).toBe(0);
   expect(changes).toHaveLength(1);
@@ -84,7 +84,7 @@ test("clears a dependency-only blocker before its prerequisite is done and keeps
   });
   expect(await reconcileDependencyBlockers(ctx)).toBe(1);
   expect(await ticketsCollection(storage).get(child.id)).toMatchObject({ blockedReason: null, dependsOn: [parent.id] });
-  expect((await nextTicketsCommand.run(ctx, {})).waiting).toContainEqual(
-    expect.objectContaining({ id: child.id, reason: "dependency-not-ready" }),
-  );
+  expect((await readReadinessWarnings(ctx, child.id)).warnings).toEqual([
+    expect.objectContaining({ ticket: parent.shorthand, reason: "not-completed" }),
+  ]);
 });

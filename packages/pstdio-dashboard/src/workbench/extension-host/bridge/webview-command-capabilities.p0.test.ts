@@ -196,17 +196,8 @@ test("a webview workspace rename previews its canonical label in another workben
 });
 
 const plannerReviewDraft = { requestId: "review-a", response: { answers: { direction: ["first", "because"] } } };
-const autoBuildDraft = {
-  enabled: true,
-  prompt: "Use the checked-in tests",
-  eligible: { conjunction: "and", rules: [] },
-  supervisorModel: { harnessId: "codex", model: "model" },
-  requireMergedDependencies: true,
-};
-
 test.each([
   { id: "review", draft: plannerReviewDraft },
-  { id: "auto-build.configure", draft: autoBuildDraft },
 ])("retains the original Planner $id input after its frame disconnects", async ({ id, draft }) => {
   const queries = createScopedQueryClient({ runtimeId: "dashboard", extensionId: "pstdio" });
   const workbench = createWorkbench({ queries });

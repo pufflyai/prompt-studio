@@ -5,7 +5,20 @@ import {
   validStoredRequestExpression,
 } from "./review-query-expressions";
 
+const pendingActivity = (name: string, collection: string, requestIdField: string): StorageRecordIndex => ({
+  name,
+  collection,
+  fields: {
+    requestId: { path: [requestIdField], type: "string" },
+    pending: { path: ["activityPending"], type: "boolean" },
+  },
+  equality: ["pending"],
+  orderBy: [{ field: "requestId", direction: "asc" }],
+});
+
 export const reviewQueryIndexes: StorageRecordIndex[] = [
+  pendingActivity("review-request-pending-activity", "planner-review-requests", "id"),
+  pendingActivity("review-outcome-pending-activity", "planner-review-request-outcomes", "requestId"),
   {
     name: "review-request-state",
     collection: "planner-review-requests",
@@ -13,10 +26,7 @@ export const reviewQueryIndexes: StorageRecordIndex[] = [
       id: { path: ["id"], type: "string" },
       requestedAt: { path: ["requestedAt"], type: "string" },
       ticketId: { path: ["ticketId"], type: "string", derive: { kind: "string" } },
-      attemptRevision: { path: ["context", "attemptRevision"], type: "number" },
       workspaceId: { path: ["context", "workspaceId"], type: "string" },
-      attemptId: { path: ["context", "attemptId"], type: "string" },
-      affectedAction: { path: ["context", "affectedAction"], type: "string" },
       reason: { path: ["context", "reason"], type: "string" },
       sessionId: { path: ["context", "sessionId"], type: "string" },
       relatedSessionId: { path: ["context", "relatedSessionId"], type: "string" },

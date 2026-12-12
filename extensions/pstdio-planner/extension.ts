@@ -11,18 +11,16 @@ import {
 } from "@pstdio/sdk/extensions";
 import { plannerTemplates } from "./extension-assets";
 import { plannerCommands } from "./src/commands";
-import { mergedPullRequestsSchedule } from "./src/commands/check-merged-pull-requests";
-import { implementationTargetsCommand } from "./src/commands/implementation-targets";
 import { queryTicketResources } from "./src/commands/query-ticket-resources";
 import { savePlannerSettings } from "./src/commands/save-planner-settings";
 import { templateCommands } from "./src/commands/template-commands";
+import { migrateAttemptsHook, reconcileSyncedAttemptsHook } from "./src/data/migrate-attempts";
+import { recoverRequestActivityHook, requestActivityHook } from "./src/data/request-activity";
 import { findTicket } from "./src/data/resolve";
 import { plannerStorageIndexes } from "./src/data/storage-indexes";
 import { ticketsPageTarget } from "./src/data/ticket-page-target";
 import { ticketRefFromLifecyclePayload } from "./src/data/workspace-ticket-link";
-import { autoBuildHooks, autoBuildSchedule } from "./src/hooks/auto-build";
 import { dependencyBlockerHooks } from "./src/hooks/dependency-blockers";
-import { gitMergedHook } from "./src/hooks/git-merged";
 import { reviewRequestCleanupHook } from "./src/hooks/review-request-cleanup";
 import { ticketRenumberedHook } from "./src/hooks/ticket-renumbered";
 import { worktreeCreatedHook } from "./src/hooks/worktree-created";
@@ -32,7 +30,7 @@ import { ticketText } from "./src/text-source";
 import { readStatusSettings, saveStatusSettings } from "./src/ticket-status-settings";
 import { commands as timelineCommands } from "./src/timeline/commands";
 import { gateCleanup } from "./src/timeline/commands/gate-cleanup";
-import { autoBuildPage, autoBuildView, timelineActionsView, timelinePage, timelineView } from "./src/timeline/pages";
+import { timelinePage, timelineView } from "./src/timeline/pages";
 import { createPlannerUi, ticketResourceKind } from "./src/ui-contributions";
 
 const plannerUi = createPlannerUi(import.meta.url);
@@ -52,7 +50,7 @@ export default defineExtension({
       "workflow.statuses": {
         type: "object",
         scope: "project",
-        default: { completedStatusIds: [], blockedStatusIds: [], activeStatusIds: [], mergeTargetStatusId: null },
+        default: { completedStatusIds: [], blockedStatusIds: [], activeStatusIds: [] },
         title: l10n("settings.workflow.statuses.title", "Workflow status selections"),
         description: l10n(
           "settings.workflow.statuses.description",
@@ -69,17 +67,6 @@ export default defineExtension({
           "When a ticket is archived or deleted, delete its workspaces once no active ticket uses them. This removes the worktree, its branch, and any uncommitted changes.",
         ),
       },
-      "tickets.markDoneOnMerge": {
-        type: "boolean",
-        scope: "project",
-        default: true,
-        title: l10n("settings.tickets.markDoneOnMerge.title", "Mark done on merge"),
-        description: l10n(
-          "settings.tickets.markDoneOnMerge.description",
-          "Move a ticket to the selected status after merge when its workspace branch or linked pull request is merged.",
-        ),
-      },
-
       "refinement.updateCanvasDesign": {
         type: "boolean",
         scope: "project",
@@ -120,14 +107,6 @@ export default defineExtension({
           "Open a draft pull request when the change is ready and link it to the ticket.",
         ),
       },
-      "automation.maxInProgress": {
-        type: "number",
-        scope: "project",
-        default: 2,
-        title: "Maximum in-progress tickets",
-        description:
-          "Most tickets with a running implementation at once. At this limit, Implement ticket does not start another ticket, whether automation or a person runs it.",
-      },
       "implementation.defaultTargetBranch": {
         type: "string",
         scope: "project",
@@ -137,7 +116,6 @@ export default defineExtension({
           "settings.implementation.defaultTargetBranch.description",
           "Remote branch that new work targets. Clear it to use the repository default branch.",
         ),
-        options: { command: implementationTargetsCommand.ref, valueField: "branch", labelField: "branch" },
       },
     },
   },
@@ -160,8 +138,8 @@ export default defineExtension({
     saveStatusSettings,
     savePlannerSettings,
   ],
-  views: [...plannerUi.views, timelineView, timelineActionsView, autoBuildView],
-  pages: [...plannerUi.pages, timelinePage, autoBuildPage],
+  views: [...plannerUi.views, timelineView],
+  pages: [...plannerUi.pages, timelinePage],
   placements: plannerUi.placements,
   viewMenus: plannerUi.viewMenus,
   resourceKinds: [ticketResourceKind],
@@ -173,14 +151,15 @@ export default defineExtension({
   settingsPanels: plannerUi.settingsPanels,
   settingsSections: plannerUi.settingsSections,
 
-  schedules: [mergedPullRequestsSchedule, autoBuildSchedule],
   hooks: [
     ticketRenumberedHook,
     ...dependencyBlockerHooks,
-    ...autoBuildHooks,
-    gitMergedHook,
+    migrateAttemptsHook,
+    reconcileSyncedAttemptsHook,
     worktreeCreatedHook,
     reviewRequestCleanupHook,
+    requestActivityHook,
+    recoverRequestActivityHook,
     gateCleanup,
     defineHook({
       id: "session-awaiting-input",

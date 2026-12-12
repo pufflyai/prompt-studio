@@ -1,6 +1,5 @@
 import type { ExtensionCommandRecord } from "@pstdio/sdk/api";
 import { CommandOutcomeError, type ResourceRef } from "@pstdio/sdk/extensions";
-import { viewFilterGroupSchema } from "pstdio-api-contracts";
 import { defaultPageResourceCodec } from "pstdio-api-contracts/extension-kernel";
 import { text } from "pstdio-extensions/workbench";
 import { z } from "zod";
@@ -10,27 +9,31 @@ import { operationSubject, type WorkbenchOperations } from "../../model/registri
 
 export const extensionCommandOperation = "extension.command";
 const artifactPublication = "pstdio.artifacts.command.publish";
-const plannerAttempt = "pstdio.planner.command.run-attempt";
+const plannerStartWork = "pstdio.planner.command.start-work";
+const legacyPlannerAttempt = "pstdio.planner.command.run-attempt";
 const plannerReview = "pstdio.planner.command.review";
-const plannerAutoBuildConfigure = "pstdio.planner.command.auto-build.configure";
 const plannerTimelineTicketCreate = "pstdio.planner.command.timeline.ticket.create";
 const plannerTimelineGateCreate = "pstdio.planner.command.timeline.gate.create";
 export const plannerGateLaunch = "pstdio.planner.command.timeline.gate.launch";
 export const plannerGateLaunchCheck = "pstdio.planner.command.timeline.gate.check-launch";
+const startWorkDraftSchema = z.object({
+  ticket: z.string().optional(),
+  rowId: z.string().optional(),
+  workspaceId: z.string().optional(),
+  agent: z.object({ harnessId: z.string(), model: z.string().optional() }).optional(),
+  workspace: z
+    .object({ providerId: z.string(), params: z.object({ base: z.string().optional() }).optional() })
+    .transform(({ providerId, params }) =>
+      providerId === "pstdio.worktree" && params?.base ? { providerId, params: { base: params.base } } : { providerId },
+    )
+    .optional(),
+});
 const reviewDraftSchema = z.object({
   requestId: z.string(),
   response: z.union([
     z.object({ confirmed: z.literal(true) }),
     z.object({ answers: z.record(z.string(), z.union([z.string(), z.array(z.string())])) }),
   ]),
-});
-const autoBuildDraftSchema = z.object({
-  enabled: z.boolean(),
-  prompt: z.string().optional(),
-  supervisorModel: z.object({ harnessId: z.string(), model: z.string().optional() }).optional(),
-  eligible: viewFilterGroupSchema.optional(),
-  requireMergedDependencies: z.boolean().optional(),
-  blockOnReview: z.boolean().optional(),
 });
 const timelineCreateDraftSchema = z.object({
   content: z.string(),
@@ -44,29 +47,18 @@ const timelineCreateDraftSchema = z.object({
     .optional(),
 });
 const plannerDraftSchemas = new Map<string, z.ZodType<Record<string, unknown>>>([
+  [plannerStartWork, startWorkDraftSchema],
+  [legacyPlannerAttempt, startWorkDraftSchema.extend({ newVariant: z.boolean().optional() })],
   [plannerReview, reviewDraftSchema],
-  [plannerAutoBuildConfigure, autoBuildDraftSchema],
   [plannerTimelineTicketCreate, timelineCreateDraftSchema],
   [plannerTimelineGateCreate, timelineCreateDraftSchema],
 ]);
-const isPlannerAttempt = (command: ExtensionCommandRecord) =>
-  command.id === plannerAttempt && command.extensionId === "pstdio.planner";
+const isPlannerStartWork = (command: ExtensionCommandRecord) =>
+  command.id === plannerStartWork && command.extensionId === "pstdio.planner";
+const isLegacyPlannerAttempt = (command: ExtensionCommandRecord) =>
+  command.id === legacyPlannerAttempt && command.extensionId === "pstdio.planner";
 const isPlannerGateLaunch = (command: ExtensionCommandRecord) =>
   command.id === plannerGateLaunch && command.extensionId === "pstdio.planner";
-
-const retainAttemptInput = (draft: Record<string, unknown>, params?: Record<string, unknown>) => {
-  for (const key of ["ticket", "rowId"]) {
-    if (typeof params?.[key] === "string") draft[key] = params[key];
-  }
-  if (typeof params?.newVariant === "boolean") draft.newVariant = params.newVariant;
-  const agent = params?.agent as { harnessId?: unknown; model?: unknown } | undefined;
-  if (typeof agent?.harnessId === "string")
-    draft.agent = { harnessId: agent.harnessId, ...(typeof agent.model === "string" ? { model: agent.model } : {}) };
-  const workspace = params?.workspace as { providerId?: unknown; params?: { base?: unknown } } | undefined;
-  if (workspace?.providerId === "pstdio.worktree" && typeof workspace.params?.base === "string")
-    draft.workspace = { providerId: workspace.providerId, params: { base: workspace.params.base } };
-  return draft;
-};
 
 const retainGateInput = (draft: Record<string, unknown>, params?: Record<string, unknown>) => {
   for (const key of ["ticket", "after", "attemptId"]) if (typeof params?.[key] === "string") draft[key] = params[key];
@@ -75,7 +67,6 @@ const retainGateInput = (draft: Record<string, unknown>, params?: Record<string,
 
 const retainedCommandDraft = (command: ExtensionCommandRecord, projectId: string, params?: Record<string, unknown>) => {
   const draft: Record<string, unknown> = { commandId: command.id };
-  if (isPlannerAttempt(command)) return retainAttemptInput(draft, params);
   if (isPlannerGateLaunch(command)) return retainGateInput(draft, params);
   if (command.extensionId === "pstdio.planner") {
     const result = plannerDraftSchemas.get(command.id)?.safeParse(params);
@@ -126,7 +117,10 @@ export const runWorkbenchCommandOperation = <T>(input: {
     typeof input.params?.requestId === "string"
       ? input.params.requestId
       : undefined;
-  const identity = requestId ?? gateTicket;
+  const plannerStart = isPlannerStartWork(command);
+  const start = plannerStart ? startWorkDraftSchema.safeParse(input.params).data : undefined;
+  const startTicket = source?.type === "ticket" ? source.id : (start?.rowId ?? start?.ticket);
+  const identity = requestId ?? gateTicket ?? (plannerStart ? startTicket : undefined);
   const subjects = identity ? [command.id, identity] : [command.id];
   const subject = operationSubject(extensionCommandOperation, projectId, ...subjects);
   const { pending, recovery } = operations.getSnapshot();
@@ -146,7 +140,7 @@ export const runWorkbenchCommandOperation = <T>(input: {
     classify: (error) => {
       if (error instanceof CommandOutcomeError && error.outcome.status === "error") {
         const name = error.outcome.error?.name;
-        if (isPlannerAttempt(command) && name === "AttemptLaunchRefused") return "rejected";
+        if (isLegacyPlannerAttempt(command) && name === "AttemptLaunchRefused") return "rejected";
         // Older Planner releases forward the session owner's definitive preflight refusal.
         if (isPlannerGateLaunch(command) && (name === "GateLaunchRefused" || name === "SessionCreateRefused"))
           return "rejected";
@@ -157,7 +151,8 @@ export const runWorkbenchCommandOperation = <T>(input: {
     write: input.write,
   }).result;
   if (
-    isPlannerAttempt(command) ||
+    plannerStart ||
+    isLegacyPlannerAttempt(command) ||
     (command.id === artifactPublication &&
       command.extensionId === "pstdio.artifacts" &&
       typeof input.params?.file_path === "string" &&

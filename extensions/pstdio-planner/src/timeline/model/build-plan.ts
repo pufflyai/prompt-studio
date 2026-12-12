@@ -1,15 +1,13 @@
 // Turn the resolved execution order into deadline sections with steps, tags, blockers, and risk flags.
 
-import type { AttemptRecord } from "../../data/attempt-types";
 import { withIndependentBlockers } from "../../data/dependency-blockers";
 import { hasPendingInput } from "../../data/review-request-storage";
 import type { TicketReviewRequests } from "../../data/review-request-types";
 import { ticketTagIds } from "../../data/ticket-tags";
 import { emptyWorkflowStatuses, type WorkflowStatusSelections } from "../../data/workflow-statuses";
-import type { Deadline, PlanFlag, PlanLink, PlanTag, StoredPlan } from "../contracts";
+import type { Deadline, PlanFlag, PlanLink, PlanPace, PlanTag, StoredPlan } from "../contracts";
 import { dependencyIds, type PlannerStatus, type PlannerTicket, ticketTarget } from "../planner";
 import { daysBetween } from "./days";
-import { projectPace } from "./milestone-eta";
 import { summarizeSection } from "./section-summary";
 import { ticketState } from "./state";
 
@@ -17,8 +15,8 @@ import { ticketState } from "./state";
 const dueSoonDays = 7;
 
 export interface PlanInput {
-  attempts?: Pick<AttemptRecord, "ticketId" | "createdAt">[];
-  now?: number;
+  // Project-wide pace measured by the plan query; without it only finished milestones get an ETA.
+  pace?: PlanPace | null;
   workflow?: WorkflowStatusSelections;
   requests?: Map<string, TicketReviewRequests>;
   gates?: Set<string>;
@@ -201,12 +199,7 @@ export function buildPlan(input: PlanInput) {
     });
     return { deadline: deadline ? { ...deadline, daysLeft: daysBetween(input.today, deadline.date) } : null, rows };
   });
-  const pace = projectPace(
-    sections.flatMap(({ rows }) => rows),
-    input.tags,
-    input.attempts ?? [],
-    input.now ?? Date.parse(`${input.today}T00:00:00Z`),
-  );
+  const pace = input.pace ?? null;
   return {
     pace,
     statuses: input.statuses,

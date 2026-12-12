@@ -7,10 +7,9 @@ test("every milestone can use completed work elsewhere in the project to estimat
   const plan = buildPlan({
     workflow: { ...emptyWorkflowStatuses(), completedStatusIds: ["done"] },
     today: "2026-10-13",
-    now: Date.parse("2026-10-13T12:00:00Z"),
     statuses: DEFAULT_STATUSES,
     tags: DEFAULT_TAGS.map((seed) => seed()),
-    attempts: [{ ticketId: "done", createdAt: "2026-10-13T10:00:00Z" }],
+    pace: { msPerComplexity: 2 * 60 * 60 * 1000, startedAt: "2026-10-13T10:00:00.000Z" },
     tickets: [
       {
         id: "done",

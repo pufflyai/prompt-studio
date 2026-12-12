@@ -1,9 +1,7 @@
 // Save review requests without starting or continuing an agent session.
 import type { CommandContext } from "@pstdio/sdk/extensions";
-import { actorFromSource } from "./attempt-actors";
-import { attemptId } from "./attempt-identity";
-import { readAttempt } from "./attempt-storage";
-import type { AttemptState } from "./attempt-types";
+import { actorFromSource } from "./actors";
+import { notifyRequestActivity } from "./request-activity";
 import { findTicket } from "./resolve";
 import { keepOwnedRequest, publishRequestChange } from "./review-request-service";
 import { readReviewRequest, reviewRequestsCollection } from "./review-request-storage";
@@ -18,38 +16,10 @@ export interface CreateReviewRequestInput {
   instructions: string;
   request: unknown;
   reason?: ReviewRequestReason;
-  affectedAction?: "implementation" | "merge";
-  attemptId?: string;
   workspaceId?: string;
-  revision?: number;
   sessionId?: string;
   expectedTicketStatusId?: string;
-  /** @deprecated Accepted but ignored. Use workspace ownership and revision. Removed in 0.45. */
-  expectedAttemptState?: AttemptState;
 }
-
-// Attempt handoffs ask for one text answer that describes the decision and the completed action.
-export const handoffRequest = {
-  kind: "decision",
-  questions: [{ id: "result", label: "Decision and completed action", required: true, input: { kind: "text" } }],
-} as const;
-
-const readHandoffAttempt = async (ctx: CommandContext, input: CreateReviewRequestInput, ticketId: string) => {
-  const id = input.attemptId ?? input.workspaceId;
-  if (!id) return null;
-  const attempt = await readAttempt(ctx.storage, id);
-  if (
-    !attempt ||
-    attempt.ticketId !== ticketId ||
-    (input.attemptId && input.workspaceId && attempt.workspaceId !== input.workspaceId)
-  ) {
-    throw new Error("The workspace does not own this ticket handoff.");
-  }
-  if (input.revision !== undefined && attempt.revisions.at(-1)?.revision !== input.revision) {
-    throw new Error("Attempt revision changed before the handoff.");
-  }
-  return attempt;
-};
 
 const assertIncompleteTicket = async (ctx: CommandContext, statusId: string | null | undefined) => {
   if (usableWorkflowStatuses(await readWorkflowStatuses(ctx)).completedStatusIds.includes(statusId ?? ""))
@@ -63,7 +33,6 @@ export const createReviewRequest = async (ctx: CommandContext, input: CreateRevi
   if (input.expectedTicketStatusId !== undefined && ticket.statusId !== input.expectedTicketStatusId) {
     throw new Error("Ticket status changed before the handoff.");
   }
-  const attempt = await readHandoffAttempt(ctx, input, ticket.id);
   const body = parseRequestBody(input.request);
   if (!input.title.trim() || !input.instructions.trim()) throw new Error("A title and instructions are required.");
 
@@ -83,24 +52,7 @@ export const createReviewRequest = async (ctx: CommandContext, input: CreateRevi
           { field: "ticketId", op: "eq", value: ticket.id },
           { field: "valid", op: "eq", value: true },
           { field: "reason", op: "eq", value: input.reason },
-          { field: "workspaceId", op: "eq", value: attempt?.workspaceId ?? input.workspaceId ?? null },
-          {
-            any: [
-              { field: "attemptId", op: "eq", value: input.attemptId ?? input.workspaceId ?? null },
-              {
-                all: [
-                  {
-                    any: [
-                      { field: "attemptId", op: "missing" },
-                      { field: "attemptId", op: "eq", value: null },
-                    ],
-                  },
-                  { field: "workspaceId", op: "eq", value: input.attemptId ?? input.workspaceId ?? null },
-                ],
-              },
-            ],
-          },
-          { field: "attemptRevision", op: "eq", value: input.revision ?? null },
+          { field: "workspaceId", op: "eq", value: input.workspaceId ?? null },
           { field: "relatedSessionId", op: "eq", value: input.sessionId ?? null },
           {
             not: { exists: { index: "review-outcome-state", on: [{ sourceField: "id", relatedField: "requestKey" }] } },
@@ -109,7 +61,10 @@ export const createReviewRequest = async (ctx: CommandContext, input: CreateRevi
       },
     });
     const id = selected.records[0]?.fields.id;
-    if (typeof id === "string") return (await readReviewRequest(ctx.storage, id))!;
+    if (typeof id === "string") {
+      await notifyRequestActivity(ctx, id);
+      return (await readReviewRequest(ctx.storage, id))!;
+    }
   }
 
   const requestId = ctx.storage.ids.create();
@@ -124,16 +79,19 @@ export const createReviewRequest = async (ctx: CommandContext, input: CreateRevi
     requestedBy: actorFromSource(ctx.source, ctx.invocationId),
     context: {
       reason: input.reason ?? null,
-      ...(attempt?.id ? { attemptId: attemptId(attempt) } : {}),
-      ...(input.affectedAction ? { affectedAction: input.affectedAction } : {}),
-      workspaceId: attempt?.workspaceId ?? input.workspaceId ?? null,
-      attemptRevision: input.revision ?? null,
+      workspaceId: input.workspaceId ?? null,
       sessionId: null,
       relatedSessionId: input.sessionId ?? null,
     },
   };
-  await reviewRequestsCollection(ctx.storage).createIfAbsent(request.id, request);
+  await reviewRequestsCollection(ctx.storage).createIfAbsent(request.id, {
+    ...request,
+    // Older Planner installations still require this field when they read synced requests.
+    context: { ...request.context, attemptRevision: null },
+    activityPending: true,
+  });
   await keepOwnedRequest(ctx, request);
   await publishRequestChange(ctx, ticket.id);
+  await notifyRequestActivity(ctx, request.id);
   return (await readReviewRequest(ctx.storage, request.id))!;
 };

@@ -1,8 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { CommandSource } from "@pstdio/sdk/extensions";
 import { createMemoryStorage } from "@pstdio/sdk/testing";
-import { putAttempt, readAttempt } from "../data/attempt-storage";
-import { hasPendingImplementationInput } from "../data/implementation-input";
 import { hasPendingInput, REVIEW_OUTCOMES_COLLECTION, reviewRequestsCollection } from "../data/review-request-storage";
 import { listTicketReviewRequests } from "../data/review-request-storage.fixture";
 import { putTicket, ticketsCollection } from "../data/ticket-context.fixture";
@@ -396,105 +394,6 @@ describe("review request ownership", () => {
   });
 });
 
-describe("attempt handoffs", () => {
-  const setupAttempt = async () => {
-    const fixture = await setup();
-    await putAttempt(fixture.storage, {
-      schemaVersion: 2,
-      workspaceId: "workspace-1",
-      workspaceShorthand: "PS-1_A1",
-      ticketId: "ps-1",
-      ticketShorthand: "PS-1",
-      implementationSessionId: "implementation-1",
-
-      base: { workspaceId: null, headSha: "base-sha" },
-      revisions: [
-        {
-          revision: 1,
-          baseSha: "base-sha",
-          headSha: "head-sha",
-          changeRequestReportId: "change-report-1",
-          submittedAt: timestamp,
-          submittedBy: { type: "agent", id: "agent-1", displayName: "Agent" },
-          reviews: [],
-        },
-      ],
-      implementationDisconnectRetries: 0,
-      reviewDisconnectRetries: 0,
-      blocker: null,
-      createdAt: timestamp,
-      updatedAt: timestamp,
-    });
-    return fixture;
-  };
-  const handoff = {
-    ticket: "PS-1",
-    reason: "approved-revision",
-    workspaceId: "workspace-1",
-    revision: 1,
-    sessionId: "unrelated-session",
-    title: "PS-1_A1 revision 1 is approved.",
-    instructions: "Merge or reject it.",
-    request: {
-      kind: "decision",
-      questions: [{ id: "result", label: "Result", required: true, input: { kind: "text" } }],
-    },
-    expectedTicketStatusId: "in-review",
-    expectedAttemptState: "approved",
-  };
-
-  test("a retried handoff reuses its open request and does not reuse an unrelated session", async () => {
-    const { context, created, inputPending } = await setupAttempt();
-
-    const first = await requestReviewCommand.run(context("automation"), handoff as never);
-    const second = await requestReviewCommand.run(context("automation"), handoff as never);
-    const withAttemptId = await requestReviewCommand.run(context("automation"), {
-      ...handoff,
-      attemptId: handoff.workspaceId,
-    } as never);
-
-    expect(second.id).toBe(first.id);
-    expect(withAttemptId.id).toBe(first.id);
-    expect(created).toHaveLength(0);
-    expect(first.context).toEqual({
-      reason: "approved-revision",
-      workspaceId: "workspace-1",
-      attemptRevision: 1,
-      sessionId: null,
-      relatedSessionId: "unrelated-session",
-    });
-    expect(await inputPending()).toBe(true);
-  });
-
-  test("a changed revision refuses the handoff before writing", async () => {
-    const { context, created } = await setupAttempt();
-
-    await expect(requestReviewCommand.run(context("automation"), { ...handoff, revision: 2 } as never)).rejects.toThrow(
-      "Attempt revision changed",
-    );
-    expect(created).toHaveLength(0);
-  });
-
-  test("review requests preserve the chosen ticket status when a variant records evidence", async () => {
-    const { storage, context } = await setupAttempt();
-    await requestReviewCommand.run(context("automation"), handoff as never);
-    await putTicket(storage, { ...ticket("ps-1"), tags: {} });
-    const attempt = (await readAttempt(storage, "workspace-1"))!;
-    await putAttempt(storage, { ...attempt, updatedAt: new Date().toISOString() });
-
-    expect((await ticketsCollection(storage).get("ps-1"))?.statusId).toBe("in-review");
-  });
-});
-
-test("persisted merge-only requests do not block implementation", async () => {
-  const { storage, context } = await setup();
-  await requestReviewCommand.run(context(), { ...task, request: { kind: "task" }, affectedAction: "merge" } as const);
-  const requests = await listTicketReviewRequests(storage, "ps-1");
-  expect(requests.requests[0]!.context.affectedAction).toBe("merge");
-  expect(hasPendingImplementationInput(requests)).toBe(false);
-  expect(hasPendingImplementationInput(requests, true)).toBe(true);
-});
-
 test("handoff deduplication selects one request and history pages only the requested bodies", async () => {
   const { storage, context } = await setup();
   const ctx = context();
@@ -511,7 +410,7 @@ test("handoff deduplication selects one request and history pages only the reque
       ...target,
       id: `history-${String(i).padStart(3, "0")}`,
       requestedAt: new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString(),
-      context: { ...target.context, reason: "workspace-adoption-required" },
+      context: { ...target.context, reason: "dependency-missing" },
     });
   let bodies = 0;
   const collection = storage.collection.bind(storage),

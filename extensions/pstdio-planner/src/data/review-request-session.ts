@@ -1,9 +1,6 @@
 // Start a request conversation only after the person opens it.
 import type { CommandContext, ResourceAnchor } from "@pstdio/sdk/extensions";
 import { emitPlannerTicketsChanged } from "../events";
-import { attemptId } from "./attempt-identity";
-import { readAttempt } from "./attempt-storage";
-import type { AttemptRecord } from "./attempt-types";
 import { findTicket } from "./resolve";
 import { reviewRequestsCollection } from "./review-request-storage";
 import type { ReviewRequest } from "./review-request-types";
@@ -12,33 +9,12 @@ import { withQueuedWriteGuard } from "./write-guard";
 
 type SessionRecord = { id: string; anchors_json?: ResourceAnchor[] };
 
-const sessionOwnsReview = (attempt: AttemptRecord, session: SessionRecord, revision: number | undefined) =>
-  attempt.revisions
-    .flatMap((candidate) => candidate.reviews)
-    .some(
-      (review) =>
-        review.sessionId === session.id &&
-        (session.anchors_json ?? []).some(
-          (anchor) =>
-            anchor.type === "planner-review" &&
-            anchor.metadata?.workspaceId === attempt.workspaceId &&
-            (revision === undefined || anchor.metadata.revision === revision),
-        ),
-    );
-
-const canReuseSession = (
-  session: SessionRecord,
-  ticketId: string,
-  attempt: AttemptRecord | null,
-  revision: number | undefined,
-) => {
-  const anchors = session.anchors_json ?? [];
-  if (!attempt) return anchors.some((anchor) => anchor.type === "ticket" && anchor.id === ticketId);
-  const ownsImplementation =
-    attempt.implementationSessionId === session.id &&
-    anchors.some((anchor) => anchor.type === "planner-attempt" && anchor.id === attemptId(attempt));
-  return ownsImplementation || sessionOwnsReview(attempt, session, revision);
-};
+const canReuseSession = (session: SessionRecord, ticketId: string) =>
+  (session.anchors_json ?? []).some(({ type, id, metadata }) =>
+    type === "ticket"
+      ? id === ticketId
+      : (type === "planner-review" || type === "planner-attempt") && metadata?.ticketId === ticketId,
+  );
 
 const sessionPrompt = (shorthand: string, input: Pick<ReviewRequest, "title" | "instructions">, requestId: string) =>
   [
@@ -62,8 +38,6 @@ const startReviewRequestSession = async (ctx: CommandContext, requestId: string)
   }
   const ticket = await findTicket(ctx, request.ticketId);
   if (!ticket) throw new Error("The ticket was removed.");
-  const id = request.context.attemptId ?? request.context.workspaceId;
-  const attempt = id ? await readAttempt(ctx.storage, id) : null;
   const requestAnchor: ResourceAnchor = {
     type: "planner-review-request",
     id: request.id,
@@ -77,10 +51,7 @@ const startReviewRequestSession = async (ctx: CommandContext, requestId: string)
   const relatedSession = request.context.relatedSessionId
     ? await ctx.sessions.get(request.context.relatedSessionId)
     : null;
-  const reusable =
-    relatedSession && canReuseSession(relatedSession, ticket.id, attempt, request.context.attemptRevision ?? undefined)
-      ? relatedSession
-      : null;
+  const reusable = relatedSession && canReuseSession(relatedSession, ticket.id) ? relatedSession : null;
   const session =
     reusable ??
     (await ctx.sessions.create({
@@ -104,12 +75,20 @@ const startReviewRequestSession = async (ctx: CommandContext, requestId: string)
     await ctx.sessions.followup({ sessionId: session.id, prompt });
   }
 
-  await reviewRequestsCollection(ctx.storage).update(request.id, {
-    ...request,
-    context: { ...request.context, sessionId: session.id },
-  });
-  await emitPlannerTicketsChanged(ctx, { ticketId: request.ticketId });
-  return session;
+  const requests = reviewRequestsCollection(ctx.storage);
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const latest = await requests.read(request.id);
+    if (!latest) throw new Error("The request was removed.");
+    const linked = await requests.updateIfUnchanged(request.id, latest.revision, {
+      ...latest.value,
+      context: { ...latest.value.context, sessionId: session.id },
+    });
+    if (linked) {
+      await emitPlannerTicketsChanged(ctx, { ticketId: request.ticketId });
+      return session;
+    }
+  }
+  throw new Error("The review request kept changing while linking its conversation.");
 };
 
 // Opening and cancellation share ownership of the saved conversation link, including after handler reloads.

@@ -33,41 +33,6 @@ export interface PlannerTag {
   options: PlannerTagOption[];
 }
 
-export interface WorkspaceActivitySession {
-  id: string;
-  title: string;
-  status: string;
-  createdAt?: string;
-  updatedAt?: string;
-}
-
-export interface PlannerAttempt {
-  /** Folder attempts own an identity separate from their execution workspace. */
-  id?: string;
-  workspaceId: string;
-  workspaceShorthand: string;
-  ticketId: string;
-  ticketShorthand: string;
-  implementationSessionId: string;
-  /** @deprecated Use PlannerVariant and listVariants; ticket progress and session execution own workflow. */
-  state: "implementing" | "review_ready" | "reviewing" | "approved" | "changes_requested" | "blocked" | "abandoned";
-  revisions: Array<{
-    revision: number;
-    headSha: string;
-    reviews: Array<{ id: string; sessionId: string | null; state: string }>;
-  }>;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export type PlannerVariant = Omit<PlannerAttempt, "state">;
-
-export interface WorkspaceActivity {
-  active: boolean;
-  nextCursor: string | null;
-  sessions: WorkspaceActivitySession[];
-}
-
 export interface TicketWorkspaceRow {
   id: string;
   workspace: string;
@@ -81,7 +46,6 @@ const plannerCommand = commandRef.forExtension({ publisher: "pstdio", name: "pla
 // This module owns the planner's public command contract. Consumers import these
 // references instead of repeating the planner identity or command ids.
 export const planner = {
-  automationPolicy: plannerCommand<Record<string, never>, { maxInProgress: number }>("automation-policy"),
   readTickets: plannerCommand<
     { limit?: number; cursor?: string },
     { tickets: PlannerTicket[]; total: number; cursor: string | null; revision: string }
@@ -94,37 +58,16 @@ export const planner = {
     "set-ticket-attribute",
   ),
   refineTicket: plannerCommand<{ ticket: string }, { id: string }>("refine-ticket"),
-  runAttempt: plannerCommand<
-    { ticket: string },
-    { decision: "started"; attempt: PlannerAttempt; session: { id: string } }
-  >("run-attempt"),
-  startAdversarialReview: plannerCommand<
-    { ticket: string; workspaceId: string; attemptId?: string },
-    { sessionId: string }
-  >("start-adversarial-review"),
+  startWork: plannerCommand<
+    { ticket: string; workspaceId?: string },
+    { workspace: { id: string }; session: { id: string }; warnings: { message: string }[] }
+  >("start-work"),
+  startAdversarialReview: plannerCommand<{ ticket: string; workspaceId: string; base?: string }, { sessionId: string }>(
+    "start-adversarial-review",
+  ),
   readAdversarialReview: plannerCommand<
     { sessionId: string },
     { status: string; finished: boolean; findings: string | null }
   >("read-adversarial-review"),
-  runReview: plannerCommand<
-    { workspaceId: string; expectedRevision?: number },
-    { review: { id: string }; session: { id: string } }
-  >("run-review"),
-  listVariants: plannerCommand<
-    { limit?: number; cursor?: string },
-    { variants: PlannerVariant[]; total: number; cursor: string | null; revision: string }
-  >("list-variants"),
-  /** @deprecated Use listVariants. */
-  listAttempts: plannerCommand<
-    { limit?: number; cursor?: string },
-    { attempts: PlannerAttempt[]; total: number; cursor: string | null; revision: string }
-  >("list-attempts"),
-  reconcileAttempt: plannerCommand<
-    { attemptId: string; workspaceId?: never } | { workspaceId: string; attemptId?: never },
-    { decision: string; attempt: PlannerAttempt }
-  >("reconcile-attempt"),
   ticketWorkspaces: plannerCommand<{ id: string }, TicketWorkspaceRow[]>("ticket-workspaces"),
-  workspaceActivity: plannerCommand<{ workspaceId: string; limit?: number; cursor?: string }, WorkspaceActivity>(
-    "workspace-activity",
-  ),
 };

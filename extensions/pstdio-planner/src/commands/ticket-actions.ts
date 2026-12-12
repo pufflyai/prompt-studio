@@ -9,7 +9,6 @@ import {
   sessionBrowser,
   type TemplateParam,
 } from "@pstdio/sdk/extensions";
-import { hasFolderWriter } from "../data/folder-writers";
 import { findTicket } from "../data/resolve";
 import { renderOwnedTemplate } from "../data/template-store";
 import { plannerOwnerFor, readTicketParentLookup, ticketResourceIdentity } from "../data/ticket-resource-hierarchy";
@@ -132,42 +131,57 @@ export const requireReadyWorkspace = async (ctx: Pick<CommandContext, "workspace
   }
 };
 
-export const createAnchoredWorkspace = async (
-  ctx: Pick<
-    CommandContext<{
-      ticket?: string;
-      rowId?: string;
-    }>,
-    "extensionId" | "projectId" | "resource" | "attachment" | "storage" | "resources" | "workspaces" | "sessions"
-  >,
-  commandParams: {
-    ticket?: string;
-    rowId?: string;
-  },
-  base: string | null,
-  beforeDispatch?: () => Promise<void>,
+// The project folder has no isolation, so ticket work there runs one session at a time.
+export const requireIdleProjectFolder = async (
+  ctx: Pick<CommandContext, "commands" | "sessions">,
+  folder: ExtensionWorkspace,
 ) => {
-  const ticketRef = resolveTicket(ctx, commandParams);
-  const { anchor, shorthand, ticket } = await resolveTicketAnchor(ctx, ticketRef);
-  const attemptMode = base === null ? "folder" : "worktree";
-  await beforeDispatch?.();
-  const workspace =
-    base === null
-      ? await ctx.workspaces.getDefault()
-      : await ctx.workspaces.create({
-          project_id: ctx.projectId,
-          shorthand_base: shorthand,
-          anchors: [anchor],
-          provider_id: "pstdio.worktree",
-          params: { base },
-        });
-  if (!workspace || (base === null && workspace.project_id !== ctx.projectId))
-    throw new Error("Attach a project folder before running an attempt.");
-  await requireReadyWorkspace(ctx, workspace);
-  if (base === null && (await hasFolderWriter(ctx, workspace.id)))
-    throw new Error("Another session is executing in this project folder. Wait for its handoff.");
+  const writers = await ctx.sessions.query({
+    workspaceId: folder.id,
+    status: ["queued", "in_progress", "awaiting_input"],
+    includeArchived: true,
+    limit: 1,
+  });
+  if (writers.items.length) {
+    const reason =
+      "Another session is running in the project folder. Wait for it to finish, or start the work in another workspace.";
+    throw new Error(reason, { cause: ctx.commands.reject({ code: "project_folder_busy", reason }) });
+  }
+};
 
-  return { anchor, mode: attemptMode, ticket, workspace };
+type WorkspaceContext = Pick<
+  CommandContext<{ ticket?: string; rowId?: string }>,
+  "extensionId" | "projectId" | "resource" | "attachment" | "storage" | "resources" | "workspaces" | "sessions"
+>;
+
+// Without a chosen provider, ticket work gets a Git worktree. The worktree provider is offered
+// only for a local Git folder; otherwise, or when the root provider (which only means the project
+// folder) is chosen, work runs in the project folder. The caller links the folder once it has
+// claimed it. Any other provider creates a workspace with its params.
+export const prepareTicketWorkspace = async (
+  ctx: WorkspaceContext,
+  ticketRef: string,
+  provider?: { providerId: string; params?: JsonObject },
+) => {
+  const { anchor, shorthand, ticket } = await resolveTicketAnchor(ctx, ticketRef);
+  const home = await ctx.workspaces.getDefault();
+  const folder = home?.project_id === ctx.projectId ? home : null;
+  const chosen =
+    provider ??
+    ((await ctx.workspaces.listProviders()).some(({ id }) => id === "pstdio.worktree")
+      ? { providerId: "pstdio.worktree" }
+      : undefined);
+  if (!chosen || chosen.providerId === "pstdio.root") {
+    if (!folder) throw new Error("Attach a project folder in settings before opening ticket work.");
+    return { anchor, ticket, workspace: folder, inProjectFolder: true, linkFolder: true };
+  }
+  const workspace = await ctx.workspaces.create({
+    projectId: ctx.projectId,
+    shorthandBase: shorthand,
+    anchors: [anchor],
+    ...chosen,
+  });
+  return { anchor, ticket, workspace, inProjectFolder: folder?.id === workspace.id, linkFolder: false };
 };
 
 export const createWorkspaceCommand = defineCommand({

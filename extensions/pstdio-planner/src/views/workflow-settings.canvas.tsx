@@ -10,7 +10,6 @@ const controls = workflowSettingsControls({
     completedStatusIds: ["shipped"],
     blockedStatusIds: ["waiting"],
     activeStatusIds: ["building"],
-    mergeTargetStatusId: "shipped",
   },
   statuses: [
     { ...DEFAULT_STATUSES[5]!, id: "shipped", name: "Delivered", sortOrder: 2, icon: "status-done", color: "green" },

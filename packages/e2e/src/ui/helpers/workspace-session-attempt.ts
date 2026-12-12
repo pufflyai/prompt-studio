@@ -2,7 +2,7 @@ import { execSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createPlannerAttempt, createPlannerTicket } from "../../helpers/planner-api";
+import { createPlannerTicket, startPlannerWork } from "../../helpers/planner-api";
 
 export const createGitRepo = (prefix: string, readmeContent: string) => {
   const repoRoot = mkdtempSync(join(tmpdir(), prefix));
@@ -31,7 +31,7 @@ export const createAttemptWithSessionViaApi = async (
   ticketId: string,
   _prompt: string,
 ) => {
-  return createPlannerAttempt(request, apiBase, projectId, {
+  return startPlannerWork(request, apiBase, projectId, {
     ticketId,
 
     agent: { harnessId: "pstdio.workbench-fixture.harness.fake" },

@@ -186,9 +186,9 @@ describe("dashboard workbench extension ticket menu contributions", () => {
       commands: [
         ...metadata.commands,
         {
-          id: "pstdio-planner.run-attempt",
+          id: "pstdio-planner.start-work",
           extensionId: "pstdio.planner",
-          title: "Run attempt",
+          title: "Implement ticket",
           params: {
             ticket: { type: "text", label: "Ticket", resolvedFrom: "resource" },
             rowId: { type: "text", label: "Ticket row", resolvedFrom: "resource" },
@@ -199,11 +199,11 @@ describe("dashboard workbench extension ticket menu contributions", () => {
       ],
       menuContributions: [
         {
-          id: "pstdio-planner.run-attempt.menu.0",
+          id: "pstdio-planner.start-work.menu.0",
           extensionId: "pstdio.planner",
-          commandId: "pstdio-planner.run-attempt",
+          commandId: "pstdio-planner.start-work",
           slotId: "pstdio.planner.resource-kind.ticket.headerPrimary",
-          label: "Run attempt",
+          label: "Implement ticket",
         },
       ],
     });

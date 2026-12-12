@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createMemoryStorage } from "@pstdio/sdk/testing";
 import extension from "./extension";
-import { fixture } from "./src/commands/auto-build.fixture";
+import { fixture } from "./src/commands/project.fixture";
 import { ticketMarkdownPath } from "./src/data/draft-storage";
 import { observeStorageReads } from "./src/data/storage-reads.fixture";
 import { putTicket, ticketContext, ticketsCollection } from "./src/data/ticket-context.fixture";

@@ -51,7 +51,7 @@ describe("createWorkbenchResourceActions", () => {
     const workbench = createWorkbench();
     let openedResource: ResourceRef | undefined;
     workbench.commands.registerCommand(
-      { id: "ticket.run", label: "Run attempt", icon: "Play" },
+      { id: "ticket.run", label: "Implement ticket", icon: "Play" },
       {
         execute: (_args, context) => {
           openedResource = context?.resource;
@@ -60,13 +60,13 @@ describe("createWorkbenchResourceActions", () => {
     );
     workbench.layout.registerMenuItem(resourceContextMenuPath("ticket"), {
       commandId: "ticket.run",
-      sourceCommandId: "pstdio-planner.run-attempt",
+      sourceCommandId: "pstdio-planner.start-work",
       when: 'workbench.resource.type == "ticket"',
     });
     const ticketActions = createWorkbenchResourceActions(workbench, ticket);
     const workspaceActions = createWorkbenchResourceActions(workbench, workspace);
-    expect(ticketActions.map((action) => action.label)).toEqual(["Run attempt"]);
-    expect(ticketActions.map((action) => action.commandId)).toEqual(["pstdio-planner.run-attempt"]);
+    expect(ticketActions.map((action) => action.label)).toEqual(["Implement ticket"]);
+    expect(ticketActions.map((action) => action.commandId)).toEqual(["pstdio-planner.start-work"]);
     expect(workspaceActions).toEqual([]);
     await ticketActions[0]?.onClick?.();
     expect(openedResource).toEqual(ticket);

@@ -8,7 +8,7 @@ A hook watches for an event and runs code after it. Events include an agent sess
 
 A hook reacts to a change that already happened. It cannot undo or block it. To check or stop a command before it runs, use middleware, declared with `defineMiddleware`, instead.
 
-For example, Planner's **Auto Build** hooks finished sessions, so its supervisor can check whether more ticket work can run.
+For example, Planner hooks project opening to run its one-time storage migrations.
 
 ## Use hooks in Prompt Studio
 
