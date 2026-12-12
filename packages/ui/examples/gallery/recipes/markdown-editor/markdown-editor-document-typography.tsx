@@ -28,7 +28,7 @@ const DocumentTypography = () => (
     <Text textStyle="paragraph/M/regular" color="fg.muted">
       Interface text keeps the body typeface.
     </Text>
-    <MarkdownEditor defaultState={document} isEditable />
+    <MarkdownEditor ariaLabel="Document typography editor" defaultState={document} isEditable />
   </Stack>
 );
 
