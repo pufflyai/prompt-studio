@@ -11,8 +11,8 @@ import { usePanelPolicy } from "../shared/use-panel-policy";
 import { useWorkbenchModeRegionSettings } from "../shared/use-workbench-mode-region-settings";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { WorkbenchAttachedSidePanel } from "../side-panel/side-panel";
+import { ATTACHED_PANEL_DEFAULT_SIZE_PX } from "./panel-default-sizes";
 
-const ATTACHED_PANEL_DEFAULT_SIZE_PX = 420;
 const ATTACHED_PANEL_MIN_SIZE_PX = 320;
 
 interface WorkbenchSidePanelRegionPortalProps {

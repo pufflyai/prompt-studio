@@ -9,7 +9,7 @@ import { ExtensionAuthorBadge } from "./extension-labels";
 import { wideExtensionPanel } from "./extension-layout";
 
 interface MarketplaceExtensionRowProps {
-  extension: MarketplaceExtension;
+  extension: MarketplaceExtension<true>;
   rowRef?: (node: HTMLDivElement | null) => void;
   action?: ExtensionActionState;
   onDismissAction?: (action: ExtensionActionState) => void;

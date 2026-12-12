@@ -50,10 +50,13 @@ export const getMarketplaceExtensionContributionsHandler = (
 
     const unavailable = () => c.json({ error: "Contribution preview is unavailable for this release." }, 409);
     const entry = selectExtensionCatalogEntry(await marketplace.getCatalog(), installName);
-    if (!marketplace.registry || entry?.origin.ref !== "{hostRelease}" || !entry.extensionId) return unavailable();
+    let registryUrl: string | undefined;
+    if (entry?.origin.kind === "registry") registryUrl = entry.origin.url;
+    else if (entry?.origin.ref === "{hostRelease}") registryUrl = marketplace.registry;
+    if (!registryUrl || !entry?.extensionId) return unavailable();
 
     try {
-      const registry = createRegistryClient(marketplace.registry);
+      const registry = createRegistryClient(registryUrl);
       const release = await registry.latest(entry.extensionId, EXTENSION_API_VERSION, c.req.raw.signal);
       const preview = await registry.preview(release, c.req.raw.signal);
       if (!preview) return unavailable();

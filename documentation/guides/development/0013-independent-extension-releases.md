@@ -4,16 +4,26 @@ Core extensions have their own versions and changelogs. The host, SDK, UI,
 workbench and desktop keep their shared stable release policy. SDK and UI can
 also publish [packages-only previews](0014-sdk-ui-previews.md).
 
-Stable builds use PSX at `https://base.prompt.studio/psx` for catalog installs
-and compatible updates. Extension versions can advance without an app update.
-The host still bundles most catalog sources and their lockfiles from its immutable
-Git checkout. Built-in defaults can start from those sources without Git or a
-registry request. Large optional tools such as UI Canvas stay outside the core CLI
-and download their packages when installed.
+Every extension uses the same PSX publishing, installation and update contracts.
+The host bundles exactly four starter tools: Prompt Studio Skills, Home, Sessions
+and Onboarding. Release builds embed their verified published source archives and
+matching prepared runtimes, so first launch works offline. Every other extension
+is downloaded separately. Installed tools keep working offline. Explicit local
+folders and Git sources retain their chosen origins.
 
-Development and nightly builds keep their pinned Git source selection. Local
-folders and explicitly selected Git sources keep their own origin. Older shipped
-hosts keep the distribution default baked into their own release.
+Source and PR builds prepare those four tools from the selected checkout using
+the ordinary package/runtime preparation tools. `build:all` defaults to the native target for these builds; an explicit
+`PSTDIO_BUILD_PLATFORM_PKG` must also select the native target. Stable and nightly builds require qualified published PSX runtimes for
+each target and fail when they are missing. The API container uses the same seed
+format; its `PSTDIO_EXTENSION_SEED_MANIFEST` points to the four packaged archives.
+
+Code and Planning are normal published extension packs. Their `extensionPack`
+manifest lists are the source for onboarding's work-area selections. Other
+publishers can publish packs with the same public commands. See
+[extension packs](../../references/extensions/0002-manifest-and-installation.md#extension-packs).
+
+See the [public publishing and installation commands](../../references/cli/0011-extensions.md).
+The `pstdio` namespace uses those same commands and scoped credentials.
 
 ## Release a fix
 
@@ -47,7 +57,11 @@ versioned JSON Contributions preview from the typed extension declaration. A
 separate job publishes the artifacts and holds the publish credential. Run the
 workflow manually from main. A retry skips complete releases and can backfill a
 missing preview when the package digest still matches. Published package and
-preview bytes are immutable.
+preview bytes are immutable. When only catalog metadata is missing, publication
+uses `--source-only` to refresh it from the identical archive. Preparation runs natively for every CLI platform in
+`scripts/embed.json`, including both Linux and Windows architectures. Each runner
+publishes its runtime variant through the same public CLI. The matrix uses
+[GitHub's supported runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
 
 Preparation builds the host SDK and UI packages before extracting previews or
 runtime bundles. A fresh checkout contains their source but not the distribution
@@ -55,9 +69,9 @@ files used by the extractor. These builds and all extension verification stay in
 the preparation job, without the publishing credential. Publication starts only
 after every extension has been prepared successfully.
 
-PSX publishes only stable `major.minor.patch` versions. Nightly archives retain
-their snapshot versions for host bundling and local installation; PSX rejects
-prerelease and build-metadata versions before storing them.
+PSX accepts stable and prerelease semantic versions without build metadata.
+Ordinary stable selection excludes prereleases. A host bootstrap may pin an exact
+compatible prerelease and digest.
 
 ## Deploy PSX
 
@@ -73,36 +87,37 @@ routes the service under psx_path, and runs its migration before deployment.
 Add psx to the module's services and supply psx_secrets through secure
 operator configuration. Without psx in services, the module creates no PSX
 bucket, database or app service. The S3 credentials
-must grant access to the package bucket. PSX_PUBLISH_TOKEN authorises core
-publication and withdrawal. Runtime requests use the service login; only the
-migration job receives the database owner login.
+must grant access to the package bucket. Runtime requests use the service login;
+only the migration job receives the database owner login. Set `PSX_ACCOUNT_ISSUER`
+to the trusted account manager origin, including its path prefix. PSX verifies
+short-lived audience-bound publisher identities through its `/api/auth/jwks` keys;
+device credentials never go to PSX.
 
-Add PSX_PUBLISH_TOKEN as a repository secret. Only release-extensions.yml
-reads it, and that workflow runs only on main. The token must match deployment
-configuration. Never put it in a manifest, image or URL.
+For an existing namespace, verify its owner account ID and provision ownership
+through the generic operator migration input `PSX_PUBLISHER_BOOTSTRAP`, a JSON array:
 
-Check the configured HTTPS address at /health and
-/api/pstdio/notes/versions. A host uses the registry when
-`PSTDIO_EXTENSION_RELEASE_REF` is `psx:<registry URL>`. Stable builds bake the
-qualified production origin from `stableRegistryOrigin` in
-`scripts/build/baked-extension-release.ts`. The release's CLI and desktop inputs
-select the stable channel; nightlies retain their exact Git commit. The build
-keeps a separate Git revision for bundled sources. A patch inherits the
-runtime default from its reviewed stable source. Startup can provision built-in
-defaults from their bundled sources without a registry request. Development
-source roots and pinned Git refs keep selecting repository sources.
+~~~json
+[{"namespace":"example","ownerIssuer":"https://accounts.example/manager","ownerSubject":"verified-account-id","tokenEnv":"EXAMPLE_PUBLISH_TOKEN"}]
+~~~
 
-To roll back future stable builds, set `stableRegistryOrigin` to `undefined`,
-review that source change, then use the normal stable release process. The build
-falls back to its release tag without changing the bundled source commit. Existing
-PSX installs keep their recorded source and remain usable offline. Their updates still use that recorded registry; rollback does
-not rewrite them as Git installs. Withdraw broken extension releases and publish
-a new compatible version for users already on PSX.
+Provide the referenced credential through secure operator configuration. The input
+is optional and supports every namespace equally. Existing ownership cannot be
+reassigned by a restart; revoked credentials stay revoked. After migration, owners
+manage credentials through the public CLI. Never infer ownership from a package,
+embed credentials in images, or allow the old global token to authorize all
+namespaces. A deployment's legacy `PSX_PUBLISH_TOKEN` can be migrated as a credential
+scoped to its verified namespace. The release workflow repository secret must hold
+that same scoped credential. No default namespace or ownership is created by code.
+
+Check `/health`, `/api/catalog`, and `/api/<publisher>/<name>/versions`. Host builds
+bake a qualified PSX origin and immutable bootstrap release identities. All channels
+use that flow; there is no automatic Git fallback during an outage. Installed copies
+keep their recorded registry, data and settings.
 
 ## Move existing installs
 
 On a registry host, a Git install whose repository URL and folder match the
-bundled catalog entry is host-managed. Its next Upgrade installs the newest
+historical catalog entry is host-managed. Its next Upgrade installs the newest
 compatible PSX release and keeps its files and settings. Git installs from any
 other repository or folder, and local folder installs, keep their own source.
 
@@ -143,8 +158,14 @@ main and verify catalog coverage against the intended host checkout:
 bun scripts/release/verify-psx-catalog.ts https://base.prompt.studio/psx
 ~~~
 
+Qualification requires a runtime variant for every initial tool on every CLI
+platform, and verifies native runtime downloads. Source-only bootstrap can fetch
+large dependency trees. Include the installer, host, source archives, runtimes and
+any remaining dependency downloads when proving the RB 14.A.2 download limit;
+moving bytes out of the host does not waive it.
+
 Repeat the packaged UI and CLI install and upgrade checks against deployed PSX
-with the runtime override. Include a bundled install with existing project data
+with the runtime override. Include an existing registry install with existing project data
 and settings. Confirm installed tools still work when the registry is
 unreachable. Record the registry address, image digest, publication run,
 catalog coverage, unchanged host version, and changed extension version.

@@ -28,6 +28,8 @@ interface ResizeStartHandlerInput {
   commitPanelSize(size: number): void;
   setCollapsed(collapsed: boolean): void;
   setDragging(dragging: boolean): void;
+  /** A closed divider rejoins the layout once its panel starts to open. */
+  setOpening(opening: boolean): void;
   onReopenPreview?(): (() => void) | undefined;
 }
 
@@ -56,6 +58,7 @@ export const createResizeStartHandler = (input: ResizeStartHandlerInput) => {
     commitPanelSize,
     setCollapsed,
     setDragging,
+    setOpening,
     onReopenPreview,
   } = input;
   return (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -85,6 +88,7 @@ export const createResizeStartHandler = (input: ResizeStartHandlerInput) => {
     let moved = false;
     let revealPreview = onReopenPreview;
     let hidePreview: (() => void) | undefined;
+    let opening = false;
 
     const setDraggingPanelState = (value: string) => {
       if (resizablePanelRef.current) resizablePanelRef.current.style.pointerEvents = value;
@@ -97,6 +101,10 @@ export const createResizeStartHandler = (input: ResizeStartHandlerInput) => {
       animationFrame = window.requestAnimationFrame(() => {
         animationFrame = 0;
         applyPanelSize(previewSize);
+        if (collapsed && previewSize > 0 && !opening) {
+          opening = true;
+          setOpening(true);
+        }
         if (collapsed && previewSize > 0 && revealPreview) {
           hidePreview = revealPreview();
           revealPreview = undefined;
@@ -143,7 +151,10 @@ export const createResizeStartHandler = (input: ResizeStartHandlerInput) => {
     const finish = (commit: boolean) => {
       cleanup();
       if (!moved || !commit || (collapsed && nextCollapsed)) {
-        flushSync(() => setDragging(false));
+        flushSync(() => {
+          setDragging(false);
+          setOpening(false);
+        });
         rootRef.current?.getBoundingClientRect();
         applyPanelSize(resolvedPanelSize);
         return;
@@ -158,6 +169,7 @@ export const createResizeStartHandler = (input: ResizeStartHandlerInput) => {
         commitPanelSize(nextSize);
       }
       setDragging(false);
+      setOpening(false);
     };
 
     const handlePointerEnd = (endEvent: PointerEvent) => {

@@ -40,6 +40,7 @@ const draggedPlacement = (workbench: WorkbenchCore, id: string) => {
 };
 const TabDragContext = createContext<{
   activeId?: string;
+  activeTitle?: string;
   drop?: TabDrop;
   destinations?: WorkbenchPanelRegion[];
   activePanel?: WorkbenchPositionedRegion;
@@ -103,6 +104,7 @@ export const WorkbenchTabDragProvider = (props: { workbench: WorkbenchCore; chil
     <TabDragContext
       value={{
         activeId,
+        activeTitle: placement?.title ?? placement?.resource?.label,
         drop,
         activePanel,
         panelDrop,

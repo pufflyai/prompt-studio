@@ -13,10 +13,12 @@ import { legacyGitProviderId, runtimeProviderId, worktreeProviderId } from "../w
 import { reconcileProviderWorkspaces } from "../workspaces/workspace-provider-reconciliation";
 import { findWorkspaceProviderRecord } from "../workspaces/workspace-provider-runtime";
 import { adoptWorkspacesTool } from "./adopt-workspaces-tool";
+import { createSingleCatalogInstaller } from "./catalog-installation";
 import type { ExtensionsRouteDeps } from "./deps";
 import { setDeviceAutomationEnabled } from "./device-automations";
-import { findExtensionCatalogEntry } from "./extension-catalog";
+import { settlePreparedInstall } from "./extension-install-transaction";
 import { extensionChangesWorkspaceProvisioning } from "./extension-skill-cleanup";
+import { installExtensionPack } from "./install-extension-pack";
 import { toExtensionEnableInput } from "./install-extension-source";
 import { withProjectExtensionChoices } from "./project-extension-choices";
 import { toProjectExtensionInstance } from "./project-extension-instance";
@@ -25,6 +27,7 @@ import { removeSharedSelection, shareEnabledChoice } from "./publication/change-
 import { selectPublicationSource } from "./publication/prepare-activation";
 import { publishedRevisionOf } from "./publication/source";
 import { PublicationAccessDenied } from "./publication/types";
+import { enabledPackProjectIds } from "./upgrade-extension-pack";
 
 type LifecycleDeps = ExtensionsRouteDeps & {
   installedExtensionSourcesService: RouteDeps["installedExtensionSourcesService"];
@@ -71,21 +74,35 @@ const refreshProviderWorkspaces = async (deps: LifecycleDeps, projectId: string,
 export const completeProjectExtensionInstallation = async (
   deps: LifecycleDeps,
   projectId: string,
-  installName: string,
+  extensionId: string,
 ) => {
   const enabled = (await deps.extensionService.listProjectExtensionInstances(projectId)).filter(
     (record) => record.instance.enabled,
   );
-  let selected = enabled.find((record) => record.installedSource.install_name === installName);
-  if (!selected) {
-    const catalog = await findExtensionCatalogEntry(installName);
-    const extensionId = catalog?.extensionId ?? `pstdio.${installName}`;
-    selected = enabled.find((record) => record.installedSource.extension_id === extensionId);
-  }
+  const selected = enabled.find((record) => record.installedSource.extension_id === extensionId);
   if (selected && (await extensionChangesWorkspaceProvisioning(deps, selected.installedSource)))
     await (deps.provisionProjectWorkspaces ?? provisionProjectWorkspaces)(deps, projectId);
   if (selected) await refreshProviderWorkspaces(deps, projectId, selected.installedSource.extension_id);
   if (selected?.installedSource.extension_id === "pstdio.workspaces") await adoptWorkspacesTool(deps, projectId);
+};
+
+export const installProjectExtensionPack = async (
+  deps: LifecycleDeps,
+  projectId: string,
+  pack: { id: string; extensionPack?: readonly string[] },
+) => {
+  if (!pack.extensionPack) return;
+  if (!deps.extensionUpgradeService) throw new ExtensionUpgradeUnavailableError("Pack installation is unavailable.");
+  const installMember = createSingleCatalogInstaller({
+    ...deps,
+    extensionUpgradeService: deps.extensionUpgradeService,
+  });
+  await installExtensionPack(pack.id, async (member) => {
+    if (member === pack.id) return pack;
+    const installed = await installMember(member, new AbortController().signal, projectId);
+    await completeProjectExtensionInstallation(deps, projectId, installed.id);
+    return installed;
+  });
 };
 
 export const createProjectExtensionLifecycle = (deps: LifecycleDeps) => {
@@ -127,23 +144,55 @@ export const createProjectExtensionLifecycle = (deps: LifecycleDeps) => {
     if (!deps.extensionUpgradeService)
       throw new ExtensionUpgradeUnavailableError("Extension installation is unavailable.");
     const source = await deps.extensionUpgradeService.installSource(projectId, input);
-    const result = await deps.extensionService.enableInstalledSourceForProject({
-      projectId,
-      installName: source.installName,
-      ...toExtensionEnableInput(source),
-    });
-    await provisionWhenRequired(projectId, await changesWorkspaceProvisioning(result.installedSource));
-    return { source, extension: await projectExtension(result.instance, result.installedSource) };
+    try {
+      if (source.metadata.extensionPack) {
+        const previous = await deps.installedExtensionSourcesService.getBySourcePath(source.targetPath);
+        const projects =
+          previous?.extension_id === source.metadata.id && previous.source_hash !== source.sourceHash
+            ? await enabledPackProjectIds(deps.extensionService, previous.id)
+            : [];
+        for (const target of new Set([projectId, ...projects]))
+          await installProjectExtensionPack(deps, target, source.metadata);
+      }
+      const result = await deps.extensionService.enableInstalledSourceForProject({
+        projectId,
+        installName: source.installName,
+        ...toExtensionEnableInput(source),
+      });
+      await provisionWhenRequired(projectId, await changesWorkspaceProvisioning(result.installedSource));
+      return { source, extension: await projectExtension(result.instance, result.installedSource) };
+    } catch (error) {
+      if (source.installation)
+        await settlePreparedInstall(source.installation, false).catch((err) =>
+          apiLogger.error(
+            { err, event: "extension.pack.cleanup_failed", extensionId: source.metadata.id },
+            "Pack installation cleanup failed",
+          ),
+        );
+      throw error;
+    }
   };
 
-  const setEnabled = async (projectId: string, instanceId: string, enabled: boolean) => {
+  const setEnabled = async (
+    projectId: string,
+    instanceId: string,
+    enabled: boolean,
+    options?: { defaultSelection?: boolean },
+  ) => {
     const existing = await deps.extensionService.getProjectExtensionInstance(projectId, instanceId);
     if (!existing) return null;
     const requiresProvisioning = await changesWorkspaceProvisioning(existing.installedSource);
 
     const extensionId = existing.installedSource.extension_id;
     const catalog = await sharedCatalogFor(projectId, existing.installedSource);
-    const updated = await deps.extensionService.setProjectExtensionEnabled(instanceId, enabled);
+    if (enabled)
+      await installProjectExtensionPack(deps, projectId, {
+        id: extensionId,
+        extensionPack: (existing.installedSource.manifest_json as { extensionPack?: string[] }).extensionPack,
+      });
+    const updated = options?.defaultSelection
+      ? await deps.extensionService.setProjectExtensionEnabled(instanceId, enabled, options)
+      : await deps.extensionService.setProjectExtensionEnabled(instanceId, enabled);
     if (!updated) return null;
     await refreshProviderWorkspaces(deps, projectId, extensionId);
     // Shared only after this device accepted the change, so other devices never get a state it refused.
@@ -240,8 +289,10 @@ export const createProjectExtensionLifecycle = (deps: LifecycleDeps) => {
   return {
     install,
     setAutomationEnabled,
-    setEnabled: (projectId: string, instanceId: string, enabled: boolean) =>
-      withProjectExtensionChoices(deps.extensionService, projectId, () => setEnabled(projectId, instanceId, enabled)),
+    setEnabled: (projectId: string, instanceId: string, enabled: boolean, options?: { defaultSelection?: boolean }) =>
+      withProjectExtensionChoices(deps.extensionService, projectId, () =>
+        setEnabled(projectId, instanceId, enabled, options),
+      ),
     uninstall: (input: Parameters<typeof uninstall>[0]) =>
       withProjectExtensionChoices(deps.extensionService, input.projectId, () => uninstall(input)),
   };

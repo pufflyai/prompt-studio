@@ -27,6 +27,19 @@ export const syncExtensionLockfile = (dir: string, root = ROOT) => {
       stderr: "inherit",
     });
     if (result.exitCode !== 0) throw new Error(`Could not resolve the lockfile for ${dir}`);
+    // Bun deliberately removes empty lockfiles for dependency-free extension packs.
+    if (!existsSync(path.join(temp, "bun.lock"))) {
+      const manifest = JSON.parse(readFileSync(path.join(temp, "package.json"), "utf8"));
+      if (
+        Object.keys(manifest.dependencies ?? {}).length ||
+        Object.keys(manifest.devDependencies ?? {}).length ||
+        Object.keys(manifest.optionalDependencies ?? {}).length ||
+        Object.keys(manifest.peerDependencies ?? {}).length
+      )
+        throw new Error(`Bun did not produce the dependency lockfile for ${dir}`);
+      rmSync(path.join(root, dir, "bun.lock"), { force: true });
+      return;
+    }
     const lock = readFileSync(path.join(temp, "bun.lock"), "utf8");
     const name = JSON.parse(readFileSync(path.join(temp, "package.json"), "utf8")).name;
     if (typeof name !== "string") throw new Error(`Missing package name for ${dir}`);

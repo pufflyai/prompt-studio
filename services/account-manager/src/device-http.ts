@@ -204,6 +204,8 @@ const route = async (auth: Authentication, origin: string, request: Request, pat
     return json(await auth.loginDevice(request.headers, await request.json()), 201);
   }
   const devices = auth.devices;
+  if (path === "/v1/publisher-identity" && method === "POST")
+    return json(await auth.publisherIdentity(bearer(request)));
   const signingKey = await signingKeyRoute(devices, request, path);
   if (signingKey) return signingKey;
   if (path === "/v1/devices/presence" && method === "POST") return ok(devices.heartbeat(bearer(request)));
@@ -225,7 +227,7 @@ export const deviceHttp = async (auth: Authentication, address: string, request:
   const { pathname: path, searchParams } = new URL(request.url);
   const accountId = searchParams.get("accountId") ?? undefined;
   if (
-    !["/v1/device-login", "/v1/account", "/v1/project-deletions"].includes(path) &&
+    !["/v1/device-login", "/v1/account", "/v1/project-deletions", "/v1/publisher-identity"].includes(path) &&
     !/^\/v1\/(devices|workbenches|teams|team-invitations)(\/|$)/.test(path)
   )
     return null;

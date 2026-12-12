@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { harnessChoices, resolveWorkExtensionSections, type WorkExtensionInventory, workChoices } from "./catalog";
 import { ExtensionIcon } from "./extension-icon";
-import type { OnboardingHarness, OnboardingWorkArea } from "./types";
+import type { OnboardingHarness, OnboardingInfo, OnboardingWorkArea } from "./types";
 
 interface ChoiceCardProps {
   label: string;
@@ -89,13 +89,14 @@ export const HarnessChoices = (props: HarnessChoicesProps) => {
 
 export const WorkChoices = (props: {
   inventory: WorkExtensionInventory;
+  packs?: OnboardingInfo["packs"];
   selected: OnboardingWorkArea[];
   disabled?: boolean;
   onChange: (selected: OnboardingWorkArea[]) => void;
 }) => {
   const { selected, inventory, disabled, onChange } = props;
   const { t } = useTranslation("common");
-  const sections = resolveWorkExtensionSections(selected, inventory);
+  const sections = resolveWorkExtensionSections(selected, inventory, props.packs);
   return (
     <Stack gap="xl">
       <Stack gap="xs" role="group" aria-label={t("onboarding.workAreas")}>

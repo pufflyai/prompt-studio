@@ -11,7 +11,7 @@ test("opens active attachment content as a download instead of a dashboard-origi
 });
 
 test("keeps safe image previews and plain text readable", () => {
-  for (const type of ["image/png", "image/jpeg", "image/gif", "text/plain"]) {
+  for (const type of ["image/png", "image/jpeg", "image/gif", "image/vnd.microsoft.icon", "text/plain"]) {
     const blob = new Blob(["content"], { type });
     expect(safeApiFileBlob(blob).type).toBe(blob.type);
   }

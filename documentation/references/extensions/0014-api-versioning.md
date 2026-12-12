@@ -10,7 +10,7 @@ Three version numbers matter when you build or install an extension. They answer
 
 | Version | What it is | Where to see it |
 | --- | --- | --- |
-| App version | The Prompt Studio release you run: the desktop app, the `pstdio` CLI, and the runtime and dashboard inside them. Core extensions install from the same release. | **Help** at the bottom of the dashboard sidebar shows the version of the running runtime. `pst --version` shows the version of the `pst` you ran. |
+| App version | The Prompt Studio release you run: the desktop app, the `pstdio` CLI, and the runtime and dashboard inside them. Extensions have independent PSX releases; the host includes four compatible starter versions. | **Help** at the bottom of the dashboard sidebar shows the version of the running runtime. `pst --version` shows the version of the `pst` you ran. |
 | SDK package version | The `@pstdio/sdk` package in your extension's `package.json`. It gives your code its types and helpers. | `version` in `node_modules/@pstdio/sdk/package.json`. |
 | Extension API version | `EXTENSION_API_VERSION`, the extension contract that a host supports. Your manifest's `engines.pstdio` names the API versions your extension works with. | `pst extensions check` prints the API version of the `pst` you ran. The runtime's version is not printed; find it from the app version. `@pstdio/sdk/extensions` exports the constant. |
 
@@ -31,6 +31,10 @@ API 0.6.6, after 0.51.0, adds the `device` scope to webview preferences. A value
 saved with `{ scope: "device" }` belongs to the active project in this Prompt Studio
 runtime and is never shared with other devices. Older hosts reject the scope, so extensions
 that use it must require `^0.6.6` and pin a supporting published SDK.
+The same pending API step adds `ctx.extensions.list({ registryOrigins: true })`
+for publisher-neutral PSX discovery and full-ID `ctx.extensions.install` selection.
+These need the supporting host and published SDK; older calls retain their declared
+Git-origin catalog response. The same pending API step supports the `extensionPack` manifest field and exposes pack membership in PSX discovery. Pack authors must require `^0.6.6`; older published hosts do not install pack members.
 
 API 0.6.6 also lets a token-based HTTP connection declare a fixed endpoint with
 `baseUrl` and a custom credential header prefix with `auth.valuePrefix`. Use a

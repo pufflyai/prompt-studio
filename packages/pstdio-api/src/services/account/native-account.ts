@@ -100,6 +100,21 @@ const readNativeStatus = async (input: {
   return result;
 };
 
+const createPublisherIdentity =
+  (current: () => Promise<DeviceLogin>, call: ReturnType<typeof createNativeManagerCall>) =>
+  async (signal?: AbortSignal) => {
+    const login = await current();
+    const result = await call("/v1/publisher-identity", {}, login.token, signal, login);
+    const latest = await current();
+    if (
+      latest.token !== login.token ||
+      latest.accountId !== login.accountId ||
+      latest.managerOrigin !== login.managerOrigin
+    )
+      throw new AccountRequestError("Account changed while preparing publisher identity");
+    return result;
+  };
+
 export const createNativeAccount = (input: {
   file: string;
   environment: RouteDeps["environmentService"];
@@ -250,6 +265,7 @@ export const createNativeAccount = (input: {
     readNativeStatus({ environment: input.environment, readLogin, logins, store, cloud, catalog, copies });
   return {
     ...catalog,
+    publisherIdentity: createPublisherIdentity(current, call),
     ...createProjectMembership({ ...input, copies, catalog, current, status, teams }),
     listTeams: teams.list,
     createTeam: teams.create,

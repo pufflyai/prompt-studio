@@ -148,6 +148,26 @@ export const createManagerAuthentication = (input: ManagerAuthConfig, objects?: 
       return auth.api.generateOneTimeToken({ headers });
     },
     jwks: () => auth.api.getJwks(),
+    async publisherIdentity(token: string) {
+      const { accountId } = await devicesAccess.devices(token);
+      const iat = Math.floor(Date.now() / 1000);
+      const signed = await auth.api.signJWT({
+        body: {
+          payload: {
+            sub: accountId,
+            tokenType: "pstdio-publisher-identity",
+            iat,
+            exp: iat + 300,
+            iss: config.origin,
+            aud: "pstdio-extension-publishing",
+          },
+        },
+      });
+      // A revoked device must not receive a token prepared while revocation was in flight.
+      const current = await devicesAccess.devices(token);
+      if (current.accountId !== accountId) throw new EnvironmentAccessDenied();
+      return { token: signed.token, expiresAt: new Date((iat + 300) * 1000).toISOString(), issuer: config.origin };
+    },
     async renew(token: string, workbenchId: string, accountId?: string, grantId?: string, managedHost = false) {
       identitySchema.parse(workbenchId);
       let category: "database" | "signing" = "database";

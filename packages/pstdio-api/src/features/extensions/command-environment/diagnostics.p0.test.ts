@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,18 +10,51 @@ import {
   stopExtensionPreparation,
 } from "pstdio-extensions";
 import { expectRejection } from "../../../test-utils/expect-rejection";
-import { hostCheckoutPath, packagedExtensionCatalog } from "../extension-catalog";
-import { createDiagnosticsApi, isFirstPartySource } from "./diagnostics";
+import { createDiagnosticsApi, isVerifiedSource } from "./diagnostics";
 
 const logger = { info: () => {}, warn: () => {}, error: () => {} };
-const performanceEntry = packagedExtensionCatalog.extensions.find((entry) => entry.installName === "performance")!;
-const checkout = { sourcePath: hostCheckoutPath(performanceEntry) };
-const monitor = () => createDiagnosticsApi({ extensionId: "pstdio.performance", source: checkout });
+const registryOrigin = "https://registry.example.test";
+let root: string;
+let checkout: { sourcePath: string; revisionId: string };
+beforeAll(async () => {
+  root = await mkdtemp(join(tmpdir(), "diagnostic-permission-"));
+  const sourcePath = join(root, "performance");
+  await mkdir(sourcePath);
+  await writeFile(
+    join(sourcePath, "package.json"),
+    JSON.stringify({
+      name: "performance",
+      publisher: "pstdio",
+      version: "1.0.0",
+      main: "extension.ts",
+      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+    }),
+  );
+  await writeFile(join(sourcePath, "extension.ts"), "export default {};");
+  const revision = await prepareExtensionRevision(sourcePath);
+  await acceptPreparedRevision(sourcePath, {
+    ...revision,
+    verifiedInstall: {
+      sourcePath,
+      ref: `psx:${JSON.stringify({ registry: registryOrigin, id: "pstdio.performance", version: "1.0.0" })}`,
+    },
+  });
+  checkout = { sourcePath, revisionId: revision.id };
+});
+afterAll(async () => {
+  await stopExtensionPreparation();
+  await rm(root, { recursive: true, force: true });
+});
+const monitor = () =>
+  createDiagnosticsApi({ extensionId: "pstdio.performance", source: checkout, releaseRegistry: registryOrigin });
 
-test("an extension outside the first-party catalog may not profile the host", async () => {
+test("a mismatched extension identity may not profile another revision", async () => {
   for (const extensionId of ["example.tool", "pstdio.not-in-catalog"]) {
     await expectRejection(
-      createDiagnosticsApi({ extensionId, source: checkout }).capture({ kind: "cpu", durationMs: 10 }),
+      createDiagnosticsApi({ extensionId, source: checkout, releaseRegistry: registryOrigin }).capture({
+        kind: "cpu",
+        durationMs: 10,
+      }),
     ).toMatchObject({ code: "diagnostics_forbidden" });
   }
 });
@@ -34,14 +67,14 @@ test("a registered catalog id with no verified install may not profile the host"
       durationMs: 10,
     }),
   ).toMatchObject({ code: "diagnostics_forbidden" });
-  expect(await isFirstPartySource("pstdio.performance", folder)).toBe(false);
+  expect(await isVerifiedSource("pstdio.performance", folder)).toBe(false);
 });
 
-test("the catalog extension from this host's checkout is first-party", async () => {
-  expect(await isFirstPartySource("pstdio.performance", checkout)).toBe(true);
+test("an adopted extension from the configured registry can profile", async () => {
+  expect(await isVerifiedSource("pstdio.performance", checkout, registryOrigin)).toBe(true);
 });
 
-test("a first-party extension profiles the host process", async () => {
+test("a verified installed extension profiles the host process", async () => {
   const result = await monitor().capture({ kind: "cpu", durationMs: 20 });
   expect(result.data.pid).toBe(process.pid);
   expect(result.data.profile?.nodes.length).toBeGreaterThan(0);
@@ -50,7 +83,10 @@ test("a first-party extension profiles the host process", async () => {
 test("cancelling the invocation stops its capture and frees the profiler", async () => {
   const host = new AbortController();
   const scope = createInvocationScope({ logger, parent: host.signal });
-  const capture = createDiagnosticsApi({ extensionId: "pstdio.performance", source: checkout }, scope).capture({
+  const capture = createDiagnosticsApi(
+    { extensionId: "pstdio.performance", source: checkout, releaseRegistry: registryOrigin },
+    scope,
+  ).capture({
     kind: "cpu",
     durationMs: 60_000,
   });
@@ -65,7 +101,10 @@ test("cancelling the invocation stops its capture and frees the profiler", async
 
 test("a capture ends with the invocation that started it", async () => {
   const scope = createInvocationScope({ logger });
-  const capture = createDiagnosticsApi({ extensionId: "pstdio.performance", source: checkout }, scope).capture({
+  const capture = createDiagnosticsApi(
+    { extensionId: "pstdio.performance", source: checkout, releaseRegistry: registryOrigin },
+    scope,
+  ).capture({
     kind: "coverage",
     durationMs: 60_000,
   });
@@ -78,7 +117,7 @@ test("malformed capture requests return a diagnostic error before registering cl
   const scope = createInvocationScope({ logger });
   let registrations = 0;
   const diagnostics = createDiagnosticsApi(
-    { extensionId: "pstdio.performance", source: checkout },
+    { extensionId: "pstdio.performance", source: checkout, releaseRegistry: registryOrigin },
     {
       ...scope,
       register(cleanup) {
@@ -95,7 +134,10 @@ test("malformed capture requests return a diagnostic error before registering cl
 
 test("closing an invocation releases profiler admission before the next capture", async () => {
   const scope = createInvocationScope({ logger });
-  const capture = createDiagnosticsApi({ extensionId: "pstdio.performance", source: checkout }, scope).capture({
+  const capture = createDiagnosticsApi(
+    { extensionId: "pstdio.performance", source: checkout, releaseRegistry: registryOrigin },
+    scope,
+  ).capture({
     kind: "cpu",
     durationMs: 60_000,
   });
@@ -110,7 +152,7 @@ test("a scope owns one cleanup for repeated valid captures", async () => {
   const scope = createInvocationScope({ logger });
   let registrations = 0;
   const diagnostics = createDiagnosticsApi(
-    { extensionId: "pstdio.performance", source: checkout },
+    { extensionId: "pstdio.performance", source: checkout, releaseRegistry: registryOrigin },
     {
       ...scope,
       register(cleanup) {
@@ -127,7 +169,7 @@ test("a scope owns one cleanup for repeated valid captures", async () => {
   }
 });
 
-test("a verified registry install trusts the same registry with a trailing slash", async () => {
+test("an independent publisher has the same registry and adopted revision checks", async () => {
   const root = await mkdtemp(join(tmpdir(), "diagnostics-registry-origin-"));
   const previousHome = process.env.PSTDIO_HOME;
   const sourcePath = join(root, "performance");
@@ -138,7 +180,7 @@ test("a verified registry install trusts the same registry with a trailing slash
       join(sourcePath, "package.json"),
       JSON.stringify({
         name: "performance",
-        publisher: "pstdio",
+        publisher: "alice",
         version: "1.0.0",
         main: "extension.ts",
         engines: { pstdio: `^${EXTENSION_API_VERSION}` },
@@ -148,22 +190,22 @@ test("a verified registry install trusts the same registry with a trailing slash
     const registry = "https://registry.example.test";
     const revision = await prepareExtensionRevision(sourcePath);
     const source = { sourcePath, revisionId: revision.id };
-    expect(await isFirstPartySource("pstdio.performance", source, registry)).toBe(false);
+    expect(await isVerifiedSource("alice.performance", source, registry)).toBe(false);
     await acceptPreparedRevision(sourcePath, {
       ...revision,
       verifiedInstall: {
         sourcePath,
-        ref: `psx:${JSON.stringify({ registry, id: "pstdio.performance", version: "1.0.0" })}`,
+        ref: `psx:${JSON.stringify({ registry, id: "alice.performance", version: "1.0.0" })}`,
       },
     });
-    expect(await isFirstPartySource("pstdio.performance", source, `${registry}/`)).toBe(true);
-    expect(await isFirstPartySource("pstdio.performance", source, "https://other.example.test")).toBe(false);
-    expect(await isFirstPartySource("pstdio.performance", source)).toBe(false);
+    expect(await isVerifiedSource("alice.performance", source, `${registry}/`)).toBe(true);
+    expect(await isVerifiedSource("alice.performance", source, "https://other.example.test")).toBe(false);
+    expect(await isVerifiedSource("alice.performance", source)).toBe(false);
     await writeFile(join(sourcePath, "extension.ts"), "export default { commands: [] };");
     const replacement = await prepareExtensionRevision(sourcePath);
     await acceptPreparedRevision(sourcePath, replacement);
-    expect(await isFirstPartySource("pstdio.performance", source, registry)).toBe(false);
-    expect(await isFirstPartySource("pstdio.performance", { sourcePath, revisionId: replacement.id }, registry)).toBe(
+    expect(await isVerifiedSource("alice.performance", source, registry)).toBe(false);
+    expect(await isVerifiedSource("alice.performance", { sourcePath, revisionId: replacement.id }, registry)).toBe(
       false,
     );
   } finally {

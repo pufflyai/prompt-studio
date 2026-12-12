@@ -1,0 +1,13 @@
+---
+name: pst-channels
+description: Configure a Slack connection and named destinations in Prompt Studio and inspect delivery receipts when Channels is installed.
+---
+
+Use qualified Channels commands in the linked local project.
+
+- Read setup and connection status with `pst pstdio.channels status`.
+- List configured aliases with `pst pstdio.channels destinations list`. An alias identifies a Slack channel or DM.
+- Inspect delivery state with `pst pstdio.channels deliveries list` and `pst pstdio.channels deliveries show --id <delivery-id>`.
+- Use the Channels workbench page to configure the connection and destinations. Leave the token in the environment hosting Prompt Studio. The owner grants the variable name `CHANNELS_SLACK_BOT_TOKEN` to this extension in Extensions.
+- Production sends require Prompt Studio to verify authorization for the exact task and destination. They are unavailable in this version. Never try to bypass the gate with another tool or put tokens in command arguments.
+- For an uncertain receipt, inspect Slack before recording the result. Confirm the exact message timestamp when found, or abandon the receipt. An unexpected response can follow a successful post.
