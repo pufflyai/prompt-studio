@@ -117,11 +117,12 @@ export const createSubmissionOperations = (db: DbClient) => ({
     if (!row) return undefined;
     return row.status.startsWith("finishing_saved_") ? ("saved" as const) : ("pending" as const);
   },
-  finishSubmissionAfterCheckpoint: (sessionId: string, position: number) =>
-    db
+  finishSubmissionAfterCheckpoint: async (sessionId: string, position: number) => {
+    await db
       .update(session_submissions)
       .set({ status: sql`regexp_replace(${session_submissions.status}, '^finishing_(saved_)?', '')` })
-      .where(awaitingOutput(sessionId, position)),
+      .where(awaitingOutput(sessionId, position));
+  },
   failSubmissionWithoutCheckpoint: (sessionId: string, position: number) =>
     db
       .update(session_submissions)
