@@ -164,7 +164,11 @@
           "commandPaletteResources": "Command palette resources",
           "workspaceTypes": "Workspace types"
         },
-        "deleteHintShared": "Delete this extension's files. This removes it from every project that uses it."
+        "deleteHintShared": "Delete this extension's files. This removes it from every project that uses it.",
+        "exportTitle": "Export",
+        "exportHint": "Download this extension as a ZIP file to share.",
+        "exportAction": "Export extension",
+        "exportFailed": "Could not export extension"
       },
       "toggleAriaLabel": "Toggle {{name}}",
       "toggleErrorTitle": "Failed to update extension",

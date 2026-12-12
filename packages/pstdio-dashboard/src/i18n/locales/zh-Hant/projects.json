@@ -160,7 +160,11 @@
           "commandPaletteResources": "命令面板資源",
           "workspaceTypes": "工作區類型"
         },
-        "deleteHintShared": "刪除此擴充功能的檔案。它將從所有使用它的專案中移除。"
+        "deleteHintShared": "刪除此擴充功能的檔案。它將從所有使用它的專案中移除。",
+        "exportTitle": "匯出",
+        "exportHint": "將此擴充功能下載為 ZIP 檔案以便分享。",
+        "exportAction": "匯出擴充功能",
+        "exportFailed": "無法匯出擴充功能"
       },
       "toggleAriaLabel": "切換 {{name}}",
       "toggleErrorTitle": "更新擴充功能失敗",

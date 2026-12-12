@@ -998,6 +998,7 @@
       "dependencies": {
         "@pstdio/sdk": "workspace:*",
         "@tanstack/hotkeys": "0.30.0",
+        "fflate": "0.8.3",
         "pstdio-api-contracts": "workspace:*",
         "pstdio-diagnostics": "workspace:*",
         "pstdio-paths": "workspace:*",
