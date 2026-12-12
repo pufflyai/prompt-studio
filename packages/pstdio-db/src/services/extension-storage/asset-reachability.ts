@@ -19,9 +19,12 @@ import { decodeRecovery } from "./recovery-content";
 import type { RecoveryRecord } from "./recovery-edits";
 import { recoveryFilesFor } from "./recovery-files";
 import { readCanonicalRecord } from "./retained-records";
-import { storageOwnerWhere } from "./storage-owner-key";
+import { ensureStorageOwner, storageOwnerWhere } from "./storage-owner-key";
 
 const recordPage = 250;
+const retainedAssetKey = "retainedSessionAsset";
+const retainedAssetTransfer = sql`${assetTransfers.expected} ? ${retainedAssetKey}`;
+export const extensionAssetTransfer = sql`NOT (${retainedAssetTransfer})`;
 
 export type AssetCollectionInput = { after: string; phase: "versions" | "transfers"; limit: number; cutoff: string };
 export type AssetCollectionActions = {
@@ -43,6 +46,7 @@ const transferPage = async (
     .where(
       and(
         eq(assetTransfers.owner_id, ownerId),
+        extensionAssetTransfer,
         lt(assetTransfers.created_at, input.cutoff),
         input.after ? gt(assetTransfers.operation_id, input.after) : undefined,
       ),
@@ -107,18 +111,41 @@ const retainRecords = async (tx: OrderedTransaction, owner: StorageOwner, ownerI
 };
 
 const pinDigest = sql<string>`${session_instruction_files.asset}->>'sha256'`;
+const sessionOwner = (owner: StorageOwner) =>
+  and(eq(sessions.project_id, owner.workbenchId), eq(session_instruction_files.extension_id, owner.extensionId));
+
 export const sessionAssetPins = (db: Pick<DbClient, "selectDistinct">, owner: StorageOwner, digests: string[]) =>
   db
     .selectDistinct({ sha256: pinDigest })
     .from(session_instruction_files)
     .innerJoin(sessions, eq(sessions.id, session_instruction_files.session_id))
-    .where(
-      and(
-        eq(sessions.project_id, owner.workbenchId),
-        eq(session_instruction_files.extension_id, owner.extensionId),
-        inArray(pinDigest, digests),
-      ),
-    );
+    .where(and(sessionOwner(owner), inArray(pinDigest, digests)));
+
+// Owner deletion drops transfer IDs. Leave only fresh internal candidates for bytes a session still pins.
+export const rememberSessionAssetsAfterOwnerClear = async (tx: OrderedTransaction, owner: StorageOwner) => {
+  const candidates = tx
+    .selectDistinct({ asset: session_instruction_files.asset })
+    .from(session_instruction_files)
+    .innerJoin(sessions, eq(sessions.id, session_instruction_files.session_id))
+    .where(sessionOwner(owner))
+    .as("pinned");
+  if (!(await tx.select({ asset: candidates.asset }).from(candidates).limit(1)).length) return;
+  const ownerId = await ensureStorageOwner(tx, owner);
+  const timestamp = new Date().toISOString();
+  await tx.insert(assetTransfers).select(
+    tx
+      .select({
+        owner_id: sql<number>`${ownerId}`.as("owner_id"),
+        operation_id: sql<string>`gen_random_uuid()::text`.as("operation_id"),
+        expected: sql<AssetReference>`${candidates.asset} || jsonb_build_object(${retainedAssetKey}::text, true)`.as(
+          "expected",
+        ),
+        cancelled_at: sql<null>`NULL`.as("cancelled_at"),
+        created_at: sql<string>`${timestamp}`.as("created_at"),
+      })
+      .from(candidates),
+  );
+};
 
 const retainPending = async (tx: OrderedTransaction, ownerId: number, candidates: Set<string>) => {
   const operations = storage_ordered_operations;
@@ -182,6 +209,7 @@ const retainReachableVersions = async (
     .where(
       and(
         eq(assetTransfers.owner_id, ownerId),
+        extensionAssetTransfer,
         gte(assetTransfers.created_at, cutoff),
         inArray(candidateDigest, digests),
       ),
@@ -219,12 +247,20 @@ export const collectProvenAssetPage = async (
     const candidates = new Set(items.map((item) => item.sha256));
     await retainReachableVersions(db, tx, owner, state.id, input.cutoff, candidates);
     let removed = 0;
-    for (const hash of candidates) if (await actions.removeVersion(hash)) removed++;
+    for (const hash of candidates) {
+      if (!(await actions.removeVersion(hash))) continue;
+      removed++;
+      await tx
+        .delete(assetTransfers)
+        .where(and(eq(assetTransfers.owner_id, state.id), retainedAssetTransfer, eq(candidateDigest, hash)));
+    }
     if (page.length > input.limit) return { examined: items.length, removed, nextCursor: items.at(-1)!.sha256 };
     const [oldTransfer] = await tx
       .select({ id: assetTransfers.operation_id })
       .from(assetTransfers)
-      .where(and(eq(assetTransfers.owner_id, state.id), lt(assetTransfers.created_at, input.cutoff)))
+      .where(
+        and(eq(assetTransfers.owner_id, state.id), extensionAssetTransfer, lt(assetTransfers.created_at, input.cutoff)),
+      )
       .limit(1);
     return { examined: items.length, removed, nextCursor: oldTransfer ? transferCursor("") : null };
   });
