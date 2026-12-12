@@ -1,5 +1,13 @@
 # pstdio-artifacts
 
+## 0.47.2
+
+_2026-12-12_
+
+### Patch Changes
+
+- 2e36f91: Update dashboard and standalone extension dependencies to patched versions of Zod and cross-spawn.
+
 ## 0.47.1
 
 _2026-11-29_

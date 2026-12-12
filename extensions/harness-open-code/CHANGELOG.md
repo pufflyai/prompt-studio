@@ -1,5 +1,14 @@
 # harness-open-code
 
+## 0.48.3
+
+_2026-12-12_
+
+### Patch Changes
+
+- 2e36f91: Update dashboard and standalone extension dependencies to patched versions of Zod and cross-spawn.
+- 2269198: Update the bundled OpenCode CLI to 2.5.1.
+
 ## 0.48.2
 
 _2026-11-30_

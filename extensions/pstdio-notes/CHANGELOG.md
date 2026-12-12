@@ -1,5 +1,14 @@
 # pstdio-notes
 
+## 0.47.3
+
+_2026-12-12_
+
+### Patch Changes
+
+- 2e36f91: Update dashboard and standalone extension dependencies to patched versions of Zod and cross-spawn.
+- 7ca2b00: Rename notes and folders in the navigation tree, name new items inline, and keep the destination folder open.
+
 ## 0.47.2
 
 _2026-11-30_

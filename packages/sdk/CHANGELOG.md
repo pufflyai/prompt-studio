@@ -1,5 +1,25 @@
 # @pstdio/sdk
 
+## 0.52.0
+
+_2026-12-12_
+
+### Minor Changes
+
+- f5d6c2d: Extension views can save a choice that stays on one device. `client.preferences.set(name, value, { scope: "device" })` stores the value for the active project on this device only, so view state such as a canvas camera or zoom no longer follows you to other devices.
+- f02ee17: Prepare optional extension-pack membership and registry-origin discovery contracts for PSX installation.
+
+### Patch Changes
+
+- d203c27: Add optional placement before or after a target to native chat queue move actions.
+- 8c9e878: Allow extensions to declare fixed HTTP endpoints so users can connect by entering an API token. Display four asterisks for saved tokens on those connections.
+- c610666: Keep the "No harness available" warning for harnesses that are missing or not installed, but hide it while a slow or restarting backend leaves the availability check unanswered.
+- 005ae81: Let Activity hand-ins and reviews omit the Git revision, so projects without Git can hand in and review work.
+
+  Reply to individual Activity review findings and resolve each discussion after addressing it.
+
+- 2868c36: Let extension navigation entries show a New activity dot when their resources have unseen changes.
+
 ## 0.51.0
 
 _2026-12-08_

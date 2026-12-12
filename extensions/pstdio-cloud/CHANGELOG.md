@@ -1,5 +1,21 @@
 # pstdio-cloud
 
+## 0.5.0
+
+_2026-12-12_
+
+### Minor Changes
+
+- d2cafd9: Group Cloud settings and Teams together, with members, managed extensions and project access available through shared parameter editors. Load advanced membership details when requested. Keep team tabs compact, size member rows to their contents, and place administration beside the member list.
+
+  Use a team header, separate searchable tabs and plain tables for members, projects and managed extensions. Open project membership in a searchable resource modal.
+
+- d0e3520: Invite teammates with desktop codes, manage members in Team settings, and choose owner-managed tools for team projects. The sign-in dialog also shows the available providers with their icons.
+
+### Patch Changes
+
+- 05e901e: Say in Cloud settings that Cloud syncs the project's `.pstdio` folder and that other project files stay on each device.
+
 ## 0.4.1
 
 _2026-12-03_
