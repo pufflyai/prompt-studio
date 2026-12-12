@@ -96,11 +96,9 @@ const createReplay = (event: ChatRendererEvent, pause: boolean) => {
 const waitForHistory = (
   session: ReturnType<typeof createChatSession>,
   messages: SessionMessage[],
-  previous?: SessionMessage[],
+  replayed = () => true,
 ) => {
-  const ready = () =>
-    session.getSnapshot().conversation.messages !== previous &&
-    session.getSnapshot().messages.at(-1)?.id === messages.at(-1)?.id;
+  const ready = () => replayed() && session.getSnapshot().messages.at(-1)?.id === messages.at(-1)?.id;
   if (ready()) return Promise.resolve();
   return new Promise<void>((resolve) => {
     const unsubscribe = session.subscribe(() => {
@@ -132,10 +130,9 @@ for (const turns of [1, 67]) {
       const reportedError = session.getSnapshot().error;
       if (turns > 1) expect(session.getSnapshot().messages).toEqual(prior);
       expect(replay.received()).toBe(1);
-      const previous = session.getSnapshot().conversation.messages;
       replay.restart();
       session.reconnect();
-      await waitForHistory(session, messages, previous);
+      await waitForHistory(session, messages, () => replay.received() > 1);
       expect(session.getSnapshot().conversation.messages).toEqual(messages);
       expect(session.getSnapshot().error).toBeUndefined();
       expect(replay.requests()).toBe(2);
