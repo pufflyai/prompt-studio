@@ -85,14 +85,16 @@ export const resolveClientUrl = (baseUrl: string, path: string) =>
 
 const sameOrigin = (left: string, right: string) => {
   try {
-    return new URL(left).origin === new URL(right).origin;
+    const base = globalThis.location?.href ?? "http://127.0.0.1:19840";
+    const destination = new URL(left, base);
+    return (
+      (destination.protocol === "http:" || destination.protocol === "https:") &&
+      destination.origin === new URL(right, base).origin
+    );
   } catch {
     return false;
   }
 };
-
-const isSameOriginTarget = (baseUrl: string, path: string, url: string) =>
-  (!path.startsWith("http://") && !path.startsWith("https://")) || sameOrigin(url, baseUrl);
 
 export const resolveFetch = (options: ClientOptions) => options.fetch ?? globalThis.fetch;
 
@@ -149,7 +151,7 @@ export const createRequest = (options: ClientOptions): RequestFn => {
       headers: reqOpts.headers,
       hasJsonBody: reqOpts.body !== undefined && !isRawBody(reqOpts.body),
     });
-    if (!isSameOriginTarget(baseUrl, path, url)) {
+    if (!sameOrigin(url, baseUrl)) {
       headers.delete("authorization");
       headers.delete("x-pstdio-invocation-token");
     } else {
