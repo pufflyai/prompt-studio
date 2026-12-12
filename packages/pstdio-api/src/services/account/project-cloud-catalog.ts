@@ -269,7 +269,7 @@ export const createProjectCloudCatalog = (input: CatalogInput) => {
         .remove(login.deviceId, new Set([...ids, ...deletions.map(({ workbenchId }) => workbenchId)]))
         .catch((error) => apiLogger.warn({ error }, "Could not clear local ownership for Cloud projects"));
       await copies
-        .rememberRoster(login, { ids, deletions, projectDeletion })
+        .rememberRoster(login, { ids, deletions, projectDeletion }, account.features.relay && discovered !== undefined)
         .catch((error) =>
           apiLogger.warn(
             { event: "account.cloud_catalog.persist_failed", error },

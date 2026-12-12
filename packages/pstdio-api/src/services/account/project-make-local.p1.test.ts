@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { expectRejection } from "../../test-utils/expect-rejection";
 import { createAccountHostFixture } from "./native-host.fixture";
 import { createNativeStore } from "./native-store";
 import { createProjectCopyStore } from "./project-copy-store";
@@ -11,6 +12,7 @@ test.each([true, false])("Make local clears a pending download (still a Cloud me
   const id = "partly-downloaded";
   const other = "still-downloading";
   let enrolled = member;
+  let relay = true;
   let refuseRemoval = true;
   let rosterAvailable = true;
   const manager = Bun.serve({
@@ -18,10 +20,10 @@ test.each([true, false])("Make local clears a pending download (still a Cloud me
     port: 0,
     fetch(request) {
       const path = new URL(request.url).pathname;
-      if (path === "/v1/account") return Response.json({ features: { relay: true } });
+      if (path === "/v1/account") return Response.json({ features: { relay } });
       if (path === "/v1/workbenches" && !rosterAvailable) return new Response(null, { status: 503 });
       if (path === "/v1/workbenches")
-        return Response.json((enrolled ? [id, other] : [other]).map((workbenchId) => ({ workbenchId })));
+        return Response.json(relay ? (enrolled ? [id, other] : [other]).map((workbenchId) => ({ workbenchId })) : []);
       if (path === `/v1/workbenches/${id}/remove` && request.method === "POST") {
         if (refuseRemoval) return Response.json({ error: "Unavailable" }, { status: 503 });
         enrolled = false;
@@ -48,7 +50,11 @@ test.each([true, false])("Make local clears a pending download (still a Cloud me
   };
   try {
     const { account, copies } = await signIn(host);
-    await signIn(second);
+    const remote = await signIn(second);
+    relay = false;
+    await second.account.refresh();
+    expect((await remote.copies.forAccount(remote.account)).map((copy) => copy.projectId)).toEqual([id, other]);
+    relay = true;
     const stop = () => host.app.request(`/v1/account/projects/${id}`, { method: "DELETE" });
     expect((await stop()).ok).toBe(false);
     expect((await host.account.projectSyncStatus(id)).state).toBe("first-download-incomplete");
@@ -64,6 +70,20 @@ test.each([true, false])("Make local clears a pending download (still a Cloud me
 
     rosterAvailable = true;
     await second.account.refresh();
+    // Discovery started with the old roster may reach the copy store after the new roster was saved.
+    await expectRejection(
+      second.account.recordCloudDiscovery(
+        {
+          workbenchId: id,
+          accountId: remote.account.accountId,
+          environmentId: remote.account.deviceId,
+          managerOrigin: manager.url.origin,
+          relayOrigin: manager.url.origin,
+          renewalGrant: "fixture-token",
+        },
+        id,
+      ),
+    ).toThrow(/no longer available to download/);
     await second.close();
     second = await createAccountHostFixture(secondRoot);
     // A device needs previous confirmed membership to distinguish departure from an unverified partial copy.
