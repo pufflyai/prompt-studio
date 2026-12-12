@@ -85,6 +85,7 @@ export const spawnAgentSession = async (input: SpawnInput, deps: SpawnDeps) => {
     input.signal,
   );
   markSubmittedAttachments(entry, input.attachments);
+  entry.submissionCheckpointPosition = input.submittedQueuePosition;
   entry.executionSettings = { model: input.model ?? null, params: input.params ?? {} };
 
   const conversation = await entry.conversationReady;
@@ -174,6 +175,7 @@ export const resumeAgentSession = async (input: ResumeInput, deps: SpawnDeps) =>
     input.signal,
   );
   markSubmittedAttachments(entry, input.attachments);
+  entry.submissionCheckpointPosition = input.submittedQueuePosition;
   entry.executionSettings = { model: input.model ?? null, params: input.params ?? {} };
 
   const conversation = await entry.conversationReady;

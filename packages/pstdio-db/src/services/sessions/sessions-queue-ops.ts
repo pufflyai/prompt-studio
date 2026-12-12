@@ -125,7 +125,7 @@ export const cancelQueued = async (db: DbClient, id: string) => {
 
     if (!updated) return null;
     await insertSessionExit(tx, updated, "user_stop");
-    await settleSubmissions(tx, id, "cancelled", "user_stop", true);
+    await settleSubmissions(tx, id, "cancelled", "user_stop", { queued: true });
 
     await tx
       .delete(session_queue_entries)

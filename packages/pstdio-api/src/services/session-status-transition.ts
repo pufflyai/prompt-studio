@@ -4,6 +4,7 @@ import type { SessionServiceDeps, SessionStatus } from "./session-service";
 export type TransitionStatusOptions = {
   drainCapacity?: boolean;
   exitCause?: SessionExitCause;
+  submissionOutputPending?: "pending" | "saved";
   expectedOwner?: ActiveSession | null;
   expectedLastRequestStarted?: string | null;
   expectedStatus?: SessionStatus;
@@ -35,11 +36,15 @@ export const writeSessionTransition = async (
     options.expectedOwner !== undefined ||
     options.expectedLastRequestStarted !== undefined ||
     options.expectedStatus !== undefined;
+  const settlement = {
+    ...(options.exitCause ? { exitCause: options.exitCause } : {}),
+    ...(options.submissionOutputPending ? { submissionOutputPending: options.submissionOutputPending } : {}),
+  };
   return guarded
     ? await raw.updateStatus(id, status, {
         expectedLastRequestStarted: expectedRun ?? null,
         ...(options.expectedStatus ? { expectedStatus: options.expectedStatus } : {}),
-        ...(options.exitCause ? { exitCause: options.exitCause } : {}),
+        ...settlement,
       })
-    : await raw.updateStatus(id, status, ...(options.exitCause ? [{ exitCause: options.exitCause }] : []));
+    : await raw.updateStatus(id, status, ...(Object.keys(settlement).length ? [settlement] : []));
 };
