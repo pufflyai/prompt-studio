@@ -416,7 +416,7 @@
     },
     "extensions/pstdio-artifacts": {
       "name": "artifacts",
-      "version": "0.47.1",
+      "version": "0.47.2",
       "dependencies": {
         "@chakra-ui/react": "^3.0.0",
         "@emotion/react": "^11.0.0",
@@ -436,7 +436,7 @@
     },
     "extensions/pstdio-base-themes": {
       "name": "base-themes",
-      "version": "0.46.1",
+      "version": "0.46.2",
       "dependencies": {
         "@pstdio/sdk": "0.48.0-preview.sha-3b41d415bd0c5c2d607249ba8bdd47a499d62a77",
       },
@@ -473,7 +473,7 @@
     },
     "extensions/pstdio-code-pack": {
       "name": "code",
-      "version": "0.1.0",
+      "version": "0.2.0",
     },
     "extensions/pstdio-home": {
       "name": "home",
@@ -496,7 +496,7 @@
     },
     "extensions/pstdio-notes": {
       "name": "notes",
-      "version": "0.47.2",
+      "version": "0.47.3",
       "dependencies": {
         "@pstdio/sdk": "0.48.0-preview.sha-3b41d415bd0c5c2d607249ba8bdd47a499d62a77",
       },
@@ -507,7 +507,7 @@
     },
     "extensions/pstdio-onboarding": {
       "name": "onboarding",
-      "version": "0.3.1",
+      "version": "0.4.0",
       "dependencies": {
         "@chakra-ui/react": "3.32.0",
         "@emotion/react": "^11.0.0",
@@ -550,7 +550,7 @@
     },
     "extensions/pstdio-planner": {
       "name": "planner",
-      "version": "0.49.3",
+      "version": "0.50.0",
       "dependencies": {
         "@chakra-ui/react": "^3.0.0",
         "@emotion/react": "^11.0.0",
@@ -571,11 +571,11 @@
     },
     "extensions/pstdio-planning-pack": {
       "name": "planning",
-      "version": "0.1.0",
+      "version": "0.2.0",
     },
     "extensions/pstdio-reports": {
       "name": "reports",
-      "version": "0.47.1",
+      "version": "0.47.2",
       "dependencies": {
         "@pstdio/sdk": "0.48.0-preview.sha-3b41d415bd0c5c2d607249ba8bdd47a499d62a77",
       },
@@ -586,7 +586,7 @@
     },
     "extensions/pstdio-session-browser": {
       "name": "session-browser",
-      "version": "0.6.1",
+      "version": "0.6.2",
       "dependencies": {
         "@pstdio/sdk": "0.52.0-preview.sha-7ca2b005aa15165bcc9e1a88a8e0889097c149fb",
         "@tanstack/react-query": "^5.90.21",
@@ -620,7 +620,7 @@
     },
     "extensions/pstdio-skills": {
       "name": "skills",
-      "version": "0.46.3",
+      "version": "0.46.4",
       "dependencies": {
         "@pstdio/sdk": "0.48.0-preview.sha-3b41d415bd0c5c2d607249ba8bdd47a499d62a77",
       },
