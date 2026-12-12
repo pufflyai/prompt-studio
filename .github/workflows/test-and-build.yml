@@ -180,6 +180,9 @@ jobs:
       - name: Install Chromium prerequisites for the selected tests
         if: steps.native_plan.outputs.chromium == 'true'
         run: bunx playwright@1.60.0 install --with-deps chromium
+      - name: Prepare Windows desktop prerequisites
+        if: runner.os == 'Windows' && steps.native_plan.outputs.desktop == 'true'
+        uses: ./.github/actions/setup-windows-desktop-tests
       - name: Build the cached desktop diagnostic package
         if: inputs.prebuilt_desktop
         run: bun run --cwd clients/desktop package

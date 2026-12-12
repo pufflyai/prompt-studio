@@ -40,26 +40,23 @@ export const createWorkspaceInRepo = async (ctx: HookTestContext, repo: string) 
     shorthand: string;
   };
 
-  const attemptRes = await fetch(
-    `${ctx.api.url}/v1/projects/${encodeURIComponent(projectId)}/extensions/commands/pstdio.planner.command.run-attempt/execute`,
+  const startRes = await fetch(
+    `${ctx.api.url}/v1/projects/${encodeURIComponent(projectId)}/extensions/commands/pstdio.planner.command.start-work/execute`,
     {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         source: "api",
-        params: {
-          ticket: ticket.id,
-
-          agent: { harnessId: "pstdio.workbench-fixture.harness.fake" },
-        },
+        params: { ticket: ticket.id, agent: { harnessId: "pstdio.workbench-fixture.harness.fake" } },
       }),
     },
   );
-  if (!attemptRes.ok) throw new Error(`Failed to create planner workspace: ${await attemptRes.text()}`);
+  if (!startRes.ok) throw new Error(`Failed to create planner workspace: ${await startRes.text()}`);
+  const started = (await startRes.json()) as { outcome?: { value?: { workspace?: { id: string } } } };
 
   const workspacesRes = await fetch(`${ctx.api.url}/v1/workspaces?project_id=${encodeURIComponent(projectId)}`);
   const workspaces = (await workspacesRes.json()) as WorkspaceRecord[];
-  const workspace = workspaces.find((candidate) => candidate.workspace_shorthand.startsWith(`${ticket.shorthand}_A`));
+  const workspace = workspaces.find((candidate) => candidate.id === started.outcome?.value?.workspace?.id);
 
   if (!workspace) {
     throw new Error(`Workspace not found for ticket ${ticket.shorthand}`);

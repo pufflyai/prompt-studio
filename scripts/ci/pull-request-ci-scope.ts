@@ -100,9 +100,15 @@ const requiredEditedRows = (
   source: ReturnType<typeof selectCiTests>,
   integrations: ReturnType<typeof selectCiTests>["packagedMatrix"],
 ) => {
-  const covered = new Set<string>(
-    integrations.flatMap((row) => (JSON.parse(row.files) as string[]).map((file) => `packages/e2e/${file}`)),
-  );
+  const covered = new Set<string>();
+  const packagedBrowserFiles = new Set<string>();
+  for (const row of integrations) {
+    for (const file of JSON.parse(row.files) as string[]) {
+      const path = `packages/e2e/${file}`;
+      covered.add(path);
+      if (row.suite === "browser") packagedBrowserFiles.add(path);
+    }
+  }
   for (const row of source.databaseMatrix) {
     const owner = input.packages.find((pkg) => pkg.name === row.package)!;
     for (const file of JSON.parse(row.files) as string[]) covered.add(`${owner.dir}/${file}`);
@@ -124,7 +130,10 @@ const requiredEditedRows = (
         for (const file of run.files) covered.add(file);
   const edited = input.tests.filter(
     (file) =>
-      input.changedFiles.includes(file) && priorityFromFile(file) !== "P3" && !file.startsWith("clients/desktop/"),
+      input.changedFiles.includes(file) &&
+      !packagedBrowserFiles.has(file) &&
+      priorityFromFile(file) !== "P3" &&
+      !file.startsWith("clients/desktop/"),
   );
   return selectEditedTests(edited, input.packages, covered).filter((row) => row.platform === "linux");
 };

@@ -22,12 +22,12 @@ import {
 } from "../../model/registries/navigation/navigation-tree-node-source";
 import { runUserAction } from "../../model/shared/run-user-action";
 import { WorkbenchShortcutHint } from "../../shell/keybindings/shortcut-hint";
-import { createWorkbenchResourceActions } from "../../shell/menus/resource-actions";
 import { ActivityDot } from "../../shell/resource-changes/activity-dot";
 import { resourceChangesFor } from "../../shell/resource-changes/change-store";
 import { WorkbenchIcon } from "../../shell/shared/icon";
 import { createTreeActionItems, createTreeContextMenuItems, type TreeActionParamsRequest } from "./tree-actions";
 import { createTreeCopyLinkAction } from "./tree-copy-link";
+import { mergeTreeResourceMenu } from "./tree-resource-menu";
 import { treeTabTarget } from "./tree-tab-drop";
 import { TreeViewSkeleton } from "./tree-view-skeleton";
 
@@ -161,37 +161,24 @@ const toTreeListNode = (
   const resolveMenuItems = () => {
     if (menuItems) return menuItems;
     const copyLink = context.isSidenav && !node.disabled && createTreeCopyLinkAction(context.workbench, node.target);
-    const sharedActions = resource
-      ? createWorkbenchResourceActions(context.workbench, resource, {
+    const treeActions = createTreeContextMenuItems({
+      actions: copyLink ? [...(node.contextMenuActions ?? []), copyLink] : node.contextMenuActions,
+      menuPath: customPath?.join("/") !== resourcePath?.join("/") ? customPath : undefined,
+      workbench: context.workbench,
+      context: commandContext,
+      onCommandError: context.onCommandError,
+      onRequestParams: context.onRequestParams,
+    });
+    menuItems = resource
+      ? mergeTreeResourceMenu({
+          workbench: context.workbench,
+          resource,
+          actions: node.contextMenuActions,
+          treeItems: treeActions,
           onRequestParams: context.onRequestParams,
           onCommandError: context.onCommandError,
-        }).map((action) => ({
-          id: action.key,
-          label: action.label,
-          commandId: action.commandId,
-          icon: action.icon,
-          group: action.group,
-          disabled: action.isDisabled,
-          endContent: action.endContent,
-          separatorBefore: action.separatorBefore,
-          runOnSelect: Boolean(action.onSelect),
-          onAction: () => {
-            action.onSelect?.();
-            void action.onClick?.();
-          },
-        }))
-      : [];
-    menuItems = [
-      ...sharedActions,
-      ...createTreeContextMenuItems({
-        actions: copyLink ? [...(node.contextMenuActions ?? []), copyLink] : node.contextMenuActions,
-        menuPath: customPath?.join("/") !== resourcePath?.join("/") ? customPath : undefined,
-        workbench: context.workbench,
-        context: commandContext,
-        onCommandError: context.onCommandError,
-        onRequestParams: context.onRequestParams,
-      }),
-    ];
+        })
+      : treeActions;
     return menuItems;
   };
   // Right-click also offers the row's inline actions, which the overflow menu leaves beside it, and

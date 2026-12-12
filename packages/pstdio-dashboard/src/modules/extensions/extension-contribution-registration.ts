@@ -42,6 +42,7 @@ import {
   openSessionCommandResult,
   prepareExtensionCommandArgs,
 } from "./extension-command-handler";
+import { documentImageFiles } from "./extension-document-image-files";
 import { createDashboardKanbanAdapter, toDashboardExtensionResource } from "./extension-kanban-adapter";
 import { registerExtensionResourceHierarchy } from "./extension-resource-hierarchy";
 import { watchOpenExtensionResource } from "./extension-resource-sync";
@@ -171,6 +172,7 @@ export const registerExtensionContributions = (input: RegisterExtensionContribut
         },
         kanbanAdapter: kanban,
         nativeDocuments: getApiClient().nativeDocuments,
+        createDocumentImageFiles: documentImageFiles,
         resourceChanges: getApiClient().resourceChanges,
         resourceActivity: {
           api: getApiClient().activity,

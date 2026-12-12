@@ -3,23 +3,6 @@ import { openCanvasPreview } from "../preview";
 
 const canvas = "extensions/pstdio-planner/src/timeline/view/requests-panel.canvas.tsx";
 
-// Critical: an emptied later page must not hide earlier unanswered decisions.
-test("Auto Build reopens earlier requests after its later page empties", async ({ page }) => {
-  const preview = await openCanvasPreview(page, `${canvas}#AutoBuildEmptyLaterPage`);
-  const trigger = preview.getByRole("button", { name: "Auto Build", exact: true });
-  await trigger.press("Enter");
-  const attention = preview.getByRole("button", { name: "Needs attention", exact: true });
-  await expect(attention).toBeVisible();
-  await attention.press("Enter");
-  const modal = preview.getByRole("dialog", { name: "Needs attention", exact: true });
-  await modal.getByRole("button", { name: "Previous", exact: true }).click();
-  await expect(modal.getByRole("radio", { name: /Several tags at once/ })).toBeVisible();
-  await modal.press("Escape");
-  await trigger.press("Enter");
-  await attention.press("Enter");
-  await expect(modal.getByRole("radio", { name: /Several tags at once/ })).toBeVisible();
-});
-
 // Critical: people must be able to answer a card decision and return to the same keyboard control.
 test("card decisions preserve drafts across navigation and restore focus after submission", async ({ page }) => {
   const preview = await openCanvasPreview(page, `${canvas}#CardModal`);
@@ -46,39 +29,6 @@ test("card decisions preserve drafts across navigation and restore focus after s
   await indicator.press("Enter");
   await expect(modal.getByText("Choose the release scope", { exact: true })).toBeVisible();
   await expect(modal.getByRole("button", { name: "Previous", exact: true })).toHaveCount(0);
-});
-
-// Critical: moving the form out of Auto Build must preserve access, drafts, failures, and dismissal focus.
-test("Auto Build opens Needs attention in the shared modal and preserves the answer draft", async ({ page }) => {
-  const preview = await openCanvasPreview(page, `${canvas}#AutoBuildSaveError`);
-  const trigger = preview.getByRole("button", { name: "Auto Build", exact: true });
-  const activity = preview.getByRole("dialog", { name: "Auto Build activity", exact: true });
-  await trigger.press("Enter");
-  await activity.getByRole("button", { name: "Needs attention", exact: true }).press("Enter");
-  const modal = preview.getByRole("dialog", { name: "Needs attention", exact: true });
-  await expect(modal).toBeVisible();
-  await modal.getByText("2. Several tags at once", { exact: true }).click();
-  await modal.getByRole("button", { name: "Submit answer", exact: true }).click();
-  await expect(modal.getByRole("alert")).toContainText("Unable to save. Try again.");
-  await modal.press("Escape");
-  await expect(trigger).toBeFocused();
-  await trigger.press("Enter");
-  await activity.getByRole("button", { name: "Needs attention", exact: true }).press("Enter");
-  await expect(modal.getByRole("radio", { name: /Several tags at once/ })).toBeChecked();
-  await expect(modal.getByRole("button", { name: "Submit answer", exact: true })).toBeEnabled();
-});
-
-// Critical: the final answer must dismiss the modal and restore a connected control.
-test("Auto Build closes Needs attention after its last answer", async ({ page }) => {
-  const preview = await openCanvasPreview(page, `${canvas}#AutoBuildSingleRequest`);
-  const trigger = preview.getByRole("button", { name: "Auto Build", exact: true });
-  await trigger.press("Enter");
-  await preview.getByRole("button", { name: "Needs attention", exact: true }).press("Enter");
-  const modal = preview.getByRole("dialog", { name: "Needs attention", exact: true });
-  await modal.getByText("2. Several tags at once", { exact: true }).click();
-  await modal.getByRole("button", { name: "Submit answer", exact: true }).click();
-  await expect(modal).toBeHidden();
-  await expect(trigger).toBeFocused();
 });
 
 // Critical: resolved indicators must still offer access to saved answers.
@@ -145,20 +95,4 @@ test("a pending card becomes an editable resolved decision after submission", as
   const resolved = preview.getByRole("button", { name: "2 items resolved", exact: true });
   await resolved.press("Enter");
   await expect(modal.getByRole("button", { name: "Update answer", exact: true })).toHaveCount(2);
-});
-
-// Critical: Auto Build recovery is reachable and repeated failures remain visible.
-test("Auto Build can dismiss and show the same failure again", async ({ page }) => {
-  const preview = await openCanvasPreview(page, `${canvas}#AutoBuildPauseFailure`);
-  await preview.getByRole("button", { name: "Auto Build", exact: true }).click();
-  const activity = preview.getByRole("dialog", { name: "Auto Build activity" });
-  const pause = activity.getByRole("button", { name: "Pause", exact: true });
-  await pause.click();
-  const alert = activity.getByRole("alert");
-  await expect(alert).toContainText("Could not pause");
-  await activity.getByRole("button", { name: /Build the notes tool/ }).click({ trial: true });
-  await alert.getByRole("button", { name: "Dismiss" }).click();
-  await expect(alert).toHaveCount(0);
-  await pause.click();
-  await expect(alert).toBeVisible();
 });

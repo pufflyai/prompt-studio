@@ -111,16 +111,17 @@ export const planQuerySummary = async (storage: Storage, view: View, selectsAllA
   const summaries = selectsAllActive
     ? group(filtered, true).then((summary) => [summary, summary])
     : Promise.all([group(activeTicket, false), group(filtered, true)]);
-  const firstAttempt = view.workflow.completedStatusIds.length
+  // Planner does not record when work started, so pace runs from the oldest ticket that is in
+  // progress or done. Backlog that was never worked on does not stretch it.
+  const workedStatusIds = [...view.workflow.activeStatusIds, ...view.workflow.completedStatusIds];
+  const firstTicket = view.workflow.completedStatusIds.length
     ? storage.records.aggregate({
-        index: "attempt-ticket",
-        where: {
-          exists: { index: "ticket-view", on: [{ sourceField: "ticketId", relatedField: "id" }], where: activeTicket },
-        },
-        metrics: { first: { operation: "min", field: "startedAt" } },
+        index: "ticket-view",
+        where: together(activeTicket, { field: "statusId", op: "in", value: workedStatusIds }),
+        metrics: { first: { operation: "min", field: "createdInstant" } },
       })
     : undefined;
-  const [[global, selected], starts] = await Promise.all([summaries, firstAttempt]);
+  const [[global, selected], starts] = await Promise.all([summaries, firstTicket]);
   const completedComplexity = global.groups.reduce(
     (total, group) => total + (group.metrics?.completedComplexity ?? 0),
     0,

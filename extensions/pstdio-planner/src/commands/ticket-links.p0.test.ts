@@ -1,8 +1,6 @@
 import { expect, test } from "bun:test";
 import type { ExtensionWorkspace, ResourceAnchor } from "@pstdio/sdk/extensions";
 import { createMemoryStorage } from "@pstdio/sdk/testing";
-import { putAttempt } from "../data/attempt-storage";
-import type { AttemptRecord } from "../data/attempt-types";
 import { seedWorkspaceLinks } from "./archive-context.fixture";
 import { makeCommandArgs } from "./command-context.fixture";
 import { createTicketCommand } from "./create-ticket";
@@ -114,71 +112,6 @@ test("rejects invalid targets without changing anchors", async () => {
   expect(env.workspace.anchors_json).toEqual([]);
   expect(env.session.anchors_json).toEqual([]);
 });
-
-for (const target of ["workspace", "implementation", "review"] as const) {
-  test(`protects the managed attempt's ${target} link but allows other ticket links`, async () => {
-    const env = await setup();
-    const [one, two] = env.tickets;
-    const now = new Date().toISOString();
-    await putAttempt(env.storage, {
-      schemaVersion: 2,
-      workspaceId: "workspace",
-      workspaceShorthand: "WS-1",
-      ticketId: one.id,
-      ticketShorthand: one.shorthand,
-      implementationSessionId: target === "implementation" ? "session" : "implementation",
-
-      base: { workspaceId: null, headSha: "base" },
-      implementationDisconnectRetries: 0,
-      reviewDisconnectRetries: 0,
-      blocker: null,
-      createdAt: now,
-      updatedAt: now,
-      revisions: [
-        {
-          revision: 1,
-          baseSha: "base",
-          headSha: "head",
-          changeRequestReportId: "report",
-          submittedAt: now,
-          submittedBy: { type: "agent", id: "agent", displayName: "Agent" },
-          reviews: [
-            {
-              id: "review",
-              sessionId: "session",
-              reportId: null,
-              reviewedHeadSha: "head",
-              reviewer: { type: "agent", id: "reviewer", displayName: "Reviewer" },
-              state: "started",
-              verdict: null,
-              startedAt: now,
-              completedAt: null,
-              supersedesReviewId: null,
-            },
-          ],
-        },
-      ],
-    });
-    const linkTarget = target === "workspace" ? { workspace: "workspace" } : { session: "session" };
-    const attempt = (await env.storage.collection<AttemptRecord>("planner-attempts").get("workspace"))!;
-    attempt.revisions[0].reviews.push({ ...attempt.revisions[0].reviews[0], id: "manual", sessionId: null });
-    await putAttempt(env.storage, attempt);
-    await linkTicketCommand.run(...env.args({ id: one.id, ...linkTarget }));
-    await linkTicketCommand.run(...env.args({ id: two.id, ...linkTarget }));
-    const readMany = env.storage.records.readMany.bind(env.storage.records);
-    env.storage.records.readMany = (ids) => {
-      if (ids.some((id) => id.includes("planner-attempts"))) throw new Error("Unlink hydrated attempt histories");
-      return readMany(ids);
-    };
-    await expect(unlinkTicketCommand.run(...env.args({ id: one.id, ...linkTarget }))).rejects.toThrow(
-      `belongs to the managed attempt for ${one.shorthand}`,
-    );
-    await unlinkTicketCommand.run(...env.args({ id: two.id, ...linkTarget }));
-    expect(env[target === "workspace" ? "workspace" : "session"].anchors_json).toEqual([
-      expect.objectContaining({ id: one.id }),
-    ]);
-  });
-}
 
 for (const target of ["workspace", "session"] as const) {
   test(`refreshes a primary ${target} anchor without changing its role`, async () => {
