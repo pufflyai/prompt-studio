@@ -128,10 +128,36 @@ test("owner export freezes competing writes and preserves data until explicit de
       { extensionId: "example.private", key: "opaque-key", text: "synthetic export" },
     ]);
     await expect(f.data.storage("project", "example.private").write("late", "late write")).rejects.toThrow();
+    await expect(f.data.storage("project", "example.private").delete("opaque-key")).rejects.toThrow(
+      "independently local",
+    );
     await expect(f.data.seal("project")).rejects.toThrow();
     expect(await createProjectPrivateData(f.input).export("project", true)).toEqual([
       { extensionId: "example.private", key: "opaque-key", text: "synthetic export" },
     ]);
+  } finally {
+    await f.close();
+  }
+});
+
+test("owner export keeps saved entries available after an interrupted first write", async () => {
+  const f = await fixture();
+  try {
+    const storage = f.data.storage("project", "example.private");
+    await storage.write("saved", "saved text");
+    await storage.write("pending", "unfinished text");
+    const [project] = await readdir(f.privateRoot);
+    const pendingFile = createHash("sha256")
+      .update(JSON.stringify(["example.private", "pending"]))
+      .digest("hex");
+    await rm(join(f.privateRoot, project!, pendingFile));
+
+    const restarted = createProjectPrivateData(f.input);
+    expect(await restarted.storage("project", "example.private").read("pending")).toBeUndefined();
+    expect(await restarted.export("project", true)).toEqual([
+      { extensionId: "example.private", key: "saved", text: "saved text" },
+    ]);
+    await expect(restarted.seal("project")).rejects.toThrow("Export or delete");
   } finally {
     await f.close();
   }

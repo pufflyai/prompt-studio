@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readdir, readFile, rm } from "node:fs/promises";
+import { readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import { AccountRequestError } from "./account-errors";
@@ -11,6 +11,8 @@ const reference = z.strictObject({
   file: z.string().regex(/^[a-f0-9]{64}$/),
 });
 const schema = z.strictObject({ sealed: z.boolean(), decisionRequired: z.boolean(), entries: z.array(reference) });
+const storedText = z.string().optional();
+const readText = (root: string, file: string) => readPrivateFile(join(root, file), storedText, undefined);
 const identity = (value: string) => createHash("sha256").update(value).digest("hex");
 const ownerRequired = () => new AccountRequestError("Open this project's owner dashboard to manage private data.");
 const conversionRequired = () =>
@@ -49,7 +51,7 @@ export const createProjectPrivateData = (input: {
             const state = await read(manifest);
             await assertLocal(projectId, state.sealed);
             const entry = find(state.entries, key);
-            return entry ? (JSON.parse(await readFile(join(root, entry.file), "utf8")) as string) : undefined;
+            return entry ? readText(root, entry.file) : undefined;
           }),
         write: (key: string, value: string) =>
           locked(projectId, async ({ root, manifest }) => {
@@ -68,6 +70,7 @@ export const createProjectPrivateData = (input: {
         delete: (key: string) =>
           locked(projectId, async ({ root, manifest }) => {
             const state = await read(manifest);
+            await assertLocal(projectId, state.sealed);
             const entry = find(state.entries, key);
             if (!entry) return;
             await rm(join(root, entry.file), { force: true });
@@ -92,13 +95,14 @@ export const createProjectPrivateData = (input: {
         const state = await read(manifest);
         await writePrivateFile(manifest, { ...state, sealed: true });
         // Export is an owner-only finite response, never a project save or durable command receipt.
-        return Promise.all(
-          state.entries.map(async ({ extensionId, key, file }) => ({
-            extensionId,
-            key,
-            text: JSON.parse(await readFile(join(root, file), "utf8")) as string,
-          })),
+        const entries = await Promise.all(
+          state.entries.map(async ({ extensionId, key, file }) => {
+            const text = await readText(root, file);
+            // An interrupted save can leave a manifest entry before its first text is written.
+            return text === undefined ? [] : [{ extensionId, key, text }];
+          }),
         );
+        return entries.flat();
       }),
     delete: (projectId: string, owner: boolean) =>
       locked(projectId, async ({ root, manifest }) => {

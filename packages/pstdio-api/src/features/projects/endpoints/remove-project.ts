@@ -69,6 +69,7 @@ const deleteProjectData = async (deps: ProjectsRouteDeps, id: string, folder?: s
       removeProjectStorage: deps.fileService.removeProjectStorage,
     });
     const removeSecrets = await deps.extensionConnectionService.prepareProjectRemoval(id);
+    await deps.accountService.privateData.delete(id, true);
     await deps.projectService.delete(id);
     return removeSecrets;
   });
