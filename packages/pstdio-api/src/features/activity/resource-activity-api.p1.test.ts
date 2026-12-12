@@ -42,7 +42,10 @@ beforeAll(async () => {
     `export default {
       commands:[
         {id:"resolve",title:"Resolve",ref:{kind:"command",id:"resolve"},run(ctx,p){return p.resources.filter(r=>r.id!=="missing").map(resource=>({resource}));}},
-        {id:"authorize",title:"Authorize",ref:{kind:"command",id:"authorize"},run(ctx,p){return {allowed:p.resource.id!=="private" && (p.resource.id!=="readonly" || p.operation==="read"),reason:"Private resource"};}},
+        {id:"authorize",title:"Authorize",ref:{kind:"command",id:"authorize"},run(ctx,p){
+          if (p.resource.id === "resolve-unavailable" && p.operation === "resolve") throw new Error("Resolve check unavailable");
+          return {allowed:p.resource.id!=="private" && (p.resource.id!=="readonly" || p.operation==="read") && (p.resource.id!=="write-only" || p.operation!=="read") && (p.resource.id!=="discussion-only" || p.operation!=="resolve"),reason:"Private resource"};
+        }},
         {id:"heads",title:"Heads",ref:{kind:"command",id:"heads"},run(ctx,p){if(p.resources.some(r=>r.id==="unavailable"))throw new Error("Owner temporarily unavailable");return p.resources.map(resource=>({resource,stamp:{lineage:"publication",revision:"2"}}));}},
         {id:"read",title:"Edition",ref:{kind:"command",id:"read"},run(){return {content:"Edition one",stamp:{lineage:"publication",revision:"1"}};}},
         {id:"context",title:"Context",ref:{kind:"command",id:"context"},run(){return {text:"Resource snapshot"};}}
@@ -195,6 +198,115 @@ test("command changes preserve human UI authors without misattributing CLI and a
   }
 });
 
+test("work without a Git commit can be handed in and independently reviewed", async () => {
+  const folderRef = { ...ref, id: "folder-work" };
+  const workspace = await app.deps.workspaceService.createStandalone({
+    project_id: project.id,
+    name: "Folder work",
+    root_path: join(root, "folder-work"),
+  });
+  const create = (title: string) =>
+    app.deps.sessionService.create({ project_id: project.id, title, agent: "test", status: "completed" });
+  const [session, reviewer] = await Promise.all([create("Implementer"), create("Reviewer")]);
+  await app.deps.workspaceSessionService.link(workspace.id, session.id);
+  await app.deps.workspaceSessionService.link(workspace.id, reviewer.id);
+  const commit = { workspaceId: workspace.id, sessionId: reviewer.id, headSha: "a".repeat(40), revision: 1 };
+  const implementer = createResourceActivityApi(app.deps, { projectId: project.id, sessionId: session.id });
+  const folderReviewer = createResourceActivityApi(app.deps, { projectId: project.id, sessionId: reviewer.id });
+  const handIn = await implementer.publish(folderRef, {
+    key: "folder-implementation",
+    kind: "implementation",
+    body: "Done in the project folder",
+  });
+  expect(handIn.author.id).toBe(session.id);
+  await expectRejection(
+    folderReviewer.publish(folderRef, {
+      key: "folder-review-with-commit",
+      kind: "review",
+      body: "Passed",
+      revision: commit,
+      implementationId: handIn.id,
+      verdict: "passed",
+    }),
+  ).toThrow("exact");
+  const review = await folderReviewer.publish(folderRef, {
+    key: "folder-review",
+    kind: "review",
+    body: "Passed",
+    implementationId: handIn.id,
+    verdict: "passed",
+  });
+  expect(review.author.id).toBe(reviewer.id);
+});
+
+test("each finding in a review can have its own reply and resolution", async () => {
+  const resource = { ...ref, id: "finding-discussion" };
+  const author = createResourceActivityApi(app.deps, { projectId: project.id });
+  const reviewer = createResourceActivityApi(app.deps, { projectId: project.id, extensionId: ref.extensionId });
+  const implementation = await author.publish(resource, { key: "hand-in", kind: "implementation", body: "Ready" });
+  const review = await reviewer.publish(resource, {
+    key: "initial-review",
+    kind: "review",
+    body: "Two findings",
+    verdict: "changes_requested",
+    implementationId: implementation.id,
+    findings: [
+      { severity: "minor", body: "First finding" },
+      { severity: "minor", body: "Second finding" },
+    ],
+  });
+  const replyToFinding = (findingIndex: number) => ({
+    key: `response-${findingIndex}`,
+    kind: "comment" as const,
+    body: "Addressed",
+    reviewFinding: { reviewId: review.id, index: findingIndex },
+  });
+  const first = await author.publish(resource, replyToFinding(0));
+  const second = await author.publish(resource, replyToFinding(1));
+  await expectRejection(author.publish(resource, replyToFinding(2))).toThrow("finding");
+  await expectRejection(author.publish({ ...resource, id: "different-resource" }, replyToFinding(0))).toThrow(
+    "finding",
+  );
+  await reviewer.publish(resource, { key: "first-reply", kind: "comment", body: "Verified", replyToId: first.id });
+  await author.resolve(resource, first.id, true);
+
+  expect(await author.get(resource, first.id)).toMatchObject({
+    resolved: true,
+    quote: "Finding 1 · First finding",
+    reviewFinding: { reviewId: review.id, index: 0 },
+  });
+  expect(await author.get(resource, second.id)).toMatchObject({
+    resolved: false,
+    quote: "Finding 2 · Second finding",
+    reviewFinding: { reviewId: review.id, index: 1 },
+  });
+  expect(await author.get(resource, review.id)).toMatchObject({ verdict: "changes_requested" });
+});
+
+test("posting a discussion that quotes a review finding also requires read access", async () => {
+  const resource = { ...ref, id: "write-only" };
+  const author = createResourceActivityApi(app.deps, { projectId: project.id });
+  const reviewer = createResourceActivityApi(app.deps, { projectId: project.id, extensionId: ref.extensionId });
+  const implementation = await author.publish(resource, { key: "hand-in", kind: "implementation", body: "Ready" });
+  const review = await reviewer.publish(resource, {
+    key: "review",
+    kind: "review",
+    body: "Request changes",
+    verdict: "changes_requested",
+    implementationId: implementation.id,
+    findings: [{ severity: "minor", body: "Private finding" }],
+  });
+  await expectRejection(
+    author.publish(resource, {
+      key: "finding",
+      kind: "comment",
+      body: "Response",
+      reviewFinding: { reviewId: review.id, index: 0 },
+    }),
+  ).toThrow("Private resource");
+  expect((await author.publish(resource, { key: "comment", kind: "comment", body: "Note" })).body).toBe("Note");
+});
+
 test("Activity checks owner capabilities and permissions, preserves evidence, and excludes sessions", async () => {
   const api = createResourceActivityApi(app.deps, { projectId: project.id });
   const owner = createResourceActivityApi(app.deps, { projectId: project.id, extensionId: ref.extensionId });
@@ -202,7 +314,12 @@ test("Activity checks owner capabilities and permissions, preserves evidence, an
   expect(
     await api.capabilities({ type: "session", id: "one", projectId: project.id, extensionId: "pstdio" }),
   ).toBeNull();
-  expect(await api.capabilities({ ...ref, type: "note" })).toEqual({ comments: true });
+  expect(await api.capabilities({ ...ref, type: "note" })).toEqual({ comments: true, resolve: true });
+  expect(await api.capabilities({ ...ref, id: "discussion-only" })).toMatchObject({ comments: true, resolve: false });
+  expect(await api.capabilities({ ...ref, id: "resolve-unavailable" })).toMatchObject({
+    comments: true,
+    resolve: false,
+  });
   await expectRejection(api.query({ resource: { ...ref, id: "private" } })).toThrow("Private");
   await expectRejection(api.query({ resource: { ...ref, id: "missing" } })).toThrow("not found");
   await expectRejection(api.query({ resource: { ...ref, projectId: "another-project" } })).toThrow("another project");

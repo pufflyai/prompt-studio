@@ -26,9 +26,14 @@ const env = {
         force: true,
         skipInstall: true,
       },
-      ...["pstdio-notes", "pstdio-artifacts", "harness-codex", "harness-claude-code", "harness-open-code"].map(
-        (installName) => ({ source: join(root, "extensions", installName), installName, force: false }),
-      ),
+      ...[
+        "pstdio-cloud",
+        "pstdio-notes",
+        "pstdio-artifacts",
+        "harness-codex",
+        "harness-claude-code",
+        "harness-open-code",
+      ].map((installName) => ({ source: join(root, "extensions", installName), installName, force: false })),
       { source: join(root, "infra/local/extensions/relay-demo"), installName: "relay-demo", force: true },
     ],
   }),
@@ -151,6 +156,7 @@ if (process.argv.includes("--down")) {
     await api("agents/info");
     for (const installName of [
       "pstdio-base-themes",
+      "pstdio-cloud",
       "pstdio-notes",
       "pstdio-artifacts",
       "harness-codex",

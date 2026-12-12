@@ -1,14 +1,14 @@
 import type {
   PublishResourceActivity,
   ResourceActivityAttachment,
-  ResourceActivityCapabilities,
   ResourceActivityEntry,
   ResourceActivityPage,
+  ResourceActivityPermissions,
 } from "../../resource-activity";
 import type { ResourceRef } from "./resources";
 
 export interface ResourceActivityApi {
-  capabilities(resource: ResourceRef): Promise<ResourceActivityCapabilities | null>;
+  capabilities(resource: ResourceRef): Promise<ResourceActivityPermissions | null>;
   query(input: { resource: ResourceRef; cursor?: string; limit?: number }): Promise<ResourceActivityPage>;
   get(resource: ResourceRef, id: string): Promise<ResourceActivityEntry>;
   publish(resource: ResourceRef, input: PublishResourceActivity): Promise<ResourceActivityEntry>;

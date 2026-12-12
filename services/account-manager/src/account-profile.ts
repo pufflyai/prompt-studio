@@ -1,17 +1,29 @@
 import { and, eq } from "drizzle-orm";
 import { decodeJwt } from "jose";
 import { z } from "zod";
-import { account } from "./auth-schema";
+import { account, user } from "./auth-schema";
 import type { ManagerDatabase } from "./database";
 import { microsoftIssuerSchema } from "./microsoft-provider";
+import { googleIssuer } from "./provider-identity";
 import { accounts } from "./schema";
+
+const readGoogleProfile = async (db: Pick<ManagerDatabase, "select">, subject: string) => {
+  const [profile] = await db
+    .select({ email: user.email, verified: user.emailVerified })
+    .from(account)
+    .innerJoin(user, eq(account.userId, user.id))
+    .where(and(eq(account.providerId, "google"), eq(account.accountId, subject)));
+  const email = z.email().safeParse(profile?.email);
+  return profile?.verified && email.success ? { email: email.data } : undefined;
+};
 
 /** Display metadata only. Account ownership and feature grants never use these mutable claims. */
 export const createAccountProfileReader =
   (clientId: string | undefined) => async (db: Pick<ManagerDatabase, "select">, accountId: string) => {
-    if (!clientId) return undefined;
     const [owner] = await db.select().from(accounts).where(eq(accounts.id, accountId));
-    if (!owner || !microsoftIssuerSchema.safeParse(owner.ownerIssuer).success || !owner.ownerSubject) return undefined;
+    if (!owner?.ownerSubject) return undefined;
+    if (owner.ownerIssuer === googleIssuer) return readGoogleProfile(db, owner.ownerSubject);
+    if (!clientId || !microsoftIssuerSchema.safeParse(owner.ownerIssuer).success) return undefined;
     const tenant = new URL(owner.ownerIssuer!).pathname.split("/")[1];
     const [provider] = await db
       .select({ idToken: account.idToken })

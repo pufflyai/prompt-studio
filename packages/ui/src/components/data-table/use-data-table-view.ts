@@ -66,8 +66,8 @@ export const useDataTableView = (props: DataTableProps) => {
   const store = useCollectionViewStore(storageKey, initialState, (state) => state);
   const { settings, filter, sorts } = store;
   const [localSearch, setLocalSearch] = useState("");
-  const search = props.page?.request.search ?? localSearch;
-  const setSearch = props.page?.onSearchChange ?? setLocalSearch;
+  const search = props.page?.request.search ?? props.search?.value ?? localSearch;
+  const setSearch = props.page?.onSearchChange ?? props.search?.onValueChange ?? setLocalSearch;
   // Typing stays responsive on large tables; the narrowed rows follow a frame later.
   const deferredSearch = useDeferredValue(search);
 

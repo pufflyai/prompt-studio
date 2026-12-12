@@ -24,8 +24,11 @@ export interface WorkbenchOverlayRegistry {
   listOverlays(): WorkbenchOverlayContribution[];
   openOverlay(id: string, input?: OpenWorkbenchOverlayInput): string;
   closeOverlay(instanceId: string): void;
-  /** Captures this opening, including singleton overlays that reuse a placement ID. */
-  captureInvocation(instanceId: string): (() => boolean) | undefined;
+  /** Captures this opening, including singleton overlays that reuse a placement ID.
+   * Host controllers may retain its identity across a temporary layout removal;
+   * ordinary viewer guards still require the placement by default.
+   */
+  captureInvocation(instanceId: string, options?: { requirePlacement?: boolean }): (() => boolean) | undefined;
 }
 
 const overlayContributionId = (id: string) => `workbench.overlay.${encodeURIComponent(id)}`;
@@ -94,12 +97,13 @@ export const createWorkbenchOverlayRegistry = (input: {
       openings.delete(instanceId);
       input.layout.removeWidgetPlacement(instanceId);
     },
-    captureInvocation(instanceId) {
+    captureInvocation(instanceId, options) {
       const opening = openings.get(instanceId);
       if (!opening) return undefined;
       return () =>
         openings.get(instanceId) === opening &&
-        input.layout.getLayout().regions.overlay.widgets.some((widget) => widget.widgetId === instanceId);
+        (options?.requirePlacement === false ||
+          input.layout.getLayout().regions.overlay.widgets.some((widget) => widget.widgetId === instanceId));
     },
   };
 };

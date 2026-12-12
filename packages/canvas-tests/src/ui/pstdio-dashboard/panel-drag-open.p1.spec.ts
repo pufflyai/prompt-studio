@@ -71,6 +71,35 @@ test("reopen the navigation, side, and bottom panels from their closed dividers"
   }
 });
 
+test("closed panels keep the content flush with their edge", async ({ page }) => {
+  const preview = await openCanvasPreview(page, bottomTabs);
+  const panels = [
+    { panel: "Sidenav", divider: "Resize sidenav", edge: "left" },
+    { panel: "Side Panel", divider: "Resize Side Panel", edge: "right" },
+    { panel: "Bottom Panel", divider: "Resize Secondary Panel", edge: "bottom" },
+  ] as const;
+  for (const { panel, divider, edge } of panels) {
+    const hide = preview.getByRole("button", { name: `Hide ${panel}`, exact: true });
+    if (await hide.isVisible()) await hide.click();
+    const separator = preview.getByRole("separator", { name: divider, exact: true });
+    await expect(separator).toHaveAttribute("aria-valuenow", "0");
+    await expect
+      .poll(() =>
+        separator.evaluate((element, side) => {
+          const contentId = element.getAttribute("aria-controls")!.split(" ")[1]!;
+          const content = element.ownerDocument.getElementById(contentId)!.getBoundingClientRect();
+          const root = element.parentElement!.getBoundingClientRect();
+          const strip = element.getBoundingClientRect();
+          return {
+            gap: Math.round(Math.abs(content[side] - root[side])),
+            thickness: Math.round(side === "bottom" ? strip.height : strip.width),
+          };
+        }, edge),
+      )
+      .toEqual({ gap: 0, thickness: 4 });
+  }
+});
+
 test("reopen Side when the navigation divider shares its edge", async ({ page }) => {
   const preview = await openCanvasPreview(page, bottomTabs);
   await preview.locator('[data-workbench-region="sidenav"]').click({ button: "right" });

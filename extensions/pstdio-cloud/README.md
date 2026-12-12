@@ -1,35 +1,20 @@
 # Prompt Studio Cloud
 
-The status widget shows connection loss, download progress, and local project preparation. Opening a Cloud project keeps navigation available while its folder is prepared in the background. Setup failures stay visible in Cloud details and the status bar.
-
-The optional Cloud extension shows account and project sync status in the status bar.
-Install **Prompt Studio Cloud** from **Extensions**.
-Open it for sync progress, project data and devices, then choose the **Cloud settings** button in its header to sign in, manage your devices,
-or make this project local. Making a project local stops syncing on every device;
-each keeps its copy. Syncing again merges those copies.
+Open **Settings → Cloud → Cloud settings** to manage your account and project sync. The **Prompt Studio Cloud** extension supplies Cloud controls and **Teams** in this group. On hosts with built-in Cloud controls, the extension supplies advanced Teams administration and leaves account, devices and sync with the host.
 
 Cloud syncs a project's `.pstdio` folder: notes, boards and other extension data.
 Other files in the project folder, such as source code, stay on each device and are
 never uploaded. `node_modules`, `.git`, `.DS_Store` and `Thumbs.db` never sync, even
 inside `.pstdio`.
 
-Open **Settings → Team** to create or join a team, inspect its members, and invite
-someone with a single-use desktop code. Owners remove members through the row's
-trash action. Joining does not grant project access; assigned project members manage
-access in the project's Cloud settings. Team actions include ownership transfer and
-leaving a team.
+Settings groups **Cloud settings** and **Teams** under **Cloud**.
+Open **Settings → Cloud → Teams** and choose a team in the header. Create or join a team from the **…** menu. Owners can invite people from the header and remove members or offer ownership from a member row. Team actions retains invitation revocation and ownership acceptance/cancellation. Members can leave from **…**.
 
-In **Settings → Managed extensions**, the owner selects an installed tool from the
-current project. Its verified package becomes required in every authorized team
-project and on newly joined devices. Members see the policy read-only. Clear the
-checkbox to restore ordinary control while keeping the tool installed. To update a
-required tool, install the replacement in a personal project, then select that version
-in its Managed extensions settings. Team policy applies to the team's
-projects; personal projects remain independent.
+The **Members**, **Projects** and **Managed Extensions** tabs use searchable tables. Search expands from its icon in the tab tray. Each project row opens **Manage members**, a compact searchable resource modal. Revoking access still requires confirmation. Team role and project membership stay independent; authorized members retain the existing project-access controls.
 
-These settings require host extension API 0.6.0 and its supporting published SDK.
-Production presentation states are in `src/team-settings.canvas.tsx`; the Canvas uses
-synthetic people and policy and makes no account changes.
+In **Managed Extensions**, owners select an installed tool from the current project. Its verified package becomes required in the team's projects. The row menu can publish the current project's version as an update. Releasing a requirement keeps existing copies. Policy writes retain the current selection fence and source-instance checks.
+
+Presentation states are in `src/team-settings.canvas.tsx`, export `TeamManagement`. It renders the production UI through a synthetic local account bridge. No host requests or real records are used.
 
 See the [Cloud sync guide](../../documentation/guides/concepts/0007-cloud-sync.md) for sign-in, status and project controls.
 

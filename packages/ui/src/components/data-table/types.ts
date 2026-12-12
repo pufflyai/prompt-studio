@@ -176,6 +176,10 @@ export interface DataTableProps {
   compactHeaders?: Partial<Record<string, string>>;
   getRowId?: (row: RowData, index: number) => string;
   toolbarStorageKey?: string;
+  /** Omit the built-in view bar when the caller provides its own page controls. */
+  showToolbar?: boolean;
+  /** Controlled search for a full-result table; provider pages own their search. */
+  search?: { value: string; onValueChange: (value: string) => void };
   itemLabel?: string;
   toolbarActions?: ReactNode;
   contentPlaceholder?: ReactNode;

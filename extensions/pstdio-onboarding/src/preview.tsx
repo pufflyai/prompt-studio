@@ -8,7 +8,7 @@ import type { OnboardingInfo } from "./types";
 
 export type { OnboardingInfo } from "./types";
 
-const previewDefaults = new Set(["home", "session-browser", "onboarding", "base-themes", "skills"]);
+const previewDefaults = new Set(["home", "session-browser", "onboarding", "skills"]);
 export const OnboardingPreview = (props: {
   info: OnboardingInfo;
   harnessIcons: Parameters<typeof Onboarding>[0]["harnessIcons"];

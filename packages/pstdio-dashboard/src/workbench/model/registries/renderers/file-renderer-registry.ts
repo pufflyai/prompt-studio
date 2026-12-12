@@ -13,6 +13,10 @@ import type { WorkbenchPanelRenderInput, WorkbenchRendererRegistry } from "./ren
 // `mimeType`; text-ish files carry `content`, images carry `dataUrl`.
 export interface FileRendererContent extends TextFilePresentation {
   documentSource?: NativeDocumentSource;
+  imageFiles?: {
+    upload(file: File): Promise<{ source: string; discard(): Promise<void> }>;
+    read(source: string, signal: AbortSignal): Promise<Blob | null>;
+  };
   fileName?: string;
   /** Workspace-relative path shown above the file preview. */
   filePath?: string;

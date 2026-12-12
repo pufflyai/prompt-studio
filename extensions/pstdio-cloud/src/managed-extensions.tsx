@@ -1,14 +1,15 @@
-import { HStack, Stack, Table, Text } from "@chakra-ui/react";
+import { Badge, HStack, Stack, Text } from "@chakra-ui/react";
 import { type DeviceLogin, type TeamAccount, type TeamExtensionPolicy, viewDataEvents } from "@pstdio/sdk/extensions";
 import { useWebviewCommandQuery, useWebviewVisibility } from "@pstdio/sdk/extensions/react";
-import { Checkbox, SettingsPage } from "@pstdio/ui";
-import { type ReactNode, useRef, useState } from "react";
+import { EmptyState, Switch } from "@pstdio/ui";
+import { useRef, useState } from "react";
 import { Button } from "./button";
 import { useCloudContext } from "./cloud-context";
 import { CloudError } from "./cloud-error";
 import { CloudIcon } from "./cloud-label";
 import type { cloudCommands } from "./project-state";
 import { useTeamQuery } from "./team-query";
+import { TeamTable } from "./team-table";
 
 type Source = Awaited<ReturnType<(typeof cloudCommands)["extension-sources"]["run"]>>[number];
 interface ManagedRow {
@@ -24,11 +25,10 @@ interface ManagedExtensionsProps {
   team: TeamAccount;
   login: DeviceLogin;
   projectId?: string;
-  selection?: ReactNode;
 }
 
 export const ManagedExtensions = (props: ManagedExtensionsProps) => {
-  const { team, login, projectId, selection } = props;
+  const { team, login, projectId } = props;
   const { client, t } = useCloudContext();
   const expected = { accountId: login.accountId, managerOrigin: login.managerOrigin };
   const visible = useWebviewVisibility();
@@ -95,32 +95,7 @@ export const ManagedExtensions = (props: ManagedExtensionsProps) => {
       );
   };
   return (
-    <SettingsPage
-      title={t("managed.title", "Managed extensions")}
-      icon={<CloudIcon name="package-check" />}
-      description={
-        <Stack gap="sm">
-          {selection}
-          <Text color="fg.muted">
-            {t(
-              "managed.description",
-              "Selected extensions are installed automatically in team projects. Only the team owner can change them.",
-            )}
-          </Text>
-        </Stack>
-      }
-    >
-      {policy.loading ? (
-        <Text role="status">{t("managed.loading", "Loading managed extensions…")}</Text>
-      ) : (
-        <ManagedExtensionRows
-          rows={[...rows.values()].sort((a, b) => a.name.localeCompare(b.name))}
-          owner={team.role === "owner"}
-          busy={busy}
-          ready={policy.data !== undefined && !policy.error}
-          change={(row, managed) => void change(row, managed)}
-        />
-      )}
+    <Stack h="full" minH="0" gap="0">
       {team.role === "owner" && !projectId && (
         <Text color="fg.muted">{t("managed.openProject", "Open a project to choose an installed extension.")}</Text>
       )}
@@ -137,7 +112,18 @@ export const ManagedExtensions = (props: ManagedExtensionsProps) => {
           }
         />
       )}
-    </SettingsPage>
+      {policy.loading ? (
+        <Text role="status">{t("managed.loading", "Loading managed extensions…")}</Text>
+      ) : (
+        <ManagedExtensionRows
+          rows={[...rows.values()].sort((a, b) => a.name.localeCompare(b.name))}
+          owner={team.role === "owner"}
+          busy={busy}
+          ready={policy.data !== undefined && !policy.error}
+          change={(row, managed) => void change(row, managed)}
+        />
+      )}
+    </Stack>
   );
 };
 
@@ -151,62 +137,63 @@ export const ManagedExtensionRows = (props: {
   const { rows, owner, ready, busy, change } = props;
   const { t } = useCloudContext();
   return (
-    <Table.Root size="sm" variant="line">
-      <Table.Header>
-        <Table.Row>
-          <Table.ColumnHeader>{t("managed.extension", "Extension")}</Table.ColumnHeader>
-          <Table.ColumnHeader>{t("managed.version", "Version")}</Table.ColumnHeader>
-          <Table.ColumnHeader textAlign="end">{t("managed.managed", "Managed")}</Table.ColumnHeader>
-        </Table.Row>
-      </Table.Header>
-      <Table.Body>
-        {rows.map((row) => (
-          <Table.Row key={row.extensionId}>
-            <Table.Cell py="sm">
-              <HStack gap="sm">
-                <CloudIcon name={row.icon ?? "package"} />
-                <Stack gap="0" minW="0">
-                  <Text textStyle="label/M/medium" truncate>
-                    {row.name}
-                  </Text>
-                  <Text color="fg.muted" textStyle="label/S/regular">
-                    {row.publisher ?? row.extensionId.split(".")[0]}
-                  </Text>
-                  {owner && row.source && row.decision?.required && (
-                    <Button
-                      variant="ghost"
-                      size="xs"
-                      alignSelf="start"
-                      disabled={!!busy || !ready}
-                      onClick={() => change(row, true)}
-                    >
-                      {row.source.version
-                        ? t("managed.updateVersion", "Use version {{version}} from this project", {
-                            version: row.source.version,
-                          })
-                        : t("managed.updateFromProject", "Update from this project")}
-                    </Button>
-                  )}
-                  {owner && !row.source && row.decision?.required && (
-                    <Text color="fg.muted" textStyle="label/S/regular">
-                      {t("managed.prepareUpdate", "To update, install the new version in a personal project first.")}
-                    </Text>
-                  )}
-                </Stack>
-              </HStack>
-            </Table.Cell>
-            <Table.Cell color="fg.muted">{row.version ?? "—"}</Table.Cell>
-            <Table.Cell textAlign="end">
-              <Checkbox
-                inputProps={{ "aria-label": t("managed.manageNamed", "Manage {{name}}", { name: row.name }) }}
-                checked={!!row.decision?.required}
-                disabled={!owner || !!busy || !ready || (!row.source && !row.decision?.required)}
-                onCheckedChange={({ checked }) => change(row, checked === true)}
-              />
-            </Table.Cell>
-          </Table.Row>
-        ))}
-      </Table.Body>
-    </Table.Root>
+    <TeamTable
+      id="extensions"
+      hiddenColumns={["id"]}
+      getRowId={(row) => String(row.id)}
+      data={rows.map((row) => ({
+        id: row.extensionId,
+        [t("managed.extension", "Extension")]: {
+          display: (
+            <HStack gap="sm">
+              <CloudIcon name={row.icon ?? "package"} />
+              <Text textStyle="label/S/medium" truncate>
+                {row.name}
+              </Text>
+            </HStack>
+          ),
+          sortValue: row.name,
+        },
+        [t("managed.version", "Version")]: row.version ?? "—",
+        [t("managed.publisher", "Publisher")]: {
+          display: (
+            <Badge variant="outline" size="sm">
+              <CloudIcon name="blocks" compact />
+              {row.publisher ?? row.extensionId.split(".")[0]}
+            </Badge>
+          ),
+          sortValue: row.publisher ?? row.extensionId.split(".")[0],
+        },
+        [t("managed.required", "Required")]: {
+          display: (
+            <Switch
+              size="sm"
+              aria-label={t("managed.manageNamed", "Manage {{name}}", { name: row.name })}
+              checked={!!row.decision?.required}
+              disabled={!owner || !!busy || !ready || (!row.source && !row.decision?.required)}
+              onCheckedChange={({ checked }) => change(row, checked === true)}
+            />
+          ),
+          sortValue: !!row.decision?.required,
+        },
+      }))}
+      getRowActions={(record) => {
+        const row = rows.find(({ extensionId }) => extensionId === record.id);
+        if (!owner || busy || !ready || !row?.source || !row.decision?.required) return [];
+        return [
+          {
+            label: row.source.version
+              ? t("managed.updateVersion", "Use version {{version}} from this project", { version: row.source.version })
+              : t("managed.updateFromProject", "Update from this project"),
+            onSelect: () => change(row, true),
+          },
+        ];
+      }}
+      contentPlaceholder={
+        rows.length ? undefined : (
+          <EmptyState title={t("managed.empty", "No managed extensions")} icon={<CloudIcon name="blocks" />} />
+        )
+      }
+    />
   );
 };

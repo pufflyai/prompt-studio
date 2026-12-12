@@ -23,7 +23,7 @@ const Status = (props: { projectId?: string }) => {
   );
 };
 
-export const cloudView = (screen: "status" | "details" | "settings" | "team" | "managed") =>
+export const cloudView = (screen: "status" | "details" | "settings" | "team") =>
   defineExtensionView<WebviewHostProps>({
     render(context) {
       const client = createWebviewClient<typeof cloudCommands>(context.host);
@@ -33,8 +33,7 @@ export const cloudView = (screen: "status" | "details" | "settings" | "team" | "
         let content = <Status key={projectId} projectId={projectId} />;
         if (screen === "details") content = <CloudDetails key={projectId} projectId={projectId} />;
         if (screen === "settings") content = <CloudSettings key={projectId} projectId={projectId} />;
-        if (screen === "team" || screen === "managed")
-          content = <TeamSettings key={projectId} projectId={projectId} managed={screen === "managed"} />;
+        if (screen === "team") content = <TeamSettings key={projectId} projectId={projectId} />;
         return (
           <ChakraProvider value={psTheme}>
             <CloudContext value={{ client, t: context.t }}>
