@@ -23,10 +23,10 @@
   },
   "dependencies": {
     "@pstdio/sdk": "0.47.0-preview.sha-39796d3892fb176a0254332998ce50fb36ad155f",
-    "@opencode/cli": "2.2.5"
+    "@opencode/cli": "2.5.1"
   },
   "devDependencies": {
-    "@opencode/client": "2.2.5",
+    "@opencode/client": "2.5.1",
     "@types/bun": "1.4.4",
     "typescript": "6.0.2"
   },
