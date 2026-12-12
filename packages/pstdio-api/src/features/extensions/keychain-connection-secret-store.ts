@@ -34,10 +34,15 @@ const decodeChunk = (serialized: string | null) => {
 export const createKeychainConnectionSecretStore = (input: {
   provider: KeychainProvider;
   metadata: ConnectionSecretMetadata;
+  purpose?: "connection" | "native-issuer";
 }): ConnectionSecretStore => {
   const { provider, metadata } = input;
   const { state } = metadata;
-  const entry = (ref: string) => ({ service: "pstdio", name: `${state.homeId}:${ref}` });
+  const entry = (ref: string) => ({
+    service: "pstdio",
+    name:
+      input.purpose === "native-issuer" ? `${state.homeId}:records-native-issuer-v1:${ref}` : `${state.homeId}:${ref}`,
+  });
   const checkRef = (ref: string) => {
     if (!validSecretRef(ref)) throw new Error("Invalid connection secret reference.");
   };
@@ -147,8 +152,15 @@ export const createKeychainConnectionSecretStore = (input: {
   };
 };
 
-export const probeKeychain = async (provider: KeychainProvider, homeId: string) => {
-  const entry = { service: "pstdio", name: `${homeId}:probe` };
+export const probeKeychain = async (
+  provider: KeychainProvider,
+  homeId: string,
+  purpose: "connection" | "native-issuer" = "connection",
+) => {
+  const entry = {
+    service: "pstdio",
+    name: purpose === "native-issuer" ? `${homeId}:records-native-issuer-v1:probe` : `${homeId}:probe`,
+  };
   const value = crypto.randomUUID();
   try {
     await provider.set({ ...entry, value, persist: "local" });

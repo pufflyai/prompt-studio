@@ -1,5 +1,5 @@
 import { chmod, mkdir, open, readFile, realpath, rename, unlink } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { z } from "zod";
 
 const metadataSchema = z.object({
@@ -9,10 +9,26 @@ const metadataSchema = z.object({
   refs: z.record(z.uuid(), z.record(z.uuid(), z.number().int().min(1).max(65_536))),
 });
 
-export const openConnectionSecretMetadata = async (storageRoot: string) => {
-  await mkdir(storageRoot, { recursive: true });
+const syncNativeMetadataDirectory = async (path: string) => {
+  if (process.platform === "win32") return;
+  const directory = await open(path, "r");
+  try {
+    await directory.sync();
+  } finally {
+    await directory.close();
+  }
+};
+
+export const openConnectionSecretMetadata = async (
+  storageRoot: string,
+  purpose: "connection" | "native-issuer" = "connection",
+) => {
+  const created = await mkdir(storageRoot, { recursive: true });
   const homePath = await realpath(storageRoot);
-  const path = join(homePath, "connection-secret-keychain.json");
+  const path = join(
+    homePath,
+    purpose === "connection" ? "connection-secret-keychain.json" : "native-issuer-keychain.json",
+  );
   let state: z.infer<typeof metadataSchema>;
   try {
     state = metadataSchema.parse(JSON.parse(await readFile(path, "utf8")));
@@ -34,6 +50,17 @@ export const openConnectionSecretMetadata = async (storageRoot: string) => {
     try {
       await rename(temporary, path);
       await chmod(path, 0o600);
+      // Native Store refs may become durable immediately after this protected namespace is prepared.
+      if (purpose === "native-issuer") {
+        await syncNativeMetadataDirectory(homePath);
+        if (created) {
+          const stop = dirname(await realpath(created));
+          for (let parent = dirname(homePath); ; parent = dirname(parent)) {
+            await syncNativeMetadataDirectory(parent);
+            if (parent === stop) break;
+          }
+        }
+      }
     } finally {
       await unlink(temporary).catch((error: NodeJS.ErrnoException) => {
         if (error.code !== "ENOENT") throw error;

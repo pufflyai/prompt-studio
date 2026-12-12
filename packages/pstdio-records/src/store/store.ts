@@ -22,6 +22,21 @@ interface CommitGroup {
   reject: (error: unknown) => void;
 }
 
+export type StoreReadView = Readonly<
+  Pick<Store, "get" | "getMany" | "meta" | "pending" | "outcome" | "hasPending" | "staged" | "bucket" | "scanAll"> & {
+    schema: Schema;
+  }
+>;
+export interface StorePlan<T> {
+  batch: CommitBatch;
+  value: T;
+}
+const thenable = (value: unknown) =>
+  value !== null &&
+  (typeof value === "object" || typeof value === "function") &&
+  "then" in value &&
+  typeof value.then === "function";
+
 export const openStore = (options: StoreOptions) => new Store(options);
 
 /** One writer owns this records file. Readers may use independent SQLite connections. */
@@ -33,6 +48,7 @@ export class Store {
   private group: CommitGroup | null = null;
   private failure: unknown;
   private closed = false;
+  private planning = false;
 
   constructor(options: StoreOptions) {
     if (!options.path && !options.dir) throw new Error("A records file path is required");
@@ -81,7 +97,7 @@ export class Store {
   kinds = () => structuredClone(this.idx.schema);
 
   registerKinds(schema: Schema) {
-    this.assertOpen();
+    this.assertMutable();
     this.endGroup();
     this.idx.registerKinds(schema);
   }
@@ -89,6 +105,29 @@ export class Store {
   private assertOpen() {
     if (this.closed) throw new Error("Records file is closed");
     if (this.failure) throw this.failure;
+  }
+
+  private assertMutable() {
+    this.assertOpen();
+    if (this.planning) throw new Error("Reentrant records mutation inside a Store plan");
+  }
+
+  private readView() {
+    const store = this;
+    return Object.freeze({
+      get: this.get,
+      getMany: this.getMany,
+      meta: this.meta,
+      pending: this.pending,
+      outcome: this.outcome,
+      hasPending: this.hasPending,
+      staged: this.staged,
+      bucket: this.bucket,
+      scanAll: this.scanAll,
+      get schema() {
+        return structuredClone(store.schema);
+      },
+    });
   }
 
   private beginGroup() {
@@ -108,32 +147,66 @@ export class Store {
     });
   }
 
-  private write(batch: CommitBatch, reset = false) {
-    this.assertOpen();
-    if (!this.opts.groupCommit) {
-      this.idx.db.transaction(() => {
-        if (reset) this.idx.clearRecords();
-        this.idx.apply(batch);
-      })();
-      return;
-    }
-    if (!this.group) this.beginGroup();
-    this.idx.db.exec("SAVEPOINT records_commit");
+  private applyPlan<T>(mode: "commit" | "reset", build: (read: StoreReadView) => StorePlan<T>) {
+    const plan = build(this.readView());
+    if (thenable(plan) || thenable(plan?.value)) throw new Error("Store planning must be synchronous");
+    if (!plan?.batch || typeof plan.batch !== "object") throw new Error("Invalid Store plan");
+    if (mode === "reset") this.idx.clearRecords();
+    this.idx.apply(plan.batch);
+    return plan.value;
+  }
+
+  /** Final reads, pure planning and one SQL mutation share this synchronous rollback boundary. */
+  plan<T>(mode: "commit" | "reset", build: (read: StoreReadView) => StorePlan<T>) {
+    this.assertMutable();
+    if (mode !== "commit" && mode !== "reset") throw new Error("Invalid Store planning mode");
+    this.planning = true;
     try {
-      if (reset) this.idx.clearRecords();
-      this.idx.apply(batch);
-      this.idx.db.exec("RELEASE records_commit");
+      if (!this.opts.groupCommit) return this.planImmediate(mode, build);
+      const created = !this.group;
+      if (created) this.beginGroup();
+      this.idx.db.exec("SAVEPOINT records_commit");
+      try {
+        const value = this.applyPlan(mode, build);
+        this.idx.db.exec("RELEASE records_commit");
+        return value;
+      } catch (error) {
+        this.idx.db.exec("ROLLBACK TO records_commit; RELEASE records_commit");
+        if (created) {
+          const group = this.group!;
+          this.group = null;
+          this.idx.db.exec("ROLLBACK");
+          group.resolve();
+        }
+        throw error;
+      }
+    } finally {
+      this.planning = false;
+    }
+  }
+
+  private planImmediate<T>(mode: "commit" | "reset", build: (read: StoreReadView) => StorePlan<T>) {
+    this.idx.db.exec("BEGIN IMMEDIATE");
+    try {
+      const value = this.applyPlan(mode, build);
+      try {
+        this.idx.db.exec("COMMIT");
+      } catch (error) {
+        this.failure = error;
+        throw error;
+      }
+      return value;
     } catch (error) {
-      this.idx.db.exec("ROLLBACK TO records_commit; RELEASE records_commit");
+      this.idx.db.exec("ROLLBACK");
       throw error;
     }
   }
 
   commit(batch: CommitBatch) {
-    this.write(batch);
+    this.plan("commit", () => ({ batch, value: undefined }));
   }
   reset(batch: CommitBatch) {
-    this.write(batch, true);
+    this.plan("reset", () => ({ batch, value: undefined }));
   }
 
   private endGroup() {
@@ -161,13 +234,14 @@ export class Store {
   }
 
   checkpoint() {
-    this.assertOpen();
+    this.assertMutable();
     this.endGroup();
     this.idx.checkpoint();
   }
 
   close() {
     if (this.closed) return;
+    if (this.planning) throw new Error("Reentrant records mutation inside a Store plan");
     try {
       this.endGroup();
     } finally {
