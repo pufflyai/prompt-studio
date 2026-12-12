@@ -32,7 +32,6 @@ const saveCompletedConversation = async (
   entry: ActiveSession | null,
   deps: TrackingDeps,
   completed: boolean,
-  submitted?: SubmittedMessages,
 ) => {
   if (entry) {
     const messages = await checkpointConversation(sessionId, entry, deps, completed).catch((err) => {
@@ -47,15 +46,7 @@ const saveCompletedConversation = async (
       return null;
     });
 
-    // Keep the attachment guard until the complete checkpoint is durable.
-    if (submitted?.submittedQueuePosition !== undefined && deps.sessionQueueEntriesService) {
-      const persistedReference = messages !== null && hasSubmittedMessageCheckpoint(messages, submitted);
-
-      if (persistedReference) {
-        await deps.sessionQueueEntriesService.remove(submitted.submittedQueuePosition);
-      }
-    }
-    return messages !== null;
+    return messages;
   }
   sessionLogger.warn(
     {
@@ -65,7 +56,28 @@ const saveCompletedConversation = async (
     "No store entry found on session exit; messages were not persisted",
   );
 
-  return false;
+  return null;
+};
+
+const prepareCheckpointSettlement = async (
+  sessionId: string,
+  deps: TrackingDeps,
+  messages: SessionMessage[] | null,
+  submitted?: SubmittedMessages,
+) => {
+  const position = submitted?.submittedQueuePosition;
+  const queue = deps.sessionQueueEntriesService;
+  if (!messages || !submitted || position === undefined || !queue) return;
+  const canRemoveGuard = hasSubmittedMessageCheckpoint(messages, submitted);
+  if (!(await queue.isSubmission?.(sessionId, position))) {
+    if (canRemoveGuard) await queue.remove(position);
+    return;
+  }
+  // Keep the attachment guard until both the transcript and its receipt are durable.
+  return async () => {
+    await queue.finishSubmissionAfterCheckpoint?.(sessionId, position);
+    if (canRemoveGuard) await queue.remove(position);
+  };
 };
 
 export const trackHarnessSession = (
@@ -102,13 +114,18 @@ export const trackHarnessSession = (
       entry?.questionService.dispose();
 
       if (deps.sessionService.store.get(sessionId) !== entry) return;
-      const persisted = await saveCompletedConversation(sessionId, entry, deps, exit.status === "completed", submitted);
+      const messages = await saveCompletedConversation(sessionId, entry, deps, exit.status === "completed");
+      const settleCheckpoint = await prepareCheckpointSettlement(sessionId, deps, messages, submitted);
+      const releaseConversation = () => {
+        if (messages && entry) deps.sessionService.store.remove(sessionId, entry);
+      };
 
       if (deps.sessionService.store.get(sessionId) !== entry) return;
       const current = await deps.sessionService.get(sessionId);
       if (deps.sessionService.store.get(sessionId) !== entry) return;
       if (current?.status === "cancelled") {
-        if (persisted && entry) deps.sessionService.store.remove(sessionId, entry);
+        await settleCheckpoint?.();
+        releaseConversation();
         return;
       }
 
@@ -124,8 +141,10 @@ export const trackHarnessSession = (
       await deps.sessionService.transitionStatus(sessionId, exit.status, {
         expectedOwner: entry,
         exitCause: timedOut ? "timeout" : undefined,
+        submissionOutputPending: !messages && submitted?.submittedQueuePosition !== undefined,
       });
-      if (persisted && entry) deps.sessionService.store.remove(sessionId, entry);
+      await settleCheckpoint?.();
+      releaseConversation();
     })
     .catch((err) => {
       sessionLogger.error(

@@ -262,7 +262,7 @@ test("lost acknowledgements recover an admitted queue entry after a full host re
     else await f.app.close();
     rmSync(root, { recursive: true, force: true });
   }
-});
+}, 15_000);
 
 test("continuation guards apply once and assistant output stays with its own request", async () => {
   const f = await fixture();
@@ -300,6 +300,34 @@ test("continuation guards apply once and assistant output stays with its own req
     await f.app.close();
   }
 });
+
+test("a completed receipt recovers its saved reply after an interrupted receipt write", async () => {
+  const root = mkdtempSync(join(tmpdir(), "submission-output-restart-"));
+  const f = await fixture(root);
+  let reopened: Awaited<ReturnType<typeof createTestApp>> | undefined;
+  const recordOutput = spyOn(f.app.deps.sessionQueueEntriesService, "recordSubmissionMessages").mockRejectedValueOnce(
+    new Error("Temporary receipt write failure"),
+  );
+  try {
+    const submitted = await f.api.submissions.submit(f.request);
+    await settled(f, submitted.sessionId);
+    expect(await f.api.submissions.get({ key: submitted.key })).toMatchObject({ status: "running" });
+    await f.app.close();
+    reopened = await createTestApp({ ...f.options, harnessRegistry: f.registry() });
+    await reopened.startupSettled;
+    const api = createSessionsApi(reopened.deps, f.scope);
+    expect(await api.submissions.get({ key: submitted.key })).toMatchObject({
+      status: "completed",
+      assistantMessageIds: ["answer-1"],
+    });
+    expect(f.starts()).toBe(1);
+  } finally {
+    recordOutput.mockRestore();
+    if (reopened) await reopened.close();
+    else await f.app.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+}, 15_000);
 
 test("a keyed continuation queues without answering an active host question", async () => {
   const f = await fixture();

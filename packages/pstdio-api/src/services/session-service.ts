@@ -122,17 +122,17 @@ export const createSessionService = (deps: SessionServiceDeps) => {
 
     if (store.get(id) !== expectedOwner) return null;
     const entry = store.markCancellationRequested(id);
-    await entry?.session?.stop();
+    const running = entry?.session;
+    await running?.stop();
 
     const owner = store.get(id);
     if (owner && owner !== entry) return null;
     const updated = await transitionStatus(id, "cancelled", {
       expectedLastRequestStarted: existing?.last_request_started ?? null,
       exitCause: "user_stop",
+      submissionOutputPending: Boolean(running),
     });
-    if (updated) {
-      entry?.eventStore.push({ op: "replace", path: "/status", value: "cancelled" });
-    }
+    if (updated) entry?.eventStore.push({ op: "replace", path: "/status", value: "cancelled" });
 
     return updated;
   };

@@ -168,6 +168,7 @@ describe("SessionService", () => {
       expect(mocks.updateStatus).toHaveBeenCalledWith("s1", "cancelled", {
         expectedLastRequestStarted: null,
         exitCause: "user_stop",
+        submissionOutputPending: true,
       });
       expect(result).toMatchObject({ id: "s1", status: "cancelled" });
     });

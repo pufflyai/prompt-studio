@@ -42,6 +42,7 @@ export const recoverDispatchSender = async (
   const saveCheckpoint = async (messages: SessionMessage[]) => {
     if (await persistSessionMessages(session.id, messages, deps)) {
       await deps.sessionQueueEntriesService.recordSubmissionMessages(session.id, messages);
+      await deps.sessionQueueEntriesService.finishSubmissionAfterCheckpoint?.(session.id, entry.queue_position);
       await deps.sessionQueueEntriesService.remove(entry.queue_position);
     }
   };
