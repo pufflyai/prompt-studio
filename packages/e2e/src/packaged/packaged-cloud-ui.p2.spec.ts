@@ -71,8 +71,8 @@ test("Cloud settings respect early access and manage devices and project sync th
   await signInBrowser(page, first.host.descriptor, `/projects/${project.id}/`);
   const status = page.frameLocator('iframe[title="Prompt Studio Cloud"]').getByTestId("cloud-status-item");
   const details = page.frameLocator('iframe[title="Cloud details"]');
-  const settings = page.frameLocator('iframe[title="Cloud"]');
-  const settingsFrame = page.locator('iframe[title="Cloud"]');
+  const settings = page.frameLocator('iframe[title="Cloud settings"]');
+  const settingsFrame = page.locator('iframe[title="Cloud settings"]');
   const openSettings = async () => {
     const button = details.getByRole("button", { name: "Cloud settings" });
     // Closing settings can reveal the still-open status popover. Its trigger toggles it closed.

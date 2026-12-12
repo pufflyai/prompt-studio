@@ -88,10 +88,12 @@ beforeAll(async () => {
 });
 afterAll(() => cleanup());
 
-// Cold native host startup can exceed Bun’s default hook timeout on slower runners.
-const nativeStartupTimeoutMs = 20_000;
+// Cold child imports and two local databases can exceed 20 seconds inside the Docker runner.
+// This bounds setup only; the sign-in and device-management assertions retain their timeouts.
+const nativeStartupTimeoutMs = 60_000;
 
 const nativeFixture = (file: string, subjects: Record<string, string>) => {
+  const startedAt = performance.now();
   const child = Bun.spawn(
     [process.execPath, resolve(import.meta.dir, "../../../packages/pstdio-api/src/services/account", file)],
     {
@@ -120,6 +122,7 @@ const nativeFixture = (file: string, subjects: Record<string, string>) => {
         process.stdout.write(text);
         startup += text;
       }
+      console.info(`Native runtime fixture ready: ${file} (${Math.round(performance.now() - startedAt)}ms)`);
       output = (async () => {
         while (true) {
           const { done, value } = await reader.read();
