@@ -23,6 +23,11 @@ test("the sidebar shows the full label only when it is truncated", async ({ page
   await truncated.press("Escape");
   await expect(tooltip).toBeHidden();
 
+  const text = truncated.getByText(label, { exact: true });
+  await text.evaluate((element) => {
+    element.style.maxWidth = "0px";
+  });
+  await expect.poll(() => text.evaluate((element) => element.clientWidth)).toBe(0);
   const short = frame.getByRole("option", { name: "Notes", exact: true });
   await short.focus();
   await short.press("ArrowDown");

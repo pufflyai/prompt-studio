@@ -26,7 +26,7 @@ export const useTooltipOverflow = (overflowRef?: React.RefObject<HTMLElement | n
         element.textContent?.trim() &&
           element.getClientRects().length &&
           !element.closest('[aria-hidden="true"], [hidden]') &&
-          ((element.clientWidth > 0 && element.scrollWidth > element.clientWidth) ||
+          (element.scrollWidth > element.clientWidth ||
             (element.clientHeight > 0 && element.scrollHeight > element.clientHeight)),
       );
     const measure = () => setOverflowing([label, ...label.querySelectorAll("*")].some(clipped));
