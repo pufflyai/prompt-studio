@@ -1,7 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { ResourceAnchor, ResourceRef } from "pstdio-api-contracts/extension-kernel";
 import type { DbClient } from "../../db/connection.pglite";
-import { files, session_queue_entries, sessions, workspaces } from "../../db/schemas.pg";
+import { files, session_queue_entries, session_submissions, sessions, workspaces } from "../../db/schemas.pg";
 import { sessionColumns, workspaceColumns } from "../legacy-resource-links";
 import { createResourceLinksDBService } from "../resource-links";
 import { workspaceSessionLink } from "../workspace-sessions/workspace-sessions";
@@ -84,6 +84,10 @@ export const removeSession = async (
           projectId: session.project_id,
         })
       : [];
+    await tx
+      .update(session_submissions)
+      .set({ deleted_at: new Date().toISOString(), assistant_message_ids: [] })
+      .where(eq(session_submissions.session_id, id));
     await tx.delete(sessions).where(eq(sessions.id, id));
     const sources = await readAnchorSources(tx, changes, id);
     const checkpointId = await removeCheckpoint(tx, session, prepareCheckpoint);
