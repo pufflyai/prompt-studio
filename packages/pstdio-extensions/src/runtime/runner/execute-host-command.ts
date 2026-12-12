@@ -90,6 +90,7 @@ const runHostCommand = async <TResult>(
       middlewaresFor(state.runtime, input.commandId),
       initialInvocation,
       buildMiddlewareCtx,
+      { onExtensionReloadRequired: state.deps.onExtensionReloadRequired },
     );
   } catch (err) {
     return withNotices(environmentFailedOutcome<TResult>(err), notices);

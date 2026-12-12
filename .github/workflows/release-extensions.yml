@@ -53,6 +53,9 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: "26.7.0"
+      - name: Set up Windows temporary storage
+        if: runner.os == 'Windows'
+        uses: ./.github/actions/setup-windows-temp
       - run: bun install --frozen-lockfile
       - name: Build host packages used by release preparation
         run: bun run build -- --scope @pstdio/sdk --scope @pstdio/ui --include-dependencies

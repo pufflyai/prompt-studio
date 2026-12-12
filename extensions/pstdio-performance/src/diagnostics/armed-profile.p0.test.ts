@@ -8,7 +8,8 @@ test("armed captures persist bounded profile windows before completing with an e
   const checkpoints: ArmedCaptureData[] = [];
   const result = await captureArmedProfile({
     id: randomUUID(),
-    durationMs: 180,
+    // Leave room for several rollovers even when the inspector starts slowly on Windows CI.
+    durationMs: 1200,
     thresholdCpuPercent: 10000,
     windowMs: 40,
     sampleIntervalMs: 20,

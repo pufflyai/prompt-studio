@@ -41,3 +41,26 @@ export const reorderQueuedFollowUp = (items: QueuedFollowUp[], itemId: string, t
   const direction: QueuedFollowUpMoveDirection = targetIndex < currentIndex ? "up" : "down";
   return moveQueuedFollowUp(items, itemId, direction, Math.abs(targetIndex - currentIndex));
 };
+
+export const queuedFollowUpSettingsKey = (item: QueuedFollowUp) =>
+  JSON.stringify([item.model, Object.entries(item.params ?? {}).sort(([a], [b]) => a.localeCompare(b))]);
+
+const sameCapturedInput = (current: QueuedFollowUp, captured: QueuedFollowUp) => {
+  const actual = current.attachments ?? [];
+  const expected = captured.attachments ?? [];
+  return (
+    current.prompt === captured.prompt &&
+    queuedFollowUpSettingsKey(current) === queuedFollowUpSettingsKey(captured) &&
+    actual.length === expected.length &&
+    actual.every((file, index) => file.id === expected[index]?.id)
+  );
+};
+
+export const resolveQueuedFollowUp = (items: QueuedFollowUp[], item: QueuedFollowUp) => {
+  const exact = items.find((candidate) => candidate.id === item.id && candidate.revision === item.revision);
+  if (exact) return sameCapturedInput(exact, item) ? exact : undefined;
+  if (!item.revision) return undefined;
+  // Reordering preserves the request revision and can assign it to another slot.
+  const [moved, duplicate] = items.filter((candidate) => candidate.revision === item.revision);
+  return moved && !duplicate && sameCapturedInput(moved, item) ? moved : undefined;
+};
