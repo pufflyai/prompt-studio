@@ -59,7 +59,8 @@ export const createHistoryQueries = (input: HistoryQueryInput) => {
     const limit = options.limit ?? storageLimits.queryDefaultLimit;
     if (!Number.isInteger(limit) || limit < 1 || limit > storageLimits.queryLimit)
       throw new Error("Invalid history query page");
-    const where: NonNullable<RecordWindowQuery["where"]> = {};
+    // Relation anchors may be durable before an app-row snapshot exists. Filter before paging/counting.
+    const where: NonNullable<RecordWindowQuery["where"]> = { "/projectId": input.projectId };
     if (options.deviceId !== undefined) where["/deviceId"] = options.deviceId;
     if (options.archived !== undefined) where["/archived"] = options.archived;
     if (workspaceId !== undefined) where["/workspaceId"] = workspaceId;
@@ -84,7 +85,7 @@ export const createHistoryQueries = (input: HistoryQueryInput) => {
     signal.throwIfAborted();
     const row = await records.get(historyItemId(kind, deviceId, entityId));
     signal.throwIfAborted();
-    return row ? parse(row, kind, schema) : undefined;
+    return row && row.value.projectId !== undefined ? parse(row, kind, schema) : undefined;
   };
   return {
     sessions: (options: HistoryListOptions & { workspaceId?: string } = {}) =>

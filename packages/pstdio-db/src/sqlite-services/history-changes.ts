@@ -5,6 +5,7 @@ import {
   claimHistorySource,
   dropProjectHistoryOwners,
   type HistorySourceOwner,
+  historySourceOwner,
   isHistorySourceOwner,
 } from "./history-ownership";
 import { captureSessionHistory, captureWorkspaceHistory } from "./history-snapshot";
@@ -71,6 +72,7 @@ export const markHistoryChange = (db: CoreClient, kind: Kind, id: string, previo
 };
 
 export const createSqliteHistoryChangesService = (db: CoreClient) => ({
+  owner: (kind: Kind, id: string) => historySourceOwner(db, kind, id),
   claim(kind: Kind, id: string, projectId: string, owner: HistorySourceOwner) {
     return db.transaction(
       (tx) => {

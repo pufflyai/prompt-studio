@@ -49,10 +49,10 @@ export type HistorySession = z.infer<typeof historySessionSchema>;
 export type HistoryWorkspace = z.infer<typeof historyWorkspaceSchema>;
 
 const orderedIndexes = [
-  { orderBy: ["/updatedAt"] },
-  { equality: ["/deviceId"], orderBy: ["/updatedAt"] },
-  { equality: ["/archived"], orderBy: ["/updatedAt"] },
-  { equality: ["/deviceId", "/archived"], orderBy: ["/updatedAt"] },
+  { equality: ["/projectId"], orderBy: ["/updatedAt"] },
+  { equality: ["/projectId", "/deviceId"], orderBy: ["/updatedAt"] },
+  { equality: ["/projectId", "/archived"], orderBy: ["/updatedAt"] },
+  { equality: ["/projectId", "/deviceId", "/archived"], orderBy: ["/updatedAt"] },
 ];
 
 /** Relative names are registered once by the core Records kind aggregator. */
@@ -61,10 +61,10 @@ export const historyKinds = {
     refs: "links",
     indexes: [
       ...orderedIndexes,
-      { equality: ["/workspaceId"], orderBy: ["/updatedAt"] },
-      { equality: ["/workspaceId", "/archived"], orderBy: ["/updatedAt"] },
-      { equality: ["/workspaceId", "/deviceId"], orderBy: ["/updatedAt"] },
-      { equality: ["/workspaceId", "/deviceId", "/archived"], orderBy: ["/updatedAt"] },
+      { equality: ["/projectId", "/workspaceId"], orderBy: ["/updatedAt"] },
+      { equality: ["/projectId", "/workspaceId", "/archived"], orderBy: ["/updatedAt"] },
+      { equality: ["/projectId", "/workspaceId", "/deviceId"], orderBy: ["/updatedAt"] },
+      { equality: ["/projectId", "/workspaceId", "/deviceId", "/archived"], orderBy: ["/updatedAt"] },
     ],
   },
   "history-workspace": { indexes: orderedIndexes, refs: "links" },

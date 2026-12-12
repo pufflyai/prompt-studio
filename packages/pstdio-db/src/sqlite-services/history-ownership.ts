@@ -40,6 +40,16 @@ const sourceClaim = (db: CoreClient, kind: HistoryChange["kind"], id: string) =>
   return { identity: claim.identity, projectId: claim.projectId };
 };
 
+/** Local history edits resolve their persisted claim, independently of the current sign-in. */
+export const historySourceOwner = (db: CoreClient, kind: HistoryChange["kind"], id: string) => {
+  const claim = sourceClaim(db, kind, id);
+  if (!claim) return null;
+  const value: unknown = JSON.parse(claim.identity);
+  if (!Array.isArray(value) || value.length !== 2 || value.some((part) => typeof part !== "string" || !part))
+    throw new Error("Invalid history source owner identity");
+  return { projectId: claim.projectId, owner: { managerOrigin: value[0] as string, accountId: value[1] as string } };
+};
+
 export const isHistorySourceOwner = (
   db: CoreClient,
   kind: HistoryChange["kind"],
