@@ -1,5 +1,37 @@
 # @pstdio/ui
 
+## 0.52.0
+
+_2026-12-12_
+
+### Minor Changes
+
+- d01f330: Let themes set button, field, tab, scrollbar, selection and focus styles, and apply them in extension webviews too; keep danger buttons neutral until hover and menu highlights readable.
+- 657e2de: Add `SettingsList`, `SettingsGroup` and `SettingsRow` for settings screens: each row puts its label and description beside a switch, selection, value with an action or custom control, wires them to the control, and stacks wide controls in narrow panels.
+- 5eafd11: Allow data tables to use caller-owned page controls and controlled search; expose the shared expandable view search field.
+
+  Use a single overflow icon for table row actions and keep its cell from adding a truncation ellipsis.
+
+- a180414: Themes can now choose a display typeface, a document typeface and a link color. Set `displayFontFamily` and `documentFontFamily` in `pstdio.uiCore`, and `textLink.foreground` in the theme's colors. Rich text uses the document typeface and the link color. Themes without them look the same as before, except that links in Markdown tables now use the link color (blue by default) instead of gray, like other links.
+
+### Patch Changes
+
+- df9d82e: Pressing Home in a long conversation now goes to its first message, after clicking message text or with a control in the conversation focused. Before, it could stop partway down while earlier messages were still loading. Home inside a scrolled tool output still scrolls that output, and in a conversation with nothing to scroll it no longer stops following new messages.
+- f219a0f: Keep the chat draft focused during attachment uploads, left-align user message details, and hide assistant message actions before tool activity.
+- 15052fa: Open the file picker directly from the Image command and display picked or dropped images inline in notes and tickets.
+- 6abcbfb: Keep the chat input compact: one device and workspace menu, attachments, model controls and send in a row under the message, a focus tint instead of an outline, and user message details under the bubble on hover.
+- 8466fbc: Keep the Copy code button behind overlapping floating panels.
+- 7e19318: Send a draft directly to a supported running response with Command+Enter or Ctrl+Enter. Queued messages appear without a sending label.
+- 4a4fac0: Drag the sidebar, Side Panel, and Bottom Panel dividers inward from the edge to reopen and size them.
+- 8153ff3: Keep closed workbench panels flush with a narrow drag-to-open strip, preview a dragged panel at its docked size instead of showing edge drop zones, and place the panels directly under the project tabs.
+- fdcd76b: Keep replies readable when saved conversation history repeats a message ID.
+- fa4d68a: Move through tabs, trees, boards, tables and pickers with one Tab stop, arrow keys, paging and type-ahead.
+- e5bd804: Render editable native resource-list boolean properties as labeled On/Off switches.
+- 7ca2b00: Rename notes and folders in the navigation tree, name new items inline, and keep the destination folder open.
+- 7e19318: Show queue merges and reorders immediately, accept another drag while a change saves, and refresh only the queue after an edit. Claude follow-ups reuse the cached model catalog without probing the CLI again.
+  When a send is unconfirmed, keep the text in the composer and let people resume sending from the conversation.
+- fbf7406: Keep older messages steady when scrolling through a long conversation for the first time.
+
 ## 0.51.0
 
 _2026-12-08_

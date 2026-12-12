@@ -1,5 +1,14 @@
 # harness-codex
 
+## 0.48.5
+
+_2026-12-12_
+
+### Patch Changes
+
+- 2e36f91: Update dashboard and standalone extension dependencies to patched versions of Zod and cross-spawn.
+- 2269198: Update the bundled Codex CLI to 0.176.0.
+
 ## 0.48.4
 
 _2026-12-08_

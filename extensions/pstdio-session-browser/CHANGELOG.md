@@ -1,5 +1,16 @@
 # pstdio-session-browser
 
+## 0.6.2
+
+_2026-12-12_
+
+### Patch Changes
+
+- 7e19318: Show queue merges and reorders immediately, accept another drag while a change saves, and refresh only the queue after an edit. Claude follow-ups reuse the cached model catalog without probing the CLI again.
+  When a send is unconfirmed, keep the text in the composer and let people resume sending from the conversation.
+- e89ec3c: Report unseen conversation activity to the Sessions navigation entry, including activity beyond the first page.
+- 9ef9e9e: Keep conversation controls read-only until source execution availability is confirmed.
+
 ## 0.6.1
 
 _2026-12-08_
