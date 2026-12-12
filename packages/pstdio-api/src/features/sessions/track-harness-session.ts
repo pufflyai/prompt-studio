@@ -2,7 +2,7 @@ import type { HarnessSession, SessionMessage } from "pstdio-api-contracts";
 import { resolveHarnessExit } from "pstdio-api-runtime-host";
 import { sessionLogger } from "../../lib/logger";
 import type { SessionsRouteDeps } from "./deps";
-import { checkpointConversation } from "./session-checkpoint";
+import { checkpointConversation, SubmissionOutputWriteError } from "./session-checkpoint";
 import { type ActiveSession, cancelSessionControls } from "./session-store";
 import { hasSubmittedMessageCheckpoint } from "./submitted-message-checkpoint";
 
@@ -34,7 +34,9 @@ const saveCompletedConversation = async (
   completed: boolean,
 ) => {
   if (entry) {
+    let checkpointSaved = false;
     const messages = await checkpointConversation(sessionId, entry, deps, completed).catch((err) => {
+      checkpointSaved = err instanceof SubmissionOutputWriteError;
       sessionLogger.error(
         {
           err,
@@ -46,7 +48,7 @@ const saveCompletedConversation = async (
       return null;
     });
 
-    return messages;
+    return { messages, checkpointSaved };
   }
   sessionLogger.warn(
     {
@@ -56,7 +58,12 @@ const saveCompletedConversation = async (
     "No store entry found on session exit; messages were not persisted",
   );
 
-  return null;
+  return { messages: null, checkpointSaved: false };
+};
+
+const pendingSubmissionOutput = (messages: SessionMessage[] | null, checkpointSaved: boolean, position?: number) => {
+  if (messages || position === undefined) return undefined;
+  return checkpointSaved ? "saved" : "pending";
 };
 
 const prepareCheckpointSettlement = async (
@@ -115,7 +122,12 @@ export const trackHarnessSession = (
       entry?.questionService.dispose();
 
       if (deps.sessionService.store.get(sessionId) !== entry) return;
-      const messages = await saveCompletedConversation(sessionId, entry, deps, exit.status === "completed");
+      const { messages, checkpointSaved } = await saveCompletedConversation(
+        sessionId,
+        entry,
+        deps,
+        exit.status === "completed",
+      );
       const settleCheckpoint = await prepareCheckpointSettlement(sessionId, deps, messages, submitted);
       const releaseConversation = () => {
         if (messages && entry) deps.sessionService.store.remove(sessionId, entry);
@@ -142,7 +154,7 @@ export const trackHarnessSession = (
       await deps.sessionService.transitionStatus(sessionId, exit.status, {
         expectedOwner: entry,
         exitCause: timedOut ? "timeout" : undefined,
-        submissionOutputPending: !messages && submitted?.submittedQueuePosition !== undefined,
+        submissionOutputPending: pendingSubmissionOutput(messages, checkpointSaved, submitted?.submittedQueuePosition),
       });
       await settleCheckpoint?.();
       releaseConversation();

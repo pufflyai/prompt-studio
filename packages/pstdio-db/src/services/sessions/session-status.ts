@@ -8,7 +8,7 @@ import { nextSessionRunStart } from "./session-run-start";
 
 export type SessionStatusGuards = {
   exitCause?: string;
-  submissionOutputPending?: boolean;
+  submissionOutputPending?: "pending" | "saved";
   expectedLastRequestEnded?: string | null;
   expectedLastRequestStarted?: string | null;
   /** Refuse the write unless the row still holds this status. */

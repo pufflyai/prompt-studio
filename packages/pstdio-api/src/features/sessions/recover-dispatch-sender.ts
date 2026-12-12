@@ -13,7 +13,7 @@ export const recoverDispatchSender = async (
   deps: SessionsRouteDeps,
   session: ExistingSession,
   entry: PendingQueueEntry,
-  outputPending = false,
+  outputPending?: "pending" | "saved",
 ) => {
   if (!entry.sender_json || entry.sender_json.afterTurn === undefined) return false;
   const sender = entry.sender_json;
@@ -52,7 +52,10 @@ export const recoverDispatchSender = async (
     if (!checkpoint) return null;
     // A durable exact request already proves delivery, even after a question
     // advances the run timestamp. Do not consult the provider for that proof.
-    if (hasSubmittedMessageCheckpoint(checkpoint.messages ?? [], checkpointInput)) {
+    if (
+      checkpoint.messages &&
+      (outputPending === "saved" || hasSubmittedMessageCheckpoint(checkpoint.messages, checkpointInput))
+    ) {
       await saveCheckpoint(checkpoint.messages!);
       return null;
     }
