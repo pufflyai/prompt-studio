@@ -61,7 +61,7 @@ test("ticket content opens with pending requests while navigation details are st
     await expect(
       page
         .getByRole("region", { name: "Main", exact: true })
-        .frameLocator("iframe")
+        .frameLocator('iframe[title="Needs attention"]')
         .getByText("Confirm the change", { exact: true }),
     ).toBeVisible({ timeout: 15_000 });
   } finally {
