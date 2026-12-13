@@ -8,9 +8,16 @@ import {
   type StorageRecord,
 } from "@pstdio/sdk/extensions";
 import { z } from "zod";
-import { composeAgentInstructions } from "./agent-instructions";
 import { AgentOff, requireEnabledAgent, withEnabledAgent } from "./agent-state";
-import { agentRef, agentSchema, loadAgent, requireDevice, requireExecutionWorkspace } from "./profiles";
+import { externalWorkspace } from "./external-workspace";
+import {
+  agentRef,
+  agentSchema,
+  loadAgent,
+  requireDevice,
+  requireExecutionWorkspace,
+  supportsSupervisorHarness,
+} from "./profiles";
 import { hash } from "./runs";
 import { agentKey, saveRecords } from "./storage";
 
@@ -225,17 +232,19 @@ const submit = async (
       return admit({ kind: "existing", sessionId: scope.thread.sessionId });
     }
     if (scope.thread) throw unavailable();
-    const [instructions] = await Promise.all([
-      composeAgentInstructions(ctx.storage, agent.id, policy),
-      requireExecutionWorkspace(ctx, agent),
-    ]);
+    if (!supportsSupervisorHarness(agent.harness.harnessId)) throw unavailable();
+    await requireExecutionWorkspace(ctx, agent);
+    const workspaceId = await externalWorkspace(ctx, scope.key, {
+      agentId: agent.id,
+      identityRevision: policy.identityRevision,
+      memoryRevision: policy.memoryRevision,
+    });
     await currentTarget(ctx, input, input.revision);
     return admit({
       kind: "new",
-      title: `Slack · ${agent.name}`,
-      workspaceId: agent.workspaceId,
+      title: "Slack · Supervisor",
+      workspaceId,
       harness: agent.harness,
-      instructions,
       anchors: [{ ...agentRef(ctx, agent), role: "primary" }],
     });
   });

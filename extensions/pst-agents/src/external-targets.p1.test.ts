@@ -58,8 +58,9 @@ test("approved external targets isolate Slack threads, recover admission, and re
   expect(f.inputs.every(({ precondition }) => Boolean(precondition?.revision))).toBe(true);
   const target = f.inputs[0]!.target;
   if (target.kind !== "new") throw new Error("Expected a dedicated Slack session");
-  expect(target.instructions).toContain("Stay precise");
-  expect(target.instructions).not.toContain(input.prompt);
+  expect(target.workspaceId).toBe(f.workspaces[0]!);
+  expect(f.inputs[2]?.target).toMatchObject({ workspaceId: f.workspaces[1] });
+  expect(f.workspaces).toHaveLength(2);
 });
 
 test("rejects unverified and incompatible callers and invalidates a changed audience or approved snapshot", async () => {
@@ -245,4 +246,23 @@ test("the localized approval dialog submits the selected Agent through the guard
   expect(applied).toEqual({ ...f.installation, enabled: true });
   const result = await externalPolicy.run(context, f.installation);
   expect(result).toMatchObject({ contractVersion: 1, agentId: f.agent.id });
+});
+
+test("retries a Slack start with the same approved workspace when transport fails before admission", async () => {
+  const f = await fixture();
+  const { revision } = await f.approve();
+  const input = { ...f.start(), revision, prompt: "Exact Slack task" };
+  const submit = f.ctx.sessions.submissions.submit;
+  const observed: string[] = [];
+  f.ctx.sessions.submissions.submit = async (request) => {
+    if (request.target.kind !== "new") throw new Error("Expected a new Slack thread");
+    observed.push(request.target.workspaceId);
+    if (observed.length === 1) throw new Error("Transport failed before admission");
+    return submit(request);
+  };
+  await expect(startExternal.run(f.context(gateway), input)).rejects.toThrow("Transport failed");
+  const recovered = await startExternal.run(f.context(gateway), input);
+  expect(recovered.target?.sessionId).toBe("s1");
+  expect(observed).toEqual([f.workspaces[0]!, f.workspaces[0]!]);
+  expect(f.workspaces).toHaveLength(1);
 });
