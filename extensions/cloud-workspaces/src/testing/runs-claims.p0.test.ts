@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { RunnerSignInChangedBeforeDispatch } from "./cloud-runner";
 import type { Api } from "./connection";
 import { cleanupRunEnvironment } from "./environment-cleanup";
 import { activeRun, claimEnvironment } from "./environments";
@@ -379,4 +380,24 @@ test("refuses to reuse a workspace still managed by the previous installation", 
 
   await expect(startRun(deps, { root, environmentId: "legacy" })).rejects.toThrow("Cloud Workspaces");
   expect(calls).toEqual(["GET /v1/workspaces/legacy"]);
+});
+
+test.each([true, false])("losing login during URL signing releases setup ownership (reused: %s)", async (reuse) => {
+  const store = createMemoryStorage();
+  const requests: string[] = [];
+  const deps = runDeps(async ({ path }) => {
+    requests.push(path);
+    return {
+      id: "env",
+      state: "ready",
+      metadata: { purpose: "remote-testing", pstdio_cloud_workspaces_project_id: "project" },
+    } as never;
+  }, store);
+  deps.storage.signedUrl = async () => {
+    throw new RunnerSignInChangedBeforeDispatch(401, "Changed account");
+  };
+  await expect(startRun(deps, { root, environmentId: reuse ? "env" : undefined })).rejects.toThrow("Changed account");
+  expect(await activeRun(store, "env")).toBeNull();
+  expect(requests.includes("/v1/workspaces/env/cancel")).toBe(!reuse);
+  expect(requests.includes("/v1/workspaces/env/requests")).toBe(false);
 });
