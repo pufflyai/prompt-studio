@@ -7,15 +7,18 @@ const root = process.cwd();
 const ids = Bun.argv.slice(2);
 if (!ids.length) throw new Error("Supply one or more full extension IDs, such as pstdio.skills.");
 const targets = await extensionReleaseTargets(root, ids);
-await versionScopedChangesets(root, new Set(targets.map(({ name }) => name)), { requireEveryPackage: true });
-const versioned = await extensionReleaseTargets(root, ids);
-await stampChangelogs(versioned.map(({ dir }) => join(dir, "CHANGELOG.md")));
-for (const args of [
-  ["install", "--lockfile-only", "--ignore-scripts"],
-  ["run", "--cwd", "scripts", "release:lockfile:sync"],
-  ["run", "--cwd", "scripts", "verify:lockfile"],
-]) {
-  const child = Bun.spawn([process.execPath, ...args], { cwd: root, stdout: "inherit", stderr: "inherit" });
-  if ((await child.exited) !== 0) throw new Error(`bun ${args.join(" ")} failed.`);
-}
-for (const { id, version } of versioned) console.log(`${id}@${version}`);
+await versionScopedChangesets(root, new Set(targets.map(({ name }) => name)), {
+  requireEveryPackage: true,
+  finish: async () => {
+    await stampChangelogs(targets.map(({ dir }) => join(dir, "CHANGELOG.md")));
+    for (const args of [
+      ["install", "--lockfile-only", "--ignore-scripts"],
+      ["run", "--cwd", "scripts", "release:lockfile:sync"],
+      ["run", "--cwd", "scripts", "verify:lockfile"],
+    ]) {
+      const child = Bun.spawn([process.execPath, ...args], { cwd: root, stdout: "inherit", stderr: "inherit" });
+      if ((await child.exited) !== 0) throw new Error(`bun ${args.join(" ")} failed.`);
+    }
+  },
+});
+for (const { id, version } of await extensionReleaseTargets(root, ids)) console.log(`${id}@${version}`);

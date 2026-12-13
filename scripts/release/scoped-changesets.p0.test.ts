@@ -92,3 +92,33 @@ test("a missing selected version leaves every change unconsumed", async () => {
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("a failed lockfile update restores the workspace so versioning can be retried", async () => {
+  const root = await fixture();
+  try {
+    const mixed = Bun.file(join(root, ".changeset/mixed.md"));
+    const changelog = Bun.file(join(root, "packages/starter/CHANGELOG.md"));
+    const lockfile = join(root, "bun.lock");
+    const original = await mixed.text();
+    await Bun.write(lockfile, "original lock");
+    const selected = new Set(["starter"]);
+    await expect(
+      versionScopedChangesets(root, selected, {
+        requireEveryPackage: true,
+        finish: async () => {
+          expect(await version(root, "starter")).toBe("1.0.1");
+          await Bun.write(lockfile, "incomplete lock");
+          throw new Error("Lockfile update failed");
+        },
+      }),
+    ).rejects.toThrow("Lockfile update failed");
+    expect(await version(root, "starter")).toBe("1.0.0");
+    expect(await changelog.exists()).toBe(false);
+    expect(await mixed.text()).toBe(original);
+    expect(await Bun.file(lockfile).text()).toBe("original lock");
+    await versionScopedChangesets(root, selected, { requireEveryPackage: true });
+    expect(await version(root, "starter")).toBe("1.0.1");
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

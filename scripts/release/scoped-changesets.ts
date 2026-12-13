@@ -1,6 +1,7 @@
 import { readdir, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import getReleasePlan from "@changesets/get-release-plan";
+import { readWorkspacePackages } from "../ci/workspace-packages";
 
 const changesetBin = Bun.resolveSync("@changesets/cli/bin.js", import.meta.dir);
 
@@ -29,7 +30,7 @@ const partitionNote = (text: string, packages: ReadonlySet<string>, file: string
   return { selected: format(chosen), remainder: format(retained) };
 };
 
-const writeNote = async (path: string, content: string | undefined) => {
+const restoreFile = async (path: string, content: string | undefined) => {
   if (content === undefined) await rm(path, { force: true });
   else await Bun.write(path, content);
 };
@@ -53,13 +54,16 @@ const withScopedNotes = async (
   let completed = false;
   try {
     for (const note of notes) {
-      if (note.selected !== note.original) await writeNote(note.path, note.selected);
+      if (note.selected !== note.original) await restoreFile(note.path, note.selected);
     }
     await run();
     completed = true;
   } finally {
     for (const note of notes) {
-      await writeNote(note.path, completed && consume && note.selected !== undefined ? note.remainder : note.original);
+      await restoreFile(
+        note.path,
+        completed && consume && note.selected !== undefined ? note.remainder : note.original,
+      );
     }
   }
 };
@@ -72,30 +76,65 @@ const runChangesets = (cwd: string, args: string[]) => {
 
 const scopedPlan = async (root: string, packages: ReadonlySet<string>) => {
   const plan = await getReleasePlan(root);
-  const releases = plan.releases.filter(({ type }) => type !== "none");
-  const outside = releases.filter(({ name }) => !packages.has(name)).map(({ name }) => name);
+  const outside = plan.releases
+    .filter(({ name, type }) => type !== "none" && !packages.has(name))
+    .map(({ name }) => name);
   if (outside.length) throw new Error(`Changesets requires additional package releases: ${outside.join(", ")}.`);
-  return { ...plan, releases };
+  return plan;
 };
 
 export const scopedChangesetStatus = (root: string, packages: ReadonlySet<string>, output: string) =>
   withScopedNotes(root, packages, false, async () => {
-    await Bun.write(resolve(root, output), JSON.stringify(await scopedPlan(root, packages), null, 2));
+    const plan = await scopedPlan(root, packages);
+    const releases = plan.releases.filter(({ type }) => type !== "none");
+    await Bun.write(resolve(root, output), JSON.stringify({ ...plan, releases }, null, 2));
   });
+
+const applyVersion = async (
+  root: string,
+  releases: ReadonlySet<string>,
+  args: string[],
+  finish?: () => Promise<void>,
+) => {
+  const paths = [".changeset/pre.json", "package.json", "bun.lock"];
+  for (const { name, dir } of readWorkspacePackages(root)) {
+    if (releases.has(name)) paths.push(join(dir, "package.json"), join(dir, "CHANGELOG.md"));
+  }
+  const originals = await Promise.all(
+    paths.map(async (relative) => {
+      const path = join(root, relative);
+      const file = Bun.file(path);
+      return { path, content: (await file.exists()) ? await file.text() : undefined };
+    }),
+  );
+  try {
+    runChangesets(root, ["version", ...args]);
+    await finish?.();
+  } catch (error) {
+    await Promise.all(originals.map(({ path, content }) => restoreFile(path, content)));
+    throw error;
+  }
+};
 
 export const versionScopedChangesets = (
   root: string,
   packages: ReadonlySet<string>,
-  { snapshotArgs, requireEveryPackage = false }: { snapshotArgs?: string[]; requireEveryPackage?: boolean } = {},
+  {
+    snapshotArgs,
+    requireEveryPackage = false,
+    finish,
+  }: { snapshotArgs?: string[]; requireEveryPackage?: boolean; finish?: () => Promise<void> } = {},
 ) =>
   withScopedNotes(root, packages, snapshotArgs === undefined, async () => {
     const plan = await scopedPlan(root, packages);
+    const versioned = new Set(plan.releases.filter(({ type }) => type !== "none").map(({ name }) => name));
     if (requireEveryPackage) {
-      const versioned = new Set(plan.releases.map(({ name }) => name));
       const missing = [...packages].filter((name) => !versioned.has(name));
       if (missing.length) throw new Error(`No pending release for: ${missing.join(", ")}.`);
     }
-    if (plan.releases.length) runChangesets(root, ["version", ...(snapshotArgs ?? [])]);
+    if (versioned.size) {
+      await applyVersion(root, new Set(plan.releases.map(({ name }) => name)), snapshotArgs ?? [], finish);
+    }
   });
 
 if (import.meta.main) {
