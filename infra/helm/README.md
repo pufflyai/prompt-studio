@@ -53,8 +53,13 @@ Bootstrap a non-owner PocketCoder principal for the Workspace API with
 `workspaces:read`, `workspaces:cancel`, `logs:read`, `conversations:read`,
 and `previews:open`. Grant the template families the controller uses for
 Cloud Workspaces. PocketCoder can issue the key through `principals.config`.
-Keep its token in the Workspace API Secret. Update the Secret and roll the
-Workspace API pods before the previous key expires.
+The default controller RBAC writes Secrets in the workspace namespace. To
+write the token directly into the Workspace API Secret in the release
+namespace, precreate that Secret and grant the controller service account
+`get` and `patch` for its exact name with a Role and RoleBinding in the release
+namespace. An operator can also provision and rotate the key separately.
+Restart the Workspace API pods during the configured key overlap so they read
+the updated Secret before the controller revokes the old key.
 
 Use `manager`, `relay` and `psx` as the respective runtime database roles. The
 migration hooks grant each role access to its own database. Create the Secrets
