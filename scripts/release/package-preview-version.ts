@@ -14,12 +14,9 @@ export const versionPackagePreview = async (root: string) => {
   const note = join(root, ".changeset", "package-preview.md");
   writeFileSync(note, previewChangeset, { flag: "wx" });
   try {
-    await versionScopedChangesets(root, await coreReleasePackages(root), [
-      "--snapshot",
-      "preview",
-      "--snapshot-prerelease-template",
-      "{tag}.sha-{commit}",
-    ]);
+    await versionScopedChangesets(root, await coreReleasePackages(root), {
+      snapshotArgs: ["--snapshot", "preview", "--snapshot-prerelease-template", "{tag}.sha-{commit}"],
+    });
   } finally {
     rmSync(note, { force: true });
   }

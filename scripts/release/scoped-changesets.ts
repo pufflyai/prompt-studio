@@ -83,10 +83,19 @@ export const scopedChangesetStatus = (root: string, packages: ReadonlySet<string
     await Bun.write(resolve(root, output), JSON.stringify(await scopedPlan(root, packages), null, 2));
   });
 
-export const versionScopedChangesets = (root: string, packages: ReadonlySet<string>, snapshotArgs: string[] = []) =>
-  withScopedNotes(root, packages, snapshotArgs.length === 0, async () => {
+export const versionScopedChangesets = (
+  root: string,
+  packages: ReadonlySet<string>,
+  { snapshotArgs, requireEveryPackage = false }: { snapshotArgs?: string[]; requireEveryPackage?: boolean } = {},
+) =>
+  withScopedNotes(root, packages, snapshotArgs === undefined, async () => {
     const plan = await scopedPlan(root, packages);
-    if (plan.releases.length) runChangesets(root, ["version", ...snapshotArgs]);
+    if (requireEveryPackage) {
+      const versioned = new Set(plan.releases.map(({ name }) => name));
+      const missing = [...packages].filter((name) => !versioned.has(name));
+      if (missing.length) throw new Error(`No pending release for: ${missing.join(", ")}.`);
+    }
+    if (plan.releases.length) runChangesets(root, ["version", ...(snapshotArgs ?? [])]);
   });
 
 if (import.meta.main) {

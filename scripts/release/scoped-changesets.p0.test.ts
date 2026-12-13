@@ -66,13 +66,28 @@ test("a core snapshot leaves extension versions and all pending changesets intac
   try {
     const mixed = Bun.file(join(root, ".changeset/mixed.md"));
     const original = await mixed.text();
-    await versionScopedChangesets(root, new Set(["host", "sdk"]), ["--snapshot", "nightly"]);
+    await versionScopedChangesets(root, new Set(["host", "sdk"]), { snapshotArgs: ["--snapshot", "nightly"] });
     expect(await version(root, "host")).toMatch(/^1\.1\.0-nightly\./);
     expect(await version(root, "sdk")).toBe(await version(root, "host"));
     expect(await version(root, "starter")).toBe("1.0.0");
     expect(await version(root, "unrelated")).toBe("1.0.0");
     expect(await mixed.text()).toBe(original);
     expect(await Bun.file(join(root, ".changeset/other.md")).exists()).toBe(true);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("a missing selected version leaves every change unconsumed", async () => {
+  const root = await fixture();
+  try {
+    const mixed = Bun.file(join(root, ".changeset/mixed.md"));
+    const original = await mixed.text();
+    await expect(
+      versionScopedChangesets(root, new Set(["starter", "missing"]), { requireEveryPackage: true }),
+    ).rejects.toThrow("No pending release for: missing.");
+    expect(await version(root, "starter")).toBe("1.0.0");
+    expect(await mixed.text()).toBe(original);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

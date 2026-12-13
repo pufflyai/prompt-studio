@@ -35,6 +35,7 @@ bun run --cwd scripts release:version:extensions pstdio.session-browser pstdio.o
 ~~~
 
 Open a version PR with the generated versions, changelogs, and lockfile updates.
+Every selected extension needs a pending Changeset entry.
 Changesets consumes the selected extension entries and leaves all remaining
 entries for their own releases, including entries in the same changeset file.
 Core stable, nightly, and SDK/UI preview versioning have their own scope. The next
@@ -69,9 +70,13 @@ gh workflow run release-extensions.yml --ref main \
   -f source_sha="$merge_sha"
 ~~~
 
+The source commit must include the selected-release tooling. For versions merged
+before the tooling landed, use a later main commit with identical extension
+archives. Leaving both inputs empty scans all eligible releases on main.
+
 The workflow checks those releases against published dependencies and packs
-them. Leaving the inputs empty scans all eligible releases on main. The preparation job also generates a
-versioned JSON Contributions preview from the typed extension declaration. A
+them. The Linux x64 runner generates a single versioned JSON Contributions
+preview from the typed extension declaration for each selected release. A
 separate job publishes the artifacts and holds the publish credential. Run the
 workflow manually from main. A retry with the same IDs and SHA skips complete releases and can backfill a
 missing preview when the package digest still matches. Published package and

@@ -7,6 +7,17 @@ import { packageSha256, packExtensionSource } from "pstdio-extensions/distributi
 
 const repo = resolve(import.meta.dir, "../..");
 
+test("native preparation rejects a runner with the wrong Bun architecture", () => {
+  const otherArch = process.arch === "arm64" ? "x64" : "arm64";
+  const target = `${process.platform}-${otherArch}`;
+  const result = Bun.spawnSync([process.execPath, "scripts/release/publish-extensions.ts", "prepare", "unused"], {
+    cwd: repo,
+    env: { PSTDIO_EXTENSION_REGISTRY: "http://127.0.0.1:1", PSTDIO_RELEASE_EXTENSION_TARGET: target },
+  });
+  expect(result.exitCode).not.toBe(0);
+  expect(result.stderr.toString()).toContain(`Release target ${target} does not match the running Bun host`);
+});
+
 test.each(["backfill", "unexpected release"] as const)("validates staged source for %s", async (scenario) => {
   const root = await mkdtemp(join(tmpdir(), "psx-metadata-backfill-"));
   const requests: { method: string; path: string; sha256: string }[] = [];

@@ -3,6 +3,7 @@ import { join, resolve } from "node:path";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
 import {
   createRegistryClient,
+  inspectExtensionReleaseBundle,
   type PackageIdentity,
   packageCatalogMetadata,
   packageSha256,
@@ -15,7 +16,7 @@ import { buildRegistryReleaseArtifacts } from "../build/release-runtime-artifact
 import { releasedApiBaselines } from "../verify/extension-api-baselines";
 import { verifyPublishedExtension } from "../verify/verify-published-extensions";
 import { extensionReleaseTargets } from "./extension-release-targets";
-import { requiredExtensionRuntimeHosts } from "./extension-runtime-hosts";
+import { extensionRuntimeHost, requiredExtensionRuntimeHosts } from "./extension-runtime-hosts";
 
 const currentCatalogMetadata = (existing: RegistryRelease | undefined, manifest: Record<string, unknown>) => {
   const expected = packageCatalogMetadata(manifest);
@@ -29,6 +30,23 @@ const currentCatalogMetadata = (existing: RegistryRelease | undefined, manifest:
 
 type ExtensionTarget = Awaited<ReturnType<typeof extensionReleaseTargets>>[number];
 
+const writeRuntime = async (
+  file: string,
+  bytes: Uint8Array,
+  { id, version, sha256 }: PackageIdentity,
+  host: string,
+) => {
+  const { manifest } = await inspectExtensionReleaseBundle(bytes);
+  if (
+    manifest.extensionId !== id ||
+    manifest.version !== version ||
+    manifest.host !== host ||
+    manifest.sourceSha256 !== sha256
+  )
+    throw new Error(`The prepared runtime does not match ${id}@${version} on ${host}.`);
+  await Bun.write(file, bytes);
+};
+
 const prepareExtension = async (
   { id, dir, manifest, version }: ExtensionTarget,
   {
@@ -37,12 +55,14 @@ const prepareExtension = async (
     client,
     baselines,
     scoped,
+    preparePreview,
   }: {
     root: string;
     output: string;
     client: ReturnType<typeof createRegistryClient>;
     baselines: Awaited<ReturnType<typeof releasedApiBaselines>>;
     scoped: boolean;
+    preparePreview: boolean;
   },
 ) => {
   const release = `${id}@${version}`;
@@ -51,8 +71,9 @@ const prepareExtension = async (
     if (scoped) throw new Error(`${release} was withdrawn.`);
     return;
   }
-  const runtime = !existing?.bundles?.some((bundle) => bundle.host === releaseBundleHost());
-  const preview = !existing?.preview;
+  const host = releaseBundleHost();
+  const runtime = !existing?.bundles?.some((bundle) => bundle.host === host && bundle.sourceSha256 === existing.sha256);
+  const preview = preparePreview && !existing?.preview;
   const metadata = !currentCatalogMetadata(existing, manifest);
   const complete = !runtime && !preview && !metadata;
   if (!scoped && complete) {
@@ -79,20 +100,29 @@ const prepareExtension = async (
   const destination = join(output, release);
   await mkdir(destination);
   await Bun.write(join(destination, "package.tgz"), packed.bytes);
-  if (artifacts.runtime) await Bun.write(join(destination, "runtime.tgz"), artifacts.runtime.bytes);
+  if (artifacts.runtime) await writeRuntime(join(destination, "runtime.tgz"), artifacts.runtime.bytes, identity, host);
   if (artifacts.preview) await Bun.write(join(destination, "preview.json"), artifacts.preview);
   return { identity, staged: true };
 };
 
-const prepare = async (root: string, registry: string, output: string, ids?: string[]) => {
+const prepare = async (root: string, registry: string, output: string, ids?: string[], target?: string) => {
   const targets = await extensionReleaseTargets(root, ids);
   const client = createRegistryClient(registry);
   const baselines = await releasedApiBaselines(root);
   await mkdir(output);
   const releases: string[] = [];
   const selection: PackageIdentity[] = [];
+  // Contribution previews belong to the source version and are shared by all runtime variants.
+  const preparePreview = !ids || !target || target === "linux-x64";
   for (const target of targets) {
-    const prepared = await prepareExtension(target, { root, output, client, baselines, scoped: ids !== undefined });
+    const prepared = await prepareExtension(target, {
+      root,
+      output,
+      client,
+      baselines,
+      scoped: ids !== undefined,
+      preparePreview,
+    });
     if (!prepared) continue;
     if (ids) selection.push(prepared.identity);
     if (prepared.staged) releases.push(`${target.id}@${target.version}`);
@@ -187,7 +217,10 @@ if (import.meta.main) {
   if (!registry || !destination) throw new Error("Set PSTDIO_EXTENSION_REGISTRY and an artifact directory.");
   if (mode === "prepare") {
     if (token) throw new Error("Release preparation must run without a publishing credential.");
-    await prepare(root, registry, destination, ids);
+    const target = process.env.PSTDIO_RELEASE_EXTENSION_TARGET;
+    if (target && extensionRuntimeHost(target) !== releaseBundleHost())
+      throw new Error(`Release target ${target} does not match the running Bun host ${releaseBundleHost()}.`);
+    await prepare(root, registry, destination, ids, target);
   } else if (mode === "publish" && token) {
     await publish(registry, token, destination, ids);
   } else if (mode === "verify" && ids) {

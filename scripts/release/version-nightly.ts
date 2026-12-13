@@ -18,7 +18,7 @@ export const versionNightly = async (root: string) => {
   const note = join(root, ".changeset", "nightly-build.md");
   writeFileSync(note, NIGHTLY_CHANGESET, { flag: "wx" });
   try {
-    await versionScopedChangesets(root, await coreReleasePackages(root), ["--snapshot", "nightly"]);
+    await versionScopedChangesets(root, await coreReleasePackages(root), { snapshotArgs: ["--snapshot", "nightly"] });
   } finally {
     rmSync(note, { force: true });
   }
