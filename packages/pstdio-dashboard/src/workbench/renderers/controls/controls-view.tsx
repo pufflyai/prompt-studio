@@ -289,37 +289,26 @@ const ControlsContent = (props: ControlsContentProps) => {
   const { t: translate } = useWorkbenchTranslation();
   const { state, contribution, readOnly, onChange, renderParamField } = props;
   const settingsPage = useContext(SettingsPageContext);
-  // Host-backed controls reuse command fields; the UI editor still owns group layout.
-  const hostParam = (param: Param): Param => {
-    if (param.type !== "harness") return param;
-    return {
-      id: param.id,
-      name: settingsPage ? param.name : "",
-      description: settingsPage ? param.description : undefined,
-      type: "property",
-      value: (
-        <HarnessControl
-          param={param}
-          presentation={settingsPage ? "settings" : undefined}
-          value={state.values[param.id] ?? param.defaultValue}
-          readOnly={readOnly}
-          renderParamField={renderParamField}
-          onChange={(value) => onChange(param.id, value)}
-        />
-      ),
-    };
-  };
   if (state.loading) return <SettingsContentSkeleton />;
   if (state.params.length || state.groups.length)
     return (
       <ParamEditor
         changeDelay={contribution.apply ? 0 : undefined}
         fullWidth={!settingsPage}
-        params={state.params.map(hostParam)}
-        groups={state.groups.map((group) => ({ ...group, params: group.params.map(hostParam) }))}
+        params={state.params}
+        groups={state.groups}
         defaultValues={state.values}
         readOnly={readOnly}
         onChange={onChange}
+        renderHarnessControl={(param) => (
+          <HarnessControl
+            param={param}
+            value={state.values[param.id] ?? param.defaultValue}
+            readOnly={readOnly}
+            renderParamField={renderParamField}
+            onChange={(value) => onChange(param.id, value)}
+          />
+        )}
       />
     );
   return (

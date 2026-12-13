@@ -101,8 +101,9 @@ export const queryWorkflowSettings = async (ctx: ExtensionContextBase) => {
   values[reviewHarnessSetting] = { ...reviewHarness };
   params.splice(params.findIndex(({ id }) => id === "implementation.adversarialReview") + 1, 0, {
     id: reviewHarnessSetting,
-    name: reviewHarness.harnessId ? "Reviewer model" : "Reviewer model (Runtime default)",
-    description: "Uses the Runtime default until you select a model. Turning off Adversarial review resets it.",
+    name: "Reviewer model",
+    description:
+      "Uses the Runtime default until you choose a reviewer harness. Turning off Adversarial review resets it.",
     type: "harness",
     // Opening this page must not select a model or drop a saved one that is unavailable right now.
     preserveSettings: true,
@@ -119,7 +120,8 @@ export const queryWorkflowSettings = async (ctx: ExtensionContextBase) => {
           {
             id: maxInProgressSetting,
             name: "Maximum in-progress tickets",
-            description: "How many tickets automations may work on at once. Set to 0 to pause new automated work.",
+            description:
+              "Concurrent ticket limit for automations that use Planner's policy. Set to 0 to pause new automated starts.",
             type: "number",
             min: 0,
             step: 1,

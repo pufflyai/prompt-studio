@@ -114,7 +114,7 @@ export default defineExtension({
         title: l10n("settings.automation.maxInProgress.title", "Maximum in-progress tickets"),
         description: l10n(
           "settings.automation.maxInProgress.description",
-          "How many tickets automations may work on at once. Set to 0 to pause new automated work.",
+          "Concurrent ticket limit for automations that use Planner's policy. Set to 0 to pause new automated starts.",
         ),
       },
       "implementation.defaultTargetBranch": {

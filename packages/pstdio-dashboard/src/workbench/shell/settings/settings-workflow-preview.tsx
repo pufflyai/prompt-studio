@@ -1,4 +1,5 @@
-import { ParamEditor } from "@pstdio/ui/param-editor";
+import { HarnessModelPicker, ParamEditor } from "@pstdio/ui/param-editor";
+import { useState } from "react";
 
 const workflowStatusOptions = [
   { id: "backlog", name: "Backlog", icon: "status-backlog", color: "gray" },
@@ -10,9 +11,38 @@ const workflowStatusOptions = [
 ];
 
 export const SettingsWorkflowPreview = (props: { onChange(value: string): void }) => {
+  const [harnessId, setHarnessId] = useState("");
+  const [model, setModel] = useState("");
   return (
     <ParamEditor
       changeDelay={0}
+      renderHarnessControl={(param) => (
+        <HarnessModelPicker
+          label={param.name}
+          description={param.description}
+          harnesses={[{ id: "codex", name: "Codex" }]}
+          models={
+            harnessId
+              ? [
+                  {
+                    id: "sample-model",
+                    name: "example-provider/very-long-unbroken-model-identifier-with-version-and-build-metadata",
+                  },
+                ]
+              : []
+          }
+          harnessId={harnessId}
+          model={model}
+          onHarnessChange={(next) => {
+            setHarnessId(next);
+            props.onChange(next);
+          }}
+          onModelChange={(next) => {
+            setModel(next);
+            props.onChange(next);
+          }}
+        />
+      )}
       groups={[
         {
           id: "automation",
@@ -21,7 +51,8 @@ export const SettingsWorkflowPreview = (props: { onChange(value: string): void }
             {
               id: "limit",
               name: "Maximum in-progress tickets",
-              description: "How many tickets automations may work on at once. Set to 0 to pause new automated work.",
+              description:
+                "Concurrent ticket limit for automations that use Planner's policy. Set to 0 to pause new automated starts.",
               type: "number",
               min: 0,
               defaultValue: 8,
@@ -55,12 +86,11 @@ export const SettingsWorkflowPreview = (props: { onChange(value: string): void }
             },
             {
               id: "reviewer",
-              name: "Reviewer model (Runtime default)",
-              description: "Choose an agent and model for the review. Turning off Adversarial review resets it.",
-              type: "selection",
-              defaultValue: "",
-              placeholder: "Select model",
-              options: [{ id: "sample-model", name: "Sample model" }],
+              name: "Reviewer model",
+              description:
+                "Uses the Runtime default until you choose a reviewer harness. Turning off Adversarial review resets it.",
+              type: "harness",
+              defaultValue: { harnessId: "" },
             },
             {
               id: "open-pr",
@@ -73,9 +103,14 @@ export const SettingsWorkflowPreview = (props: { onChange(value: string): void }
               id: "branch",
               name: "Target branch",
               description: "Remote branch for new work. Leave it empty to use the repository default.",
-              type: "text",
-              singleLine: true,
-              defaultValue: "",
+              type: "selection",
+              defaultValue: "origin/main",
+              searchable: true,
+              clearable: true,
+              options: [
+                { id: "origin/main", name: "origin/main" },
+                { id: "origin/release", name: "origin/release" },
+              ],
             },
           ],
         },

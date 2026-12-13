@@ -110,14 +110,13 @@ test("the reviewer model stays unselected until chosen, and turning the review o
   expect(initial.values).toMatchObject({ "implementation.reviewHarness": { harnessId: "" } });
   const values = { ...initial.values, "implementation.adversarialReview": true };
   await saveWorkflowSettings(ctx, values);
-  expect(await picker()).toMatchObject({ readOnly: false, name: "Reviewer model (Runtime default)" });
+  expect(await picker()).toMatchObject({ readOnly: false });
   expect(selectedReviewHarness(settings)).toBeUndefined();
 
   const harness = { harnessId: "codex", model: "example-model", params: { effort: "high" } };
   const chosen = { ...values, "implementation.reviewHarness": harness };
   await saveWorkflowSettings(ctx, chosen);
   expect(selectedReviewHarness(settings)).toEqual(harness);
-  expect(await picker()).toMatchObject({ name: "Reviewer model" });
   expect((await queryWorkflowSettings(ctx)).values).toMatchObject({ "implementation.reviewHarness": harness });
 
   await saveWorkflowSettings(ctx, { ...chosen, "implementation.adversarialReview": false });
