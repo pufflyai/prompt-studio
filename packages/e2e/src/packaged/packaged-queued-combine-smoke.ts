@@ -4,8 +4,8 @@ import { isSessionChatAction, sessionChatActionRoute } from "../helpers/session-
 const startQueuedDrag = async (page: Page, source: Locator) => {
   const grip = source.getByRole("button", { name: /Drag queued follow-up/ });
   await expect(grip).toBeEnabled();
+  await grip.hover();
   const handle = (await grip.boundingBox())!;
-  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
   await page.mouse.down();
   await page.mouse.move(handle.x + handle.width / 2 + 8, handle.y + handle.height / 2);
   await expect(source).toHaveAttribute("data-drag-source", "true");
