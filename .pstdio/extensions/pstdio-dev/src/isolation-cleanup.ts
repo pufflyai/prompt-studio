@@ -24,6 +24,16 @@ const builderNames = async (docker: ReturnType<typeof previewDocker>) => {
   return stdout.trim().split(/\s+/).filter(Boolean);
 };
 
+const previewBuilder = async (docker: ReturnType<typeof previewDocker>, name: string, context: string) => {
+  if (!(await builderNames(docker)).includes(name)) return "absent";
+  const { stdout } = await docker(["buildx", "inspect", name]);
+  const endpoints = [...stdout.matchAll(/^\s*Endpoint:\s+(\S+)/gm)].map(([, endpoint]) => endpoint);
+  if (!/^\s*Driver:\s+docker-container\s*$/m.test(stdout) || endpoints.length !== 1) return "other";
+  if (endpoints[0] === context) return "owned";
+  const host = await docker(["context", "inspect", context, "--format", "{{.Endpoints.docker.Host}}"]);
+  return endpoints[0] === host.stdout.trim() ? "owned" : "other";
+};
+
 const daemonId = async (docker: ReturnType<typeof previewDocker>) =>
   (await docker(["info", "--format", "{{.ID}}"])).stdout.trim();
 
@@ -73,7 +83,9 @@ export const inspectPreviewStack = async (runner: DockerRunner, stackName: strin
   return [
     ...components.flat(),
     ...(stdout.trim() ? [{ kind: "image" as const, name: image }] : []),
-    ...((await builderNames(docker)).includes(stackName) ? [{ kind: "builder" as const, name: stackName }] : []),
+    ...((await previewBuilder(docker, stackName, target.dockerContext)) === "owned"
+      ? [{ kind: "builder" as const, name: stackName }]
+      : []),
   ];
 };
 
@@ -83,17 +95,32 @@ export const ensurePreviewBuilder = async (
   target: Awaited<ReturnType<typeof getPreviewDockerTarget>>,
 ) => {
   const docker = await requirePreviewDocker(runner, target.dockerContext, target.dockerDaemonId);
-  if (!(await builderNames(docker)).includes(stackName))
-    await docker([
-      "buildx",
-      "create",
-      "--name",
-      stackName,
-      "--driver",
-      "docker-container",
-      "--driver-opt",
-      "default-load=true",
-    ]);
+  const builder = await previewBuilder(docker, stackName, target.dockerContext);
+  if (builder === "other") throw new Error("This preview's builder name is already in use on another Docker endpoint.");
+  if (builder === "absent")
+    await docker(["buildx", "create", "--name", stackName, "--driver", "docker-container", target.dockerContext]);
+};
+
+export const openExistingPreview = async (runner: DockerRunner, stackName: string, target: PreviewDockerTarget) => {
+  const docker = await requirePreviewDocker(runner, target.dockerContext, target.dockerDaemonId);
+  const { stdout } = await docker([
+    "container",
+    "ls",
+    "--all",
+    "--quiet",
+    "--filter",
+    previewLabel(stackName),
+    "--filter",
+    "label=com.docker.compose.service=prompt-studio",
+  ]);
+  const [container, ...others] = outputLines(stdout);
+  if (!container || others.length)
+    throw new Error("Update the workspace’s dev runner to a revision that supports managed preview storage.");
+  await docker(["container", "start", container]);
+  const ports = await docker(["container", "port", container, "5173/tcp"]);
+  const port = outputLines(ports.stdout)[0]?.match(/:(\d+)$/)?.[1];
+  if (!port) throw new Error("The existing preview did not publish a dashboard port.");
+  return `http://127.0.0.1:${port}/`;
 };
 
 export const releasePreviewStack = async (
@@ -112,5 +139,6 @@ export const releasePreviewStack = async (
   const image = previewImage(stackName);
   const { stdout } = await docker(["image", "ls", "--quiet", "--filter", `reference=${image}`]);
   if (stdout.trim()) await docker(["image", "rm", image]);
-  if (context && (await builderNames(docker)).includes(stackName)) await docker(["buildx", "rm", "--force", stackName]);
+  if (context && (await previewBuilder(docker, stackName, context)) === "owned")
+    await docker(["buildx", "rm", "--force", stackName]);
 };

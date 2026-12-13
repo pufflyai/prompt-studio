@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import type { ExtensionContextBase, NavigationTarget, ResourceRef } from "@pstdio/sdk/extensions";
+import { files, history, overview, workspace as workspacePage } from "./pages";
 import { queryWorkspaceResources, relatedResourcesView } from "./related-resources";
 
 const workspace: ResourceRef = { type: "workspace", extensionId: "pstdio", projectId: "project", id: "workspace" };
@@ -12,6 +13,17 @@ const container: ResourceRef = {
   icon: "component",
 };
 const volume: ResourceRef = { ...container, id: "volume", label: "Named volume", icon: "archive" };
+
+test("Related resources is reachable from each workspace page", () => {
+  for (const page of [files, history, overview, workspacePage]) {
+    expect(page.slots).toContainEqual(
+      expect.objectContaining({
+        id: "related-resources",
+        item: { kind: "view", view: relatedResourcesView.ref, presence: "open" },
+      }),
+    );
+  }
+});
 
 test("reads both link directions with pagination and keeps the owner-provided icons", async () => {
   const calls: unknown[] = [];

@@ -12,7 +12,7 @@ pst pstdio-dev workspace stop-isolation --workspace-id <id>
 
 `open-in-vscode` opens the workspace worktree in VS Code. `open-in-isolation` starts the isolated development stack and links its containers, volumes, network, image, build cache, and scratch to the workspace. Open **Related resources** in Workspaces to inspect them. `stop-isolation` reclaims the whole preview.
 
-Prompt Studio Dev also cleans up registered previews after workspace deletion or worktree removal. It records the Docker daemon and scratch location before startup and retries incomplete teardown while the tool and project are available. New preview scratch lives under `scratch/<workspace-id>/pstdio-dev/` in Prompt Studio runtime storage, outside the checkout. When you reopen an older preview, it keeps its existing scratch until cleanup so its data remains available.
+Prompt Studio Dev also cleans up registered previews after workspace deletion or worktree removal. It records the Docker daemon and scratch location before startup and retries incomplete teardown while the tool and project are available. New preview scratch lives under `scratch/<workspace-id>/pstdio-dev/` in Prompt Studio runtime storage, outside the checkout. Open an existing preview once after updating Prompt Studio Dev to register it for cleanup. Its existing scratch remains available until the preview is cleaned up.
 
 Workspace creation does not install dependencies or start a build. Run targeted setup and validation explicitly with the repository’s `bun run test:review` command.
 

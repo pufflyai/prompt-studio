@@ -39,45 +39,81 @@ const files = (ctx: ExtensionContextBase) => {
   return ctx.extensionFiles;
 };
 
-const recordPath = (workspaceId: string) => `${recordDirectory}/${workspaceKey(workspaceId)}.json`;
+const recordPath = (workspaceId: string, slot: number) =>
+  `${recordDirectory}/${workspaceKey(workspaceId)}.${slot}.json`;
 const validResource = (value: PreviewResource | null) =>
   value && Object.hasOwn(previewKinds, value.kind) && typeof value.name === "string" && Boolean(value.name);
 
-export const readPreview = async (ctx: ExtensionContextBase, id: string): Promise<PreviewRecord | undefined> => {
-  const path = recordPath(id);
-  const mount = files(ctx);
-  if (!(await mount.exists(path))) return;
-  const record = JSON.parse(await mount.readText(path)) as PreviewRecord;
-  if (
-    !record ||
-    typeof record.dockerContext !== "string" ||
-    !record.dockerContext.trim() ||
-    typeof record.dockerDaemonId !== "string" ||
-    !record.dockerDaemonId.trim() ||
-    typeof record.generation !== "string" ||
-    !workspaceIdentity.test(record.generation) ||
-    !["starting", "active", "cleanup-pending"].includes(record.state) ||
-    typeof record.scratchRoot !== "string" ||
-    resolve(record.scratchRoot) !== record.scratchRoot ||
-    (record.legacyScratch !== undefined && record.legacyScratch !== true) ||
-    !Array.isArray(record.resources) ||
-    !record.resources.every(validResource)
-  ) {
-    throw new Error("The isolated preview cleanup record is invalid.");
+const validPreview = (record: PreviewRecord | null) =>
+  !!record &&
+  typeof record.dockerContext === "string" &&
+  Boolean(record.dockerContext.trim()) &&
+  typeof record.dockerDaemonId === "string" &&
+  Boolean(record.dockerDaemonId.trim()) &&
+  typeof record.generation === "string" &&
+  workspaceIdentity.test(record.generation) &&
+  ["starting", "active", "cleanup-pending"].includes(record.state) &&
+  typeof record.scratchRoot === "string" &&
+  resolve(record.scratchRoot) === record.scratchRoot &&
+  (record.legacyScratch === undefined || record.legacyScratch === true) &&
+  Array.isArray(record.resources) &&
+  record.resources.every(validResource);
+
+type PreviewSnapshot = { revision: number; record: PreviewRecord };
+
+const parseSnapshot = (text: string, slot: number) => {
+  try {
+    const saved = JSON.parse(text) as PreviewSnapshot | null;
+    if (
+      saved &&
+      Number.isSafeInteger(saved.revision) &&
+      saved.revision > 0 &&
+      saved.revision % 2 === slot &&
+      validPreview(saved.record)
+    )
+      return saved;
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
   }
-  return record;
 };
 
-export const writePreview = (ctx: ExtensionContextBase, id: string, record: PreviewRecord) =>
-  files(ctx).writeText(recordPath(id), JSON.stringify(record));
+// The file mount can tear a write when the host stops. Keep the previous complete snapshot in the other slot.
+const readSnapshot = async (ctx: ExtensionContextBase, id: string) => {
+  const mount = files(ctx);
+  const snapshots = await Promise.all(
+    [0, 1].map(async (slot) => {
+      const path = recordPath(id, slot);
+      if (await mount.exists(path)) {
+        const text = await mount.readText(path).catch((error: unknown) => {
+          if (!isAbsent(error)) throw error;
+        });
+        if (text) return parseSnapshot(text, slot);
+      }
+    }),
+  );
+  const [even, odd] = snapshots;
+  return even && (!odd || even.revision > odd.revision) ? even : odd;
+};
 
-export const forgetPreview = (ctx: ExtensionContextBase, id: string) => files(ctx).delete(recordPath(id));
+export const readPreview = async (ctx: ExtensionContextBase, id: string) => (await readSnapshot(ctx, id))?.record;
+
+export const writePreview = async (ctx: ExtensionContextBase, id: string, record: PreviewRecord) => {
+  const revision = ((await readSnapshot(ctx, id))?.revision ?? 0) + 1;
+  await files(ctx).writeText(recordPath(id, revision % 2), JSON.stringify({ revision, record }));
+};
+
+export const forgetPreview = async (ctx: ExtensionContextBase, id: string) => {
+  const current = await readSnapshot(ctx, id);
+  const latest = (current?.revision ?? 0) % 2;
+  await files(ctx).delete(recordPath(id, 1 - latest));
+  await files(ctx).delete(recordPath(id, latest));
+};
 
 export const listPreviews = async (ctx: ExtensionContextBase) => {
   const previews = await files(ctx).list(`${recordDirectory}/*.json`);
-  return previews
-    .map(({ path }) => path.slice(recordDirectory.length + 1, -".json".length))
-    .filter((id) => workspaceIdentity.test(id));
+  return new Set(
+    previews.map(({ path }) => basename(path).replace(/\.[01]\.json$/, "")).filter((id) => workspaceIdentity.test(id)),
+  );
 };
 
 export const previewResourceRef = (ctx: ExtensionContextBase, id: string, resource: PreviewResource): ResourceRef => ({
@@ -99,9 +135,11 @@ export const findPreviewResource = async (ctx: ExtensionContextBase, ref?: Resou
 };
 
 const runtimeHome = () => {
+  const userHome = process.env.HOME?.trim() || homedir();
   const configured = process.env.PSTDIO_HOME?.trim();
-  if (configured?.startsWith("~/")) return resolve(homedir(), configured.slice(2));
-  return configured ? resolve(configured) : join(homedir(), ".pstdio");
+  if (configured === "~") return resolve(userHome);
+  if (configured?.startsWith("~/")) return resolve(userHome, configured.slice(2));
+  return resolve(configured || join(userHome, ".pstdio"));
 };
 
 const isAbsent = (error: unknown) => (error as NodeJS.ErrnoException).code === "ENOENT";
@@ -153,7 +191,11 @@ const scratchDirectory = async (scope: string, create: boolean) => {
 };
 
 const previewScratch = async (home: string, workspaceId: string, create: boolean) => {
-  if ((await realpath(home)) !== home) throw new Error("Preview scratch root has moved.");
+  const actual = await realpath(home).catch((error: unknown) => {
+    if (create || !isAbsent(error)) throw error;
+  });
+  if (!actual) return;
+  if (actual !== home) throw new Error("Preview scratch root has moved.");
   const scratch = join(home, "scratch");
   const workspace = join(scratch, workspaceKey(workspaceId));
   const owned = join(workspace, "pstdio-dev");
