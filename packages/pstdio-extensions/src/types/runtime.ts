@@ -17,6 +17,7 @@ import type {
   HostExtensionHandler,
   HostWorkspaceTypeProvider,
 } from "pstdio-api-contracts/extension-host";
+import type { RecordKindDeclarations, RecordReadModelBundle } from "pstdio-api-contracts/extension-kernel";
 import type {
   RuntimeActivityItemRecord,
   RuntimeCommandPaletteResourceRecord,
@@ -61,6 +62,8 @@ export interface NormalizedExtension {
   sourceKind: ExtensionSourceKind;
   definition: HostExtensionDefinition;
   extensionApiMode?: ExtensionApiMode;
+  /** Owned normalized metadata, available only after this definition passed validation. */
+  recordStorage?: { kinds: RecordKindDeclarations; readModels?: readonly RecordReadModelBundle[] };
 }
 
 export interface RuntimeCliContribution {

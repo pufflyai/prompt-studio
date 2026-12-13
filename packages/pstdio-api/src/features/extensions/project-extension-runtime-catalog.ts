@@ -88,6 +88,16 @@ const contributionSnapshot = (state: ProjectState | undefined) => {
     : null;
 };
 
+const candidateSnapshot = (generation: number, loaded: Awaited<ReturnType<typeof prepareProjectRuntime>>) =>
+  freezeSnapshot({
+    generation,
+    project: { id: loaded.project.id, name: loaded.project.name, shorthand: loaded.project.shorthand },
+    enabledSources: loaded.enabledSources,
+    runtime: loaded.runtime,
+    recordStorage: loaded.recordStorage,
+    stale: null,
+  });
+
 export const createProjectExtensionRuntimeCatalog = (deps: {
   extensionApiMode?: ExtensionApiMode;
   extensionService: Pick<ReturnType<typeof createExtensionService>, "listEnabledSourcesForProject">;
@@ -133,13 +143,7 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
     loaded: Awaited<ReturnType<typeof prepareProjectRuntime>>,
   ) => {
     generation += 1;
-    const snapshot = freezeSnapshot({
-      generation,
-      project: { id: loaded.project.id, name: loaded.project.name, shorthand: loaded.project.shorthand },
-      enabledSources: loaded.enabledSources,
-      runtime: loaded.runtime,
-      stale: null,
-    });
+    const snapshot = candidateSnapshot(generation, loaded);
     if (
       !state.current ||
       state.loadedContributionRevision !== context.startContributionRevision ||

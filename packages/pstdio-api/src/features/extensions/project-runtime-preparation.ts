@@ -10,6 +10,7 @@ import {
   ExtensionRuntimeProjectMissingError,
 } from "./project-extension-runtime-snapshot";
 import type { createExtensionSourceCache } from "./project-extension-runtime-sources";
+import { ownRuntimeRecordStorage } from "./project-runtime-record-storage";
 
 type PreparationDeps = {
   extensionService: Pick<ReturnType<typeof createExtensionService>, "listEnabledSourcesForProject">;
@@ -46,7 +47,13 @@ export const prepareProjectRuntime = async (
     ],
     { projectFolder: workspace?.root_path ?? undefined },
   );
-  return { enabledSources: bindAdoptedSourceRevisions(enabledSources, runtime, cachedSources), project, runtime };
+  const adoptedSources = bindAdoptedSourceRevisions(enabledSources, runtime, cachedSources);
+  return {
+    enabledSources: adoptedSources,
+    project,
+    runtime,
+    recordStorage: ownRuntimeRecordStorage(projectId, runtime, adoptedSources),
+  };
 };
 
 export const runtimeIndexSignature = (runtime: ExtensionRuntime) =>
