@@ -1,6 +1,7 @@
 import type { ExtensionContextBase, ExtensionStorageApi, ResourceRef } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { agentIndex } from "./indexes";
+import { stageRoutine } from "./stage-routine";
 import {
   agentKey,
   identityKey,
@@ -12,6 +13,7 @@ import {
   saveRecords,
   stageMarkdown,
 } from "./storage";
+import { projectStatusCheck, supervisorInstructions } from "./supervisor-defaults";
 
 export const agentKind = "persistent-agent";
 export const supervisorName = "supervisor";
@@ -152,7 +154,7 @@ export async function createAgent(ctx: ExtensionContextBase, input: AgentSetting
   if (baseline.exists && !baseline.deleted) throw new Error(existingAgentMessage);
   const settings = settingsSchema.parse(input);
   requireSupervisorHarness(settings.harness.harnessId);
-  const markdown = identityText(input.identity);
+  const markdown = identityText(input.identity.trim() ? input.identity : supervisorInstructions);
   const [workspace, { deviceId }] = await Promise.all([
     resolveWorkspace(ctx, settings.workspaceId),
     ctx.workspaces.getCapacity(),
@@ -161,7 +163,11 @@ export async function createAgent(ctx: ExtensionContextBase, input: AgentSetting
   const identityRevision = crypto.randomUUID();
   const memoryRevision = crypto.randomUUID();
   const createdAt = new Date().toISOString();
-  const [identity, memory] = await Promise.all([stageMarkdown(ctx.storage, markdown), stageMarkdown(ctx.storage, "")]);
+  const [identity, memory, hourly] = await Promise.all([
+    stageMarkdown(ctx.storage, markdown),
+    stageMarkdown(ctx.storage, ""),
+    stageRoutine(ctx.storage, deviceId, { ...projectStatusCheck, agentId: id }),
+  ]);
   await requireLocalProject(ctx);
   const agent: Agent = {
     ...settings,
@@ -179,6 +185,7 @@ export async function createAgent(ctx: ExtensionContextBase, input: AgentSetting
   const { records } = ctx.storage;
   try {
     await saveRecords(ctx.storage, [
+      hourly,
       { recordId: records.id(agentKey(id)), expectedRevision: baseline.revision, replace: agent, deleted: false },
       {
         recordId: records.id(identityKey(identityRevision)),

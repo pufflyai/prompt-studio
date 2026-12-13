@@ -4,7 +4,7 @@ import { openSettings } from "./editors";
 import { runIndex } from "./indexes";
 import { routineFixture } from "./routine.test-fixture";
 import { routineIndex } from "./routine-indexes";
-import { createRoutine, pauseRoutine } from "./routines";
+import { createRoutine, pauseRoutine, readRoutine } from "./routines";
 
 test("context destinations keep independent side tabs for the same agent", async () => {
   const { ctx, agent } = await routineFixture();
@@ -26,7 +26,8 @@ test("context destinations keep independent side tabs for the same agent", async
 test("Activity shows the next three enabled routines in order", async () => {
   const { ctx, agent } = await routineFixture();
   await ctx.storage.records.defineIndexes([runIndex, routineIndex]);
-  const routines = [];
+  const initial = await ctx.storage.records.query({ index: routineIndex.name, fields: ["id"] });
+  const routines = [await readRoutine(ctx, String(initial.records[0]!.fields.id))];
   for (const time of ["22:00", "03:45", "16:00", "09:20", "10:00"]) {
     routines.push(
       await createRoutine(ctx, { agentId: agent.id, name: `Task ${time}`, time, timezone: "UTC", prompt: "Review" }),

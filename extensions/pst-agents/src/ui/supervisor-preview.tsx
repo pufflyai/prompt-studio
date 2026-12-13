@@ -2,6 +2,8 @@ import { Box, Button, Card, HStack, Stack, Text } from "@chakra-ui/react";
 import { MarkdownEditor } from "@pstdio/ui/rich-text";
 import { useEffect, useState } from "react";
 import type { MemoryCategory } from "../memory-categories";
+import { nextOccurrence } from "../routine-config";
+import { projectStatusCheck } from "../supervisor-defaults";
 import { AddMemory, DeleteMemoryPrompt, MemoryCard, MemoryList } from "./memory-card";
 import { ProposalReview } from "./memory-proposals";
 import { AddRoutine, RoutineCard } from "./routine-card";
@@ -124,6 +126,7 @@ export function PreviewMemories({ t }: { t: Translate }) {
 }
 
 interface PreviewRoutine {
+  cadence?: "hourly" | "daily";
   id: string;
   name: string;
   prompt: string;
@@ -144,8 +147,13 @@ function routine(id: string, name: string, prompt: string, time = "09:00"): Prev
 }
 
 export function usePreviewRoutines(t: Translate, enabled: boolean) {
-  const [routines, setRoutines] = useState(() => [
-    routine("daily", "Daily triage", "Review open issues and flag blocked work."),
+  const [routines, setRoutines] = useState<PreviewRoutine[]>(() => [
+    {
+      ...projectStatusCheck,
+      id: "status",
+      enabled: true,
+      dueAt: nextOccurrence(projectStatusCheck.time, projectStatusCheck.timezone, new Date(), "hourly"),
+    },
     routine("review", "Review open pull requests", "Summarize changes that need a review.", "13:30"),
     routine("blockers", "Check blocked tickets", "Find tickets waiting on another team.", "16:00"),
   ]);

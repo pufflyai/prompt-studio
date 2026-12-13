@@ -1,6 +1,7 @@
 import { Stack, Text } from "@chakra-ui/react";
 import { MarkdownEditor } from "@pstdio/ui/rich-text";
 import { useState } from "react";
+import { supervisorInstructions } from "../supervisor-defaults";
 import { type ActivityTurn, ActivityView } from "./activity-view";
 import { PreviewHeader } from "./instructions-preview";
 import { SettingsView } from "./settings-view";
@@ -127,7 +128,7 @@ export function Activity() {
 }
 
 export function Instructions() {
-  const [instructions, setInstructions] = useState("Help me maintain this project. Ask before contacting anyone.");
+  const [instructions, setInstructions] = useState(supervisorInstructions);
   const [editorKey, setEditorKey] = useState(0);
   const [savedInstructions, setSavedInstructions] = useState(instructions);
   return (

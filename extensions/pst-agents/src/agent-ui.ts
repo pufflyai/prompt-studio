@@ -238,6 +238,7 @@ export const routinesList = defineCommand({
         return {
           id: routine.id,
           name: routine.name,
+          cadence: routine.cadence,
           time: routine.time,
           timezone: routine.timezone,
           enabled: routine.enabled,

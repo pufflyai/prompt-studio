@@ -29,7 +29,14 @@ export function RoutineCard({
   onRun,
   t,
 }: {
-  routine: { name: string; time: string; timezone: string; enabled: boolean; promptPreview: string };
+  routine: {
+    cadence?: "hourly" | "daily";
+    name: string;
+    time: string;
+    timezone: string;
+    enabled: boolean;
+    promptPreview: string;
+  };
   busy?: boolean;
   running?: boolean;
   canRun?: boolean;
@@ -39,6 +46,10 @@ export function RoutineCard({
   t: Translate;
 }) {
   const change = routine.enabled ? t("routines.pause", "Pause") : t("routines.resume", "Resume");
+  const schedule =
+    routine.cadence === "hourly"
+      ? t("routines.hourly", "Every hour")
+      : `${t("routines.daily", "Daily")} · ${routine.time} · ${routine.timezone}`;
   const Toggle = routine.enabled ? Pause : Resume;
   const edit = t("agents.edit", "Edit");
   return (
@@ -49,11 +60,7 @@ export function RoutineCard({
             <Text textStyle="label/M/medium">{routine.name}</Text>
             <HStack color="fg.muted" gap="xs">
               <Box flexShrink="0">{Clock && <Clock size="1em" />}</Box>
-              <Text textStyle="label/S/regular">
-                {routine.enabled
-                  ? `${t("routines.daily", "Daily")} · ${routine.time} · ${routine.timezone}`
-                  : t("routines.paused", "Paused")}
-              </Text>
+              <Text textStyle="label/S/regular">{routine.enabled ? schedule : t("routines.paused", "Paused")}</Text>
             </HStack>
           </Stack>
           <HStack gap="xs">
