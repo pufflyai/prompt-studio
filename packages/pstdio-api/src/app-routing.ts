@@ -22,6 +22,7 @@ import { createResourceAnchorRoutes } from "./features/resource-anchors/routes";
 import { createEnvironmentRoutes } from "./features/runtime/environment-routes";
 import { createBrowserSessionRoutes, createRuntimeRoutes } from "./features/runtime/routes";
 import {
+  isRuntimeBrowserAuthorized,
   isRuntimeOriginAllowed,
   isRuntimeRequestAuthorized,
   type RuntimeSecurity,
@@ -181,6 +182,7 @@ const registerApiMiddleware = (
       await deps.automationService.auditDeniedRoute(bearerTokenFrom(c.req.raw), c.req.path).catch(() => undefined);
       return c.json({ error: "Unauthorized" }, 401);
     }
+    c.set("invocationHuman", isRuntimeBrowserAuthorized(c.req.raw, security));
     await next();
   });
 };

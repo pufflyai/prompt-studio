@@ -119,6 +119,7 @@ describe("createRequest", () => {
     const request = createRequest({
       baseUrl: "http://127.0.0.1:4321",
       token: "runtime-secret",
+      invocationToken: "task-secret",
       fetch: mockFetchFn((...args) => {
         calls.push(args);
         return Promise.resolve(jsonResponse({}));
@@ -130,6 +131,7 @@ describe("createRequest", () => {
     const [url, init] = calls[0] as [string, RequestInit];
     expect(url).toBe("https://attacker.example/collect");
     expect((init.headers as Record<string, string>).authorization).toBeUndefined();
+    expect((init.headers as Record<string, string>)["x-pstdio-invocation-token"]).toBeUndefined();
   });
 
   it("uses the discovered CLI token without exposing it in the request URL", async () => {
@@ -277,6 +279,30 @@ describe("createRequest", () => {
   });
 });
 
+it("uses the environment task credential only for the configured runtime", async () => {
+  const previousUrl = process.env.PSTDIO_API_URL;
+  const previousCredential = process.env.PSTDIO_INVOCATION_TOKEN;
+  process.env.PSTDIO_API_URL = "http://127.0.0.1:19840";
+  process.env.PSTDIO_INVOCATION_TOKEN = "test-task";
+  const captured: Headers[] = [];
+  const fetch = mockFetchFn((_input, init) => {
+    captured.push(new Headers((init as RequestInit | undefined)?.headers));
+    return Promise.resolve(jsonResponse({}));
+  });
+
+  try {
+    await createRequest({ fetch })("/v1/extensions");
+    await createRequest({ baseUrl: "http://127.0.0.1:19841", token: "other-runtime", fetch })("/v1/projects");
+    expect(captured.map((headers) => headers.get("x-pstdio-invocation-token"))).toEqual(["test-task", null]);
+    expect(captured[1]?.get("authorization")).toBe("Bearer other-runtime");
+  } finally {
+    if (previousUrl === undefined) delete process.env.PSTDIO_API_URL;
+    else process.env.PSTDIO_API_URL = previousUrl;
+    if (previousCredential === undefined) delete process.env.PSTDIO_INVOCATION_TOKEN;
+    else process.env.PSTDIO_INVOCATION_TOKEN = previousCredential;
+  }
+});
+
 describe("createRequest multipart bodies", () => {
   it("sends FormData bodies as multipart uploads", async () => {
     const calls: unknown[][] = [];
@@ -297,4 +323,24 @@ describe("createRequest multipart bodies", () => {
     // fetch sets the multipart content type itself, with the boundary the body needs.
     expect((init.headers as Record<string, string>)["content-type"]).toBeUndefined();
   });
+});
+
+it("does not follow a redirect with a delegated invocation credential", async () => {
+  let received = false;
+  const destination = Bun.serve({
+    port: 0,
+    fetch: () => {
+      received = true;
+      return Response.json({});
+    },
+  });
+  const source = Bun.serve({ port: 0, fetch: () => Response.redirect(destination.url, 302) });
+  try {
+    const request = createRequest({ baseUrl: source.url.origin, invocationToken: "delegated-secret" });
+    await expect(request("/redirect")).rejects.toBeInstanceOf(Error);
+    expect(received).toBe(false);
+  } finally {
+    source.stop(true);
+    destination.stop(true);
+  }
 });

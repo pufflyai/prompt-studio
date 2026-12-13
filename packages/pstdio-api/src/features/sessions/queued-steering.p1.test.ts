@@ -72,13 +72,16 @@ test("definite rejection keeps the request pending; uncertain delivery excludes 
     reason: "Provider declined",
   }));
   try {
+    owner.invocationRequestId = "current-request";
     expect((await steerQueuedFollowUp(handle.deps, session.id, entry.queue_position, input)).status).toBe("rejected");
+    expect(owner.invocationRequestId).toBe("current-request");
     expect(await handle.deps.sessionQueueEntriesService.listPendingBySession(session.id)).toHaveLength(1);
     owner.session!.steer = async () => {
       throw new Error("Connection lost after write");
     };
     const result = await steerQueuedFollowUp(handle.deps, session.id, entry.queue_position, input);
     expect(result.status).toBe("uncertain");
+    expect(owner.invocationRequestId).toBeUndefined();
     expect(await handle.deps.sessionQueueEntriesService.listPending()).toHaveLength(0);
     expect(
       await handle.deps.sessionQueueEntriesService.updatePending(

@@ -16,6 +16,7 @@ interface ExtensionCommandInput {
   workspaceId?: string;
   metadata?: Record<string, unknown>;
   requireReadOnly?: true;
+  ownerConfirmed?: true;
   slot?: import("@pstdio/sdk/api").CommandExecuteRequest["slot"];
 }
 interface ExecuteWebviewCommandInput extends ExtensionCommandInput {
@@ -52,15 +53,15 @@ export const executeWebviewCommand = async (input: ExecuteWebviewCommandInput) =
     });
     return { commandId, extensionId: "pstdio", eventIds: [], outcome: { ok: true, status: "success", value } };
   }
-  const execute = async (signal?: AbortSignal, canPresent?: () => boolean) => {
+  const execute = async (
+    signal?: AbortSignal,
+    canPresent?: () => boolean,
+    approved?: import("@pstdio/sdk/api").CommandExecuteRequest,
+  ) => {
     const response = await executeExtensionCommand(
       {
         commandId,
-        metadata,
-        params,
-        workspaceId,
-        resource,
-        ...(slot ? { slot } : {}),
+        ...(approved ?? { metadata, params, workspaceId, resource, slot }),
         ...(isRead ? { requireReadOnly: true } : {}),
       },
       signal,
@@ -82,13 +83,19 @@ export const executeWebviewCommand = async (input: ExecuteWebviewCommandInput) =
         {
           projectId,
           workbench,
-          executeCommand: (_ignoredId, _ignoredBody, commandSignal) =>
-            execute(commandSignal, isRead ? canPresent : undefined),
+          metadata: input.declarations,
+          executeCommand: (_id, body, commandSignal) =>
+            execute(commandSignal, isRead ? canPresent : undefined, body.ownerConfirmed ? body : undefined),
         },
         commandId,
         {
           placement: input.placement,
           signal,
+          metadata,
+          params,
+          workspaceId,
+          resource,
+          slot,
           isViewerCurrent: isRead ? canPresent : input.isViewerCurrent,
           onNavigationCommit: input.onNavigationCommit,
         },

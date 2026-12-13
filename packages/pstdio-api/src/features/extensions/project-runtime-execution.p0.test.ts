@@ -6,6 +6,7 @@ import {
 import {
   createProjectRuntimeExecutions,
   registerRuntimeAdmission,
+  runtimeInvocationGuard,
   runWithRuntimeSnapshot,
 } from "./project-runtime-execution";
 
@@ -64,4 +65,21 @@ test("a replacement cancels a held stream and releases its generation", async ()
   } finally {
     finish.resolve();
   }
+});
+
+test("lifecycle hooks and their nested calls stay bound to the task lease", async () => {
+  const { read } = runtime();
+  const lease = new AbortController();
+  const guard = runtimeInvocationGuard(await read(), lease.signal);
+  await guard(undefined, async (hookSignal) => {
+    expect(hookSignal?.aborted).toBe(false);
+    lease.abort(new Error("Task stopped"));
+    expect(hookSignal?.aborted).toBe(true);
+    const nested = async () => {
+      throw new Error("Nested command started");
+    };
+    await expect(guard(undefined, nested)).rejects.toThrow("Task stopped");
+  }).catch((error: unknown) => {
+    expect(error).toEqual(lease.signal.reason);
+  });
 });

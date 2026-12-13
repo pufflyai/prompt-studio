@@ -25,6 +25,29 @@ interface SteeringTarget {
   reject: (entry: SteeringQueueEntry, deliveryId: string) => Promise<unknown>;
 }
 
+const invokeProviderSteering = async (
+  owner: ActiveSession,
+  steer: SteeringTarget["steer"],
+  input: Parameters<SteeringTarget["steer"]>[0],
+) => {
+  const requestId = owner.invocationRequestId;
+  owner.invocationSteeringCount++;
+  owner.invocationLease?.interruptCalls();
+  let declined = false;
+  try {
+    const result = await steer(input);
+    declined = result.status === "rejected";
+    return result;
+  } finally {
+    // Only a definitive rejection lets the original task keep its delegated identity.
+    if (!declined && owner.invocationRequestId === requestId) {
+      owner.invocationRequestId = undefined;
+      owner.invocationLease?.revoke();
+    }
+    owner.invocationSteeringCount--;
+  }
+};
+
 const finishControl = (
   owner: ActiveSession,
   control: { done: Promise<void>; abort: AbortController },
@@ -109,7 +132,12 @@ export const deliverSteering = async (
     const previousOrigin = owner.workbenchOrigin;
     const idle = Boolean(owner.idleTurn);
     if (idle) owner.workbenchOrigin = (entry.sender_json as WorkbenchSender | null)?.workbenchOrigin;
-    const result = await steer({ deliveryId, prompt: entry.prompt, attachments, signal: control.abort.signal });
+    const result = await invokeProviderSteering(owner, steer, {
+      deliveryId,
+      prompt: entry.prompt,
+      attachments,
+      signal: control.abort.signal,
+    });
     if (idle && result.status === "rejected") owner.workbenchOrigin = previousOrigin;
     if (result.status === "rejected") {
       cancelAttribution();
