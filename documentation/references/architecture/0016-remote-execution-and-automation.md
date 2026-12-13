@@ -18,9 +18,9 @@ The host does not invent a local path for a remote workspace. Local file and ter
 
 ## Cloud test execution
 
-Cloud Workspaces delegates repository uploads, execution collection and cleanup to its private Remote Testing companion. The [source upload](../../../extensions/remote-testing/src/source.ts) includes the candidate and selected comparison-base Git histories. Clean committed snapshots retain their original HEAD; working-tree edits become a child commit in the runner. Host Git configuration, templates, hooks and credentials stay on the host.
+Cloud Workspaces owns repository uploads, execution, result collection, and cleanup. The [source upload](../../../extensions/cloud-workspaces/src/testing/source.ts) includes the candidate and selected comparison-base Git histories. Clean committed snapshots retain their original HEAD; working-tree edits become a child commit in the runner. Host Git configuration, templates, hooks and credentials stay on the host.
 
-Equipped test templates use an extended runtime image with Docker CLI, Compose, Buildx and the pinned Node runtime. An [operator-owned admission service](../../../extensions/remote-testing/operator/docker-admission.ts) adds a dedicated Docker daemon to each approved test Pod and places it on a separate trusted worker pool. The runner and daemon share the same workspace path for bind mounts. Image-evidence probes receive matching scheduling without Docker privileges. These are companion and deployment changes; PocketCoder core is unchanged.
+Equipped test templates use an extended runtime image with Docker CLI, Compose, Buildx and the pinned Node runtime. An [operator-owned admission service](../../../extensions/cloud-workspaces/operator/docker-admission.ts) adds a dedicated Docker daemon to each approved test Pod and places it on a separate trusted worker pool. The runner and daemon share the same workspace path for bind mounts. Image-evidence probes receive matching scheduling without Docker privileges. The image and admission policy belong to the Cloud Workspaces deployment.
 
 The [testing guidance](../../guidance/0005-testing.md#cloud-execution) owns the policy for choosing cloud execution, required coverage and local fallback. The [cloud test workspace guide](../../guides/development/0024-cloud-test-workspaces.md) describes operator setup and qualification.
 

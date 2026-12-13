@@ -37,7 +37,7 @@ export const reserve = async (pair: Pair, holder: string, minutes: number, befor
   if (!token) throw new Error("No native credential for the configured operator origin");
   await beforeDispatch();
   const response = await fetch(
-    `${origin}/v1/projects/${encodeURIComponent(context.projectId)}/extensions/commands/pocketcoder.remote-testing.command.run/execute`,
+    `${origin}/v1/projects/${encodeURIComponent(context.projectId)}/extensions/commands/pocketcoder.pocketcoder.command.run/execute`,
     {
       method: "POST",
       headers: { authorization: `Bearer ${token}`, origin, "content-type": "application/json" },
@@ -69,7 +69,7 @@ export const reserve = async (pair: Pair, holder: string, minutes: number, befor
 export const recoverProvisioning = async (pair: Pair, save: () => Promise<void>) => {
   if (!pair.provisioning) return;
   const pending = pair.provisioning;
-  const runs = JSON.parse(await command(["pst", "pocketcoder.remote-testing", "runs", "list"])) as Array<{
+  const runs = JSON.parse(await command(["pst", "pocketcoder.pocketcoder", "runs", "list"])) as Array<{
     command: string;
     runId: string;
     environmentId: string;

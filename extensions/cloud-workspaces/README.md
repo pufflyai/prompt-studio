@@ -1,6 +1,6 @@
 # Cloud Workspaces
 
-Manage deployed PocketCoder workspaces, local controller instances, logs, previews, and activity. This extension uses user scope. Its source is published for review, but it stays outside the downloadable catalog and extension releases.
+Manage workspace deployments, run repository checks, and open app previews. Install this user-scoped extension from source.
 
 ## Install
 
@@ -8,10 +8,9 @@ From the Prompt Studio checkout:
 
 ```sh
 pst extensions add ./extensions/cloud-workspaces --name cloud-workspaces --force
-pst extensions add ./extensions/remote-testing --name remote-testing --force
 ```
 
-The Remote Testing companion provides source upload, cloud execution, result collection, and the agent commands used by the bundled skills. Both packages require host support for global connections.
+The extension requires host support for global connections. Machine management and remote testing use separate scoped credentials in the same settings.
 
 ## Connect a deployment
 
@@ -58,26 +57,26 @@ pst pocketcoder.pocketcoder deployed monitoring-workspace --machine-id <workspac
 
 ## Tests and demos
 
-The bundled `run-cloud-tests` and `launch-cloud-demo` skills explain branch selection, explicit commands, full logs, source revisions, expiring links, and cleanup. Configure the companion's global runner and template-publisher connections, approved runtime templates, storage bucket, and URL signer. Run:
+Configure the test runner connection using the [remote tests and previews guide](remote-testing.md). The bundled `run-cloud-tests` and `launch-cloud-demo` skills cover branch selection, commands, logs, and cleanup.
 
 ```sh
-pst pocketcoder.remote-testing status
-pst pocketcoder.remote-testing run --path /absolute/repository --command "bun install --frozen-lockfile && bun run test" --wait false
-pst pocketcoder.remote-testing preview run --path /absolute/prompt-studio
+pst pocketcoder.pocketcoder status
+pst pocketcoder.pocketcoder run --path /absolute/repository --command "bun install --frozen-lockfile && bun run test" --wait false
+pst pocketcoder.pocketcoder preview run --path /absolute/prompt-studio
 ```
 
 Each test run starts an isolated workspace by default and stops it after its result is collected. A kept workspace can be selected explicitly within the project that created it. Save the run ID and full log path. Do not stop another agent's workspaces.
 
 ## Preview URL helper
 
-Preview ingress is managed by the deployment operator. Provision an operator helper on the host, then set **Preview URL helper** in both Cloud Workspaces and Remote Testing settings. This device setting is shared across local projects. The helper is a TypeScript executable run with Bun. It accepts one workspace ID and prints JSON with `url` and `expiresAt`.
+Preview ingress is managed by the deployment operator. Provision an operator helper on the host, then set **Preview URL helper** in Cloud Workspaces settings. This device setting is shared across local projects. The helper is a TypeScript executable run with Bun. It accepts one workspace ID and prints JSON with `url` and `expiresAt`.
 
 The helper must verify the selected workspace, return HTTPS URLs with bounded access, support the app's extension assets, and expire sessions with the workspace. Keep its ingress configuration and credentials outside the repository. The preview launcher checks for a configured helper before allocating a machine. Bridge capacity varies by deployment; coordinate before replacing an active preview target.
 
 Use **Open app preview** from a ready preview machine, or:
 
 ```sh
-pst pocketcoder.remote-testing preview open --workspace-id <workspace-id>
+pst pocketcoder.pocketcoder preview open --workspace-id <workspace-id>
 ```
 
 Login links are private task output. Keep them out of commits and public PR text.
@@ -107,6 +106,6 @@ Cloud smoke runs verify test collection, automatic shutdown, and runnable previe
 
 ## Diagnose a failed workspace
 
-Run `pst logs --path` to locate the host JSONL log. Filter for the extension IDs `pocketcoder.pocketcoder` and `pocketcoder.remote-testing`. Failed and rejected commands record the command, invocation and project IDs. Controller failures include a numeric HTTP status. Recognized setup and preview failures include a fixed cause such as `shallow_repository` or `preview_helper_failed`, even before a run exists. Failed test collection results also identify the run, workspace, exit status and whether a runner log was available. Use `pst pocketcoder.remote-testing runs show --run-id <id>` for the saved outcome and output.
+Run `pst logs --path` to locate the host JSONL log. Filter for the Cloud Workspaces extension ID. Failed and rejected commands record the command, invocation and project IDs. Controller failures include a numeric HTTP status. Recognized setup and preview failures include a fixed cause such as `shallow_repository` or `preview_helper_failed`, even before a run exists. Failed test collection results also identify the run, workspace, exit status and whether a runner log was available. Use `pst pocketcoder.pocketcoder runs show --run-id <id>` for the saved outcome and output.
 
 For a workspace that stays queued or provisioning, inspect the controller timeline and the scheduler and autoscaler events for its Pod. On GKE, search Logs Explorer for the cluster and workspace ID. Check the autoscaling maximum on the node pool selected by the admitted Pod. Test and preview templates may select a dedicated pool. Count simultaneous ready workspaces when verifying capacity.

@@ -118,11 +118,11 @@ const down = async () => {
       .map(async (actor) => {
         await assertActorReservation(actor);
         if (!actor.runId) throw new Error(`No holding run for ${actor.workspaceId}; refusing unguarded stop`);
-        await command(["pst", "pocketcoder.remote-testing", "runs", "cancel", "--run-id", actor.runId]);
+        await command(["pst", "pocketcoder.pocketcoder", "runs", "cancel", "--run-id", actor.runId]);
         // stopAfterRun=true collection stops the environment while retaining the run's exact claim.
         // Do not release then call environments.stop: an explicit reuse could claim it between those steps.
         return command(
-          ["pst", "pocketcoder.remote-testing", "runs", "show", "--run-id", actor.runId],
+          ["pst", "pocketcoder.pocketcoder", "runs", "show", "--run-id", actor.runId],
           undefined,
           false,
           120_000,
@@ -203,9 +203,9 @@ try {
         .update(await readFile(`${pair.directory}/source.tar.gz`))
         .digest("hex");
       await save();
-      const status = JSON.parse(await command(["pst", "pocketcoder.remote-testing", "status"]));
+      const status = JSON.parse(await command(["pst", "pocketcoder.pocketcoder", "status"]));
       if (!status.available)
-        throw new Error("Configure Cloud Workspaces / Remote Testing on the operator device first");
+        throw new Error("Configure remote testing in Cloud Workspaces on the operator device first");
       const secret = () => randomBytes(32).toString("hex");
       const credentials = { database: secret(), access: secret(), secret: secret() };
       pair.cluster = await clusterIdentity(pair);

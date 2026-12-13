@@ -3,6 +3,7 @@ import {
   defineExtension,
   defineHook,
   defineKeybinding,
+  defineSchedule,
   defineSkill,
   l10n,
   packageAsset,
@@ -38,6 +39,12 @@ import { selectionCommands } from "./src/selection-commands";
 import { tableCommands } from "./src/table-commands";
 import { deleteTemplateRow, openCatalog, saveTemplate, viewTemplateRow } from "./src/template-commands";
 import { templateFileView, templatePage } from "./src/template-view";
+import { createBranchTemplate, openPromptStudio, runPromptStudio } from "./src/testing/branch-commands";
+import { commands as testingCommands } from "./src/testing/commands";
+import { templatePublisher, connection as testRunnerConnection } from "./src/testing/connection";
+import { recoverEnvironmentCleanup } from "./src/testing/environment-cleanup";
+import { runRecoveryIndex } from "./src/testing/run-recovery";
+import { settingsSchema as testingSettings } from "./src/testing/settings";
 import { catalogPage, deployedPage, instancePage, instancesPage, navigation } from "./src/workbench";
 import { workspaceHistoryCommands } from "./src/workspace-history-view";
 import { monitoringCommands } from "./src/workspace-monitoring-commands";
@@ -46,6 +53,10 @@ import { openCloudWorkspace } from "./src/workspaces-commands";
 
 const workspaceCommands = [
   ...commands,
+  ...testingCommands,
+  createBranchTemplate,
+  runPromptStudio,
+  openPromptStudio,
   openDeployed,
   readDeployed,
   ...Object.values(workspaceHistoryCommands),
@@ -75,6 +86,15 @@ export default defineExtension({
   translations: { fr: packageAsset("./l10n/fr.json", import.meta.url) },
   skills: [
     defineSkill({
+      id: "run-tests-remotely",
+      title: l10n("remote-testing.run-tests-remotely", "Run tests remotely"),
+      description: l10n(
+        "remote-testing.run-the-repository-s-test-suite-on-a-remote-pocketcoder-environment-and-manage-those-environments",
+        "Run the repository's test suite on a remote PocketCoder environment and manage those environments.",
+      ),
+      source: packageAsset("./skills/run-tests-remotely", import.meta.url),
+    }),
+    defineSkill({
       id: "run-cloud-tests",
       title: l10n("cloud-workspaces.tests.title", "Run cloud tests"),
       description: l10n(
@@ -93,8 +113,17 @@ export default defineExtension({
       source: packageAsset("./skills/launch-cloud-demo", import.meta.url),
     }),
   ],
-  settings: { properties: deployedSettings },
-  connections: [deployedConnection],
+  settings: { properties: { ...deployedSettings, ...testingSettings } },
+  storageIndexes: [runRecoveryIndex],
+  connections: [deployedConnection, testRunnerConnection, templatePublisher],
+  schedules: [
+    defineSchedule({
+      id: "resume-environment-cleanup",
+      title: recoverEnvironmentCleanup.title,
+      schedule: "* * * * *",
+      command: recoverEnvironmentCleanup.ref,
+    }),
+  ],
   commands: workspaceCommands,
   hooks: workspaceCommands.flatMap(({ id }) =>
     (["failed", "rejected"] as const).map((phase) =>
@@ -107,7 +136,7 @@ export default defineExtension({
             invocationId: event.invocationId,
             projectId: ctx.projectId,
             code: event.code ?? (phase === "failed" ? "handler_threw" : "command_rejected"),
-            ...commandFailureDetails(event),
+            ...commandFailureDetails(id, event),
           });
         },
       }),

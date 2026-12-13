@@ -36,26 +36,35 @@ function workspaceResource(resource: FailureEvent["resource"]) {
 }
 
 const failureKinds = [
-  "preview_workspace_missing",
-  "preview_workspace_unavailable",
+  "shallow_repository",
+  "empty_source",
+  "invalid_comparison_ref",
+  "repository_folder_missing",
+  "run_log_folder_missing",
+  "controller_setup",
+  "google_login_missing",
   "preview_helper_missing",
   "preview_helper_failed",
+  "preview_duration_invalid",
+  "preview_kind_invalid",
+  "preview_workspace_missing",
+  "preview_workspace_unavailable",
   "preview_url_invalid",
   "template_version_missing",
 ] as const;
 type FailureKind = (typeof failureKinds)[number];
 
-export function commandFailureDetails(event: FailureEvent) {
+const runRowCommands = new Set(["runs.show", "runs.cancel"]);
+
+export function commandFailureDetails(command: string, event: FailureEvent) {
   const { params } = event;
+  const run = params.runId || (runRowCommands.has(command) ? params.rowId : undefined);
+  const environment = params.environmentId || params.environment || params.workspaceId || params.machineId;
+  const stopping = command === "environments.stop";
+  const row = stopping ? params.rowId : undefined;
   return {
     ...diagnostics(event),
-    runId: uuid(params.runId),
-    workspaceId: uuid(
-      params.machineId ??
-        params.workspaceId ??
-        params.environmentId ??
-        params.environment ??
-        workspaceResource(event.resource),
-    ),
+    runId: uuid(run),
+    workspaceId: stopping && params.all ? null : uuid(environment || row || workspaceResource(event.resource)),
   };
 }

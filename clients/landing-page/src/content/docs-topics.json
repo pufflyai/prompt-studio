@@ -83,13 +83,6 @@
   },
   {
     "section": "Extensions",
-    "label": "Remote Workspaces",
-    "path": "/docs/extensions/remote-workspaces/",
-    "pages": "extensions/remote-workspaces/docs",
-    "overview": "extensions/remote-workspaces/README.md"
-  },
-  {
-    "section": "Extensions",
     "label": "Claude Code",
     "path": "/docs/extensions/claude-code/",
     "pages": "extensions/harness-claude-code/docs",

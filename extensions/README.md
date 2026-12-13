@@ -217,5 +217,4 @@ When an extension changes, renames, or removes a view, the dashboard reconciles 
 - [Extension authoring guide](../documentation/guides/extensions/0001-authoring.md)
 - [Extension API](../documentation/references/extensions/0001-api.md)
 - [Planner extension](./pstdio-planner/README.md)
-- [Remote Workspaces extension](./remote-workspaces/README.md)
 - [Extension runtime architecture](../documentation/references/architecture/0010-extensions-runtime.md)

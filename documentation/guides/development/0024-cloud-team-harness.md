@@ -1,7 +1,7 @@
 # Two Cloud Workspaces team harness
 
 Run this explicitly from a local operator machine. Nothing registers it with CI or test discovery.
-It uses the configured Cloud Workspaces / Remote Testing companion to provision and reserve **two independent Cloud Workspaces**, each with its own native process, home, database,
+It uses the configured Cloud Workspaces extension to provision and reserve **two independent Cloud Workspaces**, each with its own native process, home, database,
 account and device identity. A disposable Kubernetes Job supplies PostgreSQL and RustFS; the owner
 workspace runs the source checkout's actual account manager and Relay. The member downloads its
 required extension through that manager and object storage, rather than sharing the owner's files.
@@ -20,8 +20,8 @@ receives database/object-store credentials and storage access. Cleanup removes t
 
 ## Prerequisites
 
-- Bun and `pst`, from a project linked to the configured Remote Testing companion.
-- `pst pocketcoder.remote-testing status` reports available. The native runtime descriptor is read from the configured `PSTDIO_HOME` (default `~/.pstdio`); explicit `PSTDIO_API_URL` and `PSTDIO_API_TOKEN` overrides must identify the same operator used by `pst`. These credentials stay on the local machine.
+- Bun and `pst`, from a project linked to the configured Cloud Workspaces extension.
+- `pst pocketcoder.pocketcoder status` reports available. The native runtime descriptor is read from the configured `PSTDIO_HOME` (default `~/.pstdio`); explicit `PSTDIO_API_URL` and `PSTDIO_API_TOKEN` overrides must identify the same operator used by `pst`. These credentials stay on the local machine.
 - A configured `kubectl` executable or wrapper with access to that controller's namespace. The runner
   needs permission to create/delete its own Job, Services, Secret and NetworkPolicies, exec into the two workspace
   pods, and read the namespace's `kube-root-ca.crt` ConfigMap. Its UID binds `test` and `down` to the original cluster; they refuse to run if kubectl now targets another one. It does not change controller deployments or use the shared browser preview bridge.

@@ -205,10 +205,11 @@ export const configureActorNetwork = async (pair: Pair, actor: Actor, role: "own
 
 export const assertActorReservation = async (actor: Actor) => {
   // Read environments before runs: a run still running afterwards also held the workspace when it was seen busy.
-  const environments = JSON.parse(
-    await command(["pst", "pocketcoder.remote-testing", "environments", "list"]),
-  ) as Array<{ id: string; busy: boolean }>;
-  const runs = JSON.parse(await command(["pst", "pocketcoder.remote-testing", "runs", "list"])) as Array<{
+  const environments = JSON.parse(await command(["pst", "pocketcoder.pocketcoder", "environments", "list"])) as Array<{
+    id: string;
+    busy: boolean;
+  }>;
+  const runs = JSON.parse(await command(["pst", "pocketcoder.pocketcoder", "runs", "list"])) as Array<{
     environmentId: string;
     runId: string;
     status: string;

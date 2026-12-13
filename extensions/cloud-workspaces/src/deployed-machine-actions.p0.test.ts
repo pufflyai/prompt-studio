@@ -4,6 +4,7 @@ import type { ExtensionConnectionsApi, NavigationTarget } from "@pstdio/sdk/exte
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { openDeployedMachine } from "./deployed-machine";
 import { listDeployedMachines } from "./deployed-machines-commands";
+import { openDeployedPreview } from "./deployed-preview";
 import { dismissedDeployedMachineKey } from "./deployed-selection";
 import type { ControllerMachine } from "./machines";
 
@@ -26,6 +27,12 @@ function fixture(state: ControllerMachine["state"], preview: boolean) {
     },
   };
   const opened: NavigationTarget[] = [];
+  const requests: { connection: string; path: string }[] = [];
+  const invitation = {
+    workspaceId: machine.id,
+    url: "https://preview.example.test/#invite",
+    expiresAt: new Date(Date.now() + 60_000).toISOString(),
+  };
   const ctx = makeCommandContext({
     storage: createMemoryStorage(),
     projectId: "project",
@@ -35,13 +42,14 @@ function fixture(state: ControllerMachine["state"], preview: boolean) {
       navigation: { open: (target) => opened.push(target) },
       connections: {
         request: async <TBody>(
-          _connection: Parameters<ExtensionConnectionsApi["request"]>[0],
+          connection: Parameters<ExtensionConnectionsApi["request"]>[0],
           request: Parameters<ExtensionConnectionsApi["request"]>[1],
-        ) => ({
-          status: 200,
-          headers: {},
-          body: (request.path.includes("?") ? { items: [machine], next_cursor: null } : machine) as TBody,
-        }),
+        ) => {
+          requests.push({ connection, path: request.path });
+          const workspace = request.path.includes("?") ? { items: [machine], next_cursor: null } : machine;
+          const body = request.path.startsWith("/v1/kito-workflow/previews/") ? invitation : workspace;
+          return { status: 200, headers: {}, body: body as TBody };
+        },
       },
     },
   });
@@ -65,7 +73,7 @@ function fixture(state: ControllerMachine["state"], preview: boolean) {
     });
     return target.resource;
   };
-  return { ctx, machine, row, open };
+  return { ctx, machine, row, open, opened, requests, invitation };
 }
 
 test.each([
@@ -96,4 +104,16 @@ test("the machine list leaves out workspaces removed from Cloud Workspaces", asy
   expect(await f.row()).toBeDefined();
   await f.ctx.storage.set(dismissedDeployedMachineKey(f.machine.id), true);
   expect(await f.row()).toBeUndefined();
+});
+
+test("opens a ready preview through Cloud Workspaces' own test connection", async () => {
+  const f = fixture("ready", true);
+  f.machine.metadata.kito_workflow = "true";
+
+  expect(await openDeployedPreview.run(f.ctx, { machineId: f.machine.id })).toEqual(f.invitation);
+  expect(f.requests).toEqual([
+    { connection: "deployed-controller", path: `/v1/workspaces/${f.machine.id}` },
+    { connection: "pocketcoder", path: `/v1/kito-workflow/previews/${f.machine.id}` },
+  ]);
+  expect(f.opened).toEqual([{ kind: "href", href: f.invitation.url }]);
 });
