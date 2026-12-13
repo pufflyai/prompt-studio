@@ -10,14 +10,26 @@ export { InvalidRecordUpdateError } from "./engine/ordered";
 export type { OrderedPolicy } from "./engine/ordered-policy";
 export * from "./engine/replica";
 export { valueChange } from "./engine/state";
-export type { NativeEvidenceScope, NativeFieldBinding } from "./native/binding";
-export { nativeAuthorityId, nativeBindingKey, nativeEvidenceScope, nativeHash } from "./native/binding";
+export type { NativeAuthorResult } from "./native/author";
+export type { NativeEvidenceScope, NativeFieldBinding, NativeRecordAddress } from "./native/binding";
+export {
+  nativeAuthorityId,
+  nativeBindingKey,
+  nativeEvidenceScope,
+  nativeFieldLifetime,
+  nativeHash,
+  nativeRecordAddress,
+} from "./native/binding";
+export { NativeEngine } from "./native/engine";
 export { NativeEvidenceFiles } from "./native/evidence-files";
 export { createNativeEvidenceIO, syncNativeDirectory } from "./native/evidence-io";
 export * from "./native/evidence-types";
 export { validateNativeFrame } from "./native/frame";
 export { NativeGraphError, nativeGraphCovers, normalizeNativeGraph } from "./native/graph";
+export type { NativeContext, NativeMetadata, NativeSigner } from "./native/metadata-types";
 export { NativeOperations, NativeOwnerBusyError, NativeOwnerClosedError } from "./native/operations";
+export type { NativePublicationTarget } from "./native/publication-snapshot";
+export { observeNativePublication, prepareNativePublishIntents } from "./native/publish-intent";
 export { ReadModelEngine } from "./read-models/engine";
 export type { ModelBundle } from "./read-models/types";
 export type * from "./store/asset-metadata-types";

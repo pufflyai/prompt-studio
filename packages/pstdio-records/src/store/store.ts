@@ -1,9 +1,12 @@
 import { existsSync, mkdirSync, realpathSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import type { CountQuery, Schema, WindowQuery } from "../core/types";
+import type { NativeMetadataType } from "../native/metadata-types";
+import { preserveNativeTerminals } from "../native/terminal";
 import type { InternalAssetMetadata } from "./asset-metadata-types";
 import { assetMetadataPage, retainedAssetDrafts, retainedAssetStages } from "./asset-retention";
 import { acquireWriter } from "./lock";
+import { nativeMetadataInventoryPage, nativeMetadataPage } from "./native-metadata";
 import type { ReferenceTargetQuery } from "./ref-query";
 import { SqliteIndex } from "./sqlite-index";
 import type { CommitBatch, ReferenceQuery } from "./types";
@@ -24,7 +27,21 @@ interface CommitGroup {
 }
 
 export type StoreReadView = Readonly<
-  Pick<Store, "get" | "getMany" | "meta" | "pending" | "outcome" | "hasPending" | "staged" | "bucket" | "scanAll"> & {
+  Pick<
+    Store,
+    | "get"
+    | "getMany"
+    | "meta"
+    | "pending"
+    | "outcome"
+    | "hasPending"
+    | "staged"
+    | "bucket"
+    | "scanAll"
+    | "nativeMetadataPage"
+    | "nativeMetadataInventoryPage"
+    | "nativeRetainedPending"
+  > & {
     schema: Schema;
   }
 >;
@@ -89,9 +106,14 @@ export class Store {
   scanAll = () => this.idx.scanAll();
   meta = () => this.idx.meta();
   pending = () => this.idx.pending();
+  nativeRetainedPending = (id: string) => this.idx.nativeRetainedPending(id);
   outcome = (save: string) => this.idx.outcome(save);
   hasPending = (id: string) => this.idx.hasPending(id);
   staged = (owner: string, operation: string) => this.idx.staged(owner, operation);
+  nativeMetadataPage = (type: NativeMetadataType, lookup: string, after?: string) =>
+    nativeMetadataPage(this.idx.db, type, lookup, after);
+  nativeMetadataInventoryPage = (type: NativeMetadataType, after?: [string, string]) =>
+    nativeMetadataInventoryPage(this.idx.db, type, after);
   assetMetadataPage = (type: InternalAssetMetadata["type"], after?: [string, string]) =>
     assetMetadataPage(this.idx.db, type, after);
   retainedAssetDrafts = () => retainedAssetDrafts(this.idx.db);
@@ -121,9 +143,12 @@ export class Store {
       getMany: this.getMany,
       meta: this.meta,
       pending: this.pending,
+      nativeRetainedPending: this.nativeRetainedPending,
       outcome: this.outcome,
       hasPending: this.hasPending,
       staged: this.staged,
+      nativeMetadataPage: this.nativeMetadataPage,
+      nativeMetadataInventoryPage: this.nativeMetadataInventoryPage,
       bucket: this.bucket,
       scanAll: this.scanAll,
       get schema() {
@@ -153,8 +178,9 @@ export class Store {
     const plan = build(this.readView());
     if (thenable(plan) || thenable(plan?.value)) throw new Error("Store planning must be synchronous");
     if (!plan?.batch || typeof plan.batch !== "object") throw new Error("Invalid Store plan");
+    const batch = preserveNativeTerminals(this.readView(), plan.batch, mode === "reset");
     if (mode === "reset") this.idx.clearRecords();
-    this.idx.apply(plan.batch);
+    this.idx.apply(batch);
     return plan.value;
   }
 

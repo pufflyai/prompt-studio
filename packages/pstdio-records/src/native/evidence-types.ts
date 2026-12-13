@@ -1,4 +1,10 @@
-export type NativeEvidenceKind = "basis" | "graph" | "raw-frame" | "completed-save";
+export type NativeEvidenceKind =
+  | "basis"
+  | "graph"
+  | "raw-frame"
+  | "completed-save"
+  | "condition-witness"
+  | "transition-snapshot";
 
 /** References only. Historical graph/frame/Save payloads never belong in staged SQL metadata. */
 export interface NativeEvidenceRef {

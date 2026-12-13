@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { joinPath, splitPath } from "../core/paths";
 import { ownerOf } from "../store/registry";
 
 export interface NativeFieldBinding {
@@ -13,6 +14,23 @@ export interface NativeFieldBinding {
 }
 
 export const nativeHash = (bytes: string | Uint8Array) => createHash("sha256").update(bytes).digest("hex");
+export type NativeRecordAddress = Pick<NativeFieldBinding, "projectId" | "spaceKey" | "ownerId" | "itemId">;
+export const nativeRecordAddress = (record: NativeRecordAddress) =>
+  nativeHash(JSON.stringify([record.projectId, record.spaceKey, record.ownerId, record.itemId]));
+
+/** Identity of Core's retained causal field namespace, not proof of readiness or permission. */
+export const nativeFieldLifetime = (binding: Omit<NativeFieldBinding, "lifetime">) =>
+  nativeHash(
+    JSON.stringify([
+      "records-native-field/address-v1",
+      binding.projectId,
+      binding.spaceKey,
+      binding.ownerId,
+      binding.itemId,
+      binding.kind,
+      joinPath(...splitPath(binding.path)),
+    ]),
+  );
 export const nativeBindingKey = (binding: NativeFieldBinding) => {
   if (
     Object.values(binding).some((value) => typeof value !== "string" || !value || value.includes("\0")) ||

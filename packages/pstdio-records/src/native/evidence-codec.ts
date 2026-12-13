@@ -1,7 +1,14 @@
 import { nativeHash } from "./binding";
 import { type NativeEvidenceKind, type NativeEvidenceRef, NativeEvidenceUnavailable } from "./evidence-types";
 
-const kinds = new Set<NativeEvidenceKind>(["basis", "graph", "raw-frame", "completed-save"]);
+const kinds = new Set<NativeEvidenceKind>([
+  "basis",
+  "graph",
+  "raw-frame",
+  "completed-save",
+  "condition-witness",
+  "transition-snapshot",
+]);
 const headerFor = (ref: NativeEvidenceRef) =>
   Buffer.from(
     JSON.stringify({

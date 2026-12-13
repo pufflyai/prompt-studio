@@ -39,6 +39,23 @@ const requireKnownStream = (meta: Meta, result: ReadResult) => {
   if (meta.joined && meta.appliedSeq > result.lastSequence) throw new Error("Relay canonical head moved backward");
 };
 
+const joinObservedStream = async (input: StateInput, result: ReadResult) => {
+  const observed = result.state
+    ? summarySchema.parse(decode(await openSummary(input.space, input.documentId, result.state)))
+    : undefined;
+  if (observed && observed.upToSeq !== result.state!.through) throw new Error("State summary position mismatch");
+  await input.replica.prepareJoin(
+    {
+      epoch: observed?.epoch ?? 0,
+      manifest: result.state?.stateId ?? null,
+      headSequence: result.lastSequence,
+    },
+    input.signal,
+  );
+  input.replica.markJoined();
+  await input.replica.store.durable();
+};
+
 const alignState = async (input: StateInput, result: ReadResult) => {
   const { replica } = input;
   const meta = replica.meta();
@@ -52,9 +69,7 @@ const alignState = async (input: StateInput, result: ReadResult) => {
   requireKnownStream(meta, result);
   if (!empty && !meta.joined && meta.appliedSeq > 0) {
     if (meta.quarantined.length) throw new Error("Incomplete local data cannot join as a canonical copy");
-    replica.prepareJoin();
-    replica.markJoined();
-    await replica.store.durable();
+    await joinObservedStream(input, result);
     return true;
   }
   if (!result.state) return false;

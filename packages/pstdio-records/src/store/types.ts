@@ -1,4 +1,5 @@
 import type { RecordState, Save } from "../core/types";
+import type { NativeMetadata } from "../native/metadata-types";
 import type { InternalAssetMetadata } from "./asset-metadata-types";
 
 export const BUCKETS = 256;
@@ -58,6 +59,8 @@ export interface StagedEntry {
   expected: string[];
   assets?: { sha256: string; byteLength: number; mediaType: string }[];
   internal?: InternalAssetMetadata;
+  /** Private native identities, file references and lifecycle facts only. */
+  native?: NativeMetadata;
   cancelled?: number | null;
   at?: number;
 }

@@ -1,3 +1,4 @@
+import { readNative } from "../native/metadata";
 import { readAdmission } from "../store/outcomes";
 import type { Store } from "../store/store";
 import type { CommitBatch, SaveAdmission } from "../store/types";
@@ -9,13 +10,19 @@ export class OperationAdmissionError extends Error {
   }
 }
 
-export const admissionOf = (store: Store, id: string) => readAdmission(store.outcome(id)?.detail);
+export const admissionOf = (store: Pick<Store, "outcome">, id: string) => readAdmission(store.outcome(id)?.detail);
 
-export const checkAdmission = (store: Store, id?: string, admission?: SaveAdmission) => {
+export const checkAdmission = (
+  store: Pick<Store, "outcome" | "hasPending" | "staged">,
+  id?: string,
+  admission?: SaveAdmission,
+) => {
   if (admission && (!id || !admission.fingerprint))
     throw new Error("Operation admission requires an ID and fingerprint");
   if (id !== undefined && !id) throw new Error("Operation ID must be nonempty");
   if (!id) return;
+  // Structural native identity outlives its current SQL body and bounded public outcomes.
+  if (readNative(store, "native-carrier", id, id)) throw new OperationAdmissionError("operation_id_reused");
   const previous = store.outcome(id);
   if (!previous && !store.hasPending(id)) return;
   if (admissionOf(store, id)?.fingerprint !== admission?.fingerprint)

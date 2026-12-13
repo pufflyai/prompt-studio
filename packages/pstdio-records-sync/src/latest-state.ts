@@ -11,6 +11,7 @@ import {
   retirePageAssets,
 } from "./asset-pages";
 import type { RecordsAssetTransport } from "./asset-types";
+import { prepareNativeReset, recordNativeReset } from "./native-state";
 import { withObjectSlot } from "./object-requests";
 import { decode, encode, type Manifest, manifestSchema } from "./wire";
 
@@ -81,14 +82,17 @@ export const adoptLatestState = async (input: StateInput, state: StateInfo, refo
   // Restore exact associations even when an unchanged canonical page needs no row reapplication.
   await allPageRoots(input, manifest.pages);
   input.signal.throwIfAborted();
-  replica.adopt({
-    ...manifest,
-    buckets: changed,
-    records,
-    manifest: state.stateId,
-    relayStateId: state.stateId,
-    refound,
-  });
+  await replica.adopt(
+    {
+      ...manifest,
+      buckets: changed,
+      records,
+      manifest: state.stateId,
+      relayStateId: state.stateId,
+      refound,
+    },
+    input.signal,
+  );
   await replica.store.durable();
   input.signal.throwIfAborted();
   await retirePageAssets(replica.store, mine, manifest.pages);
@@ -131,9 +135,22 @@ const uploadPages = async (
   return { pages, records };
 };
 
+const replaceState = async (
+  input: StateInput,
+  pages: Record<string, string>,
+  envelope: Awaited<ReturnType<typeof sealState>>,
+) => {
+  try {
+    return await input.relay.replace(envelope);
+  } catch (error) {
+    if (error instanceof DocumentBlobsMissing) await invalidateMissingPages(input, pages, error.blobIds);
+    throw error;
+  }
+};
+
 /** Publish a complete copy before retiring any durable dirty-page metadata. */
 export const publishLatestState = async (input: StateInput, baseStateId: string | null, reset = false) => {
-  const { replica, space, documentId, relay } = input;
+  const { replica, space, documentId } = input;
   await replica.store.durable();
   const meta = replica.meta();
   if (meta.quarantined.length) return false;
@@ -151,43 +168,52 @@ export const publishLatestState = async (input: StateInput, baseStateId: string 
     pages,
   };
   const { pages: _pages, upToPos: _position, ...summary } = manifest;
+  const stateBytes = encode(manifest);
   const envelope = await sealState(space, documentId, {
     baseStateId,
     through: manifest.upToSeq,
-    state: encode(manifest),
+    state: stateBytes,
     summary: encode(summary),
     blobIds: await allPageRoots(input, pages),
   });
+  const native = reset ? await prepareNativeReset(input, manifest, envelope.stateId, stateBytes, records) : undefined;
   try {
-    if (!(await relay.replace(envelope))) return false;
-  } catch (error) {
-    if (error instanceof DocumentBlobsMissing) await invalidateMissingPages(input, pages, error.blobIds);
-    throw error;
+    input.signal.throwIfAborted();
+    if (native && !native.assertCurrent()) return false;
+    const replaced = await replaceState(input, pages, envelope);
+    // A definitive external result is recorded even if cancellation arrived while replace was in flight.
+    await recordNativeReset(input, native, replaced ? "reported-won" : "not-won");
+    if (!replaced) return false;
+    if (reset)
+      await replica.adopt(
+        {
+          ...manifest,
+          buckets,
+          records,
+          manifest: envelope.stateId,
+          relayStateId: envelope.stateId,
+          refound: true,
+        },
+        input.signal,
+      );
+    else
+      replica.store.commit({
+        meta: {
+          manifest: envelope.stateId,
+          relayStateId: envelope.stateId,
+          manifestUpTo: manifest.upToSeq,
+          pages,
+          // A concurrent canonical apply must retain all its dirty buckets for the next snapshot.
+          dirty:
+            replica.meta().appliedSeq === meta.appliedSeq && replica.meta().epoch === meta.epoch
+              ? []
+              : replica.meta().dirty,
+        },
+      });
+    await replica.store.durable();
+    await retirePageAssets(replica.store, meta.pages, pages);
+    return true;
+  } finally {
+    native?.release();
   }
-  if (reset)
-    replica.adopt({
-      ...manifest,
-      buckets,
-      records,
-      manifest: envelope.stateId,
-      relayStateId: envelope.stateId,
-      refound: true,
-    });
-  else
-    replica.store.commit({
-      meta: {
-        manifest: envelope.stateId,
-        relayStateId: envelope.stateId,
-        manifestUpTo: manifest.upToSeq,
-        pages,
-        // A concurrent canonical apply must retain all its dirty buckets for the next snapshot.
-        dirty:
-          replica.meta().appliedSeq === meta.appliedSeq && replica.meta().epoch === meta.epoch
-            ? []
-            : replica.meta().dirty,
-      },
-    });
-  await replica.store.durable();
-  await retirePageAssets(replica.store, meta.pages, pages);
-  return true;
 };

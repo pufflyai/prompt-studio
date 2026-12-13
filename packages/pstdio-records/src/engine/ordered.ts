@@ -2,7 +2,10 @@ import { bucketOf } from "../core/ids";
 import { checkLimits, StorageLimitError, validateChanges } from "../core/limits";
 import { applyCanonical, conflicts } from "../core/merge";
 import { type Change, type OrderedBatch, POS_SLOTS, pos, type RecordState, type Save } from "../core/types";
-import type { Store } from "../store/store";
+import type { NativeEvidenceFiles } from "../native/evidence-files";
+import { NativeOverlay } from "../native/metadata";
+import { observeNativeOrdered } from "../native/ordered";
+import type { StoreReadView } from "../store/store";
 import { BUCKETS, type Meta, type PendingEntry } from "../store/types";
 import { admissionOf } from "./admissions";
 import type { OrderedPolicy } from "./ordered-policy";
@@ -81,7 +84,9 @@ const applySave = (save: Save, position: number, canon: Map<string, RecordState 
 
 interface OrderedContext {
   policy?: OrderedPolicy;
-  store: Store;
+  store: StoreReadView;
+  native: NativeOverlay;
+  evidence?: NativeEvidenceFiles;
   device: string;
   canon: Map<string, RecordState | undefined>;
   keys: Map<string, string>;
@@ -119,21 +124,34 @@ const applyOrderedSave = (context: OrderedContext, save: Save, position: number)
         },
       });
   let outcome: SaveOutcome;
+  let effective = save;
   if (planned && "refused" in planned) outcome = planned.refused;
   else {
-    const effective = planned ? { ...save, changes: planned.changes } : save;
+    effective = planned ? { ...save, changes: planned.changes } : save;
     if (effective.changes !== save.changes) {
       validateUpdate(() => validateChanges(effective.changes, context.store.schema, false));
       loadRecords(context, effective.changes);
     }
     outcome = validateUpdate(() => applySave(effective, position, context.canon, context.dirty));
   }
-  return outcome;
+  return { outcome, effective };
 };
 
 const applyBatch = (context: OrderedContext, batch: OrderedBatch) => {
   for (const [index, save] of batch.saves.entries()) {
-    const outcome = applyOrderedSave(context, save, pos(batch.seq, index));
+    const position = pos(batch.seq, index);
+    const { outcome, effective } = applyOrderedSave(context, save, position);
+    observeNativeOrdered(context.native, context.evidence, {
+      save,
+      effective,
+      outcome,
+      position,
+      epoch: context.store.meta().epoch,
+      canonical(id) {
+        if (!context.canon.has(id)) context.canon.set(id, canonicalOf(context.store.get(id)));
+        return context.canon.get(id);
+      },
+    });
     if (save.device !== context.device) continue;
     const ids = [save.id, ...(save.supersedes ?? [])];
     for (const id of ids) context.outcomes.set(id, outcome);
@@ -145,7 +163,10 @@ const applyBatch = (context: OrderedContext, batch: OrderedBatch) => {
       context.durableOutcomes.set(id, {
         save: id,
         status: outcome.status,
-        detail: { ...outcome, ...(!clean && { save: draft }) },
+        detail: {
+          ...outcome,
+          ...(!clean && !context.native.get("native-carrier", id, id) && { save: draft }),
+        },
       });
       if (context.durableOutcomes.size > 10000)
         context.durableOutcomes.delete(context.durableOutcomes.keys().next().value!);
@@ -165,12 +186,13 @@ const validateBatch = (batch: OrderedBatch, sequence: number) => {
 
 /** Pure planning: a failed SQLite commit cannot poison the replica's in-memory queue. */
 export const planBatches = (
-  store: Store,
+  store: StoreReadView,
   device: string,
   input: OrderedBatch[],
   pending: PendingEntry[],
   extraMeta: Partial<Meta>,
   policy?: OrderedPolicy,
+  nativeInput?: { overlay?: NativeOverlay; evidence?: NativeEvidenceFiles },
 ) => {
   const meta = store.meta();
   const batches = input.filter((batch) => batch.seq > meta.appliedSeq);
@@ -182,6 +204,7 @@ export const planBatches = (
   const dirty = new Set(meta.dirty);
   const outcomes = new Map<string, SaveOutcome>();
   const durableOutcomes: OrderedContext["durableOutcomes"] = new Map();
+  const native = nativeInput?.overlay ?? new NativeOverlay(store);
   let sequence = meta.appliedSeq;
   let position = meta.appliedPos;
   for (const batch of batches) {
@@ -191,7 +214,22 @@ export const planBatches = (
     // A compacted relay may accept the same counter again under a fresh sequence.
     if (batch.counter <= (devices[batch.device] ?? 0)) continue;
     devices[batch.device] = batch.counter;
-    applyBatch({ store, device, canon, keys, kinds, dirty, outcomes, durableOutcomes, policy }, batch);
+    applyBatch(
+      {
+        store,
+        device,
+        canon,
+        keys,
+        kinds,
+        dirty,
+        outcomes,
+        durableOutcomes,
+        policy,
+        native,
+        evidence: nativeInput?.evidence,
+      },
+      batch,
+    );
   }
   const remaining = pending.filter((entry) => !outcomes.has(entry.save.id));
   const byRecord = pendingIndex(remaining.map((entry) => entry.save));
@@ -213,6 +251,7 @@ export const planBatches = (
     keys,
     kinds,
     batch: {
+      ...native.patch(),
       puts,
       pendingRemove: [...outcomes.keys()],
       outcomes: [...durableOutcomes.values()],

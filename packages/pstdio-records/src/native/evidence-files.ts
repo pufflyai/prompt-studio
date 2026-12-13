@@ -1,5 +1,5 @@
 import { type NativeEvidenceScope, nativeEvidenceScope } from "./binding";
-import { decodeEvidence, encodeEvidence } from "./evidence-codec";
+import { assertEvidenceRef, decodeEvidence, encodeEvidence } from "./evidence-codec";
 import { createNativeEvidenceIO } from "./evidence-io";
 import {
   type NativeEvidenceEntry,
@@ -60,6 +60,29 @@ export class NativeEvidenceFiles {
         throw error;
       }
     })();
+  }
+
+  /** Preparation owns this root until explicit release after durability, including cancellation/close. */
+  pinSync(scope: NativeEvidenceScope, input: NativeEvidenceRef, signal?: AbortSignal) {
+    const ref = Object.freeze(structuredClone(input));
+    if (ref.scope !== nativeEvidenceScope(scope))
+      throw new NativeEvidenceUnavailable(new Error("Native evidence belongs to another authority/field"));
+    assertEvidenceRef(ref);
+    const operation = this.operations.begin([nativeEvidenceKey(ref)], signal);
+    // Do not mark this pin as an auto-releasing returned byte lease. Its owning finally drains it.
+    return Object.freeze({
+      ref,
+      read: () => {
+        operation.assertActive();
+        const bytes = decodeEvidence(ref, this.io.read(ref));
+        operation.assertActive();
+        return bytes;
+      },
+      assertActive: operation.assertActive,
+      release() {
+        operation.finish();
+      },
+    });
   }
 
   leaseSync(scope: NativeEvidenceScope, input: NativeEvidenceRef, signal?: AbortSignal) {

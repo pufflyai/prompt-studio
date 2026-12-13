@@ -1,34 +1,36 @@
 import * as Y from "yjs";
 import {
   encodeNativeState,
-  type NativeAtom,
   NativeGraphError,
   nativeGraphCovers,
   nativeId,
-  nativeIdKey,
   nativeStateBytes,
   normalizeNativeGraph,
   sameNativeIdentity,
   withNativeDocument,
 } from "./graph";
+import { NativeGraphViews } from "./graph-views";
+import { nativeGraphLiveStride, nativeGraphStructStride, yieldNativeGraph } from "./graph-yield";
+import type { NativeSpanIndex } from "./span-index";
+import { type NativeSpan, nativeRangeEnd, nativeSpanOrigin } from "./span-types";
 
-const claims = (raw: Y.Item, cuts: number[]) => {
+function* claims(raw: Y.Item, cuts: number[]) {
   if (!(raw.content instanceof Y.ContentString)) return undefined;
   let tail = new Y.ContentString(raw.content.str);
   let previous = raw.id.clock;
   const parts: string[] = [];
-  // Official splice at actual integrated Item boundaries handles ordinary half-surrogate editing.
-  for (const cut of cuts)
-    if (cut > raw.id.clock && cut < raw.id.clock + raw.length) {
-      const right = tail.splice(cut - previous);
-      parts.push(tail.str);
-      tail = right;
-      previous = cut;
-    }
-  return parts.join("") + tail.str;
-};
+  // Digest coalescing must not hide these actual integrated Item boundaries.
+  for (const cut of cuts) {
+    const right = tail.splice(cut - previous);
+    parts.push(tail.str);
+    tail = right;
+    previous = cut;
+    yield;
+  }
+  parts.push(tail.str);
+  return parts.join("");
+}
 const assertItem = (raw: Y.Item) => {
-  // Encoded root names are not represented by Item's integrated-parent declaration.
   const parent: unknown = raw.parent;
   if (raw.parentSub !== null || (parent !== null && parent !== "t"))
     throw new NativeGraphError("Native frame has an unsupported parent");
@@ -37,79 +39,131 @@ const assertItem = (raw: Y.Item) => {
 };
 
 interface FrameClaims {
-  known: Set<string>;
-  result: Map<string, NativeAtom>;
-  cuts: Map<number, number[]>;
+  before: NativeSpanIndex;
+  result: NativeSpanIndex;
   declaredWriters: ReadonlySet<number>;
 }
-const assertClaims = (raw: Y.Item, context: FrameClaims) => {
+function* coveredRange(index: NativeSpanIndex, client: number, start: number, end: number, deleted = false) {
+  const range = index.range(client, start, end);
+  for (let step = range.next(); ; step = range.next()) {
+    if (step.done) return step.value;
+    if (deleted && !step.value.span.deleted) return false;
+    yield;
+  }
+}
+
+function* assertContent(
+  raw: Y.Item,
+  context: FrameClaims,
+  found: NativeSpan,
+  start: number,
+  stop: number,
+  live: string | undefined,
+) {
+  if (raw.content instanceof Y.ContentDeleted) {
+    if (!found.deleted) throw new NativeGraphError("Native frame erased live content");
+    return;
+  }
+  if (found.deleted) return;
+  for (let left = start; left < stop; left += nativeGraphLiveStride) {
+    const right = Math.min(stop, left + nativeGraphLiveStride);
+    if (!context.result.liveMatches(found, left, right, live!, left - raw.id.clock))
+      throw new NativeGraphError("Native frame live content differs");
+    yield;
+  }
+}
+
+function* assertClaims(raw: Y.Item, context: FrameClaims) {
   assertItem(raw);
-  const live = claims(raw, context.cuts.get(raw.id.client) ?? []);
-  for (let offset = 0; offset < raw.length; offset++) {
-    const id = nativeIdKey(raw.id.client, raw.id.clock + offset);
-    const found = context.result.get(id);
-    const origin = offset ? [raw.id.client, raw.id.clock + offset - 1] : nativeId(raw.origin);
+  const end = nativeRangeEnd(raw.id.client, raw.id.clock, raw.length);
+  const live = yield* claims(raw, context.result.itemCuts(raw.id.client, raw.id.clock, end));
+  const range = context.result.range(raw.id.client, raw.id.clock, end);
+  for (let step = range.next(); ; step = range.next()) {
+    if (step.done) {
+      if (!step.value) throw new NativeGraphError("Native frame causal identity differs");
+      break;
+    }
+    const { span: found, start, end: stop } = step.value;
+    const origin = start === raw.id.clock ? nativeId(raw.origin) : ([raw.id.client, start - 1] as const);
     if (
-      !found ||
-      !sameNativeIdentity(origin, found.origin) ||
+      !sameNativeIdentity(origin, nativeSpanOrigin(found, start)) ||
       !sameNativeIdentity(nativeId(raw.rightOrigin), found.right)
     )
       throw new NativeGraphError("Native frame causal identity differs");
-    if (!context.known.has(id) && !context.declaredWriters.has(raw.id.client))
-      throw new NativeGraphError("Undeclared native writer");
-    if (raw.content instanceof Y.ContentDeleted) {
-      if (!found.deleted) throw new NativeGraphError("Native frame erased live content");
-    } else if (!found.deleted && live!.charCodeAt(offset) !== found.unit)
-      throw new NativeGraphError("Native frame live content differs");
+    yield* assertContent(raw, context, found, start, stop, live);
+    yield;
   }
-};
-const assertDeletions = (decoded: ReturnType<typeof Y.decodeUpdate>, result: Map<string, NativeAtom>) => {
+  if (
+    !(yield* coveredRange(context.before, raw.id.client, raw.id.clock, end)) &&
+    !context.declaredWriters.has(raw.id.client)
+  )
+    throw new NativeGraphError("Undeclared native writer");
+}
+function* assertDeletions(decoded: ReturnType<typeof Y.decodeUpdate>, result: NativeSpanIndex) {
   for (const [client, ranges] of decoded.ds.clients)
-    for (const range of ranges)
-      for (let offset = 0; offset < range.len; offset++)
-        if (!result.get(nativeIdKey(client, range.clock + offset))?.deleted)
-          throw new NativeGraphError("Unresolved native deletion");
-};
-const assertOmittedBasis = (skip: Y.Skip, context: FrameClaims) => {
-  const end = skip.id.clock + skip.length;
-  if (!Number.isSafeInteger(skip.id.clock) || !Number.isSafeInteger(end) || skip.id.clock < 0 || skip.length <= 0)
-    throw new NativeGraphError("Invalid omitted native basis range");
-  for (let clock = skip.id.clock; clock < end; clock++) {
-    const id = nativeIdKey(skip.id.client, clock);
-    if (!context.known.has(id) || !context.result.has(id))
-      throw new NativeGraphError("Omitted native frame range is not supplied by its basis");
+    for (const range of ranges) {
+      const end = nativeRangeEnd(client, range.clock, range.len);
+      if (!(yield* coveredRange(result, client, range.clock, end, true)))
+        throw new NativeGraphError("Unresolved native deletion");
+      yield;
+    }
+}
+function* assertOmittedBasis(skip: Y.Skip, context: FrameClaims) {
+  const end = nativeRangeEnd(skip.id.client, skip.id.clock, skip.length);
+  if (
+    !(yield* coveredRange(context.before, skip.id.client, skip.id.clock, end)) ||
+    !(yield* coveredRange(context.result, skip.id.client, skip.id.clock, end))
+  )
+    throw new NativeGraphError("Omitted native frame range is not supplied by its basis");
+}
+
+function* frameChecks(update: string, context: FrameClaims) {
+  const decoded = Y.decodeUpdate(nativeStateBytes(update));
+  for (const raw of decoded.structs) {
+    if (raw instanceof Y.Skip) yield* assertOmittedBasis(raw, context);
+    else {
+      if (!(raw instanceof Y.Item)) throw new NativeGraphError("Native frame has erased parent identity");
+      yield* assertClaims(raw, context);
+    }
+    yield;
   }
-};
+  yield* assertDeletions(decoded, context.result);
+}
+
+const completeFrame = (basis: string, update: string) =>
+  withNativeDocument(basis, (document) => {
+    Y.applyUpdate(document, nativeStateBytes(update));
+    return encodeNativeState(document);
+  });
 
 /** Writer declarations must already be authenticated by the private context/preparation owner. */
 export const validateNativeFrame = (basis: string, update: string, declaredWriters: ReadonlySet<number>) => {
   const before = normalizeNativeGraph(basis);
-  const completed = withNativeDocument(basis, (document) => {
-    Y.applyUpdate(document, nativeStateBytes(update));
-    return encodeNativeState(document);
-  });
+  const completed = completeFrame(basis, update);
   const after = normalizeNativeGraph(completed);
-  const cuts = withNativeDocument(completed, (document) => {
-    const result = new Map<number, number[]>();
-    for (const [client, structs] of document.store.clients)
-      result.set(
-        client,
-        [...new Set(structs.flatMap((item) => [item.id.clock, item.id.clock + item.length]))].sort((a, b) => a - b),
-      );
-    return result;
-  });
-  const known = new Set(before.atoms.map((atom) => nativeIdKey(atom.client, atom.clock)));
-  const result = new Map(after.atoms.map((atom) => [nativeIdKey(atom.client, atom.clock), atom]));
-  const decoded = Y.decodeUpdate(nativeStateBytes(update));
-  for (const raw of decoded.structs) {
-    if (raw instanceof Y.Skip) {
-      assertOmittedBasis(raw, { known, result, cuts, declaredWriters });
-      continue;
-    }
-    if (!(raw instanceof Y.Item)) throw new NativeGraphError("Native frame has erased parent identity");
-    assertClaims(raw, { known, result, cuts, declaredWriters });
+  const context = { before: before.index, result: after.index, declaredWriters };
+  for (const _ of frameChecks(update, context)) {
   }
-  assertDeletions(decoded, result);
   if (!nativeGraphCovers(completed, basis)) throw new NativeGraphError("Native frame lost its basis");
+  return completed;
+};
+
+export const validateNativeFrameAsync = async (
+  basis: string,
+  update: string,
+  declaredWriters: ReadonlySet<number>,
+  signal: AbortSignal,
+  views = new NativeGraphViews(signal),
+) => {
+  signal.throwIfAborted();
+  const before = await views.normalizeAsync(basis);
+  const completed = completeFrame(basis, update);
+  const after = await views.normalizeAsync(completed);
+  let count = 0;
+  for (const _ of frameChecks(update, { before: before.index, result: after.index, declaredWriters })) {
+    signal.throwIfAborted();
+    if (++count % nativeGraphStructStride === 0) await yieldNativeGraph(signal);
+  }
+  if (!(await views.covers(completed, basis))) throw new NativeGraphError("Native frame lost its basis");
   return completed;
 };

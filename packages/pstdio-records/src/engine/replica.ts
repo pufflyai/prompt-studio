@@ -1,18 +1,25 @@
-import { checkLimits, validateChanges } from "../core/limits";
-import { fold } from "../core/merge";
 import type { Change, JsonObject, OrderedBatch, Save, Schema } from "../core/types";
+import { assertNativeResend, sealNativeAssignments } from "../native/assignment";
+import { foldGenericRuns } from "../native/coalescing";
+import type { NativeEvidenceFiles } from "../native/evidence-files";
+import { NativeOverlay } from "../native/metadata";
+import type { NativeAuthorPreparation } from "../native/preparation";
+import { type NativeJoinTarget, prepareReplicaJoin } from "../native/replica-join";
+import { planReplicaNative } from "../native/replica-plan";
+import { adoptNativeReplica } from "../native/replica-transitions";
+import { hasNativeTransitionState } from "../native/transition-preparation";
 import type { Store } from "../store/store";
 import type { Meta, PendingEntry, SaveAdmission } from "../store/types";
-import { admissionEntry, admissionOf, checkAdmission, withAdmission } from "./admissions";
-import { type Adoption, planAdoption, planJoin } from "./adoption";
-import { completeTexts, validateKinds } from "./authoring";
-import { retainedOutcome } from "./history";
+import { admissionOf, withAdmission } from "./admissions";
+import { type Adoption, planAdoption } from "./adoption";
+import { type AuthoredState, planReplicaSave } from "./author-plan";
+import { retainedOutcome, settleReplicaOutcomes } from "./history";
 import { planBatches } from "./ordered";
 import type { OrderedPolicy } from "./ordered-policy";
+import { pageRecordsOf } from "./pages";
 import {
   batchPending,
   type ChangeEvent,
-  canonicalOf,
   type Orderer,
   pendingIndex,
   pendingTextUpdatesOf,
@@ -20,8 +27,6 @@ import {
   syncState,
   textStateOf,
   valueChange,
-  visible,
-  withoutNoops,
 } from "./state";
 
 export type { Adoption } from "./adoption";
@@ -35,6 +40,7 @@ export interface ReplicaOptions {
   foldThreshold?: number;
   maxBatchSaves?: number;
   orderedPolicy?: OrderedPolicy;
+  nativeEvidence?: NativeEvidenceFiles;
 }
 export interface SaveOptions {
   id?: string;
@@ -98,65 +104,55 @@ export class Replica {
 
   /** Locally atomic. Await store.durable() before reporting the save to a caller. */
   save(input: Change[], options: SaveOptions = {}) {
-    checkAdmission(this.store, options.id, options.admission);
-    // The durable queue must not retain caller-owned mutable objects.
-    validateChanges(input, this.schema);
-    let changes = structuredClone(input);
-    const current = this.store.getMany(changes.map((change) => ({ id: change.id })));
-    validateKinds(changes, current);
-    completeTexts(changes, (id, path) => this.textState(id, path));
-    if (!options.conditional) changes = withoutNoops(changes, current);
-    const meta = this.store.meta();
-    if (
-      options.base !== undefined &&
-      (!Number.isSafeInteger(options.base) || options.base < 0 || options.base > meta.appliedPos)
-    )
-      throw new Error("Invalid observed position");
-    const save: Save = {
-      id: options.id ?? `${this.device}:${changes.length ? meta.saveN + 1 : "noop"}`,
-      device: this.device,
-      base: options.base ?? meta.appliedPos,
-      changes,
-      at: Date.now(),
-      ...(options.conditional ? { conditional: true } : {}),
-      ...(options.actor ? { actor: options.actor } : {}),
-    };
-    if (!changes.length) {
-      if (options.admission)
-        this.store.commit({ outcomes: [admissionEntry(save.id, options.admission, { status: "synced" })] });
-      this.outcomes.set(save.id, { status: "synced" });
-      return save;
+    const state = this.store.plan("commit", (read) =>
+      planReplicaSave(
+        read,
+        this.device,
+        this.pendingList,
+        input,
+        options,
+        !!this.orderer?.immediate,
+        this.opts.orderedPolicy,
+        this.opts.nativeEvidence,
+      ),
+    );
+    this.installAuthored(state);
+    return structuredClone(state.save);
+  }
+
+  /** Private native final planner; no file/secret await can occur inside its mutation. */
+  nativeCommit(prepared: NativeAuthorPreparation) {
+    const result = this.store.plan<ReturnType<typeof planReplicaNative>["value"]>("commit", (read) =>
+      planReplicaNative(
+        read,
+        this.device,
+        prepared,
+        !!this.orderer?.immediate,
+        this.opts.orderedPolicy,
+        this.opts.nativeEvidence,
+      ),
+    );
+    if ("authored" in result && result.authored) this.installAuthored(result.authored);
+    return result.result;
+  }
+
+  private installAuthored(state: AuthoredState) {
+    if (!state.save.changes.length) {
+      for (const [id, outcome] of state.outcomes) this.outcomes.set(id, outcome);
+      return;
     }
-    const next = [...this.pendingList, { save, batch: null }];
-    const index = pendingIndex(next.map((entry) => entry.save));
-    const kinds = new Map(changes.map((change) => [change.id, change.kind]));
-    const puts = [...kinds].flatMap(([id, kind]) => {
-      const record = visible(id, kind, canonicalOf(current.get(id)), index.get(id));
-      return record ? [record] : [];
-    });
-    checkLimits(puts);
-    if (this.orderer?.immediate) {
-      this.applyBatches(
-        [{ seq: meta.appliedSeq + 1, device: this.device, counter: meta.counter + 1, saves: [save] }],
-        "local",
-        { saveN: meta.saveN + 1, counter: meta.counter + 1 },
-        options.admission ? { id: save.id, admission: options.admission } : undefined,
-      );
-    } else {
-      this.store.commit({
-        puts,
-        pendingAdd: [save],
-        meta: { saveN: meta.saveN + 1 },
-        ...(options.admission && { outcomes: [admissionEntry(save.id, options.admission)] }),
-      });
-      this.outcomes.delete(save.id);
-      this.pendingList = next;
-      this.pendingByRecord = index;
-      this.emit({ ids: [...kinds.keys()], kinds: [...new Set(kinds.values())], origin: "local", seq: meta.appliedSeq });
-      this.maybeFold();
-      this.scheduleFlush();
-    }
-    return structuredClone(save);
+    this.pendingList = state.pending;
+    this.pendingByRecord = state.byRecord;
+    this.outcomes.delete(state.save.id);
+    for (const [id, outcome] of state.outcomes) this.outcomes.set(id, outcome);
+    if (state.outcomes.size)
+      void this.store
+        .durable()
+        .then(() => this.settle(state.outcomes))
+        .catch(() => {});
+    if (state.event?.ids.length) this.emit(state.event);
+    if (state.queued) this.maybeFold();
+    this.scheduleFlush();
   }
 
   outcome(saveId: string) {
@@ -192,15 +188,8 @@ export class Replica {
     const unsent = this.pendingList.filter((entry) => entry.batch === null);
     if (unsent.length <= threshold) return;
     let saveN = this.store.meta().saveN;
-    const folded = fold(
-      unsent.map((entry) => entry.save),
-      this.device,
-      () => `${this.device}:${++saveN}`,
-    );
-    const next = [
-      ...this.pendingList.filter((entry) => entry.batch !== null),
-      ...folded.map((save) => ({ save, batch: null })),
-    ];
+    const folded = foldGenericRuns(this.store, unsent, this.device, () => `${this.device}:${++saveN}`);
+    const next = [...this.pendingList.filter((entry) => entry.batch !== null), ...folded];
     this.store.commit({ pendingReplace: next, meta: { saveN } });
     this.reloadPending();
   }
@@ -222,7 +211,18 @@ export class Replica {
     const chunk = batchPending(this.pendingList, Math.min(this.opts.maxBatchSaves ?? 2000, 4095));
     if (!chunk.length) return;
     const counter = this.store.meta().counter + 1;
-    this.store.commit({ pendingAssign: { ids: chunk.map((entry) => entry.save.id), counter }, meta: { counter } });
+    this.store.plan("commit", (read) => {
+      const native = new NativeOverlay(read);
+      sealNativeAssignments(native, chunk, counter, read.meta());
+      return {
+        batch: {
+          ...native.patch(),
+          pendingAssign: { ids: chunk.map((entry) => entry.save.id), counter },
+          meta: { counter },
+        },
+        value: undefined,
+      };
+    });
     for (const entry of chunk) entry.batch = counter;
     this.push(
       counter,
@@ -231,6 +231,7 @@ export class Replica {
   }
 
   private push(counter: number, saves: Save[]) {
+    assertNativeResend(new NativeOverlay(this.store), saves, counter);
     this.inflight = counter;
     const orderer = this.orderer;
     void this.store
@@ -260,9 +261,17 @@ export class Replica {
     extraMeta: Partial<Meta> = {},
     admitted?: { id: string; admission: SaveAdmission },
   ) {
-    const plan = planBatches(this.store, this.device, batches, this.pendingList, extraMeta, this.opts.orderedPolicy);
+    if (!batches.some((batch) => batch.seq > this.meta().appliedSeq)) return;
+    const plan = this.store.plan("commit", (read) => {
+      const next = planBatches(read, this.device, batches, this.pendingList, extraMeta, this.opts.orderedPolicy, {
+        evidence: this.opts.nativeEvidence,
+      });
+      return {
+        batch: next ? withAdmission(next.batch, admitted, admitted ? next.outcomes.get(admitted.id) : undefined) : {},
+        value: next,
+      };
+    });
     if (!plan) return;
-    this.store.commit(withAdmission(plan.batch, admitted, admitted ? plan.outcomes.get(admitted.id) : undefined));
     // Same-tick bulk imports must not retain every record value until the shared fsync.
     const outcomes = plan.outcomes;
     this.pendingList = plan.remaining;
@@ -284,43 +293,41 @@ export class Replica {
   }
 
   private settle(outcomes: Map<string, SaveOutcome | undefined>) {
-    for (const [id, outcome] of outcomes) {
-      for (const waiter of this.waiters.get(id) ?? []) waiter(outcome);
-      this.waiters.delete(id);
-    }
-    while (this.outcomes.size > 10000) this.outcomes.delete(this.outcomes.keys().next().value!);
+    settleReplicaOutcomes(outcomes, this.waiters, this.outcomes);
   }
 
   /** Queue local data before joining; callers must not re-save the imported changes. */
-  prepareJoin() {
-    this.store.reset(planJoin(this.store, this.device, this.pendingList));
-    this.reloadPending();
-    this.inflight = null;
+  prepareJoin(observed?: NativeJoinTarget, signal?: AbortSignal) {
+    return prepareReplicaJoin(
+      this.store,
+      this.device,
+      this.pendingList,
+      this.opts.nativeEvidence,
+      observed,
+      signal,
+      () => {
+        this.reloadPending();
+        this.inflight = null;
+      },
+    );
   }
 
   pageRecords(bucket: number) {
-    return this.store.bucket(bucket).flatMap((record) => {
-      const canon = canonicalOf(record);
-      return canon
-        ? [
-            {
-              id: canon.id,
-              kind: canon.kind,
-              val: canon.val,
-              stamps: canon.stamps,
-              texts: canon.texts,
-              rev: canon.rev,
-              deleted: canon.deleted,
-            },
-          ]
-        : [];
-    });
+    return pageRecordsOf(this.store, bucket);
   }
 
-  adopt(input: Adoption) {
+  adopt(input: Adoption, signal = new AbortController().signal) {
+    if (hasNativeTransitionState(this.store))
+      return adoptNativeReplica(this.store, this.device, this.opts.nativeEvidence, input, signal, (plan, before) =>
+        this.installAdoption(input, plan, before),
+      );
     const before = this.pendingList;
     const plan = planAdoption(this.store, this.device, input, before);
     this.store.commit(plan.batch);
+    this.installAdoption(input, plan, before);
+  }
+
+  private installAdoption(input: Adoption, plan: ReturnType<typeof planAdoption>, before: PendingEntry[]) {
     this.reloadPending();
     this.inflight = null;
     const retained = new Set(this.pendingList.map((entry) => entry.save.id));

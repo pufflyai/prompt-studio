@@ -3,7 +3,7 @@ import { checkLimits } from "../core/limits";
 import { flatten } from "../core/paths";
 import type { Change, Json, RecordState, Save } from "../core/types";
 import { ownerOf } from "../store/registry";
-import type { Store } from "../store/store";
+import type { StoreReadView } from "../store/store";
 import { BUCKETS, type Meta, type PendingEntry } from "../store/types";
 import { unconfirmedOutcomes } from "./history";
 import { canonicalOf, type PageRecord, pendingIndex, visible } from "./state";
@@ -20,6 +20,16 @@ export interface Adoption {
   refound?: boolean;
   relayStateId?: string | null;
 }
+
+export const validateAdoptionRecord = (store: StoreReadView, input: Adoption, record: PageRecord) => {
+  ownerOf(record.kind);
+  if (!input.buckets.includes(bucketOf(record.id, BUCKETS))) throw new Error("Record outside adopted buckets");
+  const previous = canonicalOf(store.get(record.id));
+  if (previous && previous.kind !== record.kind) throw new Error(`Record kind cannot change: ${record.id}`);
+  const canonical: RecordState = { ...record, canon: null, vdeleted: record.deleted };
+  checkLimits([canonical]);
+  return canonicalOf(canonical)!;
+};
 
 const rebase = (save: Save, base: number) => ({
   ...save,
@@ -58,7 +68,7 @@ const visiblePuts = (records: Map<string, RecordState>, pending: PendingEntry[],
 };
 
 /** Local canonical data and unsent drafts become one durable queue before any network work. */
-export const planJoin = (store: Store, device: string, pending: PendingEntry[]) => {
+export const planJoin = (store: StoreReadView, device: string, pending: PendingEntry[]) => {
   let saveN = store.meta().saveN;
   const imported: PendingEntry[] = [];
   for (const record of store.scanAll()) {
@@ -88,7 +98,7 @@ export const planJoin = (store: Store, device: string, pending: PendingEntry[]) 
   return { puts: visiblePuts(new Map(), queue), pendingReplace: queue, meta };
 };
 
-export const planAdoption = (store: Store, device: string, input: Adoption, pending: PendingEntry[]) => {
+export const planAdoption = (store: StoreReadView, device: string, input: Adoption, pending: PendingEntry[]) => {
   const mine = input.devices[device] ?? 0;
   const remaining = input.refound
     ? pending.map((entry) => ({ save: { ...rebase(entry.save, input.upToPos), conditional: undefined }, batch: null }))
@@ -96,13 +106,7 @@ export const planAdoption = (store: Store, device: string, input: Adoption, pend
   const retained = new Set(remaining.map((entry) => entry.save.id));
   const records = new Map<string, RecordState>();
   for (const record of input.records) {
-    ownerOf(record.kind);
-    if (!input.buckets.includes(bucketOf(record.id, BUCKETS))) throw new Error("Record outside adopted buckets");
-    const previous = canonicalOf(store.get(record.id));
-    if (previous && previous.kind !== record.kind) throw new Error(`Record kind cannot change: ${record.id}`);
-    const canonical: RecordState = { ...record, canon: null, vdeleted: record.deleted };
-    checkLimits([canonical]);
-    records.set(record.id, canonicalOf(canonical)!);
+    records.set(record.id, validateAdoptionRecord(store, input, record));
   }
   return {
     remaining,

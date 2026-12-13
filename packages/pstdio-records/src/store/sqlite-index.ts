@@ -4,19 +4,20 @@ import { bucketOf } from "../core/ids";
 import { valueAt } from "../core/paths";
 import type { CountQuery, Cursor, RecordState, Schema, WindowQuery, WindowResult } from "../core/types";
 import { initializeReadModelState, invalidateReadModels, noteReadModelMutation } from "../read-models/storage-state";
-import { decodeStagedEntry, decodeStamps, decodeTexts, encodeStamps, encodeTexts } from "./codec";
+import { decodeStamps, decodeTexts, encodeStamps, encodeTexts } from "./codec";
 import { countMatching, valueBytes } from "./count";
-import { removedPendingIds, writeOutcomes } from "./outcomes";
+import { writeOutcomes } from "./outcomes";
+import { applyPending, readNativeRetainedPending, readPending } from "./pending";
 import { windowSql } from "./query";
 import { hasReference, type ReferenceTargetQuery, referencePage, referenceTargetPage } from "./ref-query";
 import { references } from "./references";
 import { ownerOf, readKinds, registerKinds } from "./registry";
+import { applyStages, decodeStage } from "./staging";
 import {
   BUCKETS,
   type CommitBatch,
   defaultMeta,
   type Meta,
-  type PendingEntry,
   type ReferenceQuery,
   type RefRow,
   type StagedEntry,
@@ -170,53 +171,15 @@ export class SqliteIndex {
     noteReadModelMutation(this.db, batch);
     if (batch.clearBuckets?.length) this.clearBuckets(batch.clearBuckets);
     for (const record of batch.puts ?? []) this.put(record);
-    const removed = this.applyPending(batch);
+    applyStages(this.db, batch);
+    const removed = applyPending(this.db, batch);
+    // Native path facts are durable in this same mutation before bounded public receipt eviction.
     writeOutcomes(this.db, batch.outcomes ?? []);
     for (const id of removed) this.stmt("DELETE FROM outcomes WHERE save = ? AND status = 'authored'").run(id);
-    for (const entry of batch.stagedAdd ?? []) {
-      this.stmt("INSERT OR REPLACE INTO staged VALUES (?, ?, ?, ?, ?)").run(
-        entry.owner,
-        entry.operation,
-        JSON.stringify(
-          entry.assets || entry.internal
-            ? { expected: entry.expected, assets: entry.assets, internal: entry.internal }
-            : entry.expected,
-        ),
-        entry.cancelled ?? null,
-        entry.at ?? Date.now(),
-      );
-    }
-    for (const entry of batch.stagedRemove ?? [])
-      this.stmt("DELETE FROM staged WHERE owner = ? AND operation = ?").run(entry.owner, entry.operation);
     if (batch.meta)
       this.stmt("INSERT OR REPLACE INTO meta VALUES ('meta', ?)").run(
         JSON.stringify({ ...this.meta(), ...batch.meta }),
       );
-  }
-
-  private applyPending(batch: CommitBatch) {
-    const replaced = batch.pendingReplace ? removedPendingIds(this.pending(), batch.pendingReplace) : [];
-    if (batch.pendingReplace) {
-      this.stmt("DELETE FROM pending").run();
-      for (const entry of batch.pendingReplace) {
-        this.stmt("INSERT INTO pending (id, save, batch) VALUES (?, ?, ?)").run(
-          entry.save.id,
-          JSON.stringify(entry.save),
-          entry.batch,
-        );
-      }
-    }
-    for (const save of batch.pendingAdd ?? [])
-      this.stmt("INSERT OR IGNORE INTO pending (id, save, batch) VALUES (?, ?, NULL)").run(
-        save.id,
-        JSON.stringify(save),
-      );
-    for (const id of batch.pendingRemove ?? []) this.stmt("DELETE FROM pending WHERE id = ?").run(id);
-    if (batch.pendingAssign) {
-      for (const id of batch.pendingAssign.ids)
-        this.stmt("UPDATE pending SET batch = ? WHERE id = ?").run(batch.pendingAssign.counter, id);
-    }
-    return [...replaced, ...(batch.pendingRemove ?? [])];
   }
 
   commit(batch: CommitBatch) {
@@ -241,19 +204,15 @@ export class SqliteIndex {
     return !!this.stmt("SELECT 1 FROM pending WHERE id = ?").get(id);
   }
 
-  pending() {
-    const rows = this.stmt("SELECT save, batch FROM pending ORDER BY n").all() as {
-      save: string;
-      batch: number | null;
-    }[];
-    return rows.map((row) => ({ save: JSON.parse(row.save), batch: row.batch }) as PendingEntry);
-  }
+  pending = () => readPending(this.db);
+  nativeRetainedPending = (id: string) => readNativeRetainedPending(this.db, id);
 
   staged(owner: string, operation: string) {
     const row = this.stmt("SELECT * FROM staged WHERE owner = ? AND operation = ?").get(owner, operation) as
       | (Omit<StagedEntry, "expected"> & { expected: string })
       | null;
-    return row ? decodeStagedEntry(row) : undefined;
+    if (!row) return undefined;
+    return decodeStage(row);
   }
 
   query(query: WindowQuery) {
