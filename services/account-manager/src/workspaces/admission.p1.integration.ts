@@ -90,9 +90,34 @@ test("independent deployment controllers share the same effective monthly budget
   expect(active.rows[0]?.count).toBe(12);
   const newProduction = launch();
   expect((await request(1, "", newProduction)).status).toBe(200);
+  const reducedReceipt = {
+    ...newProduction,
+    state: "canceled",
+    launch_attempts: 1,
+    provider_kind: "kubernetes",
+    provider_ref: {
+      id: `pocketcoder-ws-${newProduction.workspace_id}`,
+      namespace: "workspace-pods",
+      terminationEvidence: {
+        job: {
+          metadata: {
+            uid: crypto.randomUUID(),
+            namespace: "workspace-pods",
+            labels: { "pocketcoder.workspace": crypto.randomUUID() },
+          },
+        },
+      },
+    },
+  };
+  expect(await (await request(1, "/reconcile", reducedReceipt)).json()).toMatchObject({ released: false });
+  reducedReceipt.provider_ref.terminationEvidence.job.metadata.labels["pocketcoder.workspace"] =
+    newProduction.workspace_id;
+  expect(await (await request(1, "/reconcile", reducedReceipt)).json()).toMatchObject({ released: true });
+  const overdueProduction = launch();
+  expect((await request(1, "", overdueProduction)).status).toBe(200);
   await owner.query(
     "UPDATE pstdio_workspace_budget.reservations SET reserved_until = now() WHERE deployment = 'staging' AND released_at IS NULL",
   );
   expect((await request(1, "", launch())).status).toBe(403);
-  expect((await request(1, "", newProduction)).status).toBe(403);
+  expect((await request(1, "", overdueProduction)).status).toBe(403);
 });
