@@ -31,6 +31,7 @@ export type OpencodeSessionMessageInfo = {
   id?: string;
   role?: string;
   sessionID?: string;
+  harnessRequestId?: string;
   modelID?: string;
   providerID?: string;
   time?: {

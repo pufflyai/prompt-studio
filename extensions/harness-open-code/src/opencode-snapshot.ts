@@ -67,7 +67,12 @@ const convertMessage = (message: Exclude<SessionMessageInfo, { type: "idle" }>) 
       };
     case "user":
       return {
-        info: { ...info, role: "user" },
+        info: {
+          ...info,
+          role: "user",
+          harnessRequestId:
+            typeof message.metadata?.pstdioRequestId === "string" ? message.metadata.pstdioRequestId : undefined,
+        },
         parts: [
           { type: "text", text: message.text },
           ...(message.files ?? []).map((file, index) => ({
