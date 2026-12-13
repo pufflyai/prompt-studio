@@ -1,5 +1,5 @@
 import { expect } from "bun:test";
-import { copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -18,7 +18,7 @@ export const cleanup = async () => {
 
 const observeHost = async (executable: string, home: string, source: string, scenario: string) => {
   const args = [executable, join(import.meta.dir, "prepared-host.fixture.ts"), source];
-  if (scenario === "same-build-restart") args.push(executable);
+  if (scenario === "live-upgrade") args.push(executable);
   const child = Bun.spawn(args, {
     env: { ...process.env, PSTDIO_HOME: home },
     stdin: "ignore",
@@ -50,12 +50,12 @@ const observeHost = async (executable: string, home: string, source: string, sce
   expect(observation.error).toBeUndefined();
   expect(observation.value).toBe("prepared-value");
   expect(observation.phases.map(({ state }) => state)).toEqual(
-    Array(scenario === "same-build-restart" ? 7 : 6).fill("completed"),
+    Array(scenario === "live-upgrade" ? 7 : 6).fill("completed"),
   );
   return observation;
 };
 
-export const runCompatibility = async () => {
+const createHost = () => {
   const root = mkdtempSync(join(tmpdir(), "prepared-host-compatibility-"));
   roots.push(root);
   const source = join(root, "source");
@@ -81,6 +81,26 @@ export const runCompatibility = async () => {
     'export default { commands: [{ id: "value", ref: { kind: "command", id: "value" }, title: "Value", run: async () => "prepared-value" }] };',
   );
 
+  return { executable, home, source };
+};
+
+export const runLiveUpgrade = async () => {
+  const { executable, home, source } = createHost();
+  const live = await observeHost(executable, home, source, "live-upgrade");
+  const upgraded = live.upgraded!;
+  expect(upgraded.version).toBe("1.0.1");
+  expect(upgraded.host).toBe(live.prepared!.host);
+  expect(upgraded.id).not.toBe(live.prepared!.id);
+
+  const replaced = await observeHost(executable, home, source, "restart-after-upgrade");
+  expect(replaced.host.executableMtimeMs).not.toBe(live.host.executableMtimeMs);
+  expect(replaced.acceptedBefore).toBeNull();
+  expect(replaced.prepared!.id).not.toBe(upgraded.id);
+  expect(replaced.prepared!.entryPath).not.toBe(upgraded.entryPath);
+};
+
+export const runCompatibility = async () => {
+  const { executable, home, source } = createHost();
   const first = await observeHost(executable, home, source, "cold-host");
   expect(first.acceptedBefore).toBeNull();
   const restarted = await observeHost(executable, home, source, "same-build-restart");
@@ -88,11 +108,8 @@ export const runCompatibility = async () => {
   expect(restarted.prepared).toEqual(first.prepared);
   expect(restarted.artifact).toEqual(first.artifact);
 
-  const upgraded = restarted.upgraded!;
-  expect(upgraded.version).toBe("1.0.1");
-  expect(upgraded.host).toBe(first.prepared!.host);
-  expect(upgraded.id).not.toBe(first.prepared!.id);
-
+  const stamp = statSync(executable);
+  utimesSync(executable, stamp.atime, new Date(stamp.mtimeMs + 2000));
   const replaced = await observeHost(executable, home, source, "replaced-host-build");
   expect(replaced.host.executable).toBe(first.host.executable);
   expect(replaced.host.executableMtimeMs).not.toBe(first.host.executableMtimeMs);
@@ -100,6 +117,6 @@ export const runCompatibility = async () => {
   expect(replaced.host.bunRevision).toBe(first.host.bunRevision);
   // The warm acceptance fast path must reject output compiled by a different host build.
   expect(replaced.acceptedBefore).toBeNull();
-  expect(replaced.prepared!.id).not.toBe(upgraded.id);
-  expect(replaced.prepared!.entryPath).not.toBe(upgraded.entryPath);
+  expect(replaced.prepared!.id).not.toBe(first.prepared!.id);
+  expect(replaced.prepared!.entryPath).not.toBe(first.prepared!.entryPath);
 };
