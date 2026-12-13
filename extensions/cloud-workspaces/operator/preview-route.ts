@@ -43,6 +43,21 @@ async function invite(controller: string, relay: string, key: string, expiresAt:
   };
 }
 
+async function readConfig(prepared: Response, origin: string, expiresAt: number, leased: boolean) {
+  const config = (await prepared.json().catch(() => null)) as {
+    origin?: string;
+    expiresAt?: number;
+    leased?: boolean;
+  } | null;
+  if (config?.origin !== origin || !config.expiresAt || (config.leased === true) !== leased)
+    throw new WorkflowError(409, "Start a preview with the current isolated preview template.");
+  if (config.expiresAt > expiresAt) {
+    if (leased) throw new WorkflowError(425, "Refreshing preview access.");
+    throw new WorkflowError(409, "Unexpected preview expiry.");
+  }
+  return { expiresAt: config.expiresAt };
+}
+
 export function createPreviewOpener(controller: string, routes: Routes) {
   return async (id: string, key: string, deadline?: number) => {
     const lifetime = await workspaceDeadline(controller, id, key);
@@ -58,9 +73,7 @@ export function createPreviewOpener(controller: string, routes: Routes) {
     if ([404, 425, 502, 503].includes(prepared.status))
       throw new WorkflowError(425, "Prompt Studio is still starting.");
     if (!prepared.ok) throw new WorkflowError(prepared.status, "Preview setup failed.");
-    const config = (await prepared.json().catch(() => null)) as { origin?: string; expiresAt?: number } | null;
-    if (config?.origin !== origin || !config.expiresAt || config.expiresAt > expiresAt)
-      throw new WorkflowError(409, "Start a preview with the current isolated preview template.");
+    const config = await readConfig(prepared, origin, expiresAt, deadline !== undefined);
     // Route and certificate setup can span several short browser leases.
     await routes.ensure(id, deadline === undefined ? config.expiresAt : lifetime);
     if (!(await routes.healthy(origin, id)))

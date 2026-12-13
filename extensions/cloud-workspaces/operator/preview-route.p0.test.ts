@@ -19,6 +19,7 @@ test("concurrent previews keep their own origin, invitation and original deadlin
       if (path.endsWith("/prepare")) {
         const config = (await request.json()) as { origin: string; expiresAt: number };
         calls.push({ id, ...config });
+        if (id === ids[1]) return Response.json({ ...config, expiresAt: deadline });
         return Response.json(config);
       }
       if (path.endsWith("/invite"))
@@ -54,5 +55,6 @@ test("concurrent previews keep their own origin, invitation and original deadlin
   const limit = Date.now() + 30000;
   await expect(open(ids[0], "operator-key", limit)).rejects.toThrow("Invalid preview invitation");
   expect(calls.at(-1)?.expiresAt).toBe(limit);
+  await expect(open(ids[1], "operator-key", limit)).rejects.toMatchObject({ status: 425 });
   expect(b.url).toContain("#invite=" + "b".repeat(43));
 });
