@@ -22,7 +22,7 @@ const previewDocker = (runner: DockerRunner, context?: string) => {
 const previewBuilder = async (docker: ReturnType<typeof previewDocker>, name: string, context: string) => {
   const result = await docker(["buildx", "inspect", name]).catch((error: unknown) => {
     const message = error instanceof Error ? error.message : String(error);
-    if (message.includes(`no builder "${name}" found`) || message.includes(`failed to find instance "${name}"`)) return;
+    if (message.includes(`no builder "${name}" found`)) return;
     throw error;
   });
   if (!result) return "absent";
@@ -123,11 +123,33 @@ export const openExistingPreview = async (runner: DockerRunner, stackName: strin
   return `http://127.0.0.1:${port}/`;
 };
 
+const releaseBuilderState = async (docker: ReturnType<typeof previewDocker>, stackName: string) => {
+  // Buildx can remove its registry entry before the daemon removes the single node and cache volume.
+  const node = `buildx_buildkit_${stackName}0`;
+  const { stdout: containers } = await docker(["container", "ls", "--all", "--quiet", "--filter", `name=^/${node}$`]);
+  const containerIds = outputLines(containers);
+  if (containerIds.length) await docker(["container", "rm", "--force", ...containerIds]);
+  const { stdout: volumes } = await docker(["volume", "ls", "--quiet", "--filter", `name=^${node}_state$`]);
+  const volumeNames = outputLines(volumes);
+  if (volumeNames.length) await docker(["volume", "rm", ...volumeNames]);
+};
+
+const releaseOrphanedPreviewVolumes = async (docker: ReturnType<typeof previewDocker>, stackName: string) => {
+  const { stdout } = await docker(["volume", "ls", "--quiet", "--filter", `name=^${stackName}_`]);
+  for (const volume of outputLines(stdout)) {
+    const labels = await docker(["volume", "inspect", "--format", "{{json .Labels}}", volume]);
+    const owner = JSON.parse(labels.stdout) as Record<string, string> | null;
+    // A daemon interruption during removal can leave the private directory after its labels are gone.
+    if (!owner || Object.keys(owner).length === 0) await docker(["volume", "rm", volume]);
+  }
+};
+
 export const releasePreviewStack = async (
   runner: DockerRunner,
   stackName: string,
   context?: string,
   expectedDaemonId?: string,
+  ownsBuilder = false,
 ) => {
   // Compose labels survive edits to the checkout or changes to its branch.
   const docker = await requirePreviewDocker(runner, context, expectedDaemonId);
@@ -139,6 +161,9 @@ export const releasePreviewStack = async (
   const image = previewImage(stackName);
   const { stdout } = await docker(["image", "ls", "--quiet", "--filter", `reference=${image}`]);
   if (stdout.trim()) await docker(["image", "rm", image]);
-  if (context && (await previewBuilder(docker, stackName, context)) === "owned")
-    await docker(["buildx", "rm", "--force", stackName]);
+  if (!context) return;
+  const builder = await previewBuilder(docker, stackName, context);
+  if (builder === "owned") await docker(["buildx", "rm", "--force", stackName]);
+  if (builder === "owned" || (builder === "absent" && ownsBuilder)) await releaseBuilderState(docker, stackName);
+  if (ownsBuilder) await releaseOrphanedPreviewVolumes(docker, stackName);
 };

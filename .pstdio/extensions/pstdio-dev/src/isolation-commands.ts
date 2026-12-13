@@ -86,7 +86,7 @@ const releaseRegisteredPreview = async (
   if (!record || (generation && record.generation !== generation)) return false;
   if (record.state !== "cleanup-pending") await writePreview(ctx, workspaceId, { ...record, state: "cleanup-pending" });
   const stackName = stackNameFrom(workspaceId);
-  await releasePreviewStack(ctx.process, stackName, record.dockerContext, record.dockerDaemonId);
+  await releasePreviewStack(ctx.process, stackName, record.dockerContext, record.dockerDaemonId, record.ownsBuilder);
   if (record.legacyScratch) {
     await releaseLegacyPreviewScratch(record.scratchRoot, stackName);
   } else {
@@ -160,6 +160,10 @@ const launchManagedPreview = async (
 ) => {
   const path = record.legacyScratch ? undefined : await createPreviewScratch(record.scratchRoot, workspaceId);
   await ensurePreviewBuilder(ctx.process, stackName, record);
+  if (!record.ownsBuilder) {
+    record.ownsBuilder = true;
+    await writePreview(ctx, workspaceId, record);
+  }
   const result = await ctx.process.runOrThrow({
     command: [...runner, "--name", stackName],
     cwd: worktreePath,
