@@ -5,7 +5,9 @@ import { coreItemReference } from "./services/records/references";
 import type { createAppRecordsServices } from "./services/records/service";
 
 /** Host consumers share the actual project manager and its explicit core-kind services. */
-export const createAppRecordsBindings = (manager: ReturnType<typeof createAppRecordsServices>) =>
+export const createAppRecordsBindings = (
+  manager: Pick<ReturnType<typeof createAppRecordsServices>, "records" | "core">,
+) =>
   ({
     recordsService: manager.records,
     projectInfoService: manager.core.projectInfo,

@@ -10,6 +10,7 @@ test("compatible never-assigned native frames retain every represented lineage i
       context: first.context,
       update: nativeFrame(first.state, first.context.writer.clientID, (text) => text.insert(3, "A")),
       signer: f.signer,
+      admission: f.admission,
       memberSequence: 1,
     });
     expect(a.kind).toBe("ready");
@@ -18,6 +19,7 @@ test("compatible never-assigned native frames retain every represented lineage i
       context: second.context,
       update: nativeFrame(second.state, second.context.writer.clientID, (text) => text.insert(4, "B")),
       signer: f.signer,
+      admission: f.admission,
       memberSequence: 1,
     });
     expect(b.kind).toBe("ready");
@@ -38,6 +40,7 @@ test("compatible never-assigned native frames retain every represented lineage i
         text.insert(5, "C"),
       ),
       signer: f.signer,
+      admission: f.admission,
       memberSequence: 2,
     });
     expect(c.kind).toBe("ready");
@@ -73,6 +76,7 @@ test("an unsafe newer completion leaves an older ready native carrier unchanged"
       context: opened.context,
       update: nativeFrame(opened.state, opened.context.writer.clientID, (text) => text.insert(3, "A")),
       signer: f.signer,
+      admission: f.admission,
       memberSequence: 1,
     });
     expect(a.kind).toBe("ready");
@@ -89,6 +93,7 @@ test("an unsafe newer completion leaves an older ready native carrier unchanged"
       context: opened.context,
       update: nativeFrame(draft, opened.context.writer.clientID, (text) => text.insert(4, "B")),
       signer: f.signer,
+      admission: f.admission,
       memberSequence: 2,
     });
     expect(held.kind).toBe("held");
@@ -108,6 +113,7 @@ test("assignment prevents native body coalescing while a later safe frame remain
       context: opened.context,
       update: nativeFrame(opened.state, opened.context.writer.clientID, (text) => text.insert(3, "A")),
       signer: f.signer,
+      admission: f.admission,
       memberSequence: 1,
     });
     expect(first.kind).toBe("ready");
@@ -130,6 +136,7 @@ test("assignment prevents native body coalescing while a later safe frame remain
         text.insert(4, "B"),
       ),
       signer: f.signer,
+      admission: f.admission,
       memberSequence: 2,
     });
     expect(next.kind).toBe("ready");

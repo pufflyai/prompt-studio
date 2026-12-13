@@ -14,6 +14,7 @@ test("an assigned native and generic batch reopens, resends and settles without 
       context: opened.context,
       update: nativeFrame(opened.state, opened.context.writer.clientID, (text) => text.insert(3, "A")),
       signer: f.signer,
+      admission: f.admission,
       memberSequence: 1,
     });
     expect(first.kind).toBe("ready");
@@ -60,13 +61,14 @@ test("an assigned native and generic batch reopens, resends and settles without 
     const signer = await f.open().prepareExisting(issuerScope, f.signer.ref);
     replica.online = false;
     replica.orderer = null;
-    engine = new NativeEngine({ replica, files });
+    engine = new NativeEngine({ replica, files, finalize: f.finalize });
     const resumed = await engine.submit({
       context: opened.context,
       update: nativeFrame(replica.textState(f.binding.itemId, "/body")!, opened.context.writer.clientID, (text) =>
         text.insert(4, "B"),
       ),
       signer,
+      admission: f.admission,
       memberSequence: 2,
     });
     expect(resumed.kind).toBe("ready");

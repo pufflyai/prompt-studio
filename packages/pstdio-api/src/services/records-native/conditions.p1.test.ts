@@ -15,6 +15,7 @@ test("a conditional native group durably retains complete item witnesses without
       context: opened.context,
       update: nativeFrame(opened.state, opened.context.writer.clientID, (text) => text.insert(3, "A")),
       signer: f.signer,
+      admission: f.admission,
       memberSequence: 1,
       conditional: true,
       changes: [

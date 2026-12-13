@@ -8,6 +8,7 @@ import {
   textEdit,
 } from "pstdio-records";
 import * as Y from "yjs";
+import { nativeFixtureAdmission } from "./finalizer.fixture";
 import { issuerFixture, issuerScope } from "./issuer.fixture";
 
 export const nativeEngineFixture = async (wrapEvidenceIO?: (io: NativeEvidenceIO) => NativeEvidenceIO) => {
@@ -37,10 +38,12 @@ export const nativeEngineFixture = async (wrapEvidenceIO?: (io: NativeEvidenceIO
   replica.orderer = null;
   const owner = fixture.open();
   const signer = await owner.prepareAbsent(issuerScope);
-  const engine = new NativeEngine({ replica, files });
+  const source = nativeFixtureAdmission();
+  const engine = new NativeEngine({ replica, files, finalize: source.finalize });
   const open = async (label: string) => {
     const result = await engine.open({
       binding: issuerScope.field,
+      admission: source.admission,
       signer,
       lineageId: label,
       draftUUID: crypto.randomUUID(),
@@ -55,6 +58,8 @@ export const nativeEngineFixture = async (wrapEvidenceIO?: (io: NativeEvidenceIO
     engine,
     files,
     signer,
+    admission: source.admission,
+    finalize: source.finalize,
     binding: issuerScope.field,
     openNative: open,
     async assign() {
@@ -69,6 +74,7 @@ export const nativeEngineFixture = async (wrapEvidenceIO?: (io: NativeEvidenceIO
       return pushed.promise;
     },
     async close() {
+      source.close();
       try {
         await engine.close();
       } finally {

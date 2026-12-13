@@ -9,7 +9,13 @@ test("native completed intent, real pending Save, visible rows and certificate c
   try {
     const opened = await f.openNative("clean-lineage");
     const update = nativeFrame(opened.state, opened.context.writer.clientID, (text) => text.insert(3, "X"));
-    const result = await f.engine.submit({ context: opened.context, update, signer: f.signer, memberSequence: 1 });
+    const result = await f.engine.submit({
+      context: opened.context,
+      update,
+      signer: f.signer,
+      admission: f.admission,
+      memberSequence: 1,
+    });
     expect(result.kind).toBe("ready");
     expect(f.replica.pendingCount()).toBe(1);
     expect(f.store.get(f.binding.itemId)?.val.body).toBe("abcX");
@@ -27,6 +33,7 @@ test("native completed intent, real pending Save, visible rows and certificate c
       context: opened.context,
       update,
       signer: f.signer,
+      admission: f.admission,
       memberSequence: 1,
     });
     expect(duplicate.kind).toBe("ready");
@@ -67,13 +74,22 @@ test("an unexposed injected dependency holds clean native intent while generic w
           context: exposed.context,
           update: exposedFrame,
           signer: f.signer,
+          admission: f.admission,
           memberSequence: 1,
         })
       ).kind,
     ).toBe("held");
     const cleanFrame = nativeFrame(clean.state, clean.context.writer.clientID, (text) => text.insert(3, "B"));
     expect(
-      (await f.engine.submit({ context: clean.context, update: cleanFrame, signer: f.signer, memberSequence: 1 })).kind,
+      (
+        await f.engine.submit({
+          context: clean.context,
+          update: cleanFrame,
+          signer: f.signer,
+          admission: f.admission,
+          memberSequence: 1,
+        })
+      ).kind,
     ).toBe("held");
     expect(f.replica.pendingCount()).toBe(1);
     expect(f.store.get(f.binding.itemId)?.val.body).toBe("abcN");
@@ -115,6 +131,7 @@ test("an unexposed injected dependency holds clean native intent while generic w
           context: exposed.context,
           update: exposedFrame,
           signer: f.signer,
+          admission: f.admission,
           memberSequence: 1,
         })
       ).kind,
@@ -123,6 +140,7 @@ test("an unexposed injected dependency holds clean native intent while generic w
       context: clean.context,
       update: cleanFrame,
       signer: f.signer,
+      admission: f.admission,
       memberSequence: 1,
     });
     expect(ready.kind).toBe("ready");
@@ -142,7 +160,7 @@ test("failed native SQL publication leaves no pending/cache state or carrier cer
       "CREATE TEMP TRIGGER reject_native_write BEFORE INSERT ON items WHEN NEW.id = 'example:item' BEGIN SELECT RAISE(ABORT, 'native write failed'); END",
     );
     await expect(
-      f.engine.submit({ context: opened.context, update, signer: f.signer, memberSequence: 1 }),
+      f.engine.submit({ context: opened.context, update, signer: f.signer, admission: f.admission, memberSequence: 1 }),
     ).rejects.toThrow("native write failed");
     expect(f.replica.pendingCount()).toBe(0);
     expect(f.store.get(f.binding.itemId)?.val.body).toBe("abc");
@@ -194,7 +212,13 @@ test("an existing native writer can extend newly accepted remote text history", 
       opened.context.writer.clientID,
       (text) => text.insert(4, "X"),
     );
-    const result = await f.engine.submit({ context: opened.context, update, signer: f.signer, memberSequence: 1 });
+    const result = await f.engine.submit({
+      context: opened.context,
+      update,
+      signer: f.signer,
+      admission: f.admission,
+      memberSequence: 1,
+    });
     expect(result.kind).toBe("ready");
     expect(f.store.get(f.binding.itemId)?.val.body).toBe("abcRX");
   } finally {

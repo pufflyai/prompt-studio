@@ -20,6 +20,7 @@ test.each([
     const first = {
       context: opened.context,
       signer: f.signer,
+      admission: f.admission,
       memberSequence: 1,
       conditional: true,
       changes: [{ id: f.binding.itemId, kind: f.binding.kind, set: { "/title": "conditional-title" } }],
@@ -62,6 +63,7 @@ test.each([
     const second = {
       context: opened.context,
       signer: f.signer,
+      admission: f.admission,
       memberSequence: 2,
       update: nativeFrame(prior, opened.context.writer.clientID, (text) => text.insert(4, "Y")),
     };
@@ -91,7 +93,7 @@ test("an admitted original writer retains its draft while a queued plain edit hi
     await f.store.durable();
     f.store.registerKinds({ [f.binding.kind]: { text: [f.binding.path] } });
     const update = nativeFrame(opened.state, opened.context.writer.clientID, (text) => text.insert(3, "X"));
-    const input = { context: opened.context, update, signer: f.signer, memberSequence: 1 };
+    const input = { context: opened.context, update, signer: f.signer, admission: f.admission, memberSequence: 1 };
     const held = await f.engine.submit(input);
     expect(held.kind).toBe("held");
     expect(f.store.pending().map((entry) => entry.save.id)).toEqual([ordinary.id]);
@@ -200,11 +202,12 @@ test.each([
     const device = "another-local-authority";
     signer = await owner.prepareAbsent({ field: f.binding, replicaId: device });
     const replica = new Replica({ store: f.store, device, schema: f.store.schema, nativeEvidence: f.files });
-    other = new NativeEngine({ replica, files: f.files });
+    other = new NativeEngine({ replica, files: f.files, finalize: f.finalize });
     await expect(
       other.open({
         binding: f.binding,
         signer,
+        admission: f.admission,
         lineageId: "new-source-writer",
         draftUUID: crypto.randomUUID(),
         familyId: "new-local-family",
@@ -247,13 +250,20 @@ test("an empty pending initializer is not canonical source readiness and its ori
     const opened = await f.engine.open({
       binding,
       signer,
+      admission: f.admission,
       lineageId: "pending-empty-writer",
       familyId: "empty-field-family",
       draftUUID: crypto.randomUUID(),
     });
     await owner.markPublished(signer);
     const update = nativeFrame(opened.state, opened.context.writer.clientID, (text) => text.insert(0, "X"));
-    const held = await f.engine.submit({ context: opened.context, signer, memberSequence: 1, update });
+    const held = await f.engine.submit({
+      context: opened.context,
+      signer,
+      admission: f.admission,
+      memberSequence: 1,
+      update,
+    });
     expect(held.kind).toBe("held");
     expect(JSON.parse(opened.context.basis.body).accepted).toBe(false);
     expect(f.store.pending().map((entry) => entry.save.id)).toEqual([initialization.id]);
@@ -270,7 +280,13 @@ test("an empty pending initializer is not canonical source readiness and its ori
       },
     ]);
     await f.store.durable();
-    const ready = await f.engine.submit({ context: opened.context, signer, memberSequence: 1, update });
+    const ready = await f.engine.submit({
+      context: opened.context,
+      signer,
+      admission: f.admission,
+      memberSequence: 1,
+      update,
+    });
     expect(ready.kind).toBe("ready");
     expect(f.store.get(binding.itemId)?.val.empty).toBe("X");
     expect(f.replica.pendingCount()).toBe(1);

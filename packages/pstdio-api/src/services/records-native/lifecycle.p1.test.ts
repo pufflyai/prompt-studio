@@ -15,7 +15,7 @@ test("an unavailable retained body narrows native replay to unknown while generi
   try {
     const opened = await f.openNative("temporarily-unavailable");
     const update = nativeFrame(opened.state, opened.context.writer.clientID, (text) => text.insert(3, "A"));
-    const input = { context: opened.context, update, signer: f.signer, memberSequence: 1 };
+    const input = { context: opened.context, update, signer: f.signer, admission: f.admission, memberSequence: 1 };
     const ready = await f.engine.submit(input);
     expect(ready.kind).toBe("ready");
     unavailable = true;

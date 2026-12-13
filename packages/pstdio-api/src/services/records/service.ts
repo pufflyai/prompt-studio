@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { createStorageMigration } from "pstdio-api-contracts";
 import type { Records } from "pstdio-api-contracts/extension-kernel";
 import type { Change, Store } from "pstdio-records";
-import { LocalOrderer, openStore, Replica } from "pstdio-records";
+import { LocalOrderer, NativeEvidenceFiles, openStore, Replica } from "pstdio-records";
 import { createAssetBytesStorage } from "pstdio-storage";
 import { createAssetTransferOperations } from "../asset-transfer-operations";
 import { coreKinds } from "../core-records/kinds";
@@ -25,9 +25,11 @@ import { createRecordKindService, recordKindDeclarations } from "./kind-declarat
 import { drainRecordSpaces, serializeRecordWork } from "./lifecycle";
 import { LocalObservations } from "./local-observations";
 import { createManagerReadModels } from "./model-manager-input";
+import { createManagerNativeEngines } from "./native-manager";
 import { createRecordPositions } from "./positions";
 import { createProjectObservers } from "./project-observers";
 import { connectRecordsSpace } from "./relay";
+import { createRecordSpaceRetirement } from "./space-retirement";
 import type { AppRecordsInput, RecordsOwner, RecordsService, RecordsSpace, RecordsSpaceConnection } from "./types";
 
 export interface SpaceHandle {
@@ -57,12 +59,13 @@ const spaceFile = (space?: RecordsSpace) => {
 };
 /** Local project/private manager; relay attachment is a separate lifecycle operation. */
 export const createAppRecordsServices = (input: AppRecordsInput) => {
-  let closed = false;
-  const closing = new Set<string>();
+  const nativeFiles = new NativeEvidenceFiles(input.storageRoot);
   const spaces = new Map<string, OpenRecordsSpace>();
   const peekFor = (owner: RecordsOwner) =>
-    closed || closing.has(owner.projectId) ? undefined : spaces.get(ownerKey(owner))?.handle;
-  const projectObservers = createProjectObservers((handle) => !closed && spaces.get(handle.key)?.handle === handle);
+    retirement.closed || retirement.isClosing(owner.projectId) ? undefined : spaces.get(ownerKey(owner))?.handle;
+  const projectObservers = createProjectObservers(
+    (handle) => !retirement.closed && spaces.get(handle.key)?.handle === handle,
+  );
   const locks = new Map<string, Promise<void>>();
   const assetOperations = createAssetTransferOperations();
   const sourceAdmission = createProjectLinkAdmission((projectId, run) =>
@@ -71,7 +74,7 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
   const assertProject = (owner: RecordsOwner) => {
     assertOwner(owner.ownerId);
     owner.signal?.throwIfAborted();
-    if ((closed || closing.has(owner.projectId)) && !sourceAdmission.active(owner.projectId))
+    if ((retirement.closed || retirement.isClosing(owner.projectId)) && !sourceAdmission.active(owner.projectId))
       throw new Error("Records service is closed or project is closing");
     const project = input.local.projects.get(owner.projectId);
     if (!project || project.deleted_at) throw new Error("Records project not found");
@@ -79,11 +82,11 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
     if (owner.space?.type === "local-unclaimed" && owner.ownerId !== "core")
       throw new Error("Unclaimed history is host-internal");
   };
-  const positions = createRecordPositions(input.local.meta, input.deviceId);
+  const positions = createRecordPositions(input.local.meta, input.deviceId, assertProject);
   const serialize = <T>(key: string, run: () => Promise<T>) => serializeRecordWork(locks, key, run);
   const serial = <T>(key: string, run: () => Promise<T>) => {
     const projectId = key.slice(0, key.indexOf("\0"));
-    return closed && !sourceAdmission.active(projectId)
+    return retirement.closed && !sourceAdmission.active(projectId)
       ? Promise.reject<T>(new Error("Records service is closed"))
       : serialize(key, run);
   };
@@ -108,6 +111,7 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
         device: input.deviceId,
         schema: store.schema,
         orderedPolicy: resourceNumberPolicy,
+        nativeEvidence: nativeFiles,
       });
       if (!store.meta().joined) replica.orderer = new LocalOrderer();
       const handle: SpaceHandle = {
@@ -150,6 +154,11 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
   });
   const cleanAssets = (entry: OpenRecordsSpace, handle: SpaceHandle) =>
     cleanRecordSpaceAssets({ ...entry, store: handle.store, storageRoot: input.storageRoot });
+  const retirement = createRecordSpaceRetirement({
+    drain: (projectId) => drainRecordSpaces({ spaces, locks, operations: assetOperations, projectId, cleanAssets }),
+    stop: () => projectObservers.clear(),
+    afterClose: () => nativeFiles.close(),
+  });
   const forOwner = (owner: RecordsOwner) => {
     const scoped = assetInput(owner);
     const { space, serial: run } = scoped;
@@ -177,12 +186,7 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
       serial: run,
       migrate,
       readModels: readModels.forOwner(owner),
-      positions: {
-        between(a, b) {
-          assertProject(owner);
-          return positions.between(a, b);
-        },
-      },
+      positions: positions(owner),
     });
   };
   const records: RecordsService = {
@@ -204,7 +208,7 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
       });
     },
     subscribeProjectChanges(listener) {
-      if (closed) throw new Error("Records service is closed");
+      if (retirement.closed) throw new Error("Records service is closed");
       return projectObservers.subscribe(listener);
     },
     subscribeSpaceChanges(projectId, listener) {
@@ -234,38 +238,28 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
       await rm(join(input.home, "records", segment(projectId)), { recursive: true, force: true });
       await createAssetBytesStorage(input.storageRoot).removeProject(projectId);
     },
-    async closeProject(projectId) {
-      closing.add(projectId);
-      try {
-        await drainRecordSpaces({ spaces, locks, operations: assetOperations, projectId, cleanAssets });
-      } finally {
-        closing.delete(projectId);
-      }
-    },
-    async close() {
-      closed = true;
-      projectObservers.clear();
-      await drainRecordSpaces({ spaces, locks, operations: assetOperations, cleanAssets });
-    },
+    closeProject: (projectId) => retirement.closeProject(projectId),
+    close: () => retirement.close(),
   };
-  const measure = createPreferenceUsage({
-    local: input.local,
-    open: spaceFor,
-    exists: (owner) => {
-      const file = spaceFile(owner.space);
-      return spaces.has(ownerKey(owner)) || existsSync(join(input.home, "records", segment(owner.projectId), file));
-    },
-  });
+  const exists = (owner: RecordsOwner) =>
+    spaces.has(ownerKey(owner)) ||
+    existsSync(join(input.home, "records", segment(owner.projectId), spaceFile(owner.space)));
+  const measure = createPreferenceUsage({ local: input.local, open: spaceFor, exists });
   return {
     records,
+    nativeEngine: createManagerNativeEngines({
+      files: nativeFiles,
+      open: spaceFor,
+      peek: peekFor,
+      assertOwner: assertProject,
+      serial,
+    }),
     core: createCoreRecordServices({
       context: input,
       records,
       open: spaceFor,
       peek: peekFor,
-      exists: (owner) =>
-        spaces.has(ownerKey(owner)) ||
-        existsSync(join(input.home, "records", segment(owner.projectId), spaceFile(owner.space))),
+      exists,
       serial,
       sourceAdmission,
       measure,

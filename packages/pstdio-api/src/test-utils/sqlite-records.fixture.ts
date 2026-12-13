@@ -26,6 +26,9 @@ export const createSqliteRecordsFixture = () => {
     get records() {
       return manager.records;
     },
+    get nativeEngine() {
+      return manager.nativeEngine;
+    },
     async restart() {
       await manager.records.close();
       connection.close();
