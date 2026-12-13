@@ -106,7 +106,25 @@ export const ensurePreviewBuilder = async (
     await docker(["buildx", "create", "--name", stackName, "--driver", "docker-container", target.dockerContext]);
 };
 
-export const openExistingPreview = async (runner: DockerRunner, stackName: string, target: PreviewDockerTarget) => {
+const readyMarker = "/tmp/pstdio-isolated-ready";
+const legacyProjectProbe = [
+  "bun",
+  "--eval",
+  `try {
+     const response = await fetch("http://127.0.0.1:19841/v1/projects", {
+       headers: { authorization: "Bearer " + process.env.PSTDIO_ISOLATED_API_TOKEN },
+       signal: AbortSignal.timeout(2_000),
+     });
+     if (response.ok && (await response.json()).length) console.log("ready");
+   } catch {}`,
+];
+
+export const openExistingPreview = async (
+  runner: DockerRunner,
+  stackName: string,
+  target: PreviewDockerTarget,
+  signal: AbortSignal,
+) => {
   const docker = await requirePreviewDocker(runner, target.dockerContext, target.dockerDaemonId);
   const { stdout } = await docker([
     "container",
@@ -126,15 +144,25 @@ export const openExistingPreview = async (runner: DockerRunner, stackName: strin
   const port = outputLines(ports.stdout)[0]?.match(/:(\d+)$/)?.[1];
   if (!port) throw new Error("The existing preview did not publish a dashboard port.");
   const url = `http://127.0.0.1:${port}/`;
-  const deadline = Date.now() + 5 * 60_000;
-  while (Date.now() < deadline) {
-    const response = await fetch(url, { method: "HEAD", signal: AbortSignal.timeout(1_000) }).catch(() => undefined);
-    if (response?.ok) return url;
+  const { stdout: startup } = await docker(["container", "inspect", "--format", "{{json .Config.Cmd}}", container]);
+  const probe = startup.includes(readyMarker)
+    ? ["sh", "-c", `if test -s ${readyMarker}; then printf ready; fi`]
+    : legacyProjectProbe;
+  // Match a cold start: continue while the container is running and the invocation is active.
+  while (!signal.aborted) {
+    const readiness = await docker(["container", "exec", container, ...probe]).catch(() => undefined);
+    if (readiness?.stdout.trim() === "ready") {
+      const response = await fetch(url, {
+        method: "HEAD",
+        signal: AbortSignal.any([signal, AbortSignal.timeout(1_000)]),
+      }).catch(() => undefined);
+      if (response?.ok) return url;
+    }
     const { stdout: status } = await docker(["container", "inspect", "--format", "{{.State.Status}}", container]);
     if (status.trim() !== "running") throw new Error("The existing preview stopped before its dashboard was ready.");
     await Bun.sleep(1_000);
   }
-  throw new Error("The existing preview's dashboard did not become ready within five minutes.");
+  signal.throwIfAborted();
 };
 
 const releaseBuilderState = async (docker: ReturnType<typeof previewDocker>, stackName: string) => {

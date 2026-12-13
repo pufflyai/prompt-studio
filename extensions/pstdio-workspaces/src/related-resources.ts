@@ -10,9 +10,12 @@ import {
   viewDataEvents,
 } from "@pstdio/sdk/extensions";
 
-const previewTarget = (target: NavigationTargetPage | NavigationTargetPanel) => {
-  if (!target.resource || (target.region && target.region !== "side")) return target;
-  return { ...target, region: "side" as const, open: target.open ?? ("preview" as const) };
+const opensBesideWorkspace = (target: NavigationTargetPage | NavigationTargetPanel) =>
+  target.resource && (!target.region || target.region === "side");
+
+const previewTarget = (target: NavigationTargetPage | NavigationTargetPanel, open: "preview" | "pin" = "preview") => {
+  if (!opensBesideWorkspace(target)) return target;
+  return { ...target, region: "side" as const, open: target.open ?? open };
 };
 
 export const relatedResourcesTitle = l10n("relatedResources.title", "Related resources");
@@ -67,7 +70,10 @@ export const relatedResourcesView = defineView({
       const target = configured?.target ?? (await ctx.resources.resolveMany([row.resource]))[0]?.target;
       if (!target) throw new Error("This related resource is unavailable.");
       if (target.kind === "compound") {
-        ctx.navigation.open({ ...target, targets: target.targets.map(previewTarget) });
+        // The Side tray has one unpinned preview. Retain the results of a multi-resource opener.
+        const previews = target.targets.filter((item) => opensBesideWorkspace(item) && item.open !== "pin");
+        const open = previews.length > 1 ? "pin" : "preview";
+        ctx.navigation.open({ ...target, targets: target.targets.map((item) => previewTarget(item, open)) });
       } else {
         ctx.navigation.open(target.kind === "page" || target.kind === "panel" ? previewTarget(target) : target);
       }

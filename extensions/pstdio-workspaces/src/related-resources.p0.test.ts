@@ -98,7 +98,13 @@ test("opens a configured page beside the workspace and preserves an explicit des
     row: { id: "container", title: "Container", resource: container, attributes: {} },
   };
   const pinned = { ...target, region: "main", open: "pin" } as const;
-  for (const opening of [target, pinned, { kind: "compound", targets: [target, pinned] } as const]) {
+  const another = { ...target, resource: volume };
+  for (const opening of [
+    target,
+    pinned,
+    { kind: "compound", targets: [target, pinned] } as const,
+    { kind: "compound", targets: [target, another] } as const,
+  ]) {
     const ctx = {
       resources: { resolveOpenings: async () => [{ resource: container, target: opening }] },
       navigation: { open: (request: NavigationTarget) => requests.push(request) },
@@ -109,5 +115,12 @@ test("opens a configured page beside the workspace and preserves an explicit des
     { ...target, region: "side", open: "preview" },
     pinned,
     { kind: "compound", targets: [{ ...target, region: "side", open: "preview" }, pinned] },
+    {
+      kind: "compound",
+      targets: [
+        { ...target, region: "side", open: "pin" },
+        { ...another, region: "side", open: "pin" },
+      ],
+    },
   ]);
 });

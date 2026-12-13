@@ -188,7 +188,7 @@ export const openInIsolationCommand = defineCommand({
       let dashboardUrl: string;
       try {
         // Reopening never lets a new Compose launch replace a preview with live data.
-        const existing = await openExistingPreview(ctx.process, stackName, record);
+        const existing = await openExistingPreview(ctx.process, stackName, record, ctx.signal);
         if (existing) {
           dashboardUrl = existing;
         } else {
