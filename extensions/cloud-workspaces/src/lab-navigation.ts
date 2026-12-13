@@ -47,7 +47,9 @@ export function deployedMachineId(id: string | undefined) {
   return id === undefined ? undefined : (cloudMachineId.exec(id)?.[2] ?? id);
 }
 
-export function selectedWorkspaceSignIn(resource: ResourceRef | undefined) {
+export function selectedWorkspaceSignIn(resource: ResourceRef | undefined, requestedId?: string) {
+  const accountFromRequest = requestedId && cloudMachineId.exec(requestedId)?.[1];
+  if (accountFromRequest && requestedId !== resource?.id) return `account:${accountFromRequest}`;
   const expected = resource?.metadata?.expectedCloudSignIn;
   if (typeof expected === "string") return expected;
   const account = resource?.id && cloudMachineId.exec(resource.id)?.[1];

@@ -9,6 +9,19 @@ if (Boolean(deploymentId) !== Boolean(managerOrigin)) {
   throw new Error("Set MONITORING_DEPLOYMENT_ID and MONITORING_MANAGER_ORIGIN together.");
 }
 const deployment = deploymentId && managerOrigin ? { id: deploymentId, managerOrigin } : undefined;
+if (deployment) {
+  const manager = new URL(deployment.managerOrigin);
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(deployment.id)) throw new Error("Invalid monitoring deployment ID.");
+  if (
+    manager.protocol !== "https:" ||
+    manager.username ||
+    manager.password ||
+    manager.search ||
+    manager.hash ||
+    deployment.managerOrigin.endsWith("/")
+  )
+    throw new Error("Enter the HTTPS Accounts API base without a trailing slash.");
+}
 await mkdir(join(directory, "secrets"), { recursive: true, mode: 0o700 });
 await mkdir(join(directory, "generated"), { recursive: true });
 for (const [name, owner] of [

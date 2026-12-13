@@ -42,7 +42,7 @@ export const openDeployedMachine = defineCommand({
   async run(ctx, input) {
     const machineId = deployedMachineId(input.machineId ?? ctx.resource?.id);
     if (!machineId) throw new Error("Choose a deployed machine.");
-    const access = await workspaceAccess(ctx, selectedWorkspaceSignIn(ctx.resource));
+    const access = await workspaceAccess(ctx, selectedWorkspaceSignIn(ctx.resource, input.machineId));
     const [settings, machine] = await Promise.all([
       ctx.settings.all(),
       getDeployed<ControllerMachine>(access, machinePath(machineId), ctx.signal),
@@ -126,7 +126,11 @@ export const stopDeployedWorkspace = defineCommand({
     if (!id) throw new Error("Choose a deployed workspace.");
     if (!confirmed) throw new Error("Confirm that you want to stop this workspace.");
 
-    const access = await workspaceAccess(ctx, expectedCloudSignIn ?? selectedWorkspaceSignIn(ctx.resource));
+    const binding = selectedWorkspaceSignIn(ctx.resource, machineId);
+    const access = await workspaceAccess(
+      ctx,
+      binding?.startsWith("account:") ? binding : (expectedCloudSignIn ?? binding),
+    );
     const run = await ctx.automation.enqueue({
       command: stopDeployedWorkspaceWorker.ref,
       input: { params: { machineId: id, expectedCloudSignIn: workspaceSignIn(access) } },

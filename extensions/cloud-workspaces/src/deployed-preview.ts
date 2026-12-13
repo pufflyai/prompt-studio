@@ -21,7 +21,7 @@ export const openDeployedPreview = defineCommand({
   async run(ctx, input) {
     const id = deployedMachineId(input.machineId ?? ctx.resource?.id);
     if (!id) throw diagnosticError("preview_workspace_missing", "Choose a deployed preview workspace.");
-    const access = await workspaceAccess(ctx, selectedWorkspaceSignIn(ctx.resource));
+    const access = await workspaceAccess(ctx, selectedWorkspaceSignIn(ctx.resource, input.machineId));
     const machine = await getDeployed<ControllerMachine>(access, machinePath(id), ctx.signal);
     if (usesCloudAccount(access)) {
       if (machine.state !== "ready")
