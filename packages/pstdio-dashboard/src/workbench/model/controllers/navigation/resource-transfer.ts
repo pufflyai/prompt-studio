@@ -219,12 +219,21 @@ export const finalHostTransfers = (
   final: WorkbenchPageRegistryStoreState<WorkbenchWidgetPlacement>,
 ) => {
   const origins = new Map<string, WorkbenchWidgetPlacement>();
+  const destinations = new Map(
+    final.reconciliation.destinations?.map(({ identity, region }) => [placementIdentityKey(identity), region]),
+  );
   for (const { source, destination } of transfers)
     origins.set(destination.widgetId, origins.get(source.widgetId) ?? source);
   return final.placements.flatMap((entry) => {
     const source = origins.get(entry.value.widgetId);
     return source && source.widgetId !== entry.value.widgetId
-      ? [{ source, destination: { ...entry.value, placementIdentity: entry.identity } }]
+      ? [
+          {
+            source,
+            destination: { ...entry.value, placementIdentity: entry.identity },
+            region: destinations.get(placementIdentityKey(entry.identity)) ?? entry.region,
+          },
+        ]
       : [];
   });
 };

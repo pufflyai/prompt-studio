@@ -167,6 +167,41 @@ for (const tabs of [false, true])
     expect(currentTabs().some((entry) => entry.instanceId === original.instanceId)).toBe(false);
   });
 
+test("opening a mode-backed landing moves the existing Main tab into that landing", async () => {
+  const { w } = createResourceViewerFixture();
+  const landing = { ...viewerPanel, id: "landing" };
+  const reader = w.pages.getPage("reader")!;
+  w.modePlacements.registerPlacement({
+    id: "landing",
+    ref: landing,
+    modeId: "project",
+    region: "main",
+    item: {
+      kind: "binding",
+      binding: { ...reader.resource!, view: { kind: "view", id: "reader" }, cardinality: "many" },
+    },
+  });
+  w.pages.registerPage({
+    ...reader,
+    id: "landing",
+    ref: viewerPage("landing"),
+    path: "landing",
+    panelView: undefined,
+    main: { kind: "panels", landing },
+  });
+  const target = { kind: "page" as const, page: viewerPage("reader"), resource: viewerResource("new") };
+  await openTreeTab(w, target, "main");
+  const original = w.layout.getActivePanel("main")!;
+  const host = viewerHostKey(w, original.instanceId);
+  const tabs = () => w.layout.listPanelInstances("main").filter((entry) => entry.resource?.id === "new");
+  await w.navigation.openPage({ ...target, page: viewerPage("landing") });
+  expect(w.pages.store.getState().activePageId).toBe("landing");
+  expect(viewerHostKey(w, w.layout.getActivePanel("main")!.instanceId)).toBe(host);
+  expect(tabs()).toHaveLength(1);
+  await w.navigation.openPage({ page: viewerPage("home") });
+  expect(tabs().some((entry) => entry.instanceId === original.instanceId)).toBe(false);
+});
+
 for (const destination of ["another", "other"])
   test(`a drop on the Home tray preserves the reader page after opening ${destination}`, async () => {
     const { w } = createResourceViewerFixture();
