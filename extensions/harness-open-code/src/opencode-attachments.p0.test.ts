@@ -84,7 +84,7 @@ const serviceOverrides = (messages: Record<string, unknown[]>) => ({
       ];
       messages[id] = [
         ...(messages[id] ?? []),
-        { role: "user", content: parts },
+        { info: { role: "user", harnessRequestId: body.metadata?.pstdioRequestId }, parts },
         { role: "assistant", content: [{ type: "text", text: "done" }] },
       ];
       return acceptedPrompt();
@@ -126,6 +126,30 @@ const expectUserAttachment = (message: SessionMessage | undefined, text: string)
 };
 
 describe("OpenCode session attachments", () => {
+  test("a started request can be identified in a newly attached native transcript", async () => {
+    const messages: Record<string, unknown[]> = {};
+    const initial = recordingSink();
+    const request = {
+      prompt: "Check the build",
+      sessionId: "host-1",
+      harnessRequestId: "host-1:4",
+      cwd: "/repo",
+      events: initial.sink,
+    };
+    const first = await harness(messages).start(ctx, request);
+    await first.done;
+
+    const recovered = recordingSink();
+    const again = await harness(messages).reattach!(ctx, {
+      sessionId: "host-1",
+      agentSessionId: first.agentSessionId!,
+      cwd: "/repo",
+      events: recovered.sink,
+    });
+    await again.done;
+    expect(latestMessages(recovered.patches)[0]).toMatchObject({ role: "user", harnessRequestId: "host-1:4" });
+  });
+
   test("start preserves submitted attachments when polling provider transcript messages", async () => {
     const messages: Record<string, unknown[]> = {};
     const { patches, sink } = recordingSink();

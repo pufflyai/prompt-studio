@@ -166,6 +166,8 @@ export type HarnessStartInput = {
   prompt: string;
   /** Host session id (correlation / env injection). */
   sessionId: string;
+  /** Stable request identity to preserve in native history when that provider supports it. */
+  harnessRequestId?: string;
   cwd?: string;
   workspace?: HarnessWorkspaceContext;
   model?: string | null;

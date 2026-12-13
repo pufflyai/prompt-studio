@@ -102,6 +102,8 @@ export type SessionMessagePart =
   | TokenUsagePart;
 
 export type SessionMessage = {
+  /** Opaque identity echoed by a harness in native user-message history. */
+  harnessRequestId?: string;
   id: string;
   sender?: SessionMessageSender;
   role: SessionMessageRole;
@@ -226,6 +228,7 @@ export const sessionMessageRoleSchema = z.enum(["user", "assistant", "tool", "sy
 export const sessionMessageSchema = z.object({
   id: z.string(),
   sender: sessionMessageSenderSchema.optional(),
+  harnessRequestId: z.string().optional(),
   role: sessionMessageRoleSchema,
   parts: z.array(sessionMessagePartSchema),
   index: z.number().optional(),

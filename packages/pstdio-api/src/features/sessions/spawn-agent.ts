@@ -92,6 +92,7 @@ export const spawnAgentSession = async (input: SpawnInput, deps: SpawnDeps) => {
       cwd,
       workspace,
       sessionId: input.sessionId,
+      harnessRequestId: submittedMessageSender(input)?.requestId,
       events: conversation,
       approvals: entry.approvalService,
       questions: entry.questionService,
@@ -183,6 +184,7 @@ export const resumeAgentSession = async (input: ResumeInput, deps: SpawnDeps) =>
       cwd: input.cwd,
       workspace: workspace!,
       sessionId: input.sessionId,
+      harnessRequestId: submittedMessageSender(input)?.requestId,
       events: conversation,
       messageOffset: conversation.getMessages().length,
       questionResponse: input.questionResponse,
@@ -283,6 +285,7 @@ export const reattachAgentSession = async (input: ReattachInput, deps: SpawnDeps
   );
   entry.workbenchOrigin = (input.sender as WorkbenchSender | undefined)?.workbenchOrigin;
   const conversation = await entry.conversationReady;
+  conversation.attributeRecoveredPrompt(submittedMessageSender(input));
   input.signal?.throwIfAborted();
 
   if (!harness.supportsReattach) throw new Error(`Harness does not support reattach: ${input.agentId}`);

@@ -10,6 +10,16 @@ const prompt = (id: string, text = "Check the build"): SessionMessage => ({
 });
 const sender = { type: "session" as const, id: "other-session", name: "Release checks" };
 
+test("a reattached transcript associates the native request marker with the original sender", () => {
+  const conversation = createSessionConversation(createEventStore());
+  const recovered = { ...sender, requestId: "receiver:3" };
+  const old = prompt("old");
+  const current = { ...prompt("native"), harnessRequestId: recovered.requestId };
+  conversation.attributeRecoveredPrompt(recovered);
+  conversation.push({ op: "replace", path: "/messages", value: [old, current] });
+  expect(conversation.getMessages()).toEqual([old, { ...current, sender: recovered }]);
+});
+
 test("attributes only the newly delivered prompt and retains its sender after native replacement", () => {
   const conversation = createSessionConversation(createEventStore(), [prompt("old")]);
   conversation.attributePrompt("Check the build", sender);
