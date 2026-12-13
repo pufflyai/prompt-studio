@@ -1,11 +1,29 @@
 # Run remote tests and previews
 
-This guide configures the test runner and preview commands in [Cloud Workspaces](README.md).
+This guide configures the test runner and preview commands in [Cloud Control](README.md).
 
 A run uploads the working tree as Git sees it: committed files, uncommitted edits and new
 files that are not ignored. It starts an isolated test environment, runs the test
 command there, stops the environment when the run finishes, and saves the full log under
 `.pstdio/extension-storage/pstdio.cloud-control/runs/`.
+
+## Signed-in setup
+
+Sign in under **Settings → Cloud** and run `pst pstdio.cloud-control status`.
+Check for `available: true` before uploading anything. Workspace access alone does
+not provide a test runner. If the deployment has no runner, an operator needs to
+[enable the hosted service](../../infra/helm/README.md#optional-signed-in-test-runner)
+and approve the account. Signing in again cannot add that service.
+
+Leave the runner template, storage, Kito key and preview helper settings at their
+defaults. The service selects both template versions and provides signed storage
+URLs. Use `--ref <commit>` for an exact snapshot. Keep the same deployment and
+account selected for collection and cleanup. After browser access expires, run
+`pst pstdio.cloud-control preview open --workspace-id <id>` again. A browser
+lease lasts at most 60 seconds and never extends the workspace lifetime.
+
+The operator steps below apply only to explicitly configured connections.
+The extension never switches to a different connection after a Cloud error.
 
 ## Collection
 
@@ -56,7 +74,7 @@ pst pstdio.cloud-control runs list | show --run-id <id> | cancel --run-id <id>
 pst pstdio.cloud-control environments list | create | stop --environment <id> | stop --all
 ```
 
-## Branch and workspace templates
+## Operator-managed branch and workspace templates
 
 Launch a test or preview from the CLI. Pass another repository or worktree with `--path`.
 
@@ -74,7 +92,7 @@ pst pstdio.cloud-control templates branch --kind tests --path /path/to/worktree 
 
 If the deployment uses a local helper, set **Preview URL helper** on the host before launching previews. It accepts one workspace ID as a command argument and prints JSON containing `url` and `expiresAt`. It must verify the target workspace, use HTTPS and bounded authentication, support extension assets, and expire sessions with the workspace. Keep ingress addresses, credentials and provider configuration outside the repository. The launcher checks for this helper before allocating a preview. The helper must provide an independent browser origin for each workspace. Opening one preview must preserve the routes and sessions of every other live preview.
 
-## Kito previews
+## Operator-managed Kito previews
 
 Enable **Kito API key** in Cloud Workspaces settings when the deployment manages source storage and preview links. The test runner connection publishes approved branch templates, signs run-specific source and log URLs, and opens previews. Host credentials stay outside cloud workspaces.
 
@@ -84,7 +102,7 @@ Each preview gets its own HTTPS hostname, cookie, dashboard login and applicatio
 
 Operators maintain the Kito bridge from this repository's [operator sources](operator/README.md). Existing previews using the old shared hostname can finish on that route; new previews use independent routes. A workspace launched with the old template must be relaunched to use isolated origins. Never reassign the shared route while a preview is running.
 
-## Set up
+## Operator connection setup
 
 Provision a PocketCoder deployment separately: a controller with the
 `remote-tests` template, a Cloud Storage bucket and a URL signer account.

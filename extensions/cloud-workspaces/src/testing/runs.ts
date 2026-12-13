@@ -1,5 +1,6 @@
 import type { ExtensionProcessApi, ExtensionStorageApi } from "@pstdio/sdk/extensions";
 import type { BranchKind, BranchSource, TemplateRef } from "./branch-templates";
+import { type RunnerBinding, runnerKey } from "./cloud-runner";
 import { type Api, canRetryControllerRequest, waitForControllerPoll } from "./connection";
 import type { EnvironmentCleanupInput } from "./environment-cleanup";
 import {
@@ -22,8 +23,8 @@ import { activateEnvironment } from "./setup-claims";
 import { withSourceArchive } from "./source";
 import type { RunStorage } from "./storage";
 import { createTrackedEnvironment, isCreatingEnvironment } from "./workspace-creation";
-
 export interface RunDeps {
+  binding?: RunnerBinding;
   projectId: string;
   api: Api;
   cleanupEnvironment(input: EnvironmentCleanupInput): Promise<void>;
@@ -146,7 +147,7 @@ export async function startRun(
     ? { ...deps.settings, templateName: template.name, templateVersion: template.version }
     : deps.settings;
   const environment = input.environmentId
-    ? await readReusableEnvironment(deps, input.environmentId, signal)
+    ? await readReusableEnvironment(deps, input.environmentId, runId, signal)
     : await createTrackedEnvironment(
         deps,
         settings,
@@ -241,7 +242,8 @@ export async function startRun(
   }
 }
 
-async function readReusableEnvironment(deps: RunDeps, requested: string, signal?: AbortSignal) {
+async function readReusableEnvironment(deps: RunDeps, requested: string, runId: string, signal?: AbortSignal) {
+  if (deps.binding) await deps.store.set(runnerKey(runId), deps.binding);
   const selected = await readManagedEnvironment(deps.api, requested, deps.projectId, signal);
   if (await isCreatingEnvironment(deps.store, selected))
     throw new Error("Wait for this environment's creation to finish before reusing it.");

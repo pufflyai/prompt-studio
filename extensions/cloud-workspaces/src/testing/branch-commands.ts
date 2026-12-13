@@ -1,8 +1,10 @@
 import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
 import { diagnosticError } from "../command-diagnostics";
 import { publishBranchTemplate } from "./branch-templates";
+import { activeRunnerApi, usesSignedInRunner } from "./cloud-runner";
 import { startCollection } from "./collection";
 import { projectRoot, runDeps } from "./context";
+import { openKitoPreview } from "./kito-workflow";
 import { openPreview, requirePreviewBridge } from "./preview-bridge";
 import { previewCommand } from "./prompt-studio-preview";
 import { startRun } from "./runs";
@@ -73,9 +75,10 @@ export const runPromptStudio = defineCommand({
     const timeoutMinutes = input.timeoutMinutes ?? 60;
     if (timeoutMinutes < 1 || timeoutMinutes > 90)
       throw diagnosticError("preview_duration_invalid", "Choose a preview duration from 1 to 90 minutes.");
-    if ((await ctx.settings.all()).kitoWorkflow !== true) await requirePreviewBridge(ctx);
+    const deps = await runDeps(ctx);
+    if (!deps.kitoWorkflow) await requirePreviewBridge(ctx);
     const { record } = await startRun(
-      await runDeps(ctx),
+      deps,
       {
         root: input.path || (await projectRoot(ctx)),
         ref: input.ref,
@@ -106,6 +109,8 @@ export const openPromptStudio = defineCommand({
     }),
   },
   async run(ctx, { workspaceId }) {
-    return openPreview(ctx, workspaceId, (await ctx.settings.all()).kitoWorkflow === true);
+    const values = await ctx.settings.all();
+    if (usesSignedInRunner(values)) return openKitoPreview(await activeRunnerApi(ctx), workspaceId, ctx.signal);
+    return openPreview(ctx, workspaceId, values.kitoWorkflow === true);
   },
 });

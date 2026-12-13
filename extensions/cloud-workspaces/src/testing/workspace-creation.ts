@@ -1,5 +1,6 @@
 import type { ExtensionContextBase, ExtensionStorageApi } from "@pstdio/sdk/extensions";
-import { type Api, connectionApi } from "./connection";
+import { type RunnerBinding, recoveryApi, runnerKey } from "./cloud-runner";
+import type { Api } from "./connection";
 import {
   type Claim,
   type Environment,
@@ -26,7 +27,7 @@ type Creation = {
   leaseUntil: number;
   abandoned?: true;
 };
-type CreationDeps = { api: Api; store: ExtensionStorageApi; projectId: string };
+type CreationDeps = { binding?: RunnerBinding; api: Api; store: ExtensionStorageApi; projectId: string };
 const creations = (store: ExtensionStorageApi) => store.collection<Creation>("workspace-creations");
 const needsRecovery = (intent: Creation) => intent.abandoned || intent.leaseUntil <= Date.now();
 
@@ -48,6 +49,7 @@ export async function createTrackedEnvironment(
   const purpose = input.purpose ?? "remote-testing";
   const externalId = `${purpose}-${input.runId}`;
   const intent: Creation = { externalId, runId: input.runId, purpose, leaseUntil: Date.now() + CREATION_LEASE_MS };
+  if (deps.binding) await deps.store.set(runnerKey(input.runId), deps.binding);
   const pending = creations(deps.store);
   if (!(await pending.createIfAbsent(externalId, intent))) throw new Error("Workspace creation is already recorded.");
   try {
@@ -143,14 +145,21 @@ async function recoverCreation(deps: CreationDeps, candidate: Creation, signal?:
 }
 
 export async function recoverWorkspaceCreations(
-  ctx: Pick<ExtensionContextBase, "storage" | "connections" | "projectId" | "logger"> & { signal?: AbortSignal },
+  ctx: Pick<ExtensionContextBase, "storage" | "connections" | "projectId" | "logger"> & {
+    signal?: AbortSignal;
+    account?: ExtensionContextBase["account"];
+  },
 ) {
-  const api = connectionApi(ctx.connections);
-  const deps = {
-    api: (<T>(input: Parameters<Api>[0]) => api<T>({ ...input, timeoutMs: RECOVERY_REQUEST_TIMEOUT_MS })) satisfies Api,
-    store: ctx.storage,
-    projectId: ctx.projectId,
-  };
+  async function recover(intent: Creation) {
+    const api = await recoveryApi(ctx, intent.runId);
+    const deps = {
+      api: (<T>(input: Parameters<Api>[0]) =>
+        api<T>({ ...input, timeoutMs: RECOVERY_REQUEST_TIMEOUT_MS })) satisfies Api,
+      store: ctx.storage,
+      projectId: ctx.projectId,
+    };
+    return recoverCreation(deps, intent, ctx.signal);
+  }
   const pending = (await creations(ctx.storage).list()).filter(needsRecovery);
   let changed = false;
   for (let offset = 0; offset < pending.length; offset += RECOVERY_CONCURRENCY) {
@@ -158,7 +167,7 @@ export async function recoverWorkspaceCreations(
     const batch = pending.slice(offset, offset + RECOVERY_CONCURRENCY);
     const results = await Promise.all(
       batch.map((intent) =>
-        recoverCreation(deps, intent, ctx.signal).catch((error) => {
+        recover(intent).catch((error) => {
           ctx.logger.warn(`Could not recover workspace creation ${intent.externalId}: ${String(error)}`);
           return false;
         }),

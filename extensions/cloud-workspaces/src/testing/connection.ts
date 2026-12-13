@@ -38,8 +38,9 @@ export class PocketCoderError extends Error {
     readonly status: number,
     message: string,
     readonly code?: string,
+    service = "PocketCoder",
   ) {
-    super(`PocketCoder HTTP ${status}: ${message}`);
+    super(`${service} HTTP ${status}: ${message}`);
   }
 }
 

@@ -1,9 +1,11 @@
 ---
 name: run-tests-remotely
-description: "Run the repository's test suite on a remote PocketCoder environment instead of this machine, and manage those environments. Use as the primary agent testing workflow, including focused checks, full suites and test:review, when remote testing is available."
+description: "Run the repository's test suite on an approved Cloud runner instead of this machine, and manage those environments. Use as the primary agent testing workflow, including focused checks, full suites and test:review, when remote testing is available."
 metadata:
   version: 0.1.0
 ---
+
+Sign in under **Settings → Cloud** and check `pst pstdio.cloud-control status`. With default runner settings, Cloud Control uses the approved runner on that deployment. A working workspace list does not guarantee runner access. Report a missing runner or an account denial to the operator. Explicit operator configurations keep their own connection.
 
 Use cloud workspaces as the primary place to run agent tests, including focused red/green checks and `test:review`. Remote testing runs a test command on a cloud machine. It uploads your working tree as Git sees it: committed files, your uncommitted edits and new files that are not ignored. It omits ignored untracked files such as `node_modules` and build output; tracked files and candidate and comparison-base Git history are included. Inspect the selected files and history for secrets before uploading. An ancestor commit in the uploaded candidate or comparison history can still contain a credential; if inspection finds one, do not upload that history. Rotate the credential and choose a history without it. Your machine stays free while the tests run.
 
@@ -13,7 +15,7 @@ Use cloud workspaces as the primary place to run agent tests, including focused 
 pst pstdio.cloud-control status
 ```
 
-`available: true` means you can use it. If it says `available: false`, run the tests locally as usual and mention the listed problems to the user. Do not try to fix the setup yourself.
+`available: true` means you can use it. If it says `available: false`, run the tests locally as usual and mention the listed problems to the user. Keep required hosted verification pending until the runner is available.
 
 ## Run the test suite
 

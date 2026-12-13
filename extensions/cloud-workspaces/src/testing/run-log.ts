@@ -69,7 +69,7 @@ export const collectRunLog = defineCommand({
   mutating: true,
   params: { runId: params.text({ label: l10n("remote-testing.run-id", "Run ID"), required: true }) },
   async run(ctx, { runId }) {
-    await collectSavedRunLog(await runDeps(ctx), runId, ctx.signal);
+    await collectSavedRunLog(await runDeps(ctx, { runId }), runId, ctx.signal);
     await Promise.resolve()
       .then(() => ctx.events.emit(changed, {}))
       .catch(() => {});
