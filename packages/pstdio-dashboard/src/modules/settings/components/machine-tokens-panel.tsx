@@ -44,7 +44,7 @@ export const MachineTokensPanelView = (props: MachineTokensPanelViewProps) => {
     onRevoke,
     onCopy,
   } = props;
-  const { t } = useTranslation("projects");
+  const { t, i18n } = useTranslation("projects");
   const validExpiry = Number.isInteger(Number(expiresInDays)) && Number(expiresInDays) > 0;
   const canIssue = Boolean(name.trim() && scopes.trim() && validExpiry);
 
@@ -141,7 +141,7 @@ export const MachineTokensPanelView = (props: MachineTokensPanelViewProps) => {
                 </Text>
                 <Text textStyle="label/XS" color="fg.subtle">
                   {t("projectSettings.machineTokens.expires", {
-                    date: new Date(token.expiresAt).toLocaleString(),
+                    date: new Date(token.expiresAt).toLocaleString(i18n.resolvedLanguage),
                   })}
                 </Text>
               </Stack>

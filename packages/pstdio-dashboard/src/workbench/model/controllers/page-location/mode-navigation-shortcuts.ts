@@ -1,3 +1,4 @@
+import { workbenchNavigationName, workbenchText } from "@/i18n/workbench-text";
 import { workbenchCommandPaletteMenuPath } from "../../registries/menus/workbench-menu-paths";
 import type { WorkbenchCore } from "../../workbench-core-types";
 import { resolveNavigationLevels } from "./navigation-level";
@@ -7,7 +8,9 @@ export const MODE_RETURN_COMMAND_ID = "workbench.action.navigateToRootLevel";
 export const modeReturnLabel = (core: WorkbenchCore) => {
   const modeId = core.modes.getActiveModeId();
   const mode = modeId ? core.modes.getMode(modeId) : undefined;
-  return `Back to ${(mode?.label ?? mode?.id ?? "mode").toLocaleLowerCase()}`;
+  return workbenchText("backToMode", {
+    name: workbenchNavigationName(mode?.label ?? mode?.id ?? workbenchText("mode")),
+  });
 };
 
 export const registerModeNavigationShortcuts = (core: WorkbenchCore) => {

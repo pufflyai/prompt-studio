@@ -1,6 +1,7 @@
 import { HStack, SimpleGrid, Stack, Text } from "@chakra-ui/react";
 import { EmptyState, PaletteShortcut, SimpleCard, SimpleCardBody } from "@pstdio/ui";
 import { useLayoutEffect, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import type { WorkbenchCore, WorkbenchPanelRegion } from "../../model";
 import { numberedTargetShortcut } from "../keybindings/numbered-target-shortcut";
 import { WorkbenchIcon } from "../shared/icon";
@@ -16,6 +17,7 @@ interface EmptyPanelProps {
 }
 
 export const EmptyPanel = (props: EmptyPanelProps) => {
+  const { t: translate } = useTranslation("workbench");
   const { workbench, region } = props;
   const resource = useWorkbenchLocationResource(workbench);
   const panels = useWorkbenchCompositionRegionPanels(workbench, region).addable;
@@ -41,13 +43,13 @@ export const EmptyPanel = (props: EmptyPanelProps) => {
   const openChoices = listOpenResourceChoices(workbench, panels);
   // A declared mode must resolve before its page and available tabs can render.
   if (!activeModeId && Object.keys(modes).length > 0) return null;
-  if (!panels.length) return <EmptyState title="No tabs available" />;
+  if (!panels.length) return <EmptyState title={translate("noTabsAvailable")} />;
   return (
     <Stack ref={bounds} flex="1" p="xl">
       <Stack w="full" maxW="lg" mx="auto">
         <SimpleGrid
           role="group"
-          aria-label="Available tabs"
+          aria-label={translate("availableTabs")}
           gridTemplateColumns="repeat(auto-fit, minmax(min(100%, max(var(--chakra-sizes-3xs), calc((100% - var(--chakra-spacing-sm)) / 2))), 1fr))"
           gap="sm"
         >

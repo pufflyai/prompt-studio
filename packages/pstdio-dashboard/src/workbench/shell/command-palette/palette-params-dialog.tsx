@@ -1,5 +1,6 @@
 import { ActionErrorSlot, AlertMessage, DeleteConfirmationModal } from "@pstdio/ui";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { WorkbenchCore } from "../../model";
 import { getWorkbenchRenderers } from "../../model";
 import type { WorkbenchCommandConfirmation } from "../../model/controllers/command-palette/command-palette-controller";
@@ -75,14 +76,15 @@ export const PaletteParamsDialog = (props: PaletteParamsDialogProps) => {
 };
 
 export const CommandConfirmationDialog = (props: { confirmation: WorkbenchCommandConfirmation }) => {
+  const { t: translate } = useTranslation("workbench");
   const { confirmation } = props;
   const [error, setError] = useState<string>();
   return (
     <DeleteConfirmationModal
       open
       headline={`${confirmation.label}?`}
-      notificationText={confirmation.description ?? "This cannot be undone."}
-      buttonText={confirmation.buttonLabel ?? "Delete"}
+      notificationText={confirmation.description ?? translate("cannotUndo")}
+      buttonText={confirmation.buttonLabel ?? translate("delete")}
       onClose={() => confirmation.resolve(false)}
       onDelete={async () => {
         setError(undefined);
@@ -90,7 +92,7 @@ export const CommandConfirmationDialog = (props: { confirmation: WorkbenchComman
           await confirmation.onConfirm?.();
           confirmation.resolve(true);
         } catch (caught) {
-          setError(caught instanceof Error ? caught.message : "Could not save. Try again.");
+          setError(caught instanceof Error ? caught.message : translate("saveFailed"));
           throw caught;
         }
       }}

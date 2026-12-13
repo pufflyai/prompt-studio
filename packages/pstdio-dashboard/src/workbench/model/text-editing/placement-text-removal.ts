@@ -1,4 +1,5 @@
 import { resourceKey } from "@pstdio/sdk/extensions";
+import { workbenchText } from "@/i18n/workbench-text";
 import type { PlacementViewerInvocation } from "../controllers/resource-viewers/viewer-captures";
 import type { WorkbenchPanelInstance } from "../registries/layout/layout-model";
 import type { WorkbenchCore } from "../workbench-core-types";
@@ -16,7 +17,7 @@ export const retainPlacementTextOnRemoval = (input: {
   const identity = placement.placementIdentity;
   const resource = placement.resource;
   if (!identity || !resource) return () => {};
-  const report = workbench.notifications.captureActionError("Close removed text editor", placement.instanceId);
+  const report = workbench.notifications.captureActionError(workbenchText("closeRemovedEditor"), placement.instanceId);
   let preparing: Promise<void> | undefined;
   const subscription = workbench.resources.onWillRemove((removed) => {
     if (!input.current() || resourceKey(resource) !== resourceKey(removed)) return [];

@@ -7,6 +7,7 @@ import {
   UiScopeRoot,
 } from "@pstdio/ui";
 import { type ReactNode, useContext, useLayoutEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { WorkbenchCore, WorkbenchPanelRegion } from "../../model";
 import { installWorkbenchControlsRenderer } from "../../renderers/controls/install-controls-renderer";
 import { installWorkbenchDataTableRenderer } from "../../renderers/data-table/install-data-table-renderer";
@@ -113,6 +114,7 @@ const resolveSidePanelSlot = (
 };
 
 const WorkbenchContent = (props: WorkbenchProps) => {
+  const { t: translate } = useTranslation("workbench");
   const {
     workbench,
     renderParamField,
@@ -218,7 +220,7 @@ const WorkbenchContent = (props: WorkbenchProps) => {
         minSizePx={sidenavSize.minPx}
         maxSizePx={sidenavSize.maxPx}
         contentMinSizePx={CONTENT_MIN_SIZE_PX}
-        resizeLabel="Resize sidenav"
+        resizeLabel={translate("resizeSidenav")}
         onReopenPreview={() => sidenavPreview.beginPreview()}
         onSizeChange={(width) => workbench.shell.setRegionSize("sidenav", width)}
         onCollapsedChange={(collapsed) => {

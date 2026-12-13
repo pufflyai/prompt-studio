@@ -2,6 +2,7 @@ import type { TextEditingConnection, TextEditingConnectionInput, TextEditingTran
 import type { TextEditingEvent, TextEditingRequest } from "@pstdio/sdk/extensions";
 import { createNativeDocumentKey } from "pstdio-api-contracts";
 import type { HostEventPublisher } from "pstdio-extensions/bridge/host";
+import { workbenchText } from "@/i18n/workbench-text";
 import { registerPlacementCloseGuard } from "../controllers/composition/placement-close-guards";
 import type { PlacementViewerInvocation } from "../controllers/resource-viewers/viewer-captures";
 import type { WorkbenchPanelInstance } from "../registries/layout/layout-model";
@@ -86,7 +87,7 @@ const createOwner = (input: PlacementTextGuestInput, state: Ownership, invocatio
   const cleanups: (() => void)[] = [];
   const presence = createPlacementTextPresence(workbench);
   cleanups.push(presence.dispose);
-  const report = workbench.notifications.captureActionError("Close text editor", placement.instanceId);
+  const report = workbench.notifications.captureActionError(workbenchText("closeTextEditor"), placement.instanceId);
   const assertCurrent = () => {
     if (!owner.current()) throw closed();
   };
@@ -166,7 +167,7 @@ const createOwner = (input: PlacementTextGuestInput, state: Ownership, invocatio
         })
         .catch((error) => {
           if (owner.current() && error?.code !== "connection_reset")
-            console.warn("Could not update text editor presence", error);
+            console.warn(workbenchText("editorPresenceFailed"), error);
         });
     }),
     events.onDisconnect(() => {
@@ -202,10 +203,10 @@ const placementTextOwner = (input: PlacementTextGuestInput, invocation: Placemen
   const state = getOwnership(input.workbench);
   // Failed forced cleanup stays owned. A later request or Workbench disposal retries it.
   for (const owner of state.retiring)
-    void retire(state, owner).catch(input.workbench.notifications.captureActionError("Close text editor"));
+    void retire(state, owner).catch(input.workbench.notifications.captureActionError(workbenchText("closeTextEditor")));
   let owner = state.live.get(input.events);
   if (owner && !owner.current(input.scope)) {
-    void retire(state, owner).catch(input.workbench.notifications.captureActionError("Close text editor"));
+    void retire(state, owner).catch(input.workbench.notifications.captureActionError(workbenchText("closeTextEditor")));
     owner = undefined;
   }
   if (!owner) {

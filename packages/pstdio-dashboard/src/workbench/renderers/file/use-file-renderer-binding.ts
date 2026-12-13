@@ -1,5 +1,6 @@
 import { type PageParams, type ResourceRef, resourceKey } from "@pstdio/sdk/extensions";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { workbenchText } from "@/i18n/workbench-text";
 import {
   getWorkbenchRenderers,
   type RegisteredFileRendererContribution,
@@ -17,7 +18,7 @@ import { afterFileSaveSettles, prepareFileRendererSave } from "./file-renderer-s
 import type { useFileRendererAuthority } from "./use-file-renderer-authority";
 
 const SAVE_DEBOUNCE_MS = 600;
-const describeError = (error: unknown) => (error instanceof Error ? error.message : "Failed to load file.");
+const describeError = (error: unknown) => (error instanceof Error ? error.message : workbenchText("fileLoadFailed"));
 
 const fileRendererOwnerKey = (
   placement: WorkbenchPanelInstance | undefined,

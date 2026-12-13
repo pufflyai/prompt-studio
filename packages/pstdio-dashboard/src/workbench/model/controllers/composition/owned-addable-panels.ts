@@ -1,5 +1,6 @@
 import type { NavigationTarget, PlacementIdentity, PlacementRef } from "@pstdio/sdk/extensions";
 import { contributionRefId } from "@pstdio/sdk/extensions";
+import { workbenchText } from "@/i18n/workbench-text";
 import type {
   WorkbenchLayout,
   WorkbenchPanelRegion,
@@ -226,7 +227,7 @@ export const createOwnedAddablePanels = (core: WorkbenchCore, input: AddablePane
     const openResource =
       item.kind === "binding" && item.binding.cardinality === "many"
         ? (resource: ResourceRef) =>
-            runUserAction(core, "Open resource", () =>
+            runUserAction(core, workbenchText("openResource"), () =>
               core.navigation.openTarget({ ...target, region: input.region, resource, open: "pin" }),
             )
         : undefined;
@@ -237,7 +238,7 @@ export const createOwnedAddablePanels = (core: WorkbenchCore, input: AddablePane
         contribution: command
           ? { ...contribution, title: command.label, icon: command.icon ?? contribution.icon }
           : contribution,
-        open: (resource) => runUserAction(core, "Add panel", () => open?.(resource)),
+        open: (resource) => runUserAction(core, workbenchText("addPanel"), () => open?.(resource)),
         openResource,
       });
   };

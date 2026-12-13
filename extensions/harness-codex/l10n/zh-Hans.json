@@ -1,0 +1,5 @@
+{
+  "harness.codex": "Codex",
+  "harness.codex.service-tier.label": "速度",
+  "harness.codex.service-tier.description": "快速模式会消耗更多 Codex 配额。"
+}

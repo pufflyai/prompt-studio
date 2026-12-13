@@ -1,7 +1,8 @@
 import { Box, Flex, HStack, Stack } from "@chakra-ui/react";
 import { resourceKey } from "@pstdio/sdk/extensions";
 import { EmptyState, SettingsContentSkeleton, SettingsPage } from "@pstdio/ui";
-import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useTranslation } from "react-i18next";
 import {
   type CollectionSettingsPanel,
   getWorkbenchRenderers,
@@ -15,6 +16,7 @@ import { WorkbenchIcon } from "../shared/icon";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { settingsLeaveGuard } from "./settings-leave-guard";
 import { SettingsHeaderContext, SettingsPageContext } from "./settings-page-context";
+import { getSettingsResourceTitle } from "./settings-resources";
 export interface SettingsSurfacePanelProps {
   input: WorkbenchPanelRenderInput;
   settings: SettingsRegistry;
@@ -31,13 +33,14 @@ const SettingsViewContent = (props: {
   viewId: string;
   embedded?: boolean;
 }) => {
+  const { t: translate } = useTranslation("workbench");
   const { input, panelId, viewId } = props;
   const renderer = useWorkbenchStore(getWorkbenchRenderers(input.workbench).store, (state) => state.renderers[viewId]);
   useWorkbenchStore(getWorkbenchRenderers(input.workbench).store, (state) => state.refreshKeys[viewId] ?? 0);
   if (!renderer) {
     return (
       <Centered>
-        <EmptyState title="Settings View not found" />
+        <EmptyState title={translate("settingsViewMissing")} />
       </Centered>
     );
   }
@@ -60,6 +63,7 @@ const CollectionItemView = (props: {
   itemId: string;
   input: WorkbenchPanelRenderInput;
 }) => {
+  const { t: translate } = useTranslation("workbench");
   const { panel, itemId, input } = props;
   const resolveCollectionItem = input.workbench.settings.resolveCollectionItem;
   const [state, setState] = useState<{
@@ -82,7 +86,7 @@ const CollectionItemView = (props: {
   if (state.status === "missing")
     return (
       <Centered>
-        <EmptyState title="Item not found" />
+        <EmptyState title={translate("itemMissing")} />
       </Centered>
     );
   return <SettingsViewContent input={input} panelId={panel.id} viewId={panel.viewId} />;
@@ -90,6 +94,7 @@ const CollectionItemView = (props: {
 // The single main-region renderer for the settings surface. Dispatches the open
 // resource to a schema form, a custom view, or a collection item editor.
 const SettingsSurfaceContent = (props: SettingsSurfacePanelProps) => {
+  const { t: translate } = useTranslation("workbench");
   const { input, settings, resolveScopeId } = props;
   const settingsState = useWorkbenchStore(settings.store, (state) => state);
   const resource = input.instance.resource;
@@ -99,7 +104,7 @@ const SettingsSurfaceContent = (props: SettingsSurfacePanelProps) => {
   if (!panel) {
     return (
       <Centered>
-        <EmptyState title="Select a settings entry" description="Pick an item from the settings sidenav." />
+        <EmptyState title={translate("selectSettingsEntry")} description={translate("selectSettingsHint")} />
       </Centered>
     );
   }
@@ -146,6 +151,7 @@ const SettingsSurfaceContent = (props: SettingsSurfacePanelProps) => {
 };
 
 export const SettingsSurfacePanel = (props: SettingsSurfacePanelProps) => {
+  const { t: translate } = useTranslation("workbench");
   const { input, settings } = props;
   const state = useWorkbenchStore(settings.store, (value) => value);
   const panelId = input.instance.resource?.metadata?.panelId;
@@ -159,10 +165,13 @@ export const SettingsSurfacePanel = (props: SettingsSurfacePanelProps) => {
   const changes = draft
     ? { dirty: draft.dirty, saving: draft.saving, disabled: draft.disabled, onSave: draft.save, onReset: draft.reset }
     : undefined;
-  const title = input.instance.resource?.label ?? panel?.title ?? "Settings";
+  const title =
+    getSettingsResourceTitle(settings, input.instance.resource) ??
+    input.instance.resource?.label ??
+    translate("settings");
   const [actions, setActions] = useState<HTMLDivElement | null>(null);
   const [description, setDescription] = useState<HTMLDivElement | null>(null);
-  const [binding] = useState(() => ({ workbench: input.workbench, title }));
+  const binding = useMemo(() => ({ workbench: input.workbench, title }), [input.workbench, title]);
   return (
     <SettingsHeaderContext value={{ actions, description }}>
       <SettingsPageContext value={binding}>

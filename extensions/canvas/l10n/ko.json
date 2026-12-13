@@ -1,0 +1,22 @@
+{
+  "mounts.build": "Canvas 빌드",
+  "command.previewAssets": "미리보기 에셋 불러오기",
+  "command.readCanvas": "캔버스 읽기",
+  "shaders.list": "셰이더 및 버전 목록 보기",
+  "shaders.add": "셰이더 스터디 추가",
+  "version.read": "셰이더 버전 읽기",
+  "version.update": "셰이더 버전 업데이트",
+  "version.rename": "셰이더 버전 이름 변경",
+  "version.duplicate": "셰이더 버전 복제",
+  "version.delete": "셰이더 버전 삭제",
+  "compare.read": "비교 대상 버전 읽기",
+  "compare.update": "비교할 버전 선택",
+  "parameters.versions": "저장된 프레임 매개변수 읽기",
+  "parameters.save": "프레임 매개변수 저장",
+  "parameters.select": "저장된 프레임 버전 선택",
+  "parameters.rename": "저장된 프레임 버전 이름 변경",
+  "parameters.delete": "저장된 프레임 버전 삭제",
+  "review.read": "애니메이션 검토 읽기",
+  "review.update": "애니메이션 검토 업데이트",
+  "review.playback": "애니메이션 재생 제어"
+}

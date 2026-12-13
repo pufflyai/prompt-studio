@@ -1,3 +1,4 @@
+import { workbenchText } from "@/i18n/workbench-text";
 import type { WorkbenchPanelRegion } from "../../registries/layout/layout-types";
 import type { WorkbenchCore } from "../../workbench-core-types";
 import { openPanelWidget } from "../composition/panel-widget-open";
@@ -6,11 +7,17 @@ import { regionLabel } from "./keyboard-presentations";
 const regions: WorkbenchPanelRegion[] = ["main", "secondary", "side"];
 export const registerKeyboardNewTab = (core: WorkbenchCore) => {
   core.commands.registerCommand(
-    { id: "workbench.keyboard.newTab", label: "New tab", category: "Panels and tabs" },
+    {
+      id: "workbench.keyboard.newTab",
+      get label() {
+        return workbenchText("newTab");
+      },
+      category: "Panels and tabs",
+    },
     {
       execute: (args?: { panelId?: string; resourceKind?: string }) => {
         core.keyboard.select(
-          "New tab · destination",
+          workbenchText("newTabDestination"),
           regions
             .filter((region) =>
               core.composition
@@ -33,7 +40,7 @@ export const registerKeyboardNewTab = (core: WorkbenchCore) => {
                       (!args?.resourceKind || Boolean(panel.contribution.resourceKinds?.includes(args.resourceKind))),
                   );
                 core.keyboard.select(
-                  "New tab · panel type",
+                  workbenchText("newTabPanelType"),
                   panels.map((panel, index) => ({
                     key: String(index + 1),
                     label: panel.contribution.title,
@@ -43,7 +50,7 @@ export const registerKeyboardNewTab = (core: WorkbenchCore) => {
                           .panelsFor(region)
                           .addable.some((current) => current.contribution.id === panel.contribution.id)
                       ) {
-                        core.keyboard.message("This panel is no longer available.");
+                        core.keyboard.message(workbenchText("panelNoLongerAvailable"));
                         return;
                       }
                       core.keyboard.close(false);

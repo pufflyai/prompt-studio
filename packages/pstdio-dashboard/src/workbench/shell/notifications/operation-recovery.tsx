@@ -1,6 +1,8 @@
 import { Button, HStack, Spinner, Text } from "@chakra-ui/react";
 import { AlertMessage } from "@pstdio/ui";
 import { useSyncExternalStore } from "react";
+import { useTranslation } from "react-i18next";
+import { workbenchText } from "@/i18n/workbench-text";
 import { extensionCommandOperation } from "../../extension-host/host/workbench-command-operation";
 import type { WorkbenchCore } from "../../model";
 import type {
@@ -33,8 +35,8 @@ const dismissVisibleRecovery = (workbench: WorkbenchCore, id: symbol) => {
 };
 
 export const recoveryMessage = ({ status, description, error }: OperationRecovery) => {
-  if (status === "unknown") return description ?? "The result could not be confirmed.";
-  return error instanceof Error ? error.message : "The change could not be confirmed.";
+  if (status === "unknown") return description ?? workbenchText("resultUnconfirmed");
+  return error instanceof Error ? error.message : workbenchText("changeUnconfirmed");
 };
 
 const recoverySourceActions = (entry: OperationRecovery, available: boolean) => ({
@@ -91,8 +93,9 @@ const RecoverySourceButton = (props: {
   isCurrent: () => boolean;
   onNavigate?: () => void;
 }) => {
+  const { t: translate } = useTranslation("workbench");
   const { workbench, command, isCurrent, onNavigate } = props;
-  const label = command.label ?? "Return to source";
+  const label = command.label ?? translate("returnSource");
   const navigate = () => {
     if (!isCurrent()) return;
     // Close before navigating so the destination cannot restore this overlay from the previous layout.
@@ -119,6 +122,7 @@ export const OperationRecoveryItem = (props: {
   onDiscard?: () => void;
   onCheck?: (checking: Promise<void>) => void;
 }) => {
+  const { t: translate } = useTranslation("workbench");
   const { workbench, entry, onExit, onDiscard, onCheck } = props;
   const { id, draft, status } = entry;
   const operations = getWorkbenchOperations(getWorkbenchQueries(workbench));
@@ -133,8 +137,8 @@ export const OperationRecoveryItem = (props: {
   const target = `system-errors.operation.${id.description ?? "recovery"}`;
   const report = (title: string) => workbench.notifications.captureActionError(title, target);
   const commandAttempt = entry.domain === extensionCommandOperation;
-  const copyLabel = commandAttempt ? "Copy action details" : "Copy draft";
-  const discardLabel = commandAttempt ? "Discard attempt" : "Discard draft";
+  const copyLabel = commandAttempt ? translate("copyActionDetails") : translate("copyDraft");
+  const discardLabel = commandAttempt ? translate("discardAttempt") : translate("discardDraft");
   const discard = () => {
     if (!currentRecovery()) return;
     try {
@@ -157,7 +161,7 @@ export const OperationRecoveryItem = (props: {
   return (
     <AlertMessage status={entry.dismissed ? "info" : "error"} title={entry.title} compact>
       <Text>{recoveryMessage(entry)}</Text>
-      {commandAttempt && status === "unknown" && <Text>Check the result before discarding this attempt.</Text>}
+      {commandAttempt && status === "unknown" && <Text>{translate("checkBeforeDiscard")}</Text>}
       <HStack gap="xs" wrap="wrap">
         {sourceCommand ? (
           <RecoverySourceButton
@@ -179,7 +183,7 @@ export const OperationRecoveryItem = (props: {
               });
             }}
           >
-            Inspect resources
+            {translate("inspectResources")}
           </Button>
         )}
         {canCheck ? (
@@ -191,7 +195,7 @@ export const OperationRecoveryItem = (props: {
               if (checking) onCheck?.(checking);
             }}
           >
-            Check again
+            {translate("checkAgain")}
           </Button>
         ) : null}
         {draft !== undefined ? (
@@ -217,12 +221,12 @@ export const OperationRecoveryItem = (props: {
         ) : null}
         {entry.files?.map((file, index) => (
           <Button key={`${file.name}.${index}`} size="2xs" onClick={() => download(file)}>
-            Download {file.name}
+            {translate("download")} {file.name}
           </Button>
         ))}
         {draft === undefined && (entry.retired || status === "rejected") ? (
           <Button size="2xs" onClick={discard}>
-            Clear
+            {translate("clear")}
           </Button>
         ) : null}
       </HStack>

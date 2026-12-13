@@ -1,0 +1,5 @@
+{
+  "harness.codex": "Codex",
+  "harness.codex.service-tier.label": "Vitesse",
+  "harness.codex.service-tier.description": "Le mode rapide consomme une plus grande part de votre quota Codex."
+}

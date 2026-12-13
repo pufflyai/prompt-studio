@@ -1,3 +1,4 @@
+import { workbenchText } from "@/i18n/workbench-text";
 import { createWorkbenchStore, type WorkbenchStore } from "../../shared/store/workbench-store";
 import type { WorkbenchCore } from "../../workbench-core-types";
 import type { WorkbenchFocusRegionId } from "../focus/focus-controller";
@@ -79,7 +80,14 @@ export const connectMainFullscreen = (core: WorkbenchCore) => {
   ];
   const toggleId = "workbench.toggleMainFullscreen";
   core.commands.registerCommand(
-    { id: toggleId, label: "Toggle Main fullscreen", category: "Panels and tabs", icon: "Maximize" },
+    {
+      id: toggleId,
+      get label() {
+        return workbenchText("toggleFullscreen");
+      },
+      category: "Panels and tabs",
+      icon: "Maximize",
+    },
     {
       isEnabled: () => core.fullscreen.store.getState().active || core.fullscreen.canEnter(),
       execute: () => {
@@ -95,13 +103,21 @@ export const connectMainFullscreen = (core: WorkbenchCore) => {
     allowInInputs: true,
   });
   for (const [id, label, execute] of [
-    ["enterMainFullscreen", "Enter Main fullscreen", core.fullscreen.enter],
-    ["exitMainFullscreen", "Exit Main fullscreen", core.fullscreen.exit],
-    ["showFullscreenSide", "Show fullscreen Side Panel", core.fullscreen.showSide],
-    ["hideFullscreenSide", "Hide fullscreen Side Panel", core.fullscreen.hideSide],
+    ["enterMainFullscreen", "enterMainFullscreen", core.fullscreen.enter],
+    ["exitMainFullscreen", "exitMainFullscreen", core.fullscreen.exit],
+    ["showFullscreenSide", "showFullscreenSide", core.fullscreen.showSide],
+    ["hideFullscreenSide", "hideFullscreenSide", core.fullscreen.hideSide],
   ] as const) {
     core.commands.registerCommand(
-      { id: `workbench.${id}`, label, category: "Workbench" },
+      {
+        id: `workbench.${id}`,
+        get label() {
+          return workbenchText(label);
+        },
+        get category() {
+          return workbenchText("workbench");
+        },
+      },
       { execute, isEnabled: id === "enterMainFullscreen" ? core.fullscreen.canEnter : undefined },
     );
   }

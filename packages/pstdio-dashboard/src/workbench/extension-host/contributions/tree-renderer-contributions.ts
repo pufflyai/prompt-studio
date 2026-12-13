@@ -1,6 +1,7 @@
 import type { CommandExecuteRequest } from "@pstdio/sdk/api";
 import { commandRefId } from "@pstdio/sdk/extensions";
 import { text } from "pstdio-extensions/workbench";
+import { workbenchText } from "@/i18n/workbench-text";
 import type {
   Disposable,
   NavigationTarget,
@@ -259,7 +260,7 @@ const registerTree = (input: RegisterWorkbenchExtensionTreeRenderersInput, recor
       subscribe: subscribe ? (ctx, invalidate) => subscribe(ctx.resource, invalidate) : undefined,
       getStructure: record.structure ? (ctx) => extensionTreeStructure(record, ctx.resource) : undefined,
       searchable: record.searchable,
-      searchPlaceholder: text(record.searchPlaceholder, "Search files"),
+      searchPlaceholder: text(record.searchPlaceholder, workbenchText("searchFiles")),
       defaultExpandedNodeIds: record.defaultExpandedNodeIds,
       defaultExpandedSectionIds: record.defaultExpandedSectionIds,
       getHeader: async (ctx) => {

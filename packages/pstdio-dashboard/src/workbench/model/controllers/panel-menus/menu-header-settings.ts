@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { workbenchText } from "@/i18n/workbench-text";
 import { getWorkbenchPanelForMenuRegion, workbenchPanelMenuRegions } from "../../registries/layout/layout-regions";
 import type { WorkbenchCore } from "../../workbench-core-types";
 
@@ -111,14 +112,29 @@ export const registerMenuHeaderCommands = (core: WorkbenchCore) => {
   core.commands.registerCommand<{ viewId: string } & z.infer<typeof schema>>(
     {
       id: "workbench.configureMenuHeader",
-      label: "Configure menu header",
+      get label() {
+        return workbenchText("configureMenuHeader");
+      },
       category: "Workbench",
       params: {
-        viewId: { type: "string", label: "View", required: true },
+        viewId: {
+          type: "string",
+          get label() {
+            return workbenchText("view");
+          },
+          required: true,
+        },
         position: {
           type: "string",
-          label: "Position",
-          options: menuHeaderPositions.map((value) => ({ label: value, value })),
+          get label() {
+            return workbenchText("position");
+          },
+          get options() {
+            return menuHeaderPositions.map((value) => ({
+              label: workbenchText(value === "bottom" ? "bottomPosition" : value),
+              value,
+            }));
+          },
         },
       },
     },

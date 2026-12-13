@@ -1,5 +1,6 @@
 import { floatingPanelGeometry } from "@pstdio/ui";
 import { type RefObject, useEffect, useEffectEvent, useLayoutEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useShallow } from "zustand/react/shallow";
 import type { WorkbenchCore } from "../../model";
 import { floatingSidePanelPreferences } from "../../model/controllers/side-panel/floating-side-panel-preferences";
@@ -18,6 +19,7 @@ interface FloatingSidePanelOptions {
 }
 
 export const useFloatingSidePanel = (options: FloatingSidePanelOptions) => {
+  const { t: translate } = useTranslation("workbench");
   const { workbench, panelRef, visible, resizable, bottom } = options;
   const snap = useSidePanelPosition(workbench);
   const movement = useWorkbenchStore(workbench.preferences.store, () =>
@@ -91,7 +93,7 @@ export const useFloatingSidePanel = (options: FloatingSidePanelOptions) => {
       })),
       ...(["snap", "free"] as const).map((value) => ({
         key: `movement-${value}`,
-        label: value === "snap" ? "Snap to alignment" : "Move freely",
+        label: value === "snap" ? translate("snapSidePanel") : translate("moveFreely"),
         separatorBefore: value === "snap",
         isSelected: movement === value,
         onClick: () => saveMovement(value),

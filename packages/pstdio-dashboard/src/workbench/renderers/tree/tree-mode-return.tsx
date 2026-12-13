@@ -1,6 +1,7 @@
 import { Box } from "@chakra-ui/react";
 import { ListRow } from "@pstdio/ui";
 import { useSyncExternalStore } from "react";
+import { useTranslation } from "react-i18next";
 import type { WorkbenchCore } from "../../model";
 import {
   MODE_RETURN_COMMAND_ID,
@@ -13,6 +14,7 @@ import { WorkbenchIcon } from "../../shell/shared/icon";
 import { useWorkbenchStore } from "../../shell/shared/use-workbench-store";
 
 export const TreeModeReturn = (props: { workbench: WorkbenchCore }) => {
+  const { t: translate } = useTranslation("workbench");
   const { workbench } = props;
   const pages = useWorkbenchStore(workbench.pages.store, (state) => state);
   const mode = useWorkbenchStore(workbench.modes.store, (state) =>
@@ -35,7 +37,7 @@ export const TreeModeReturn = (props: { workbench: WorkbenchCore }) => {
   const label = modeReturnLabel(workbench);
 
   return (
-    <Box role="group" aria-label="Return navigation" p="xs" flexShrink={0}>
+    <Box role="group" aria-label={translate("returnNavigation")} p="xs" flexShrink={0}>
       <ListRow
         id="workbench.navigation.root"
         role="button"

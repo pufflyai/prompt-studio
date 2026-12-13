@@ -2,6 +2,7 @@ import { Button, HStack, Stack, Text } from "@chakra-ui/react";
 import { type ResourceRef, type ResourceRole, resourceKey } from "@pstdio/sdk/extensions";
 import { AlertMessage, ScopedDialog as Dialog, ListRow, ScrollArea } from "@pstdio/ui";
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { WorkbenchIcon } from "../shared/icon";
 import { ResourceLinkPicker } from "./resource-link-picker";
 import { ResourceLinkProgress } from "./resource-link-progress";
@@ -19,12 +20,13 @@ const RelatedResourceListRow = (props: {
   onOpen(candidate: ResourceLinkCandidate, placement?: "registered"): Promise<void>;
   onRemove(source: ResourceRef, target: ResourceRef): Promise<void>;
 }) => {
+  const { t: translate } = useTranslation("workbench");
   const {
     row: { edge, candidate, incoming, pending },
     onOpen,
     onRemove,
   } = props;
-  const pendingLabel = pending === "unconfirmed" ? "Unconfirmed" : "Linking…";
+  const pendingLabel = pending === "unconfirmed" ? translate("unconfirmed") : translate("linking");
   const state = pending ? pendingLabel : undefined;
   const availability = state ?? (candidate.open ? undefined : "Unavailable");
   return (
@@ -53,12 +55,12 @@ const RelatedResourceListRow = (props: {
           : [
               {
                 id: "resource-actions",
-                label: "Link actions",
+                label: translate("linkActions"),
                 icon: <WorkbenchIcon name="ellipsis" />,
                 menuItems: [
                   {
                     id: "open",
-                    label: "Open resource",
+                    label: translate("openResource"),
                     icon: <WorkbenchIcon name="arrow-up-right" />,
                     disabled: !candidate.open,
                     onAction: () => void onOpen(candidate),
@@ -76,7 +78,7 @@ const RelatedResourceListRow = (props: {
                     : []),
                   {
                     id: "remove",
-                    label: "Remove link",
+                    label: translate("removeLink"),
                     icon: <WorkbenchIcon name="unlink" />,
                     onAction: () => void onRemove(edge.source, edge.target),
                   },
@@ -94,18 +96,19 @@ const ResourceLinkPagination = (props: {
   loading: boolean;
   onChange(cursor?: string): void;
 }) => {
+  const { t: translate } = useTranslation("workbench");
   const { cursor, nextCursor, loading, onChange } = props;
   if (!cursor && !nextCursor) return null;
   return (
     <HStack>
       {cursor ? (
         <Button variant="ghost" onClick={() => onChange()} disabled={loading}>
-          First page
+          {translate("firstPage")}
         </Button>
       ) : null}
       {nextCursor ? (
         <Button variant="ghost" onClick={() => onChange(nextCursor)} disabled={loading}>
-          More resources
+          {translate("moreResources")}
         </Button>
       ) : null}
     </HStack>
@@ -113,6 +116,7 @@ const ResourceLinkPagination = (props: {
 };
 
 export const RelatedResources = (props: RelatedResourcesProps) => {
+  const { t: translate } = useTranslation("workbench");
   const { resource, service, onClose } = props;
   const [cursor, setCursor] = useState<string>();
   const [picker, setPicker] = useState(false);
@@ -173,7 +177,7 @@ export const RelatedResources = (props: RelatedResourcesProps) => {
   return (
     <>
       <Dialog.Header textAlign="start">
-        <Dialog.Title>{picker ? "Link resource" : "Related resources"}</Dialog.Title>
+        <Dialog.Title>{picker ? translate("linkResource") : translate("relatedResources")}</Dialog.Title>
       </Dialog.Header>
       <Dialog.Body textAlign="start">
         <Stack gap="3">
@@ -187,13 +191,13 @@ export const RelatedResources = (props: RelatedResourcesProps) => {
                 : [
                     {
                       id: "links",
-                      label: "Related resource actions",
+                      label: translate("relatedResourceActions"),
                       icon: <WorkbenchIcon name="ellipsis" />,
                       disabled: busy,
                       menuItems: [
                         {
                           id: "link",
-                          label: "Link resource",
+                          label: translate("linkResource"),
                           icon: <WorkbenchIcon name="link" />,
                           onAction: () => setPicker(true),
                         },
@@ -205,7 +209,7 @@ export const RelatedResources = (props: RelatedResourcesProps) => {
           {failure ? <AlertMessage status="error" title={failure} /> : null}
           <ResourceLinkProgress pending={pending} unconfirmed={unconfirmed} />
           {rows.some((row) => row.pending) ? (
-            <ScrollArea maxH="40" aria-label="Pending links">
+            <ScrollArea maxH="40" aria-label={translate("pendingLinks")}>
               {rows
                 .filter((row) => row.pending)
                 .map((row) => (
@@ -230,12 +234,12 @@ export const RelatedResources = (props: RelatedResourcesProps) => {
             <>
               {loading ? (
                 <Text color="fg.muted" textStyle="sm">
-                  Loading resources…
+                  {translate("loadingResources")}
                 </Text>
               ) : null}
               {empty ? (
                 <Text color="fg.muted" textStyle="sm">
-                  {cursor ? "No related resources on this page." : "No related resources yet."}
+                  {cursor ? translate("noRelatedOnPage") : translate("noRelatedYet")}
                 </Text>
               ) : null}
               <ScrollArea maxH="80">

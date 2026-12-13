@@ -1,10 +1,11 @@
+import { workbenchText } from "@/i18n/workbench-text";
 import type { KeybindingSequence } from "./registries/keybindings/keybinding-registry";
 import { workbenchCommandPaletteMenuPath } from "./registries/menus/workbench-menu-paths";
 import type { WorkbenchCore } from "./workbench-core";
 
 interface BuiltinCommand {
   id: string;
-  label: string;
+  labelKey: string;
   icon: string;
   keybinding?: KeybindingSequence;
   category?: string;
@@ -23,7 +24,7 @@ const commandPaletteWhen = `!${workbenchSingleTabContextKey}`;
 const builtinCommands: BuiltinCommand[] = [
   {
     id: "workbench.toggleCommandPalette",
-    label: "Search commands and resources",
+    labelKey: "searchCommandsAndResources",
     icon: "Command",
     keybinding: "Mod+P",
     when: commandPaletteWhen,
@@ -32,7 +33,7 @@ const builtinCommands: BuiltinCommand[] = [
   },
   {
     id: "workbench.action.showCommands",
-    label: "Run command",
+    labelKey: "runCommand",
     icon: "Terminal",
     keybinding: "Alt+Shift+K",
     when: `${commandPaletteWhen} || ${workbenchRecoveryAvailableContextKey}`,
@@ -41,7 +42,7 @@ const builtinCommands: BuiltinCommand[] = [
   },
   {
     id: "workbench.action.changeTheme",
-    label: "Choose color theme",
+    labelKey: "chooseColorTheme",
     category: "Appearance",
     icon: "Palette",
     keybinding: "Alt+Shift+T",
@@ -50,7 +51,7 @@ const builtinCommands: BuiltinCommand[] = [
   },
   {
     id: "workbench.action.navigateBack",
-    label: "Go back",
+    labelKey: "goBack",
     icon: "ArrowLeft",
     keybinding: "Alt+Shift+ArrowLeft",
     category: "Navigation",
@@ -60,7 +61,7 @@ const builtinCommands: BuiltinCommand[] = [
   },
   {
     id: "workbench.action.navigateForward",
-    label: "Go forward",
+    labelKey: "goForward",
     icon: "ArrowRight",
     keybinding: "Alt+Shift+ArrowRight",
     category: "Navigation",
@@ -76,7 +77,9 @@ export const registerWorkbenchBuiltIns = (workbench: WorkbenchCore) => {
     workbench.commands.registerCommand(
       {
         id: command.id,
-        label: command.label,
+        get label() {
+          return workbenchText(command.labelKey);
+        },
         category: command.category ?? "Workbench",
         icon: command.icon,
         when: when || undefined,

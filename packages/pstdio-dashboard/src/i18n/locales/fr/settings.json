@@ -12,21 +12,37 @@
       "label": "Nombre maximal de sessions simultanées",
       "limit": "Limiter les sessions simultanées",
       "helper": "Désactivez pour autoriser un nombre illimité de sessions simultanées.",
-      "placeholder": "none",
-      "none": "aucune",
+      "placeholder": "sans limite",
+      "none": "sans limite",
       "current": "Valeur actuelle : {{value}}",
       "invalid": "Saisissez un nombre entier supérieur à 0."
     }
   },
+  "harnessesPanel": {
+    "defaultModelTitle": "Modèle par défaut",
+    "defaultModelDescription": "Utilisé quand une nouvelle session démarre sans environnement d’agent ou modèle explicite. Les options ci-dessous s’appliquent à toutes les sessions de cet environnement.",
+    "runDefaultsSaveError": "Impossible d’enregistrer les options d’exécution par défaut"
+  },
   "agentRow": {
-    "failedToSetDefaultHarness": "Échec de la définition du harness par défaut",
-    "failedToSetDefaultModel": "Échec de la définition du modèle par défaut"
+    "defaultHarnessSelect": "Sélectionner un environnement d’agent",
+    "defaultHarnessNone": "Aucun environnement d’agent sélectionné",
+    "harnessLoading": "Chargement des environnements d’agent…",
+    "defaultModelSelect": "Sélectionner un modèle",
+    "defaultModelNone": "Aucun modèle sélectionné",
+    "modelLoading": "Chargement des modèles…",
+    "modelNoneAvailable": "Aucun modèle disponible",
+    "modelSearch": "Rechercher des modèles…",
+    "failedToSetDefaultHarness": "Impossible de définir l’environnement d’agent par défaut",
+    "failedToSetDefaultModel": "Échec de la définition du modèle par défaut",
+    "defaultsLabel": "Agent et modèle par défaut"
   },
   "betaFeatures": {
     "title": "Fonctionnalités bêta",
     "description": "Essayez les fonctionnalités bêta. Ce réglage s’applique à tous les projets et tableaux de bord connectés à cette installation.",
     "notifications": "Notifications",
+    "notificationsDescription": "Affiche des notifications lorsqu’une tâche nécessite votre attention ou se termine.",
     "machineTokens": "Jetons machine",
+    "machineTokensDescription": "Créez des jetons de projet pour permettre à une autre machine de se connecter à cette installation.",
     "loading": "Chargement des paramètres…"
   },
   "developerTools": {
@@ -46,6 +62,8 @@
     "description": "Choisissez l'apparence de Prompt Studio. Vous pouvez aussi changer de thème avec Alt+Shift+T.",
     "theme": "Thème",
     "themeHelper": "S'applique à tous les projets.",
+    "language": "Langue",
+    "systemLanguage": "Langue du système",
     "openRelatedResources": "Ouvrir les ressources liées",
     "openRelatedResourcesHelper": "Ouvrir automatiquement une ressource liée récente de chaque type dans un aperçu non épinglé.",
     "defaultSidePanel": "Panneau latéral par défaut",
@@ -56,7 +74,8 @@
     "unavailableSidePanel": "Panneau indisponible",
     "floatingPanelMovement": "Mouvement du panneau flottant",
     "snapToAlignment": "Aligner automatiquement",
-    "moveFreely": "Déplacer librement"
+    "moveFreely": "Déplacer librement",
+    "languageHelper": "S’applique à Prompt Studio et aux extensions disponibles dans cette langue."
   },
   "updates": {
     "title": "Canal de mise à jour",

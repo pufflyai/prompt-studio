@@ -1,3 +1,4 @@
+import { workbenchText } from "@/i18n/workbench-text";
 import type { WorkbenchCoreContributionContext, WorkbenchLayout } from "../../model";
 import { registerPlacementCloseGuard } from "../../model/controllers/composition/placement-close-guards";
 import { pageContextChanged } from "../../model/controllers/page-runtime/page-main-tabs";
@@ -45,7 +46,7 @@ export const watchClosedTerminalPlacements = (
       domain: "terminal.stop",
       projectId: capturedProjectId,
       subjects: [operationSubject("terminal.stop", stop.id)],
-      title: "Close terminal",
+      title: workbenchText("closeTerminal"),
       source: resource,
       draft: { terminal: title ?? "Terminal", bindingId: widgetId },
       describeRecovery: () => "The host could not confirm that this terminal stopped.",
@@ -124,7 +125,7 @@ export const watchClosedTerminalPlacements = (
       const { widgetId } = placement;
       if (hiddenMain.has(widgetId) || (scopeChanged && !closedPreviews.has(widgetId)) || currentIds.has(widgetId))
         continue;
-      void runUserAction(ctx, "Close terminal", () => {
+      void runUserAction(ctx, workbenchText("closeTerminal"), () => {
         const dispose = () => callbacks?.closePlacement?.(widgetId);
         let pending: Promise<void> | undefined;
         try {
@@ -144,11 +145,11 @@ export const watchClosedTerminalPlacements = (
       guards.clear();
       if (callbacks) return;
       if (ownerId) {
-        void runUserAction(ctx, "Close terminal", () => ctx.terminal.killOwner(ownerId));
+        void runUserAction(ctx, workbenchText("closeTerminal"), () => ctx.terminal.killOwner(ownerId));
         return;
       }
       for (const instanceId of placements(ctx.layout.getLayout()).map((placement) => placement.widgetId)) {
-        void runUserAction(ctx, "Close terminal", () => ctx.terminal.killBinding(instanceId, ownerId));
+        void runUserAction(ctx, workbenchText("closeTerminal"), () => ctx.terminal.killBinding(instanceId, ownerId));
       }
     },
   };

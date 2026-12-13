@@ -9,6 +9,7 @@ import {
   UnresolvedSubmissionError,
 } from "@pstdio/ui";
 import { Fragment, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { Command, RegisteredMenuItem, WorkbenchCommandExecutionContext, WorkbenchCore } from "../../model";
 import { useCommandDialogFocus } from "./command-dialog-focus";
 import type { ExecuteOptionCommand } from "./command-option-resolver";
@@ -76,6 +77,7 @@ export const CommandParamsDialog = (props: CommandParamsDialogProps) => {
 };
 
 const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandParamsRequest }) => {
+  const { t: translate } = useTranslation("workbench");
   const { request, renderParamField, prepareArgs, executeOptionCommand, onClose, onRun } = props;
   const [values, setValues] = useState<Record<string, CommandParamValue>>(() =>
     buildCommandParamInitialValues(
@@ -118,7 +120,7 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
 
   const failSubmission = (caught: unknown) => {
     if (caught instanceof UnresolvedSubmissionError) setUnresolved(caught);
-    else setError(caught instanceof Error ? caught.message : "Command failed.");
+    else setError(caught instanceof Error ? caught.message : translate("commandFailed"));
   };
 
   const run = async () => {
@@ -202,7 +204,7 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
         >
           <Dialog.Header>
             <Stack gap="2xs" minW="0">
-              <Dialog.Title>{request?.label ?? "Run command"}</Dialog.Title>
+              <Dialog.Title>{request?.label ?? translate("runCommand")}</Dialog.Title>
               {request?.record.command.description ? (
                 <Text textStyle="paragraph/XS/regular" color="fg.muted" truncate>
                   {request.record.command.description}
@@ -241,8 +243,8 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
                       {entry.key === titleParam && entry.type === "text" ? (
                         <Stack px="sm" py="2xs">
                           <Input
-                            aria-label={entry.label ?? "Name"}
-                            placeholder={entry.label ?? "Name"}
+                            aria-label={entry.label ?? translate("name")}
+                            placeholder={entry.label ?? translate("name")}
                             value={String(values[entry.key] ?? "")}
                             disabled={fieldProps.disabled}
                             aria-invalid={Boolean(fieldErrors[entry.key])}
@@ -286,10 +288,10 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
             ) : null}
             <HStack gap="2">
               <Button size="sm" variant="ghost" disabled={submitting} onClick={close}>
-                Cancel
+                {translate("cancel")}
               </Button>
               <Button size="sm" variant="primary" disabled={!isValid} loading={submitting} onClick={() => void run()}>
-                {request.submitLabel ?? (titleParam ? "Save" : "Run")}
+                {request.submitLabel ?? (titleParam ? translate("save") : translate("run"))}
               </Button>
             </HStack>
           </Dialog.Footer>

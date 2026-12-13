@@ -1,0 +1,5 @@
+{
+  "harness.codex": "Codex",
+  "harness.codex.service-tier.label": "Hastighet",
+  "harness.codex.service-tier.description": "Snabbläget använder mer av din Codex-kvot."
+}

@@ -1,5 +1,63 @@
 {
+  "runtimeSettings": {
+    "title": "Körmiljö",
+    "description": "Ange hur många sessioner som kan köras samtidigt i hela installationen.",
+    "save": "Spara",
+    "saveSuccess": "Inställningarna för körmiljön sparades",
+    "saveError": "Det gick inte att spara inställningarna för körmiljön",
+    "loadError": "Det gick inte att läsa in inställningarna för körmiljön",
+    "loadErrorDescription": "Försök igen innan du ändrar denna inställning.",
+    "retry": "Försök igen",
+    "maxConcurrentSessions": {
+      "label": "Högsta antal samtidiga sessioner",
+      "limit": "Begränsa antalet samtidiga sessioner",
+      "helper": "Stäng av för att tillåta ett obegränsat antal samtidiga sessioner.",
+      "placeholder": "obegränsat",
+      "none": "obegränsat",
+      "current": "Nuvarande värde: {{value}}",
+      "invalid": "Ange ett heltal större än 0."
+    }
+  },
+  "harnessesPanel": {
+    "defaultModelTitle": "Standardmodell",
+    "defaultModelDescription": "Används när en ny session startas utan vald agentmiljö eller modell. Köralternativen nedan gäller för alla sessioner i den här agentmiljön.",
+    "runDefaultsSaveError": "Det gick inte att spara standardalternativen för körning"
+  },
+  "agentRow": {
+    "defaultHarnessSelect": "Välj agentmiljö",
+    "defaultHarnessNone": "Ingen agentmiljö vald",
+    "harnessLoading": "Läser in agentmiljöer…",
+    "defaultModelSelect": "Välj modell",
+    "defaultModelNone": "Ingen modell vald",
+    "modelLoading": "Läser in modeller…",
+    "modelNoneAvailable": "Inga modeller tillgängliga",
+    "modelSearch": "Sök efter modeller…",
+    "failedToSetDefaultHarness": "Det gick inte att ange standardmiljö för agenten",
+    "failedToSetDefaultModel": "Det gick inte att ange standardmodell",
+    "defaultsLabel": "Standardagent och standardmodell"
+  },
+  "betaFeatures": {
+    "title": "Betafunktioner",
+    "description": "Prova betafunktioner. Den här inställningen gäller för alla projekt och klienter som är anslutna till installationen.",
+    "notifications": "Aviseringar",
+    "notificationsDescription": "Visa aviseringar när en uppgift behöver din uppmärksamhet eller slutförs.",
+    "machineTokens": "Maskintoken",
+    "machineTokensDescription": "Skapa projekttoken så att en annan maskin kan ansluta till installationen.",
+    "loading": "Läser in inställningar…"
+  },
+  "developerTools": {
+    "title": "Utvecklarverktyg",
+    "description": "Verktyg för att undersöka hur appen körs. Inställningarna sparas bara på den här enheten."
+  },
+  "performance": {
+    "paused": {
+      "title": "{{name}} är pausat",
+      "body": "Tillägget pausades i prestandaövervakaren. Dess vyer läses inte in förrän du återupptar det.",
+      "resume": "Återuppta"
+    }
+  },
   "appearance": {
+    "showSidePanelBubble": "Visa sidopanelens knapp",
     "title": "Utseende",
     "description": "Välj hur Prompt Studio ser ut. Du kan också byta tema med Alt+Skift+T.",
     "theme": "Tema",
@@ -9,7 +67,6 @@
     "systemLanguage": "Följ systemet",
     "openRelatedResources": "Öppna relaterade resurser",
     "openRelatedResourcesHelper": "Öppna automatiskt den senaste relaterade resursen av varje typ som en förhandsvisning.",
-    "showSidePanelBubble": "Visa sidopanelens knapp",
     "defaultSidePanel": "Förvald sidopanel",
     "defaultSidePanelHelper": "Öppnas när du klickar på knappen.",
     "defaultPanel": "Förvald ({{panel}})",
@@ -19,5 +76,29 @@
     "floatingPanelMovement": "Placering av flytande paneler",
     "snapToAlignment": "Fäst mot kanter",
     "moveFreely": "Flytta fritt"
+  },
+  "updates": {
+    "title": "Uppdateringskanal",
+    "description": "Välj vilka versioner appen ska uppdateras till. Inställningen gäller bara på den här enheten.",
+    "channel": "Kanal",
+    "loading": "Läser in…",
+    "stable": "Stabil",
+    "stableHelper": "Utgivna versioner. Rekommenderas.",
+    "nightly": "Daglig",
+    "nightlyHelper": "Ett signerat bygge från den senaste huvudgrenen, publicerat en gång om dagen. Det kan innehålla fel och migrera data till ett nytt databasformat.",
+    "switchBackNote": "Om du byter tillbaka till Stabil behålls den här versionen tills en nyare stabil version släpps.",
+    "currentVersion": "Nuvarande version",
+    "saveError": "Det gick inte att byta uppdateringskanal."
+  },
+  "keyboardShortcuts": {
+    "action": "Åtgärd",
+    "search": "Sök efter en åtgärd…",
+    "select": "Välj en åtgärd",
+    "keys": "Kortkommando",
+    "example": "Ange ett kortkommando, till exempel Alt+F9.",
+    "restore": "Återställ standardvärdet",
+    "unavailable": "Det här kortkommandot är inte längre tillgängligt.",
+    "invalidChord": "Ange en tangentkombination, till exempel Alt+F9.",
+    "reserved": "Det här kortkommandot öppnar Inställningar."
   }
 }

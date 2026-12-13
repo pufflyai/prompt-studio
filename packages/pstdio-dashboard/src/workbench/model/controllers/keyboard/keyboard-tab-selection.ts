@@ -1,10 +1,11 @@
+import { workbenchText } from "@/i18n/workbench-text";
 import type { WorkbenchCore } from "../../workbench-core-types";
 import { openPanelWidget } from "../composition/panel-widget-open";
 
 export const selectKeyboardTab = async (core: WorkbenchCore, number: number) => {
   const target = core.keyboard.listNumberedTargets().find((target) => target.number === number);
   if (!target) {
-    core.keyboard.message(`Tab ${number} is not available.`);
+    core.keyboard.message(workbenchText("tabNumberUnavailable", { number }));
     return;
   }
   if (target.kind === "tab") {
@@ -15,7 +16,7 @@ export const selectKeyboardTab = async (core: WorkbenchCore, number: number) => 
     .panelsFor(target.region)
     .addable.find((panel) => panel.panelId === target.panel.panelId);
   if (!panel) {
-    core.keyboard.message("This panel is no longer available.");
+    core.keyboard.message(workbenchText("panelNoLongerAvailable"));
     return;
   }
   const keepMode = core.keyboard.store.getState().active;

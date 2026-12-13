@@ -8,6 +8,7 @@ import {
   useKanbanRendererStore,
 } from "@pstdio/ui/kanban-renderer";
 import { type ReactNode, useEffect, useRef, useSyncExternalStore } from "react";
+import { useTranslation } from "react-i18next";
 import type { BoardCreationIntent } from "../../extension-host/host/workbench-create-operation";
 import type {
   KanbanRendererRow,
@@ -161,6 +162,7 @@ const kanbanReadNotice = (error: string | undefined, initial: boolean, retry: ()
   error ? <RendererReadNotice error={error} initial={initial} retry={retry} /> : null;
 
 export const WorkbenchKanbanView = (props: WorkbenchKanbanViewProps) => {
+  const { t: translate } = useTranslation("workbench");
   const { workbench, placement, Renderer = KanbanRenderer } = props;
   useEffect(() => () => setWorkbenchSelection(workbench, placement.instanceId), [workbench, placement.instanceId]);
   const createDraftAuthority = useOperationAuthority(workbench);
@@ -292,10 +294,11 @@ export const WorkbenchKanbanView = (props: WorkbenchKanbanViewProps) => {
       selected ? { kind: "resources", items: [selected] } : { kind: "none" },
     );
     if (row.target) {
-      void runUserAction(workbench, "Open row", () => workbench.navigation.openTarget(row.target!));
+      void runUserAction(workbench, translate("openRow"), () => workbench.navigation.openTarget(row.target!));
       return;
     }
-    if (contribution.onRowActivate) void runUserAction(workbench, "Open row", () => contribution.onRowActivate!(row));
+    if (contribution.onRowActivate)
+      void runUserAction(workbench, translate("openRow"), () => contribution.onRowActivate!(row));
   };
 
   const getRowContextMenuActions = (row: KanbanRendererRow) => {

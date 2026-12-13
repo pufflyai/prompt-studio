@@ -6,6 +6,7 @@ import {
   type TreeListSection,
 } from "@pstdio/ui";
 import type { ReactNode, RefObject } from "react";
+import { useTranslation } from "react-i18next";
 import { TreeViewSkeleton } from "./tree-view-skeleton";
 
 interface TreeViewBodyProps {
@@ -31,6 +32,7 @@ interface TreeViewBodyProps {
 }
 
 export const TreeViewBody = (props: TreeViewBodyProps) => {
+  const { t: translate } = useTranslation("workbench");
   const {
     error,
     loading,
@@ -59,7 +61,7 @@ export const TreeViewBody = (props: TreeViewBodyProps) => {
   // Keep an empty-but-customizable tree right-clickable so a fully-hidden tree
   // can still be restored from the back-of-tree menu.
   if (sections.length === 0 && (backgroundContextActions?.length ?? 0) === 0 && !customizationAvailable) {
-    return <EmptyState minH="12rem" title="No tree items" />;
+    return <EmptyState minH="12rem" title={translate("noTreeItems")} />;
   }
 
   return (

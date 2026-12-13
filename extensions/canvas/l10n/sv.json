@@ -1,0 +1,22 @@
+{
+  "mounts.build": "Canvas-byggen",
+  "command.previewAssets": "Läs in resurser för förhandsvisning",
+  "command.readCanvas": "Läs arbetsytan i Canvas",
+  "shaders.list": "Lista shaders och deras versioner",
+  "shaders.add": "Lägg till en shaderstudie",
+  "version.read": "Läs en shaderversion",
+  "version.update": "Uppdatera en shaderversion",
+  "version.rename": "Byt namn på en shaderversion",
+  "version.duplicate": "Duplicera en shaderversion",
+  "version.delete": "Radera en shaderversion",
+  "compare.read": "Läs jämförelseversionen",
+  "compare.update": "Välj jämförelseversion",
+  "parameters.versions": "Läs sparade bildruteparametrar",
+  "parameters.save": "Spara bildruteparametrar",
+  "parameters.select": "Välj en sparad bildruteversion",
+  "parameters.rename": "Byt namn på en sparad bildruteversion",
+  "parameters.delete": "Radera en sparad bildruteversion",
+  "review.read": "Läs animationsgranskningen",
+  "review.update": "Uppdatera animationsgranskningen",
+  "review.playback": "Styr uppspelningen av animationen"
+}

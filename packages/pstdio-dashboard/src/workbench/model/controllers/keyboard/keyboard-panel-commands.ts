@@ -1,3 +1,4 @@
+import { workbenchText } from "@/i18n/workbench-text";
 import type { WorkbenchCore } from "../../workbench-core-types";
 import { closeWorkbenchTab } from "../composition/reopen-tab";
 import { registerKeyboardNewTab } from "./keyboard-new-tab";
@@ -9,9 +10,18 @@ export const registerKeyboardPanelCommands = (core: WorkbenchCore) => {
   registerKeyboardPanelNavigation(core);
   registerKeyboardPanelVisibility(core);
   registerKeyboardNewTab(core);
-  const register = (name: string, label: string, key: string, execute: () => void | Promise<void>) => {
+  const register = (name: string, labelKey: string, key: string, execute: () => void | Promise<void>) => {
     const id = `workbench.keyboard.${name}`;
-    core.commands.registerCommand({ id, label, category: "Panels and tabs" }, { execute });
+    core.commands.registerCommand(
+      {
+        id,
+        get label() {
+          return workbenchText(labelKey);
+        },
+        category: "Panels and tabs",
+      },
+      { execute },
+    );
     core.keybindings.registerKeybinding({
       id,
       action: { kind: "command", commandId: id },
@@ -19,18 +29,18 @@ export const registerKeyboardPanelCommands = (core: WorkbenchCore) => {
       allowInInputs: true,
     });
   };
-  register("moveTab", "Move tab", "M", () => {
+  register("moveTab", "moveTab", "M", () => {
     const tabs = core.keyboard
       .visibleTargets()
       .filter((tab) => core.getPanelDestinations(tab.id).some((region) => region !== tab.region));
     core.keyboard.select(
-      "Move tab",
+      workbenchText("moveTab"),
       tabs.map((tab, index) => ({
         key: String(index + 1),
         label: `${tab.label} · ${regionLabel(tab.region)}`,
         choose: () => {
           core.keyboard.select(
-            "Move tab · destination",
+            workbenchText("moveTabDestination"),
             core
               .getPanelDestinations(tab.id)
               .filter((region) => region !== tab.region)
@@ -44,7 +54,7 @@ export const registerKeyboardPanelCommands = (core: WorkbenchCore) => {
                     presentationResourceKey(current) !== presentationResourceKey(tab) ||
                     !core.getPanelDestinations(tab.id).includes(region)
                   ) {
-                    core.keyboard.message("This tab is no longer available.");
+                    core.keyboard.message(workbenchText("tabNoLongerAvailable"));
                     return;
                   }
                   core.movePanel(tab.id, region);
@@ -56,9 +66,9 @@ export const registerKeyboardPanelCommands = (core: WorkbenchCore) => {
       })),
     );
   });
-  register("reposition", "Reposition panel", "R", () => {
+  register("reposition", "repositionPanel", "R", () => {
     core.keyboard.select(
-      "Reposition panel",
+      workbenchText("repositionPanel"),
       visibleKeyboardRegions(core)
         .filter((region) => core.shell.getPanelPositions(region).length)
         .map((region, index) => ({
@@ -66,10 +76,10 @@ export const registerKeyboardPanelCommands = (core: WorkbenchCore) => {
           label: regionLabel(region),
           choose: () => {
             core.keyboard.select(
-              "Panel position",
+              workbenchText("panelPosition"),
               core.shell.getPanelPositions(region).map((position, index) => ({
                 key: String(index + 1),
-                label: position,
+                label: workbenchText(position === "bottom" ? "bottomPosition" : position),
                 choose: () => {
                   core.shell.repositionPanel(region, position);
                   core.keyboard.close(false);
@@ -80,10 +90,10 @@ export const registerKeyboardPanelCommands = (core: WorkbenchCore) => {
         })),
     );
   });
-  register("focus", "Focus panel", "F", () => {
+  register("focus", "focusPanel", "F", () => {
     const keepMode = core.keyboard.store.getState().active;
     core.keyboard.select(
-      "Focus panel",
+      workbenchText("focusPanel"),
       core.keyboard.visibleTargets().map((tab, index) => ({
         key: String(index + 1),
         label: `${tab.label} · ${regionLabel(tab.region)}`,
@@ -94,9 +104,9 @@ export const registerKeyboardPanelCommands = (core: WorkbenchCore) => {
       })),
     );
   });
-  register("closeTab", "Close tab", "X", () =>
+  register("closeTab", "closeTab", "X", () =>
     core.keyboard.select(
-      "Close tab",
+      workbenchText("closeTab"),
       core.keyboard
         .visibleTargets()
         .filter((tab) => core.composition.panelsFor(tab.region).closable.includes(tab.contributionId))
@@ -114,7 +124,7 @@ export const registerKeyboardPanelCommands = (core: WorkbenchCore) => {
             ) {
               closeWorkbenchTab(core, tab.id, tab.placementIdentity);
             } else {
-              core.keyboard.message("This tab is no longer available.");
+              core.keyboard.message(workbenchText("tabNoLongerAvailable"));
               return;
             }
             core.keyboard.close(false);
@@ -122,15 +132,15 @@ export const registerKeyboardPanelCommands = (core: WorkbenchCore) => {
         })),
     ),
   );
-  register("pinTab", "Pin or unpin tab", "I", () =>
+  register("pinTab", "pinOrUnpinTab", "I", () =>
     core.keyboard.select(
-      "Pin or unpin tab",
+      workbenchText("pinOrUnpinTab"),
       core.keyboard
         .visibleTargets()
         .filter((tab) => tab.tabRetention)
         .map((tab, index) => ({
           key: String(index + 1),
-          label: `${tab.tabRetention === "preview" ? "Pin" : "Unpin"} ${tab.label} · ${regionLabel(tab.region)}`,
+          label: `${workbenchText(tab.tabRetention === "preview" ? "pinNamedTab" : "unpinNamedTab", { name: tab.label })} · ${regionLabel(tab.region)}`,
           choose: () => {
             const current = core.keyboard
               .visibleTargets()
@@ -141,7 +151,7 @@ export const registerKeyboardPanelCommands = (core: WorkbenchCore) => {
                   current.tabRetention === tab.tabRetention,
               );
             if (!current) {
-              core.keyboard.message("This tab is no longer available.");
+              core.keyboard.message(workbenchText("tabNoLongerAvailable"));
               return;
             }
             const pinned = tab.tabRetention === "preview";

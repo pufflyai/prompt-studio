@@ -1,3 +1,4 @@
+import { workbenchText } from "@/i18n/workbench-text";
 import { unwrapCommandValue } from "./command-response";
 
 export const copyCommandResult = async (
@@ -9,7 +10,7 @@ export const copyCommandResult = async (
     signal?.throwIfAborted();
     if (isViewerCurrent?.() === false) throw new Error("The command's viewer is closed.");
     const value = unwrapCommandValue(result);
-    if (typeof value !== "string") throw new Error("Copy to clipboard requires a text result.");
+    if (typeof value !== "string") throw new Error(workbenchText("clipboardTextRequired"));
     return new Blob([value], { type: "text/plain" });
   });
   // Observe result failures even when the browser refuses the clipboard request immediately.

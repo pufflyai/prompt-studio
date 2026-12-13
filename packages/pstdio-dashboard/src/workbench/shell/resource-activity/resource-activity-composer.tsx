@@ -3,6 +3,7 @@ import type { PublishResourceActivity, ResourceRef } from "@pstdio/sdk/extension
 import { Activity, AlertMessage, ScopedPopover as Popover, Portal, Tooltip } from "@pstdio/ui";
 import { Reply, X } from "lucide-react";
 import { useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { WorkbenchCore } from "../../model";
 import type { ResourceActivityBinding } from "../../model/registries/resources/resource-activity";
 import { useResourceActivityComposer } from "./use-resource-activity-composer";
@@ -13,6 +14,7 @@ export const ResourceActivityComposer = (props: {
   autoFocus?: boolean;
   onPosted?(): void;
 }) => {
+  const { t: translate } = useTranslation("workbench");
   const { controller, reply = false, autoFocus, onPosted } = props;
   const { draft, busy } = controller;
   const upload = useRef<HTMLInputElement>(null);
@@ -22,8 +24,8 @@ export const ResourceActivityComposer = (props: {
         autoFocus={autoFocus}
         variant="compact"
         value={draft.body}
-        placeholder={reply ? "Leave a reply…" : "Leave a comment…"}
-        submitLabel={reply ? "Submit reply" : "Submit comment"}
+        placeholder={reply ? translate("leaveReply") : translate("leaveComment")}
+        submitLabel={reply ? translate("submitReply") : translate("submitComment")}
         disabled={busy}
         hasAttachments={draft.attachments.length > 0}
         onChange={(body) => controller.changeDraft({ ...draft, body, key: crypto.randomUUID() })}
@@ -39,11 +41,15 @@ export const ResourceActivityComposer = (props: {
             <Stack gap="xs">
               {controller.uploading && (
                 <Text role="status" color="fg.muted" textStyle="label/S/regular">
-                  Uploading {controller.uploading}…
+                  {translate("uploading")} {controller.uploading}…
                 </Text>
               )}
               {draft.attachments.length > 0 && (
-                <HStack gap="xs" flexWrap="wrap" aria-label={reply ? "Reply attachments" : "Comment attachments"}>
+                <HStack
+                  gap="xs"
+                  flexWrap="wrap"
+                  aria-label={reply ? translate("replyAttachments") : translate("commentAttachments")}
+                >
                   {draft.attachments.map((file) => (
                     <HStack key={file.id} gap="2xs" minW="0" maxW="full">
                       <Text textStyle="label/S/regular" truncate title={file.name}>
@@ -52,7 +58,7 @@ export const ResourceActivityComposer = (props: {
                       <IconButton
                         size="2xs"
                         variant="ghost"
-                        aria-label={`Remove ${file.name}`}
+                        aria-label={translate("removeNamed", { name: file.name })}
                         disabled={busy}
                         onClick={() =>
                           controller.changeDraft({
@@ -73,7 +79,7 @@ export const ResourceActivityComposer = (props: {
         }
       />
       {reply && controller.error && (
-        <AlertMessage role="alert" status="error" title="Could not save reply" onClose={controller.clearError}>
+        <AlertMessage role="alert" status="error" title={translate("saveReplyFailed")} onClose={controller.clearError}>
           {controller.error}
         </AlertMessage>
       )}
@@ -109,6 +115,7 @@ export const ResourceActivityReplyButton = (props: {
   reviewFinding?: PublishResourceActivity["reviewFinding"];
   onPublished(): Promise<unknown>;
 }) => {
+  const { t: translate } = useTranslation("workbench");
   const { workbench, binding, resource, replyToId, reviewFinding, onPublished } = props;
   const composer = useResourceActivityComposer(workbench, binding, resource, {
     replyToId,
@@ -118,8 +125,8 @@ export const ResourceActivityReplyButton = (props: {
   const [open, setOpen] = useState(false);
   const content = useRef<HTMLDivElement>(null);
   const pending = Boolean(composer.draft.body || composer.draft.attachments.length || composer.busy || composer.error);
-  const replyLabel = reviewFinding ? "Reply to finding" : "Reply";
-  const label = pending ? "Continue reply" : replyLabel;
+  const replyLabel = reviewFinding ? translate("replyToFinding") : translate("reply");
+  const label = pending ? translate("continueReply") : replyLabel;
   return (
     <Popover.Root
       open={open}
@@ -154,7 +161,14 @@ export const ResourceActivityReplyButton = (props: {
       </Tooltip>
       <Portal>
         <Popover.Positioner>
-          <Popover.Content ref={content} aria-label="Reply" w="popover-panel" maxW="full" p="0" borderWidth="0">
+          <Popover.Content
+            ref={content}
+            aria-label={translate("reply")}
+            w="popover-panel"
+            maxW="full"
+            p="0"
+            borderWidth="0"
+          >
             <ResourceActivityComposer controller={composer} reply autoFocus onPosted={() => setOpen(false)} />
           </Popover.Content>
         </Popover.Positioner>

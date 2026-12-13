@@ -9,6 +9,7 @@ import {
 } from "@pstdio/ui";
 import { DiffBubble } from "@pstdio/ui/diff";
 import type { ReactNode } from "react";
+import { workbenchText } from "@/i18n/workbench-text";
 import {
   type ResourceRef,
   resourceContextMenuPath,
@@ -198,11 +199,11 @@ const toTreeListNode = (
       ? [
           {
             id: "tree-open-in-side",
-            label: "Open in side panel",
+            label: workbenchText("openInSidePanel"),
             icon: <WorkbenchIcon name="PanelRight" />,
             separatorBefore: inlineItems.length + items.length > 0,
             onAction: () =>
-              void runUserAction(context.workbench, "Open in side panel", () =>
+              void runUserAction(context.workbench, workbenchText("openInSidePanel"), () =>
                 context.workbench.navigation.openTarget(sideTarget),
               ),
           },
@@ -296,7 +297,7 @@ export const toTreeListSection = (
   return {
     id: section.id,
     // A known section whose entries are still loading keeps its place with skeleton rows.
-    ...(loading ? { emptyState: <TreeViewSkeleton rows={3} label="Loading" /> } : {}),
+    ...(loading ? { emptyState: <TreeViewSkeleton rows={3} label={workbenchText("loadingShort")} /> } : {}),
     pagination: section.pagination,
     moveScope: section.moveScope,
     label: section.label,

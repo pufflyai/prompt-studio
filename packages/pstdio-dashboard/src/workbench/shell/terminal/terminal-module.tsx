@@ -1,3 +1,4 @@
+import { workbenchText } from "@/i18n/workbench-text";
 import {
   type ResourceRef,
   type WorkbenchCoreContributionContext,
@@ -28,19 +29,24 @@ const terminalPlacements = (layout: WorkbenchLayout) =>
     .flatMap((region) => layout.regions[region].widgets)
     .filter((placement) => placement.viewId === WORKBENCH_TERMINAL_WIDGET_ID);
 const terminalTitlePattern = /^Terminal (\d+)$/;
+const terminalIdPattern = /^(\d+)-/;
 const nextTerminalIndexes = new WeakMap<WorkbenchCoreContributionContext["layout"]["store"], number>();
 const getInitialTerminalIndex = (ctx: WorkbenchCoreContributionContext) => {
   const placements = terminalPlacements(ctx.layout.getLayout());
   const titleIndexes = placements
-    .map((placement) => terminalTitlePattern.exec(placement.title ?? "")?.[1])
+    .map(
+      (placement) =>
+        terminalIdPattern.exec(placement.resource?.id ?? "")?.[1] ??
+        terminalTitlePattern.exec(placement.title ?? "")?.[1],
+    )
     .filter((index): index is string => index !== undefined)
     .map((index) => Number.parseInt(index, 10));
   return Math.max(placements.length, ...titleIndexes) + 1;
 };
-const getNextTerminalTitle = (ctx: WorkbenchCoreContributionContext) => {
+const getNextTerminalIndex = (ctx: WorkbenchCoreContributionContext) => {
   const nextIndex = Math.max(nextTerminalIndexes.get(ctx.layout.store) ?? 1, getInitialTerminalIndex(ctx));
   nextTerminalIndexes.set(ctx.layout.store, nextIndex + 1);
-  return `Terminal ${nextIndex}`;
+  return nextIndex;
 };
 const hasWorkspacePath = (resource: TerminalResource) =>
   typeof resource?.metadata?.workspacePath === "string" && resource.metadata.workspacePath.length > 0;
@@ -62,8 +68,8 @@ export const openWorkbenchTerminal = (
 ) => {
   const { reveal = true, region = "secondary" } = input;
   const workspace = getTerminalResource(ctx, input.resource);
-  const title = getNextTerminalTitle(ctx);
-  const index = Number.parseInt(terminalTitlePattern.exec(title)?.[1] ?? "1", 10);
+  const index = getNextTerminalIndex(ctx);
+  const title = workbenchText("terminalNumber", { number: index });
   const id = `${String(index).padStart(8, "0")}-${globalThis.crypto.randomUUID()}`;
   const resource: ResourceRef = {
     type: "terminal",
@@ -111,7 +117,7 @@ export const createWorkbenchTerminalModule = (): WorkbenchModuleContribution => 
     const disposables = [
       ctx.views.registerView({
         id: WORKBENCH_TERMINAL_WIDGET_ID,
-        title: "Terminal",
+        title: workbenchText("terminal"),
         icon: "SquareTerminal",
         body: {
           kind: "react",
@@ -147,7 +153,9 @@ export const createWorkbenchTerminalModule = (): WorkbenchModuleContribution => 
       ctx.commands.registerCommand(
         {
           id: WORKBENCH_TERMINAL_OPEN_COMMAND_ID,
-          label: "Open terminal",
+          get label() {
+            return workbenchText("openTerminal");
+          },
           category: "Terminal",
           icon: "SquareTerminal",
         },

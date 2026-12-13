@@ -1,6 +1,7 @@
 import { BubbleButton, ResourceContextMenu } from "@pstdio/ui";
 import { MessageCircle } from "lucide-react";
 import type { ReactNode, RefObject } from "react";
+import { useTranslation } from "react-i18next";
 import type { WorkbenchCore } from "../../model";
 import { openSidePanelBubble } from "../../model/controllers/side-panel/side-panel-bubble";
 import { runUserAction } from "../../model/shared/run-user-action";
@@ -18,6 +19,7 @@ interface SidePanelBubbleProps {
 }
 
 export const SidePanelBubble = (props: SidePanelBubbleProps) => {
+  const { t: translate } = useTranslation("workbench");
   const { workbench, buttonRef, isOpen, bottom, icon, onOpen } = props;
   const fullscreen = useWorkbenchStore(workbench.fullscreen.store, (state) => state.active);
   const position = useSidePanelPosition(workbench, "6");
@@ -28,8 +30,8 @@ export const SidePanelBubble = (props: SidePanelBubbleProps) => {
         <BubbleButton
           ref={buttonRef}
           isOpen={isOpen}
-          aria-label="Open Side Panel"
-          tooltip="Open Side Panel"
+          aria-label={translate("openSidePanel")}
+          tooltip={translate("openSidePanel")}
           aria-keyshortcuts="Alt+Shift+ArrowLeft Alt+Shift+ArrowRight"
           data-side-panel-bubble-alignment={position.alignment}
           containerProps={{ ...position.frameProps, bottom, w: "fit-content" }}
@@ -39,7 +41,7 @@ export const SidePanelBubble = (props: SidePanelBubbleProps) => {
               event.preventDefault();
               return;
             }
-            void runUserAction(workbench, "Open Side Panel", () =>
+            void runUserAction(workbench, translate("openSidePanel"), () =>
               fullscreen
                 ? workbench.commands.executeCommand("workbench.showFullscreenSide")
                 : openSidePanelBubble(workbench, onOpen),

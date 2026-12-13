@@ -1,0 +1,12 @@
+{
+  "themes.monokai.title": "Monokai",
+  "themes.monokai.description": "Prompt Studio 앱과 편집기용 Monokai 색상 테마입니다.",
+  "themes.solarizedLight.title": "Solarized 밝게",
+  "themes.solarizedLight.description": "Prompt Studio용 Solarized 밝은 색상 테마입니다.",
+  "themes.solarizedDark.title": "Solarized 어둡게",
+  "themes.solarizedDark.description": "Prompt Studio용 Solarized 어두운 색상 테마입니다.",
+  "themes.dracula.title": "Dracula",
+  "themes.dracula.description": "Prompt Studio 앱과 편집기용 Dracula 색상 테마입니다.",
+  "fileIconThemes.seti.title": "Seti",
+  "fileIconThemes.seti.description": "글꼴이 포함된 Seti 스타일 파일 아이콘 테마입니다."
+}

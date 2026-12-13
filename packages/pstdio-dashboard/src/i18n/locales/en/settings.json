@@ -12,8 +12,8 @@
       "label": "Max concurrent sessions",
       "limit": "Limit concurrent sessions",
       "helper": "Turn off to allow unlimited concurrent sessions.",
-      "placeholder": "none",
-      "none": "none",
+      "placeholder": "unlimited",
+      "none": "unlimited",
       "current": "Current value: {{value}}",
       "invalid": "Enter a whole number greater than 0."
     }
@@ -33,7 +33,8 @@
     "modelNoneAvailable": "No models available",
     "modelSearch": "Search models...",
     "failedToSetDefaultHarness": "Failed to set default harness",
-    "failedToSetDefaultModel": "Failed to set default model"
+    "failedToSetDefaultModel": "Failed to set default model",
+    "defaultsLabel": "Default agent and model"
   },
   "betaFeatures": {
     "title": "Beta features",

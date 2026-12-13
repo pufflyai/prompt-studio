@@ -6,6 +6,7 @@ import {
   useTreeListOrderStore,
 } from "@pstdio/ui";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { TreeGroupScope } from "../../model/registries/renderers/tree-renderer-types";
 import { WorkbenchIcon } from "../../shell/shared/icon";
 import { activeTreeGroupLayout } from "./tree-group-scope";
@@ -23,6 +24,7 @@ export const useTreeViewGroups = (
   enabled: boolean,
   groupScope?: TreeGroupScope,
 ) => {
+  const { t: translate } = useTranslation("workbench");
   const savedGroups = useTreeListOrderStore(storageKey, (state) => state.groups);
   const addGroup = useTreeListOrderStore(storageKey, (state) => state.addGroup);
   const renameGroup = useTreeListOrderStore(storageKey, (state) => state.renameGroup);
@@ -43,7 +45,7 @@ export const useTreeViewGroups = (
       storageKey,
       group: {
         id: `tree-list-group:${crypto.randomUUID()}`,
-        label: "New group",
+        label: translate("newGroup"),
         moveScope: groupScope?.active ?? sections[0]?.moveScope,
       },
       isNew: true,
@@ -51,7 +53,7 @@ export const useTreeViewGroups = (
   };
   const newGroupAction: ResourceContextAction = {
     key: "tree-group:new",
-    label: "New group",
+    label: translate("newGroup"),
     icon: <WorkbenchIcon name="folder-plus" size={14} />,
     closeOnSelect: true,
     onClick: startGroup,
@@ -75,13 +77,13 @@ export const useTreeViewGroups = (
       const menuItems: TreeListActionMenuItem[] = [
         {
           id: "tree-group:rename",
-          label: "Rename group",
+          label: translate("renameGroup"),
           icon: <WorkbenchIcon name="pencil" size={14} />,
           onAction: () => setDraft({ storageKey, group, isNew: false }),
         },
         {
           id: "tree-group:remove",
-          label: "Remove group",
+          label: translate("removeGroup"),
           icon: <WorkbenchIcon name="trash-2" size={14} />,
           onAction: () => removeGroup(group.id),
         },
@@ -94,15 +96,15 @@ export const useTreeViewGroups = (
         actions: [
           {
             id: "tree-group:actions",
-            label: "Group actions",
+            label: translate("groupActions"),
             icon: <WorkbenchIcon name="ellipsis" size={14} />,
             menuItems,
           },
         ],
         inlineInput: editing
           ? {
-              ariaLabel: "Group name",
-              placeholder: "New group",
+              ariaLabel: translate("groupName"),
+              placeholder: translate("newGroup"),
               defaultValue: currentDraft.isNew ? "" : group.label,
               onCommit: (label: string) => {
                 if (currentDraft.isNew)

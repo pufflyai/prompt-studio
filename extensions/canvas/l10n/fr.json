@@ -1,0 +1,22 @@
+{
+  "mounts.build": "Builds de Canvas",
+  "command.previewAssets": "Charger les ressources d’aperçu",
+  "command.readCanvas": "Lire le canevas",
+  "shaders.list": "Lister les shaders et leurs versions",
+  "shaders.add": "Ajouter une étude de shader",
+  "version.read": "Lire une version du shader",
+  "version.update": "Mettre à jour une version du shader",
+  "version.rename": "Renommer une version du shader",
+  "version.duplicate": "Dupliquer une version du shader",
+  "version.delete": "Supprimer une version du shader",
+  "compare.read": "Lire la version utilisée pour la comparaison",
+  "compare.update": "Choisir la version à comparer",
+  "parameters.versions": "Lire les paramètres enregistrés de l’image",
+  "parameters.save": "Enregistrer les paramètres de l’image",
+  "parameters.select": "Choisir une version enregistrée de l’image",
+  "parameters.rename": "Renommer une version enregistrée de l’image",
+  "parameters.delete": "Supprimer une version enregistrée de l’image",
+  "review.read": "Lire la revue de l’animation",
+  "review.update": "Mettre à jour la revue de l’animation",
+  "review.playback": "Contrôler la lecture de l’animation"
+}

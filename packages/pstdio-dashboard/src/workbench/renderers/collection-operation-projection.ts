@@ -1,6 +1,7 @@
 import type { ControlValueMap, KanbanRendererMove, ResourceRef } from "@pstdio/sdk/extensions";
 import { applyKanbanMove } from "@pstdio/ui/kanban-renderer";
 import { controlValueSchema } from "pstdio-api-contracts";
+import { workbenchText } from "@/i18n/workbench-text";
 import type { DataTableRendererRow, KanbanRendererRow } from "../model";
 import { classifyApiWrite } from "../model/registries/mutations/operation-failures";
 import { recoveryStatus } from "../model/registries/mutations/operation-state";
@@ -69,7 +70,7 @@ export const collectionOperation = (input: CollectionOperationInput) => {
     projectId: source?.projectId ?? projectId,
     subjects: [subject],
     source,
-    title: "Edit collection row",
+    title: workbenchText("editCollectionRow"),
     draft: move,
     intent: { sourceId, subject, move } satisfies CollectionOperationIntent,
     classify: classifyApiWrite,

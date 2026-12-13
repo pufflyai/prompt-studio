@@ -2,6 +2,7 @@ import { Button, HStack, Icon, IconButton, Stack, Tag, Text } from "@chakra-ui/r
 import { AlertMessage, ScopedPopover as Popover, PopoverHeader, ScrollArea } from "@pstdio/ui";
 import { Bell, TriangleAlert, X } from "lucide-react";
 import { useEffect, useLayoutEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { runUserAction, type WorkbenchCore } from "../../model";
 import { workbenchReadNoticeDelayMs } from "../../model/registries/notifications/workbench-read-notice";
 import { useWorkbenchConnection } from "../../renderers/workbench-connection-provider";
@@ -20,6 +21,7 @@ export const systemActivityItemId = "workbench.system-activity";
 const detailsViewId = `${systemActivityItemId}.details`;
 
 export const useSystemActivityStatusItem = (workbench: WorkbenchCore, visible: boolean) => {
+  const { t: translate } = useTranslation("workbench");
   const connected = useWorkbenchConnection();
   useEffect(() => {
     if (connected) return;
@@ -27,15 +29,15 @@ export const useSystemActivityStatusItem = (workbench: WorkbenchCore, visible: b
     const timer = setTimeout(() => {
       id = workbench.notifications.show({
         level: "warning",
-        title: "Workbench connection lost",
-        message: "Some views and actions may be unavailable while Prompt Studio reconnects.",
+        title: translate("connectionLost"),
+        message: translate("reconnectingViews"),
       }).id;
     }, workbenchReadNoticeDelayMs);
     return () => {
       clearTimeout(timer);
       if (id) workbench.notifications.dismiss(id);
     };
-  }, [workbench, connected]);
+  }, [workbench, connected, translate]);
   const { summary, label, hasRecovery } = useSystemNotices(workbench);
   const hasNotices = Boolean(summary);
   useRecoveryDialog(workbench, hasRecovery);
@@ -43,12 +45,12 @@ export const useSystemActivityStatusItem = (workbench: WorkbenchCore, visible: b
     if (!visible || !hasNotices) return;
     const view = workbench.views.registerView({
       id: systemActivityItemId,
-      title: "System activity",
+      title: translate("systemActivity"),
       body: { kind: "react", render: () => <SystemNoticeIndicator workbench={workbench} /> },
     });
     const details = workbench.views.registerView({
       id: detailsViewId,
-      title: "System notices",
+      title: translate("systemNotices"),
       body: { kind: "react", render: () => <WorkbenchSystemNotices workbench={workbench} /> },
     });
     const item = workbench.statusBar.registerItem({
@@ -63,11 +65,12 @@ export const useSystemActivityStatusItem = (workbench: WorkbenchCore, visible: b
       details.dispose();
       view.dispose();
     };
-  }, [workbench, visible, hasNotices]);
+  }, [workbench, visible, hasNotices, translate]);
   return summary ? `${label}: ${summary.title}` : "";
 };
 
 const useSystemNotices = (workbench: WorkbenchCore) => {
+  const { t: translate } = useTranslation("workbench");
   const notifications = useWorkbenchStore(workbench.notifications.store, (state) => state.notifications);
   const { pending, recovery, dismissProgress, dismissRecovery } = useOperationActivity(workbench);
   const notices = Object.values(notifications)
@@ -76,7 +79,7 @@ const useSystemNotices = (workbench: WorkbenchCore) => {
   const recoveryAlerts = recovery.filter((entry) => !entry.dismissed);
   const error = notices.find((notice) => notice.level === "error") ?? recoveryAlerts[0];
   const errorOnly = Boolean(error) && pending.length === 0 && notices.every((notice) => notice.level === "error");
-  const normalLabel = notices.length ? "System notices" : "System activity";
+  const normalLabel = notices.length ? translate("systemNotices") : translate("systemActivity");
   const summary = error ?? notices[0] ?? pending[0];
   return {
     notices,
@@ -86,7 +89,7 @@ const useSystemNotices = (workbench: WorkbenchCore) => {
     dismissRecovery,
     summary,
     hasRecovery: recovery.length > 0,
-    label: errorOnly ? "System errors" : normalLabel,
+    label: errorOnly ? translate("systemErrors") : normalLabel,
     error,
     errorOnly,
   };
@@ -106,6 +109,7 @@ const SystemNoticeIndicator = ({ workbench }: { workbench: WorkbenchCore }) => {
 };
 
 const WorkbenchSystemNotices = ({ workbench }: { workbench: WorkbenchCore }) => {
+  const { t: translate } = useTranslation("workbench");
   const { notices, pending, recoveryAlerts, dismissProgress, dismissRecovery, label, error, errorOnly } =
     useSystemNotices(workbench);
   const count = notices.length + recoveryAlerts.length + pending.length;
@@ -134,7 +138,7 @@ const WorkbenchSystemNotices = ({ workbench }: { workbench: WorkbenchCore }) => 
                 for (const entry of recoveryAlerts) dismissRecovery(entry.id);
               }}
             >
-              Dismiss all
+              {translate("dismissAll")}
             </Button>
           </>
         }
@@ -144,7 +148,7 @@ const WorkbenchSystemNotices = ({ workbench }: { workbench: WorkbenchCore }) => 
         contentProps={{ paddingX: "sm", paddingBottom: "xs" }}
         viewportProps={{
           role: "region",
-          "aria-label": errorOnly ? "System error list" : "System notice list",
+          "aria-label": translate(errorOnly ? "systemErrorList" : "systemNoticeList"),
           overscrollBehavior: "contain",
         }}
       >
@@ -155,7 +159,7 @@ const WorkbenchSystemNotices = ({ workbench }: { workbench: WorkbenchCore }) => 
               <IconButton
                 size="2xs"
                 variant="ghost"
-                aria-label={`Dismiss ${entry.title}`}
+                aria-label={translate("dismissNamed", { name: entry.title })}
                 onClick={() => dismissProgress(entry.id)}
               >
                 <X />
@@ -169,7 +173,7 @@ const WorkbenchSystemNotices = ({ workbench }: { workbench: WorkbenchCore }) => 
               title={entry.title}
               compact
               onClose={() => dismissRecovery(entry.id)}
-              closeLabel={`Dismiss alert for ${entry.title}`}
+              closeLabel={translate("dismissAlert", { name: entry.title })}
             >
               <Text>{recoveryMessage(entry)}</Text>
               {canReviewRecovery(entry) && (
@@ -185,7 +189,7 @@ const WorkbenchSystemNotices = ({ workbench }: { workbench: WorkbenchCore }) => 
                         );
                       }}
                     >
-                      Review change
+                      {translate("reviewChange")}
                     </Button>
                   )}
                 </Popover.Context>
@@ -197,7 +201,7 @@ const WorkbenchSystemNotices = ({ workbench }: { workbench: WorkbenchCore }) => 
               key={notice.id}
               status={notice.level}
               title={notice.title}
-              closeLabel={`Dismiss ${notice.title}`}
+              closeLabel={translate("dismissNamed", { name: notice.title })}
               onClose={() => workbench.notifications.dismiss(notice.id)}
               endElement={notice.actions?.map((action) => (
                 <Button

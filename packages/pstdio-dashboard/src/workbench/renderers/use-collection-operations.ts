@@ -5,6 +5,7 @@ import {
   type QueryScope,
 } from "@pstdio/sdk/extensions";
 import { useEffect, useSyncExternalStore } from "react";
+import { useTranslation } from "react-i18next";
 import type { WorkbenchCore } from "../model";
 import { classifyApiWrite } from "../model/registries/mutations/operation-failures";
 import { getWorkbenchOperations, operationSubject } from "../model/registries/mutations/operations";
@@ -52,6 +53,7 @@ export const useCollectionOperations = <T>(
   rows: readonly { id: string; resource?: unknown }[],
   projectUnobserved?: (value: T, move: KanbanRendererMove) => T,
 ) => {
+  const { t: translate } = useTranslation("workbench");
   const operations = getWorkbenchOperations(getWorkbenchQueries(workbench));
   const { pending } = useSyncExternalStore(operations.subscribe, operations.getSnapshot, operations.getSnapshot);
   const settling = settlingOperations(pending);
@@ -84,7 +86,7 @@ export const useCollectionOperations = <T>(
         domain: archiveColumnDomain,
         projectId,
         subjects: [operationSubject(archiveColumnDomain, projectId, read.sourceId, intent.columnId)],
-        title: "Archive column",
+        title: translate("archiveColumn"),
         intent,
         classify: classifyApiWrite,
         originatingRead: observedRead(workbench, read, project),

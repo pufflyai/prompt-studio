@@ -1,4 +1,5 @@
 import { contributionRefId, resourceKey } from "@pstdio/sdk/extensions";
+import { workbenchText } from "@/i18n/workbench-text";
 import type { NavigationTreeOwner, TreeContext, WorkbenchModuleContext, WorkbenchPageContribution } from "../../model";
 import { WorkbenchResourceActivity } from "../../shell/resource-activity/resource-activity";
 import type { InternalRegisterWorkbenchExtensionContributionsInput } from "./workbench-extension-host-types";
@@ -24,7 +25,7 @@ const registerResources = (
   return [
     workbench.views.registerView({
       id,
-      title: "Resources",
+      title: workbenchText("resources"),
       icon: "Files",
       body: {
         kind: "tree",
@@ -77,7 +78,7 @@ export const registerResourcePageMenus = (input: InternalRegisterWorkbenchExtens
     disposables.push(
       workbench.views.registerView({
         id,
-        title: "Activity",
+        title: workbenchText("activity"),
         icon: "TextPen",
         body: {
           kind: "react",

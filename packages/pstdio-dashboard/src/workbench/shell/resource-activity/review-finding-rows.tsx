@@ -2,6 +2,7 @@ import { Button, HStack, Stack, Text } from "@chakra-ui/react";
 import type { ResourceActivityEntry } from "@pstdio/sdk/extensions";
 import { AlertMessage, ScopedPopover as Popover, Portal } from "@pstdio/ui";
 import { useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { WorkbenchCore } from "../../model";
 import type { ResourceActivityBinding } from "../../model/registries/resources/resource-activity";
 import { ResourceActivityReplyButton } from "./resource-activity-composer";
@@ -48,6 +49,7 @@ export const FindingResolutionButton = (props: {
   entry: ResourceActivityEntry;
   controller: ReturnType<typeof useResourceActivity>;
 }) => {
+  const { t: translate } = useTranslation("workbench");
   const { entry, controller } = props;
   const [error, setError] = useState<string>();
   const button = useRef<HTMLButtonElement>(null);
@@ -72,17 +74,17 @@ export const FindingResolutionButton = (props: {
     >
       <Popover.Trigger asChild>
         <Button ref={button} variant="ghost" size="xs" onClick={() => !error && void resolve()}>
-          {entry.resolved ? "Reopen finding" : "Resolve finding"}
+          {entry.resolved ? translate("reopenFinding") : translate("resolveFinding")}
         </Button>
       </Popover.Trigger>
       {error && (
         <Portal>
           <Popover.Positioner>
-            <Popover.Content aria-label="Finding update error">
+            <Popover.Content aria-label={translate("findingUpdateError")}>
               <AlertMessage
                 compact
                 status="error"
-                title="Could not update the finding. Try again."
+                title={translate("findingUpdateFailed")}
                 onClose={() => {
                   setError(undefined);
                   button.current?.focus();

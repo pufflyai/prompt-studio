@@ -2,6 +2,7 @@ import { mergeRefs } from "@chakra-ui/react";
 import { useDraggable } from "@dnd-kit/core";
 import { Header } from "@pstdio/ui";
 import type { ComponentProps, MouseEvent, TouchEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { useShallow } from "zustand/react/shallow";
 import type { WorkbenchCore } from "../../model";
 import { resolvePanelPosition, type WorkbenchPositionedRegion } from "../../model/registries/layout/panel-positions";
@@ -22,6 +23,7 @@ const usePanelMovePositions = (workbench: WorkbenchCore, region: WorkbenchPositi
 };
 
 export const usePanelPositionActions = (workbench: WorkbenchCore, region: WorkbenchPositionedRegion) => {
+  const { t: translate } = useTranslation("workbench");
   const content = useWorkbenchStore(workbench.pages.store, (state) =>
     region === "main" ? resolvePageContent(state) : undefined,
   );
@@ -30,13 +32,15 @@ export const usePanelPositionActions = (workbench: WorkbenchCore, region: Workbe
   if (content)
     return workbench.getPanelDestinations(content.widgetId).map((destination) => ({
       key: `move-view-${destination}`,
-      label: `Move to ${destination === "side" ? "Side" : "Bottom"}`,
+      label: translate(destination === "side" ? "moveToSide" : "moveToBottom"),
       icon: <WorkbenchIcon name={destination === "side" ? "PanelRight" : "PanelBottom"} size={14} />,
       onClick: () => workbench.movePanel(content.widgetId, destination),
     }));
   return positions.map((position) => ({
     key: `position-${position}`,
-    label: `Move ${region === "activity" ? "action bar" : "panel"} to ${position}`,
+    label: translate(region === "activity" ? "moveActionBarToPosition" : "movePanelToPosition", {
+      position: translate({ left: "toLeft", right: "toRight", top: "toTop", bottom: "toBottom" }[position]),
+    }),
     icon: (
       <WorkbenchIcon
         name={{ left: "PanelLeft", right: "PanelRight", top: "PanelTop", bottom: "PanelBottom" }[position]}
@@ -52,6 +56,7 @@ const interactive =
 
 /** Only unused header space starts a whole-panel drag. Tab and control gestures keep their owners. */
 export const usePanelDragSurface = (workbench: WorkbenchCore, region: WorkbenchPositionedRegion) => {
+  const { t: translate } = useTranslation("workbench");
   const positions = usePanelMovePositions(workbench, region);
   const content = useWorkbenchStore(workbench.pages.store, (state) =>
     region === "main" ? resolvePageContent(state) : undefined,
@@ -82,7 +87,15 @@ export const usePanelDragSurface = (workbench: WorkbenchCore, region: WorkbenchP
   return {
     ref: drag.setNodeRef,
     tabIndex: 0,
-    "aria-label": `Move ${region} panel`,
+    "aria-label": translate(
+      {
+        activity: "moveActivityPanel",
+        main: "moveMainPanel",
+        secondary: "moveSecondaryPanel",
+        side: "moveSidePanel",
+        sidenav: "moveSidenavPanel",
+      }[region],
+    ),
     "data-workbench-panel-drag": region,
     "data-workbench-page-drag": content?.widgetId,
     "data-panel-draggable": !disabled || undefined,

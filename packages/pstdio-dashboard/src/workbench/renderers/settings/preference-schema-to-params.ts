@@ -1,4 +1,5 @@
 import type { ParamEditorProps } from "@pstdio/ui/param-editor";
+import { workbenchText } from "@/i18n/workbench-text";
 import type { PreferencePropertySchema, PreferenceValue } from "../../model";
 
 // `@pstdio/ui` does not export the Param union by name, so derive it from the
@@ -16,9 +17,9 @@ export interface PreferenceParamEntry {
 
 // Booleans have no dedicated param-editor control, so they render as a two-option
 // selection. Array/object schemas without an enum have no editor at all and are skipped.
-const BOOLEAN_OPTIONS = [
-  { id: "true", name: "On" },
-  { id: "false", name: "Off" },
+const booleanOptions = () => [
+  { id: "true", name: workbenchText("on") },
+  { id: "false", name: workbenchText("off") },
 ];
 
 const humanize = (value: string) => {
@@ -42,7 +43,7 @@ const toParam = (entry: PreferenceParamEntry): Param | undefined => {
   }
 
   if (schema.type === "boolean") {
-    return { ...base, type: "selection", defaultValue: String(Boolean(current)), options: BOOLEAN_OPTIONS };
+    return { ...base, type: "selection", defaultValue: String(Boolean(current)), options: booleanOptions() };
   }
 
   if (schema.type === "string") {

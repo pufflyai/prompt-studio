@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { createTreeNavigator } from "./tree-navigator";
 
 export { createTreeNavigator } from "./tree-navigator";
@@ -357,8 +358,11 @@ const TreeViewport = ({
   </ScrollArea>
 );
 
-const MissingTreeRenderer = () => (
-  <Text textStyle="paragraph/S/regular" color="fg.muted" p="sm">
-    Tree renderer is no longer registered.
-  </Text>
-);
+const MissingTreeRenderer = () => {
+  const { t: translate } = useTranslation("workbench");
+  return (
+    <Text textStyle="paragraph/S/regular" color="fg.muted" p="sm">
+      {translate("treeRendererMissing")}
+    </Text>
+  );
+};

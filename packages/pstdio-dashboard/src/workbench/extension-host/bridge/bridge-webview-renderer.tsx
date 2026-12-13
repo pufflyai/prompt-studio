@@ -2,6 +2,7 @@ import type { NativeDocumentTarget } from "pstdio-api-contracts";
 import type { WebviewHostProps } from "pstdio-api-contracts/extension-kernel";
 import type { ThemePreference, WebviewSizing } from "pstdio-extensions/bridge/contract";
 import { createHostEventPublisher, type HostEventPublisher } from "pstdio-extensions/bridge/host";
+import { workbenchText } from "@/i18n/workbench-text";
 import type {
   WorkbenchCore,
   WorkbenchPanelInstance,
@@ -106,7 +107,7 @@ export const getBridgeWebviewHostEventPublisher = (
   const dispose = () => {
     if (disposed) return;
     disposed = true;
-    void runUserAction(workbench, "Close terminal", () => disposeWebviewTerminalOwner(hostEvents));
+    void runUserAction(workbench, workbenchText("closeTerminal"), () => disposeWebviewTerminalOwner(hostEvents));
     hostEvents.unbind();
     owners.delete(key);
     watch.dispose();

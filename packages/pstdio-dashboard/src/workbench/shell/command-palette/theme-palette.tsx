@@ -1,4 +1,5 @@
 import type { PaletteEntry, ThemePreference, ThemePreferenceOption } from "@pstdio/ui";
+import { workbenchText } from "@/i18n/workbench-text";
 import { WorkbenchIcon } from "../shared/icon";
 
 const THEME_MODE_ID = "theme";
@@ -25,8 +26,6 @@ export const getThemePaletteEntryIndex = (
     0,
   );
 
-const THEME_GROUP_LABELS = { light: "Light", dark: "Dark" } as const;
-
 // Group entries by appearance mode (lights first) so cycling the picker stays
 // within one mode instead of flashing light/dark/light on every step.
 const byModeThenLabel = (a: ThemePreferenceOption, b: ThemePreferenceOption) => {
@@ -52,7 +51,7 @@ export const createWorkbenchThemePreferencePaletteEntries = (input: {
       mode: THEME_MODE_ID,
       label,
       searchText: `theme color appearance ${preference.mode} ${preference.id} ${label}`,
-      group: THEME_GROUP_LABELS[preference.mode],
+      group: workbenchText(preference.mode),
       icon: <WorkbenchIcon name={getThemeIconName(preference.id)} />,
       isSelected: preference.id === chosenThemePreference,
       onActivate: () => {

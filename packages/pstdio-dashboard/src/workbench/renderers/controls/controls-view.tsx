@@ -11,6 +11,7 @@ import {
 } from "@pstdio/ui/param-editor";
 import { controlValueSchema, controlValuesSchema } from "pstdio-api-contracts";
 import { type ReactNode, useContext, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   type RegisteredControlsRendererContribution,
   rendererReadKey,
@@ -258,6 +259,7 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
 };
 
 const SettingsControlsReset = (props: Omit<ControlsFooterProps, "visible"> & { error: ReactNode }) => {
+  const { t: translate } = useTranslation("workbench");
   if (!props.contribution.reset || props.contribution.apply) return null;
   return (
     <Flex gap="xs">
@@ -270,7 +272,7 @@ const SettingsControlsReset = (props: Omit<ControlsFooterProps, "visible"> & { e
         disabled={props.pending}
         onClick={() => void props.submit(true).catch(() => undefined)}
       >
-        Reset to defaults
+        {translate("resetDefaults")}
       </Button>
     </Flex>
   );
@@ -284,6 +286,7 @@ interface ControlsContentProps {
   renderParamField?: CommandParamFieldRenderer;
 }
 const ControlsContent = (props: ControlsContentProps) => {
+  const { t: translate } = useTranslation("workbench");
   const { state, contribution, readOnly, onChange, renderParamField } = props;
   const settingsPage = useContext(SettingsPageContext);
   // Host-backed controls reuse command fields; the UI editor still owns group layout.
@@ -320,7 +323,7 @@ const ControlsContent = (props: ControlsContentProps) => {
   return (
     <Box p="md">
       <Text textStyle="label/M/medium" color="fg">
-        {contribution.emptyTitle || "No controls"}
+        {contribution.emptyTitle || translate("noControls")}
       </Text>
       {contribution.emptyDescription ? (
         <Text textStyle="label/S/regular" color="fg.muted" mt="2xs">

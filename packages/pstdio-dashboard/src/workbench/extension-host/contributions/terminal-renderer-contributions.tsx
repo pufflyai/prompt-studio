@@ -1,6 +1,7 @@
 import type { WorkbenchExtensionMetadata } from "@pstdio/sdk/api";
 import { contributionRefId } from "@pstdio/sdk/extensions";
 import { text } from "pstdio-extensions/workbench";
+import { workbenchText } from "@/i18n/workbench-text";
 import { runUserAction } from "../../model/shared/run-user-action";
 import { watchClosedTerminalPlacements } from "../../shell/terminal/watch-terminal-placements";
 import { WorkbenchTerminalPanel } from "../../shell/terminal/workbench-terminal-panel";
@@ -92,7 +93,9 @@ const createOwner = (
       stopOwnership = undefined;
       watch?.dispose();
       watch = undefined;
-      void runUserAction(input.workbench, "Close terminal", () => input.workbench.terminal.killOwner(ownerId));
+      void runUserAction(input.workbench, workbenchText("closeTerminal"), () =>
+        input.workbench.terminal.killOwner(ownerId),
+      );
     },
   };
 };

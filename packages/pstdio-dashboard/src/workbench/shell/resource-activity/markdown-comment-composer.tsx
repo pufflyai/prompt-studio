@@ -2,6 +2,7 @@ import { Stack } from "@chakra-ui/react";
 import { Activity, AlertMessage } from "@pstdio/ui";
 import type { MarkdownEditorSelection } from "@pstdio/ui/rich-text";
 import { useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { useMarkdownActivity } from "./markdown-activity";
 
 export interface PassageCommentDraft {
@@ -17,6 +18,7 @@ export const MarkdownCommentComposer = (props: {
   onPosted(): void;
   publish: NonNullable<ReturnType<typeof useMarkdownActivity>>["publish"];
 }) => {
+  const { t: translate } = useTranslation("workbench");
   const { draft, busy, onBusyChange, onChange, onPosted, publish } = props;
   const pending = useRef(false);
   const [error, setError] = useState<string>();
@@ -40,14 +42,14 @@ export const MarkdownCommentComposer = (props: {
       <Activity.Composer
         autoFocus
         variant="compact"
-        placeholder="Write a comment…"
+        placeholder={translate("writeComment")}
         value={draft.body}
         disabled={busy}
         onChange={(body) => onChange({ ...draft, body, key: crypto.randomUUID() })}
         onSubmit={() => void submit()}
       />
       {error && (
-        <AlertMessage status="error" title="Could not post comment">
+        <AlertMessage status="error" title={translate("postCommentFailed")}>
           {error}
         </AlertMessage>
       )}

@@ -1,3 +1,4 @@
+import { workbenchText } from "@/i18n/workbench-text";
 import type { WorkbenchPanelPosition, WorkbenchPositionedRegion } from "../../registries/layout/panel-positions";
 import type { WorkbenchCore } from "../../workbench-core-types";
 import { registerMenuHeaderCommands } from "../panel-menus/menu-header-settings";
@@ -6,25 +7,56 @@ export const registerPositionCommands = (core: WorkbenchCore) => {
   registerMenuHeaderCommands(core);
   const position = {
     type: "string" as const,
-    label: "Position",
+    get label() {
+      return workbenchText("position");
+    },
     required: true,
-    options: ["left", "right", "top", "bottom"].map((value) => ({ label: value, value })),
+    get options() {
+      return (["left", "right", "top", "bottom"] as const).map((value) => ({
+        label: workbenchText(value === "bottom" ? "bottomPosition" : value),
+        value,
+      }));
+    },
   };
   core.commands.registerCommand<{ region: WorkbenchPositionedRegion; position: WorkbenchPanelPosition }>(
     {
       id: "workbench.repositionPanel",
-      label: "Change panel position",
+      get label() {
+        return workbenchText("changePanelPosition");
+      },
       category: "Workbench",
       params: {
         region: {
           type: "string",
-          label: "Panel",
+          get label() {
+            return workbenchText("panel");
+          },
           required: true,
           options: [
-            { label: "Main", value: "main" },
-            { label: "Side", value: "side" },
-            { label: "Bottom", value: "secondary" },
-            { label: "Navigation", value: "sidenav" },
+            {
+              get label() {
+                return workbenchText("main");
+              },
+              value: "main",
+            },
+            {
+              get label() {
+                return workbenchText("side");
+              },
+              value: "side",
+            },
+            {
+              get label() {
+                return workbenchText("bottom");
+              },
+              value: "secondary",
+            },
+            {
+              get label() {
+                return workbenchText("navigation");
+              },
+              value: "sidenav",
+            },
           ],
         },
         position,
@@ -35,7 +67,9 @@ export const registerPositionCommands = (core: WorkbenchCore) => {
   core.commands.registerCommand<{ position: WorkbenchPanelPosition }>(
     {
       id: "workbench.setActionBarPosition",
-      label: "Change action bar position",
+      get label() {
+        return workbenchText("changeActionBarPosition");
+      },
       category: "Workbench",
       params: { position },
     },

@@ -13,7 +13,7 @@ export interface ExtensionDetailHealthProps {
 
 export const ExtensionDetailHealth = (props: ExtensionDetailHealthProps) => {
   const { extension, upgrading, onUpgrade } = props;
-  const { t } = useTranslation("projects");
+  const { t, i18n } = useTranslation("projects");
   const code = loadErrorField(extension.lastError, "code");
   const incompatible = code === "extension_manifest_unsupported_api_version";
 
@@ -46,7 +46,7 @@ export const ExtensionDetailHealth = (props: ExtensionDetailHealthProps) => {
       {loadErrorField(extension.lastError, "message") ?? t("projectSettings.extensionsPanel.health.unknownError")}
       {extension.lastLoadedAt
         ? ` · ${t("projectSettings.extensionsPanel.health.lastLoaded", {
-            time: new Date(extension.lastLoadedAt).toLocaleString(),
+            time: new Date(extension.lastLoadedAt).toLocaleString(i18n.resolvedLanguage),
           })}`
         : ""}
     </AlertMessage>

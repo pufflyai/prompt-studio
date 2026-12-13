@@ -13,6 +13,8 @@ import {
   type VisibilityOverride,
 } from "@pstdio/ui";
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import { workbenchText } from "@/i18n/workbench-text";
 import type { TreeGroupScope } from "../../model/registries/renderers/tree-renderer-types";
 import { keepSectionsEmptiedByMoves } from "./tree-emptied-sections";
 import { mergeLevelSectionOrder } from "./tree-group-scope";
@@ -83,7 +85,7 @@ const buildNodeVisibilityContextMenuItem = (
 
   return {
     id: `tree-visibility:${node.id}`,
-    label: effective === "shown" ? `Hide ${label}` : `Show ${label}`,
+    label: workbenchText(effective === "shown" ? "hideNamed" : "showNamed", { name: label }),
     icon: visibilityContextIcon(effective, icons),
     ...(existingItems.length > 0 ? { separatorBefore: true } : {}),
     onAction: () => actions.onToggleNode(node.id, hiddenByDefault),
@@ -136,6 +138,7 @@ export const useTreeViewCustomization = (
   // which rebuilt every section, and every tree row with it, on each render.
   options?: TreeViewCustomizationOptions,
 ): TreeViewCustomization => {
+  const { t: translate } = useTranslation("workbench");
   const sectionOverrides = useTreeListVisibilityStore(storageKey, (state) => state.sectionOverrides);
   const nodeOverrides = useTreeListVisibilityStore(storageKey, (state) => state.nodeOverrides);
   const toggleSection = useTreeListVisibilityStore(storageKey, (state) => state.toggleSection);
@@ -243,7 +246,7 @@ export const useTreeViewCustomization = (
   if (visibilityItems.length > 0 && options?.openVisibility)
     backgroundContextActions.push({
       key: "tree-visibility",
-      label: "Hide/show items",
+      label: translate("toggleItems"),
       icon: icons.visibleIcon,
       onClick: options.openVisibility,
     });

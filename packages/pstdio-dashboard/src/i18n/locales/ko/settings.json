@@ -12,21 +12,37 @@
       "label": "최대 동시 세션 수",
       "limit": "동시 세션 수 제한",
       "helper": "끄면 동시 세션 수를 제한하지 않습니다.",
-      "placeholder": "none",
-      "none": "없음",
+      "placeholder": "제한 없음",
+      "none": "제한 없음",
       "current": "현재 값: {{value}}",
       "invalid": "0보다 큰 정수를 입력하세요."
     }
   },
+  "harnessesPanel": {
+    "defaultModelTitle": "기본 모델",
+    "defaultModelDescription": "새 세션을 시작할 때 하니스나 모델을 지정하지 않으면 사용됩니다. 아래 실행 옵션은 이 하니스의 모든 세션에 적용됩니다.",
+    "runDefaultsSaveError": "기본 실행 옵션을 저장하지 못했습니다"
+  },
   "agentRow": {
+    "defaultHarnessSelect": "하니스 선택",
+    "defaultHarnessNone": "선택한 하니스 없음",
+    "harnessLoading": "하니스 불러오는 중…",
+    "defaultModelSelect": "모델 선택",
+    "defaultModelNone": "선택한 모델 없음",
+    "modelLoading": "모델 불러오는 중…",
+    "modelNoneAvailable": "사용 가능한 모델 없음",
+    "modelSearch": "모델 검색…",
     "failedToSetDefaultHarness": "기본 하니스를 설정하지 못했습니다",
-    "failedToSetDefaultModel": "기본 모델을 설정하지 못했습니다"
+    "failedToSetDefaultModel": "기본 모델을 설정하지 못했습니다",
+    "defaultsLabel": "기본 에이전트 및 모델"
   },
   "betaFeatures": {
     "title": "베타 기능",
     "description": "베타 기능을 사용해 보세요. 이 설정은 이 설치에 연결된 모든 프로젝트와 대시보드에 적용됩니다.",
     "notifications": "알림",
+    "notificationsDescription": "작업에 확인이 필요하거나 작업이 끝날 때 알림을 표시합니다.",
     "machineTokens": "머신 토큰",
+    "machineTokensDescription": "다른 기기가 이 설치에 연결할 수 있도록 프로젝트 토큰을 만듭니다.",
     "loading": "설정 불러오는 중…"
   },
   "developerTools": {
@@ -46,6 +62,8 @@
     "description": "Prompt Studio의 모양을 선택합니다. Alt+Shift+T로도 테마를 바꿀 수 있습니다.",
     "theme": "테마",
     "themeHelper": "모든 프로젝트에 적용됩니다.",
+    "language": "언어",
+    "systemLanguage": "시스템 언어",
     "openRelatedResources": "관련 리소스 열기",
     "openRelatedResourcesHelper": "각 유형의 최근 관련 리소스를 고정되지 않은 미리보기로 자동으로 엽니다.",
     "defaultSidePanel": "기본 사이드 패널",
@@ -56,7 +74,8 @@
     "unavailableSidePanel": "사용할 수 없는 패널",
     "floatingPanelMovement": "플로팅 패널 이동",
     "snapToAlignment": "정렬 위치에 맞추기",
-    "moveFreely": "자유롭게 이동"
+    "moveFreely": "자유롭게 이동",
+    "languageHelper": "Prompt Studio와 이 언어를 지원하는 확장에 적용됩니다."
   },
   "updates": {
     "title": "업데이트 채널",

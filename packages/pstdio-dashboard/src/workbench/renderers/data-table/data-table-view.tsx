@@ -11,7 +11,9 @@ import {
   useDataTableViewStore,
 } from "@pstdio/ui/data-table";
 import { type ReactNode, useEffect, useSyncExternalStore } from "react";
+import { useTranslation } from "react-i18next";
 import { useShallow } from "zustand/react/shallow";
+import { workbenchText } from "@/i18n/workbench-text";
 import type {
   DataTableRendererQueryResult,
   RegisteredDataTableRendererContribution,
@@ -85,7 +87,11 @@ const emptyTablePlaceholder = (
   if (result.rows.length || result.page?.groups?.some((group) => group.field === grouping && group.count > 0) || search)
     return undefined;
   return (
-    <EmptyState h="full" title={contribution.emptyTitle ?? "No rows"} description={contribution.emptyDescription} />
+    <EmptyState
+      h="full"
+      title={contribution.emptyTitle ?? workbenchText("noRows")}
+      description={contribution.emptyDescription}
+    />
   );
 };
 
@@ -108,6 +114,7 @@ const useTableWorkbenchSelection = (
 };
 
 export const WorkbenchDataTableView = (props: WorkbenchDataTableViewProps) => {
+  const { t: translate } = useTranslation("workbench");
   const { workbench, contribution, placement } = props;
   const pageParams = usePageParams(workbench, placement);
   const resolveResourceActions = useWorkbenchResourceActionResolver(workbench);
@@ -233,7 +240,8 @@ export const WorkbenchDataTableView = (props: WorkbenchDataTableViewProps) => {
   const openRow = (data: RowData) => {
     const row = model.rowByData.get(data);
     if (!row) return;
-    if (contribution.onRowActivate) void runUserAction(workbench, "Open row", () => contribution.onRowActivate!(row));
+    if (contribution.onRowActivate)
+      void runUserAction(workbench, translate("openRow"), () => contribution.onRowActivate!(row));
   };
   if (loading) {
     // The table chrome renders instantly: declared columns become real headers

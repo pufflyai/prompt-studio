@@ -1,3 +1,5 @@
+import i18n from "@/i18n";
+import { workbenchText } from "@/i18n/workbench-text";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { getDashboardSelectedProjectId } from "@/shared/app/project-context";
 import { dashboardEditableTemplatesContextKey } from "@/shared/extensions/workbench-extension-contributions";
@@ -23,7 +25,13 @@ import {
 
 // The default settings entry opened by the command/sidenav. It is global, so it
 // stays reachable even when no project is selected.
-export const dashboardSettingsDefaultPanel = { id: "runtime", title: "Runtime", icon: standardResourceIcons.settings };
+export const dashboardSettingsDefaultPanel = {
+  id: "runtime",
+  get title() {
+    return workbenchText("runtime");
+  },
+  icon: standardResourceIcons.settings,
+};
 
 const settingsViewIds = {
   runtime: "dashboard.settings.runtime",
@@ -46,7 +54,9 @@ const settingsItem = <TItem,>(input: WorkbenchPanelRenderInput, panelId: string)
 export const machineTokensSettingsPanel = {
   kind: "view" as const,
   id: "machine-tokens",
-  title: "Machine tokens",
+  get title() {
+    return i18n.t("betaFeatures.machineTokens", { ns: "settings" });
+  },
   section: "project",
   scope: "project" as const,
   order: 50,
@@ -58,16 +68,34 @@ export const machineTokensSettingsPanel = {
 // settings registry. The unified surface (`createWorkbenchSettingsModule`) turns
 // these into the navigation tree and dispatching panel.
 export const registerDashboardSettingsContributions = (ctx: WorkbenchModuleContext) => {
-  ctx.settings.registerSection({ id: "workbench", title: "Workbench", order: 10, scope: "global" });
-  ctx.settings.registerSection({ id: "experimental", title: "Experimental", order: 30, scope: "global" });
+  ctx.settings.registerSection({
+    id: "workbench",
+    get title() {
+      return workbenchText("workbench");
+    },
+    order: 10,
+    scope: "global",
+  });
+  ctx.settings.registerSection({
+    id: "experimental",
+    get title() {
+      return workbenchText("experimental");
+    },
+    order: 30,
+    scope: "global",
+  });
   ctx.views.registerView({
     id: "dashboard.settings.beta-features",
-    title: "Beta features",
+    get title() {
+      return i18n.t("betaFeatures.title", { ns: "settings" });
+    },
     body: { kind: "react", render: () => <BetaFeaturesPanel /> },
   });
   ctx.settings.registerPanel({
     id: "beta-features",
-    title: "Beta features",
+    get title() {
+      return i18n.t("betaFeatures.title", { ns: "settings" });
+    },
     section: "experimental",
     kind: "view",
     scope: "global",
@@ -75,26 +103,41 @@ export const registerDashboardSettingsContributions = (ctx: WorkbenchModuleConte
     icon: "FlaskConical",
     viewId: "dashboard.settings.beta-features",
   });
-  ctx.settings.registerSection({ id: "project", title: "Project", order: 20, scope: "project" });
+  ctx.settings.registerSection({
+    id: "project",
+    get title() {
+      return workbenchText("project");
+    },
+    order: 20,
+    scope: "project",
+  });
 
   ctx.views.registerView({
     id: settingsViewIds.runtime,
-    title: "Runtime",
+    get title() {
+      return workbenchText("runtime");
+    },
     body: { kind: "react", render: () => <RuntimeSettingsPanel projectId={getDashboardSelectedProjectId(ctx)} /> },
   });
   ctx.views.registerView({
     id: settingsViewIds.appearance,
-    title: "Appearance",
+    get title() {
+      return i18n.t("appearance.title", { ns: "settings" });
+    },
     body: { kind: "react", render: ({ workbench }) => <AppearanceSettingsPanel workbench={workbench} /> },
   });
   ctx.views.registerView({
     id: settingsViewIds.keyboardShortcuts,
-    title: "Keyboard shortcuts",
+    get title() {
+      return workbenchText("keyboardShortcuts");
+    },
     body: { kind: "react", render: ({ workbench }) => <KeyboardShortcutsSettingsPanel workbench={workbench} /> },
   });
   ctx.views.registerView({
     id: settingsViewIds.projectFolder,
-    title: "Project folder",
+    get title() {
+      return workbenchText("projectFolder");
+    },
     body: {
       kind: "react",
       render: ({ workbench }) => {
@@ -105,7 +148,9 @@ export const registerDashboardSettingsContributions = (ctx: WorkbenchModuleConte
   });
   ctx.views.registerView({
     id: settingsViewIds.template,
-    title: "Template",
+    get title() {
+      return workbenchText("template");
+    },
     body: {
       kind: "react",
       layout: "full-width",
@@ -128,12 +173,16 @@ export const registerDashboardSettingsContributions = (ctx: WorkbenchModuleConte
   });
   ctx.views.registerView({
     id: settingsViewIds.machineTokens,
-    title: "Machine tokens",
+    get title() {
+      return i18n.t("betaFeatures.machineTokens", { ns: "settings" });
+    },
     body: { kind: "react", render: () => <MachineTokensPanel projectId={getDashboardSelectedProjectId(ctx)} /> },
   });
   ctx.views.registerView({
     id: settingsViewIds.dangerZone,
-    title: "Danger zone",
+    get title() {
+      return i18n.t("projectSettings.extensionsPanel.detail.dangerZone", { ns: "projects" });
+    },
     body: {
       kind: "react",
       render: (input) => {
@@ -155,7 +204,9 @@ export const registerDashboardSettingsContributions = (ctx: WorkbenchModuleConte
   ctx.settings.registerPanel({
     kind: "view",
     id: "runtime",
-    title: "Runtime",
+    get title() {
+      return workbenchText("runtime");
+    },
     section: "workbench",
     scope: "global",
     order: 10,
@@ -165,7 +216,9 @@ export const registerDashboardSettingsContributions = (ctx: WorkbenchModuleConte
   ctx.settings.registerPanel({
     kind: "view",
     id: "appearance",
-    title: "Appearance",
+    get title() {
+      return i18n.t("appearance.title", { ns: "settings" });
+    },
     section: "workbench",
     scope: "global",
     order: 20,
@@ -176,7 +229,9 @@ export const registerDashboardSettingsContributions = (ctx: WorkbenchModuleConte
   ctx.settings.registerPanel({
     kind: "view",
     id: "keyboard-shortcuts",
-    title: "Keyboard shortcuts",
+    get title() {
+      return workbenchText("keyboardShortcuts");
+    },
     section: "workbench",
     scope: "global",
     order: 25,
@@ -187,7 +242,9 @@ export const registerDashboardSettingsContributions = (ctx: WorkbenchModuleConte
   ctx.settings.registerPanel({
     kind: "view",
     id: "project-folder",
-    title: "Project folder",
+    get title() {
+      return workbenchText("projectFolder");
+    },
     section: "project",
     scope: "project",
     order: 20,
@@ -199,7 +256,9 @@ export const registerDashboardSettingsContributions = (ctx: WorkbenchModuleConte
     kind: "collection",
     viewId: settingsViewIds.template,
     id: "templates",
-    title: "Templates",
+    get title() {
+      return workbenchText("templates");
+    },
     section: "project",
     scope: "project",
     when: dashboardEditableTemplatesContextKey,
@@ -222,7 +281,9 @@ export const registerDashboardSettingsContributions = (ctx: WorkbenchModuleConte
   ctx.settings.registerPanel({
     kind: "view",
     id: "danger-zone",
-    title: "Danger zone",
+    get title() {
+      return i18n.t("projectSettings.extensionsPanel.detail.dangerZone", { ns: "projects" });
+    },
     section: "project",
     scope: "project",
     // Destructive actions stay last, below the panels extensions add to this group.

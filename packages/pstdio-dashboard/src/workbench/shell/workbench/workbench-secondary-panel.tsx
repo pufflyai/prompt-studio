@@ -1,4 +1,5 @@
 import { Box } from "@chakra-ui/react";
+import { useTranslation } from "react-i18next";
 import type { WorkbenchCore } from "../../model";
 import { WorkbenchFocusRegion } from "../focus/focus-region";
 import { WorkbenchPanelMenuLayout } from "../panel-menu/panel-menu";
@@ -15,6 +16,7 @@ interface WorkbenchSecondaryPanelProps {
 }
 
 export const WorkbenchSecondaryPanel = (props: WorkbenchSecondaryPanelProps) => {
+  const { t: translate } = useTranslation("workbench");
   const { workbench, hasSecondaryHeader } = props;
   const policy = usePanelPolicy(workbench, "secondary");
 
@@ -53,13 +55,13 @@ export const WorkbenchSecondaryPanel = (props: WorkbenchSecondaryPanelProps) => 
       >
         <WorkbenchRegionTabs workbench={workbench} region="secondary" />
         <Box display={hasSecondaryHeader ? "block" : "none"} flex="1" h="full" minW="0" overflow="hidden">
-          <WorkbenchRegion workbench={workbench} region="secondary-header" title="Secondary Panel header" />
+          <WorkbenchRegion workbench={workbench} region="secondary-header" title={translate("secondaryPanelHeader")} />
         </Box>
       </PanelHeader>
       <WorkbenchTabDropTarget region="secondary" visible={policy.open} />
       <Box flex="1" minH="0" minW="0" overflow="hidden">
         <WorkbenchPanelMenuLayout workbench={workbench} panel="secondary">
-          <WorkbenchRegion workbench={workbench} region="secondary" title="Secondary Panel" />
+          <WorkbenchRegion workbench={workbench} region="secondary" title={translate("secondaryPanel")} />
         </WorkbenchPanelMenuLayout>
       </Box>
     </WorkbenchFocusRegion>

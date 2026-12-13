@@ -1,5 +1,6 @@
 import type { PageRef } from "@pstdio/sdk/extensions";
 import type { TreeListNode } from "@pstdio/ui";
+import { workbenchText } from "@/i18n/workbench-text";
 import type { NavigationTarget, NavigationTargetPanel, WorkbenchCore, WorkbenchPanelRegion } from "../../model";
 import { openDroppedPage, panelResourcePageTarget } from "../../model/controllers/composition/panel-page-drop";
 import { resourcePageTab } from "../../model/controllers/navigation/resource-page-tab";
@@ -105,7 +106,9 @@ const openTreePage = (workbench: WorkbenchCore, node: TreeListNode) => {
   if (node.navigationIntent?.id !== "target") return false;
   const target = treePageTarget(workbench, node.navigationIntent.payload as NavigationTarget);
   if (!target) return false;
-  void openDroppedPage(workbench, target).catch((error) => reportUserActionError(workbench, "Open page", error));
+  void openDroppedPage(workbench, target).catch((error) =>
+    reportUserActionError(workbench, workbenchText("openPage"), error),
+  );
   return true;
 };
 
@@ -121,13 +124,13 @@ export const createTreeTabDropHandler =
       header?.getAttribute("data-workbench-tab-tray") ?? header?.getAttribute("data-workbench-panel-header");
     if (region !== "main" && region !== "side" && region !== "secondary") return false;
     if (node.navigationIntent?.id !== "target") return true;
-    void runUserAction(workbench, "Open tab", () => {
+    void runUserAction(workbench, workbenchText("openTab"), () => {
       const target = treeTabTarget(workbench, node.navigationIntent!.payload as NavigationTarget, region);
       if (target) return workbench.navigation.openTarget(target);
       workbench.notifications.show({
         level: "info",
-        title: "This page opens in Main",
-        message: "Select the navigation entry to open it.",
+        title: workbenchText("pageOpensInMain"),
+        message: workbenchText("selectNavigationToOpen"),
       });
     });
     return true;

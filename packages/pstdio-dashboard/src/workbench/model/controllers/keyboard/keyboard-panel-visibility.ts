@@ -1,17 +1,20 @@
+import { workbenchText } from "@/i18n/workbench-text";
 import { workbenchCommandPaletteMenuPath } from "../../registries/menus/workbench-menu-paths";
 import type { WorkbenchCore } from "../../workbench-core-types";
 
 export const registerKeyboardPanelVisibility = (core: WorkbenchCore) => {
   for (const [region, key, label] of [
-    ["sidenav", "S", "Toggle navigation sidebar"],
-    ["secondary", "B", "Toggle secondary panel"],
-    ["side", "E", "Toggle side panel"],
+    ["sidenav", "S", "toggleSidenav"],
+    ["secondary", "B", "toggleSecondaryPanel"],
+    ["side", "E", "toggleSidePanel"],
   ] as const) {
     const id = region === "sidenav" ? "workbench.toggleSideBar" : `workbench.keyboard.toggle.${region}`;
     core.commands.registerCommand(
       {
         id,
-        label,
+        get label() {
+          return workbenchText(label);
+        },
         category: "Layout",
         icon: { sidenav: "PanelLeft", secondary: "PanelBottom", side: "PanelRight" }[region],
       },

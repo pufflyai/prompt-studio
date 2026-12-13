@@ -2,6 +2,7 @@ import { Button, HStack, Input, Stack, Text } from "@chakra-ui/react";
 import { type ResourceRole, resourceKey } from "@pstdio/sdk/extensions";
 import { AlertMessage, ListRow, ScopedMenu as Menu, ScrollArea } from "@pstdio/ui";
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { WorkbenchIcon } from "../shared/icon";
 import type { ResourceLinkCandidate, ResourceLinksService } from "./resource-links-types";
 
@@ -14,6 +15,7 @@ interface ResourceLinkPickerProps {
 }
 
 export const ResourceLinkPicker = (props: ResourceLinkPickerProps) => {
+  const { t: translate } = useTranslation("workbench");
   const { service, excludeKey, busy, onCancel, onSelect } = props;
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<ResourceLinkCandidate[]>([]);
@@ -64,8 +66,8 @@ export const ResourceLinkPicker = (props: ResourceLinkPickerProps) => {
     <Stack gap="3" textAlign="start">
       <Input
         size="sm"
-        aria-label="Search resources"
-        placeholder="Search resources…"
+        aria-label={translate("searchResources")}
+        placeholder={translate("searchResourcesPlaceholder")}
         value={query}
         onChange={(event) => {
           setQuery(event.target.value);
@@ -78,12 +80,12 @@ export const ResourceLinkPicker = (props: ResourceLinkPickerProps) => {
       <ScrollArea maxH="64">
         {loading ? (
           <Text color="fg.muted" textStyle="sm">
-            Searching…
+            {translate("searching")}
           </Text>
         ) : null}
         {!loading && !results.length ? (
           <Text color="fg.muted" textStyle="sm">
-            No resources found.
+            {translate("noResources")}
           </Text>
         ) : null}
         {results.map((item) => (
@@ -102,7 +104,7 @@ export const ResourceLinkPicker = (props: ResourceLinkPickerProps) => {
       <Menu.Root>
         <Menu.Trigger asChild>
           <Button variant="outline" size="sm" alignSelf="start">
-            Purpose: {role}
+            {translate("purpose")} {role}
             <WorkbenchIcon name="chevron-down" />
           </Button>
         </Menu.Trigger>
@@ -118,14 +120,14 @@ export const ResourceLinkPicker = (props: ResourceLinkPickerProps) => {
       </Menu.Root>
       <HStack justify="flex-start">
         <Button variant="ghost" onClick={onCancel} disabled={busy}>
-          Cancel
+          {translate("cancel")}
         </Button>
         <Button
           disabled={!selected || busy || loading}
           loading={busy}
           onClick={() => selected && void onSelect(selected, role)}
         >
-          Link
+          {translate("link")}
         </Button>
       </HStack>
     </Stack>

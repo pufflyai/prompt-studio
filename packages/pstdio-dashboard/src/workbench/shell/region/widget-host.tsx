@@ -2,6 +2,7 @@ import { Box, Center } from "@chakra-ui/react";
 import { contributionRefId, resourceKey } from "@pstdio/sdk/extensions";
 import { sizesToContentHeight } from "pstdio-extensions/bridge/contract";
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import type {
   RegisteredPlaceholderContribution,
   RegisteredWidgetContribution,
@@ -89,6 +90,7 @@ const toHostedPanel = (input: {
 };
 
 export const WorkbenchWidgetHost = (props: WorkbenchWidgetHostProps) => {
+  const { t: translate } = useTranslation("workbench");
   const { workbench, placement } = props;
   const widget = props.widget ?? workbench.layout.getWidget(placement.contributionId);
   const viewId = props.viewId ?? placement.viewId;
@@ -118,10 +120,10 @@ export const WorkbenchWidgetHost = (props: WorkbenchWidgetHostProps) => {
   );
 
   if (!widget && !view) {
-    return <WorkbenchWidgetFallback label="Widget contribution is no longer registered." />;
+    return <WorkbenchWidgetFallback label={translate("widgetMissing")} />;
   }
   const panel = toHostedPanel({ placement, region: props.region, view, widget });
-  if (!panel) return <WorkbenchWidgetFallback label="View contribution is no longer registered." />;
+  if (!panel) return <WorkbenchWidgetFallback label={translate("viewMissing")} />;
 
   return (
     // `flex: 1 0 auto` lets the host fill its region when the widget is short and
@@ -168,7 +170,7 @@ export const WorkbenchWidgetHost = (props: WorkbenchWidgetHostProps) => {
           />
         </WorkbenchRenderedWidgetFrame>
       ) : (
-        <WorkbenchWidgetFallback label={`No renderer registered for ${rendererId}.`} />
+        <WorkbenchWidgetFallback label={translate("rendererMissing", { name: rendererId })} />
       )}
       {!props.viewId &&
         !workbench.viewMenus

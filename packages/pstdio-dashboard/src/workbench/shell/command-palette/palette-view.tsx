@@ -1,5 +1,6 @@
 import type { PaletteMode } from "@pstdio/ui";
 import { Search, Terminal } from "lucide-react";
+import { workbenchText } from "@/i18n/workbench-text";
 import type { WorkbenchCommandPaletteView } from "../../model";
 import { WorkbenchIcon } from "../shared/icon";
 
@@ -39,8 +40,8 @@ export const getPaletteInputIcon = (input: { view: WorkbenchCommandPaletteView; 
 };
 
 export const getPalettePlaceholder = (input: { view: WorkbenchCommandPaletteView; mode: string | undefined }) => {
-  if (isThemePaletteView(input.view)) return "Search themes";
-  if (input.mode === COMMAND_MODE_ID) return "Run command";
+  if (isThemePaletteView(input.view)) return workbenchText("searchThemes");
+  if (input.mode === COMMAND_MODE_ID) return workbenchText("runCommand");
 
   return "Search, or type > to run a command";
 };
