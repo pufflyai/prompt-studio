@@ -1,4 +1,5 @@
 import { statSync, utimesSync } from "node:fs";
+import { join } from "node:path";
 import { closeBackendWorkers } from "./backend-process/backend-workers";
 import { loadExtensionPackage } from "./loader";
 import { stopExtensionPreparation } from "./preparation-client";
@@ -14,6 +15,7 @@ export interface PreparedHostObservation {
   phases: { name: string; elapsedMs: number; state: "completed" | "failed" }[];
   acceptedBefore?: { id: string; host: string } | null;
   prepared?: { id: string; host: string; entryPath: string };
+  upgraded?: { id: string; host: string; entryPath: string; version: string };
   artifact?: { ino: number; mtimeMs: number; size: number };
   value?: unknown;
   error?: string;
@@ -49,18 +51,9 @@ try {
   const source = process.argv[2]!;
   const accepted = await phase("read-accepted", () => readAcceptedRevision(source));
   observation.acceptedBefore = accepted ? { id: accepted.id, host: accepted.host } : null;
-  // Simulate an in-place update after the host reads the accepted source but before
-  // its first preparation worker starts. Only the next process should see the new stamp.
-  const executableCopy = process.argv[3];
-  if (executableCopy) {
-    const stamp = statSync(executableCopy);
-    utimesSync(executableCopy, stamp.atime, new Date(stamp.mtimeMs + 2000));
-  }
   const prepared = await phase("prepare", () => prepareExtensionRevision(source));
   observation.prepared = { id: prepared.id, host: prepared.host, entryPath: prepared.entryPath };
-  await phase("accept", () =>
-    acceptPreparedRevision(source, prepared, { expectedState: preparedRevisionState(accepted) }),
-  );
+  await phase("accept", () => acceptPreparedRevision(source, prepared));
   const diagnostics: never[] = [];
   const loaded = await phase("load", () =>
     loadExtensionPackage({ path: source }, diagnostics, { preparedRevision: prepared }),
@@ -69,6 +62,29 @@ try {
   observation.value = await phase("execute", async () => loaded.definition.commands![0].run({} as never, {}));
   const artifact = statSync(prepared.entryPath);
   observation.artifact = { ino: artifact.ino, mtimeMs: artifact.mtimeMs, size: artifact.size };
+
+  const executableCopy = process.argv[3];
+  if (executableCopy) {
+    await phase("upgrade", async () => {
+      // The desktop updates in place while the host stays alive. The next worker
+      // starts after the update and must still recognize the accepted revision.
+      await stopExtensionPreparation();
+      const stamp = statSync(executableCopy);
+      utimesSync(executableCopy, stamp.atime, new Date(stamp.mtimeMs + 2000));
+      const manifest = Bun.file(join(source, "package.json"));
+      await Bun.write(manifest, JSON.stringify({ ...(await manifest.json()), version: "1.0.1" }));
+      const next = await prepareExtensionRevision(source);
+      await acceptPreparedRevision(source, next, { expectedState: preparedRevisionState(prepared) });
+      const current = await readAcceptedRevision(source);
+      if (!current || current.id !== next.id) throw new Error("Host did not accept the upgraded revision");
+      observation.upgraded = {
+        id: current.id,
+        host: current.host,
+        entryPath: current.entryPath,
+        version: current.manifest.version,
+      };
+    });
+  }
 } catch (error) {
   observation.error = String(error);
   process.exitCode = 1;

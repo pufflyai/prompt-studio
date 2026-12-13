@@ -49,7 +49,9 @@ const observeHost = async (executable: string, home: string, source: string, sce
   console.log(JSON.stringify({ scenario, ...observation }));
   expect(observation.error).toBeUndefined();
   expect(observation.value).toBe("prepared-value");
-  expect(observation.phases.map(({ state }) => state)).toEqual(Array(6).fill("completed"));
+  expect(observation.phases.map(({ state }) => state)).toEqual(
+    Array(scenario === "same-build-restart" ? 7 : 6).fill("completed"),
+  );
   return observation;
 };
 
@@ -86,6 +88,11 @@ export const runCompatibility = async () => {
   expect(restarted.prepared).toEqual(first.prepared);
   expect(restarted.artifact).toEqual(first.artifact);
 
+  const upgraded = restarted.upgraded!;
+  expect(upgraded.version).toBe("1.0.1");
+  expect(upgraded.host).toBe(first.prepared!.host);
+  expect(upgraded.id).not.toBe(first.prepared!.id);
+
   const replaced = await observeHost(executable, home, source, "replaced-host-build");
   expect(replaced.host.executable).toBe(first.host.executable);
   expect(replaced.host.executableMtimeMs).not.toBe(first.host.executableMtimeMs);
@@ -93,6 +100,6 @@ export const runCompatibility = async () => {
   expect(replaced.host.bunRevision).toBe(first.host.bunRevision);
   // The warm acceptance fast path must reject output compiled by a different host build.
   expect(replaced.acceptedBefore).toBeNull();
-  expect(replaced.prepared!.id).not.toBe(first.prepared!.id);
-  expect(replaced.prepared!.entryPath).not.toBe(first.prepared!.entryPath);
+  expect(replaced.prepared!.id).not.toBe(upgraded.id);
+  expect(replaced.prepared!.entryPath).not.toBe(upgraded.entryPath);
 };
