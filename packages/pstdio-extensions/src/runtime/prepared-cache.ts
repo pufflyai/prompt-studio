@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { withFileMutationLock } from "pstdio-paths";
+import { withFileMutationLock, withFileMutationLockAsync } from "pstdio-paths";
 import { type PreparedExtensionRevision, preparedCacheRoot } from "./prepared-revision";
 
 export { preparationHostIdentity, preparedCacheRoot, revisionDigest, revisionId } from "./prepared-revision";
@@ -18,23 +18,35 @@ const locked = <T>(work: () => T) => {
   mkdirSync(preparedCacheRoot(), { recursive: true });
   return withFileMutationLock(join(preparedCacheRoot(), "maintenance"), work);
 };
+const writeLease = (root: string, revisionId?: string, webviewIds: string[] = []) => {
+  const current = leases.get(root) ?? { revisions: new Set<string>(), webviews: new Set<string>() };
+  if (revisionId) current.revisions.add(revisionId);
+  for (const id of webviewIds) current.webviews.add(id);
+  leases.set(root, current);
+  const directory = join(root, "leases");
+  mkdirSync(directory, { recursive: true });
+  const target = join(directory, leaseId);
+  const temporary = `${target}.tmp`;
+  writeFileSync(
+    temporary,
+    JSON.stringify({ pid: process.pid, revisions: [...current.revisions], webviews: [...current.webviews] }),
+  );
+  renameSync(temporary, target);
+};
 export const retainPreparedArtifacts = (revisionId?: string, webviewIds: string[] = []) =>
-  locked(() => {
-    const root = preparedCacheRoot();
-    const current = leases.get(root) ?? { revisions: new Set<string>(), webviews: new Set<string>() };
-    if (revisionId) current.revisions.add(revisionId);
-    for (const id of webviewIds) current.webviews.add(id);
-    leases.set(root, current);
-    const directory = join(root, "leases");
-    mkdirSync(directory, { recursive: true });
-    const target = join(directory, leaseId);
-    const temporary = `${target}.tmp`;
-    writeFileSync(
-      temporary,
-      JSON.stringify({ pid: process.pid, revisions: [...current.revisions], webviews: [...current.webviews] }),
-    );
-    renameSync(temporary, target);
-  });
+  locked(() => writeLease(preparedCacheRoot(), revisionId, webviewIds));
+
+export const retainForLoad = (revision: PreparedExtensionRevision) => {
+  const root = preparedCacheRoot();
+  return withFileMutationLockAsync(join(root, "maintenance"), () =>
+    writeLease(
+      root,
+      revision.id,
+      Object.values(revision.webviews ?? {}).map((view) => view.id),
+    ),
+  );
+};
+
 export const retainPreparedRevision = (revision: PreparedExtensionRevision) =>
   retainPreparedArtifacts(
     revision.id,

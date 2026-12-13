@@ -15,6 +15,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { acquireFileMutationLock } from "pstdio-paths";
 import { extensionLoadKey, loadExtensionPackage } from "./loader";
 import { stopExtensionPreparation } from "./preparation-client";
 import {
@@ -57,6 +58,25 @@ const fixture = () => {
   );
   return source;
 };
+
+test("loading a prepared extension lets a pending maintenance lock release run", async () => {
+  const source = fixture();
+  const preparedRevision = await prepareExtensionRevision(source);
+  const diagnostics: Parameters<typeof loadExtensionPackage>[1] = [];
+  const release = acquireFileMutationLock(join(preparedCacheRoot(), "maintenance"));
+  // A retiring worker's exit callback needs a host event-loop turn to release ownership.
+  const released = new Promise<void>((resolve) => {
+    setImmediate(() => {
+      release();
+      resolve();
+    });
+  });
+  const loaded = await loadExtensionPackage({ path: source }, diagnostics, { preparedRevision }).finally(
+    () => released,
+  );
+  expect(diagnostics).toEqual([]);
+  expect(loaded?.definition.commands?.[0]?.title).toBe("Value");
+}, 15_000);
 
 test("a host upgrade can replace incompatible acceptance while guarding compatible concurrent revisions", async () => {
   const source = fixture();
