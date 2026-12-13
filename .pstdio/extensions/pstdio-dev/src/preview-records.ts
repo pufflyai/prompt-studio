@@ -1,4 +1,4 @@
-import { lstat, mkdir, realpath, rm, rmdir } from "node:fs/promises";
+import { lstat, mkdir, realpath, rm } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { ExtensionContextBase, ResourceRef } from "@pstdio/sdk/extensions";
@@ -220,9 +220,6 @@ export const releasePreviewScratch = async (home: string, workspaceId: string) =
   const path = await previewScratch(home, workspaceId, false);
   if (!path) return;
   await rm(path, { force: true, recursive: true });
-  await rmdir(join(path, "..")).catch((error: NodeJS.ErrnoException) => {
-    if (error.code !== "ENOENT" && error.code !== "ENOTEMPTY") throw error;
-  });
 };
 
 export const releaseLegacyPreviewScratch = async (worktreePath: string, stackName: string) => {
