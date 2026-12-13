@@ -169,6 +169,7 @@ const executeCommand = async (
     body: CommandExecuteBody;
     authority?: import("pstdio-api-contracts/extension-kernel").InvocationAuthority;
     signal?: AbortSignal;
+    authoritySignal?: AbortSignal;
     resourceLinksReadOnly?: boolean;
     expectedRuntime?: ExtensionRuntime;
     onChunk?: (chunk: JsonValue) => Promise<void>;
@@ -200,7 +201,7 @@ const executeCommand = async (
   const events: NonNullable<CommandExecuteResponse["events"]> = [];
   const reloadRequired = new Map<string, string>();
   const runner = createCommandRunner(snapshot.runtime, {
-    guardInvocation: runtimeInvocationGuard(snapshot),
+    guardInvocation: runtimeInvocationGuard(snapshot, input.authoritySignal),
     authorizeInvocation: authorizeRuntimeInvocation(snapshot),
     onExtensionReloadRequired: (extensionId, reason) => reloadRequired.set(canonicalExtensionId(extensionId), reason),
     createLogger: createExtensionLogger,

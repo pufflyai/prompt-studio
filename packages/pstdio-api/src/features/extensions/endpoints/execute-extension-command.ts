@@ -68,6 +68,7 @@ export const executeExtensionCommandHandler = (
         commandId,
         body,
         authority,
+        authoritySignal: signal,
         signal: signal ? AbortSignal.any([c.req.raw.signal, signal]) : c.req.raw.signal,
       });
       return c.body(JSON.stringify(response), 200, { "Content-Type": "application/json" });

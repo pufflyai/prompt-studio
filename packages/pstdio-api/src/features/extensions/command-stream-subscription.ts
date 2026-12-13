@@ -42,6 +42,7 @@ export const prepareCommandSubscription = async (
           commandId,
           body,
           authority,
+          authoritySignal: leaseSignal,
           signal,
           onChunk: (chunk) => sink.write("chunk", chunk),
         });
