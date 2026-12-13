@@ -209,27 +209,39 @@ for (const [region, source] of [
     }
   });
 
-test("a delayed Main Add leaves a newly opened page and its tab tray alone", async () => {
-  const { w } = createResourceViewerFixture();
-  const pending = Promise.withResolvers<unknown>();
-  const result = executeWorkbenchExtensionCommandResponse(
-    { projectId: "project", workbench: w, executeCommand: () => pending.promise },
-    "create",
-    { region: "main", source: "panel-add" },
-  );
-  w.pages.registerPage({ ...w.pages.getPage("home")!, id: "another", ref: viewerPage("another"), path: "another" });
-  await w.navigation.openPage({ page: viewerPage("another") });
-  pending.resolve({
-    outcome: {
-      ok: true,
-      status: "success",
-      navigationRequests: [{ kind: "page", page: viewerPage("reader"), resource: viewerResource("late") }],
-    },
+for (const afterFirstResult of [false, true])
+  test(`a Main Add leaves a newly opened tab tray alone (after first result=${afterFirstResult})`, async () => {
+    const { w } = createResourceViewerFixture();
+    w.pages.registerPage({ ...w.pages.getPage("home")!, id: "another", ref: viewerPage("another"), path: "another" });
+    const openAnother = () => w.navigation.openPage({ page: viewerPage("another") });
+    if (afterFirstResult) {
+      const subscription = w.navigation.onDidOpenTarget(() => {
+        subscription.dispose();
+        void openAnother();
+      });
+    }
+    const pending = Promise.withResolvers<unknown>();
+    const result = executeWorkbenchExtensionCommandResponse(
+      { projectId: "project", workbench: w, executeCommand: () => pending.promise },
+      "create",
+      { region: "main", source: "panel-add" },
+    );
+    if (!afterFirstResult) await openAnother();
+    pending.resolve({
+      outcome: {
+        ok: true,
+        status: "success",
+        navigationRequests: ["first", "second"].map((id) => ({
+          kind: "page",
+          page: viewerPage("reader"),
+          resource: viewerResource(id),
+        })),
+      },
+    });
+    await result;
+    expect(w.pages.store.getState().activePageId).toBe("another");
+    expect(w.layout.listPanelInstances("main")).toHaveLength(0);
   });
-  await result;
-  expect(w.pages.store.getState().activePageId).toBe("another");
-  expect(w.layout.listPanelInstances("main")).toHaveLength(0);
-});
 
 const setupPage = () => {
   const workbench = createWorkbench();

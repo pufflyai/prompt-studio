@@ -108,9 +108,7 @@ export const selectPrimaryTarget = (input: {
     return input.state;
   }
   if (target.resource) {
-    const { main } = page;
-    const open =
-      main.kind === "view" && main.presentation === "page" && main.cardinality === "one" ? undefined : target.open;
+    const open = slot.item.kind === "binding" && slot.item.binding.cardinality === "one" ? undefined : target.open;
     return openResourceSlot({ ...input, slot, target: { ...target, open } });
   }
   if (target.open) throw new Error(`Page "${page.id}" accepts open intent only with a resource`);

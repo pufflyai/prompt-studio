@@ -14,11 +14,14 @@ for (const [tabs, open] of [
   [false, "pin"],
   [false, "preview"],
   [true, undefined],
+  [true, "pin"],
+  [true, "preview"],
 ] as const)
   test(`clicking a Sidenav resource opens its declared page presentation (tabs=${tabs}, open=${open})`, async () => {
     const { w } = createResourceViewerFixture({ tabs });
     const reader = w.pages.getPage("reader")!;
-    if (!tabs && reader.main.kind === "view") reader.main = { ...reader.main, cardinality: "one" };
+    if (reader.main.kind !== "view") throw new Error("Expected reader view");
+    reader.main = { ...reader.main, cardinality: "one" };
     w.views.registerView({
       id: "sidenav",
       title: "Navigation",

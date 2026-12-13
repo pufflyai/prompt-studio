@@ -160,9 +160,9 @@ export const executeWorkbenchExtensionCommandResponse = async (
       })
     : pendingResponse);
   const outcome = (response as Partial<CommandExecutionResult> | undefined)?.outcome;
-  if (outcome?.status === "success" && !input.signal?.aborted && isAddTrayCurrent?.() !== false) {
+  if (outcome?.status === "success") {
     for (const target of outcome.navigationRequests ?? []) {
-      if (input.signal?.aborted) break;
+      if (input.signal?.aborted || isAddTrayCurrent?.() === false) break;
       try {
         const navigationTarget = commandViewerTarget(target, captured.viewer, pages);
         await context.workbench.navigation.openTarget(
