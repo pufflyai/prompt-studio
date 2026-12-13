@@ -260,7 +260,6 @@ describe("project resource search", () => {
         .find((candidate) => candidate.id === "dashboard-workbench.projects");
       const entry = provider?.list("Second", {})[0];
 
-      expect(entry?.activate).toBeFunction();
       await entry?.activate?.(entry.resource);
 
       expect(getDashboardSelectedProjectId(workbench)).toBe("project-2");

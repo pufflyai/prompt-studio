@@ -8,19 +8,25 @@ import type {
 import { defineCommand, definePage, defineView, l10n, params, workbenchModes } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import {
+  agentSettingsView,
+  agentSettingsPage as richSettingsPage,
+  settingsSections,
+  settingsTarget,
+} from "./agent-ui-views";
+import {
   configure,
   identityUpdate,
-  localWorkspaces,
   memoryApply,
   ownedAgent,
   reconciliationChoices,
   runsReconcile,
+  runsRetry,
   selectedAgentId,
 } from "./commands";
 import { type MemoryOperation, memoryLimit, readMemory } from "./memory";
 import { agentsPageReference } from "./navigation";
 import { agentKind, agentRef, readIdentity, settingsSchema } from "./profiles";
-import { readRun, runKind } from "./runs";
+import { openRunSession, readRun, runKind } from "./runs";
 import { StaleRevision } from "./storage";
 
 function commandValue<T>(outcome: CommandOutcome<T>) {
@@ -37,7 +43,7 @@ function presentEditor(ctx: ExtensionContextBase, pageId: string, resource: Reso
   });
 }
 
-const settingsPageId = "agent-settings";
+const settingsPageId = "agent-configuration";
 const identityPageId = "agent-identity";
 const memoryPageId = "agent-memory";
 
@@ -47,32 +53,14 @@ const resourceId = (renderer: RendererContext) => z.string().parse(renderer.reso
 
 const settingsView = defineView({
   id: settingsPageId,
-  title: l10n("agents.settings", "Agent settings"),
+  title: l10n("agents.configuration", "Supervisor configuration"),
   body: {
     kind: "controls",
     async query(ctx, { renderer }) {
       const agent = await ownedAgent(ctx, resourceId(renderer));
       if (agent.configRevision !== currentRevision(renderer)) throw new StaleRevision();
-      const workspaces = await localWorkspaces(ctx);
-      if (!workspaces.some(({ id }) => id === agent.workspaceId)) {
-        const current = await ctx.workspaces.get(agent.workspaceId);
-        workspaces.push({ id: agent.workspaceId, label: current?.name ?? "Workspace unavailable" });
-      }
       return {
-        params: [
-          { type: "text", name: "Name", id: "name", singleLine: true, defaultValue: agent.name },
-          { type: "harness", name: "Harness and model", id: "harness", defaultValue: agent.harness },
-          {
-            type: "selection",
-            name: "Workspace",
-            description: "Choose from recent workspaces or enter a workspace ID or shorthand.",
-            id: "workspaceId",
-            options: workspaces.map(({ id, label }) => ({ id, name: label })),
-            defaultValue: agent.workspaceId,
-            allowCustomValues: true,
-            searchable: true,
-          },
-        ],
+        params: [{ type: "harness", name: "Harness and model", id: "harness", defaultValue: agent.harness }],
       };
     },
     async onApply(ctx, { renderer, values }) {
@@ -89,7 +77,7 @@ const settingsView = defineView({
 
 const identityView = defineView({
   id: identityPageId,
-  title: l10n("agents.identity", "Identity (SOUL.md)"),
+  title: l10n("agents.identity", "Instructions"),
   body: {
     kind: "controls",
     async query(ctx, { renderer }) {
@@ -124,7 +112,7 @@ const reviewedRevision = "reviewedRevision";
 
 const memoryView = defineView({
   id: memoryPageId,
-  title: l10n("agents.memory", "Project memory (MEMORY.md)"),
+  title: l10n("agents.memory", "Memory"),
   body: {
     kind: "controls",
     async query(ctx, { renderer }) {
@@ -232,19 +220,21 @@ const memoryView = defineView({
 
 const runView = defineView({
   id: "run-reconciliation",
-  title: l10n("agents.runDetails", "Run details"),
+  title: l10n("agents.runDetails", "Task details"),
   body: {
     kind: "controls",
     async query(ctx, { renderer }) {
       const run = await readRun(ctx.storage, resourceId(renderer));
       await ownedAgent(ctx, run.agentId);
+      const retryable = Boolean(run.admissionKey && run.triggerKind === "manual");
       const canAbandon = run.submissionStarted === false;
-      const decision = canAbandon ? reconciliationChoices.abandon : reconciliationChoices.adopt;
+      const legacyDecision = canAbandon ? reconciliationChoices.abandon : reconciliationChoices.adopt;
+      const decision = retryable ? { value: "retry", label: "Retry the saved task" } : legacyDecision;
       const uncertainMessage = canAbandon
         ? "This wake was saved before it reached the session service."
         : "Prompt Studio could not confirm submission. Link the matching session when it appears.";
       return {
-        readOnly: run.status !== "uncertain",
+        readOnly: run.status !== "uncertain" || Boolean(run.admissionKey && !retryable),
         params: [
           {
             id: "admission",
@@ -252,7 +242,7 @@ const runView = defineView({
             name: "Session creation",
             value: run.reason ?? (run.status === "uncertain" ? uncertainMessage : run.status),
           },
-          ...(run.status === "uncertain"
+          ...(run.status === "uncertain" && (!run.admissionKey || retryable)
             ? [
                 {
                   id: "decision",
@@ -267,6 +257,14 @@ const runView = defineView({
       };
     },
     async onApply(ctx, { renderer, values }) {
+      if (values.decision === "retry") {
+        const run = commandValue(
+          await ctx.commands.execute(runsRetry.ref, { params: { runId: resourceId(renderer) } }),
+        );
+        if (run.sessionId) await openRunSession(ctx, run);
+        else throw new Error(run.reason ?? "Admission has not been confirmed. You can retry the saved task.");
+        return;
+      }
       commandValue(
         await ctx.commands.execute(runsReconcile.ref, {
           params: {
@@ -316,9 +314,28 @@ const openEditor = (
     },
   });
 
-export const openSettings = openEditor("open-settings", settingsPage, "configRevision");
+export const openConfiguration = openEditor("open-configuration", settingsPage, "configRevision");
+export const openSettings = defineCommand({
+  id: "open-settings",
+  title: richSettingsPage.title,
+  params: {
+    agentId: agentParam,
+    section: params.select({
+      options: settingsSections.map(({ id, label }) => ({
+        value: id,
+        label: label.default ?? id,
+        localizedLabel: label,
+      })),
+    }),
+  },
+  async run(ctx, { agentId, section }) {
+    const agent = await ownedAgent(ctx, selectedAgentId(ctx, agentId));
+    const tab = section === "memory" || section === "routines" ? section : "instructions";
+    ctx.navigation.open({ ...settingsTarget(agentRef(ctx, agent), tab), region: "side", open: "pin" });
+  },
+});
 export const openIdentity = openEditor("open-identity", identityPage, "identityRevision");
 export const openMemory = openEditor("open-memory", memoryPage, "memoryRevision");
-export const editorCommands = [openSettings, openIdentity, openMemory];
-export const editorViews = [settingsView, identityView, memoryView, runView];
-export const editorPages = [settingsPage, identityPage, memoryPage, runPage];
+export const editorCommands = [openSettings, openConfiguration, openIdentity, openMemory];
+export const editorViews = [agentSettingsView, settingsView, identityView, memoryView, runView];
+export const editorPages = [richSettingsPage, settingsPage, identityPage, memoryPage, runPage];

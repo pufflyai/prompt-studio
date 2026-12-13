@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   type Delivery,
+  type DeliveryAuthorization,
   type DeliveryJournal,
   type DeliveryTransport,
   dispatchDelivery,
@@ -36,7 +37,10 @@ const fixture = () => {
       return true;
     },
   };
-  const attempt = (post: DeliveryTransport["post"], authorize = async () => true) =>
+  const attempt = (
+    post: DeliveryTransport["post"],
+    authorize: () => Promise<DeliveryAuthorization> = async () => true,
+  ) =>
     dispatchDelivery({
       id: current.id,
       journal,
@@ -118,4 +122,40 @@ describe("outbound delivery journal", () => {
     });
     expect(posts).toBe(1);
   });
+});
+
+test("an unavailable receipt before or after a claim keeps the delivery queued", async () => {
+  const { attempt, writes } = fixture();
+  let posts = 0;
+  const post: DeliveryTransport["post"] = async () => {
+    posts++;
+    return { kind: "delivered", messageId: "1710000000.000001" };
+  };
+  expect(await attempt(post, async () => "pending")).toMatchObject({ status: "queued", attempts: 0 });
+  let checks = 0;
+  expect(await attempt(post, async () => (++checks === 1 ? true : "pending"))).toMatchObject({
+    status: "queued",
+    attempts: 0,
+  });
+  expect(posts).toBe(0);
+  expect(writes).toEqual(["sending", "queued"]);
+  expect(await attempt(post)).toMatchObject({ status: "delivered", attempts: 1 });
+  expect(posts).toBe(1);
+});
+
+test.each(["append", "stop"] as const)("a timestamp cannot confirm an uncertain stream %s", async (streamAction) => {
+  const { journal } = fixture();
+  const previous = (await journal.read("delivery-1"))!;
+  const messageId = "1710000000.000001";
+  await journal.save(previous, {
+    ...previous,
+    revision: 2,
+    status: "uncertain",
+    streamAction,
+    expectedReceipt: messageId,
+  });
+  await expect(resolveDelivery(journal, "delivery-1", 2, { kind: "confirm", messageId })).rejects.toThrow(
+    "only confirms the start",
+  );
+  expect(await resolveDelivery(journal, "delivery-1", 2, { kind: "abandon" })).toMatchObject({ status: "abandoned" });
 });

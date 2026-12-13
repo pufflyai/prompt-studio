@@ -11,7 +11,7 @@ import { getWebviewServiceQueries, type WebviewServiceQuery } from "./webview-se
  * Same methods as `ctx.account`. Reads need the `account.read` capability and changes need
  * `account.manage`. Methods without a project id use the webview's project.
  */
-export interface WebviewAccountClient extends ExtensionAccountApi {
+export interface WebviewAccountClient extends Omit<ExtensionAccountApi, "workspaceSession" | "workspaceRequest"> {
   query<Definition extends WebviewAccountQuery>(
     source: Definition,
   ): WebviewServiceQuery<WebviewAccountQueryValue<Definition>>;
@@ -27,6 +27,8 @@ export const createWebviewAccountClient = (host: GuestHost) =>
     },
     query: (source) => getWebviewServiceQueries(host, "account").query(source),
     status: () => host.call("account.read", { op: "status" }),
+    deployment: () => host.call("account.read", { op: "deployment" }),
+    selectDeployment: (selection) => host.call("account.manage", { op: "selectDeployment", selection }),
     readTeamMembership: (request, expected) =>
       host.call("account.read", { op: "readTeamMembership", request, expected }),
     writeTeamMembership: (request, expected) =>

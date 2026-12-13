@@ -80,6 +80,7 @@ export const nativeCiRequests = (scope: Scope, tests: string[]) => {
   if (scope.diagnosticPlatform !== "win32" && scope.quarantineBunOs.length) {
     for (const [job, target, runner] of [
       ["quarantine-ui-native", { platform: "darwin", arch: "arm64" }, "playwright-ui"],
+      ["quarantine-ui-native", { platform: "darwin", arch: "arm64" }, "playwright-component"],
       ["quarantine-browser", { platform: "linux", arch: "x64" }, "playwright-ui"],
       ["quarantine-browser", { platform: "linux", arch: "x64" }, "playwright"],
     ] as const)

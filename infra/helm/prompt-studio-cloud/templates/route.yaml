@@ -1,0 +1,36 @@
+{{- $host := required "host must be the deployment DNS host" .Values.host -}}
+{{- if not (regexMatch "^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$" $host) -}}
+{{- fail "host must be a DNS host without a scheme, port or path" -}}
+{{- end -}}
+{{- $routes := dict "/accounts" (dict "service" "manager" "port" 8443) "/relay" (dict "service" "relay" "port" 8080) "/workspaces" (dict "service" "workspaces" "port" 8080) -}}
+{{- if .Values.psx.enabled -}}
+{{- $_ := set $routes "/psx" (dict "service" "psx" "port" 8080) -}}
+{{- end -}}
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    {{- include "prompt-studio-cloud.labels" . | nindent 4 }}
+spec:
+  parentRefs:
+    - name: {{ required "gateway.name is required" .Values.gateway.name | quote }}
+      namespace: {{ default .Release.Namespace .Values.gateway.namespace | quote }}
+      sectionName: {{ .Values.gateway.sectionName | quote }}
+  hostnames: [{{ $host | quote }}]
+  rules:
+    {{- range $prefix, $route := $routes }}
+    - matches:
+        - path:
+            type: PathPrefix
+            value: {{ $prefix }}
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /
+      backendRefs:
+        - name: {{ printf "%s-%s" $.Release.Name $route.service }}
+          port: {{ $route.port }}
+    {{- end }}

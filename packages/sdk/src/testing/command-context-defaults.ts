@@ -113,6 +113,7 @@ export const createCommandContextDefaults = (input: {
     },
     sessions: {
       submissions: { submit: unavailable, get: async () => null },
+      history: { search: unavailable, read: unavailable },
       observeMetadata: async () => ({ close() {} }),
       getConversation: unavailable,
       getConversationSources: unavailable,
@@ -158,6 +159,10 @@ export const createCommandContextDefaults = (input: {
     // A signed-out device: every project is local until a test overrides the account.
     account: {
       status: async () => ({ login: null, cloudProjects: [], cloudProjectsLoaded: true, features: null }),
+      deployment: unavailable,
+      selectDeployment: unavailable,
+      workspaceSession: async () => null,
+      workspaceRequest: unavailable,
       login: unavailable,
       createTeam: unavailable,
       readTeamMembership: unavailable,

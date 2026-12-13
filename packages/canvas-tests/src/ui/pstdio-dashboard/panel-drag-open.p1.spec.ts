@@ -49,7 +49,7 @@ test("reopen the navigation, side, and bottom panels from their closed dividers"
       },
       dx === 0 ? "height" : "width",
     );
-    expect(releasedSize).toBeGreaterThan(0);
+    expect(releasedSize, "Closed divider drag must preview its panel before release").toBeGreaterThan(0);
     if (panel === "Bottom Panel") await expect(draft).toBeVisible();
     await expect(show).toBeVisible();
     await page.mouse.up();
@@ -103,7 +103,7 @@ test("closed panels keep the content flush with their edge", async ({ page }) =>
 test("reopen Side when the navigation divider shares its edge", async ({ page }) => {
   const preview = await openCanvasPreview(page, bottomTabs);
   await preview.locator('[data-workbench-region="sidenav"]').click({ button: "right" });
-  await preview.getByRole("menuitem", { name: "Move panel to right", exact: true }).click();
+  await preview.getByRole("menuitem", { name: "Move panel to the right", exact: true }).click();
   await preview.getByRole("button", { name: "Hide Sidenav" }).click();
 
   const side = preview.getByRole("separator", { name: "Resize Side Panel", exact: true });

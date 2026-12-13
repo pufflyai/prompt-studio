@@ -1,10 +1,5 @@
 import { dirname, join } from "node:path";
-import type {
-  AccountSignInProvider,
-  AccountStatus,
-  ProjectReturnAction,
-  ProjectSyncStatus,
-} from "pstdio-api-contracts";
+import type { AccountStatus, ProjectReturnAction, ProjectSyncStatus } from "pstdio-api-contracts";
 import type { RouteDeps } from "../../features/deps";
 import { apiLogger } from "../../lib/logger";
 import type { ProjectSyncRetry } from "../relay/project-sync-retry";
@@ -12,9 +7,10 @@ import type { RelayWorkbench } from "../relay/runtime";
 import { AccountRequestError } from "./account-errors";
 import { createAccountRefresh, createAccountWatch } from "./account-refresh";
 import { readAccountStatus } from "./account-status";
+import { createCloudDeploymentSettings } from "./cloud-deployment-settings";
 import { createDeviceIdentity } from "./device-identity";
 import { createManagedProjectCopies } from "./managed-project-copies";
-import { managerOriginSchema, supportsMicrosoftSignIn } from "./manager-client";
+import { supportsMicrosoftSignIn } from "./manager-client";
 import { createMissingProjectRecovery } from "./missing-project-recovery";
 import { type CloudReturn, createNativeCloudReturn } from "./native-cloud-return";
 import { createNativeCloudState } from "./native-cloud-state";
@@ -27,6 +23,7 @@ import { connectionSyncStatus } from "./native-project-sync-read";
 import { createNativeStore, type DeviceLogin } from "./native-store";
 import { createNativeTeamMembership } from "./native-team-membership";
 import { createNativeTeams } from "./native-teams";
+import { createNativeWorkspaceRequests, workspaceSession } from "./native-workspaces";
 import { admitPrivateProjects } from "./private-project-admission";
 import { createProjectCloudCatalog } from "./project-cloud-catalog";
 import { createProjectCopyStore } from "./project-copy-store";
@@ -56,17 +53,6 @@ const retryFailedProjectSync = async (
 ) => {
   const scheduled = await retry(projectId, { failedOnly: true }, requireCurrent);
   await scheduled?.settled;
-};
-
-const readManagerOrigin = (managerOrigin?: string) => {
-  const parsed = managerOriginSchema.safeParse(
-    managerOrigin ?? process.env.PSTDIO_ACCOUNT_MANAGER_ORIGIN ?? "https://base.prompt.studio/accounts",
-  );
-  if (!parsed.success)
-    throw new AccountRequestError(
-      "Use the https address of an account service, such as https://accounts.example.test.",
-    );
-  return parsed.data;
 };
 
 const readNativeStatus = async (input: {
@@ -296,6 +282,7 @@ export const createNativeAccount = (input: NativeAccountInput) => {
   const logout = createNativeLogout({ logins, readLogin, store, refresh });
   const status = () =>
     readNativeStatus({ environment: input.environment, readLogin, logins, store, cloud, catalog, copies });
+  const deployment = createCloudDeploymentSettings({ store, logins, readLogin, refresh });
   const projectMembership = createProjectMembership({
     ...input,
     copies,
@@ -306,6 +293,9 @@ export const createNativeAccount = (input: NativeAccountInput) => {
   });
   return {
     ...catalog,
+    deployment,
+    workspaceSession: () => readLogin().then((login) => (login ? workspaceSession(login) : null)),
+    workspaceRequest: createNativeWorkspaceRequests({ current, manager: call, shutdown: shutdown.signal }),
     publisherIdentity: createPublisherIdentity(current, call),
     ...projectMembership,
     privateData,
@@ -332,8 +322,7 @@ export const createNativeAccount = (input: NativeAccountInput) => {
     },
     refresh,
     watch: changes.watch,
-    login: async (managerOrigin?: string, provider?: AccountSignInProvider) =>
-      logins.start(readManagerOrigin(managerOrigin), provider),
+    login: deployment.login,
     loginStatus: (id: string) => ({ status: logins.status(id), ...logins.failure(id) }),
     cancelLogin: logins.cancel,
     status,

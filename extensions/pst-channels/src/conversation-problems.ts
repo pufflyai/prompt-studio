@@ -1,0 +1,71 @@
+import { l10n } from "@pstdio/sdk/extensions";
+import french from "../l10n/fr.json" with { type: "json" };
+
+const missing = l10n(
+  "conversations.sessionMissing",
+  "The session is no longer available. Update the channel binding to start a new thread.",
+);
+const messages = {
+  missing_reply: l10n("conversations.missingReply", "The session ended without a final text reply for this request."),
+  session_not_found: missing,
+  expired_submission_key: missing,
+  idempotency_conflict: l10n(
+    "conversations.conflict",
+    "The saved request has changed. Check its session before retrying.",
+  ),
+  admission_refused: l10n(
+    "conversations.admissionRefused",
+    "Check the Slack binding's harness, model, and workspace. For Supervisor, use a harness that supports session-specific instructions.",
+  ),
+  target_unavailable: l10n(
+    "conversations.targetUnavailable",
+    "Check that a compatible Supervisor extension is installed and that the Slack channel is approved.",
+  ),
+  agent_off: l10n("conversations.agentOff", "Supervisor is off. Turn it on to accept new Slack messages."),
+  request_failed: l10n("conversations.requestFailed", "The request did not complete. Check the session for details."),
+  execution_device_unavailable: l10n(
+    "conversations.executionDeviceUnavailable",
+    "The session is unavailable on the assigned device. Check the connection and the Slack binding.",
+  ),
+  binding_changed: l10n(
+    "conversations.bindingChanged",
+    "The Slack binding changed before this request could finish. Check the current binding.",
+  ),
+  delivery_uncertain: l10n(
+    "conversations.deliveryUncertain",
+    "Delivery could not be confirmed. Check the Slack thread before sending the reply again.",
+  ),
+  delivery_failed: l10n(
+    "conversations.deliveryFailed",
+    "The reply could not be delivered. Check the Slack connection.",
+  ),
+  delivery_abandoned: l10n("conversations.deliveryAbandoned", "The remaining reply delivery was stopped."),
+  audience_unavailable: l10n(
+    "conversations.audienceUnavailable",
+    "This Slack thread’s audience could not be verified. Check the channel and the Slack app’s read permissions.",
+  ),
+  access_denied: l10n(
+    "conversations.deliveryAccessDenied",
+    "This conversation is no longer authorized to send replies. Check the Slack binding.",
+  ),
+  platform_rejected: l10n(
+    "conversations.deliveryRejected",
+    "Slack rejected the reply. Check the connection and the app’s permissions in the channel.",
+  ),
+  rate_limited: l10n(
+    "conversations.deliveryRateLimited",
+    "Slack limited how many replies could be sent. Check the Slack thread.",
+  ),
+  retry_window_expired: l10n(
+    "conversations.deliveryRetryExpired",
+    "The time allowed to retry this delivery expired. Check the Slack thread.",
+  ),
+};
+const frenchMessages: Readonly<Record<string, string>> = french;
+
+export const conversationProblem = (diagnostic: unknown, locale?: string) => {
+  if (typeof diagnostic !== "string" || !Object.hasOwn(messages, diagnostic)) return null;
+  const message = messages[diagnostic as keyof typeof messages];
+  const translation = locale?.toLowerCase().split("-")[0] === "fr" ? frenchMessages[message.$l10n] : undefined;
+  return translation ?? message.default ?? null;
+};

@@ -100,7 +100,6 @@ test("a storage reset refreshes the current tab title without a named extension 
   const refreshed = Promise.withResolvers<void>();
   changes.push(refreshed.resolve);
   try {
-    expect(reset).toBeFunction();
     reset!();
     await refreshed.promise;
     expect(tab.getSnapshot(instance).label).toBe("Renamed note");

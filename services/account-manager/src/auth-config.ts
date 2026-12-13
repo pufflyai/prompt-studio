@@ -19,6 +19,7 @@ const schema = z
     databasePoolMax: z.number().int().min(1).max(100).optional(),
     origin,
     audience: origin,
+    workspaceApiBaseUrl: origin.optional(),
     secret: z.string().min(32),
     projectDeletionRelayToken: z
       .string()
@@ -37,7 +38,11 @@ const schema = z
     sessionUpdateAgeSeconds: seconds,
     accessLifetimeSeconds: seconds,
   })
-  .refine((value) => value.sessionUpdateAgeSeconds < value.sessionLifetimeSeconds);
+  .refine((value) => value.sessionUpdateAgeSeconds < value.sessionLifetimeSeconds)
+  .refine(
+    ({ workspaceApiBaseUrl, origin, audience }) =>
+      workspaceApiBaseUrl === undefined || (workspaceApiBaseUrl !== origin && workspaceApiBaseUrl !== audience),
+  );
 
 export type ManagerAuthConfig = z.input<typeof schema>;
 export const parseManagerAuthConfig = (input: ManagerAuthConfig) => {

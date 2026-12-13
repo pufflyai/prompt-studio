@@ -1,6 +1,7 @@
 import { Button, Collapsible, Flex, Icon, Stack, Text } from "@chakra-ui/react";
+import type { HarnessControl } from "@pstdio/sdk/extensions";
 import { ChevronDown } from "lucide-react";
-import { useState } from "react";
+import { Fragment, type ReactNode, useState } from "react";
 import type { Param, ParamValue, ParamValueMap, ResourceRefValue } from "./param-editor.types";
 import { ParamEditorRow } from "./param-editor-row";
 
@@ -11,6 +12,7 @@ interface ParamEditorSectionProps {
   defaultValues: ParamValueMap;
   onChange: (id: string, value: ParamValue) => void;
   onOpenResource?: (ref: ResourceRefValue) => void;
+  renderHarnessControl?: (param: HarnessControl) => ReactNode;
   /** Text and number notification delay in milliseconds. Use 0 for forms that stage edits before saving. */
   changeDelay?: number;
   readOnly?: boolean;
@@ -91,19 +93,23 @@ const ParamEditorSectionBody = (props: Omit<ParamEditorSectionProps, "title" | "
 
   return (
     <Stack gap="0" py={sectionPadding}>
-      {params.map((param) => (
-        <ParamEditorRow
-          key={param.id}
-          param={param}
-          values={defaultValues}
-          onChange={onChange}
-          onOpenResource={onOpenResource}
-          changeDelay={props.changeDelay}
-          readOnly={readOnly}
-          fullWidth={fullWidth}
-          variant={variant}
-        />
-      ))}
+      {params.map((param) =>
+        param.type === "harness" && props.renderHarnessControl ? (
+          <Fragment key={param.id}>{props.renderHarnessControl(param)}</Fragment>
+        ) : (
+          <ParamEditorRow
+            key={param.id}
+            param={param}
+            values={defaultValues}
+            onChange={onChange}
+            onOpenResource={onOpenResource}
+            changeDelay={props.changeDelay}
+            readOnly={readOnly}
+            fullWidth={fullWidth}
+            variant={variant}
+          />
+        ),
+      )}
     </Stack>
   );
 };
@@ -146,6 +152,7 @@ export const ParamEditorSection = (props: ParamEditorSectionProps) => {
             defaultValues={defaultValues}
             onChange={onChange}
             onOpenResource={onOpenResource}
+            renderHarnessControl={props.renderHarnessControl}
             changeDelay={props.changeDelay}
             readOnly={readOnly}
             fullWidth={fullWidth}

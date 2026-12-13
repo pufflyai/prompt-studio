@@ -1,0 +1,80 @@
+import { createHash } from "node:crypto";
+import { z } from "zod";
+
+export interface WorkspacePreviewOrigins {
+  api: URL;
+  views: URL;
+}
+
+const workspace = z.object({ deadline_at: z.iso.datetime() });
+const invitation = z.object({ url: z.url(), expires_at: z.iso.datetime() });
+const previewLeaseMs = 60_000;
+
+export async function openWorkspacePreview(input: {
+  origins: WorkspacePreviewOrigins;
+  identity: { accountId: string; deviceId: string; expiresAt: string };
+  workspaceId: string;
+  name: string;
+  credentialExpires: number;
+  signal: AbortSignal;
+  request(path: string, init?: RequestInit): Promise<Response>;
+}): Promise<Response> {
+  const { identity, origins, workspaceId, name, request, signal } = input;
+  const path = `/v1/workspaces/${workspaceId}`;
+  const detail = await request(path, { signal });
+  if (!detail.ok) return detail;
+  const { deadline_at } = workspace.parse(await detail.json());
+  const now = Date.now();
+  const expires = Math.min(
+    now + previewLeaseMs,
+    input.credentialExpires,
+    Date.parse(deadline_at),
+    Date.parse(identity.expiresAt),
+  );
+  if (expires <= now) return Response.json({ error: "Preview access has expired" }, { status: 409 });
+
+  const grantId = crypto.randomUUID();
+  const subject = createHash("sha256")
+    .update(JSON.stringify([identity.accountId, identity.deviceId]))
+    .digest("base64url");
+  const post = (suffix: string, body: unknown) =>
+    request(`${path}/${suffix}`, {
+      method: "POST",
+      signal,
+      headers: {
+        "content-type": "application/json",
+        "x-forwarded-host": origins.api.host,
+        "x-forwarded-proto": "https",
+      },
+      body: JSON.stringify(body),
+    });
+  const grant = await post("preview-grants", {
+    id: grantId,
+    subject,
+    accessRevision: grantId,
+    previews: [name],
+    ceilingAt: new Date(expires).toISOString(),
+  });
+  if (!grant.ok) return grant;
+  await grant.body?.cancel();
+  const opened = await post(`previews/${name}`, { session: { mode: "top_level" }, grantId });
+  if (!opened.ok) return opened;
+  const link = invitation.parse(await opened.json());
+  const url = new URL(link.url);
+  const host = `${workspaceId.replaceAll("-", "")}-${name}.${origins.views.hostname}`;
+  if (
+    url.protocol !== "https:" ||
+    url.hostname !== host ||
+    url.port !== origins.views.port ||
+    url.username ||
+    url.password ||
+    url.hash ||
+    url.pathname !== "/.pc/open" ||
+    !url.searchParams.get("token")
+  )
+    throw new Error("Controller returned a preview outside the deployment");
+  return Response.json({
+    url: url.href,
+    expires_at: new Date(Math.min(expires, Date.parse(link.expires_at))).toISOString(),
+  });
+}

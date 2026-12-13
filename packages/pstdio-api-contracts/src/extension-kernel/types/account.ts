@@ -4,6 +4,8 @@ import type {
   AccountLoginStatus,
   AccountSignInProvider,
   AccountStatus,
+  CloudDeploymentSelection,
+  CloudDeploymentStatus,
   DeviceLogin,
   TeamAccount,
   TeamMembershipRead,
@@ -11,6 +13,7 @@ import type {
   TeamMembershipWrite,
   TeamMembershipWriteResult,
 } from "../../account";
+import type { CloudWorkspaceRequest, CloudWorkspaceResponse, CloudWorkspaceSession } from "../../cloud-workspaces";
 import type { ProjectReturnAction, ProjectSyncStatus } from "../../project-sync";
 
 export type {
@@ -21,6 +24,8 @@ export type {
   AccountSignInError,
   AccountSignInProvider,
   AccountStatus,
+  CloudDeploymentSelection,
+  CloudDeploymentStatus,
   CreatedTeamInviteCode,
   DeviceLogin,
   ManagedExtension,
@@ -62,6 +67,12 @@ export interface ExtensionAccountApi {
     delete?(projectId?: string): Promise<void>;
   };
   status(): Promise<AccountStatus>;
+  deployment(): Promise<CloudDeploymentStatus>;
+  selectDeployment(selection: CloudDeploymentSelection): Promise<CloudDeploymentStatus>;
+  /** Captures the current login generation for a workspace operation. It grants no access on its own. */
+  workspaceSession(): Promise<CloudWorkspaceSession | null>;
+  /** Sends a workspace operation with the native account's scoped grant. The caller never receives credentials. */
+  workspaceRequest(request: CloudWorkspaceRequest): Promise<CloudWorkspaceResponse>;
   /** Creates a team owned by the signed-in person. Pass the displayed identity to reject a changed sign-in. */
   createTeam(name: string, expected?: Pick<DeviceLogin, "accountId" | "managerOrigin">): Promise<TeamAccount>;
   readTeamMembership<Request extends TeamMembershipRead>(

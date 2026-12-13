@@ -1,0 +1,15 @@
+# agents
+
+## 0.2.0
+
+_2026-12-13_
+
+### Minor Changes
+
+- 1013c99: Create persistent agents that carry approved project knowledge into new sessions across installed harnesses.
+- f8ce2cd: Start new Supervisors with instructions for keeping work moving and a pausable hourly Check project status routine.
+- 765c2e3: Open Supervisor in the project navigation to reply in a thread, edit instructions, manage memories, schedule routines, and approve Channels destinations. Show ticket changes alongside the conversation.
+
+### Patch Changes
+
+- 75c34fc: Clean retained agent history while preserving current knowledge and run snapshots, and support resumable owner deletion.

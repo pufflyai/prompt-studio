@@ -25,6 +25,7 @@ import { acceptTeamInvitation, inspectTeamInvitation, teamInvitationProvider } f
 import { createTeamManagedExtensions } from "./team-managed-extensions";
 import { canPublishForTeam, prepareTeamPublicationGrant, sameDeviceAccess } from "./team-publication-access";
 import { lockAccount, withAccountTransaction } from "./transactions";
+import { createWorkspaceAccess } from "./workspace-access";
 
 export const createManagerAuthentication = (input: ManagerAuthConfig, objects?: ManagedPackageObjects) => {
   const config = parseManagerAuthConfig(input);
@@ -126,6 +127,17 @@ export const createManagerAuthentication = (input: ManagerAuthConfig, objects?: 
       relayOrigin: config.audience,
     }),
     devices: devicesAccess,
+    workspaceAccess: config.workspaceApiBaseUrl
+      ? createWorkspaceAccess({
+          database: connection.db,
+          issuer: config.origin,
+          audience: config.workspaceApiBaseUrl,
+          signingSecret: config.secret,
+          identifyDevice: devicesAccess.identity,
+          sign: (payload) => auth.api.signJWT({ body: { payload } }),
+          jwks: () => auth.api.getJwks(),
+        })
+      : undefined,
     managedExtensions,
     teamInvitation: {
       provider: (secret: string) => teamInvitationProvider(connection.db, secret),

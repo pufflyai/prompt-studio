@@ -1,5 +1,13 @@
 # pstdio-base-themes
 
+## 0.46.3
+
+_2026-12-13_
+
+### Patch Changes
+
+- e7cb127: Complete first-party extension translation catalogs, including Swedish.
+
 ## 0.46.2
 
 _2026-12-12_

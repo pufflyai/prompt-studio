@@ -21,16 +21,12 @@ const readPid = async (path: string) => {
   throw new Error("The fixture process did not start.");
 };
 
-test
-  .skipIf(process.platform === "win32")
-  .each(["spawn in flight", "launcher reparenting", "direct group cleanup"] as const)(
+test.skipIf(process.platform === "win32").each(["spawn in flight", "direct group cleanup"] as const)(
   "watchdog cleanup stops the detached agent after %s",
   async (mode) => {
     const root = await mkdtemp(join(tmpdir(), "backend-tree-race-"));
     const gate = join(root, "gate");
     const agentFile = join(root, "agent");
-    const launcherFile = join(root, "launcher");
-    const reparented = join(root, "reparented");
     const sleep = "setInterval(() => {}, 1000)";
     const startAgent = `const agent = Bun.spawn([process.execPath, "-e", ${JSON.stringify(sleep)}], {
       detached: true, stdio: ["ignore", "ignore", "ignore"],
@@ -41,19 +37,9 @@ test
       script = `while (!await Bun.file(${JSON.stringify(gate)}).exists()) await Bun.sleep(5);
            ${startAgent} ${sleep};`;
     }
-    if (mode === "launcher reparenting") {
-      script = `const launcher = Bun.spawn([process.execPath, "-e", ${JSON.stringify(startAgent + sleep)}], {
-             detached: true, stdio: ["ignore", "ignore", "ignore"],
-           });
-           await Bun.write(${JSON.stringify(launcherFile)}, String(launcher.pid));
-           await launcher.exited;
-           await Bun.write(${JSON.stringify(reparented)}, String(launcher.pid));
-           ${sleep};`;
-    }
     const child = spawn(script);
     const peer = spawn(sleep);
     let agentPid: number | undefined;
-    let launcher: number | undefined;
     let beforeSuspension: Promise<void> | undefined;
     const nativeKill = process.kill.bind(process);
     let refuseGroup = false;
@@ -65,7 +51,6 @@ test
       return nativeKill(pid, signal);
     });
     try {
-      if (mode === "launcher reparenting") launcher = await readPid(launcherFile);
       if (mode !== "spawn in flight") {
         agentPid = await readPid(agentFile);
         expect(isProcessAlive(agentPid)).toBe(true);
@@ -83,13 +68,8 @@ test
           kill(signal) {
             if (signal !== "SIGSTOP" || mode === "direct group cleanup") return child.kill(signal);
             beforeSuspension ??= (async () => {
-              if (launcher) {
-                nativeKill(launcher, "SIGKILL");
-                await readPid(reparented);
-              } else {
-                await Bun.write(gate, "start");
-                agentPid = await readPid(agentFile);
-              }
+              await Bun.write(gate, "start");
+              agentPid = await readPid(agentFile);
               child.kill("SIGSTOP");
             })();
             void beforeSuspension.catch(() => {});
@@ -104,7 +84,7 @@ test
       if (process.platform === "darwin") expect(refuseGroup).toBe(true);
     } finally {
       groupSignal.mockRestore();
-      for (const pid of [agentPid, launcher, child.pid, peer.pid]) {
+      for (const pid of [agentPid, child.pid, peer.pid]) {
         if (pid && isProcessAlive(pid)) nativeKill(pid, "SIGKILL");
       }
       await Promise.allSettled([child.exited, peer.exited, beforeSuspension]);

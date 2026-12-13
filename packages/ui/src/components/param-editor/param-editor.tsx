@@ -1,4 +1,6 @@
 import { Stack } from "@chakra-ui/react";
+import type { HarnessControl } from "@pstdio/sdk/extensions";
+import type { ReactNode } from "react";
 import type { InputGroup, Param, ParamValue, ParamValueMap, ResourceRefValue } from "./param-editor.types";
 import { ParamEditorSection } from "./param-editor-section";
 import { useParamEditorValues } from "./param-editor-values";
@@ -9,6 +11,8 @@ export interface ParamEditorProps {
   defaultValues?: ParamValueMap;
   onChange?: (id: string, value: ParamValue) => void;
   onOpenResource?: (ref: ResourceRefValue) => void;
+  /** Renders host-backed harness rows in place of the standard parameter row. */
+  renderHarnessControl?: (param: HarnessControl) => ReactNode;
   /** Text and number notification delay in milliseconds. Use 0 for forms that stage edits before saving. */
   changeDelay?: number;
   readOnly?: boolean;
@@ -37,6 +41,7 @@ export const ParamEditor = (props: ParamEditorProps) => {
           defaultValues={values}
           onChange={handleChange}
           onOpenResource={onOpenResource}
+          renderHarnessControl={props.renderHarnessControl}
           changeDelay={props.changeDelay}
           readOnly={readOnly}
           fullWidth={fullWidth}
@@ -53,6 +58,7 @@ export const ParamEditor = (props: ParamEditorProps) => {
           defaultValues={values}
           onChange={handleChange}
           onOpenResource={onOpenResource}
+          renderHarnessControl={props.renderHarnessControl}
           changeDelay={props.changeDelay}
           readOnly={readOnly}
           fullWidth={fullWidth}

@@ -254,6 +254,7 @@ const schemas = {
     z.object({ op: z.literal("projectPrivacyStatus"), ...projectId }),
     z.strictObject({ op: z.literal("query"), query: accountQuery }),
     z.object({ op: z.literal("status") }),
+    z.strictObject({ op: z.literal("deployment") }),
     z.object({ op: z.literal("loginStatus"), id: identifier }),
     z.object({ op: z.literal("devices") }),
     z.strictObject({
@@ -273,6 +274,10 @@ const schemas = {
     }),
     z.object({ op: z.literal("cancelLogin"), id: identifier }),
     z.object({ op: z.literal("logout") }),
+    z.strictObject({
+      op: z.literal("selectDeployment"),
+      selection: z.strictObject({ deploymentOrigin: z.url().nullable(), confirmed: z.boolean().optional() }),
+    }),
     z.strictObject({
       op: z.literal("writeTeamMembership"),
       request: teamMembershipWriteSchema,

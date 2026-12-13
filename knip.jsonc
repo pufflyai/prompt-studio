@@ -46,6 +46,8 @@
       "entry": [
         "src/index.ts",
         "src/server.ts",
+        "src/workspace-server.ts",
+        "src/workspace-admission-server.ts",
         "src/**/*.test.ts",
         "src/**/*.integration.ts",
         "src/**/*.fixture.ts",
@@ -378,6 +380,16 @@
         "src/deployed-machines-webview.tsx",
         // The operator runs prepare.ts, and the image starts start.ts by path.
         "src/codex-template/{prepare,start}.ts"
+      ],
+      "project": ["*.ts", "src/**/*.{ts,tsx}"]
+    },
+    "extensions/pst-agents": {
+      "entry": [
+        "package.json",
+        "extension.ts",
+        "src/**/*.test.{ts,tsx}",
+        "src/**/*.canvas.tsx",
+        "src/ui/{activity,channel-approval,review-settings,settings}-entry.tsx"
       ],
       "project": ["*.ts", "src/**/*.{ts,tsx}"]
     },

@@ -97,6 +97,10 @@ export const serviceSurfaces: Members = {
     projectPrivacy: object(calls("status")),
     ...calls(
       "status",
+      "deployment",
+      "selectDeployment",
+      "workspaceSession",
+      "workspaceRequest",
       "createTeam",
       "readTeamMembership",
       "writeTeamMembership",
@@ -147,6 +151,7 @@ export const serviceSurfaces: Members = {
   ),
   sessions: object({
     submissions: object(calls("submit", "get")),
+    history: object(calls("search", "read")),
     ...calls(
       "getQueuedFollowUps",
       "updateQueuedFollowUp",

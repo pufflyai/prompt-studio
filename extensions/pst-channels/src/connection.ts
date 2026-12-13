@@ -8,11 +8,14 @@ import {
   params,
   projectEvents,
 } from "@pstdio/sdk/extensions";
+import { supportsTaskAuthority } from "./authorization";
+import { reconcileBindingRetirements } from "./binding-approval";
 import { runGateway } from "./gateway-process";
 import { slackTeamId } from "./gateway-protocol";
 import {
   type Connection,
   channelsChanged,
+  connectionDeliveryGeneration,
   type Health,
   readConnection,
   reconcileInterruptedDeliveries,
@@ -101,7 +104,16 @@ const begin = async (ctx: ExtensionContextBase, expectedRevision?: string) => {
     if (value.desired) return value;
     throw new Error("Wait for the previous connection process to finish stopping.");
   }
-  const next = { ...value, desired: true, health: "queued" as const, generation: value.generation + 1, runId: null };
+  const generation = value.generation + 1;
+  const next: Connection = {
+    ...value,
+    desired: true,
+    health: "queued",
+    generation,
+    // Crash recovery starts a new worker for the same authorized connection.
+    deliveryGeneration: value.desired ? connectionDeliveryGeneration(value) : generation,
+    runId: null,
+  };
   if (!(await writeConnection(ctx.storage, record, next))) {
     throw new Error("The connection changed. Reload it before starting.");
   }
@@ -226,7 +238,7 @@ const status = defineCommand({
   cli: true,
   async run(ctx) {
     const { record, value } = await readConnection(ctx.storage);
-    return value ? { ...value, revision: record.revision, productionSendsAvailable: false } : null;
+    return value ? { ...value, revision: record.revision, productionSendsAvailable: supportsTaskAuthority(ctx) } : null;
   },
 });
 
@@ -269,7 +281,12 @@ const reconcileConnection = async (ctx: ExtensionContextBase) => {
   const { record, value } = await readConnection(ctx.storage);
   if (!value || (await ctx.workspaces.getCapacity()).deviceId !== value.deviceId) return;
   const local = (await ctx.account.projectSyncStatus()).state === "local";
-  if (local && (await reconcileInterruptedDeliveries(ctx.storage))) {
+  if (local) await reconcileBindingRetirements(ctx, record.revision);
+  const workerIsActive = async (id: string) => {
+    const run = await ctx.automation.get(id);
+    return run?.status === "queued" || run?.status === "running";
+  };
+  if (local && (await reconcileInterruptedDeliveries(ctx.storage, workerIsActive))) {
     await ctx.events.emit(channelsChanged, { section: "deliveries" });
   }
   if (!value.desired || !local) {
