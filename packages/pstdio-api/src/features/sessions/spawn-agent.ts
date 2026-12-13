@@ -1,5 +1,6 @@
 import type { HarnessAttachment, HarnessParams, HarnessSession, QuestionResponse } from "pstdio-api-contracts";
 import { sessionLogger } from "../../lib/logger";
+import { withSessionInvocation } from "../invocation-authority/session";
 import type { SessionsRouteDeps } from "./deps";
 import { resolveHarnessWorkspace } from "./harness-workspace-readiness";
 import { initializeConversation } from "./initialize-conversation";
@@ -30,6 +31,7 @@ type SpawnInput = {
 };
 
 type SpawnDeps = Pick<SessionsRouteDeps, "harnessRegistry" | "eventBus" | "fileService" | "sessionService"> & {
+  invocationAuthority?: SessionsRouteDeps["invocationAuthority"];
   processExitTimeoutMs?: number;
   sessionInstructionFiles?: SessionsRouteDeps["sessionInstructionFiles"];
   sessionQueueEntriesService?: SessionsRouteDeps["sessionQueueEntriesService"];
@@ -100,24 +102,27 @@ export const spawnAgentSession = async (input: SpawnInput, deps: SpawnDeps) => {
   let cwd = input.cwd;
   if (workspace) cwd = workspace.executionTarget.kind === "local" ? workspace.executionTarget.rootPath : undefined;
   const instructionsPath = await discoverInstructions(deps, input, harness, workspace);
-  const session = await harness.start(
-    {
-      instructionsPath,
-      prompt: input.prompt,
-      attachments: input.attachments,
-      model: input.model,
-      params: input.params,
-      cwd,
-      workspace,
-      sessionId: input.sessionId,
-      harnessRequestId: submittedMessageSender(input)?.requestId,
-      events: conversation,
-      approvals: entry.approvalService,
-      questions: entry.questionService,
-      turns: entry.turns,
-      signal: input.signal,
-    },
-    { projectId: input.projectId },
+  const session = await withSessionInvocation(input, deps, entry, (invocationToken) =>
+    harness.start(
+      {
+        invocationToken,
+        instructionsPath,
+        prompt: input.prompt,
+        attachments: input.attachments,
+        model: input.model,
+        params: input.params,
+        cwd,
+        workspace,
+        sessionId: input.sessionId,
+        harnessRequestId: submittedMessageSender(input)?.requestId,
+        events: conversation,
+        approvals: entry.approvalService,
+        questions: entry.questionService,
+        turns: entry.turns,
+        signal: input.signal,
+      },
+      { projectId: input.projectId },
+    ),
   );
   const throwIfCancelled = await bindSessionCancellation(input.signal, session, deps, input.sessionId, entry);
 
@@ -193,27 +198,30 @@ export const resumeAgentSession = async (input: ResumeInput, deps: SpawnDeps) =>
   input.signal?.throwIfAborted();
 
   const instructionsPath = await discoverInstructions(deps, input, harness, workspace);
-  const session = await harness.resume(
-    {
-      agentSessionId: input.agentSessionId,
-      instructionsPath,
-      prompt: input.prompt,
-      attachments: input.attachments,
-      model: input.model,
-      params: input.params,
-      cwd: input.cwd,
-      workspace: workspace!,
-      sessionId: input.sessionId,
-      harnessRequestId: submittedMessageSender(input)?.requestId,
-      events: conversation,
-      messageOffset: conversation.getMessages().length,
-      questionResponse: input.questionResponse,
-      approvals: entry.approvalService,
-      questions: entry.questionService,
-      turns: entry.turns,
-      signal: input.signal,
-    },
-    { projectId: input.projectId },
+  const session = await withSessionInvocation(input, deps, entry, (invocationToken) =>
+    harness.resume(
+      {
+        invocationToken,
+        instructionsPath,
+        agentSessionId: input.agentSessionId,
+        prompt: input.prompt,
+        attachments: input.attachments,
+        model: input.model,
+        params: input.params,
+        cwd: input.cwd,
+        workspace: workspace!,
+        sessionId: input.sessionId,
+        harnessRequestId: submittedMessageSender(input)?.requestId,
+        events: conversation,
+        messageOffset: conversation.getMessages().length,
+        questionResponse: input.questionResponse,
+        approvals: entry.approvalService,
+        questions: entry.questionService,
+        turns: entry.turns,
+        signal: input.signal,
+      },
+      { projectId: input.projectId },
+    ),
   );
   const throwIfCancelled = await bindSessionCancellation(input.signal, session, deps, input.sessionId, entry);
   await throwIfCancelled();

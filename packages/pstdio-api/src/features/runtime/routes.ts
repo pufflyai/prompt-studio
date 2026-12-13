@@ -5,6 +5,7 @@ import {
   type BrowserSessions,
   isRuntimeBearerAuthorized,
   isRuntimeOriginAllowed,
+  isRuntimeOwnerBootstrapAuthorized,
   isRuntimeRequestAuthorized,
 } from "./runtime-auth";
 
@@ -30,6 +31,8 @@ type RuntimeControlEvent = {
 export interface RuntimeHost {
   instanceId: string;
   token: string;
+  /** Native shell bootstrap; never the general API bearer. */
+  browserOwnerToken?: string;
   origin: () => string | null;
   ownerType: () => RuntimeOwnerType;
   promote: () => Promise<void>;
@@ -97,7 +100,9 @@ export const createRuntimeRoutes = (deps: RuntimeRouteDeps) => {
 
   // The code travels in the fragment, so it never reaches a server, a request log, or a Referer.
   routes.post("/browser-login", (c) => {
-    const code = deps.browserSessions.createLoginCode();
+    const owner = isRuntimeOwnerBootstrapAuthorized(c.req.raw, deps.host.browserOwnerToken);
+    if (c.req.header("x-pstdio-owner-bootstrap") && !owner) return c.json({ error: "Unauthorized" }, 401);
+    const code = deps.browserSessions.createLoginCode({ owner });
     return c.json({ url: `${deps.host.origin()}/#${BROWSER_LOGIN_FRAGMENT_PARAM}=${code}` });
   });
 

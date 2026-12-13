@@ -20,6 +20,10 @@ export type SessionChannelHooks = {
 };
 
 export type ActiveSession = {
+  /** Exact delegated request; live steering invalidates it until a new provider run. */
+  invocationRequestId?: string;
+  invocationSteeringCount: number;
+  invocationLease?: { revoke(): void; interruptCalls(): void };
   workbenchOrigin?: import("pstdio-api-contracts").WorkbenchOrigin;
   eventStore: ReturnType<typeof createEventStore>;
   approvalService: ReturnType<typeof createApprovalService>;
@@ -48,6 +52,7 @@ export type ActiveSession = {
 
 export const cancelSessionControls = (entry: ActiveSession | null | undefined) => {
   if (!entry) return;
+  entry.invocationLease?.revoke();
   for (const control of entry.controlInvocations) control.abort.abort();
   entry.approvalService.dispose();
   entry.questionService.dispose();
@@ -100,6 +105,7 @@ export const createSessionStore = (options: { onIdleTurn?: (sessionId: string) =
       submittedAttachmentFileIds: new Set(),
       conversationReady: ready.promise,
       controlInvocations: new Set(),
+      invocationSteeringCount: 0,
       contentPublications: Promise.resolve(),
       idleTurn: null,
       idleDelivery: Promise.resolve(),
@@ -127,6 +133,7 @@ export const createSessionStore = (options: { onIdleTurn?: (sessionId: string) =
       entry.conversation = createSessionConversation(eventStore, messages, (patch) => changed(sessionId, patch));
       ready.resolve(entry.conversation);
     };
+    existing?.invocationLease?.interruptCalls();
     sessions.set(sessionId, entry);
     ownerChanged(sessionId);
     if (initialize) {
@@ -175,6 +182,7 @@ export const createSessionStore = (options: { onIdleTurn?: (sessionId: string) =
   const remove = (sessionId: string, expected = sessions.get(sessionId)) => {
     const entry = sessions.get(sessionId);
     if (!entry || entry !== expected) return;
+    entry.invocationLease?.revoke();
     entry.eventStore.close();
     void entry.conversationReady.then((conversation) => conversation.close()).catch(() => undefined);
     entry.approvalService.dispose();

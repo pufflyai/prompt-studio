@@ -80,12 +80,33 @@ export const executeExtensionCommand = async (
   }
 };
 
+const ownerConfirmationRejection = (
+  record: RuntimeCommandRecord,
+  input: InternalExecuteInput,
+  env: CommandRunnerEnvironment,
+): CommandOutcome | undefined => {
+  if (!record.requiresOwnerConfirmation || (input.depth === 0 && env.invocationAuthority?.subject?.kind === "human"))
+    return;
+  return {
+    ok: false,
+    status: "rejected",
+    code: "owner_confirmation_required",
+    reason: "Confirm this action in the signed-in owner's workbench.",
+  };
+};
+
+const middlewareAuthority = (env: CommandRunnerEnvironment): CommandRunnerEnvironment => {
+  const authority = env.invocationAuthority;
+  if (authority?.subject?.kind !== "human") return env;
+  return { ...env, invocationAuthority: { ...authority, subject: null } };
+};
+
 const runExtensionCommand = async (
   state: RunnerState,
   input: InternalExecuteInput,
   scope: InvocationScope,
 ): Promise<CommandOutcome> => {
-  if (input.signal?.aborted) throw input.signal.reason;
+  input.signal?.throwIfAborted();
   if (input.depth > state.maxDepth) {
     return {
       ok: false,
@@ -124,6 +145,8 @@ const runExtensionCommand = async (
   } catch (err) {
     return environmentFailedOutcome(err);
   }
+  const restriction = ownerConfirmationRejection(record, input, commandEnv);
+  if (restriction) return restriction;
 
   const invocationId = state.generateId();
   const initialInvocation: CommandInvocation = {
@@ -150,7 +173,7 @@ const runExtensionCommand = async (
     );
   const buildMiddlewareCtx = async (invocation: CommandInvocation, middleware: RuntimeMiddlewareRecord) =>
     state.factory.buildCommandContext(
-      await envFor(middleware),
+      middlewareAuthority(await envFor(middleware)),
       middleware,
       record.id,
       invocation,
@@ -173,6 +196,7 @@ const runExtensionCommand = async (
       initialInvocation,
       buildMiddlewareCtx,
       state.deps,
+      { preserveInvocation: record.requiresOwnerConfirmation },
     );
   } catch (err) {
     return withNotices(environmentFailedOutcome(err), notices);

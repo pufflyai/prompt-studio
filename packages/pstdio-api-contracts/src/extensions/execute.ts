@@ -41,6 +41,7 @@ export const commandExecuteRequestSchema = z.object({
   slot: extensionSlotInvocationSchema.optional(),
   source: commandSourceSchema.optional(),
   requireReadOnly: z.literal(true).optional(),
+  ownerConfirmed: z.literal(true).optional(),
   metadata: jsonObjectSchema.optional(),
 });
 
@@ -52,6 +53,7 @@ export const commandExecuteBodySchema = z.object({
   slot: extensionSlotInvocationSchema.optional(),
   source: commandSourceSchema.optional(),
   requireReadOnly: z.literal(true).optional(),
+  ownerConfirmed: z.literal(true).optional(),
   metadata: jsonObjectSchema.optional(),
 });
 

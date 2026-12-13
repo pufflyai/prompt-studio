@@ -22,6 +22,7 @@ export const extensionCommandRecordSchema = z.object({
   cliAliases: z.array(z.string()).optional(),
   examples: z.array(z.string()).optional(),
   automation: z.boolean().optional(),
+  requiresOwnerConfirmation: z.literal(true).optional(),
   copyResultToClipboard: z.boolean().optional(),
   mutating: z.boolean().optional(),
   readOnly: z.literal(true).optional(),

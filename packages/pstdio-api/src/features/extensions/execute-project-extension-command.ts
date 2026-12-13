@@ -131,13 +131,45 @@ const readOnlyRejection = (
   if ([...createCommands].some((id) => canonicalRuntimeId(runtime, id) === command.id)) return notRead;
 };
 
+const automationRejection = (body: CommandExecuteBody, command?: RuntimeCommandRecord) =>
+  body.source === "automation" && !command?.automation
+    ? { code: "automation_scope_denied", reason: "Command is no longer exposed to automation." }
+    : undefined;
+
+const commandAuthority = (
+  deps: ExtensionsRouteDeps,
+  input: {
+    projectId: string;
+    authority?: import("pstdio-api-contracts/extension-kernel").InvocationAuthority;
+    body: CommandExecuteBody;
+  },
+  requiresOwnerConfirmation?: boolean,
+) => {
+  const authority = input.authority ?? deps.invocationAuthority?.anonymous(input.projectId);
+  if (authority && authority.projectId !== input.projectId) throw new Error("Invocation authority project mismatch.");
+  const isOwner = authority?.subject?.kind === "human";
+  if (requiresOwnerConfirmation && !isOwner) {
+    return {
+      rejection: {
+        code: "owner_confirmation_required",
+        reason: "Confirm this action in the signed-in owner's workbench.",
+      },
+    };
+  }
+  if (input.body.ownerConfirmed && isOwner && !requiresOwnerConfirmation)
+    return { authority: deps.invocationAuthority?.anonymous(input.projectId) };
+  return { authority };
+};
+
 const executeCommand = async (
   deps: ExtensionsRouteDeps,
   input: {
     projectId: string;
     commandId: string;
     body: CommandExecuteBody;
+    authority?: import("pstdio-api-contracts/extension-kernel").InvocationAuthority;
     signal?: AbortSignal;
+    authoritySignal?: AbortSignal;
     resourceLinksReadOnly?: boolean;
     expectedRuntime?: ExtensionRuntime;
     onChunk?: (chunk: JsonValue) => Promise<void>;
@@ -152,21 +184,13 @@ const executeCommand = async (
   const command = snapshot.runtime.commands.find((candidate) => candidate.id === commandId);
   const handler = command ?? snapshot.runtime.privateHandlers.find((candidate) => candidate.id === commandId);
   if (!handler) throw new ExtensionCommandNotFoundError(commandId);
-  const rejection = readOnlyRejection(body, projectId, snapshot.runtime, command);
+  const { authority, rejection: denied } = commandAuthority(deps, input, command?.requiresOwnerConfirmation);
+  const rejection =
+    denied ?? readOnlyRejection(body, projectId, snapshot.runtime, command) ?? automationRejection(body, command);
   if (rejection) {
     const outcome: CommandOutcome = { ok: false, status: "rejected", ...rejection };
     return { commandId, extensionId: handler.extensionId, eventIds: [], events: [], outcome };
   }
-  if (body.source === "automation" && !command?.automation) {
-    const outcome: CommandOutcome = {
-      ok: false,
-      status: "rejected",
-      code: "automation_scope_denied",
-      reason: "Command is no longer exposed to automation.",
-    };
-    return { commandId, extensionId: handler.extensionId, eventIds: [], events: [], outcome };
-  }
-
   const workspace = body.workspaceId
     ? await createReadBoundary(input.signal)(() => deps.workspaceService.get(body.workspaceId!))
     : await createReadBoundary(input.signal)(() => deps.workspaceService.getDefault(projectId));
@@ -177,7 +201,7 @@ const executeCommand = async (
   const events: NonNullable<CommandExecuteResponse["events"]> = [];
   const reloadRequired = new Map<string, string>();
   const runner = createCommandRunner(snapshot.runtime, {
-    guardInvocation: runtimeInvocationGuard(snapshot),
+    guardInvocation: runtimeInvocationGuard(snapshot, input.authoritySignal),
     authorizeInvocation: authorizeRuntimeInvocation(snapshot),
     onExtensionReloadRequired: (extensionId, reason) => reloadRequired.set(canonicalExtensionId(extensionId), reason),
     createLogger: createExtensionLogger,
@@ -201,6 +225,7 @@ const executeCommand = async (
     buildEnvironment: (environment) =>
       createCommandEnvironment(deps, snapshot.enabledSources, {
         ...environment,
+        invocationAuthority: authority,
         resourceLinksReadOnly: input.resourceLinksReadOnly,
         workbenchOrigin:
           body.source === "dashboard" &&

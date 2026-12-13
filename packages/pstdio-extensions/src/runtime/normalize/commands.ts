@@ -225,6 +225,7 @@ export const registerCommands = (
       stream: command.stream,
       resourceMutation: command.resourceMutation,
       confirmation: command.confirmation,
+      requiresOwnerConfirmation: command.requiresOwnerConfirmation === true ? true : undefined,
       run: command.run as RuntimeCommandRecord["run"],
     };
 
