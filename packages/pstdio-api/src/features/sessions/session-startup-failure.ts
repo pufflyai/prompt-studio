@@ -49,6 +49,8 @@ const cleanUpFailedStart = async (deps: SessionsRouteDeps, input: StartupFailure
       submissionOutputPending,
     },
   );
+  if (keyed && position !== undefined && checkpointSaved)
+    await queue.markSubmissionCheckpointSaved?.(input.session.id, position);
   if (keyed && position !== undefined && outputReady) {
     await queue.finishSubmissionAfterCheckpoint?.(input.session.id, position);
     await queue.remove(position);
