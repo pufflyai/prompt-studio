@@ -44,7 +44,10 @@ export const createAppAccount = (
       // Compare the selection privately and keep the existing event payload.
       status: async () => ({
         status: await accountService.status(),
-        managerOrigin: (await accountService.deployment.status()).managerOrigin,
+        managerOrigin: await accountService.deployment.status().then(
+          (selection) => selection.managerOrigin,
+          () => null,
+        ),
       }),
       publish: async (_id, { status }) => {
         // Account identity is runtime-wide, including when there are no local projects.

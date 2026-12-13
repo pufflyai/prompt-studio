@@ -31,6 +31,8 @@ test.each([
   true,
 ])("device rejection announces one runtime account change (has projects: %s)", async (hasProjects) => {
   const root = await mkdtemp(join(tmpdir(), "account-rejection-events-"));
+  const previous = process.env.PSTDIO_ACCOUNT_MANAGER_ORIGIN;
+  if (!hasProjects) process.env.PSTDIO_ACCOUNT_MANAGER_ORIGIN = "invalid";
   const rejection = Promise.withResolvers<void>();
   const manager = Bun.serve({
     hostname: "127.0.0.1",
@@ -72,6 +74,8 @@ test.each([
     expect(events).toHaveLength(1);
     expect(events[0]).toEqual({ id: expect.any(String), eventId: "account.changed" });
   } finally {
+    if (previous === undefined) delete process.env.PSTDIO_ACCOUNT_MANAGER_ORIGIN;
+    else process.env.PSTDIO_ACCOUNT_MANAGER_ORIGIN = previous;
     rejection.resolve();
     clearTimeout(timer);
     stop();
