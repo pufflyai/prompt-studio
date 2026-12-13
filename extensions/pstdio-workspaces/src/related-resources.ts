@@ -59,7 +59,15 @@ export const relatedResourcesView = defineView({
       const [configured] = await ctx.resources.resolveOpenings([row.resource]);
       const target = configured?.target ?? (await ctx.resources.resolveMany([row.resource]))[0]?.target;
       if (!target) throw new Error("This related resource is unavailable.");
-      ctx.navigation.open(target);
+      if (
+        (target.kind === "page" || target.kind === "panel") &&
+        target.resource &&
+        (!target.region || target.region === "side")
+      ) {
+        ctx.navigation.open({ ...target, region: "side", open: target.open ?? "preview" });
+      } else {
+        ctx.navigation.open(target);
+      }
     },
     defaultSettings: { displayProperties: ["owner"], showChildren: false },
   },

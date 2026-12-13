@@ -63,6 +63,7 @@ const dockerResources = [
 
 const previewLabel = (stackName: string) => `label=com.docker.compose.project=${stackName}`;
 const previewImage = (stackName: string) => `${stackName}-prompt-studio:latest`;
+const danglingPreviewImages = (stackName: string) => ["--filter", previewLabel(stackName), "--filter", "dangling=true"];
 
 const outputLines = (stdout: string) =>
   stdout
@@ -79,10 +80,14 @@ export const inspectPreviewStack = async (runner: DockerRunner, stackName: strin
     }),
   );
   const image = previewImage(stackName);
-  const { stdout } = await docker(["image", "ls", "--quiet", "--filter", `reference=${image}`]);
+  const [{ stdout: tagged }, { stdout: dangling }] = await Promise.all([
+    docker(["image", "ls", "--quiet", "--filter", `reference=${image}`]),
+    docker(["image", "ls", "--quiet", "--no-trunc", ...danglingPreviewImages(stackName)]),
+  ]);
   return [
     ...components.flat(),
-    ...(stdout.trim() ? [{ kind: "image" as const, name: image }] : []),
+    ...(tagged.trim() ? [{ kind: "image" as const, name: image }] : []),
+    ...outputLines(dangling).map((name) => ({ kind: "image" as const, name })),
     ...((await previewBuilder(docker, stackName, target.dockerContext)) === "owned"
       ? [{ kind: "builder" as const, name: stackName }]
       : []),
@@ -114,13 +119,22 @@ export const openExistingPreview = async (runner: DockerRunner, stackName: strin
     "label=com.docker.compose.service=prompt-studio",
   ]);
   const [container, ...others] = outputLines(stdout);
-  if (!container || others.length)
-    throw new Error("Update the workspace’s dev runner to a revision that supports managed preview storage.");
+  if (others.length) throw new Error("Multiple containers are registered for this preview's dashboard.");
+  if (!container) return;
   await docker(["container", "start", container]);
   const ports = await docker(["container", "port", container, "5173/tcp"]);
   const port = outputLines(ports.stdout)[0]?.match(/:(\d+)$/)?.[1];
   if (!port) throw new Error("The existing preview did not publish a dashboard port.");
-  return `http://127.0.0.1:${port}/`;
+  const url = `http://127.0.0.1:${port}/`;
+  const deadline = Date.now() + 5 * 60_000;
+  while (Date.now() < deadline) {
+    const response = await fetch(url, { method: "HEAD", signal: AbortSignal.timeout(1_000) }).catch(() => undefined);
+    if (response?.ok) return url;
+    const { stdout: status } = await docker(["container", "inspect", "--format", "{{.State.Status}}", container]);
+    if (status.trim() !== "running") throw new Error("The existing preview stopped before its dashboard was ready.");
+    await Bun.sleep(1_000);
+  }
+  throw new Error("The existing preview's dashboard did not become ready within five minutes.");
 };
 
 const releaseBuilderState = async (docker: ReturnType<typeof previewDocker>, stackName: string) => {
@@ -167,6 +181,8 @@ export const releasePreviewStack = async (
   const image = previewImage(stackName);
   const { stdout } = await docker(["image", "ls", "--quiet", "--filter", `reference=${image}`]);
   if (stdout.trim()) await docker(["image", "rm", image]);
+  // Docker evaluates ownership and dangling state together, preserving other tags and images in use.
+  await docker(["image", "prune", "--force", ...danglingPreviewImages(stackName)]);
   if (!context) return;
   const builder = await previewBuilder(docker, stackName, context);
   if (builder === "owned") await docker(["buildx", "rm", "--force", stackName]);

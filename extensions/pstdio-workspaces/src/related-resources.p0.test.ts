@@ -83,5 +83,29 @@ test("can open an owner-provided resource page without a configured host opener"
     renderer: { rendererId: "related-resources", resource: workspace },
     row: { id: "container", title: "Container", resource: container, attributes: {} },
   });
-  expect(requests).toEqual([target]);
+  expect(requests).toEqual([{ ...target, region: "side", open: "preview" }]);
+});
+
+test("opens a configured page beside the workspace and preserves an explicit destination", async () => {
+  const target = {
+    kind: "page",
+    page: { kind: "page", id: "preview", extensionId: "pstdio.dev" },
+    resource: container,
+  } as const;
+  const requests: NavigationTarget[] = [];
+  const input = {
+    renderer: { rendererId: "related-resources", resource: workspace },
+    row: { id: "container", title: "Container", resource: container, attributes: {} },
+  };
+  for (const opening of [target, { ...target, region: "main", open: "pin" } as const]) {
+    const ctx = {
+      resources: { resolveOpenings: async () => [{ resource: container, target: opening }] },
+      navigation: { open: (request: NavigationTarget) => requests.push(request) },
+    } as unknown as ExtensionContextBase;
+    await relatedResourcesView.body.onRowActivate?.(ctx, input);
+  }
+  expect(requests).toEqual([
+    { ...target, region: "side", open: "preview" },
+    { ...target, region: "main", open: "pin" },
+  ]);
 });

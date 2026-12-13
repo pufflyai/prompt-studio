@@ -23,6 +23,7 @@ export type PreviewRecord = PreviewDockerTarget & {
   state: "starting" | "active" | "cleanup-pending";
   scratchRoot: string;
   legacyScratch?: true;
+  legacyScratchRoot?: string;
   ownsBuilder?: true;
 };
 
@@ -57,6 +58,8 @@ const validPreview = (record: PreviewRecord | null) =>
   typeof record.scratchRoot === "string" &&
   resolve(record.scratchRoot) === record.scratchRoot &&
   (record.legacyScratch === undefined || record.legacyScratch === true) &&
+  (record.legacyScratchRoot === undefined ||
+    (typeof record.legacyScratchRoot === "string" && resolve(record.legacyScratchRoot) === record.legacyScratchRoot)) &&
   (record.ownsBuilder === undefined || record.ownsBuilder === true) &&
   Array.isArray(record.resources) &&
   record.resources.every(validResource);
