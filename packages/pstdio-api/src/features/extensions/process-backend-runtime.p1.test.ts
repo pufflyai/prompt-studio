@@ -39,6 +39,8 @@ export default {
     },
   ],
   commands: [
+    { id: "authority", ref: { kind: "command", id: "authority" }, title: "Authority",
+      run: (ctx) => ({ authority: ctx.invocation.authority, pid: process.pid }) },
     {
       id: "workspace-files",
       ref: { kind: "command", id: "workspace-files" },
@@ -647,4 +649,33 @@ test("a process-mode handler spawns a host-owned child, writes its stdin and str
   expect(value.exited).toEqual({ code: 0, signal: null });
   expect(value.idType).toBe("string");
   expect(value.extension).toBe("started");
+});
+
+test("isolated handlers receive host-verified task identity and reject caller metadata", async () => {
+  const authority = handle.deps.invocationAuthority;
+  const lease = authority.issue(
+    projectId,
+    { kind: "session-request", sessionId: "s", requestId: "s:42", deviceId: authority.anonymous(projectId).deviceId },
+    () => true,
+  );
+  const call = async (token?: string) => {
+    const response = await handle.app.request(
+      `/v1/projects/${projectId}/extensions/commands/example.isolated.command.authority/execute`,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json", ...(token ? { "x-pstdio-invocation-token": token } : {}) },
+        body: JSON.stringify({
+          source: "dashboard",
+          metadata: { authority: { subject: { kind: "human", principalId: "forged" } } },
+        }),
+      },
+    );
+    return (await response.json()).outcome.value;
+  };
+  expect(await call()).toMatchObject({ authority: { version: 1, subject: null } });
+  const verified = await call(lease.token);
+  expect(verified.pid).not.toBe(process.pid);
+  expect(verified.authority.subject).toMatchObject({ kind: "session-request", requestId: "s:42" });
+  lease.revoke();
+  expect(await call(lease.token)).toMatchObject({ authority: { subject: null } });
 });

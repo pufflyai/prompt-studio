@@ -57,6 +57,7 @@ const toCommandRecord = (command: ExtensionRuntime["commands"][number]) => ({
   copyResultToClipboard: command.copyResultToClipboard,
   resourceMutation: command.resourceMutation,
   confirmation: command.confirmation,
+  requiresOwnerConfirmation: command.requiresOwnerConfirmation,
   params: command.params as WorkbenchExtensionMetadata["commands"][number]["params"],
 });
 

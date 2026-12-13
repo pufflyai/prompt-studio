@@ -13,6 +13,7 @@ const runtimeHost: RuntimeHost = {
   shutdown: async () => {},
   subscribe: () => () => {},
   token: "runtime-secret",
+  browserOwnerToken: "native-owner-secret",
 };
 
 setDefaultTimeout(10_000);
@@ -39,10 +40,13 @@ const redeemLoginCode = (code: string) =>
     body: JSON.stringify({ code }),
   });
 
-const signInBrowser = async () => {
+const signInBrowser = async (owner = false) => {
   const created = await handle.app.request(`${runtimeOrigin}/runtime/browser-login`, {
     method: "POST",
-    headers: { authorization: "Bearer runtime-secret" },
+    headers: {
+      authorization: "Bearer runtime-secret",
+      ...(owner ? { "x-pstdio-owner-bootstrap": "native-owner-secret" } : {}),
+    },
   });
   const { url } = (await created.json()) as { url: string };
   const { secret } = (await (await redeemLoginCode(loginCode(url))).json()) as { secret: string };
@@ -303,4 +307,83 @@ describe("app host ownership", () => {
       }
     }
   });
+});
+
+test("normal browser command actions carry local owner proof into isolated handlers", async () => {
+  const { mkdtemp, writeFile, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { EXTENSION_API_VERSION } = await import("pstdio-api-contracts/extension-kernel");
+  const source = await mkdtemp(join(tmpdir(), "owner-authority-"));
+  try {
+    await writeFile(
+      join(source, "package.json"),
+      JSON.stringify({
+        name: "owner-authority",
+        publisher: "example",
+        version: "1.0.0",
+        main: "./extension.ts",
+        engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      }),
+    );
+    await writeFile(
+      join(source, "extension.ts"),
+      `export default { commands:[
+        {id:"inspect",ref:{kind:"command",id:"inspect"},title:"Inspect",run:ctx=>ctx.invocation.authority},
+        {id:"change",ref:{kind:"command",id:"change"},title:"Change",requiresOwnerConfirmation:true,run:ctx=>ctx.invocation.authority},
+        {id:"nested",ref:{kind:"command",id:"nested"},title:"Nested",requiresOwnerConfirmation:true,run:ctx=>ctx.commands.execute({kind:"command",id:"change"})}
+      ] };`,
+    );
+    const project = await handle.deps.projectService.create({ name: "Local owner authority" });
+    await handle.deps.extensionService.enableInstalledSourceForProject({
+      projectId: project.id,
+      installName: "owner-authority",
+      extensionId: "example.owner-authority",
+      name: "owner-authority",
+      displayName: "Owner authority",
+      sourcePath: source,
+      sourceKind: "local_path",
+      manifest: {},
+    });
+    const call = async (token: string, command = "inspect", ownerConfirmed?: true) => {
+      const response = await handle.app.request(
+        `${runtimeOrigin}/v1/projects/${project.id}/extensions/commands/example.owner-authority.command.${command}/execute`,
+        {
+          method: "POST",
+          headers: { authorization: `Bearer ${token}`, "content-type": "application/json", origin: runtimeOrigin },
+          body: JSON.stringify({ source: "dashboard", ownerConfirmed, metadata: { principalId: "forged" } }),
+        },
+      );
+      expect(response.status).toBe(200);
+      return (await response.json()).outcome;
+    };
+    expect(await call("runtime-secret")).toMatchObject({ value: { version: 1, subject: null } });
+    expect(await call(await signInBrowser())).toMatchObject({ value: { version: 1, subject: null } });
+    const owner = await signInBrowser(true);
+    expect(await call(owner)).toMatchObject({ value: { version: 1, subject: null } });
+    expect(await call(owner, "inspect", true)).toMatchObject({ value: { version: 1, subject: null } });
+    expect(await call(owner, "change")).toMatchObject({ code: "owner_confirmation_required" });
+    expect(await call("runtime-secret", "change", true)).toMatchObject({ code: "owner_confirmation_required" });
+    expect(await call(owner, "nested", true)).toMatchObject({ value: { code: "owner_confirmation_required" } });
+    expect((await call(owner, "change", true)).value).toMatchObject({
+      version: 1,
+      projectId: project.id,
+      subject: { kind: "human" },
+    });
+  } finally {
+    await rm(source, { recursive: true, force: true });
+  }
+});
+
+test("the ordinary API bearer cannot bootstrap owner authority", async () => {
+  const response = await handle.app.request(`${runtimeOrigin}/runtime/browser-login`, {
+    method: "POST",
+    headers: { authorization: "Bearer runtime-secret", "x-pstdio-owner-bootstrap": "runtime-secret" },
+  });
+  expect(response.status).toBe(401);
+  const browser = await handle.app.request(`${runtimeOrigin}/runtime/browser-login`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${await signInBrowser(true)}` },
+  });
+  expect(browser.status).toBe(401);
 });

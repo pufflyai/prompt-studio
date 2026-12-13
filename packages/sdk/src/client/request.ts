@@ -1,6 +1,8 @@
 export type ClientOptions = {
   baseUrl?: string;
   token?: string;
+  /** Exact task credential supplied by a supporting host. Never derives from session IDs. */
+  invocationToken?: string;
   fetch?: typeof fetch;
 };
 
@@ -81,10 +83,14 @@ export const resolveBaseUrl = (options: ClientOptions) =>
 export const resolveClientUrl = (baseUrl: string, path: string) =>
   path.startsWith("http://") || path.startsWith("https://") ? path : `${baseUrl}${path}`;
 
-const isSameOriginTarget = (baseUrl: string, path: string, url: string) => {
-  if (!path.startsWith("http://") && !path.startsWith("https://")) return true;
+const sameOrigin = (left: string, right: string) => {
   try {
-    return new URL(url).origin === new URL(baseUrl).origin;
+    const base = globalThis.location?.href ?? "http://127.0.0.1:19840";
+    const destination = new URL(left, base);
+    return (
+      (destination.protocol === "http:" || destination.protocol === "https:") &&
+      destination.origin === new URL(right, base).origin
+    );
   } catch {
     return false;
   }
@@ -93,6 +99,9 @@ const isSameOriginTarget = (baseUrl: string, path: string, url: string) => {
 export const resolveFetch = (options: ClientOptions) => options.fetch ?? globalThis.fetch;
 
 const resolveToken = (options: ClientOptions) => options.token ?? processEnvironment()?.PSTDIO_API_TOKEN;
+const resolveInvocationToken = (options: ClientOptions, baseUrl: string) =>
+  options.invocationToken ??
+  (sameOrigin(baseUrl, resolveBaseUrl({})) ? processEnvironment()?.PSTDIO_INVOCATION_TOKEN : undefined);
 
 export const createRequestHeaders = (
   options: ClientOptions,
@@ -142,7 +151,13 @@ export const createRequest = (options: ClientOptions): RequestFn => {
       headers: reqOpts.headers,
       hasJsonBody: reqOpts.body !== undefined && !isRawBody(reqOpts.body),
     });
-    if (!isSameOriginTarget(baseUrl, path, url)) headers.delete("authorization");
+    if (!sameOrigin(url, baseUrl)) {
+      headers.delete("authorization");
+      headers.delete("x-pstdio-invocation-token");
+    } else {
+      const invocationToken = resolveInvocationToken(options, baseUrl);
+      if (invocationToken) headers.set("x-pstdio-invocation-token", invocationToken);
+    }
     const requestInit: RequestInit = {
       method: reqOpts.method ?? "GET",
       headers: Object.fromEntries(headers.entries()),
@@ -150,6 +165,8 @@ export const createRequest = (options: ClientOptions): RequestFn => {
       signal: reqOpts.signal,
       cache: reqOpts.cache,
       credentials: "same-origin",
+      // Custom task headers are not stripped by fetch when it follows cross-origin redirects.
+      redirect: headers.has("x-pstdio-invocation-token") ? "error" : "follow",
     };
     try {
       const response = await fetchFn(url, requestInit);
