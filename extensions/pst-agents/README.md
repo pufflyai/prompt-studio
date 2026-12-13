@@ -8,9 +8,9 @@ Install the extension from the project directory with the path to this package.
 pst extensions add /path/to/extensions/pst-agents
 ```
 
-Open **Persistent Agents** in the project navigation and choose **Add agent**. Give the profile a name, choose a harness and workspace, and write its responsibility and preferences in **Identity (SOUL.md)**. Enter a workspace ID or shorthand to select a workspace outside the recent choices. Open the agent to edit its settings, identity, or project memory. **Wake agent** starts a session with the saved profile and the task you enter. Select a past run to open its conversation in **Sessions**.
+Open **Persistent Agents** in the project navigation and choose **Add agent**. Give the profile a name, choose a harness, and write its responsibility and preferences in **Identity (SOUL.md)**. Open the agent to edit its settings, identity, or project memory. **Wake agent** starts a session with the saved profile and the task you enter. Select a past run to open its conversation in **Sessions**.
 
-Each wake creates a workspace under `.pstdio/extension-storage/pstdio.agents/agent-workspaces/` in the same checkout. The extension saves the approved `SOUL.md` and `MEMORY.md` there and combines them into `AGENTS.md` for the harness to discover. The task becomes the first user message as entered. Earlier sessions keep their own workspace and selected revisions. Select another harness in **Agent settings** to use it on the next wake.
+Each wake creates a workspace under `.pstdio/extension-storage/pstdio.agents/agent-workspaces/<agent-id>/` in the same checkout. The extension saves the approved `SOUL.md` and `MEMORY.md` there and combines them into `AGENTS.md` for the harness to discover. The task becomes the first user message as entered. Earlier sessions keep their own workspace and selected revisions. Select another harness in **Agent settings** to use it on the next wake. The prototype was checked with Codex and OpenCode. Native instruction limits still apply, including Codex's combined size limit for project instructions.
 
 ## Commands
 
@@ -24,7 +24,7 @@ pst pstdio.agents wake --agent-id <agent-id> --key review-2026-12-10 --prompt 'S
 pst pstdio.agents runs list --agent-id <agent-id>
 ```
 
-The optional `--workspace-id` accepts a workspace ID or shorthand. Creation defaults to this project's default workspace. Wakes in this prototype require the default workspace as their source. Read the profile for `configRevision` before using `configure`, or read SOUL.md with `identity read` before using `identity update`.
+The optional `--workspace-id` accepts the default workspace ID or shorthand. Reconfigure profiles that previously used a separate worktree before waking them. Read the profile for `configRevision` before using `configure`, or read SOUL.md with `identity read` before using `identity update`.
 
 ## Project memory
 

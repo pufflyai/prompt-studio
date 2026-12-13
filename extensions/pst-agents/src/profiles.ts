@@ -57,9 +57,7 @@ export async function requireLocalProject(ctx: Pick<ExtensionContextBase, "accou
 }
 
 async function resolveWorkspace(ctx: ExtensionContextBase, workspaceId?: string) {
-  const workspace = workspaceId
-    ? ((await ctx.workspaces.get(workspaceId)) ?? (await ctx.workspaces.getByShorthand(workspaceId)))
-    : await ctx.workspaces.getDefault();
+  const workspace = await ctx.workspaces.getDefault();
   if (
     !workspace?.rootPath ||
     workspace.projectId !== ctx.projectId ||
@@ -67,7 +65,10 @@ async function resolveWorkspace(ctx: ExtensionContextBase, workspaceId?: string)
     workspace.setupError ||
     workspace.executionKind === "remote"
   ) {
-    throw new Error("Choose an available local workspace in this project.");
+    throw new Error("Open the project's local folder before setting up or waking an agent.");
+  }
+  if (workspaceId && workspaceId !== workspace.id && workspaceId !== workspace.shorthand) {
+    throw new Error("Choose the default project folder for this agent.");
   }
   return workspace;
 }

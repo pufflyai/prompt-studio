@@ -9,14 +9,21 @@ import { loadAgent, readIdentity, requireDevice, requireLocalProject } from "./p
 const providerName = "agent-workspace";
 export const agentWorkspaceProvider = `pstdio.agents.workspace-type.${providerName}`;
 
+const folderOwner = z.object({
+  agentId: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]+$/)
+    .max(100),
+});
 const contextRevision = z.strictObject({
-  agentId: z.string().min(1),
+  ...folderOwner.shape,
   identityRevision: z.string().uuid(),
   memoryRevision: z.string().uuid(),
+  harnessId: z.string().min(1),
 });
 
-function folder(workspaceId: string) {
-  return `agent-workspaces/${z.string().uuid().parse(workspaceId)}`;
+function folder(owner: { agentId: string }, workspaceId: string) {
+  return `agent-workspaces/${owner.agentId}/${z.string().uuid().parse(workspaceId)}`;
 }
 
 function extensionFiles(ctx: ExtensionContextBase) {
@@ -48,8 +55,9 @@ async function assertWorkspacePath(path: string) {
   }
 }
 
-async function readyWorkspace(ctx: ExtensionContextBase, dir: string) {
+async function readyWorkspace(ctx: ExtensionContextBase, owner: { agentId: string }, workspaceId: string) {
   await requireLocalProject(ctx);
+  const dir = folder(owner, workspaceId);
   const rootPath = await workspaceRoot(ctx, dir);
   await assertWorkspacePath(join(rootPath, "AGENTS.md"));
   if (!(await extensionFiles(ctx).exists(`${dir}/AGENTS.md`))) {
@@ -59,7 +67,7 @@ async function readyWorkspace(ctx: ExtensionContextBase, dir: string) {
     state: "ready",
     executionKind: "local",
     executionTarget: { kind: "local", rootPath },
-    providerRef: { version: 1, data: {} },
+    providerRef: { version: 1, data: { agentId: owner.agentId } },
     capabilities: { files: "write", diff: false, merge: false, rebase: false, delete: true },
   } satisfies WorkspaceProviderResult;
 }
@@ -72,14 +80,17 @@ export const agentWorkspace = defineWorkspaceType({
     agentId: params.text({ required: true, label: l10n("agents.workspaceAgent", "Agent ID") }),
     identityRevision: params.text({ required: true, label: l10n("agents.workspaceIdentity", "Instructions revision") }),
     memoryRevision: params.text({ required: true, label: l10n("agents.workspaceMemory", "Project memory revision") }),
+    harnessId: params.text({ required: true, label: l10n("agents.workspaceHarness", "Harness ID") }),
   },
   async create(ctx, input) {
     const snapshot = contextRevision.parse(input.params);
     const { agent } = await loadAgent(ctx.storage, snapshot.agentId);
     await requireDevice(ctx, agent);
-    const dir = folder(input.workspaceId);
+    const dir = folder(snapshot, input.workspaceId);
     const root = await workspaceRoot(ctx, dir);
-    await Promise.all(["SOUL.md", "MEMORY.md", "AGENTS.md"].map((name) => assertWorkspacePath(join(root, name))));
+    const claude = snapshot.harnessId.endsWith(".harness.claude-code");
+    const names = ["SOUL.md", "MEMORY.md", "AGENTS.md", ...(claude ? ["CLAUDE.md"] : [])];
+    await Promise.all(names.map((name) => assertWorkspacePath(join(root, name))));
     const files = extensionFiles(ctx);
     if (!(await files.exists(`${dir}/AGENTS.md`))) {
       const [identity, memory] = await Promise.all([
@@ -88,6 +99,7 @@ export const agentWorkspace = defineWorkspaceType({
       ]);
       await files.writeText(`${dir}/SOUL.md`, identity.markdown);
       await files.writeText(`${dir}/MEMORY.md`, memory.markdown);
+      if (claude) await files.writeText(`${dir}/CLAUDE.md`, "@AGENTS.md\n");
       await files.writeText(
         `${dir}/AGENTS.md`,
         [
@@ -97,11 +109,11 @@ export const agentWorkspace = defineWorkspaceType({
         ].join("\n\n"),
       );
     }
-    return readyWorkspace(ctx, dir);
+    return readyWorkspace(ctx, snapshot, input.workspaceId);
   },
-  resolve: (ctx, input) => readyWorkspace(ctx, folder(input.workspaceId)),
+  resolve: (ctx, input) => readyWorkspace(ctx, folderOwner.parse(input.providerRef.data), input.workspaceId),
   async delete(ctx, input) {
-    const dir = folder(input.workspaceId);
+    const dir = folder(folderOwner.parse(input.providerRef.data), input.workspaceId);
     await assertWorkspacePath(await workspaceRoot(ctx, dir));
     const files = extensionFiles(ctx);
     if (await files.exists(dir)) await files.delete(dir);

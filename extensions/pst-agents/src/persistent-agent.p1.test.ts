@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { DEFAULT_DATA_TABLE_SETTINGS, type ExtensionSession } from "@pstdio/sdk/extensions";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
-import { agentWorkspace } from "./agent-workspace";
+import { agentWorkspace, agentWorkspaceProvider } from "./agent-workspace";
 import { memoryApply, wake } from "./commands";
 import { editorViews } from "./editors";
 import { agentIndex, memoryIndex, runIndex } from "./indexes";
@@ -178,7 +178,7 @@ describe("approved project knowledge", () => {
   });
 });
 
-describe("manual wakes", () => {
+describe("persistent agent workspaces", () => {
   test("materializes each workspace from its approved revisions and only deletes the selected workspace", async () => {
     const { ctx, agent } = await fixture();
     const project = await mkdtemp(join(tmpdir(), "pst-agent-workspaces-"));
@@ -207,21 +207,25 @@ describe("manual wakes", () => {
       const current = await applyMemory(ctx.storage, agent.id, old.revision, [
         { kind: "replace", entryId: "fact", content: "Current approved fact", provenance },
       ]);
-      const prepare = async (memoryRevision: string) => {
+      const prepare = async (memoryRevision: string, harnessId: string) => {
         const ids = { operationId: crypto.randomUUID(), projectId: ctx.projectId, workspaceId: crypto.randomUUID() };
         const result = await agentWorkspace.create(ctx, {
           ...ids,
-          params: { agentId: agent.id, identityRevision: agent.identityRevision, memoryRevision },
+          params: { agentId: agent.id, identityRevision: agent.identityRevision, memoryRevision, harnessId },
         });
         if (result.executionTarget?.kind !== "local" || !result.providerRef) throw new Error("Missing local workspace");
         return { ...ids, providerRef: result.providerRef, rootPath: result.executionTarget.rootPath };
       };
-      const [first, second] = await Promise.all([prepare(old.revision), prepare(current.revision)]);
-      expect(first.rootPath).toBe(join(await realpath(mount), "agent-workspaces", first.workspaceId));
+      const [first, second] = await Promise.all([
+        prepare(old.revision, codex.harnessId),
+        prepare(current.revision, claude.harnessId),
+      ]);
+      expect(first.rootPath).toBe(join(await realpath(mount), "agent-workspaces", agent.id, first.workspaceId));
       expect(await readFile(join(first.rootPath, "SOUL.md"), "utf8")).toBe("Keep changes small.");
       expect(await readFile(join(first.rootPath, "MEMORY.md"), "utf8")).toBe("Old approved fact");
       expect(await readFile(join(first.rootPath, "AGENTS.md"), "utf8")).toContain("Old approved fact");
       expect(await readFile(join(second.rootPath, "AGENTS.md"), "utf8")).toContain("Current approved fact");
+      expect(await readFile(join(second.rootPath, "CLAUDE.md"), "utf8")).toBe("@AGENTS.md\n");
       expect(await agentWorkspace.resolve(ctx, first)).toMatchObject({ executionTarget: { rootPath: first.rootPath } });
       await agentWorkspace.delete?.(ctx, first);
       await expect(realpath(first.rootPath)).rejects.toMatchObject({ code: "ENOENT" });
@@ -231,7 +235,9 @@ describe("manual wakes", () => {
       await rm(project, { recursive: true, force: true });
     }
   });
+});
 
+describe("manual wakes", () => {
   test("keeps the first session snapshot and starts a fresh session with approved knowledge on a different harness", async () => {
     const { ctx, agent, submitted, provisioned, endSession } = await fixture();
     const firstMemory = await applyMemory(ctx.storage, agent.id, agent.memoryRevision, [
@@ -259,8 +265,18 @@ describe("manual wakes", () => {
     expect(second).toMatchObject({ status: "submitted", sessionId: "session-2", memoryRevision: newMemory.revision });
     expect((await readRun(ctx.storage, first.id)).memoryRevision).toBe(firstMemory.revision);
     expect(provisioned.map(({ params }) => params)).toEqual([
-      { agentId: agent.id, identityRevision: agent.identityRevision, memoryRevision: firstMemory.revision },
-      { agentId: agent.id, identityRevision: agent.identityRevision, memoryRevision: newMemory.revision },
+      {
+        agentId: agent.id,
+        identityRevision: agent.identityRevision,
+        memoryRevision: firstMemory.revision,
+        harnessId: codex.harnessId,
+      },
+      {
+        agentId: agent.id,
+        identityRevision: agent.identityRevision,
+        memoryRevision: newMemory.revision,
+        harnessId: claude.harnessId,
+      },
     ]);
     expect(submitted[0]).toMatchObject({ harness: codex, workspaceId: first.workspaceId, prompt: task });
     expect(submitted[1]).toMatchObject({
@@ -286,6 +302,39 @@ describe("manual wakes", () => {
     await expect(reconcileRun(ctx, uncertain.id, "abandon")).rejects.toThrow("may still create");
     expect((await wakeAgent(ctx, request)).status).toBe("uncertain");
     expect(submitted).toHaveLength(1);
+  });
+
+  test("rejects changing the line endings when reusing a wake key", async () => {
+    const { ctx, agent, submitted } = await fixture();
+    const request = { agentId: agent.id, key: "line-endings", prompt: "Task\r\nNext line\r\n" };
+    const first = await wakeAgent(ctx, request);
+    expect(await wakeAgent(ctx, request)).toEqual(first);
+    await expect(wakeAgent(ctx, { ...request, prompt: "Task\nNext line\n" })).rejects.toThrow("different task");
+    expect(submitted).toHaveLength(1);
+  });
+
+  test("cleans up an allocated agent workspace when workspace setup refuses the wake", async () => {
+    const { ctx, agent, submitted } = await fixture();
+    let linkedRun: string | undefined;
+    let removed: string | undefined;
+    ctx.workspaces.create = async (input) => {
+      linkedRun = input.anchors?.[0]?.id;
+      throw new Error("Workspace setup refused");
+    };
+    ctx.workspaces.query = async (query) => ({
+      items:
+        query?.anchors?.[0]?.id === linkedRun
+          ? [{ id: "failed-workspace", providerId: agentWorkspaceProvider } as never]
+          : [],
+      nextCursor: null,
+    });
+    ctx.workspaces.delete = async (id) => {
+      removed = id;
+    };
+    const result = await wakeAgent(ctx, { agentId: agent.id, key: "setup-refused", prompt: "Review" });
+    expect(result).toMatchObject({ status: "refused", reason: "Workspace setup refused" });
+    expect(submitted).toHaveLength(0);
+    expect(removed).toBe("failed-workspace");
   });
 
   test("links a uniquely anchored failed session whose workspace setup never completed", async () => {

@@ -66,8 +66,9 @@ function runRef(ctx: ExtensionContextBase, run: AgentRun): ResourceRef {
   return { type: runKind, id: run.id, projectId: ctx.projectId, extensionId: ctx.extensionId };
 }
 
-function checkRepeatedWake(run: AgentRun, promptHash: string) {
-  if (run.promptHash !== promptHash) throw new Error("This wake key has already been used with a different task.");
+async function checkRepeatedWake(run: AgentRun, promptHash: string, normalized: string) {
+  const expected = run.promptHash.startsWith("sha256:") ? promptHash : await hash(normalized);
+  if (run.promptHash !== expected) throw new Error("This wake key has already been used with a different task.");
   return runState(run);
 }
 
@@ -145,17 +146,26 @@ async function prepareWorkspace(ctx: CommandContext, receipt: AgentRun) {
   return ctx.workspaces.create({
     providerId: agentWorkspaceProvider,
     shorthandBase: "AGENT",
+    anchors: [{ ...runRef(ctx, receipt), role: "context" }],
     params: {
       agentId: receipt.agentId,
       identityRevision: receipt.identityRevision,
       memoryRevision: receipt.memoryRevision,
+      harnessId: receipt.harness,
     },
   });
 }
 
-async function removeRefusedWorkspace(ctx: CommandContext, id: string | undefined, attempted: boolean, error: unknown) {
-  if (id && (!attempted || (error instanceof Error && error.name === "SessionCreateRefused"))) {
-    await ctx.workspaces.delete(id).catch(() => undefined);
+async function removeWakeWorkspace(ctx: CommandContext, receipt: AgentRun, id?: string) {
+  try {
+    const workspaceId =
+      id ??
+      (await ctx.workspaces.query({ anchors: [runRef(ctx, receipt)], limit: 2 })).items.find(
+        (workspace) => workspace.providerId === agentWorkspaceProvider,
+      )?.id;
+    if (workspaceId) await ctx.workspaces.delete(workspaceId);
+  } catch (error) {
+    ctx.logger.warn("Could not remove the unsubmitted agent workspace.", { runId: receipt.id, error: String(error) });
   }
 }
 
@@ -169,13 +179,13 @@ export async function wakeAgent(ctx: CommandContext, input: z.input<typeof wakeS
 
   const { agent, record } = await loadAgent(ctx.storage, request.agentId);
   await requireDevice(ctx, agent);
-  const [id, promptHash] = await Promise.all([hash(JSON.stringify([agent.id, request.key])), hash(normalized)]);
+  const [id, digest] = await Promise.all([hash(JSON.stringify([agent.id, request.key])), hash(prompt)]);
+  const promptHash = `sha256:${digest}`;
   const existing = await loadRun(ctx.storage, id);
-  if (existing) return checkRepeatedWake(existing.run, promptHash);
+  if (existing) return checkRepeatedWake(existing.run, promptHash, normalized);
   await ensureAvailable(ctx, agent.activeRunId);
 
-  const [source, project] = await Promise.all([requireExecutionWorkspace(ctx, agent), ctx.workspaces.getDefault()]);
-  if (source.id !== project?.id) throw new Error("This agent must use the default project folder.");
+  await requireExecutionWorkspace(ctx, agent);
   const receipt: AgentRun = {
     id,
     projectId: ctx.projectId,
@@ -207,7 +217,7 @@ export async function wakeAgent(ctx: CommandContext, input: z.input<typeof wakeS
     } catch (error) {
       if (!(error instanceof StaleRevision)) throw error;
       const repeated = await loadRun(ctx.storage, id);
-      if (repeated) return checkRepeatedWake(repeated.run, promptHash);
+      if (repeated) return checkRepeatedWake(repeated.run, promptHash, normalized);
       throw error;
     }
 
@@ -237,7 +247,9 @@ export async function wakeAgent(ctx: CommandContext, input: z.input<typeof wakeS
       });
       return await finishRun(ctx, id, { status: "submitted", sessionId: session.id });
     } catch (error) {
-      await removeRefusedWorkspace(ctx, workspaceId, attempted, error);
+      if (!attempted || (error instanceof Error && error.name === "SessionCreateRefused")) {
+        await removeWakeWorkspace(ctx, receipt, workspaceId);
+      }
       return await resolveSubmissionError(ctx, receipt, attempted, error);
     }
   } finally {
@@ -293,6 +305,7 @@ export async function reconcileRun(ctx: CommandContext, id: string, decision: "a
       ],
     }),
   );
+  if (!result) await removeWakeWorkspace(ctx, run);
   return updated;
 }
 
