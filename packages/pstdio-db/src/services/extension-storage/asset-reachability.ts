@@ -55,7 +55,8 @@ const transferPage = async (
   const stale = items.filter((row) => row.created_at < input.cutoff && !isRetainedTransfer(row.expected));
   let removed = 0;
   for (const row of stale) {
-    const result = await remove(row.operation_id, assetReferenceSchema.parse(row.expected));
+    const { sha256, byteLength, mediaType } = row.expected;
+    const result = await remove(row.operation_id, assetReferenceSchema.parse({ sha256, byteLength, mediaType }));
     if (result.removed) removed++;
     if (result.expire && !row.cancelled_at) {
       await tx

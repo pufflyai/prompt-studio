@@ -1,4 +1,4 @@
-import { expect, spyOn, test } from "bun:test";
+import { expect, mock, spyOn, test } from "bun:test";
 import { mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
@@ -10,6 +10,7 @@ import {
   createTestHarnessRegistry,
   testHarnessId,
 } from "../../harnesses/test-harness-registry";
+import { invokeSessionHarnessOperation } from "../../sessions/session-harness-commands";
 import { createSessionInstructionFiles } from "../../sessions/session-instruction-files";
 import { createSessionsApi } from "./sessions";
 
@@ -26,9 +27,15 @@ test("durable concurrent wakes bind separate instruction files outside the share
   const tasks = ["  Task A\r\nwith indentation.  ", "\nTask B e\u0301xample.\r\n  "];
   const started = tasks.map(() => Promise.withResolvers<HarnessStartInput>());
   const finished = Promise.withResolvers<void>();
+  let canLoadInstructions = true;
+  const prepareOperation = mock(() => ({
+    execution: "exclusive" as const,
+    invoke: async () => ({ kind: "completed" as const }),
+  }));
   const harness = createTestHarnessRecord("instructions", {
     provider: {
-      capabilities: () => ["SessionInstructionFile"],
+      capabilities: () => (canLoadInstructions ? ["SessionInstructionFile"] : []),
+      prepareOperation,
       start: (_ctx, input) => {
         const index = tasks.indexOf(input.prompt);
         if (index < 0) throw new Error("The wake task was changed.");
@@ -123,6 +130,20 @@ test("durable concurrent wakes bind separate instruction files outside the share
     });
     expect(await app.deps.sessionQueueEntriesService.listPendingBySession(activeId)).toEqual([]);
 
+    canLoadInstructions = false;
+    await expectRejection(
+      invokeSessionHarnessOperation(app.deps, activeId, { kind: "command", text: "/compact" }),
+    ).toThrow("cannot load this session's saved instructions");
+    expect(prepareOperation).not.toHaveBeenCalled();
+
+    const disposable = (await app.deps.sessionQueueEntriesService.getSessionInstruction(receipts[0]!.sessionId))!.asset;
+    const retained = (await app.deps.sessionQueueEntriesService.getSessionInstruction(receipts[1]!.sessionId))!.asset;
+    const duplicate = await app.deps.assetTransferService.stage(
+      owner,
+      "published-ordinary-asset",
+      new Blob([approvals[1]!], { type: "text/markdown" }),
+    );
+    expect(duplicate).toEqual(retained);
     const unrelated = { workbenchId: project.id, extensionId: "pstdio.unrelated" };
     const immutable = await app.deps.assetTransferService.stage(unrelated, "unrelated", new Blob(["Stored asset"]));
     finished.resolve();
@@ -132,6 +153,8 @@ test("durable concurrent wakes bind separate instruction files outside the share
     for (const { instructionsPath } of inputs) {
       expect(await Bun.file(instructionsPath!).exists()).toBe(false);
     }
+    await expect(app.deps.assetTransferService.read(owner, disposable)).rejects.toMatchObject({ code: "ENOENT" });
+    expect(await new Response(await app.deps.assetTransferService.read(owner, duplicate)).text()).toBe(approvals[1]!);
     expect(await new Response(await app.deps.assetTransferService.read(unrelated, immutable)).text()).toBe(
       "Stored asset",
     );
