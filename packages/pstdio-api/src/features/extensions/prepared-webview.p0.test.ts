@@ -1,11 +1,22 @@
 import { afterEach, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { Worker } from "node:worker_threads";
 import { stopExtensionPreparation } from "pstdio-extensions";
 import { createPreparationClient } from "pstdio-extensions/preparation-client";
+import { preparedCacheRoot } from "pstdio-extensions/prepared-cache";
+import { acquireFileMutationLock } from "pstdio-paths";
 import { expectRejection } from "../../test-utils/expect-rejection";
 
 const roots: string[] = [];
@@ -47,6 +58,45 @@ test("batched prepared views expose their entry stylesheet to native webview met
     expect(await stylesheet.text()).toContain(`${index === 0 ? "first" : "second"}-icons`);
   }
 });
+
+for (const batch of [false, true])
+  test(`${batch ? "batch" : "single"} cached views handle maintenance and cancellation while awaiting a lease`, async () => {
+    const root = mkdtempSync(join(tmpdir(), "webview-lease-"));
+    roots.push(root);
+    process.env.PSTDIO_HOME = join(root, "home");
+    const packagePath = join(root, "source");
+    mkdirSync(packagePath);
+    writeFileSync(join(packagePath, "package.json"), JSON.stringify({ name: "leased-view" }));
+    const entryPath = join(packagePath, "main.ts");
+    writeFileSync(entryPath, "export default { value: true };");
+    const input = { packagePath, entryPath, packageName: "leased-view", installName: "leased-view" };
+    const { prepareWebviewArtifact, prepareWebviewArtifacts } = await import("./prepared-webview");
+    const controller = new AbortController();
+    const prepare = async () =>
+      batch
+        ? (await prepareWebviewArtifacts([input], controller.signal))[0]!
+        : prepareWebviewArtifact(input, controller.signal);
+    const cached = await prepare();
+    const contend = async (beforeRelease: () => void) => {
+      const lock = join(preparedCacheRoot(), "maintenance");
+      const release = acquireFileMutationLock(lock);
+      const pending = prepare();
+      try {
+        const waiting = () => readdirSync(`${lock}.lock`).some((file) => file.endsWith(".waiting"));
+        for (let attempt = 0; attempt < 2000 && !waiting(); attempt++) await Bun.sleep(1);
+        expect(waiting()).toBe(true);
+        beforeRelease();
+      } finally {
+        release();
+      }
+      return pending;
+    };
+    const repaired = await contend(() => rmSync(join(cached.distDir, "module.js")));
+    expect(await Bun.file(join(repaired.distDir, "module.js")).exists()).toBe(true);
+    await expectRejection(contend(() => controller.abort(new Error("Cancelled during maintenance")))).toThrow(
+      "Cancelled during maintenance",
+    );
+  });
 
 for (const batch of [false, true])
   test(`${batch ? "batch" : "single"} cached frontend preparation rejects cancellation during inspection`, async () => {

@@ -18,8 +18,10 @@ const locked = (work: (root: string) => undefined) => {
   const root = preparedCacheRoot();
   return withFileMutationLockAsync(join(root, "maintenance"), () => work(root));
 };
-export const retainPreparedArtifacts = (revisionId?: string, webviewIds: string[] = []) =>
+export const retainPreparedArtifacts = (revisionId?: string, webviewIds: string[] = [], entryPath?: string) =>
   locked((root) => {
+    // Maintenance ahead of this lease may have removed a previously warm entry.
+    if (entryPath && !existsSync(entryPath)) throw new Error("Prepared extension entry is no longer available.");
     const current = leases.get(root) ?? { revisions: new Set<string>(), webviews: new Set<string>() };
     if (revisionId) current.revisions.add(revisionId);
     for (const id of webviewIds) current.webviews.add(id);
@@ -38,6 +40,7 @@ export const retainPreparedRevision = (revision: PreparedExtensionRevision) =>
   retainPreparedArtifacts(
     revision.id,
     Object.values(revision.webviews ?? {}).map((view) => view.id),
+    revision.entryPath,
   );
 
 const records = (directory: string) => {

@@ -4,6 +4,7 @@ import {
   linkSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   renameSync,
@@ -15,6 +16,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { acquireFileMutationLock } from "pstdio-paths";
 import { extensionLoadKey, loadExtensionPackage } from "./loader";
 import { stopExtensionPreparation } from "./preparation-client";
 import {
@@ -131,6 +133,24 @@ test("unchanged preparation shares artifacts and dependency byte changes invalid
   expect((await readAcceptedRevision(source))?.id).toBe(first.id);
   const loaded = await loadExtensionPackage({ path: source }, [], { preparedRevision: next });
   expect(await loaded!.definition.commands![0].run({} as never, {})).toBe("second");
+});
+
+test("preparation rebuilds an entry removed by maintenance ahead of its lease", async () => {
+  const source = fixture();
+  const first = await prepareExtensionRevision(source);
+  const lock = join(preparedCacheRoot(), "maintenance");
+  const release = acquireFileMutationLock(lock);
+  const pending = prepareExtensionRevision(source);
+  try {
+    const waiting = () => readdirSync(`${lock}.lock`).some((file) => file.endsWith(".waiting"));
+    for (let attempt = 0; attempt < 2000 && !waiting(); attempt++) await Bun.sleep(1);
+    expect(waiting()).toBe(true);
+    rmSync(first.entryPath);
+  } finally {
+    release();
+  }
+  const repaired = await pending;
+  expect(readFileSync(repaired.entryPath, "utf8").length).toBeGreaterThan(0);
 });
 
 test("missing artifacts invalidate only their accepted revision", async () => {
