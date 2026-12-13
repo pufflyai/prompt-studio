@@ -119,12 +119,12 @@ export function ChannelList({ t, dirty, data, onSave }: ChannelListProps) {
     return <NewChannel t={t} onCancel={() => setAdding(false)} onSelect={(channel) => choose(channel, true)} />;
   return (
     <Stack gap="md">
-      <Dialog.Description>
+      <Text>
         {t(
           "channels.description",
           "Choose which channels can use Supervisor. Manage connections and bindings in Channels.",
         )}
-      </Dialog.Description>
+      </Text>
       {dirty && (
         <Text color="fg.muted" textStyle="label/S/regular">
           {t("channels.dirty", "Save or reset your instructions before granting access.")}
