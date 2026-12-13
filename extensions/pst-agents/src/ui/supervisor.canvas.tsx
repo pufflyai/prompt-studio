@@ -1,0 +1,169 @@
+import { Stack, Text } from "@chakra-ui/react";
+import { MarkdownEditor } from "@pstdio/ui/rich-text";
+import { useState } from "react";
+import { type ActivityTurn, ActivityView } from "./activity-view";
+import { PreviewHeader } from "./instructions-preview";
+import { SettingsView } from "./settings-view";
+import { PreviewMemories, usePreviewRoutines } from "./supervisor-preview";
+
+export default { title: "Extensions/Supervisor", fullscreen: true };
+
+const t = (_: string, fallback?: string) => fallback?.replace("{{name}}", "Supervisor") ?? "";
+
+export function Activity() {
+  const [files, setFiles] = useState<Record<string, File[]>>({});
+  const [sentId, setSentId] = useState<string>();
+  const [enabled, setEnabled] = useState(true);
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [session, setSession] = useState<string>();
+  const routines = usePreviewRoutines(t, enabled);
+  const [items, setItems] = useState<ActivityTurn[]>(() => [
+    {
+      id: "first",
+      threadId: "first",
+      actor: { name: "You" },
+      createdAt: new Date(Date.now() - 24 * 60000).toISOString(),
+      markdown: "Review the open tickets and pick the next issue.",
+      answer: {
+        createdAt: Date.now() - 23 * 60000,
+        text: "**PS-148** was the next priority. I moved it to Active and linked the investigation notes.",
+        truncated: false,
+      },
+      actions: [
+        {
+          id: "move",
+          summary: "Moved PS-148 from Todo to Active",
+          createdAt: new Date(Date.now() - 24 * 60000).toISOString(),
+        },
+      ],
+      status: "completed",
+      startsSession: true,
+      canReply: true,
+      canReflect: false,
+      canOpen: true,
+      needsResolution: false,
+    },
+    {
+      id: "follow-up",
+      threadId: "first",
+      actor: { name: "You" },
+      createdAt: new Date(Date.now() - 9 * 60000).toISOString(),
+      markdown: "What happens when the ticket list is narrow?",
+      answer: {
+        text: "The status and priority icons wrap below the title. I’ll keep them on the same row and let the title truncate first.\n\nI’ll also keep the full title available on hover and keyboard focus.",
+        createdAt: Date.now() - 8 * 60000,
+        truncated: false,
+      },
+      actions: [],
+      status: "completed",
+      startsSession: false,
+      canReply: true,
+      canReflect: false,
+      canOpen: true,
+      needsResolution: false,
+    },
+  ]);
+
+  return (
+    <ActivityView
+      t={t}
+      enabled={enabled}
+      name="Supervisor"
+      queryThread={session}
+      end={
+        session && (
+          <Text mb="sm" textStyle="label/S/medium" color="fg.muted">
+            Session preview
+          </Text>
+        )
+      }
+      drafts={drafts}
+      sentId={sentId}
+      files={files}
+      onFiles={(list, key = "") => setFiles((current) => ({ ...current, [key]: list }))}
+      upcoming={routines.actions}
+      onCancelUpcoming={(action) => routines.cancel(action.id)}
+      items={
+        session
+          ? items
+              .filter((item) => item.threadId === session)
+              .map((item) => ({ ...item, startsSession: false, canOpen: false }))
+          : items
+      }
+      onDraft={(value, key = "") => setDrafts((current) => ({ ...current, [key]: value }))}
+      onSubmit={(prompt, threadId) => {
+        if (!enabled) return;
+        const id = crypto.randomUUID();
+        setSentId(id);
+        setItems((current) => [
+          ...current.map((item) =>
+            item.threadId === threadId && item.status === "running" ? { ...item, status: "completed" } : item,
+          ),
+          {
+            id,
+            threadId: threadId ?? id,
+            actor: { name: "You" },
+            markdown: prompt || "Files attached.",
+            attachments: files[threadId ?? ""],
+            createdAt: new Date().toISOString(),
+            status: "running",
+            answer: null,
+            actions: [],
+            startsSession: !threadId,
+            canOpen: true,
+            canReply: true,
+            canReflect: false,
+            needsResolution: false,
+          },
+        ]);
+        setFiles((current) => ({ ...current, [threadId ?? ""]: [] }));
+        setDrafts((current) => ({ ...current, [threadId ?? ""]: "" }));
+      }}
+      onToggle={setEnabled}
+      onThread={setSession}
+      onAction={(_, id) => setSession(items.find((item) => item.id === id)?.threadId)}
+    />
+  );
+}
+
+export function Instructions() {
+  const [instructions, setInstructions] = useState("Help me maintain this project. Ask before contacting anyone.");
+  const [editorKey, setEditorKey] = useState(0);
+  const [savedInstructions, setSavedInstructions] = useState(instructions);
+  return (
+    <SettingsView
+      t={t}
+      section="instructions"
+      instructions={
+        <Stack gap="md">
+          <PreviewHeader
+            t={t}
+            dirty={instructions !== savedInstructions}
+            onSave={() => setSavedInstructions(instructions)}
+            onReset={() => {
+              setInstructions(savedInstructions);
+              setEditorKey((key) => key + 1);
+            }}
+          />
+          <MarkdownEditor
+            key={editorKey}
+            isEditable
+            ariaLabel="Instructions"
+            defaultState={savedInstructions}
+            onChange={setInstructions}
+            fullWidth
+          />
+        </Stack>
+      }
+    />
+  );
+}
+
+export function Memories() {
+  return <SettingsView t={t} section="memory" memory={<PreviewMemories t={t} />} />;
+}
+
+export function Routines() {
+  const routines = usePreviewRoutines(t, true);
+  return <SettingsView t={t} section="routines" routines={routines.panel} />;
+}
