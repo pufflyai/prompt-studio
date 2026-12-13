@@ -1,4 +1,4 @@
-import { Button, CloseButton, HStack, Stack, Text } from "@chakra-ui/react";
+import { Button, CloseButton, HStack, Input, Stack, Text } from "@chakra-ui/react";
 import {
   ActionErrorSlot,
   AlertMessage,
@@ -30,7 +30,7 @@ export interface CommandParamsRequest {
   record: { command: Pick<Command, "id" | "label" | "description" | "params" | "resourceMutation"> };
   action?: RegisteredMenuItem;
   label: string;
-  // Confirm-button label for the dialog (defaults to "Rename" for rename commands, otherwise "Run").
+  // Confirm-button label for the dialog (defaults to "Save" for rename commands, otherwise "Run").
   submitLabel?: string;
   args?: unknown;
   context?: WorkbenchCommandExecutionContext;
@@ -172,6 +172,7 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
   };
 
   const isValid =
+    (!titleParam || String(values[titleParam] ?? "").trim().length > 0) &&
     !unresolved &&
     Object.keys(options.validate(values)).length === 0 &&
     !Object.values(customFieldErrors).some(Boolean) &&
@@ -186,7 +187,7 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
           : undefined
       }
       open={request !== null}
-      size="lg"
+      size={titleParam ? "sm" : "lg"}
       scrollBehavior="inside"
       onOpenChange={(details) => !details.open && close()}
     >
@@ -237,7 +238,33 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
                   const custom = renderParamField?.({ ...fieldProps, context: request?.context });
                   return (
                     <Fragment key={entry.key}>
-                      {custom ?? <CommandParamField {...fieldProps} />}
+                      {entry.key === titleParam && entry.type === "text" ? (
+                        <Stack px="sm" py="2xs">
+                          <Input
+                            aria-label={entry.label ?? "Name"}
+                            placeholder={entry.label ?? "Name"}
+                            value={String(values[entry.key] ?? "")}
+                            disabled={fieldProps.disabled}
+                            aria-invalid={Boolean(fieldErrors[entry.key])}
+                            onFocus={(event) => event.target.select()}
+                            onChange={(event) => setValue(entry.key, event.target.value)}
+                            onKeyDown={(event) => {
+                              if (
+                                event.key === "Enter" &&
+                                !event.defaultPrevented &&
+                                !event.nativeEvent.isComposing &&
+                                isValid &&
+                                !submitting
+                              ) {
+                                event.preventDefault();
+                                void run();
+                              }
+                            }}
+                          />
+                        </Stack>
+                      ) : (
+                        (custom ?? <CommandParamField {...fieldProps} />)
+                      )}
                       {dynamic ? <CommandOptionStatus state={state} onRetry={() => options.retry(entry.key)} /> : null}
                       {fieldErrors[entry.key] ? (
                         <Text role="alert" px="sm" textStyle="paragraph/XS/regular" color="fg.error">
@@ -262,7 +289,7 @@ const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandP
                 Cancel
               </Button>
               <Button size="sm" variant="primary" disabled={!isValid} loading={submitting} onClick={() => void run()}>
-                {request?.submitLabel ?? (titleParam ? "Rename" : "Run")}
+                {request.submitLabel ?? (titleParam ? "Save" : "Run")}
               </Button>
             </HStack>
           </Dialog.Footer>

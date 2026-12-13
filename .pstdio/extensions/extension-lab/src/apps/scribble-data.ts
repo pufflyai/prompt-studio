@@ -1,8 +1,11 @@
+export const scribbleBooks = ["Studio", "Personal"] as const;
+export type ScribbleBook = (typeof scribbleBooks)[number];
+
 export interface ScribbleDocument {
   id: string;
   title: string;
   icon: string;
-  eyebrow: string;
+  book: ScribbleBook;
   intro: string;
   sections: readonly { title: string; body: string }[];
   tasks: readonly string[];
@@ -12,8 +15,8 @@ export const scribbleDocuments: readonly ScribbleDocument[] = [
   {
     id: "north-star",
     title: "North star",
-    icon: "Compass",
-    eyebrow: "PLANNING · UPDATED 2 MIN AGO",
+    icon: "FileText",
+    book: "Studio",
     intro: "A small map of the work we want to be proud of this autumn.",
     sections: [
       { title: "Why now", body: "The team has the right pieces. Our job is to connect them without adding noise." },
@@ -27,8 +30,8 @@ export const scribbleDocuments: readonly ScribbleDocument[] = [
   {
     id: "field-notes",
     title: "Field notes",
-    icon: "NotebookPen",
-    eyebrow: "RESEARCH · YESTERDAY",
+    icon: "FileText",
+    book: "Studio",
     intro: "Loose observations from a week spent watching people plan their work.",
     sections: [
       { title: "Patterns", body: "People write before they structure. The best tools let order arrive later." },
@@ -39,8 +42,8 @@ export const scribbleDocuments: readonly ScribbleDocument[] = [
   {
     id: "oslo-weekend",
     title: "Oslo weekend",
-    icon: "Map",
-    eyebrow: "PERSONAL · FRIDAY",
+    icon: "FileText",
+    book: "Personal",
     intro: "Coffee, long walks, and enough empty time to get pleasantly lost.",
     sections: [
       { title: "Saturday", body: "Start at Tim Wendelboe, walk the river, then take the ferry before dinner." },
@@ -51,8 +54,8 @@ export const scribbleDocuments: readonly ScribbleDocument[] = [
   {
     id: "reading-list",
     title: "Reading list",
-    icon: "Library",
-    eyebrow: "LIBRARY · 12 NOTES",
+    icon: "FileText",
+    book: "Personal",
     intro: "Books and essays worth returning to, with the useful bits close at hand.",
     sections: [
       { title: "Up next", body: "The Creative Act, Ways of Seeing, and a long essay about urban trees." },

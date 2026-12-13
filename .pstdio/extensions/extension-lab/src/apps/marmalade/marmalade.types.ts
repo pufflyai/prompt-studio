@@ -30,7 +30,7 @@ export interface MarmaladeProperties {
   color: string;
   fontSize: number;
   fontFamily: "sans-serif" | "serif" | "monospace";
-  fontWeight: "400" | "700";
+  fontWeight: "400" | "600" | "700";
   align: "left" | "center" | "right";
   strokeWidth: number;
 }
