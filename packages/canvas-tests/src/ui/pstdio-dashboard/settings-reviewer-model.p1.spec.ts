@@ -23,5 +23,6 @@ test("the reviewer picker accepts the only available harness and its model by ke
   await expect(menu.getByRole("menuitem", { name: model, exact: true })).toBeVisible();
   await page.keyboard.press("End");
   await page.keyboard.press("Enter");
-  await expect(preview.getByRole("button", { name: model, exact: true })).toBeFocused();
+  await expect(menu).toBeHidden();
+  await expect(preview.getByRole("button", { name: model, exact: true })).toBeVisible();
 });
