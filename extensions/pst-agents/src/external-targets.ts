@@ -23,6 +23,7 @@ import { hash } from "./runs";
 import { agentKey, saveRecords } from "./storage";
 
 const channelsSupervisor = "pstdio.channels.command.supervise";
+const channelsBindingApproval = "pstdio.channels.command.prepare-binding-approval";
 const identifier = z.string().regex(/^[A-Za-z0-9._:-]{1,160}$/);
 const installationSchema = z.strictObject({
   agentId: identifier,
@@ -55,13 +56,13 @@ type TargetRequest = z.infer<typeof requestSchema> & { operation: "start" | "con
 const unavailable = () =>
   Object.assign(new Error("This external agent target is unavailable."), { code: "target_unavailable" });
 
-const requireCaller = (ctx: CommandContext, kind: "owner" | "channels") => {
+const requireCaller = (ctx: CommandContext, kind: "owner" | "channels" | "binding") => {
   const identity = ctx.invocation.authority;
   if (identity?.version !== 1 || identity.projectId !== ctx.projectId || !identity.subject) throw unavailable();
   const subject = identity.subject;
-  if (kind === "owner" && subject.kind === "human") return identity;
-  if (kind === "channels" && subject.kind === "automation" && subject.commandRef === channelsSupervisor)
-    return identity;
+  if ((kind === "owner" || kind === "binding") && subject.kind === "human") return identity;
+  const command = kind === "binding" ? channelsBindingApproval : channelsSupervisor;
+  if (kind !== "owner" && subject.kind === "automation" && subject.commandRef === command) return identity;
   throw unavailable();
 };
 
@@ -128,6 +129,7 @@ export const channelContext = (agent: { configRevision: string; identityRevision
 
 export const approveExternal = defineCommand({
   id: "external-approve",
+  requiresOwnerConfirmation: true,
   title: l10n("external.approve", "Manage channel access"),
   params: {
     ...externalApprovalParams,
@@ -172,7 +174,7 @@ export const retireExternalBinding = defineCommand({
     generation: params.number({ required: true }),
   },
   async run(ctx, { revision, generation, ...fields }) {
-    const owner = requireCaller(ctx, "owner");
+    const caller = requireCaller(ctx, "binding");
     const input = installationSchema.parse(fields);
     const next = z.number().int().positive().parse(generation);
     const record = await ctx.storage.records.read(await policyAddress(ctx, input));
@@ -185,7 +187,7 @@ export const retireExternalBinding = defineCommand({
     if (!savedAgent.exists || savedAgent.deleted) return fenced;
     const agent = agentSchema.parse(savedAgent.value);
     await requireDevice(ctx, agent);
-    if (owner.deviceId !== agent.deviceId) throw unavailable();
+    if (caller.deviceId !== agent.deviceId) throw unavailable();
 
     await savePolicy(ctx, record, savedAgent, { ...policy, minimumBindingGeneration: next });
     return fenced;
@@ -197,9 +199,9 @@ export const externalPolicy = defineCommand({
   title: l10n("external.policy", "Read approved Slack agent target"),
   params: installationParams,
   async run(ctx, fields) {
-    const owner = requireCaller(ctx, "owner");
+    const caller = requireCaller(ctx, "binding");
     const { agent, policy } = await currentTarget(ctx, installationSchema.parse(fields), undefined);
-    if (!ctx.sessions.submissions || owner.deviceId !== agent.deviceId) throw unavailable();
+    if (!ctx.sessions.submissions || caller.deviceId !== agent.deviceId) throw unavailable();
     return { contractVersion: 1 as const, revision: policy.revision, agentId: policy.agentId };
   },
 });

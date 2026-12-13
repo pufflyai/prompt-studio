@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type { CommandContext, InvocationSubject, NavigationTarget } from "@pstdio/sdk/extensions";
+import type { InvocationSubject, NavigationTarget } from "@pstdio/sdk/extensions";
 import extension from "../extension";
 import { setAgentEnabled, showAgentState } from "./agent-state";
 import { externalApprovalView, openExternalApproval } from "./external-approval-ui";
@@ -82,6 +82,32 @@ test("rejects unverified and incompatible callers and invalidates a changed audi
   await updateIdentity(f.ctx, f.agent.id, f.agent.identityRevision, "Updated identity");
   await expect(startExternal.run(f.context(gateway), input)).rejects.toMatchObject({ code: "target_unavailable" });
   expect(f.inputs).toHaveLength(0);
+});
+
+test("the verified Channels binding job can inspect and retire approval but cannot grant access or submit tasks", async () => {
+  const f = await fixture();
+  const { revision } = await f.approve();
+  const bindingJob = f.context({ ...gateway, commandRef: "pstdio.channels.command.prepare-binding-approval" });
+  expect(await externalPolicy.run(bindingJob, f.installation)).toMatchObject({ revision });
+  await expect(externalPolicy.run(f.context(gateway), f.installation)).rejects.toMatchObject({
+    code: "target_unavailable",
+  });
+  await expect(approveExternal.run(bindingJob, { ...f.installation, enabled: true })).rejects.toMatchObject({
+    code: "target_unavailable",
+  });
+  await expect(startExternal.run(bindingJob, { ...f.start(), revision, prompt: "Do work" })).rejects.toMatchObject({
+    code: "target_unavailable",
+  });
+  const retired = { ...f.installation, revision, generation: 2 };
+  await expect(retireExternalBinding.run(f.context(gateway), retired)).rejects.toMatchObject({
+    code: "target_unavailable",
+  });
+  expect(await retireExternalBinding.run(bindingJob, retired)).toMatchObject({ fenced: true });
+  await expect(
+    startExternal.run(f.context(gateway), { ...f.start(), revision, prompt: "Do work" }),
+  ).rejects.toMatchObject({
+    code: "target_unavailable",
+  });
 });
 
 test("turning an agent off skips fresh channel wakes but preserves accepted thread receipts", async () => {
@@ -203,7 +229,7 @@ test("the project Agent keeps its Slack approval dialog alongside Activity", () 
   });
 });
 
-test("the localized approval dialog submits the selected Agent through the guarded command", async () => {
+test("the approval dialog opens the selected Agent with the guarded workbench command", async () => {
   const f = await fixture();
   const context = f.context(owner);
   const opened: NavigationTarget[] = [];
@@ -224,28 +250,8 @@ test("the localized approval dialog submits the selected Agent through the guard
     resource: { id: f.agent.id },
     params: { language: "fr" },
   });
-  if (target?.kind !== "dialog") throw new Error("Missing Slack approval dialog");
-  const renderer = { rendererId: externalApprovalView.id, resource: target.resource, pageParams: target.params };
-  const form = await externalApprovalView.body.query(context, { renderer });
-  expect(form.params).toMatchObject([
-    { id: "appId", name: "Identifiant de l’application" },
-    { id: "teamId" },
-    { id: "channelId" },
-    { id: "enabled", defaultValue: false },
-  ]);
-  let applied: Parameters<typeof approveExternal.run>[1] | undefined;
-  const execute = (async (command, { params }) => {
-    expect(command.id).toBe(approveExternal.id);
-    applied = params as Parameters<typeof approveExternal.run>[1];
-    return { ok: true, status: "success", value: await approveExternal.run(context, applied) };
-  }) as CommandContext["commands"]["execute"];
-  await externalApprovalView.body.onApply(
-    { ...context, commands: { ...context.commands, execute } },
-    { renderer, values: { ...f.installation, agentId: "another-agent", enabled: true } },
-  );
-  expect(applied).toEqual({ ...f.installation, enabled: true });
-  const result = await externalPolicy.run(context, f.installation);
-  expect(result).toMatchObject({ contractVersion: 1, agentId: f.agent.id });
+  expect(externalApprovalView.body).toMatchObject({ kind: "webview", capabilities: ["commands.execute"] });
+  expect(approveExternal.requiresOwnerConfirmation).toBe(true);
 });
 
 test("retries a Slack start with the same approved workspace when transport fails before admission", async () => {

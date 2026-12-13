@@ -1,56 +1,16 @@
-import { defineCommand, definePage, defineView, params, workbenchModes } from "@pstdio/sdk/extensions";
-import { z } from "zod";
-import french from "../l10n/fr.json" with { type: "json" };
+import { defineCommand, definePage, defineView, packageAsset, params, workbenchModes } from "@pstdio/sdk/extensions";
 import { ownedAgent } from "./commands";
 import { approveExternal } from "./external-targets";
 import { agentsPageReference } from "./navigation";
 import { agentKind, agentRef } from "./profiles";
 
-const inputs = [
-  ["appId", "external.app", "App ID"],
-  ["teamId", "external.team", "Workspace ID"],
-  ["channelId", "external.channel", "Channel ID"],
-] as const;
-const approval = z.object({
-  appId: z.string(),
-  teamId: z.string(),
-  channelId: z.string(),
-  enabled: z.boolean(),
-});
-
 export const externalApprovalView = defineView({
   id: "external-approval",
   title: approveExternal.title,
   body: {
-    kind: "controls",
-    async query(ctx, { renderer }) {
-      await ownedAgent(ctx, z.string().parse(renderer.resource?.id));
-      const inFrench = renderer.pageParams?.language === "fr";
-      return {
-        params: [
-          ...inputs.map(([id, key, fallback]) => ({
-            id,
-            name: inFrench ? french[key] : fallback,
-            type: "text" as const,
-            singleLine: true,
-            defaultValue: "",
-          })),
-          {
-            id: "enabled",
-            name: inFrench ? french["external.enabled"] : "Allow this channel",
-            type: "boolean" as const,
-            defaultValue: false,
-          },
-        ],
-      };
-    },
-    async onApply(ctx, { renderer, values }) {
-      const agentId = z.string().parse(renderer.resource?.id);
-      const result = await ctx.commands.execute(approveExternal.ref, {
-        params: { agentId, ...approval.parse(values) },
-      });
-      if (!result.ok) throw new Error(result.reason);
-    },
+    kind: "webview",
+    entry: packageAsset("./ui/channel-approval-entry.tsx", import.meta.url),
+    capabilities: ["commands.execute"],
   },
 });
 

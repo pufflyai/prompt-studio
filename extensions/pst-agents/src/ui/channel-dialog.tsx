@@ -235,7 +235,7 @@ function NewChannel({
   );
 }
 
-function ConnectedChannels({ client, agentId, t, dirty }: ScreenProps & DialogProps) {
+export function ConnectedChannels({ client, agentId, t, dirty }: ScreenProps & DialogProps) {
   const query = useRead(client, () => client.commands["ui.channels.list"]({ agentId }));
   if (query.error) return <ErrorMessage t={t} error={query.error} onRetry={query.refresh} />;
   if (!query.data) return <LoadingIndicator t={t} />;
