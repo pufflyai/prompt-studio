@@ -49,7 +49,7 @@ test("reopen the navigation, side, and bottom panels from their closed dividers"
       },
       dx === 0 ? "height" : "width",
     );
-    expect(releasedSize).toBeGreaterThan(0);
+    expect(releasedSize, "Closed divider drag must preview its panel before release").toBeGreaterThan(0);
     if (panel === "Bottom Panel") await expect(draft).toBeVisible();
     await expect(show).toBeVisible();
     await page.mouse.up();

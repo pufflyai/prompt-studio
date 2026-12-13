@@ -1,5 +1,25 @@
 [
   {
+    "runner": "playwright-component",
+    "file": "packages/canvas-tests/src/ui/pstdio-dashboard/panel-drag-open.p1.spec.ts",
+    "name": "reopen the navigation, side, and bottom panels from their closed dividers",
+    "platforms": ["darwin"],
+    "arch": "arm64",
+    "owner": "PS-919",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/pull/2956#issuecomment-7678620044",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/49140165803/job/151169908799",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/49119530674/job/151104486867"
+    ],
+    "removalCriteria": "Repair the intermittent closed-divider preview observation in PS-919, then restore stable execution with first-attempt Darwin arm64 Chromium evidence. Preserve the complete navigation, Side and Bottom drag workload, pre-release geometry, retained draft, sizing, keyboard and fullscreen assertions and original allowances. The case and covered drag/preview implementation passed both linked dry runs and the initial local owning-runner reproduction without changes. Execute the complete case once in its separate lane; other assertions, setup, cleanup, retries and missing or incomplete execution remain blocking. Remove the diagnostic assertion message when restoring stable execution.",
+    "failureMessageIncludes": [
+      "Closed divider drag must preview its panel before release",
+      "toBeGreaterThan",
+      "Expected: > 0",
+      "Received:   0"
+    ]
+  },
+  {
     "runner": "playwright-ui",
     "file": "packages/e2e/src/ui/notification-status-feedback.p2.spec.ts",
     "name": "dismissing a notification updates the inbox immediately and restores it on rejection",
