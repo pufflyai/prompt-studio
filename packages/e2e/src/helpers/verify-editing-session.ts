@@ -5,6 +5,7 @@ export const verifyEditingSession = async (page: Page) => {
   const inspector = page.frameLocator('iframe[title="Editing inspector"]:visible');
   const first = canvas.getByRole("textbox", { name: "Title", exact: true });
   const second = inspector.getByRole("textbox", { name: "Title", exact: true });
+  await first.waitFor({ timeout: 30_000 });
   await expect(first).toHaveValue("Original");
   const showSide = page.getByRole("button", { name: "Show Side Panel", exact: true });
   if (await showSide.isVisible()) await showSide.click();

@@ -29,7 +29,9 @@ export const verifyPackagedOpaqueWebview = async (
     outcome: { status: "success", value: { counter: 1 } },
   });
   await page.reload();
-  await expect(frame.getByLabel("Counter")).toHaveText("1");
+  const counter = frame.getByLabel("Counter");
+  await counter.waitFor({ timeout: 30_000 });
+  await expect(counter).toHaveText("1");
   await verifyPackagedWebviewRetention(page);
   await verifyPackagedShortcutReference(page, baseUrl, projectId, authorization);
 
@@ -49,7 +51,7 @@ export const verifyPackagedOpaqueWebview = async (
   await page.getByRole("button", { name: "Close Host settings", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.goto(`${baseUrl}/projects/${projectId}/extensions/test.webview-host/host`);
-  await expect(frame.getByLabel("Counter")).toHaveText("1");
+  await expect(counter).toHaveText("1");
   await expect
     .poll(() =>
       frame.locator("body").evaluate((body) =>
