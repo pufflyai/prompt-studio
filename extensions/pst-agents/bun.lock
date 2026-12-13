@@ -5,7 +5,7 @@
     "": {
       "name": "agents",
       "dependencies": {
-        "@pstdio/sdk": "0.51.0",
+        "@pstdio/sdk": "0.52.0-preview.sha-3f4a1157b334896e60eb7b51b6d6d3ebddc9633c",
         "zod": "^4.3.6",
       },
       "devDependencies": {
@@ -17,7 +17,7 @@
   "packages": {
     "@noble/hashes": ["@noble/hashes@2.5.0", "", {}, "sha512-SJV8dKyHXdSX3YveupF9LGoP5fzCZVsB0uC9m30zc0b3/K6yElQq4VKAaCnw06yr2/sznoE7FrBBFRVtiUi7nA=="],
 
-    "@pstdio/sdk": ["@pstdio/sdk@0.51.0", "", { "dependencies": { "@noble/hashes": "^2.4.0", "@tanstack/query-core": "5.90.20", "mustache": "^4.2.0", "yjs": "^13.6.29", "zod": "^4.3.6" }, "peerDependencies": { "@tanstack/react-query": "^5.0.0", "react": "19.2.4" }, "optionalPeers": ["@tanstack/react-query", "react"] }, "sha512-1fsvZSIz2fl48ld0ar7nFO2Z5yR8GenyL1JT5CYEyX3P3FAccfpn9dhh+O8RzJgtEHkSV3ZTWQibLdR9UtRvww=="],
+    "@pstdio/sdk": ["@pstdio/sdk@0.52.0-preview.sha-3f4a1157b334896e60eb7b51b6d6d3ebddc9633c", "", { "dependencies": { "@noble/hashes": "^2.4.0", "@tanstack/query-core": "5.90.20", "mustache": "^4.2.0", "yjs": "^13.6.29", "zod": "^4.3.6" }, "peerDependencies": { "@tanstack/react-query": "^5.0.0", "react": "19.2.4" }, "optionalPeers": ["@tanstack/react-query", "react"] }, "sha512-P88tKFLj1OM1No19K2Ykx9/pMVpXupaEEdZU/EWi8HwP4XsHoY3JmejxBeGDvA7kj9I9pTJwkv0lht7d/J8fQg=="],
 
     "@tanstack/query-core": ["@tanstack/query-core@5.90.20", "", {}, "sha512-OMD2HLpNouXEfZJWcKeVKUgQ5n+n3A2JFmBaScpNDUqSrQSjiveC7dKMe53uJUg1nDG16ttFPz2xfilz6i2uVg=="],
 
