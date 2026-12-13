@@ -82,5 +82,5 @@ export const createMemoryRecordReads = (input: {
       ...(page.total !== undefined && { total: page.total }),
     };
   };
-  return { qualified, local, observed, view, kindName, query };
+  return { qualified, local, observed, view, kindName, query, at };
 };

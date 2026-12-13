@@ -73,7 +73,7 @@ const compileModel = (
 
 export const compileModelBundle = (
   owner: string,
-  input: ModelBundle,
+  input: unknown,
   parameters: JsonObject = {},
   options: { validateOnly?: boolean } = {},
 ): CompiledBundle => {

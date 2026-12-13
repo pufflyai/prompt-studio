@@ -125,9 +125,11 @@ export class ReadModelEngine {
     };
   }
 
-  validateDefinition(definition: ModelBundle) {
+  validateDefinition(definition: unknown) {
     this.check();
-    this.storage.assertProfiles(compileModelBundle(this.input.owner, definition, {}, { validateOnly: true }));
+    const compiled = compileModelBundle(this.input.owner, definition, {}, { validateOnly: true });
+    this.storage.assertProfiles(compiled);
+    return compiled.definition;
   }
 
   assertRead(at: string) {

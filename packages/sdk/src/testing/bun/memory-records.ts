@@ -3,6 +3,7 @@ import { type RecordsContextData, recordsContextData } from "pstdio-api-contract
 import type {
   RecordKindDeclarations,
   RecordOutcome,
+  RecordReadModelBundle,
   Records,
   RecordsStorageApi,
 } from "pstdio-api-contracts/extension-kernel";
@@ -11,6 +12,8 @@ import { LocalObservations } from "pstdio-records/local-observations";
 import { assertQueryShape } from "pstdio-records/query-shape";
 import { createMemoryAssets } from "../memory-assets";
 import { createMemoryFiles } from "./memory-files";
+import type { MemoryRecordModelInputs } from "./memory-read-model-input-types";
+import { createMemoryRecordModels } from "./memory-read-models";
 import { createMemoryRecordCommit } from "./memory-records-commit";
 import { createMemoryRecordReads } from "./memory-records-reads";
 import { memoryFingerprint, memorySchema } from "./memory-records-values";
@@ -22,6 +25,10 @@ export interface MemoryRecordsOptions {
   ownerId?: string;
   deviceId?: string;
   runId?: string;
+  /** Immutable owner-relative declarations; the default is an admitted empty catalog. */
+  readModels?: readonly RecordReadModelBundle[];
+  /** Required when a declared input reads settings; values never come from fabricated defaults. */
+  modelInputs?: MemoryRecordModelInputs;
 }
 export interface MemoryRecordsFixture {
   records: Records;
@@ -32,6 +39,7 @@ export interface MemoryRecordsFixture {
 /** Bun-only fixture: the production Replica over independent :memory: SQLite and LocalOrderer. */
 export const createMemoryRecords = (options: MemoryRecordsOptions) => {
   const kinds = structuredClone(options.kinds);
+  const definitions = structuredClone(options.readModels ?? []);
   const owner = options.ownerId ?? "test.extension",
     device = options.deviceId ?? crypto.randomUUID();
   const namespace = JSON.stringify([options.projectId ?? "proj-1", "project", null]);
@@ -47,6 +55,7 @@ export const createMemoryRecords = (options: MemoryRecordsOptions) => {
     tail = Promise.resolve(),
     migrations = Promise.resolve(),
     positionCounter = 0;
+  let closeJob: Promise<void> | undefined;
   const stops = new Set<() => void>();
   const observations = new LocalObservations();
   const ready = async () => {
@@ -78,7 +87,7 @@ export const createMemoryRecords = (options: MemoryRecordsOptions) => {
         } satisfies RecordOutcome)
       : ({ operationId, state: "saved-locally" } satisfies RecordOutcome);
   };
-  const { qualified, local, observed, view, kindName, query } = createMemoryRecordReads({
+  const { qualified, local, observed, view, kindName, query, at } = createMemoryRecordReads({
     owner,
     scope,
     instance,
@@ -87,7 +96,19 @@ export const createMemoryRecords = (options: MemoryRecordsOptions) => {
     observations,
     ready,
   });
+  const models = createMemoryRecordModels({
+    store,
+    owner,
+    definitions,
+    inputs: options.modelInputs,
+    ready,
+    observe: at,
+    qualified,
+    local,
+    kindName,
+  });
   const records: Records = {
+    readModels: models.api,
     ids: {
       create: createStorageId,
       derive(key) {
@@ -165,13 +186,28 @@ export const createMemoryRecords = (options: MemoryRecordsOptions) => {
   const fixture: MemoryRecordsFixture = {
     records,
     storage: { records, assets, files },
-    async close() {
+    close() {
+      if (closeJob) return closeJob;
       closed = true;
       for (const stop of stops) stop();
-      await tail;
-      await migrations;
-      await store.durable();
-      store.close();
+      const closingModels = models.close();
+      closeJob = (async () => {
+        const failures = (await Promise.allSettled([tail, migrations, closingModels])).flatMap((result) =>
+          result.status === "rejected" ? [result.reason] : [],
+        );
+        try {
+          await store.durable();
+        } catch (error) {
+          failures.push(error);
+        }
+        try {
+          store.close();
+        } catch (error) {
+          failures.push(error);
+        }
+        if (failures.length) throw new AggregateError(failures, "Memory Records cleanup failed");
+      })();
+      return closeJob;
     },
   };
   return fixture;
