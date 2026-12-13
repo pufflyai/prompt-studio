@@ -1,4 +1,4 @@
-import { open, readdir, rm, writeFile } from "node:fs/promises";
+import { open, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import getReleasePlan from "@changesets/get-release-plan";
 import { readWorkspacePackages } from "../ci/workspace-packages";
@@ -13,7 +13,7 @@ export const coreReleasePackages = async (root: string) => {
 };
 
 const partitionNote = (text: string, packages: ReadonlySet<string>, file: string) => {
-  const opening = /^---(\r?\n)/.exec(text);
+  const opening = /^\uFEFF?---(\r?\n)/.exec(text);
   const closing = opening && /^---(?=\r?$)/m.exec(text.slice(opening[0].length));
   if (!opening || !closing) throw new Error(`Invalid changeset frontmatter in ${file}.`);
   const newline = opening[1]!;
@@ -27,15 +27,25 @@ const partitionNote = (text: string, packages: ReadonlySet<string>, file: string
     if (!match) throw new Error(`Invalid changeset entry in ${file}: ${line}`);
     (packages.has(match[1]!) ? chosen : retained).push(line);
   }
-  const format = (entries: string[]) => ["---", ...entries, text.slice(end)].join(newline);
+  const format = (entries: string[]) =>
+    [text.slice(0, start - newline.length), ...entries, text.slice(end)].join(newline);
   if (!chosen.length) return { selected: undefined, remainder: text };
   if (!retained.length) return { selected: text, remainder: undefined };
   return { selected: format(chosen), remainder: format(retained) };
 };
 
-const restoreFile = async (path: string, content: string | undefined) => {
-  if (content === undefined) await rm(path, { force: true });
-  else await Bun.write(path, content);
+const restoreFile = async ({ path, content }: { path: string; content?: string }) => {
+  if (content === undefined) {
+    await rm(path, { force: true });
+    return;
+  }
+  if (!(await Bun.file(path).exists()) || (await readFile(path, "utf8")) !== content) await Bun.write(path, content);
+};
+
+const restoreFiles = async (files: Parameters<typeof restoreFile>[0][], cause?: unknown) => {
+  const results = await Promise.allSettled(files.map(restoreFile));
+  const failures = results.flatMap((result) => (result.status === "rejected" ? [result.reason] : []));
+  if (failures.length) throw new AggregateError(failures, "Could not restore release files.", { cause });
 };
 
 type SyntheticNote = { name: string; content: string };
@@ -51,24 +61,24 @@ const projectNotes = async (
       .filter((entry) => entry.isFile() && entry.name.endsWith(".md") && entry.name !== "README.md")
       .map(async (entry) => {
         const path = join(directory, entry.name);
-        const original = await Bun.file(path).text();
+        const original = await readFile(path, "utf8");
         return { path, original, ...partitionNote(original, packages, entry.name) };
       }),
   );
   let completed = false;
   try {
     for (const note of notes) {
-      if (note.selected !== note.original) await restoreFile(note.path, note.selected);
+      if (note.selected !== note.original) await restoreFile({ path: note.path, content: note.selected });
     }
     await run();
     completed = true;
   } finally {
-    for (const note of notes) {
-      await restoreFile(
-        note.path,
-        completed && consume && note.selected !== undefined ? note.remainder : note.original,
-      );
-    }
+    await restoreFiles(
+      notes.map(({ path, selected, remainder, original }) => ({
+        path,
+        content: completed && consume && selected !== undefined ? remainder : original,
+      })),
+    );
   }
 };
 
@@ -152,13 +162,13 @@ const restoreReleaseOutputsOnFailure = async (
     paths.map(async (relative) => {
       const path = join(root, relative);
       const file = Bun.file(path);
-      return { path, content: (await file.exists()) ? await file.text() : undefined };
+      return { path, content: (await file.exists()) ? await readFile(path, "utf8") : undefined };
     }),
   );
   try {
     await run();
   } catch (error) {
-    await Promise.all(originals.map(({ path, content }) => restoreFile(path, content)));
+    await restoreFiles(originals, error);
     throw error;
   }
 };

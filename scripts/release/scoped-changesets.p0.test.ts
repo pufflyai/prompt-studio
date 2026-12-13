@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { versionScopedChangesets } from "./scoped-changesets";
+import { scopedChangesetStatus, versionScopedChangesets } from "./scoped-changesets";
 
 const fixture = async () => {
   const root = await mkdtemp(join(tmpdir(), "pstdio-scoped-release-"));
@@ -61,15 +61,34 @@ for (const first of ["extension", "core"] as const) {
   });
 }
 
-test("splitting a shared Changeset preserves the original body line endings", async () => {
+test("splitting a shared Changeset preserves the BOM and original body line endings", async () => {
   const root = await fixture();
   try {
     const mixed = join(root, ".changeset/mixed.md");
     const body = "Shared note.\r\nSecond line.\n";
-    await Bun.write(mixed, `---\n"host": minor\r\n"starter": patch\n---\n\n${body}`);
+    await Bun.write(mixed, `\uFEFF---\n"host": minor\r\n"starter": patch\n---\n\n${body}`);
     await versionScopedChangesets(root, new Set(["starter"]));
-    expect(await Bun.file(mixed).text()).toBe(`---\n"host": minor\n---\n\n${body}`);
+    expect(await readFile(mixed, "utf8")).toBe(`\uFEFF---\n"host": minor\n---\n\n${body}`);
   } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("release status restores unrelated notes without writing unchanged read-only notes", async () => {
+  const root = await fixture();
+  const readonly = join(root, ".changeset/a-core.md");
+  try {
+    const body = '---\n"host": patch\n---\n\nRead-only note.\n';
+    await Bun.write(readonly, body);
+    await chmod(readonly, 0o444);
+    const unrelated = join(root, ".changeset/other.md");
+    const original = `\uFEFF${await readFile(unrelated, "utf8")}`;
+    await Bun.write(unrelated, original);
+    await scopedChangesetStatus(root, new Set(["host", "sdk"]), "status.json");
+    expect(await Bun.file(readonly).text()).toBe(body);
+    expect(await readFile(unrelated, "utf8")).toBe(original);
+  } finally {
+    await chmod(readonly, 0o644);
     await rm(root, { recursive: true, force: true });
   }
 });
