@@ -41,17 +41,23 @@ export const retainPreparedWebviews = (completeIds: () => string[], signal: Abor
     if (ids.length) recordLease(root, undefined, ids);
   }, signal);
 
-export const retainPreparedArtifacts = (revisionId?: string, webviewIds: string[] = [], entryPath?: string) =>
+export const retainPreparedArtifacts = (
+  revisionId?: string,
+  webviewIds: string[] = [],
+  entryPath?: string,
+  signal?: AbortSignal,
+) =>
   locked((root) => {
     // Maintenance ahead of this lease may have removed a previously warm entry.
     if (entryPath && !existsSync(entryPath)) throw new Error("Prepared extension entry is no longer available.");
     recordLease(root, revisionId, webviewIds);
-  });
-export const retainPreparedRevision = (revision: PreparedExtensionRevision) =>
+  }, signal);
+export const retainPreparedRevision = (revision: PreparedExtensionRevision, signal?: AbortSignal) =>
   retainPreparedArtifacts(
     revision.id,
     Object.values(revision.webviews ?? {}).map((view) => view.id),
     revision.entryPath,
+    signal,
   );
 
 const records = (directory: string) => {

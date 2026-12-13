@@ -25,7 +25,8 @@ export const resolveRegistrySource = async (
   const descriptor =
     !input.skipRuntimeBundle &&
     release.bundles?.find((bundle) => bundle.host === releaseBundleHost() && bundle.sourceSha256 === release.sha256);
-  const warmed = descriptor && (await readWarmedExtensionRelease(descriptor, release));
+  const warmed = descriptor && (await readWarmedExtensionRelease(descriptor, release, input.signal));
+  input.signal?.throwIfAborted();
   if (warmed) {
     const ref = registrySourceRef({
       registry: source.url.replace(/\/$/, ""),

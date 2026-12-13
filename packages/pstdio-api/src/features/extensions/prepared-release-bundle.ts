@@ -68,6 +68,7 @@ const warmedSource = (root: string) => join(root, "editable-source");
 export const readWarmedExtensionRelease = async (
   descriptor: ExtensionReleaseBundle,
   release: { id: string; version: string; sha256: string },
+  signal?: AbortSignal,
 ) => {
   const id = warmedRevisionId(descriptor);
   const root = revisionRoot(id);
@@ -90,8 +91,12 @@ export const readWarmedExtensionRelease = async (
       access(revision.entryPath),
       ...Object.values(revision.webviews ?? {}).map((view) => access(join(view.distDir, "module.js"))),
     ]);
+    // Maintenance can collect the entire warm release before our turn. In that case
+    // use the verified download path instead of returning an evicted source.
+    await retainPreparedRevision(revision, signal);
     return { path: warmedSource(root), preparedRelease: revision };
   } catch {
+    signal?.throwIfAborted();
     return;
   }
 };
