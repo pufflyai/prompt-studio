@@ -1,5 +1,13 @@
 # harness-codex
 
+## 0.48.6
+
+_2026-12-13_
+
+### Patch Changes
+
+- e7cb127: Complete first-party extension translation catalogs, including Swedish.
+
 ## 0.48.5
 
 _2026-12-13_

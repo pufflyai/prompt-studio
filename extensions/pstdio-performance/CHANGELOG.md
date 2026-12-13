@@ -1,5 +1,13 @@
 # pstdio-performance
 
+## 0.2.3
+
+_2026-12-13_
+
+### Patch Changes
+
+- e7cb127: Complete first-party extension translation catalogs, including Swedish.
+
 ## 0.2.2
 
 _2026-12-03_
