@@ -1,5 +1,6 @@
 import type { PlacementIdentity } from "@pstdio/sdk/extensions";
 import type { WorkbenchWidgetPlacement } from "../../registries/layout/layout-types";
+import { PAGE_MAIN_SLOT_ID } from "../../registries/pages/page-main";
 import type { WorkbenchPageRegistryStoreState } from "../../registries/pages/page-registry";
 import type { OwnedPlacementState } from "../../registries/placements/owned-placement-lifecycle";
 import type { OwnedPlacementPreparation } from "../../registries/placements/owned-placement-preparation";
@@ -34,6 +35,8 @@ export const commitPreparedNavigation = (input: PreparedNavigationCommit) =>
       retainOutgoingViewerPins(input.core, input.pins, input.original);
       for (const transfer of input.transfers) {
         replaceViewerHost(input.core, transfer.source, transfer.destination);
+        const destination = transfer.destination.placementIdentity;
+        if (destination?.kind !== "page" || destination.slotId !== PAGE_MAIN_SLOT_ID) continue;
         const layout = input.core.layout;
         const source = layout
           .getLayout()
