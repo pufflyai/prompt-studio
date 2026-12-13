@@ -29,6 +29,13 @@
       "when": 1797021970078,
       "tag": "0003_checkpoint_clone_lookup",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1797134567029,
+      "tag": "0004_active_extension_owner",
+      "breakpoints": true
     }
   ]
 }

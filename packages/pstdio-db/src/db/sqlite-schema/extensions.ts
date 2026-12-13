@@ -30,6 +30,7 @@ export const installed_extension_sources = sqliteTable(
     check("extensions_source_kind_check", sql`${table.source_kind} IN ('local_path', 'git', 'registry')`),
     check("extensions_status_check", sql`${table.status} IN ('pending', 'loaded', 'error', 'missing', 'disabled')`),
     uniqueIndex("installed_ext_source_path_uq").on(table.source_path),
+    index("installed_ext_identity_idx").on(table.extension_id, table.id),
   ],
 );
 

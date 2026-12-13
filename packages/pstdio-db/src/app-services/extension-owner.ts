@@ -1,11 +1,39 @@
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
 import type { SqliteDbClient } from "../db/connection.sqlite";
 import { project_extensions as instances, installed_extension_sources as sources } from "../db/schemas.sqlite";
-import { parseProjectExtensionId } from "./instance-row";
+import { parseProjectExtensionId, projectExtensionId } from "./instance-row";
+
+export const extensionActiveOwnerQuery = (db: SqliteDbClient, projectId: string, extensionId: string) => {
+  const matching = db
+    .select({ id: sources.id })
+    .from(sources)
+    .where(eq(sources.extension_id, canonicalExtensionId(extensionId)));
+  return db
+    .select({ projectId: instances.project_id, installedExtensionId: instances.extension_ref })
+    .from(instances)
+    .where(
+      and(eq(instances.project_id, projectId), eq(instances.enabled, true), inArray(instances.extension_ref, matching)),
+    )
+    .orderBy(asc(instances.extension_ref))
+    .limit(2);
+};
 
 // Local source/instance IDs select a provider; only its canonical extension identity owns records.
 export const createSqliteExtensionOwners = (db: SqliteDbClient) => ({
+  resolveActive(projectId: string, extensionId: string) {
+    const rows = extensionActiveOwnerQuery(db, projectId, extensionId).all();
+    if (rows.length > 1)
+      throw Object.assign(new Error("Multiple enabled extension providers"), { code: "extension_identity_conflict" });
+    const row = rows[0];
+    return row
+      ? {
+          ...row,
+          extensionId: canonicalExtensionId(extensionId),
+          extensionInstanceId: projectExtensionId(row.projectId, row.installedExtensionId),
+        }
+      : null;
+  },
   resolveInstance(id: string, projectId?: string) {
     const key = parseProjectExtensionId(id);
     if (!key || (projectId !== undefined && key.projectId !== projectId)) return null;
