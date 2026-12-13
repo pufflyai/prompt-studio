@@ -81,6 +81,7 @@ const confirmOwnerAction = async (
 ) => {
   const confirmed = await palette?.requestConfirmation(text(command.title, command.id), {
     signal,
+    buttonLabel: text(command.title, command.id),
     description: JSON.stringify(
       { params: body.params, resource: body.resource, workspaceId: body.workspaceId },
       null,

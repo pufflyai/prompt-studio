@@ -7,7 +7,7 @@ import {
 } from "pstdio-api-contracts";
 import { ProjectNotFoundError } from "../../../services/extension-service";
 import type { AppBindings, AppRouteHandler } from "../../../types";
-import { resolveHttpInvocationAuthority } from "../../invocation-authority/http";
+import { resolveHttpCommandAuthority } from "../../invocation-authority/http";
 import type { ExtensionsRouteDeps } from "../deps";
 import {
   CommandWorkspaceNotFoundError,
@@ -60,14 +60,15 @@ export const executeExtensionCommandHandler = (
   const handler = async (c: Context<AppBindings>) => {
     const { commandId, projectId } = c.req.param();
     const body = (await c.req.json()) as CommandExecuteBody;
+    const { authority, signal } = resolveHttpCommandAuthority(deps, c, projectId, body.ownerConfirmed === true);
 
     try {
       const response = await executeProjectExtensionCommand(deps, {
         projectId,
         commandId,
         body,
-        authority: await resolveHttpInvocationAuthority(deps, c, projectId, body.ownerConfirmed === true),
-        signal: c.req.raw.signal,
+        authority,
+        signal: signal ? AbortSignal.any([c.req.raw.signal, signal]) : c.req.raw.signal,
       });
       return c.body(JSON.stringify(response), 200, { "Content-Type": "application/json" });
     } catch (error) {

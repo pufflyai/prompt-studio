@@ -10,6 +10,34 @@ import {
 import { createWorkbench, getWorkbenchOperations } from "@/workbench/public/index";
 import { createFrameCommandAdapters, executeWebviewCommand } from "./extension-webview-command";
 
+test("the production frame forwards approval for its captured command and inputs", async () => {
+  const workbench = createWorkbench();
+  const projectId = "project";
+  const commandId = "example.approvals.command.grant";
+  const calls: unknown[] = [];
+  const frame = createFrameCommandAdapters({
+    workbench,
+    projectId,
+    declarations: () => ({
+      commands: [
+        { id: commandId, extensionId: "example.approvals", title: "Approve grant", requiresOwnerConfirmation: true },
+      ],
+    }),
+    clearError() {},
+    async execute(request) {
+      calls.push(request);
+      return { outcome: { ok: true, status: "success" } };
+    },
+  });
+  const pending = frame.executeEditingCommand({ commandId, params: { destination: "selected" } });
+  expect(calls).toHaveLength(0);
+  const confirmation = workbench.commandPalette.store.getState().confirmation;
+  expect(confirmation?.description).toContain("selected");
+  confirmation?.resolve(true);
+  await pending;
+  expect(calls).toMatchObject([{ commandId, ownerConfirmed: true, params: { destination: "selected" } }]);
+});
+
 describe("executeWebviewCommand", () => {
   test("runs registered workbench commands in the host", async () => {
     const workbench = createWorkbench();

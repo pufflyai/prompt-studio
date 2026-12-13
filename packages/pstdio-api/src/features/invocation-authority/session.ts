@@ -20,6 +20,13 @@ export const withSessionInvocation = async (
   const session = await deps.sessionService.get(input.sessionId);
   if (!queued?.dispatch_started_at || queued.session_id !== input.sessionId || session?.project_id !== input.projectId)
     throw new Error("Invocation request does not belong to this session and project.");
+  input.signal?.throwIfAborted();
+  if (
+    session.status === "cancelled" ||
+    entry.cancellationRequested ||
+    deps.sessionService.store.get(input.sessionId) !== entry
+  )
+    throw new DOMException("Session was cancelled or replaced.", "AbortError");
   const requestId = submittedRequestId(input.sessionId, position);
   entry.invocationRequestId = requestId;
   const lease = authority.issue(
@@ -37,9 +44,11 @@ export const withSessionInvocation = async (
       !input.signal?.aborted,
     () => entry.invocationSteeringCount > 0,
   );
+  entry.invocationLease = lease;
   input.signal?.addEventListener("abort", lease.revoke, { once: true });
   const revoke = () => {
     input.signal?.removeEventListener("abort", lease.revoke);
+    if (entry.invocationLease === lease) entry.invocationLease = undefined;
     lease.revoke();
   };
   try {

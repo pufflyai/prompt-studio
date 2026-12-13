@@ -17,12 +17,23 @@ type BuildMiddlewareContext = (
 ) => Promise<CommandContext> | CommandContext;
 type MiddlewareHost = Pick<CommandRunnerHostDeps, "authorizeInvocation" | "onExtensionReloadRequired">;
 
-const applyMiddlewareChain = async (
+const applyMiddleware = (invocation: CommandInvocation, result: CommandMiddlewareResult): CommandInvocation => {
+  if (!result) return invocation;
+  if (result.type === "patchParams")
+    return { ...invocation, params: { ...invocation.params, ...(result.params as JsonObject) } };
+  if (result.type === "replaceParams") return { ...invocation, params: result.params as JsonObject };
+  if (result.type === "replaceInvocation") return result.invocation as CommandInvocation;
+  return invocation;
+};
+
+export const runMiddlewareChain = async (
   middlewares: RuntimeMiddlewareRecord[],
   initialInvocation: CommandInvocation,
   buildCtx: BuildMiddlewareContext,
   host: MiddlewareHost,
+  options?: { preserveInvocation?: boolean },
 ): Promise<MiddlewareChainResult> => {
+  const confirmed = options?.preserveInvocation ? structuredClone(initialInvocation) : undefined;
   let invocation = initialInvocation;
 
   for (const mw of middlewares) {
@@ -44,9 +55,7 @@ const applyMiddlewareChain = async (
       };
     }
 
-    if (!result || result.type === "continue") continue;
-
-    if (result.type === "reject") {
+    if (result && result.type === "reject") {
       const { type: _type, ...rejection } = result;
       return {
         status: "reject",
@@ -54,41 +63,17 @@ const applyMiddlewareChain = async (
       };
     }
 
-    if (result.type === "patchParams") {
-      invocation = { ...invocation, params: { ...invocation.params, ...(result.params as JsonObject) } };
-      continue;
-    }
-
-    if (result.type === "replaceParams") {
-      invocation = { ...invocation, params: result.params as JsonObject };
-      continue;
-    }
-
-    if (result.type === "replaceInvocation") {
-      invocation = result.invocation as CommandInvocation;
+    invocation = applyMiddleware(invocation, result);
+    if (confirmed && !isDeepStrictEqual(confirmed, invocation)) {
+      return {
+        status: "reject",
+        rejection: {
+          code: "owner_confirmation_changed",
+          reason: "The confirmed command inputs changed before execution.",
+        },
+      };
     }
   }
 
   return { status: "continue", invocation };
-};
-
-export const runMiddlewareChain = async (
-  middlewares: RuntimeMiddlewareRecord[],
-  initialInvocation: CommandInvocation,
-  buildCtx: BuildMiddlewareContext,
-  host: MiddlewareHost,
-  options?: { preserveInvocation?: boolean },
-): Promise<MiddlewareChainResult> => {
-  const confirmed = options?.preserveInvocation ? structuredClone(initialInvocation) : undefined;
-  const result = await applyMiddlewareChain(middlewares, initialInvocation, buildCtx, host);
-  if (confirmed && result.status === "continue" && !isDeepStrictEqual(confirmed, result.invocation)) {
-    return {
-      status: "reject",
-      rejection: {
-        code: "owner_confirmation_changed",
-        reason: "The confirmed command inputs changed before execution.",
-      },
-    };
-  }
-  return result;
 };
