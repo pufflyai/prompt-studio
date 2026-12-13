@@ -455,7 +455,7 @@ test.each([
   }
 });
 
-test("a contested Stop recovers a saved transcript after both receipt writes fail", async () => {
+test.each(["receipt write", "terminal update"])("Stop during the %s recovers a saved transcript", async (phase) => {
   const f = await fixture();
   const entered = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
@@ -470,11 +470,21 @@ test("a contested Stop recovers a saved transcript after both receipt writes fai
   });
   const record = spyOn(queue, "recordSubmissionMessages")
     .mockImplementationOnce(async () => {
-      entered.resolve();
-      await release.promise;
+      if (phase === "receipt write") {
+        entered.resolve();
+        await release.promise;
+      }
       throw new Error("Temporary receipt write failure");
     })
     .mockRejectedValueOnce(new Error("Receipt write still unavailable"));
+  const transitionStatus = sessionService.transitionStatus;
+  const transition = spyOn(sessionService, "transitionStatus").mockImplementation(async (...args) => {
+    if (phase === "terminal update" && args[1] === "completed") {
+      entered.resolve();
+      await release.promise;
+    }
+    return transitionStatus(...args);
+  });
   try {
     const submitted = await f.api.submissions.submit(f.request);
     await entered.promise;
@@ -488,6 +498,7 @@ test("a contested Stop recovers a saved transcript after both receipt writes fai
     });
   } finally {
     release.resolve();
+    transition.mockRestore();
     record.mockRestore();
     retired.mockRestore();
     await f.app.close();
