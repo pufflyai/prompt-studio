@@ -19,7 +19,7 @@ const Frame = ({ role, state }: { role: string; state: string }) => {
       }}
     >
       <Stack h="2xl" maxH="full" minH="0" gap="0">
-        <TeamSettings projectId="canvas-project" />
+        <TeamSettings managedExtensionsEnabled projectId="canvas-project" />
       </Stack>
     </CloudContext>
   );

@@ -16,7 +16,7 @@ import { benchmarkCommands, syncCommandRef } from "./src/benchmarks/commands";
 import { diagnosticsCommands } from "./src/diagnostics/commands";
 import { commands as insightsCommands } from "./src/insights/commands";
 import { analysisIndex } from "./src/insights/store";
-import { navigationTrees, pages, viewMenus, views } from "./src/pages";
+import { navigationTrees, pages, statusBarItems, viewMenus, views } from "./src/pages";
 import { healthSync, releaseCommands } from "./src/releases/commands";
 
 const ISOLATED_COMMAND = ["bun", "run", "dev:isolated"];
@@ -179,6 +179,7 @@ export default defineExtension({
   ],
   views,
   pages,
+  statusBarItems,
   // Experimental themes that exercise every `pstdio.uiCore` style; kept here until they are ready to bundle.
   themes: [
     defineTheme({
