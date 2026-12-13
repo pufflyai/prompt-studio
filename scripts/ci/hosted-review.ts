@@ -16,8 +16,8 @@ const inventory = join(directory, "review.json");
 // checkout and install per package. Never split the files of an assigned run.
 const group = (run: PlannedRun) => {
   if (!run.job) throw new Error(`Missing review job for ${run.id}`);
-  if (run.priority === "P0" && run.runner === "bun") return "unit";
-  if (run.priority === "P0" && run.runner === "api") return "api-unit";
+  if (run.priority === "P0" && run.job.startsWith("database-")) return "database-unit";
+  if (run.job === "repository") return "contracts";
   if (run.runner === "integration" || run.job.startsWith("contracts-")) return "contracts";
   if (run.smoke || run.job === "local-additions") return "smoke-and-additions";
   // Pair adjacent shards on broad reviews. Each keeps its own identity and evidence.
@@ -32,11 +32,15 @@ const planReview = async () => {
   const { testPlan } = review.plan;
   validateTestPlan(testPlan);
   const groups = new Set(testPlan.runs.map(group));
-  const matrix = [...groups].map((name) => ({
-    name,
-    browser: testPlan.runs.some((run) => group(run) === name && !["bun", "api", "integration"].includes(run.runner)),
-  }));
-  matrix.push({ name: "checks", browser: false });
+  const matrix = [...groups].map((name) => {
+    const runners = testPlan.runs.filter((run) => group(run) === name).map((run) => run.runner);
+    return {
+      name,
+      browser: runners.some((runner) => !["bun", "api", "integration"].includes(runner)),
+      webkit: runners.includes("packaged-browser"),
+    };
+  });
+  matrix.push({ name: "checks", browser: false, webkit: false });
   await Bun.write(inventory, JSON.stringify(review));
   await Bun.write(join(directory, "plan.json"), JSON.stringify(testPlan));
   appendFileSync(process.env.GITHUB_OUTPUT!, `matrix=${JSON.stringify(matrix)}\n`);

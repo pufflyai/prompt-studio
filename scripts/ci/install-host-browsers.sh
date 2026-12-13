@@ -14,7 +14,9 @@ printf 'Dir::Etc::sourceparts "%s";\n' "$sources" | sudo tee "$config"
 if [[ "${GITHUB_JOB:-}" == isolated_review ]]; then
   # Temporary isolated-review mirror selection (ADR 0170).
   printf '%s\n' 'https://azure.archive.ubuntu.com/ubuntu' | sudo tee /etc/apt/apt-mirrors.txt
-  bun run --cwd packages/e2e playwright install --with-deps chromium firefox
+  browsers=(chromium firefox)
+  if [[ "${REVIEW_WEBKIT:-}" == true ]]; then browsers+=(webkit); fi
+  bun run --cwd packages/e2e playwright install --with-deps "${browsers[@]}"
   sudo apt-get install -y openbox x11-utils
 else
   bunx playwright@1.60.0 install --with-deps chromium

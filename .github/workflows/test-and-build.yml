@@ -144,6 +144,8 @@ jobs:
           path: test-results/ci
       - name: Prepare browser prerequisites
         if: matrix.browser
+        env:
+          REVIEW_WEBKIT: ${{ matrix.webkit }}
         run: bash scripts/ci/install-host-browsers.sh
       - name: Run assigned review checks in the disposable checkout
         env:
