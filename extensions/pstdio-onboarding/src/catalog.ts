@@ -1,6 +1,7 @@
 import { Code2, SquareKanban } from "lucide-react";
 import type { ComponentType } from "react";
 import {
+  catalogId,
   type OnboardingHarness,
   type OnboardingInfo,
   type OnboardingWorkArea,
@@ -84,7 +85,8 @@ export const resolveWorkExtensionSections = (
   inventory: WorkExtensionInventory,
   packs?: OnboardingInfo["packs"],
 ) => {
-  const choices = resolveExtensionChoices(inventory);
+  const marketplace = inventory.marketplace.map((entry) => ({ ...entry, extensionId: catalogId(entry) }));
+  const choices = resolveExtensionChoices({ extensions: inventory.extensions, marketplace });
   const selectedIds = new Set(onboardingExtensions(selected, packs));
   const tools: string[] = [];
   // Visiting newly added IDs also expands nested packs and deduplicates shared members.
@@ -111,7 +113,7 @@ export const resolveWorkExtensionSections = (
     installedExtensions: [...installed.values()]
       .filter(({ extensionId }) => !toAdd.has(extensionId))
       .map(({ extensionId, displayName, icon }) => ({ key: extensionId, name: displayName, icon })),
-    availableExtensions: inventory.marketplace
+    availableExtensions: marketplace
       .filter(
         ({ extensionId, installName, installed: onDevice, extensionPack }) =>
           !onDevice &&

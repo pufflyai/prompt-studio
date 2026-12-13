@@ -42,3 +42,19 @@ test("work areas show shared tools once and keep packs out of every extension li
   expect(sections.installedExtensions).toEqual([]);
   expect(sections.availableExtensions).toEqual([]);
 });
+
+test("qualified catalog install names resolve packs and their tools without separate IDs", () => {
+  const sections = resolveWorkExtensionSections(
+    ["coding"],
+    {
+      extensions: [],
+      marketplace: [
+        { installName: "alice.kit", displayName: "Kit", extensionPack: ["alice.notes"] },
+        { installName: "alice.notes", displayName: "Notebook" },
+      ],
+    },
+    { coding: ["alice.kit"], planning: [] },
+  );
+  expect(sections.extensionsToAdd.map(({ name }) => name)).toEqual(["Notebook"]);
+  expect(sections.availableExtensions).toEqual([]);
+});

@@ -40,6 +40,12 @@ export interface PackEntry {
   extensionPack?: readonly string[];
 }
 
+export const catalogId = ({ extensionId, installName, publisher }: PackEntry) => {
+  if (extensionId) return extensionId;
+  if (installName.includes(".")) return installName;
+  return publisher ? `${publisher}.${installName}` : undefined;
+};
+
 export const packMembers = (
   inventory: { extensions: readonly PackEntry[]; marketplace: readonly PackEntry[] },
   id: string,
@@ -47,6 +53,6 @@ export const packMembers = (
   // Installation reuses the first matching project source before consulting the registry.
   const entry =
     inventory.extensions.find((entry) => entry.extensionId === id) ??
-    inventory.marketplace.find((entry) => (entry.extensionId ?? `${entry.publisher}.${entry.installName}`) === id);
+    inventory.marketplace.find((entry) => catalogId(entry) === id);
   return entry?.extensionPack;
 };
