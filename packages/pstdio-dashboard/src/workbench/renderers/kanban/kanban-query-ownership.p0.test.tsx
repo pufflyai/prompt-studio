@@ -202,7 +202,6 @@ test("status moves keep loaded pages visible and the next scroll still appends",
   });
   expect(revision).toBe(2);
   expect(board.rows[2]).toBe(untouched);
-  expect(board.page?.onLoadMore).toBeFunction();
   await act(async () => board.page?.onLoadMore?.());
   expect(board.rows.map(({ id }) => id)).toEqual(["0", "1", "2", "3", "4", "5"]);
 });

@@ -228,6 +228,11 @@ export default defineExtension({
   ],
   skills: [
     defineSkill({
+      id: "prune-tests",
+      title: "Prune tests",
+      source: packageAsset("./skills/prune-tests", import.meta.url),
+    }),
+    defineSkill({
       id: "patch-release",
       title: "Patch release",
       source: packageAsset("./skills/patch-release", import.meta.url),

@@ -66,6 +66,7 @@ export const selectCiTests = (
   priorities: TestPriority[],
   timingSnapshot?: TestTimingSnapshot,
   coverage = false,
+  requiredProfile = false,
 ) => {
   const functional = priorities.filter((priority) => priority !== "P0");
   const selected = files.filter((file) => {
@@ -87,7 +88,7 @@ export const selectCiTests = (
           target = 100;
         }
         if (api && priority === "P1") {
-          maximum = 5;
+          maximum = requiredProfile ? 6 : 5;
           target = 50;
         }
         const timings = compatibleTestTimings(timingSnapshot, {
@@ -141,8 +142,9 @@ export const selectCiTests = (
     ["packaged-cli", "packaged-browser", "vite"].flatMap((runner) => {
       const matching = selected.filter((file) => testRunner(file) === runner && priorityFromFile(file) === priority);
       let shards = 1;
+      if (requiredProfile && priority === "P1" && runner === "packaged-cli") shards = 2;
       if (priority === "P2" && runner === "packaged-cli") shards = 4;
-      if (priority === "P2" && runner === "packaged-browser") shards = 3;
+      if (priority === "P2" && runner === "packaged-browser") shards = requiredProfile ? 6 : 3;
       const suite = runner.replace("packaged-", "");
       return fileRows(matching, shards, priority).map((row) => ({ ...row, suite, shard: `${row.shard}/${row.total}` }));
     }),

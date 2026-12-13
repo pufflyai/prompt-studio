@@ -161,7 +161,15 @@ export const resolveBaseScope = (input: CiScopeInput) => {
   const coverage = coverageForScope(input, production, releaseChannel, signedCandidate);
   const requiredProfile = stage === "pull_request" || stage === "merge_queue";
   const checkOwners = requiredProfile ? packages.map((pkg) => pkg.name).sort() : affectedOwners;
-  const matrices = selectCiTests(tests, packages, affectedOwners, prioritiesFor(stage), input.timingSnapshot, coverage);
+  const matrices = selectCiTests(
+    tests,
+    packages,
+    affectedOwners,
+    prioritiesFor(stage),
+    input.timingSnapshot,
+    coverage,
+    requiredProfile,
+  );
   if (requiredProfile) {
     const baseline = selectCiTests(tests, packages, checkOwners, ["P0"], input.timingSnapshot, coverage);
     matrices.databaseMatrix = [
@@ -184,6 +192,8 @@ export const resolveBaseScope = (input: CiScopeInput) => {
         packages.map((pkg) => pkg.name),
         ["P1", "P2"],
         input.timingSnapshot,
+        coverage,
+        requiredProfile,
       ).packagedMatrix
     : [];
   const componentMatrix = production ? matrices.componentMatrix : [];
