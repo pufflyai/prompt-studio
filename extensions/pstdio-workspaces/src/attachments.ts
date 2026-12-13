@@ -48,7 +48,9 @@ const findAttachment = async (ctx: ExtensionContextBase, resource?: ResourceRef)
 const linkedTarget = async (ctx: ExtensionContextBase, resource?: ResourceRef) => {
   if (!resource) return undefined;
   const [opening] = await ctx.resources.resolveOpenings([resource]);
-  return opening?.target;
+  const target = opening?.target;
+  if (!target || target.kind === "compound" || target.region) return target;
+  return { ...target, region: "side" as const, open: target.open ?? ("preview" as const) };
 };
 
 const resolveAttachment = defineCommand({
@@ -108,6 +110,7 @@ const openDetails = (ctx: ExtensionContextBase, match: { workspaceId: string; en
     kind: "page",
     page: workspacePages.attachmentDetails,
     region: "side",
+    open: "preview",
     resource: attachmentResource(ctx.project.id, match.workspaceId, match.entry),
   });
 
@@ -115,9 +118,8 @@ const viewAttachmentDetails = defineCommand({
   id: "view-attachment-details",
   title: attachmentDetailsTitle,
   readOnly: true,
-  params: { rowId: params.text({ required: true }) },
-  async run(ctx, { rowId }) {
-    const match = await findAttachment(ctx, { type: attachmentType, id: rowId });
+  async run(ctx) {
+    const match = await findAttachment(ctx, ctx.resource);
     if (match) openDetails(ctx, match);
   },
 });

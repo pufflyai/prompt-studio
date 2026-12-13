@@ -42,13 +42,17 @@ const activation = async (item: WorkspaceAttachment, linkedTarget?: NavigationTa
   return targets;
 };
 
-test("opens the related resource when the owner provides a valid target", async () => {
+test("opens an unplaced related resource in a Side preview and respects an explicit destination", async () => {
   const target: NavigationTarget = {
     kind: "page",
     page: { kind: "page", id: "report", extensionId: "example.review" },
     resource: linked,
   };
-  expect(await activation({ ...attachment, resource: linked }, target)).toEqual([target]);
+  expect(await activation({ ...attachment, resource: linked }, target)).toEqual([
+    { ...target, region: "side", open: "preview" },
+  ]);
+  const inMain = { ...target, region: "main" as const };
+  expect(await activation({ ...attachment, resource: linked }, inMain)).toEqual([inMain]);
 });
 
 test("opens details for scratch and for a resource whose link is unavailable", async () => {
@@ -58,6 +62,7 @@ test("opens details for scratch and for a resource whose link is unavailable", a
     kind: "page",
     page: workspacePages.attachmentDetails,
     region: "side",
+    open: "preview",
     resource: {
       ...args.row.resource,
       label: attachment.label,
