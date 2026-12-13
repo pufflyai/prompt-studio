@@ -10,6 +10,7 @@ import type { createProjectCopyStore } from "./project-copy-store";
 
 type Project = { id: string; name: string };
 export const createNativeTeams = (input: {
+  sealPrivateData: (projectId: string) => Promise<void>;
   current: () => Promise<DeviceLogin>;
   call: ReturnType<typeof createNativeManagerCall>;
   copies: ReturnType<typeof createProjectCopyStore>;
@@ -54,6 +55,7 @@ export const createNativeTeams = (input: {
       throw new AccountRequestError("Select a team you own with Cloud early access");
     const matches = async (projectId: string) => (await owner(login, projectId)).accountId === accountId;
     const sync = async (projectId: string) => {
+      await input.sealPrivateData(projectId);
       await input.call(
         accountScopedPath(`/v1/workbenches/${encodeURIComponent(projectId)}`, accountId),
         {},
@@ -67,6 +69,7 @@ export const createNativeTeams = (input: {
     return {
       matches,
       async reserve(projectId: string) {
+        await input.sealPrivateData(projectId);
         if (
           !(await input.copies.bindTeamProject(
             { accountId, managerOrigin: login.managerOrigin, projectId },

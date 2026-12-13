@@ -59,6 +59,13 @@ export type {
  * Listen to `accountEvents.changed` for account changes, including `signInRequired`.
  */
 export interface ExtensionAccountApi {
+  /** Verified device owner only; works signed out. Deletion seals private storage permanently for this project.
+   * Owner export uses the finite HTTP client download, rather than a durable extension command result. */
+  projectPrivacy?: {
+    status(projectId?: string): Promise<ProjectPrivacyStatus>;
+    /** Available through an interactive owner surface. */
+    delete?(projectId?: string): Promise<void>;
+  };
   status(): Promise<AccountStatus>;
   deployment(): Promise<CloudDeploymentStatus>;
   selectDeployment(selection: CloudDeploymentSelection): Promise<CloudDeploymentStatus>;
@@ -112,4 +119,10 @@ export interface ExtensionAccountApi {
    * Cloud's copy. `dismiss` clears the list of replaced changes.
    */
   resolveReturnedChanges(action: ProjectReturnAction, projectId?: string): Promise<void>;
+}
+
+export interface ProjectPrivacyStatus {
+  sealed: boolean;
+  decisionRequired: boolean;
+  entries: { extensionId: string; key: string }[];
 }

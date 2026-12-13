@@ -100,7 +100,7 @@ export interface CommandRunnerEnvironment {
   diagnostics?: ExtensionDiagnosticsApi;
   settings: ExtensionSettingsApi;
   /** Rebinds every resource-creating host helper to the invocation that uses it. */
-  withScope: (scope: InvocationScope) => ScopedHostApis;
+  withScope: (scope: InvocationScope, authority?: CommandRunnerEnvironment["invocationAuthority"]) => ScopedHostApis;
 }
 
 export interface BuildEnvironmentInput {

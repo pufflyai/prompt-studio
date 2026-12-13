@@ -36,6 +36,7 @@ export const createProjectMembership = (input: {
   catalog: Pick<ReturnType<typeof createProjectCloudCatalog>, "catalogProjects" | "changeMembership">;
   current: () => Promise<DeviceLogin>;
   status: () => Promise<AccountStatus>;
+  sealPrivateData: (projectId: string) => Promise<void>;
 }) => {
   const store = createLocalProjectStore(input.file);
   const environmentId = async () => (await input.environment.get()).environmentId;
@@ -80,6 +81,7 @@ export const createProjectMembership = (input: {
       withProjectMembership(id, async () => {
         if (!(await input.projects.get(id))) throw new AccountRequestError("Unknown project");
         await input.current();
+        await input.sealPrivateData(id);
         // An enrollment may succeed even when the response never reaches this device.
         await forgetLocalProject(id);
         return input.catalog.changeMembership(id);

@@ -88,7 +88,7 @@ export const createCommandEnvironment = (
     enabledSource.instance.id,
     enabledSource.installedSource,
   );
-  const scopedHostApis = (scope?: InvocationScope) => {
+  const scopedHostApis = (scope?: InvocationScope, authority?: CommandRunnerEnvironment["invocationAuthority"]) => {
     const signal = scope?.signal;
     // Pin identity when the invocation starts, before extension code can await other work.
     const oauthOwner = scope ? deps.extensionConnectionService?.oauth?.currentOwner() : undefined;
@@ -133,6 +133,7 @@ export const createCommandEnvironment = (
       source: enabledSource.installedSource,
       projectId: input.projectId,
       signal,
+      privateAuthority: Boolean(authority?.subject),
     });
     const settings = createSettingsApi(deps, {
       extensionId: input.extensionId,
@@ -145,7 +146,7 @@ export const createCommandEnvironment = (
     const apis = {
       resources: createResourcesApi(deps, { ...input, signal: resourceSignal }),
       storage,
-      account: createAccountApi(deps.accountService, input.projectId, signal),
+      account: createAccountApi(deps.accountService, input.projectId, signal, authority?.subject?.kind === "human"),
       artifacts: createArtifactsApi(
         resolveProjectPath,
         {
@@ -238,6 +239,6 @@ export const createCommandEnvironment = (
     net: { findFreePort: async (portInput) => findFreePort(portInput?.host) },
     connections: hostApis.connections,
     terminal: hostApis.terminal,
-    withScope: (scope) => scopedHostApis(scope),
+    withScope: scopedHostApis,
   };
 };

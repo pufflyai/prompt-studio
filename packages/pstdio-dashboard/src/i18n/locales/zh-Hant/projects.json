@@ -1,4 +1,5 @@
 {
+  "confirmDeletePrivateData": "要從此裝置刪除此專案的所有私人資料嗎？",
   "loading": "載入專案中...",
   "chatInput": {
     "agent": {
