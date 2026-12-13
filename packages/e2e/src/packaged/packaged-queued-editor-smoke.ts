@@ -15,10 +15,36 @@ export const expectPackagedQueuedEditorCancellation = async (
   acceptsLiveInput = true,
 ) => {
   const page = await browser.newPage({ extraHTTPHeaders: headers });
+  const pointerEvents: unknown[] = [];
+  page.on("console", (message) => {
+    const text = message.text();
+    if (text.startsWith("[queue pointer] ")) pointerEvents.push(JSON.parse(text.slice(16)));
+  });
   try {
     await page.addInitScript((id) => {
       localStorage.setItem("onboarding-complete", "true");
       localStorage.setItem("dashboard-wb2:selected-project:global", id);
+      const report = (event: Event) => {
+        const pointer = event instanceof PointerEvent ? event : undefined;
+        if (event.type === "pointermove" && !pointer?.buttons) return;
+        const target = event.target instanceof Element ? event.target : null;
+        console.info(
+          "[queue pointer] " +
+            JSON.stringify({
+              at: Math.round(performance.now()),
+              type: event.type,
+              key: event instanceof KeyboardEvent ? event.key : undefined,
+              xy: pointer ? [pointer.clientX, pointer.clientY] : undefined,
+              buttons: pointer?.buttons,
+              primary: pointer?.isPrimary,
+              target: target?.closest("button")?.getAttribute("aria-label") ?? target?.tagName,
+              row: target?.closest("[data-queued-follow-up-id]")?.textContent?.slice(0, 40),
+              source: document.querySelector("[data-drag-source=true]")?.textContent?.slice(0, 40),
+            }),
+        );
+      };
+      for (const type of ["pointerdown", "pointermove", "pointerup", "pointercancel", "keydown", "focusin"])
+        document.addEventListener(type, report, true);
     }, projectId);
     const resource = encodeURIComponent(`pstdio://extension-resource/session/${sessionId}`);
     logQueuedPhase("editor", "open session page");
@@ -91,6 +117,9 @@ export const expectPackagedQueuedEditorCancellation = async (
       logQueuedPhase("editor", "combine and reorder before the first write finishes");
       await expectPackagedQueuedCombine(page);
     }
+  } catch (error) {
+    console.info("Queued drag pointer trace", JSON.stringify(pointerEvents.slice(-90), null, 2));
+    throw error;
   } finally {
     await page.close();
   }
