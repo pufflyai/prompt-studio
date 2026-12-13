@@ -259,8 +259,8 @@ export const attachmentDetailsView = defineView({
       if (controlId !== "linked" || value !== "open") return;
       const match = await findAttachment(ctx, renderer.resource);
       const target = await linkedTarget(ctx, match?.entry.resource);
-      if (target) ctx.navigation.open(target);
-      else await ctx.notify.toast({ type: "warning", message: "This linked resource is no longer available." });
+      if (!target) throw new Error("This linked resource is no longer available.");
+      ctx.navigation.open(target);
     },
   },
 });

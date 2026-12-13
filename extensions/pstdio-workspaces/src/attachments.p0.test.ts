@@ -85,4 +85,12 @@ test("details show an unavailable linked resource without a dead link", async ()
     type: "readOnly",
     value: "Unavailable",
   });
+  await expect(
+    attachmentDetailsView.body.onValueChange?.(ctx, {
+      renderer: { ...args.renderer, resource: args.row.resource },
+      controlId: "linked",
+      value: "open",
+      values: {},
+    }),
+  ).rejects.toThrow("This linked resource is no longer available.");
 });
