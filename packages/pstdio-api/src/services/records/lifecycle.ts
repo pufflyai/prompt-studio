@@ -51,7 +51,7 @@ export const closeRecordSpaces = async (
 ) => {
   const entries = [...spaces].filter(([, entry]) => !projectId || entry.projectId === projectId);
   for (const [key] of entries) spaces.delete(key);
-  const results = await Promise.allSettled(
+  const drained = await Promise.all(
     entries.map(async ([, entry]) => {
       const handle = await entry.promise.catch(() => undefined);
       if (!handle) return;
@@ -60,6 +60,14 @@ export const closeRecordSpaces = async (
       );
       handle.disposers.clear();
       const failures = disposed.filter((result) => result.status === "rejected").map((result) => result.reason);
+      return { entry, handle, failures };
+    }),
+  );
+  // A consumer in one space may still borrow another selected space while disposing.
+  const results = await Promise.allSettled(
+    drained.map(async (current) => {
+      if (!current) return;
+      const { entry, handle, failures } = current;
       try {
         await handle.store.durable();
         if (!failures.length) await cleanAssets?.(entry, handle);
