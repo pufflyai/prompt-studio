@@ -86,7 +86,15 @@ const releaseRegisteredPreview = async (
   if (!record || (generation && record.generation !== generation)) return false;
   if (record.state !== "cleanup-pending") await writePreview(ctx, workspaceId, { ...record, state: "cleanup-pending" });
   const stackName = stackNameFrom(workspaceId);
-  await releasePreviewStack(ctx.process, stackName, record.dockerContext, record.dockerDaemonId, record.ownsBuilder);
+  const registeredVolumes = record.resources.filter(({ kind }) => kind === "volume").map(({ name }) => name);
+  await releasePreviewStack(
+    ctx.process,
+    stackName,
+    record.dockerContext,
+    record.dockerDaemonId,
+    record.ownsBuilder,
+    registeredVolumes,
+  );
   if (record.legacyScratch) {
     await releaseLegacyPreviewScratch(record.scratchRoot, stackName);
   } else {

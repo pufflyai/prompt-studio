@@ -134,9 +134,14 @@ const releaseBuilderState = async (docker: ReturnType<typeof previewDocker>, sta
   if (volumeNames.length) await docker(["volume", "rm", ...volumeNames]);
 };
 
-const releaseOrphanedPreviewVolumes = async (docker: ReturnType<typeof previewDocker>, stackName: string) => {
+const releaseOrphanedPreviewVolumes = async (
+  docker: ReturnType<typeof previewDocker>,
+  stackName: string,
+  registeredVolumes: readonly string[],
+) => {
+  if (!registeredVolumes.length) return;
   const { stdout } = await docker(["volume", "ls", "--quiet", "--filter", `name=^${stackName}_`]);
-  for (const volume of outputLines(stdout)) {
+  for (const volume of outputLines(stdout).filter((name) => registeredVolumes.includes(name))) {
     const labels = await docker(["volume", "inspect", "--format", "{{json .Labels}}", volume]);
     const owner = JSON.parse(labels.stdout) as Record<string, string> | null;
     // A daemon interruption during removal can leave the private directory after its labels are gone.
@@ -150,6 +155,7 @@ export const releasePreviewStack = async (
   context?: string,
   expectedDaemonId?: string,
   ownsBuilder = false,
+  registeredVolumes: readonly string[] = [],
 ) => {
   // Compose labels survive edits to the checkout or changes to its branch.
   const docker = await requirePreviewDocker(runner, context, expectedDaemonId);
@@ -165,5 +171,5 @@ export const releasePreviewStack = async (
   const builder = await previewBuilder(docker, stackName, context);
   if (builder === "owned") await docker(["buildx", "rm", "--force", stackName]);
   if (builder === "owned" || (builder === "absent" && ownsBuilder)) await releaseBuilderState(docker, stackName);
-  if (ownsBuilder) await releaseOrphanedPreviewVolumes(docker, stackName);
+  await releaseOrphanedPreviewVolumes(docker, stackName, registeredVolumes);
 };
