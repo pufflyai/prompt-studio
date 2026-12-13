@@ -1,6 +1,6 @@
 import { type ExtensionContextBase, qualifyRef, type ResourceRef } from "@pstdio/sdk/extensions";
 import type { Instance } from "./instances";
-import { deployedInstanceKind } from "./resources";
+import { deployedInstanceKind, deployedMachineKind } from "./resources";
 
 const owner = "pocketcoder.pocketcoder";
 export const deployedConnectionId = "deployed-controller";
@@ -43,5 +43,7 @@ export const templateTarget = (projectId: string, path: string) => ({
 
 export function selectedWorkspaceSignIn(resource: ResourceRef | undefined) {
   const expected = resource?.metadata?.expectedCloudSignIn;
-  return typeof expected === "string" ? expected : undefined;
+  if (typeof expected === "string") return expected;
+  // Saved workspace references from before account access used the operator connection.
+  return resource?.type === deployedMachineKind.id ? "legacy" : undefined;
 }

@@ -192,7 +192,7 @@ export default defineExtensionView({
           setName("");
           reload.current();
         } catch (failure) {
-          launchIntent.current = undefined;
+          if (launchIntent.current?.expectedCloudSignIn !== "legacy") launchIntent.current = undefined;
           if (revision === accountRevision.current) setActionError(message(failure));
         } finally {
           launchInFlight.current = false;
