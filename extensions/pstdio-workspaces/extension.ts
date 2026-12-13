@@ -7,6 +7,7 @@ import {
   createPage,
   devicePage,
   files,
+  folder,
   history,
   overview,
   relatedResources,
@@ -37,7 +38,7 @@ export default defineExtension({
     actionView,
     sidebarView,
   ],
-  pages: [workspaces, workspace, files, history, overview, relatedResources, action, createPage, devicePage],
+  pages: [workspaces, workspace, files, folder, history, overview, relatedResources, action, createPage, devicePage],
   viewMenus: [defineViewMenu({ id: "file-tree", owner: fileView.ref, view: filesTree.ref, side: "left" })],
   navigationTrees: [sidebar, ...workspaceSessionTrees],
   keybindings: [

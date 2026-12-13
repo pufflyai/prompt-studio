@@ -65,6 +65,18 @@ export const files = definePage({
   main: { kind: "view", view: fileView.ref, cardinality: "one", presentation: "page" },
   slots: [],
 });
+export const folder = definePage({
+  id: "folder",
+  title: "Workspace",
+  icon: "folder",
+  path: "folder",
+  mode,
+  parent: workspaces.ref,
+  resource,
+  document: workspaceFileDocument,
+  main: { kind: "panels", landing: "files", empty: summaryView.ref },
+  slots: [filesSlot, relatedResourcesSlot],
+});
 export const workspace = definePage({
   id: "workspace",
   title: "Workspace",

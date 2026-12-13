@@ -39,6 +39,7 @@ test("project Files omit Changes and foreign workspace navigation opens history 
     capabilities: { files: "write" as const, diff: false, merge: false, rebase: false, delete: false },
   };
   expect(workspaceTarget(local, "project").page.id).toBe("files");
+  expect(workspaceTarget({ ...local, isDefault: false }, "project").page.id).toBe("folder");
   const foreign = { ...local, isDefault: false, device: { ownerId: "owner", id: "other", name: "Other" } };
   expect(workspaceTarget(foreign, "project").page.id).toBe("history");
   expect(workspaceResource(foreign, "project").metadata).toMatchObject({
