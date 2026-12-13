@@ -81,7 +81,7 @@ export async function requireDevice(ctx: ExtensionContextBase, agent: Agent) {
 }
 
 export function requireAgentWorkspaceHarness(harnessId: string) {
-  if (!/\.harness\.(codex|opencode)$/.test(harnessId)) {
+  if (harnessId !== "pstdio.harness-codex.harness.codex" && harnessId !== "pstdio.harness-open-code.harness.opencode") {
     throw new Error("Choose Codex or OpenCode for this Persistent Agents prototype.");
   }
 }

@@ -1,4 +1,4 @@
-import { realpath } from "node:fs/promises";
+import { realpath, rm } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import type { ExtensionContextBase, WorkspaceProviderResult } from "@pstdio/sdk/extensions";
 import { defineWorkspaceType, l10n, params } from "@pstdio/sdk/extensions";
@@ -119,8 +119,9 @@ export const agentWorkspace = defineWorkspaceType({
       if (error.code !== "ENOENT") throw error;
     });
     if (!root) return;
-    await assertWorkspacePath(agentDirectory(ctx, root, dir));
-    const files = extensionFiles(ctx);
-    if (await files.exists(dir)) await files.delete(dir);
+    // Provider cleanup can run after the project mount has become unavailable.
+    const target = agentDirectory(ctx, root, dir);
+    await assertWorkspacePath(target);
+    await rm(target, { recursive: true, force: true });
   },
 });

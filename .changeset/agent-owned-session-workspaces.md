@@ -1,6 +1,4 @@
 ---
-"pstdio": patch
-"@pstdio/sdk": patch
 "agents": minor
 ---
 

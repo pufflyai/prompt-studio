@@ -284,7 +284,7 @@ export async function reconcileRun(ctx: CommandContext, id: string, decision: "a
   const { run, record } = saved;
   const { agent, record: profile } = await loadAgent(ctx.storage, run.agentId);
   await requireDevice(ctx, agent);
-  if (decision === "abandon" && run.status === "abandoned") {
+  if (decision === "abandon" && (run.status === "abandoned" || run.status === "refused")) {
     await removeWakeWorkspace(ctx, run);
     return run;
   }
