@@ -61,4 +61,8 @@ export const PSTDIO_E2E_PLANNER_EXTENSION = JSON.stringify({
 
 // Build a PSTDIO_DEFAULT_EXTENSIONS payload that installs only the named extensions, so a CLI
 // test's first `projects create` skips the npm install of extensions it never exercises.
-export const e2eExtensions = (...names: string[]) => JSON.stringify({ defaultExtensions: names.map(e2eExtension) });
+export const e2eExtensions = (...names: string[]) =>
+  JSON.stringify({
+    // The frozen packaged Planner helper still requests the retired Reports source.
+    defaultExtensions: names.filter((name) => name !== "pstdio-reports").map(e2eExtension),
+  });
