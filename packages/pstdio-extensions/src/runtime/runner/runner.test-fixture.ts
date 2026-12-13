@@ -90,6 +90,7 @@ export const stubEnvironment = (
       followup: async () => {},
       stop: async () => {},
       submissions: { submit: queuedRequestsRequireHost, get: async () => null },
+      history: { search: queuedRequestsRequireHost, read: queuedRequestsRequireHost },
       getQueuedFollowUps: queuedRequestsRequireHost,
       updateQueuedFollowUp: queuedRequestsRequireHost,
       combineQueuedFollowUps: queuedRequestsRequireHost,

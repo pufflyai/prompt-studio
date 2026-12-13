@@ -10,7 +10,9 @@ import type {
 import type { SessionMessageSource } from "../../session-messages";
 import type { SessionAttachmentRef, SessionDetails, SessionFollowUpRequest, SessionStatus } from "../../sessions";
 import type { ResourceAnchor, ResourceRef } from "./resources";
+import type { RestrictedSessionsApi } from "./restricted-sessions";
 import type { ExtensionSessionControlsApi } from "./session-controls";
+import type { SessionHistoryApi } from "./session-history";
 
 export type SessionExitCause =
   | "completed"
@@ -178,6 +180,9 @@ export interface SessionSubmissionsApi {
 
 export interface ExtensionSessionsApi extends ExtensionSessionControlsApi {
   submissions: SessionSubmissionsApi;
+  /** Optional, qualified prompt-only inference. Absence means unsupported. */
+  restricted?: RestrictedSessionsApi;
+  history: SessionHistoryApi;
   getQueuedFollowUps(sessionId: string): Promise<PendingQueuedFollowUpsResponse>;
   updateQueuedFollowUp(
     sessionId: string,
