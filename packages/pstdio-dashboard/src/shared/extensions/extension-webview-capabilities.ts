@@ -47,7 +47,7 @@ export const createDashboardExtensionWebviewAdapters = (input: CreateDashboardEx
     executeCommand: workbenchAdapters?.executeCommand ?? input.base.executeCommand,
     performance: input.workbench ? getPerformanceDiagnosticsAdapter(input.workbench.settings) : undefined,
     harnesses: input.projectId ? { read: createHarnessReadCapability(input.projectId) } : undefined,
-    account: input.projectId ? createAccountAdapter(input.projectId) : undefined,
+    account: createAccountAdapter(input.projectId),
     files: owner ? createExtensionFileCapabilities(owner) : undefined,
     artifacts: owner ? { read: createArtifactsReadAdapter({ ...owner, webviewId: input.webviewId }) } : undefined,
   } satisfies ExtensionWebviewHostAdapters;

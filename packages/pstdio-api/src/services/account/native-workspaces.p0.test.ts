@@ -1,4 +1,5 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
+import { ManagerRequestDenied } from "./manager-client";
 import { createNativeWorkspaceRequests, workspaceSession } from "./native-workspaces";
 
 const original = {
@@ -28,4 +29,39 @@ test("a queued workspace stop cannot dispatch after signing back into the same a
     }),
   ).rejects.toThrow("The Cloud account changed");
   expect(requested).toBe(false);
+});
+
+test("an older account service reports that Cloud Workspaces are unavailable", async () => {
+  const request = createNativeWorkspaceRequests({
+    current: async () => original,
+    manager: async () => {
+      throw new ManagerRequestDenied(405);
+    },
+    shutdown: new AbortController().signal,
+  });
+  await expect(
+    request({ expected: workspaceSession(original), method: "GET", path: "/v1/workspaces" }),
+  ).rejects.toThrow("Cloud Workspaces are unavailable on this deployment");
+});
+
+test("the native workspace broker retains failures and rejects reflected credentials", async () => {
+  const request = createNativeWorkspaceRequests({
+    current: async () => original,
+    manager: async () => ({
+      workspace_api_base_url: "https://cloud.example.test/workspaces",
+      access_token: "fixture-workspace-grant",
+      expires_at: new Date(Date.now() + 60_000).toISOString(),
+    }),
+    shutdown: new AbortController().signal,
+  });
+  const input = { expected: workspaceSession(original), method: "GET", path: "/v1/workspaces" } as const;
+  const network = spyOn(globalThis, "fetch");
+  try {
+    network.mockResolvedValueOnce(new Response("Ingress error page", { status: 503 }));
+    expect(await request(input)).toEqual({ status: 503, body: { error: "Cloud Workspaces returned HTTP 503." } });
+    network.mockResolvedValueOnce(Response.json({ reflected: "fixture-workspace-grant" }));
+    await expect(request(input)).rejects.toThrow("reflected the configured credential");
+  } finally {
+    network.mockRestore();
+  }
 });

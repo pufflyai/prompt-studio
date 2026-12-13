@@ -48,7 +48,7 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 - name: WORKSPACES_ACCOUNT_MANAGER_ORIGIN
   value: {{ printf "%s/accounts" $origin | quote }}
 - name: WORKSPACES_CONTROLLER_ORIGIN
-  value: {{ printf "http://pocketcoder-server:%v" .root.Values.pocketcoder.service.port | quote }}
+  value: {{ printf "http://pocketcoder-server-live:%v" .root.Values.pocketcoder.service.port | quote }}
 {{- else if eq .service "psx" -}}
 - name: PSX_HOST
   value: "0.0.0.0"

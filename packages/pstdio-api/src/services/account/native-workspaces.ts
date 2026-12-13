@@ -5,9 +5,9 @@ import {
   cloudWorkspaceRequestSchema,
 } from "pstdio-api-contracts";
 import { z } from "zod";
-import { readBoundedBody } from "../../features/extensions/extension-connection-transport";
+import { readProtectedResponse } from "../../features/extensions/extension-connection-transport";
 import { AccountRequestError } from "./account-errors";
-import { managerOriginSchema } from "./manager-client";
+import { ManagerRequestDenied, managerOriginSchema } from "./manager-client";
 import type { createNativeManagerCall } from "./native-manager-call";
 import { type DeviceLogin, matchesDeviceLogin } from "./native-store";
 
@@ -30,6 +30,20 @@ export function workspaceSession(login: DeviceLogin): CloudWorkspaceSession {
   return { accountId, deviceId, managerOrigin, generation };
 }
 
+const changed = () => new AccountRequestError("The Cloud account changed. Refresh Cloud Workspaces and try again.");
+const unavailable = () => new AccountRequestError("Cloud Workspaces are unavailable on this deployment.");
+
+function assertExpectedSession(login: DeviceLogin, expected: CloudWorkspaceSession) {
+  const session = workspaceSession(login);
+  if (
+    session.accountId !== expected.accountId ||
+    session.deviceId !== expected.deviceId ||
+    session.managerOrigin !== expected.managerOrigin ||
+    session.generation !== expected.generation
+  )
+    throw changed();
+}
+
 function workspaceUrl(address: string, path: string) {
   const base = new URL(address);
   const target = new URL(`${address}${path}`);
@@ -37,6 +51,14 @@ function workspaceUrl(address: string, path: string) {
   if (target.origin !== base.origin || target.hash || !target.pathname.startsWith(prefix))
     throw new AccountRequestError("Invalid Cloud Workspaces request.");
   return target;
+}
+
+function workspaceReply(response: Response, body: unknown) {
+  if (typeof body === "string") {
+    const status = response.ok ? 502 : response.status;
+    return { status, body: { error: `Cloud Workspaces returned HTTP ${status}.` } };
+  }
+  return { status: response.status, ...(body !== null && { body }) };
 }
 
 export function createNativeWorkspaceRequests(input: {
@@ -53,17 +75,20 @@ export function createNativeWorkspaceRequests(input: {
     const path = `/v1/devices/${encodeURIComponent(login.deviceId)}/workspace-access`;
     const result = input
       .manager(path, {}, login.token)
+      .catch((error) => {
+        if (error instanceof ManagerRequestDenied && [404, 405].includes(error.status)) throw unavailable();
+        throw error;
+      })
       .then(async (value) => {
         const parsed = access.safeParse(value);
-        if (!parsed.success) throw new AccountRequestError("Cloud Workspaces are unavailable on this deployment.");
+        if (!parsed.success) throw unavailable();
         const grant = {
           login,
           base: parsed.data.workspace_api_base_url,
           token: parsed.data.access_token,
           expires: Date.parse(parsed.data.expires_at),
         };
-        if (grant.expires <= Date.now() || !matchesDeviceLogin(login, await input.current()))
-          throw new AccountRequestError("The Cloud account changed. Refresh Cloud Workspaces and try again.");
+        if (grant.expires <= Date.now() || !matchesDeviceLogin(login, await input.current())) throw changed();
         cached = grant;
         return grant;
       })
@@ -78,19 +103,11 @@ export function createNativeWorkspaceRequests(input: {
     signal?.throwIfAborted();
     const request = cloudWorkspaceRequestSchema.parse(raw);
     const login = await input.current();
-    const { expected } = request;
-    if (
-      login.accountId !== expected.accountId ||
-      login.deviceId !== expected.deviceId ||
-      login.managerOrigin !== expected.managerOrigin ||
-      workspaceSession(login).generation !== expected.generation
-    )
-      throw new AccountRequestError("The Cloud account changed. Refresh Cloud Workspaces and try again.");
+    assertExpectedSession(login, request.expected);
     const grant = await authenticate(login);
     signal?.throwIfAborted();
     const url = workspaceUrl(grant.base, request.path);
-    if (!matchesDeviceLogin(login, await input.current()))
-      throw new AccountRequestError("The Cloud account changed. Refresh Cloud Workspaces and try again.");
+    if (!matchesDeviceLogin(login, await input.current())) throw changed();
 
     const response = await fetch(url, {
       method: request.method,
@@ -104,10 +121,8 @@ export function createNativeWorkspaceRequests(input: {
       signal: AbortSignal.any([input.shutdown, AbortSignal.timeout(45_000), ...(signal ? [signal] : [])]),
     });
     if (response.status === 401 && cached === grant) cached = undefined;
-    const bytes = await readBoundedBody(response.body);
-    if (!matchesDeviceLogin(login, await input.current()))
-      throw new AccountRequestError("The Cloud account changed. Refresh Cloud Workspaces and try again.");
-    const text = new TextDecoder().decode(bytes);
-    return { status: response.status, ...(text && { body: JSON.parse(text) as unknown }) };
+    const { body } = await readProtectedResponse(response, "authorization", [grant.token, login.token]);
+    if (!matchesDeviceLogin(login, await input.current())) throw changed();
+    return workspaceReply(response, body);
   };
 }

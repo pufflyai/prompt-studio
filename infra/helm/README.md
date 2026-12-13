@@ -48,6 +48,14 @@ release.
 | PSX when enabled | Retain the registry's database, storage and authentication inputs | `DATABASE_URL` using the migration owner and optional `DATABASE_CA_CERT` |
 | PocketCoder | See the upstream chart's `store.database.urlSecret` and `keys.secretName` | Configured by the upstream subchart |
 
+Bootstrap a non-owner PocketCoder principal for the Workspace API with
+`principals:admin`, `keys:write`, `templates:read`, `workspaces:create`,
+`workspaces:read`, `workspaces:cancel`, `logs:read`, `conversations:read`,
+and `previews:open`. Grant the template families the controller uses for
+Cloud Workspaces. PocketCoder can issue the key through `principals.config`.
+Keep its token in the Workspace API Secret. Update the Secret and roll the
+Workspace API pods before the previous key expires.
+
 Use `manager`, `relay` and `psx` as the respective runtime database roles. The
 migration hooks grant each role access to its own database. Create the Secrets
 and provision storage before installing. Provide `DATABASE_CA_CERT` in runtime
@@ -78,8 +86,11 @@ Workspace creation starts disabled. Provision a separate workspace namespace,
 label its worker pool, and configure a controller launch policy that reserves
 capacity and spend before a workspace starts. Supply its URL and token Secret
 under `pocketcoder.launchPolicy`, select only the workspace nodes in
-`pocketcoder.workspace.nodeSelector`, and set `workspaces.allowLaunch` after the
-policy is ready. List and stop stay available while creation is disabled.
+`pocketcoder.workspace.nodeSelector`. Deploy and verify the controller policy
+before enabling `workspaces.allowLaunch` in a separate upgrade. Keep creation
+closed during a controller move or rollback. The gateway also checks that the
+live controller reports healthy policy reconciliation before forwarding a launch.
+List and stop stay available while creation is disabled.
 
 ## Package and render
 

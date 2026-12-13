@@ -11,6 +11,7 @@ export interface WorkspaceGatewayOptions {
   allowLaunch: boolean;
 }
 
+const admissionReadiness = z.object({ checks: z.object({ "policy-reconciliation": z.literal("ok") }) });
 const account = z.object({ accountId: identitySchema, deviceId: identitySchema, expiresAt: z.iso.datetime() });
 const workspaceId = "[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}";
 const workspaceRead = new RegExp(
@@ -108,26 +109,60 @@ export function createWorkspaceGateway(options: WorkspaceGatewayOptions, request
     return account.parse(await response.json());
   };
 
-  const forward = async (target: Operation, incoming: Request, identity: z.infer<typeof account>, url: URL) => {
-    if (target.kind === "preview") return preview(target, identity, incoming.signal);
-    if (target.kind === "create" && !options.allowLaunch)
-      return reply(503, { error: "Workspace launch unavailable", code: "workspace.launch_unavailable" });
-    const request = await prepareRequest(incoming, target, options.controller.templates);
-    if (request instanceof Response) return request;
-    return forwardResponse(await controller.request(identity.accountId, `${url.pathname}${url.search}`, request));
+  const admissionReady = async (signal: AbortSignal) => {
+    if (!options.allowLaunch) return false;
+    const response = await request(new URL("/readyz", options.controller.origin), {
+      redirect: "error",
+      signal: AbortSignal.any([AbortSignal.timeout(3000), signal]),
+    }).catch(() => undefined);
+    if (!response?.ok) {
+      await response?.body?.cancel();
+      return false;
+    }
+    return admissionReadiness.safeParse(await response.json().catch(() => undefined)).success;
   };
 
-  const preview = async (
-    target: Extract<Operation, { kind: "preview" }>,
-    identity: z.infer<typeof account>,
-    signal: AbortSignal,
-  ) => {
-    const origins = options.preview;
-    if (!origins) return reply(503, { error: "Cloud preview service unavailable" });
-    const upstream = await controller.withCredential(identity.accountId, (request, credentialExpires) =>
-      openWorkspacePreview({ ...target, origins, identity, request, credentialExpires, signal }),
-    );
-    return await forwardResponse(upstream);
+  type Identity = z.infer<typeof account>;
+
+  const forward = async (target: Operation, incoming: Request, identity: Identity, grant: string, url: URL) => {
+    const { signal } = incoming;
+    if (target.kind === "create" && !options.allowLaunch)
+      return reply(503, { error: "Workspace launch unavailable", code: "workspace.launch_unavailable" });
+    if (target.kind === "preview" && !options.preview)
+      return reply(503, { error: "Cloud preview service unavailable" });
+    const prepared = await prepareRequest(incoming, target, options.controller.templates);
+    if (prepared instanceof Response) return prepared;
+    if (target.kind === "create" && !(await admissionReady(signal)))
+      return reply(503, { error: "Workspace launch unavailable", code: "workspace.launch_unavailable" });
+
+    return controller.withCredential(identity.accountId, async (request, credentialExpires) => {
+      const checkedRequest = async (path: string, init?: RequestInit) => {
+        const current = await authorize(grant, signal);
+        if (
+          !current ||
+          current.accountId !== identity.accountId ||
+          current.deviceId !== identity.deviceId ||
+          Date.parse(current.expiresAt) <= Date.now()
+        )
+          return reply(401, { error: "Cloud sign-in required" });
+        return request(path, init);
+      };
+      if (target.kind === "preview") {
+        return forwardResponse(
+          await openWorkspacePreview({
+            ...target,
+            origins: options.preview!,
+            identity,
+            request: checkedRequest,
+            credentialExpires,
+            signal,
+          }),
+        );
+      }
+      if (target.kind === "create" && !(await admissionReady(signal)))
+        return reply(503, { error: "Workspace launch unavailable", code: "workspace.launch_unavailable" });
+      return forwardResponse(await checkedRequest(`${url.pathname}${url.search}`, prepared));
+    });
   };
 
   return async (incoming: Request) => {
@@ -143,7 +178,7 @@ export function createWorkspaceGateway(options: WorkspaceGatewayOptions, request
       const identity = await authorize(grant, incoming.signal);
       if (!identity) return reply(401, { error: "Cloud sign-in required" });
 
-      return await forward(target, incoming, identity, url);
+      return await forward(target, incoming, identity, grant, url);
     } catch {
       return reply(503, { error: "Cloud Workspaces unavailable" });
     }

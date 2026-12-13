@@ -3,8 +3,15 @@ import type { ExtensionAccountApi } from "pstdio-api-contracts/extension-kernel"
 import { getApiClient } from "@/lib/api";
 
 // Webview account calls use the runtime's account routes, the same owner as `ctx.account`.
-export const createAccountAdapter = (projectId: string, client: Pick<PstdioClient, "account"> = getApiClient()) =>
-  ({
+export const createAccountAdapter = (
+  projectId: string | undefined,
+  client: Pick<PstdioClient, "account"> = getApiClient(),
+) => {
+  const requiredProject = (id = projectId) => {
+    if (!projectId) throw new Error("This Cloud operation requires a project.");
+    return id ?? projectId;
+  };
+  return {
     createTeam: (name, expected) => client.account.createTeam(name, expected),
     readTeamMembership: (request, expected) => client.account.readTeamMembership(request, expected),
     writeTeamMembership: (request, expected) => client.account.writeTeamMembership(request, expected),
@@ -22,17 +29,18 @@ export const createAccountAdapter = (projectId: string, client: Pick<PstdioClien
     removeDevice: async (id) => {
       await client.account.removeDevice(id);
     },
-    projectSyncStatus: (id = projectId) => client.account.projectSyncStatus(id),
+    projectSyncStatus: (id = projectId) => client.account.projectSyncStatus(requiredProject(id)),
     retryProjectSyncSource: async (sourceId, id = projectId) => {
-      await client.account.retryProjectSyncSource(id, sourceId);
+      await client.account.retryProjectSyncSource(requiredProject(id), sourceId);
     },
     syncProject: async (id = projectId) => {
-      await client.account.syncProject(id);
+      await client.account.syncProject(requiredProject(id));
     },
     stopProjectSync: async (id = projectId) => {
-      await client.account.stopProjectSync(id);
+      await client.account.stopProjectSync(requiredProject(id));
     },
     resolveReturnedChanges: async (action, id = projectId) => {
-      await client.account.resolveReturnedChanges(id, action);
+      await client.account.resolveReturnedChanges(requiredProject(id), action);
     },
-  }) satisfies Omit<ExtensionAccountApi, "workspaceSession" | "workspaceRequest">;
+  } satisfies Omit<ExtensionAccountApi, "workspaceSession" | "workspaceRequest">;
+};

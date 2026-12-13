@@ -127,9 +127,5 @@ export function createWorkspaceController(options: ControllerOptions, request = 
     };
     return use(request, expires);
   };
-  return {
-    request: (accountId: string, path: string, init: RequestInit) =>
-      withCredential(accountId, (request) => request(path, init)),
-    withCredential,
-  };
+  return { withCredential };
 }
