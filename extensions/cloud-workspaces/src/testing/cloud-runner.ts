@@ -20,6 +20,8 @@ export function usesSignedInRunner(values: Record<string, unknown>) {
   );
 }
 
+export class RunnerSignInChangedBeforeDispatch extends PocketCoderError {}
+
 async function transport(ctx: Context, expected?: string) {
   const account = ctx.account;
   const session = await account?.workspaceSession?.();
@@ -36,7 +38,7 @@ async function transport(ctx: Context, expected?: string) {
       workspaceAccountKey({ account, session: current }) !== key ||
       (!expected && current.generation !== session.generation)
     )
-      throw new PocketCoderError(
+      throw new RunnerSignInChangedBeforeDispatch(
         401,
         "The Cloud sign-in changed. Resume with the original account.",
         undefined,

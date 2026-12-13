@@ -107,6 +107,10 @@ test("collectors refresh the owner login, ignore broken launch preferences and r
   const read = { method: "GET" as const, path: `/v1/workspaces/${id}` };
   expect(await collecting.api(read)).toEqual({ phase: "done" });
   await expect(launch.api(read)).rejects.toMatchObject({ status: 401 });
+  const submit = { method: "POST" as const, path: `/v1/workspaces/${id}/requests` };
+  expect(await launch.api(submit).then(() => null, isDefinitiveSubmissionRejection)).toBe(true);
+  ctx.account.workspaceRequest = async () => ({ status: 401, body: {} });
+  expect(await collecting.api(submit).then(() => null, isDefinitiveSubmissionRejection)).toBe(false);
   ctx.settings.all = async () => ({ testCommand: "", timeoutMinutes: 0 });
   await runDeps(ctx, { runId, recover: false });
   ctx.account.workspaceSession = async () => ({ ...refreshed, accountId: "account-b" });
