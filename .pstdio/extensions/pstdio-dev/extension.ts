@@ -16,7 +16,7 @@ import { benchmarkCommands, syncCommandRef } from "./src/benchmarks/commands";
 import { diagnosticsCommands } from "./src/diagnostics/commands";
 import { commands as insightsCommands } from "./src/insights/commands";
 import { analysisIndex } from "./src/insights/store";
-import { releasePreviewStack } from "./src/isolation-cleanup";
+import { releasePreviewStack, runPreviewOperation } from "./src/isolation-cleanup";
 import { navigationTrees, pages, viewMenus, views } from "./src/pages";
 import { healthSync, releaseCommands } from "./src/releases/commands";
 
@@ -118,45 +118,47 @@ const openInIsolationCommand = defineCommand({
   },
   async run(ctx, commandParams) {
     const workspaceId = workspaceIdFrom(ctx, commandParams);
-    const workspace = await ctx.workspaces.get(workspaceId);
-    const worktreePath = workspace?.root_path?.trim();
-    if (!worktreePath) throw new Error("Workspace worktree path is required.");
+    return runPreviewOperation(workspaceId, async () => {
+      const workspace = await ctx.workspaces.get(workspaceId);
+      const worktreePath = workspace?.root_path?.trim();
+      if (!worktreePath) throw new Error("Workspace worktree path is required.");
 
-    const attachments = ctx.workspaces.attachments;
-    if (!attachments) throw new Error("This host does not support workspace preview cleanup.");
-    const { stdout: runnerHelp } = await ctx.process.runOrThrow({
-      command: [...ISOLATED_COMMAND, "--", "--help"],
-      cwd: worktreePath,
-    });
-    if (!runnerHelp.includes("PSTDIO_ISOLATED_SCRATCH"))
-      throw new Error("Update the workspace’s dev runner to a revision that supports managed scratch.");
-    const stackName = stackNameFrom(workspaceId);
-    const { path } = await attachments.allocateScratch(workspaceId, {
-      id: previewScratchId,
-      label: "Isolated preview files",
-    });
-    const { result } = await attachments.register(
-      workspaceId,
-      {
-        id: previewAttachmentId,
-        label: "Isolated development preview",
-        commandId: `${ctx.extensionId}.command.${releasePreviewCommandId}`,
-      },
-      () =>
-        ctx.process.runOrThrow({
-          command: [...ISOLATED_COMMAND, "--", "--name", stackName],
-          cwd: worktreePath,
-          env: { PSTDIO_ISOLATED_SCRATCH: path },
-        }),
-    );
-    const dashboardUrl = dashboardUrlFrom(result.stdout);
+      const attachments = ctx.workspaces.attachments;
+      if (!attachments) throw new Error("This host does not support workspace preview cleanup.");
+      const { stdout: runnerHelp } = await ctx.process.runOrThrow({
+        command: [...ISOLATED_COMMAND, "--", "--help"],
+        cwd: worktreePath,
+      });
+      if (!runnerHelp.includes("PSTDIO_ISOLATED_SCRATCH"))
+        throw new Error("Update the workspace’s dev runner to a revision that supports managed scratch.");
+      const stackName = stackNameFrom(workspaceId);
+      const { path } = await attachments.allocateScratch(workspaceId, {
+        id: previewScratchId,
+        label: "Isolated preview files",
+      });
+      const { result } = await attachments.register(
+        workspaceId,
+        {
+          id: previewAttachmentId,
+          label: "Isolated development preview",
+          commandId: `${ctx.extensionId}.command.${releasePreviewCommandId}`,
+        },
+        () =>
+          ctx.process.runOrThrow({
+            command: [...ISOLATED_COMMAND, "--", "--name", stackName],
+            cwd: worktreePath,
+            env: { PSTDIO_ISOLATED_SCRATCH: path },
+          }),
+      );
+      const dashboardUrl = dashboardUrlFrom(result.stdout);
 
-    await ctx.process.spawnDetached({
-      command: browserOpenCommand(dashboardUrl),
-      cwd: worktreePath,
-    });
+      await ctx.process.spawnDetached({
+        command: browserOpenCommand(dashboardUrl),
+        cwd: worktreePath,
+      });
 
-    return { dashboardUrl, stackName, worktreePath };
+      return { dashboardUrl, stackName, worktreePath };
+    });
   },
 });
 
@@ -186,21 +188,24 @@ const stopIsolationCommand = defineCommand({
   },
   async run(ctx, commandParams) {
     const workspaceId = workspaceIdFrom(ctx, commandParams);
-    const workspace = await ctx.workspaces.get(workspaceId);
-    const worktreePath = workspace?.root_path?.trim();
-    if (!worktreePath) throw new Error("Workspace worktree path is required.");
+    return runPreviewOperation(workspaceId, async () => {
+      const workspace = await ctx.workspaces.get(workspaceId);
+      const worktreePath = workspace?.root_path?.trim();
+      if (!worktreePath) throw new Error("Workspace worktree path is required.");
 
-    const attachments = ctx.workspaces.attachments;
-    const records = await attachments?.list(workspaceId);
-    if (attachments && records?.some((attachment) => attachment.id === previewAttachmentId))
-      await attachments.release(workspaceId, previewAttachmentId);
-    else
-      await ctx.process.runOrThrow({
-        command: [...ISOLATED_COMMAND, "--", "--name", stackNameFrom(workspaceId), "--down"],
-        cwd: worktreePath,
-      });
+      const attachments = ctx.workspaces.attachments;
+      const records = await attachments?.list(workspaceId);
+      if (attachments && records?.some((attachment) => attachment.id === previewAttachmentId))
+        await attachments.release(workspaceId, previewAttachmentId);
+      else
+        await ctx.process.runOrThrow({
+          command: [...ISOLATED_COMMAND, "--", "--name", stackNameFrom(workspaceId), "--down"],
+          cwd: worktreePath,
+        });
 
-    return { stackName: stackNameFrom(workspaceId), worktreePath };
+      await attachments?.release(workspaceId, previewScratchId);
+      return { stackName: stackNameFrom(workspaceId), worktreePath };
+    });
   },
 });
 
