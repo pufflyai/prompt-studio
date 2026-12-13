@@ -1,8 +1,8 @@
-import { selectedWorkspaceSignIn } from "./lab-navigation";
 import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
 import { diagnosticError } from "./command-diagnostics";
 import { getDeployed, openNamedDeployedPreview, usesCloudAccount, workspaceAccess } from "./deployed-controller";
 import { canOpenDeployedPreview } from "./deployed-machine-resource";
+import { selectedWorkspaceSignIn } from "./lab-navigation";
 import { type ControllerMachine, machinePath } from "./machines";
 import { deployedMachineActionsSlot } from "./resources";
 import { openPreview } from "./testing/preview-bridge";

@@ -1,4 +1,3 @@
-import { selectedWorkspaceSignIn } from "./lab-navigation";
 import { type CommandContext, defineCommand, l10n, params } from "@pstdio/sdk/extensions";
 import {
   expectedCloudSignInParam,
@@ -9,6 +8,7 @@ import {
   workspaceSignIn,
 } from "./deployed-controller";
 import { stopDeployedWorkspaceWorker } from "./deployed-machine";
+import { selectedWorkspaceSignIn } from "./lab-navigation";
 import { type ControllerMachine, isTerminal, machinePath } from "./machines";
 import { changed, deployedMachineActionsSlot, deployedMachineKind } from "./resources";
 

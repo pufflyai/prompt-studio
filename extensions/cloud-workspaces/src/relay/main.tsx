@@ -22,35 +22,36 @@ export default defineExtensionView({
       const [failureCursor, setFailureCursor] = useState<string | null>(null);
       const [failureNote, setFailureNote] = useState<string>();
       const selection = useRef(0);
-      const [accountRevision, setAccountRevision] = useState(0);
-      useEffect(
-        () =>
-          client.events.subscribe(accountEvents.changed, () => {
-            setSnapshot(undefined);
-            setAccountRevision((value) => value + 1);
-          }),
-        [],
-      );
       useEffect(() => {
-        selection.current++;
-        setFailures(undefined);
-        setFailureCursor(null);
-        setFailureNote(undefined);
-        const owner = poll(
-          client.commands["relay.history"].query({ range, section }),
-          (value) => {
-            setSnapshot(value);
-            setError(undefined);
-          },
-          () => setError("Monitoring query unavailable"),
-          setLoading,
-        );
-        refresh.current = owner.refresh;
+        let owner: ReturnType<typeof poll> | undefined;
+        const restart = () => {
+          owner?.stop();
+          selection.current++;
+          setFailures(undefined);
+          setFailureCursor(null);
+          setFailureNote(undefined);
+          owner = poll(
+            client.commands["relay.history"].query({ range, section }),
+            (value) => {
+              setSnapshot(value);
+              setError(undefined);
+            },
+            () => setError("Monitoring query unavailable"),
+            setLoading,
+          );
+          refresh.current = owner.refresh;
+        };
+        restart();
+        const stopAccount = client.events.subscribe(accountEvents.changed, () => {
+          setSnapshot(undefined);
+          restart();
+        });
         return () => {
           selection.current++;
-          owner.stop();
+          stopAccount();
+          owner?.stop();
         };
-      }, [range, section, accountRevision]);
+      }, [range, section]);
       const loadFailures = async (before?: string) => {
         const selected = selection.current;
         try {

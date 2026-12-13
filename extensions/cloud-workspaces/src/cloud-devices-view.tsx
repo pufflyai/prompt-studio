@@ -26,6 +26,45 @@ export default defineExtensionView({
       const devices = useScopedQueries(query ? [query] : [], visible)[0];
       const error = account.error ?? devices?.error;
 
+      const deviceContent = () => {
+        if (error)
+          return (
+            <Text role="alert" color="fg.error">
+              {error.message}
+            </Text>
+          );
+        if (account.data && !login) {
+          return (
+            <Text color="fg.muted">
+              {t("cloud-workspaces.devices-sign-in", "Sign in from Cloud settings to see your devices.")}
+            </Text>
+          );
+        }
+        if (!devices?.data) {
+          return (
+            <Text role="status" color="fg.muted">
+              {t("cloud-workspaces.devices-loading", "Loading devices…")}
+            </Text>
+          );
+        }
+        return devices.data.map((device) => {
+          const presence = device.online
+            ? t("cloud-workspaces.device-online", "Online")
+            : t("cloud-workspaces.device-offline", "Offline");
+          return (
+            <HStack key={device.id} gap="sm">
+              <Icon as={resolveIconComponent(device.current ? "laptop" : "monitor")} boxSize="4" aria-hidden="true" />
+              <Stack gap="2xs">
+                <Text>{device.name}</Text>
+                <Text textStyle="label/S/regular" color="fg.muted">
+                  {device.current ? t("cloud-workspaces.this-device", "This device") : presence}
+                </Text>
+              </Stack>
+            </HStack>
+          );
+        });
+      };
+
       return (
         <ScrollArea h="full">
           <Stack gap="md" px="lg" pb="lg" maxW="3xl" w="full" mx="auto">
@@ -36,39 +75,7 @@ export default defineExtensionView({
                     <Icon as={resolveIconComponent("monitor")} boxSize="4" aria-hidden="true" />
                     <Text textStyle="label/M/medium">{t("cloud-workspaces.devices", "Your devices")}</Text>
                   </HStack>
-                  {error ? (
-                    <Text role="alert" color="fg.error">
-                      {error.message}
-                    </Text>
-                  ) : account.data && !login ? (
-                    <Text color="fg.muted">
-                      {t("cloud-workspaces.devices-sign-in", "Sign in from Cloud settings to see your devices.")}
-                    </Text>
-                  ) : !devices?.data ? (
-                    <Text role="status" color="fg.muted">
-                      {t("cloud-workspaces.devices-loading", "Loading devices…")}
-                    </Text>
-                  ) : (
-                    devices.data.map((device) => (
-                      <HStack key={device.id} gap="sm">
-                        <Icon
-                          as={resolveIconComponent(device.current ? "laptop" : "monitor")}
-                          boxSize="4"
-                          aria-hidden="true"
-                        />
-                        <Stack gap="2xs">
-                          <Text>{device.name}</Text>
-                          <Text textStyle="label/S/regular" color="fg.muted">
-                            {device.current
-                              ? t("cloud-workspaces.this-device", "This device")
-                              : device.online
-                                ? t("cloud-workspaces.device-online", "Online")
-                                : t("cloud-workspaces.device-offline", "Offline")}
-                          </Text>
-                        </Stack>
-                      </HStack>
-                    ))
-                  )}
+                  {deviceContent()}
                 </Stack>
               </SimpleCardBody>
             </SimpleCard>

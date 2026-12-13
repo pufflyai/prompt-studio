@@ -3,7 +3,7 @@ import { Box, Button, ChakraProvider, Flex, HStack, Input, Stack, Table, Text } 
 import { accountEvents, createWebviewClient, defineExtensionView } from "@pstdio/sdk/extensions";
 import { Chip, DeleteConfirmationModal, psTheme, ScrollArea, SimpleCard, SimpleCardBody } from "@pstdio/ui";
 import { SelectionInput } from "@pstdio/ui/param-editor";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type RefObject, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import type { acknowledgeDeployedLaunch, deployedTemplateChoices, launchDeployedWorkspace } from "./deployed-launch";
 import type { stopDeployedWorkspace } from "./deployed-machine";
@@ -14,7 +14,7 @@ import {
   emptyDeployedMachineFilters,
   filterDeployedMachines,
 } from "./deployed-machines-filters";
-import { selectedWorkspaceSignIn, deployedMachinePageRef, deployedPageRef } from "./lab-navigation";
+import { deployedMachinePageRef, deployedPageRef, selectedWorkspaceSignIn } from "./lab-navigation";
 import { changed } from "./resources";
 import { MonitoringError, type Translate } from "./workspace-monitoring-ui";
 
@@ -57,6 +57,108 @@ function FilterSelect(props: FilterSelectProps) {
   );
 }
 
+interface LaunchIntent {
+  template: string;
+  name: string;
+  requestId: string;
+  expectedCloudSignIn: string;
+}
+
+const matchesLaunchIntent = (
+  intent: LaunchIntent | undefined,
+  template: string,
+  name: string,
+  expectedCloudSignIn: string,
+): intent is LaunchIntent =>
+  intent?.template === template && intent.name === name && intent.expectedCloudSignIn === expectedCloudSignIn;
+
+function useWorkspaceLaunch(
+  client: ReturnType<typeof createWebviewClient<CommandDefinitions>>,
+  accountRevision: RefObject<number>,
+  reload: RefObject<() => void>,
+  setActionError: (message: string | undefined) => void,
+) {
+  const [templates, setTemplates] = useState<TemplateChoices>();
+  const [launching, setLaunching] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const launchInFlight = useRef(false);
+  const templatesInFlight = useRef<number | undefined>(undefined);
+  const [template, setTemplate] = useState("");
+  const [name, setName] = useState("");
+
+  const openLaunch = async () => {
+    setLaunching(true);
+    setActionError(undefined);
+    const revision = accountRevision.current;
+    if (templates || templatesInFlight.current === revision) return;
+    templatesInFlight.current = revision;
+    try {
+      const choices = await client.commands["deployed.template-choices"]();
+      if (revision !== accountRevision.current) return;
+      setTemplates(choices);
+      setTemplate(choices[0]?.value ?? "");
+    } catch (failure) {
+      if (revision === accountRevision.current) setActionError(message(failure));
+    } finally {
+      if (templatesInFlight.current === revision) templatesInFlight.current = undefined;
+    }
+  };
+
+  const launchIntent = useRef<LaunchIntent | undefined>(undefined);
+  const launch = async () => {
+    const choice = templates?.find(({ value }) => template === value);
+    if (!choice || launchInFlight.current) return;
+    launchInFlight.current = true;
+    setSubmitting(true);
+    setActionError(undefined);
+    const revision = accountRevision.current;
+    try {
+      const workspaceName = name.trim();
+      const expected = choice.expectedCloudSignIn;
+      const intent = launchIntent.current;
+      const active = matchesLaunchIntent(intent, template, workspaceName, expected)
+        ? intent
+        : { template, name: workspaceName, requestId: crypto.randomUUID(), expectedCloudSignIn: expected };
+      launchIntent.current = active;
+      const receipt = await client.commands["deployed.machine-launch"](active);
+      launchIntent.current = undefined;
+      if (revision !== accountRevision.current) return;
+      await client.commands["deployed.machine-launch-acknowledge"]({
+        ...active,
+        requestId: receipt.requestId,
+      }).catch(() => undefined);
+      if (revision !== accountRevision.current) return;
+      setLaunching(false);
+      setName("");
+      reload.current();
+    } catch (failure) {
+      if (launchIntent.current?.expectedCloudSignIn !== "legacy") launchIntent.current = undefined;
+      if (revision === accountRevision.current) setActionError(message(failure));
+    } finally {
+      launchInFlight.current = false;
+      setSubmitting(false);
+    }
+  };
+
+  const resetLaunch = useCallback(() => {
+    setTemplates(undefined);
+    setLaunching(false);
+  }, []);
+  return {
+    launching,
+    submitting,
+    templates,
+    template,
+    name,
+    setTemplate,
+    setName,
+    setLaunching,
+    openLaunch,
+    launch,
+    resetLaunch,
+  };
+}
+
 export default defineExtensionView({
   render(context) {
     const { host, mount, propsStore, t } = context;
@@ -67,21 +169,27 @@ export default defineExtensionView({
       const props = useSyncExternalStore(propsStore.subscribe, propsStore.get);
       const controller = props.resource;
       const [rows, setRows] = useState<DeployedMachineRow[]>();
-      const [templates, setTemplates] = useState<TemplateChoices>();
       const [filters, setFilters] = useState(emptyDeployedMachineFilters);
       // A background read replaces only its own error, so an action error stays until dismissed.
       const [listError, setListError] = useState<string>();
       const [actionError, setActionError] = useState<string>();
-      const [launching, setLaunching] = useState(false);
-      const [submitting, setSubmitting] = useState(false);
-      const launchInFlight = useRef(false);
       const accountRevision = useRef(0);
-      const templatesInFlight = useRef<number | undefined>(undefined);
-      const [template, setTemplate] = useState("");
-      const [name, setName] = useState("");
       const [pendingStop, setPendingStop] = useState<DeployedMachineRow>();
       const [stopError, setStopError] = useState<string>();
       const reload = useRef(() => {});
+      const {
+        launching,
+        submitting,
+        templates,
+        template,
+        name,
+        setTemplate,
+        setName,
+        setLaunching,
+        openLaunch,
+        launch,
+        resetLaunch,
+      } = useWorkspaceLaunch(client, accountRevision, reload, setActionError);
 
       // A controller list read takes seconds, while project events arrive every few seconds. A retained
       // query restarts on each of them and never settles, so read directly and coalesce changes into one
@@ -119,9 +227,8 @@ export default defineExtensionView({
         const stopAccount = client.events.subscribe(accountEvents.changed, () => {
           accountRevision.current++;
           setRows(undefined);
-          setTemplates(undefined);
+          resetLaunch();
           setPendingStop(undefined);
-          setLaunching(false);
           reload.current();
         });
         const stopAutomation = client.events.subscribe(
@@ -134,71 +241,7 @@ export default defineExtensionView({
           stopAccount();
           stopAutomation();
         };
-      }, []);
-
-      const openLaunch = async () => {
-        setLaunching(true);
-        setActionError(undefined);
-        const revision = accountRevision.current;
-        if (templates || templatesInFlight.current === revision) return;
-        templatesInFlight.current = revision;
-        try {
-          const choices = await client.commands["deployed.template-choices"]();
-          if (revision !== accountRevision.current) return;
-          setTemplates(choices);
-          setTemplate(choices[0]?.value ?? "");
-        } catch (failure) {
-          if (revision === accountRevision.current) setActionError(message(failure));
-        } finally {
-          if (templatesInFlight.current === revision) templatesInFlight.current = undefined;
-        }
-      };
-
-      const launchIntent = useRef<
-        { template: string; name: string; requestId: string; expectedCloudSignIn: string } | undefined
-      >(undefined);
-      const launch = async () => {
-        const choice = templates?.find(({ value }) => template === value);
-        if (!choice || launchInFlight.current) return;
-        launchInFlight.current = true;
-        setSubmitting(true);
-        setActionError(undefined);
-        const revision = accountRevision.current;
-        try {
-          const workspaceName = name.trim();
-          const expected = choice.expectedCloudSignIn;
-          if (
-            launchIntent.current?.template !== template ||
-            launchIntent.current.name !== workspaceName ||
-            launchIntent.current.expectedCloudSignIn !== expected
-          ) {
-            launchIntent.current = {
-              template,
-              name: workspaceName,
-              requestId: crypto.randomUUID(),
-              expectedCloudSignIn: expected,
-            };
-          }
-          const launch = launchIntent.current;
-          const receipt = await client.commands["deployed.machine-launch"](launch);
-          launchIntent.current = undefined;
-          if (revision !== accountRevision.current) return;
-          await client.commands["deployed.machine-launch-acknowledge"]({
-            ...launch,
-            requestId: receipt.requestId,
-          }).catch(() => undefined);
-          if (revision !== accountRevision.current) return;
-          setLaunching(false);
-          setName("");
-          reload.current();
-        } catch (failure) {
-          if (launchIntent.current?.expectedCloudSignIn !== "legacy") launchIntent.current = undefined;
-          if (revision === accountRevision.current) setActionError(message(failure));
-        } finally {
-          launchInFlight.current = false;
-          setSubmitting(false);
-        }
-      };
+      }, [resetLaunch]);
 
       const stop = async (row: DeployedMachineRow) => {
         setStopError(undefined);

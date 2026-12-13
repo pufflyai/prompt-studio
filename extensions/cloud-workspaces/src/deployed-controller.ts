@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 import {
   defineConnection,
-  type ExtensionContextBase,
   type ExtensionConnectionRequest,
   type ExtensionConnectionsApi,
+  type ExtensionContextBase,
   l10n,
   params,
 } from "@pstdio/sdk/extensions";
@@ -146,6 +146,36 @@ function cloudFailure(status: number, body: unknown) {
   return `The selected Cloud deployment returned HTTP ${status}.`;
 }
 
+const errorField = (body: unknown, key: string): unknown =>
+  body && typeof body === "object" ? (body as Record<string, unknown>)[key] : undefined;
+
+function legacyFailure(status: number, body: unknown, request: WorkspaceRequest) {
+  const failure = (message: string) => Object.assign(new Error(message), { status });
+  const error = errorField(body, "error");
+  if (status === 401) {
+    if (needsDeviceSignIn(error)) {
+      return Object.assign(
+        failure(
+          "Run pcd auth logout and pcd auth login with the same credential file, then replace the session token in Cloud Workspaces settings.",
+        ),
+        { sessionExpired: true },
+      );
+    }
+    return failure("Update the deployed controller credential in Cloud Workspaces settings.");
+  }
+  if (request.path.split("?", 1)[0] === "/v1/workspaces/activity" && rejectsWorkspaceActivity(status, error)) {
+    return failure("This PocketCoder controller does not provide workspace activity.");
+  }
+  if (status === 403) {
+    if (request.method === "GET") return failure("The deployed controller credential lacks permission for this view.");
+    if (request.path.endsWith("/cancel"))
+      return failure("Stopping a deployed workspace requires a controller key with workspaces:cancel permission.");
+    return failure("Launching a deployed workspace requires workspaces:create and access to its template.");
+  }
+  const message = errorField(body, "message");
+  return failure(typeof message === "string" ? message : `The deployed controller returned HTTP ${status}.`);
+}
+
 async function requestDeployed<T>(access: WorkspaceAccess, request: WorkspaceRequest) {
   const { method, path } = request;
   const cloud = usesCloudAccount(access);
@@ -160,39 +190,10 @@ async function requestDeployed<T>(access: WorkspaceAccess, request: WorkspaceReq
       })
     : await access.request<T>(deployedConnection.id, { timeoutMs: 25_000, ...request });
   request.signal?.throwIfAborted();
-  if (cloud && (status < 200 || status >= 300)) {
-    const error = body && typeof body === "object" && "error" in body ? body.error : undefined;
-    const code = error && typeof error === "object" && "code" in error ? error.code : undefined;
-    throw Object.assign(new Error(cloudFailure(status, body)), { status, code });
-  }
-  const failure = (message: string) => Object.assign(new Error(message), { status });
-  const controllerError = typeof body === "object" && body !== null && "error" in body ? body.error : undefined;
-  if (status === 401) {
-    if (needsDeviceSignIn(controllerError)) {
-      const error = failure(
-        "Run pcd auth logout and pcd auth login with the same credential file, then replace the session token in Cloud Workspaces settings.",
-      );
-      throw Object.assign(error, { sessionExpired: true });
-    }
-    throw failure("Update the deployed controller credential in Cloud Workspaces settings.");
-  }
-  if (
-    request.path.split("?", 1)[0] === "/v1/workspaces/activity" &&
-    rejectsWorkspaceActivity(status, controllerError)
-  ) {
-    throw failure("This PocketCoder controller does not provide workspace activity.");
-  }
-  if (status === 403) {
-    if (request.method === "GET") throw failure("The deployed controller credential lacks permission for this view.");
-    if (request.path.endsWith("/cancel"))
-      throw failure("Stopping a deployed workspace requires a controller key with workspaces:cancel permission.");
-    throw failure("Launching a deployed workspace requires workspaces:create and access to its template.");
-  }
-  if (status < 200 || status >= 300) {
-    const message = typeof body === "object" && body !== null && "message" in body ? body.message : undefined;
-    throw failure(typeof message === "string" ? message : `The deployed controller returned HTTP ${status}.`);
-  }
-  return body as T;
+  if (status >= 200 && status < 300) return body as T;
+  if (!cloud) throw legacyFailure(status, body, request);
+  const code = errorField(errorField(body, "error"), "code");
+  throw Object.assign(new Error(cloudFailure(status, body)), { status, code });
 }
 
 export const getDeployed = <T>(connections: WorkspaceAccess, path: string, signal?: AbortSignal) =>

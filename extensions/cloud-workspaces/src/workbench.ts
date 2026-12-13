@@ -4,8 +4,8 @@ import {
   defineView,
   type Localizable,
   l10n,
-  packageAsset,
   type PlacementTabPresentation,
+  packageAsset,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
 import { catalogView } from "./catalog-view";
