@@ -1,0 +1,32 @@
+{{- range $file := list "database.yaml" "relay-storage.yaml" "monitoring.yaml" "service-scheduling.yaml" }}
+---
+{{- tpl ($.Files.Get (printf "config/%s" $file)) $ | nindent 0 }}
+{{- end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pstdio-cloud-monitor
+  namespace: {{ .Release.Namespace }}
+data:
+{{- range $file := list "alertmanager.yaml" "blackbox.yaml" "loki.yaml" "prometheus.yaml" "rules.yaml" }}
+  {{ $file }}: |
+    {{- if eq $file "rules.yaml" }}
+    {{- include "gke-support.rules" $ | nindent 4 }}
+    {{- else if eq $file "prometheus.yaml" }}
+    {{- tpl ($.Files.Get (printf "config/%s" $file)) $ | nindent 4 }}
+    {{- else }}
+    {{- $.Files.Get (printf "config/%s" $file) | nindent 4 }}
+    {{- end }}
+{{- end }}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ required "workerNamespace is required" .Values.workerNamespace }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: pocketcoder-controller
+  namespace: {{ .Release.Namespace }}
