@@ -1,6 +1,6 @@
-# Persistent Agents
+# Supervisor
 
-Persistent Agents keeps an approved identity and project memory as you start new Prompt Studio sessions. Use it in a local, single-owner project with an installed, authenticated harness and a ready local workspace. The agent stays on the device where you create it.
+Supervisor keeps approved instructions and project memory as you start new Prompt Studio sessions. Use it in a local, single-owner project with an installed, authenticated harness and a ready local workspace. The agent stays on the device where you create it.
 
 Install the extension from the project directory with the path to this package.
 
@@ -8,27 +8,38 @@ Install the extension from the project directory with the path to this package.
 pst extensions add /path/to/extensions/pst-agents
 ```
 
-Open **Persistent Agents** in the project navigation and choose **Add agent**. Give the profile a name, choose a harness and workspace, and write its responsibility and preferences in **Identity (SOUL.md)**. Enter a workspace ID or shorthand to select a workspace outside the recent choices. Open the agent to edit its settings, identity, or project memory. **Wake agent** starts a session with the saved profile and the task you enter. Select a past run to open its conversation in **Sessions**.
+Expand **Supervisor** in the project navigation panel. Choose **Set up Supervisor** and select Codex or OpenCode. Choose **Instructions** to edit the instructions and **Save** in the header to apply changes. **Reset** restores the last saved instructions. The gear in the header opens **Supervisor configuration**. **Channels** lists saved destinations and lets you grant, renew or revoke access individually. **Memories** and **Routines** each have their own section.
 
-Each wake freezes its harness settings, SOUL.md, and MEMORY.md revisions. Select another harness in **Agent settings** to use it on the next wake. Earlier sessions retain their own harness and context. Prompt Studio applies its usual workspace permissions and repository instructions.
+In **Activity**, type in **Leave a reply…** below the last message in a conversation. Each conversation keeps its own draft. Use the paperclip on the left to attach files. Send a message from the bottom composer to start a separate conversation. Choose the **Open in Sessions** icon in the top right of a conversation to open its full session. The feed lists the next three scheduled routines in local time above the composer. Choose **Cancel this run** beside a scheduled time and confirm to skip that occurrence and keep future runs scheduled.
+
+Each run starts in its own folder under `.pstdio/extension-storage/pstdio.agents/agent-workspaces/`. The extension writes the approved instructions and memory there and generates an AGENTS.md for that run. The harness reads it through normal instruction discovery. The task is submitted verbatim, and the extension only writes inside its own folder.
+
+Use the switch below the Activity composer to turn Supervisor on or off. Existing agents default On.
+Off prevents new manual, scheduled and channel admissions without deleting settings,
+instructions, memory, run history or sessions. Accepted requests and
+reviews may finish and their receipts remain readable. Turn the Supervisor On to resume
+new work; missed routine times are skipped. The switch changes only operational
+state, preserving the saved configuration and document revisions.
+
+Each project can create one Supervisor. Earlier profiles and their data remain in storage. The UI opens the canonical Supervisor when it exists. In older projects it opens the first saved profile in name order and keeps the remaining profiles in storage.
 
 ## Commands
 
 Use the qualified namespace so the existing `pst agents` harness commands remain available.
 
 ```sh
-pst pstdio.agents create --name Architect --harness '{"harnessId":"pstdio.harness-codex.harness.codex"}' --identity 'Review changes for correctness and maintainability.'
+pst pstdio.agents create --harness '{"harnessId":"<supported-harness-id>"}' --identity 'Review changes for correctness and maintainability.'
 pst pstdio.agents list
 pst pstdio.agents show --agent-id <agent-id>
 pst pstdio.agents wake --agent-id <agent-id> --key review-2026-12-10 --prompt 'Summarize the current worktree changes.'
 pst pstdio.agents runs list --agent-id <agent-id>
 ```
 
-The optional `--workspace-id` accepts a workspace ID or shorthand. Creation defaults to this project's default workspace. Configuration keeps the saved workspace if you omit it. Read the profile for `configRevision` before using `configure`, or read SOUL.md with `identity read` before using `identity update`.
+Supervisor uses the default project folder. Saving Supervisor configuration moves a legacy profile to the default project folder. Read the profile for `configRevision` before using `configure`, or read the current instructions with `identity read` before using `identity update`.
 
 ## Project memory
 
-Keep project facts in MEMORY.md. It fits up to 2,200 Unicode code points in NFC-normalized Markdown, including blank lines between entries, with up to 128 entries. Save a whole batch against the current revision. An overflowing or stale batch leaves the approved document unchanged. In a stale editor, compare your draft with the latest saved memory and select that revision before reapplying your edits. If another editor deleted an entry whose text you changed, choose whether to restore it with your draft or keep the deletion. Clearing an entry that was already deleted requires no further change.
+Keep project facts in MEMORY.md and manage its individual entry cards in **Supervisor → Memories**. It fits up to 2,200 Unicode code points in NFC-normalized Markdown, including blank lines between entries, with up to 128 entries. An overflowing or stale batch leaves the approved document unchanged. Review the latest saved version before reapplying a stale draft. An entry deleted elsewhere cannot be overwritten by that draft; restoring its content requires explicitly adding a new entry. Typing during a pending save stays in the editor for the next save.
 
 ```sh
 pst pstdio.agents memory read --agent-id <agent-id>
@@ -61,15 +72,15 @@ Omit the cursor to start a new sweep. Older hosts have no collection result. If 
 
 ## Uncertain wakes
 
-Prompt Studio can lose the response after creating a session. A confirmed refusal includes its reason so you can repair the configuration and wake with a new key. An uncertain run blocks a new wake for that agent until you reconcile it. Reusing the same key with the same task returns the original receipt. A different task requires a different key. Review the run, then link the uniquely matching session when it appears. You can abandon a wake only when the saved receipt confirms that submission never began. Once submission may have reached the host, the run stays blocked until a matching session can be linked.
+Prompt Studio can lose the response after accepting a task. Open its Activity entry to recover the exact host receipt and session, including while Off. While a response remains uncertain, retrying the unchanged task in its existing composer keeps the same admission key. Do not send another task to bypass an unresolved receipt. A confirmed refusal includes its reason: repair the configuration, then explicitly send the preserved draft again with a fresh key.
+
+Earlier wakes without durable host receipts retain their legacy reconciliation flow. Only those legacy records use the commands below to link a uniquely matching session or abandon a wake proven never submitted.
 
 ```sh
 pst pstdio.agents runs show --run-id <run-id>
 pst pstdio.agents runs reconcile --run-id <run-id> --decision adopt
 pst pstdio.agents runs reconcile --run-id <run-id> --decision abandon
 ```
-
-The first increment supports manual wakes and linked run history. Production automatic recovery depends on host session-submission receipts. Scheduled routines, learning, and external channel targets are later increments.
 
 ## Validation
 
@@ -78,3 +89,72 @@ bun run --cwd extensions/pst-agents test
 bun run --cwd extensions/pst-agents typecheck
 pst extensions check ./extensions/pst-agents
 ```
+
+## Review learned memory
+
+Learning starts off. Open **Supervisor → Memories**, then choose **Learning settings** beside **Review proposals**. Explicitly select a qualified **Review executor**, check its displayed destination and exact model, and opt in. Completed task excerpts and current project memory go only to that saved choice. The ordinary task harness is unchanged. An unset, changed or unavailable choice cannot start new inference or silently choose another provider. Existing enabled policies without a saved choice also fail closed.
+
+A successfully completed foreground request can reserve one restricted review. The daily limit is 1–10 reviews per agent per UTC day (10 by default). Reviews use an additional model session and may incur model costs. Each review has a 10 minute limit, at most 128 KiB of selected request context and 16 KiB of candidate output.
+
+The host must provide qualified version 1 `sessions.restricted` execution and explicit qualified-target discovery. Without them, reviews show an unavailable reason and no model session starts. Ordinary session permissions and prompt instructions do not satisfy this boundary. Host and native harness qualification is tracked separately in PS-1508; their SDK/host release remains a prerequisite. Follow the selected provider's setup instructions. Supervisor saves only its opaque qualified identity, safe label, exact model and settings; credentials are not part of this policy.
+
+Each review freezes that owner-approved executor with its source and memory revisions. The host rechecks the native destination policy immediately before launch. A provider configuration change requires a new owner selection for future work. Already accepted review receipts remain recoverable without redirecting work to the new configuration.
+
+Open a pending proposal to read its source message excerpts, reason and complete before/after memory. Choose **Approve** or **Reject** in the expanded row. Choose **All reviews** to see earlier decisions without leaving Memories. Approval publishes only the exact proposed MEMORY.md revision. A stale memory or learning policy leaves published memory unchanged; reject the stale proposal and request a new reflection. Learning cannot change instructions, harness settings, privileges or routines, and never publishes skills.
+
+Disabling learning fences new admission, cancels queued reviews and requests native cancellation of active reviews. Late output cannot become a pending proposal or update memory under the old policy. An unavailable cancellation remains visible to the dispatcher until acknowledged. Pending proposals expire after 30 days; terminal review files and records are removed after 90 days. Cleanup only selects profiles assigned to the current device. Unapproved memory snapshots cannot be read, restored or listed as approved history and are removed after 30 days. Approved memory and its minimal source provenance follow the normal memory retention policy.
+
+Only the project owner may configure learning or approve or reject memory proposals. Use the verified native owner dashboard for these actions. Ordinary CLI requests cannot perform these writes on the current host. The host must provide verified project-scoped invocation authority (PS-1497); a command source label or a known revision does not grant owner consent.
+
+Read and reflection commands are also available to agents:
+
+```sh
+pst pstdio.agents learning policy --agent-id <agent>
+pst pstdio.agents learning targets --agent-id <agent> --limit 50
+pst pstdio.agents learning list --agent-id <agent>
+pst pstdio.agents learning show --proposal-id <proposal>
+pst pstdio.agents reflect --agent-id <agent> --run-id <completed-run> --key <reflection-key>
+```
+
+`learning targets` returns bounded provider pages; continue with `--cursor` when present. `--harness-id` reads one exact qualified choice. The configure command resolves the current target on the server and rejects a stale or forged identity. Disable learning without changing its saved executor even when that executor is offline.
+
+## Daily routines
+
+Open **Supervisor → Routines → Add routine**. Enter a title and a prompt. New routines run daily at 09:00 in your local time zone. Editing a routine keeps its schedule. Use the CLI to set a different schedule. The prompt is submitted verbatim with the agent’s separately frozen Instructions and approved memory.
+
+Pause stops future scheduled tasks. Supervisor Off prevents new manual, scheduled and channel-triggered work while preserving accepted sessions, configuration and history. The host retains durable occurrence identities and receipt-first recovery across reloads. New routines skip an overlapping occurrence by default; the CLI also supports one coalesced continuation.
+
+```sh
+pst pstdio.agents routines create --agent-id <agent> \
+  --time 09:00 --timezone Europe/Stockholm --prompt 'Review the changes.'
+pst pstdio.agents routines list --agent-id <agent>
+pst pstdio.agents routines history --routine-id <routine>
+```
+
+Earlier saved prompts, configuration revisions and occurrence payloads remain readable. Legacy executable checks are no longer invoked. Already accepted work still recovers from its original receipt and frozen prompt.
+An earlier unaccepted routine intent without a verifiable frozen routine revision is refused; the next eligible occurrence can run. Pausing or changing a routine before admission also refuses its pending intent.
+
+## Recall and release qualification
+
+`recall --agent-id <agent> --query <text>` searches bounded host-owned saved history,
+with optional `--created-from`, `--created-to`, and terminal `--outcome` filters.
+Each call resolves at most 50 associated sessions and scans at most 256 KiB of
+checkpoint bytes; output is at most 200 hits and 64 KiB of excerpt text. Original
+session/message IDs and source session links are retained. Continue with the same
+filters and returned `--cursor`. Restart after a stale cursor or host restart.
+
+Coverage is explicit for each selection. Remote/native-only or missing checkpoints
+are unavailable; oversized messages are omitted with partial coverage. Request IDs
+are included only when the historical source proves them. Supervisor keeps no transcript
+database or copy. Recall remains available while the agent is Off. This capability
+requires the separately released PS-1509 host/SDK prerequisite.
+
+This revision requires public extension API 0.6.6, G1 conditional submission admission,
+bounded saved-history reads, host-owned instruction snapshots and a supporting native harness.
+Candidate source checks do not qualify an older installed host. Publish the
+supporting host/SDK and pin a supporting public SDK dependency before releasing
+this extension. USER.md and cross-device/shared private knowledge remain gated.
+
+Turning Supervisor Off prevents new learning admission. Already accepted restricted reviews remain recoverable and may finish for explicit approval; Off does not cancel them. Fresh inference carries the observed Agent record revision into the host’s atomic admission precondition.
+Automatic learning covers tasks started under the current enabled learning policy and ignores sources older than 90 days. Choose **Reflect** on a completed task in Activity to request a review of that task, including one started before opt-in or under a previous review executor. CLI reflection uses an explicit request key.
+The minute dispatcher catches up foreground receipts even when completion arrives before receipt persistence. Source, cancellation and pending-review work each use durable keyset positions and at most 50 records per page, so failed newest work cannot starve older work. Budget reservation and queued admission compare the current Agent and policy together. Approval also enforces the 30-day proposal expiry before publication, including after offline periods.
