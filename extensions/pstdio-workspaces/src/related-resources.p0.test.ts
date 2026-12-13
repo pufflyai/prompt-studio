@@ -1,0 +1,57 @@
+import { expect, test } from "bun:test";
+import type { ExtensionContextBase, NavigationTarget, ResourceRef } from "@pstdio/sdk/extensions";
+import { queryWorkspaceResources, relatedResourcesView } from "./related-resources";
+
+const workspace: ResourceRef = { type: "workspace", extensionId: "pstdio", projectId: "project", id: "workspace" };
+const container: ResourceRef = {
+  type: "isolated-preview-resource",
+  extensionId: "pstdio.dev",
+  projectId: "project",
+  id: "container",
+  label: "old-label",
+  icon: "component",
+};
+const volume: ResourceRef = { ...container, id: "volume", label: "Named volume", icon: "archive" };
+
+test("reads both link directions with pagination and keeps the owner-provided icons", async () => {
+  const calls: unknown[] = [];
+  const ctx = {
+    resources: {
+      queryRelated: async (query: { cursor?: string }) => {
+        calls.push(query);
+        return query.cursor ? { items: [volume], nextCursor: null } : { items: [container], nextCursor: "next" };
+      },
+      resolveMany: async (items: ResourceRef[]) =>
+        items[0] === container ? [{ resource: { ...container, label: "Running container" } }] : [],
+    },
+  } as unknown as ExtensionContextBase;
+  expect(await queryWorkspaceResources(ctx, workspace)).toMatchObject([
+    { title: "Running container", icon: "component", attributes: { owner: "pstdio.dev" } },
+    { title: "Named volume", icon: "archive" },
+  ]);
+  expect(calls).toEqual([
+    { resources: [workspace], direction: "both", limit: 100, cursor: undefined },
+    { resources: [workspace], direction: "both", limit: 100, cursor: "next" },
+  ]);
+});
+
+test("can open an owner-provided resource page without a configured host opener", async () => {
+  const target: NavigationTarget = {
+    kind: "page",
+    page: { kind: "page", id: "preview", extensionId: "pstdio.dev" },
+    resource: container,
+  };
+  const requests: NavigationTarget[] = [];
+  const ctx = {
+    resources: {
+      resolveOpenings: async () => [{ resource: container }],
+      resolveMany: async () => [{ resource: container, target }],
+    },
+    navigation: { open: (request: NavigationTarget) => requests.push(request) },
+  } as unknown as ExtensionContextBase;
+  await relatedResourcesView.body.onRowActivate?.(ctx, {
+    renderer: { rendererId: "related-resources", resource: workspace },
+    row: { id: "container", title: "Container", resource: container, attributes: {} },
+  });
+  expect(requests).toEqual([target]);
+});

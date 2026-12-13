@@ -1,6 +1,7 @@
 import { definePage, l10n, workbenchModes, workbenchResourceKinds } from "@pstdio/sdk/extensions";
 import { fileView } from "./files";
 import { workspaceCommands, workspaceFileDocument } from "./refs";
+import { relatedResourcesTitle, relatedResourcesView } from "./related-resources";
 import { actionView, changesView, historyView, summaryView, workspacesView } from "./views";
 
 const mode = workbenchModes.project;
@@ -76,6 +77,13 @@ export const workspace = definePage({
       order: 2,
       item: { kind: "view", view: changesView.ref, presence: "open" },
     },
+    {
+      id: "related-resources",
+      region: "main",
+      tab: { query: () => ({ label: relatedResourcesTitle }) },
+      order: 3,
+      item: { kind: "view", view: relatedResourcesView.ref, presence: "open" },
+    },
   ],
 });
 export const history = definePage({
@@ -138,5 +146,17 @@ export const overview = definePage({
   parent: workspaces.ref,
   resource,
   main: { kind: "view", view: summaryView.ref, cardinality: "one", presentation: "page" },
+  slots: [],
+});
+
+export const relatedResources = definePage({
+  id: "attachments",
+  title: relatedResourcesTitle,
+  icon: "link",
+  path: "attachments",
+  mode,
+  parent: workspaces.ref,
+  resource,
+  main: { kind: "view", view: relatedResourcesView.ref, cardinality: "one", presentation: "page" },
   slots: [],
 });
