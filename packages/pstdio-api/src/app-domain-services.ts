@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { historicalExtensionId } from "pstdio-api-contracts/extension-host";
 import { resourceEvents, viewDataEvents, workspaceEvents } from "pstdio-api-contracts/extension-kernel";
@@ -65,6 +66,14 @@ export const createCoreDomainServices = (input: {
     transfers: dbs.assetTransfersDBService,
     bytes: createAssetBytesStorage(storageRoot, historicalExtensionId),
     projectWork: projectService.work,
+    instructionRemovals: {
+      root: join(
+        storageRoot,
+        "instruction-asset-removals",
+        createHash("sha256").update(dbs.filesDBService.authority).digest("hex"),
+      ),
+      projectExists: async (id) => Boolean(await dbs.projectsDBService.get(id)),
+    },
   });
 
   const workspaceService = createWorkspaceService({

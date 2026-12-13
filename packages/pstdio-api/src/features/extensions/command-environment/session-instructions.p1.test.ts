@@ -1,4 +1,4 @@
-import { expect, mock, test } from "bun:test";
+import { expect, mock, spyOn, test } from "bun:test";
 import { mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
@@ -148,6 +148,20 @@ test("durable concurrent wakes bind separate instruction files outside the share
     const immutable = await app.deps.assetTransferService.stage(unrelated, "unrelated", new Blob(["Stored asset"]));
     finished.resolve();
     await Promise.all(receipts.map(({ sessionId }) => app.deps.sessionService.store.get(sessionId)?.session?.done));
+    const deleteProject = spyOn(app.deps.projectService, "delete").mockRejectedValueOnce(
+      new Error("Database removal failed"),
+    );
+    try {
+      const refused = await app.app.request(`/v1/projects/${project.id}`, { method: "DELETE" });
+      expect(refused.status).toBe(500);
+      expect(await app.deps.sessionQueueEntriesService.getSessionInstruction(receipts[0]!.sessionId)).not.toBeNull();
+      await app.deps.assetTransferService.recoverProjectInstructionRemovals();
+      expect(await new Response(await app.deps.assetTransferService.read(owner, disposable)).text()).toBe(
+        approvals[0]!,
+      );
+    } finally {
+      deleteProject.mockRestore();
+    }
     const removed = await app.app.request(`/v1/projects/${project.id}`, { method: "DELETE" });
     expect(removed.status).toBe(204);
     for (const { instructionsPath } of inputs) {

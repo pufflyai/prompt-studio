@@ -64,13 +64,14 @@ const projectDeletionConflict = async (service: ProjectsRouteDeps["accountServic
 };
 
 const deleteProjectData = async (deps: ProjectsRouteDeps, id: string, folder?: string | null) => {
-  const remove = async (removeGenerated?: () => Promise<void>) => {
+  const remove = async (prepareInstructionRemoval?: () => Promise<() => Promise<void>>) => {
     await cleanupProjectArtifacts(deps, id, {
       removeProjectStorage: deps.fileService.removeProjectStorage,
     });
     const removeSecrets = await deps.extensionConnectionService.prepareProjectRemoval(id);
-    await removeGenerated?.();
+    const finishInstructionRemoval = await prepareInstructionRemoval?.();
     await deps.projectService.delete(id);
+    await finishInstructionRemoval?.();
     return removeSecrets;
   };
   const removeConnectionSecrets = await removeProjectAfterProvisioning(deps, id, () =>
