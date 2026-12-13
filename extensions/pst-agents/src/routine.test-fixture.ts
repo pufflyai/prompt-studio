@@ -20,13 +20,13 @@ export async function routineFixture() {
       workspaces: {
         get: async (id) =>
           id === "workspace" || workspaces.includes(id)
-            ? { id, projectId: "test-project", rootPath: "/workspace" }
+            ? { id, projectId: "test-project", rootPath: "/workspace", providerState: "ready" as const }
             : null,
         getDefault: async () => ({ id: "workspace", projectId: "test-project", rootPath: "/workspace" }),
         create: async () => {
           const id = `agent-workspace-${workspaces.length + 1}`;
           workspaces.push(id);
-          return { id, rootPath: "/workspace" } as never;
+          return { id, rootPath: "/workspace", providerState: "ready" } as never;
         },
         getCapacity: async () => ({ deviceId: "device", deviceName: "Local", activeCount: 0, limit: null }),
       },

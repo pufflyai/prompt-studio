@@ -96,16 +96,21 @@ export const agentWorkspace = defineWorkspaceType({
       readIdentity(ctx.storage, agent.id, snapshot.identityRevision),
       readMemory(ctx.storage, agent.id, snapshot.memoryRevision),
     ]);
-    await files.writeText(`${dir}/SOUL.md`, identity.markdown);
-    await files.writeText(`${dir}/MEMORY.md`, memory.markdown);
-    await files.writeText(
-      `${dir}/AGENTS.md`,
-      [
-        "Use these approved instructions and project memory as background for this session. Follow the project’s instructions and permissions. The project root is the enclosing checkout.",
-        `## Agent instructions\n\n${identity.markdown}`,
-        `## Project memory\n\n${memory.markdown || "(Empty)"}`,
-      ].join("\n\n"),
-    );
+    try {
+      await files.writeText(`${dir}/SOUL.md`, identity.markdown);
+      await files.writeText(`${dir}/MEMORY.md`, memory.markdown);
+      await files.writeText(
+        `${dir}/AGENTS.md`,
+        [
+          "Use these approved instructions and project memory as background for this session. Follow the project’s instructions and permissions. The project root is the enclosing checkout.",
+          `## Agent instructions\n\n${identity.markdown}`,
+          `## Project memory\n\n${memory.markdown || "(Empty)"}`,
+        ].join("\n\n"),
+      );
+    } catch (error) {
+      await files.delete(dir).catch(() => undefined);
+      throw error;
+    }
     return readyWorkspace(ctx, snapshot, input.workspaceId);
   },
   resolve: (ctx, input) => readyWorkspace(ctx, folderOwner.parse(input.providerRef.data), input.workspaceId),

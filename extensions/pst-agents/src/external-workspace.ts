@@ -1,14 +1,25 @@
-import type { CommandContext } from "@pstdio/sdk/extensions";
+import type { CommandContext, ExtensionWorkspace, StorageRecord } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { agentWorkspaceProvider } from "./agent-workspace";
 import { StaleRevision, saveRecords } from "./storage";
 
-const bindingSchema = z.object({ workspaceId: z.string() });
+const bindingSchema = z.object({ workspaceId: z.string(), retired: z.boolean().optional() });
 
 const workspaceUnavailable = () =>
   Object.assign(new Error("The Slack thread workspace is unavailable."), { code: "target_unavailable" });
 
-export async function removeUnadmittedExternalWorkspace(ctx: CommandContext, key: string, id: string) {
+const pending = (workspace: ExtensionWorkspace) => workspace.initializing || workspace.providerState === "provisioning";
+
+const ready = (workspace: ExtensionWorkspace) =>
+  workspace.providerState === "ready" && !workspace.initializing && workspace.rootPath && !workspace.setupError;
+
+function selection(record: StorageRecord) {
+  const binding = bindingSchema.parse(record.value);
+  if (binding.retired || record.deleted) throw workspaceUnavailable();
+  return { id: binding.workspaceId, guard: { recordId: record.recordId, revision: record.revision } };
+}
+
+async function cleanUnadmittedFolder(ctx: CommandContext, key: string, id: string) {
   try {
     if (!(await ctx.sessions.submissions.get({ key }))) await ctx.workspaces.delete(id);
   } catch {
@@ -16,35 +27,68 @@ export async function removeUnadmittedExternalWorkspace(ctx: CommandContext, key
   }
 }
 
-export async function externalWorkspace(
+export async function retireExternalWorkspace(
+  ctx: CommandContext,
+  key: string,
+  workspace: ReturnType<typeof selection>,
+) {
+  try {
+    await saveRecords(ctx.storage, [
+      {
+        recordId: workspace.guard.recordId,
+        expectedRevision: workspace.guard.revision,
+        set: { "/retired": true },
+      },
+    ]);
+  } catch (error) {
+    if (!(error instanceof StaleRevision)) throw error;
+    return;
+  }
+  // With the binding retired, any queued submission either already has a receipt or fails its guard.
+  await cleanUnadmittedFolder(ctx, key, workspace.id);
+}
+
+async function provision(
   ctx: CommandContext,
   key: string,
   snapshot: { agentId: string; identityRevision: string; memoryRevision: string },
 ) {
-  const recordId = ctx.storage.records.id(`external-workspace:${key}`);
-  const binding = await ctx.storage.records.read(recordId);
-  const previous = bindingSchema.safeParse(binding.value);
-  if (previous.success && !binding.deleted) {
-    const saved = await ctx.workspaces.get(previous.data.workspaceId);
-    if (saved?.rootPath && !saved.initializing && !saved.setupError) return saved.id;
-    if (saved?.initializing) throw new Error("The Slack thread workspace is still being prepared.");
-  }
-
   const anchor = { type: "persistent-agent-run", id: key, extensionId: ctx.extensionId, projectId: ctx.projectId };
-  const existing = (await ctx.workspaces.query({ anchors: [anchor], limit: 10 })).items.find(
-    (workspace) => workspace.providerId === agentWorkspaceProvider,
-  );
-  const workspace =
-    existing ??
-    (await ctx.workspaces.create({
+  const lookup = async () =>
+    (await ctx.workspaces.query({ anchors: [anchor], limit: 10 })).items.find(
+      (workspace) => workspace.providerId === agentWorkspaceProvider,
+    );
+  const existing = await lookup();
+  if (existing) return { workspace: existing, created: false };
+  try {
+    const workspace = await ctx.workspaces.create({
       providerId: agentWorkspaceProvider,
       shorthandBase: `SUPERVISOR-SLACK-${key.slice(-24)}`,
       anchors: [{ ...anchor, role: "context" }],
       params: snapshot,
-    }));
-  if (workspace.initializing) throw new Error("The Slack thread workspace is still being prepared.");
-  if (!workspace.rootPath || workspace.setupError) {
-    await removeUnadmittedExternalWorkspace(ctx, key, workspace.id);
+    });
+    return { workspace, created: true };
+  } catch (error) {
+    const failed = await lookup().catch(() => undefined);
+    if (!failed || pending(failed) || ready(failed)) throw error;
+    return { workspace: failed, created: false };
+  }
+}
+
+export async function externalWorkspace(ctx: CommandContext, key: string, snapshot: Parameters<typeof provision>[2]) {
+  const recordId = ctx.storage.records.id(`external-workspace:${key}`);
+  const binding = await ctx.storage.records.read(recordId);
+  if (binding.exists && !binding.deleted) {
+    const bound = selection(binding);
+    const saved = await ctx.workspaces.get(bound.id);
+    if (saved && ready(saved)) return bound;
+    if (saved && pending(saved)) throw new Error("The Slack thread workspace is still being prepared.");
+  }
+
+  const { workspace, created } = await provision(ctx, key, snapshot);
+  if (pending(workspace)) throw new Error("The Slack thread workspace is still being prepared.");
+  if (!ready(workspace)) {
+    await cleanUnadmittedFolder(ctx, key, workspace.id);
     throw workspaceUnavailable();
   }
 
@@ -52,12 +96,11 @@ export async function externalWorkspace(
     await saveRecords(ctx.storage, [
       { recordId, expectedRevision: binding.revision, replace: { workspaceId: workspace.id } },
     ]);
-    return workspace.id;
   } catch (error) {
     if (!(error instanceof StaleRevision)) throw error;
-    const winner = bindingSchema.parse((await ctx.storage.records.read(recordId)).value);
-    if (!existing && workspace.id !== winner.workspaceId)
-      await ctx.workspaces.delete(workspace.id).catch(() => undefined);
-    return winner.workspaceId;
   }
+  const current = await ctx.storage.records.read(recordId);
+  const chosen = bindingSchema.parse(current.value);
+  if (created && chosen.workspaceId !== workspace.id) await ctx.workspaces.delete(workspace.id).catch(() => undefined);
+  return selection(current);
 }

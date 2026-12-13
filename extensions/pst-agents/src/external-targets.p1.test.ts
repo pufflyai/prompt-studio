@@ -282,3 +282,52 @@ test("a failed Slack folder setup refuses the request and removes the failed fol
   expect(removed).toEqual(["failed-folder"]);
   expect(f.inputs).toHaveLength(0);
 });
+
+test("an existing provisioning workspace keeps the same Slack event pending", async () => {
+  const f = await fixture();
+  const { revision } = await f.approve();
+  const input = { ...f.start(), revision, prompt: "Exact Slack task" };
+  f.ctx.workspaces.query = async () => ({
+    items: [
+      {
+        id: "in-flight",
+        providerId: "pstdio.agents.workspace-type.agent-workspace",
+        providerState: "provisioning",
+        initializing: false,
+        rootPath: null,
+      },
+    ],
+    nextCursor: null,
+  });
+  const removed: string[] = [];
+  f.ctx.workspaces.delete = async (id) => {
+    removed.push(id);
+    return { deleted: true } as never;
+  };
+  await expect(startExternal.run(f.context(gateway), input)).rejects.toThrow("still being prepared");
+  expect(f.workspaces).toHaveLength(0);
+  expect(removed).toEqual([]);
+});
+
+test("retires the guarded folder after definitive Slack admission refusal", async () => {
+  const f = await fixture();
+  const { revision } = await f.approve();
+  const input = { ...f.start(), revision, prompt: "Exact Slack task" };
+  const removed: string[] = [];
+  let submissions = 0;
+  f.ctx.sessions.submissions.submit = async (request) => {
+    expect(request.preconditions).toHaveLength(1);
+    submissions++;
+    const error = new Error("The runtime is unavailable");
+    error.name = "SessionCreateRefused";
+    throw error;
+  };
+  f.ctx.workspaces.delete = async (id) => {
+    removed.push(id);
+    return { deleted: true } as never;
+  };
+  await expect(startExternal.run(f.context(gateway), input)).rejects.toThrow("runtime is unavailable");
+  await expect(startExternal.run(f.context(gateway), input)).rejects.toMatchObject({ code: "target_unavailable" });
+  expect(removed).toEqual(f.workspaces);
+  expect(submissions).toBe(1);
+});

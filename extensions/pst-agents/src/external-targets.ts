@@ -9,7 +9,7 @@ import {
 } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { AgentOff, requireEnabledAgent, withEnabledAgent } from "./agent-state";
-import { externalWorkspace, removeUnadmittedExternalWorkspace } from "./external-workspace";
+import { externalWorkspace, retireExternalWorkspace } from "./external-workspace";
 import {
   agentRef,
   agentSchema,
@@ -216,16 +216,27 @@ const submit = async (
   return withEnabledAgent(ctx, input.agentId, async ({ record }) => {
     const { agent, policy } = await currentTarget(ctx, input, input.revision);
     const precondition = { recordId: record.recordId, revision: record.revision };
-    const admit = (target: SessionSubmissionInput["target"]) =>
+    const admit = (
+      target: SessionSubmissionInput["target"],
+      workspace?: Awaited<ReturnType<typeof externalWorkspace>>,
+    ) =>
       ctx.sessions.submissions
-        .submit({ key: scope.key, precondition, prompt, target })
+        .submit({
+          key: scope.key,
+          precondition,
+          ...(workspace ? { preconditions: [workspace.guard] } : {}),
+          prompt,
+          target,
+        })
         .catch(async (error: unknown) => {
           if (!(error instanceof Error) || error.name !== "SessionCreateRefused") throw error;
           const { record: current } = await requireEnabledAgent(ctx, input.agentId);
-          if (current.revision === precondition.revision) throw error;
-          await currentTarget(ctx, input, input.revision);
-          // A concurrent edit can change the fence while the same approval stays valid.
-          return null;
+          if (current.revision !== precondition.revision) {
+            await currentTarget(ctx, input, input.revision);
+            return null;
+          }
+          if (workspace) await retireExternalWorkspace(ctx, scope.key, workspace);
+          throw error;
         });
     if (input.operation === "continue") {
       if (!scope.thread) throw unavailable();
@@ -234,26 +245,32 @@ const submit = async (
     if (scope.thread) throw unavailable();
     if (!supportsSupervisorHarness(agent.harness.harnessId)) throw unavailable();
     await requireExecutionWorkspace(ctx, agent);
-    const workspaceId = await externalWorkspace(ctx, scope.key, {
+    const workspace = await externalWorkspace(ctx, scope.key, {
       agentId: agent.id,
       identityRevision: policy.identityRevision,
       memoryRevision: policy.memoryRevision,
     });
     try {
       await currentTarget(ctx, input, input.revision);
+      return await admit(
+        {
+          kind: "new",
+          title: "Slack · Supervisor",
+          workspaceId: workspace.id,
+          harness: agent.harness,
+          anchors: [{ ...agentRef(ctx, agent), role: "primary" }],
+        },
+        workspace,
+      );
     } catch (error) {
-      if (error instanceof Error && "code" in error && error.code === "target_unavailable") {
-        await removeUnadmittedExternalWorkspace(ctx, scope.key, workspaceId);
+      if (
+        error instanceof AgentOff ||
+        (error instanceof Error && "code" in error && error.code === "target_unavailable")
+      ) {
+        await retireExternalWorkspace(ctx, scope.key, workspace);
       }
       throw error;
     }
-    return admit({
-      kind: "new",
-      title: "Slack · Supervisor",
-      workspaceId,
-      harness: agent.harness,
-      anchors: [{ ...agentRef(ctx, agent), role: "primary" }],
-    });
   });
 };
 

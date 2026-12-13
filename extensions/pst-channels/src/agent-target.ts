@@ -105,6 +105,7 @@ const unresolvedAdmission = (outcome: Extract<CommandOutcome, { ok: false }>) =>
   const serialized = outcome.error;
   const code = serialized && "code" in serialized ? serialized.code : outcome.code;
   const reason = serialized?.message ?? outcome.reason;
+  if (code === "extension_overloaded") return null;
   if (typeof code === "string" && terminalSessionErrors.has(code)) throw channelError(code, reason);
   if (terminalSessionErrors.has(reason)) throw channelError(reason, reason);
   if (serialized?.name === "SessionCreateRefused")

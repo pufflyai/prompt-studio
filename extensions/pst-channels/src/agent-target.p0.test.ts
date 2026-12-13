@@ -81,3 +81,16 @@ test("an absent Agents command cannot prevent the owner from clearing an old bin
   await expect(fenceAgentBinding(absent, binding)).resolves.toBeUndefined();
   await expect(fenceAgentBinding(uncertain, binding)).rejects.toMatchObject({ code: "target_unavailable" });
 });
+
+test("host overload leaves the approved request recoverable", async () => {
+  const overloaded = context(
+    async () =>
+      ({
+        ok: false,
+        status: "rejected",
+        code: "extension_overloaded",
+        reason: "Try again",
+      }) as never,
+  );
+  await expect(resolveAgentRequest(overloaded, event, binding, "read")).resolves.toBeNull();
+});
