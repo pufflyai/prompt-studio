@@ -33,9 +33,10 @@ Set `manager.image`, `relay.image`, and `workspaces.image` to digest-pinned imag
 The `workspaces.image` uses the Account Manager image from the same release and
 runs its workspace API entry point as a separate Deployment.
 Set `pocketcoder.image.repository` and `pocketcoder.image.digest` to the
-controller image built from `5c969931872bd442335474e43112291d7af6a04c`, the
-upstream revision with per-account workspace activity. Build `deploy/image/server.Dockerfile`
-from that revision and use its published digest.
+controller image built from `a32104968b7a7e44dca7d6eafc0c6f484adf6d2d`. This revision
+supports per-account workspace activity and the database schema used by the
+legacy hosted controller. Build `deploy/image/server.Dockerfile` from that
+revision and use its published digest.
 Set `imagePullSecrets` when the registry requires authentication. The published
 Account Manager and Relay images run in the same form as the portable Compose
 release.
