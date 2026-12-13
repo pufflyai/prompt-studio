@@ -1,5 +1,15 @@
 # harness-open-code
 
+## 0.48.3
+
+_2026-12-13_
+
+### Patch Changes
+
+- 685a151: Keep OpenCode replies associated with the submitted request after a restart.
+- 2e36f91: Refresh standalone dependency locks with security fixes.
+- 2269198: Update the bundled OpenCode CLI to 2.5.1.
+
 ## 0.48.2
 
 _2026-11-30_

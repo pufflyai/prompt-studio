@@ -1,5 +1,15 @@
 # harness-claude-code
 
+## 0.48.5
+
+_2026-12-13_
+
+### Patch Changes
+
+- 2e36f91: Refresh standalone dependency locks with security fixes.
+- 2269198: Update the bundled Claude Code CLI to 2.1.341.
+- 7e19318: Claude follow-ups reuse the cached model catalog without probing the CLI again.
+
 ## 0.48.4
 
 _2026-12-08_

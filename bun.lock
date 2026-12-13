@@ -305,7 +305,7 @@
     },
     "extensions/harness-claude-code": {
       "name": "harness-claude-code",
-      "version": "0.48.4",
+      "version": "0.48.5",
       "dependencies": {
         "@anthropic-ai/claude-agent-sdk": "0.3.341",
         "@anthropic-ai/claude-code": "2.1.341",
@@ -318,7 +318,7 @@
     },
     "extensions/harness-codex": {
       "name": "harness-codex",
-      "version": "0.48.4",
+      "version": "0.48.5",
       "dependencies": {
         "@openai/codex": "0.176.0",
         "@pstdio/sdk": "0.47.0-nightly.20261112030231",
@@ -342,7 +342,7 @@
     },
     "extensions/harness-open-code": {
       "name": "harness-open-code",
-      "version": "0.48.2",
+      "version": "0.48.3",
       "dependencies": {
         "@opencode/cli": "2.5.1",
         "@pstdio/sdk": "0.47.0-preview.sha-39796d3892fb176a0254332998ce50fb36ad155f",
