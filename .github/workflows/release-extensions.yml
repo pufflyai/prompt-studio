@@ -111,12 +111,14 @@ jobs:
         with:
           name: psx-releases-${{ matrix.target }}
           path: ${{ runner.temp }}/psx-releases
+          overwrite: true
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: inputs.extensions != ''
         with:
           name: extension-selection-${{ matrix.target }}
           path: ${{ runner.temp }}/psx-releases/selection.json
+          overwrite: true
           if-no-files-found: error
 
   check_selection:

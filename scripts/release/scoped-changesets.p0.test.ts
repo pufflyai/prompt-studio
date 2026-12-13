@@ -61,6 +61,19 @@ for (const first of ["extension", "core"] as const) {
   });
 }
 
+test("splitting a shared Changeset preserves the original body line endings", async () => {
+  const root = await fixture();
+  try {
+    const mixed = join(root, ".changeset/mixed.md");
+    const body = "Shared note.\r\nSecond line.\n";
+    await Bun.write(mixed, `---\n"host": minor\r\n"starter": patch\n---\n\n${body}`);
+    await versionScopedChangesets(root, new Set(["starter"]));
+    expect(await Bun.file(mixed).text()).toBe(`---\n"host": minor\n---\n\n${body}`);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test("a core snapshot leaves extension versions and all pending changesets intact", async () => {
   const root = await fixture();
   try {

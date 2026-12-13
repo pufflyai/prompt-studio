@@ -13,19 +13,21 @@ export const coreReleasePackages = async (root: string) => {
 };
 
 const partitionNote = (text: string, packages: ReadonlySet<string>, file: string) => {
-  const newline = text.includes("\r\n") ? "\r\n" : "\n";
-  const lines = text.split(newline);
-  const end = lines.indexOf("---", 1);
-  if (lines[0] !== "---" || end < 0) throw new Error(`Invalid changeset frontmatter in ${file}.`);
+  const opening = /^---(\r?\n)/.exec(text);
+  const closing = opening && /^---(?=\r?$)/m.exec(text.slice(opening[0].length));
+  if (!opening || !closing) throw new Error(`Invalid changeset frontmatter in ${file}.`);
+  const newline = opening[1]!;
+  const start = opening[0].length;
+  const end = start + closing.index;
   const chosen: string[] = [];
   const retained: string[] = [];
-  for (const line of lines.slice(1, end)) {
+  for (const line of text.slice(start, end).split(/\r?\n/)) {
     if (!line.trim()) continue;
     const match = /^"([^"]+)": (patch|minor|major)$/.exec(line);
     if (!match) throw new Error(`Invalid changeset entry in ${file}: ${line}`);
     (packages.has(match[1]!) ? chosen : retained).push(line);
   }
-  const format = (entries: string[]) => ["---", ...entries, ...lines.slice(end)].join(newline);
+  const format = (entries: string[]) => ["---", ...entries, text.slice(end)].join(newline);
   if (!chosen.length) return { selected: undefined, remainder: text };
   if (!retained.length) return { selected: text, remainder: undefined };
   return { selected: format(chosen), remainder: format(retained) };
