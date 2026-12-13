@@ -1,5 +1,6 @@
 import { type ResourceRef, resourceKey } from "@pstdio/sdk/extensions";
 import { defaultPageResourceCodec } from "pstdio-api-contracts";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import { registerArrangementCommands } from "./controllers/composition/arrangement-commands";
 import { connectMainFullscreen } from "./controllers/fullscreen/main-fullscreen";
 import { registerKeyboardCommands } from "./controllers/keyboard/keyboard-registration";
@@ -25,7 +26,13 @@ export const connectWorkbenchRuntime = (
   const bubblePreferences = registerSidePanelBubblePreferences(core.preferences);
   const disposeKeyboard = registerKeyboardCommands(core);
   core.commands.registerCommand(
-    { id: "workbench.page.openDefault", label: "Open default page", category: "Navigation" },
+    {
+      id: "workbench.page.openDefault",
+      get label() {
+        return workbenchText("openDefaultPage");
+      },
+      category: "Navigation",
+    },
     {
       execute: () => core.pageLocations.navigateToDefaultPage(),
       isEnabled: () => Boolean(core.pages.store.getState().projectId),

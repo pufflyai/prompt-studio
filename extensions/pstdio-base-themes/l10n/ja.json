@@ -1,0 +1,12 @@
+{
+  "themes.monokai.title": "Monokai",
+  "themes.monokai.description": "Prompt Studio のアプリとエディター向けの Monokai カラーテーマ。",
+  "themes.solarizedLight.title": "Solarized ライト",
+  "themes.solarizedLight.description": "Prompt Studio 向けの Solarized ライトカラーテーマ。",
+  "themes.solarizedDark.title": "Solarized ダーク",
+  "themes.solarizedDark.description": "Prompt Studio 向けの Solarized ダークカラーテーマ。",
+  "themes.dracula.title": "Dracula",
+  "themes.dracula.description": "Prompt Studio のアプリとエディター向けの Dracula カラーテーマ。",
+  "fileIconThemes.seti.title": "Seti",
+  "fileIconThemes.seti.description": "フォントが同梱された Seti スタイルのファイルアイコンテーマ。"
+}

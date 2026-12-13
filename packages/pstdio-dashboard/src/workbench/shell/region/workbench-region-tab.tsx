@@ -1,6 +1,7 @@
 import { Box, CloseButton, Tabs, Text, useTabsContext } from "@chakra-ui/react";
 import { DropIndicator, PaletteShortcut, Tooltip } from "@pstdio/ui";
 import { type ReactElement, type RefObject, useRef } from "react";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import { closeWorkbenchTab } from "../../model/controllers/composition/reopen-tab";
 import { runUserAction } from "../../model/shared/run-user-action";
 import { ActivityDot } from "../resource-changes/activity-dot";
@@ -54,6 +55,7 @@ const RegionTabTooltip = (props: {
 };
 
 export const WorkbenchRegionTab = (props: WorkbenchRegionTabProps) => {
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, placement, activeWidgetId, disabled = false, sortable = false } = props;
   const tabs = useTabsContext();
   const triggerId = tabs.getTriggerProps({ value: placement.widgetId }).id!;
@@ -141,7 +143,7 @@ export const WorkbenchRegionTab = (props: WorkbenchRegionTabProps) => {
               <CloseButton
                 as="span"
                 role="button"
-                aria-label={`Close ${label}`}
+                aria-label={translate("closeNamed", { name: label })}
                 aria-disabled={disabled}
                 data-tab-close
                 size="2xs"
@@ -162,7 +164,7 @@ export const WorkbenchRegionTab = (props: WorkbenchRegionTabProps) => {
                 onClick={(event) => {
                   event.stopPropagation();
                   if (disabled) return;
-                  void runUserAction(workbench, "Close tab", () =>
+                  void runUserAction(workbench, translate("closeTab"), () =>
                     closeWorkbenchTab(workbench, placement.widgetId, placement.placementIdentity),
                   );
                 }}

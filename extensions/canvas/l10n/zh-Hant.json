@@ -1,0 +1,22 @@
+{
+  "mounts.build": "Canvas 建置產物",
+  "command.previewAssets": "載入預覽資源",
+  "command.readCanvas": "讀取畫布",
+  "shaders.list": "列出著色器及其版本",
+  "shaders.add": "新增著色器研究",
+  "version.read": "讀取著色器版本",
+  "version.update": "更新著色器版本",
+  "version.rename": "重新命名著色器版本",
+  "version.duplicate": "複製著色器版本",
+  "version.delete": "刪除著色器版本",
+  "compare.read": "讀取比較版本",
+  "compare.update": "選擇比較版本",
+  "parameters.versions": "讀取已儲存的影格參數",
+  "parameters.save": "儲存影格參數",
+  "parameters.select": "選擇已儲存的影格版本",
+  "parameters.rename": "重新命名已儲存的影格版本",
+  "parameters.delete": "刪除已儲存的影格版本",
+  "review.read": "讀取動畫審查",
+  "review.update": "更新動畫審查",
+  "review.playback": "控制動畫播放"
+}

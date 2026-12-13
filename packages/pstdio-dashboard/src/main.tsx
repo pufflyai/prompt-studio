@@ -5,6 +5,7 @@ import { PstdioApiError } from "@pstdio/sdk/client";
 import { HostStorageProvider } from "@pstdio/ui";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { restoreDashboardLocalePreference } from "@/i18n/config";
 import { getApiClient } from "@/lib/api";
 import { storeBrowserSession, takeBrowserLoginCode, waitForBrowserLoginLink } from "@/lib/browser-session";
 import { connectDesktopCommands } from "@/lib/desktop-commands";
@@ -105,6 +106,7 @@ const renderDashboard = async () => {
     launch && sharedStorage
       ? scopeDesktopWorkbenchStorage(sharedStorage, window.sessionStorage, launch.projectState)
       : sharedStorage;
+  if (sharedStorage) await restoreDashboardLocalePreference(sharedStorage);
   keepDashboardChatDraftsIn(storage);
   const desktopLifecycle = resolveDesktopLifecycleBridge(window.promptStudioDesktop);
   const desktopWorkbenches = projectTabs

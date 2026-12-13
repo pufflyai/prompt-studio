@@ -3,6 +3,7 @@ import type { ResourceRef } from "@pstdio/sdk/extensions";
 import type { MarkdownEditorProps } from "@pstdio/ui/rich-text";
 import { createNativeDocumentKey } from "pstdio-api-contracts";
 import { useEffect, useLayoutEffect, useRef } from "react";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type {
   RegisteredFileRendererContribution,
   WorkbenchCore,
@@ -131,6 +132,7 @@ const useFileLoadNotice = (
 };
 
 export const WorkbenchFileRendererView = (props: WorkbenchFileRendererViewProps) => {
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, contribution } = props;
   const resource = props.placement?.resource;
   const instanceId = props.placement?.instanceId;
@@ -188,7 +190,7 @@ export const WorkbenchFileRendererView = (props: WorkbenchFileRendererViewProps)
       <Center h="full" minH="0" bg="bg" p="md" flexDirection="column" gap="sm">
         <Text color="fg.muted">{loadError}</Text>
         <Button size="xs" variant="subtle" onClick={() => retryReadRef.current?.()}>
-          Retry
+          {translate("retry")}
         </Button>
       </Center>
     );

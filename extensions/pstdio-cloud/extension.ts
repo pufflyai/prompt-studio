@@ -61,7 +61,15 @@ const cloudSection = defineSettingsSection({ id: "cloud", title: l10n("settings.
 
 export default defineExtension({
   defaultLocale: "en",
-  translations: { fr: packageAsset("./l10n/fr.json", import.meta.url) },
+  translations: {
+    fr: packageAsset("./l10n/fr.json", import.meta.url),
+    es: packageAsset("./l10n/es.json", import.meta.url),
+    ja: packageAsset("./l10n/ja.json", import.meta.url),
+    ko: packageAsset("./l10n/ko.json", import.meta.url),
+    sv: packageAsset("./l10n/sv.json", import.meta.url),
+    "zh-Hans": packageAsset("./l10n/zh-Hans.json", import.meta.url),
+    "zh-Hant": packageAsset("./l10n/zh-Hant.json", import.meta.url),
+  },
   views: [status, details, cloudSettings, teamSettings],
   commands: Object.values(cloudCommands),
   statusBarItems: [

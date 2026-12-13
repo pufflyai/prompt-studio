@@ -2,6 +2,7 @@ import { Box, IconButton } from "@chakra-ui/react";
 import { Tooltip, WindowTabs, WindowTitleBar } from "@pstdio/ui";
 import { AppWindow, Folder, Plus } from "lucide-react";
 import { useSyncExternalStore } from "react";
+import { useTranslation } from "react-i18next";
 import { useCollectionSelection } from "@/lib/sync/use-collection-selection";
 import { dashboardCommandIds } from "@/shared/app/commands";
 import { dashboardSelectedProjectIdContextKey } from "@/shared/app/project-context";
@@ -41,6 +42,7 @@ export const openProjectTabSettings = async (controller: DesktopProjectTabsContr
 };
 
 export const DesktopProjectTabs = (props: DesktopProjectTabsProps) => {
+  const { t: translate } = useTranslation("workbench");
   const { workbench, controller, platform, onOpenWindow } = props;
   const fullscreen = useWorkbenchStore(workbench.fullscreen.store, (state) => state.active);
   const projectIds = useSyncExternalStore(controller.subscribe, controller.getProjectIds, controller.getProjectIds);
@@ -58,10 +60,10 @@ export const DesktopProjectTabs = (props: DesktopProjectTabsProps) => {
         ? [
             {
               key: "open-new-window",
-              label: "Open in new window",
+              label: translate("openInNewWindow"),
               icon: <AppWindow aria-hidden="true" />,
               onClick: () =>
-                runUserAction(workbench, "Move project to new window", () =>
+                runUserAction(workbench, translate("moveProjectToNewWindow"), () =>
                   controller.moveToWindow(tab.id, onOpenWindow),
                 ),
             },
@@ -69,14 +71,14 @@ export const DesktopProjectTabs = (props: DesktopProjectTabsProps) => {
         : []),
       {
         key: "project-settings",
-        label: "Project settings",
+        label: translate("projectSettings"),
         onClick: async () => {
           try {
             await openProjectTabSettings(controller, tab.id);
           } catch (error) {
-            (controller.getActiveWorkbench() ?? workbench).notifications.captureActionError("Open project settings")(
-              error,
-            );
+            (controller.getActiveWorkbench() ?? workbench).notifications.captureActionError(
+              translate("openProjectSettings"),
+            )(error);
           }
         },
       },
@@ -103,14 +105,14 @@ export const DesktopProjectTabs = (props: DesktopProjectTabsProps) => {
         <WindowTabs
           tabs={tabs}
           selectedId={selected}
-          aria-label="Project tabs"
+          aria-label={translate("projectTabs")}
           onSelect={selectTab}
           onClose={(id) => controller.close(id)}
           onReorder={(id, targetId) => controller.reorder(id, targetId)}
         />
-        <Tooltip content="Open / create project" positioning={{ placement: "bottom" }}>
+        <Tooltip content={translate("openOrCreateProject")} positioning={{ placement: "bottom" }}>
           <IconButton
-            aria-label="Open / create project"
+            aria-label={translate("openOrCreateProject")}
             variant="ghost"
             size="xs"
             onClick={() => void workbench.commands.executeCommand(dashboardCommandIds.openProjects)}

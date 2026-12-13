@@ -1,4 +1,5 @@
 import type { PlacementIdentity, ResourceRef, ViewLocation } from "@pstdio/sdk/extensions";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import type { WorkbenchWidgetPlacement } from "../../registries/layout/layout-types";
 import { placementIdentityKey } from "../../registries/layout/placement-reconciliation";
 import { isPageContent } from "../../registries/pages/page-main";
@@ -21,7 +22,7 @@ const retainOwnedViewer = (
 ) => {
   const retained = { ...state, resourceInstances: new Map(state.resourceInstances) };
   updateResourcePlacementInstance({
-    label: "Viewer",
+    label: workbenchText("viewer"),
     id: identity.placementId,
     item,
     state: retained,

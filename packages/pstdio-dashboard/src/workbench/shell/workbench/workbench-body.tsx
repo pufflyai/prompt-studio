@@ -1,6 +1,7 @@
 import { Box, Flex, Grid } from "@chakra-ui/react";
 import { ResizableSplitLayout } from "@pstdio/ui";
 import { useContext } from "react";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore, WorkbenchRegionSize } from "../../model";
 import { WorkbenchFocusRegion } from "../focus/focus-region";
 import { WorkbenchNavChrome } from "../header/workbench-nav-chrome";
@@ -39,6 +40,7 @@ const resolveRegionSize = (
 });
 
 export const WorkbenchBody = (props: WorkbenchBodyProps) => {
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, hasNav, panelControls, fullscreenControlsInTitleBar } = props;
   const active = useContext(ViewActivityContext);
   const secondaryPreview = usePanelResizePreview(active);
@@ -73,7 +75,7 @@ export const WorkbenchBody = (props: WorkbenchBodyProps) => {
       w="full"
       overflow="hidden"
     >
-      <WorkbenchRegion workbench={workbench} region="main" title="Main" />
+      <WorkbenchRegion workbench={workbench} region="main" title={translate("main")} />
     </WorkbenchFocusRegion>
   );
   const mainPanelWithMenus = (
@@ -137,7 +139,7 @@ export const WorkbenchBody = (props: WorkbenchBodyProps) => {
         minSizePx={secondaryPanelSize.minPx}
         maxSizePx={secondaryPanelSize.maxPx}
         contentMinSizePx={SECONDARY_PANEL_CONTENT_MIN_SIZE_PX}
-        resizeLabel="Resize Secondary Panel"
+        resizeLabel={translate("resizeSecondaryPanel")}
         onReopenPreview={() => secondaryPreview.beginPreview()}
         onSizeChange={(height) => workbench.shell.setRegionSize("secondary", height)}
         onCollapsedChange={secondaryPanel.onCollapsedChange}

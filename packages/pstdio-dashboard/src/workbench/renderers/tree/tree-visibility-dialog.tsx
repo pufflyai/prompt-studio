@@ -1,6 +1,7 @@
 import { Box, Button, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
 import { ScopedDialog as Dialog, Portal, SearchModalContent, type TreeVisibilityItem } from "@pstdio/ui";
 import { useRef, useState } from "react";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import { WorkbenchIcon } from "../../shell/shared/icon";
 
 interface TreeVisibilityDialogProps {
@@ -11,7 +12,8 @@ interface TreeVisibilityDialogProps {
 }
 
 const VisibilityRow = ({ item, group = false }: { item: TreeVisibilityItem; group?: boolean }) => {
-  const action = `${item.visible ? "Hide" : "Show"} ${item.label}`;
+  const { t: translate } = useWorkbenchTranslation();
+  const action = translate(item.visible ? "hideNamed" : "showNamed", { name: item.label });
   return (
     <HStack justify="space-between" gap="sm">
       <HStack minW="0" gap="sm">
@@ -30,6 +32,7 @@ const VisibilityRow = ({ item, group = false }: { item: TreeVisibilityItem; grou
 };
 
 export const TreeVisibilityDialog = (props: TreeVisibilityDialogProps) => {
+  const { t: translate } = useWorkbenchTranslation();
   const { items, onReset, onClose, returnFocus } = props;
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
@@ -66,15 +69,15 @@ export const TreeVisibilityDialog = (props: TreeVisibilityDialogProps) => {
         <Dialog.Positioner>
           <Dialog.Content>
             <SearchModalContent
-              title="Hide/show items"
-              searchPlaceholder="Search navigation items"
+              title={translate("toggleItems")}
+              searchPlaceholder={translate("searchNavigation")}
               searchInputRef={input}
               searchIcon={<WorkbenchIcon name="search" />}
               searchValue={query}
               onSearchChange={setQuery}
               footerEnd={
                 <Button size="sm" variant="ghost" onClick={onReset}>
-                  Reset to default
+                  {translate("resetDefault")}
                 </Button>
               }
             >
@@ -97,7 +100,7 @@ export const TreeVisibilityDialog = (props: TreeVisibilityDialogProps) => {
                 </Stack>
               ) : (
                 <Text color="fg.muted" role="status" p="sm">
-                  No matching navigation items
+                  {translate("noMatchingNavigation")}
                 </Text>
               )}
             </SearchModalContent>

@@ -1,5 +1,6 @@
 import type { ChatDraft, ChatRendererSnapshot, ControlValueMap, SelectionControl } from "@pstdio/sdk/extensions";
 import { ChatDeviceMenu, ChatWorkspaceHub, ChatWorkspaceMenu } from "@pstdio/ui/chat-ui";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import type { ChatSession } from "../../extension-host/contributions/chat-session";
 import { NativeChatResources } from "./native-chat-status";
 
@@ -13,7 +14,11 @@ export interface NativeChatWorkspaceProps {
 }
 
 const workspaceLabel = (workspace: SelectionControl, value: unknown) => {
-  return workspace.options.find((option) => option.id === value)?.name ?? workspace.placeholder ?? "Select workspace";
+  return (
+    workspace.options.find((option) => option.id === value)?.name ??
+    workspace.placeholder ??
+    workbenchText("selectWorkspace")
+  );
 };
 
 // Metadata can arrive before the current local selection settles.

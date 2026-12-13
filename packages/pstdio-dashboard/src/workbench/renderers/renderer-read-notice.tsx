@@ -1,5 +1,6 @@
 import { Button } from "@chakra-ui/react";
 import { ActionErrorSlot, AlertMessage, ReadErrorRecovery } from "@pstdio/ui";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 
 interface RendererReadNoticeProps {
   error: string;
@@ -8,15 +9,16 @@ interface RendererReadNoticeProps {
 }
 
 export const RendererReadNotice = (props: RendererReadNoticeProps) => {
+  const { t: translate } = useWorkbenchTranslation();
   const { error, retry, initial } = props;
-  if (initial) return <ReadErrorRecovery error={error} title="Could not load this view" retry={retry} />;
+  if (initial) return <ReadErrorRecovery error={error} title={translate("viewLoadFailed")} retry={retry} />;
   return (
     <ActionErrorSlot>
       <AlertMessage
         compact
         status="error"
-        title="Could not load this view"
-        endElement={<Button onClick={retry}>Retry</Button>}
+        title={translate("viewLoadFailed")}
+        endElement={<Button onClick={retry}>{translate("retry")}</Button>}
       >
         {error}
       </AlertMessage>

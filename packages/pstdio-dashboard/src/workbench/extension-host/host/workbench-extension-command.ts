@@ -1,6 +1,7 @@
 import type { CommandExecuteRequest, CommandExecutionResult, WorkbenchExtensionMetadata } from "@pstdio/sdk/api";
 import type { NavigationTarget, PlacementIdentity } from "@pstdio/sdk/extensions";
 import { text } from "pstdio-extensions/workbench";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import type {
   ResourceRef,
   WorkbenchCommandExecutionContext,
@@ -129,7 +130,7 @@ export const executeWorkbenchExtensionCommandResponse = async (
     removalVersion: input.removalVersion ?? captured.removalVersion,
     isViewerCurrent: input.isViewerCurrent ?? captured.isViewerCurrent,
   };
-  const reportNavigationError = context.workbench.notifications.captureActionError("Open command result");
+  const reportNavigationError = context.workbench.notifications.captureActionError(workbenchText("openCommandResult"));
   const pendingResponse = Promise.resolve(context.executeCommand(commandId, body, input.signal));
   // Start writing before awaiting the remote command, while the selecting gesture is active.
   const response = await (command?.copyResultToClipboard

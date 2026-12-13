@@ -2,6 +2,7 @@ import { Box, Stack } from "@chakra-ui/react";
 import { DndContext } from "@dnd-kit/core";
 import { Header, ResourceContextMenu } from "@pstdio/ui";
 import { useLayoutEffect, useState } from "react";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import { headerTrailingMenuPath, type WorkbenchCore, type WorkbenchPanelRegion } from "../../model";
 import { menuHeaderPositions } from "../../model/controllers/panel-menus/menu-header-settings";
 import { ActionBarDragPreview, SortableActionBarItem, useActionBarDrag } from "../action-bar/action-bar-drag";
@@ -28,6 +29,7 @@ export const WorkbenchContentHeader = (props: {
   dockDrag?: ReturnType<typeof useMenuHeaderDrag>["handlers"];
 }) => {
   "use no memo";
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, panel, compact = false, inlinePage = false, dockDrag } = props;
   const placement = useWorkbenchActivePanel(workbench, panel);
   const header = useWorkbenchStore(workbench.views.store, () =>
@@ -45,9 +47,9 @@ export const WorkbenchContentHeader = (props: {
   const menus = resolvePanelMenuEntries(workbench, panel);
   const menuViews = useWorkbenchPanelMenus(workbench, panel);
   const defaults = [
-    ...(header ? [{ id: "contribution", label: "View controls" }] : []),
+    ...(header ? [{ id: "contribution", label: translate("viewControls") }] : []),
     ...groups.inlineItems.map((item) => ({ id: item.id, label: item.label })),
-    ...(groups.overflowItems.length ? [{ id: "overflow", label: "More header actions" }] : []),
+    ...(groups.overflowItems.length ? [{ id: "overflow", label: translate("moreHeaderActions") }] : []),
     ...menus.map((entry) => ({ id: entry.id, label: entry.title })),
   ];
   const controls = applyActionBarOrder(defaults, settings.order);
@@ -65,7 +67,7 @@ export const WorkbenchContentHeader = (props: {
     : [
         ...menuHeaderPositions.map((edge) => ({
           key: edge,
-          label: `Move to ${edge.charAt(0).toUpperCase()}${edge.slice(1)}`,
+          label: translate("moveToPanel", { panel: translate(edge === "bottom" ? "bottomPosition" : edge) }),
           icon: (
             <WorkbenchIcon
               name={{ top: "PanelTop", left: "PanelLeft", right: "PanelRight", bottom: "PanelBottom" }[edge]}
@@ -84,7 +86,7 @@ export const WorkbenchContentHeader = (props: {
           tabIndex={0}
           {...dockDrag}
           role="toolbar"
-          aria-label={inlinePage ? "Page controls" : "Menu header"}
+          aria-label={inlinePage ? translate("pageControls") : translate("menuHeader")}
           aria-orientation={horizontal ? "horizontal" : "vertical"}
           direction={horizontal ? "row" : "column"}
           gap="2xs"
@@ -171,7 +173,7 @@ export const WorkbenchContentHeader = (props: {
       data-workbench-content-header={inlinePage ? undefined : panel}
       data-workbench-page-controls={inlinePage ? panel : undefined}
       data-menu-header-position={position}
-      aria-label={inlinePage ? "Page controls" : "Menu header dock"}
+      aria-label={inlinePage ? translate("pageControls") : translate("menuHeaderDock")}
       {...(inlinePage ? { h: "full", w: "full", px: "0" } : menuHeaderGeometry(position))}
       flexShrink="0"
       minW="0"

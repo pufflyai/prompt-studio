@@ -4,6 +4,7 @@ import { AlertMessage, ScopedPopover as Popover, Portal, resolveIconComponent, T
 import { useMarkdownEditor } from "@pstdio/ui/rich-text";
 import { CircleHelp, MessageSquare } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore, WorkbenchPanelInstance } from "../../model";
 import { editorSelectionMenuPath } from "../../model";
 import { resolveMenuEntries } from "../menus/menu-entries";
@@ -18,6 +19,7 @@ export const ResourceMarkdownSelectionActions = (props: {
   documentPath?: string;
   activity: ReturnType<typeof useMarkdownActivity>;
 }) => {
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, placement, documentPath, activity } = props;
   const editor = useMarkdownEditor();
   useWorkbenchStore(workbench.commands.store, (state) => state.commands);
@@ -110,12 +112,12 @@ export const ResourceMarkdownSelectionActions = (props: {
             getAnchorRect: () => draft?.selection.rect ?? null,
           }}
         >
-          <Tooltip content="Comment">
+          <Tooltip content={translate("comment")}>
             <Popover.Trigger asChild>
               <IconButton
                 size="xs"
                 variant="ghost"
-                aria-label="Comment"
+                aria-label={translate("comment")}
                 disabled={publishing}
                 onMouseDown={(event) => event.preventDefault()}
               >
@@ -127,7 +129,7 @@ export const ResourceMarkdownSelectionActions = (props: {
             <Popover.Positioner>
               <Popover.Content
                 ref={content}
-                aria-label="Comment on selection"
+                aria-label={translate("commentOnSelection")}
                 w="popover-panel"
                 maxW="full"
                 p="0"
@@ -160,7 +162,7 @@ export const ResourceMarkdownSelectionActions = (props: {
           <Portal>
             <Popover.Positioner>
               <Popover.Content>
-                <AlertMessage status="error" title="Could not open action">
+                <AlertMessage status="error" title={translate("openActionFailed")}>
                   {actionError.message}
                 </AlertMessage>
               </Popover.Content>

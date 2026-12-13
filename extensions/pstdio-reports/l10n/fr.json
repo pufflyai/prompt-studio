@@ -1,4 +1,5 @@
 {
   "reports.export.title": "Lire les preuves du rapport historique",
-  "reports.redirect.title": "Conserver les références du rapport dans l’activité"
+  "reports.redirect.title": "Conserver les références du rapport dans l’activité",
+  "reports.read.id.label": "Identifiant ou numéro du rapport"
 }

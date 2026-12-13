@@ -1,3 +1,14 @@
 {
-  "skills.resourceActivity": "Utiliser l’activité des ressources"
+  "skills.resourceActivity": "Utiliser l’activité des ressources",
+  "scribble.title": "Scribble",
+  "notes.title": "Notes",
+  "review.read": "Lire les paramètres de revue",
+  "review.update": "Mettre à jour les paramètres de revue",
+  "item.label": "Élément à examiner",
+  "preview.title": "Aperçu",
+  "review.title": "Revue des ressources",
+  "items.title": "Éléments à examiner",
+  "search.title": "Éléments à examiner",
+  "reviewer.label": "Revue des ressources",
+  "inspector.title": "Propriétés"
 }

@@ -1,3 +1,4 @@
+import { workbenchText } from "@/workbench/model/shared/localization";
 import {
   WORKBENCH_KEYBOARD_OPEN_COMMAND_ID,
   WORKBENCH_KEYBOARD_SELECT_TAB_COMMAND_ID,
@@ -5,6 +6,7 @@ import {
 import { DEFAULT_SHORTCUT_LEADER, SHORTCUT_PREFERENCE_KEY } from "../../registries/keybindings/shortcut-preferences";
 import type { WorkbenchCore } from "../../workbench-core-types";
 import { registerKeyboardPanelCommands } from "./keyboard-panel-commands";
+import { regionLabel } from "./keyboard-presentations";
 
 export const registerKeyboardCommands = (core: WorkbenchCore) => {
   const navigation = core.navigationTrees.onDidChange(() => core.keyboard.refresh());
@@ -16,12 +18,17 @@ export const registerKeyboardCommands = (core: WorkbenchCore) => {
         type: "object",
         scope: "user",
         default: { overrides: {}, aliases: {} },
-        description: "Personal keyboard shortcuts.",
+        description: workbenchText("personalShortcuts"),
       },
     },
   });
   core.commands.registerCommand(
-    { id: WORKBENCH_KEYBOARD_OPEN_COMMAND_ID, label: "Open keyboard menu" },
+    {
+      id: WORKBENCH_KEYBOARD_OPEN_COMMAND_ID,
+      get label() {
+        return workbenchText("openKeyboardMenu");
+      },
+    },
     { execute: () => core.keyboard.open() },
   );
   core.keybindings.registerKeybinding({
@@ -33,7 +40,9 @@ export const registerKeyboardCommands = (core: WorkbenchCore) => {
   core.commands.registerCommand(
     {
       id: WORKBENCH_KEYBOARD_SELECT_TAB_COMMAND_ID,
-      label: "Select numbered tab",
+      get label() {
+        return workbenchText("selectNumberedTab");
+      },
       category: "Panels and tabs",
       params: { number: { type: "number", required: true } },
     },
@@ -42,18 +51,23 @@ export const registerKeyboardCommands = (core: WorkbenchCore) => {
   for (let number = 1; number <= 9; number++)
     core.keybindings.registerKeybinding({
       id: `workbench.keyboard.tab.${number}`,
-      label: `Select tab ${number}`,
       action: { kind: "command", commandId: WORKBENCH_KEYBOARD_SELECT_TAB_COMMAND_ID, args: { number } },
       keybinding: `Alt+Shift+${number}`,
       allowInInputs: true,
     });
-  for (const [name, key, chord, direction] of [
-    ["Previous tab", "ArrowLeft", "Ctrl+Shift+Tab", -1],
-    ["Next tab", "ArrowRight", "Ctrl+Tab", 1],
+  for (const [labelKey, key, chord, direction] of [
+    ["previousTab", "ArrowLeft", "Ctrl+Shift+Tab", -1],
+    ["nextTab", "ArrowRight", "Ctrl+Tab", 1],
   ] as const) {
     const id = `workbench.keyboard.${key}`;
     core.commands.registerCommand(
-      { id, label: name, category: "Panels and tabs" },
+      {
+        id,
+        get label() {
+          return workbenchText(labelKey);
+        },
+        category: "Panels and tabs",
+      },
       { execute: () => core.keyboard.nextTab(direction) },
     );
     core.keybindings.registerKeybinding({
@@ -66,19 +80,25 @@ export const registerKeyboardCommands = (core: WorkbenchCore) => {
   registerKeyboardPanelCommands(core);
   const id = "workbench.keyboard.tabPicker";
   core.commands.registerCommand(
-    { id, label: "Select tab beyond nine", category: "Panels and tabs" },
+    {
+      id,
+      get label() {
+        return workbenchText("selectTabBeyondNine");
+      },
+      category: "Panels and tabs",
+    },
     {
       execute: () => {
         const tabs = core.keyboard.listNumberedTargets().filter((tab) => tab.number > 9);
         if (!tabs.length) {
-          core.keyboard.message("There are no tabs beyond nine.");
+          core.keyboard.message(workbenchText("noTabsBeyondNine"));
           return;
         }
         core.keyboard.select(
-          "Select tab",
+          workbenchText("selectTab"),
           tabs.map((tab, index) => ({
             key: String(index + 1),
-            label: `${tab.number} · ${tab.label} · ${tab.region}`,
+            label: `${tab.number} · ${tab.label} · ${regionLabel(tab.region)}`,
             choose: () => core.keyboard.selectTab(tab.number),
           })),
         );

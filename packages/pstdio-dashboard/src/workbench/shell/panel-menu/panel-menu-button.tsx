@@ -1,5 +1,6 @@
 import { Box, IconButton } from "@chakra-ui/react";
 import { PANEL_HEADER_CONTROL_SIZE, ScopedPopover as Popover, Portal, ResourceContextMenu, Tooltip } from "@pstdio/ui";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore, WorkbenchPanelRegion } from "../../model";
 import { openOwnedViewMenu, selectViewMenuPlacement } from "../../model/controllers/panel-menus/open-view-menu";
 import { useMenuHeaderSettings } from "../header/use-menu-header-settings";
@@ -16,6 +17,7 @@ export const WorkbenchPanelMenuButton = (props: {
   entry: PanelMenuEntry;
   view: WorkbenchPanelMenuView;
 }) => {
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, panel, entry, view } = props;
   const owner = useWorkbenchActivePanel(workbench, panel);
   const { configure } = useMenuHeaderSettings(workbench, owner);
@@ -48,7 +50,9 @@ export const WorkbenchPanelMenuButton = (props: {
     if (nextOpen) selectViewMenuPlacement(workbench, entry.placement.widgetId);
   };
   const sameSide = resolvePanelMenuEntries(workbench, panel).filter((candidate) => candidate.region === entry.region);
-  const label = `${open ? "Close" : "Open"} ${view.label}${sameSide.length > 1 ? `: ${entry.title}` : ""}`;
+  const label = translate(open ? "closeNamed" : "openNamed", {
+    name: sameSide.length > 1 ? `${view.label}: ${entry.title}` : view.label,
+  });
   const icon = <WorkbenchIcon name={entry.icon} size={14} />;
   const triggerProps = {
     id: `menu-opener-${entry.placement.widgetId}`,
@@ -58,7 +62,10 @@ export const WorkbenchPanelMenuButton = (props: {
   };
   const actions = (["left", "right", "bottom"] as const).map((side) => ({
     key: side,
-    label: `Open ${entry.title} on the ${side}`,
+    label: translate("openAtPosition", {
+      name: entry.title,
+      position: translate({ left: "atLeft", right: "atRight", bottom: "atBottom" }[side]),
+    }),
     isSelected: entry.side === side,
     onClick: async () => {
       const projectId = workbench.pages.store.getState().projectId;

@@ -119,7 +119,7 @@ export const ProjectDefaultsCard = (props: ProjectDefaultsCardProps) => {
       <ParamEditorRow
         param={{
           id: "agent-model",
-          name: "Default agent and model",
+          name: t("agentRow.defaultsLabel"),
           type: "property",
           value: (
             <WorkspaceAgentMenu

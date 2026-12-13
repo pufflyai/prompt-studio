@@ -108,7 +108,7 @@
         "title": "Connections",
         "description": "Connect this extension to its remote services. Credentials stay in the Prompt Studio host.",
         "globalScope": "Shared across all local projects on this device.",
-        "endpoint": "Endpoint",
+        "endpoint": "Service URL",
         "credential": "Credential",
         "apiToken": "API token",
         "credentialUnchanged": "Leave blank to keep the current credential",

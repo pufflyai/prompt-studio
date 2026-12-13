@@ -16,7 +16,7 @@ export interface ExtensionHealthPopoverProps {
 
 export const ExtensionHealthPopover = (props: ExtensionHealthPopoverProps) => {
   const { extension, diagnostics, unavailableHarnesses = [], upgrading, onUpgrade } = props;
-  const { t } = useTranslation("projects");
+  const { t, i18n } = useTranslation("projects");
 
   // Red is reserved for a real load failure; a loaded extension's diagnostics are
   // surfaced as issues, whatever their severity.
@@ -67,7 +67,7 @@ export const ExtensionHealthPopover = (props: ExtensionHealthPopoverProps) => {
                   {extension.lastLoadedAt && (
                     <Text textStyle="label/XS" color="fg.subtle" marginLeft="auto">
                       {t("projectSettings.extensionsPanel.health.lastLoaded", {
-                        time: new Date(extension.lastLoadedAt).toLocaleTimeString(),
+                        time: new Date(extension.lastLoadedAt).toLocaleTimeString(i18n.resolvedLanguage),
                       })}
                     </Text>
                   )}

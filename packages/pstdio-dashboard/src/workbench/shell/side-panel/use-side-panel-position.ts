@@ -1,5 +1,6 @@
 import { floatingPanelGeometry } from "@pstdio/ui";
 import { type KeyboardEvent, type PointerEvent, useRef, useState } from "react";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
 import { sidePanelBubblePreferences } from "../../model/controllers/side-panel/side-panel-bubble";
 import { runUserAction } from "../../model/shared/run-user-action";
@@ -16,6 +17,7 @@ const margins = {
 };
 
 export const useSidePanelPosition = (workbench: WorkbenchCore, inset = `${floatingPanelGeometry.inset}px`) => {
+  const { t: translate } = useWorkbenchTranslation();
   const alignment = useWorkbenchStore(
     workbench.preferences.store,
     () => workbench.preferences.getValue(sidePanelBubblePreferences.alignment) as Alignment,
@@ -38,7 +40,7 @@ export const useSidePanelPosition = (workbench: WorkbenchCore, inset = `${floati
     setPreview(undefined);
   };
   const save = (value: Alignment) =>
-    runUserAction(workbench, "Move Side Panel", () =>
+    runUserAction(workbench, translate("moveSidePanel"), () =>
       workbench.preferences.setValue(sidePanelBubblePreferences.alignment, value, { scope: "user" }),
     );
   const shownAlignment = preview?.alignment ?? alignment;
@@ -54,7 +56,7 @@ export const useSidePanelPosition = (workbench: WorkbenchCore, inset = `${floati
     },
     actions: sidePanelAlignments.map((value) => ({
       key: value,
-      label: `Align ${value}`,
+      label: translate(value === "left" ? "statusAlignLeft" : "statusAlignRight"),
       isSelected: alignment === value,
       onClick: () => save(value),
     })),

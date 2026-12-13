@@ -1,3 +1,4 @@
+import { workbenchText } from "@/workbench/model/shared/localization";
 import { getKeybindingSteps } from "../../registries/keybindings/keybinding-registry";
 import { shortcutLayers } from "../../registries/keybindings/shortcut-preferences";
 import { getNavigationTargetKey } from "../../registries/navigation/navigation-target-key";
@@ -29,22 +30,33 @@ export const shortcutDisplayKeys = (
   return [openingChord, ...shortcut.keys, ...(number ? [number] : [])];
 };
 
+const shortcutLayerLabels = {
+  view: "view",
+  go: "go",
+  create: "create",
+  current: "currentView",
+  settings: "settings",
+} as const;
+const shortcutLayerAt = (key: string) =>
+  (Object.keys(shortcutLayers) as (keyof typeof shortcutLayers)[]).find((layer) => shortcutLayers[layer] === key);
+
 export const shortcutPathLabels = (_catalog: ResolvedShortcut[], path: string[]) =>
   path.map((key) => {
-    const layer = Object.entries(shortcutLayers).find(([, value]) => value === key)?.[0];
-    if (layer === "current") return "Current view";
-    return layer ? layer[0]!.toUpperCase() + layer.slice(1) : key;
+    const layer = shortcutLayerAt(key);
+    return layer ? workbenchText(shortcutLayerLabels[layer]) : key;
   });
 
 export const shortcutMenuEntries = (catalog: ResolvedShortcut[], path: string[]) => {
   if (!path.length)
-    return Object.entries(shortcutLayers)
-      .filter(([, key]) =>
-        catalog.some((shortcut) => shortcut.binding.layer && !shortcut.disabled && shortcut.keys[0] === key),
+    return (Object.keys(shortcutLayers) as (keyof typeof shortcutLayers)[])
+      .filter((layer) =>
+        catalog.some(
+          (shortcut) => shortcut.binding.layer && !shortcut.disabled && shortcut.keys[0] === shortcutLayers[layer],
+        ),
       )
-      .map(([name, key]) => ({
-        key,
-        label: name === "current" ? "Current view" : name[0]!.toUpperCase() + name.slice(1),
+      .map((layer) => ({
+        key: shortcutLayers[layer],
+        label: workbenchText(shortcutLayerLabels[layer]),
         shortcut: undefined,
       }));
   const available = catalog.filter(
@@ -58,11 +70,12 @@ export const shortcutMenuEntries = (catalog: ResolvedShortcut[], path: string[])
     const key = shortcut.keys[path.length];
     if (!key) continue;
     const terminal = shortcut.keys.length === path.length + 1;
+    const layer = shortcutLayerAt(key);
     const label = terminal
       ? shortcut.label
-      : (Object.entries(shortcutLayers).find(([, value]) => value === key)?.[0] ??
+      : ((layer ? workbenchText(shortcutLayerLabels[layer]) : undefined) ??
         shortcut.binding.sourceExtensionLabel ??
-        (shortcut.binding.sourceExtensionId ? "Extension" : key));
+        (shortcut.binding.sourceExtensionId ? workbenchText("extension") : key));
     const existing = grouped.get(key);
     grouped.set(key, {
       key,

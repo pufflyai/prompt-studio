@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { createScopedQueryClient, resourceKey } from "@pstdio/sdk/extensions";
+import { getWorkbenchLocalization } from "@/workbench/model/shared/localization";
 import { createWorkbench, type ResourceRef, shellPlacementContributionId, type WorkbenchLayout } from "../../model";
 import { registerResourcePage } from "../../model/controllers/page-runtime/page-runtime-test-support";
 import type { WorkbenchTerminalSessionAdapter } from "../../model/controllers/terminal/terminal-controller-types";
@@ -122,6 +123,22 @@ describe("createWorkbenchTerminalModule", () => {
     expect(terminals).toHaveLength(2);
     expect(terminals.map((placement) => placement.title)).toEqual(["Terminal 1", "Terminal 2"]);
     expect(workbench.layout.getLayout().regions.secondary.activeWidgetId).toBe(terminals[1]?.widgetId);
+  });
+  test("localized terminal titles do not change the stored tab number", async () => {
+    const i18n = getWorkbenchLocalization();
+    const previous = i18n.language;
+    const workbench = setup();
+    try {
+      await i18n.changeLanguage("ja");
+      const first = openWorkbenchTerminal(workbench);
+      const second = openWorkbenchTerminal(workbench);
+      expect(first.resource?.id).toStartWith("00000001-");
+      expect(second.resource?.id).toStartWith("00000002-");
+      expect(second.title).toBe(i18n.t("terminalNumber", { ns: "workbench", number: 2 }));
+    } finally {
+      await workbench.dispose();
+      await i18n.changeLanguage(previous);
+    }
   });
   test("opening another terminal keeps numbering after process titles replace tab titles", async () => {
     const workbench = setup();

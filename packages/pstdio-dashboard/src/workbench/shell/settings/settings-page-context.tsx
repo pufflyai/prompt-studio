@@ -1,6 +1,7 @@
 import type { SettingsChanges } from "@pstdio/ui";
 import { createContext, type ReactNode, useContext, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import type { WorkbenchCore } from "../../model";
 import { settingsLeaveGuard } from "./settings-leave-guard";
 
@@ -41,7 +42,7 @@ export const useSettingsChanges = (changes: SettingsChanges | undefined) => {
         return latest.current?.disabled;
       },
       save: async () => {
-        if (latest.current?.disabled) throw new Error("Correct the invalid settings before saving.");
+        if (latest.current?.disabled) throw new Error(workbenchText("correctInvalidSettings"));
         await latest.current?.onSave();
       },
       reset: async () => {

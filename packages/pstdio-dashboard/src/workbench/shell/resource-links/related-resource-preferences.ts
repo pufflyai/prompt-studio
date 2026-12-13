@@ -1,4 +1,5 @@
 import { type RelatedResourceOpening, type ResourceRef, resourceKey } from "@pstdio/sdk/extensions";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import { type WorkbenchModuleContext, type WorkbenchRegionState, workbenchPanelRegions } from "../../model";
 import { relatedResourcePageKey } from "./related-resource-page-key";
 
@@ -44,7 +45,7 @@ export const createRelatedResourcePreferences = (
       try {
         return ctx.preferences.setOwnedValue("workbench.related-resources", "panels", value, destination);
       } catch (error) {
-        console.warn("Could not save resource page choices", error);
+        console.warn(workbenchText("saveRelatedResourcePagesFailed"), error);
       }
     };
     const result = queued ? queued.promise.then(save, save) : save();
@@ -55,7 +56,7 @@ export const createRelatedResourcePreferences = (
       .finally(() => {
         if (writes.get(destination.scopeId) === pending) writes.delete(destination.scopeId);
       })
-      .catch((error) => console.warn("Could not save resource page choices", error));
+      .catch((error) => console.warn(workbenchText("saveRelatedResourcePagesFailed"), error));
   };
   const removedOwner = (
     before: WorkbenchRegionState,

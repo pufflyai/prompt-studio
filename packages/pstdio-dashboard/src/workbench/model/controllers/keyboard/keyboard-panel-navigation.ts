@@ -1,3 +1,4 @@
+import { workbenchText } from "@/workbench/model/shared/localization";
 import { resolveArrangement } from "../../registries/layout/panel-positions";
 import type { WorkbenchCore } from "../../workbench-core-types";
 import type { KeyboardPresentation } from "./keyboard-presentations";
@@ -22,15 +23,21 @@ export const registerKeyboardPanelNavigation = (core: WorkbenchCore) => {
     if (!region) return;
     return visibleTargets().find((target) => target.region === region);
   };
-  for (const [direction, keybinding] of [
-    ["left", "H"],
-    ["right", "L"],
-    ["up", "U"],
-    ["down", "D"],
+  for (const [direction, keybinding, labelKey] of [
+    ["left", "H", "focusPanelLeft"],
+    ["right", "L", "focusPanelRight"],
+    ["up", "U", "focusPanelUp"],
+    ["down", "D", "focusPanelDown"],
   ] as const) {
     const commandId = `workbench.keyboard.focus.${direction}`;
     core.commands.registerCommand(
-      { id: commandId, label: `Focus panel ${direction}`, category: "Panels and tabs" },
+      {
+        id: commandId,
+        get label() {
+          return workbenchText(labelKey);
+        },
+        category: "Panels and tabs",
+      },
       {
         isEnabled: () => Boolean(destination(direction)),
         execute: () => {

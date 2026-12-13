@@ -1,15 +1,24 @@
 import type { ResourceActivityEntry } from "@pstdio/sdk/extensions";
+import {
+  getWorkbenchLocalization,
+  workbenchNavigationName,
+  workbenchText,
+} from "@/workbench/model/shared/localization";
 
 const valueText = (value: unknown) => {
-  if (value === null || value === undefined) return "None";
+  if (value === null || value === undefined) return workbenchText("none");
   return typeof value === "string" ? value : JSON.stringify(value);
 };
 export const activityChangeSummary = (entry: Pick<ResourceActivityEntry, "body" | "changes">) =>
   entry.changes?.length
     ? entry.changes
         .map((change) => {
-          if (change.field === "archived") return change.after ? "archived this resource" : "unarchived this resource";
-          return `changed ${(change.label ?? change.field).toLocaleLowerCase()} to ${change.afterLabel ?? valueText(change.after)}`;
+          if (change.field === "archived")
+            return workbenchText(change.after ? "archivedThisResource" : "unarchivedThisResource");
+          return workbenchText("changedFieldTo", {
+            field: workbenchNavigationName(change.label ?? change.field),
+            value: change.afterLabel ?? valueText(change.after),
+          });
         })
         .join("; ")
     : entry.body;
@@ -20,23 +29,23 @@ const activityActorName = (entry: ResourceActivityEntry) => {
     entry.author.name
       .split(".")
       .at(-1)
-      ?.replace(/^pstdio-/, "") ?? "System";
+      ?.replace(/^pstdio-/, "") ?? workbenchText("system");
   return name.charAt(0).toUpperCase() + name.slice(1).replaceAll("-", " ");
 };
 export const activityActor = (entry: ResourceActivityEntry) => ({ name: activityActorName(entry) });
 export const activityTime = (createdAt: string, now = Date.now()) => {
   const seconds = Math.max(0, (now - Date.parse(createdAt)) / 1000);
-  if (seconds < 60) return "just now";
+  if (seconds < 60) return workbenchText("justNow");
   for (const [unit, divisor] of [
     ["day", 86400],
     ["hour", 3600],
     ["minute", 60],
   ] as const) {
     if (seconds >= divisor)
-      return new Intl.RelativeTimeFormat(undefined, { numeric: "auto", style: "short" }).format(
-        -Math.floor(seconds / divisor),
-        unit,
-      );
+      return new Intl.RelativeTimeFormat(getWorkbenchLocalization().resolvedLanguage, {
+        numeric: "auto",
+        style: "short",
+      }).format(-Math.floor(seconds / divisor), unit);
   }
-  return "just now";
+  return workbenchText("justNow");
 };

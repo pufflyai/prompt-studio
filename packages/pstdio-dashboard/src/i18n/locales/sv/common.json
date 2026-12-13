@@ -1,0 +1,6 @@
+{
+  "browserSignIn": {
+    "title": "Öppna Prompt Studio från en terminal",
+    "description": "Den här webbläsaren är inte inloggad. Kör kommandot i en terminal för att öppna Prompt Studio och logga in."
+  }
+}

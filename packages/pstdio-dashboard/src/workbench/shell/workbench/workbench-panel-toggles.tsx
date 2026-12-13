@@ -1,5 +1,6 @@
 import { HStack, IconButton } from "@chakra-ui/react";
 import { PANEL_HEADER_CONTROL_SIZE, Tooltip } from "@pstdio/ui";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore, WorkbenchShellOpenRegion } from "../../model";
 import { resolveArrangement } from "../../model/registries/layout/panel-positions";
 import { WorkbenchShortcutHint } from "../keybindings/shortcut-hint";
@@ -20,17 +21,26 @@ export const useWorkbenchPanelToggles = (workbench: WorkbenchCore) => {
   const hasSide = useWorkbenchRegionContent(workbench, "side") || composition.side.addable.length > 0;
   const hasBottom = useWorkbenchRegionContent(workbench, "secondary") || composition.secondary.addable.length > 0;
   const panels = [
-    { region: "sidenav", label: "Sidenav", icon: "ListTree", policy: sidenav, provided: hasNavigation },
+    {
+      region: "sidenav",
+      openLabel: "showSidenav",
+      closeLabel: "hideSidenav",
+      icon: "ListTree",
+      policy: sidenav,
+      provided: hasNavigation,
+    },
     {
       region: "secondary",
-      label: "Bottom Panel",
+      openLabel: "showBottomPanel",
+      closeLabel: "hideBottomPanel",
       icon: arrangement.secondary === "top" ? "PanelTop" : "PanelBottom",
       policy: secondary,
       provided: hasBottom,
     },
     {
       region: "side",
-      label: "Side Panel",
+      openLabel: "showSidePanel",
+      closeLabel: "hideSidePanel",
       icon: arrangement.side === "left" ? "PanelLeft" : "PanelRight",
       policy: side,
       provided: hasSide,
@@ -46,18 +56,21 @@ export const WorkbenchPanelToggles = (props: {
   workbench: WorkbenchCore;
   regions?: readonly WorkbenchShellOpenRegion[];
 }) => {
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, regions } = props;
   const panels = useWorkbenchPanelToggles(workbench).filter(({ region }) => !regions || regions.includes(region));
   if (!panels.length) return null;
   return (
     <HStack
       role="group"
-      aria-label={regions?.length === 1 && regions[0] === "sidenav" ? "Sidenav controls" : "Panel controls"}
+      aria-label={
+        regions?.length === 1 && regions[0] === "sidenav" ? translate("sidenavControls") : translate("panelControls")
+      }
       gap="2xs"
       flexShrink={0}
     >
-      {panels.map(({ region, label, icon, policy, position }) => {
-        const action = `${policy.open ? "Hide" : "Show"} ${label}`;
+      {panels.map(({ region, openLabel, closeLabel, icon, policy, position }) => {
+        const action = translate(policy.open ? closeLabel : openLabel);
         const commandId = region === "sidenav" ? "workbench.toggleSideBar" : `workbench.keyboard.toggle.${region}`;
         return (
           <Tooltip

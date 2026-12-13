@@ -1,6 +1,7 @@
 import { IconButton } from "@chakra-ui/react";
 import { PANEL_HEADER_CONTROL_SIZE, Tooltip } from "@pstdio/ui";
 import { useLayoutEffect, useRef } from "react";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
 import { WorkbenchShortcutHint } from "../keybindings/shortcut-hint";
 import { WorkbenchIcon } from "../shared/icon";
@@ -8,6 +9,7 @@ import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { useWorkbenchRegionContent } from "./use-workbench-region-content";
 
 export const FullscreenControls = (props: { workbench: WorkbenchCore }) => {
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench } = props;
   const active = useWorkbenchStore(workbench.fullscreen.store, (state) => state.active);
   const allowed = useWorkbenchStore(workbench.modes.store, () => workbench.fullscreen.canEnter());
@@ -19,7 +21,7 @@ export const FullscreenControls = (props: { workbench: WorkbenchCore }) => {
     previous.current = active;
   }, [active]);
   if (!active && (!allowed || !hasMain)) return null;
-  const label = active ? "Exit Main fullscreen" : "Enter Main fullscreen";
+  const label = active ? translate("exitMainFullscreen") : translate("enterMainFullscreen");
   return (
     <Tooltip
       content={

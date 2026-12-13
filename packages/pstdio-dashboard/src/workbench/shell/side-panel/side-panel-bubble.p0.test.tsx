@@ -1,51 +1,55 @@
 import { expect, test } from "bun:test";
-import { act, create as createRenderer, type ReactTestRenderer } from "react-test-renderer";
-import { createWorkbench, sidePanelBubblePreferences } from "../../model";
-import { createLocalStoragePreferencePersistence } from "../../persistence/local-storage-preference-persistence";
-import { useSidePanelLauncherVisible } from "./side-panel";
+import { renderToStaticMarkup } from "react-dom/server";
+import { getWorkbenchLocalization, workbenchMessages } from "@/workbench/model/shared/localization";
+import { createWorkbench } from "../../model";
+import { createWorkbenchCommandPaletteEntries } from "../command-palette/command-palette";
+import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
+import { SidePanelBubble } from "./side-panel-bubble";
 
-test("the visibility preference updates the launcher and survives reopening the workbench", async () => {
-  const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
-  const previous = environment.IS_REACT_ACT_ENVIRONMENT;
-  environment.IS_REACT_ACT_ENVIRONMENT = true;
-  const values = new Map<string, string>();
-  const storage = {
-    getItem: (key: string) => values.get(key) ?? null,
-    setItem: (key: string, value: string) => void values.set(key, value),
-  };
-  const create = () =>
-    createWorkbench({
-      initialSidePanelMode: "closed",
-      preferencePersistence: createLocalStoragePreferencePersistence(storage, "preferences"),
-    });
-  const workbench = create();
-  let shown: boolean | undefined;
-  const Capture = () => {
-    shown = useSidePanelLauncherVisible(workbench, true);
-    return null;
-  };
-  let renderer: ReactTestRenderer | undefined;
-  let restored: ReturnType<typeof create> | undefined;
+test.each(Object.keys(workbenchMessages))("the side panel launcher and keyboard commands use %s", async (locale) => {
+  const i18n = getWorkbenchLocalization();
+  const previous = i18n.language;
+  const workbench = createWorkbench();
   try {
-    await act(async () => {
-      renderer = createRenderer(<Capture />);
+    await i18n.changeLanguage(locale);
+    const markup = renderToStaticMarkup(
+      <WorkbenchThemeProvider>
+        <SidePanelBubble workbench={workbench} buttonRef={{ current: null }} bottom="0" isOpen={false} />
+      </WorkbenchThemeProvider>,
+    );
+    expect(markup).toContain(`aria-label="${i18n.t("openSidePanel", { ns: "workbench" })}"`);
+    const nextTab = createWorkbenchCommandPaletteEntries({ workbench, onClose() {} }).find(
+      (entry) => entry.commandId === "workbench.keyboard.ArrowRight",
+    );
+    expect(nextTab).toMatchObject({
+      label: i18n.t("nextTab", { ns: "workbench" }),
+      group: i18n.t("panelsAndTabs", { ns: "workbench" }),
     });
-    expect(shown).toBe(true);
-    await act(async () => workbench.preferences.setValue(sidePanelBubblePreferences.visible, false, { scope: "user" }));
-    expect(shown).toBe(false);
-    expect(workbench.sidePanel.getMode()).toBe("closed");
-    await workbench.preferences.setValue(sidePanelBubblePreferences.alignment, "center", { scope: "user" });
-    await workbench.preferences.setValue(sidePanelBubblePreferences.panel, "panel:inspector", { scope: "user" });
-    restored = create();
-    expect(restored.preferences.getValue(sidePanelBubblePreferences.visible)).toBe(false);
-    expect(restored.preferences.getValue(sidePanelBubblePreferences.alignment)).toBe("center");
-    expect(restored.preferences.getValue(sidePanelBubblePreferences.panel)).toBe("panel:inspector");
-    await act(async () => restored!.preferences.setValue(sidePanelBubblePreferences.visible, true, { scope: "user" }));
-    expect(shown).toBe(true);
+    const firstTab = workbench.keyboard.catalog().find((shortcut) => shortcut.id === "workbench.keyboard.tab.1");
+    expect(firstTab?.label).toBe(i18n.t("selectTabNumber", { ns: "workbench", number: 1 }));
   } finally {
-    await act(async () => renderer?.unmount());
     await workbench.dispose();
-    await restored?.dispose();
-    environment.IS_REACT_ACT_ENVIRONMENT = previous;
+    await i18n.changeLanguage(previous);
+  }
+});
+
+test("registered actions and parameter choices follow later language changes", async () => {
+  const i18n = getWorkbenchLocalization();
+  const previous = i18n.language;
+  await i18n.changeLanguage("en");
+  const workbench = createWorkbench();
+  try {
+    const command = workbench.commands.getCommand("workbench.reopenPageContent")?.command;
+    const move = workbench.commands.getCommand("workbench.movePanel")?.command;
+    const original = command?.label;
+    expect(original).toBe(i18n.t("restoreMain", { ns: "workbench" }));
+    await i18n.changeLanguage("sv");
+    expect(command?.label).toBe(i18n.t("restoreMain", { ns: "workbench" }));
+    expect(command?.label).not.toBe(original);
+    const choices = move?.params?.region?.options;
+    expect(choices).toContainEqual({ value: "main", label: i18n.t("main", { ns: "workbench" }) });
+  } finally {
+    await workbench.dispose();
+    await i18n.changeLanguage(previous);
   }
 });

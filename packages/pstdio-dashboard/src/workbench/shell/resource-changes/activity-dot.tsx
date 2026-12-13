@@ -2,6 +2,7 @@ import { Box } from "@chakra-ui/react";
 import type { ResourceRef } from "@pstdio/sdk/extensions";
 import { Tooltip } from "@pstdio/ui";
 import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchModuleContext } from "../../model";
 import { resourceChangesFor, subscribeResourceChanges } from "./change-store";
 
@@ -54,20 +55,23 @@ export const NavigationActivityDot = ({ workbench, itemId }: { workbench: Workbe
   return changed ? <ResourceActivityDot /> : null;
 };
 
-export const ResourceActivityDot = ({ id }: { id?: string }) => (
-  <Tooltip content="New activity">
-    <Box
-      as="span"
-      id={id}
-      role="img"
-      aria-label="New activity"
-      boxSize="1.5"
-      bg="fg.info"
-      borderRadius="full"
-      flexShrink="0"
-    />
-  </Tooltip>
-);
+export const ResourceActivityDot = ({ id }: { id?: string }) => {
+  const { t: translate } = useWorkbenchTranslation();
+  return (
+    <Tooltip content={translate("newActivity")}>
+      <Box
+        as="span"
+        id={id}
+        role="img"
+        aria-label={translate("newActivity")}
+        boxSize="1.5"
+        bg="fg.info"
+        borderRadius="full"
+        flexShrink="0"
+      />
+    </Tooltip>
+  );
+};
 
 export const useObservedResource = (
   workbench: WorkbenchModuleContext | undefined,

@@ -2,8 +2,11 @@ import { Center, CloseButton } from "@chakra-ui/react";
 import { ScopedDialog as Dialog, Portal, ScrollArea } from "@pstdio/ui";
 import type { ReactNode } from "react";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { workbenchText } from "@/workbench/model/shared/localization";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import { getWorkbenchRenderers, type WorkbenchCore, type WorkbenchWidgetPlacement } from "../../model";
 import { toPanelContribution, toPanelInstance } from "../../model/registries/layout/panel-api";
+import { getSettingsResourceTitle } from "../settings/settings-resources";
 import { WorkbenchIcon } from "../shared/icon";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { ViewActivityContext } from "../shared/view-activity-context";
@@ -156,7 +159,7 @@ const PageDialogHeader = ({ title, closable }: { title: string; closable: boolea
     <Dialog.Title>{title}</Dialog.Title>
     {closable ? (
       <Dialog.CloseTrigger asChild>
-        <CloseButton size="sm" aria-label={`Close ${title}`} />
+        <CloseButton size="sm" aria-label={workbenchText("closeNamed", { name: title })} />
       </Dialog.CloseTrigger>
     ) : null}
   </Dialog.Header>
@@ -167,6 +170,7 @@ interface WorkbenchOverlayLayerProps {
 }
 
 export const WorkbenchOverlayLayer = (props: WorkbenchOverlayLayerProps) => {
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench } = props;
   const active = useContext(ViewActivityContext);
   const overlayRegion = useWorkbenchStore(workbench.layout.store, (state) => state.layout.regions.overlay);
@@ -215,7 +219,8 @@ export const WorkbenchOverlayLayer = (props: WorkbenchOverlayLayerProps) => {
   } = overlayConfig;
   const renderer = renderers[widget.rendererId];
   const canCloseOverlay = open && placement.closable === true;
-  const closeLabel = placement.title ?? widget?.title ?? "overlay";
+  const closeLabel =
+    getSettingsResourceTitle(workbench.settings, placement.resource) ?? placement.title ?? widget.title ?? "overlay";
   const pageDialog = Boolean(placement.pageContext);
   const pageHeader = pageDialog && showHeader !== false;
   const pageLayout = resolvePageDialogLayout(pageDialog, workbench.views.getView(placement.viewId ?? "")?.body.kind);
@@ -230,7 +235,7 @@ export const WorkbenchOverlayLayer = (props: WorkbenchOverlayLayerProps) => {
       visible: open && active,
     }) as ReactNode)
   ) : (
-    <WorkbenchOverlayFallback label={`No renderer registered for ${widget.rendererId}.`} />
+    <WorkbenchOverlayFallback label={translate("rendererMissing", { name: widget.rendererId })} />
   );
 
   const handleOpenChange = createOverlayCloseHandler({ workbench, placement, open, onExit: setExitingPlacement });
@@ -290,7 +295,13 @@ export const WorkbenchOverlayLayer = (props: WorkbenchOverlayLayerProps) => {
             )}
             {canCloseOverlay && !pageHeader && showHeader !== false ? (
               <Dialog.CloseTrigger asChild>
-                <CloseButton position="absolute" top="2" right="2" size="sm" aria-label={`Close ${closeLabel}`} />
+                <CloseButton
+                  position="absolute"
+                  top="2"
+                  right="2"
+                  size="sm"
+                  aria-label={translate("closeNamed", { name: closeLabel })}
+                />
               </Dialog.CloseTrigger>
             ) : null}
           </Dialog.Content>
