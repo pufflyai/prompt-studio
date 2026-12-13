@@ -10,6 +10,7 @@ export const runSchema = z.strictObject({
   model: z.string().optional(),
   params: z.record(z.string(), z.union([z.string(), z.boolean()])).optional(),
   workspaceId: z.string(),
+  contextWorkspaceId: z.string().optional(),
   configRevision: z.string(),
   identityRevision: z.string(),
   memoryRevision: z.string(),

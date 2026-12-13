@@ -3,27 +3,29 @@ import { setAgentEnabled, showAgentState } from "./agent-state";
 import { create, localWorkspaces } from "./commands";
 import { agentsChanged } from "./events";
 import { agentPageReference, agentSetupPageReference, agentsPageReference, openAgent } from "./navigation";
-import { agentRef, projectAgents, requireLocalProject, settingsSchema } from "./profiles";
+import { agentRef, projectAgents, projectSupervisor, requireLocalProject, settingsSchema } from "./profiles";
 
 export const openProjectAgent = defineCommand({
   id: "open",
-  title: l10n("agents.open", "Open agent"),
+  title: l10n("agents.open", "Open Supervisor"),
   cli: true,
   palette: [{ group: "Agent", icon: "bot" }],
   async run(ctx) {
     await requireLocalProject(ctx);
     const saved = await projectAgents(ctx.storage);
     if (!saved.length) return ctx.navigation.open({ kind: "page", page: agentSetupPageReference });
-    if (saved.length > 1) return ctx.navigation.open({ kind: "page", page: agentsPageReference });
-    if (saved[0]!.deviceId !== (await ctx.workspaces.getCapacity()).deviceId)
+    const supervisor = await projectSupervisor(ctx.storage);
+    if (!supervisor)
+      throw new Error("This project has multiple saved legacy agents. Choose one before opening Supervisor.");
+    if (supervisor.deviceId !== (await ctx.workspaces.getCapacity()).deviceId)
       throw new Error("Use the device that owns this agent.");
-    openAgent(ctx, saved[0]!);
+    openAgent(ctx, { ...supervisor, name: "Supervisor" });
   },
 });
 
 export const agentHeader = defineView({
   id: "agent-setup",
-  title: l10n("agents.title", "Agent"),
+  title: l10n("agents.title", "Supervisor"),
   body: {
     kind: "actionBar",
     refreshEvents: [agentsChanged],
@@ -41,15 +43,19 @@ export const agentHeader = defineView({
             },
           ],
         };
-      if (saved.length > 1 || saved[0]!.deviceId !== (await ctx.workspaces.getCapacity()).deviceId)
-        return { items: [] };
+      const supervisor = await projectSupervisor(ctx.storage);
+      if (!supervisor || supervisor.deviceId !== (await ctx.workspaces.getCapacity()).deviceId) return { items: [] };
       return {
         items: [
           {
             id: "open-agent",
             label: openProjectAgent.title,
             icon: "bot",
-            action: { kind: "page" as const, page: agentPageReference, resource: agentRef(ctx, saved[0]!) },
+            action: {
+              kind: "page" as const,
+              page: agentPageReference,
+              resource: agentRef(ctx, { ...supervisor, name: "Supervisor" }),
+            },
           },
         ],
       };
@@ -70,7 +76,6 @@ export const agentSetupView = defineView({
       const workspaces = await localWorkspaces(ctx);
       return {
         params: [
-          { type: "text" as const, id: "name", name: "Name", defaultValue: "" },
           { type: "harness" as const, id: "harness", name: "Harness and model", defaultValue: { harnessId: "" } },
           {
             type: "selection" as const,
@@ -78,7 +83,6 @@ export const agentSetupView = defineView({
             name: "Workspace",
             defaultValue: workspaces[0]?.id ?? "",
             options: workspaces.map(({ id, label }) => ({ id, name: label })),
-            allowCustomValues: true,
           },
         ],
       };

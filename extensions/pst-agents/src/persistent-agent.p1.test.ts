@@ -12,12 +12,13 @@ import { readRun, wakeAgent } from "./runs";
 import { views } from "./views";
 
 const codex = { harnessId: "pstdio.harness-codex.harness.codex", model: "test-codex-model" };
-const claude = { harnessId: "pstdio.harness-claude-code.harness.claude-code" };
+const opencode = { harnessId: "pstdio.harness-open-code.harness.opencode" };
 const workspace = { id: "workspace-1", projectId: "test-project", rootPath: "/workspace" };
 const provenance = [{ kind: "user-authored" as const }];
 
 async function fixture() {
   const submitted: (Extract<SessionSubmissionInput["target"], { kind: "new" }> & { prompt: string })[] = [];
+  const workspaces: Array<{ id: string; params: unknown }> = [];
   let fail = false;
   const receipts = new Map<string, SessionSubmissionReceipt>();
   let status: ExtensionSession["status"] = "in_progress";
@@ -32,6 +33,12 @@ async function fixture() {
       account: { projectSyncStatus: async () => ({ state: "local", offlineReady: true }) },
       workspaces: {
         get: async (id) => (id === workspace.id ? workspace : null),
+        getDefault: async () => workspace,
+        create: async (input) => {
+          const id = `agent-workspace-${workspaces.length + 1}`;
+          workspaces.push({ id, params: input.params });
+          return { ...workspace, id };
+        },
         getCapacity: async () => ({ deviceId: "device-1", deviceName: "Local", activeCount: 0, limit: null }),
       },
       sessions: {
@@ -75,6 +82,7 @@ async function fixture() {
     ctx,
     agent,
     submitted,
+    workspaces,
     loseResponse: () => {
       fail = true;
     },
@@ -195,7 +203,7 @@ describe("approved project knowledge", () => {
 
 describe("manual wakes", () => {
   test("keeps the first session snapshot and starts a fresh session with approved knowledge on a different harness", async () => {
-    const { ctx, agent, submitted, endSession } = await fixture();
+    const { ctx, agent, submitted, workspaces, endSession } = await fixture();
     const firstMemory = await applyMemory(ctx.storage, agent.id, agent.memoryRevision, [
       { kind: "add", entryId: "fact", content: "First approved fact", provenance },
     ]);
@@ -208,7 +216,7 @@ describe("manual wakes", () => {
       expectedRevision: agent.configRevision,
       name: agent.name,
       workspaceId: workspace.id,
-      harness: claude,
+      harness: opencode,
     });
     await expect(wakeAgent(ctx, { agentId: agent.id, key: "blocked", prompt: "Do another task" })).rejects.toThrow(
       "active request",
@@ -219,21 +227,31 @@ describe("manual wakes", () => {
     expect(first).toMatchObject({ status: "submitted", sessionId: "session-1", memoryRevision: firstMemory.revision });
     expect(second).toMatchObject({ status: "submitted", sessionId: "session-2", memoryRevision: newMemory.revision });
     expect((await readRun(ctx.storage, first.id)).memoryRevision).toBe(firstMemory.revision);
-    expect(submitted[0]).toMatchObject({ harness: codex, workspaceId: workspace.id });
-    expect(submitted[0]?.prompt).toBe("Review this change");
-    const firstInstructions = submitted[0]?.instructions ?? "";
-    expect(firstInstructions).toContain("First approved fact");
-    expect(firstInstructions).not.toContain("Revised approved fact");
-    expect(submitted[1]).toMatchObject({ harness: claude, workspaceId: workspace.id });
-    expect(submitted[1]?.prompt).toBe("Review the next change");
-    const nextInstructions = submitted[1]?.instructions ?? "";
-    expect(nextInstructions).toContain("Keep changes small.");
-    expect(nextInstructions).toContain("Revised approved fact");
+    expect(submitted[0]).toMatchObject({
+      harness: codex,
+      workspaceId: first.contextWorkspaceId,
+      prompt: "Review this change",
+    });
+    expect(submitted[1]).toMatchObject({
+      harness: opencode,
+      workspaceId: second.contextWorkspaceId,
+      prompt: "Review the next change",
+    });
+    expect(workspaces).toMatchObject([
+      {
+        id: first.contextWorkspaceId,
+        params: { agentId: agent.id, identityRevision: agent.identityRevision, memoryRevision: firstMemory.revision },
+      },
+      {
+        id: second.contextWorkspaceId,
+        params: { agentId: agent.id, identityRevision: agent.identityRevision, memoryRevision: newMemory.revision },
+      },
+    ]);
     expect(submitted[1]).not.toHaveProperty("originalSessionId");
   });
 
   test("legacy concurrent wakes pass verbatim tasks and separate approved snapshots in the same project", async () => {
-    const { ctx, agent, submitted } = await fixture();
+    const { ctx, agent, submitted, workspaces } = await fixture();
     const other = await seedLegacyAgent(ctx, agent, {
       id: "legacy-guide",
       name: "Guide",
@@ -257,15 +275,9 @@ describe("manual wakes", () => {
     expect(submitted.map(({ prompt }) => prompt).sort()).toEqual([firstTask, otherTask].sort());
     const firstInput = submitted.find(({ prompt }) => prompt === firstTask)!;
     const secondInput = submitted.find(({ prompt }) => prompt === otherTask)!;
-    expect(firstInput.workspaceId).toBe(secondInput.workspaceId);
-    const architect = firstInput.instructions ?? "";
-    const guide = secondInput.instructions ?? "";
-    expect(architect).toContain("Keep changes small.");
-    expect(architect).toContain("Architect memory.");
-    expect(architect).not.toContain("Guide memory.");
-    expect(guide).toContain("Teach in small examples.");
-    expect(guide).toContain("Guide memory.");
-    expect(guide).not.toContain("Architect memory.");
+    expect(firstInput.workspaceId).not.toBe(secondInput.workspaceId);
+    expect(workspaces.find(({ id }) => id === firstInput.workspaceId)?.params).toMatchObject({ agentId: agent.id });
+    expect(workspaces.find(({ id }) => id === secondInput.workspaceId)?.params).toMatchObject({ agentId: other.id });
   });
 
   test("pages all Activity without loading an unbounded history", async () => {

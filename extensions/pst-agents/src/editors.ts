@@ -61,7 +61,6 @@ const settingsView = defineView({
       }
       return {
         params: [
-          { type: "text", name: "Name", id: "name", singleLine: true, defaultValue: agent.name },
           { type: "harness", name: "Harness and model", id: "harness", defaultValue: agent.harness },
           {
             type: "selection",

@@ -33,7 +33,9 @@ export function Supervisor() {
                   onChange={setInstructions}
                   fullWidth
                 />
-                <Button size="sm" onClick={() => setSettings(false)}>Save instructions</Button>
+                <Button size="sm" onClick={() => setSettings(false)}>
+                  Save instructions
+                </Button>
               </Stack>
             }
             memory={
@@ -48,7 +50,9 @@ export function Supervisor() {
                     fullWidth
                   />
                   <HStack>
-                    <Button size="sm" onClick={() => setSettings(false)}>Save entry</Button>
+                    <Button size="sm" onClick={() => setSettings(false)}>
+                      Save entry
+                    </Button>
                     <Button size="sm" variant="ghost" colorPalette="red" onClick={() => setMemory("")}>
                       Remove
                     </Button>
@@ -67,7 +71,9 @@ export function Supervisor() {
                     onChange={setPrompt}
                     fullWidth
                   />
-                  <Button size="sm" onClick={() => setSettings(false)}>Save routine</Button>
+                  <Button size="sm" onClick={() => setSettings(false)}>
+                    Save routine
+                  </Button>
                 </Card.Body>
               </Card.Root>
             }
@@ -75,12 +81,7 @@ export function Supervisor() {
         </Stack>
       ) : (
         <ActivityView
-          t={(key, fallback) => {
-            if (key === "agents.agentOn") return "Supervisor On";
-            if (key === "agents.taskPlaceholder") return "Give the supervisor a task";
-            if (key === "agents.offTaskHint") return "Turn the supervisor On to send this draft.";
-            return fallback ?? "";
-          }}
+          t={(_, fallback) => fallback ?? ""}
           enabled={enabled}
           draft={draft}
           onDraft={setDraft}
