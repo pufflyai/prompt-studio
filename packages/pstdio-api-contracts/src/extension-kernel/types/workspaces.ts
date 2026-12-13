@@ -107,7 +107,45 @@ export interface WorkspaceCapacity {
   limit: number | null;
 }
 
+export interface WorkspaceAttachmentInput {
+  /** Stable identity chosen by the allocating tool for retrying the same registration. */
+  id: string;
+  label: string;
+  resource?: ResourceRef;
+}
+
+export interface WorkspaceAttachment extends WorkspaceAttachmentInput {
+  ownerId: string;
+  kind: "scratch" | "resource";
+  cleanupFailed?: boolean;
+}
+
+export interface WorkspaceAttachmentsApi {
+  list(workspaceId: string): Promise<WorkspaceAttachment[]>;
+  /**
+   * Register a cleanup intent before creating an external resource. The fully-qualified command
+   * belongs to this extension and must tolerate repeats and resources that were never created.
+   * Store stable resource identifiers in params. Use extension secrets for credentials.
+   * If supplied, start runs after registration while cleanup of this workspace waits.
+   * The start callback must not change workspace attachments or remove the workspace.
+   */
+  register<Result = undefined>(
+    workspaceId: string,
+    input: WorkspaceAttachmentInput & { commandId: string; params?: JsonObject },
+    start?: () => Promise<Result>,
+  ): Promise<{ attachment: WorkspaceAttachment; result: Result | undefined }>;
+  /** Returns a directory on the workspace execution target, outside project files. */
+  allocateScratch(
+    workspaceId: string,
+    input: WorkspaceAttachmentInput,
+  ): Promise<{ attachment: WorkspaceAttachment; path: string }>;
+  /** Releases an attachment registered by this extension before the workspace is removed. */
+  release(workspaceId: string, id: string): Promise<void>;
+}
+
 export interface ExtensionWorkspacesApi {
+  /** Available on hosts that track workspace-owned cleanup. */
+  attachments?: WorkspaceAttachmentsApi;
   /** Rename a local record in this project, preserving its ID, shorthand and execution target. */
   rename(id: string, input: RenameWorkspaceInput): Promise<ExtensionWorkspace>;
   /** Browse a ready local workspace using its provider's file permissions. */

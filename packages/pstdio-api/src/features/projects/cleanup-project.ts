@@ -1,4 +1,5 @@
 import { removeProjectAfterProvisioning } from "../workspaces/provision-coordinator";
+import { releaseWorkspaceAttachments } from "../workspaces/workspace-attachments-api";
 import { removeWorkspaceConfig } from "../workspaces/workspace-config";
 import { cleanupProviderBackedWorkspace } from "../workspaces/workspace-provider-lifecycle";
 import { rootProviderId } from "../workspaces/workspace-provider-service";
@@ -22,7 +23,10 @@ export const cleanupProjectArtifacts = async (
   const remove = options.deleteProviderWorkspace ?? cleanupProviderBackedWorkspace;
 
   for (const ws of projectWorkspaces) {
-    if (ws.provider_id === rootProviderId) continue;
+    if (ws.provider_id === rootProviderId) {
+      await releaseWorkspaceAttachments(deps, ws);
+      continue;
+    }
     const removedWorktree = await remove(deps, ws);
     if (!removedWorktree) {
       throw new Error(`Workspace backing resource could not be removed: ${ws.id}`);

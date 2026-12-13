@@ -4,6 +4,7 @@ import type { WorkspaceProviderMergedCheckoutInput, WorkspaceProviderRef } from 
 import { git, gitBytes } from "pstdio-wt";
 import { cancelWorkspaceSessions } from "./cancel-workspace-sessions";
 import type { WorkspacesRouteDeps } from "./deps";
+import { releaseWorkspaceAttachments } from "./workspace-attachments-api";
 import { isGeneratedWorkspaceConfig, isGeneratedWorkspaceGitignore } from "./workspace-config";
 import { canonicalWorkspacePath, managedWorkspacesRoot } from "./workspace-directory-paths";
 import { workspaceMergeOnTarget } from "./workspace-merge-git";
@@ -140,6 +141,8 @@ export const removeMergedWorktree = async (
               (await canonicalWorkspacePath(worktreePath)) !== ownedPath
             )
               throw new Error("The workspace backing changed after the merge.");
+            signal.throwIfAborted();
+            await releaseWorkspaceAttachments(deps, current);
             signal.throwIfAborted();
             authorized = true;
             return state;

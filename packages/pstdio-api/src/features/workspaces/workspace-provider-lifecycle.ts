@@ -5,6 +5,7 @@ import type {
 } from "pstdio-api-contracts/extension-kernel";
 import { cancelWorkspaceSessions } from "./cancel-workspace-sessions";
 import type { WorkspacesRouteDeps } from "./deps";
+import { releaseWorkspaceAttachments } from "./workspace-attachments-api";
 import { removeInactiveWorkspaceProviderDirectory } from "./workspace-provider-directory";
 import {
   cancelledProviderPatch,
@@ -241,7 +242,10 @@ export const cleanupProviderBackedWorkspace = async (
   kind: "delete" | "cancel" = "delete",
 ) => {
   await cancelWorkspaceSessions(deps, workspace.id);
-  if (isBuiltInProviderId(workspace.provider_id)) return false;
+  if (isBuiltInProviderId(workspace.provider_id)) {
+    await releaseWorkspaceAttachments(deps, workspace);
+    return false;
+  }
 
   const state = kind === "delete" ? "deleting" : "provisioning";
   const pending = await persistOperation(deps, workspace, kind, state);
@@ -278,6 +282,7 @@ export const cleanupProviderBackedWorkspace = async (
     throw error;
   }
   try {
+    await releaseWorkspaceAttachments(deps, pending);
     await runWorkspaceProviderOperation(handle, (ctx) =>
       handle.provider.delete!(ctx, {
         operationId,

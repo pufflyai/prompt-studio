@@ -42,7 +42,7 @@ import type {
 /** Current host extension API version. `engines.pstdio` declares caret ranges, such as `^0.1.0`. */
 // Stays on 0.x until the API is settled, so a breaking change moves the minor. The version moves at
 // most one step per release; the manifest reference has the change levels.
-export const EXTENSION_API_VERSION = "0.6.6";
+export const EXTENSION_API_VERSION = "0.6.7";
 
 type SchemaParams<TSchema extends ParamObjectSchema | undefined> = TSchema extends ParamObjectSchema
   ? ParamsOf<TSchema>
@@ -241,6 +241,15 @@ export interface WorkspaceTypeProvider extends ContributionDefinition<"workspace
    * Without this method, reads fail with `target_file_unsupported`.
    */
   readText?(ctx: ExtensionContextBase, input: WorkspaceProviderReadTextInput): MaybePromise<string>;
+  /** Manage a scratch allocation on the remote execution target. Both operations are idempotent. */
+  allocateScratch?(ctx: ExtensionContextBase, input: WorkspaceProviderScratchInput): MaybePromise<string>;
+  releaseScratch?(ctx: ExtensionContextBase, input: WorkspaceProviderScratchInput): MaybePromise<void>;
+}
+
+export interface WorkspaceProviderScratchInput extends WorkspaceProviderResolveInput {
+  attachmentId: string;
+  /** Logical path relative to the provider's managed storage on the execution target. */
+  relativePath: string;
 }
 
 export interface WorkspaceProviderSpawnInput extends WorkspaceProviderResolveInput {

@@ -10,6 +10,7 @@ import { queryReadableWorkspaces, readableWorkspaces } from "../../../services/p
 import { readDeviceWorkspaceCapacity } from "../../workspaces/device-capacity";
 import { toExtensionWorkspace } from "../../workspaces/extension-workspace";
 import { removeWorkspaceWorktree } from "../../workspaces/remove-workspace-worktree";
+import { createWorkspaceAttachmentsApi } from "../../workspaces/workspace-attachments-api";
 import { deleteWorkspace } from "../../workspaces/workspace-deletion";
 import { listWorkspaceProviders } from "../../workspaces/workspace-provider-catalog";
 import { cancelProviderBackedWorkspace } from "../../workspaces/workspace-provider-lifecycle";
@@ -90,7 +91,7 @@ export const createExtensionWorkspace = async (
 
 export const createWorkspacesApi = (
   deps: ExtensionsRouteDeps,
-  input: { projectId: string; signal?: AbortSignal; scope?: InvocationScope },
+  input: { projectId: string; extensionId?: string; signal?: AbortSignal; scope?: InvocationScope },
   runtimeDeps: CommandEnvironmentRuntimeDeps,
 ): CommandRunnerEnvironment["workspaces"] => {
   const read = createReadBoundary(input.signal);
@@ -117,6 +118,7 @@ export const createWorkspacesApi = (
 
   return {
     ...createWorkspacePresentationApi(deps, input),
+    attachments: createWorkspaceAttachmentsApi(deps, input),
     getCapacity: (options) => read(() => readDeviceWorkspaceCapacity(deps, input, options)),
     updateCapacity: async (value) => {
       input.signal?.throwIfAborted();

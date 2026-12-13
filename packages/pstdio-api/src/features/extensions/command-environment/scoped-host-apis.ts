@@ -51,6 +51,7 @@ const withSessionOwnership = (terminal: ExtensionTerminalApi, scope: InvocationS
 export const createScopedHostApis = (
   deps: ExtensionsRouteDeps,
   input: {
+    cleanupWorkspaceId?: string;
     project: ExtensionProjectContext;
     extensionId: string;
     projectId: string;
@@ -73,6 +74,7 @@ export const createScopedHostApis = (
       {
         projectId: input.projectId,
         workspaceId: input.workspaceId,
+        cleanupWorkspaceId: input.cleanupWorkspaceId,
         provisioningWorkspaceId: input.eventId === workspaceEvents.provision.id ? input.workspaceId : undefined,
         eventId: input.eventId,
       },
@@ -82,6 +84,7 @@ export const createScopedHostApis = (
     return location.root;
   };
   const target = {
+    cleanupWorkspaceId: input.cleanupWorkspaceId,
     projectId: input.projectId,
     provisioningWorkspaceId: input.eventId === workspaceEvents.provision.id ? input.workspaceId : undefined,
     eventId: input.eventId,
@@ -100,7 +103,11 @@ export const createScopedHostApis = (
       scope,
       workbenchOrigin: input.workbenchOrigin,
     }),
-    workspaces: createWorkspacesApi(deps, { projectId: input.projectId, signal, scope }, runtimeDeps),
+    workspaces: createWorkspacesApi(
+      deps,
+      { projectId: input.projectId, extensionId: input.extensionId, signal, scope },
+      runtimeDeps,
+    ),
     connections: signal ? withConnectionSignal(hosts.connections, signal) : hosts.connections,
     process: createProcessApi({
       scope,

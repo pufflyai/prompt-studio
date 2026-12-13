@@ -42,8 +42,15 @@ const selectWorkspace = async (deps: TargetDeps, input: WorkspaceTargetInput, ki
 
 type Workspace = Awaited<ReturnType<typeof selectWorkspace>>;
 
-const findRemoteProvider = async (deps: TargetDeps, workspace: Workspace, method: "spawn" | "readText", kind: Kind) => {
-  if (workspace.provider_state !== "ready") throw unavailable(kind, "The remote workspace is not ready.");
+const findRemoteProvider = async (
+  deps: TargetDeps,
+  workspace: Workspace,
+  method: "spawn" | "readText",
+  kind: Kind,
+  cleanupWorkspaceId?: string,
+) => {
+  if (workspace.provider_state !== "ready" && workspace.id !== cleanupWorkspaceId)
+    throw unavailable(kind, "The remote workspace is not ready.");
   const handle = await findWorkspaceProvider(deps, {
     projectId: workspace.project_id,
     providerId: workspace.provider_id,
@@ -127,7 +134,7 @@ const localTarget = async (deps: TargetDeps, input: WorkspaceTargetInput, kind: 
 export const resolveProcessTarget = async (deps: TargetDeps, input: WorkspaceTargetInput, signal?: AbortSignal) => {
   const workspace = await selectWorkspace(deps, input, "process");
   if (workspace.execution_kind === "remote") {
-    const provider = await findRemoteProvider(deps, workspace, "spawn", "process");
+    const provider = await findRemoteProvider(deps, workspace, "spawn", "process", input.cleanupWorkspaceId);
     if (!provider)
       throw processError(
         "process_target_unsupported",

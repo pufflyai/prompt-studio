@@ -1,5 +1,6 @@
 import type { JsonObject, WorkspaceProviderRef, WorkspaceProviderResult } from "pstdio-api-contracts/extension-kernel";
 import type { WorkspacesRouteDeps } from "./deps";
+import { releaseWorkspaceAttachments } from "./workspace-attachments-api";
 import { getAcceptedProviderOperation, getLiveProviderWorkspace } from "./workspace-provider-accepted-operation";
 import { finalizeWorkspaceDelete } from "./workspace-provider-lifecycle";
 import { missingProviderPatch, projectionBase, type WorkspaceRecord } from "./workspace-provider-projection";
@@ -147,6 +148,7 @@ const reconcileStoredOperation = async (
   if (!kind || !operationId) return false;
 
   if (kind === "cancel") {
+    await releaseWorkspaceAttachments(deps, workspace);
     await reconcileCancellation(deps, workspace, handle, operationId, options);
     return true;
   }
@@ -155,6 +157,7 @@ const reconcileStoredOperation = async (
   if (!handle.provider.delete || !workspace.provider_ref_json) {
     throw new Error(`Workspace provider cannot finish remote deletion: ${workspace.provider_id}`);
   }
+  await releaseWorkspaceAttachments(deps, workspace);
   await runWorkspaceProviderOperation(
     handle,
     (ctx) =>

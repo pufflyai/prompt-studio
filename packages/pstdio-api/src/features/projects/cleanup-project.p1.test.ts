@@ -1,14 +1,60 @@
 import { describe, expect, mock, spyOn, test } from "bun:test";
-import { mkdtemp, readFile, realpath, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { expectRejection } from "../../test-utils/expect-rejection";
+import { createWorkspaceAttachmentsApi } from "../workspaces/workspace-attachments-api";
 import { ensureWorkspaceConfig } from "../workspaces/workspace-config";
 import { cleanupProjectArtifacts, evictProjectCopy } from "./cleanup-project";
 import { prepareManagedProjectFolder } from "./managed-project-folder";
 
 describe("cleanupProjectArtifacts", () => {
+  test("retiring a default workspace reclaims its scratch and preserves the source and other projects", async () => {
+    const home = await realpath(await mkdtemp(join(tmpdir(), "project-scratch-cleanup-")));
+    const previous = process.env.PSTDIO_HOME;
+    process.env.PSTDIO_HOME = home;
+    const host = await createTestApp();
+    try {
+      const source = join(home, "source");
+      await mkdir(source);
+      await writeFile(join(source, "document.txt"), "source");
+      const project = await host.deps.projectService.create({ name: "Project" });
+      const neighbor = await host.deps.projectService.create({ name: "Neighbor" });
+      const workspace = await host.deps.workspaceService.ensureDefault({
+        project_id: project.id,
+        root_path: source,
+        name: "Project folder",
+      });
+      const other = await host.deps.workspaceService.ensureDefault({
+        project_id: neighbor.id,
+        root_path: home,
+        name: "Project folder",
+      });
+      const tools = createWorkspaceAttachmentsApi(host.deps, { projectId: project.id, extensionId: "example.tool" });
+      const otherTools = createWorkspaceAttachmentsApi(host.deps, {
+        projectId: neighbor.id,
+        extensionId: "example.tool",
+      });
+      const entered = await tools.allocateScratch(workspace.id, { id: "test", label: "Test data" });
+      const untouched = await otherTools.allocateScratch(other.id, { id: "test", label: "Other test data" });
+      await writeFile(join(entered.path, "result.txt"), "scratch");
+      await writeFile(join(untouched.path, "result.txt"), "other scratch");
+      await expectRejection(tools.list(other.id)).toThrow("unavailable in this project");
+
+      await cleanupProjectArtifacts(host.deps, project.id, { removeProjectStorage: () => {} });
+
+      await expectRejection(readFile(join(entered.path, "result.txt"), "utf8")).toThrow("ENOENT");
+      expect(await readFile(join(source, "document.txt"), "utf8")).toBe("source");
+      expect(await readFile(join(untouched.path, "result.txt"), "utf8")).toBe("other scratch");
+    } finally {
+      await host.close();
+      if (previous === undefined) delete process.env.PSTDIO_HOME;
+      else process.env.PSTDIO_HOME = previous;
+      await rm(home, { recursive: true, force: true });
+    }
+  });
+
   test("preserves the folder binding when project storage cannot be removed", async () => {
     const root = await realpath(await mkdtemp(join(tmpdir(), "project-cleanup-")));
     const host = await createTestApp();

@@ -61,6 +61,7 @@ export const createCommandEnvironment = (
   enabledSources: EnabledSource[],
   input: {
     artifactMounts?: RuntimeArtifactMount[];
+    cleanupWorkspaceId?: string;
     extensionId: string;
     eventId?: string;
     name: string;

@@ -143,6 +143,7 @@ const executeCommand = async (
     onChunk?: (chunk: JsonValue) => Promise<void>;
   },
   snapshot: ProjectExtensionRuntimeSnapshot,
+  cleanupWorkspaceId?: string,
 ) => {
   if (input.expectedRuntime && input.expectedRuntime !== snapshot.runtime)
     throw new Error("Resource provider changed during the read.");
@@ -201,6 +202,7 @@ const executeCommand = async (
     buildEnvironment: (environment) =>
       createCommandEnvironment(deps, snapshot.enabledSources, {
         ...environment,
+        cleanupWorkspaceId,
         resourceLinksReadOnly: input.resourceLinksReadOnly,
         workbenchOrigin:
           body.source === "dashboard" &&
@@ -274,4 +276,23 @@ export const executeProjectExtensionCommand = (
       ),
     input.signal,
     { cancelOnFreeze: Boolean(input.onChunk) },
+  );
+
+/** Run a registered disposer while project removal holds the work gate. */
+export const executeWorkspaceCleanupCommand = (
+  deps: ExtensionsRouteDeps,
+  input: Parameters<typeof executeCommand>[1] & { cleanupOwnerId: string },
+) =>
+  deps.projectService.work.readDuringCleanup(input.projectId, () =>
+    runWithRuntimeSnapshot(
+      () => deps.extensionRuntimeCatalog.get(input.projectId),
+      { signal: input.signal },
+      (snapshot, signal) => {
+        const id = canonicalRuntimeId(snapshot.runtime, input.commandId);
+        const command = snapshot.runtime.commands.find((candidate) => candidate.id === id);
+        if (command?.extensionId !== input.cleanupOwnerId)
+          throw new Error("Workspace cleanup command does not belong to the allocating tool.");
+        return executeCommand(deps, { ...input, commandId: id, signal }, snapshot, input.body.workspaceId);
+      },
+    ),
   );

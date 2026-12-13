@@ -137,6 +137,9 @@ export const viewDataEvents = {
   /** Owner data, availability, or host resource presentation changed. */
   resourcesChanged: hostEventRef<{ projectId: string }>("view.resources.changed"),
   sessionsChanged: hostEventRef<{ projectId: string }>("view.sessions.changed"),
+  workspaceAttachmentsChanged: hostEventRef<{ projectId: string; workspaceId: string }>(
+    "view.workspace-attachments.changed",
+  ),
   workspacesChanged: hostEventRef<{ projectId: string }>("view.workspaces.changed"),
   repositoriesChanged: hostEventRef<{ projectId: string }>("view.repositories.changed"),
 };
