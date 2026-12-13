@@ -90,11 +90,13 @@ export const resolveResourceTabTarget = (
   core: WorkbenchCore,
   target: NavigationTargetPage | NavigationTargetPanel,
   state: WorkbenchPageRegistryStoreState<WorkbenchWidgetPlacement>,
-  options: { resourceTabs?: boolean; location?: ViewLocation },
+  options: { insertInMainTabs?: boolean; location?: ViewLocation },
 ) => {
   const panelPage = target.kind === "page" && target.region && target.region !== "main";
   const tab =
-    target.kind === "page" && (options.resourceTabs || panelPage) ? resourcePageTab(core, target, state) : undefined;
+    target.kind === "page" && (options.insertInMainTabs || panelPage)
+      ? resourcePageTab(core, target, state)
+      : undefined;
   if (panelPage && !tab) {
     const { pageId } = getPageLocationPreparation(core.pageLocations).resolve(target);
     if (state.pages[pageId]?.modeId !== state.activeModeId) {

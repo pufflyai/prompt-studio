@@ -32,7 +32,7 @@ export const createCoreNavigationRegistry = (resolveCore: () => WorkbenchCore) =
       return {
         prepareNavigation: (targets, context) =>
           prepareWorkbenchNavigation(core, targets, {
-            resourceTabs: true,
+            insertInMainTabs: context?.insertInMainTabs,
             previewSource: sidePreviewSource(core, context),
             onCommit: context?.onNavigationCommit,
           }),
@@ -49,7 +49,9 @@ export const createCoreNavigationRegistry = (resolveCore: () => WorkbenchCore) =
         },
         openDialogTarget: (target) => openPageDialog(core, target),
         openPageTarget: (target, context) => {
-          const resolved = resolveResourceTabTarget(core, target, core.pages.store.getState(), { resourceTabs: true });
+          const resolved = resolveResourceTabTarget(core, target, core.pages.store.getState(), {
+            insertInMainTabs: context?.insertInMainTabs,
+          });
           if (resolved.target.kind === "panel" || context?.onNavigationCommit)
             return prepareWorkbenchNavigation(core, [resolved.target], {
               location: resolved.location,

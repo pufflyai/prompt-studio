@@ -152,6 +152,7 @@ export const executeWorkbenchExtensionCommandResponse = async (
           toWorkbenchNavigationTarget(navigationTarget, { region: input.region }),
           {
             ...invocation,
+            insertInMainTabs: input.region === "main",
             onViewerReplace: (resource) => input.onViewerReplace?.(resource, outcome.value),
             projectId: context.projectId,
           },

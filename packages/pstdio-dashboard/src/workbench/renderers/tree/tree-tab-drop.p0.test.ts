@@ -6,7 +6,39 @@ import {
   viewerPanel,
   viewerResource,
 } from "../../model/controllers/resource-viewers/resource-viewer-test-fixture";
-import { treePageTarget, treeTabTarget } from "./tree-tab-drop";
+import { createTreeNavigator } from "./tree-navigator";
+import { openTreeTab, treePageTarget } from "./tree-tab-drop";
+
+for (const tabs of [false, true])
+  test(`clicking a Sidenav resource opens its declared page presentation; tabs=${tabs}`, async () => {
+    const { w } = createResourceViewerFixture({ tabs });
+    w.views.registerView({
+      id: "sidenav",
+      title: "Navigation",
+      body: { kind: "tree", getBody: () => [], getChildren: () => [] },
+    });
+    expect(w.pages.store.getState().activePageId).toBe("home");
+    expect(w.shell.getPanelPolicy("main").acceptsTabs).toBe(true);
+    const opened = Promise.withResolvers<void>();
+    const subscription = w.navigation.onDidOpenTarget(() => opened.resolve());
+    const navigate = createTreeNavigator({
+      workbench: w,
+      treeViewId: "sidenav",
+      isSidenav: true,
+      onOpenResourceError: opened.reject,
+    });
+    navigate({
+      nodeId: "note",
+      intent: {
+        id: "target",
+        payload: { kind: "page", page: viewerPage("reader"), resource: viewerResource("note") },
+      },
+    });
+    await opened.promise;
+    subscription.dispose();
+    expect(w.pages.store.getState().location).toMatchObject({ page: viewerPage("reader"), resource: { id: "note" } });
+    expect(w.shell.getPanelPolicy("main").acceptsTabs).toBe(tabs);
+  });
 
 for (const compound of [false, true])
   for (const header of [false, true])
@@ -21,9 +53,8 @@ for (const compound of [false, true])
         open: "preview" as const,
       };
       const input = compound ? { kind: "compound" as const, targets: [link] } : link;
-      const target = header ? treeTabTarget(w, input, "main") : treePageTarget(w, input);
-      if (header) await w.navigation.openTarget(target!);
-      else await openDroppedPage(w, target as NonNullable<ReturnType<typeof treePageTarget>>);
+      if (header) await openTreeTab(w, input, "main");
+      else await openDroppedPage(w, treePageTarget(w, input)!);
       expect(w.layout.listPanelInstances("side")).toHaveLength(0);
       if (header) {
         expect(w.pages.store.getState().activePageId).toBe("home");
@@ -37,7 +68,7 @@ for (const compound of [false, true])
 test("dropping a static page on Main opens it without a resource-tab intent", async () => {
   const { w, other } = createResourceViewerFixture();
   other();
-  await w.navigation.openTarget(treeTabTarget(w, { kind: "page", page: viewerPage("home") }, "main")!);
+  await openTreeTab(w, { kind: "page", page: viewerPage("home") }, "main");
   expect(w.pages.store.getState().location?.page).toEqual(viewerPage("home"));
 });
 
@@ -47,18 +78,16 @@ test("dropping a single-resource page into Main tabs preserves its document and 
   if (page.main.kind !== "view") throw new Error("Expected reader view");
   page.main = { ...page.main, cardinality: "one" };
   const resource = { ...viewerResource("note"), metadata: { document: "notes.md" } };
-  await w.navigation.openTarget(
-    treeTabTarget(
-      w,
-      {
-        kind: "page",
-        page: viewerPage("reader"),
-        resource,
-        position: { line: 3 },
-        parent: { kind: "page", page: viewerPage("home") },
-      },
-      "main",
-    )!,
+  await openTreeTab(
+    w,
+    {
+      kind: "page",
+      page: viewerPage("reader"),
+      resource,
+      position: { line: 3 },
+      parent: { kind: "page", page: viewerPage("home") },
+    },
+    "main",
   );
   expect(w.pages.store.getState().location?.page).toEqual(viewerPage("home"));
   expect(w.layout.getActivePanel("main")).toMatchObject({
@@ -74,9 +103,7 @@ test("dropping two one-cardinality pages onto a tab strip keeps both as pinned r
   if (page.main.kind !== "view") throw new Error("Expected reader view");
   page.main = { ...page.main, cardinality: "one" };
   for (const id of ["first", "second"]) {
-    await w.navigation.openTarget(
-      treeTabTarget(w, { kind: "page", page: viewerPage("reader"), resource: viewerResource(id) }, "main")!,
-    );
+    await openTreeTab(w, { kind: "page", page: viewerPage("reader"), resource: viewerResource(id) }, "main");
   }
   expect(w.layout.listPanelInstances("main").map((tab) => [tab.resource?.id, tab.tabRetention])).toEqual([
     ["first", "persistent"],
@@ -91,7 +118,7 @@ for (const destination of ["home", "other"])
     if (page.main.kind !== "view") throw new Error("Expected reader view");
     page.main = { ...page.main, cardinality: "one" };
     w.pageLocations.navigate({ kind: "page", page: viewerPage(destination === "home" ? "other" : "home") });
-    const dropped = treeTabTarget(
+    await openTreeTab(
       w,
       {
         kind: "compound",
@@ -101,8 +128,7 @@ for (const destination of ["home", "other"])
         ],
       },
       "main",
-    )!;
-    await w.navigation.openTarget(dropped);
+    );
     if (destination === "home") {
       expect(w.pages.store.getState().activePageId).toBe("home");
       expect(w.layout.getActivePanel("main")?.tabRetention).toBe("persistent");
@@ -133,7 +159,7 @@ for (const kind of ["panel", "page"] as const) {
       const resource = viewerResource(id);
       const target =
         kind === "panel" ? { kind, panel: viewerPanel, resource } : { kind, page: viewerPage("reader"), resource };
-      await w.navigation.openTarget(treeTabTarget(w, target, "side")!);
+      await openTreeTab(w, target, "side");
     }
     expect(side().resource?.id).toBe("second");
     expect(w.layout.listPanelInstances("side")).toHaveLength(1);
@@ -144,17 +170,7 @@ for (const collection of [false, true]) {
   test(`dropping multiple resources pins each Main tab (collection=${collection})`, async () => {
     const { w } = createResourceViewerFixture({ tabs: true, collection });
     for (const id of ["first", "second"]) {
-      await w.navigation.openTarget(
-        treeTabTarget(
-          w,
-          {
-            kind: "page",
-            page: viewerPage("reader"),
-            resource: viewerResource(id),
-          },
-          "main",
-        )!,
-      );
+      await openTreeTab(w, { kind: "page", page: viewerPage("reader"), resource: viewerResource(id) }, "main");
     }
     expect(
       w.layout
@@ -201,9 +217,7 @@ test("dropping a compound note target opens its collection and note in Main", as
       },
     ],
   };
-  const dropped = treeTabTarget(w, target, "main");
-  expect(dropped).toBeDefined();
-  await w.navigation.openTarget(dropped!);
+  await openTreeTab(w, target, "main");
   expect(w.pages.store.getState().location?.page).toEqual(viewerPage("notes"));
   expect(w.layout.listPanelInstances("main").some((tab) => tab.resource?.id === "note")).toBe(true);
 });

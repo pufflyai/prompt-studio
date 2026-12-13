@@ -91,6 +91,11 @@ export const treeTabTarget = (workbench: WorkbenchCore, target: NavigationTarget
   return { kind: "compound" as const, targets };
 };
 
+export const openTreeTab = (workbench: WorkbenchCore, intent: NavigationTarget, region: WorkbenchPanelRegion) => {
+  const target = treeTabTarget(workbench, intent, region);
+  if (target) return workbench.navigation.openTarget(target, { insertInMainTabs: region === "main" });
+};
+
 export const treePageTarget = (workbench: WorkbenchCore, intent: NavigationTarget) => {
   if (intent.kind === "compound") {
     const targets = intent.targets.map((item) => treeTabItemTarget(workbench, item, "main", null));
@@ -125,8 +130,8 @@ export const createTreeTabDropHandler =
     if (region !== "main" && region !== "side" && region !== "secondary") return false;
     if (node.navigationIntent?.id !== "target") return true;
     void runUserAction(workbench, workbenchText("openTab"), () => {
-      const target = treeTabTarget(workbench, node.navigationIntent!.payload as NavigationTarget, region);
-      if (target) return workbench.navigation.openTarget(target);
+      const opening = openTreeTab(workbench, node.navigationIntent!.payload as NavigationTarget, region);
+      if (opening) return opening;
       workbench.notifications.show({
         level: "info",
         title: workbenchText("pageOpensInMain"),

@@ -5,12 +5,10 @@ test("Main resource tabs without a page restore on reload and remain isolated fr
   const first = createResourceViewerFixture({ homePage: true });
   first.w.movePanel(first.w.pages.getContent()!.widgetId, "side");
   const open = (id: string, retention: "pin" | "preview") =>
-    first.w.navigation.openTarget({
-      kind: "page",
-      page: viewerPage("reader"),
-      resource: viewerResource(id),
-      open: retention,
-    });
+    first.w.navigation.openTarget(
+      { kind: "page", page: viewerPage("reader"), resource: viewerResource(id), open: retention },
+      { insertInMainTabs: true },
+    );
   await open("pinned", "pin");
   await open("preview", "preview");
   expect(first.w.pages.store.getState().activePageId).toBeUndefined();

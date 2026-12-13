@@ -176,7 +176,7 @@ export const prepareWorkbenchNavigation = (
     location?: ViewLocation;
     replace?: WorkbenchWidgetPlacement;
     history?: "push" | "replace" | "none";
-    resourceTabs?: boolean;
+    insertInMainTabs?: boolean;
     previewSource?: LinkSource;
     onCommit?(): void;
   } = {},

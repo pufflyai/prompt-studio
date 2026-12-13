@@ -142,7 +142,7 @@ test.each([
 });
 
 for (const type of ["record", "draft"])
-  test(`creating a ${type} in a tabbed Main after its page moved keeps the resource in a tab`, async () => {
+  test(`creating a ${type} after the Main page moved opens the destination page`, async () => {
     const { w } = createResourceViewerFixture({ homePage: true });
     w.movePanel(w.pages.getContent()!.widgetId, "side");
     expect(w.pages.store.getState().activePageId).toBeUndefined();
@@ -166,9 +166,8 @@ for (const type of ["record", "draft"])
       },
       "create",
     );
-    expect(w.pages.store.getState().activePageId).toBeUndefined();
-    expect(w.layout.getActivePanel("main")?.resource).toMatchObject({ id: "created", type });
-    expect(w.pages.getContent()).toBeUndefined();
+    expect(w.pages.store.getState().activePageId).toBe("reader");
+    expect(w.pages.getContent()?.resource).toMatchObject({ id: "created", type });
   });
 
 for (const region of ["main", "side", "secondary"] as const)
