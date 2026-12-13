@@ -89,7 +89,27 @@ test("keeps project and panel controls above page navigation", async ({ page, re
   const closedSidenav = controls.getByRole("button", { name: "Show Sidenav" });
   await expect(closedSidenav).toHaveAttribute("aria-pressed", "false");
 
-  await page.getByText("Own navigation chrome", { exact: true }).click();
+  const ticketCard = page
+    .getByRole("region", { name: "Main", exact: true })
+    .getByRole("button", { name: "Own navigation chrome", exact: true });
+  await ticketCard.click();
+  const ticketPreview = page
+    .getByRole("banner", { name: "Side panel header", exact: true })
+    .getByRole("tab", { name: `${ticket.shorthand} Own navigation chrome`, exact: true, selected: true });
+  await expect(ticketPreview).toBeVisible();
+  await expect(ticketCard).toBeVisible();
+  const tabBounds = (await ticketPreview.boundingBox())!;
+  const tabCenter = { x: tabBounds.x + tabBounds.width / 2, y: tabBounds.y + tabBounds.height / 2 };
+  await page.mouse.move(tabCenter.x, tabCenter.y);
+  await page.mouse.down();
+  await page.mouse.move(tabCenter.x - 12, tabCenter.y, { steps: 3 });
+  const mainDrop = page.locator('[data-workbench-tab-drop="main"]');
+  await expect(mainDrop).toBeVisible();
+  const dropBounds = (await mainDrop.boundingBox())!;
+  await page.mouse.move(dropBounds.x + dropBounds.width / 2, dropBounds.y + dropBounds.height / 2, { steps: 10 });
+  await expect(mainDrop.and(page.locator("[data-drop-active]"))).toBeVisible();
+  await page.mouse.up();
+  await expect(ticketPreview).toHaveCount(0);
   await expect(page.getByRole("link", { name: `${ticket.shorthand} Own navigation chrome` })).toBeVisible();
   await expect(back).toBeEnabled();
   await expect(forward).toBeDisabled();
