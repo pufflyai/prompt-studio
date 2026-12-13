@@ -95,6 +95,12 @@ const ownerConfirmationRejection = (
   };
 };
 
+const middlewareAuthority = (env: CommandRunnerEnvironment): CommandRunnerEnvironment => {
+  const authority = env.invocationAuthority;
+  if (authority?.subject?.kind !== "human") return env;
+  return { ...env, invocationAuthority: { ...authority, subject: null } };
+};
+
 const runExtensionCommand = async (
   state: RunnerState,
   input: InternalExecuteInput,
@@ -167,7 +173,7 @@ const runExtensionCommand = async (
     );
   const buildMiddlewareCtx = async (invocation: CommandInvocation, middleware: RuntimeMiddlewareRecord) =>
     state.factory.buildCommandContext(
-      await envFor(middleware),
+      middlewareAuthority(await envFor(middleware)),
       middleware,
       record.id,
       invocation,

@@ -32,6 +32,7 @@ const invokeProviderSteering = async (
 ) => {
   const requestId = owner.invocationRequestId;
   owner.invocationSteeringCount++;
+  owner.invocationLease?.interruptCalls();
   let declined = false;
   try {
     const result = await steer(input);
@@ -39,7 +40,10 @@ const invokeProviderSteering = async (
     return result;
   } finally {
     // Only a definitive rejection lets the original task keep its delegated identity.
-    if (!declined && owner.invocationRequestId === requestId) owner.invocationRequestId = undefined;
+    if (!declined && owner.invocationRequestId === requestId) {
+      owner.invocationRequestId = undefined;
+      owner.invocationLease?.revoke();
+    }
     owner.invocationSteeringCount--;
   }
 };

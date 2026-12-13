@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { OpenAPIHono } from "@hono/zod-openapi";
 import type { AppBindings } from "../../types";
 import { createInvocationAuthority } from "./authority";
-import { resolveHttpInvocationAuthority } from "./http";
+import { resolveHttpCommandAuthority } from "./http";
 
 test("claimed source and metadata cannot become authority or override a task credential", async () => {
   const invocationAuthority = createInvocationAuthority("device");
@@ -11,7 +11,7 @@ test("claimed source and metadata cannot become authority or override a task cre
     c.set("invocationHuman", c.req.header("test-authenticated-browser") === "true");
     const confirmed = c.req.header("test-owner-confirmation") === "true";
     return c.json(
-      await resolveHttpInvocationAuthority({ invocationAuthority }, c, c.req.param("projectId"), confirmed),
+      resolveHttpCommandAuthority({ invocationAuthority }, c, c.req.param("projectId"), confirmed).authority,
     );
   });
   const execute = async (headers = {}, project = "project") =>
@@ -28,6 +28,13 @@ test("claimed source and metadata cannot become authority or override a task cre
   expect(await execute({ "test-authenticated-browser": "true", "test-owner-confirmation": "true" })).toMatchObject({
     subject: { kind: "human", principalId: "local-owner:device" },
   });
+  expect(
+    await execute({
+      "test-authenticated-browser": "true",
+      "test-owner-confirmation": "true",
+      "x-pstdio-invocation-token": "",
+    }),
+  ).toMatchObject({ subject: null });
   const lease = invocationAuthority.issue(
     "project",
     { kind: "session-request", sessionId: "s", requestId: "s:1", deviceId: "device" },
@@ -37,7 +44,13 @@ test("claimed source and metadata cannot become authority or override a task cre
     await execute({ "x-pstdio-invocation-token": lease.token, "test-authenticated-browser": "true" }),
   ).toMatchObject({ subject: { kind: "session-request", requestId: "s:1" } });
   expect(await execute({ "x-pstdio-invocation-token": lease.token }, "other")).toMatchObject({ subject: null });
+  const beforeSteering = invocationAuthority.resolve(lease.token, "project")?.signal;
+  lease.interruptCalls();
+  expect(beforeSteering?.aborted).toBe(true);
+  const beforeStop = invocationAuthority.resolve(lease.token, "project")?.signal;
+  expect(beforeStop?.aborted).toBe(false);
   lease.revoke();
+  expect(beforeStop?.aborted).toBe(true);
   expect(
     await execute({ "x-pstdio-invocation-token": lease.token, "test-authenticated-browser": "true" }),
   ).toMatchObject({ subject: null });
