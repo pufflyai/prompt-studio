@@ -31,6 +31,8 @@ export function CloudDeploymentSettings({ onChange, disabled }: CloudDeploymentS
   const [confirmedSwitch, setConfirmedSwitch] = useState<{ current: string; target: string }>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const supported =
+    typeof client.account.deployment === "function" && typeof client.account.selectDeployment === "function";
   const target = deploymentOrigin(draft);
   const targetManager = target && `${target}/accounts`;
   const confirm = Boolean(confirmedSwitch && confirmedSwitch.target === targetManager);
@@ -42,6 +44,7 @@ export function CloudDeploymentSettings({ onChange, disabled }: CloudDeploymentS
   );
 
   useEffect(() => {
+    if (!supported) return;
     let mounted = true;
     void client.account.deployment().then(
       (current) => {
@@ -68,7 +71,7 @@ export function CloudDeploymentSettings({ onChange, disabled }: CloudDeploymentS
       mounted = false;
       stop();
     };
-  }, [client]);
+  }, [client, supported]);
 
   const save = async () => {
     if (!target || !selection) return;
@@ -93,6 +96,8 @@ export function CloudDeploymentSettings({ onChange, disabled }: CloudDeploymentS
       setBusy(false);
     }
   };
+
+  if (!supported) return null;
 
   return (
     <SimpleCard>

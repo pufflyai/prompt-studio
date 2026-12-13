@@ -99,7 +99,8 @@ export async function workspaceAccess(
   expectedGeneration?: string | null,
 ): Promise<WorkspaceAccess> {
   if (expectedGeneration === null) return ctx.connections;
-  const session = await ctx.account.workspaceSession();
+  // An older host can still open the existing connection-backed views.
+  const session = await ctx.account.workspaceSession?.();
   if (expectedGeneration !== undefined && expectedGeneration !== (session?.generation ?? "legacy"))
     throw new Error("The Cloud sign-in changed. Open the workspace again and retry the action.");
   return session ? { account: ctx.account, session } : ctx.connections;
