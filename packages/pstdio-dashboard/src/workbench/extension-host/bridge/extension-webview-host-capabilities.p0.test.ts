@@ -408,6 +408,8 @@ test("account capabilities route reads and changes to the host account and valid
   const capabilities = createExtensionWebviewHostCapabilities({
     account: {
       status: record("status"),
+      deployment: record("deployment"),
+      selectDeployment: record("selectDeployment"),
       login: record("login"),
       createTeam: record("createTeam"),
       readTeamMembership: record("readTeamMembership"),
@@ -432,6 +434,9 @@ test("account capabilities route reads and changes to the host account and valid
   });
   const expected = { accountId: "personal-account", managerOrigin: "https://accounts.example.test" };
   await capabilities["account.manage"]({ op: "createTeam", name: "Studio Team", expected });
+  const selection = { deploymentOrigin: "https://cloud.example.test", confirmed: true };
+  await capabilities["account.read"]({ op: "deployment" });
+  await capabilities["account.manage"]({ op: "selectDeployment", selection });
   const members = { op: "members" as const, accountId: "team-account" };
   const invite = { op: "invite" as const, accountId: "team-account", email: "morgan@example.test" };
   await capabilities["account.read"]({ op: "readTeamMembership", request: members, expected });
@@ -444,6 +449,8 @@ test("account capabilities route reads and changes to the host account and valid
   expect(calls).toEqual([
     ["projectSyncStatus", undefined],
     ["createTeam", "Studio Team", expected],
+    ["deployment"],
+    ["selectDeployment", selection],
     ["readTeamMembership", members, expected],
     ["writeTeamMembership", invite, expected],
     ["renameDevice", "device-2", "Studio Mac"],
@@ -455,6 +462,9 @@ test("account capabilities route reads and changes to the host account and valid
   await expect(
     Promise.resolve().then(() => capabilities["account.read"]({ op: "readTeamMembership", request: invite })),
   ).rejects.toMatchObject({ code: "invalid_params" });
+  await expect(
+    Promise.resolve().then(() => capabilities["account.read"]({ op: "selectDeployment", selection })),
+  ).rejects.toMatchObject({ code: "invalid_params" });
   // Reads cannot change the account, and changes need their own capability.
   await expect(Promise.resolve().then(() => capabilities["account.read"]({ op: "logout" }))).rejects.toMatchObject({
     code: "invalid_params",
@@ -462,7 +472,7 @@ test("account capabilities route reads and changes to the host account and valid
   await expect(Promise.resolve().then(() => capabilities["account.manage"]({ op: "devices" }))).rejects.toMatchObject({
     code: "invalid_params",
   });
-  expect(calls).toHaveLength(9);
+  expect(calls).toHaveLength(11);
 });
 
 test("text editing validates scoped operations before passing them to the host adapter", async () => {
@@ -489,6 +499,8 @@ test("partial account services reject unavailable operations instead of resolvin
   const legacy: NonNullable<Parameters<typeof createExtensionWebviewHostCapabilities>[0]["account"]> = {
     status: async () => ({ login: null, features: null, cloudProjects: [], cloudProjectsLoaded: false }),
     login: unexpected,
+    deployment: unexpected,
+    selectDeployment: unexpected,
     createTeam: unexpected,
     readTeamMembership: unexpected,
     writeTeamMembership: unexpected,

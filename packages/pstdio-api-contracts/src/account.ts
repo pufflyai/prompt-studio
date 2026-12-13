@@ -25,6 +25,18 @@ export {
   teamMembershipWriteSchema,
 } from "pstdio-sync-contracts";
 
+export interface CloudDeploymentStatus {
+  /** An explicit deployment setting. Null uses the host environment or hosted default. */
+  deploymentOrigin: string | null;
+  managerOrigin: string;
+  activeManagerOrigin: string | null;
+}
+
+export interface CloudDeploymentSelection {
+  deploymentOrigin: string | null;
+  confirmed?: boolean;
+}
+
 /** This device's cloud login. The device credential stays in the native host. */
 export interface DeviceLogin {
   managerOrigin: string;

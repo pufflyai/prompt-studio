@@ -15,6 +15,7 @@ export const deviceLoginSchema = z.strictObject({
 });
 const fileSchema = z.strictObject({
   login: deviceLoginSchema.nullable(),
+  deploymentOrigin: z.url().optional(),
   signingKeys: z.strictObject({ publicKey: z.string(), privateKey: z.string() }).optional(),
   rejected: z
     .object({
@@ -42,6 +43,24 @@ export const createNativeStore = (path: string) => {
   const readLoginRaw = async () => (await readStateRaw()).login;
   return {
     read: () => serializeNativeWrite(path, readLoginRaw),
+    readDeployment: () =>
+      serializeNativeWrite(path, async () => {
+        const { deploymentOrigin, login } = await readStateRaw();
+        return { deploymentOrigin: deploymentOrigin ?? null, login };
+      }),
+    selectDeployment: (
+      expected: { deploymentOrigin: string | null; login: DeviceLogin | null },
+      next: string | null,
+      switching: boolean,
+    ) =>
+      serializeNativeWrite(path, async () => {
+        const state = await readStateRaw();
+        const sameLogin = expected.login ? matchesDeviceLogin(state.login, expected.login) : state.login === null;
+        if (!sameLogin || (state.deploymentOrigin ?? null) !== expected.deploymentOrigin) return false;
+        const preserved = switching ? { login: null } : state;
+        await writePrivateFile(path, { ...preserved, deploymentOrigin: next ?? undefined });
+        return true;
+      }),
     signingKeys: (token: string) =>
       serializeNativeWrite(path, async () => {
         const state = await readStateRaw();
@@ -58,7 +77,10 @@ export const createNativeStore = (path: string) => {
     signInRequired: (deviceId: string) =>
       serializeNativeWrite(path, async () => (await readStateRaw()).rejected?.deviceId === deviceId),
     save: (login: z.input<typeof deviceLoginSchema>) =>
-      serializeNativeWrite(path, () => writePrivateFile(path, { login: deviceLoginSchema.parse(login) })),
+      serializeNativeWrite(path, async () => {
+        const { deploymentOrigin } = await readStateRaw();
+        await writePrivateFile(path, { login: deviceLoginSchema.parse(login), deploymentOrigin });
+      }),
     // Clears the login only while it still holds this credential, so a newer login is kept.
     forget: (token: string | null, expected?: DeviceLogin) =>
       serializeNativeWrite(path, async () => {
@@ -72,14 +94,16 @@ export const createNativeStore = (path: string) => {
             (state.rejected?.managerOrigin === expected.managerOrigin &&
               state.rejected.accountId === expected.accountId &&
               state.rejected.deviceId === expected.deviceId));
-        if (sameLogin || sameRejection) await writePrivateFile(path, { login: null });
+        if (sameLogin || sameRejection)
+          await writePrivateFile(path, { login: null, deploymentOrigin: state.deploymentOrigin });
       }),
     reject: (token: string, expected?: DeviceLogin) =>
       serializeNativeWrite(path, async () => {
-        const login = await readLoginRaw();
+        const { login, deploymentOrigin } = await readStateRaw();
         if (login?.token === token && (!expected || matchesDeviceLogin(login, expected)))
           await writePrivateFile(path, {
             login: null,
+            deploymentOrigin,
             rejected: {
               deviceId: login.deviceId,
               credentialHash: credentialHash(token),

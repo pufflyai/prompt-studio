@@ -121,6 +121,6 @@ export interface ExtensionWebviewHostAdapters {
   files?: ExtensionWebviewFilesAdapter;
   artifacts?: { read(input: WebviewArtifactsReadParams): MaybePromise<WebviewHostCapabilityResults["artifacts.read"]> };
   /** The host's Cloud account. Methods without a project id use the webview's project. */
-  account?: ExtensionAccountApi;
+  account?: Omit<ExtensionAccountApi, "workspaceSession" | "workspaceRequest">;
   terminal?: WorkbenchTerminalController;
 }

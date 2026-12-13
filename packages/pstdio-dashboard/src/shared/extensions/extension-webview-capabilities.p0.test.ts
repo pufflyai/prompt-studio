@@ -14,6 +14,12 @@ test("dashboard adapters keep the shared capability contract without an owner", 
   );
   expect(Object.keys(capabilities).sort()).toEqual([...WEBVIEW_HOST_CAPABILITIES].sort());
   for (const capability of WEBVIEW_HOST_CAPABILITIES) {
+    if (capability === "account.read" || capability === "account.manage") {
+      await expect(Promise.resolve().then(() => capabilities[capability]({}))).rejects.toMatchObject({
+        code: "invalid_params",
+      });
+      continue;
+    }
     await expect(Promise.resolve().then(() => capabilities[capability]({}))).rejects.toMatchObject({
       code: "unsupported",
       data: { capability },

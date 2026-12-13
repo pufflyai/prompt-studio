@@ -98,6 +98,11 @@ const unavailableAccountCall = (): never => {
 };
 const unavailableAccount: ExtensionAccountApi = {
   status: unavailableAccountCall,
+  deployment: unavailableAccountCall,
+  selectDeployment: unavailableAccountCall,
+  workspaceSession: unavailableAccountCall,
+  workspaceRequest: unavailableAccountCall,
+
   createTeam: unavailableAccountCall,
   readTeamMembership: unavailableAccountCall,
   writeTeamMembership: unavailableAccountCall,

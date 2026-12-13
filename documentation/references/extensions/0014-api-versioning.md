@@ -50,6 +50,14 @@ so work without a Git commit can be handed in and reviewed. A given revision
 still names exact commit hashes, so older devices can read every synced entry.
 API 0.6.6 also adds `reviewFinding` for a comment that starts a discussion on a specific finding. Earlier hosts omit that link when saving the comment. Require `^0.6.6` for revisionless outcomes and finding discussions. For prerelease testing, use a host build that includes these Activity changes.
 
+API 0.6.6 adds `account.deployment()` and `account.selectDeployment()` to
+commands and the account webview capabilities. Commands use
+`ctx.account.workspaceSession()` to pin the current sign-in, then pass that
+identity to `ctx.account.workspaceRequest()`. Workspace credentials stay with
+the native host. Require
+`^0.6.6`, use an SDK with these declarations, and use a host build that includes
+these operations during prerelease testing.
+
 An installed extension outside the host's supported API range keeps its identity
 and compatibility diagnostic, but contributes no commands, views, hooks, or other
 runtime capabilities. The host does not import its entry module or build its

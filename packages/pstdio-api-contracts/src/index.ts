@@ -1,10 +1,17 @@
-export { accountSignInProviderSchema, teamMembershipReadSchema, teamMembershipWriteSchema } from "./account";
+export {
+  accountSignInProviderSchema,
+  type CloudDeploymentSelection,
+  type CloudDeploymentStatus,
+  teamMembershipReadSchema,
+  teamMembershipWriteSchema,
+} from "./account";
 export * from "./activity";
 export * from "./agents";
 export * from "./artifact-file-projections";
 export * from "./assets";
 export * from "./automation";
 export * from "./board-views";
+export * from "./cloud-workspaces";
 export { resolveCommandResourceParams, resourceContextValue } from "./command-resource-params";
 export * from "./conversation-changes";
 export { applyConversationPatch, normalizeConversationPatch } from "./conversation-patch";

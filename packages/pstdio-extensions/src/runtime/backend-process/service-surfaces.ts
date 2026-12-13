@@ -97,6 +97,10 @@ export const serviceSurfaces: Members = {
     projectPrivacy: object(calls("status")),
     ...calls(
       "status",
+      "deployment",
+      "selectDeployment",
+      "workspaceSession",
+      "workspaceRequest",
       "createTeam",
       "readTeamMembership",
       "writeTeamMembership",

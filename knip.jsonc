@@ -46,6 +46,8 @@
       "entry": [
         "src/index.ts",
         "src/server.ts",
+        "src/workspace-server.ts",
+        "src/workspace-admission-server.ts",
         "src/**/*.test.ts",
         "src/**/*.integration.ts",
         "src/**/*.fixture.ts",

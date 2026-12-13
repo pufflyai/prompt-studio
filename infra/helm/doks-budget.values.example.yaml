@@ -1,0 +1,51 @@
+# Apply with an environment's base values after funding the shared budget database.
+# Use the same namespace in the mounted policy config and pocketcoder.workspace.namespace.
+pocketcoder:
+  launchPolicy:
+    url: http://127.0.0.1:7185/policy
+    tokenSecret:
+      name: workspace-admission-token
+  workspace:
+    namespace: workspace-pods
+    nodeSelector:
+      pstdio.cloud/pool: workspace
+    tolerations:
+      - key: pstdio.cloud/pool
+        value: workspace
+        operator: Equal
+        effect: NoSchedule
+  extraVolumes:
+    - name: workspace-admission-config
+      secret:
+        secretName: workspace-admission-config
+  sidecars:
+    - name: workspace-admission
+      image: registry.example.org/prompt-studio/account-manager@sha256:REPLACE_WITH_IMAGE_DIGEST
+      command: ["bun", "dist/workspace-admission-server.js"]
+      env:
+        - name: WORKSPACE_ADMISSION_CONFIG_FILE
+          value: /etc/pstdio/workspace-admission/config.json
+        - name: WORKSPACE_ADMISSION_TOKEN_FILE
+          value: /etc/pocketcoder/launch-policy/token
+        - name: WORKSPACE_ADMISSION_DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: workspace-admission-database
+              key: url
+      resources:
+        requests: { cpu: 50m, memory: 64Mi }
+        limits: { memory: 256Mi }
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: ["ALL"]
+      volumeMounts:
+        - name: launch-policy
+          mountPath: /etc/pocketcoder/launch-policy
+          readOnly: true
+        - name: workspace-admission-config
+          mountPath: /etc/pstdio/workspace-admission
+          readOnly: true
+workspaces:
+  allowLaunch: false
