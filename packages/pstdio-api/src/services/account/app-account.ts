@@ -21,11 +21,14 @@ export const createAppAccount = (
   config: AppConfig,
   environment: RouteDeps["environmentService"],
   projects: RouteDeps["projectService"],
+  workspaces: Pick<RouteDeps["workspaceService"], "list">,
 ) => {
   const accountService = createNativeAccount({
     file: nativeAccountFile(config.database.path, config.storage.root, config.accountFile),
     environment,
     projects,
+    workspaceRoots: async (projectId) =>
+      (await workspaces.list(projectId)).flatMap(({ root_path }) => (root_path ? [root_path] : [])),
   });
   // Folder copies were removed; their encrypted caches from earlier versions would otherwise stay on disk.
   void rm(join(config.storage.root, "folder-recovery"), { recursive: true, force: true }).catch(() => {});

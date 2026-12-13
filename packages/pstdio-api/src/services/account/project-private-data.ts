@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
-import { readdir, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { lstat, readdir, rm } from "node:fs/promises";
+import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { z } from "zod";
+import { canonicalWorkspacePath } from "../../features/workspaces/workspace-directory-paths";
 import { AccountRequestError } from "./account-errors";
 import { readPrivateFile, serializeNativeWrite, writePrivateFile } from "./private-file";
 
@@ -23,11 +24,40 @@ const assertNotRemoving = (manifest: string) => {
   if (removingManifests.has(manifest)) throw new AccountRequestError("This project is being removed.");
 };
 
+const exists = (path: string) =>
+  lstat(path).then(
+    () => true,
+    (error: NodeJS.ErrnoException) => {
+      if (error.code !== "ENOENT") throw error;
+      return false;
+    },
+  );
+
+const inside = (parent: string, child: string) => {
+  const path = relative(parent, child);
+  return !isAbsolute(path) && path !== ".." && !path.startsWith(`..${sep}`);
+};
+
+const assertPrivateLocation = async (target: string, workspaceRoots: string[]) => {
+  const path = await canonicalWorkspacePath(target);
+  const roots = await Promise.all(workspaceRoots.map(canonicalWorkspacePath));
+  const blocked = () =>
+    new AccountRequestError(
+      "Move the Prompt Studio state folder outside the shared project tree to save private data.",
+    );
+  if (roots.some((root) => inside(root, path))) throw blocked();
+  for (let folder = path; ; folder = dirname(folder)) {
+    if ((await exists(join(folder, ".git"))) || (await exists(join(folder, ".pstdio", "config.json")))) throw blocked();
+    if (dirname(folder) === folder) break;
+  }
+};
+
 /** Device-owned files never enter project records, snapshots, receipts or relay blob discovery. */
 export const createProjectPrivateData = (input: {
   accountFile: string;
   deviceId: () => Promise<string>;
   isLocal: (projectId: string) => Promise<boolean>;
+  workspaceRoots?: (projectId: string) => Promise<string[]>;
 }) => {
   const paths = async (projectId: string) => {
     const root = join(`${input.accountFile}.private-projects`, identity(await input.deviceId()), identity(projectId));
@@ -76,6 +106,7 @@ export const createProjectPrivateData = (input: {
               throw new AccountRequestError("Private entries need a key and at most 1 MiB of text.");
             const state = await read(manifest);
             await assertLocal(projectId, state.sealed);
+            await assertPrivateLocation(root, (await input.workspaceRoots?.(projectId)) ?? []);
             // A stable file replaces content without keeping old versions or orphan staging files.
             const file = identity(JSON.stringify([extensionId, key]));
             // Register the entry first: an interrupted write must still block conversion.

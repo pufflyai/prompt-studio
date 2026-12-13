@@ -25,7 +25,7 @@ export const registerProjectPrivacyRoutes = (
       }),
       async (c) => {
         // Delegated requests never fall back to a browser owner's stronger identity.
-        const owner = Boolean(c.get("invocationHuman")) && !c.req.header("x-pstdio-invocation-token");
+        const owner = Boolean(c.get("invocationHuman")) && c.req.header("x-pstdio-invocation-token") === undefined;
         c.header("Cache-Control", "no-store");
         const result = await service.privateData[operation](c.req.valid("param").id, owner);
         return c.json(result ?? { ok: true }, 200);

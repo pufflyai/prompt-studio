@@ -1,4 +1,7 @@
 import { expect, test } from "bun:test";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { createStorageApi } from "../extensions/command-environment/storage";
 
@@ -78,5 +81,25 @@ test("the signed-out runtime owner can settle private data without publishing it
     await expect(storage.private!.write("opaque-key", "late content")).rejects.toThrow();
   } finally {
     await host.close();
+  }
+});
+
+test("private text cannot be written into a shared project workspace", async () => {
+  const workspace = await mkdtemp(join(tmpdir(), "private-location-"));
+  const storage = join(workspace, "host-state");
+  const host = await createTestApp({ storageRoot: storage });
+  try {
+    const project = await host.deps.projectService.create({ name: "Project containing state" });
+    await host.deps.workspaceService.ensureDefault({ project_id: project.id, root_path: workspace, name: "Workspace" });
+    await host.deps.accountService.registerLocalProject(project.id);
+    await expect(
+      host.deps.accountService.privateData
+        .storage(project.id, "example.private")
+        .write("note", "synthetic private text"),
+    ).rejects.toThrow("outside the shared project tree");
+    expect((await readdir(storage)).filter((entry) => entry.endsWith(".private-projects"))).toEqual([]);
+  } finally {
+    await host.close();
+    await rm(workspace, { recursive: true, force: true });
   }
 });

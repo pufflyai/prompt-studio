@@ -14,7 +14,10 @@ export const createAccountAdapter = (
 ) =>
   ({
     projectPrivacy: {
-      status: (id = projectId) => client.account.projectPrivacy.status(id),
+      status: async (id = projectId) => {
+        if (id !== projectId) throw new Error("A webview can read private-data status only for its own project.");
+        return client.account.projectPrivacy.status(id);
+      },
       delete: async (id = projectId) => {
         if (id !== projectId) throw new Error("A webview can request private-data deletion only for its own project.");
         if (!confirm()) throw new DOMException("Private-data deletion was canceled.", "AbortError");

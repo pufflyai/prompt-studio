@@ -39,6 +39,7 @@ export interface ContextFactory {
     depth: number,
     scope?: InvocationScope,
     navigationScope?: NavigationScope,
+    authority?: CommandRunnerEnvironment["invocationAuthority"],
   ): ExtensionContextBase;
   buildCommandContext(
     env: CommandRunnerEnvironment,
@@ -191,8 +192,8 @@ export const createContextFactory = (
   createExecute: (origin: NestedExecuteOrigin) => CommandHelpersApi["execute"],
   runtime: ExtensionRuntime,
 ): ContextFactory => ({
-  buildExtensionContext(env, ids, depth, scope, navigationScope) {
-    const hostApis: ScopedHostApis = scope ? env.withScope(scope) : env;
+  buildExtensionContext(env, ids, depth, scope, navigationScope, authority) {
+    const hostApis: ScopedHostApis = scope ? env.withScope(scope, authority) : env;
     const origin = {
       collectionQuery: scope?.collectionQuery,
       navigationScope,
@@ -262,7 +263,8 @@ export const createContextFactory = (
     workspace,
     navigationScope,
   ) {
-    const authority = env.invocationAuthority;
+    const admitted = env.invocationAuthority;
+    const authority = depth > 0 && admitted?.subject?.kind === "human" ? { ...admitted, subject: null } : admitted;
     const base = this.buildExtensionContext(
       env,
       {
@@ -275,6 +277,7 @@ export const createContextFactory = (
       depth,
       scope,
       navigationScope,
+      authority,
     );
     return {
       ...base,
@@ -284,7 +287,7 @@ export const createContextFactory = (
       invocationId,
       signal: scope.signal,
       invocation: {
-        authority: depth > 0 && authority?.subject?.kind === "human" ? { ...authority, subject: null } : authority,
+        authority,
         source,
         attachment: invocation.attachment,
         slot: invocation.slot,

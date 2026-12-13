@@ -328,13 +328,32 @@ test("normal browser command actions carry local owner proof into isolated handl
     );
     await writeFile(
       join(source, "extension.ts"),
-      `export default { commands:[
+      `const can = async action => {
+        try { await action(); return true; } catch { return false; }
+      };
+      const privateAccess = async ctx => ({
+        storage: await can(() => ctx.storage.private.read("example")),
+        status: await can(() => ctx.account.projectPrivacy.status()),
+      });
+      export default { commands:[
         {id:"inspect",ref:{kind:"command",id:"inspect"},title:"Inspect",run:ctx=>ctx.invocation.authority},
+        {id:"private-access",ref:{kind:"command",id:"private-access"},title:"Private access",run:privateAccess},
+        {id:"private-action",ref:{kind:"command",id:"private-action"},title:"Private action",requiresOwnerConfirmation:true,
+          async run(ctx) {
+            return { owner: await privateAccess(ctx), nested: (await ctx.commands.execute({kind:"command",id:"private-access"})).value };
+          }},
         {id:"change",ref:{kind:"command",id:"change"},title:"Change",requiresOwnerConfirmation:true,run:ctx=>ctx.invocation.authority},
         {id:"nested",ref:{kind:"command",id:"nested"},title:"Nested",requiresOwnerConfirmation:true,run:ctx=>ctx.commands.execute({kind:"command",id:"change"})}
+      ], middlewares: [
+        { id:"private-check",ref:{kind:"middleware",id:"private-check"},command:{kind:"command",id:"private-action"},
+          async run(ctx) {
+            const access = await privateAccess(ctx);
+            if (access.storage || access.status) return ctx.commands.reject({code:"private_boundary",reason:"Private capabilities belong to the approved action"});
+          } }
       ] };`,
     );
     const project = await handle.deps.projectService.create({ name: "Local owner authority" });
+    await handle.deps.accountService.registerLocalProject(project.id);
     await handle.deps.extensionService.enableInstalledSourceForProject({
       projectId: project.id,
       installName: "owner-authority",
@@ -365,6 +384,9 @@ test("normal browser command actions carry local owner proof into isolated handl
     expect(await call(owner, "change")).toMatchObject({ code: "owner_confirmation_required" });
     expect(await call("runtime-secret", "change", true)).toMatchObject({ code: "owner_confirmation_required" });
     expect(await call(owner, "nested", true)).toMatchObject({ value: { code: "owner_confirmation_required" } });
+    expect(await call(owner, "private-action", true)).toMatchObject({
+      value: { owner: { storage: true, status: true }, nested: { storage: false, status: false } },
+    });
     expect((await call(owner, "change", true)).value).toMatchObject({
       version: 1,
       projectId: project.id,

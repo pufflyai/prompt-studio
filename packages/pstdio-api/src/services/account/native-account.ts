@@ -117,18 +117,19 @@ const createPublisherIdentity =
     return result;
   };
 
-const bindPrivateProjectFiles = (
-  input: {
-    file: string;
-    environment: RouteDeps["environmentService"];
-    projects: Pick<RouteDeps["projectService"], "get">;
-  },
-  localProjectIds: () => Promise<string[]>,
-) =>
+interface NativeAccountInput {
+  file: string;
+  environment: RouteDeps["environmentService"];
+  projects: Pick<RouteDeps["projectService"], "get">;
+  workspaceRoots?: (projectId: string) => Promise<string[]>;
+}
+
+const bindPrivateProjectFiles = (input: NativeAccountInput, localProjectIds: () => Promise<string[]>) =>
   createProjectPrivateData({
     accountFile: input.file,
     deviceId: async () => (await input.environment.get()).environmentId,
     isLocal: async (id) => Boolean(await input.projects.get(id)) && (await localProjectIds()).includes(id),
+    workspaceRoots: input.workspaceRoots,
   });
 
 const nativeTeamActions = (
@@ -148,11 +149,7 @@ const nativeTeamActions = (
   prepareTeamProject: teams.prepareProject,
 });
 
-export const createNativeAccount = (input: {
-  file: string;
-  environment: RouteDeps["environmentService"];
-  projects: Pick<RouteDeps["projectService"], "get">;
-}) => {
+export const createNativeAccount = (input: NativeAccountInput) => {
   const store = createNativeStore(input.file);
   const copies = createProjectCopyStore(input.file);
   const presence = createNativePresence({

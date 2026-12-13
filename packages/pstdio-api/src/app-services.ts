@@ -116,9 +116,10 @@ const createAccountWithRemovalBarrier = async (
   config: CreateAppInput["config"],
   environment: RouteDeps["environmentService"],
   projects: RouteDeps["projectService"],
+  workspaces: RouteDeps["workspaceService"],
   environmentId: string,
 ) => {
-  const account = createAppAccount(config, environment, projects);
+  const account = createAppAccount(config, environment, projects, workspaces);
   await account.accountService.restoreLocalRemovalBarrier(environmentId, (id) => {
     projects.work.suspend(id);
     projects.work.hide(id);
@@ -179,6 +180,7 @@ export const buildApp = async (
     input.config,
     dbs.environmentDBService,
     projectService,
+    workspaceService,
     environmentId,
   );
 

@@ -33,6 +33,7 @@ test("private export and deletion require host owner proof while signed out, inc
     expect((await request("delete", "POST")).status).toBe(400);
     ownerProof = true;
     expect((await request("export", "POST", { "x-pstdio-invocation-token": "untrusted" })).status).toBe(400);
+    expect((await request("export", "POST", { "x-pstdio-invocation-token": "" })).status).toBe(400);
     const owner = createClient({ baseUrl: server.url.origin });
     expect((await owner.account.projectPrivacy.status("project")).decisionRequired).toBe(true);
     expect(await owner.account.projectPrivacy.export("project")).toEqual([
