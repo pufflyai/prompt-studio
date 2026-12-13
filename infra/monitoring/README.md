@@ -1,14 +1,14 @@
 # Relay monitoring
 
-The repo-local Relay monitoring extension is a chart-based client for these services. It replaces the Grafana dashboard for relay operations. Alloy, Prometheus-compatible metrics, Loki-compatible logs and independent alerts continue running on servers.
+Alloy collects telemetry from Relay and Account Manager. The authenticated query gateway exposes metrics, logs and alerts for operators. Existing Grafana dashboards can use the same compatible backends.
 
 Use the [setup and operations guide](../../documentation/guides/development/0022-relay-monitoring.md) for collector reuse, provisioning, credentials, retention, canaries, rollout and incident response. The reference stack is optional when compatible backends already exist. Nothing here applies infrastructure or creates paid resources automatically.
 
 ## Responding to alerts
 
-- **RelayCheckFailed:** inspect the failing check and its observation time in Relay monitoring. HTTP success does not establish encrypted sync, blobs or live delivery. Compare service failure codes and recent deployments before changing anything.
+- **RelayCheckFailed:** inspect the failing check and its observation time through the query gateway. HTTP success does not establish encrypted sync, blobs or live delivery. Compare service failure codes and recent deployments before changing anything.
 - **RelayObservationMissing:** check collector readiness, write credentials, observer permissions and the canary budget. An unknown observation must not be interpreted as success.
-- **RelayCapacityWarning:** inspect the configured account alias and cleanup backlog. Restore headroom through the normal owner workflow; the extension has no delete or quota-change command.
+- **RelayCapacityWarning:** inspect the configured account alias and cleanup backlog. Restore headroom through the normal owner workflow.
 - **MonitoringDataLoss:** inspect disk headroom, retention, ingestion rejections and rule failures. Restore collection before using affected intervals as availability evidence.
 - **External watchdog missed:** check the monitoring VM and ingestion path from outside the host. The watchdog receiver must remain outside its failure domain.
 
