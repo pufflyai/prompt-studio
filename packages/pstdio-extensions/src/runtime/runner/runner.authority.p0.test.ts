@@ -98,3 +98,41 @@ test("middleware cannot rewrite the inputs of a verified automation task", async
     }),
   ).toMatchObject({ ok: false, code: "verified_task_invocation_changed" });
 });
+
+test("an ordinary child of an owner-confirmed command can still normalize its inputs", async () => {
+  const runtime = buildRuntime({
+    commands: [
+      {
+        id: "owner",
+        ref: { kind: "command", id: "owner" },
+        title: "Owner action",
+        requiresOwnerConfirmation: true,
+        run: (ctx) => ctx.commands.execute({ kind: "command", id: "child" }, { params: { label: " original " } }),
+      },
+      {
+        id: "child",
+        ref: { kind: "command", id: "child" },
+        title: "Child",
+        params: { label: { type: "text", required: true } },
+        run: (ctx, input) => ({ subject: ctx.invocation.authority?.subject, label: input.label }),
+      },
+    ],
+    middlewares: [
+      {
+        id: "normalize",
+        ref: { kind: "middleware", id: "normalize" },
+        command: { kind: "command", id: "child" },
+        run: (ctx) => ctx.commands.patchParams({ label: "original" }),
+      },
+    ],
+  });
+  const runner = createCommandRunner(runtime, {
+    buildEnvironment: () =>
+      stubEnvironment(makeStorage().api, {
+        invocationAuthority: { ...authority, subject: { kind: "human", principalId: "owner" } },
+      }),
+  });
+  expect(
+    await runner.execute({ commandId: "pstdio.lab.command.owner", projectId: "p1", source: "dashboard" }),
+  ).toMatchObject({ ok: true, value: { ok: true, value: { subject: null, label: "original" } } });
+});

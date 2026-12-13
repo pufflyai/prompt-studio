@@ -208,7 +208,7 @@ export const createContextFactory = (
       collectionQuery: scope?.collectionQuery,
       navigationScope,
       depth,
-      hasInvocationSubject: Boolean(authority?.subject),
+      hasInvocationSubject: Boolean(authority?.subject && authority.subject.kind !== "human"),
       extensionId: ids.extensionId,
       projectId: ids.projectId,
       workspaceDir: ids.workspaceDir,
