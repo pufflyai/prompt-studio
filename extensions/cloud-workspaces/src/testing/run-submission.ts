@@ -4,10 +4,14 @@ import { persistResult } from "./result-persistence";
 import { runError } from "./run-result";
 import type { RunDeps, RunRecord, RunSummary } from "./runs";
 
-// The controller validates this registration before executions.accept. Other
-// conflicts and transport failures do not establish that submission was rejected.
+// These explicit rejections happen before dispatch. A generic outage or lost
+// response must keep the original claim until the receipt can be reconciled.
 export function isDefinitiveSubmissionRejection(error: unknown) {
-  return error instanceof PocketCoderError && error.status === 409 && error.code === "attachment.unsupported";
+  return (
+    error instanceof PocketCoderError &&
+    ((error.status === 409 && error.code === "attachment.unsupported") ||
+      (error.status === 503 && error.code === "runner.admission_paused"))
+  );
 }
 
 export async function saveSubmissionFailure(

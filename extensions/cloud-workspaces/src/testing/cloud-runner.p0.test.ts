@@ -5,6 +5,7 @@ import { recoveryApi } from "./cloud-runner";
 import { createEnvironmentCommand, status } from "./commands";
 import { runDeps } from "./context";
 import { createRunStorage as createMemoryStorage } from "./run-storage-fixture";
+import { isDefinitiveSubmissionRejection } from "./run-submission";
 
 const session = {
   managerOrigin: "https://cloud.example.test/accounts",
@@ -89,4 +90,38 @@ test("recovery stays with the original account and deployment even after setting
   const api = await recoveryApi(ctx, runId);
   await api({ method: "POST", path: `/v1/workspaces/${id}/cancel` });
   expect(calls.slice(before).map((c) => c.path)).toEqual([`/v1/workspaces/runner/workspaces/${id}/cancel`]);
+});
+
+test("collectors refresh the owner login, ignore broken launch preferences and refuse other accounts", async () => {
+  const { ctx, calls } = fixture();
+  await createEnvironmentCommand.run(ctx, {});
+  const runId = calls.at(-1)!.idempotencyKey!.slice("remote-testing-".length);
+  const launch = await runDeps(ctx, { recover: false });
+  const collecting = await runDeps(ctx, { runId, recover: false });
+  const refreshed = { ...session, generation: "b".repeat(43) };
+  ctx.account.workspaceSession = async () => refreshed;
+  ctx.account.workspaceRequest = async (input) => {
+    expect(input.expected).toEqual(refreshed);
+    return { status: 200, body: { phase: "done" } };
+  };
+  const read = { method: "GET" as const, path: `/v1/workspaces/${id}` };
+  expect(await collecting.api(read)).toEqual({ phase: "done" });
+  await expect(launch.api(read)).rejects.toMatchObject({ status: 401 });
+  ctx.settings.all = async () => ({ testCommand: "", timeoutMinutes: 0 });
+  await runDeps(ctx, { runId, recover: false });
+  ctx.account.workspaceSession = async () => ({ ...refreshed, accountId: "account-b" });
+  await expect(collecting.api(read)).rejects.toMatchObject({ status: 401 });
+});
+
+test("only explicit pre-admission rejections prove that a submission never started", async () => {
+  const { ctx } = fixture();
+  const deps = await runDeps(ctx, { recover: false });
+  const submit = { method: "POST" as const, path: `/v1/workspaces/${id}/requests` };
+  for (const [code, definitive] of [
+    ["runner.admission_paused", true],
+    ["unavailable", false],
+  ] as const) {
+    ctx.account.workspaceRequest = async () => ({ status: 503, body: { error: { code, message: "Unavailable" } } });
+    expect(await deps.api(submit).then(() => null, isDefinitiveSubmissionRejection)).toBe(definitive);
+  }
 });

@@ -27,10 +27,27 @@ async function transport(ctx: Context, expected?: string) {
   const key = workspaceAccountKey({ account, session });
   if (!key || (expected && key !== expected))
     throw new Error("Switch back to the Cloud account and deployment that started this run.");
+  // New launches stay pinned to the original login. A saved run may resume
+  // under a refreshed login for the same deployment and owner.
+  const currentSession = async () => {
+    const current = await account.workspaceSession();
+    if (
+      !current ||
+      workspaceAccountKey({ account, session: current }) !== key ||
+      (!expected && current.generation !== session.generation)
+    )
+      throw new PocketCoderError(
+        401,
+        "The Cloud sign-in changed. Resume with the original account.",
+        undefined,
+        "Cloud runner",
+      );
+    return current;
+  };
   const api: Api = async (input) => {
     input.signal?.throwIfAborted();
     const response = await account.workspaceRequest({
-      expected: session,
+      expected: await currentSession(),
       method: input.method,
       path: "/v1/workspaces/runner" + input.path.slice(3),
       body: input.body,
@@ -87,7 +104,7 @@ export async function runnerConfig(ctx: ExtensionContextBase, runId?: string) {
   const { api, key } = await transport(ctx, saved?.account);
   const binding = saved ?? (await discover(api, key));
   const config = readSettings({
-    ...values,
+    ...(saved ? {} : values),
     templateName: binding.tests.name,
     templateVersion: binding.tests.version,
     kitoWorkflow: true,
