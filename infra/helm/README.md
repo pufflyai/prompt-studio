@@ -3,7 +3,8 @@
 The chart packages Account Manager, Relay, a workspace API and the upstream
 PocketCoder controller. It can also carry the hosted extension registry for a
 deployment that already serves `/psx`. Use a separate namespace for each release
-because PocketCoder uses fixed Service names within its namespace.
+because PocketCoder uses fixed Service names within its namespace. For deployment, use the
+[GKE or DigitalOcean Terraform setup](../terraform/README.md).
 
 ## Prepare a cluster
 
@@ -110,7 +111,7 @@ The packaging step fetches the pinned public PocketCoder source and bundles
 its Helm chart. The target cluster installs the resulting archive without
 fetching another Helm repository.
 
-Use `helm upgrade --install` with that archive and those values. Migration Jobs
+Pass the chart archive and values to the Terraform release input. Migration Jobs
 complete before the application deployments update. Restore and verify a copy of
 the state before deploying a schema change. Before routing users, verify actual
 OAuth sign-in, relay sync on two devices, and workspace launch and shutdown. A

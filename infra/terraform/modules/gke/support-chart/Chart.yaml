@@ -1,0 +1,5 @@
+apiVersion: v2
+name: pstdio-gke-support
+version: 0.1.0
+type: application
+description: Private SQL ingress, relay object storage and monitoring for hosted Prompt Studio on GKE.

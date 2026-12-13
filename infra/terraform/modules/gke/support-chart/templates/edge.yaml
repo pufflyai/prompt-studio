@@ -1,0 +1,104 @@
+{{- if .Values.edge.enabled }}
+{{- $caddy := tpl (.Files.Get "config/Caddyfile") . }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prompt-studio-gke-standard-edge
+data:
+  Caddyfile: |
+    {{- $caddy | nindent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prompt-studio-gke-standard-edge
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: prompt-studio-gke-standard-edge
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: prompt-studio-gke-standard-edge
+      annotations:
+        checksum/caddy: {{ $caddy | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        cloud.google.com/gke-nodepool: {{ .Values.systemPool.name }}
+      tolerations:
+        - key: pstdio.cloud/pool
+          operator: Equal
+          value: {{ .Values.systemPool.label }}
+          effect: NoSchedule
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: caddy
+          image: docker.io/library/caddy@sha256:d8c17a862962def15cde69863a3a463f25a2664942eafd7bdbf050e9c3116b83
+          command: [caddy, run, --config, /etc/caddy/Caddyfile, --adapter, caddyfile]
+          ports:
+            - name: https
+              containerPort: 8443
+          readinessProbe:
+            tcpSocket:
+              port: https
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+              ephemeral-storage: 1Gi
+            limits:
+              memory: 256Mi
+              ephemeral-storage: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - {name: caddyfile, mountPath: /etc/caddy, readOnly: true}
+            - {name: public-tls, mountPath: /etc/cloud-tls, readOnly: true}
+            - {name: {{ required "edge.previewTlsSecret is required" .Values.edge.previewTlsSecret }}, mountPath: /etc/cloud-preview-tls, readOnly: true}
+            - {name: monitor-tls, mountPath: /etc/monitor-tls, readOnly: true}
+            - {name: data, mountPath: /data}
+            - {name: config, mountPath: /config}
+      volumes:
+        - name: caddyfile
+          configMap:
+            name: prompt-studio-gke-standard-edge
+        - name: public-tls
+          secret:
+            secretName: {{ required "edge.tlsSecret is required" .Values.edge.tlsSecret }}
+        - name: {{ required "edge.previewTlsSecret is required" .Values.edge.previewTlsSecret }}
+          secret:
+            secretName: {{ required "edge.previewTlsSecret is required" .Values.edge.previewTlsSecret }}
+        - name: monitor-tls
+          secret:
+            secretName: {{ required "edge.monitorTlsSecret is required" .Values.edge.monitorTlsSecret }}
+        - {name: data, emptyDir: {}}
+        - {name: config, emptyDir: {}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: prompt-studio-gke-standard-edge
+spec:
+  type: LoadBalancer
+  loadBalancerIP: {{ required "edge.address is required" .Values.edge.address | quote }}
+  {{- with .Values.edge.sourceRanges }}
+  loadBalancerSourceRanges: {{ . | toJson }}
+  {{- end }}
+  selector:
+    app.kubernetes.io/name: prompt-studio-gke-standard-edge
+  ports:
+    - name: https
+      port: 443
+      targetPort: 8443
+{{- end }}

@@ -163,6 +163,23 @@ jobs:
           SPACES_ACCESS_KEY_ID: validation-only
           SPACES_SECRET_ACCESS_KEY: validation-only
         run: terraform -chdir=infra/terraform/validation plan -refresh=false -input=false
+  kubernetes_terraform:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        platform: [gke, digitalocean]
+    defaults:
+      run:
+        working-directory: infra/terraform/examples/${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.15.7"
+      - run: terraform init -input=false -backend=false -lockfile=readonly
+      - run: terraform validate
   portable_smoke:
     # Production validation consumes the exact archives in production-services.yml.
     # This source rebuild is an explicit manual deployment diagnostic only.

@@ -1,0 +1,22 @@
+applicationRelease: prompt-studio-cloud
+workerNamespace: pstdio-cloud-workers
+systemPool:
+  name: pstdio-cloud-system
+  label: system
+database:
+  proxyServiceAccount: ""
+  connectionName: ""
+monitoring:
+  environment: production
+  image: ""
+  relayHealthUrl: ""
+edge:
+  enabled: false
+  address: ""
+  host: ""
+  previewHost: ""
+  monitoringHost: ""
+  tlsSecret: ""
+  previewTlsSecret: ""
+  monitorTlsSecret: ""
+  sourceRanges: []
