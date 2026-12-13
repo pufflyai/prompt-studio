@@ -7,6 +7,7 @@ import { routineFixture } from "./routine.test-fixture";
 import { nextOccurrence } from "./routine-config";
 import { occurrenceIndex, routineIndex } from "./routine-indexes";
 import { createRoutine, dispatchOccurrence, readRoutine, reconcileRoutine } from "./routines";
+import { wakeAgent } from "./runs";
 
 async function fixture() {
   const f = await routineFixture();
@@ -304,4 +305,22 @@ test("accepted legacy checkpoint recovery survives a lost occurrence link and a 
   expect(await readRoutine(f.ctx, f.routine.id)).toMatchObject({ successfulCheckpoint: "cursor-2", active: false });
   expect(f.inputs).toHaveLength(1);
   expect(f.processes()).toBe(0);
+});
+
+test("a routine with Skip does not replay a missed wake after a manual task ends", async () => {
+  const f = await fixture();
+  const routine = await createRoutine(f.ctx, {
+    agentId: f.agent.id,
+    name: "Skip a busy Supervisor",
+    time: "09:00",
+    timezone: "UTC",
+    overlap: "skip",
+    prompt: "Scheduled test",
+  });
+  await wakeAgent(f.ctx, { agentId: f.agent.id, key: "busy", prompt: "Manual test" });
+  const occurrence = await dispatchOccurrence(f.ctx, routine.id, "2026-12-11T08:00:00.000Z", { manual: true });
+  expect(occurrence).toMatchObject({ status: "skipped", reason: "active_request" });
+  for (const receipt of f.receipts.values()) receipt.status = "completed";
+  await reconcileRoutine(f.ctx, routine.id);
+  expect(f.inputs.map((input) => input.prompt)).toEqual(["Manual test"]);
 });
