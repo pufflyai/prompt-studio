@@ -254,7 +254,7 @@ export const verifyPackagedSessionMenus = async (
     .getByRole("menuitem", { name: "Rename session", exact: true })
     .click();
   await page.getByRole("textbox", { name: "Session name" }).fill("Packaged renamed session");
-  await page.getByRole("button", { name: "Rename", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(row).toBeHidden();
   await expect(page.getByRole("navigation", { name: "breadcrumb" })).toContainText("Packaged renamed session");
   await page.locator("[data-workbench-breadcrumb-resource-actions]").click();

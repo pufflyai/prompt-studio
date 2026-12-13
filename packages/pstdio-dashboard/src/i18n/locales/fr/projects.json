@@ -162,7 +162,11 @@
           "commandPaletteResources": "Ressources de la palette de commandes",
           "workspaceTypes": "Types d’espace de travail"
         },
-        "deleteHintShared": "Supprimer les fichiers de cette extension. Elle est retirée de tous les projets qui l'utilisent."
+        "deleteHintShared": "Supprimer les fichiers de cette extension. Elle est retirée de tous les projets qui l'utilisent.",
+        "exportTitle": "Exporter",
+        "exportHint": "Téléchargez cette extension au format ZIP pour la partager.",
+        "exportAction": "Exporter l’extension",
+        "exportFailed": "Impossible d’exporter l’extension"
       },
       "toggleAriaLabel": "Activer/désactiver {{name}}",
       "toggleErrorTitle": "Échec de la mise à jour de l'extension",

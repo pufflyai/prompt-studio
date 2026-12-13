@@ -1,11 +1,32 @@
 import type { JsonPatch, SessionMessage, SessionMessageSender } from "pstdio-api-contracts";
 import { matchesSubmittedPrompt, submittedMessageText } from "./submitted-message-identity";
 
+const hasNativeRequest = (message: SessionMessage, requestId: string) =>
+  message.role === "user" && message.harnessRequestId === requestId;
+
+const isUniqueNativeRequest = (messages: SessionMessage[], requestId?: string) =>
+  requestId ? messages.filter((message) => hasNativeRequest(message, requestId)).length === 1 : false;
+
+const isNewNativeRequest = (messages: SessionMessage[], message: SessionMessage) => {
+  const requestId = message.harnessRequestId;
+  return requestId ? !messages.some((item) => item.id !== message.id && hasNativeRequest(item, requestId)) : false;
+};
+
+const previousSender = (text: string, previous?: SessionMessage) => {
+  if (previous?.role !== "user" || !previous.sender) return undefined;
+  const oldText = submittedMessageText(previous);
+  if (matchesSubmittedPrompt(text, oldText) || matchesSubmittedPrompt(oldText, text)) return previous.sender;
+};
+
 // Native harnesses can replace their optimistic prompt IDs or replay the complete transcript.
 // Keep host attribution with its turn, rather than assigning it to a matching old prompt.
 export const createPromptSenders = () => {
   const pending: Array<{ prompt: string; sender: SessionMessageSender; after: number; deliveryId?: string }> = [];
+  let recovered: SessionMessageSender | undefined;
   return {
+    attributeRecoveredPrompt(sender: SessionMessageSender | undefined) {
+      recovered = sender;
+    },
     attributePrompt: (
       messages: SessionMessage[],
       prompt: string,
@@ -29,16 +50,15 @@ export const createPromptSenders = () => {
     },
     apply: (messages: SessionMessage[], patch: JsonPatch) => {
       if (patch.op === "remove") return patch;
-      const attribute = (message: SessionMessage, turn: number, old?: SessionMessage) => {
+      const attribute = (message: SessionMessage, turn: number, old?: SessionMessage, uniqueMarker = true) => {
         if (message.role !== "user") return message;
+        if (uniqueMarker && recovered?.requestId && message.harnessRequestId === recovered.requestId)
+          return { ...message, sender: recovered };
         let index = pending.findIndex((entry) => entry.deliveryId === message.id);
         if (index === -1) {
           const text = submittedMessageText(message);
-          if (old?.role === "user" && old.sender) {
-            const oldText = submittedMessageText(old);
-            if (matchesSubmittedPrompt(text, oldText) || matchesSubmittedPrompt(oldText, text))
-              return { ...message, sender: old.sender };
-          }
+          const sender = previousSender(text, old);
+          if (sender) return { ...message, sender };
           index = pending.findIndex(
             (entry) => !entry.deliveryId && turn === entry.after && matchesSubmittedPrompt(text, entry.prompt),
           );
@@ -49,6 +69,7 @@ export const createPromptSenders = () => {
       if (patch.path === "/messages" && Array.isArray(patch.value)) {
         const incoming = patch.value as SessionMessage[];
         const retainedIds = new Set(incoming.map((message) => message.id));
+        const uniqueMarker = isUniqueNativeRequest(incoming, recovered?.requestId);
         const previous = messages.filter((message) => message.role === "user");
         const known = new Map(previous.map((message) => [message.id, message]));
         let turn = 0;
@@ -59,7 +80,7 @@ export const createPromptSenders = () => {
             const previousTurn = previous[turn];
             const old =
               known.get(message.id) ?? (previousTurn && !retainedIds.has(previousTurn.id) ? previousTurn : undefined);
-            return attribute(message, turn++, old);
+            return attribute(message, turn++, old, uniqueMarker);
           }),
         };
       }
@@ -73,7 +94,7 @@ export const createPromptSenders = () => {
       // can inherit positional metadata only when it actually replaces that row.
       const old =
         messages.find((item) => item.id === message.id) ?? (patch.op === "replace" ? messages[position] : undefined);
-      return { ...patch, value: attribute(message, turn, old) };
+      return { ...patch, value: attribute(message, turn, old, isNewNativeRequest(messages, message)) };
     },
   };
 };

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
 import { packageSha256, packExtensionSource } from "pstdio-extensions/distribution";
 
@@ -40,26 +40,28 @@ test("metadata backfill republishes identical source without uploading prepared 
     const { bytes, sha256 } = await packExtensionSource(source);
     await Bun.write(join(staged, "package.tgz"), bytes);
     await Bun.write(join(root, "releases.json"), JSON.stringify(["alice.writing@1.0.0"]));
-    const publisher = Bun.spawn([process.execPath, "scripts/release/publish-extensions.ts", "publish", root], {
-      cwd: repo,
-      env: {
-        PATH: process.env.PATH,
-        PSTDIO_HOME: join(root, "home"),
-        PSTDIO_DISABLE_EMBED_MANIFEST: "1",
-        PSTDIO_EXTENSION_REGISTRY: registry.url.origin,
-        PSX_PUBLISH_TOKEN: "local-test-credential",
+    const publisher = Bun.spawn(
+      [process.execPath, "scripts/release/publish-extensions.ts", "publish", relative(repo, root)],
+      {
+        cwd: repo,
+        env: {
+          PATH: process.env.PATH,
+          PSTDIO_HOME: join(root, "home"),
+          PSTDIO_EXTENSION_REGISTRY: registry.url.origin,
+          PSX_PUBLISH_TOKEN: "local-test-credential",
+        },
+        stdout: "pipe",
+        stderr: "pipe",
+        signal: AbortSignal.timeout(20_000),
       },
-      stdout: "pipe",
-      stderr: "pipe",
-      signal: AbortSignal.timeout(20_000),
-    });
+    );
     const [exit, stdout, stderr] = await Promise.all([
       publisher.exited,
       new Response(publisher.stdout).text(),
       new Response(publisher.stderr).text(),
     ]);
-    expect(requests).toEqual([{ method: "POST", path: "/api/-/publish", sha256 }]);
     if (exit !== 0) throw new Error(`Publication failed (exit ${exit}): ${stdout}\n${stderr}`);
+    expect(requests).toEqual([{ method: "POST", path: "/api/-/publish", sha256 }]);
   } finally {
     await registry.stop(true);
     await rm(root, { recursive: true, force: true });

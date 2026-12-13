@@ -29,7 +29,7 @@ const rules: Record<keyof MarmaladeProperties, PropertyRule> = {
   color: { kinds: ["text", "shape", "brush"], validate: validateColor },
   fontSize: { kinds: ["text"], validate: (value) => range(value as number, 1, 500) },
   fontFamily: { kinds: ["text"], validate: (value) => choice(value, ["sans-serif", "serif", "monospace"]) },
-  fontWeight: { kinds: ["text"], validate: (value) => choice(value, ["400", "700"]) },
+  fontWeight: { kinds: ["text"], validate: (value) => choice(value, ["400", "600", "700"]) },
   align: { kinds: ["text"], validate: (value) => choice(value, ["left", "center", "right"]) },
   strokeWidth: { kinds: ["brush"], validate: (value) => range(value as number, 1, 100) },
 };

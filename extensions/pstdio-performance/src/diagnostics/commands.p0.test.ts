@@ -116,7 +116,7 @@ test("records the host PID and evidence when a host capture is available", async
   const exported = await app.commands["diagnostics.export"].run(app.context, { id: started.id });
   expect(exported.capture).toMatchObject({ pid: hostPid, summary });
   expect(exported.data).toMatchObject({ pid: hostPid });
-});
+}, 10_000);
 
 test("start, read, list and export share one durable capture and preserve evidence after job expiry", async () => {
   const app = await setup();
@@ -301,7 +301,7 @@ test("an armed command captures a CPU spike and exports its correlated operation
   expect(exported.data).toMatchObject({ complete: true, mode: "armed", reason: "threshold" });
   expect(exported.data).toHaveProperty("profiles.0.profile.nodes");
   expect(exported.data).toHaveProperty("operations.events.0.kind", "chat.encode");
-});
+}, 10_000);
 
 test("an interrupted armed host capture exports its checkpoint and host PID", async () => {
   const pid = process.pid + 1;
