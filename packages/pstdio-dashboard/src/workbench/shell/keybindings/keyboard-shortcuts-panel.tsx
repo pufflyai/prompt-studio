@@ -1,6 +1,7 @@
 import { HStack, Stack, Text } from "@chakra-ui/react";
 import { ListRow, SearchModalContent } from "@pstdio/ui";
 import { Fragment, useState } from "react";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
 import type { ResolvedShortcut } from "../../model/controllers/keyboard/shortcut-catalog";
 import { shortcutDisplayKeys, shortcutOpeningChord } from "../../model/controllers/keyboard/shortcut-menu";
@@ -45,6 +46,7 @@ interface KeyboardShortcutsPanelProps {
 }
 
 export const WorkbenchKeyboardShortcutsPanel = (props: KeyboardShortcutsPanelProps) => {
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, initialFilter = "", ownerLabels = {} } = props;
   const [query, setQuery] = useState(initialFilter);
   const { catalog } = useShortcutCatalog(workbench);
@@ -57,9 +59,9 @@ export const WorkbenchKeyboardShortcutsPanel = (props: KeyboardShortcutsPanelPro
   );
   return (
     <SearchModalContent
-      title="Keyboard shortcuts"
+      title={translate("keyboardShortcuts")}
       searchValue={query}
-      searchPlaceholder="Search keyboard shortcuts"
+      searchPlaceholder={translate("searchKeyboardShortcuts")}
       searchIcon={<WorkbenchIcon name="search" size={16} />}
       scrollAreaProps={{ maxH: "palette-results-height" }}
       onSearchChange={setQuery}
@@ -77,7 +79,7 @@ export const WorkbenchKeyboardShortcutsPanel = (props: KeyboardShortcutsPanelPro
         ))}
         {!filtered.length ? (
           <Text textStyle="paragraph/S/regular" color="fg.muted" px="sm" py="md">
-            No matching shortcuts.
+            {translate("noMatchingShortcuts")}
           </Text>
         ) : null}
       </Stack>

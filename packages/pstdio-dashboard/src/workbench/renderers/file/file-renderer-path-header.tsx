@@ -1,7 +1,9 @@
 import { Text } from "@chakra-ui/react";
 import { Header, resolveFileIconElement, useFileIconThemePreference } from "@pstdio/ui";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 
 export const FileRendererPathHeader = (props: { fileName: string; filePath: string; dirty?: boolean }) => {
+  const { t: translate } = useWorkbenchTranslation();
   const { fileName, filePath, dirty } = props;
   const { activeFileIconTheme } = useFileIconThemePreference();
 
@@ -14,8 +16,8 @@ export const FileRendererPathHeader = (props: { fileName: string; filePath: stri
       {dirty && (
         <Text
           role="status"
-          aria-label="Unsaved changes"
-          title="Unsaved changes (⌘S / Ctrl+S)"
+          aria-label={translate("unsavedChanges")}
+          title={translate("unsavedFile")}
           textStyle="label/S/regular"
           color="fg.muted"
         >

@@ -1,10 +1,12 @@
 import { Button, Text } from "@chakra-ui/react";
 import { ScopedDialog as Dialog, Portal } from "@pstdio/ui";
 import { useEffect, useSyncExternalStore } from "react";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
 import { settingsLeaveGuard } from "./settings-leave-guard";
 
 export const SettingsLeaveWarning = (props: { workbench: WorkbenchCore }) => {
+  const { t: translate } = useWorkbenchTranslation();
   const guard = settingsLeaveGuard(props.workbench);
   const warning = useSyncExternalStore(guard.subscribe, guard.getSnapshot);
   useEffect(() => {
@@ -31,10 +33,10 @@ export const SettingsLeaveWarning = (props: { workbench: WorkbenchCore }) => {
         <Dialog.Positioner>
           <Dialog.Content>
             <Dialog.Header>
-              <Dialog.Title>Unsaved changes</Dialog.Title>
+              <Dialog.Title>{translate("unsavedChanges")}</Dialog.Title>
             </Dialog.Header>
             <Dialog.Body>
-              <Text>You have unsaved changes to “{warning?.title}”. Save before leaving?</Text>
+              <Text>{translate("saveBeforeLeaving", { title: warning?.title ?? "" })}</Text>
               {warning?.error ? (
                 <Text role="alert" color="fg.error">
                   {warning.error}
@@ -43,13 +45,13 @@ export const SettingsLeaveWarning = (props: { workbench: WorkbenchCore }) => {
             </Dialog.Body>
             <Dialog.Footer flexWrap="wrap">
               <Button variant="ghost" disabled={warning?.saving} onClick={guard.stay}>
-                Stay
+                {translate("stay")}
               </Button>
               <Button variant="destructive" disabled={warning?.saving} onClick={() => void guard.leave(false)}>
-                Discard changes
+                {translate("discardChanges")}
               </Button>
               <Button variant="primary" loading={warning?.saving} onClick={() => void guard.leave(true)}>
-                Save and leave
+                {translate("saveAndLeave")}
               </Button>
             </Dialog.Footer>
           </Dialog.Content>

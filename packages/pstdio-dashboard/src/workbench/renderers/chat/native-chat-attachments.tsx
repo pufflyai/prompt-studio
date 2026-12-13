@@ -4,27 +4,31 @@ import { ResourceBadge, Tooltip } from "@pstdio/ui";
 import { AttachmentList } from "@pstdio/ui/chat-ui";
 import { Paperclip, X } from "lucide-react";
 import { useState } from "react";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { ChatSession } from "../../extension-host/contributions/chat-session";
 
-export const NativeChatAttachmentActions = (props: { disabled: boolean; upload(files: File[]): void }) => (
-  <Tooltip content="Attach files">
-    <IconButton
-      aria-label="Attach files"
-      size="xs"
-      variant="ghost"
-      disabled={props.disabled}
-      onClick={() => {
-        const picker = document.createElement("input");
-        picker.type = "file";
-        picker.multiple = true;
-        picker.onchange = () => props.upload(Array.from(picker.files ?? []));
-        picker.click();
-      }}
-    >
-      <Paperclip size={14} />
-    </IconButton>
-  </Tooltip>
-);
+export const NativeChatAttachmentActions = (props: { disabled: boolean; upload(files: File[]): void }) => {
+  const { t: translate } = useWorkbenchTranslation();
+  return (
+    <Tooltip content={translate("attachFiles")}>
+      <IconButton
+        aria-label={translate("attachFiles")}
+        size="xs"
+        variant="ghost"
+        disabled={props.disabled}
+        onClick={() => {
+          const picker = document.createElement("input");
+          picker.type = "file";
+          picker.multiple = true;
+          picker.onchange = () => props.upload(Array.from(picker.files ?? []));
+          picker.click();
+        }}
+      >
+        <Paperclip size={14} />
+      </IconButton>
+    </Tooltip>
+  );
+};
 
 const isImage = (attachment: ChatAttachment) =>
   attachment.mediaType?.startsWith("image/") || /\.(avif|bmp|gif|jpe?g|png|svg|webp)$/i.test(attachment.name);
@@ -35,6 +39,7 @@ export const NativeChatAttachmentList = (props: {
   disabled: boolean;
   remove(id: string): void;
 }) => {
+  const { t: translate } = useWorkbenchTranslation();
   // Resolved metadata may lag behind draft edits; the draft owns membership.
   const attachments = props.attachments.map(
     (attachment) => props.resolvedAttachments?.find((resolved) => resolved.id === attachment.id) ?? attachment,
@@ -57,7 +62,7 @@ export const NativeChatAttachmentList = (props: {
                 isImage(attachment) ? (
                   <Image
                     src={attachment.url}
-                    alt={`${attachment.name} preview thumbnail`}
+                    alt={translate("previewThumbnail", { name: attachment.name })}
                     boxSize="18px"
                     borderRadius="xs"
                     objectFit="cover"
@@ -82,7 +87,7 @@ export const NativeChatAttachmentList = (props: {
             <Dialog.Header>
               <Dialog.Title>{preview?.name}</Dialog.Title>
               <Dialog.CloseTrigger asChild>
-                <IconButton aria-label="Close preview" size="sm" variant="ghost">
+                <IconButton aria-label={translate("closePreview")} size="sm" variant="ghost">
                   <X size={16} />
                 </IconButton>
               </Dialog.CloseTrigger>
@@ -91,7 +96,7 @@ export const NativeChatAttachmentList = (props: {
               {preview && (
                 <Image
                   src={preview.url}
-                  alt={`${preview.name} preview`}
+                  alt={translate("previewOf", { name: preview.name })}
                   maxH="70vh"
                   maxW="100%"
                   mx="auto"

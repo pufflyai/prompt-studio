@@ -38,7 +38,26 @@ pst pstdio.agents memory history --agent-id <agent-id>
 pst pstdio.agents memory rollback --agent-id <agent-id> --expected-revision <revision> --from-revision <older-revision>
 ```
 
-Use a stable entry ID to replace or remove an entry. Restoring memory creates a new revision and preserves the earlier source references. This increment retains all approved Markdown versions, run receipts, and their referenced assets in the extension’s storage. It has no automatic expiry or per-agent erase. Qualifying retention and deletion requires a public asset-deletion or reachability-collection capability so cleanup can preserve the versions pinned by runs. Session history remains with the host. Store only project knowledge suitable for project storage. Private USER.md requires a host guarantee that protects private data during conversion to a synced project and is disabled in this increment.
+Use a stable entry ID to replace or remove an entry. Restoring memory creates a new revision and preserves the earlier source references. Run `history cleanup` periodically to remove identity and project-memory revision records outside the newest 50 revisions or older than 90 days. Cleanup always preserves current approved content and every version pinned by a retained run, including uncertain runs. The result reports the older pinned versions. Run receipts stay indefinitely because removing a wake key could execute an earlier request again. Cleanup uses bounded indexed pages and guarded batches; repeat it if another editor or wake changed the agent while it ran.
+
+```sh
+pst pstdio.agents history cleanup --agent-id <agent-id>
+pst pstdio.agents delete --agent-id <agent-id> --expected-revision <configRevision>
+```
+
+Deletion requires the owning device and the current configuration revision. Resolve uncertain submissions first. It removes the agent from the available list and atomically fences further wakes or edits, then removes unpinned revision records in bounded batches. Every submitted run and its frozen knowledge remain pinned for the entire lifetime of its exact host session, including completed sessions: a host follow-up can resume them at any time. The result reports `deleted: false` and `retainedRuns` while those sessions remain. Repeat the command after removing those exact sessions in Sessions to finish the erase.
+
+Sessions applies the host's deletion rules, including refusing to delete a session with active or queued work. Receipts and snapshots remain pinned until the host confirms the exact session is absent. Workspace files and native harness history follow the host's deletion policy. The host collector below reclaims the physical bytes when they are unreachable.
+
+**Storage qualification:** the supported host collector removes immutable asset bytes only when it can prove that current content, retained sessions, pending saves and recovery no longer reference them. Cleanup and deletion request one page of up to 50 candidates. `assetsCollected` reports a completed sweep and `assetCollection.nextCursor` lets you continue independently of the agent's deletion.
+
+```sh
+pst pstdio.agents history collect-assets --cursor <nextCursor>
+```
+
+Omit the cursor to start a new sweep. Older hosts have no collection result. If the owner has active transfers or an unverified sync root, the host keeps the bytes and returns the reason.
+
+**Private owner memory:** USER.md remains disabled, including on local single-owner projects. The host's private storage and conversion guard protect files written through the private storage API. Enabling USER.md also requires an owner editing flow and a way to include its contents in a run without copying them into shared session or recovery data. Store project knowledge suitable for project storage.
 
 ## Uncertain wakes
 

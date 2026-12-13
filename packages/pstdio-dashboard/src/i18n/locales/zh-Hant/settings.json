@@ -12,21 +12,37 @@
       "label": "最大並行工作階段數",
       "limit": "限制並行工作階段數",
       "helper": "關閉後允許無限數量的並行工作階段。",
-      "placeholder": "none",
-      "none": "無",
+      "placeholder": "無限制",
+      "none": "無限制",
       "current": "目前值：{{value}}",
       "invalid": "請輸入大於 0 的整數。"
     }
   },
+  "harnessesPanel": {
+    "defaultModelTitle": "預設模型",
+    "defaultModelDescription": "新工作階段未指定代理程式執行環境或模型時使用。下方的執行選項適用於此環境的所有工作階段。",
+    "runDefaultsSaveError": "無法儲存預設執行選項"
+  },
   "agentRow": {
-    "failedToSetDefaultHarness": "無法設定預設 Harness",
-    "failedToSetDefaultModel": "無法設定預設模型"
+    "defaultHarnessSelect": "選擇代理程式執行環境",
+    "defaultHarnessNone": "尚未選擇代理程式執行環境",
+    "harnessLoading": "正在載入代理程式執行環境…",
+    "defaultModelSelect": "選擇模型",
+    "defaultModelNone": "尚未選擇模型",
+    "modelLoading": "正在載入模型…",
+    "modelNoneAvailable": "沒有可用的模型",
+    "modelSearch": "搜尋模型…",
+    "failedToSetDefaultHarness": "無法設定預設代理程式執行環境",
+    "failedToSetDefaultModel": "無法設定預設模型",
+    "defaultsLabel": "預設代理程式與模型"
   },
   "betaFeatures": {
     "title": "測試版功能",
     "description": "試用測試版功能。此設定適用於連線到此安裝執行個體的所有專案和儀表板。",
     "notifications": "通知",
+    "notificationsDescription": "工作需要你處理或完成時顯示通知。",
     "machineTokens": "機器權杖",
+    "machineTokensDescription": "建立專案權杖，讓其他裝置連線至此安裝執行個體。",
     "loading": "正在載入設定…"
   },
   "developerTools": {
@@ -46,6 +62,8 @@
     "description": "選擇 Prompt Studio 的外觀。也可以按 Alt+Shift+T 變更主題。",
     "theme": "主題",
     "themeHelper": "套用至所有專案。",
+    "language": "語言",
+    "systemLanguage": "系統語言",
     "openRelatedResources": "開啟相關資源",
     "openRelatedResourcesHelper": "自動以未釘選的預覽開啟每種類型的最近相關資源。",
     "defaultSidePanel": "預設側邊面板",
@@ -56,7 +74,8 @@
     "unavailableSidePanel": "面板無法使用",
     "floatingPanelMovement": "浮動面板移動",
     "snapToAlignment": "對齊吸附",
-    "moveFreely": "自由移動"
+    "moveFreely": "自由移動",
+    "languageHelper": "適用於 Prompt Studio 和支援此語言的擴充功能。"
   },
   "updates": {
     "title": "更新通道",

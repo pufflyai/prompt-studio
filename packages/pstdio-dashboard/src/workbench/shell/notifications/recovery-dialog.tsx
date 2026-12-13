@@ -1,6 +1,8 @@
 import { Stack } from "@chakra-ui/react";
 import { ScopedDialog as Dialog, ScrollArea } from "@pstdio/ui";
 import { useEffect, useLayoutEffect, useState } from "react";
+import { workbenchText } from "@/workbench/model/shared/localization";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import { createWorkbenchStore, type WorkbenchCore } from "../../model";
 import { workbenchCommandPaletteMenuPath } from "../../model/registries/menus/workbench-menu-paths";
 import type { InternalWorkbenchStore } from "../../model/shared/store/workbench-store";
@@ -10,7 +12,6 @@ import { OperationProgressIndicator, OperationRecoveryItem, useOperationActivity
 
 export const recoverChangesCommandId = "workbench.system-activity.recover-changes";
 const viewId = "workbench.system-activity.recovery";
-const title = "Recover changes";
 
 interface RecoveryDialogProps {
   workbench: WorkbenchCore;
@@ -19,6 +20,7 @@ interface RecoveryDialogProps {
 }
 
 const RecoveryDialog = ({ workbench, selection, close }: RecoveryDialogProps) => {
+  const { t: translate } = useWorkbenchTranslation();
   const { recovery, reconciling } = useOperationActivity(workbench);
   const operationId = useWorkbenchStore(selection, (state) => state.operationId);
   const [checkingIds, setCheckingIds] = useState<ReadonlySet<symbol>>(() => new Set());
@@ -36,7 +38,7 @@ const RecoveryDialog = ({ workbench, selection, close }: RecoveryDialogProps) =>
   return (
     <>
       <Dialog.Header>
-        <Dialog.Title>{title}</Dialog.Title>
+        <Dialog.Title>{translate("recoverChanges")}</Dialog.Title>
       </Dialog.Header>
       <ScrollArea maxH="65dvh" contentProps={{ paddingX: "md", paddingBottom: "md" }}>
         <Stack gap="sm">
@@ -51,7 +53,7 @@ const RecoveryDialog = ({ workbench, selection, close }: RecoveryDialogProps) =>
             />
           ))}
           {checking.map(({ id }) => (
-            <OperationProgressIndicator key={id.description} title="Checking the result…" />
+            <OperationProgressIndicator key={id.description} title={translate("checkingResult")} />
           ))}
         </Stack>
       </ScrollArea>
@@ -78,7 +80,7 @@ export const useRecoveryDialog = (workbench: WorkbenchCore, hasRecovery: boolean
     });
     const view = workbench.views.registerView({
       id: viewId,
-      title,
+      title: workbenchText("recoverChanges"),
       body: {
         kind: "react",
         render: ({ instance }) => {
@@ -97,11 +99,17 @@ export const useRecoveryDialog = (workbench: WorkbenchCore, hasRecovery: boolean
     });
     const overlay = workbench.overlays.registerOverlay({ id: viewId, viewId, config: { size: "md" } });
     const command = workbench.commands.registerCommand(
-      { id: recoverChangesCommandId, label: title, category: "System activity" },
+      {
+        id: recoverChangesCommandId,
+        get label() {
+          return workbenchText("recoverChanges");
+        },
+        category: "System activity",
+      },
       {
         execute: (operationId: unknown) => {
           selection.setState({ operationId: typeof operationId === "symbol" ? operationId : undefined });
-          return workbench.overlays.openOverlay(viewId, { title });
+          return workbench.overlays.openOverlay(viewId, { title: workbenchText("recoverChanges") });
         },
       },
     );

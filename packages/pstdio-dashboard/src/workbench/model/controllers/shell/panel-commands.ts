@@ -1,3 +1,4 @@
+import { workbenchText } from "@/workbench/model/shared/localization";
 import type { WorkbenchPanelRegion } from "../../registries/layout/layout-types";
 import type { WorkbenchCore } from "../../workbench-core-types";
 import type { WorkbenchShellOpenRegion } from "./shell-controller";
@@ -6,20 +7,45 @@ export const registerPanelCommands = (core: WorkbenchCore) => {
   core.commands.registerCommand<{ region: WorkbenchShellOpenRegion; size: number }>(
     {
       id: "workbench.resizePanel",
-      label: "Resize a panel",
+      get label() {
+        return workbenchText("resizePanel");
+      },
       category: "Workbench",
       params: {
         region: {
           type: "string",
-          label: "Panel",
+          get label() {
+            return workbenchText("panel");
+          },
           required: true,
           options: [
-            { label: "Navigation", value: "sidenav" },
-            { label: "Bottom", value: "secondary" },
-            { label: "Side", value: "side" },
+            {
+              get label() {
+                return workbenchText("navigation");
+              },
+              value: "sidenav",
+            },
+            {
+              get label() {
+                return workbenchText("bottom");
+              },
+              value: "secondary",
+            },
+            {
+              get label() {
+                return workbenchText("side");
+              },
+              value: "side",
+            },
           ],
         },
-        size: { type: "number", label: "Size in pixels", required: true },
+        size: {
+          type: "number",
+          get label() {
+            return workbenchText("sizePixels");
+          },
+          required: true,
+        },
       },
     },
     { execute: ({ region, size }) => core.shell.setRegionSize(region, size) },
@@ -27,17 +53,36 @@ export const registerPanelCommands = (core: WorkbenchCore) => {
   core.commands.registerCommand<{ presentation: "attached" | "floating" | "closed" }>(
     {
       id: "workbench.setSidePanelPresentation",
-      label: "Set Side Panel presentation",
+      get label() {
+        return workbenchText("setSidePresentation");
+      },
       category: "Workbench",
       params: {
         presentation: {
           type: "string",
-          label: "Presentation",
+          get label() {
+            return workbenchText("presentation");
+          },
           required: true,
           options: [
-            { label: "Attached", value: "attached" },
-            { label: "Floating", value: "floating" },
-            { label: "Closed", value: "closed" },
+            {
+              get label() {
+                return workbenchText("attached");
+              },
+              value: "attached",
+            },
+            {
+              get label() {
+                return workbenchText("floating");
+              },
+              value: "floating",
+            },
+            {
+              get label() {
+                return workbenchText("closed");
+              },
+              value: "closed",
+            },
           ],
         },
       },
@@ -47,20 +92,45 @@ export const registerPanelCommands = (core: WorkbenchCore) => {
   core.commands.registerCommand<{ region: WorkbenchShellOpenRegion; open: boolean }>(
     {
       id: "workbench.setPanelOpen",
-      label: "Show or hide a panel",
+      get label() {
+        return workbenchText("showOrHidePanel");
+      },
       category: "Workbench",
       params: {
         region: {
           type: "string",
-          label: "Panel",
+          get label() {
+            return workbenchText("panel");
+          },
           required: true,
           options: [
-            { label: "Navigation", value: "sidenav" },
-            { label: "Bottom", value: "secondary" },
-            { label: "Side", value: "side" },
+            {
+              get label() {
+                return workbenchText("navigation");
+              },
+              value: "sidenav",
+            },
+            {
+              get label() {
+                return workbenchText("bottom");
+              },
+              value: "secondary",
+            },
+            {
+              get label() {
+                return workbenchText("side");
+              },
+              value: "side",
+            },
           ],
         },
-        open: { type: "boolean", label: "Open", required: true },
+        open: {
+          type: "boolean",
+          get label() {
+            return workbenchText("panelOpen");
+          },
+          required: true,
+        },
       },
     },
     { execute: ({ region, open }) => core.shell.setRegionOpen(region, open) },
@@ -68,20 +138,45 @@ export const registerPanelCommands = (core: WorkbenchCore) => {
   core.commands.registerCommand<{ region: WorkbenchPanelRegion; visible: boolean }>(
     {
       id: "workbench.setPanelHeaderVisible",
-      label: "Show or hide a panel header",
+      get label() {
+        return workbenchText("showOrHideHeader");
+      },
       category: "Workbench",
       params: {
         region: {
           type: "string",
-          label: "Panel",
+          get label() {
+            return workbenchText("panel");
+          },
           required: true,
           options: [
-            { label: "Main", value: "main" },
-            { label: "Bottom", value: "secondary" },
-            { label: "Side", value: "side" },
+            {
+              get label() {
+                return workbenchText("main");
+              },
+              value: "main",
+            },
+            {
+              get label() {
+                return workbenchText("bottom");
+              },
+              value: "secondary",
+            },
+            {
+              get label() {
+                return workbenchText("side");
+              },
+              value: "side",
+            },
           ],
         },
-        visible: { type: "boolean", label: "Header visible", required: true },
+        visible: {
+          type: "boolean",
+          get label() {
+            return workbenchText("headerVisible");
+          },
+          required: true,
+        },
       },
     },
     { execute: ({ region, visible }) => core.shell.setHeaderVisible(region, visible) },

@@ -22,7 +22,7 @@ export const ActivityEvent = (props: ActivityEventProps) => {
   return (
     <Timeline.Item gap="xs" minH="24px" paddingX="md" {...rootProps}>
       {icon || actor?.showAvatar !== false ? (
-        <Timeline.Connector>
+        <Timeline.Connector display="flex" alignItems="inherit">
           <Timeline.Separator borderColor="border" />
           <Timeline.Indicator outline="none" border="none" background="bg">
             <ActivityAvatar actor={actor} icon={icon} color={iconColor} background={iconBackground} />

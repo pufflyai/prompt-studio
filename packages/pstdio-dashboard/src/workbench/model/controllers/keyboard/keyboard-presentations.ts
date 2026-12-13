@@ -1,4 +1,5 @@
 import { resourceKey } from "@pstdio/sdk/extensions";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import type { WorkbenchPanelRegion, WorkbenchWidgetPlacement } from "../../registries/layout/layout-types";
 import { resolveArrangement } from "../../registries/layout/panel-positions";
 import type { WorkbenchCore } from "../../workbench-core-types";
@@ -16,8 +17,7 @@ export interface KeyboardTabStrip {
   left: number;
 }
 export type KeyboardTabStrips = Map<WorkbenchPanelRegion, () => KeyboardTabStrip>;
-export const regionLabel = (region: string) =>
-  ({ main: "Main", secondary: "Secondary", side: "Side" })[region] ?? region;
+export const regionLabel = (region: WorkbenchPanelRegion) => workbenchText(region);
 export const visibleKeyboardRegions = (core: WorkbenchCore) => {
   const layout = core.layout.getLayout();
   const arrangement = resolveArrangement(layout.arrangement);

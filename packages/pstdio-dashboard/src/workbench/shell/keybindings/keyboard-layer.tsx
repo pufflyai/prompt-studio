@@ -1,6 +1,7 @@
 import { Box, Input, Text, useSlotRecipe } from "@chakra-ui/react";
 import { ScopedDialog as Dialog, Portal, ScrollArea, useUiScope } from "@pstdio/ui";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
 import { shortcutMenuEntries, shortcutPathLabels } from "../../model/controllers/keyboard/shortcut-menu";
 import { runUserAction } from "../../model/shared/run-user-action";
@@ -13,6 +14,7 @@ import { useKeyboardPreview } from "./use-keyboard-preview";
 import { useShortcutCatalog } from "./use-shortcut-catalog";
 
 export const WorkbenchKeyboardLayer = (props: { workbench: WorkbenchCore }) => {
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench } = props;
   const active = useUiScope()?.active ?? true;
   const state = useWorkbenchStore(workbench.keyboard.store, (state) => state);
@@ -83,8 +85,8 @@ export const WorkbenchKeyboardLayer = (props: { workbench: WorkbenchCore }) => {
       <Input
         ref={queryInput}
         value={query}
-        aria-label="Search keyboard choices"
-        placeholder="Search by action, resource, or panel"
+        aria-label={translate("searchKeyboardChoices")}
+        placeholder={translate("searchShortcutTargets")}
         variant="borderless"
         size="sm"
         onChange={(event) => setQuery(event.target.value)}
@@ -135,7 +137,7 @@ export const WorkbenchKeyboardLayer = (props: { workbench: WorkbenchCore }) => {
   if (!state.active)
     return (
       <Portal>
-        <Box css={bubble.root} role="status" aria-label="Shortcut mode chord">
+        <Box css={bubble.root} role="status" aria-label={translate("shortcutModeChord")}>
           <Box css={bubble.sequence}>
             <KeyboardSequence state={state} catalog={catalog} />
           </Box>
@@ -149,7 +151,7 @@ export const WorkbenchKeyboardLayer = (props: { workbench: WorkbenchCore }) => {
         css={bubble.root}
         data-expanded={expanded}
         role="region"
-        aria-label="Keyboard shortcut mode"
+        aria-label={translate("keyboardShortcutMode")}
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
       >
@@ -159,7 +161,7 @@ export const WorkbenchKeyboardLayer = (props: { workbench: WorkbenchCore }) => {
             {input}
             <ScrollArea maxH="keyboard-bubble-results" showHorizontalScrollbar={false}>
               {choices}
-              {!filtered.length ? <Text css={bubble.status}>No applicable shortcuts.</Text> : null}
+              {!filtered.length ? <Text css={bubble.status}>{translate("noApplicableShortcuts")}</Text> : null}
             </ScrollArea>
           </Box>
         ) : null}
@@ -170,7 +172,7 @@ export const WorkbenchKeyboardLayer = (props: { workbench: WorkbenchCore }) => {
           tabIndex={-1}
           css={bubble.sequence}
           role="status"
-          aria-label="Pressed shortcut sequence"
+          aria-label={translate("pressedShortcutSequence")}
           aria-live="polite"
           aria-atomic="true"
         >

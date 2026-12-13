@@ -33,6 +33,7 @@
     "typescript": "6.0.2"
   },
   "files": [
+    "l10n",
     "extension.ts",
     "src",
     "skills",

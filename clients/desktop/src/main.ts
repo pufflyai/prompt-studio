@@ -290,7 +290,7 @@ const bootstrap = async () => {
     confirmProjectWindow: (controller) => additionalWindows.confirmProjectWindow(controller),
     setWorkbenchItem: (key, value, changedProperty) => {
       const current = workbenchState.setItem(key, value, changedProperty);
-      if (changedProperty !== undefined) {
+      if (changedProperty !== undefined || key === "pstdio.locale") {
         for (const window of [windowController, ...additionalWindows.list()]) {
           window?.notifyWorkbenchItemChanged(key, current);
         }

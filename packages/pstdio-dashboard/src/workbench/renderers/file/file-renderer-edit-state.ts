@@ -1,3 +1,4 @@
+import { workbenchText } from "@/workbench/model/shared/localization";
 // Owns the editable file renderer's save lifecycle: the last loaded or saved
 // value (the baseline), the local draft, the one in-flight save, and
 // refresh events that arrive while a draft or save exists.
@@ -60,7 +61,7 @@ export const createFileEditController = (input: FileEditControllerInput) => {
   const seenRefreshRevisions = new Set<string>();
   const completedOperationIds = new Set<string>();
 
-  const describeError = (error: unknown) => (error instanceof Error ? error.message : "Failed to save file.");
+  const describeError = (error: unknown) => (error instanceof Error ? error.message : workbenchText("fileSaveFailed"));
   const getState = (): FileEditControllerState => ({
     dirty: draft !== null || (activeSave !== null && activeSave.value !== baseline),
     saving: activeSave !== null,

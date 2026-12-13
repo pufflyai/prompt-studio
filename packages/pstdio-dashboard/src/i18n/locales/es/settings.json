@@ -12,21 +12,37 @@
       "label": "Máximo de sesiones concurrentes",
       "limit": "Limitar sesiones simultáneas",
       "helper": "Desactiva esta opción para permitir sesiones simultáneas ilimitadas.",
-      "placeholder": "none",
-      "none": "ninguno",
+      "placeholder": "sin límite",
+      "none": "sin límite",
       "current": "Valor actual: {{value}}",
       "invalid": "Introduce un número entero mayor que 0."
     }
   },
+  "harnessesPanel": {
+    "defaultModelTitle": "Modelo predeterminado",
+    "defaultModelDescription": "Se usa cuando una sesión nueva se inicia sin un entorno de agente o modelo explícito. Las opciones de ejecución de abajo se aplican a todas las sesiones de ese entorno.",
+    "runDefaultsSaveError": "No se pudieron guardar las opciones de ejecución predeterminadas"
+  },
   "agentRow": {
-    "failedToSetDefaultHarness": "No se pudo establecer el harness predeterminado",
-    "failedToSetDefaultModel": "No se pudo establecer el modelo predeterminado"
+    "defaultHarnessSelect": "Seleccionar entorno de agente",
+    "defaultHarnessNone": "Ningún entorno de agente seleccionado",
+    "harnessLoading": "Cargando entornos de agente…",
+    "defaultModelSelect": "Seleccionar modelo",
+    "defaultModelNone": "Ningún modelo seleccionado",
+    "modelLoading": "Cargando modelos…",
+    "modelNoneAvailable": "No hay modelos disponibles",
+    "modelSearch": "Buscar modelos…",
+    "failedToSetDefaultHarness": "No se pudo establecer el entorno de agente predeterminado",
+    "failedToSetDefaultModel": "No se pudo establecer el modelo predeterminado",
+    "defaultsLabel": "Agente y modelo predeterminados"
   },
   "betaFeatures": {
     "title": "Funciones beta",
     "description": "Prueba funciones beta. Este ajuste se aplica a todos los proyectos y paneles conectados a esta instalación.",
     "notifications": "Notificaciones",
+    "notificationsDescription": "Muestra notificaciones cuando una tarea requiera tu atención o termine.",
     "machineTokens": "Tokens de máquina",
+    "machineTokensDescription": "Crea tokens de proyecto para que otro equipo pueda conectarse a esta instalación.",
     "loading": "Cargando ajustes…"
   },
   "developerTools": {
@@ -46,6 +62,8 @@
     "description": "Elige cómo se ve Prompt Studio. También puedes cambiar el tema con Alt+Shift+T.",
     "theme": "Tema",
     "themeHelper": "Se aplica a todos los proyectos.",
+    "language": "Idioma",
+    "systemLanguage": "Idioma del sistema",
     "openRelatedResources": "Abrir recursos relacionados",
     "openRelatedResourcesHelper": "Abrir automáticamente un recurso relacionado reciente de cada tipo como vista previa sin fijar.",
     "defaultSidePanel": "Panel lateral predeterminado",
@@ -56,7 +74,8 @@
     "unavailableSidePanel": "Panel no disponible",
     "floatingPanelMovement": "Movimiento del panel flotante",
     "snapToAlignment": "Ajustar a la alineación",
-    "moveFreely": "Mover libremente"
+    "moveFreely": "Mover libremente",
+    "languageHelper": "Se aplica a Prompt Studio y a las extensiones que admiten este idioma."
   },
   "updates": {
     "title": "Canal de actualización",

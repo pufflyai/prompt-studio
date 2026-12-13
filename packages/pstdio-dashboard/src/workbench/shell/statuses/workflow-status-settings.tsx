@@ -1,6 +1,7 @@
 import { Stack } from "@chakra-ui/react";
 import { type SaveTagSettingsInput, TagSettingsPanel } from "@pstdio/ui";
 import { useEffect, useState } from "react";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { RegisteredWorkbenchStatusSet, WorkbenchStatusRegistry, WorkflowStatus } from "../../model";
 import { WorkbenchIcon } from "../shared/icon";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
@@ -12,6 +13,7 @@ interface WorkflowStatusSectionProps {
 }
 
 const WorkflowStatusSection = (props: WorkflowStatusSectionProps) => {
+  const { t: translate } = useWorkbenchTranslation();
   const { statusSet, workbench } = props;
   const [statuses, setStatuses] = useState<WorkflowStatus[] | undefined>(() => {
     const cached = workbench.statuses.getStatuses(statusSet.id);
@@ -51,25 +53,25 @@ const WorkflowStatusSection = (props: WorkflowStatusSectionProps) => {
       valueNeedsUpdate={statusNeedsUpdate}
       readOnly={!statusSet.save}
       title={statusSet.title}
-      description={statusSet.save ? undefined : "This status set is read-only."}
+      description={statusSet.save ? undefined : translate("readOnlyStatusSet")}
       actionOptions={statusSet.actions?.map((action) => ({
         value: action.id,
         label: action.label,
         icon: action.icon ? <WorkbenchIcon name={action.icon} size={13} /> : undefined,
       }))}
-      actionsLabel="Commands"
+      actionsLabel={translate("commands")}
       framed
       showColumnHeaders
-      valueColumnLabel="State"
+      valueColumnLabel={translate("state")}
       showDefault
-      errorTitle={`Unable to update ${statusSet.title}`}
-      addLabel="Add state"
-      addName="New status"
-      resetLabel="Reset"
-      saveLabel="Save"
-      deleteHeadline="Delete status?"
-      deleteNotificationText={(status) => `This will delete the "${status.name}" status.`}
-      deleteButtonText="Delete status"
+      errorTitle={translate("updateStatusFailed", { name: statusSet.title })}
+      addLabel={translate("addState")}
+      addName={translate("newStatus")}
+      resetLabel={translate("reset")}
+      saveLabel={translate("save")}
+      deleteHeadline={translate("deleteStatusQuestion")}
+      deleteNotificationText={(status) => translate("deleteNamedStatus", { name: status.name })}
+      deleteButtonText={translate("deleteStatus")}
     />
   );
 };

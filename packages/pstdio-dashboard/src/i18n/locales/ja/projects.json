@@ -1,44 +1,44 @@
 {
   "confirmDeletePrivateData": "このプロジェクトの非公開データをすべてこのデバイスから削除しますか？",
+  "opening": {
+    "title": "{{name}} を開いています",
+    "preparing": "プロジェクトのファイルを準備しています…",
+    "downloading": "プロジェクトのコンテンツを待っています…",
+    "failed": "このプロジェクトを開けませんでした",
+    "retry": "再試行",
+    "back": "プロジェクト",
+    "downloadFailed": "プロジェクトの一部のコンテンツをダウンロードできませんでした。続行するには再試行してください。",
+    "offline": "このプロジェクトを初めてダウンロードするには、インターネットに接続してください。"
+  },
   "loading": "プロジェクトを読み込み中...",
   "chatInput": {
     "agent": {
       "selectLabel": "ハーネスを選択",
       "unknown": "利用可能なハーネスがありません",
-      "loading": "ハーネスを読み込み中..."
+      "loading": "ハーネスを読み込み中…"
     },
     "model": {
       "selectLabel": "モデルを選択",
+      "searchPlaceholder": "モデルを検索…",
       "none": "モデルなし",
       "noneAvailable": "利用可能なモデルがありません",
       "loading": "モデルを読み込み中..."
     }
   },
   "projectSettings": {
-    "machineTokens": {
-      "title": "マシントークン",
-      "description": "このプロジェクトの特定の自動化コマンドに、有効期限付きの認証情報を発行します。",
-      "issuedTitle": "今すぐこのトークンをコピーしてください",
-      "issuedDescription": "生のトークンは一度だけ表示され、後から復元できません。",
-      "copy": "コピー",
-      "issueTitle": "トークンを発行",
-      "name": "所有者と目的",
-      "scopes": "許可するコマンド ID",
-      "scopesHint": "自動化が有効な正確なコマンド ID を1行に1つ入力してください。",
-      "expiry": "有効日数",
-      "issue": "トークンを発行",
-      "issueFailed": "マシントークンを発行できませんでした",
-      "activeTitle": "有効なトークン",
-      "empty": "有効なマシントークンはありません。",
-      "expires": "有効期限: {{date}}",
-      "revoke": "取り消す"
-    },
     "extensionsPanel": {
       "empty": "このプロジェクトにはインストール済みの拡張機能がありません。",
       "loadError": "拡張機能の読み込みに失敗しました。",
       "title": "拡張機能",
       "searchPlaceholder": "拡張機能を検索…",
       "installedGroup": "インストール済み",
+      "marketplace": {
+        "group": "インストール可能 · {{count}}",
+        "allInstalled": "利用可能な拡張機能はすべてインストール済みです。",
+        "install": "インストール",
+        "installSucceeded": "{{name}} をインストールしました",
+        "installFailed": "拡張機能をインストールできませんでした"
+      },
       "noSearchResults": "\"{{query}}\"に一致する拡張機能はありません。",
       "noDescription": "説明がありません。",
       "scope": {
@@ -65,7 +65,8 @@
         "waiting": "アップグレード待ち",
         "action": "アップグレード",
         "current": "拡張機能はすでに最新です",
-        "failed": "拡張機能をアップグレードできませんでした"
+        "failed": "拡張機能をアップグレードできませんでした",
+        "chooseVersion": "バージョンを選択"
       },
       "upgradeAll": {
         "action": "すべてアップグレード",
@@ -76,7 +77,15 @@
         "action": "再読み込み",
         "hint": "ソースフォルダーが変更されました。新しいバージョンを使うには再読み込みしてください。",
         "succeeded": "ローカルの変更を読み込みました",
-        "failed": "ローカルの変更は拒否されました"
+        "failed": "ローカルの変更は拒否されました",
+        "extension": "拡張機能を再読み込み",
+        "requiredTitle": "{{name}} を再読み込みする必要があります",
+        "errorTitle": "{{name}} を再読み込みできませんでした",
+        "errorDetail": "拡張機能を読み込めませんでした。",
+        "managedHint": "チームの所有者にこの拡張機能の再読み込みを依頼してください。",
+        "unavailableHint": "拡張機能を開き、この拡張機能を再読み込みできるか確認してください。",
+        "reloadedTitle": "{{name}} を再読み込みしました",
+        "retryHint": "操作をもう一度お試しください。"
       },
       "dropZone": {
         "title": "拡張機能のフォルダーをここにドロップ",
@@ -97,9 +106,9 @@
         "title": "接続",
         "description": "この拡張機能をリモートサービスに接続します。認証情報は Prompt Studio ホスト内に保持されます。",
         "globalScope": "このデバイス上のすべてのローカルプロジェクトで共有されます。",
-        "endpoint": "エンドポイント",
-        "apiToken": "API トークン",
+        "endpoint": "サービス URL",
         "credential": "認証情報",
+        "apiToken": "API トークン",
         "credentialUnchanged": "現在の認証情報を保持するには空欄にします",
         "credentialRequired": "認証情報を入力してください",
         "connected": "認証済み",
@@ -119,7 +128,8 @@
         "revokeSignIn": "サインインを取り消す",
         "revokeSharedSignIn": "共有サインインを取り消す",
         "saved": "接続を保存しました",
-        "actionFailed": "接続操作に失敗しました"
+        "actionFailed": "接続操作に失敗しました",
+        "oauthAuthorizationFailed": "ログインが完了しませんでした。接続をやり直してください。"
       },
       "environmentAccess": {
         "title": "環境へのアクセス",
@@ -210,14 +220,62 @@
         "enabled": "有効"
       },
       "noMatches": "検索に一致する拡張機能はありません。",
-      "clearSearch": "検索をクリア"
+      "clearSearch": "検索をクリア",
+      "management": {
+        "required": "チームの所有者がこの拡張機能を必須にしています。設定 → 管理対象の拡張機能で要件を管理できます。",
+        "source": "チームのプロジェクトがこのソースを必要としています。更新と削除はプロジェクトの所有者が管理します。",
+        "unavailable": "Cloud に接続して拡張機能の管理設定を確認してください。"
+      }
+    },
+    "machineTokens": {
+      "title": "マシントークン",
+      "description": "このプロジェクトの特定の自動化コマンドに、有効期限付きの認証情報を発行します。",
+      "issuedTitle": "今すぐこのトークンをコピーしてください",
+      "issuedDescription": "生のトークンは一度だけ表示され、後から復元できません。",
+      "copy": "コピー",
+      "issueTitle": "トークンを発行",
+      "name": "所有者と目的",
+      "scopes": "許可するコマンド ID",
+      "scopesHint": "自動化が有効な正確なコマンド ID を1行に1つ入力してください。",
+      "expiry": "有効日数",
+      "issue": "トークンを発行",
+      "issueFailed": "マシントークンを発行できませんでした",
+      "activeTitle": "有効なトークン",
+      "empty": "有効なマシントークンはありません。",
+      "expires": "有効期限: {{date}}",
+      "revoke": "取り消す"
     }
   },
   "list": {
     "settings": "設定",
     "createProject": "プロジェクトを作成",
+    "searchPlaceholder": "プロジェクトを検索…",
     "noProjectsYet": "まだプロジェクトがありません",
-    "noProjectsDescription": "最初のプロジェクトを作成して始めましょう。"
+    "noProjectsDescription": "最初のプロジェクトを作成して始めましょう。",
+    "noSearchResults": "検索条件に一致するプロジェクトがありません。",
+    "noFolder": "このデバイスにフォルダーがありません",
+    "cloudNotOnDevice": "クラウド · このデバイスには未取得",
+    "cloudWaiting": "クラウド · ダウンロード待ち",
+    "cloudReady": "クラウド · オフラインで利用可能 · フォルダー未設定",
+    "cloud": "クラウド",
+    "cloudNeedsAttention": "クラウド · 要確認",
+    "localPath": "{{path}} · ローカル",
+    "cloudOnly": "クラウドのみ",
+    "cloudDeleting": "クラウドプロジェクトを削除中",
+    "cloudRemovalPending": "ローカル削除に対応が必要"
+  },
+  "folder": {
+    "title": "{{name}} のファイルがこのデバイスにありません",
+    "description": "ワークスペースやファイルの表示には、プロジェクトのフォルダーが必要です。取得方法を選択してください。",
+    "clone": "{{remote}} からクローン",
+    "clonePath": "クローン先フォルダー",
+    "browse": "参照",
+    "existing": "プロジェクトが入っているフォルダーを使う",
+    "existingHint": "すでに取得したリポジトリのフォルダーを選択してください。Prompt Studio が同じリポジトリか確認します。",
+    "existingHintNoRemote": "このプロジェクトのファイルが入っているフォルダーを選択してください。",
+    "notNow": "後で",
+    "cloneAndContinue": "クローンして続行",
+    "chooseFolder": "フォルダーを選択"
   },
   "harnessAccount": {
     "login": "ログイン",
@@ -232,8 +290,8 @@
     "managed": "認証情報は実行環境で管理されています",
     "unavailable": "このハーネスではアカウントを設定できません。",
     "requiredDescription": "メッセージを送信するにはログインしてください。チャットで /login も使えます。",
-    "noHarnessTitle": "利用可能なエージェントがありません",
-    "noHarnessDescription": "拡張機能でエージェントを有効にして、チャットを開始してください。",
+    "noHarnessTitle": "利用可能なハーネスがありません",
+    "noHarnessDescription": "拡張機能でエージェント用のハーネスを有効にすると、チャットを開始できます。",
     "extensions": "拡張機能を見る",
     "noArguments": "{{command}} は引数を受け付けません。",
     "deviceInstructions": "ログインページでこのコードを入力してください。",

@@ -13,12 +13,13 @@ import {
 } from "@dnd-kit/core";
 import { Portal, ScrollArea, UiScopeActivity } from "@pstdio/ui";
 import { useRef, useState } from "react";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore, WorkbenchStatusBarPosition, WorkbenchStatusBarSlot } from "../../model";
 import { useRetainedViewPlacements } from "../region/use-retained-view-placements";
 import { useWorkbenchActiveModeId } from "../shared/use-workbench-location-resource";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 import { StatusBarItem } from "./status-bar-item";
-import { type StatusBarDrop, statusBarSlotLabels, statusBarSlots, useStatusBarLayout } from "./status-bar-layout";
+import { type StatusBarDrop, statusBarSlots, useStatusBarLayout } from "./status-bar-layout";
 import { useStatusBarChrome } from "./use-status-bar-chrome";
 
 const statusBarCollisions: CollisionDetection = (args) => {
@@ -42,13 +43,16 @@ const statusBarCollisions: CollisionDetection = (args) => {
 const resolveDrop = (event: DragOverEvent) => event.collisions?.[0]?.data?.drop as StatusBarDrop | undefined;
 
 const StatusBarDropSlot = (props: { slot: WorkbenchStatusBarSlot }) => {
+  const { t: translate } = useWorkbenchTranslation();
   const { slot } = props;
   const target = useDroppable({ id: `status-slot:${slot}`, data: { slot } });
   return (
     <Box
       ref={target.setNodeRef}
       data-status-bar-drop-slot={slot}
-      aria-label={`Status widgets aligned ${statusBarSlotLabels[slot]}`}
+      aria-label={translate(
+        { leading: "statusAlignedLeft", center: "statusAlignedCenter", trailing: "statusAlignedRight" }[slot],
+      )}
       position="absolute"
       top="0"
       bottom="0"
@@ -64,6 +68,7 @@ export const WorkbenchStatusBarItems = (props: {
   visible?: boolean;
   chrome?: string | false;
 }) => {
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, visible = true, chrome } = props;
   const styles = useSlotRecipe({ key: "statusBar" })();
   useWorkbenchStore(workbench.statusBar.store, (state) => state);
@@ -104,8 +109,7 @@ export const WorkbenchStatusBarItems = (props: {
       sensors={sensors}
       accessibility={{
         screenReaderInstructions: {
-          draggable:
-            "Drag to reorder or align left, center or right. Alt+Left/Right reorders; add Shift to change alignment.",
+          draggable: translate("statusReorderHelp"),
         },
       }}
       collisionDetection={statusBarCollisions}

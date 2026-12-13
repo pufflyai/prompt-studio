@@ -1,6 +1,7 @@
 import { Box, Button, Flex, Text } from "@chakra-ui/react";
 import type { ChatRendererSnapshot } from "@pstdio/sdk/extensions";
 import { ActionErrorSlot, AlertMessage } from "@pstdio/ui";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { ChatSession } from "../../extension-host/contributions/chat-session";
 import type { NativeChatHostServices } from "./native-chat-host";
 
@@ -22,6 +23,7 @@ export const NativeChatNotices = ({ host, state }: Omit<NativeChatNoticesProps, 
 };
 
 export const NativeChatErrors = ({ state, session }: Omit<NativeChatNoticesProps, "host">) => {
+  const { t: translate } = useWorkbenchTranslation();
   const failures = state.pending?.filter((item) => item.failure && !item.failureDismissed && !item.unresolved);
   if (!state.error && !failures?.length) return null;
   return (
@@ -32,7 +34,7 @@ export const NativeChatErrors = ({ state, session }: Omit<NativeChatNoticesProps
             key={item.message.id}
             compact
             status="error"
-            title="Message not sent"
+            title={translate("messageNotSent")}
             onClose={() => session.dismissSubmission(item.message.id)}
           >
             {item.failure}
@@ -42,9 +44,11 @@ export const NativeChatErrors = ({ state, session }: Omit<NativeChatNoticesProps
           <AlertMessage
             role="alert"
             status="error"
-            title={state.canRefreshError ? "Could not refresh conversation" : "Conversation action failed"}
+            title={translate(state.canRefreshError ? "refreshConversationFailed" : "conversationActionFailed")}
             onClose={session.dismissError}
-            endElement={state.canRefreshError ? <Button onClick={session.reconnect}>Retry</Button> : undefined}
+            endElement={
+              state.canRefreshError ? <Button onClick={session.reconnect}>{translate("retry")}</Button> : undefined
+            }
           >
             {state.error}
           </AlertMessage>
@@ -56,6 +60,7 @@ export const NativeChatErrors = ({ state, session }: Omit<NativeChatNoticesProps
 export const NativeChatComposerHeader = (
   props: Omit<NativeChatNoticesProps, "host"> & { unresolved: boolean; startingSession: boolean },
 ) => {
+  const { t: translate } = useWorkbenchTranslation();
   const { state, session, unresolved, startingSession } = props;
   return (
     <>
@@ -63,12 +68,10 @@ export const NativeChatComposerHeader = (
       {unresolved ? (
         <Flex align="center" gap="xs" wrap="wrap">
           <Text role="status" textStyle="label/XS" color="fg.muted">
-            {startingSession
-              ? "Check Sessions before starting again."
-              : "Check your last message before sending again."}
+            {translate(startingSession ? "checkSessionsBeforeStarting" : "checkLastMessageBeforeSending")}
           </Text>
           <Button size="xs" variant="ghost" onClick={() => void session.resumeSending()}>
-            Resume sending
+            {translate("resumeSending")}
           </Button>
         </Flex>
       ) : null}

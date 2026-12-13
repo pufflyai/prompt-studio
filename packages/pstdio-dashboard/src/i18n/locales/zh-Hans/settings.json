@@ -12,21 +12,37 @@
       "label": "最大并发会话数",
       "limit": "限制并发会话数",
       "helper": "关闭后允许无限数量的并发会话。",
-      "placeholder": "none",
-      "none": "无",
+      "placeholder": "无限制",
+      "none": "无限制",
       "current": "当前值：{{value}}",
       "invalid": "请输入大于 0 的整数。"
     }
   },
+  "harnessesPanel": {
+    "defaultModelTitle": "默认模型",
+    "defaultModelDescription": "新会话未明确指定智能体运行器或模型时使用。下方的运行选项适用于此运行器的所有会话。",
+    "runDefaultsSaveError": "无法保存默认运行选项"
+  },
   "agentRow": {
-    "failedToSetDefaultHarness": "无法设置默认 Harness",
-    "failedToSetDefaultModel": "无法设置默认模型"
+    "defaultHarnessSelect": "选择智能体运行器",
+    "defaultHarnessNone": "未选择智能体运行器",
+    "harnessLoading": "正在加载智能体运行器…",
+    "defaultModelSelect": "选择模型",
+    "defaultModelNone": "未选择模型",
+    "modelLoading": "正在加载模型…",
+    "modelNoneAvailable": "没有可用模型",
+    "modelSearch": "搜索模型…",
+    "failedToSetDefaultHarness": "无法设置默认智能体运行器",
+    "failedToSetDefaultModel": "无法设置默认模型",
+    "defaultsLabel": "默认智能体和模型"
   },
   "betaFeatures": {
     "title": "测试版功能",
     "description": "试用测试版功能。此设置适用于连接到此安装实例的所有项目和仪表板。",
     "notifications": "通知",
+    "notificationsDescription": "工作需要你处理或完成时显示通知。",
     "machineTokens": "机器令牌",
+    "machineTokensDescription": "创建项目令牌，允许其他设备连接到此安装实例。",
     "loading": "正在加载设置…"
   },
   "developerTools": {
@@ -46,6 +62,8 @@
     "description": "选择 Prompt Studio 的外观。也可以按 Alt+Shift+T 更改主题。",
     "theme": "主题",
     "themeHelper": "适用于所有项目。",
+    "language": "语言",
+    "systemLanguage": "系统语言",
     "openRelatedResources": "打开相关资源",
     "openRelatedResourcesHelper": "自动以未固定的预览打开每种类型的最近相关资源。",
     "defaultSidePanel": "默认侧边面板",
@@ -56,7 +74,8 @@
     "unavailableSidePanel": "面板不可用",
     "floatingPanelMovement": "浮动面板移动",
     "snapToAlignment": "对齐吸附",
-    "moveFreely": "自由移动"
+    "moveFreely": "自由移动",
+    "languageHelper": "适用于 Prompt Studio 和支持此语言的扩展。"
   },
   "updates": {
     "title": "更新渠道",

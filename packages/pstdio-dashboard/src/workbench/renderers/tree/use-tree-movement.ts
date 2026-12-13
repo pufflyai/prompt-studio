@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { TreeNode, TreeViewSection, WorkbenchCore } from "../../model";
 import { classifyApiWrite } from "../../model/registries/mutations/operation-failures";
 import type { OperationRead } from "../../model/registries/mutations/operation-types";
@@ -38,6 +39,7 @@ const treeMoveSubject = (input: MovementInput, node?: TreeNode | null) =>
     : operationSubject("tree-node", input.projectId, input.scope, node?.id);
 
 export const useTreeMovement = (input: MovementInput) => {
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, projectId, scope, body, revision, childrenByNodeId, persist, canMove, read, onError } = input;
   const operations = getWorkbenchOperations(getWorkbenchQueries(workbench));
   const { pending: shared } = useSyncExternalStore(
@@ -88,7 +90,7 @@ export const useTreeMovement = (input: MovementInput) => {
         domain,
         projectId,
         subjects,
-        title: source?.label ? `Move ${source.label}` : "Move item",
+        title: source?.label ? translate("moveNamed", { name: source.label }) : translate("moveItem"),
         source: source?.resource,
         draft: { sourceId, targetId, position },
         intent: move ? ({ scope, move } satisfies SharedTreeMove) : undefined,

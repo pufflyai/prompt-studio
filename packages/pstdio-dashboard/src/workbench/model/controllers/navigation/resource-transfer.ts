@@ -1,4 +1,5 @@
 import { contributionRefId, type PlacementIdentity, type ViewLocation } from "@pstdio/sdk/extensions";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import type { WorkbenchWidgetPlacement } from "../../registries/layout/layout-types";
 import { placementIdentityKey } from "../../registries/layout/placement-reconciliation";
 import type { NavigationTargetPage, NavigationTargetPanel } from "../../registries/navigation/navigation-registry";
@@ -40,7 +41,7 @@ export const retireTransferredSource = (
     resourceInstances: new Map(current.resourceInstances),
   };
   closeOwnedPlacementInstance({
-    label: "Resource view",
+    label: workbenchText("resourceView"),
     id: identity.placementId,
     item,
     instanceKey: identity.instanceKey,

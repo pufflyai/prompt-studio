@@ -1,0 +1,22 @@
+{
+  "mounts.build": "Compilaciones de Canvas",
+  "command.previewAssets": "Cargar recursos de vista previa",
+  "command.readCanvas": "Leer el lienzo",
+  "shaders.list": "Listar sombreadores y sus versiones",
+  "shaders.add": "Añadir un estudio de sombreado",
+  "version.read": "Leer una versión del sombreador",
+  "version.update": "Actualizar una versión del sombreador",
+  "version.rename": "Cambiar el nombre de una versión del sombreador",
+  "version.duplicate": "Duplicar una versión del sombreador",
+  "version.delete": "Eliminar una versión del sombreador",
+  "compare.read": "Leer la versión de comparación",
+  "compare.update": "Elegir la versión de comparación",
+  "parameters.versions": "Leer los parámetros guardados del fotograma",
+  "parameters.save": "Guardar parámetros del fotograma",
+  "parameters.select": "Elegir una versión guardada del fotograma",
+  "parameters.rename": "Cambiar el nombre de una versión guardada del fotograma",
+  "parameters.delete": "Eliminar una versión guardada del fotograma",
+  "review.read": "Leer la revisión de la animación",
+  "review.update": "Actualizar la revisión de la animación",
+  "review.playback": "Controlar la reproducción de la animación"
+}

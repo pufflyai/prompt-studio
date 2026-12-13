@@ -1,5 +1,6 @@
 import { AttachedMenu, ResizableSplitLayout } from "@pstdio/ui";
 import { type ReactNode, useContext } from "react";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore, WorkbenchPanelRegion } from "../../model";
 import { WorkbenchMenuHeaderLayout } from "../header/menu-header-layout";
 import { ViewActivityContext } from "../shared/view-activity-context";
@@ -21,6 +22,7 @@ const WorkbenchPanelMenu = ({ view }: { view: WorkbenchPanelMenuView }) => {
   );
 };
 const MenuSplit = (props: { workbench: WorkbenchCore; view: WorkbenchPanelMenuView; children: ReactNode }) => {
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, view, children } = props;
   return (
     <ResizableSplitLayout
@@ -35,7 +37,7 @@ const MenuSplit = (props: { workbench: WorkbenchCore; view: WorkbenchPanelMenuVi
       minSizePx={view.size.minPx}
       maxSizePx={view.size.maxPx}
       contentMinSizePx={PANEL_CONTENT_MIN_SIZE_PX}
-      resizeLabel={`Resize ${view.title}`}
+      resizeLabel={translate("resizeNamed", { name: view.title })}
       separator="line"
       onSizeChange={(size) => workbench.layout.setRegionSize(view.region, size)}
       onCollapsedChange={view.onCollapsedChange}

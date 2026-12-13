@@ -1,5 +1,6 @@
 import { Box, HStack, IconButton } from "@chakra-ui/react";
 import { ResourceContextMenu, Tooltip } from "@pstdio/ui";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
 import { workbenchTopHeaderLeadingMenuPath, workbenchTopHeaderTrailingMenuPath } from "../../model";
 import { isSingleViewPage } from "../../model/registries/pages/page-main";
@@ -27,27 +28,28 @@ interface WorkbenchNavChromeProps {
 }
 
 const WorkbenchNavigationControls = (props: { workbench: WorkbenchCore }) => {
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench } = props;
   const history = useWorkbenchStore(workbench.pageLocations.historyStore, (state) => state);
 
   return (
     <HStack gap="2xs" flexShrink={0}>
-      <Tooltip content="Navigate back">
+      <Tooltip content={translate("navigateBack")}>
         <IconButton
           size="xs"
           variant="ghost"
-          aria-label="Navigate back"
+          aria-label={translate("navigateBack")}
           disabled={!history.canGoBack}
           onClick={() => workbench.pageLocations.goBack()}
         >
           <WorkbenchIcon name="ArrowLeft" size={14} />
         </IconButton>
       </Tooltip>
-      <Tooltip content="Navigate forward">
+      <Tooltip content={translate("navigateForward")}>
         <IconButton
           size="xs"
           variant="ghost"
-          aria-label="Navigate forward"
+          aria-label={translate("navigateForward")}
           disabled={!history.canGoForward}
           onClick={() => workbench.pageLocations.goForward()}
         >
@@ -59,6 +61,7 @@ const WorkbenchNavigationControls = (props: { workbench: WorkbenchCore }) => {
 };
 
 const MainHeaderIdentity = (props: { workbench: WorkbenchCore; hasNav: boolean; hasMainHeader: boolean }) => {
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, hasNav, hasMainHeader } = props;
   return (
     <>
@@ -71,7 +74,7 @@ const MainHeaderIdentity = (props: { workbench: WorkbenchCore; hasNav: boolean; 
         <WorkbenchBreadcrumbActions workbench={workbench} />
       </HStack>
       <Box flex={hasMainHeader ? "1" : "0"} h="full" minW="0" overflow="hidden">
-        <WorkbenchRegion workbench={workbench} region="main-header" title="Main header" />
+        <WorkbenchRegion workbench={workbench} region="main-header" title={translate("mainHeader")} />
       </Box>
       <WorkbenchHeaderActions workbench={workbench} menuPath={workbenchTopHeaderTrailingMenuPath} />
     </>
@@ -89,6 +92,7 @@ const MainPageControls = (props: { workbench: WorkbenchCore; tabbed: boolean; fi
 };
 
 export const WorkbenchNavChrome = (props: WorkbenchNavChromeProps) => {
+  const { t: translate } = useWorkbenchTranslation();
   const {
     workbench,
     hasNav,
@@ -140,7 +144,7 @@ export const WorkbenchNavChrome = (props: WorkbenchNavChromeProps) => {
           maxW={chrome ? undefined : "60%"}
           overflow="hidden"
         >
-          <WorkbenchRegion workbench={workbench} region="nav" title="Nav Chrome" />
+          <WorkbenchRegion workbench={workbench} region="nav" title={translate("navChrome")} />
         </Box>
         <Box display={chrome !== undefined || fullscreen ? "none" : "contents"}>
           <MainHeaderIdentity workbench={workbench} hasNav={hasNav} hasMainHeader={hasMainHeader} />

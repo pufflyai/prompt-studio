@@ -3,6 +3,7 @@ import type { WebviewHostProps } from "@pstdio/sdk/extensions";
 import { sizesToContentHeight } from "pstdio-extensions/bridge/contract";
 import { ExtensionFrame, type ExtensionFrameProps } from "pstdio-extensions/bridge/host";
 import { useEffect, useState } from "react";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
 import { useBridgeWebviewFrame } from "./use-bridge-webview-frame";
 import { useStatusBarContext } from "./use-status-bar-context";
@@ -15,6 +16,7 @@ type BridgeWebviewFrameProps = Omit<ExtensionFrameProps, "onDiagnostics" | "onEr
 
 /** A bridged webview that shows one failure message, in theme colors, when it cannot load. */
 export const BridgeWebviewFrame = (props: BridgeWebviewFrameProps) => {
+  const { t: translate } = useWorkbenchTranslation();
   const { view, workbench, statusBar, ...frameProps } = props;
   const [pageState, setPageState] = useState(workbench.pages.store.getState);
   useEffect(() => workbench.pages.store.subscribe((state) => setPageState(state)), [workbench]);
@@ -43,7 +45,7 @@ export const BridgeWebviewFrame = (props: BridgeWebviewFrameProps) => {
         <Center position="absolute" inset="0" px="md" zIndex={1} bg="bg">
           <Stack gap="xs" maxW="md" textAlign="center">
             <Text textStyle="paragraph/S/medium" color="fg.error">
-              Extension view failed to load.
+              {translate("extensionViewLoadFailed")}
             </Text>
             <Text textStyle="paragraph/XS/regular" color="fg.muted">
               {error}

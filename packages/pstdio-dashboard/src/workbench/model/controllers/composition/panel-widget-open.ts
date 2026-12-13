@@ -1,3 +1,4 @@
+import { workbenchText } from "@/workbench/model/shared/localization";
 import type {
   RegisteredWidgetContribution,
   ResourceRef,
@@ -17,9 +18,9 @@ interface OpenPanelWidgetInput {
 }
 
 export const getPanelLabel = (region: WorkbenchPanelRegion) => {
-  if (region === "secondary") return "Secondary";
-  if (region === "side") return "Side";
-  return "Main";
+  if (region === "secondary") return workbenchText("secondary");
+  if (region === "side") return workbenchText("side");
+  return workbenchText("main");
 };
 
 export const openPanelWidget = async (input: OpenPanelWidgetInput) => {

@@ -1,5 +1,9 @@
 import { expect, test } from "bun:test";
-import i18n, { getDashboardLocalePreference, setDashboardLocalePreference } from "./config";
+import i18n, {
+  getDashboardLocalePreference,
+  restoreDashboardLocalePreference,
+  setDashboardLocalePreference,
+} from "./config";
 
 test("the dashboard defaults to the system language and can return to it after an explicit choice", async () => {
   const navigatorDescriptor = Object.getOwnPropertyDescriptor(globalThis, "navigator");
@@ -54,6 +58,40 @@ test("regional tags written through the shared preference select the supported t
     }
     await expect(setDashboardLocalePreference("xx-YY")).rejects.toThrow("Unsupported dashboard locale");
   } finally {
+    await setDashboardLocalePreference(previous);
+  }
+});
+
+test("the desktop language survives replacing the renderer's browser storage", async () => {
+  const values = new Map<string, string>();
+  const openDesktopStorage = () => ({
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => values.set(key, value),
+  });
+  const previous = getDashboardLocalePreference();
+  try {
+    await restoreDashboardLocalePreference(openDesktopStorage());
+    await setDashboardLocalePreference("sv");
+    await restoreDashboardLocalePreference();
+    await restoreDashboardLocalePreference(openDesktopStorage());
+    expect(getDashboardLocalePreference()).toBe("sv");
+    expect(i18n.resolvedLanguage).toBe("sv");
+  } finally {
+    await restoreDashboardLocalePreference();
+    await setDashboardLocalePreference(previous);
+  }
+});
+
+test("script-specific Chinese can use a generic Chinese extension bundle", async () => {
+  const previous = getDashboardLocalePreference();
+  const namespace = "extension-zh-test";
+  const title = "工作區";
+  i18n.addResourceBundle("zh", namespace, { title });
+  try {
+    await setDashboardLocalePreference("zh-TW");
+    expect(i18n.t("title", { ns: namespace })).toBe(title);
+  } finally {
+    i18n.removeResourceBundle("zh", namespace);
     await setDashboardLocalePreference(previous);
   }
 });

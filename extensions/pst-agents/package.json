@@ -7,7 +7,7 @@
   "main": "./extension.ts",
   "icon": "bot",
   "engines": {
-    "pstdio": "^0.6.5"
+    "pstdio": "^0.6.6"
   },
   "pstdio": {
     "scope": "repo"
@@ -21,7 +21,7 @@
     "check": "bun run typecheck"
   },
   "dependencies": {
-    "@pstdio/sdk": "0.51.0",
+    "@pstdio/sdk": "0.52.0-preview.sha-3f4a1157b334896e60eb7b51b6d6d3ebddc9633c",
     "zod": "^4.3.6"
   },
   "devDependencies": {

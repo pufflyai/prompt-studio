@@ -1,3 +1,4 @@
+import { workbenchText } from "@/workbench/model/shared/localization";
 import { getNavigationTargetKey } from "../../registries/navigation/navigation-target-key";
 import type { KeyboardActionChoice } from "./keyboard-controller";
 import { presentationResourceKey, regionLabel } from "./keyboard-presentations";
@@ -57,7 +58,7 @@ export const runShortcutMatches = async (
     return;
   }
   select(
-    "Choose action",
+    workbenchText("chooseAction"),
     actionGroups.map((group, index) => ({
       key: String(index + 1),
       label: group[0]!.label,

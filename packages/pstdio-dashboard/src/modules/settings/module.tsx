@@ -1,3 +1,4 @@
+import { workbenchText } from "@/i18n/workbench-text";
 import { subscribeCollections } from "@/lib/sync/collections";
 import { getDashboardSelectedProjectId, subscribeDashboardSelectedProject } from "@/shared/app/project-context";
 import { machineTokensEnabled } from "@/shared/settings/synced-settings";
@@ -22,7 +23,7 @@ import {
 
 const createSettingsFooterNode = () => ({
   id: "dashboard.settings",
-  label: "Settings",
+  label: workbenchText("settings"),
   icon: standardResourceIcons.settings,
   canHide: true,
   target: {
@@ -60,13 +61,12 @@ export const createSettingsModule = () =>
       registerSettingsSidenavs(ctx);
       ctx.keybindings.registerKeybinding({ action: createSettingsFooterNode().target, keybinding: "Mod+," });
 
-      for (const [key, panelId, label] of [["I", "appearance", "Appearance settings"]])
-        ctx.keybindings.registerKeybinding({
-          action: { kind: "command", commandId: WORKBENCH_SETTINGS_OPEN_COMMAND_ID, args: { panelId } },
-          keybinding: key!,
-          label,
-          layer: "settings",
-        });
+      ctx.keybindings.registerKeybinding({
+        action: { kind: "command", commandId: WORKBENCH_SETTINGS_OPEN_COMMAND_ID, args: { panelId: "appearance" } },
+        keybinding: "I",
+        label: workbenchText("appearanceSettings"),
+        layer: "settings",
+      });
       // The surface registers the "Open settings" command itself; just surface it
       // in the dashboard's command palette menu.
       ctx.layout.registerMenuItem(workbenchCommandPaletteMenuPath, {

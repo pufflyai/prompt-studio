@@ -1,4 +1,5 @@
 import type { PageParams, QueryScope, ResourceRef, ScopedQueryClient } from "@pstdio/sdk/extensions";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import type {
   FileRendererContent,
   FileRendererRefreshOrigin,
@@ -137,7 +138,7 @@ export const prepareFileRendererSave =
           scope,
           loadKey: input.loadKey,
           source: resource,
-          title: `Save ${resource?.label ?? baseline?.fileName ?? contribution.title}`,
+          title: workbenchText("saveNamed", { name: resource?.label ?? baseline?.fileName ?? contribution.title }),
           value,
           retainDraft: (update) => input.retainDraft?.(value, update),
           filePath: baseline?.filePath,

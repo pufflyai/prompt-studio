@@ -50,7 +50,8 @@ export const menuSlotRecipe = defineSlotRecipe({
       overflow: "hidden",
       textAlign: "left",
       textDecoration: "none",
-      _hover: highlightedItem,
+      // Searchable menus track pointer and keyboard movement through the same highlighted row.
+      _hover: { "&:not([data-searchable-menu-row])": highlightedItem },
       _highlighted: highlightedItem,
       _focusVisible: { bg: "bg.menu-item.focus", ...itemText("focus") },
       "&[data-type]": { ps: "sm" },

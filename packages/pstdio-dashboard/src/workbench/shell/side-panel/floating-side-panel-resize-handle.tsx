@@ -1,4 +1,5 @@
 import { Box } from "@chakra-ui/react";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import type { FloatingPanelResizeAnchor, FloatingPanelResizeCorner } from "./floating-side-panel-geometry";
 import type { useFloatingSidePanel } from "./use-floating-side-panel";
 
@@ -18,7 +19,7 @@ export const FloatingSidePanelResizeHandle = (props: FloatingSidePanelResizeHand
         <Box
           key={corner}
           as="button"
-          aria-label={`Resize Side Panel from top ${corner === "nw" ? "left" : "right"}`}
+          aria-label={workbenchText(corner === "nw" ? "resizeSideFromLeft" : "resizeSideFromRight")}
           data-resize-direction={corner}
           layerStyle="floatingPanelResizeHandle"
           {...props.resizeProps(corner)}

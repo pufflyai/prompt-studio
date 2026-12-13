@@ -10,6 +10,7 @@ import {
 } from "@pstdio/ui";
 import { Minimize2, Minus, SquareArrowOutUpRight } from "lucide-react";
 import { type ReactNode, useLayoutEffect, useRef } from "react";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
 import { sidePanelBubblePreferences } from "../../model/controllers/side-panel/side-panel-bubble";
 import { WorkbenchFocusRegion } from "../focus/focus-region";
@@ -38,13 +39,16 @@ const floatingPanelBottom = (bottomOffset: string | undefined) =>
 
 const launcherBottom = (bottomOffset: string | undefined) => (bottomOffset ? `calc(${bottomOffset} + 1.5rem)` : "6");
 
-const WorkbenchSidePanelTitle = () => (
-  <Box flex="1" minW="0">
-    <Text textStyle="label/S/medium" color="fg" truncate>
-      Side Panel
-    </Text>
-  </Box>
-);
+const WorkbenchSidePanelTitle = () => {
+  const { t: translate } = useWorkbenchTranslation();
+  return (
+    <Box flex="1" minW="0">
+      <Text textStyle="label/S/medium" color="fg" truncate>
+        {translate("sidePanel")}
+      </Text>
+    </Box>
+  );
+};
 
 interface WorkbenchSidePanelHeaderProps {
   header?: ReactNode;
@@ -57,6 +61,7 @@ const WorkbenchSidePanelHeader = (props: WorkbenchSidePanelHeaderProps) => {
 };
 
 export const WorkbenchAttachedSidePanel = (props: WorkbenchSidePanelProps) => {
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, contentSlotRef, header } = props;
   const canFloat = useWorkbenchStore(workbench.modes.store, () => workbench.sidePanel.canFloat());
   const mode = useWorkbenchStore(workbench.layout.store, () => workbench.sidePanel.getMode());
@@ -86,11 +91,11 @@ export const WorkbenchAttachedSidePanel = (props: WorkbenchSidePanelProps) => {
             >
               <WorkbenchSidePanelHeader header={header} />
               {canFloat ? (
-                <Tooltip content="Float Side Panel">
+                <Tooltip content={translate("floatSidePanel")}>
                   <IconButton
                     size={PANEL_HEADER_CONTROL_SIZE}
                     variant="ghost"
-                    aria-label="Float Side Panel"
+                    aria-label={translate("floatSidePanel")}
                     onClick={() => workbench.shell.setSidePanelPresentation("floating")}
                   >
                     <Minimize2 size={16} />
@@ -129,6 +134,7 @@ export const useSidePanelLauncherVisible = (workbench: WorkbenchCore, available:
 };
 
 export const WorkbenchFloatingSidePanel = (props: WorkbenchFloatingSidePanelProps) => {
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, contentSlotRef, bottomOffset, header, bubbleIcon, onOpen, available = true } = props;
   const mode = useWorkbenchStore(workbench.layout.store, () => workbench.sidePanel.getMode());
   const fullscreen = useWorkbenchStore(workbench.fullscreen.store, (state) => state);
@@ -174,16 +180,16 @@ export const WorkbenchFloatingSidePanel = (props: WorkbenchFloatingSidePanelProp
       <BubblePanel
         ref={panelRef}
         isOpen={visible}
-        aria-label="Side Panel"
+        aria-label={translate("sidePanel")}
         testId="workbench-side-panel-floating"
-        closeLabel="Close Side Panel"
+        closeLabel={translate("closeSidePanel")}
         containerProps={{
           bottom: floatingPanelBottom(bottomOffset),
           ...position.frameProps,
           "data-workbench-panel": "side",
           bg: workbenchBackgrounds.main,
         }}
-        popOutLabel="Reattach Side Panel"
+        popOutLabel={translate("reattachSidePanel")}
         header={
           visible && policy.showHeader ? (
             <ResourceContextMenu actions={position.actions}>
@@ -192,7 +198,7 @@ export const WorkbenchFloatingSidePanel = (props: WorkbenchFloatingSidePanelProp
                 borderColor="border.subtle"
                 variant="main"
                 gap="sm"
-                aria-label="Side panel header"
+                aria-label={translate("sidePanelHeader")}
                 aria-keyshortcuts="Alt+Shift+ArrowLeft Alt+Shift+ArrowRight"
                 data-workbench-panel-header="side"
                 tabIndex={0}
@@ -211,11 +217,11 @@ export const WorkbenchFloatingSidePanel = (props: WorkbenchFloatingSidePanelProp
               >
                 <WorkbenchSidePanelHeader header={header} />
                 {!fullscreen.active ? (
-                  <Tooltip content="Reattach Side Panel">
+                  <Tooltip content={translate("reattachSidePanel")}>
                     <IconButton
                       size={PANEL_HEADER_CONTROL_SIZE}
                       variant="ghost"
-                      aria-label="Reattach Side Panel"
+                      aria-label={translate("reattachSidePanel")}
                       onClick={() => workbench.shell.setSidePanelPresentation("attached")}
                     >
                       <SquareArrowOutUpRight size={16} />
@@ -223,11 +229,11 @@ export const WorkbenchFloatingSidePanel = (props: WorkbenchFloatingSidePanelProp
                   </Tooltip>
                 ) : null}
                 {policy.canClose ? (
-                  <Tooltip content="Close Side Panel">
+                  <Tooltip content={translate("closeSidePanel")}>
                     <IconButton
                       size={PANEL_HEADER_CONTROL_SIZE}
                       variant="ghost"
-                      aria-label="Close Side Panel"
+                      aria-label={translate("closeSidePanel")}
                       onClick={() =>
                         fullscreen.active
                           ? workbench.fullscreen.hideSide()

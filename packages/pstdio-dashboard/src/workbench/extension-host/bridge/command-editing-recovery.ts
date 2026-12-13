@@ -1,4 +1,5 @@
 import type { ScopedQueryClient } from "@pstdio/sdk/extensions";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import { getWorkbenchOperations, operationSubject } from "../../model/registries/mutations/operations";
 import type { TrackEditingCommand } from "./command-editing-journal";
 import type { CommandEditingOpen, EditingOwner } from "./command-editing-types";
@@ -30,7 +31,7 @@ export const createCommandEditingRecovery = (
       domain: "command.editing",
       projectId: owner.projectId,
       subjects: [operationSubject("command-editing", owner.projectId, owner.extensionId, open.key)],
-      title: "Save shared changes",
+      title: workbenchText("saveSharedChanges"),
       draft: {
         commandId: open.command.commandId,
         get changes() {

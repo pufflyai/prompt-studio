@@ -2,6 +2,7 @@ import { Box } from "@chakra-ui/react";
 import type { ChatAttachment, ChatDraft, ChatQueuedRequest } from "@pstdio/sdk/extensions";
 import { type ChatLinkHandler, ChatPanel } from "@pstdio/ui/chat-ui";
 import { type ComponentProps, type ComponentType, useCallback, useState, useSyncExternalStore } from "react";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import { visibleChatDraftAttachments } from "../../extension-host/contributions/chat-pending-submission";
 import type { ChatSession } from "../../extension-host/contributions/chat-session";
 import type { CommandParamFieldRenderer } from "../../shell/command-palette/command-param-field";
@@ -223,13 +224,13 @@ const NativeChatConversation = (props: NativeChatViewProps & { reading: boolean;
             onForkMessage={forkMessage}
             forkDisabledReason={
               conversation.fork?.disabledReason ??
-              (conversation.readOnly ? "This conversation is read only." : undefined)
+              (conversation.readOnly ? workbenchText("conversationReadOnly") : undefined)
             }
             loading={loading}
             emptyStateContent={host.account?.setup ?? host.account?.progress}
-            emptyStateTitle={props.emptyTitle ?? "No messages yet"}
-            emptyStateDescription={props.emptyDescription ?? "Send a message to start this session."}
-            chatInputPlaceholder="Reply to the agent..."
+            emptyStateTitle={props.emptyTitle ?? workbenchText("noMessages")}
+            emptyStateDescription={props.emptyDescription ?? workbenchText("startSessionWithMessage")}
+            chatInputPlaceholder={workbenchText("replyToAgent")}
             chatInputAutoFocus={props.visible !== false}
             chatInputDraft={session.draftText}
             canSubmitDraft={host.account?.blocked ? (text) => host.account?.isCommand(text) === true : undefined}

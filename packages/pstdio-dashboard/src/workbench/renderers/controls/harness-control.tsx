@@ -1,5 +1,6 @@
 import { Text } from "@chakra-ui/react";
 import type { ControlValue, HarnessControl as HarnessControlDeclaration } from "@pstdio/sdk/extensions";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { CommandParamFieldRenderer } from "../../shell/command-palette/command-param-field";
 
 interface HarnessControlProps {
@@ -10,6 +11,15 @@ interface HarnessControlProps {
   renderParamField?: CommandParamFieldRenderer;
   onChange: (value: ControlValue) => void;
 }
+
+const HarnessUnavailable = () => {
+  const { t: translate } = useWorkbenchTranslation();
+  return (
+    <Text textStyle="label/S/regular" color="fg.muted">
+      {translate("harnessUnavailable")}
+    </Text>
+  );
+};
 
 export const HarnessControl = (props: HarnessControlProps) => {
   const { param, value, readOnly, renderParamField, onChange } = props;
@@ -27,10 +37,5 @@ export const HarnessControl = (props: HarnessControlProps) => {
       if (!readOnly && !param.readOnly && typeof next === "string") onChange(JSON.parse(next));
     },
   });
-  if (field) return field;
-  return (
-    <Text textStyle="label/S/regular" color="fg.muted">
-      Harness selection is unavailable in this host.
-    </Text>
-  );
+  return field || <HarnessUnavailable />;
 };

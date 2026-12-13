@@ -2,10 +2,11 @@ import { Box, useSlotRecipe } from "@chakra-ui/react";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { ScopedPopover as Popover, ResourceContextMenu } from "@pstdio/ui";
 import { useEffect, useState } from "react";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore, WorkbenchStatusBarItem, WorkbenchWidgetPlacement } from "../../model";
 import { WorkbenchWidgetHost } from "../region/widget-host";
 import { ViewActivityContext } from "../shared/view-activity-context";
-import { statusBarSlotLabels, statusBarSlots } from "./status-bar-layout";
+import { statusBarSlots } from "./status-bar-layout";
 import { StatusItemPopover } from "./status-item-content";
 
 interface StatusBarItemProps {
@@ -19,6 +20,7 @@ interface StatusBarItemProps {
 }
 
 export const StatusBarItem = (props: StatusBarItemProps) => {
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, placement, items, visible, left, previewLeft, activeId } = props;
   const styles = useSlotRecipe({ key: "statusBar" })();
   const id = placement.widgetId;
@@ -111,7 +113,9 @@ export const StatusBarItem = (props: StatusBarItemProps) => {
     <ResourceContextMenu
       actions={statusBarSlots.map((slot) => ({
         key: slot,
-        label: `Align ${statusBarSlotLabels[slot]}`,
+        label: translate(
+          { leading: "statusAlignLeft", center: "statusAlignCenter", trailing: "statusAlignRight" }[slot],
+        ),
         isSelected: item?.slot === slot,
         onClick: () => {
           if (item?.slot !== slot) workbench.statusBar.moveItem(id, slot);

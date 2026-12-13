@@ -1,44 +1,44 @@
 {
   "confirmDeletePrivateData": "Supprimer de cet appareil toutes les données privées de ce projet ?",
+  "opening": {
+    "title": "Ouverture de {{name}}",
+    "preparing": "Préparation des fichiers du projet…",
+    "downloading": "En attente du contenu du projet…",
+    "failed": "Impossible d’ouvrir ce projet",
+    "retry": "Réessayer",
+    "back": "Projets",
+    "downloadFailed": "Une partie du contenu du projet n’a pas pu être téléchargée. Réessayez pour continuer.",
+    "offline": "Connectez-vous à Internet pour télécharger ce projet pour la première fois."
+  },
   "loading": "Chargement des projets...",
   "chatInput": {
     "agent": {
-      "selectLabel": "Sélectionner un harness",
-      "unknown": "Aucun harness disponible",
-      "loading": "Chargement des harness..."
+      "selectLabel": "Sélectionner un environnement d’agent",
+      "unknown": "Aucun environnement d’agent disponible",
+      "loading": "Chargement des environnements d’agent…"
     },
     "model": {
       "selectLabel": "Sélectionner un modèle",
+      "searchPlaceholder": "Rechercher des modèles…",
       "none": "Aucun modèle",
       "noneAvailable": "Aucun modèle disponible",
       "loading": "Chargement des modèles..."
     }
   },
   "projectSettings": {
-    "machineTokens": {
-      "title": "Jetons machine",
-      "description": "Émettez des identifiants temporaires pour des commandes d’automatisation précises de ce projet.",
-      "issuedTitle": "Copiez ce jeton maintenant",
-      "issuedDescription": "Le jeton brut n’est affiché qu’une fois et ne pourra pas être récupéré.",
-      "copy": "Copier",
-      "issueTitle": "Émettre un jeton",
-      "name": "Responsable et objectif",
-      "scopes": "Identifiants de commande autorisés",
-      "scopesHint": "Saisissez un identifiant de commande activée pour l’automatisation par ligne.",
-      "expiry": "Expire dans (jours)",
-      "issue": "Émettre le jeton",
-      "issueFailed": "Échec de l’émission du jeton machine",
-      "activeTitle": "Jetons actifs",
-      "empty": "Aucun jeton machine actif.",
-      "expires": "Expire le {{date}}",
-      "revoke": "Révoquer"
-    },
     "extensionsPanel": {
       "empty": "Aucune extension installée pour ce projet.",
       "loadError": "Échec du chargement des extensions.",
       "title": "Extensions",
       "searchPlaceholder": "Rechercher des extensions…",
       "installedGroup": "Installées",
+      "marketplace": {
+        "group": "Disponibles · {{count}}",
+        "allInstalled": "Toutes les extensions disponibles sont installées.",
+        "install": "Installer",
+        "installSucceeded": "{{name}} a bien été installée",
+        "installFailed": "Impossible d’installer l’extension"
+      },
       "noSearchResults": "Aucune extension ne correspond à \"{{query}}\".",
       "noDescription": "Aucune description fournie.",
       "scope": {
@@ -58,27 +58,39 @@
         "lastLoaded": "Dernier chargement {{time}}",
         "unknownError": "L'extension n'a pas pu être chargée.",
         "copyError": "Copier l'erreur",
-        "errorCopied": "Erreur copiée"
+        "errorCopied": "Erreur copiée",
+        "issues_many": "{{count}} problèmes"
       },
       "upgrade": {
         "reviewNeeded": "Mise à jour en pause",
         "waiting": "En attente de mise à niveau",
         "action": "Mettre à niveau",
         "current": "L'extension est déjà à jour",
-        "failed": "Échec de la mise à niveau de l'extension"
+        "failed": "Échec de la mise à niveau de l'extension",
+        "chooseVersion": "Choisir une version"
       },
       "upgradeAll": {
         "action": "Tout mettre à niveau",
         "succeeded_one": "{{count}} extension mise à niveau",
         "succeeded_other": "{{count}} extensions mises à niveau",
         "failed_one": "{{count}} extension n'a pas pu être mise à niveau",
-        "failed_other": "{{count}} extensions n'ont pas pu être mises à niveau"
+        "failed_other": "{{count}} extensions n'ont pas pu être mises à niveau",
+        "succeeded_many": "{{count}} extensions mises à niveau",
+        "failed_many": "{{count}} extensions n'ont pas pu être mises à niveau"
       },
       "reload": {
         "action": "Recharger",
         "hint": "Le dossier source a changé. Rechargez pour utiliser la nouvelle version.",
         "succeeded": "Modifications locales chargées",
-        "failed": "Modifications locales refusées"
+        "failed": "Modifications locales refusées",
+        "extension": "Recharger l’extension",
+        "requiredTitle": "{{name}} doit être rechargé",
+        "errorTitle": "Impossible de recharger {{name}}",
+        "errorDetail": "Impossible de charger l’extension.",
+        "managedHint": "Demandez au propriétaire de votre équipe de recharger cette extension.",
+        "unavailableHint": "Ouvrez Extensions pour vérifier si vous pouvez recharger cette extension.",
+        "reloadedTitle": "{{name}} a bien été rechargé",
+        "retryHint": "Réessayez l’action."
       },
       "dropZone": {
         "title": "Déposez un dossier d'extension ici",
@@ -99,9 +111,9 @@
         "title": "Connexions",
         "description": "Connectez cette extension à ses services distants. Les identifiants restent dans l’hôte Prompt Studio.",
         "globalScope": "Partagée entre tous les projets locaux sur cet appareil.",
-        "endpoint": "Point de terminaison",
-        "apiToken": "Jeton d’API",
+        "endpoint": "URL du service",
         "credential": "Identifiant",
+        "apiToken": "Jeton d’API",
         "credentialUnchanged": "Laissez vide pour conserver l’identifiant actuel",
         "credentialRequired": "Saisissez un identifiant",
         "connected": "Authentifiée",
@@ -121,7 +133,8 @@
         "revokeSignIn": "Révoquer l’accès",
         "revokeSharedSignIn": "Révoquer l’accès partagé",
         "saved": "Connexion enregistrée",
-        "actionFailed": "Échec de l’action sur la connexion"
+        "actionFailed": "Échec de l’action sur la connexion",
+        "oauthAuthorizationFailed": "La connexion a échoué. Réessayez de vous connecter au service."
       },
       "environmentAccess": {
         "title": "Accès à l’environnement",
@@ -149,7 +162,7 @@
         "deleteHint": "Supprimer les fichiers de cette extension et la retirer du projet.",
         "copyCommand": "Copier la commande",
         "contributionKinds": {
-          "harnesses": "Harness",
+          "harnesses": "Environnements d’agent",
           "commands": "Commandes",
           "modes": "Modes",
           "views": "Vues",
@@ -218,13 +231,56 @@
         "source": "Cette source est requise par un projet d’équipe. Son propriétaire gère les mises à jour et la suppression.",
         "unavailable": "Connectez-vous au Cloud pour vérifier les actions disponibles."
       }
+    },
+    "machineTokens": {
+      "title": "Jetons machine",
+      "description": "Émettez des identifiants temporaires pour des commandes d’automatisation précises de ce projet.",
+      "issuedTitle": "Copiez ce jeton maintenant",
+      "issuedDescription": "Le jeton brut n’est affiché qu’une fois et ne pourra pas être récupéré.",
+      "copy": "Copier",
+      "issueTitle": "Émettre un jeton",
+      "name": "Responsable et objectif",
+      "scopes": "Identifiants de commande autorisés",
+      "scopesHint": "Saisissez un identifiant de commande activée pour l’automatisation par ligne.",
+      "expiry": "Expire dans (jours)",
+      "issue": "Émettre le jeton",
+      "issueFailed": "Échec de l’émission du jeton machine",
+      "activeTitle": "Jetons actifs",
+      "empty": "Aucun jeton machine actif.",
+      "expires": "Expire le {{date}}",
+      "revoke": "Révoquer"
     }
   },
   "list": {
     "settings": "Paramètres",
     "createProject": "Créer un projet",
+    "searchPlaceholder": "Rechercher des projets…",
     "noProjectsYet": "Aucun projet pour le moment",
-    "noProjectsDescription": "Créez votre premier projet pour commencer."
+    "noProjectsDescription": "Créez votre premier projet pour commencer.",
+    "noSearchResults": "Aucun projet ne correspond à votre recherche.",
+    "noFolder": "Aucun dossier sur cet appareil",
+    "cloudNotOnDevice": "Cloud · pas encore sur cet appareil",
+    "cloudWaiting": "Cloud · en attente de téléchargement",
+    "cloudReady": "Cloud · disponible hors ligne · aucun dossier pour le moment",
+    "cloud": "Cloud",
+    "cloudNeedsAttention": "Cloud · action requise",
+    "localPath": "{{path}} · local",
+    "cloudOnly": "Uniquement dans le cloud",
+    "cloudDeleting": "Suppression du projet cloud",
+    "cloudRemovalPending": "La suppression locale nécessite une intervention"
+  },
+  "folder": {
+    "title": "Les fichiers de {{name}} ne sont pas sur cet appareil",
+    "description": "Les espaces de travail et les vues de fichiers utilisent le dossier du projet. Choisissez comment l’obtenir.",
+    "clone": "Cloner depuis {{remote}}",
+    "clonePath": "Dossier de destination du clone",
+    "browse": "Parcourir",
+    "existing": "Utiliser un dossier qui contient déjà le projet",
+    "existingHint": "Si vous avez déjà récupéré le dépôt, choisissez son dossier. Prompt Studio vérifiera qu’il s’agit du même dépôt.",
+    "existingHintNoRemote": "Choisissez le dossier qui contient les fichiers de ce projet.",
+    "notNow": "Pas maintenant",
+    "cloneAndContinue": "Cloner et continuer",
+    "chooseFolder": "Choisir le dossier"
   },
   "harnessAccount": {
     "login": "Se connecter",
@@ -237,10 +293,10 @@
     "cancel": "Annuler",
     "close": "Fermer",
     "managed": "Identifiants gérés par l’environnement",
-    "unavailable": "La configuration du compte n’est pas disponible pour cet agent.",
+    "unavailable": "La configuration du compte est indisponible pour cet environnement d’agent.",
     "requiredDescription": "Connectez-vous pour envoyer des messages. Vous pouvez aussi saisir /login dans le chat.",
-    "noHarnessTitle": "Aucun agent disponible",
-    "noHarnessDescription": "Activez une extension d’agent pour commencer une conversation.",
+    "noHarnessTitle": "Aucun environnement d’agent disponible",
+    "noHarnessDescription": "Activez un environnement d’agent dans Extensions pour commencer à discuter.",
     "extensions": "Voir les extensions",
     "noArguments": "{{command}} n’accepte pas d’arguments.",
     "deviceInstructions": "Saisissez ce code sur la page de connexion.",

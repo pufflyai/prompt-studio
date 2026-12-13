@@ -1,0 +1,12 @@
+{
+  "themes.monokai.title": "Monokai",
+  "themes.monokai.description": "Thème de couleurs Monokai pour l’application et l’éditeur Prompt Studio.",
+  "themes.solarizedLight.title": "Solarized clair",
+  "themes.solarizedLight.description": "Thème de couleurs Solarized clair pour Prompt Studio.",
+  "themes.solarizedDark.title": "Solarized sombre",
+  "themes.solarizedDark.description": "Thème de couleurs Solarized sombre pour Prompt Studio.",
+  "themes.dracula.title": "Dracula",
+  "themes.dracula.description": "Thème de couleurs Dracula pour l’application et l’éditeur Prompt Studio.",
+  "fileIconThemes.seti.title": "Seti",
+  "fileIconThemes.seti.description": "Thème d’icônes de fichier de style Seti avec police intégrée."
+}

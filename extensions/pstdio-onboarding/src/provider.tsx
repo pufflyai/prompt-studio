@@ -9,6 +9,7 @@ import es from "../l10n/es.json";
 import fr from "../l10n/fr.json";
 import ja from "../l10n/ja.json";
 import ko from "../l10n/ko.json";
+import sv from "../l10n/sv.json";
 import zhHans from "../l10n/zh-Hans.json";
 import zhHant from "../l10n/zh-Hant.json";
 
@@ -22,7 +23,7 @@ export const SetupProvider = ({ children, language = "en" }: { children: ReactNo
       initAsync: false,
       interpolation: { escapeValue: false },
       resources: Object.fromEntries(
-        Object.entries({ en, es, fr, ja, ko, "zh-Hans": zhHans, "zh-Hant": zhHant }).map(([key, common]) => [
+        Object.entries({ en, es, fr, ja, ko, sv, "zh-Hans": zhHans, "zh-Hant": zhHant }).map(([key, common]) => [
           key,
           { common },
         ]),

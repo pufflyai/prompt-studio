@@ -1,6 +1,7 @@
 import { Box, Text } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
+import { getWriter } from "@/lib/sync/collections";
 import { createWorkbench } from "@/workbench/public/index";
 import {
   createWorkbenchSettingsModule,
@@ -18,6 +19,13 @@ const ProjectSelectionStory = (props: { platform?: string }) => {
   const { platform } = props;
   const [controller] = useState(() => new DesktopProjectTabsController([], async () => {}));
   const [workbench] = useState(() => {
+    // The preview has no browser session or persistent storage.
+    if (window.origin === "null") Object.defineProperty(window, "localStorage", { value: undefined });
+    getWriter("projects")?.truncateAndWrite([
+      { id: "design", name: "Design" },
+      { id: "studio", name: "Studio" },
+      { id: "studio-docs", name: "Studio Docs" },
+    ]);
     const workbench = createWorkbench();
     workbench.registerModule(createWorkbenchTerminalModule());
     workbench.registerModule(createProjectsModule({ projectTabs: platform ? controller : undefined }));
@@ -72,6 +80,7 @@ export default meta;
 type Story = CanvasFrame<typeof meta>;
 export const Browser: Story = {
   id: "dashboard-project-selection--browser",
+  description: "Search is focused on opening. Use Up and Down to highlight a project and Enter to open it.",
 };
 export const Mac: Story = {
   id: "dashboard-project-selection--mac",

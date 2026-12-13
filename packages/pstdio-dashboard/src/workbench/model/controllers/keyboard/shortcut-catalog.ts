@@ -1,4 +1,6 @@
+import { workbenchNavigationName, workbenchText } from "@/workbench/model/shared/localization";
 import { getKeybindingSteps, type RegisteredKeybinding } from "../../registries/keybindings/keybinding-registry";
+import { WORKBENCH_KEYBOARD_SELECT_TAB_COMMAND_ID } from "../../registries/keybindings/keyboard-entry-commands";
 import { sharedShortcutLayer, shortcutLayers } from "../../registries/keybindings/shortcut-preferences";
 import type { NavigationTarget } from "../../registries/navigation/navigation-registry";
 import { getNavigationTargetKey } from "../../registries/navigation/navigation-target-key";
@@ -12,9 +14,10 @@ import { shortcutActionLabel } from "./shortcut-label";
 const navigationLabel = (label: string) => {
   if (/^back to\s+/i.test(label)) return label;
   const direction = /^(?:navigate|go) (back|forward)$/i.exec(label);
-  if (direction) return `Go ${direction[1]!.toLowerCase()}`;
+  if (direction) return workbenchText(direction[1]?.toLowerCase() === "back" ? "goBack" : "goForward");
   const destination = label.replace(/^(?:open|go to)\s+/i, "");
-  return `Go to ${destination.charAt(0).toLowerCase()}${destination.slice(1)}`;
+  const name = workbenchNavigationName(destination.charAt(0)) + destination.slice(1);
+  return workbenchText("goToDestination", { name });
 };
 
 export interface ResolvedShortcut {
@@ -25,8 +28,15 @@ export interface ResolvedShortcut {
   disabled: boolean;
   targets: KeyboardPresentation[];
 }
-export const shortcutLabel = (core: WorkbenchCore, binding: RegisteredKeybinding) =>
-  binding.label ?? shortcutActionLabel(core, binding.action);
+export const shortcutLabel = (core: WorkbenchCore, binding: RegisteredKeybinding) => {
+  const { action } = binding;
+  if (binding.label) return binding.label;
+  if (action.kind === "command" && action.commandId === WORKBENCH_KEYBOARD_SELECT_TAB_COMMAND_ID) {
+    const number = (action.args as { number?: unknown } | undefined)?.number;
+    if (typeof number === "number") return workbenchText("selectTabNumber", { number });
+  }
+  return shortcutActionLabel(core, action);
+};
 type AvailabilityCore = Pick<WorkbenchCore, "context" | "commands" | "keyboard">;
 const applicable = (core: AvailabilityCore, binding: RegisteredKeybinding, target?: KeyboardPresentation) => {
   const values = target

@@ -1,3 +1,4 @@
+import { workbenchText } from "@/workbench/model/shared/localization";
 import type {
   ResourceBrowseEntry,
   ResourceRef,
@@ -79,15 +80,16 @@ export const listOpenResourceChoices = (
       const registered = workbench.resources.getKind(kind);
       if (choices.has(kind) || !registered || !searchable.has(kind)) continue;
       const name = registered.label.toLowerCase();
-      const label = `Open ${name}`;
-      if (titles.has(label.toLowerCase())) continue;
+      const label = workbenchText("openNamed", { name });
+      if (titles.has(label.toLowerCase()) || titles.has(workbenchText("openNamed", { name, lng: "en" }).toLowerCase()))
+        continue;
       choices.set(kind, {
         kind,
         label,
         icon: registered.icon,
         open: () =>
           workbench.commandPalette.open({
-            resourceSearch: createResourceSearch(workbench, kind, label, `Search ${name}s`, open),
+            resourceSearch: createResourceSearch(workbench, kind, label, workbenchText("searchResources"), open),
           }),
       });
     }
