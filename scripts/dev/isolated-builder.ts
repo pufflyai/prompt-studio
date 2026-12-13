@@ -31,12 +31,19 @@ export const buildManagedPreview = ({
   const build = services[service]?.build;
   if (!build) throw new Error(`There is no build configuration for ${service}.`);
   const image = `${projectName}-${service}:latest`;
-  const result = spawnSync("docker", ["buildx", "bake", "--file", "-", "--builder", builder, "--load", service], {
-    cwd,
-    env,
-    input: JSON.stringify({ services: { [service]: { image, build } } }),
-    stdio: ["pipe", "inherit", "inherit"],
-  });
+  const help = spawnSync("docker", ["buildx", "bake", "--help"], { cwd, env, encoding: "utf8" });
+  const ca = env.PSTDIO_ISOLATED_CA_DIR;
+  const allow = ca && help.stdout?.includes("--allow") ? [`--allow=fs.read=${ca}`] : [];
+  const result = spawnSync(
+    "docker",
+    ["buildx", "bake", ...allow, "--file", "-", "--builder", builder, "--load", service],
+    {
+      cwd,
+      env,
+      input: JSON.stringify({ services: { [service]: { image, build } } }),
+      stdio: ["pipe", "inherit", "inherit"],
+    },
+  );
   if (result.status !== 0) process.exit(result.status ?? 1);
   return true;
 };
