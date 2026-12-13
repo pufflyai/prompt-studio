@@ -67,14 +67,21 @@ export const request = async (ctx: CommandContext, path: string, deployment?: De
     const response = await ctx.connections.request(connectionId, {
       method: "GET",
       path,
-      headers: deployment ? { "x-pstdio-monitoring-deployment": deployment.id } : undefined,
+      headers: deployment
+        ? {
+            "x-pstdio-monitoring-deployment": deployment.id,
+            "x-pstdio-monitoring-manager-origin": deployment.managerOrigin,
+          }
+        : undefined,
       timeoutMs: 10_000,
       signal: ctx.signal,
     });
     if (
       response.status !== 200 ||
       JSON.stringify(response.body).length > 2 * 1024 ** 2 ||
-      (deployment && response.headers["x-pstdio-monitoring-deployment"] !== deployment.id)
+      (deployment &&
+        (response.headers["x-pstdio-monitoring-deployment"] !== deployment.id ||
+          response.headers["x-pstdio-monitoring-manager-origin"] !== deployment.managerOrigin))
     )
       throw new Error("Monitoring query unavailable");
     return response.body;

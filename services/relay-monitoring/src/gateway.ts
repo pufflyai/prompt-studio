@@ -15,6 +15,7 @@ const hash = (value: string) => createHash("sha256").update(value).digest();
 const json = (error: string, status: number) =>
   Response.json({ error }, { status, headers: { "cache-control": "no-store" } });
 const deploymentHeader = "x-pstdio-monitoring-deployment";
+const managerOriginHeader = "x-pstdio-monitoring-manager-origin";
 const routes = {
   "GET /prometheus/api/v1/query": { role: "reader", backend: "metricsOrigin", path: "/api/v1/query" },
   "GET /prometheus/api/v1/query_range": { role: "reader", backend: "metricsOrigin", path: "/api/v1/query_range" },
@@ -62,7 +63,11 @@ const cancelBody = async (request: Request) => {
 };
 const matchesDeployment = (request: Request, config: GatewayConfig) => {
   const expectedDeployment = request.headers.get(deploymentHeader);
-  return expectedDeployment === null || expectedDeployment === config.deployment?.id;
+  const expectedManager = request.headers.get(managerOriginHeader);
+  return (
+    (expectedDeployment === null || expectedDeployment === config.deployment?.id) &&
+    (expectedManager === null || expectedManager === config.deployment?.managerOrigin)
+  );
 };
 const healthRequest = (request: Request, url: URL) =>
   request.method === "GET" && url.pathname === "/health" && !url.search;
@@ -142,7 +147,10 @@ const forward = async (request: Request, target: URL, config: GatewayConfig) => 
     headers: {
       "content-type": response.headers.get("content-type") ?? "application/octet-stream",
       "x-monitoring-environment": config.environment,
-      ...(config.deployment && { [deploymentHeader]: config.deployment.id }),
+      ...(config.deployment && {
+        [deploymentHeader]: config.deployment.id,
+        [managerOriginHeader]: config.deployment.managerOrigin,
+      }),
       "cache-control": "no-store",
     },
   });
