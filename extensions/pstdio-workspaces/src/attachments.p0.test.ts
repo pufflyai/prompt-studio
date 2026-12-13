@@ -53,6 +53,8 @@ test("opens an unplaced related resource in a Side preview and respects an expli
   ]);
   const inMain = { ...target, region: "main" as const };
   expect(await activation({ ...attachment, resource: linked }, inMain)).toEqual([inMain]);
+  const resourceFree = { ...target, resource: undefined };
+  expect(await activation({ ...attachment, resource: linked }, resourceFree)).toEqual([resourceFree]);
 });
 
 test("opens details for scratch and for a resource whose link is unavailable", async () => {

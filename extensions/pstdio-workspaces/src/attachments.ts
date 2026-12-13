@@ -49,7 +49,7 @@ const linkedTarget = async (ctx: ExtensionContextBase, resource?: ResourceRef) =
   if (!resource) return undefined;
   const [opening] = await ctx.resources.resolveOpenings([resource]);
   const target = opening?.target;
-  if (!target || target.kind === "compound" || target.region) return target;
+  if (!target || target.kind === "compound" || target.region || !target.resource) return target;
   return { ...target, region: "side" as const, open: target.open ?? ("preview" as const) };
 };
 
