@@ -1,6 +1,7 @@
 import { createCoreResourceActivity } from "../core-records/activity";
 import type { ActivityInput } from "../core-records/activity-types";
 import { createHistoryRelations } from "../core-records/history/relations";
+import { createHistorySessionReads } from "../core-records/history/session-reads";
 import { createHistoryWorkspaceReads, type HistoryWorkspaceReadOptions } from "../core-records/history/workspace-reads";
 import { createCoreResourceLinks } from "../core-records/links";
 import type { createPreferenceUsage } from "../core-records/preference-usage";
@@ -50,6 +51,15 @@ export const createCoreRecordServices = (input: {
   const settingSource = createSettingSourceFactory({ preferences, records });
   return {
     history,
+    historySessionReads: (options: HistoryWorkspaceReadOptions) =>
+      createHistorySessionReads({
+        ...options,
+        records,
+        local: context.local,
+        relations: history,
+        open,
+        peek: input.peek,
+      }),
     historyWorkspaceReads: (options: HistoryWorkspaceReadOptions) =>
       createHistoryWorkspaceReads({
         ...options,

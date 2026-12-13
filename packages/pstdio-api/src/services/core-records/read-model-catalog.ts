@@ -1,4 +1,5 @@
 import type { RecordReadModelBundle } from "pstdio-api-contracts/extension-kernel";
+import { historySessionModel } from "./history/session-model";
 import { historyWorkspaceModel } from "./history/workspace-model";
 
 const freeze = <T>(value: T): T => {
@@ -10,4 +11,7 @@ const freeze = <T>(value: T): T => {
 };
 
 /** Complete immutable application Core source, shared by every Core model capture. */
-export const coreReadModelCatalog: readonly RecordReadModelBundle[] = freeze([historyWorkspaceModel]);
+export const coreReadModelCatalog: readonly RecordReadModelBundle[] = freeze([
+  historyWorkspaceModel,
+  historySessionModel,
+]);
