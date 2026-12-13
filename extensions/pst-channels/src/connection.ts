@@ -8,6 +8,7 @@ import {
   params,
   projectEvents,
 } from "@pstdio/sdk/extensions";
+import { supportsTaskAuthority } from "./authorization";
 import { runGateway } from "./gateway-process";
 import { slackTeamId } from "./gateway-protocol";
 import {
@@ -226,7 +227,7 @@ const status = defineCommand({
   cli: true,
   async run(ctx) {
     const { record, value } = await readConnection(ctx.storage);
-    return value ? { ...value, revision: record.revision, productionSendsAvailable: false } : null;
+    return value ? { ...value, revision: record.revision, productionSendsAvailable: supportsTaskAuthority(ctx) } : null;
   },
 });
 
@@ -269,7 +270,11 @@ const reconcileConnection = async (ctx: ExtensionContextBase) => {
   const { record, value } = await readConnection(ctx.storage);
   if (!value || (await ctx.workspaces.getCapacity()).deviceId !== value.deviceId) return;
   const local = (await ctx.account.projectSyncStatus()).state === "local";
-  if (local && (await reconcileInterruptedDeliveries(ctx.storage))) {
+  const workerIsActive = async (id: string) => {
+    const run = await ctx.automation.get(id);
+    return run?.status === "queued" || run?.status === "running";
+  };
+  if (local && (await reconcileInterruptedDeliveries(ctx.storage, workerIsActive))) {
     await ctx.events.emit(channelsChanged, { section: "deliveries" });
   }
   if (!value.desired || !local) {

@@ -1,6 +1,7 @@
 import { lstatSync, mkdirSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { encodeGatewayFrame, type GatewayFrame, slackTeamId, slackTokenVariable } from "./gateway-protocol";
+import { serveGatewayRequests } from "./gateway-transport";
 import { openSlackOutbound, SlackConnectionError } from "./slack-outbound";
 
 const stateDirectory = () => {
@@ -31,11 +32,12 @@ const run = async () => {
       token: process.env[slackTokenVariable],
     });
     try {
+      const serve = serveGatewayRequests({ teamId, generation }, transport);
       report("verified");
-      // C1 keeps an outbound transport only. The child never accepts inbound Slack events or posts.
-      // Its host supervisor closes stdin on stop or terminates the owned process tree.
-      for await (const _chunk of Bun.stdin.stream()) {
-        // There are no callable child methods before production send authority is available.
+      for await (const chunk of Bun.stdin.stream()) {
+        for await (const response of serve(chunk)) {
+          process.stdout.write(encodeGatewayFrame(response));
+        }
       }
     } finally {
       await transport.close();
