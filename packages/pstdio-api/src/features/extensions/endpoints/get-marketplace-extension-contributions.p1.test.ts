@@ -17,7 +17,7 @@ afterEach(async () => {
   for (const root of tempRoots.splice(0)) rmSync(root, { force: true, recursive: true });
 });
 
-const start = async (release: { source: "git" | "registry"; ref: string }, name = "pstdio-reports") => {
+const start = async (release: { source: "git" | "registry"; ref: string }, name = "pstdio-notes") => {
   const root = mkdtempSync(join(tmpdir(), "pstdio-marketplace-contributions-"));
   tempRoots.push(root);
   const install = mock(async () => {
@@ -109,14 +109,14 @@ test("reads only public JSON for the compatible release and never stages an unin
 
 test("shows preview unavailable for a legacy source without preparing its code", async () => {
   const { app, root, read, install } = await start({ source: "git", ref: "pstdio@0.27.0" });
-  const sourcePath = join(root, "other-report-tool");
-  await Bun.write(join(sourcePath, "package.json"), JSON.stringify({ name: "reports" }));
+  const sourcePath = join(root, "other-note-tool");
+  await Bun.write(join(sourcePath, "package.json"), JSON.stringify({ name: "notes" }));
   await app.deps.extensionService.registerInstalledSource({
-    displayName: "Unrelated reports tool",
-    extensionId: "other.reports",
-    installName: "pstdio-reports",
-    name: "reports",
-    manifest: { id: "other.reports", name: "reports" },
+    displayName: "Unrelated notes tool",
+    extensionId: "other.notes",
+    installName: "pstdio-notes",
+    name: "notes",
+    manifest: { id: "other.notes", name: "notes" },
     sourcePath,
     sourceKind: "local_path",
     version: "1.0.0",

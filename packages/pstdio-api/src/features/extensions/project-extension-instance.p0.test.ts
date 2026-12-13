@@ -32,6 +32,21 @@ const installedSource = {
 };
 
 describe("toProjectExtensionInstance", () => {
+  test("displays the effective membership and description of an older installed host pack", () => {
+    const manifest = {
+      description: "Includes a retired tool",
+      extensionPack: ["pstdio.pstdio-reports", "pstdio.notes"],
+    };
+    const result = toProjectExtensionInstance(instance, {
+      ...installedSource,
+      extension_id: "pstdio.planning",
+      manifest_json: manifest,
+    });
+    expect(result.extensionPack).toEqual(["pstdio.notes"]);
+    expect(result.description).toBe("Plan projects and take notes.");
+    expect(manifest.extensionPack).toHaveLength(2);
+  });
+
   test("reports each publisher by the same source and scope rules", () => {
     const previousHome = process.env.PSTDIO_HOME;
     process.env.PSTDIO_HOME = "/home/user/.pstdio";

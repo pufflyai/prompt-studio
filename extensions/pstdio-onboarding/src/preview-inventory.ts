@@ -50,12 +50,6 @@ export const previewExtensions = [
     icon: "sparkles",
   },
   {
-    installName: "reports",
-    extensionId: "pstdio.reports",
-    displayName: "Agent Reports",
-    icon: "FileChartColumn",
-  },
-  {
     installName: "artifacts",
     extensionId: "pstdio.artifacts",
     displayName: "Artifacts",
@@ -69,10 +63,9 @@ export const previewPacks = {
     "pstdio.workspaces",
     "pstdio.pstdio-terminal",
     "pstdio.planner",
-    "pstdio.reports",
     "pstdio.artifacts",
     "pstdio.pstdio-skill-browser",
     "pstdio.base-themes",
   ],
-  planning: ["pstdio.planner", "pstdio.notes", "pstdio.reports", "pstdio.base-themes"],
+  planning: ["pstdio.planner", "pstdio.notes", "pstdio.base-themes"],
 };

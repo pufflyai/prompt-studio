@@ -37,7 +37,6 @@ const extensions: Record<string, ExtensionChoice> = {
   workspaces: { name: "Workspaces" },
   "pstdio-terminal": { name: "Terminal" },
   planner: { name: "Project Planner" },
-  reports: { name: "Agent Reports" },
   artifacts: { name: "Artifacts" },
   notes: { name: "Notes" },
 };

@@ -68,3 +68,43 @@ test("PSX discovery renders packaged SVG bytes without accepting a local filesys
     await server.stop();
   }
 });
+
+test("registry discovery applies host pack retirements to live and cached results", async () => {
+  const home = await mkdtemp(join(tmpdir(), "registry-catalog-"));
+  const previousHome = process.env.PSTDIO_HOME;
+  process.env.PSTDIO_HOME = home;
+  let offline = false;
+  const server = Bun.serve({
+    port: 0,
+    fetch: () =>
+      offline
+        ? new Response(null, { status: 503 })
+        : Response.json({
+            items: [
+              { id: "pstdio.reports", displayName: "Legacy", description: "" },
+              { id: "alice.reports", displayName: "Reports", description: "" },
+              {
+                id: "pstdio.planning",
+                displayName: "Planning",
+                description: "",
+                extensionPack: ["pstdio.reports", "pstdio.planner"],
+              },
+            ],
+            nextCursor: null,
+          }),
+  });
+  try {
+    for (const cached of [false, true]) {
+      offline = cached;
+      const catalog = await loadRegistryCatalog(server.url.origin, { version: 1, extensions: [] });
+      expect(catalog.extensions.map((entry) => entry.extensionId)).toEqual(["alice.reports", "pstdio.planning"]);
+      expect(catalog.extensions[1]?.extensionPack).toEqual(["pstdio.planner"]);
+      expect(catalog.extensions[1]?.description).toBe("Plan projects and take notes.");
+    }
+  } finally {
+    await server.stop();
+    if (previousHome === undefined) delete process.env.PSTDIO_HOME;
+    else process.env.PSTDIO_HOME = previousHome;
+    await rm(home, { recursive: true, force: true });
+  }
+});
