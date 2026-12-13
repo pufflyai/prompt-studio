@@ -79,7 +79,7 @@ test("an explicit empty configuration persists instead of restoring distribution
   });
 });
 
-test("saved Workspaces automatic openings gain their related resources target", async () => {
+test("a saved composition keeps its explicit Workspaces bindings", async () => {
   const p = await project();
   const workspaceBinding = {
     resourceKind: { kind: "resource-kind", extensionId: "pstdio", id: "workspace" },
@@ -93,10 +93,7 @@ test("saved Workspaces automatic openings gain their related resources target", 
   const composition = { defaultPage: null, resourceOpeners: [workspaceBinding] };
   const url = `/v1/projects/${p.id}/composition`;
   expect((await save(p.id, composition)).status).toBe(200);
-  expect(await (await fixture.app.request(url)).json()).toEqual({
-    ...composition,
-    resourceOpeners: [workspaceBinding, defaultRelatedBinding],
-  });
+  expect(await (await fixture.app.request(url)).json()).toEqual(composition);
   expect(JSON.parse((await fixture.deps.projectInfoService.read(p.id)).composition!)).toEqual(composition);
 
   const custom = {

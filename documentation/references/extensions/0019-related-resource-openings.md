@@ -56,7 +56,7 @@ const ticket = defineResourceKind({ id: "ticket", relatedOpenings: related.ref }
 export default defineExtension({ commands: [related], resourceKinds: [ticket] });
 ```
 
-One command can return several targets. Workspace's owner returns its latest session in Side. Terminals open through the normal manual panel controls. Owners select candidates using their domain data. Selection commands must not navigate or create sessions.
+One command can return several targets. Workspaces opens the latest session in Side and opens Related resources in Bottom when the workspace has registered resources. Terminals open through the normal manual panel controls. Owners select candidates using their domain data. Selection commands must not navigate or create sessions.
 
 ## Opening and tab selection
 
@@ -103,7 +103,7 @@ Tab placement, tab selection and panel visibility are separate. These rules appl
 
 Only destinations in the current owner's automatic results have resource-page choices. The page remembers the last resource chosen in that destination and explicit visibility changes. Closing its final tab retains the last resource choice, so the next visit can place that preview hidden. Manually reopening the panel clears its closed override. Choosing an older session on a Ticket changes its next session preview; an existing selected pin can still remain in front.
 
-If a page has no automatic opening for Bottom, manually opening a terminal there does not give it a Bottom preference. Open a terminal on Workspace, leave for Tickets, close Bottom, and return: Bottom stays closed. Workspace returns only its latest session in Side. Terminals open manually. Old saved choices for destinations no longer returned by the owner are ignored.
+If a page has no automatic opening for Bottom, manually opening a terminal there does not give it a Bottom preference. Open a terminal on a workspace without registered resources, leave for Tickets, close Bottom, and return to the workspace. Bottom stays closed. Old saved choices for destinations no longer returned by the owner are ignored.
 
 Choices use existing user preference storage and belong to the qualified resource page, including project and owner. They survive reloads. **Reset layout** clears the current page's choices. **Open related resources** disables automatic placement without deleting choices. There is no customization editor or new extension API.
 

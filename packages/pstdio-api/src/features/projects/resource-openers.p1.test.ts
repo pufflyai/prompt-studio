@@ -105,3 +105,75 @@ test("configured public openers present host and extension resources independent
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("older project compositions resolve the new Workspaces automatic result without adding other defaults", async () => {
+  const root = await mkdtemp(join(tmpdir(), "related-workspace-opener-"));
+  const fixture = await createTestApp();
+  try {
+    const project = await fixture.deps.projectService.create({ name: "Existing workspace composition" });
+    const manifest = {
+      name: "workspaces",
+      publisher: "pstdio",
+      version: "1.0.0",
+      main: "extension.ts",
+      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+    };
+    await writeFile(join(root, "package.json"), JSON.stringify(manifest));
+    await writeFile(
+      join(root, "extension.ts"),
+      `export default {
+        resourceKinds: [{ id: "workspace-related-resources", ref: { kind: "resource-kind", id: "workspace-related-resources" } }],
+        views: [{ id: "resources", ref: { kind: "view", id: "resources" }, title: "Resources", body: { kind: "controls", query: async () => ({}) } }],
+        pages: ["attachments", "custom"].map(id => ({
+          id, ref: { kind: "page", id }, title: id, path: id,
+          mode: { kind: "mode", extensionId: "pstdio", id: "project" },
+          parent: { kind: "page", extensionId: "pstdio", id: "start" },
+          resource: { kinds: [{ kind: "resource-kind", id: "workspace-related-resources" }] },
+          main: { kind: "view", view: { kind: "view", id: "resources" }, cardinality: "one" },
+          slots: [], panels: {}
+        }))
+      }`,
+    );
+    await fixture.deps.extensionService.enableInstalledSourceForProject({
+      projectId: project.id,
+      sourcePath: root,
+      sourceKind: "local_path",
+      name: "workspaces",
+      installName: "workspaces",
+      extensionId: "pstdio.workspaces",
+      displayName: "Workspaces",
+      manifest,
+    });
+    const workspaceBinding = {
+      resourceKind: { kind: "resource-kind", extensionId: "pstdio", id: "workspace" },
+      opener: { kind: "command", extensionId: "pstdio.workspaces", id: "resolve-opening" },
+      relatedOpenings: { kind: "command", extensionId: "pstdio.workspaces", id: "related-openings" },
+    };
+    const customBinding = {
+      resourceKind: { kind: "resource-kind", extensionId: "pstdio.workspaces", id: "workspace-related-resources" },
+      opener: { kind: "page", extensionId: "pstdio.workspaces", id: "custom" },
+    };
+    const ref = { type: "workspace-related-resources", extensionId: "pstdio.workspaces", id: "workspace" };
+    const api = createResourcesApi(fixture.deps, { projectId: project.id, extensionId: "pstdio.workspaces" });
+    const configure = (resourceOpeners: unknown[]) =>
+      fixture.deps.projectInfoService.write(project.id, { composition: JSON.stringify({ resourceOpeners }) });
+
+    await configure([workspaceBinding]);
+    expect((await api.resolveOpenings([ref]))[0]?.target).toMatchObject({
+      kind: "page",
+      page: { extensionId: "pstdio.workspaces", id: "attachments" },
+    });
+
+    await configure([workspaceBinding, customBinding]);
+    expect((await api.resolveOpenings([ref]))[0]?.target).toMatchObject({
+      kind: "page",
+      page: { extensionId: "pstdio.workspaces", id: "custom" },
+    });
+
+    await configure([]);
+    expect((await api.resolveOpenings([ref]))[0]?.target).toBeUndefined();
+  } finally {
+    await fixture.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});

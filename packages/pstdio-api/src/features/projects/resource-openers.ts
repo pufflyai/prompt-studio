@@ -1,5 +1,5 @@
 import { commandRefId } from "@pstdio/sdk/extensions";
-import type { ResourceOpener, ResourceRef } from "pstdio-api-contracts";
+import type { ProjectComposition, ResourceOpener, ResourceRef } from "pstdio-api-contracts";
 import {
   isNavigationTarget,
   type NavigationTarget,
@@ -11,7 +11,7 @@ import { canonicalResource, ResourceReferenceError } from "../extensions/command
 import { resolveResourceRecords } from "../extensions/command-environment/resource-resolution";
 import type { ExtensionsRouteDeps } from "../extensions/deps";
 import { executeProjectExtensionCommand } from "../extensions/execute-project-extension-command";
-import { readProjectComposition } from "./project-composition";
+import { readProjectComposition, resolveWorkspaceRelatedResourcesOpener } from "./project-composition";
 
 interface OpeningContext {
   projectId: string;
@@ -19,10 +19,11 @@ interface OpeningContext {
   signal?: AbortSignal;
   resourceLinksReadOnly?: boolean;
 }
-const bindingFor = (bindings: ResourceOpener[], resource: ResourceRef) =>
-  bindings.find(
-    ({ resourceKind }) => resourceKind.extensionId === resource.extensionId && resourceKind.id === resource.type,
-  );
+const bindingFor = (composition: ProjectComposition, resource: ResourceRef) => {
+  const matches = ({ resourceKind }: ResourceOpener) =>
+    resourceKind.extensionId === resource.extensionId && resourceKind.id === resource.type;
+  return composition.resourceOpeners.find(matches) ?? resolveWorkspaceRelatedResourcesOpener(composition, resource);
+};
 const openingItems = (target: NavigationTarget) => {
   const pending: NavigationTarget[] = [target];
   const items: Extract<NavigationTarget, { kind: "page" | "panel" }>[] = [];
@@ -119,7 +120,7 @@ export const resolveResourceOpenings = async (
   }
   const candidates = await Promise.all(
     [...records.values()].map(async (resource) => {
-      const binding = bindingFor(composition.resourceOpeners, resource);
+      const binding = bindingFor(composition, resource);
       return { resource, binding, target: await resolveOpening(deps, input, resource, binding) };
     }),
   );
@@ -127,7 +128,7 @@ export const resolveResourceOpenings = async (
   const current = await read(() => readProjectComposition(deps, input.projectId));
   const snapshot = await read(() => deps.extensionRuntimeCatalog.get(input.projectId));
   return candidates.map(({ resource, binding, target }) => {
-    const selected = bindingFor(current.resourceOpeners, resource)?.opener;
+    const selected = bindingFor(current, resource)?.opener;
     const unchanged =
       selected &&
       binding &&

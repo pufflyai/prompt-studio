@@ -1,4 +1,4 @@
-import { type ProjectComposition, projectCompositionSchema } from "pstdio-api-contracts";
+import { type ProjectComposition, projectCompositionSchema, type ResourceRef } from "pstdio-api-contracts";
 import defaults from "../../../files/default-project-composition.json";
 import type { ExtensionsRouteDeps } from "../extensions/deps";
 
@@ -18,7 +18,9 @@ const workspaceRelatedResourcesOpener = projectCompositionSchema
   .parse(defaults)
   .resourceOpeners.find(isWorkspaceRelatedResources);
 
-const withWorkspaceRelatedResourcesOpener = (composition: ProjectComposition): ProjectComposition => {
+export const resolveWorkspaceRelatedResourcesOpener = (composition: ProjectComposition, resource: ResourceRef) => {
+  const kind = workspaceRelatedResourcesOpener?.resourceKind;
+  if (!kind || kind.extensionId !== resource.extensionId || kind.id !== resource.type) return undefined;
   const { resourceOpeners } = composition;
   const usesWorkspacesAutomaticOpenings = resourceOpeners.some(
     ({ resourceKind, relatedOpenings }) =>
@@ -28,13 +30,7 @@ const withWorkspaceRelatedResourcesOpener = (composition: ProjectComposition): P
       relatedOpenings.id === "related-openings",
   );
   // Saved compositions can opt into Workspaces' automatic results before this kind existed.
-  if (
-    !workspaceRelatedResourcesOpener ||
-    !usesWorkspacesAutomaticOpenings ||
-    resourceOpeners.some(isWorkspaceRelatedResources)
-  )
-    return composition;
-  return { ...composition, resourceOpeners: [...resourceOpeners, workspaceRelatedResourcesOpener] };
+  return usesWorkspacesAutomaticOpenings ? workspaceRelatedResourcesOpener : undefined;
 };
 
 export const readProjectComposition = async (
@@ -53,5 +49,5 @@ export const readProjectComposition = async (
   }
   const parsed = projectCompositionSchema.safeParse(value);
   // Synced bytes remain intact so a compatible peer or a later explicit edit can recover them.
-  return parsed.success ? withWorkspaceRelatedResourcesOpener(parsed.data) : empty();
+  return parsed.success ? parsed.data : empty();
 };
