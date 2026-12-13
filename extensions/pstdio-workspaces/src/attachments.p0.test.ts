@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { ExtensionContextBase, NavigationTarget, ResourceRef, WorkspaceAttachment } from "@pstdio/sdk/extensions";
-import { attachmentsView } from "./attachments";
+import { attachmentDetailsView, attachmentsView } from "./attachments";
 import { workspacePages } from "./refs";
 
 const linked: ResourceRef = { type: "report", id: "report-1", extensionId: "example.review", projectId: "project" };
@@ -66,4 +66,18 @@ test("opens details for scratch and for a resource whose link is unavailable", a
   };
   expect(scratch).toEqual(expected);
   expect(unavailable).toEqual(expected);
+});
+
+test("details show an unavailable linked resource without a dead link", async () => {
+  const ctx = {
+    workspaces: { attachments: { list: async () => [{ ...attachment, resource: linked }] } },
+    resources: { resolveOpenings: async () => [{ resource: linked }] },
+  } as unknown as ExtensionContextBase;
+  const details = await attachmentDetailsView.body.query(ctx, {
+    renderer: { ...args.renderer, resource: args.row.resource },
+  });
+  expect(details.params?.find((field) => field.id === "linked")).toMatchObject({
+    type: "readOnly",
+    value: "Unavailable",
+  });
 });

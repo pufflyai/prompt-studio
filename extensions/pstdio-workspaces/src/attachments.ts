@@ -45,6 +45,12 @@ const findAttachment = async (ctx: ExtensionContextBase, resource?: ResourceRef)
   return entry && { workspaceId, entry };
 };
 
+const linkedTarget = async (ctx: ExtensionContextBase, resource?: ResourceRef) => {
+  if (!resource) return undefined;
+  const [opening] = await ctx.resources.resolveOpenings([resource]);
+  return opening?.target;
+};
+
 const resolveAttachment = defineCommand({
   id: "resolve-attachment",
   title: l10n("attachments.resolve", "Resolve related workspace resource"),
@@ -157,14 +163,9 @@ export const attachmentsView = defineView({
     async onRowActivate(ctx, { row }) {
       const match = await findAttachment(ctx, row.resource);
       if (!match) return;
-      if (match.entry.resource) {
-        const [opening] = await ctx.resources.resolveOpenings([match.entry.resource]);
-        if (opening?.target) {
-          ctx.navigation.open(opening.target);
-          return;
-        }
-      }
-      openDetails(ctx, match);
+      const target = await linkedTarget(ctx, match.entry.resource);
+      if (target) ctx.navigation.open(target);
+      else openDetails(ctx, match);
     },
     async query(ctx, { renderer }) {
       return {
@@ -217,8 +218,16 @@ export const attachmentDetailsView = defineView({
         };
       }
       const { entry } = match;
+      const target = await linkedTarget(ctx, entry.resource);
+      const linked = target
+        ? {
+            id: "linked",
+            name: "Linked resource",
+            type: "actions" as const,
+            options: [{ id: "open", name: "Open resource", icon: "arrow-up-right" }],
+          }
+        : { id: "linked", name: "Linked resource", type: "readOnly" as const, value: "Unavailable" };
       return {
-        readOnly: true,
         params: [
           {
             id: "kind",
@@ -240,21 +249,16 @@ export const attachmentDetailsView = defineView({
             defaultValue: entry.id,
             options: [{ id: entry.id, name: entry.id, icon: "copy", copyText: entry.id }],
           },
-          ...(entry.resource
-            ? [
-                {
-                  id: "linked",
-                  name: "Linked resource",
-                  type: "resource" as const,
-                  defaultValue: entry.resource.id,
-                  options: [
-                    { id: entry.resource.id, name: entry.resource.label ?? entry.resource.id, ref: entry.resource },
-                  ],
-                },
-              ]
-            : []),
+          ...(entry.resource ? [linked] : []),
         ],
       };
+    },
+    async onValueChange(ctx, { renderer, controlId, value }) {
+      if (controlId !== "linked" || value !== "open") return;
+      const match = await findAttachment(ctx, renderer.resource);
+      const target = await linkedTarget(ctx, match?.entry.resource);
+      if (target) ctx.navigation.open(target);
+      else await ctx.notify.toast({ type: "warning", message: "This linked resource is no longer available." });
     },
   },
 });
