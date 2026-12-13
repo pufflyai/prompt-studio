@@ -1,5 +1,6 @@
 import type { PGlite, Transaction } from "@electric-sql/pglite";
 import { readMigrationFiles } from "drizzle-orm/migrator";
+import { stopInstructionDispatches } from "./retire-session-instructions";
 import { hasUpgradeSnapshots } from "./upgrade-snapshot";
 
 /** Generated DDL and owner admission finish separately. A held conversion
@@ -84,6 +85,8 @@ export const applyPgliteMigrations = async (
   await db.transaction(async (tx) => {
     for (const migration of migrations) {
       if (previous && Number(previous.created_at) >= migration.folderMillis) continue;
+      if (migration.folderMillis === 1797199907799 && Number(previous?.created_at) === 1796976818847)
+        await stopInstructionDispatches(tx);
       await tx.exec(migration.sql.join("\n"));
       // Install released owner IDs when 0011 creates the identity column.
       if (migration.folderMillis === 1795380506774) await layoutImport?.(tx);

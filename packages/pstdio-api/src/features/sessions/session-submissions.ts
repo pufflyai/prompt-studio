@@ -34,6 +34,12 @@ const inputSchema = z
               params: z.record(z.string(), z.union([z.string(), z.boolean()])).optional(),
             })
             .strict(),
+          // Preserve the fingerprint of an admitted prerelease request during recovery.
+          instructions: z
+            .string()
+            .min(1)
+            .max(64 * 1024)
+            .optional(),
           anchors: z
             .array(
               z
@@ -160,6 +166,10 @@ export const createSessionSubmissionsApi = (
           .digest("hex");
         const saved = await read(() => deps.sessionQueueEntriesService.getSubmission(owner));
         if (saved) return reuse(saved, fingerprint);
+        if (input.target.kind === "new" && "instructions" in input.target && input.target.instructions !== undefined)
+          throw new SessionCreateRefused(
+            "Place AGENTS.md in an extension-owned workspace and submit its workspace ID.",
+          );
         const submission = { ...owner, fingerprint, precondition, preconditions };
         const target = input.target;
         if (target.kind === "new") {
