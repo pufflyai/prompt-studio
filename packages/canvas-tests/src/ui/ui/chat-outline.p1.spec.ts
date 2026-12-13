@@ -57,6 +57,17 @@ test("jump to an earlier turn, then resize the conversation panel", async ({ pag
   await preview.getByRole("button", { name: "Resize conversation" }).click();
   await expect(rail).toBeHidden();
   const outlineButton = preview.getByRole("button", { name: "Show conversation outline" });
+  const reply = preview.locator('[data-chat-message-id="a-239"]').getByText("Build 240 passed.", { exact: true });
+  const outlineEdge = await outlineButton.evaluate((element) => element.getBoundingClientRect().right);
+  await expect
+    .poll(() =>
+      reply.evaluate((element) => {
+        const text = element.ownerDocument.createRange();
+        text.selectNodeContents(element);
+        return text.getBoundingClientRect().left;
+      }),
+    )
+    .toBeGreaterThanOrEqual(outlineEdge);
   await outlineButton.hover();
   await expect(rail).toBeVisible();
   await page.keyboard.press("Escape");

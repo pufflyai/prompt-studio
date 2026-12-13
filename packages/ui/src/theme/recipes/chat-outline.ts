@@ -2,12 +2,19 @@ import { defineRecipe } from "@chakra-ui/react";
 
 export const chatOutlineRecipe = defineRecipe({
   base: {
-    position: "absolute",
-    insetInlineStart: "xs",
-    insetBlock: "0",
-    pointerEvents: "none",
-    width: "9",
-    zIndex: 2,
+    "& [data-chat-outline-host]": {
+      position: "absolute",
+      insetInlineStart: "xs",
+      insetBlock: "0",
+      pointerEvents: "none",
+      width: "9",
+      zIndex: 2,
+    },
+    "& [data-chat-transcript]": { px: "xs" },
+    // Reserve room only for the closed trigger. The open outline can float over the transcript.
+    "&[data-has-outline=true] [data-chat-transcript]": {
+      paddingInlineStart: "calc({spacing.xs} + {sizes.9})",
+    },
     "& [data-chat-outline]": {
       position: "relative",
       display: "flex",
@@ -46,6 +53,7 @@ export const chatOutlineRecipe = defineRecipe({
     "& [data-outline-open] [data-outline-rail]": { visibility: "visible", pointerEvents: "auto" },
     // The reading column is 46rem wide. The inline outline fits when each side has a 3rem gutter.
     "@container (min-width: 52rem)": {
+      "&[data-has-outline=true] [data-chat-transcript]": { paddingInlineStart: "xs" },
       "& [data-outline-trigger], & [data-outline-open]::before": { display: "none" },
       "& [data-outline-rail]": {
         position: "static",

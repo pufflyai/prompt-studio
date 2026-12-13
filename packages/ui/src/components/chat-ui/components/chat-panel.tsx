@@ -207,8 +207,10 @@ export const ChatPanel = (props: ChatPanelProps) => {
   const [outlineHost, setOutlineHost] = useState<HTMLDivElement | null>(null);
   const [workspaceActivityHost, setWorkspaceActivityHost] = useState<HTMLDivElement | null>(null);
   const panelStyles = useRecipe({ recipe: chatPanelRecipe })();
+  const outlineStyles = useRecipe({ key: "chatOutline" })();
   const { messages: merged, rows } = useMemo(() => buildChatTranscript(messages, streaming), [messages, streaming]);
   const hasMessages = merged.length > 0;
+  const hasOutline = merged.length > 2 && rows.some((row) => row.type === "user");
   const messageListKey = conversationKey ?? merged[0]?.id;
   const messageListIdentity = hasMessages ? (messageListKey ?? "active-conversation") : null;
   const [readyMessageListKey, setReadyMessageListKey] = useState<string | null>(null);
@@ -247,7 +249,12 @@ export const ChatPanel = (props: ChatPanelProps) => {
       <ChatLinkProvider handler={linkHandler}>
         <ChatQuestionNavigationContext value={questionNavigation.value}>
           <Flex className="ps-chat-panel" css={panelStyles}>
-            <ChatPrimitives.Root key={messageListKey} containerType="inline-size">
+            <ChatPrimitives.Root
+              key={messageListKey}
+              containerType="inline-size"
+              css={outlineStyles}
+              data-has-outline={hasOutline}
+            >
               <AutoScroll conversationKey={messageListKey ?? null} messages={merged} reading={props.reading} />
               <ChatPrimitives.Viewport visibility={isMessageViewportReady ? "visible" : "hidden"}>
                 <ChatTurnActivity
@@ -282,7 +289,7 @@ export const ChatPanel = (props: ChatPanelProps) => {
                   )}
                 </ChatTurnActivity>
               </ChatPrimitives.Viewport>
-              <ChatOutlineHost enabled={isMessageViewportReady && merged.length > 2} onAvailable={setOutlineHost} />
+              <ChatOutlineHost enabled={isMessageViewportReady && hasOutline} onAvailable={setOutlineHost} />
               {isMessageViewportReady ? <ChatPrimitives.ScrollToBottom aria-label="Scroll to latest message" /> : null}
             </ChatPrimitives.Root>
             <ChatPanelComposer

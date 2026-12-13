@@ -125,7 +125,7 @@ export const ChatMessageList = (props: ChatMessageListProps) => {
   const currentRow = viewingTail ? rows.length - 1 : (range?.startIndex ?? 0);
 
   return (
-    <Box px="xs" ref={list}>
+    <Box ref={list} data-chat-transcript="">
       {props.outlineHost && (
         <ChatOutline
           host={props.outlineHost}

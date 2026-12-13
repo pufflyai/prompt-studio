@@ -1,4 +1,4 @@
-import { Box, chakra, IconButton, Stack, Text, useRecipe } from "@chakra-ui/react";
+import { Box, chakra, IconButton, Stack, Text } from "@chakra-ui/react";
 import { ListIcon } from "lucide-react";
 import { type CSSProperties, type KeyboardEvent, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -14,10 +14,7 @@ export const ChatOutlineHost = ({
 }: {
   enabled: boolean;
   onAvailable: (host: HTMLDivElement | null) => void;
-}) => {
-  const styles = useRecipe({ key: "chatOutline" })();
-  return enabled ? <Box ref={onAvailable} css={styles} /> : null;
-};
+}) => (enabled ? <Box ref={onAvailable} data-chat-outline-host="" /> : null);
 
 interface ChatOutlineProps {
   host: HTMLElement;
