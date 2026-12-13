@@ -2,6 +2,7 @@ import { createStorageMigration } from "pstdio-api-contracts";
 import { isNavigationTarget } from "pstdio-api-contracts/extension-kernel";
 import { exportAssetStageInput, importAssetStageInput } from "./asset-source";
 import { openIterator } from "./iterator-lifetime";
+import { prepareRecordModel, watchRecordModel } from "./record-model-lifetimes";
 import { markCleanupFunction } from "./remote-markers";
 import {
   lazyIterable,
@@ -35,6 +36,8 @@ export type BackendSurface =
   | { kind: "migrate"; projectId: string }
   | { kind: "records-migrate"; namespace: string[] }
   | { kind: "records-watch" }
+  | { kind: "record-model-prepare" }
+  | { kind: "record-model-watch" }
   | { kind: "object"; members: Record<string, BackendSurface> }
   /**
    * A synchronous host method that opens a live handle, such as `terminal.openSession` or
@@ -108,6 +111,8 @@ const ASYNC_METHODS = new Set<BackendSurface["kind"]>([
   "migrate",
   "records-migrate",
   "records-watch",
+  "record-model-prepare",
+  "record-model-watch",
   "asset-stage",
   "handle",
 ]);
@@ -212,6 +217,10 @@ export const createSurfaceFacade = (
         return (...args: unknown[]) => lazyIterable(() => channel.call(path, args));
       case "records-watch":
         return (...args: unknown[]) => watchRecords((input) => channel.call(path, input), args);
+      case "record-model-prepare":
+        return (...args: unknown[]) => prepareRecordModel((input) => channel.call(path, input), args);
+      case "record-model-watch":
+        return (...args: unknown[]) => watchRecordModel((input) => channel.call(path, input), args, channel.signal);
       case "records-migrate":
         return (version: number, run: (previous: number, ids: object) => unknown) =>
           channel.call(path, [

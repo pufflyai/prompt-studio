@@ -120,6 +120,11 @@ const recordsStorageSurface = (storage: unknown, filePrefix: string) => {
       }),
       positions: object({ between: { kind: "local", name: "recordPosition", deviceId: data.positionDevice } }),
       watch: { kind: "records-watch" },
+      readModels: object({
+        ...calls("select", "project", "summarize", "validate"),
+        prepare: { kind: "record-model-prepare" },
+        watch: { kind: "record-model-watch" },
+      }),
       migrate: { kind: "records-migrate", namespace: data.namespace },
     }),
     assets: object({ ...calls("getTransfer", "cancel", "read", "verifyComplete"), stage: { kind: "asset-stage" } }),
