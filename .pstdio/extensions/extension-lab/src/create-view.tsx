@@ -15,9 +15,9 @@ import { createExampleHost, type ExampleProps, type ExampleViewInput, ViewContex
 export const viewBackgrounds = {
   sidenav: "var(--chakra-colors-vscode-sideBar-background, var(--chakra-colors-bg-panel))",
   activity: "var(--chakra-colors-vscode-activityBar-background, var(--chakra-colors-bg-muted))",
-  panel: "var(--chakra-colors-vscode-panel-background, var(--chakra-colors-bg-panel))",
+  // The showcases draw every docked panel on the editor background.
+  editor: "var(--chakra-colors-bg)",
   status: "transparent",
-  widget: "var(--chakra-colors-vscode-editorWidget-background, var(--chakra-colors-bg-panel))",
 };
 
 interface ExampleStoreConnection {

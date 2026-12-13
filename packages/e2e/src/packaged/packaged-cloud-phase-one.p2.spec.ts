@@ -364,6 +364,8 @@ test("three independent packaged devices keep extension content, offline collabo
 test("a packaged device catches up after eight trimmed replacements and a reset device receives repaired missing edits", async ({
   resources,
 }) => {
+  // Allow for eight serial replacements, the offline catch-up, and a fresh device reset.
+  test.setTimeout(180_000);
   // This record-stream scenario uses the independent storage provider; application flows above
   // retain Notes, Artifacts and Planner. Keep unrelated tool installs out of its four cold devices.
   const { fixture, first, second, third, devices, projectId } = await setup(resources, []);

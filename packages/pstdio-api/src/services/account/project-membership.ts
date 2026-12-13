@@ -1,24 +1,41 @@
 import type { AccountStatus } from "pstdio-api-contracts";
+import { accountScopedPath, identitySchema } from "pstdio-sync-contracts";
 import type { RouteDeps } from "../../features/deps";
 import { apiLogger } from "../../lib/logger";
 import { AccountRequestError } from "./account-errors";
 import { cloudMembershipUnverified } from "./account-status";
 import { createLocalProjectStore } from "./local-project-store";
-import type { DeviceLogin } from "./native-store";
-import type { createNativeTeams } from "./native-teams";
+import type { createNativeManagerCall } from "./native-manager-call";
+import { type DeviceLogin, type ScopedDeviceLogin, scopedAccountId, signedInIdentity } from "./native-store";
 import { serializeNativeWrite } from "./private-file";
 import type { createProjectCloudCatalog } from "./project-cloud-catalog";
 import type { createProjectCopyStore } from "./project-copy-store";
+
+export const writeProjectMembership = (
+  call: ReturnType<typeof createNativeManagerCall>,
+  login: ScopedDeviceLogin,
+  id: string,
+  remove: boolean,
+) => {
+  const path = `/v1/workbenches/${encodeURIComponent(identitySchema.parse(id))}`;
+  return call(
+    accountScopedPath(path + (remove ? "/remove" : ""), scopedAccountId(login)),
+    login.userId && !remove ? { grantSelf: true } : {},
+    login.token,
+    undefined,
+    signedInIdentity(login),
+    Boolean(login.userId),
+  );
+};
 
 export const createProjectMembership = (input: {
   file: string;
   environment: RouteDeps["environmentService"];
   projects: Pick<RouteDeps["projectService"], "get">;
   copies: ReturnType<typeof createProjectCopyStore>;
-  catalog: Pick<ReturnType<typeof createProjectCloudCatalog>, "catalogProjects">;
+  catalog: Pick<ReturnType<typeof createProjectCloudCatalog>, "catalogProjects" | "changeMembership">;
   current: () => Promise<DeviceLogin>;
   status: () => Promise<AccountStatus>;
-  teams: Pick<ReturnType<typeof createNativeTeams>, "changeMembership">;
 }) => {
   const store = createLocalProjectStore(input.file);
   const environmentId = async () => (await input.environment.get()).environmentId;
@@ -65,8 +82,8 @@ export const createProjectMembership = (input: {
         await input.current();
         // An enrollment may succeed even when the response never reaches this device.
         await forgetLocalProject(id);
-        return input.teams.changeMembership(id);
+        return input.catalog.changeMembership(id);
       }),
-    stopProjectSync: (id: string) => withProjectMembership(id, () => input.teams.changeMembership(id, true)),
+    stopProjectSync: (id: string) => withProjectMembership(id, () => input.catalog.changeMembership(id, true)),
   };
 };
