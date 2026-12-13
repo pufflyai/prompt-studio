@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { setAgentEnabled, showAgentState } from "./agent-state";
 import { activityOpen, activitySubmit } from "./agent-ui";
 import { routineFixture } from "./routine.test-fixture";
-import { refreshRun, wakeAgent } from "./runs";
+import { refreshRun, retrySavedRun, wakeAgent } from "./runs";
 
 test("Activity admission returns its receipt without navigating away from a later task draft", async () => {
   const f = await routineFixture();
@@ -57,7 +57,7 @@ test("Activity opens a lost-response receipt while Off, never the legacy reconci
   expect(f.inputs).toHaveLength(1);
 });
 
-test("Activity keeps unresolved durable submissions out of legacy adoption", async () => {
+test("Activity opens the saved run for explicit durable recovery", async () => {
   const f = await routineFixture();
   f.ctx.sessions.submissions.submit = async () => {
     throw new Error("Transport unavailable");
@@ -67,8 +67,9 @@ test("Activity keeps unresolved durable submissions out of legacy adoption", asy
   f.ctx.navigation.open = (target) => {
     opened.push(target);
   };
-  await expect(activityOpen.run(f.ctx, { agentId: f.agent.id, itemId: run.id })).rejects.toThrow("same task");
-  expect(opened).toEqual([]);
+  await activityOpen.run(f.ctx, { agentId: f.agent.id, itemId: run.id });
+  expect(opened).toMatchObject([{ kind: "dialog", resource: { id: run.id } }]);
+  expect(f.inputs).toHaveLength(0);
 });
 
 test("reads terminal evidence for the exact request rather than the latest session", async () => {
@@ -138,4 +139,31 @@ test("same-key callers share one outstanding admission and a refusal cannot outl
   const results = await Promise.all([first, second]);
   expect(submissions).toBe(1);
   expect(results.map((run) => run.status)).toEqual(["refused", "refused"]);
+});
+
+test("retry recovers the stored task and reuses the run folder after a lost request", async () => {
+  const f = await routineFixture();
+  const submit = f.ctx.sessions.submissions.submit;
+  const observed: string[] = [];
+  f.ctx.sessions.submissions.submit = async (input) => {
+    if (input.target.kind === "new") observed.push(input.target.workspaceId);
+    if (observed.length === 1) throw new Error("Transport disconnected before admission");
+    return submit(input);
+  };
+  const saved = await wakeAgent(f.ctx, { agentId: f.agent.id, key: "recover", prompt: "  Keep these words.  " });
+  expect(saved.status).toBe("uncertain");
+  const recovered = await retrySavedRun(f.ctx, saved.id, "manual");
+  expect(recovered).toMatchObject({ status: "submitted", requestId: "r1" });
+  expect(observed).toEqual([saved.contextWorkspaceId!, saved.contextWorkspaceId!]);
+  expect(f.inputs[0]?.prompt).toBe("  Keep these words.  ");
+  expect(f.workspaces).toHaveLength(1);
+});
+
+test("replaying a run cannot submit it again after receipt expiration", async () => {
+  const f = await routineFixture();
+  const request = { agentId: f.agent.id, key: "remember", prompt: "Check work" };
+  const original = await wakeAgent(f.ctx, request);
+  f.receipts.clear();
+  expect(await wakeAgent(f.ctx, request)).toMatchObject({ requestId: original.requestId });
+  expect(f.inputs).toHaveLength(1);
 });

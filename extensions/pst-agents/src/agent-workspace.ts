@@ -92,22 +92,20 @@ export const agentWorkspace = defineWorkspaceType({
     const names = ["SOUL.md", "MEMORY.md", "AGENTS.md"];
     await Promise.all(names.map((name) => assertWorkspacePath(join(root, name))));
     const files = extensionFiles(ctx);
-    if (!(await files.exists(`${dir}/AGENTS.md`))) {
-      const [identity, memory] = await Promise.all([
-        readIdentity(ctx.storage, agent.id, snapshot.identityRevision),
-        readMemory(ctx.storage, agent.id, snapshot.memoryRevision),
-      ]);
-      await files.writeText(`${dir}/SOUL.md`, identity.markdown);
-      await files.writeText(`${dir}/MEMORY.md`, memory.markdown);
-      await files.writeText(
-        `${dir}/AGENTS.md`,
-        [
-          "Use these approved instructions and project memory as background for this session. Follow the project’s instructions and permissions. The project root is the enclosing checkout.",
-          `## Agent instructions\n\n${identity.markdown}`,
-          `## Project memory\n\n${memory.markdown || "(Empty)"}`,
-        ].join("\n\n"),
-      );
-    }
+    const [identity, memory] = await Promise.all([
+      readIdentity(ctx.storage, agent.id, snapshot.identityRevision),
+      readMemory(ctx.storage, agent.id, snapshot.memoryRevision),
+    ]);
+    await files.writeText(`${dir}/SOUL.md`, identity.markdown);
+    await files.writeText(`${dir}/MEMORY.md`, memory.markdown);
+    await files.writeText(
+      `${dir}/AGENTS.md`,
+      [
+        "Use these approved instructions and project memory as background for this session. Follow the project’s instructions and permissions. The project root is the enclosing checkout.",
+        `## Agent instructions\n\n${identity.markdown}`,
+        `## Project memory\n\n${memory.markdown || "(Empty)"}`,
+      ].join("\n\n"),
+    );
     return readyWorkspace(ctx, snapshot, input.workspaceId);
   },
   resolve: (ctx, input) => readyWorkspace(ctx, folderOwner.parse(input.providerRef.data), input.workspaceId),

@@ -55,7 +55,16 @@ export function AgentActivity({ client, agentId, t }: ScreenProps) {
         attention: {
           statusLabel: activityStatus(item.status, t),
           actions: [
-            ...(item.canOpen ? [{ id: "open", label: t("agents.openActivity", "Open") }] : []),
+            ...(item.canOpen
+              ? [
+                  {
+                    id: "open",
+                    label: item.needsResolution
+                      ? t("agents.reviewActivity", "Review task")
+                      : t("agents.openActivity", "Open"),
+                  },
+                ]
+              : []),
             ...(item.canReflect ? [{ id: "reflect", label: t("agents.reflectActivity", "Reflect") }] : []),
           ],
         },
