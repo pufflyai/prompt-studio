@@ -2,6 +2,7 @@ import { createSqliteCoreServices, type LocalResourceCleanupHandlers, type Sqlit
 import type { createProjectExtensionRuntimeCatalog } from "./features/extensions/project-extension-runtime-catalog";
 import type { EventBus } from "./features/sync/event-bus";
 import type { createPersonalIdentity } from "./services/personal-history/identity";
+import { createCoreModelDeclarations } from "./services/records/core-model-declarations";
 import { readPrivateRecordOwner } from "./services/records/private-owner";
 import { type RecordModelInputPort, recordModelError } from "./services/records/read-model-inputs";
 import { createAppRecordsServices } from "./services/records/service";
@@ -38,6 +39,9 @@ export const createSqliteAppRecordsState = (input: {
     check: (owner, revision) => settings().check(owner, revision),
     watch: (owner, bundle, changed, context) => settings().watch(owner, bundle, changed, context),
   };
+  const coreDeclarations = createCoreModelDeclarations({
+    kindSignature: (owner, expected) => manager.records.kindSignature(owner, expected),
+  });
   const manager = createAppRecordsServices({
     home: input.home,
     storageRoot: input.storageRoot,
@@ -47,15 +51,19 @@ export const createSqliteAppRecordsState = (input: {
     privateOwner,
     readModels: {
       declarations: {
-        capture: (owner, signal) => declarations().capture(owner, signal),
-        check: (owner, revision) => declarations().check(owner, revision),
+        capture: (owner, signal) =>
+          owner.ownerId === "core" ? coreDeclarations.capture(owner, signal) : declarations().capture(owner, signal),
+        check: (owner, revision) =>
+          owner.ownerId === "core" ? coreDeclarations.check(owner, revision) : declarations().check(owner, revision),
         checkAdmitted(owner, revision) {
+          if (owner.ownerId === "core") return coreDeclarations.checkAdmitted!(owner, revision);
           const current = declarations();
           if (!current.checkAdmitted)
             throw recordModelError("model_source_changed", "The app runtime admission owner is unavailable");
           current.checkAdmitted(owner, revision);
         },
-        watch: (owner, changed) => declarations().watch(owner, changed),
+        watch: (owner, changed) =>
+          owner.ownerId === "core" ? coreDeclarations.watch(owner, changed) : declarations().watch(owner, changed),
       },
       inputs,
     },
