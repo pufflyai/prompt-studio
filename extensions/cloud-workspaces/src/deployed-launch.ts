@@ -23,16 +23,27 @@ export const deployedTemplateChoices = defineCommand({
   async run(ctx) {
     const access = await workspaceAccess(ctx);
     const templates = await listDeployed<LabTemplate>(access, "/v1/templates");
+    const expectedCloudSignIn = workspaceSignIn(access);
     return templates
       .filter((template) => (usesCloudAccount(access) ? template.status === "active" : template.status !== "retired"))
       .sort((a, b) => Number(b.status === "active") - Number(a.status === "active"))
       .map(({ name, version, status }) => ({
         value: `${name}@${version}`,
-        expectedCloudSignIn: workspaceSignIn(access),
+        launchValue: `${name}@${version}@${expectedCloudSignIn}`,
+        expectedCloudSignIn,
         label: `${name} ${version}${status === "active" ? " (active)" : ""}`,
       }));
   },
 });
+
+function launchTemplate(template: string, expectedCloudSignIn?: string) {
+  const [name, version, selectedSignIn, extra] = template.split("@");
+  if (!name || !version || selectedSignIn === "" || extra !== undefined)
+    throw diagnosticError("template_version_missing", "Choose a published template version.");
+  if (selectedSignIn && expectedCloudSignIn && selectedSignIn !== expectedCloudSignIn)
+    throw new Error("The Cloud sign-in changed. Choose the template again.");
+  return { name, version, reference: `${name}@${version}`, expectedCloudSignIn: selectedSignIn ?? expectedCloudSignIn };
+}
 
 function launchRecord(ctx: CommandContext, access: WorkspaceAccess, template: string, name: string) {
   const account = workspaceAccountKey(access);
@@ -81,25 +92,24 @@ export const launchDeployedWorkspace = defineCommand({
     template: params.select({
       label: l10n("cloud-workspaces.template", "Template"),
       required: true,
-      options: { command: deployedTemplateChoices.ref, valueField: "value", labelField: "label" },
+      options: { command: deployedTemplateChoices.ref, valueField: "launchValue", labelField: "label" },
     }),
     name: params.text({ label: l10n("cloud-workspaces.workspace-name", "Workspace name") }),
     expectedCloudSignIn: expectedCloudSignInParam,
     requestId: params.text({ label: l10n("cloud-workspaces.launch-request-id", "Launch request ID") }),
   },
   async run(ctx, input) {
-    const [name, version] = input.template.split("@");
-    if (!name || !version) throw diagnosticError("template_version_missing", "Choose a published template version.");
+    const template = launchTemplate(input.template, input.expectedCloudSignIn);
     const requestedKey = input.requestId ?? ctx.invocationId;
     if (!/^[a-zA-Z0-9_-]{1,200}$/.test(requestedKey)) throw new Error("Invalid workspace launch request ID.");
-    const access = await workspaceAccess(ctx, input.expectedCloudSignIn);
+    const access = await workspaceAccess(ctx, template.expectedCloudSignIn);
     const workspaceName = input.name?.trim() ?? "";
-    const record = launchRecord(ctx, access, input.template, workspaceName);
+    const record = launchRecord(ctx, access, template.reference, workspaceName);
     const key = await reserveLaunchKey(ctx, record, requestedKey);
     const externalId = workspaceName || `lab-${key}`;
     const machine = await createDeployedWorkspace(
       access,
-      { name, version, externalId, idempotencyKey: key },
+      { name: template.name, version: template.version, externalId, idempotencyKey: key },
       ctx.signal,
     ).catch(async (error: unknown) => {
       if (error instanceof Error && "code" in error && error.code === "idempotency.conflict")
@@ -125,8 +135,9 @@ export const acknowledgeDeployedLaunch = defineCommand({
     expectedCloudSignIn: expectedCloudSignInParam,
   },
   async run(ctx, { template, name, requestId, expectedCloudSignIn }) {
-    const access = await workspaceAccess(ctx, expectedCloudSignIn);
-    await clearLaunchRecord(ctx, launchRecord(ctx, access, template, name?.trim() ?? ""), requestId);
+    const selected = launchTemplate(template, expectedCloudSignIn);
+    const access = await workspaceAccess(ctx, selected.expectedCloudSignIn);
+    await clearLaunchRecord(ctx, launchRecord(ctx, access, selected.reference, name?.trim() ?? ""), requestId);
     return { acknowledged: true };
   },
 });

@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { accountEvents, type ExtensionConnectionsApi, type NavigationTarget } from "@pstdio/sdk/extensions";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
-import { acknowledgeDeployedLaunch, launchDeployedWorkspace } from "./deployed-launch";
+import { acknowledgeDeployedLaunch, deployedTemplateChoices, launchDeployedWorkspace } from "./deployed-launch";
 import {
   deployedWorkspaceLogsView,
   openDeployedMachine,
@@ -225,6 +225,40 @@ test("a palette launch retries an interrupted request and a later successful inv
   expect(await launch("retry")).toMatchObject({ requestId: "original" });
   expect(await launch("new")).toMatchObject({ requestId: "new" });
   expect(keys).toEqual(["original", "original", "new"]);
+});
+
+test("a template chosen in the palette cannot launch after the active Cloud sign-in changes", async () => {
+  const f = fixture("queued", false);
+  const session = {
+    managerOrigin: "https://cloud.example.test/accounts",
+    accountId: "account-a",
+    deviceId: "device-a",
+    generation: "session-a",
+  };
+  let current: typeof session | null = session;
+  const requests: string[] = [];
+  f.ctx.account.workspaceSession = async () => current;
+  f.ctx.account.workspaceRequest = async ({ method, path }) => {
+    requests.push(method);
+    if (path.startsWith("/v1/templates?"))
+      return { status: 200, body: { items: [{ name: "web", version: "1", status: "active" }], next_cursor: null } };
+    return { status: 201, body: f.machine };
+  };
+  const [choice]: Record<string, string>[] = await deployedTemplateChoices.run(f.ctx, {});
+  const source = launchDeployedWorkspace.params?.template.options;
+  const template = source && choice?.[source.valueField];
+  if (!template) throw new Error("Expected a Cloud template choice");
+  const launch = () => launchDeployedWorkspace.run({ ...f.ctx, invocationId: "palette" }, { template });
+
+  current = null;
+  await expect(launch()).rejects.toThrow("Cloud sign-in changed");
+  current = { ...session, accountId: "account-b", generation: "session-b" };
+  await expect(launch()).rejects.toThrow("Cloud sign-in changed");
+  expect(f.requests).toEqual([]);
+  expect(requests).toEqual(["GET"]);
+  current = session;
+  expect(await launch()).toMatchObject({ machineId: f.machine.id });
+  expect(requests).toEqual(["GET", "POST"]);
 });
 
 test("native workspace logs discard data across a Cloud sign-in switch", async () => {
