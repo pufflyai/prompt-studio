@@ -1,6 +1,7 @@
 import type { CorePreferenceKey, CorePreferenceRow } from "pstdio-db/sqlite";
 import { type JsonObject, ReadModelEngine } from "pstdio-records";
 import type { createPersonalIdentity } from "../personal-history/identity";
+import { readPersonalPrincipal } from "../personal-history/principal";
 import { requestHash } from "../records/identity";
 import { waitRecordModelTask } from "../records/read-model-wait";
 import type { SpaceHandle } from "../records/service";
@@ -12,19 +13,6 @@ import type { PreferenceTargets } from "./preferences-store";
 export const preferenceSourceError = (code: "model_read_stale" | "model_source_changed" | "model_input_invalid") =>
   Object.assign(new Error(code), { code });
 export type PreferenceIdentity = ReturnType<typeof createPersonalIdentity>;
-
-const stableIdentity = async (identity: PreferenceIdentity, signal?: AbortSignal) => {
-  for (;;) {
-    signal?.throwIfAborted();
-    identity.signal.throwIfAborted();
-    const revision = identity.revision.id;
-    const lifetime = identity.signal;
-    const login = await identity.read();
-    signal?.throwIfAborted();
-    identity.signal.throwIfAborted();
-    if (identity.revision.id === revision && !lifetime.aborted) return { login, revision };
-  }
-};
 
 export const createPreferenceSource = (input: {
   open(owner: RecordsOwner): Promise<SpaceHandle>;
@@ -58,7 +46,7 @@ export const createPreferenceSource = (input: {
       throw preferenceSourceError("model_read_stale");
   };
   const capture = async (key: CorePreferenceKey, identity: PreferenceIdentity, signal?: AbortSignal) => {
-    const principal = await stableIdentity(identity, signal);
+    const principal = await readPersonalPrincipal(identity, signal);
     const selected = await input.targets(key);
     const namespace = principal.login
       ? historyOwnerKey({ managerOrigin: principal.login.managerOrigin, accountId: principal.login.accountId })
