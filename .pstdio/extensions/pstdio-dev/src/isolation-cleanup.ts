@@ -8,7 +8,10 @@ export const releasePreviewStack = async (runner: Pick<ExtensionProcessApi, "run
     ["volume", []],
     ["network", []],
   ] as const) {
-    const { stdout } = await runner.runOrThrow({ command: ["docker", kind, "ls", "--quiet", "--filter", owner] });
+    const listing = kind === "container" ? ["--all"] : [];
+    const { stdout } = await runner.runOrThrow({
+      command: ["docker", kind, "ls", "--quiet", ...listing, "--filter", owner],
+    });
     const owned = stdout.trim().split(/\s+/).filter(Boolean);
     if (owned.length) await runner.runOrThrow({ command: ["docker", kind, "rm", ...options, ...owned] });
   }
