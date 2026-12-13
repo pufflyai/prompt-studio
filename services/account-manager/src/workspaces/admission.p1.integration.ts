@@ -90,8 +90,11 @@ test("independent deployment controllers share the same effective monthly budget
   expect(active.rows[0]?.count).toBe(12);
   const newProduction = launch();
   expect((await request(1, "", newProduction)).status).toBe(200);
+  // PostgreSQL timestamps retain finer precision than the client clock. Expire the fixture in the past.
   await owner.query(
-    "UPDATE pstdio_workspace_budget.reservations SET reserved_until = now() WHERE deployment = 'staging' AND released_at IS NULL",
+    `UPDATE pstdio_workspace_budget.reservations
+     SET reserved_until = clock_timestamp() - interval '1 second'
+     WHERE deployment = 'staging' AND released_at IS NULL`,
   );
   expect((await request(1, "", launch())).status).toBe(403);
   expect((await request(1, "", newProduction)).status).toBe(403);
