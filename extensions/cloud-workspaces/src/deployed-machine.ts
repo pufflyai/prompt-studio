@@ -16,6 +16,7 @@ import {
   expectedCloudSignInParam,
   getDeployed,
   workspaceAccess,
+  workspaceAccountKey,
   workspaceSignIn,
 } from "./deployed-controller";
 import { readTestOutput, readWorkspaceLogs } from "./deployed-machine-output";
@@ -127,10 +128,9 @@ export const stopDeployedWorkspace = defineCommand({
     if (!confirmed) throw new Error("Confirm that you want to stop this workspace.");
 
     const binding = selectedWorkspaceSignIn(ctx.resource, machineId);
-    const access = await workspaceAccess(
-      ctx,
-      binding?.startsWith("account:") ? binding : (expectedCloudSignIn ?? binding),
-    );
+    const access = await workspaceAccess(ctx, expectedCloudSignIn ?? binding);
+    if (binding?.startsWith("account:") && binding !== `account:${workspaceAccountKey(access)}`)
+      throw new Error("The Cloud sign-in changed. Open the workspace again and retry the action.");
     const run = await ctx.automation.enqueue({
       command: stopDeployedWorkspaceWorker.ref,
       input: { params: { machineId: id, expectedCloudSignIn: workspaceSignIn(access) } },

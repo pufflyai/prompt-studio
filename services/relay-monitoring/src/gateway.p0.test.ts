@@ -132,10 +132,14 @@ test("relay readers cannot query a gateway assigned to a different Cloud deploym
     logsOrigin: backend.url.href,
     alertsOrigin: backend.url.href,
   });
-  const query = (id: string) =>
+  const query = (id: string, managerOrigin = deployment.managerOrigin) =>
     gateway(
       new Request("http://gateway.example.test/prometheus/api/v1/query?query=up", {
-        headers: { authorization: "Bearer reader", "x-pstdio-monitoring-deployment": id },
+        headers: {
+          authorization: "Bearer reader",
+          "x-pstdio-monitoring-deployment": id,
+          "x-pstdio-monitoring-manager-origin": managerOrigin,
+        },
       }),
     );
   try {
@@ -145,9 +149,11 @@ test("relay readers cannot query a gateway assigned to a different Cloud deploym
     expect((await health.json()).deployment).toEqual(deployment);
     expect((await query("hosted")).status).toBe(409);
     expect(reads).toBe(0);
+    expect((await query(deployment.id, "https://other.example.test/accounts")).status).toBe(409);
     const matching = await query(deployment.id);
     expect(matching.status).toBe(200);
     expect(matching.headers.get("x-pstdio-monitoring-deployment")).toBe(deployment.id);
+    expect(matching.headers.get("x-pstdio-monitoring-manager-origin")).toBe(deployment.managerOrigin);
     expect(reads).toBe(1);
   } finally {
     await backend.stop(true);

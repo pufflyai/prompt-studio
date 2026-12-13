@@ -8,6 +8,7 @@ const cursorSchema = z.object({
   start: timestamp,
   end: timestamp,
   deploymentId: z.string(),
+  managerOrigin: z.url(),
   seen: z.record(z.string().max(80), z.number().int().min(0).max(200)),
 });
 const fixedCode =
@@ -37,6 +38,7 @@ export const readFailures = async (ctx: CommandContext, range: WindowRange, befo
     end: String(now),
     seen: {} as Record<string, number>,
     deploymentId: deployment.id,
+    managerOrigin: deployment.managerOrigin,
   };
   if (before) {
     try {
@@ -47,6 +49,7 @@ export const readFailures = async (ctx: CommandContext, range: WindowRange, befo
   }
   if (
     cursor.deploymentId !== deployment.id ||
+    cursor.managerOrigin !== deployment.managerOrigin ||
     BigInt(cursor.end) > now ||
     BigInt(cursor.start) > BigInt(cursor.end) ||
     BigInt(cursor.end) - BigInt(cursor.start) > 30n * 86400n * 1_000_000_000n
@@ -104,9 +107,7 @@ export const readFailures = async (ctx: CommandContext, range: WindowRange, befo
   const boundaryLimited = page.length === 200 && Object.values(seen).reduce((sum, count) => sum + count, 0) === 200;
   const next =
     page.length === 200 && oldest && !boundaryLimited
-      ? Buffer.from(JSON.stringify({ start: cursor.start, end: oldest, seen, deploymentId: deployment.id })).toString(
-          "base64url",
-        )
+      ? Buffer.from(JSON.stringify({ ...cursor, end: oldest, seen })).toString("base64url")
       : null;
   await checkDeployment(ctx, deployment);
   return { rows, next, boundaryLimited, truncated: page.length === 200 };
