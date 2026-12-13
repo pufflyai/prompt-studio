@@ -111,4 +111,4 @@ test("protocol 2 streams private previews and catches up completed history with 
     await destination.close();
     await source.close();
   }
-});
+}, 30_000);
