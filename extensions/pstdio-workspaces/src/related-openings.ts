@@ -1,17 +1,32 @@
-import { defineCommand, l10n } from "@pstdio/sdk/extensions";
+import { defineCommand, l10n, type RelatedResourceOpenings } from "@pstdio/sdk/extensions";
+import { workspaceRelatedResourcesRef } from "./attachments";
 
 export const relatedOpenings = defineCommand({
   id: "related-openings",
   title: l10n("command.relatedOpenings", "Related workspace resources"),
   cli: true,
-  async run(ctx) {
+  async run(ctx): Promise<RelatedResourceOpenings> {
     const resource = ctx.resource;
     if (resource?.extensionId !== "pstdio" || resource.type !== "workspace") return [];
-    if (!resource.device && (await ctx.workspaces.get(resource.id))?.isDefault) return [];
+    const workspace = !resource.device ? await ctx.workspaces.get(resource.id) : null;
+    const attachments = workspace && (await ctx.workspaces.attachments?.list(workspace.id));
+    const resources =
+      workspace && attachments?.length
+        ? [
+            {
+              resource: workspaceRelatedResourcesRef(ctx.project.id, workspace.id),
+              autoOpen: true,
+              region: "secondary" as const,
+              open: "preview" as const,
+            },
+          ]
+        : [];
+    if (workspace?.isDefault) return resources;
     const { items } = await ctx.sessions.query({ workspaceId: resource.id, limit: 1, orderBy: "lastActivity" });
     const latest = items[0];
     return latest
       ? [
+          ...resources,
           {
             resource: {
               type: "session",
@@ -26,6 +41,6 @@ export const relatedOpenings = defineCommand({
             open: "preview" as const,
           },
         ]
-      : [];
+      : resources;
   },
 });

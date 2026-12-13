@@ -9,10 +9,7 @@ import {
   type ResourceRef,
   viewDataEvents,
   type WorkspaceAttachment,
-  workbenchResourceKinds,
-  workspaceSlots,
 } from "@pstdio/sdk/extensions";
-import { workspaceResource } from "./model";
 import { workspacePages } from "./refs";
 
 export const attachmentsTitle = l10n("attachments.title", "Related resources");
@@ -70,28 +67,18 @@ export const workspaceAttachment = defineResourceKind({
   resolve: resolveAttachment.ref,
 });
 
-const openAttachments = defineCommand({
-  id: "open-attachments",
-  title: attachmentsTitle,
-  menus: [
-    {
-      slot: workspaceSlots.headerOverflow,
-      icon: "link",
-      when: {
-        resourceType: [workbenchResourceKinds.workspace],
-        metadata: { workspaceReadOnly: false },
-      },
-    },
-  ],
-  async run(ctx) {
-    const workspace = await ctx.workspaces.get(ctx.resource?.id ?? "");
-    if (workspace && !workspace.device)
-      ctx.navigation.open({
-        kind: "page",
-        page: workspacePages.attachments,
-        resource: workspaceResource(workspace, ctx.project.id),
-      });
-  },
+export const workspaceRelatedResources = defineResourceKind({
+  id: "workspace-related-resources",
+  label: attachmentsTitle,
+  icon: "link",
+});
+
+export const workspaceRelatedResourcesRef = (projectId: string, workspaceId: string): ResourceRef => ({
+  type: workspaceRelatedResources.id,
+  id: workspaceId,
+  extensionId,
+  projectId,
+  icon: "link",
 });
 
 const listAttachmentRecords = defineCommand({
@@ -124,7 +111,7 @@ const viewAttachmentDetails = defineCommand({
   },
 });
 
-export const attachmentCommands = [resolveAttachment, openAttachments, listAttachmentRecords, viewAttachmentDetails];
+export const attachmentCommands = [resolveAttachment, listAttachmentRecords, viewAttachmentDetails];
 
 const workspaceAttachmentRows = async (
   ctx: ExtensionContextBase,
@@ -150,6 +137,7 @@ const workspaceAttachmentRows = async (
 export const attachmentsView = defineView({
   id: "attachments",
   title: attachmentsTitle,
+  icon: "link",
   body: {
     kind: "resourceList",
     refreshEvents,

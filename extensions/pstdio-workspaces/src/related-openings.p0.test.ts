@@ -39,3 +39,46 @@ test("project Files stays free of session previews while foreign folder history 
     { resource: { type: "session", id: "latest" }, autoOpen: true, region: "side", open: "preview" },
   ]);
 });
+
+test("opens Related resources in Bottom when the workspace has attachments", async () => {
+  const ctx = {
+    project: { id: "project" },
+    resource: { type: "workspace", extensionId: "pstdio", projectId: "project", id: "workspace" },
+    workspaces: {
+      get: async () => ({ id: "workspace", executionKind: "local", capabilities: { diff: true } }),
+      attachments: { list: async () => [{ id: "preview" }] },
+    },
+    sessions: { query: async () => ({ items: [] }) },
+  } as unknown as Parameters<typeof relatedOpenings.run>[0];
+
+  expect(await relatedOpenings.run(ctx, {})).toMatchObject([
+    {
+      resource: {
+        type: "workspace-related-resources",
+        extensionId: "pstdio.workspaces",
+        id: "workspace",
+        projectId: "project",
+      },
+      autoOpen: true,
+      region: "secondary",
+      open: "preview",
+    },
+  ]);
+});
+
+test("only opens the Related resources tab in the default folder when it has attachments", async () => {
+  const project = { id: "project" };
+  const resource = { type: "workspace", extensionId: "pstdio", projectId: project.id, id: "root" };
+  const get = async () => ({ id: resource.id, isDefault: true });
+  const context = (present: boolean) =>
+    ({
+      project,
+      resource,
+      workspaces: { get, attachments: { list: async () => (present ? [{ id: "output" }] : []) } },
+    }) as unknown as Parameters<typeof relatedOpenings.run>[0];
+
+  expect(await relatedOpenings.run(context(false), {})).toEqual([]);
+  expect(await relatedOpenings.run(context(true), {})).toMatchObject([
+    { resource: { id: "root", type: "workspace-related-resources" }, region: "secondary", autoOpen: true },
+  ]);
+});

@@ -5,6 +5,7 @@ import {
   attachmentsTitle,
   attachmentsView,
   workspaceAttachment,
+  workspaceRelatedResources,
 } from "./attachments";
 import { fileView } from "./files";
 import { workspaceCommands, workspaceFileDocument } from "./refs";
@@ -155,7 +156,7 @@ export const attachments = definePage({
   path: "attachments",
   mode,
   parent: workspaces.ref,
-  resource,
+  resource: { kinds: [workbenchResourceKinds.workspace, workspaceRelatedResources.ref] },
   main: { kind: "view", view: attachmentsView.ref, cardinality: "one", presentation: "page" },
   slots: [],
 });

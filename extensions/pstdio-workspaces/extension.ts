@@ -1,5 +1,11 @@
 import { defineExtension, defineKeybinding, defineViewMenu, packageAsset } from "@pstdio/sdk/extensions";
-import { attachmentCommands, attachmentDetailsView, attachmentsView, workspaceAttachment } from "./src/attachments";
+import {
+  attachmentCommands,
+  attachmentDetailsView,
+  attachmentsView,
+  workspaceAttachment,
+  workspaceRelatedResources,
+} from "./src/attachments";
 import { commands } from "./src/commands";
 import { filesTree, fileView } from "./src/files";
 import { gitWorkspace } from "./src/git/provider";
@@ -26,7 +32,7 @@ export default defineExtension({
   translations: { fr: packageAsset("./l10n/fr.json", import.meta.url) },
   workspaceTypes: [gitWorkspace],
   commands: [...Object.values(commands), ...attachmentCommands],
-  resourceKinds: [workspaceAttachment],
+  resourceKinds: [workspaceAttachment, workspaceRelatedResources],
   commandPaletteResources: [fileSearch],
   views: [
     fileView,
