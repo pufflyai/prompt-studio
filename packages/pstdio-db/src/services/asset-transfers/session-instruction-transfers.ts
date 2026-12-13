@@ -18,7 +18,7 @@ export const listProjectInstructionTransfers = (
     .where(
       and(
         eq(ordinary.owner_id, assetTransfers.owner_id),
-        sql`NOT (${ordinary.expected} ? 'sessionInstruction')`,
+        sql`NOT (${ordinary.expected} ?| ARRAY['sessionInstruction', 'retainedSessionAsset'])`,
         eq(sql<string>`${ordinary.expected}->>'sha256'`, digest),
       ),
     );
@@ -35,7 +35,7 @@ export const listProjectInstructionTransfers = (
     .where(
       and(
         eq(owners.project_id, projectId),
-        sql`${assetTransfers.expected} ? 'sessionInstruction'`,
+        sql`${assetTransfers.expected} ?| ARRAY['sessionInstruction', 'retainedSessionAsset']`,
         after
           ? sql`(${assetTransfers.owner_id}, ${assetTransfers.operation_id}) > (${after.ownerId}, ${after.operationId})`
           : undefined,

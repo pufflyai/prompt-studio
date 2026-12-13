@@ -53,7 +53,7 @@ export const createSessionInstructionFiles = (
   root: string,
   assets: Pick<
     ReturnType<typeof createAssetTransferService>,
-    "read" | "stageSessionInstructions" | "withProjectInstructionRemoval"
+    "read" | "stageSessionInstructions" | "withProjectInstructionRemoval" | "withVerifiedVersion"
   >,
   getDefaultWorkspace: SessionsRouteDeps["workspaceService"]["getDefault"],
 ) => {
@@ -126,6 +126,7 @@ export const createSessionInstructionFiles = (
     return destination;
   };
   return {
+    withVerifiedVersion: assets.withVerifiedVersion,
     stage: (owner: AssetOwner, workspaceRoot: string, markdown: string, signal?: AbortSignal) =>
       serializeFiles(projectInstructionKey(owner.workbenchId), () => stage(owner, workspaceRoot, markdown, signal)),
     path: (...[owner, ...args]: Parameters<typeof path>) =>
@@ -141,6 +142,23 @@ export const createSessionInstructionFiles = (
       ),
     removeProject: (projectId: string) => rm(join(root, segment(projectId)), { recursive: true, force: true }),
   };
+};
+
+export const publishWithSessionInstruction = <Result>(
+  deps: Pick<SessionsRouteDeps, "sessionInstructionFiles">,
+  projectId: string,
+  binding: { extension_id: string; asset: AssetReference } | undefined,
+  publish: () => Promise<Result>,
+  signal?: AbortSignal,
+) => {
+  if (!binding) return publish();
+  if (!deps.sessionInstructionFiles) throw new Error("The session instruction store is unavailable.");
+  return deps.sessionInstructionFiles.withVerifiedVersion(
+    { workbenchId: projectId, extensionId: binding.extension_id },
+    binding.asset,
+    publish,
+    signal,
+  );
 };
 
 export const resolveSessionInstructionPath = (

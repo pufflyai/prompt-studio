@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { assetBytePaths } from "../storage/asset-byte-paths";
@@ -125,4 +125,19 @@ test("upload bytes reach local storage before the next source chunk is requested
   );
   expect(await storage.append(scope, "streaming", 0, source)).toBe(128 * 1024);
   expect(progressBeforeSecondChunk).toBe(first.byteLength);
+});
+
+test("asset collection and owner cleanup require ordinary storage ancestors", async () => {
+  const temp = await mkdtemp(join(tmpdir(), "pstdio-asset-paths-"));
+  roots.push(temp);
+  const root = join(temp, "storage");
+  const directory = join(temp, "separate");
+  await Promise.all([mkdir(root), mkdir(directory)]);
+  await symlink(directory, join(root, "asset-bytes"), "junction");
+  const bytes = createAssetBytesStorage(root);
+  await expect(bytes.removeUnreachableVersion(scope, reference("unavailable").sha256, Date.now())).rejects.toThrow(
+    "ordinary host-owned directories",
+  );
+  await expect(bytes.purgeOwner(scope, async () => new Set())).rejects.toThrow("ordinary host-owned directories");
+  expect(await readdir(directory)).toEqual([]);
 });
