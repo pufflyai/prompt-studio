@@ -174,7 +174,6 @@ export const createOpencodeHarness = (
         const { sessionId, messageComplete } = await opencode.startSession({
           signal,
           prompt: input.prompt,
-          harnessRequestId: readHarnessRequestId(input),
           attachments: input.attachments,
           model: input.model,
           params: input.params,
@@ -228,7 +227,6 @@ export const createOpencodeHarness = (
           signal,
           sessionId: input.agentSessionId,
           prompt: input.prompt,
-          harnessRequestId: readHarnessRequestId(input),
           attachments: input.attachments,
           model: input.model,
           params: input.params,
@@ -295,6 +293,3 @@ export const createOpencodeHarness = (
 };
 
 import { resolveOpencodeCommand } from "./cli";
-
-const readHarnessRequestId = (input: object) =>
-  "harnessRequestId" in input && typeof input.harnessRequestId === "string" ? input.harnessRequestId : undefined;

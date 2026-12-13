@@ -6,7 +6,7 @@ export interface AssetCollectionPage {
   examined: number;
   removed: number;
   nextCursor: string | null;
-  blocked?: "active_transfers" | "unverified_sync_roots";
+  blocked?: "active_transfers" | "unverified_sync_roots" | "unverified_recovery_roots";
 }
 
 /** Immutable bytes that records refer to. */

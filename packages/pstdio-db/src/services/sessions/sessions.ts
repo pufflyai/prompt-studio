@@ -3,6 +3,7 @@ import type { SessionStatus } from "pstdio-api-contracts";
 import type { ResourceAnchor } from "pstdio-api-contracts/extension-kernel";
 import type { DbClient } from "../../db/connection.pglite";
 import { session_queue_entries, sessions } from "../../db/schemas.pg";
+import { lockStorageProject } from "../extension-storage/native-record-projection";
 import type { OrderedTransaction } from "../extension-storage/ordered-sql";
 import { createLegacyAnchorMutations, sessionColumns, writeLegacyResourceLinks } from "../legacy-resource-links";
 import {
@@ -210,8 +211,10 @@ export const createSessionsDBService = (db: DbClient) => {
 
     await beforeInsert?.(record);
     const created = await db.transaction(async (tx) => {
+      if (input.instructionBinding && record.project_id) await lockStorageProject(tx, record.project_id);
       await tx.insert(sessions).values(record);
-      if (input.instructionBinding) await bindSessionInstructions(tx, record.id, input.instructionBinding);
+      if (input.instructionBinding && record.project_id)
+        await bindSessionInstructions(tx, record.id, input.instructionBinding);
       await writeLegacyResourceLinks(tx, "session", record, input.anchors ?? []);
       const [row] = await tx.select(sessionColumns).from(sessions).where(eq(sessions.id, record.id));
       return row!;
@@ -228,6 +231,7 @@ export const createSessionsDBService = (db: DbClient) => {
 
     await beforeInsert?.(record);
     const created = await db.transaction(async (tx) => {
+      if (input.submission?.instructions) await lockStorageProject(tx, input.submission.project_id);
       await tx
         .insert(sessions)
         .values({ ...record, ...(input.submissionWorkspaceId ? { workspace_id: input.submissionWorkspaceId } : {}) });

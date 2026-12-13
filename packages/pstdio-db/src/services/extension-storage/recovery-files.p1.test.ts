@@ -4,13 +4,20 @@ import { existsSync } from "node:fs";
 import { mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { gzipSync } from "node:zlib";
 import { createDb, type DbClient } from "../../db/connection.pglite";
 import { createExtensionInstancesDBService } from "../extension-instances/extension-instances";
 import { createInstalledExtensionSourcesDBService } from "../installed-extension-sources/installed-extension-sources";
 import { createProjectsDBService } from "../projects/projects";
 import { createExtensionStorageDBService } from "./extension-storage";
 import { populateExtensionStorageFixture } from "./extension-storage.fixture";
-import { recoveryFilesFor } from "./recovery-files";
+import {
+  createRecoveryFiles,
+  decompressRecoveryBytes,
+  prepareRecoveryBytes,
+  RecoveryScanLimit,
+  recoveryFilesFor,
+} from "./recovery-files";
 
 const registerOwner = async (db: DbClient, projectId: string, extensionId: string) => {
   const source = await createInstalledExtensionSourcesDBService(db).register({
@@ -306,4 +313,28 @@ test("low-disk recovery collects dropped copies and failed writes before retryin
     await connection.close();
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test("reachability limits both levels of a compressed recovery snapshot", async () => {
+  const limit = 64 * 1024;
+  const contents = Buffer.alloc(limit + 1, 0x61);
+  const files = createRecoveryFiles();
+  const wrapper = await files.put(
+    "project",
+    1,
+    await prepareRecoveryBytes({ records: contents, metadata: new Uint8Array() }),
+  );
+  expect(wrapper.bytes).toBeLessThan(limit);
+  await expect(files.read("project", 1, wrapper, limit)).rejects.toBeInstanceOf(RecoveryScanLimit);
+
+  const records = gzipSync(contents);
+  const wrappedRecords = await files.put(
+    "project",
+    12,
+    await prepareRecoveryBytes({ records, metadata: new Uint8Array() }),
+  );
+  const recovered = await files.read("project", 12, wrappedRecords, limit);
+  expect(recovered.records).toEqual(records);
+  await expect(decompressRecoveryBytes(recovered.records, limit)).rejects.toBeInstanceOf(RecoveryScanLimit);
+  expect(await decompressRecoveryBytes(recovered.records)).toEqual(contents);
 });

@@ -202,9 +202,6 @@ export const normalizeOpencodeMessage = (message: OpencodeSessionMessage, index:
   return {
     id,
     role,
-    ...(role === "user" && "info" in message && message.info?.harnessRequestId
-      ? { harnessRequestId: message.info.harnessRequestId }
-      : {}),
     parts: normalizedParts,
     index,
     createdAt,

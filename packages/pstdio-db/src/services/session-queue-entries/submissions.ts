@@ -14,8 +14,8 @@ export type SubmissionAdmission = SubmissionIdentity & {
   precondition?: { recordId: string; revision: string };
 };
 export type SessionInstructionBinding = { extension_id: string; asset: AssetReference };
-export const bindSessionInstructions = (db: DbClient, sessionId: string, value: SessionInstructionBinding) =>
-  db
+export const bindSessionInstructions = (tx: OrderedTransaction, sessionId: string, value: SessionInstructionBinding) =>
+  tx
     .insert(session_instruction_files)
     .values({ session_id: sessionId, extension_id: value.extension_id, asset: value.asset });
 export const submissionWhere = (scope: SubmissionIdentity) =>
@@ -70,7 +70,10 @@ const insertSubmission = async (
     created_at: new Date().toISOString(),
   });
   if (instructions)
-    await bindSessionInstructions(tx, sessionId, { extension_id: scope.extension_id, asset: instructions });
+    await bindSessionInstructions(tx, sessionId, {
+      extension_id: scope.extension_id,
+      asset: instructions,
+    });
 };
 export const createSubmissionOperations = (db: DbClient) => ({
   getSessionInstruction: async (sessionId: string) => {
@@ -122,6 +125,18 @@ export const createSubmissionOperations = (db: DbClient) => ({
       .update(session_submissions)
       .set({ status: sql`regexp_replace(${session_submissions.status}, '^finishing_(saved_)?', '')` })
       .where(awaitingOutput(sessionId, position));
+  },
+  markSubmissionCheckpointSaved: async (sessionId: string, position: number) => {
+    await db
+      .update(session_submissions)
+      .set({ status: "finishing_saved_cancelled" })
+      .where(
+        and(
+          eq(session_submissions.session_id, sessionId),
+          eq(session_submissions.queue_position, position),
+          eq(session_submissions.status, "finishing_cancelled"),
+        ),
+      );
   },
   failSubmissionWithoutCheckpoint: (sessionId: string, position: number) =>
     db
