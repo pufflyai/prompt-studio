@@ -36,15 +36,7 @@
     "failedToSetDefaultModel": "Échec de la définition du modèle par défaut",
     "defaultsLabel": "Agent et modèle par défaut"
   },
-  "betaFeatures": {
-    "title": "Fonctionnalités bêta",
-    "description": "Essayez les fonctionnalités bêta. Ce réglage s’applique à tous les projets et tableaux de bord connectés à cette installation.",
-    "notifications": "Notifications",
-    "notificationsDescription": "Affiche des notifications lorsqu’une tâche nécessite votre attention ou se termine.",
-    "machineTokens": "Jetons machine",
-    "machineTokensDescription": "Créez des jetons de projet pour permettre à une autre machine de se connecter à cette installation.",
-    "loading": "Chargement des paramètres…"
-  },
+  "machineTokens": "Jetons machine",
   "developerTools": {
     "title": "Outils de développement",
     "description": "Outils pour vérifier le fonctionnement de cette app. Ces réglages sont enregistrés sur cet appareil uniquement."

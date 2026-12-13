@@ -26,6 +26,7 @@ import {
   buildDashboardWorkbenchWhenExpression,
   dashboardMenuTargetsById,
 } from "@/shared/extensions/workbench-extension-contributions";
+import { registerFlaggedPanel } from "@/shared/settings/flagged-panel";
 import { configuredRelatedOpenings } from "@/shared/workbench/resource-openers";
 import { workspaceTreeSources } from "@/shared/workspaces/workspace-files-source";
 import {
@@ -232,6 +233,14 @@ export const registerExtensionContributions = (input: RegisterExtensionContribut
             ? createElement(ExtensionTreeWorkspaceDiff, { owner, projectId: input.projectId, workspaceId: resource.id })
             : undefined,
         renderWebview: (renderInput) => createElement(ExtensionViewWidget, { input: renderInput }),
+        registerSettingsPanel: (panel) => {
+          if (panel.id === "pstdio.cloud.settings-panel.team")
+            return registerFlaggedPanel(input.ctx, panel, ["teams_enabled"], owner);
+          // Earlier Cloud releases contributed a separate policy panel.
+          if (panel.id === "pstdio.cloud.settings-panel.managed-extensions")
+            return registerFlaggedPanel(input.ctx, panel, ["teams_enabled", "managed_extensions_enabled"], owner);
+          return input.ctx.settings.registerPanel(panel);
+        },
         settingsSectionId: "project",
         settingsSectionTitle: "Project",
         publishesCommandRefreshEvents: true,

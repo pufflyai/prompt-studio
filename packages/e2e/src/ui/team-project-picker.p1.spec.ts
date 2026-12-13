@@ -1,7 +1,8 @@
-import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
+import { type APIRequestContext, expect, type Page } from "@playwright/test";
 import { accountEvents } from "@pstdio/sdk/extensions";
 import { folderProjectInput } from "../helpers/folder-project";
 import { homePage } from "../helpers/home-loading";
+import { test } from "./helpers/team-feature";
 
 const accountId = "personal-account";
 const enabled = "studio-team-account";
@@ -108,4 +109,15 @@ test("losing the selected team keeps project creation scoped until the person sw
   await expect(unavailable).toBeHidden();
   await expect(personalProject).toBeVisible();
   await expect(create).toBeEnabled();
+});
+
+test("turning off Teams removes account choices from an open picker", async ({ page, request }) => {
+  const personalName = "Local project";
+  await openProjectPicker(page, request, personalName);
+  const team = page.getByRole("button", { name: "Studio Team", exact: true });
+  await team.click();
+  await expect(page.getByRole("option", { name: personalName })).toHaveCount(0);
+  expect((await request.patch("/v1/settings", { data: { teams_enabled: false } })).ok()).toBe(true);
+  await expect(team).toHaveCount(0);
+  await expect(page.getByRole("option", { name: personalName })).toBeVisible();
 });

@@ -24,7 +24,7 @@ const parseLimit = (value: string | null) => {
 export const RuntimeSettingsPanel = (props: { projectId?: string }) => {
   const { t } = useTranslation("settings");
   const { data: settings, error, isLoading, refetch } = useSettings();
-  const update = useUpdateSettings("runtime");
+  const update = useUpdateSettings();
   const [draft, setDraft] = useState<string | null>();
   const confirmed = settings?.max_concurrent_sessions?.toString() ?? null;
   const value = draft === undefined ? confirmed : draft;

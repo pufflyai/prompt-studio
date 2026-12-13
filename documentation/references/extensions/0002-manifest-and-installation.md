@@ -129,7 +129,7 @@ has no preview.
 
 Installs and updates are explicit. Source that appears in the extensions root is never adopted on its own.
 
-Team owners can require a frozen package through **Settings → Managed extensions**. The host installs
+With [Teams and Managed Extensions enabled](../../guides/features/0017-settings.md#feature-flags), team owners can require a frozen package through **Settings → Cloud → Teams → Managed Extensions**. The host installs
 that verified revision automatically in projects the signed-in member can access. Extension inventory
 reports `choiceRestriction` for the project's enablement choice and `sourceRestriction` for updating,
 reloading or uninstalling a source shared with a required team instance. `team-managed` explains the

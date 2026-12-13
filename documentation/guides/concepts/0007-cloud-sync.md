@@ -67,6 +67,8 @@ In a Cloud project's Danger zone, **Delete local version** removes this device's
 
 ## Create a team project
 
+The [Teams flag](../features/0017-settings.md#feature-flags) controls the team account picker and the Cloud extension’s Teams panel. It starts off. CLI commands and existing team projects remain available.
+
 After signing in, open **Settings → Cloud → Teams** and choose **… → Create team…**, or use `pst teams create "Studio Team"`. When Cloud early access is enabled for the team, select it in the project picker and create a project in a new folder. Your second signed-in device can select the team and open the same Cloud project. Personal projects remain available under Personal.
 
 ## Team invitations
