@@ -1,14 +1,6 @@
 // Synthetic public inventory metadata keeps Canvas independent of host/network state.
 export const previewPacks = {
-  coding: [
-    "pstdio.workspaces",
-    "pstdio.pstdio-terminal",
-    "pstdio.planner",
-    "pstdio.reports",
-    "pstdio.artifacts",
-    "pstdio.pstdio-skill-browser",
-    "pstdio.base-themes",
-  ],
+  coding: ["pstdio.workspaces", "pstdio.pstdio-terminal", "pstdio.planner", "pstdio.reports", "pstdio.base-themes"],
   planning: ["pstdio.planner", "pstdio.notes", "pstdio.reports", "pstdio.base-themes"],
 };
 

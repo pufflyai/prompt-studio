@@ -32,10 +32,8 @@
       "title": "擴充功能",
       "searchPlaceholder": "搜尋擴充功能…",
       "installedGroup": "已安裝",
-      "packsGroup": "已安裝的擴充套件組合",
       "marketplace": {
         "group": "可安裝 · {{count}}",
-        "packs": "可安裝的擴充套件組合 · {{count}}",
         "allInstalled": "所有可用的擴充功能均已安裝。",
         "install": "安裝",
         "installSucceeded": "已安裝 {{name}}",

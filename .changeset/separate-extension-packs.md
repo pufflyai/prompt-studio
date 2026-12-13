@@ -1,6 +1,7 @@
 ---
 "pstdio": patch
 "onboarding": patch
+"code": patch
 ---
 
-Group installed and available packs separately in Extensions and show their individual tools during onboarding.
+Show only individual extensions on the Extensions page and preview the tools in each selected onboarding pack. Skill Browser and Artifacts are now optional installs outside the Coding pack.

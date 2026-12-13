@@ -205,7 +205,7 @@ export default meta;
 type Story = CanvasFrame<typeof ExtensionsPanelView>;
 export const Populated: Story = {
   id: "projectsettings-extensionspanel--populated",
-  description: "Installed packs and available packs each have a separate group. Search covers both packs and tools.",
+  description: "The list and search show individual extensions even when the inventory also contains packs.",
   args: {
     extensions: [
       ...installedExtensions,

@@ -33,19 +33,15 @@ install a local development folder instead.
 
 ## Extension packs
 
-PSX packs group extensions under a normal versioned package. Install one through
-the same UI or command:
+PSX packs group extensions under a normal versioned package. Choose a work area during onboarding or install a pack from the command line.
 
 ~~~bash
 pst extensions add pstdio.code
 pst extensions add pstdio.planning
 ~~~
 
-The Extensions view groups installed and available packs separately from individual tools.
-Onboarding lists the tools included in the selected work areas.
-Open a pack to see its member IDs before installing it. Shared tools
-install once. Upgrading a pack installs newly added members; removing it keeps
-its members and their data. A failed member install can be retried.
+Onboarding lists the individual tools included in the selected work areas. Shared tools install once.
+The Extensions page lists individual extensions only. Upgrading a pack installs newly added members. Removing it keeps its members and their data. A failed member install can be retried.
 Publish your own pack with `pst extensions publish ./my-pack`; declare members
 in its [extensionPack manifest field](../extensions/0002-manifest-and-installation.md#extension-packs).
 

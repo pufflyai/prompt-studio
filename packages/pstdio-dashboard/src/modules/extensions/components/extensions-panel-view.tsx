@@ -14,7 +14,12 @@ import { useTranslation } from "react-i18next";
 import { PageContentLayout } from "@/shared/components/page-content-layout";
 import { ExtensionActionFeedback, type ExtensionActionState } from "./extension-action-feedback";
 import { canStartExtensionUpgrade, type ExtensionUpgradeBatch, marketplaceActionKey } from "./extension-actions";
-import { defaultExtensionFilters, type ExtensionFilters, matchesExtensionSearch } from "./extension-filters";
+import {
+  defaultExtensionFilters,
+  type ExtensionFilters,
+  isIndividualExtension,
+  matchesExtensionSearch,
+} from "./extension-filters";
 import { ExtensionFolderDropZone } from "./extension-folder-drop-zone";
 import { unavailableExtensionHarnesses } from "./extension-harness-availability";
 import { ExtensionListRow } from "./extension-list-row";
@@ -76,7 +81,7 @@ const getDiagnosticsByExtensionId = (extensions: ProjectExtensionInstance[], dia
 
 export const ExtensionsPanelView = (props: ExtensionsPanelViewProps) => {
   const {
-    extensions,
+    extensions: installed,
     actionStates = {},
     sourceChangingIds,
     onDismissAction,
@@ -106,24 +111,16 @@ export const ExtensionsPanelView = (props: ExtensionsPanelViewProps) => {
   const matches = (extension: ProjectExtensionInstance | MarketplaceExtension<true>) =>
     matchesExtensionSearch(extension, filters.search);
 
+  const extensions = installed.filter(isIndividualExtension);
   const diagnosticsByExtensionId = getDiagnosticsByExtensionId(extensions, diagnostics);
-  const sortedExtensions = [...extensions].sort(compareDisplayName);
-  const visible = sortedExtensions.filter(matches);
-  const availableMarketplace = marketplace.filter((extension) => !extension.installed).sort(compareDisplayName);
+  const visible = extensions.filter(matches).sort(compareDisplayName);
+  const availableMarketplace = marketplace
+    .filter((extension) => !extension.installed && isIndividualExtension(extension))
+    .sort(compareDisplayName);
   const visibleMarketplace = availableMarketplace.filter(matches);
-  const availableGroups = [
-    { key: "available", label: "group", entries: visibleMarketplace.filter((entry) => !entry.extensionPack?.length) },
-    {
-      key: "available-packs",
-      label: "packs",
-      entries: visibleMarketplace.filter((entry) => entry.extensionPack?.length),
-    },
-  ];
-  const tools = visible.filter((entry) => !entry.extensionPack?.length);
   const groups = [
-    { key: "enabled", extensions: tools.filter((extension) => extension.enabled) },
-    { key: "installed", extensions: tools.filter((extension) => !extension.enabled) },
-    { key: "packs", extensions: visible.filter((entry) => entry.extensionPack?.length) },
+    { key: "enabled", extensions: visible.filter((extension) => extension.enabled) },
+    { key: "installed", extensions: visible.filter((extension) => !extension.enabled) },
   ];
   const upgradable = selectExtensionUpgradeCandidates(extensions).filter(
     ({ id }) => !sourceChangingIds?.has(id) && canStartExtensionUpgrade(actionStates[id]),
@@ -223,36 +220,32 @@ export const ExtensionsPanelView = (props: ExtensionsPanelViewProps) => {
             ])}
         </Stack>
 
-        {availableGroups
-          .filter(({ entries }) => entries.length > 0)
-          .map(({ key, label, entries }) => (
-            <Stack key={key} gap="0" data-testid={`extensions-group-${key}`}>
-              <Text
-                as="h2"
-                paddingX="lg"
-                paddingTop="md"
-                paddingBottom="2xs"
-                textStyle="label/XS/medium"
-                color="fg.subtle"
-              >
-                {t(`projectSettings.extensionsPanel.marketplace.${label}`, { count: entries.length })}
-              </Text>
-              {entries.map((extension) => (
-                <MarketplaceExtensionRow
-                  key={extension.installName}
-                  rowRef={(node) => props.rowRef?.(`marketplace:${extension.installName}`, node)}
-                  extension={extension}
-                  action={actionStates[marketplaceActionKey(extension.installName)]}
-                  onDismissAction={(expected) =>
-                    onDismissAction?.(marketplaceActionKey(extension.installName), expected)
-                  }
-                  onRetryAction={() => onRetryAction?.(marketplaceActionKey(extension.installName))}
-                  onInstall={() => onInstallMarketplace?.(extension)}
-                  onOpen={() => onOpenMarketplace?.(extension)}
-                />
-              ))}
-            </Stack>
-          ))}
+        {visibleMarketplace.length > 0 && (
+          <Stack gap="0" data-testid="extensions-group-available">
+            <Text
+              as="h2"
+              paddingX="lg"
+              paddingTop="md"
+              paddingBottom="2xs"
+              textStyle="label/XS/medium"
+              color="fg.subtle"
+            >
+              {t("projectSettings.extensionsPanel.marketplace.group", { count: visibleMarketplace.length })}
+            </Text>
+            {visibleMarketplace.map((extension) => (
+              <MarketplaceExtensionRow
+                key={extension.installName}
+                rowRef={(node) => props.rowRef?.(`marketplace:${extension.installName}`, node)}
+                extension={extension}
+                action={actionStates[marketplaceActionKey(extension.installName)]}
+                onDismissAction={(expected) => onDismissAction?.(marketplaceActionKey(extension.installName), expected)}
+                onRetryAction={() => onRetryAction?.(marketplaceActionKey(extension.installName))}
+                onInstall={() => onInstallMarketplace?.(extension)}
+                onOpen={() => onOpenMarketplace?.(extension)}
+              />
+            ))}
+          </Stack>
+        )}
         {availableMarketplace.length === 0 && visible.length > 0 && !filters.search && (
           <Text paddingX="lg" paddingY="md" textStyle="paragraph/S/regular" color="fg.muted">
             {t("projectSettings.extensionsPanel.marketplace.allInstalled")}

@@ -32,10 +32,8 @@
       "title": "拡張機能",
       "searchPlaceholder": "拡張機能を検索…",
       "installedGroup": "インストール済み",
-      "packsGroup": "インストール済みの拡張機能パック",
       "marketplace": {
         "group": "インストール可能 · {{count}}",
-        "packs": "インストール可能な拡張機能パック · {{count}}",
         "allInstalled": "利用可能な拡張機能はすべてインストール済みです。",
         "install": "インストール",
         "installSucceeded": "{{name}} をインストールしました",

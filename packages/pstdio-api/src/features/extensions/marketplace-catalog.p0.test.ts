@@ -34,6 +34,17 @@ describe("extension catalog", () => {
     }
   });
 
+  test("keeps Artifacts and Skill Browser optional for Coding", () => {
+    const coding = catalogData.extensions.find(({ extensionId }) => extensionId === "pstdio.code");
+    expect(coding?.extensionPack).toEqual([
+      "pstdio.workspaces",
+      "pstdio.pstdio-terminal",
+      "pstdio.planner",
+      "pstdio.reports",
+      "pstdio.base-themes",
+    ]);
+  });
+
   test("rejects duplicate install names", () => {
     expect(() =>
       parseExtensionCatalog({

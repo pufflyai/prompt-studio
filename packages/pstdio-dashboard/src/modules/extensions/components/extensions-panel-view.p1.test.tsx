@@ -304,7 +304,7 @@ test.each([false, true])("shows conflict controls only with a confirmed edit (%s
   expect(markup.includes("Choose version")).toBe(!localEditsConfirmed);
 });
 
-test("installed and available packs have their own searchable groups", () => {
+test("hides packs from installed and available rows, search and bulk upgrades", () => {
   const extensionPack = ["example.notes"];
   const available = {
     installName: "zeta",
@@ -319,8 +319,18 @@ test("installed and available packs have their own searchable groups", () => {
         <ExtensionsPanelView
           extensions={[
             groupedExtension("notes", true, "global", false),
-            { ...groupedExtension("alpha-kit", true, "global", false), extensionPack },
-            { ...groupedExtension("beta-kit", false, "global", false), extensionPack },
+            {
+              ...groupedExtension("alpha-kit", true, "global", false),
+              canUpgrade: true,
+              updateAvailable: true,
+              extensionPack,
+            },
+            {
+              ...groupedExtension("beta-kit", false, "global", false),
+              canUpgrade: true,
+              updateAvailable: true,
+              extensionPack,
+            },
           ]}
           marketplace={[available, { ...available, installName: "kit", displayName: "Available kit", extensionPack }]}
           diagnostics={[]}
@@ -330,22 +340,12 @@ test("installed and available packs have their own searchable groups", () => {
       </ChakraProvider>,
     );
   const all = panel("");
-  const names = [
-    ">notes<",
-    "extensions-group-packs",
-    ">alpha-kit<",
-    ">beta-kit<",
-    ">Zeta tool<",
-    "extensions-group-available-packs",
-    ">Available kit<",
-  ];
-  const indices = names.map((name) => all.indexOf(name));
-  expect(indices.every((index) => index >= 0)).toBe(true);
-  expect(indices).toEqual([...indices].sort((a, b) => a - b));
-  expect(panel("Available kit")).not.toContain("extensions-empty");
-  const results = panel("kit");
-  expect(results).toContain("alpha-kit");
-  expect(results).toContain("Available kit");
-  expect(results).not.toContain("extensions-group-enabled");
-  expect(results).not.toContain("Zeta tool");
+  expect(all).toContain(">notes<");
+  expect(all).toContain(">Zeta tool<");
+  expect(all).not.toContain("alpha-kit");
+  expect(all).not.toContain("beta-kit");
+  expect(all).not.toContain("Available kit");
+  expect(all).not.toContain("extensions-upgrade-all");
+  expect(panel("Zeta")).not.toContain("extensions-empty");
+  expect(panel("kit")).toContain("extensions-empty");
 });
