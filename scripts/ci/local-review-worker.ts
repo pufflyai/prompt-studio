@@ -39,7 +39,16 @@ export const executeLocalReview = async (
   buildCache?: string,
   desktopInCi = false,
 ) => {
-  const { head, plan } = readReviewSource(root, base, tests, desktopInCi);
+  return executeReview(root, readReviewSource(root, base, tests, desktopInCi), report, buildCache);
+};
+
+export const executeReview = async (
+  root: string,
+  { head, plan }: ReturnType<typeof readReviewSource>,
+  report: string,
+  buildCache?: string,
+  runIds?: string[],
+) => {
   const controller = new AbortController();
   const stop = () => controller.abort();
   process.on("SIGINT", stop);
@@ -95,6 +104,7 @@ export const executeLocalReview = async (
       await runSequence(plan.packageChecks, run, controller.signal);
       const execution = await executePlan(plan.testPlan, {
         root,
+        runIds,
         prebuilt: true,
         signal: controller.signal,
         inheritProcessGroup: true,

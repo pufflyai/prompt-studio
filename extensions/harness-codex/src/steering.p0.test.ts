@@ -57,7 +57,6 @@ const delivery: HarnessSteeringInput = {
 for (const mode of ["echo-first", "ack-first", "no-initial-echo"]) {
   test(`steers the active turn once with attachments and a recoverable identity (${mode})`, async () => {
     const { session, messages, read } = await start(mode);
-    expect(session.steer).toBeFunction();
     expect(await session.steer!(delivery)).toEqual({ status: "accepted" });
     const history = await read();
     expect(messages.filter((message) => message.role === "user")).toHaveLength(2);
@@ -90,7 +89,6 @@ for (const mode of ["echo-first", "ack-first", "no-initial-echo"]) {
 
 test("a native rejection leaves the correction unsent and the original turn running", async () => {
   const { session, messages } = await start("reject");
-  expect(session.steer).toBeFunction();
   expect(await session.steer!(delivery)).toEqual({ status: "rejected", reason: "Turn is no longer active" });
   expect(messages.some((message) => message.id === delivery.deliveryId)).toBe(false);
   await session.stop();
@@ -99,7 +97,6 @@ test("a native rejection leaves the correction unsent and the original turn runn
 
 test("lost steering acknowledgement is uncertain and retains native delivery evidence", async () => {
   const { session, messages } = await start("lost-ack");
-  expect(session.steer).toBeFunction();
   const error = await session.steer!(delivery).catch((error: unknown) => error);
   expect(error).toMatchObject({ message: expect.stringContaining("connection closed") });
   expect(await session.done).toEqual({ status: "disconnected" });
@@ -116,7 +113,6 @@ test("lost steering acknowledgement is uncertain and retains native delivery evi
 
 test("finished or cancelled steering cannot submit another native mutation", async () => {
   const { session, messages } = await start();
-  expect(session.steer).toBeFunction();
   const controller = new AbortController();
   controller.abort(new Error("Request cancelled"));
   await expect(session.steer!({ ...delivery, signal: controller.signal })).rejects.toThrow("Request cancelled");
