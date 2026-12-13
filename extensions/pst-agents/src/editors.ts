@@ -321,7 +321,11 @@ export const openSettings = defineCommand({
   params: {
     agentId: agentParam,
     section: params.select({
-      options: settingsSections.map(({ id, label }) => ({ value: id, label })),
+      options: settingsSections.map(({ id, label }) => ({
+        value: id,
+        label: label.default ?? id,
+        localizedLabel: label,
+      })),
     }),
   },
   async run(ctx, { agentId, section }) {
