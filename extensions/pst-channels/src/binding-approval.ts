@@ -33,21 +33,24 @@ export const prepareBindingApproval = defineCommand({
     const { record, value: connection } = await readConnection(ctx.storage);
     const { value: previous } = await readBinding(ctx.storage, channelId);
     if (
-      !connection?.inboundAppId ||
+      !connection ||
       connection.deviceId !== identity.deviceId ||
       record.revision !== connectionRevision ||
       previous?.generation !== generation
     )
       throw unavailable();
 
-    const target = agentId
-      ? await resolveAgentApproval(ctx, {
-          agentId,
-          channelId,
-          teamId: connection.teamId,
-          appId: connection.inboundAppId,
-        })
-      : null;
+    // A disconnected app must not prevent the owner from revoking the old binding.
+    let target = null;
+    if (agentId) {
+      if (!connection.inboundAppId) throw unavailable();
+      target = await resolveAgentApproval(ctx, {
+        agentId,
+        channelId,
+        teamId: connection.teamId,
+        appId: connection.inboundAppId,
+      });
+    }
     ctx.signal.throwIfAborted();
     if (expiresAt < Date.now()) throw unavailable();
     await fenceAgentBinding(ctx, previous);

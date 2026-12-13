@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import type { AutomationRun, InvocationSubject } from "@pstdio/sdk/extensions";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { prepareBindingApproval } from "./binding-approval";
+import { writeBinding } from "./inbound-store";
 import { readConnection, writeConnection } from "./store";
 
 test("only the verified Channels-owned binding run can read an approved target", async () => {
@@ -31,6 +32,7 @@ test("only the verified Channels-owned binding run can read an approved target",
     result: null,
     error: null,
   };
+  const retired: unknown[] = [];
   const context = (subject: InvocationSubject) =>
     makeCommandContext({
       storage,
@@ -42,6 +44,10 @@ test("only the verified Channels-owned binding run can read an approved target",
         automation: { get: async (id) => (id === ownedRun.id ? ownedRun : undefined) },
         commands: {
           async execute(ref, input) {
+            if (ref.id === "external-fence-binding") {
+              retired.push(input?.params);
+              return { ok: true, status: "success", value: { contractVersion: 1, fenced: true } as never };
+            }
             expect(ref.id).toBe("external-policy");
             expect(input?.params as unknown).toEqual({
               agentId: "agent-a",
@@ -72,4 +78,26 @@ test("only the verified Channels-owned binding run can read an approved target",
     code: "target_unavailable",
   });
   expect(await prepareBindingApproval.run(context(job), request)).toEqual({ agentId: "agent-a", revision: "approved" });
+
+  await writeBinding(storage, {
+    schema: 1,
+    generation: 1,
+    enabled: true,
+    teamId: "T123",
+    appId: "A123",
+    channelId: "C123",
+    senderIds: ["U123"],
+    workspaceId: "workspace",
+    agentTarget: { agentId: "agent-a", revision: "approved" },
+  });
+  const saved = await readConnection(storage);
+  if (!saved.value) throw new Error("Missing connection");
+  const { inboundAppId: _removed, ...disconnected } = saved.value;
+  await writeConnection(storage, saved.record, disconnected);
+  const updated = { ...request, generation: 1, connectionRevision: (await readConnection(storage)).record.revision };
+  await expect(prepareBindingApproval.run(context(job), updated)).rejects.toMatchObject({ code: "target_unavailable" });
+  expect(await prepareBindingApproval.run(context(job), { ...updated, agentId: undefined })).toBeNull();
+  expect(retired).toEqual([
+    { agentId: "agent-a", revision: "approved", teamId: "T123", appId: "A123", channelId: "C123", generation: 2 },
+  ]);
 });
