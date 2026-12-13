@@ -11,6 +11,7 @@ import {
 } from "pstdio-db";
 import type { AppConfig } from "./app-config";
 import type { AppDependencies } from "./app-contracts";
+import { createAppExtensionRuntime } from "./app-extension-runtime";
 import { createCatalogInstaller, createSingleCatalogInstaller } from "./features/extensions/catalog-installation";
 import { createConnectionSecretStore } from "./features/extensions/default-connection-secret-store";
 import {
@@ -330,7 +331,7 @@ export const wireAppExtensionServices = async (input: WireExtensionServicesInput
   return {
     extensionInstallations,
     extensionStartup,
-    extensionRuntime,
+    extensionRuntime: createAppExtensionRuntime(extensionRuntime, extensionRuntimeCatalog),
     extensionRuntimeCatalog,
     extensionConnectionService,
     extensionProcessEnvironment,

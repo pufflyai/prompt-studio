@@ -6,6 +6,41 @@ import { createAppCloser, createRuntimeRouteDeps } from "./app-runtime";
 import { createTestHarnessRecord, createTestHarnessRegistry } from "./features/harnesses/test-harness-registry";
 import type { RuntimeHost } from "./features/runtime/routes";
 import { createTestApp } from "./test-utils/create-test-app";
+import { expectRejection } from "./test-utils/expect-rejection";
+
+test("app shutdown drains its runtime catalog before closing the database and retires source reads", async () => {
+  const app = await createTestApp();
+  const catalog = app.deps.extensionRuntimeCatalog;
+  const closeCatalog = catalog.close;
+  let databaseAvailable = false;
+  catalog.close = async () => {
+    databaseAvailable = (await app.deps.projectService.list()).length === 0;
+    await closeCatalog();
+  };
+  try {
+    await app.close();
+    expect(databaseAvailable).toBe(true);
+    await expect(catalog.getSourcesRuntime([])).rejects.toThrow("closed");
+  } finally {
+    await app.close();
+  }
+});
+
+test("a failed earlier shutdown phase still retires runtime source authority", async () => {
+  const app = await createTestApp();
+  const failure = new Error("Skill shutdown failed");
+  const closeSkills = app.deps.skillService.close;
+  app.deps.skillService.close = async () => {
+    await closeSkills();
+    throw failure;
+  };
+  try {
+    await expectRejection(app.close()).toBe(failure);
+    await expect(app.deps.extensionRuntimeCatalog.getSourcesRuntime([])).rejects.toThrow("closed");
+  } finally {
+    await app.close().catch(() => {});
+  }
+});
 
 test("app shutdown waits for its skill catalog while the owning database is still available", async () => {
   const app = await createTestApp();

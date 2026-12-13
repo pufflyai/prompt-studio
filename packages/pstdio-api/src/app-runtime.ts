@@ -212,6 +212,9 @@ export const createAppCloser = (input: {
       };
       let harnessesStopped: Promise<void> | undefined;
       let backendsStopped: Promise<void> | undefined;
+      let runtimeStopped: Promise<void> | undefined;
+      const stopRuntime = () =>
+        (runtimeStopped ??= traceShutdownPhase("extension_runtime", () => input.extensionRuntime.dispose()));
       const stopBackendWorkers = () =>
         (backendsStopped ??= (async () => {
           // Harness disposal can call back into a live extension backend.
@@ -242,7 +245,7 @@ export const createAppCloser = (input: {
         clearInterval(input.notificationWakeTimer);
         input.unsubscribeExtensionEvents();
         await installationsStopped;
-        await traceShutdownPhase("extension_runtime", () => input.extensionRuntime.dispose());
+        await stopRuntime();
         await traceShutdownPhase("artifact_mounts", () => input.artifactMountWatch.dispose());
         await traceShutdownPhase("extension_scheduler", () => input.extensionScheduler.dispose());
         await processesStopped;
@@ -264,6 +267,7 @@ export const createAppCloser = (input: {
         await skillsStopped.catch(recordFailure);
         await deadRowCleanupStopped.catch(recordFailure);
         await processesStopped.catch(recordFailure);
+        await stopRuntime().catch(recordFailure);
         await stopBackendWorkers().catch(recordFailure);
         await setupsStopped.catch(recordFailure);
         // Final hook/worker writes still need managed-policy authority. Drain account
