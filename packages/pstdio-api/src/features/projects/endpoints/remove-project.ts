@@ -74,9 +74,12 @@ const deleteProjectData = async (deps: ProjectsRouteDeps, id: string, folder?: s
     await finishInstructionRemoval?.();
     return removeSecrets;
   };
-  const removeConnectionSecrets = await removeProjectAfterProvisioning(deps, id, () =>
-    deps.sessionInstructionFiles ? deps.sessionInstructionFiles.withProjectRemoval(id, remove) : remove(),
+  const removeConnectionSecrets = await deps.accountService.privateData.withProjectRemoval(id, () =>
+    removeProjectAfterProvisioning(deps, id, () =>
+      deps.sessionInstructionFiles ? deps.sessionInstructionFiles.withProjectRemoval(id, remove) : remove(),
+    ),
   );
+  if (!removeConnectionSecrets) return false;
   await deps.accountService
     .forgetLocalProject(id)
     .catch((error) =>
@@ -104,7 +107,10 @@ const deleteProjectData = async (deps: ProjectsRouteDeps, id: string, folder?: s
       "Project connection secret cleanup will retry at startup",
     );
   }
+  return true;
 };
+
+const privateDataConflict = "Remove this project's private data in the owner dashboard before deleting the project.";
 
 export const removeProjectHandler = (deps: ProjectsRouteDeps): AppRouteHandler<typeof removeProjectRoute> => {
   return async (c) => {
@@ -123,7 +129,7 @@ export const removeProjectHandler = (deps: ProjectsRouteDeps): AppRouteHandler<t
         const conflict = await projectDeletionConflict(deps.accountService, id);
         if (conflict) return c.json({ error: conflict }, 409);
 
-        await deleteProjectData(deps, id, home?.root_path);
+        if (!(await deleteProjectData(deps, id, home?.root_path))) return c.json({ error: privateDataConflict }, 409);
         return c.body(null, 204);
       }),
     );

@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import type { DbClient } from "../../db/connection.pglite";
 import { workspaces } from "../../db/schemas.pg";
 import {
@@ -129,6 +129,16 @@ export const createWorkspacesDBService = (db: DbClient) => {
     return rows;
   };
 
+  const listLocalRoots = async () => {
+    const rows = await db
+      .selectDistinct({ root: workspaces.root_path })
+      .from(workspaces)
+      .where(
+        and(eq(workspaces.execution_kind, "local"), isNotNull(workspaces.root_path), isNull(workspaces.deleted_at)),
+      );
+    return rows.flatMap(({ root }) => (root ? [root] : []));
+  };
+
   const listForProviderReconciliation = (projectId: string, options: { includeIncomingAnchors?: boolean } = {}) =>
     db
       .select({
@@ -225,6 +235,7 @@ export const createWorkspacesDBService = (db: DbClient) => {
     list,
     query: createWorkspaceQuery(db),
     listForProviderReconciliation,
+    listLocalRoots,
     getByShorthand,
     softDelete,
     archive,

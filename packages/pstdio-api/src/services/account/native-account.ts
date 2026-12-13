@@ -27,9 +27,11 @@ import { connectionSyncStatus } from "./native-project-sync-read";
 import { createNativeStore, type DeviceLogin } from "./native-store";
 import { createNativeTeamMembership } from "./native-team-membership";
 import { createNativeTeams } from "./native-teams";
+import { admitPrivateProjects } from "./private-project-admission";
 import { createProjectCloudCatalog } from "./project-cloud-catalog";
 import { createProjectCopyStore } from "./project-copy-store";
 import { createProjectMembership } from "./project-membership";
+import { createProjectPrivateData } from "./project-private-data";
 import { canPublishProjectExtensions } from "./project-publication-access";
 import { initialProjectSyncStatus, recoveringProjectSyncStatus } from "./project-sync-readiness";
 import { createTeamSyncAdmission } from "./team-sync-admission";
@@ -115,11 +117,39 @@ const createPublisherIdentity =
     return result;
   };
 
-export const createNativeAccount = (input: {
+interface NativeAccountInput {
   file: string;
   environment: RouteDeps["environmentService"];
   projects: Pick<RouteDeps["projectService"], "get">;
-}) => {
+  workspaceRoots?: () => Promise<string[]>;
+}
+
+const bindPrivateProjectFiles = (input: NativeAccountInput, localProjectIds: () => Promise<string[]>) =>
+  createProjectPrivateData({
+    accountFile: input.file,
+    deviceId: async () => (await input.environment.get()).environmentId,
+    isLocal: async (id) => Boolean(await input.projects.get(id)) && (await localProjectIds()).includes(id),
+    workspaceRoots: input.workspaceRoots,
+  });
+
+const nativeTeamActions = (
+  teams: ReturnType<typeof createNativeTeams>,
+  membership: ReturnType<typeof createNativeTeamMembership>,
+  managed: ReturnType<typeof createNativeManagedExtensions>,
+) => ({
+  listTeams: teams.list,
+  createTeam: teams.create,
+  readTeamMembership: membership.read,
+  writeTeamMembership: membership.write,
+  readManagedProjectPolicy: managed.projectPolicy,
+  readCachedManagedProjectPolicy: managed.cachedProjectPolicy,
+  downloadManagedPackage: managed.download,
+  isExtensionManaged: managed.required,
+  connectManagedPackageSource: managed.connect,
+  prepareTeamProject: teams.prepareProject,
+});
+
+export const createNativeAccount = (input: NativeAccountInput) => {
   const store = createNativeStore(input.file);
   const copies = createProjectCopyStore(input.file);
   const presence = createNativePresence({
@@ -139,6 +169,7 @@ export const createNativeAccount = (input: {
   );
   const cloud = createNativeCloudState();
   const { projectsFor } = cloud;
+  const privateData = bindPrivateProjectFiles(input, () => projectMembership.localProjectIds());
   let update: (connections: RelayWorkbench[]) => Promise<void> = async () => {};
   let retryProject: ProjectSyncRetry = async () => {};
   const away = createNativeCloudReturn();
@@ -180,6 +211,7 @@ export const createNativeAccount = (input: {
   const readProjectStatus = (id: string, login: DeviceLogin | null) =>
     connectionSyncStatus(id, login, projectsFor, projectStatus, missing);
   const teams = createNativeTeams({
+    sealPrivateData: privateData.seal,
     current,
     call,
     copies,
@@ -218,8 +250,8 @@ export const createNativeAccount = (input: {
       exists: input.projects.get,
       recovering: missing.recovering,
     });
-    await admitTeams(login, local, projectsFor(login), update);
-    if (recoverMissing) missing.recover(absent);
+    await admitTeams(login, await admitPrivateProjects(local, privateData.seal), projectsFor(login), update);
+    if (recoverMissing) missing.recover(await admitPrivateProjects(absent, privateData.seal));
     await away.settle(login, projectsFor);
   };
   const load = async () => {
@@ -264,21 +296,21 @@ export const createNativeAccount = (input: {
   const logout = createNativeLogout({ logins, readLogin, store, refresh });
   const status = () =>
     readNativeStatus({ environment: input.environment, readLogin, logins, store, cloud, catalog, copies });
+  const projectMembership = createProjectMembership({
+    ...input,
+    copies,
+    catalog,
+    current,
+    status,
+    sealPrivateData: privateData.seal,
+  });
   return {
     ...catalog,
     publisherIdentity: createPublisherIdentity(current, call),
-    ...createProjectMembership({ ...input, copies, catalog, current, status }),
-    listTeams: teams.list,
-    createTeam: teams.create,
-    readTeamMembership: membership.read,
-    writeTeamMembership: membership.write,
-    readManagedProjectPolicy: managed.projectPolicy,
-    readCachedManagedProjectPolicy: managed.cachedProjectPolicy,
+    ...projectMembership,
+    privateData,
+    ...nativeTeamActions(teams, membership, managed),
     managedProjectCopies: createManagedProjectCopies({ copies, login: readLogin, exists: input.projects.get }),
-    downloadManagedPackage: managed.download,
-    isExtensionManaged: managed.required,
-    connectManagedPackageSource: managed.connect,
-    prepareTeamProject: teams.prepareProject,
     canPublishProjectExtensions: canPublishProjectExtensions({ copies, readLogin, call }),
     ...createDeviceIdentity({ current, store, call }),
     sendDeviceCommand: commands.send,

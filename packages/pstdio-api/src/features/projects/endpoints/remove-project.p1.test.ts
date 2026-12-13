@@ -98,6 +98,17 @@ describe("DELETE /v1/projects/:id", () => {
     expect(getRes.status).toBe(404);
   });
 
+  test("deleting a local project waits for the owner to settle device-local private data", async () => {
+    const project = await createProject("private-notes");
+    const privateData = appHandle.deps.accountService.privateData;
+    await privateData.storage(project.id, "example.private").write("notes", "private notes");
+
+    expect((await app.request(`/v1/projects/${project.id}`, { method: "DELETE" })).status).toBe(409);
+    expect(await privateData.storage(project.id, "example.private").read("notes")).toBe("private notes");
+    await privateData.delete(project.id, true);
+    expect((await app.request(`/v1/projects/${project.id}`, { method: "DELETE" })).status).toBe(204);
+  });
+
   test("removes the folder config even while provisioning for the project is still writing it", async () => {
     const project = await createProject("provisioning-race");
     const folder = (await appHandle.deps.workspaceService.getDefault(project.id))?.root_path;

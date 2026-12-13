@@ -41,6 +41,10 @@ API 0.6.6 also lets a token-based HTTP connection declare a fixed endpoint with
 published SDK containing these declarations and a host that supports API 0.6.6.
 See [Connections](0003-command-and-process-api.md#named-connections).
 
+API 0.6.6 also introduces optional device-local `storage.private` and owner-only
+`account.projectPrivacy` settlement. These require the matching published host and
+SDK; feature detection and adoption limits are in [private project conversion](0031-private-project-data.md).
+
 API 0.6.6 also lets Activity `implementation` and `review` entries omit `revision`,
 so work without a Git commit can be handed in and reviewed. A given revision
 still names exact commit hashes, so older devices can read every synced entry.

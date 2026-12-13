@@ -10,6 +10,7 @@ import {
 import type { AppBindings } from "../../types";
 import { enforceDeviceCommandBodyLimit } from "./device-command-body";
 import { registerCloudProjectRoutes } from "./project-cloud-routes";
+import { registerProjectPrivacyRoutes } from "./project-privacy-routes";
 import {
   expectedAccountIdentity,
   expectedAccountQuery,
@@ -32,6 +33,7 @@ export const createAccountRoutes = (service: ReturnType<typeof createNativeAccou
   routes.onError((error, c) =>
     c.json({ error: error instanceof AccountRequestError ? error.message : accountUnavailableMessage }, 400),
   );
+  registerProjectPrivacyRoutes(routes, service);
   routes.openapi(createRoute({ method: "post", path: "/account/publisher-identity", tags, responses }), async (c) => {
     c.header("cache-control", "no-store");
     return c.json(await service.publisherIdentity(c.req.raw.signal), 200);

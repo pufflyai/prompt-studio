@@ -1,4 +1,5 @@
 {
+  "confirmDeletePrivateData": "要从此设备删除此项目的所有私有数据吗？",
   "loading": "加载项目中...",
   "chatInput": {
     "agent": {

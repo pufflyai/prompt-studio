@@ -1,4 +1,5 @@
 import { storagePositionsDevice } from "pstdio-api-contracts";
+import type { ExtensionStorageApi } from "pstdio-api-contracts/extension-kernel";
 import { isNavigationScoped } from "../runner/host-context";
 import { serviceSurfaces } from "./service-surfaces";
 import type { BackendSurface } from "./surface";
@@ -12,7 +13,7 @@ const calls = (...names: string[]) =>
   Object.fromEntries<BackendSurface>(names.map((name) => [name, { kind: "async" }]));
 const values = (...names: string[]) => Object.fromEntries<BackendSurface>(names.map((name) => [name, value]));
 
-type StorageData = { namespace?: string[]; deviceId?: string; filePrefix: string };
+type StorageData = { namespace?: string[]; deviceId?: string; filePrefix: string; privateVersion?: number };
 
 const blobs = (filePrefix: string) =>
   object({
@@ -58,9 +59,23 @@ const records = (namespace?: string[]) =>
 
 const log = object({ ...calls("append", "read"), follow: { kind: "iterate", signalArg: 0 } });
 
-const storageMembers = ({ projectId, namespace, deviceId, filePrefix }: StorageData & { projectId: string }) =>
+const storageMembers = ({
+  projectId,
+  namespace,
+  deviceId,
+  filePrefix,
+  privateVersion,
+}: StorageData & { projectId: string }) =>
   ({
     ...calls("get", "set", "delete", "canMigrate", "readLegacy"),
+    ...(privateVersion !== undefined
+      ? {
+          private: object({
+            version: { kind: "constant", value: privateVersion },
+            ...calls("read", "write", "delete"),
+          }),
+        }
+      : {}),
     migrate: { kind: "migrate", projectId },
     observe: { kind: "subscribe" },
     text: { kind: "factory", returns: object(calls("edit")) },
@@ -112,7 +127,8 @@ const terminalSurface = object({
 
 /** Describes only supported services that are present on this invocation's host context. */
 export const extensionContextSurface = (context: ContextData) => {
-  const { projectId, extensionId, storage } = context;
+  const { projectId, extensionId } = context;
+  const storage = context.storage as Partial<Pick<ExtensionStorageApi, "private" | "positions">> | undefined;
   const services: Members = {
     ...serviceSurfaces,
     logger: object({ info: notify, warn: notify, error: notify }),
@@ -138,6 +154,7 @@ export const extensionContextSurface = (context: ContextData) => {
       deviceId: ((storage as { positions?: object } | undefined)?.positions as Record<symbol, string> | undefined)?.[
         storagePositionsDevice
       ],
+      privateVersion: storage?.private?.version,
       filePrefix: `/v1/projects/${encodeURIComponent(projectId)}/extensions/${encodeURIComponent(extensionId ?? "")}/files/`,
     }),
   };

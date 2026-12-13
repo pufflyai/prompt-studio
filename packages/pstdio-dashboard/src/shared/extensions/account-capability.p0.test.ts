@@ -22,3 +22,32 @@ test("webview account calls without a project id use the webview's project", asy
 
   expect(requested).toEqual(["status:project-1", "local:project-1", "local:project-2"]);
 });
+
+test("private data deletion requires confirmation in the owning project", async () => {
+  const deleted: string[] = [];
+  const read: string[] = [];
+  let confirmed = false;
+  const client = {
+    account: {
+      projectPrivacy: {
+        status: async (projectId: string) => {
+          read.push(projectId);
+          return { sealed: false, decisionRequired: false, entries: [] };
+        },
+        delete: async (projectId: string) => {
+          deleted.push(projectId);
+        },
+      },
+    },
+  } as unknown as Pick<PstdioClient, "account">;
+  const adapter = createAccountAdapter("project-1", client, () => confirmed);
+
+  await expect(adapter.projectPrivacy.status("project-2")).rejects.toThrow("own project");
+  expect(await adapter.projectPrivacy.status()).toMatchObject({ entries: [] });
+  expect(read).toEqual(["project-1"]);
+  await expect(adapter.projectPrivacy.delete()).rejects.toMatchObject({ name: "AbortError" });
+  confirmed = true;
+  await expect(adapter.projectPrivacy.delete("project-2")).rejects.toThrow("own project");
+  await adapter.projectPrivacy.delete();
+  expect(deleted).toEqual(["project-1"]);
+});

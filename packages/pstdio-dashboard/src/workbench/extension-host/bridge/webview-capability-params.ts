@@ -251,6 +251,7 @@ const schemas = {
     z.object({ op: z.literal("imageUrl"), mount: identifier, path: z.string() }),
   ]),
   "account.read": z.discriminatedUnion("op", [
+    z.object({ op: z.literal("projectPrivacyStatus"), ...projectId }),
     z.strictObject({ op: z.literal("query"), query: accountQuery }),
     z.object({ op: z.literal("status") }),
     z.object({ op: z.literal("loginStatus"), id: identifier }),
@@ -263,6 +264,7 @@ const schemas = {
     z.object({ op: z.literal("projectSyncStatus"), ...projectId }),
   ]),
   "account.manage": z.discriminatedUnion("op", [
+    z.object({ op: z.literal("deleteProjectPrivateData"), ...projectId }),
     z.object({ op: z.literal("retryProjectSyncSource"), sourceId: identifier, ...projectId }),
     z.object({
       op: z.literal("login"),

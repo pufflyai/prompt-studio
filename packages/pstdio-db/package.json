@@ -5,7 +5,7 @@
   "main": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./test-fixtures": "./src/db/preference-upgrade.fixture.ts"
+    "./test-fixtures": "./src/test-fixtures.ts"
   },
   "nx": {
     "targets": {
