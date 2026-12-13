@@ -17,6 +17,7 @@ export {
   validateStorageExpressionResult,
 } from "./query-expression";
 export type * from "./record-query";
+export { compareLocaleQueryText, compareQueryStrings, isLocaleQueryText } from "./record-query-string-order";
 export { resolveSelectedValues, type StorageSelection } from "./selection";
 export * from "./storage-limits";
 export type {
