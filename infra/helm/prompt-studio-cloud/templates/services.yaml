@@ -46,6 +46,9 @@ spec:
                 name: {{ required (printf "%s.runtimeSecret is required" $service) $values.runtimeSecret | quote }}
           env:
             {{- include "prompt-studio-cloud.env" (dict "root" $ "service" $service) | nindent 12 }}
+            {{- with $values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
           resources:
             {{- toYaml $values.resources | nindent 12 }}
           securityContext:
