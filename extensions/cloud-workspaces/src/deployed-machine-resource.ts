@@ -12,9 +12,9 @@ export function canOpenDeployedPreview(machine: ControllerMachine, cloudAccount 
   );
 }
 
-export function projectDeployedMachineResource(
+export function deployedMachineIdentity(
   ctx: Pick<ExtensionContextBase, "extensionId" | "projectId">,
-  machine: ControllerMachine,
+  machineId: string,
   access: WorkspaceAccess,
 ) {
   const account = workspaceAccountKey(access);
@@ -22,7 +22,17 @@ export function projectDeployedMachineResource(
     type: deployedMachineKind.id,
     extensionId: ctx.extensionId,
     projectId: ctx.projectId,
-    id: account ? `cloud.${account}.${machine.id}` : machine.id,
+    id: account ? `cloud.${account}.${machineId}` : machineId,
+  };
+}
+
+export function projectDeployedMachineResource(
+  ctx: Pick<ExtensionContextBase, "extensionId" | "projectId">,
+  machine: ControllerMachine,
+  access: WorkspaceAccess,
+) {
+  return {
+    ...deployedMachineIdentity(ctx, machine.id, access),
     label: machine.external_id,
     icon: "bot",
     metadata: {

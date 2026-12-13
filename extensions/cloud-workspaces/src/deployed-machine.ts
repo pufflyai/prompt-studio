@@ -19,7 +19,7 @@ import {
   workspaceSignIn,
 } from "./deployed-controller";
 import { readTestOutput, readWorkspaceLogs } from "./deployed-machine-output";
-import { projectDeployedMachineResource } from "./deployed-machine-resource";
+import { deployedMachineIdentity, projectDeployedMachineResource } from "./deployed-machine-resource";
 import {
   deployedInstanceTarget,
   deployedMachineId,
@@ -66,9 +66,11 @@ export const stopDeployedWorkspaceWorker = defineCommand({
     expectedCloudSignIn: expectedCloudSignInParam,
   },
   async run(ctx, { machineId, expectedCloudSignIn }) {
+    let target: ReturnType<typeof deployedMachineIdentity> | undefined;
     try {
       // Existing queued jobs were created for the manually configured controller.
       const access = await workspaceAccess(ctx, expectedCloudSignIn ?? null);
+      target = deployedMachineIdentity(ctx, machineId, access);
       let machine = await cancelDeployedWorkspace(access, machineId, ctx.signal);
       await ctx.events.emit(changed, {});
       while (!isTerminal(machine)) {
@@ -88,8 +90,8 @@ export const stopDeployedWorkspaceWorker = defineCommand({
             title: "Could not stop workspace",
             body: error instanceof Error ? error.message : String(error),
             kind: "failed",
-            target: { type: deployedMachineKind.id, id: machineId },
-            dedupeKey: `deployed-stop-failed:${machineId}`,
+            ...(target && { target }),
+            dedupeKey: `deployed-stop-failed:${target?.id ?? machineId}`,
           })
           .catch(() => {});
       }

@@ -8,6 +8,7 @@ import {
   workspaceSignIn,
 } from "./deployed-controller";
 import { stopDeployedWorkspaceWorker } from "./deployed-machine";
+import { deployedMachineIdentity } from "./deployed-machine-resource";
 import { deployedMachineId, selectedWorkspaceSignIn } from "./lab-navigation";
 import { type ControllerMachine, isTerminal, machinePath } from "./machines";
 import { changed, deployedMachineActionsSlot, deployedMachineKind } from "./resources";
@@ -37,12 +38,7 @@ export const deployedSelectionWorker = defineCommand({
         if (!isTerminal(machine)) await stopDeployedWorkspaceWorker.run(ctx, { machineId, expectedCloudSignIn });
         if (remove) {
           await ctx.storage.set(dismissedDeployedMachineKey(machineId, access), true);
-          await ctx.resources.removed({
-            type: deployedMachineKind.id,
-            id: machineId,
-            extensionId: ctx.extensionId,
-            projectId: ctx.projectId,
-          });
+          await ctx.resources.removed(deployedMachineIdentity(ctx, machineId, access));
         }
         await ctx.events.emit(changed, {});
       }),
