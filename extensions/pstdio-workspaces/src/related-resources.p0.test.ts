@@ -97,7 +97,8 @@ test("opens a configured page beside the workspace and preserves an explicit des
     renderer: { rendererId: "related-resources", resource: workspace },
     row: { id: "container", title: "Container", resource: container, attributes: {} },
   };
-  for (const opening of [target, { ...target, region: "main", open: "pin" } as const]) {
+  const pinned = { ...target, region: "main", open: "pin" } as const;
+  for (const opening of [target, pinned, { kind: "compound", targets: [target, pinned] } as const]) {
     const ctx = {
       resources: { resolveOpenings: async () => [{ resource: container, target: opening }] },
       navigation: { open: (request: NavigationTarget) => requests.push(request) },
@@ -106,6 +107,7 @@ test("opens a configured page beside the workspace and preserves an explicit des
   }
   expect(requests).toEqual([
     { ...target, region: "side", open: "preview" },
-    { ...target, region: "main", open: "pin" },
+    pinned,
+    { kind: "compound", targets: [{ ...target, region: "side", open: "preview" }, pinned] },
   ]);
 });

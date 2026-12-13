@@ -16,16 +16,16 @@ import { benchmarkCommands, syncCommandRef } from "./src/benchmarks/commands";
 import { diagnosticsCommands } from "./src/diagnostics/commands";
 import { commands as insightsCommands } from "./src/insights/commands";
 import { analysisIndex } from "./src/insights/store";
+import { openInIsolationCommand, stopIsolationCommand } from "./src/isolation-commands";
+import { navigationTrees, pages, viewMenus, views } from "./src/pages";
 import {
   cleanupDeletedPreview,
   cleanupPreviewRun,
   cleanupRemovedPreview,
-  openInIsolationCommand,
+  recoverPreviewCleanup,
   retryPreviewCleanup,
   retryPreviewCleanupSchedule,
-  stopIsolationCommand,
-} from "./src/isolation-commands";
-import { navigationTrees, pages, viewMenus, views } from "./src/pages";
+} from "./src/preview-cleanup-automation";
 import {
   isolatedPreviewResource,
   isolatedPreviewResourceCommands,
@@ -117,7 +117,7 @@ export default defineExtension({
   resourceKinds: [isolatedPreviewResource],
   views: [...views, isolatedPreviewResourceView],
   pages: [...pages, isolatedPreviewResourcePage],
-  hooks: [cleanupDeletedPreview, cleanupRemovedPreview],
+  hooks: [cleanupDeletedPreview, cleanupRemovedPreview, recoverPreviewCleanup],
   // Experimental themes that exercise every `pstdio.uiCore` style; kept here until they are ready to bundle.
   themes: [
     defineTheme({

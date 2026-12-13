@@ -12,6 +12,8 @@ import {
 import { cleanupPreview } from "./isolation-commands";
 import { findPreviewResource, previewResourceRef, previewResourceType } from "./preview-records";
 
+const stopPreviewAction = (generation: string) => `stop:${generation}`;
+
 const previewPageRef: PageRef = { kind: "page", id: "isolated-preview-resource", extensionId: "pstdio.dev" };
 
 const resolvePreviewResources = defineCommand({
@@ -66,15 +68,22 @@ export const isolatedPreviewResourceView = defineView({
             id: "preview",
             name: "Preview",
             type: "actions",
-            options: [{ id: "stop", name: "Stop and clean up this preview", icon: "square" }],
+            options: [
+              {
+                id: stopPreviewAction(match.record.generation),
+                name: "Stop and clean up this preview",
+                icon: "square",
+              },
+            ],
           },
         ],
       };
     },
     async onValueChange(ctx, { renderer, controlId, value }) {
-      if (controlId !== "preview" || value !== "stop") return;
+      if (controlId !== "preview") return;
       const match = await findPreviewResource(ctx, renderer.resource);
-      if (match) await cleanupPreview(ctx, match.workspaceId);
+      if (match && value === stopPreviewAction(match.record.generation))
+        await cleanupPreview(ctx, match.workspaceId, match.record.generation);
     },
   },
 });

@@ -1,15 +1,6 @@
-import { realpath, stat } from "node:fs/promises";
+import { realpath } from "node:fs/promises";
 import { join } from "node:path";
-import {
-  defineCommand,
-  defineHook,
-  defineSchedule,
-  type ExtensionContextBase,
-  params,
-  workspaceEvents,
-  workspaceSlots,
-  worktreeEvents,
-} from "@pstdio/sdk/extensions";
+import { defineCommand, type ExtensionContextBase, params, workspaceSlots } from "@pstdio/sdk/extensions";
 import {
   ensurePreviewBuilder,
   getPreviewDockerTarget,
@@ -23,7 +14,6 @@ import {
   forgetPreview,
   initializeScratchRoot,
   legacyPreviewScratch,
-  listPreviews,
   type PreviewRecord,
   type PreviewResource,
   previewResourceRef,
@@ -77,7 +67,7 @@ const managedRunnerFor = async (ctx: ExtensionContextBase, worktreePath: string)
   if (await supportsStorage(projectRunner)) return projectRunner;
 };
 
-const releaseRegisteredPreview = async (
+export const releaseRegisteredPreview = async (
   ctx: ExtensionContextBase,
   workspaceId: string,
   generation?: string,
@@ -103,8 +93,8 @@ const releaseRegisteredPreview = async (
   return true;
 };
 
-export const cleanupPreview = (ctx: ExtensionContextBase, workspaceId: string) =>
-  runPreviewOperation(workspaceKey(workspaceId), () => releaseRegisteredPreview(ctx, workspaceId));
+export const cleanupPreview = (ctx: ExtensionContextBase, workspaceId: string, generation: string) =>
+  runPreviewOperation(workspaceKey(workspaceId), () => releaseRegisteredPreview(ctx, workspaceId, generation));
 
 const linkPreviewResources = async (
   ctx: ExtensionContextBase,
@@ -262,89 +252,4 @@ export const stopIsolationCommand = defineCommand({
       return { stackName, worktreePath };
     });
   },
-});
-
-export const cleanupPreviewRun = defineCommand({
-  id: "workspace.cleanup-preview",
-  title: "Clean up a removed workspace preview",
-  automation: true,
-  params: { workspaceId: params.text({ required: true }), generation: params.text({ required: true }) },
-  async run(ctx, { workspaceId, generation }) {
-    await runPreviewOperation(workspaceKey(workspaceId), () => releaseRegisteredPreview(ctx, workspaceId, generation));
-  },
-});
-
-const enqueuePreviewCleanup = async (ctx: ExtensionContextBase, workspaceId: string) => {
-  const record = await runPreviewOperation(workspaceKey(workspaceId), async () => {
-    const current = await readPreview(ctx, workspaceId);
-    if (current && current.state !== "cleanup-pending")
-      await writePreview(ctx, workspaceId, { ...current, state: "cleanup-pending" });
-    return current;
-  });
-  if (!record) return;
-  const home = await ctx.workspaces.getDefault();
-  // The removed worktree can no longer run processes. The automation runs from the project folder.
-  await ctx.automation.enqueue({
-    command: cleanupPreviewRun.ref,
-    input: { workspaceId: home?.id, params: { workspaceId, generation: record.generation } },
-    key: `isolated-preview-cleanup:${workspaceId}:${record.generation}`,
-  });
-};
-
-export const cleanupDeletedPreview = defineHook({
-  id: "workspace.cleanup-deleted-preview",
-  event: workspaceEvents.deleted,
-  async run(ctx, { workspace }) {
-    await enqueuePreviewCleanup(ctx, workspace.id);
-  },
-});
-
-export const cleanupRemovedPreview = defineHook({
-  id: "workspace.cleanup-removed-preview",
-  event: worktreeEvents.removed,
-  async run(ctx, { workspaceId }) {
-    if (workspaceId) await enqueuePreviewCleanup(ctx, workspaceId);
-  },
-});
-
-const hasWorkspaceBacking = async (ctx: ExtensionContextBase, id: string) => {
-  const workspace = await ctx.workspaces.get(id);
-  const path = workspace?.rootPath || workspace?.root_path;
-  if (!workspace || workspace.device || !path) return false;
-  // The ID lookup includes tombstones. The shorthand lookup includes archived workspaces and excludes tombstones.
-  const shorthand = workspace.shorthand ?? workspace.workspace_shorthand;
-  if (shorthand && (await ctx.workspaces.getByShorthand(shorthand))?.id !== id) return false;
-  return stat(path).then(
-    (backing) => backing.isDirectory(),
-    (error: NodeJS.ErrnoException) => {
-      if (error.code === "ENOENT" || error.code === "ENOTDIR") return false;
-      throw error;
-    },
-  );
-};
-
-export const retryPreviewCleanup = defineCommand({
-  id: "workspace.retry-preview-cleanup",
-  title: "Clean up previews whose workspaces were removed",
-  cli: true,
-  async run(ctx) {
-    for (const id of await listPreviews(ctx)) {
-      try {
-        await runPreviewOperation(id, async () => {
-          const record = await readPreview(ctx, id);
-          if (record && (record.state !== "active" || !(await hasWorkspaceBacking(ctx, id))))
-            await releaseRegisteredPreview(ctx, id);
-        });
-      } catch (error) {
-        ctx.logger.warn("Could not clean up isolated preview.", { workspaceId: id, error: String(error) });
-      }
-    }
-  },
-});
-
-export const retryPreviewCleanupSchedule = defineSchedule({
-  id: "workspace.retry-preview-cleanup",
-  title: "Clean up previews whose workspaces were removed",
-  schedule: "*/10 * * * *",
-  command: retryPreviewCleanup.ref,
 });
