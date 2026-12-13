@@ -12,13 +12,15 @@ const NIGHTLY_CHANGESET = `---
 Nightly build of main.
 `;
 
+export const nightlyChangeset = {
+  snapshotArgs: ["--snapshot", "nightly"],
+  synthetic: { name: "nightly-build.md", content: NIGHTLY_CHANGESET },
+};
+
 // Versions the workspace at `root` as `<next version>-nightly.<datetime>`. The snapshot
 // settings live in `.changeset/config.json`.
 export const versionNightly = async (root: string) => {
-  await versionScopedChangesets(root, await coreReleasePackages(root), {
-    snapshotArgs: ["--snapshot", "nightly"],
-    synthetic: { name: "nightly-build.md", content: NIGHTLY_CHANGESET },
-  });
+  await versionScopedChangesets(root, await coreReleasePackages(root), nightlyChangeset);
   const { version } = JSON.parse(readFileSync(join(root, "packages", "pstdio", "package.json"), "utf8")) as {
     version: string;
   };

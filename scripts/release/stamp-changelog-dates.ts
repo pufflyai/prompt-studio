@@ -62,7 +62,7 @@ const stampFile = async (file: string) => {
 export const stampChangelogs = async (files: string[]) => {
   const stamped: string[] = [];
   for (const file of files) {
-    if (await stampFile(file)) stamped.push(file);
+    if ((await Bun.file(file).exists()) && (await stampFile(file))) stamped.push(file);
   }
   if (stamped.length > 0) {
     console.log(`stamped dates in:\n${stamped.map((f) => `  ${f}`).join("\n")}`);

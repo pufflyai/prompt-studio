@@ -154,3 +154,59 @@ test("overlapping release commands cannot change each other's Changeset selectio
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test.each([
+  "failed child command",
+  "SIGINT",
+] as const)("core release keeps its lock and restores files after %s", async (failure) => {
+  const root = await fixture();
+  const manifest = join(root, "packages/host/package.json");
+  await Bun.write(manifest, JSON.stringify({ name: "pstdio", version: "1.0.0" }));
+  const mixed = join(root, ".changeset/mixed.md");
+  const original = (await Bun.file(mixed).text()).replace('"host"', '"pstdio"');
+  await Bun.write(mixed, original);
+  await Bun.write(join(root, ".changeset/config.json"), JSON.stringify({ commit: false, fixed: [["pstdio", "sdk"]] }));
+  await Bun.write(
+    join(root, "scripts/package.json"),
+    JSON.stringify({ scripts: { "release:platforms:sync": "bun stage.ts" } }),
+  );
+  await Bun.write(
+    join(root, "scripts/stage.ts"),
+    'await Bun.write("entered", ""); while (!(await Bun.file("cancel").exists())) await Bun.sleep(10); process.exit(1);',
+  );
+  const { PSTDIO_STABLE_TAG: _unused, ...env } = process.env;
+  const core = Bun.spawn([process.execPath, join(import.meta.dir, "version-core.ts")], {
+    cwd: root,
+    env,
+    stdout: "ignore",
+    stderr: "pipe",
+  });
+  const stderr = new Response(core.stderr).text();
+  try {
+    const entered = Bun.file(join(root, "scripts/entered"));
+    const deadline = Date.now() + 5_000;
+    while (!(await entered.exists())) {
+      if (core.exitCode !== null) throw new Error(await stderr);
+      if (Date.now() > deadline) throw new Error("The core release did not reach platform sync.");
+      await Bun.sleep(10);
+    }
+    expect(await version(root, "host")).toBe("1.1.0");
+    await expect(versionScopedChangesets(root, new Set(["starter"]))).rejects.toThrow(
+      "Another version command is using this checkout",
+    );
+    if (failure === "SIGINT") core.kill("SIGINT");
+    else await Bun.write(join(root, "scripts/cancel"), "");
+    expect(await core.exited).not.toBe(0);
+    expect(await stderr).toContain(
+      failure === "SIGINT" ? "Release versioning was interrupted." : "release:platforms:sync failed",
+    );
+    expect(await version(root, "host")).toBe("1.0.0");
+    expect(await version(root, "starter")).toBe("1.0.0");
+    expect(await Bun.file(mixed).text()).toBe(original);
+    expect(await Bun.file(join(root, ".changeset/.scoped-release.lock")).exists()).toBe(false);
+  } finally {
+    await Bun.write(join(root, "scripts/cancel"), "");
+    await core.exited;
+    await rm(root, { recursive: true, force: true });
+  }
+}, 10_000);

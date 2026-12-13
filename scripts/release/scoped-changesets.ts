@@ -2,6 +2,7 @@ import { open, readdir, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import getReleasePlan from "@changesets/get-release-plan";
 import { readWorkspacePackages } from "../ci/workspace-packages";
+import { alignReleaseBaseline } from "./align-release-baseline";
 
 const changesetBin = Bun.resolveSync("@changesets/cli/bin.js", import.meta.dir);
 
@@ -73,7 +74,7 @@ const withScopedNotes = async (
   root: string,
   packages: ReadonlySet<string>,
   consume: boolean,
-  run: () => Promise<void>,
+  run: (signal: AbortSignal) => Promise<void>,
   synthetic?: SyntheticNote,
 ) => {
   const directory = join(root, ".changeset");
@@ -82,25 +83,37 @@ const withScopedNotes = async (
     if (error.code === "EEXIST") throw new Error(`Another version command is using this checkout (${lockPath}).`);
     throw error;
   });
+  const controller = new AbortController();
+  const interrupt = () => controller.abort(new Error("Release versioning was interrupted."));
+  process.on("SIGINT", interrupt);
+  process.on("SIGTERM", interrupt);
+  const version = () => run(controller.signal);
   try {
-    if (!synthetic) return await projectNotes(directory, packages, consume, run);
+    if (!synthetic) return await projectNotes(directory, packages, consume, version);
     const notePath = join(directory, synthetic.name);
     await writeFile(notePath, synthetic.content, { flag: "wx" });
     try {
-      await projectNotes(directory, packages, consume, run);
+      await projectNotes(directory, packages, consume, version);
     } finally {
       await rm(notePath, { force: true });
     }
   } finally {
-    await lock.close();
-    await rm(lockPath, { force: true });
+    try {
+      await lock.close();
+      await rm(lockPath, { force: true });
+    } finally {
+      process.off("SIGINT", interrupt);
+      process.off("SIGTERM", interrupt);
+    }
   }
 };
 
-const runChangesets = (cwd: string, args: string[]) => {
-  const result = Bun.spawnSync([process.execPath, changesetBin, ...args], { cwd });
-  if (result.exitCode !== 0) throw new Error(result.stderr.toString().trim() || result.stdout.toString().trim());
-  process.stdout.write(result.stdout);
+export const runVersionCommand = async (cwd: string, args: string[], signal: AbortSignal) => {
+  signal.throwIfAborted();
+  const child = Bun.spawn([process.execPath, ...args], { cwd, stdout: "inherit", stderr: "inherit", signal });
+  const exit = await child.exited;
+  signal.throwIfAborted();
+  if (exit !== 0) throw new Error(`bun ${args.join(" ")} failed.`);
 };
 
 const scopedPlan = async (root: string, packages: ReadonlySet<string>) => {
@@ -113,21 +126,25 @@ const scopedPlan = async (root: string, packages: ReadonlySet<string>) => {
 };
 
 export const scopedChangesetStatus = (root: string, packages: ReadonlySet<string>, output: string) =>
-  withScopedNotes(root, packages, false, async () => {
+  withScopedNotes(root, packages, false, async (signal) => {
+    signal.throwIfAborted();
+    if (process.env.PSTDIO_STABLE_TAG) await alignReleaseBaseline(root, process.env.PSTDIO_STABLE_TAG);
     const plan = await scopedPlan(root, packages);
+    signal.throwIfAborted();
     const releases = plan.releases.filter(({ type }) => type !== "none");
     await Bun.write(resolve(root, output), JSON.stringify({ ...plan, releases }, null, 2));
   });
 
-const applyVersion = async (
+const restoreReleaseOutputsOnFailure = async (
   root: string,
-  releases: ReadonlySet<string>,
-  args: string[],
-  finish?: () => Promise<void>,
+  packages: ReadonlySet<string>,
+  run: () => Promise<void>,
 ) => {
   const paths = [".changeset/pre.json", "package.json", "bun.lock"];
   for (const { name, dir } of readWorkspacePackages(root)) {
-    if (releases.has(name)) paths.push(join(dir, "package.json"), join(dir, "CHANGELOG.md"));
+    // Changesets can update the dependency ranges of a workspace without bumping its version.
+    paths.push(join(dir, "package.json"));
+    if (packages.has(name)) paths.push(join(dir, "CHANGELOG.md"));
   }
   const originals = await Promise.all(
     paths.map(async (relative) => {
@@ -137,8 +154,7 @@ const applyVersion = async (
     }),
   );
   try {
-    runChangesets(root, ["version", ...args]);
-    await finish?.();
+    await run();
   } catch (error) {
     await Promise.all(originals.map(({ path, content }) => restoreFile(path, content)));
     throw error;
@@ -151,12 +167,14 @@ export const versionScopedChangesets = (
   {
     snapshotArgs,
     requireEveryPackage = false,
+    prepare,
     finish,
     synthetic,
   }: {
     snapshotArgs?: string[];
     requireEveryPackage?: boolean;
-    finish?: () => Promise<void>;
+    prepare?: () => void | Promise<void>;
+    finish?: (signal: AbortSignal) => Promise<void>;
     synthetic?: SyntheticNote;
   } = {},
 ) =>
@@ -164,17 +182,23 @@ export const versionScopedChangesets = (
     root,
     packages,
     snapshotArgs === undefined,
-    async () => {
-      const plan = await scopedPlan(root, packages);
-      const versioned = new Set(plan.releases.filter(({ type }) => type !== "none").map(({ name }) => name));
-      if (requireEveryPackage) {
-        const missing = [...packages].filter((name) => !versioned.has(name));
-        if (missing.length) throw new Error(`No pending release for: ${missing.join(", ")}.`);
-      }
-      if (versioned.size) {
-        await applyVersion(root, new Set(plan.releases.map(({ name }) => name)), snapshotArgs ?? [], finish);
-      }
-    },
+    (signal) =>
+      restoreReleaseOutputsOnFailure(root, packages, async () => {
+        signal.throwIfAborted();
+        await prepare?.();
+        const plan = await scopedPlan(root, packages);
+        const versioned = new Set(plan.releases.filter(({ type }) => type !== "none").map(({ name }) => name));
+        if (requireEveryPackage) {
+          const missing = [...packages].filter((name) => !versioned.has(name));
+          if (missing.length) throw new Error(`No pending release for: ${missing.join(", ")}.`);
+        }
+        if (versioned.size) {
+          await runVersionCommand(root, [changesetBin, "version", ...(snapshotArgs ?? [])], signal);
+        }
+        signal.throwIfAborted();
+        await finish?.(signal);
+        signal.throwIfAborted();
+      }),
     synthetic,
   );
 

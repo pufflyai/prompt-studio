@@ -735,7 +735,6 @@ jobs:
           PSTDIO_STABLE_TAG: ${{ steps.baseline.outputs.tag }}
         run: |
           set -euo pipefail
-          bun scripts/release/align-release-baseline.ts
           bun scripts/release/scoped-changesets.ts status "$RUNNER_TEMP/changeset-status.json"
           RELEASE_COUNT=$(jq -er '.releases | arrays | length' "$RUNNER_TEMP/changeset-status.json")
           if [ "$RELEASE_COUNT" -gt 0 ] || ! git diff --quiet; then
