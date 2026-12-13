@@ -24,15 +24,31 @@ const builderNames = async (docker: ReturnType<typeof previewDocker>) => {
   return stdout.trim().split(/\s+/).filter(Boolean);
 };
 
-export const getPreviewDockerContext = async (runner: DockerRunner) => {
+const daemonId = async (docker: ReturnType<typeof previewDocker>) =>
+  (await docker(["info", "--format", "{{.ID}}"])).stdout.trim();
+
+export const getPreviewDockerTarget = async (runner: DockerRunner) => {
   const { stdout } = await previewDocker(runner)(["context", "show"]);
-  const context = stdout.trim();
-  if (!context) throw new Error("Docker did not report an active context.");
-  return context;
+  const dockerContext = stdout.trim();
+  if (!dockerContext) throw new Error("Docker did not report an active context.");
+  const dockerDaemonId = await daemonId(previewDocker(runner, dockerContext));
+  if (!dockerDaemonId) throw new Error("Docker did not report a daemon identity.");
+  return { dockerContext, dockerDaemonId };
 };
 
-export const ensurePreviewBuilder = async (runner: DockerRunner, stackName: string, context: string) => {
+const requirePreviewDocker = async (runner: DockerRunner, context?: string, expectedDaemonId?: string) => {
   const docker = previewDocker(runner, context);
+  if (expectedDaemonId && (await daemonId(docker)) !== expectedDaemonId)
+    throw new Error(`Docker context "${context}" no longer points to the preview's daemon.`);
+  return docker;
+};
+
+export const ensurePreviewBuilder = async (
+  runner: DockerRunner,
+  stackName: string,
+  target: Awaited<ReturnType<typeof getPreviewDockerTarget>>,
+) => {
+  const docker = await requirePreviewDocker(runner, target.dockerContext, target.dockerDaemonId);
   if (!(await builderNames(docker)).includes(stackName))
     await docker([
       "buildx",
@@ -46,9 +62,14 @@ export const ensurePreviewBuilder = async (runner: DockerRunner, stackName: stri
     ]);
 };
 
-export const releasePreviewStack = async (runner: DockerRunner, stackName: string, context?: string) => {
+export const releasePreviewStack = async (
+  runner: DockerRunner,
+  stackName: string,
+  context?: string,
+  expectedDaemonId?: string,
+) => {
   // Compose labels survive edits to the checkout or changes to its branch.
-  const docker = previewDocker(runner, context);
+  const docker = await requirePreviewDocker(runner, context, expectedDaemonId);
   const owner = `label=com.docker.compose.project=${stackName}`;
   for (const [kind, options] of [
     ["container", ["--force"]],

@@ -18,7 +18,7 @@ import { commands as insightsCommands } from "./src/insights/commands";
 import { analysisIndex } from "./src/insights/store";
 import {
   ensurePreviewBuilder,
-  getPreviewDockerContext,
+  getPreviewDockerTarget,
   releasePreviewStack,
   runPreviewOperation,
 } from "./src/isolation-cleanup";
@@ -136,7 +136,7 @@ const openInIsolationCommand = defineCommand({
       });
       if (!runnerHelp.includes("PSTDIO_ISOLATED_BUILDER"))
         throw new Error("Update the workspace’s dev runner to a revision that supports managed preview storage.");
-      const dockerContext = await getPreviewDockerContext(ctx.process);
+      const dockerTarget = await getPreviewDockerTarget(ctx.process);
       const stackName = stackNameFrom(workspaceId);
       const { path } = await attachments.allocateScratch(workspaceId, {
         id: previewScratchId,
@@ -148,15 +148,15 @@ const openInIsolationCommand = defineCommand({
           id: previewAttachmentId,
           label: "Isolated development preview",
           commandId: `${ctx.extensionId}.command.${releasePreviewCommandId}`,
-          params: { dockerContext },
+          params: dockerTarget,
         },
         async () => {
-          await ensurePreviewBuilder(ctx.process, stackName, dockerContext);
+          await ensurePreviewBuilder(ctx.process, stackName, dockerTarget);
           return ctx.process.runOrThrow({
             command: [...ISOLATED_COMMAND, "--", "--name", stackName],
             cwd: worktreePath,
             env: {
-              DOCKER_CONTEXT: dockerContext,
+              DOCKER_CONTEXT: dockerTarget.dockerContext,
               PSTDIO_ISOLATED_SCRATCH: path,
               PSTDIO_ISOLATED_BUILDER: stackName,
             },
@@ -179,10 +179,10 @@ const releaseIsolationCommand = defineCommand({
   id: releasePreviewCommandId,
   title: "Release workspace preview",
   mutating: true,
-  params: { dockerContext: params.text() },
-  async run(ctx, { dockerContext }) {
+  params: { dockerContext: params.text(), dockerDaemonId: params.text() },
+  async run(ctx, { dockerContext, dockerDaemonId }) {
     if (!ctx.workspaceId) throw new Error("Workspace is required.");
-    await releasePreviewStack(ctx.process, stackNameFrom(ctx.workspaceId), dockerContext);
+    await releasePreviewStack(ctx.process, stackNameFrom(ctx.workspaceId), dockerContext, dockerDaemonId);
   },
 });
 

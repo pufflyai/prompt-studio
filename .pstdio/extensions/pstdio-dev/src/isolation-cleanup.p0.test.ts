@@ -41,3 +41,17 @@ test("preview cleanup removes only its private builder in the original Docker co
     ["docker", "--context", "original-context", "buildx", "rm", "--force", "preview-fixture"],
   ]);
 });
+
+test("preview cleanup leaves the attachment retryable if its Docker context was retargeted", async () => {
+  const commands: string[][] = [];
+  const runner = {
+    async runOrThrow({ command }: { command: string[] }) {
+      commands.push(command);
+      return { exitCode: 0, stdout: "other-daemon\n", stderr: "" };
+    },
+  };
+  await expect(releasePreviewStack(runner, "preview-fixture", "original-context", "original-daemon")).rejects.toThrow(
+    "no longer points",
+  );
+  expect(commands).toEqual([["docker", "--context", "original-context", "info", "--format", "{{.ID}}"]]);
+});
