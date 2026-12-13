@@ -188,14 +188,15 @@ export const trackHarnessSession = (
       }
       const observed = checkpointEvidence(messages, checkpointSaved, entry);
       const failUnverified = await unverifiedReattachedRequest(sessionId, deps, observed, submitted);
-      const updated = await deps.sessionService.transitionStatus(sessionId, exit.status, {
+      await deps.sessionService.transitionStatus(sessionId, exit.status, {
         expectedOwner: entry,
         exitCause: timedOut ? "timeout" : undefined,
         submissionOutputPending: failUnverified
           ? "pending"
           : pendingSubmissionOutput(messages, checkpointSaved, submitted?.submittedQueuePosition),
       });
-      if (!updated) await markCancelledCheckpoint(sessionId, submitted?.submittedQueuePosition, checkpointSaved, deps);
+      // Stop can win after the session read, even when both transitions report cancelled.
+      if (!messages) await markCancelledCheckpoint(sessionId, submitted?.submittedQueuePosition, checkpointSaved, deps);
       await (failUnverified ?? settleCheckpoint)?.();
       releaseConversation();
     })

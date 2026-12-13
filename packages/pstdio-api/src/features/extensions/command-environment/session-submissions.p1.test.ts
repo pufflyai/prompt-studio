@@ -19,10 +19,12 @@ const fixture = async (
   {
     emptyConversation = false,
     beforeProviderReturns,
+    exitStatus = "completed",
     reattach,
   }: {
     emptyConversation?: boolean;
     beforeProviderReturns?: () => Promise<void>;
+    exitStatus?: "completed" | "cancelled";
     reattach?: (input: HarnessReattachInput) => HarnessSession;
   } = {},
 ) => {
@@ -42,7 +44,7 @@ const fixture = async (
         value: { id: `answer-${starts}`, role: "assistant", parts: [{ type: "text", text: input.prompt }] },
       });
     }
-    return { agentSessionId: "native", done: Promise.resolve({ status: "completed" as const }), stop: () => {} };
+    return { agentSessionId: "native", done: Promise.resolve({ status: exitStatus }), stop: () => {} };
   };
   const registry = () =>
     createTestHarnessRegistry([
@@ -455,8 +457,15 @@ test.each([
   }
 });
 
-test.each(["receipt write", "terminal update"])("Stop during the %s recovers a saved transcript", async (phase) => {
-  const f = await fixture();
+test.each([
+  { phase: "receipt write", exitStatus: "completed" },
+  { phase: "terminal update", exitStatus: "completed" },
+  { phase: "terminal update", exitStatus: "cancelled" },
+] as const)("Stop during the $phase recovers a saved transcript after a $exitStatus exit", async ({
+  phase,
+  exitStatus,
+}) => {
+  const f = await fixture(undefined, { exitStatus });
   const entered = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   const ended = Promise.withResolvers<void>();
@@ -479,7 +488,7 @@ test.each(["receipt write", "terminal update"])("Stop during the %s recovers a s
     .mockRejectedValueOnce(new Error("Receipt write still unavailable"));
   const transitionStatus = sessionService.transitionStatus;
   const transition = spyOn(sessionService, "transitionStatus").mockImplementation(async (...args) => {
-    if (phase === "terminal update" && args[1] === "completed") {
+    if (phase === "terminal update" && args[1] === exitStatus && args[2]?.expectedOwner) {
       entered.resolve();
       await release.promise;
     }
