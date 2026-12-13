@@ -1,11 +1,11 @@
 import { isDeepStrictEqual } from "node:util";
 import type { CommandContext, CommandInvocation, CommandMiddlewareResult, JsonObject } from "@pstdio/sdk/extensions";
 import type { CommandFailureDetails } from "pstdio-api-contracts/extension-kernel";
-import type { RuntimeMiddlewareRecord } from "../../types/runtime";
+import type { RuntimeCommandRecord, RuntimeMiddlewareRecord } from "../../types/runtime";
 import { ExtensionDefinitionMismatchError } from "../backend-process/protocol";
 import { asExtension, runAuthorizedInvocation } from "./invocation-admission";
 
-import type { CommandRunnerHostDeps } from "./types";
+import type { CommandRunnerEnvironment, CommandRunnerHostDeps } from "./types";
 
 export type MiddlewareChainResult =
   | { status: "continue"; invocation: CommandInvocation }
@@ -16,6 +16,15 @@ type BuildMiddlewareContext = (
   middleware: RuntimeMiddlewareRecord,
 ) => Promise<CommandContext> | CommandContext;
 type MiddlewareHost = Pick<CommandRunnerHostDeps, "authorizeInvocation" | "onExtensionReloadRequired">;
+
+export const changedInvocationRejection = (record: RuntimeCommandRecord, env: CommandRunnerEnvironment) => {
+  if (record.requiresOwnerConfirmation) {
+    return { code: "owner_confirmation_changed", reason: "The confirmed command inputs changed before execution." };
+  }
+  if (env.invocationAuthority?.subject) {
+    return { code: "verified_task_invocation_changed", reason: "The verified task inputs changed before execution." };
+  }
+};
 
 const applyMiddleware = (invocation: CommandInvocation, result: CommandMiddlewareResult): CommandInvocation => {
   if (!result) return invocation;
@@ -31,9 +40,9 @@ export const runMiddlewareChain = async (
   initialInvocation: CommandInvocation,
   buildCtx: BuildMiddlewareContext,
   host: MiddlewareHost,
-  options?: { preserveInvocation?: boolean },
+  changedInvocation?: CommandFailureDetails,
 ): Promise<MiddlewareChainResult> => {
-  const confirmed = options?.preserveInvocation ? structuredClone(initialInvocation) : undefined;
+  const confirmed = changedInvocation ? structuredClone(initialInvocation) : undefined;
   let invocation = initialInvocation;
 
   for (const mw of middlewares) {
@@ -64,14 +73,8 @@ export const runMiddlewareChain = async (
     }
 
     invocation = applyMiddleware(invocation, result);
-    if (confirmed && !isDeepStrictEqual(confirmed, invocation)) {
-      return {
-        status: "reject",
-        rejection: {
-          code: "owner_confirmation_changed",
-          reason: "The confirmed command inputs changed before execution.",
-        },
-      };
+    if (changedInvocation && !isDeepStrictEqual(confirmed, invocation)) {
+      return { status: "reject", rejection: changedInvocation };
     }
   }
 

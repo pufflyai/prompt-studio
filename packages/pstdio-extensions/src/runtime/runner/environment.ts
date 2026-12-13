@@ -3,6 +3,14 @@ import { validatedCommandOutcomeSchema } from "pstdio-api-contracts";
 import { serializeError } from "./internals";
 import type { CommandRunnerEnvironment, CommandRunnerHostDeps } from "./types";
 
+export const anonymousInvocation = (authority: CommandRunnerEnvironment["invocationAuthority"]) =>
+  authority?.subject ? { ...authority, subject: null } : authority;
+
+export const withoutInvocationSubject = (env: CommandRunnerEnvironment) => ({
+  ...env,
+  invocationAuthority: anonymousInvocation(env.invocationAuthority),
+});
+
 export const collectNotices = (env: CommandRunnerEnvironment, notices: CommandNotice[]) => ({
   ...env,
   notify: {
@@ -24,7 +32,7 @@ export const createEnvironmentCache = (
   deps: CommandRunnerHostDeps,
   projectId: string,
   notices: CommandNotice[],
-  workspace?: { workspaceDir?: string; workspaceId?: string },
+  workspace?: { workspaceDir?: string; workspaceId?: string; withoutInvocationSubject?: boolean },
 ) => {
   const environments = new Map<string, CommandRunnerEnvironment>();
 
@@ -33,16 +41,14 @@ export const createEnvironmentCache = (
     const existing = environments.get(key);
     if (existing) return existing;
 
-    const env = collectNotices(
-      await deps.buildEnvironment({
-        projectId,
-        extensionId: owner.extensionId,
-        name: owner.name,
-        workspaceDir: workspace?.workspaceDir,
-        workspaceId: workspace?.workspaceId,
-      }),
-      notices,
-    );
+    const built = await deps.buildEnvironment({
+      projectId,
+      extensionId: owner.extensionId,
+      name: owner.name,
+      workspaceDir: workspace?.workspaceDir,
+      workspaceId: workspace?.workspaceId,
+    });
+    const env = collectNotices(workspace?.withoutInvocationSubject ? withoutInvocationSubject(built) : built, notices);
     environments.set(key, env);
     return env;
   };
