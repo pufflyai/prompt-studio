@@ -1,8 +1,10 @@
 import {
   defineNavigationItem,
   definePage,
+  defineView,
   type Localizable,
   l10n,
+  packageAsset,
   type PlacementTabPresentation,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
@@ -98,14 +100,58 @@ const instanceTab = (label: Localizable<string>) =>
 // The deployment page is resource-backed, so untitled tabs would all show the controller name.
 const deploymentTab = (label: Localizable<string>) => ({ query: () => ({ label }) }) satisfies PlacementTabPresentation;
 
+export const relayMonitoringView = defineView({
+  id: "relay-monitoring",
+  title: l10n("cloud-workspaces.relay-monitoring", "Relay monitoring"),
+  icon: "activity",
+  body: {
+    kind: "webview",
+    entry: packageAsset("./relay/main.tsx", import.meta.url),
+    capabilities: ["commands.execute", "commands.query"],
+  },
+});
+
+export const cloudDevicesView = defineView({
+  id: "devices",
+  title: l10n("cloud-workspaces.devices", "Your devices"),
+  icon: "monitor",
+  body: {
+    kind: "webview",
+    entry: packageAsset("./cloud-devices-view.tsx", import.meta.url),
+    capabilities: ["account.read"],
+  },
+});
+
 export const instancesPage = definePage({
   id: "instances",
-  title: l10n("cloud-workspaces.title", "Cloud Workspaces"),
+  title: l10n("cloud-workspaces.control", "Cloud Control"),
   icon: "cloud",
   path: "pocketcoder",
   mode: workbenchModes.project,
-  main: { kind: "view", view: workspacesView.ref, presentation: "page", cardinality: "one" },
-  slots: [],
+  main: { kind: "panels", landing: "workspaces" },
+  slots: [
+    {
+      id: "workspaces",
+      region: "main",
+      order: 0,
+      tab: { query: () => ({ label: l10n("cloud-workspaces.title", "Cloud Workspaces") }) },
+      item: { kind: "view", view: workspacesView.ref, presence: "open" },
+    },
+    {
+      id: "relay",
+      region: "main",
+      order: 1,
+      tab: { query: () => ({ label: relayMonitoringView.title }) },
+      item: { kind: "view", view: relayMonitoringView.ref, presence: "open" },
+    },
+    {
+      id: "devices",
+      region: "main",
+      order: 2,
+      tab: { query: () => ({ label: cloudDevicesView.title }) },
+      item: { kind: "view", view: cloudDevicesView.ref, presence: "open" },
+    },
+  ],
 });
 export const deployedPage = definePage({
   id: "deployed",
@@ -179,7 +225,7 @@ export const instancePage = definePage({
 });
 export const navigation = defineNavigationItem({
   id: "pocketcoder",
-  label: l10n("cloud-workspaces.title", "Cloud Workspaces"),
+  label: l10n("cloud-workspaces.control", "Cloud Control"),
   icon: "cloud",
   owner: workbenchModes.project,
   slot: "content",

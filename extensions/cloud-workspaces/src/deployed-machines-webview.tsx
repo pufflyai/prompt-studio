@@ -1,6 +1,6 @@
 import "@pstdio/ui/style.css";
 import { Box, Button, ChakraProvider, Flex, HStack, Input, Stack, Table, Text } from "@chakra-ui/react";
-import { createWebviewClient, defineExtensionView } from "@pstdio/sdk/extensions";
+import { accountEvents, createWebviewClient, defineExtensionView } from "@pstdio/sdk/extensions";
 import { Chip, DeleteConfirmationModal, psTheme, ScrollArea, SimpleCard, SimpleCardBody } from "@pstdio/ui";
 import { SelectionInput } from "@pstdio/ui/param-editor";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -111,6 +111,13 @@ export default defineExtensionView({
         reload.current = () => void read();
         void read();
         const stopChanged = client.events.subscribe(changed, reload.current);
+        const stopAccount = client.events.subscribe(accountEvents.changed, () => {
+          setRows(undefined);
+          setTemplates(undefined);
+          setPendingStop(undefined);
+          setLaunching(false);
+          reload.current();
+        });
         const stopAutomation = client.events.subscribe(
           "pocketcoder.pocketcoder.event.automation-run-changed",
           reload.current,
@@ -118,6 +125,7 @@ export default defineExtensionView({
         return () => {
           active = false;
           stopChanged();
+          stopAccount();
           stopAutomation();
         };
       }, []);
@@ -138,13 +146,18 @@ export default defineExtensionView({
         }
       };
 
+      const launchIntent = useRef<{ template: string; name: string; requestId: string } | undefined>(undefined);
       const launch = async () => {
         if (!template || launchInFlight.current) return;
         launchInFlight.current = true;
         setSubmitting(true);
         setActionError(undefined);
         try {
-          await client.commands["deployed.machine-launch"]({ template, name: name.trim() || undefined });
+          const workspaceName = name.trim();
+          if (launchIntent.current?.template !== template || launchIntent.current.name !== workspaceName)
+            launchIntent.current = { template, name: workspaceName, requestId: crypto.randomUUID() };
+          await client.commands["deployed.machine-launch"](launchIntent.current);
+          launchIntent.current = undefined;
           setLaunching(false);
           setName("");
           reload.current();

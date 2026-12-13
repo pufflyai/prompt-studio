@@ -110,3 +110,46 @@ test("redirects and oversized backend bodies produce bounded fixed failures", as
     await backend.stop(true);
   }
 });
+
+test("relay readers cannot query a gateway assigned to a different Cloud deployment", async () => {
+  const deployment = { id: "staging-validation", managerOrigin: "https://cloud.example.test/accounts" };
+  let reads = 0;
+  const backend = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch(request) {
+      if (new URL(request.url).pathname === "/api/v1/query") reads++;
+      return Response.json({ status: "success", data: { result: [] } });
+    },
+  });
+  const gateway = createMonitoringGateway({
+    deployment,
+    environment: "test",
+    readToken: "reader",
+    metricsToken: "writer",
+    logsToken: "logger",
+    metricsOrigin: backend.url.href,
+    logsOrigin: backend.url.href,
+    alertsOrigin: backend.url.href,
+  });
+  const query = (id: string) =>
+    gateway(
+      new Request("http://gateway.example.test/prometheus/api/v1/query?query=up", {
+        headers: { authorization: "Bearer reader", "x-pstdio-monitoring-deployment": id },
+      }),
+    );
+  try {
+    const health = await gateway(
+      new Request("http://gateway.example.test/health", { headers: { authorization: "Bearer reader" } }),
+    );
+    expect((await health.json()).deployment).toEqual(deployment);
+    expect((await query("hosted")).status).toBe(409);
+    expect(reads).toBe(0);
+    const matching = await query(deployment.id);
+    expect(matching.status).toBe(200);
+    expect(matching.headers.get("x-pstdio-monitoring-deployment")).toBe(deployment.id);
+    expect(reads).toBe(1);
+  } finally {
+    await backend.stop(true);
+  }
+});

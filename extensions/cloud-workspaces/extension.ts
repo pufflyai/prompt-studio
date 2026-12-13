@@ -1,5 +1,6 @@
 import {
   commandEvent,
+  defineConnection,
   defineExtension,
   defineHook,
   defineKeybinding,
@@ -34,6 +35,8 @@ import { machineLifecycleActions } from "./src/machine-lifecycle-actions";
 import { watchMachine } from "./src/machine-watch";
 import { createMachineProvider } from "./src/machines";
 import { machinesView, templatesView, workspacesView } from "./src/native-tables";
+import { commands as relayCommands } from "./src/relay/commands";
+import { connectionId as relayConnectionId } from "./src/relay/model";
 import { deployedInstanceKind, deployedMachineKind, instanceKind, machineKind, templateKind } from "./src/resources";
 import { selectionCommands } from "./src/selection-commands";
 import { tableCommands } from "./src/table-commands";
@@ -45,7 +48,15 @@ import { templatePublisher, connection as testRunnerConnection } from "./src/tes
 import { recoverEnvironmentCleanup } from "./src/testing/environment-cleanup";
 import { runRecoveryIndex } from "./src/testing/run-recovery";
 import { settingsSchema as testingSettings } from "./src/testing/settings";
-import { catalogPage, deployedPage, instancePage, instancesPage, navigation } from "./src/workbench";
+import {
+  catalogPage,
+  cloudDevicesView,
+  deployedPage,
+  instancePage,
+  instancesPage,
+  navigation,
+  relayMonitoringView,
+} from "./src/workbench";
 import { workspaceHistoryCommands } from "./src/workspace-history-view";
 import { monitoringCommands } from "./src/workspace-monitoring-commands";
 import { workspaceMonitoringDetailView, workspaceMonitoringView } from "./src/workspace-monitoring-view";
@@ -61,6 +72,7 @@ const workspaceCommands = [
   readDeployed,
   ...Object.values(workspaceHistoryCommands),
   ...Object.values(monitoringCommands),
+  ...Object.values(relayCommands),
   ...Object.values(deployedMachinesCommands),
   openCloudWorkspace,
   openDeployedMachine,
@@ -113,9 +125,44 @@ export default defineExtension({
       source: packageAsset("./skills/launch-cloud-demo", import.meta.url),
     }),
   ],
-  settings: { properties: { ...deployedSettings, ...testingSettings } },
+  settings: {
+    properties: {
+      ...deployedSettings,
+      ...testingSettings,
+      relayMonitoringDeployment: {
+        type: "string",
+        scope: "device",
+        title: l10n("cloud-workspaces.relay-deployment-id", "Relay monitoring deployment ID"),
+        description: l10n(
+          "cloud-workspaces.relay-deployment-id-description",
+          "Deployment ID supplied with your relay monitoring reader credential.",
+        ),
+        default: "",
+      },
+    },
+  },
   storageIndexes: [runRecoveryIndex],
-  connections: [deployedConnection, testRunnerConnection, templatePublisher],
+  connections: [
+    deployedConnection,
+    testRunnerConnection,
+    templatePublisher,
+    defineConnection({
+      id: relayConnectionId,
+      scope: "global",
+      label: l10n("cloud-workspaces.relay-monitoring", "Relay monitoring"),
+      transport: "http",
+      auth: { type: "bearer" },
+      allowedMethods: ["GET"],
+      allowedPathPrefixes: [
+        "/health",
+        "/prometheus/api/v1/query",
+        "/prometheus/api/v1/query_range",
+        "/loki/api/v1/query_range",
+        "/alerts/api/v2/alerts",
+      ],
+      check: { method: "GET", path: "/health" },
+    }),
+  ],
   schedules: [
     defineSchedule({
       id: "resume-environment-cleanup",
@@ -147,6 +194,8 @@ export default defineExtension({
   resourceKinds: [instanceKind, deployedInstanceKind, machineKind, templateKind, deployedMachineKind],
   views: [
     workspacesView,
+    cloudDevicesView,
+    relayMonitoringView,
     templatesView,
     machinesView,
     catalogView,
