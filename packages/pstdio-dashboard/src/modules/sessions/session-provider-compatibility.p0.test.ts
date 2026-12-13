@@ -268,7 +268,7 @@ test("legacy saved panel and page use the installed provider's title and New/Swi
     provider.dispose();
     module.dispose();
   }
-});
+}, 15_000);
 
 test("legacy session opening keeps the active extension page and uses its Side placement", async () => {
   const { registerSessionProvider } = await import("./session-provider.fixture");

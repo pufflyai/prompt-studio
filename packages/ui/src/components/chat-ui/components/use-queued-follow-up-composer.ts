@@ -5,7 +5,7 @@ import type { ChatInputQuestionResponse } from "./chat-input-question-prompt";
 import type { QueuedFollowUp } from "./message-types";
 import { type QueuedEditIdentity, reconcileQueuedEditIdentities } from "./queued-follow-up-edit-identity";
 
-interface QueuedFollowUpComposerInput {
+export interface QueuedFollowUpComposerInput {
   queuedFollowUps: QueuedFollowUp[];
   defaultValue: string;
   unsavedEditKeys?: string[];
