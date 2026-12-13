@@ -266,3 +266,19 @@ test("retries a Slack start with the same approved workspace when transport fail
   expect(observed).toEqual([f.workspaces[0]!, f.workspaces[0]!]);
   expect(f.workspaces).toHaveLength(1);
 });
+
+test("a failed Slack folder setup refuses the request and removes the failed folder", async () => {
+  const f = await fixture();
+  const { revision } = await f.approve();
+  const input = { ...f.start(), revision, prompt: "Exact Slack task" };
+  const removed: string[] = [];
+  f.ctx.workspaces.create = async () =>
+    ({ id: "failed-folder", projectId: f.ctx.projectId, setupError: "Permission denied" }) as never;
+  f.ctx.workspaces.delete = async (id) => {
+    removed.push(id);
+    return { deleted: true } as never;
+  };
+  await expect(startExternal.run(f.context(gateway), input)).rejects.toMatchObject({ code: "target_unavailable" });
+  expect(removed).toEqual(["failed-folder"]);
+  expect(f.inputs).toHaveLength(0);
+});

@@ -5,6 +5,17 @@ import { StaleRevision, saveRecords } from "./storage";
 
 const bindingSchema = z.object({ workspaceId: z.string() });
 
+const workspaceUnavailable = () =>
+  Object.assign(new Error("The Slack thread workspace is unavailable."), { code: "target_unavailable" });
+
+export async function removeUnadmittedExternalWorkspace(ctx: CommandContext, key: string, id: string) {
+  try {
+    if (!(await ctx.sessions.submissions.get({ key }))) await ctx.workspaces.delete(id);
+  } catch {
+    // Preserve the folder when admission cannot be verified or removal needs another attempt.
+  }
+}
+
 export async function externalWorkspace(
   ctx: CommandContext,
   key: string,
@@ -21,7 +32,7 @@ export async function externalWorkspace(
 
   const anchor = { type: "persistent-agent-run", id: key, extensionId: ctx.extensionId, projectId: ctx.projectId };
   const existing = (await ctx.workspaces.query({ anchors: [anchor], limit: 10 })).items.find(
-    (workspace) => workspace.providerId === agentWorkspaceProvider && !workspace.setupError,
+    (workspace) => workspace.providerId === agentWorkspaceProvider,
   );
   const workspace =
     existing ??
@@ -31,8 +42,10 @@ export async function externalWorkspace(
       anchors: [{ ...anchor, role: "context" }],
       params: snapshot,
     }));
-  if (!workspace.rootPath || workspace.initializing || workspace.setupError) {
-    throw new Error(workspace.setupError ?? "The Slack thread workspace is unavailable.");
+  if (workspace.initializing) throw new Error("The Slack thread workspace is still being prepared.");
+  if (!workspace.rootPath || workspace.setupError) {
+    await removeUnadmittedExternalWorkspace(ctx, key, workspace.id);
+    throw workspaceUnavailable();
   }
 
   try {

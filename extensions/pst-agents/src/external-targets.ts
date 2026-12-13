@@ -9,7 +9,7 @@ import {
 } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { AgentOff, requireEnabledAgent, withEnabledAgent } from "./agent-state";
-import { externalWorkspace } from "./external-workspace";
+import { externalWorkspace, removeUnadmittedExternalWorkspace } from "./external-workspace";
 import {
   agentRef,
   agentSchema,
@@ -239,7 +239,12 @@ const submit = async (
       identityRevision: policy.identityRevision,
       memoryRevision: policy.memoryRevision,
     });
-    await currentTarget(ctx, input, input.revision);
+    try {
+      await currentTarget(ctx, input, input.revision);
+    } catch (error) {
+      await removeUnadmittedExternalWorkspace(ctx, scope.key, workspaceId);
+      throw error;
+    }
     return admit({
       kind: "new",
       title: "Slack · Supervisor",
