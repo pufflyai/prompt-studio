@@ -164,18 +164,13 @@ async function sweepErasedRecords(
   }
 }
 
-async function removeRunSession(ctx: ExtensionContextBase, record: StorageRecord, deleteSessions: boolean) {
+async function canRemoveRun(ctx: ExtensionContextBase, record: StorageRecord) {
   const { id } = z.object({ id: z.string() }).parse(record.value);
   const run = await readRun(ctx.storage, id);
   if (run.status === "uncertain" || run.status === "submitting") throw new Error("Resolve the uncertain run first.");
   if (run.status !== "submitted") return true;
   if (!run.sessionId) return false;
-  if (!(await ctx.sessions.get(run.sessionId))) return true;
-  if (!deleteSessions) return false;
-  // The host serializes delete with admission and refuses active/queued work.
-  // A status observation is never permission to erase a resumable session's pins.
-  await ctx.sessions.delete(run.sessionId);
-  return true;
+  return (await ctx.sessions.get(run.sessionId)) === null;
 }
 
 async function revisionIsUnpinned(ctx: ExtensionContextBase, history: History, agent: Agent, item: StorageQueryRecord) {
@@ -196,16 +191,11 @@ async function revisionIsUnpinned(ctx: ExtensionContextBase, history: History, a
 }
 
 /** Explicit erase can resume from the deleting profile after interruption. */
-export async function deleteAgent(
-  ctx: ExtensionContextBase,
-  agentId: string,
-  expectedRevision: string,
-  deleteSessions = false,
-) {
+export async function deleteAgent(ctx: ExtensionContextBase, agentId: string, expectedRevision: string) {
   let profile = await ctx.storage.records.read(ctx.storage.records.id(agentKey(agentId)));
   await requireLocalProject(ctx);
   if (!profile.exists) throw new Error("Agent not found.");
-  if (profile.deleted) return { deleted: true, removed: 0, assetsCollected: false, hostSessionsDeleted: false };
+  if (profile.deleted) return { deleted: true, removed: 0, retainedRuns: 0, assetsCollected: false };
   const agent = agentSchema.parse(profile.value);
   await requireDevice(ctx, agent);
   if (agent.configRevision !== expectedRevision) throw new StaleRevision();
@@ -222,9 +212,7 @@ export async function deleteAgent(
     );
     profile = await ctx.storage.records.read(profile.recordId);
   }
-  const runs = await sweepErasedRecords(ctx, profile, "agent-runs", (record) =>
-    removeRunSession(ctx, record, deleteSessions),
-  );
+  const runs = await sweepErasedRecords(ctx, profile, "agent-runs", (record) => canRemoveRun(ctx, record));
   let removed = runs.removed;
   for (const history of histories) {
     profile = await ctx.storage.records.read(profile.recordId);
@@ -233,8 +221,7 @@ export async function deleteAgent(
     );
     removed += swept.removed;
   }
-  if (runs.retained)
-    return { deleted: false, removed, retainedRuns: runs.retained, assetsCollected: false, hostSessionsDeleted: false };
+  if (runs.retained) return { deleted: false, removed, retainedRuns: runs.retained, assetsCollected: false };
   profile = await ctx.storage.records.read(profile.recordId);
   requireSaved(
     await ctx.storage.records.commitIfCurrent({
@@ -242,5 +229,5 @@ export async function deleteAgent(
       edits: [{ recordId: profile.recordId, expectedRevision: profile.revision, deleted: true }],
     }),
   );
-  return { deleted: true, removed, retainedRuns: 0, assetsCollected: false, hostSessionsDeleted: deleteSessions };
+  return { deleted: true, removed, retainedRuns: 0, assetsCollected: false };
 }

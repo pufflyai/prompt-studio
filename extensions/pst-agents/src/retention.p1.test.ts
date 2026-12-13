@@ -347,28 +347,26 @@ test("host follow-up after the final preflight cannot release a session's durabl
   expect((await readMemory(storage, agent.id, agent.memoryRevision)).markdown).toBe("");
 });
 
-test("only explicit guarded host-session deletion releases pins; a racing follow-up preserves them", async () => {
+test("agent deletion cannot delete a host session as the project becomes shared", async () => {
   const { ctx, storage, agent } = await fixture();
   await retainedRun(ctx, agent);
-  let exists = true;
-  let busy = false;
+  expect(retentionCommands[2].params).not.toHaveProperty("deleteSessions");
+  let converted = false;
   let deletes = 0;
-  ctx.sessions.get = async (id) => (exists ? ({ id, status: "completed" } as never) : null);
+  ctx.account.projectSyncStatus = async () => ({ state: converted ? "synced" : "local", offlineReady: true }) as never;
+  ctx.sessions.get = async (id) => {
+    converted = true;
+    return { id, status: "completed" } as never;
+  };
   ctx.sessions.delete = async () => {
     deletes++;
-    if (busy) throw new Error("Stop active or queued work before deleting.");
-    exists = false;
   };
-  expect(await deleteAgent(ctx, agent.id, agent.configRevision)).toMatchObject({ deleted: false, retainedRuns: 1 });
+  await expect(deleteAgent(ctx, agent.id, agent.configRevision)).rejects.toThrow("local single-owner");
+  expect(converted).toBe(true);
   expect(deletes).toBe(0);
-  busy = true;
-  await expect(deleteAgent(ctx, agent.id, agent.configRevision, true)).rejects.toThrow("Stop active or queued work");
   expect(await storage.records.read(storage.records.id(runKey("lifetime")))).toMatchObject({ deleted: false });
   expect((await readIdentity(storage, agent.id, agent.identityRevision)).markdown).toBe("Current identity");
-  busy = false;
-  expect(await deleteAgent(ctx, agent.id, agent.configRevision, true)).toMatchObject({ deleted: true });
-  expect(exists).toBe(false);
-  expect(await storage.records.read(storage.records.id(runKey("lifetime")))).toMatchObject({ deleted: true });
+  expect((await readMemory(storage, agent.id, agent.memoryRevision)).markdown).toBe("");
 });
 
 test("an idle completed host session keeps its pins until that exact session is deleted", async () => {
@@ -441,7 +439,6 @@ test("a host that protects a reachable root reports the block without undoing ag
   const result = await retentionCommands[2].run(ctx, {
     agentId: agent.id,
     expectedRevision: agent.configRevision,
-    deleteSessions: false,
   });
   expect(result).toMatchObject({
     deleted: true,

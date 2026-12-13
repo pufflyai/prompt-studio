@@ -40,13 +40,10 @@ export const retentionCommands = [
     cli: true,
     params: {
       agentId,
-      deleteSessions: params.boolean({
-        label: l10n("agents.deleteSessions", "Also permanently delete linked host sessions"),
-      }),
       expectedRevision: params.text({ required: true, label: l10n("agents.expectedRevision", "Current revision") }),
     },
     async run(ctx, input) {
-      const result = await deleteAgent(ctx, input.agentId, input.expectedRevision, input.deleteSessions);
+      const result = await deleteAgent(ctx, input.agentId, input.expectedRevision);
       await changed(ctx, input.agentId);
       return { ...result, ...(await collectAssetPage(ctx)) };
     },
