@@ -19,14 +19,14 @@ const previewDocker = (runner: DockerRunner, context?: string) => {
   return (args: string[]) => runner.runOrThrow({ command: [...prefix, ...args], cwd });
 };
 
-const builderNames = async (docker: ReturnType<typeof previewDocker>) => {
-  const { stdout } = await docker(["buildx", "ls", "--format", "{{.Name}}"]);
-  return stdout.trim().split(/\s+/).filter(Boolean);
-};
-
 const previewBuilder = async (docker: ReturnType<typeof previewDocker>, name: string, context: string) => {
-  if (!(await builderNames(docker)).includes(name)) return "absent";
-  const { stdout } = await docker(["buildx", "inspect", name]);
+  const result = await docker(["buildx", "inspect", name]).catch((error: unknown) => {
+    const message = error instanceof Error ? error.message : String(error);
+    if (message.includes(`no builder "${name}" found`) || message.includes(`failed to find instance "${name}"`)) return;
+    throw error;
+  });
+  if (!result) return "absent";
+  const { stdout } = result;
   const endpoints = [...stdout.matchAll(/^\s*Endpoint:\s+(\S+)/gm)].map(([, endpoint]) => endpoint);
   if (!/^\s*Driver:\s+docker-container\s*$/m.test(stdout) || endpoints.length !== 1) return "other";
   if (endpoints[0] === context) return "owned";
