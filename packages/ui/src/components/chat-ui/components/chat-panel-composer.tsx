@@ -1,18 +1,15 @@
 import { Box, Flex, Stack, useSlotRecipe } from "@chakra-ui/react";
-import type { ReactNode, Ref } from "react";
+import { type ReactNode, type Ref, useSyncExternalStore } from "react";
+import type { PromptCommand } from "@/components/rich-text";
 import { chatComposerRecipe } from "@/theme/recipes/chat-composer";
 import { queuedFollowUpRecipe } from "@/theme/recipes/queued-follow-up";
-import type { useQueuedFollowUpComposer } from "./use-queued-follow-up-composer";
-
-export { useQueuedFollowUpComposer } from "./use-queued-follow-up-composer";
-
-import type { PromptCommand } from "@/components/rich-text";
 import type { ChatInputQuestionPrompt } from "./chat-input-question-prompt";
 import type { ComposerDecision } from "./composer-decision";
 import type { QueuedFollowUp } from "./message-types";
 import { QueuedComposerInput } from "./queued-composer-input";
 import { QueuedFollowUpList } from "./queued-follow-up-list";
 import type { QueuedFollowUpMoveDirection } from "./queued-follow-up-list-state";
+import { type QueuedFollowUpComposerInput, useQueuedFollowUpComposer } from "./use-queued-follow-up-composer";
 
 export interface ChatPanelComposerProps {
   conversationKey?: string;
@@ -67,7 +64,41 @@ export interface ChatPanelComposerProps {
   workspaceActivityRef?: Ref<HTMLDivElement>;
 }
 
-export const ChatPanelComposer = (props: ChatPanelComposerProps) => {
+export interface ChatInputDraftSource {
+  subscribe(listener: () => void): () => void;
+  getSnapshot(): string;
+}
+
+interface ChatPanelComposerStateProps extends Omit<ChatPanelComposerProps, "queuedComposer"> {
+  composerInput: Omit<QueuedFollowUpComposerInput, "queuedFollowUps">;
+  draftSource?: ChatInputDraftSource;
+  canSubmitDraft?: (text: string) => boolean;
+  hidden: boolean;
+  approvalPrompt?: ReactNode;
+}
+
+const subscribeToStaticDraft = () => () => {};
+
+export const ChatPanelComposer = (props: ChatPanelComposerStateProps) => {
+  const { composerInput, draftSource, canSubmitDraft, hidden, approvalPrompt, ...composerProps } = props;
+  const readDraft = draftSource?.getSnapshot ?? (() => composerInput.defaultValue);
+  const defaultValue = useSyncExternalStore(draftSource?.subscribe ?? subscribeToStaticDraft, readDraft, readDraft);
+  const queuedComposer = useQueuedFollowUpComposer({
+    ...composerInput,
+    defaultValue,
+    queuedFollowUps: composerProps.queuedFollowUps,
+  });
+  const submitDisabled = composerProps.submitDisabled || canSubmitDraft?.(defaultValue) === false;
+  if (hidden) return null;
+  return (
+    <Box layerStyle="chatContent" flexShrink="0">
+      {approvalPrompt}
+      <ChatPanelComposerContent {...composerProps} queuedComposer={queuedComposer} submitDisabled={submitDisabled} />
+    </Box>
+  );
+};
+
+const ChatPanelComposerContent = (props: ChatPanelComposerProps) => {
   const {
     composerHeader,
     composerFallback,

@@ -71,7 +71,7 @@ test("a saved remote hub keeps its device name visible while both selectors are 
     <WorkbenchThemeProvider>
       <NativeChatWorkspace
         conversation={conversation}
-        draft={{ text: "Keep", attachments: [], values: conversation.values }}
+        draft={{ values: conversation.values }}
         run={async () => ({})}
         changeValues={() => {}}
       />
@@ -115,7 +115,7 @@ test("owner-provided workspace navigation remains available in read-only chat wi
             workspace: { controlId: "target", openResourceId: "a" },
             controls: [{ id: "target", type: "selection", name: "Workspace", defaultValue: "a", readOnly, options }],
           }}
-          draft={{ text: "Keep", attachments: [], values: value === undefined ? {} : { target: value } }}
+          draft={{ values: value === undefined ? {} : { target: value } }}
           run={async () => ({})}
           changeValues={() => {}}
         />
@@ -139,7 +139,7 @@ test("device selection exists only with multiple choices; saved remote identity 
             workspace: { controlId: "target", deviceControlId: "machine" },
             controls: [{ id: "machine", name: "Device", type: "selection", defaultValue: "laptop", readOnly, options }],
           }}
-          draft={{ text: "Keep", attachments: [], values: { machine: "laptop" } }}
+          draft={{ values: { machine: "laptop" } }}
           run={async () => ({})}
           changeValues={() => {}}
         />
@@ -178,7 +178,7 @@ test("with several devices, one hub button names the device before its workspace
     <WorkbenchThemeProvider>
       <NativeChatWorkspace
         conversation={conversation}
-        draft={{ text: "", attachments: [], values: conversation.values }}
+        draft={{ values: conversation.values }}
         run={async () => ({})}
         changeValues={() => {}}
       />

@@ -7,7 +7,7 @@ import { useObservedResource } from "../../shell/resource-changes/activity-dot";
 
 export const useNativeChatObservation = (
   props: { workbench?: WorkbenchModuleContext; resource?: ResourceRef; visible?: boolean },
-  state: ReturnType<ChatSession["getSnapshot"]>,
+  state: ReturnType<ChatSession["getViewSnapshot"]>,
 ) => {
   const { conversation } = state;
   const { observedChange: receipt, observedChangeMessageIds: targetIds } = conversation;

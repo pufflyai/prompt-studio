@@ -111,6 +111,9 @@ export const createChatSessionDraft = (
     change: (update: Partial<ChatDraft>, captured?: ChatSessionInput["saveDraft"]) => {
       const previous = input.read();
       const draft = chatDraftSchema.parse({ ...previous, ...update });
+      // Parsing clones nested values even when a keystroke only changed the text.
+      if (!Object.hasOwn(update, "attachments")) draft.attachments = previous.attachments;
+      if (!Object.hasOwn(update, "values")) draft.values = previous.values;
       changes++;
       edits++;
       if (update.values) input.values.replace(previous.values, draft.values);

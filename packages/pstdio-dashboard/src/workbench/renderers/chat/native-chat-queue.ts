@@ -5,7 +5,7 @@ import type { ChatActionPreview } from "../../extension-host/contributions/chat-
 
 /** Providers carry saved request settings under their own public control IDs. */
 export const queuedChatDraft = (
-  draft: ChatDraft,
+  draft: Pick<ChatDraft, "values">,
   item: ChatQueuedRequest,
 ): Pick<ChatDraft, "values" | "attachments"> => ({
   values: { ...draft.values, ...item.values },

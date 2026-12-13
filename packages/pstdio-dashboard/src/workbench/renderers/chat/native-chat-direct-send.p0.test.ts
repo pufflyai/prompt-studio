@@ -170,7 +170,6 @@ test("an unconfirmed direct send does not block answering an agent question", as
   await handlers().onSubmitNow!(draft.text, []);
   const availability = nativeChatComposerAvailability({
     conversation: activeRun,
-    text: draft.text,
     sending: false,
     uploading: false,
     editingQueue: false,

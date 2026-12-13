@@ -6,7 +6,7 @@ import type { NativeChatHostServices } from "./native-chat-host";
 
 interface NativeChatNoticesProps {
   host: NativeChatHostServices;
-  state: ReturnType<ChatSession["getSnapshot"]>;
+  state: ReturnType<ChatSession["getViewSnapshot"]>;
   session: ChatSession;
 }
 export const NativeChatNotices = ({ host, state }: Omit<NativeChatNoticesProps, "session">) => {

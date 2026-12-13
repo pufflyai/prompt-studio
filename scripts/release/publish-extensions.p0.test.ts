@@ -7,7 +7,18 @@ import { packageSha256, packExtensionSource } from "pstdio-extensions/distributi
 
 const repo = resolve(import.meta.dir, "../..");
 
-test("metadata backfill republishes identical source without uploading prepared artifacts", async () => {
+test("native preparation rejects a runner with the wrong Bun architecture", () => {
+  const otherArch = process.arch === "arm64" ? "x64" : "arm64";
+  const target = `${process.platform}-${otherArch}`;
+  const result = Bun.spawnSync([process.execPath, "scripts/release/publish-extensions.ts", "prepare", "unused"], {
+    cwd: repo,
+    env: { PSTDIO_EXTENSION_REGISTRY: "http://127.0.0.1:1", PSTDIO_RELEASE_EXTENSION_TARGET: target },
+  });
+  expect(result.exitCode).not.toBe(0);
+  expect(result.stderr.toString()).toContain(`Release target ${target} does not match the running Bun host`);
+});
+
+test.each(["backfill", "unexpected release"] as const)("validates staged source for %s", async (scenario) => {
   const root = await mkdtemp(join(tmpdir(), "psx-metadata-backfill-"));
   const requests: { method: string; path: string; sha256: string }[] = [];
   const registry = Bun.serve({
@@ -39,7 +50,10 @@ test("metadata backfill republishes identical source without uploading prepared 
     );
     const { bytes, sha256 } = await packExtensionSource(source);
     await Bun.write(join(staged, "package.tgz"), bytes);
-    await Bun.write(join(root, "releases.json"), JSON.stringify(["alice.writing@1.0.0"]));
+    const releases = ["alice.writing@1.0.0"];
+    if (scenario === "unexpected release") releases.push("alice.notes@1.0.0");
+    await Bun.write(join(root, "releases.json"), JSON.stringify(releases));
+    await Bun.write(join(root, "selection.json"), JSON.stringify([{ id: "alice.writing", version: "1.0.0", sha256 }]));
     const publisher = Bun.spawn(
       [process.execPath, "scripts/release/publish-extensions.ts", "publish", relative(repo, root)],
       {
@@ -48,6 +62,7 @@ test("metadata backfill republishes identical source without uploading prepared 
           PATH: process.env.PATH,
           PSTDIO_HOME: join(root, "home"),
           PSTDIO_EXTENSION_REGISTRY: registry.url.origin,
+          PSTDIO_RELEASE_EXTENSION_IDS: "alice.writing",
           PSX_PUBLISH_TOKEN: "local-test-credential",
         },
         stdout: "pipe",
@@ -60,8 +75,14 @@ test("metadata backfill republishes identical source without uploading prepared 
       new Response(publisher.stdout).text(),
       new Response(publisher.stderr).text(),
     ]);
-    if (exit !== 0) throw new Error(`Publication failed (exit ${exit}): ${stdout}\n${stderr}`);
-    expect(requests).toEqual([{ method: "POST", path: "/api/-/publish", sha256 }]);
+    if (scenario === "backfill") {
+      if (exit !== 0) throw new Error(`Publication failed (exit ${exit}): ${stdout}\n${stderr}`);
+      expect(requests).toEqual([{ method: "POST", path: "/api/-/publish", sha256 }]);
+    } else {
+      expect(exit).not.toBe(0);
+      expect(stderr).toContain("Unexpected staged release: alice.notes@1.0.0.");
+      expect(requests).toEqual([]);
+    }
   } finally {
     await registry.stop(true);
     await rm(root, { recursive: true, force: true });
