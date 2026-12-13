@@ -164,5 +164,6 @@ export const TemplateAndResourceDropdowns: Story = {
 };
 export const MixedResourceChoices: Story = {
   id: "commandparams-dashboardparamfields--mixed-resource-choices",
+  description: "Use the arrow keys to move the highlight through projects and workspaces.",
   args: { untypedResource: true },
 };

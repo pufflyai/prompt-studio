@@ -32,7 +32,7 @@ for (const [field, frame] of [
   ["project", "TemplateAndResourceDropdowns"],
   ["resource", "MixedResourceChoices"],
 ]) {
-  test(`a form's ${field} selector focuses search and accepts an arrow-key project choice`, async ({ page }) => {
+  test(`a form's ${field} selector focuses search and visibly highlights the arrow-key choice`, async ({ page }) => {
     const preview = await openCanvasPreview(
       page,
       `packages/pstdio-dashboard/src/shared/command-params/dashboard-param-field.canvas.tsx#${frame}`,
@@ -41,10 +41,15 @@ for (const [field, frame] of [
     const search = preview.getByRole("textbox", { name: `Search ${field}…` });
     await expect(search).toBeFocused();
     await page.keyboard.type("Prompt Studio");
+    const studio = preview.getByRole("menuitem", { name: "Prompt Studio", exact: true });
     const docs = preview.getByRole("menuitem", { name: "Prompt Studio Docs", exact: true });
     await page.keyboard.press("ArrowDown");
+    await expect(studio).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await studio.hover();
     await page.keyboard.press("ArrowDown");
     await expect(docs).toHaveAttribute("data-highlighted", "");
+    await expect(docs).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(studio).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     await page.keyboard.press("Enter");
     await expect(preview.getByRole("button", { name: "Prompt Studio Docs", exact: true })).toBeVisible();
   });
