@@ -291,7 +291,9 @@ export async function wakeAgent(
     const repeated = await loadRun(ctx.storage, id);
     if (!repeated) {
       const current = await loadAgent(ctx.storage, agent.id);
-      if (current.agent.activeRunId !== agent.activeRunId) await ensureAvailable(ctx, current.agent.activeRunId);
+      if (current.agent.activeRunId && current.agent.activeRunId !== agent.activeRunId) {
+        throw new AgentBusy("This agent already has an active request.");
+      }
       throw error;
     }
     checkRepeatedWake(repeated.run, promptHash);
