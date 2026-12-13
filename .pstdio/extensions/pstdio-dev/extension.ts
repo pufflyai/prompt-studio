@@ -153,12 +153,14 @@ const openInIsolationCommand = defineCommand({
         async () => {
           await ensurePreviewBuilder(ctx.process, stackName, dockerTarget);
           return ctx.process.runOrThrow({
-            command: [...ISOLATED_COMMAND, "--", "--name", stackName],
+            command: ["bun", "--no-env-file", "run", "dev:isolated", "--", "--name", stackName],
             cwd: worktreePath,
             env: {
               DOCKER_CONTEXT: dockerTarget.dockerContext,
+              COMPOSE_DISABLE_ENV_FILE: "1",
               PSTDIO_ISOLATED_SCRATCH: path,
               PSTDIO_ISOLATED_BUILDER: stackName,
+              PSTDIO_ISOLATED_DOCKER_DAEMON: dockerTarget.dockerDaemonId,
             },
           });
         },

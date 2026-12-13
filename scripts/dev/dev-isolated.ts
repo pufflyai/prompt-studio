@@ -9,6 +9,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { createServer } from "node:net";
 import { isAbsolute, join, posix, resolve } from "node:path";
 import { readRuntimeToken, waitForRuntimeDescriptor } from "./desktop-runtime-startup";
+import { managedPreviewBuilder } from "./isolated-builder";
 import { resolveExtensionPreview, watchExtensionPreview } from "./isolated-extension-preview";
 import { resolveCredentialMounts, writeCredentialComposeFile, writeExtraCaContext } from "./isolated-host-files";
 import { waitForSeededProject } from "./isolated-project-startup";
@@ -324,8 +325,8 @@ const main = async () => {
   // The API listens on every container interface, so it needs a token. The desktop flow's runtime
   // creates its own; the Vite flow gets one per run, and the dashboard dev server holds it.
   const apiToken = desktopMode ? undefined : randomBytes(32).toString("base64url");
-  const builder = process.env.PSTDIO_ISOLATED_BUILDER;
-  if (builder)
+  const builder = managedPreviewBuilder(repoRoot);
+  if (builder) {
     runCompose(
       projectName,
       repoRoot,
@@ -335,6 +336,7 @@ const main = async () => {
       apiToken,
       Boolean(preview),
     );
+  }
   const build = builder ? "--no-build" : "--build";
   runCompose(projectName, repoRoot, ["up", "-d", build], hostPorts, desktopMode, apiToken, Boolean(preview));
 
