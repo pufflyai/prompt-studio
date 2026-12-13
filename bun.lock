@@ -994,6 +994,7 @@
         "pstdio-diagnostics": "workspace:*",
         "pstdio-paths": "workspace:*",
         "pstdio-records": "workspace:*",
+        "pstdio-sync-contracts": "workspace:*",
         "pstdio-theme": "workspace:*",
         "rimless": "0.8.3",
         "tar-stream": "3.2.2",

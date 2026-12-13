@@ -1,6 +1,7 @@
 import type { StorageLogDefinition, StorageTextDeclaration } from "pstdio-api-contracts/extension-host";
 import { type ExtensionApiMode, recordsExtensionApi } from "pstdio-api-contracts/extension-host";
 import type { RecordKindDeclaration, RecordKindDeclarations } from "pstdio-api-contracts/extension-kernel";
+import { normalizeStorageReadModels } from "./storage-read-models";
 
 const object = (input: unknown, keys: string[]) => {
   if (!input || typeof input !== "object" || Array.isArray(input))
@@ -102,8 +103,10 @@ const kinds = (input: unknown) => {
 export const normalizeStorageDeclaration = (input: unknown, mode: ExtensionApiMode = recordsExtensionApi) => {
   if (input === undefined) return undefined;
   if (mode.storage === "records") {
-    const value = object(input, ["kinds"]);
-    return { kinds: value.kinds === undefined ? {} : kinds(value.kinds) };
+    const value = object(input, ["kinds", "readModels"]);
+    const declarations = value.kinds === undefined ? {} : kinds(value.kinds);
+    const readModels = normalizeStorageReadModels(value.readModels, declarations);
+    return { kinds: declarations, ...(readModels !== undefined && { readModels }) };
   }
   const value = object(input, ["records", "logs"]);
   const records = value.records === undefined ? undefined : { text: textFields(object(value.records, ["text"]).text) };

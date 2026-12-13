@@ -59,6 +59,7 @@ export type * from "./status-bar";
 export type { ExtensionBlobInput, ExtensionBlobRef, ExtensionBlobsApi } from "./storage";
 export type * from "./storage-items";
 export type { ExtensionStorageDeclaration } from "./storage-logs";
+export type * from "./storage-read-models";
 export type * from "./text-source";
 export type * from "./tree-renderer";
 export type * from "./view-toolbar-action";
