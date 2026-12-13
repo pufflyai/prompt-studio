@@ -312,6 +312,7 @@ export const startAppLifecycle = async (input: {
   terminalSupervisor: { dispose(): Promise<void> };
   closeDb: () => Promise<void>;
   closeSessionHooks: () => Promise<void>;
+  closeAccount?: () => Promise<void>;
 }) => {
   const unsubscribeProjectActivation = input.deps.extensionRuntimeCatalog.subscribeActivation((projectId) =>
     fireExtensionEvent(input.deps, projectId, projectEvents.opened, { projectId }),
@@ -355,7 +356,7 @@ export const startAppLifecycle = async (input: {
     ...input,
     drainProjectSetups: input.deps.projectService.stopSetups,
     closeBackendWorkers,
-    closeAccount: () => input.deps.accountService.close(),
+    closeAccount: input.closeAccount ?? (() => input.deps.accountService.close()),
     // Imports stop while their session and file dependencies are still available.
     closeSessionHooks: async () => {
       const stopped = await Promise.allSettled([input.closeSessionHooks(), input.deps.sessionImports.close()]);

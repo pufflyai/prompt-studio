@@ -1,4 +1,3 @@
-import { hostname } from "node:os";
 import { join } from "node:path";
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { createStoragePositions } from "pstdio-api-contracts";
@@ -8,6 +7,8 @@ import type { AppDependencies, CreateAppInput } from "./app-contracts";
 import { createAppDatabaseServices, type openAppDatabase, upgradeAppStorage } from "./app-database";
 import { createAppPersonalHistory, createAppSettingsService, createCoreDomainServices } from "./app-domain-services";
 import { productionAppDependencies, wireAppExtensionServices } from "./app-extension-services";
+import { createAppHistoryLifetime } from "./app-history-lifetime";
+import { createAppNativeDocuments } from "./app-native-documents";
 import { registerApi } from "./app-routing";
 import {
   closeAppDatabase,
@@ -34,14 +35,10 @@ import { createSessionImportService } from "./features/sessions/imports/service"
 import { EventBus } from "./features/sync/event-bus";
 import { createRequestQuietPeriod } from "./request-quiet-period";
 import { createAppAccount } from "./services/account/app-account";
-import { createNativeDocumentService } from "./services/native-documents/documents";
-import { loadNativeMarkdownFile, saveNativeMarkdownFile } from "./services/native-documents/file-source";
-import { resolveNativeTextAccess } from "./services/native-documents/source-access";
-import { initializeNativeSource } from "./services/native-documents/source-binding";
+import { createPersonalIdentity } from "./services/personal-history/identity";
 import { createSessionLogFiles } from "./services/personal-history/log-files";
 import { createProjectWork } from "./services/project-work";
 import { createSessionQueueService } from "./services/session-queue-service";
-import { createTextEditingService } from "./services/text-editing/service";
 import { createWorkspaceCapacityService } from "./services/workspace-capacity-service";
 import type { AppBindings } from "./types";
 
@@ -78,53 +75,7 @@ const registerAppRuntime = (
   });
 };
 
-const nativePresenceIdentity = async (account: ReturnType<typeof createAppAccount>["accountService"]) => {
-  const { login } = await account.status();
-  return { label: (login?.email ?? "Local editor").slice(0, 64), deviceName: hostname().slice(0, 64) };
-};
-
-const createAppNativeDocuments = (
-  deviceId: string,
-  account: ReturnType<typeof createAppAccount>["accountService"],
-  getDeps: () => RouteDeps,
-  storage: RouteDeps["extensionStorageService"],
-  catalog: RouteDeps["extensionRuntimeCatalog"],
-  projectWork: ReturnType<typeof createProjectWork>,
-) => {
-  const nativeDocuments = createNativeDocumentService({
-    deviceId,
-    projectWork,
-    presenceIdentity: () => nativePresenceIdentity(account),
-    catalog,
-    storage,
-    load: (input) => loadNativeMarkdownFile(getDeps(), input),
-    access: (input) => resolveNativeTextAccess(getDeps(), input),
-    initialize: (loaded) => initializeNativeSource(getDeps(), loaded),
-    save: (input) => saveNativeMarkdownFile(getDeps(), input),
-  });
-  return {
-    nativeDocuments,
-    textEditing: createTextEditingService({
-      documents: nativeDocuments,
-      access: (input) => resolveNativeTextAccess(getDeps(), input),
-      catalog,
-    }),
-  };
-};
-
-const createAccountWithRemovalBarrier = async (
-  config: CreateAppInput["config"],
-  environment: RouteDeps["environmentService"],
-  projects: RouteDeps["projectService"],
-  environmentId: string,
-) => {
-  const account = createAppAccount(config, environment, projects);
-  await account.accountService.restoreLocalRemovalBarrier(environmentId, (id) => {
-    projects.work.suspend(id);
-    projects.work.hide(id);
-  });
-  return account;
-};
+const extensionApiMode = legacyExtensionApi;
 
 export const buildApp = async (
   input: CreateAppInput,
@@ -132,7 +83,6 @@ export const buildApp = async (
   database: Awaited<ReturnType<typeof openAppDatabase>>,
 ) => {
   const { db, close: closeDb } = database;
-  const extensionApiMode = legacyExtensionApi;
   const runtimeHost = input.host.kind === "runtime" ? input.host.runtime : undefined;
   const app = new OpenAPIHono<AppBindings>();
   const requestQuietPeriod = createRequestQuietPeriod();
@@ -144,48 +94,50 @@ export const buildApp = async (
 
   const eventBus = new EventBus({ bufferSize: input.config.sync.eventBufferSize });
   const work = createProjectWork();
-  const dbs = createAppDatabaseServices(db, database.path === ":memory:" ? storageRoot : database.path, work, eventBus);
-  const { environmentId } = await dbs.environmentDBService.get();
-  const storagePositions = createStoragePositions(environmentId);
-  const {
-    activityEventsDBService,
-    automationDBService,
-    extensionConnectionsDBService,
-    extensionInstancesDBService,
-    extensionSettingsDBService,
-    extensionSkillPreferencesDBService,
-    extensionStorageDBService,
-    installedExtensionSourcesDBService,
-    boardViewsDBService,
-    sessionsDBService,
-    settingsDBService,
-    skillsDBService,
-  } = dbs;
-  await upgradeAppStorage(extensionStorageDBService);
+  let historyLifetime: ReturnType<typeof createAppHistoryLifetime> | undefined;
+  try {
+    const dbs = createAppDatabaseServices(
+      db,
+      database.path === ":memory:" ? storageRoot : database.path,
+      work,
+      eventBus,
+    );
+    const { environmentId } = await dbs.environmentDBService.get();
+    const storagePositions = createStoragePositions(environmentId);
+    await upgradeAppStorage(dbs.extensionStorageDBService);
 
-  const artifactMountWrites = createArtifactMountWriteLedger();
+    const artifactMountWrites = createArtifactMountWriteLedger();
 
-  const sessionQueueEntriesService = createAppSessionQueue(dbs, eventBus, (id) => sessions.deliverIdleTurn(id));
-  const core = createCoreDomainServices({
-    projectWork: work,
-    getCommandDeps: () => deps,
-    db,
-    dbs,
-    eventBus,
-    storageRoot,
-  });
-  const { fileService, notificationService, projectService, workspaceSessionService, workspaceService } = core;
-  await fileService.recoverRemovals();
-  const account = await createAccountWithRemovalBarrier(
-    input.config,
-    dbs.environmentDBService,
-    projectService,
-    environmentId,
-  );
+    const sessionQueueEntriesService = createAppSessionQueue(dbs, eventBus, (id) => sessions.deliverIdleTurn(id));
+    const core = createCoreDomainServices({
+      projectWork: work,
+      getCommandDeps: () => deps,
+      db,
+      dbs,
+      eventBus,
+      storageRoot,
+    });
+    const { fileService, notificationService, projectService, workspaceSessionService, workspaceService } = core;
+    await fileService.recoverRemovals();
+    const account = createAppAccount(input.config, dbs.environmentDBService, projectService);
+    const personalOwners = createAppHistoryLifetime(account.accountService);
+    historyLifetime = personalOwners;
+    await account.accountService.restoreLocalRemovalBarrier(environmentId, (id) => {
+      projectService.work.suspend(id);
+      projectService.work.hide(id);
+    });
+    const identity = personalOwners.ownIdentity(
+      createPersonalIdentity({ account: account.accountService, eventBus, changed: () => {} }),
+    );
 
-  let deps!: RouteDeps;
-  const { extensionRuntime, extensionStartup, extensionRuntimeCatalog, unsubscribeExtensionEvents, ...extensionDeps } =
-    await wireAppExtensionServices({
+    let deps!: RouteDeps;
+    const {
+      extensionRuntime,
+      extensionStartup,
+      extensionRuntimeCatalog,
+      unsubscribeExtensionEvents,
+      ...extensionDeps
+    } = await wireAppExtensionServices({
       extensionApiMode,
       accountService: account.accountService,
       preferences: dbs.preferencesDBService,
@@ -194,10 +146,10 @@ export const buildApp = async (
       db,
       dependencies,
       eventBus,
-      extensionInstancesDBService,
-      extensionStorageDBService,
-      extensionConnectionsDBService,
-      installedExtensionSourcesDBService,
+      extensionInstancesDBService: dbs.extensionInstancesDBService,
+      extensionStorageDBService: dbs.extensionStorageDBService,
+      extensionConnectionsDBService: dbs.extensionConnectionsDBService,
+      installedExtensionSourcesDBService: dbs.installedExtensionSourcesDBService,
       projectService,
       provisionWorkspacesUsingSource: (sourcePath) => provisionWorkspacesUsingSource(deps, sourcePath),
       getProjectExtensionDeps: () => deps,
@@ -206,134 +158,142 @@ export const buildApp = async (
       workspaceService,
       storageRoot,
     });
-  const skillService = createAppSkillService({
-    extensionApiMode,
-    legacy: {
+    const skillService = createAppSkillService({
+      extensionApiMode,
+      legacy: {
+        eventBus,
+        extensionRuntimeCatalog,
+        extensionSkillPreferencesDBService: dbs.extensionSkillPreferencesDBService,
+        fileService,
+        skillsDBService: dbs.skillsDBService,
+      },
+    });
+
+    const automationService = createAutomationService({
+      automationDBService: dbs.automationDBService,
+      getCommandDeps: () => deps,
+      maxRunsPerMinute: input.config.automation.runsPerMinute,
+      projectWork: work,
+    });
+
+    const sessions = createAppSessions({ sessionsDBService: dbs.sessionsDBService, eventBus, deps: () => deps });
+    const { sessionQueueLifecycle, sessionService } = sessions;
+    const settingsService = await createAppSettingsService({
       eventBus,
+      settingsDb: dbs.settingsDBService,
+      onCapacityAvailable: () => sessions.drainSessionQueue(),
+    });
+
+    const workspaceCapacityService = createWorkspaceCapacityService({
+      path: join(storageRoot, "device-workspace-capacity.json"),
+      deviceId: environmentId,
+      activeWorkspaceIds: workspaceSessionService.activeWorkspaceIds,
+      onCapacityAvailable: () => sessions.drainSessionQueue(),
+    });
+    const terminalSupervisor = createAppTerminalSupervisor();
+
+    const { nativeDocuments, textEditing } = createAppNativeDocuments(
+      environmentId,
+      account.accountService,
+      () => deps,
+      dbs.extensionStorageDBService,
       extensionRuntimeCatalog,
-      extensionSkillPreferencesDBService,
-      fileService,
-      skillsDBService,
-    },
-  });
+      work,
+    );
 
-  const automationService = createAutomationService({
-    automationDBService,
-    getCommandDeps: () => deps,
-    maxRunsPerMinute: input.config.automation.runsPerMinute,
-    projectWork: work,
-  });
-
-  const sessions = createAppSessions({ sessionsDBService, eventBus, deps: () => deps });
-  const { sessionQueueLifecycle, sessionService } = sessions;
-  const settingsService = await createAppSettingsService({
-    eventBus,
-    settingsDb: settingsDBService,
-    onCapacityAvailable: () => sessions.drainSessionQueue(),
-  });
-
-  const workspaceCapacityService = createWorkspaceCapacityService({
-    path: join(storageRoot, "device-workspace-capacity.json"),
-    deviceId: environmentId,
-    activeWorkspaceIds: workspaceSessionService.activeWorkspaceIds,
-    onCapacityAvailable: () => sessions.drainSessionQueue(),
-  });
-  const terminalSupervisor = createAppTerminalSupervisor();
-
-  const { nativeDocuments, textEditing } = createAppNativeDocuments(
-    environmentId,
-    account.accountService,
-    () => deps,
-    extensionStorageDBService,
-    extensionRuntimeCatalog,
-    work,
-  );
-
-  deps = {
-    extensionApiMode,
-    ...core,
-    personalHistoryService: createAppPersonalHistory(extensionStorageDBService, {
+    deps = {
+      extensionApiMode,
+      ...core,
+      personalHistoryService: personalOwners.ownHistory(
+        createAppPersonalHistory(dbs.extensionStorageDBService, {
+          identity,
+          projects: projectService,
+          logs: createSessionLogFiles(storageRoot),
+        }),
+      ),
+      accountService: account.accountService,
+      environmentService: dbs.environmentDBService,
+      storagePositions,
+      artifactMountWrites,
+      resourceLinksService: dbs.resourceLinksDBService,
+      extensionResourceSequencesService: dbs.extensionResourceSequencesDBService,
+      projectInfoService: dbs.projectInfoDBService,
+      extensionWebviewAccess: createExtensionWebviewAccess(),
+      readiness: { database: true, storage: true },
       eventBus,
-      account: account.accountService,
-      projects: projectService,
-      logs: createSessionLogFiles(storageRoot),
-    }),
-    accountService: account.accountService,
-    environmentService: dbs.environmentDBService,
-    storagePositions,
-    artifactMountWrites,
-    resourceLinksService: dbs.resourceLinksDBService,
-    extensionResourceSequencesService: dbs.extensionResourceSequencesDBService,
-    projectInfoService: dbs.projectInfoDBService,
-    extensionWebviewAccess: createExtensionWebviewAccess(),
-    readiness: { database: true, storage: true },
-    eventBus,
-    automationService,
-    sessionQueueEntriesService,
-    sessionQueueLifecycle,
-    sessionService,
-    sessionImports: createSessionImportService(
-      { sessionService, fileService, projectService, workspaceService },
-      join(storageRoot, "session-imports"),
-    ),
-    settingsService,
-    workspaceCapacityService,
-    skillService,
-    boardViewsService: boardViewsDBService,
-    nativeDocuments,
-    textEditing,
-    installedExtensionSourcesService: installedExtensionSourcesDBService,
-    ...extensionDeps,
-    extensionRuntimeCatalog,
-    webviewPreferencesDBService: dbs.webviewPreferencesDBService,
-    extensionSettingsDBService,
-    preferencesDBService: dbs.preferencesDBService,
-    extensionStorageService: extensionStorageDBService,
-    activityEventsService: activityEventsDBService,
-    ensureExtensionWebviews: extensionRuntime.ensureWebviews,
-    terminal: terminalSupervisor.api,
-  };
-
-  await deps.nativeDocuments.recover();
-  await automationService.recoverInterruptedRuns();
-
-  const extensionScheduler = startAppExtensionScheduler(deps, projectService, storageRoot);
-  const artifactMountWatch = startAppArtifactMountWatch(deps, projectService);
-  const notificationWakeTimer = startNotificationWakeTimer(notificationService);
-  let stopDeadRowCleanup = async () => {};
-
-  try {
-    registerBenchmarkCounters(app, db, runtimeHost);
-    registerAppRuntime(app, deps, input, {
-      extensionScheduler,
-      host: runtimeHost,
-      sessionService,
-      terminalSupervisor,
-    });
-
-    sessions.connectQueueDrain();
-    sessions.connectIdleTurn((sessionId) => deliverIdleFollowUp(deps, sessionId));
-
-    const { close, startupSettled } = await startAppLifecycle({
-      deps,
-      closeSessionHooks: sessions.closeHooks,
-      notificationWakeTimer,
-      stopDeadRowCleanup: () => stopDeadRowCleanup(),
-      unsubscribeExtensionEvents,
-      extensionRuntime,
-      extensionStartup,
-      extensionScheduler,
-      artifactMountWatch,
       automationService,
-      terminalSupervisor,
-      closeDb: () => closeAppDatabase(deps, closeDb),
-    });
-    const connected = await account.connectAccountRelay({ app, close, deps, eventBus });
-    stopDeadRowCleanup = await startAppDeadRowCleanup(database, requestQuietPeriod.isQuiet);
-    return { ...connected, extensionsReady: extensionStartup, startupSettled };
+      sessionQueueEntriesService,
+      sessionQueueLifecycle,
+      sessionService,
+      sessionImports: createSessionImportService(
+        { sessionService, fileService, projectService, workspaceService },
+        join(storageRoot, "session-imports"),
+      ),
+      settingsService,
+      workspaceCapacityService,
+      skillService,
+      boardViewsService: dbs.boardViewsDBService,
+      nativeDocuments,
+      textEditing,
+      installedExtensionSourcesService: dbs.installedExtensionSourcesDBService,
+      ...extensionDeps,
+      extensionRuntimeCatalog,
+      webviewPreferencesDBService: dbs.webviewPreferencesDBService,
+      extensionSettingsDBService: dbs.extensionSettingsDBService,
+      preferencesDBService: dbs.preferencesDBService,
+      extensionStorageService: dbs.extensionStorageDBService,
+      activityEventsService: dbs.activityEventsDBService,
+      ensureExtensionWebviews: extensionRuntime.ensureWebviews,
+      terminal: terminalSupervisor.api,
+    };
+
+    await deps.nativeDocuments.recover();
+    await automationService.recoverInterruptedRuns();
+
+    const extensionScheduler = startAppExtensionScheduler(deps, projectService, storageRoot);
+    const artifactMountWatch = startAppArtifactMountWatch(deps, projectService);
+    const notificationWakeTimer = startNotificationWakeTimer(notificationService);
+    let stopDeadRowCleanup = async () => {};
+
+    try {
+      registerBenchmarkCounters(app, db, runtimeHost);
+      registerAppRuntime(app, deps, input, {
+        extensionScheduler,
+        host: runtimeHost,
+        sessionService,
+        terminalSupervisor,
+      });
+
+      sessions.connectQueueDrain();
+      sessions.connectIdleTurn((sessionId) => deliverIdleFollowUp(deps, sessionId));
+
+      const { close, startupSettled } = await startAppLifecycle({
+        deps,
+        closeSessionHooks: sessions.closeHooks,
+        notificationWakeTimer,
+        stopDeadRowCleanup: () => stopDeadRowCleanup(),
+        unsubscribeExtensionEvents,
+        extensionRuntime,
+        extensionStartup,
+        extensionScheduler,
+        artifactMountWatch,
+        automationService,
+        terminalSupervisor,
+        closeDb: () => closeAppDatabase(deps, closeDb),
+        closeAccount: personalOwners.close,
+      });
+      const connected = await account.connectAccountRelay({ app, close, deps, eventBus });
+      stopDeadRowCleanup = await startAppDeadRowCleanup(database, requestQuietPeriod.isQuiet);
+      return { ...connected, extensionsReady: extensionStartup, startupSettled };
+    } catch (error) {
+      // createApp closes the database on a failed startup; the cleanup must not outlive it.
+      await stopDeadRowCleanup();
+      throw error;
+    }
   } catch (error) {
-    // createApp closes the database on a failed startup; the cleanup must not outlive it.
-    await stopDeadRowCleanup();
+    const [cleanup] = await Promise.allSettled([historyLifetime?.close()]);
+    if (cleanup?.status === "rejected")
+      throw new AggregateError([error, cleanup.reason], "App startup and personal history cleanup failed");
     throw error;
   }
 };

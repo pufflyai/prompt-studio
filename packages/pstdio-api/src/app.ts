@@ -30,7 +30,11 @@ export const createApp = async (input: CreateAppInput, dependencies?: AppDepende
     logStartupPhase("app_ready");
     return app;
   } catch (error) {
-    await database.close();
+    try {
+      await database.close();
+    } catch (cleanup) {
+      throw new AggregateError([error, cleanup], "App startup and database cleanup failed");
+    }
     throw error;
   }
 };
