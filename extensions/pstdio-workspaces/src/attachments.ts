@@ -50,7 +50,7 @@ const linkedTarget = async (ctx: ExtensionContextBase, resource?: ResourceRef) =
   const [opening] = await ctx.resources.resolveOpenings([resource]);
   const target = opening?.target;
   if (!target || target.kind === "compound" || target.region || !target.resource) return target;
-  return { ...target, region: "side" as const, open: target.open ?? ("preview" as const) };
+  return { ...target, region: "side" as const };
 };
 
 const resolveAttachment = defineCommand({
