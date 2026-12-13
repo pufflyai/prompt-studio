@@ -75,14 +75,16 @@ async function prepare(incoming: Request, path: string, runner: Runner, allowLau
   let body: string | undefined;
   const json = () => incoming.json().catch(() => null);
   if (method === "POST" && path === "/workspaces") {
-    if (!allowLaunch) return reply(503, { error: "Runner launch disabled" });
+    if (!allowLaunch)
+      return reply(503, { error: { code: "runner.admission_paused", message: "Runner launch disabled" } });
     const launch = await prepareLaunch(incoming, runner, headers);
     if (launch instanceof Response) return launch;
     body = launch;
   } else if (method === "POST" && cancel.test(path) && path.includes("/executions/")) {
     body = JSON.stringify(await json());
   } else if (method === "POST" && submit.test(path)) {
-    if (!allowLaunch) return reply(503, { error: "Runner launch disabled" });
+    if (!allowLaunch)
+      return reply(503, { error: { code: "runner.admission_paused", message: "Runner launch disabled" } });
     const parsed = submission.safeParse(await json());
     if (!parsed.success) return invalid();
     body = JSON.stringify(parsed.data);

@@ -88,6 +88,14 @@ test("signed-in runs use fixed templates and preserve the launch receipt and lif
   expect((await call("/workspaces", body)).status).toBe(200);
   const disabled = fixture(true, true, false, false);
   expect((await disabled.call("/workspaces", body)).status).toBe(503);
+  const blocked = await disabled.call(`/workspaces/${id}/requests`, {
+    requestId: id,
+    conversationId: id,
+    message: "test",
+    files: [],
+  });
+  expect(blocked.status).toBe(503);
+  expect(await blocked.json()).toMatchObject({ error: { code: "runner.admission_paused" } });
   expect(disabled.calls).toHaveLength(0);
   expect((await disabled.call(`/workspaces/${id}/cancel`, {})).status).toBe(200);
   const revoked = fixture(true, true, true);
