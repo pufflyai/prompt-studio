@@ -16,7 +16,12 @@ import { benchmarkCommands, syncCommandRef } from "./src/benchmarks/commands";
 import { diagnosticsCommands } from "./src/diagnostics/commands";
 import { commands as insightsCommands } from "./src/insights/commands";
 import { analysisIndex } from "./src/insights/store";
-import { releasePreviewStack, runPreviewOperation } from "./src/isolation-cleanup";
+import {
+  ensurePreviewBuilder,
+  getPreviewDockerContext,
+  releasePreviewStack,
+  runPreviewOperation,
+} from "./src/isolation-cleanup";
 import { navigationTrees, pages, viewMenus, views } from "./src/pages";
 import { healthSync, releaseCommands } from "./src/releases/commands";
 
@@ -129,8 +134,9 @@ const openInIsolationCommand = defineCommand({
         command: [...ISOLATED_COMMAND, "--", "--help"],
         cwd: worktreePath,
       });
-      if (!runnerHelp.includes("PSTDIO_ISOLATED_SCRATCH"))
-        throw new Error("Update the workspace’s dev runner to a revision that supports managed scratch.");
+      if (!runnerHelp.includes("PSTDIO_ISOLATED_BUILDER"))
+        throw new Error("Update the workspace’s dev runner to a revision that supports managed preview storage.");
+      const dockerContext = await getPreviewDockerContext(ctx.process);
       const stackName = stackNameFrom(workspaceId);
       const { path } = await attachments.allocateScratch(workspaceId, {
         id: previewScratchId,
@@ -142,13 +148,20 @@ const openInIsolationCommand = defineCommand({
           id: previewAttachmentId,
           label: "Isolated development preview",
           commandId: `${ctx.extensionId}.command.${releasePreviewCommandId}`,
+          params: { dockerContext },
         },
-        () =>
-          ctx.process.runOrThrow({
+        async () => {
+          await ensurePreviewBuilder(ctx.process, stackName, dockerContext);
+          return ctx.process.runOrThrow({
             command: [...ISOLATED_COMMAND, "--", "--name", stackName],
             cwd: worktreePath,
-            env: { PSTDIO_ISOLATED_SCRATCH: path },
-          }),
+            env: {
+              DOCKER_CONTEXT: dockerContext,
+              PSTDIO_ISOLATED_SCRATCH: path,
+              PSTDIO_ISOLATED_BUILDER: stackName,
+            },
+          });
+        },
       );
       const dashboardUrl = dashboardUrlFrom(result.stdout);
 
@@ -166,9 +179,10 @@ const releaseIsolationCommand = defineCommand({
   id: releasePreviewCommandId,
   title: "Release workspace preview",
   mutating: true,
-  async run(ctx) {
+  params: { dockerContext: params.text() },
+  async run(ctx, { dockerContext }) {
     if (!ctx.workspaceId) throw new Error("Workspace is required.");
-    await releasePreviewStack(ctx.process, stackNameFrom(ctx.workspaceId));
+    await releasePreviewStack(ctx.process, stackNameFrom(ctx.workspaceId), dockerContext);
   },
 });
 

@@ -10,7 +10,7 @@ pst pstdio-dev workspace open-in-isolation --workspace-id <id>
 pst pstdio-dev workspace stop-isolation --workspace-id <id>
 ```
 
-`open-in-vscode` opens the workspace worktree in VS Code. `open-in-isolation` starts the repository's isolated development stack and opens its dashboard. `stop-isolation` stops that stack. Isolated previews use workspace scratch for their local runtime files. Stopping a preview or removing its workspace releases the Compose stack and its volumes and local image.
+`open-in-vscode` opens the workspace worktree in VS Code. `open-in-isolation` starts the repository's isolated development stack and opens its dashboard. `stop-isolation` stops that stack. Isolated previews use workspace scratch for their local runtime files. Stopping a preview or removing its workspace releases the Compose stack, its volumes and local image, and its Buildx builder and build cache. Managed previews require Docker Buildx 0.14 or later.
 
 Workspace creation does not install dependencies or start a build. Run targeted setup and validation explicitly with the repository’s `bun run test:review` command.
 

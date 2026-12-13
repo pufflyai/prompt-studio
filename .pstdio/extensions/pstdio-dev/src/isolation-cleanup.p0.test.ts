@@ -25,3 +25,19 @@ test("preview cleanup removes stopped containers before their volumes", async ()
   expect(commands).toContainEqual(["docker", "container", "rm", "--force", "container-id"]);
   expect(commands).toContainEqual(["docker", "volume", "rm", "volume-id"]);
 });
+
+test("preview cleanup removes only its private builder in the original Docker context", async () => {
+  const commands: string[][] = [];
+  const runner = {
+    async runOrThrow({ command }: { command: string[] }) {
+      commands.push(command);
+      const stdout = command.includes("buildx") && command.includes("ls") ? "preview-fixture\nother-builder\n" : "";
+      return { exitCode: 0, stdout, stderr: "" };
+    },
+  };
+  await releasePreviewStack(runner, "preview-fixture", "original-context");
+  expect(commands.every((command) => command[1] === "--context" && command[2] === "original-context")).toBe(true);
+  expect(commands.filter((command) => command.includes("rm"))).toEqual([
+    ["docker", "--context", "original-context", "buildx", "rm", "--force", "preview-fixture"],
+  ]);
+});

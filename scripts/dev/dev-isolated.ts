@@ -47,7 +47,8 @@ const usage = `Usage:
 Multiple instances: each --name produces an independent stack with its own ports,
 state volumes, and demo project. Omit --name to get a random suffix.
 
-PSTDIO_ISOLATED_SCRATCH sets the absolute path for the preview’s managed files.`;
+PSTDIO_ISOLATED_SCRATCH sets the absolute path for the preview’s managed files.
+PSTDIO_ISOLATED_BUILDER selects the builder for a managed preview.`;
 
 const parseFlagValue = (args: string[], flag: string) => {
   for (let index = 0; index < args.length; index += 1) {
@@ -323,7 +324,19 @@ const main = async () => {
   // The API listens on every container interface, so it needs a token. The desktop flow's runtime
   // creates its own; the Vite flow gets one per run, and the dashboard dev server holds it.
   const apiToken = desktopMode ? undefined : randomBytes(32).toString("base64url");
-  runCompose(projectName, repoRoot, ["up", "-d", "--build"], hostPorts, desktopMode, apiToken, Boolean(preview));
+  const builder = process.env.PSTDIO_ISOLATED_BUILDER;
+  if (builder)
+    runCompose(
+      projectName,
+      repoRoot,
+      ["build", "--builder", builder],
+      hostPorts,
+      desktopMode,
+      apiToken,
+      Boolean(preview),
+    );
+  const build = builder ? "--no-build" : "--build";
+  runCompose(projectName, repoRoot, ["up", "-d", build], hostPorts, desktopMode, apiToken, Boolean(preview));
 
   const containerPorts = resolveContainerPorts(hostPorts, desktopMode);
   const apiPort = lookupHostPort(projectName, repoRoot, containerPorts.api, hostPorts, desktopMode);
