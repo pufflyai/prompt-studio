@@ -73,6 +73,8 @@ resource "helm_release" "support" {
 
   depends_on = [
     module.workspace_pool,
+    google_project_iam_member.sql_proxy,
+    google_project_iam_member.sql_restore,
     google_service_account_iam_member.sql_workload,
   ]
 
