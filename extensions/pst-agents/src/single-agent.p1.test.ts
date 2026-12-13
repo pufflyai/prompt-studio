@@ -167,7 +167,7 @@ test("the native setup page supplies fields and applies the guarded public creat
   f.ctx.navigation.open = (target) => {
     targets.push(target);
   };
-  expect((await agentSetupView.body.query(f.ctx)).params.map((p) => p.id)).toEqual(["harness", "workspaceId"]);
+  expect((await agentSetupView.body.query(f.ctx)).params.map((p) => p.id)).toEqual(["harness"]);
   f.ctx.commands.execute = (async (_ref, { params }) => {
     try {
       return {

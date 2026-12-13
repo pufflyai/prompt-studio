@@ -1,15 +1,9 @@
-import { Button, Dialog, Field, NativeSelect, Stack } from "@chakra-ui/react";
+import { Button, Dialog, Field, NativeSelect } from "@chakra-ui/react";
 import { Portal } from "@pstdio/ui";
 import { useState } from "react";
 import { ChannelDialog, ChannelList, type ChannelRow } from "./channel-dialog";
 import { InstructionsHeader } from "./settings-view";
 import type { Translate } from "./shared";
-
-const options = {
-  "Harness and model": ["Codex · Default", "OpenCode · Default"],
-  Workspace: ["Project", "Worktree"],
-};
-type Configuration = Record<keyof typeof options, string>;
 
 interface PreviewHeaderProps {
   t: Translate;
@@ -19,8 +13,8 @@ interface PreviewHeaderProps {
 }
 
 export function PreviewHeader({ t, dirty, onReset, onSave }: PreviewHeaderProps) {
-  const [config, setConfig] = useState<Configuration>({ "Harness and model": "Codex · Default", Workspace: "Project" });
-  const [draft, setDraft] = useState<Configuration>();
+  const [config, setConfig] = useState("Codex · Default");
+  const [draft, setDraft] = useState<string>();
   const [items, setItems] = useState<ChannelRow[]>(() =>
     ["design-review", "releases"].map((label, index) => ({
       id: JSON.stringify(["demo", "Project", label]),
@@ -75,22 +69,16 @@ export function PreviewHeader({ t, dirty, onReset, onSave }: PreviewHeaderProps)
                 <Dialog.Title>Agent configuration</Dialog.Title>
               </Dialog.Header>
               <Dialog.Body>
-                <Stack gap="md">
-                  {(Object.keys(options) as Array<keyof Configuration>).map((name) => (
-                    <Field.Root key={name}>
-                      <Field.Label>{name}</Field.Label>
-                      <NativeSelect.Root size="sm">
-                        <NativeSelect.Field
-                          value={(draft ?? config)[name]}
-                          onChange={(event) => setDraft({ ...(draft ?? config), [name]: event.target.value })}
-                        >
-                          {options[name].map((item) => <option key={item}>{item}</option>)}
-                        </NativeSelect.Field>
-                        <NativeSelect.Indicator />
-                      </NativeSelect.Root>
-                    </Field.Root>
-                  ))}
-                </Stack>
+                <Field.Root>
+                  <Field.Label>Harness and model</Field.Label>
+                  <NativeSelect.Root size="sm">
+                    <NativeSelect.Field value={draft ?? config} onChange={(event) => setDraft(event.target.value)}>
+                      <option>Codex · Default</option>
+                      <option>OpenCode · Default</option>
+                    </NativeSelect.Field>
+                    <NativeSelect.Indicator />
+                  </NativeSelect.Root>
+                </Field.Root>
               </Dialog.Body>
               <Dialog.Footer>
                 <Button size="sm" variant="ghost" onClick={() => setDraft(undefined)}>

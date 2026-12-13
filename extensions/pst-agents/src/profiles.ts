@@ -100,7 +100,7 @@ async function resolveWorkspace(ctx: ExtensionContextBase, workspaceId?: string)
     workspace.setupError ||
     workspace.executionKind === "remote"
   ) {
-    throw new Error("Choose an available local workspace in this project.");
+    throw new Error("The local project folder is unavailable.");
   }
   return workspace;
 }
@@ -115,7 +115,7 @@ export async function requireDevice(ctx: ExtensionContextBase, agent: Agent) {
 export async function requireExecutionWorkspace(ctx: ExtensionContextBase, agent: Agent) {
   const workspace = await resolveWorkspace(ctx, agent.workspaceId);
   if (workspace.id !== agent.workspaceId || (workspace.device && workspace.device.id !== agent.deviceId)) {
-    throw new Error("Choose an available local workspace on the agent’s assigned device.");
+    throw new Error("Open the project folder on the agent’s assigned device.");
   }
   return workspace;
 }
@@ -153,7 +153,7 @@ export async function createAgent(ctx: ExtensionContextBase, input: AgentSetting
     resolveWorkspace(ctx, settings.workspaceId),
     ctx.workspaces.getCapacity(),
   ]);
-  if (workspace.device && workspace.device.id !== deviceId) throw new Error("Choose a workspace on this device.");
+  if (workspace.device && workspace.device.id !== deviceId) throw new Error("Open the project folder on this device.");
   const identityRevision = crypto.randomUUID();
   const memoryRevision = crypto.randomUUID();
   const createdAt = new Date().toISOString();
@@ -203,8 +203,9 @@ export async function configureAgent(
   if (agent.configRevision !== input.expectedRevision) throw new StaleRevision();
   const settings = settingsSchema.parse(input);
   requireSupervisorHarness(settings.harness.harnessId);
-  const workspace = await resolveWorkspace(ctx, settings.workspaceId ?? agent.workspaceId);
-  if (workspace.device && workspace.device.id !== agent.deviceId) throw new Error("Choose a workspace on this device.");
+  const workspace = await resolveWorkspace(ctx, settings.workspaceId);
+  if (workspace.device && workspace.device.id !== agent.deviceId)
+    throw new Error("Open the project folder on this device.");
   const updated = {
     ...agent,
     ...settings,

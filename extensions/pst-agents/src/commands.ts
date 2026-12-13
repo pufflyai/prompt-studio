@@ -24,28 +24,6 @@ export async function ownedAgent(ctx: ExtensionContextBase, agentId: string) {
   return agent;
 }
 
-export const localWorkspaces = async (ctx: ExtensionContextBase) => {
-  await requireLocalProject(ctx);
-  const [workspace, { deviceId }] = await Promise.all([ctx.workspaces.getDefault(), ctx.workspaces.getCapacity()]);
-  if (
-    workspace?.projectId !== ctx.projectId ||
-    !workspace.rootPath ||
-    workspace.initializing ||
-    workspace.setupError ||
-    workspace.executionKind === "remote" ||
-    (workspace.device && workspace.device.id !== deviceId)
-  ) {
-    return [];
-  }
-  return [{ id: workspace.id, label: workspace.name || workspace.shorthand || workspace.id }];
-};
-
-const workspaceChoices = defineCommand({
-  id: "workspace-choices",
-  title: l10n("agents.workspaceChoices", "Available workspaces"),
-  run: localWorkspaces,
-});
-
 const agentId = params.text({ required: true, resolvedFrom: "resource", label: l10n("agents.agent", "Agent") });
 export function selectedAgentId(ctx: CommandContext, id?: string) {
   const agentId = id || (ctx.resource?.type === agentKind ? ctx.resource.id : undefined);
@@ -62,12 +40,6 @@ const page = {
 const agentSettings = {
   name: params.text({ label: l10n("agents.name", "Name") }),
   harness: params.harness({ required: true, label: l10n("agents.model", "Harness and model") }),
-  workspaceId: params.select({
-    label: l10n("agents.workspace", "Workspace"),
-    description: l10n("agents.workspaceChoice", "Choose from recent workspaces or enter a workspace ID or shorthand."),
-    options: { command: workspaceChoices.ref, valueField: "id", labelField: "label" },
-    allowCustomValues: true,
-  }),
 };
 
 export const create = defineCommand({
@@ -336,7 +308,6 @@ export const runsRetry = defineCommand({
 
 export const commands = [
   ...stateCommands,
-  workspaceChoices,
   create,
   configure,
   show,

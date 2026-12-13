@@ -1,6 +1,6 @@
 import { defineCommand, definePage, defineView, l10n, workbenchModes } from "@pstdio/sdk/extensions";
 import { setAgentEnabled, showAgentState } from "./agent-state";
-import { create, localWorkspaces } from "./commands";
+import { create } from "./commands";
 import { agentsChanged } from "./events";
 import { agentPageReference, agentSetupPageReference, agentsPageReference, openAgent } from "./navigation";
 import { agentRef, projectAgents, projectSupervisor, requireLocalProject, settingsSchema } from "./profiles";
@@ -72,17 +72,9 @@ export const agentSetupView = defineView({
       await requireLocalProject(ctx);
       if ((await projectAgents(ctx.storage)).length)
         throw new Error("This project already has an agent. Open the saved agent on its assigned device.");
-      const workspaces = await localWorkspaces(ctx);
       return {
         params: [
           { type: "harness" as const, id: "harness", name: "Harness and model", defaultValue: { harnessId: "" } },
-          {
-            type: "selection" as const,
-            id: "workspaceId",
-            name: "Workspace",
-            defaultValue: workspaces[0]?.id ?? "",
-            options: workspaces.map(({ id, label }) => ({ id, name: label })),
-          },
         ],
       };
     },

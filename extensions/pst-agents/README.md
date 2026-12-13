@@ -35,7 +35,7 @@ pst pstdio.agents wake --agent-id <agent-id> --key review-2026-12-10 --prompt 'S
 pst pstdio.agents runs list --agent-id <agent-id>
 ```
 
-Supervisor uses the default project folder. Use `--workspace-id` with that folder's ID or shorthand to move a legacy profile to it. Read the profile for `configRevision` before using `configure`, or read the current instructions with `identity read` before using `identity update`.
+Supervisor uses the default project folder. Saving Agent configuration moves a legacy profile to the default project folder. Read the profile for `configRevision` before using `configure`, or read the current instructions with `identity read` before using `identity update`.
 
 ## Project memory
 

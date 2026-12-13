@@ -29,7 +29,7 @@ export const runIndex = {
     harness: { path: ["harness"], type: "string" },
     model: { path: ["model"], type: "string" },
   },
-  equality: ["agentId", "sessionId", "threadId"],
+  equality: ["agentId", "sessionId", "threadId", "id"],
   orderBy: [
     { field: "createdAt", direction: "desc" },
     { field: "id", direction: "desc" },

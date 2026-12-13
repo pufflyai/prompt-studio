@@ -16,7 +16,6 @@ import {
 import {
   configure,
   identityUpdate,
-  localWorkspaces,
   memoryApply,
   ownedAgent,
   reconciliationChoices,
@@ -60,22 +59,8 @@ const settingsView = defineView({
     async query(ctx, { renderer }) {
       const agent = await ownedAgent(ctx, resourceId(renderer));
       if (agent.configRevision !== currentRevision(renderer)) throw new StaleRevision();
-      const workspaces = await localWorkspaces(ctx);
-      if (!workspaces.some(({ id }) => id === agent.workspaceId)) {
-        const current = await ctx.workspaces.get(agent.workspaceId);
-        workspaces.push({ id: agent.workspaceId, label: current?.name ?? "Workspace unavailable" });
-      }
       return {
-        params: [
-          { type: "harness", name: "Harness and model", id: "harness", defaultValue: agent.harness },
-          {
-            type: "selection",
-            name: "Workspace",
-            id: "workspaceId",
-            options: workspaces.map(({ id, label }) => ({ id, name: label })),
-            defaultValue: agent.workspaceId,
-          },
-        ],
+        params: [{ type: "harness", name: "Harness and model", id: "harness", defaultValue: agent.harness }],
       };
     },
     async onApply(ctx, { renderer, values }) {

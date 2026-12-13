@@ -85,7 +85,7 @@ export function RoutineSettings({ client, agentId, t, enabled }: ScreenProps & {
           t={t}
         />
       )}
-      {!edit?.id && form}
+      {!query.items.some((routine) => routine.id === edit?.id) && form}
       {!query.loading && query.items.length === 0 && !edit && (
         <EmptyState
           title={t("routines.empty", "No routines yet")}

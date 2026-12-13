@@ -1,4 +1,4 @@
-import { Box, Button, HStack, IconButton, Text } from "@chakra-ui/react";
+import { Button, HStack, IconButton, Text } from "@chakra-ui/react";
 import { Activity, LogoLoader, resolveIconComponent, Tooltip } from "@pstdio/ui";
 import { RichMessage } from "@pstdio/ui/rich-text";
 import { Fragment } from "react";
@@ -52,6 +52,11 @@ function Events({ turns, t }: { turns: ActivityTurn[]; t: Translate }) {
 
 function Response({ item, view, divider }: { item: ActivityTurn; view: ActivityViewProps; divider?: boolean }) {
   const { t, name, onAction } = view;
+  const reflect = view.enabled && item.canReflect && (
+    <Button size="2xs" type="button" variant="ghost" onClick={() => onAction("reflect", item.id)}>
+      {t("agents.reflectActivity", "Reflect")}
+    </Button>
+  );
   return (
     <>
       {item.answer && (
@@ -60,14 +65,7 @@ function Response({ item, view, divider }: { item: ActivityTurn; view: ActivityV
           borderTopWidth={divider ? "1px" : "0"}
           borderColor="border.subtle"
           timestamp={item.answer.createdAt && <Stamp at={item.answer.createdAt} />}
-          actions={
-            view.enabled &&
-            item.canReflect && (
-              <Button size="2xs" type="button" variant="ghost" onClick={() => onAction("reflect", item.id)}>
-                {t("agents.reflectActivity", "Reflect")}
-              </Button>
-            )
-          }
+          actions={reflect}
         >
           <RichMessage key={item.answer.text} defaultState={item.answer.text} fullWidth />
           {item.answer.truncated && item.canOpen && (
@@ -77,12 +75,13 @@ function Response({ item, view, divider }: { item: ActivityTurn; view: ActivityV
           )}
         </Activity.Reply>
       )}
-      {item.status !== "completed" && (
+      {(!item.answer || item.status !== "completed") && (
         <HStack px="md" py="sm">
           <HStack role="status" gap="xs" color="fg.muted">
             {isTyping(item.status) && <LogoLoader boxSize="4" flexShrink="0" />}
             <Text textStyle="label/S/regular">{activityStatus(item.status, t, name)}</Text>
           </HStack>
+          {!item.answer && reflect}
           {item.needsResolution && (
             <Button size="2xs" variant="ghost" onClick={() => onAction("open", item.id)}>
               {t("agents.reviewActivity", "Review task")}
@@ -100,7 +99,6 @@ export function Thread({ turns, view }: { turns: ActivityTurn[]; view: ActivityV
   const id = first.threadId;
   const canReply = view.enabled && turns.some((item) => item.canReply);
   const session = turns.find((item) => item.startsSession || (item.canOpen && !item.needsResolution));
-  const hasReplies = rest.length > 0 || first.answer || first.status !== "completed";
   const openLabel = t("agents.sessionLink", "Open in Sessions");
   return (
     <>
@@ -125,33 +123,25 @@ export function Thread({ turns, view }: { turns: ActivityTurn[]; view: ActivityV
             </Tooltip>
           )
         }
-        composer={
-          canReply && (
-            <Box px="sm" py="2xs">
-              <MessageComposer view={view} threadId={id} />
-            </Box>
-          )
-        }
+        composer={canReply && <MessageComposer view={view} threadId={id} />}
         replies={
-          hasReplies ? (
-            <>
-              <Response item={first} view={view} />
-              {rest.map((item, index) => (
-                <Fragment key={item.id}>
-                  <Activity.Reply
-                    actor={item.actor}
-                    timestamp={<Stamp at={item.createdAt} />}
-                    borderTopWidth={index === 0 && !first.answer && first.status === "completed" ? "0" : "1px"}
-                    borderColor="border.subtle"
-                  >
-                    <RichMessage key={item.id} defaultState={item.markdown} fullWidth />
-                    <Files files={item.attachments} runId={item.id} readImage={view.readImage} t={t} />
-                  </Activity.Reply>
-                  <Response item={item} view={view} divider />
-                </Fragment>
-              ))}
-            </>
-          ) : undefined
+          <>
+            <Response item={first} view={view} />
+            {rest.map((item) => (
+              <Fragment key={item.id}>
+                <Activity.Reply
+                  actor={item.actor}
+                  timestamp={<Stamp at={item.createdAt} />}
+                  borderTopWidth="1px"
+                  borderColor="border.subtle"
+                >
+                  <RichMessage key={item.id} defaultState={item.markdown} fullWidth />
+                  <Files files={item.attachments} runId={item.id} readImage={view.readImage} t={t} />
+                </Activity.Reply>
+                <Response item={item} view={view} divider />
+              </Fragment>
+            ))}
+          </>
         }
       >
         {first.id !== id && !view.queryThread && (

@@ -173,6 +173,7 @@ export const activityList = defineCommand({
                 matchAgent,
                 {
                   any: [
+                    { field: "id", op: "eq", value: thread.id },
                     { field: "sessionId", op: "eq", value: threadSessionId },
                     { field: "threadId", op: "eq", value: thread.id },
                   ],
@@ -277,7 +278,6 @@ export const settingsRead = defineCommand({
         name: "Supervisor",
         enabled: agent.enabled,
         harness: agent.harness,
-        workspaceId: agent.workspaceId,
       },
       identity,
       memory,

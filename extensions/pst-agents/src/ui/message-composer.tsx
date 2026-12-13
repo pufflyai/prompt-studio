@@ -1,6 +1,5 @@
 import { Box, HStack, IconButton } from "@chakra-ui/react";
 import { Activity, resolveIconComponent, Tooltip } from "@pstdio/ui";
-import { ChatInput, createSerializedPromptState } from "@pstdio/ui/chat-ui";
 import { useRef } from "react";
 import { Files } from "./activity-files";
 import type { ActivityViewProps } from "./activity-view";
@@ -61,53 +60,57 @@ export function MessageComposer({ view, threadId }: { view: ActivityViewProps; t
           event.currentTarget.value = "";
         }}
       />
-      {threadId ? (
-        <Box
-          onPasteCapture={(event) => {
-            const pasted = Array.from(event.clipboardData.files);
-            if (!pasted.length) return;
-            event.preventDefault();
-            event.stopPropagation();
-            add(pasted);
-          }}
-        >
-          {attachments}
-          <HStack gap="2xs">
-            {attach}
-            <Activity.Composer
-              variant="compact"
-              minRows={1}
-              bg="transparent"
-              borderWidth="0"
-              flex="1"
-              minW="0"
-              value={drafts[id] ?? ""}
-              disabled={busy}
-              onChange={(value) => onDraft(value, threadId)}
-              onSubmit={submit}
-              hasAttachments={files.length > 0}
-              placeholder={t("agents.leaveReply", "Leave a reply…")}
-              submitLabel={t("agents.sendReply", "Send reply")}
-            />
-          </HStack>
-        </Box>
-      ) : (
-        <Box borderWidth="1px" borderColor="border.subtle" borderRadius="xs" shadow="xs">
-          <ChatInput
-            defaultState={createSerializedPromptState(drafts[id] ?? "")}
-            isDisabled={busy}
-            retainTextUntilAcknowledged
-            onChange={(value) => onDraft(value)}
+      <Box
+        bg="bg"
+        borderWidth={threadId ? "0" : "1px"}
+        borderColor="border.subtle"
+        borderRadius={threadId ? "0" : "xs"}
+        shadow={threadId ? undefined : "xs"}
+        px="sm"
+        py="2xs"
+        _focusWithin={{ bg: "color-mix(in srgb, var(--chakra-colors-bg), var(--chakra-colors-fg) 2%)" }}
+        onPasteCapture={(event) => {
+          const pasted = Array.from(event.clipboardData.files);
+          if (!pasted.length) return;
+          event.preventDefault();
+          event.stopPropagation();
+          add(pasted);
+        }}
+        onDragOver={(event) => {
+          if (event.dataTransfer.types.includes("Files")) event.preventDefault();
+        }}
+        onDropCapture={(event) => {
+          if (!event.dataTransfer.files.length) return;
+          event.preventDefault();
+          event.stopPropagation();
+          add(Array.from(event.dataTransfer.files));
+        }}
+      >
+        {attachments}
+        <HStack gap="2xs">
+          {attach}
+          <Activity.Composer
+            variant="compact"
+            minRows={1}
+            bg="transparent"
+            _focusWithin={{ bg: "transparent" }}
+            borderWidth="0"
+            flex="1"
+            minW="0"
+            value={drafts[id] ?? ""}
+            disabled={busy}
+            onChange={(value) => onDraft(value, threadId)}
             onSubmit={submit}
-            onAttachFiles={add}
-            attachmentActions={attach}
-            attachmentList={attachments}
             hasAttachments={files.length > 0}
-            placeholder={t("agents.messageSupervisor", "Message {{name}}…", { name: view.name })}
-            submitTitle={t("agents.sendMessage", "Send message")}
+            placeholder={
+              threadId
+                ? t("agents.leaveReply", "Leave a reply…")
+                : t("agents.messageSupervisor", "Message {{name}}…", { name: view.name })
+            }
+            submitLabel={threadId ? t("agents.sendReply", "Send reply") : t("agents.sendMessage", "Send message")}
           />
-        </Box>
-      )}
+        </HStack>
+      </Box>
       {error && (
         <Box px="sm">
           <ErrorMessage error={error} t={t} />
