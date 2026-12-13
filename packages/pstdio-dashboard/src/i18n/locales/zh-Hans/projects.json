@@ -32,8 +32,10 @@
       "title": "扩展",
       "searchPlaceholder": "搜索扩展…",
       "installedGroup": "已安装",
+      "packsGroup": "已安装的扩展包",
       "marketplace": {
         "group": "可安装 · {{count}}",
+        "packs": "可安装的扩展包 · {{count}}",
         "allInstalled": "所有可用扩展均已安装。",
         "install": "安装",
         "installSucceeded": "已安装 {{name}}",

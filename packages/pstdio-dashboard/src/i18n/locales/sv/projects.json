@@ -32,6 +32,7 @@
       "searchPlaceholder": "Sök efter tillägg…",
       "marketplace": {
         "group": "Tillgängliga · {{count}}",
+        "packs": "Tillgängliga paket · {{count}}",
         "allInstalled": "Alla tillgängliga tillägg är installerade.",
         "install": "Installera",
         "installSucceeded": "{{name}} har installerats",
@@ -184,6 +185,7 @@
         "unavailable": "Anslut till Cloud för att verifiera inställningarna för tillägg."
       },
       "installedGroup": "Installerade",
+      "packsGroup": "Installerade paket",
       "scope": {
         "label": "Omfattning",
         "repo": "Det här projektet",

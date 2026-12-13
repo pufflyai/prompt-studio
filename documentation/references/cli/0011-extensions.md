@@ -41,7 +41,9 @@ pst extensions add pstdio.code
 pst extensions add pstdio.planning
 ~~~
 
-Before installing, the extension details show the pack's member IDs. Shared tools
+The Extensions view groups installed and available packs separately from individual tools.
+Onboarding lists the tools included in the selected work areas.
+Open a pack to see its member IDs before installing it. Shared tools
 install once. Upgrading a pack installs newly added members; removing it keeps
 its members and their data. A failed member install can be retried.
 Publish your own pack with `pst extensions publish ./my-pack`; declare members

@@ -32,8 +32,10 @@
       "title": "확장",
       "searchPlaceholder": "확장 검색…",
       "installedGroup": "설치됨",
+      "packsGroup": "설치된 확장 팩",
       "marketplace": {
         "group": "설치 가능 · {{count}}",
+        "packs": "설치 가능한 확장 팩 · {{count}}",
         "allInstalled": "사용 가능한 모든 확장을 설치했습니다.",
         "install": "설치",
         "installSucceeded": "{{name}} 설치 완료",

@@ -186,6 +186,7 @@ test(
               extensionId: "test.metadata-probe",
               displayName: "Metadata probe",
               icon: "Blocks",
+              extensionPack: ["test.member"],
               description: "",
               origin: { kind: "git", url: "https://example.com/probe.git", path: "extension", ref: "main" },
               default: false,
@@ -275,10 +276,10 @@ test(
 
       const body = (await extensionsRes.json()) as {
         extensions: Array<{ enabled: boolean; installName: string; name: string }>;
-        marketplace: Array<{ extensionId?: string; icon?: string }>;
+        marketplace: Array<{ extensionId?: string; icon?: string; extensionPack?: string[] }>;
       };
       expect(body.marketplace).toContainEqual(
-        expect.objectContaining({ extensionId: "test.metadata-probe", icon: "Blocks" }),
+        expect.objectContaining({ extensionId: "test.metadata-probe", icon: "Blocks", extensionPack: ["test.member"] }),
       );
       expect(body.marketplace).not.toContainEqual(expect.objectContaining({ extensionId: "test.servicing-only" }));
       const extension = body.extensions.find((entry) => entry.installName === "dep-ext");

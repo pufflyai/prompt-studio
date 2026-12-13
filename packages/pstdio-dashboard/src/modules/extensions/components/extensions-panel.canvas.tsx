@@ -205,9 +205,36 @@ export default meta;
 type Story = CanvasFrame<typeof ExtensionsPanelView>;
 export const Populated: Story = {
   id: "projectsettings-extensionspanel--populated",
+  description: "Installed packs and available packs each have a separate group. Search covers both packs and tools.",
   args: {
-    extensions: installedExtensions,
-    marketplace,
+    extensions: [
+      ...installedExtensions,
+      {
+        ...installedExtensions[0]!,
+        id: "planning-instance",
+        installedExtensionId: "installed-planning",
+        extensionId: "pstdio.planning",
+        name: "planning",
+        installName: "planning",
+        displayName: "Planning",
+        description: "Plan projects and take notes.",
+        icon: "Package",
+        sourcePath: "/repo/.pstdio/extensions/planning",
+        extensionPack: ["pstdio.planner", "personal.notes"],
+      },
+    ],
+    marketplace: [
+      ...marketplace,
+      {
+        ...marketplace[0]!,
+        extensionId: "pstdio.code",
+        installName: "code",
+        displayName: "Code",
+        description: "Tools for building software.",
+        icon: "Package",
+        extensionPack: ["pstdio.reports", "pstdio.planner"],
+      },
+    ],
     diagnostics,
     automations,
   },

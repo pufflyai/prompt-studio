@@ -32,8 +32,10 @@
       "title": "Extensions",
       "searchPlaceholder": "Rechercher des extensions…",
       "installedGroup": "Installées",
+      "packsGroup": "Packs installés",
       "marketplace": {
         "group": "Disponibles · {{count}}",
+        "packs": "Packs disponibles · {{count}}",
         "allInstalled": "Toutes les extensions disponibles sont installées.",
         "install": "Installer",
         "installSucceeded": "{{name}} a bien été installée",

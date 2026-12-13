@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { resolveExtensionChoices } from "./catalog";
+import { resolveExtensionChoices, resolveWorkExtensionSections } from "./catalog";
 import { previewExtensions } from "./preview-inventory";
 
 test("uses current default-extension names and icons from the catalog with installed-icon precedence", () => {
@@ -12,5 +12,27 @@ test("uses current default-extension names and icons from the catalog with insta
     const entry = previewExtensions.find((e) => e.installName === name)!;
     expect(choices[name]).toEqual({ name: entry.displayName, icon: entry.icon });
   }
-  expect(choices["notes"].icon).toBe("installed-notes");
+  expect(choices.notes.icon).toBe("installed-notes");
+});
+
+test("work areas show shared tools once and keep packs out of every extension list", () => {
+  const tool = { installName: "notes", extensionId: "alice.notes", displayName: "Notes" };
+  const pack = { installName: "kit", extensionId: "alice.kit", displayName: "Kit", extensionPack: [tool.extensionId] };
+  const sections = resolveWorkExtensionSections(
+    ["coding", "planning"],
+    {
+      extensions: [
+        { ...pack, enabled: true },
+        { ...pack, extensionId: "example.other", installName: "other", enabled: false },
+      ],
+      marketplace: [
+        tool,
+        { ...pack, extensionId: "alice.more", installName: "more", extensionPack: [tool.extensionId, "alice.editor"] },
+      ],
+    },
+    { coding: ["alice.more"], planning: pack.extensionPack },
+  );
+  expect(sections.extensionsToAdd.map(({ key }) => key)).toEqual([tool.extensionId, "alice.editor"]);
+  expect(sections.installedExtensions).toEqual([]);
+  expect(sections.availableExtensions).toEqual([]);
 });

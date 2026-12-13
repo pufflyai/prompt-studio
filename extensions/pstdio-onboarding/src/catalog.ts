@@ -64,7 +64,7 @@ export const resolveExtensionChoices = (inventory?: Parameters<typeof resolveHar
       ]),
   ]);
 
-type ExtensionEntry = { displayName: string; icon?: string | null };
+type ExtensionEntry = { displayName: string; icon?: string | null; extensionPack?: readonly string[] };
 export interface WorkExtensionInventory {
   extensions: readonly (ExtensionEntry & { extensionId: string; installName: string; enabled: boolean })[];
   marketplace: readonly (ExtensionEntry & { extensionId?: string; installName: string; installed?: boolean })[];
@@ -78,17 +78,26 @@ export const resolveWorkExtensionSections = (
   packs?: OnboardingInfo["packs"],
 ) => {
   const choices = resolveExtensionChoices(inventory);
+  const membersByPack = new Map<string, readonly string[]>();
+  for (const entry of [...inventory.extensions, ...inventory.marketplace]) {
+    if (entry.extensionId && entry.extensionPack?.length) membersByPack.set(entry.extensionId, entry.extensionPack);
+  }
+  const selectedIds = new Set(onboardingExtensions(selected, packs));
+  // Visiting newly added IDs also expands nested packs and deduplicates shared members.
+  for (const id of selectedIds) {
+    for (const member of membersByPack.get(id) ?? []) selectedIds.add(member);
+  }
   const installed = new Map<string, WorkExtensionInventory["extensions"][number]>();
   for (const entry of inventory.extensions) {
-    if (!isHarness(entry.extensionId) && (entry.enabled || !installed.has(entry.extensionId)))
-      installed.set(entry.extensionId, entry);
+    if (isHarness(entry.extensionId) || membersByPack.has(entry.extensionId)) continue;
+    if (entry.enabled || !installed.has(entry.extensionId)) installed.set(entry.extensionId, entry);
   }
   const toAdd = new Map<string, ExtensionChoice>([
     ...[...installed.values()]
       .filter(({ enabled }) => enabled)
       .map(({ extensionId, displayName, icon }) => [extensionId, { name: displayName, icon }] as const),
-    ...onboardingExtensions(selected, packs)
-      .filter((id) => !installed.get(id)?.enabled)
+    ...[...selectedIds]
+      .filter((id) => !membersByPack.has(id) && !installed.get(id)?.enabled)
       .map((id) => [id, choices[id] ?? { name: id }] as const),
   ]);
   const installedNames = new Set([...installed.values()].map(({ installName }) => installName));
@@ -99,8 +108,9 @@ export const resolveWorkExtensionSections = (
       .map(({ extensionId, displayName, icon }) => ({ key: extensionId, name: displayName, icon })),
     availableExtensions: inventory.marketplace
       .filter(
-        ({ extensionId, installName, installed: onDevice }) =>
+        ({ extensionId, installName, installed: onDevice, extensionPack }) =>
           !onDevice &&
+          !extensionPack?.length &&
           !isHarness(extensionId) &&
           (extensionId
             ? !installed.has(extensionId) && !toAdd.has(extensionId)
