@@ -26,6 +26,7 @@ import { navigationTrees, pages, viewMenus, views } from "./src/pages";
 import { healthSync, releaseCommands } from "./src/releases/commands";
 
 const ISOLATED_COMMAND = ["bun", "run", "dev:isolated"];
+const MANAGED_ISOLATED_COMMAND = ["bun", "--no-env-file", "./scripts/dev/dev-isolated.ts"];
 const previewAttachmentId = "pstdio-dev-isolated-preview";
 const previewScratchId = "pstdio-dev-isolated-files";
 const releasePreviewCommandId = "workspace.release-isolation";
@@ -131,7 +132,7 @@ const openInIsolationCommand = defineCommand({
       const attachments = ctx.workspaces.attachments;
       if (!attachments) throw new Error("This host does not support workspace preview cleanup.");
       const { stdout: runnerHelp } = await ctx.process.runOrThrow({
-        command: [...ISOLATED_COMMAND, "--", "--help"],
+        command: [...MANAGED_ISOLATED_COMMAND, "--help"],
         cwd: worktreePath,
       });
       if (!runnerHelp.includes("PSTDIO_ISOLATED_BUILDER"))
@@ -153,7 +154,7 @@ const openInIsolationCommand = defineCommand({
         async () => {
           await ensurePreviewBuilder(ctx.process, stackName, dockerTarget);
           return ctx.process.runOrThrow({
-            command: ["bun", "--no-env-file", "run", "dev:isolated", "--", "--name", stackName],
+            command: [...MANAGED_ISOLATED_COMMAND, "--name", stackName],
             cwd: worktreePath,
             env: {
               DOCKER_CONTEXT: dockerTarget.dockerContext,
