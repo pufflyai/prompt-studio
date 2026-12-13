@@ -34,51 +34,43 @@ export const deployedTemplateChoices = defineCommand({
   },
 });
 
-async function reserveLaunchKey(
-  ctx: CommandContext,
-  access: WorkspaceAccess,
-  template: string,
-  name: string,
-  proposedKey: string,
-) {
+function launchRecord(ctx: CommandContext, access: WorkspaceAccess, template: string, name: string) {
   const account = workspaceAccountKey(access);
-  if (!account || !usesCloudAccount(access)) return { key: proposedKey, settle: async () => {} };
+  if (!account || !usesCloudAccount(access)) return;
   const identity = createHash("sha256")
     .update(JSON.stringify([account, access.session.deviceId, template, name]))
     .digest("base64url");
+  return ctx.storage.records.id(`pending-workspace-launch:${identity}`);
+}
+
+async function clearLaunchRecord(ctx: CommandContext, recordId: string | undefined, key: string) {
+  if (!recordId) return;
   const records = ctx.storage.records;
-  const recordId = records.id(`pending-workspace-launch:${identity}`);
-  let key: string | undefined;
+  const current = await records.read(recordId);
+  const value = current.value;
+  if (current.deleted || !value || typeof value !== "object" || !("key" in value) || value.key !== key) return;
+  await records.commitIfCurrent({
+    operationId: crypto.randomUUID(),
+    edits: [{ recordId, expectedRevision: current.revision, deleted: true }],
+  });
+}
+
+async function reserveLaunchKey(ctx: CommandContext, recordId: string | undefined, proposedKey: string) {
+  if (!recordId) return proposedKey;
+  const records = ctx.storage.records;
   for (let attempt = 0; attempt < 5; attempt++) {
     ctx.signal.throwIfAborted();
     const current = await records.read(recordId);
     const value = current.value;
-    if (!current.deleted && value && typeof value === "object" && "key" in value && typeof value.key === "string") {
-      key = value.key;
-      break;
-    }
+    if (!current.deleted && value && typeof value === "object" && "key" in value && typeof value.key === "string")
+      return value.key;
     const saved = await records.commit({
       operationId: crypto.randomUUID(),
       edits: [{ recordId, expectedRevision: current.revision, replace: { key: proposedKey }, deleted: false }],
     });
-    if (saved.state !== "refused") {
-      key = proposedKey;
-      break;
-    }
+    if (saved.state !== "refused") return proposedKey;
   }
-  if (!key) throw new Error("Could not save this workspace launch. Try again.");
-  return {
-    key,
-    async settle() {
-      const current = await records.read(recordId);
-      const value = current.value;
-      if (current.deleted || !value || typeof value !== "object" || !("key" in value) || value.key !== key) return;
-      await records.commitIfCurrent({
-        operationId: crypto.randomUUID(),
-        edits: [{ recordId, expectedRevision: current.revision, deleted: true }],
-      });
-    },
-  };
+  throw new Error("Could not save this workspace launch. Try again.");
 }
 
 export const launchDeployedWorkspace = defineCommand({
@@ -102,15 +94,36 @@ export const launchDeployedWorkspace = defineCommand({
     if (!/^[a-zA-Z0-9_-]{1,200}$/.test(requestedKey)) throw new Error("Invalid workspace launch request ID.");
     const access = await workspaceAccess(ctx, input.expectedCloudSignIn);
     const workspaceName = input.name?.trim() ?? "";
-    const { key, settle } = await reserveLaunchKey(ctx, access, input.template, workspaceName, requestedKey);
+    const record = launchRecord(ctx, access, input.template, workspaceName);
+    const key = await reserveLaunchKey(ctx, record, requestedKey);
     const externalId = workspaceName || `lab-${key}`;
     const machine = await createDeployedWorkspace(
       access,
       { name, version, externalId, idempotencyKey: key },
       ctx.signal,
-    );
-    await settle().catch(() => undefined);
+    ).catch(async (error: unknown) => {
+      if (error instanceof Error && "code" in error && error.code === "idempotency.conflict")
+        await clearLaunchRecord(ctx, record, key);
+      throw error;
+    });
     await ctx.events.emit(changed, {});
-    return { machineId: machine.id, state: machine.state };
+    return { machineId: machine.id, state: machine.state, requestId: key };
+  },
+});
+
+export const acknowledgeDeployedLaunch = defineCommand({
+  id: "deployed.machine-launch-acknowledge",
+  title: l10n("cloud-workspaces.acknowledge-launch", "Acknowledge workspace launch"),
+  mutating: true,
+  params: {
+    template: params.text({ required: true }),
+    name: params.text(),
+    requestId: params.text({ required: true }),
+    expectedCloudSignIn: expectedCloudSignInParam,
+  },
+  async run(ctx, { template, name, requestId, expectedCloudSignIn }) {
+    const access = await workspaceAccess(ctx, expectedCloudSignIn);
+    await clearLaunchRecord(ctx, launchRecord(ctx, access, template, name?.trim() ?? ""), requestId);
+    return { acknowledged: true };
   },
 });

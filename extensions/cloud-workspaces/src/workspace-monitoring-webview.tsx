@@ -1,9 +1,10 @@
 import "@pstdio/ui/style.css";
 import { Box, ChakraProvider } from "@chakra-ui/react";
-import { createWebviewClient, defineExtensionView, type PageParams } from "@pstdio/sdk/extensions";
+import { accountEvents, createWebviewClient, defineExtensionView, type PageParams } from "@pstdio/sdk/extensions";
 import { psTheme } from "@pstdio/ui";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
+import { selectedWorkspaceSignIn } from "./lab-navigation";
 import { deployedMachineKind } from "./resources";
 import type { monitoringCommands } from "./workspace-monitoring-commands";
 import { WorkspaceMonitoringDashboard } from "./workspace-monitoring-dashboard";
@@ -21,6 +22,9 @@ export default defineExtensionView({
       const props = useSyncExternalStore(propsStore.subscribe, propsStore.get);
       const { resource, pageParams: params } = props;
       const machine = resource?.type === deployedMachineKind.id ? resource : undefined;
+      const signIn = selectedWorkspaceSignIn(machine);
+      const [revision, setRevision] = useState(0);
+      useEffect(() => client.events.subscribe(accountEvents.changed, () => setRevision((value) => value + 1)), []);
       const range = monitoringRange(params?.["monitoring-range"]);
       const locale = context.locale;
       const [error, setError] = useState<string>();
@@ -35,9 +39,10 @@ export default defineExtensionView({
           <Box flex="1" minH="0">
             {machine ? (
               <WorkspaceMonitoringDetail
-                key={`${machine.id}:${range}`}
+                key={`${machine.id}:${range}:${signIn}:${revision}`}
                 client={client}
                 machineId={machine.id}
+                expectedCloudSignIn={signIn}
                 range={range}
                 changeRange={(value) => update({ "monitoring-range": value })}
                 locale={locale}
@@ -45,7 +50,7 @@ export default defineExtensionView({
               />
             ) : (
               <WorkspaceMonitoringDashboard
-                key={range}
+                key={`${range}:${revision}`}
                 client={client}
                 range={range}
                 locale={locale}

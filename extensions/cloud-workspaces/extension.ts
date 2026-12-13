@@ -14,7 +14,7 @@ import { catalogView } from "./src/catalog-view";
 import { commandFailureDetails } from "./src/command-diagnostics";
 import { commands } from "./src/commands";
 import { deployedConnection, deployedSettings } from "./src/deployed-controller";
-import { deployedTemplateChoices, launchDeployedWorkspace } from "./src/deployed-launch";
+import { acknowledgeDeployedLaunch, deployedTemplateChoices, launchDeployedWorkspace } from "./src/deployed-launch";
 import {
   deployedMachineLogs,
   deployedMachinePage,
@@ -80,6 +80,7 @@ const workspaceCommands = [
   ...deployedSelectionCommands,
   deployedTemplateChoices,
   launchDeployedWorkspace,
+  acknowledgeDeployedLaunch,
   stopDeployedWorkspace,
   stopDeployedWorkspaceWorker,
   deployedMachineLogs,

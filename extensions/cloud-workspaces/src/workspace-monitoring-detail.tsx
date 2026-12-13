@@ -14,6 +14,7 @@ import {
 interface DetailProps {
   client: MonitoringClient;
   machineId: string;
+  expectedCloudSignIn?: string;
   range: string;
   changeRange(value: string): void;
   locale: string;
@@ -21,7 +22,7 @@ interface DetailProps {
 }
 
 export function WorkspaceMonitoringDetail(props: DetailProps) {
-  const { client, machineId, range, changeRange, locale, t } = props;
+  const { client, machineId, expectedCloudSignIn, range, changeRange, locale, t } = props;
   const [detail, setDetail] = useState<MonitoringDetail>();
   const [error, setError] = useState<string>();
   const [dismissed, setDismissed] = useState(false);
@@ -33,7 +34,11 @@ export function WorkspaceMonitoringDetail(props: DetailProps) {
     const abort = new AbortController();
     setError(undefined);
     setDismissed(false);
-    const request = client.commands["deployed.monitoring-workspace"].query({ machineId, range });
+    const request = client.commands["deployed.monitoring-workspace"].query({
+      machineId,
+      range,
+      ...(expectedCloudSignIn && { expectedCloudSignIn }),
+    });
     void request.refresh(abort.signal).then(
       (value) => {
         if (!abort.signal.aborted) setDetail(value);
@@ -43,7 +48,7 @@ export function WorkspaceMonitoringDetail(props: DetailProps) {
       },
     );
     return () => abort.abort();
-  }, [client, machineId, range, retry]);
+  }, [client, machineId, expectedCloudSignIn, range, retry]);
 
   const unavailable = t("cloud-workspaces.monitoring-unavailable", "Unavailable");
   const timestamp = (value: string | null | undefined, empty: string) => {

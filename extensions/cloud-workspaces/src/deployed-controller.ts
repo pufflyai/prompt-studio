@@ -160,7 +160,11 @@ async function requestDeployed<T>(access: WorkspaceAccess, request: WorkspaceReq
       })
     : await access.request<T>(deployedConnection.id, { timeoutMs: 25_000, ...request });
   request.signal?.throwIfAborted();
-  if (cloud && (status < 200 || status >= 300)) throw Object.assign(new Error(cloudFailure(status, body)), { status });
+  if (cloud && (status < 200 || status >= 300)) {
+    const error = body && typeof body === "object" && "error" in body ? body.error : undefined;
+    const code = error && typeof error === "object" && "code" in error ? error.code : undefined;
+    throw Object.assign(new Error(cloudFailure(status, body)), { status, code });
+  }
   const failure = (message: string) => Object.assign(new Error(message), { status });
   const controllerError = typeof body === "object" && body !== null && "error" in body ? body.error : undefined;
   if (status === 401) {

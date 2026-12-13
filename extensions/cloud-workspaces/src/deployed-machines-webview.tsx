@@ -5,7 +5,7 @@ import { Chip, DeleteConfirmationModal, psTheme, ScrollArea, SimpleCard, SimpleC
 import { SelectionInput } from "@pstdio/ui/param-editor";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
-import type { deployedTemplateChoices, launchDeployedWorkspace } from "./deployed-launch";
+import type { acknowledgeDeployedLaunch, deployedTemplateChoices, launchDeployedWorkspace } from "./deployed-launch";
 import type { stopDeployedWorkspace } from "./deployed-machine";
 import type { DeployedMachineRow, deployedMachinesCommands } from "./deployed-machines-commands";
 import {
@@ -23,6 +23,7 @@ type TemplateChoices = Awaited<ReturnType<typeof deployedTemplateChoices.run>>;
 type CommandDefinitions = typeof deployedMachinesCommands & {
   "deployed.template-choices": typeof deployedTemplateChoices;
   "deployed.machine-launch": typeof launchDeployedWorkspace;
+  "deployed.machine-launch-acknowledge": typeof acknowledgeDeployedLaunch;
   "deployed.machine-stop": typeof stopDeployedWorkspace;
 };
 
@@ -178,13 +179,20 @@ export default defineExtensionView({
               expectedCloudSignIn: expected,
             };
           }
-          await client.commands["deployed.machine-launch"](launchIntent.current);
+          const launch = launchIntent.current;
+          const receipt = await client.commands["deployed.machine-launch"](launch);
           launchIntent.current = undefined;
+          if (revision !== accountRevision.current) return;
+          await client.commands["deployed.machine-launch-acknowledge"]({
+            ...launch,
+            requestId: receipt.requestId,
+          }).catch(() => undefined);
           if (revision !== accountRevision.current) return;
           setLaunching(false);
           setName("");
           reload.current();
         } catch (failure) {
+          launchIntent.current = undefined;
           if (revision === accountRevision.current) setActionError(message(failure));
         } finally {
           launchInFlight.current = false;

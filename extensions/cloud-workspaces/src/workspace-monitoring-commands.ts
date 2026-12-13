@@ -1,5 +1,5 @@
 import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
-import { deployedName, getDeployed, workspaceAccess } from "./deployed-controller";
+import { deployedName, expectedCloudSignInParam, getDeployed, workspaceAccess } from "./deployed-controller";
 import { projectDeployedMachineResource } from "./deployed-machine-resource";
 import { machineStateLabel, machineStates } from "./machine-status";
 import { type ControllerMachine, isTerminal, machinePath } from "./machines";
@@ -127,13 +127,14 @@ const detail = defineCommand({
   cli: true,
   params: {
     range: rangeParam,
+    expectedCloudSignIn: expectedCloudSignInParam,
     machineId: params.text({ label: l10n("cloud-workspaces.machine-id", "Machine ID"), required: true }),
     asOf: params.number({
       label: l10n("cloud-workspaces.monitoring-observed-at", "Observation time (Unix milliseconds)"),
     }),
   },
   async run(ctx, input) {
-    const access = await workspaceAccess(ctx);
+    const access = await workspaceAccess(ctx, input.expectedCloudSignIn);
     const [settings, machine] = await Promise.all([
       ctx.settings.all(),
       getDeployed<ControllerMachine>(access, machinePath(input.machineId), ctx.signal),
