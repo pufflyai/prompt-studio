@@ -118,6 +118,12 @@ pst pstdio.agents reflect --agent-id <agent> --run-id <completed-run> --key <ref
 
 `learning targets` returns bounded provider pages; continue with `--cursor` when present. `--harness-id` reads one exact qualified choice. The configure command resolves the current target on the server and rejects a stale or forged identity. Disable learning without changing its saved executor even when that executor is offline.
 
+## Hourly project check
+
+New Supervisors start with **Check project status** enabled. At the top of each UTC hour, Supervisor checks the workplan, investigates blockers, resumes unfinished work where safe, reconciles ticket statuses and follows PRs through validation. The default instructions ask it to escalate critical blockers after trying safe fixes. You can edit the instructions and routine prompt separately.
+
+Choose **Pause** under **Routines** to stop future checks, or cancel the next check in **Activity**. Off prevents new work. Missed checks and overlapping runs are skipped. Existing Supervisors keep their saved instructions and schedules when the extension updates.
+
 ## Daily routines
 
 Open **Supervisor → Routines → Add routine**. Enter a title and a prompt. New routines run daily at 09:00 in your local time zone. Editing a routine keeps its schedule. Use the CLI to set a different schedule. The prompt is submitted verbatim with the agent’s separately frozen Instructions and approved memory.

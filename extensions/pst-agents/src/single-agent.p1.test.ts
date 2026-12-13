@@ -7,6 +7,7 @@ import { agentIndex, memoryIndex, runIndex } from "./indexes";
 import { seedLegacyAgent } from "./legacy-agent.test-fixture";
 import { createAgent, readIdentity, settingsSchema } from "./profiles";
 import { agentKey } from "./storage";
+import { supervisorInstructions } from "./supervisor-defaults";
 import { views } from "./views";
 
 const input = {
@@ -182,7 +183,7 @@ test("the native setup page supplies fields and applies the guarded public creat
   await agentSetupView.body.onApply(f.ctx, { renderer: {} as never, values: input });
   expect(targets[0]).toMatchObject({ kind: "page", page: { id: "agent" }, resource: { type: "persistent-agent" } });
   const saved = await f.storage.records.query({ index: "agents", fields: ["id"] });
-  expect((await readIdentity(f.storage, String(saved.records[0]!.fields.id))).markdown).toBe("");
+  expect((await readIdentity(f.storage, String(saved.records[0]!.fields.id))).markdown).toBe(supervisorInstructions);
   await expect(
     agentSetupView.body.onApply(f.ctx, { renderer: {} as never, values: { ...input, name: "Second" } }),
   ).rejects.toThrow("already has Supervisor");

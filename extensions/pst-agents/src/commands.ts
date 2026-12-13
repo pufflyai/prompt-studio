@@ -45,14 +45,17 @@ const agentSettings = {
 export const create = defineCommand({
   id: "create",
   title: l10n("agents.create", "Set up Supervisor"),
-  description: l10n("agents.createDescription", "Set up Supervisor on this device with approved instructions."),
+  description: l10n(
+    "agents.createDescription",
+    "Set up Supervisor with an hourly project check. Pause it in Routines.",
+  ),
   cli: true,
   params: {
     ...agentSettings,
-    identity: params.markdown({ required: true, label: l10n("agents.identity", "Instructions") }),
+    identity: params.markdown({ label: l10n("agents.identity", "Instructions") }),
   },
   async run(ctx, input) {
-    const saved = await createAgent(ctx, input);
+    const saved = await createAgent(ctx, { ...input, identity: input.identity ?? "" });
     await changed(ctx, saved.id);
     return saved;
   },

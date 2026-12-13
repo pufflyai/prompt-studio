@@ -4,6 +4,7 @@ import { create } from "./commands";
 import { agentsChanged } from "./events";
 import { agentPageReference, agentSetupPageReference, agentsPageReference, openAgent } from "./navigation";
 import { agentRef, projectAgents, projectSupervisor, requireLocalProject, settingsSchema } from "./profiles";
+import { supervisorInstructions } from "./supervisor-defaults";
 
 export const openProjectAgent = defineCommand({
   id: "open",
@@ -76,12 +77,18 @@ export const agentSetupView = defineView({
         throw new Error("This project already has Supervisor. Open Supervisor on its assigned device.");
       return {
         params: [
-          { type: "harness" as const, id: "harness", name: "Harness and model", defaultValue: { harnessId: "" } },
+          {
+            type: "harness" as const,
+            id: "harness",
+            name: "Harness and model",
+            description: typeof create.description === "string" ? create.description : create.description?.default,
+            defaultValue: { harnessId: "" },
+          },
         ],
       };
     },
     async onApply(ctx, { values }) {
-      const input = { ...settingsSchema.parse(values), identity: "" };
+      const input = { ...settingsSchema.parse(values), identity: supervisorInstructions };
       const outcome = await ctx.commands.execute(create.ref, { params: input });
       if (!outcome.ok) throw new Error(outcome.reason);
       openAgent(ctx, outcome.value);

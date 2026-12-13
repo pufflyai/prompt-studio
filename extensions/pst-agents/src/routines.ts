@@ -3,15 +3,9 @@ import { changed } from "./events";
 import { loadAgent, requireDevice } from "./profiles";
 import { nextOccurrence, type Routine, type RoutineSettings, routineSettings } from "./routine-config";
 import { executeOccurrence } from "./routine-execution";
-import {
-  loadOccurrence,
-  loadRoutine,
-  type Occurrence,
-  occurrenceKey,
-  routineKey,
-  updateOccurrence,
-} from "./routine-store";
+import { loadOccurrence, loadRoutine, type Occurrence, occurrenceKey, updateOccurrence } from "./routine-store";
 import { hash, isTerminalRequest, refreshRun } from "./runs";
+import { stageRoutine } from "./stage-routine";
 import { StaleRevision, saveRecords, stageMarkdown } from "./storage";
 
 export { loadRoutine, readRoutine } from "./routine-store";
@@ -20,25 +14,12 @@ export async function createRoutine(ctx: ExtensionContextBase, input: RoutineSet
   const settings = routineSettings.parse(input);
   const { agent, record: owner } = await loadAgent(ctx.storage, settings.agentId);
   await requireDevice(ctx, agent);
-  const { prompt, ...metadata } = settings;
-  const asset = await stageMarkdown(ctx.storage, JSON.stringify({ prompt }));
-  const routine = {
-    ...metadata,
-    id: ctx.storage.ids.create("routine"),
-    deviceId: agent.deviceId,
-    revision: crypto.randomUUID(),
-    enabled: true,
-    nextDueAt: nextOccurrence(settings.time, settings.timezone, new Date()),
-    lastEvaluatedAt: null,
-    successfulCheckpoint: null,
-    activeOccurrenceId: null,
-    pendingOccurrenceId: null,
-    active: false,
-  };
+  const edit = await stageRoutine(ctx.storage, agent.deviceId, settings);
+  const routine = edit.replace;
   await requireDevice(ctx, agent);
   await saveRecords(ctx.storage, [
     { recordId: owner.recordId, expectedRevision: owner.revision, set: { "/enabled": agent.enabled } },
-    { recordId: ctx.storage.records.id(routineKey(routine.id)), replace: routine, asset },
+    edit,
   ]);
   await changed(ctx, routine.agentId).catch(() => undefined);
   return routine;
@@ -49,7 +30,7 @@ function nextScheduledTime(routine: Routine, { time, timezone }: Pick<Routine, "
   const now = new Date();
   if (routine.time === time && routine.timezone === timezone && routine.nextDueAt > now.toISOString())
     return routine.nextDueAt;
-  return nextOccurrence(time, timezone, now);
+  return nextOccurrence(time, timezone, now, routine.cadence);
 }
 
 export async function configureRoutine(
@@ -64,9 +45,14 @@ export async function configureRoutine(
     throw new Error("Wait for the current routine and pending continuation before changing its configuration.");
   const settings = routineSettings.parse({
     ...input,
+    cadence: routine.cadence ?? "daily",
     name: input.name ?? routine.name,
     overlap: input.overlap ?? routine.overlap,
   });
+  if (routine.cadence === "hourly" && (settings.time !== routine.time || settings.timezone !== routine.timezone))
+    throw new Error(
+      "An hourly routine has no daily time or time zone. Keep its saved schedule when editing the prompt.",
+    );
   if (settings.agentId !== routine.agentId) throw new Error("A routine cannot change agent.");
   const { prompt, ...metadata } = settings;
   const asset = await stageMarkdown(ctx.storage, JSON.stringify({ prompt }));
@@ -142,7 +128,7 @@ export async function cancelUpcoming(ctx: ExtensionContextBase, agentId: string,
 
   const id = await occurrenceId(routine, dueAt);
   if (await loadOccurrence(ctx, id)) throw new StaleRevision();
-  const nextDueAt = nextOccurrence(routine.time, routine.timezone, new Date(dueAt));
+  const nextDueAt = nextOccurrence(routine.time, routine.timezone, new Date(dueAt), routine.cadence);
   // Record the same key a dispatch would use, without changing the revision of an active run.
   const occurrence: Occurrence = {
     id,
@@ -184,7 +170,9 @@ export async function dispatchOccurrence(
   const changes = {
     ...(status === "ready" ? { activeOccurrenceId: id, active: true } : {}),
     ...(status === "coalesced" ? { pendingOccurrenceId: id } : {}),
-    ...(!options.manual ? { nextDueAt: nextOccurrence(routine.time, routine.timezone, new Date()) } : {}),
+    ...(!options.manual
+      ? { nextDueAt: nextOccurrence(routine.time, routine.timezone, new Date(), routine.cadence) }
+      : {}),
   };
   try {
     await saveRecords(ctx.storage, [

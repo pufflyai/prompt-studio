@@ -3,8 +3,10 @@ import { z } from "zod";
 import { changed } from "./events";
 import { loadAgent, requireDevice } from "./profiles";
 import { routinePrompt, routineSchema } from "./routine-config";
+import { routineKey } from "./stage-routine";
 import { readMarkdown, requireRecord, saveRecords } from "./storage";
-export const routineKey = (id: string) => `routine:${id}`;
+
+export { routineKey };
 export const occurrenceKey = (id: string) => `occurrence:${id}`;
 export const occurrenceSchema = z.object({
   id: z.string(),
