@@ -1,0 +1,133 @@
+import { expect, test } from "bun:test";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createMemoryStorage, makeCommandArgs } from "@pstdio/sdk/testing";
+import { decisionCommands as commands } from "./decision-commands";
+import { tabProposal } from "./decisions";
+import { BOOK_PATH, serializeBook } from "./model";
+import { bookFixture } from "./model.fixture";
+import { readBook } from "./read";
+
+test("visual review binds the workspace, preview and decision version without editing the rule", async () => {
+  const root = await mkdtemp(join(tmpdir(), "decision-book-"));
+  try {
+    const run = async (input: { command: string[]; cwd?: string }) => {
+      const result = Bun.spawnSync(input.command, { cwd: input.cwd ?? root });
+      return { stdout: result.stdout.toString(), stderr: result.stderr.toString(), exitCode: result.exitCode };
+    };
+    const workspace = {
+      id: "local",
+      rootPath: root,
+      providerState: "ready",
+      executionKind: "local",
+      capabilities: { files: "write" },
+    };
+    let built: unknown = { status: "missing" };
+    const [ctx] = makeCommandArgs({
+      storage: createMemoryStorage(),
+      params: {},
+      overrides: {
+        invocation: { source: "dashboard" },
+        commands: { execute: async () => ({ ok: true, value: built }) } as never,
+        process: { run },
+        workspaces: {
+          get: async () => workspace,
+          getDefault: async () => workspace,
+          list: async () => [workspace],
+        } as never,
+      },
+    });
+    const book = bookFixture();
+    await mkdir(join(root, "documentation/requirement-book"), { recursive: true });
+    await writeFile(join(root, BOOK_PATH), serializeBook(book));
+    await writeFile(join(root, "view.canvas.tsx"), "export const Example = () => 'First'");
+    for (const args of [
+      ["init", "-b", "main"],
+      ["add", "."],
+      ["-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-m", "Book"],
+    ]) {
+      expect((await run({ command: ["git", ...args] })).exitCode).toBe(0);
+    }
+    const proposal = {
+      ...tabProposal,
+      ref: book.rules[0].ref,
+      conflict: book.rules[0].statement,
+      canvas: "view.canvas.tsx",
+    };
+    await expect(
+      commands["decisions.capture"].run(ctx, {
+        workspaceId: "local",
+        idea: "Invalid linked rule",
+        proposal: { ...proposal, refs: ["RB 99.A.99"] },
+      }),
+    ).rejects.toThrow("Unknown rule");
+    await expect(
+      commands["decisions.capture"].run(ctx, {
+        workspaceId: "local",
+        idea: "Invalid audit",
+        audit: { type: "propose", proposal: { ...proposal, refs: ["RB 99.A.99"] } } as never,
+      }),
+    ).rejects.toThrow();
+    const item = await commands["decisions.capture"].run(ctx, { workspaceId: "local", idea: "Narrow tabs", proposal });
+    expect(item.id).toBe("IDEA-001");
+    const key = { workspaceId: "local", id: item.id, version: 1 };
+    const inspect = () => commands["decisions.preview"].run(ctx, key);
+    await expect(inspect()).rejects.toThrow("Canvas build");
+    const frame = { preview: { revision: "v1" } };
+    const canvas = { id: proposal.canvas, items: [frame] };
+    for (const invalid of [{ id: "fallback.canvas.tsx" }, { items: [] }, { error: "Build failed" }]) {
+      built = { status: "ready", canvas: { ...canvas, ...invalid } };
+      await expect(inspect()).rejects.toThrow("Canvas build");
+    }
+    built = { status: "ready", canvas };
+    const { preview } = await inspect();
+    const approve = { ...key, change: { type: "approve" as const, replace: true, draftAmendment: true, preview } };
+    await expect(commands["decisions.change"].run({ ...ctx, invocation: { source: "cli" } }, approve)).rejects.toThrow(
+      "dashboard",
+    );
+    await expect(commands["decisions.change"].run(ctx, { ...approve, workspaceId: "another" })).rejects.toThrow(
+      "unavailable",
+    );
+    frame.preview.revision = "v2";
+    await expect(commands["decisions.change"].run(ctx, approve)).rejects.toThrow("Canvas changed");
+    frame.preview.revision = "v1";
+    await writeFile(join(root, proposal.canvas), "export const Example = () => 'Revised'");
+    await expect(commands["decisions.change"].run(ctx, approve)).rejects.toThrow("Canvas changed");
+    expect((await readBook(ctx)).suggestions).toHaveLength(0);
+    approve.change.preview = (await inspect()).preview;
+    const saved = await commands["decisions.change"].run(ctx, approve);
+    expect(saved.stage).toBe("approved");
+    await expect(commands["decisions.change"].run(ctx, approve)).rejects.toThrow("Refresh");
+    const after = await readBook(ctx);
+    expect(after.decisions[0].history).toHaveLength(2);
+    expect(after.rules).toEqual(book.rules);
+    expect(after.suggestions).toHaveLength(1);
+    expect(after.suggestions[0].operations).toEqual([
+      { type: "AMEND", before: book.rules[0], after: { ...book.rules[0], statement: proposal.choice } },
+    ]);
+    expect(after.suggestions[0].appliedRevision).toBeNull();
+    expect((await readBook(ctx, { query: "D-001" })).decisions[0].id).toBe(item.id);
+    const second = await commands["decisions.capture"].run(ctx, { workspaceId: "local", idea: "Another choice" });
+    expect(second.id).toBe("IDEA-002");
+    expect((await readBook(ctx, { query: "narrow tabs" })).decisions).toHaveLength(1);
+
+    await mkdir(join(root, ".canvas"));
+    await mkdir(join(root, "moved/sub"), { recursive: true });
+    await writeFile(join(root, ".canvas/ids.json"), JSON.stringify({ "moved/": "old/", "moved/sub/": "original/" }));
+    await writeFile(join(root, "moved/sub/view.canvas.tsx"), "export const Example = () => 'Moved'");
+    const moved = await commands["decisions.capture"].run(ctx, {
+      workspaceId: "local",
+      idea: "Moved design",
+      proposal: { ...proposal, canvas: "moved/sub/view.canvas.tsx" },
+    });
+    built = { status: "ready", canvas: { ...canvas, id: "old/view.canvas.tsx" } };
+    await expect(commands["decisions.preview"].run(ctx, { ...key, id: moved.id })).rejects.toThrow("Canvas build");
+    built = { status: "ready", canvas: { ...canvas, id: "original/view.canvas.tsx" } };
+    const movedPreview = await commands["decisions.preview"].run(ctx, { ...key, id: moved.id });
+    expect(movedPreview.path).toBe("moved/sub/view.canvas.tsx");
+    expect(movedPreview.resourceId).toBe("original/view.canvas.tsx");
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

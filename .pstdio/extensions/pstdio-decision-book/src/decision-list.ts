@@ -1,0 +1,80 @@
+import { type Decision, isVisual, type Proposal } from "./decisions";
+
+const storedNumber = (row: Decision) => (/^IDEA-\d+$/.test(row.id) ? Number(row.id.slice(5)) : row.serial);
+export const nextId = (items: Decision[]) =>
+  `IDEA-${String(items.reduce((max, row) => Math.max(max, storedNumber(row) ?? 0), items.length) + 1).padStart(3, "0")}`;
+// Old records keep their storage keys. Assign their display numbers before filtering or grouping.
+export function numberExisting(rows: Decision[]) {
+  const old = rows
+    .filter((row) => !storedNumber(row))
+    .map((row) => row.id)
+    .sort();
+  const legacy = new Map(old.map((id, i) => [id, i + 1]));
+  return rows.map((row) => (storedNumber(row) ? row : { ...row, serial: legacy.get(row.id) }));
+}
+export function decisionId(
+  row: Decision,
+  idea = row.stage === "discarded" || row.stage === "idea" || row.stage === "proposed",
+) {
+  return `${idea ? "IDEA" : "D"}-${String(storedNumber(row) ?? 0).padStart(3, "0")}`;
+}
+export const auditOf = (item: Decision) => (item.history[0]?.type === "audit" ? item.history[0].source : undefined);
+export const titleOf = (item: Decision) => item.proposal?.question ?? item.idea;
+export const descriptionOf = (item: Decision) => item.proposal?.choice ?? item.description ?? auditOf(item)?.choice;
+export const domainOf = (item: Decision) =>
+  item.proposal?.domain ?? auditOf(item)?.domain ?? item.proposal?.category ?? "General";
+export const lastActivity = (item: Decision) => item.history.at(-1)?.at ?? item.createdAt ?? "";
+export const newest = (left: Decision, right: Decision) => lastActivity(right).localeCompare(lastActivity(left));
+export const authorityOf = (p?: Proposal) => (p?.canvas ? "Human approval" : (p?.authority ?? "Human approval"));
+
+export const alternativeDraft = (p: Proposal): Proposal => ({
+  ...p,
+  question: (p.alternative ?? "").split(/ so that /i)[0].trim(),
+  choice: p.alternative ?? "",
+  alternative: p.choice,
+  rationale: "",
+  canvas: "",
+  conflict: "",
+  pullRequests: [],
+  authority: isVisual(p) ? "Human approval" : p.authority,
+});
+export const matches = (item: Decision, query: string) =>
+  [
+    decisionId(item),
+    decisionId(item, true),
+    titleOf(item),
+    descriptionOf(item),
+    domainOf(item),
+    item.idea,
+    JSON.stringify(item.history),
+  ]
+    .join(" ")
+    .toLowerCase()
+    .includes(query.trim().toLowerCase());
+export function dayLabel(at: string, now = new Date()) {
+  if (!at) return "Earlier";
+  const date = new Date(at);
+  const day = (value: Date) => new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime();
+  const age = Math.round((day(now) - day(date)) / 86400000);
+  if (age === 0) return "Today";
+  if (age === 1) return "Yesterday";
+  return date.toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    year: date.getFullYear() === now.getFullYear() ? undefined : "numeric",
+  });
+}
+export function bookGroups(items: Decision[], mode: string, now = new Date()) {
+  const groups = new Map<string, Decision[]>();
+  for (const item of [...items].sort(newest)) {
+    const label = mode === "Domain" ? domainOf(item) : dayLabel(lastActivity(item), now);
+    const rows = groups.get(label) ?? [];
+    rows.push(item);
+    groups.set(label, rows);
+  }
+  const result = [...groups].map(([label, rows]) => ({ label, rows }));
+  return mode === "Domain" ? result.sort((a, b) => a.label.localeCompare(b.label)) : result;
+}
+// Passive updates still advance the command version, but should not remount an open editor.
+export const cardKey = (row: Decision) =>
+  `${row.id}:${row.history.filter((event) => event.type !== "priority" && event.type !== "keep").length}`;

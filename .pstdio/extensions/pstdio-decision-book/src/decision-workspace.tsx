@@ -1,0 +1,73 @@
+import type { BookClient } from "./client";
+import { DecisionBoard } from "./decision-board";
+import type { Decision } from "./decisions";
+import type { BookData } from "./read";
+import type { useAuthoring } from "./use-authoring";
+
+interface Props {
+  data: BookData;
+  state: ReturnType<typeof useAuthoring>;
+  client: BookClient;
+  projectId?: string;
+}
+const identify = (item: Decision) => ({ workspaceId: item.workspaceId, id: item.id, version: item.history.length });
+export function DecisionWorkspace({ data, state, client, projectId }: Props) {
+  const { workspaceId } = data;
+  // Show the saved result immediately, even while the updated book is still loading.
+  const save = async (command: () => Promise<Decision>) => {
+    const saved = (await state.request(command)) as Decision;
+    state.cacheDecision(saved);
+    return saved;
+  };
+  const openSuggestions = async () =>
+    client.navigation.open({
+      kind: "page",
+      page: { kind: "page", id: "book" },
+      params: { review: "Suggestions" },
+    });
+  return (
+    <DecisionBoard
+      key={workspaceId}
+      items={data.decisions}
+      busy={state.busy}
+      rules={data.rules}
+      onRule={state.open}
+      reviewAmendment={() => state.run(openSuggestions)}
+      capture={(idea, proposal, audit, description) =>
+        save(() => client.commands["decisions.capture"]({ workspaceId, idea, proposal, audit, description }))
+      }
+      change={(item, change) => save(() => client.commands["decisions.change"]({ ...identify(item), change }))}
+      inspect={async (item) => {
+        const result = await client.commands["decisions.preview"](identify(item));
+        await client.navigation.open({
+          kind: "dialog",
+          page: { kind: "page", id: "canvas", extensionId: "pstdio.canvas" },
+          resource: {
+            type: "canvas",
+            id: result.resourceId,
+            extensionId: "pstdio.canvas",
+            projectId,
+            label: item.proposal!.question,
+          },
+        });
+        return result.preview;
+      }}
+      suggest={(item) =>
+        state.run(async () => {
+          const p = item.proposal!;
+          const rule = data.rules.find((r) => r.ref === p.ref);
+          if (!rule || !p.conflict || rule.statement.split(p.conflict).length !== 2)
+            throw new Error("Rule changed. Check the original clause before amending.");
+          const after = { ...rule, statement: rule.statement.replace(p.conflict, () => p.choice) };
+          await client.commands.suggest({
+            workspaceId,
+            title: p.question,
+            reason: p.rationale || p.context || p.choice,
+            operations: [{ type: "AMEND", before: rule, after }],
+          });
+          await openSuggestions();
+        })
+      }
+    />
+  );
+}

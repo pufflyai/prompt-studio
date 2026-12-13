@@ -1,0 +1,68 @@
+import { expect, test } from "bun:test";
+import { alternativeDraft, bookGroups, cardKey, decisionId, nextId, numberExisting } from "./decision-list";
+import { advance, capture, precedents, proposalSchema, queue, tabExample } from "./decisions";
+
+const proposed = tabExample("IDEA-104", "w");
+const accepted = advance(proposed, { type: "approve", preview: "example", replace: true });
+const rejected = advance(proposed, { type: "reject", feedback: "Leave as is." });
+test("Ideas combines proposals and drafts and the default Book shows only approved choices", () => {
+  const items = [proposed, accepted, rejected, capture("new", "w", "Reduce clutter")];
+  expect(queue(items, "Ideas").map((item) => item.stage)).toEqual(["proposed", "idea"]);
+  expect(queue(items, "Book")).toEqual([accepted]);
+  expect(queue(items, "Book", true)).toEqual([accepted, rejected]);
+  expect(decisionId(accepted)).toBe("D-104");
+  expect(decisionId(proposed)).toBe("IDEA-104");
+});
+test("date groups use the local day of last activity and the domain is independent of date", () => {
+  const now = new Date(2026, 1, 1, 12);
+  const item = {
+    ...accepted,
+    history: accepted.history.map((e) => ({ ...e, at: new Date(2026, 0, 31, 23).toISOString() })),
+  };
+  expect(bookGroups([item], "Date", now)[0].label).toBe("Yesterday");
+  expect(bookGroups([item], "Domain", now)[0].label).toBe("Navigation");
+});
+test("switching puts the original choice in alternatives without transferring Canvas approval", () => {
+  const result = alternativeDraft(accepted.proposal!);
+  expect(result.choice).toBe(accepted.proposal!.alternative!);
+  expect(result.alternative).toBe(accepted.proposal!.choice);
+  expect(result.canvas).toBe("");
+  expect(accepted.preview).toBe("example");
+});
+test("only approved decisions may be reaffirmed", () => {
+  expect(() => advance(proposed, { type: "keep" })).toThrow();
+  expect(advance(accepted, { type: "keep" }).stage).toBe("approved");
+});
+test("revisiting pending evidence keeps the evidence and lets a reviewer retire with a reason", () => {
+  const pending = advance(accepted, { type: "submit", revision: "example", evidence: "All controls are reachable." });
+  expect(advance(pending, { type: "keep" }).stage).toBe("review");
+  expect(() => advance(pending, { type: "retire", feedback: "" })).toThrow();
+  expect(advance(pending, { type: "retire", feedback: "Replaced." }).stage).toBe("retired");
+});
+test("proposal links must point to GitHub pull requests", () => {
+  const item = capture("id", "w", "Hide old drafts");
+  const propose = (link: string) =>
+    advance(item, { type: "propose", proposal: { ...proposed.proposal!, pullRequests: [link] } });
+  expect(() => propose("javascript:alert(1)")).toThrow();
+  expect(() => propose("https://github.com/pufflyai/prompt-studio/pull/2406")).not.toThrow();
+});
+test("keeping a decision preserves the editor, changing stage resets it", () => {
+  expect(cardKey(advance(accepted, { type: "keep" }))).toBe(cardKey(accepted));
+  expect(cardKey(accepted)).not.toBe(cardKey(proposed));
+});
+test("a proposal requires context, supports several rules and can omit tradeoffs and alternatives", () => {
+  const proposal = { ...proposed.proposal!, refs: ["RB 1.A.1"], rationale: undefined, alternative: undefined };
+  expect(proposalSchema.safeParse({ ...proposal, context: "" }).success).toBe(false);
+  const minimal = proposalSchema.parse(proposal);
+  const row = advance(capture("IDEA-001", "w", "Tabs"), { type: "propose", proposal: minimal });
+  expect(precedents([row], "RB 1.A.1")).toHaveLength(1);
+  expect(precedents([row], minimal.ref)).toHaveLength(1);
+});
+
+test("numbering keeps legacy identities stable when new items arrive in another order", () => {
+  const old = [capture("zz", "w", "One"), capture("aa", "w", "Two")];
+  expect(nextId(old)).toBe("IDEA-003");
+  const rows = numberExisting([capture(nextId(old), "w", "Three"), ...old]);
+  expect(rows.map((item) => decisionId(item))).toEqual(["IDEA-003", "IDEA-002", "IDEA-001"]);
+  expect(rows[1].id).toBe("zz");
+});

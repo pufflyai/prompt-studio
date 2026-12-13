@@ -22,9 +22,9 @@ export const createCommandEditingDocument = (input: {
   const members = new Set<CommandEditingMember>();
   const serialize = createEditingCommandQueue();
   const retainsFormDraft =
-    input.owner.extensionId === "pstdio.requirement-book" &&
-    input.open.command.commandId === "pstdio.requirement-book.command.drafts.save-editing" &&
-    input.open.read.commandId === "pstdio.requirement-book.command.drafts.read-editing";
+    input.owner.extensionId === "pstdio.decision-book" &&
+    input.open.command.commandId === "pstdio.decision-book.command.drafts.save-editing" &&
+    input.open.read.commandId === "pstdio.decision-book.command.drafts.read-editing";
   const recovery = createCommandEditingRecovery(input.queries, input.owner, input.open);
   let closed = false;
   let ready: Promise<void> | undefined;

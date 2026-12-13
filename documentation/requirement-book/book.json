@@ -113,7 +113,7 @@
     },
     {
       "id": 23,
-      "title": "Requirement book",
+      "title": "Decision Book",
       "group": "Extensions"
     },
     {
@@ -3009,9 +3009,9 @@
     {
       "ref": "RBE 23.A.3",
       "chapter": 23,
-      "title": "Keep the prototype focused on rules and findings",
+      "title": "Review decisions and implementation evidence",
       "level": 2,
-      "statement": "The local prototype omits evidence collection, evidence display and automatic evidence checks. Findings and rule suggestions remain available.",
+      "statement": "Decision Book keeps ideas, proposals, alternatives, review feedback and implementation evidence in workspace records. New views and visual systems require a Canvas preview and dashboard review. Local approval does not change accepted intent. Findings and rule suggestions remain available.",
       "rationale": "",
       "status": "accepted",
       "section": "Behavior",
@@ -3037,7 +3037,7 @@
       "chapter": 23,
       "title": "Retain authoring drafts",
       "level": 2,
-      "statement": "Categorical inputs are single-select dropdowns. Creation actions live in the native Requirement book menu. Cancel and Escape retain drafts; explicit discard clears them and permits a new draft with the same identity. No manual focused-check button appears in the prototype.",
+      "statement": "Categorical inputs are single-select dropdowns. Rule, chapter and finding creation actions live in the native Decision Book menu. Cancel and Escape retain drafts; explicit discard clears them and permits a new draft with the same identity. No manual focused-check button appears in the prototype.",
       "rationale": "",
       "status": "accepted",
       "section": "Behavior",
