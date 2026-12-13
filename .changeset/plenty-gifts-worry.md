@@ -3,4 +3,4 @@
 "@pstdio/ui": patch
 ---
 
-Make Send answer a primary action, align user avatars with the right edge of their messages, and support focused search and keyboard navigation in project pickers.
+Make Send answer a primary action, align user avatars and timestamps, and support focused search and keyboard navigation in project pickers.
