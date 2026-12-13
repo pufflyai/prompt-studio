@@ -1,4 +1,5 @@
 import { realpath, stat } from "node:fs/promises";
+import { join } from "node:path";
 import {
   defineCommand,
   defineHook,
@@ -63,6 +64,19 @@ const localWorkspacePath = async (ctx: ExtensionContextBase, id: string) => {
   if (workspace && !workspace.device) return workspace.rootPath?.trim() || workspace.root_path?.trim();
 };
 
+const managedRunnerFor = async (ctx: ExtensionContextBase, worktreePath: string) => {
+  const supportsStorage = async (runner: string[]) => {
+    const help = await ctx.process.run({ command: [...runner, "--help"], cwd: worktreePath });
+    return help.exitCode === 0 && help.stdout.includes("PSTDIO_ISOLATED_BUILDER");
+  };
+  if (await supportsStorage(managedRunner)) return managedRunner;
+  const home = await ctx.workspaces.getDefault();
+  const root = home?.rootPath || home?.root_path;
+  if (!root || root === worktreePath) return;
+  const projectRunner = ["bun", "--no-env-file", join(root, "scripts", "dev", "dev-isolated.ts")];
+  if (await supportsStorage(projectRunner)) return projectRunner;
+};
+
 const releaseRegisteredPreview = async (
   ctx: ExtensionContextBase,
   workspaceId: string,
@@ -119,14 +133,14 @@ const preparePreview = async (
   const existing = await inspectPreviewStack(ctx.process, stackName, target);
   if (!managed && !existing.some(({ kind }) => kind === "container"))
     throw new Error("Update the workspace’s dev runner to a revision that supports managed preview storage.");
-  const legacy = existing.length > 0 || !!(await legacyPreviewScratch(worktreePath, stackName));
+  const legacy = !!(await legacyPreviewScratch(worktreePath, stackName));
   const home = await ctx.workspaces.getDefault();
   const projectPath = home?.rootPath || home?.root_path;
   const record: PreviewRecord = {
     ...target,
     generation: crypto.randomUUID(),
     resources: existing,
-    state: legacy ? "active" : "starting",
+    state: legacy || existing.length ? "active" : "starting",
     scratchRoot: legacy
       ? await realpath(worktreePath)
       : await initializeScratchRoot([worktreePath, projectPath ?? worktreePath]),
@@ -138,6 +152,7 @@ const preparePreview = async (
 
 const launchManagedPreview = async (
   ctx: ExtensionContextBase,
+  runner: string[],
   worktreePath: string,
   workspaceId: string,
   stackName: string,
@@ -146,7 +161,7 @@ const launchManagedPreview = async (
   const path = record.legacyScratch ? undefined : await createPreviewScratch(record.scratchRoot, workspaceId);
   await ensurePreviewBuilder(ctx.process, stackName, record);
   const result = await ctx.process.runOrThrow({
-    command: [...managedRunner, "--name", stackName],
+    command: [...runner, "--name", stackName],
     cwd: worktreePath,
     env: {
       DOCKER_CONTEXT: record.dockerContext,
@@ -154,6 +169,7 @@ const launchManagedPreview = async (
       ...(path ? { PSTDIO_ISOLATED_SCRATCH: path } : {}),
       PSTDIO_ISOLATED_BUILDER: stackName,
       PSTDIO_ISOLATED_DOCKER_DAEMON: record.dockerDaemonId,
+      PSTDIO_ISOLATED_WORKTREE: worktreePath,
     },
   });
   return dashboardUrlFrom(result.stdout);
@@ -171,23 +187,18 @@ export const openInIsolationCommand = defineCommand({
       const worktreePath = await localWorkspacePath(ctx, workspaceId);
       if (!worktreePath) throw new Error("A local workspace folder is required.");
 
-      const { stdout: runnerHelp } = await ctx.process.runOrThrow({
-        command: [...managedRunner, "--help"],
-        cwd: worktreePath,
-      });
-      const managed = runnerHelp.includes("PSTDIO_ISOLATED_BUILDER");
-      const record = await preparePreview(ctx, workspaceId, worktreePath, managed);
+      const runner = await managedRunnerFor(ctx, worktreePath);
+      const record = await preparePreview(ctx, workspaceId, worktreePath, !!runner);
       const stackName = stackNameFrom(workspaceId);
 
       let dashboardUrl: string;
       try {
-        dashboardUrl = managed
-          ? await launchManagedPreview(ctx, worktreePath, workspaceId, stackName, record)
+        dashboardUrl = runner
+          ? await launchManagedPreview(ctx, runner, worktreePath, workspaceId, stackName, record)
           : await openExistingPreview(ctx.process, stackName, record);
-        const resources = [
-          ...(await inspectPreviewStack(ctx.process, stackName, record)),
-          { kind: "scratch" as const, name: "preview" },
-        ];
+        const resources: PreviewResource[] = await inspectPreviewStack(ctx.process, stackName, record);
+        if (runner || record.legacyScratch || record.resources.some(({ kind }) => kind === "scratch"))
+          resources.push({ kind: "scratch", name: "preview" });
         await linkPreviewResources(ctx, workspaceId, record, resources);
       } catch (error) {
         if (record.state === "starting") {

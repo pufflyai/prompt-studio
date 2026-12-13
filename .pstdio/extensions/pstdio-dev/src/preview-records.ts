@@ -105,8 +105,15 @@ export const writePreview = async (ctx: ExtensionContextBase, id: string, record
 export const forgetPreview = async (ctx: ExtensionContextBase, id: string) => {
   const current = await readSnapshot(ctx, id);
   const latest = (current?.revision ?? 0) % 2;
-  await files(ctx).delete(recordPath(id, 1 - latest));
-  await files(ctx).delete(recordPath(id, latest));
+  const mount = files(ctx);
+  for (const slot of [1 - latest, latest]) {
+    const path = recordPath(id, slot);
+    if (await mount.exists(path)) {
+      await mount.delete(path).catch((error: unknown) => {
+        if (!isAbsent(error)) throw error;
+      });
+    }
+  }
 };
 
 export const listPreviews = async (ctx: ExtensionContextBase) => {

@@ -17,7 +17,8 @@ import { resolveIsolatedUser } from "./isolated-user";
 import { seedLargeProject } from "./seed-large-project";
 import { resolveWorkingTreeDefaultExtensions } from "./working-tree-extensions";
 
-const COMPOSE_FILE = "infra/local/compose.yaml";
+const RUNNER_ROOT = resolve(import.meta.dir, "../..");
+const COMPOSE_FILE = join(RUNNER_ROOT, "infra/local/compose.yaml");
 const CREDENTIALS_COMPOSE_FILE = "credentials.compose.json";
 const composeFiles = (repoRoot: string, projectName: string) => {
   const credentials = join(resolveStackDirectory(repoRoot, projectName), CREDENTIALS_COMPOSE_FILE);
@@ -290,7 +291,7 @@ const main = async () => {
   }
 
   resolveIsolatedUser();
-  const repoRoot = resolve(import.meta.dir, "../..");
+  const repoRoot = resolve(process.env.PSTDIO_ISOLATED_WORKTREE || RUNNER_ROOT);
   const projectName = parseFlagValue(args, "--name") ?? `${PROJECT_PREFIX}-${randomBytes(2).toString("hex")}`;
   const desktopMode = hasFlag(args, "--desktop");
   const pstdioHome = resolveIsolatedHome(repoRoot, projectName);

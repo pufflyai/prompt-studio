@@ -1,7 +1,7 @@
 services:
   prompt-studio:
     build:
-      context: ../..
+      context: ${HOST_WORKTREE:?HOST_WORKTREE is required}
       dockerfile: infra/local/Dockerfile
       # Extra CA certificates for a TLS-inspecting proxy. dev-isolated fills it from NODE_EXTRA_CA_CERTS.
       additional_contexts:
