@@ -71,6 +71,7 @@ test.each([
       expect(body.outcome.ok, JSON.stringify(body.outcome)).toBe(true);
       return body.outcome.value;
     };
+    expect((await execute("read")).info.packs.coding).toEqual(["pstdio.planner", "pstdio.pstdio-skill-browser"]);
     expect(await execute("update", { request: { step: "complete", workAreas: ["coding"] } })).toMatchObject({
       completed: true,
       workAreas: ["coding"],

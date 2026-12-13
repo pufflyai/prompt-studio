@@ -6,6 +6,7 @@ import type {
   WorkbenchExtensionAutomationRecord,
   WorkbenchExtensionHarnessRecord,
 } from "@pstdio/sdk/api";
+import { EmptyState } from "@pstdio/ui";
 import type { AgentInfo } from "pstdio-api-contracts";
 import { selectExtensionUpgradeCandidates } from "pstdio-api-contracts/extension-host";
 import { type ReactNode, useState } from "react";
@@ -159,18 +160,20 @@ export const ExtensionsPanelView = (props: ExtensionsPanelViewProps) => {
         }
       >
         {visible.length === 0 && visibleMarketplace.length === 0 && (
-          <Stack padding="lg" gap="md" align="start" data-testid="extensions-empty">
-            <Text textStyle="paragraph/S/regular" color="fg.muted">
-              {!filters.search
-                ? t("projectSettings.extensionsPanel.empty")
-                : t("projectSettings.extensionsPanel.noMatches")}
-            </Text>
+          <EmptyState
+            data-testid="extensions-empty"
+            title={
+              filters.search
+                ? t("projectSettings.extensionsPanel.noMatches")
+                : t("projectSettings.extensionsPanel.empty")
+            }
+          >
             {filters.search && (
               <Button variant="outline" size="xs" onClick={clearSearch}>
                 {t("projectSettings.extensionsPanel.clearSearch")}
               </Button>
             )}
-          </Stack>
+          </EmptyState>
         )}
         <Stack gap="0">
           {groups

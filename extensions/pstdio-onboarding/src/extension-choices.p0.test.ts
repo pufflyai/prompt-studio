@@ -27,10 +27,16 @@ test("work areas show shared tools once and keep packs out of every extension li
       ],
       marketplace: [
         tool,
-        { ...pack, extensionId: "alice.more", installName: "more", extensionPack: [tool.extensionId, "alice.editor"] },
+        { ...pack, installed: true, extensionPack: ["alice.newer"] },
+        {
+          publisher: "alice",
+          displayName: "More",
+          installName: "more",
+          extensionPack: [tool.extensionId, "alice.editor"],
+        },
       ],
     },
-    { coding: ["alice.more"], planning: pack.extensionPack },
+    { coding: ["alice.more", pack.extensionId], planning: pack.extensionPack },
   );
   expect(sections.extensionsToAdd.map(({ key }) => key)).toEqual([tool.extensionId, "alice.editor"]);
   expect(sections.installedExtensions).toEqual([]);

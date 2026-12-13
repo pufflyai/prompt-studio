@@ -1,6 +1,13 @@
 import { Code2, SquareKanban } from "lucide-react";
 import type { ComponentType } from "react";
-import { type OnboardingHarness, type OnboardingInfo, type OnboardingWorkArea, onboardingExtensions } from "./types";
+import {
+  type OnboardingHarness,
+  type OnboardingInfo,
+  type OnboardingWorkArea,
+  onboardingExtensions,
+  type PackEntry,
+  packMembers,
+} from "./types";
 
 export const harnessChoices: { id: OnboardingHarness; name: string }[] = [
   { id: "codex", name: "Codex" },
@@ -64,10 +71,10 @@ export const resolveExtensionChoices = (inventory?: Parameters<typeof resolveHar
       ]),
   ]);
 
-type ExtensionEntry = { displayName: string; icon?: string | null; extensionPack?: readonly string[] };
+type ExtensionEntry = PackEntry & { displayName: string; icon?: string | null };
 export interface WorkExtensionInventory {
-  extensions: readonly (ExtensionEntry & { extensionId: string; installName: string; enabled: boolean })[];
-  marketplace: readonly (ExtensionEntry & { extensionId?: string; installName: string; installed?: boolean })[];
+  extensions: readonly (ExtensionEntry & { extensionId: string; enabled: boolean })[];
+  marketplace: readonly (ExtensionEntry & { installed?: boolean })[];
 }
 
 const isHarness = (id?: string) => id?.startsWith("pstdio.harness-");
@@ -78,27 +85,25 @@ export const resolveWorkExtensionSections = (
   packs?: OnboardingInfo["packs"],
 ) => {
   const choices = resolveExtensionChoices(inventory);
-  const membersByPack = new Map<string, readonly string[]>();
-  for (const entry of [...inventory.extensions, ...inventory.marketplace]) {
-    if (entry.extensionId && entry.extensionPack?.length) membersByPack.set(entry.extensionId, entry.extensionPack);
-  }
   const selectedIds = new Set(onboardingExtensions(selected, packs));
+  const tools: string[] = [];
   // Visiting newly added IDs also expands nested packs and deduplicates shared members.
   for (const id of selectedIds) {
-    for (const member of membersByPack.get(id) ?? []) selectedIds.add(member);
+    const members = packMembers(inventory, id);
+    if (members?.length) {
+      for (const member of members) selectedIds.add(member);
+    } else tools.push(id);
   }
   const installed = new Map<string, WorkExtensionInventory["extensions"][number]>();
   for (const entry of inventory.extensions) {
-    if (isHarness(entry.extensionId) || membersByPack.has(entry.extensionId)) continue;
+    if (isHarness(entry.extensionId) || entry.extensionPack?.length) continue;
     if (entry.enabled || !installed.has(entry.extensionId)) installed.set(entry.extensionId, entry);
   }
   const toAdd = new Map<string, ExtensionChoice>([
     ...[...installed.values()]
       .filter(({ enabled }) => enabled)
       .map(({ extensionId, displayName, icon }) => [extensionId, { name: displayName, icon }] as const),
-    ...[...selectedIds]
-      .filter((id) => !membersByPack.has(id) && !installed.get(id)?.enabled)
-      .map((id) => [id, choices[id] ?? { name: id }] as const),
+    ...tools.filter((id) => !installed.get(id)?.enabled).map((id) => [id, choices[id] ?? { name: id }] as const),
   ]);
   const installedNames = new Set([...installed.values()].map(({ installName }) => installName));
   return {
