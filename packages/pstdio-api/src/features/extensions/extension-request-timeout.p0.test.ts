@@ -46,8 +46,28 @@ describe("extension request timeout", () => {
     expect(timeout).toHaveBeenCalledWith(request, 0);
   });
 
-  test("keeps the server timeout for other requests", () => {
-    const request = new Request(`http://localhost:19840/v1/projects/${projectId}/extensions/other`, { method: "GET" });
+  test.each([
+    ["DELETE", "/v1/workspaces/workspace-1"],
+    ["POST", "/v1/workspaces/workspace-1/merge"],
+    ["POST", "/v1/workspaces/workspace-1/remove-worktree"],
+    ["DELETE", `/v1/projects/${projectId}`],
+    ["POST", `/v1/account/projects/${projectId}/remove-local`],
+    ["POST", `/v1/projects/${projectId}/extensions/commands/example.tool.command.open-preview/execute`],
+  ])("keeps %s %s connected during workspace launch or cleanup", (method, pathname) => {
+    const request = new Request(`http://localhost:19840${pathname}`, { method });
+    const timeout = mock(() => {});
+    disableExtensionPreparationTimeout(request, { timeout });
+    expect(timeout).toHaveBeenCalledWith(request, 0);
+  });
+
+  test.each([
+    ["GET", `/v1/projects/${projectId}/extensions/other`],
+    ["GET", "/v1/workspaces/workspace-1"],
+    ["DELETE", `/v1/projects/${projectId}/extensions/instance-1`],
+    ["POST", "/v1/workspaces/workspace-1/unknown"],
+    ["POST", `/v1/projects/${projectId}/extensions/commands/example.tool.command.open-preview/unknown`],
+  ])("keeps the server timeout for %s %s", (method, pathname) => {
+    const request = new Request(`http://localhost:19840${pathname}`, { method });
     const timeout = mock(() => {});
 
     disableExtensionPreparationTimeout(request, { timeout });
