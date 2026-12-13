@@ -3,8 +3,10 @@ import { z } from "zod";
 import { readBearer } from "../device-http";
 import { type ControllerOptions, createWorkspaceController } from "./controller";
 import { openWorkspacePreview, type WorkspacePreviewOrigins } from "./preview";
+import { forwardRunner, runnerPrefix, type runnerSchema } from "./runner";
 
 export interface WorkspaceGatewayOptions {
+  runner?: z.infer<typeof runnerSchema>;
   managerOrigin: string;
   controller: ControllerOptions;
   preview?: WorkspacePreviewOrigins;
@@ -168,7 +170,10 @@ export function createWorkspaceGateway(options: WorkspaceGatewayOptions, request
   return async (incoming: Request) => {
     const url = new URL(incoming.url);
     if (incoming.method === "GET" && url.pathname === "/health") return reply(200, { ok: true });
-    const target = operation(incoming.method, url.pathname);
+    const target =
+      options.runner && url.pathname.startsWith(`${runnerPrefix}/`)
+        ? { kind: "runner" as const, runner: options.runner }
+        : operation(incoming.method, url.pathname);
     if (!target) return reply(404, { error: "Not found" });
     if (url.search.length > 4096) return reply(400, { error: "Workspace query too large" });
     const grant = readBearer(incoming);
@@ -176,8 +181,26 @@ export function createWorkspaceGateway(options: WorkspaceGatewayOptions, request
 
     try {
       const identity = await authorize(grant, incoming.signal);
-      if (!identity) return reply(401, { error: "Cloud sign-in required" });
-
+      if (!identity || Date.parse(identity.expiresAt) <= Date.now())
+        return reply(401, { error: "Cloud sign-in required" });
+      if (target.kind === "runner")
+        return await forwardRunner(
+          target.runner,
+          incoming,
+          url,
+          identity.accountId,
+          options.allowLaunch,
+          request,
+          async () => {
+            const current = await authorize(grant, incoming.signal);
+            return Boolean(
+              current &&
+                current.accountId === identity.accountId &&
+                current.deviceId === identity.deviceId &&
+                Date.parse(current.expiresAt) > Date.now(),
+            );
+          },
+        );
       return await forward(target, incoming, identity, grant, url);
     } catch {
       return reply(503, { error: "Cloud Workspaces unavailable" });

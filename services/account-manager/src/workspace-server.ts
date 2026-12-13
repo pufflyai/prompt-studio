@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { createWorkspaceGateway } from "./workspaces/gateway";
+import { runnerSchema } from "./workspaces/runner";
 
 const address = z
   .url()
@@ -19,6 +20,17 @@ const publicOrigin = z
   .refine((url) => url.protocol === "https:" && !url.username && !url.password && url.href === `${url.origin}/`);
 const config = z
   .object({
+    WORKSPACES_RUNNER: z
+      .string()
+      .transform((value) => {
+        try {
+          return JSON.parse(value);
+        } catch {
+          throw new Error("Invalid runner configuration");
+        }
+      })
+      .pipe(runnerSchema)
+      .optional(),
     WORKSPACES_ACCOUNT_MANAGER_ORIGIN: address,
     WORKSPACES_ACCOUNT_MANAGER_INTERNAL_ORIGIN: address.optional(),
     WORKSPACES_CONTROLLER_ORIGIN: address,
@@ -45,6 +57,7 @@ const server = Bun.serve({
   idleTimeout: 50,
   fetch: createWorkspaceGateway({
     managerOrigin: config.WORKSPACES_ACCOUNT_MANAGER_INTERNAL_ORIGIN ?? config.WORKSPACES_ACCOUNT_MANAGER_ORIGIN,
+    runner: config.WORKSPACES_RUNNER,
     allowLaunch: config.WORKSPACES_ALLOW_LAUNCH,
     preview: config.WORKSPACES_PREVIEW_VIEW_ORIGIN && {
       api: new URL(new URL(config.WORKSPACES_ACCOUNT_MANAGER_ORIGIN).origin),
