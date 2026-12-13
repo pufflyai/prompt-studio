@@ -1,5 +1,5 @@
 import { HStack, Icon, IconButton, Stack, Text } from "@chakra-ui/react";
-import type { ResourceRef } from "@pstdio/sdk/extensions";
+import type { PublishResourceActivity, ResourceRef } from "@pstdio/sdk/extensions";
 import { Activity, AlertMessage, ScopedPopover as Popover, Portal, Tooltip } from "@pstdio/ui";
 import { Reply, X } from "lucide-react";
 import { useRef, useState } from "react";
@@ -105,15 +105,21 @@ export const ResourceActivityReplyButton = (props: {
   workbench: WorkbenchCore;
   binding: ResourceActivityBinding;
   resource: ResourceRef;
-  replyToId: string;
+  replyToId?: string;
+  reviewFinding?: PublishResourceActivity["reviewFinding"];
   onPublished(): Promise<unknown>;
 }) => {
-  const { workbench, binding, resource, replyToId, onPublished } = props;
-  const composer = useResourceActivityComposer(workbench, binding, resource, { replyToId, onPublished });
+  const { workbench, binding, resource, replyToId, reviewFinding, onPublished } = props;
+  const composer = useResourceActivityComposer(workbench, binding, resource, {
+    replyToId,
+    reviewFinding,
+    onPublished,
+  });
   const [open, setOpen] = useState(false);
   const content = useRef<HTMLDivElement>(null);
   const pending = Boolean(composer.draft.body || composer.draft.attachments.length || composer.busy || composer.error);
-  const label = pending ? "Continue reply" : "Reply";
+  const replyLabel = reviewFinding ? "Reply to finding" : "Reply";
+  const label = pending ? "Continue reply" : replyLabel;
   return (
     <Popover.Root
       open={open}

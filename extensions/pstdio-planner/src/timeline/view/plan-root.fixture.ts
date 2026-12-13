@@ -2,11 +2,7 @@ import type { GuestHost } from "@pstdio/sdk/extensions";
 import { buildPlan } from "../model/build-plan";
 import { timelineInitialState } from "./timeline-query";
 
-export const backgroundFailure = "This workspace has no ready local process target.";
-export const actionFailure = "Auto Build could not save its settings.";
-
 interface Options {
-  failConfigure?: boolean;
   loading?: "tickets" | "preferences";
   windowed?: boolean;
 }
@@ -101,19 +97,6 @@ export function createTimelineFixture(options: Options) {
         notify();
         return value;
       }
-      case "auto-build.read":
-        return {
-          enabled: false,
-          prompt: "Choose small independent tickets.",
-          eligible: { conjunction: "and", rules: [] },
-          requireMergedDependencies: false,
-          sessions: [],
-          capacity: { running: 0, limit: 2 },
-          error: backgroundFailure,
-        };
-      case "auto-build.configure":
-        if (options.failConfigure) throw new Error(actionFailure);
-        return {};
       default:
         throw new Error(`Unexpected command: ${input.commandId}`);
     }

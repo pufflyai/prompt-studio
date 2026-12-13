@@ -21,7 +21,7 @@ test("the operator grants and revokes relay by verified Google email after the f
     await expect(command("grant")).rejects.toThrow("verified Google email");
     const login = await authentication.auth.loginDevice(session.headers, deviceProfile());
     const access = authentication.auth.devices;
-    expect(await access.account(login.token)).toEqual({ features: { relay: false } });
+    expect(await access.account(login.token)).toEqual({ features: { relay: false }, profile: { email } });
     await expect(access.addWorkbench(login.token, "cloud-project")).rejects.toThrow();
 
     for (let repeat = 0; repeat < 2; repeat++) {

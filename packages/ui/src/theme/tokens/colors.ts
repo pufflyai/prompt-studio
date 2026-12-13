@@ -62,6 +62,11 @@ export const fg = {
     },
   },
 
+  /** Links in document text. Themes set it with VS Code's `textLink.foreground`. */
+  link: {
+    value: "{colors.blue.600}",
+  },
+
   accent: {
     "pink-dark": {
       value: {

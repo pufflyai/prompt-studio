@@ -57,6 +57,7 @@ test.each([
   let status: ProjectSyncStatus = { state: "needs-attention", offlineReady: false };
   const catalog = createProjectCloudCatalog({
     accountFile,
+    membershipRemoved: () => {},
     login: async () => login,
     projectLogin: async (actor) => scopeDeviceLogin(actor, team ? "team" : undefined),
     cloud: (actor) => {

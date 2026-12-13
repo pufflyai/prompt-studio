@@ -7,10 +7,16 @@ import {
   type LexicalEditor,
 } from "lexical";
 import { useEffect } from "react";
-import { shouldRecallNext, shouldRecallPrevious, shouldSubmitOnEnter } from "./keyboard-shortcuts";
+import {
+  shouldRecallNext,
+  shouldRecallPrevious,
+  shouldSubmitDirectly,
+  shouldSubmitOnEnter,
+} from "./keyboard-shortcuts";
 
 export interface KeyboardShortcutPluginProps {
   onSubmit?: () => void;
+  onSubmitNow?: () => void;
   onRecallPrevious?: () => boolean;
   onRecallNext?: () => boolean;
 }
@@ -21,22 +27,31 @@ const insertModifiedEnter = (editor: LexicalEditor, event: KeyboardEvent) => {
   else editor.dispatchCommand(INSERT_PARAGRAPH_COMMAND, undefined);
 };
 
+const handleTypeaheadKey = (editor: LexicalEditor, event: KeyboardEvent) => {
+  if (event.key !== "Enter" || shouldSubmitOnEnter(event)) return false;
+  insertModifiedEnter(editor, event);
+  return true;
+};
+
+const handleDirectSend = (event: KeyboardEvent, send?: () => void) => {
+  if (!send || !shouldSubmitDirectly(event)) return false;
+  event.preventDefault();
+  if (!event.repeat) send();
+  return true;
+};
+
 export function KeyboardShortcutPlugin(props: KeyboardShortcutPluginProps) {
-  const { onSubmit, onRecallPrevious, onRecallNext } = props;
+  const { onSubmit, onSubmitNow, onRecallPrevious, onRecallNext } = props;
   const [editor] = useLexicalComposerContext();
 
   useEffect(() => {
     return editor.registerCommand(
       KEY_DOWN_COMMAND,
       (event: KeyboardEvent) => {
+        if (event.isComposing) return false;
         // The editor's typeahead menu owns Enter, Tab, and arrow keys while it is open.
-        if (editor.getRootElement()?.hasAttribute("aria-controls")) {
-          if (event.key === "Enter" && !shouldSubmitOnEnter(event)) {
-            insertModifiedEnter(editor, event);
-            return true;
-          }
-          return false;
-        }
+        if (editor.getRootElement()?.hasAttribute("aria-controls")) return handleTypeaheadKey(editor, event);
+        if (handleDirectSend(event, onSubmitNow)) return true;
         if (shouldSubmitOnEnter(event)) {
           event.preventDefault();
           onSubmit?.();
@@ -51,7 +66,7 @@ export function KeyboardShortcutPlugin(props: KeyboardShortcutPluginProps) {
       },
       COMMAND_PRIORITY_HIGH,
     );
-  }, [editor, onSubmit, onRecallPrevious, onRecallNext]);
+  }, [editor, onSubmit, onSubmitNow, onRecallPrevious, onRecallNext]);
 
   return null;
 }

@@ -8,7 +8,7 @@ import { useCloudContext } from "./cloud-context";
 import { CloudError } from "./cloud-error";
 import { CloudIcon, CloudLabel } from "./cloud-label";
 import { TeamAccounts } from "./team-accounts";
-import { TeamProjectSharing } from "./team-project-sharing";
+import { TeamProjectAccessAction } from "./team-project-sharing";
 import { useCloud } from "./use-cloud";
 import { useProjectSync } from "./use-project-sync";
 
@@ -171,7 +171,7 @@ const CloudProjectSettings = (props: {
               </>
             )}
             {canReadTeamProjectAccess && owningTeamId && account.login && (
-              <TeamProjectSharing
+              <TeamProjectAccessAction
                 key={JSON.stringify([projectId, owningTeamId, account.login.accountId])}
                 accountId={owningTeamId}
                 projectId={projectId}

@@ -1,4 +1,3 @@
-import type { AttemptRecord } from "../../data/attempt-types";
 import { ticketTagAttributeId } from "../../data/mappers";
 import type { PlanPace, PlanRow, PlanTag } from "../contracts";
 
@@ -19,21 +18,6 @@ function complexityTotals(rows: EstimateRow[], tags: ComplexityTag[]) {
   const totalComplexity = rows.reduce((total, row) => total + weight(row), 0);
   const completedComplexity = rows.filter(({ done }) => done).reduce((total, row) => total + weight(row), 0);
   return { completedComplexity, totalComplexity };
-}
-
-export function projectPace(
-  rows: EstimateRow[],
-  tags: ComplexityTag[],
-  attempts: Pick<AttemptRecord, "ticketId" | "createdAt">[],
-  now: number,
-) {
-  const { completedComplexity } = complexityTotals(rows, tags);
-  const ids = new Set(rows.map(({ id }) => id));
-  const starts = attempts.filter(({ ticketId }) => ids.has(ticketId)).map(({ createdAt }) => Date.parse(createdAt));
-  const start = Math.min(...starts);
-  if (!completedComplexity || !Number.isFinite(start) || now <= start) return null;
-  // Wall-clock throughput already includes parallel work and time spent waiting.
-  return { msPerComplexity: (now - start) / completedComplexity, startedAt: new Date(start).toISOString() };
 }
 
 export function milestoneEta(rows: EstimateRow[], tags: ComplexityTag[], pace: PlanPace | null) {

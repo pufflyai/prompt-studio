@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { lstat, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
+import { zipSync } from "fflate";
 import { parseExtensionApiDeclaration } from "pstdio-api-contracts/extension-kernel";
 import { extensionStorageDirectory } from "../artifacts/extension-storage-path";
 import { createExtensionIgnoreMatcher } from "../authoring/extension-ignore";
@@ -111,17 +112,18 @@ export const unpackExtension = async (bytes: Uint8Array, target: string, expecte
   return contents.manifest;
 };
 
-const archiveExtension = async (root: string, raw: Record<string, unknown>, includes: string[] | null) => {
+const archiveExtension = async (root: string, raw: Record<string, unknown>, includes: string[] | null, zip = false) => {
   const manifest = packageMetadata(raw);
   const ignore = createExtensionIgnoreMatcher(root);
   const files: Record<string, Uint8Array> = {};
+  const filename = `${extensionStorageDirectory(manifest.id)}-${manifest.version}.${zip ? "zip" : "tgz"}`;
+  const isArchive = (path: string) => path.endsWith(".tgz") || (zip && path.split("/").at(-1) === filename);
   const visit = async (dir: string) => {
     for (const entry of (await readdir(join(root, dir), { withFileTypes: true })).sort((a, b) =>
       a.name.localeCompare(b.name),
     )) {
       const path = dir ? `${dir}/${entry.name}` : entry.name;
-      if (entry.name === ".git" || entry.name === "node_modules" || path.endsWith(".tgz") || ignore.ignores(path))
-        continue;
+      if (entry.name === ".git" || entry.name === "node_modules" || isArchive(path) || ignore.ignores(path)) continue;
       if ((await lstat(join(root, path))).isSymbolicLink())
         throw new Error(`Package cannot include a symlink: ${path}`);
       if (entry.isDirectory()) await visit(path);
@@ -138,13 +140,15 @@ const archiveExtension = async (root: string, raw: Record<string, unknown>, incl
     }
   };
   await visit("");
-  const bytes = await createPackageArchive(files);
-  await readExtensionPackage(bytes);
+  const archive = await createPackageArchive(files);
+  await readExtensionPackage(archive);
+  const bytes = zip ? zipSync(files, { mtime: new Date(1980, 0, 1) }) : archive;
+  if (bytes.byteLength > MAX_EXTENSION_PACKAGE_BYTES) throw new Error("Extension package is too large");
   return {
     bytes,
     manifest,
     sha256: packageSha256(bytes),
-    filename: `${extensionStorageDirectory(manifest.id)}-${manifest.version}.tgz`,
+    filename,
   };
 };
 
@@ -156,4 +160,9 @@ export const packExtension = async (root: string) => {
 export const packExtensionSource = async (root: string) => {
   const raw = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
   return archiveExtension(root, raw, null);
+};
+
+export const exportExtension = async (root: string) => {
+  const raw = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
+  return archiveExtension(root, raw, Array.isArray(raw.files) ? raw.files : null, true);
 };

@@ -229,10 +229,10 @@ export const EmptyOptions: Story = {
   ...DependentOptions,
   args: { request: dynamicRequest, executeOptionCommand: async () => [] },
 };
-// The planner's "Implement ticket": when the ticket cannot start, Run keeps the dialog open
+// The planner's "Implement ticket": when work cannot start, Run keeps the dialog open
 // and shows the command's reason above the actions.
-const runAttemptCommand = registerCommand({
-  id: "pstdio-planner.run-attempt",
+const startWorkCommand = registerCommand({
+  id: "pstdio-planner.start-work",
   label: "Implement ticket",
   params: {
     model: {
@@ -253,9 +253,9 @@ export const RunFailed: Story = {
   id: "pstdio-workbench-guides-command-parameters--run-failed",
   render: (args) => <CommandParameterExample {...args} />,
   args: {
-    request: { label: "Implement ticket", record: runAttemptCommand },
+    request: { label: "Implement ticket", record: startWorkCommand },
     onRun: async () => {
-      throw new Error("PS-458 can't start: it waits on PS-457, which is not done and has no attempt to build on.");
+      throw new Error("PS-458 can't start: attach a project folder in settings first.");
     },
   },
 };
@@ -268,13 +268,18 @@ const renameNoteCommand = registerCommand({
 });
 
 export const RenameNoteWithPendingSave: Story = {
+  args: { onClose: () => false },
   render: (args) => {
     const [title, setTitle] = useState("Meeting notes");
+    const [customLabel, setCustomLabel] = useState(false);
     const [pending, setPending] = useState(false);
     const finish = useRef<(() => void) | undefined>(undefined);
     return (
       <Stack gap="sm" p="md">
         <Text>{title}</Text>
+        <Button variant="outline" aria-pressed={customLabel} onClick={() => setCustomLabel((value) => !value)}>
+          Use extension-provided label
+        </Button>
         {pending ? (
           <Button
             onClick={() => {
@@ -290,7 +295,7 @@ export const RenameNoteWithPendingSave: Story = {
           request={{
             label: "Rename note",
             record: renameNoteCommand,
-            submitLabel: "Rename",
+            submitLabel: customLabel ? "Enregistrer" : undefined,
             args: { title },
           }}
           onRun={({ args: values, context }) => {

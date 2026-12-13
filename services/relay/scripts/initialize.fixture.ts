@@ -1,5 +1,6 @@
 import { Client } from "pg";
 import { createAccountManager, migrateAccountManager } from "pstdio-account-manager";
+import { createAuthenticationFixture } from "pstdio-account-manager/testing";
 import { migrateRelayStorage } from "../src/index";
 import { createFixtureAuthentication, fixtureManagerConfig } from "./manager.fixture";
 
@@ -21,6 +22,13 @@ const managerUrl = process.env.MANAGER_DATABASE_URL!;
 const databaseUrl = process.env.DATABASE_URL!;
 await migrateAccountManager(managerUrl, "/app/manager-drizzle");
 await migrateRelayStorage(databaseUrl, "/app/drizzle");
+// This identity exists only in the owned local fixture, without a real provider login.
+const profile = createAuthenticationFixture(managerUrl);
+try {
+  await profile.login("built-owner", "owner@sandbox.test");
+} finally {
+  await profile.close();
+}
 const manager = createAccountManager(managerUrl);
 const auth = createFixtureAuthentication();
 try {
