@@ -11,7 +11,7 @@ export const agentIndex = {
     harness: { path: ["harness", "harnessId"], type: "string" },
     model: { path: ["harness", "model"], type: "string" },
   },
-  equality: ["deviceId"],
+  equality: ["deviceId", "id"],
   orderBy: [{ field: "name", direction: "asc" }],
 } satisfies StorageRecordIndex;
 

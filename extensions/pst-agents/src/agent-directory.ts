@@ -16,8 +16,7 @@ export const openProjectAgent = defineCommand({
     const saved = await projectAgents(ctx.storage);
     if (!saved.length) return ctx.navigation.open({ kind: "page", page: agentSetupPageReference });
     const supervisor = await projectSupervisor(ctx.storage);
-    if (!supervisor)
-      throw new Error("This project has multiple saved legacy agents. Choose one before opening Supervisor.");
+    if (!supervisor) throw new Error("Supervisor is unavailable. Reopen this page to refresh.");
     if (supervisor.deviceId !== (await ctx.workspaces.getCapacity()).deviceId)
       throw new Error("Use the device that owns this agent.");
     openAgent(ctx, { ...supervisor, name: "Supervisor" });

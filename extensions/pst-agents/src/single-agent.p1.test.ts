@@ -12,7 +12,7 @@ import { views } from "./views";
 const input = {
   name: "Project agent",
   identity: "Approved instructions",
-  harness: { harnessId: "fixture.agent" },
+  harness: { harnessId: "pstdio.harness-codex.harness.codex" },
   workspaceId: "w",
 };
 async function fixture() {
@@ -190,4 +190,15 @@ test("the native setup page supplies fields and applies the guarded public creat
   ).rejects.toThrow("already has an agent");
   await expect(agentSetupView.body.query(f.ctx)).rejects.toThrow("already has an agent");
   expect((await f.storage.records.query({ index: "agents" })).records).toHaveLength(1);
+});
+
+test("setup rejects configurations that cannot launch from the project folder", async () => {
+  const f = await fixture();
+  await expect(createAgent(f.ctx, { ...input, workspaceId: "another-worktree" })).rejects.toThrow(
+    "default project folder",
+  );
+  await expect(createAgent(f.ctx, { ...input, harness: { harnessId: "fixture.unsupported" } })).rejects.toThrow(
+    "Codex or OpenCode",
+  );
+  expect(await actions(f.ctx)).toMatchObject([{ id: "setup-agent" }]);
 });

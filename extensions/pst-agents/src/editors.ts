@@ -15,12 +15,13 @@ import {
   ownedAgent,
   reconciliationChoices,
   runsReconcile,
+  runsRetry,
   selectedAgentId,
 } from "./commands";
 import { type MemoryOperation, memoryLimit, readMemory } from "./memory";
 import { agentsPageReference } from "./navigation";
 import { agentKind, agentRef, readIdentity, settingsSchema } from "./profiles";
-import { readRun, runKind } from "./runs";
+import { openRunSession, readRun, runKind } from "./runs";
 import { StaleRevision } from "./storage";
 
 function commandValue<T>(outcome: CommandOutcome<T>) {
@@ -64,12 +65,9 @@ const settingsView = defineView({
           {
             type: "selection",
             name: "Workspace",
-            description: "Choose from recent workspaces or enter a workspace ID or shorthand.",
             id: "workspaceId",
             options: workspaces.map(({ id, label }) => ({ id, name: label })),
             defaultValue: agent.workspaceId,
-            allowCustomValues: true,
-            searchable: true,
           },
         ],
       };
@@ -237,13 +235,15 @@ const runView = defineView({
     async query(ctx, { renderer }) {
       const run = await readRun(ctx.storage, resourceId(renderer));
       await ownedAgent(ctx, run.agentId);
+      const retryable = Boolean(run.admissionKey && run.triggerKind === "manual");
       const canAbandon = run.submissionStarted === false;
-      const decision = canAbandon ? reconciliationChoices.abandon : reconciliationChoices.adopt;
+      const legacyDecision = canAbandon ? reconciliationChoices.abandon : reconciliationChoices.adopt;
+      const decision = retryable ? { value: "retry", label: "Retry the saved task" } : legacyDecision;
       const uncertainMessage = canAbandon
         ? "This wake was saved before it reached the session service."
         : "Prompt Studio could not confirm submission. Link the matching session when it appears.";
       return {
-        readOnly: run.status !== "uncertain",
+        readOnly: run.status !== "uncertain" || Boolean(run.admissionKey && !retryable),
         params: [
           {
             id: "admission",
@@ -251,7 +251,7 @@ const runView = defineView({
             name: "Session creation",
             value: run.reason ?? (run.status === "uncertain" ? uncertainMessage : run.status),
           },
-          ...(run.status === "uncertain"
+          ...(run.status === "uncertain" && (!run.admissionKey || retryable)
             ? [
                 {
                   id: "decision",
@@ -266,6 +266,14 @@ const runView = defineView({
       };
     },
     async onApply(ctx, { renderer, values }) {
+      if (values.decision === "retry") {
+        const run = commandValue(
+          await ctx.commands.execute(runsRetry.ref, { params: { runId: resourceId(renderer) } }),
+        );
+        if (run.sessionId) await openRunSession(ctx, run);
+        else throw new Error(run.reason ?? "Admission has not been confirmed. You can retry the saved task.");
+        return;
+      }
       commandValue(
         await ctx.commands.execute(runsReconcile.ref, {
           params: {
