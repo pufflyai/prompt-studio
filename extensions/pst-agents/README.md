@@ -19,7 +19,7 @@ reviews may finish and their receipts remain readable. Turn the Supervisor On to
 new work; missed routine times are skipped. The switch changes only operational
 state, preserving the saved configuration and document revisions.
 
-Each project can create one Supervisor. Earlier profiles and their data remain in storage. The UI shows the canonical Supervisor or a project's sole legacy profile.
+Each project can create one Supervisor. Earlier profiles and their data remain in storage. The UI opens the canonical Supervisor when it exists. In older projects it opens the first saved profile in name order and keeps the remaining profiles in storage.
 
 ## Commands
 
@@ -33,7 +33,7 @@ pst pstdio.agents wake --agent-id <agent-id> --key review-2026-12-10 --prompt 'S
 pst pstdio.agents runs list --agent-id <agent-id>
 ```
 
-The optional `--workspace-id` accepts a workspace ID or shorthand. Creation defaults to this project's default workspace. Configuration keeps the saved workspace if you omit it. Read the profile for `configRevision` before using `configure`, or read SOUL.md with `identity read` before using `identity update`.
+Supervisor uses the default project folder. Use `--workspace-id` with that folder's ID or shorthand to move a legacy profile to it. Read the profile for `configRevision` before using `configure`, or read SOUL.md with `identity read` before using `identity update`.
 
 ## Project memory
 

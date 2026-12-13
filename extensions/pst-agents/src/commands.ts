@@ -14,7 +14,7 @@ import {
   requireLocalProject,
   updateIdentity,
 } from "./profiles";
-import { openRunSession, readRun, reconcileRun, wakeAgent } from "./runs";
+import { openRunSession, readRun, reconcileRun, retrySavedRun, wakeAgent } from "./runs";
 import { stateCommands } from "./state-commands";
 import { readRecordPage } from "./storage";
 
@@ -322,6 +322,13 @@ const runsOpen = defineCommand({
   },
 });
 
+export const runsRetry = defineCommand({
+  id: "runs.retry",
+  title: l10n("agents.runsRetry", "Retry the saved task"),
+  params: { runId },
+  run: (ctx, input) => retrySavedRun(ctx, input.runId, "manual"),
+});
+
 export const commands = [
   ...stateCommands,
   workspaceChoices,
@@ -339,5 +346,6 @@ export const commands = [
   runsList,
   runsShow,
   runsReconcile,
+  runsRetry,
   runsOpen,
 ];

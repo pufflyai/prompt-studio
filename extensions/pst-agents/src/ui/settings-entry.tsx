@@ -15,6 +15,7 @@ interface SectionProps extends ScreenProps {
 function Instructions({ client, agentId, t, data, refresh }: SectionProps) {
   const [base, setBase] = useState(data.identity);
   const [draft, setDraft] = useState(base.markdown);
+  const [editorKey, setEditorKey] = useState(data.identity.revision);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const dirty = draft !== base.markdown;
@@ -27,6 +28,7 @@ function Instructions({ client, agentId, t, data, refresh }: SectionProps) {
         {dirty ? ` · ${t("agents.unsaved", "Unsaved changes")}` : ""}
       </Text>
       <MarkdownEditor
+        key={editorKey}
         isEditable
         ariaLabel={t("agents.identity", "Instructions")}
         defaultState={base.markdown}
@@ -73,7 +75,17 @@ function Instructions({ client, agentId, t, data, refresh }: SectionProps) {
           {t("agents.save", "Save")}
         </Button>
         {stale && (
-          <Button size="sm" variant="outline" onClick={() => setBase({ ...data.identity, markdown: base.markdown })}>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              setBase(data.identity);
+              if (!dirty) {
+                setDraft(data.identity.markdown);
+                setEditorKey(data.identity.revision);
+              }
+            }}
+          >
             {t("agents.useReviewedRevision", "Use reviewed revision")}
           </Button>
         )}
