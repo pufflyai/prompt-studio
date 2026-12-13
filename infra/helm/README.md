@@ -114,3 +114,35 @@ complete before the application deployments update. Restore and verify a copy of
 the state before deploying a schema change. Before routing users, verify actual
 OAuth sign-in, relay sync on two devices, and workspace launch and shutdown. A
 successful process health probe alone establishes only that its listener is up.
+
+## DigitalOcean admission policy
+
+Keep staging and production controllers on the same budget database. Apply
+`workspace-budget.sql` once with the database owner. Give the controller
+sidecars read access to the month and charge tables, insert access to the
+reservation and charge tables, and update access to reservation release state.
+Use separate controller tokens and deployment IDs. Seed each UTC month with
+the maximum fixed footprint, committed spend outside the ledger, and metering
+headroom in `pstdio_workspace_budget.months.fixed_cents`. Pre-fund the next
+month so valid work can span the month boundary.
+
+Use the [DOKS budget values](doks-budget.values.example.yaml) with the pinned
+Account Manager image. Populate the configuration Secret with the unique
+`deployment`, exact workspace `namespace`, and an approved `templates` map.
+Each template entry declares its upper bound in `minutes` and `cents`. Include
+runtime, boot, node scale-down, storage, transfer and applicable taxes in the
+reservation calculation. Keep warm capacity outside the dynamic worker pools
+unless its maximum cost is already included in the monthly fixed allocation.
+
+A single shared transaction checks the monthly ceiling of 20,000 cents for
+both deployments and reserves the full maximum before allowing a workspace.
+An unconfigured month or an overdue unresolved reservation closes admission.
+Terminal workspaces free their slot after the controller supplies termination
+evidence. The full charge remains reserved against that month's allowance.
+Configure each provider's workspace pools to total at most 12 nodes. The
+controller also limits active workspaces to 12 across its template families.
+
+Before enabling public launch, verify template lifetimes, pool limits,
+scale-down and bounds on every billable resource on both deployments. The
+ledger controls amounts admitted under those bounds. Provider alerts and the
+ledger do not change provider billing or remove orphaned infrastructure.
