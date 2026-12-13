@@ -103,6 +103,28 @@ test("repeated prefetch leaves unused warm releases eligible for maintenance", a
   expect(await Bun.file(warmed.entryPath).exists()).toBe(false);
 });
 
+test("waiting too long for a warm release preserves the lease error instead of requesting a download", async () => {
+  const { source, bundle, release } = await releaseInstall();
+  await importPreparedReleaseBundle(bundle, source, runtime.hashExtensionSource(source), true);
+  const unlock = acquireFileMutationLock(join(preparedCacheRoot(), "maintenance"));
+  const start = Date.now();
+  const clock = spyOn(Date, "now").mockReturnValue(start);
+  const lookup = readWarmedExtensionRelease(bundle.descriptor, {
+    id: release.manifest.id,
+    version: release.manifest.version,
+    sha256: bundle.sourceSha256,
+  });
+  try {
+    await waitForClaims(1);
+    clock.mockReturnValue(start + 5001);
+    await expectRejection(lookup).toThrow("Timed out waiting for file mutation ownership");
+  } finally {
+    clock.mockRestore();
+    unlock();
+    await Promise.allSettled([lookup]);
+  }
+});
+
 test("a warm release evicted while waiting for maintenance falls back to the registry", async () => {
   const { source, bundle, release } = await releaseInstall();
   await importPreparedReleaseBundle(bundle, source, runtime.hashExtensionSource(source), true);

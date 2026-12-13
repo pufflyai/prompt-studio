@@ -41,6 +41,8 @@ export const retainPreparedWebviews = (completeIds: () => string[], signal: Abor
     if (ids.length) recordLease(root, undefined, ids);
   }, signal);
 
+export class PreparedEntryUnavailableError extends Error {}
+
 export const retainPreparedArtifacts = (
   revisionId?: string,
   webviewIds: string[] = [],
@@ -49,7 +51,8 @@ export const retainPreparedArtifacts = (
 ) =>
   locked((root) => {
     // Maintenance ahead of this lease may have removed a previously warm entry.
-    if (entryPath && !existsSync(entryPath)) throw new Error("Prepared extension entry is no longer available.");
+    if (entryPath && !existsSync(entryPath))
+      throw new PreparedEntryUnavailableError("Prepared extension entry is no longer available.");
     recordLease(root, revisionId, webviewIds);
   }, signal);
 export const retainPreparedRevision = (revision: PreparedExtensionRevision, signal?: AbortSignal) =>

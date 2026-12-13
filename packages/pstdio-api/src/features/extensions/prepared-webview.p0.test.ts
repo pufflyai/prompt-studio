@@ -1,5 +1,6 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, spyOn, test } from "bun:test";
 import {
+  cpSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -57,6 +58,38 @@ test("batched prepared views expose their entry stylesheet to native webview met
     expect(await stylesheet.exists()).toBe(true);
     expect(await stylesheet.text()).toContain(`${index === 0 ? "first" : "second"}-icons`);
   }
+});
+
+test("cancelling a partially cached batch leaves unused views eligible for cleanup", async () => {
+  const root = mkdtempSync(join(tmpdir(), "webview-partial-"));
+  roots.push(root);
+  process.env.PSTDIO_HOME = join(root, "first");
+  const packagePath = join(root, "source");
+  mkdirSync(packagePath);
+  writeFileSync(join(packagePath, "package.json"), JSON.stringify({ name: "partial" }));
+  const inputs = ["first", "second"].map((name) => {
+    const entryPath = join(packagePath, `${name}.ts`);
+    writeFileSync(entryPath, "export default true;");
+    return { entryPath, packagePath, packageName: "partial", installName: "partial" };
+  });
+  const { prepareWebviewArtifacts } = await import("./prepared-webview");
+  const controller = new AbortController();
+  const [cached] = await prepareWebviewArtifacts(inputs, controller.signal);
+  process.env.PSTDIO_HOME = join(root, "second");
+  const copied = join(process.env.PSTDIO_HOME, "cache", "prepared-webviews", cached!.id);
+  cpSync(cached!.root, copied, { recursive: true });
+  const builder = await import("./extension-webview-builder");
+  const build = spyOn(builder, "buildExtensionWebviewBatch").mockImplementation(async () => {
+    controller.abort(new Error("Cancelled batch"));
+    throw controller.signal.reason;
+  });
+  try {
+    await expectRejection(prepareWebviewArtifacts(inputs, controller.signal)).toThrow("Cancelled batch");
+  } finally {
+    build.mockRestore();
+  }
+  await maintainPreparedCache(Date.now() + 7200000);
+  expect(await Bun.file(join(copied, "complete.json")).exists()).toBe(false);
 });
 
 test("maintenance can reclaim incomplete artifacts after a failed build", async () => {
