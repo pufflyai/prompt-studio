@@ -32,7 +32,6 @@ export const captureCachedWorkbenchPlacement = (core: WorkbenchCore, region: Wor
   if (!scope) return;
   return {
     getPlacement: () => cache.cachedPlacement(scope, widgetId),
-    removePlacement: () => cache.removeCachedPlacement(scope, widgetId),
     isLeavingOwner: () => scopeOf(pages.getPublishingState()) !== scope,
   };
 };

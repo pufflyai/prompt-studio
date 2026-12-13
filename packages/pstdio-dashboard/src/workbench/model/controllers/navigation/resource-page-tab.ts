@@ -10,7 +10,7 @@ import { activeMainTrayScope } from "../page-runtime/page-main-scope";
 import { portablePagePanel, portablePageSlotPanel } from "../page-runtime/portable-page-panel";
 import { workbenchPanelPolicy } from "../shell/workbench-panel-policy";
 
-const pageAcceptsRetention = (core: WorkbenchCore, page: WorkbenchPageContribution, resource?: ResourceRef) => {
+export const pageAcceptsRetention = (core: WorkbenchCore, page: WorkbenchPageContribution, resource?: ResourceRef) => {
   if (page.main.kind === "view") return page.main.cardinality === "many";
   if (page.main.kind !== "panels" || typeof page.main.landing !== "object") return false;
   const landing = core.modePlacements.getPlacement(page.main.landing);

@@ -167,7 +167,7 @@ for (const tabs of [false, true])
     expect(currentTabs().some((entry) => entry.instanceId === original.instanceId)).toBe(false);
   });
 
-test("opening a mode-backed landing moves the existing Main tab into that landing", async () => {
+const modeBackedLandingFixture = (ownTray = false) => {
   const { w } = createResourceViewerFixture();
   const landing = { ...viewerPanel, id: "landing" };
   const reader = w.pages.getPage("reader")!;
@@ -186,9 +186,15 @@ test("opening a mode-backed landing moves the existing Main tab into that landin
     id: "landing",
     ref: viewerPage("landing"),
     path: "landing",
+    parentId: ownTray ? undefined : reader.parentId,
     panelView: undefined,
     main: { kind: "panels", landing },
   });
+  return w;
+};
+
+test("opening a mode-backed landing moves the existing Main tab into that landing", async () => {
+  const w = modeBackedLandingFixture();
   const target = { kind: "page" as const, page: viewerPage("reader"), resource: viewerResource("new") };
   await openTreeTab(w, target, "main");
   const original = w.layout.getActivePanel("main")!;
@@ -198,8 +204,22 @@ test("opening a mode-backed landing moves the existing Main tab into that landin
   expect(w.pages.store.getState().activePageId).toBe("landing");
   expect(viewerHostKey(w, w.layout.getActivePanel("main")!.instanceId)).toBe(host);
   expect(tabs()).toHaveLength(1);
+  expect(tabs()[0]?.tabRetention).toBe("persistent");
   await w.navigation.openPage({ page: viewerPage("home") });
   expect(tabs().some((entry) => entry.instanceId === original.instanceId)).toBe(false);
+});
+
+test("opening a mode-backed landing removes the same tab from its previous tray", async () => {
+  const w = modeBackedLandingFixture(true);
+  const target = { kind: "page" as const, page: viewerPage("landing"), resource: viewerResource("new") };
+  await openTreeTab(w, target, "main");
+  const original = w.layout.getActivePanel("main")!;
+  const host = viewerHostKey(w, original.instanceId);
+  await w.navigation.openPage(target);
+  expect(w.pages.store.getState().activePageId).toBe("landing");
+  expect(viewerHostKey(w, w.layout.getActivePanel("main")!.instanceId)).toBe(host);
+  await w.navigation.openPage({ page: viewerPage("home") });
+  expect(w.layout.listPanelInstances("main").some((entry) => entry.instanceId === original.instanceId)).toBe(false);
 });
 
 for (const destination of ["another", "other"])

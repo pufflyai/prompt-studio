@@ -332,7 +332,7 @@ export const prepareWorkbenchNavigation = (
     },
     owned(),
   );
-  const hosts = finalHostTransfers(transfers, final);
+  const hosts = finalHostTransfers(transfers, final, original);
   const retained = retainPageViewer(original, final, hosts);
   return {
     commit: () =>

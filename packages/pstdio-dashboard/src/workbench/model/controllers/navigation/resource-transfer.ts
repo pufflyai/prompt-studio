@@ -14,9 +14,11 @@ import {
 } from "../../registries/placements/owned-placement-lifecycle";
 import { getOwnedPlacementPreparation } from "../../registries/placements/owned-placement-preparation";
 import type { WorkbenchCore } from "../../workbench-core-types";
+import { activeMainTrayScope } from "../page-runtime/page-main-scope";
 import { portablePagePanel } from "../page-runtime/portable-page-panel";
 import { resourceViewerBinding, viewerResourceKey } from "../resource-viewers/displayed-viewers";
 import { viewerTargetBinding } from "../resource-viewers/viewer-target-binding";
+import { pageAcceptsRetention } from "./resource-page-tab";
 
 export const retireTransferredSource = (
   core: WorkbenchCore,
@@ -86,7 +88,7 @@ export const retainTransferredPin = (
     const page = Object.values(state.pages).find(
       (page) => page.ref.id === target.page.id && page.ref.extensionId === target.page.extensionId,
     );
-    if (page?.main.kind === "view" && page.main.cardinality === "many") return { ...target, open: "pin" as const };
+    if (page && pageAcceptsRetention(core, page, target.resource)) return { ...target, open: "pin" as const };
     return target;
   }
   const ref = target.panel;
@@ -147,6 +149,24 @@ export const panelTransferLocation = (
   };
 };
 
+type TransferPlacement = { identity: PlacementIdentity; value: WorkbenchWidgetPlacement };
+
+const prepareHostTransfer = (
+  source: TransferPlacement | undefined,
+  destination: TransferPlacement | undefined,
+  retire: (identity: PlacementIdentity) => void,
+  changesTray: boolean,
+) => {
+  if (!source || !destination) return;
+  const changesIdentity = placementIdentityKey(source.identity) !== placementIdentityKey(destination.identity);
+  if (changesIdentity) retire(source.identity);
+  else if (!changesTray) return;
+  return {
+    source: { ...source.value, placementIdentity: source.identity },
+    destination: { ...destination.value, placementIdentity: destination.identity },
+  };
+};
+
 export const prepareResourceTransfer = (
   core: WorkbenchCore,
   target: NavigationTargetPage | NavigationTargetPanel,
@@ -196,14 +216,8 @@ export const prepareResourceTransfer = (
       },
     );
   };
-  let host: { source: WorkbenchWidgetPlacement; destination: WorkbenchWidgetPlacement } | undefined;
-  if (source && destination && placementIdentityKey(source.identity) !== placementIdentityKey(destination.identity)) {
-    retire(source.identity);
-    host = {
-      source: { ...source.value, placementIdentity: source.identity },
-      destination: { ...destination.value, placementIdentity: destination.identity },
-    };
-  }
+  const changesTray = target.kind === "page" && activeMainTrayScope(input.before) !== activeMainTrayScope(page);
+  const host = prepareHostTransfer(source, destination, retire, changesTray);
   if (
     replacement &&
     destination &&
@@ -217,8 +231,10 @@ export const prepareResourceTransfer = (
 export const finalHostTransfers = (
   transfers: { source: WorkbenchWidgetPlacement; destination: WorkbenchWidgetPlacement }[],
   final: WorkbenchPageRegistryStoreState<WorkbenchWidgetPlacement>,
+  original: WorkbenchPageRegistryStoreState<WorkbenchWidgetPlacement>,
 ) => {
   const origins = new Map<string, WorkbenchWidgetPlacement>();
+  const changesTray = activeMainTrayScope(final) !== activeMainTrayScope(original);
   const destinations = new Map(
     final.reconciliation.destinations?.map(({ identity, region }) => [placementIdentityKey(identity), region]),
   );
@@ -226,7 +242,7 @@ export const finalHostTransfers = (
     origins.set(destination.widgetId, origins.get(source.widgetId) ?? source);
   return final.placements.flatMap((entry) => {
     const source = origins.get(entry.value.widgetId);
-    return source && source.widgetId !== entry.value.widgetId
+    return source && (source.widgetId !== entry.value.widgetId || changesTray)
       ? [
           {
             source,
