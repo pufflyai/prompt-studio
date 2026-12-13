@@ -11,18 +11,29 @@ export function AgentActivity(props: ScreenProps) {
   );
   const [files, setFiles] = useState<Record<string, File[]>>({});
   const [uploaded] = useState(() => new WeakMap<File, { fileId: string; name: string }>());
-  async function attach(file: File) {
-    const prior = uploaded.get(file);
-    if (prior) return prior;
-    const stage = await client.files.upload({
-      scope: { type: "supervisor-draft", id: agentId },
-      name: file.name,
-      mimeType: file.type || undefined,
-      data: await file.arrayBuffer(),
-    });
-    const saved = await client.commands["ui.activity.attach"]({ agentId, uploadId: stage.id });
-    uploaded.set(file, saved);
-    return saved;
+  async function attach(selected: File[]) {
+    if (selected.length > 100) throw new Error(t("agents.fileLimit", "Attach up to 100 files per message."));
+    const pending = selected.filter((file) => !uploaded.has(file));
+    const uploadIds: string[] = [];
+    try {
+      for (const file of pending) {
+        const stage = await client.files.upload({
+          scope: { type: "supervisor-draft", id: agentId },
+          name: file.name,
+          mimeType: file.type || undefined,
+          data: await file.arrayBuffer(),
+        });
+        uploadIds.push(stage.id);
+      }
+    } catch (error) {
+      for (const id of uploadIds) await client.files.delete(id).catch(() => undefined);
+      throw error;
+    }
+    if (uploadIds.length) {
+      const saved = await client.commands["ui.activity.attach"]({ agentId, uploadIds });
+      pending.forEach((file, index) => uploaded.set(file, saved[index]));
+    }
+    return selected.map((file) => uploaded.get(file)!);
   }
   const [error, setError] = useState<{ message: string; threadId?: string }>();
   const [sentId, setSentId] = useState<string>();
@@ -95,8 +106,7 @@ export function AgentActivity(props: ScreenProps) {
         if (!enabled || busy) return;
         const draftKey = threadId ?? "";
         void run(async () => {
-          const attachments = [];
-          for (const file of files[draftKey] ?? []) attachments.push(await attach(file));
+          const attachments = await attach(files[draftKey] ?? []);
           const task = prompt || t("agents.filesOnly", "Files attached.");
           const result = await sendTask(task, enabled, threadId, attachments);
           if (!result) return;

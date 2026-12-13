@@ -20,7 +20,7 @@ export const agentActivityView = defineView({
   body: {
     kind: "webview",
     entry: packageAsset("./ui/activity-entry.tsx", import.meta.url),
-    capabilities: ["commands.execute", "navigation.open", "files.upload", "editing.session"],
+    capabilities: ["commands.execute", "navigation.open", "files.upload", "files.delete", "editing.session"],
   },
 });
 

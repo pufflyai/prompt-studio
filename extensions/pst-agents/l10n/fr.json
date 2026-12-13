@@ -63,6 +63,7 @@
   "agents.wake": "Envoyer la tâche",
   "agents.wakeDescription": "Démarrer une session sur l’appareil de l’agent avec ses instructions et la mémoire du projet approuvées. Réutilisez la même clé et la même tâche pour vérifier une demande précédente.",
   "agents.wakeKey": "Clé de la demande",
+  "agents.fileLimit": "Joignez au maximum 100 fichiers par message.",
   "agents.memoryGeneral": "Général",
   "agents.memoryProject": "Informations sur le projet",
   "agents.memoryPreferences": "Préférences",

@@ -5,6 +5,7 @@ import {
   params,
   type SessionSubmissionReceipt,
 } from "@pstdio/sdk/extensions";
+import { z } from "zod";
 import { readAnswer, readSessionActions } from "./activity-details";
 import { requireEnabledAgent, showAgentState } from "./agent-state";
 import { listChannels } from "./channel-management";
@@ -102,21 +103,31 @@ const activityImage = defineCommand({
 const activityAttach = defineCommand({
   id: "ui.activity.attach",
   title: l10n("agents.attach", "Attach file"),
-  params: { agentId, uploadId: params.text({ required: true }) },
-  async run(ctx, { agentId, uploadId }) {
+  params: { agentId, uploadIds: params.json({ required: true }) },
+  async run(ctx, { agentId, uploadIds }) {
+    const ids = z.array(z.string().min(1)).min(1).max(100).parse(uploadIds);
     const files = ctx.storage.scope({ type: "supervisor-draft", id: agentId }).files;
-    const upload = (await files.list()).find((file) => file.id === uploadId);
-    if (!upload) throw new Error("The selected file is no longer available.");
+    const saved: { fileId: string; name: string }[] = [];
     try {
       await requireEnabledAgent(ctx, agentId);
-      const file = await ctx.sessions.uploadAttachment({
-        name: upload.name,
-        mimeType: upload.mimeType,
-        data: await files.getBytes(uploadId),
-      });
-      return { fileId: file.fileId, name: file.name };
+      const staged = new Map((await files.list()).map((file) => [file.id, file]));
+      for (const id of ids) {
+        const upload = staged.get(id);
+        if (!upload) throw new Error("The selected file is no longer available.");
+        const file = await ctx.sessions.uploadAttachment({
+          name: upload.name,
+          mimeType: upload.mimeType,
+          data: await files.getBytes(id),
+        });
+        saved.push({ fileId: file.fileId, name: file.name });
+      }
+      return taskFiles.parse(saved);
+    } catch (error) {
+      // Only this batch is known to have never reached admission. Earlier retries may already be in use.
+      for (const file of saved) await ctx.sessions.deleteAttachment(file.fileId).catch(() => undefined);
+      throw error;
     } finally {
-      await files.delete(uploadId).catch(() => undefined);
+      for (const id of ids) await files.delete(id).catch(() => undefined);
     }
   },
 });
