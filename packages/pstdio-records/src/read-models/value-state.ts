@@ -40,6 +40,11 @@ export class ModelValueState {
           PRIMARY KEY(model,item,field)
         ) WITHOUT ROWID;
         CREATE INDEX IF NOT EXISTS rm_value_ref_hash ON rm_value_refs(owner,sha256,model,item,field);
+        CREATE TABLE IF NOT EXISTS rm_profile_value_roots (
+          owner TEXT NOT NULL,root TEXT NOT NULL,sha256 TEXT NOT NULL,
+          PRIMARY KEY(owner,root)
+        ) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS rm_profile_value_hash ON rm_profile_value_roots(owner,sha256,root);
       `);
     });
     this.initialized = true;
@@ -101,6 +106,25 @@ export class ModelValueState {
       .map((row) => ({ field: row.field, ref: { sha256: row.sha256, byteLength: row.byte_length } }));
   }
 
+  /** Caller owns the checked plan; durable classes/attempts outlive their originating current row. */
+  root(root: string, ref: ModelValueRef) {
+    const object = this.store.idx.db
+      .query<{ byte_length: number }, [string, string]>(
+        "SELECT byte_length FROM rm_value_objects WHERE owner=? AND sha256=?",
+      )
+      .get(this.owner, ref.sha256);
+    if (object?.byte_length !== ref.byteLength) throw new Error("Profile value has no owned prepared identity");
+    this.store.idx.db
+      .query(
+        "INSERT INTO rm_profile_value_roots VALUES(?,?,?) ON CONFLICT(owner,root) DO UPDATE SET sha256=excluded.sha256",
+      )
+      .run(this.owner, root, ref.sha256);
+  }
+
+  unroot(root: string) {
+    this.store.idx.db.query("DELETE FROM rm_profile_value_roots WHERE owner=? AND root=?").run(this.owner, root);
+  }
+
   preparations(after = ""): RetiredModelValue[] {
     return this.store.idx.db
       .query<PreparationRow, [string, string]>(
@@ -108,6 +132,15 @@ export class ModelValueState {
       )
       .all(this.owner, after)
       .map((row) => ({ operation: row.operation, ref: { sha256: row.sha256, byteLength: row.byte_length } }));
+  }
+
+  matchingPreparations(ref: ModelValueRef, after: string) {
+    return this.store.idx.db
+      .query<{ operation: string }, [string, string, string, number]>(
+        `SELECT operation FROM rm_value_preparations WHERE owner=? AND sha256=? AND operation>?
+        AND byte_length=? ORDER BY operation LIMIT 500`,
+      )
+      .all(this.owner, ref.sha256, after, ref.byteLength);
   }
 
   objects(after = ""): RetiredModelValue[] {
@@ -134,6 +167,9 @@ export class ModelValueState {
         .get(this.owner, ref.sha256) &&
       !this.store.idx.db
         .query("SELECT 1 FROM rm_value_preparations WHERE owner=? AND sha256=? LIMIT 1")
+        .get(this.owner, ref.sha256) &&
+      !this.store.idx.db
+        .query("SELECT 1 FROM rm_profile_value_roots WHERE owner=? AND sha256=? LIMIT 1")
         .get(this.owner, ref.sha256)
     );
   }

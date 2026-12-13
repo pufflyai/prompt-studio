@@ -17,9 +17,18 @@ export class ModelRetirement {
     private readonly statements: ModelStatements,
     private readonly installations: ModelInstallations,
     private readonly values: ModelValueStore,
+    private readonly profiles?: {
+      rooted(model: string): boolean;
+      isProfile(model: string): boolean;
+      releaseContext(context: string): void;
+      removeItem(model: string, item: string): void;
+      removed(model: string): void;
+      retireAttempts(model: string): boolean;
+    },
   ) {}
 
   pinned(id: string) {
+    if (this.profiles?.rooted(id)) return true;
     const row = this.statements.get("SELECT owner,definition FROM rm_models WHERE id=?").get(id) as {
       owner: string;
       definition: string;
@@ -39,6 +48,11 @@ export class ModelRetirement {
       definition: string;
     } | null;
     if (!row) return true;
+    if (this.profiles?.retireAttempts(id)) return false;
+    if (!this.profiles?.isProfile(id)) {
+      const { context } = JSON.parse(row.definition) as { context: string };
+      this.profiles?.releaseContext(context);
+    }
     const definition = (JSON.parse(row.definition) as { definition: ModelDefinition }).definition;
     const files = Object.values(definition.fields).some(isModelFileField);
     const table = modelTable(id);
@@ -48,6 +62,7 @@ export class ModelRetirement {
     this.statements.get("INSERT OR IGNORE INTO rm_resets SELECT ?,generation FROM rm_clock WHERE id=1").run(id);
     const rows = this.statements.get(`SELECT item FROM ${table} ORDER BY item LIMIT ?`).all(ROWS) as { item: string }[];
     for (const row of rows) {
+      this.profiles?.removeItem(id, row.item);
       if (files) this.values.forget(id, row.item);
       this.statements.get(`DELETE FROM ${table} WHERE item=?`).run(row.item);
     }
@@ -58,6 +73,7 @@ export class ModelRetirement {
     if (rows.length || dirty.length) return false;
     this.statements.get("DELETE FROM rm_resets WHERE model=?").run(id);
     this.statements.get("DELETE FROM rm_models WHERE id=?").run(id);
+    this.profiles?.removed(id);
     this.statements.clear();
     this.store.idx.db.exec(`DROP TABLE ${table}`);
     return true;
@@ -120,7 +136,11 @@ export class ModelRetirement {
             } | null;
             if (!current) return true;
             const definition = JSON.parse(current.definition) as { bundle: string; context: string };
-            if (this.head(owner, definition.bundle)?.context === definition.context) return true;
+            if (
+              !this.profiles?.isProfile(row.id) &&
+              this.head(owner, definition.bundle)?.context === definition.context
+            )
+              return true;
             return this.retire(row.id);
           });
           if (done) break;

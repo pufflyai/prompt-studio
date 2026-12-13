@@ -82,6 +82,8 @@ const field = (value: unknown) => {
     keys(recipe, ["kind", "expression"]);
     expression(recipe.expression);
   } else if (recipe.kind === "enum") keys(recipe, ["kind", "field", "optionsParameter", "mode"]);
+  else if (recipe.kind === "markdownTitle") keys(recipe, ["kind", "fallbackPath", "empty"]);
+  else if (recipe.kind === "date") keys(recipe, ["kind", "field", "viewerParameter", "part"]);
   else throw new ReadModelError("model_shape_unsupported", "This recipe needs its indexed profile");
 };
 

@@ -13,14 +13,14 @@ export interface ModelContext {
   closing?: Promise<void>;
 }
 const yieldTurn = () => new Promise<void>((resolve) => setImmediate(resolve));
-export const waitForModel = async (job: Promise<void>, signal?: AbortSignal) => {
+export const waitForModel = async <T>(job: Promise<T>, signal?: AbortSignal) => {
   signal?.throwIfAborted();
   if (!signal) return job;
   const aborted = Promise.withResolvers<never>();
   const onAbort = () => aborted.reject(signal.reason);
   signal.addEventListener("abort", onAbort, { once: true });
   try {
-    await Promise.race([job, aborted.promise]);
+    return await Promise.race([job, aborted.promise]);
   } finally {
     signal.removeEventListener("abort", onAbort);
   }
@@ -88,6 +88,8 @@ export class ModelBindings {
     context.closing = (async () => {
       try {
         await context.job.catch(() => {});
+        if (this.storage.pinned(context.bundle)) return;
+        await this.storage.profiles.drainContext(context.bundle.id);
         for (const model of Object.values(context.bundle.models)) {
           check();
           if (!this.storage.stop(model)) return;

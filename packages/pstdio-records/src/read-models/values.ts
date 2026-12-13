@@ -7,6 +7,7 @@ import {
 } from "pstdio-sync-contracts";
 import type { Json, JsonObject } from "../core/types";
 import { ReadModelError } from "./errors";
+import { profileRecipeValue, validateProfileRecipe } from "./profile-recipes";
 import type { ModelField, ModelInputDefinition } from "./types";
 
 export const modelHash = (value: Json) => createHash("sha256").update(canonicalJson(value)).digest("hex");
@@ -63,13 +64,17 @@ export const modelFieldValue = (
   } else if (recipe?.kind === "expression") {
     current = evaluateStorageExpression(recipe.expression, resolve, { value: current });
   } else if (recipe?.kind === "enum") current = enumValue(recipe, resolve, parameters);
+  else if (recipe) current = profileRecipeValue(value, current, recipe, resolve, parameters, modelPath);
   return typedModelValue(current, field.type);
 };
 
 const validateLocalField = (field: ModelField) => {
   if (!field || !["string", "number", "boolean", "array", "object"].includes(field.type))
     throw new ReadModelError("model_input_invalid", "Invalid projected field type");
-  if (field.derive && !["string", "timestamp", "expression", "enum"].includes(field.derive.kind))
+  if (
+    field.derive &&
+    !["string", "timestamp", "expression", "enum", "markdownTitle", "date"].includes(field.derive.kind)
+  )
     throw new ReadModelError("model_shape_unsupported", "The declared projection recipe is not admitted");
   if (field.derive?.kind === "enum" && !["group", "rank"].includes(field.derive.mode))
     throw new ReadModelError("model_shape_unsupported", "This enum recipe requires its membership profile");
@@ -91,7 +96,7 @@ export const validateModelField = (
   inputs: Readonly<Record<string, ModelInputDefinition>>,
 ) => {
   validateLocalField(field);
-  const dependencies = new Set<string>();
+  const dependencies = validateProfileRecipe(field, names, inputs);
   if (field.derive?.kind === "expression") {
     validateStorageExpression(
       field.derive.expression,

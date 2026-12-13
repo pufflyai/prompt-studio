@@ -3,7 +3,14 @@ import type { Json, JsonObject } from "../core/types";
 import { ReadModelError } from "./errors";
 import { isModelFileField } from "./file-fields";
 import { modelWhereSql } from "./predicate";
-import { modelFieldTypeSql, modelOrderColumns, modelStringFromKey, modelTable, modelValueSql } from "./sql";
+import {
+  modelFieldTypeSql,
+  modelFixedNullRanks,
+  modelOrderColumns,
+  modelStringFromKey,
+  modelTable,
+  modelValueSql,
+} from "./sql";
 import type { ModelStatements } from "./statements";
 import type { CompiledModel, ModelOrder, ModelPlan, ModelProjection } from "./types";
 import { ModelValueUnavailable } from "./value-file-io";
@@ -63,8 +70,12 @@ export const modelQuerySpecs = (
 ) => {
   const where = modelWhereSql(model, plan.where, args);
   const keys = modelOrderColumns(model, order);
+  const fixed = new Set(modelFixedNullRanks(plan.where, args));
   const selected = [...columns, ...keys.map((key, index) => `${key.sql} AS k${index}`)].join(",");
-  const ordered = keys.map((key) => `${key.sql} ${key.direction}`).join(",");
+  const ordered = keys
+    .filter((key) => !fixed.has(key.sql))
+    .map((key) => `${key.sql} ${key.direction}`)
+    .join(",");
   const root = `SELECT ${selected} FROM ${modelTable(model.id)} WHERE ${where.sql}`;
   if (!after) return [{ sql: `${root} ORDER BY ${ordered} LIMIT ? OFFSET ?`, bindings: where.bindings }];
   if (after.length !== keys.length || after.some((value) => typeof value !== "string" && typeof value !== "number"))
@@ -77,6 +88,7 @@ export const modelQuerySpecs = (
       // Earlier expressions are fixed in this range; retaining them makes SQLite sort mixed-direction suffixes.
       const suffix = keys
         .slice(index)
+        .filter((part) => !fixed.has(part.sql))
         .map((part) => `${part.sql} ${part.direction}`)
         .join(",");
       return {

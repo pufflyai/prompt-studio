@@ -1,13 +1,18 @@
-import type { SQLQueryBindings } from "bun:sqlite";
 import type { JsonObject } from "../core/types";
 import type { Store } from "../store/store";
 import { ModelBindings, type ModelContext, waitForModel } from "./bindings";
 import { ModelCatalog } from "./catalog";
 import { compileModelBundle } from "./compiler";
+import {
+  type ModelCursorDescription as Cursor,
+  projectEngineSelection,
+  type ModelSelectedDescription as Selection,
+} from "./engine-projection";
+import { summarizeEngineSelection } from "./engine-summary";
 import { ReadModelError } from "./errors";
 import { onReadModelChange } from "./events";
 import { installationCheck, type ModelInstallationScope } from "./installations";
-import { type ModelProjectRequest, projectModelPage } from "./projection";
+import type { ModelProjectRequest } from "./projection";
 import { ModelQuery, modelArguments } from "./query";
 import { ModelStorage } from "./storage";
 import { type ReadModelClock, readModelClock, validateReadModelClock } from "./storage-state";
@@ -16,18 +21,6 @@ import { ModelTokens } from "./tokens";
 import type { ModelBundle, ModelReadVersion } from "./types";
 import { modelHash } from "./values";
 
-interface Selection {
-  binding: string;
-  plan: string;
-  args: JsonObject;
-  at: string;
-  fingerprint: string;
-}
-interface Cursor {
-  at: string;
-  fingerprint: string;
-  keys: SQLQueryBindings[];
-}
 /** One controller per Store/owner; host lifetime closes it before closing that Store. */
 export class ReadModelEngine {
   /** Existing admitted handles only; this does not create a controller, namespace or file. */
@@ -172,11 +165,12 @@ export class ReadModelEngine {
     );
   }
 
-  private version(context: ModelContext, inputs?: JsonObject) {
+  private version(context: ModelContext, inputs?: JsonObject, profiles?: ModelReadVersion["profiles"]) {
     return {
       clock: readModelClock(this.input.store.idx.db),
       bundle: context.bundle.id,
       stamp: this.stamp(context),
+      ...(profiles?.length ? { profiles } : {}),
       ...(inputs ? { inputs } : {}),
     };
   }
@@ -189,6 +183,7 @@ export class ReadModelEngine {
       this.input.checkInputs(version.inputs);
     }
     validateReadModelClock(this.input.store.idx.db, version.clock);
+    for (const profile of version.profiles ?? []) this.storage.profiles.validate(profile);
     if (context && (version.bundle !== context.bundle.id || version.stamp !== this.stamp(context, true)))
       throw new ReadModelError("model_read_stale");
     return version;
@@ -243,8 +238,10 @@ export class ReadModelEngine {
     const plan = context.bundle.definition.plans[input.plan];
     if (!plan) throw new ReadModelError("model_input_invalid", "Undeclared model plan");
     const args = modelArguments(plan, input.args);
-    this.query.admit(context.bundle.models[plan.model], plan, args);
-    const at = input.at ?? this.tokens.seal("at", this.version(context, options.inputs));
+    const needed = await this.storage.profiles.ensure(context.bundle, plan, [], options.signal);
+    this.query.admit(needed.model, needed.plan, args);
+    const at =
+      input.at ?? this.tokens.seal("at", this.version(context, options.inputs, needed.witness ? [needed.witness] : []));
     this.validateAt(at, context);
     const fingerprint = modelHash([context.bundle.id, input.plan, args]);
     const selection = this.tokens.seal("selection", {
@@ -253,6 +250,7 @@ export class ReadModelEngine {
       args,
       at,
       fingerprint,
+      ...(needed.witness ? { profile: needed.witness } : {}),
     } satisfies Selection);
     return { selection, at, observed: this.input.observe?.() };
   }
@@ -262,6 +260,7 @@ export class ReadModelEngine {
     const selected = this.tokens.open<Selection>("selection", selection);
     const context = this.context(selected.binding);
     this.validateAt(selected.at, context);
+    if (selected.profile) this.storage.profiles.validate(selected.profile);
     const plan = context.bundle.definition.plans[selected.plan]!;
     return { selected, context, plan, model: context.bundle.models[plan.model] };
   }
@@ -270,27 +269,21 @@ export class ReadModelEngine {
   async projectLeased(input: ModelProjectRequest, options: { signal?: AbortSignal } = {}) {
     this.check(options.signal);
     await this.input.store.durable();
-    const { selected, context, plan, model } = this.selected(input.selection, options.signal);
-    const after = input.after ? this.tokens.open<Cursor>("cursor", input.after) : undefined;
-    if (after && (after.at !== selected.at || after.fingerprint !== selected.fingerprint))
-      throw new ReadModelError("model_read_stale");
-    return projectModelPage({
-      query: this.query,
-      storage: this.storage,
-      model,
-      plan,
-      args: selected.args,
+    const { selected, context } = this.selected(input.selection, options.signal);
+    return projectEngineSelection({
+      selected,
+      context,
       request: input,
-      after: after?.keys,
-      at: selected.at,
       signal: options.signal,
+      storage: this.storage,
+      query: this.query,
+      openCursor: (value) => this.tokens.open<Cursor>("cursor", value),
+      sealCursor: (value) => this.tokens.seal("cursor", value),
       check: () => {
         this.check(options.signal);
         this.validateAt(selected.at, context);
       },
       observe: () => this.input.observe?.(),
-      cursor: (keys) =>
-        this.tokens.seal("cursor", { at: selected.at, fingerprint: selected.fingerprint, keys } satisfies Cursor),
     });
   }
 
@@ -303,25 +296,30 @@ export class ReadModelEngine {
     }
   }
 
-  collectValues() {
+  async collectValues() {
     this.check();
+    await this.storage.profiles.collect(() => this.check());
     return this.storage.values.collect(() => this.check());
   }
 
   async summarize(input: { selection: string; summary: string }, options: { signal?: AbortSignal } = {}) {
     this.check(options.signal);
     await this.input.store.durable();
-    const { selected, context, plan, model } = this.selected(input.selection, options.signal);
-    const definition = plan.summaries?.[input.summary];
-    if (!definition) throw new ReadModelError("model_input_invalid", "Undeclared model summary");
-    const check = () => {
-      this.check(options.signal);
-      this.context(selected.binding);
-      this.validateAt(selected.at, context);
-    };
-    const result = await this.summaries.reduce(model, plan, selected.args, definition, check, selected.fingerprint);
-    check();
-    return { ...result, at: selected.at, observed: this.input.observe?.() };
+    const { selected, context } = this.selected(input.selection, options.signal);
+    return summarizeEngineSelection({
+      selected,
+      context,
+      name: input.summary,
+      signal: options.signal,
+      storage: this.storage,
+      summaries: this.summaries,
+      check: () => {
+        this.check(options.signal);
+        this.context(selected.binding);
+        this.validateAt(selected.at, context);
+      },
+      observe: () => this.input.observe?.(),
+    });
   }
 
   async validate(input: { at: string }, options: { signal?: AbortSignal } = {}) {

@@ -1,7 +1,7 @@
 import type { SQLQueryBindings } from "bun:sqlite";
 import type { Json, JsonObject } from "../core/types";
 import { ReadModelError } from "./errors";
-import { modelStringKey, modelValueSql, modelValueTypeSql } from "./sql";
+import { modelNullRankSql, modelOrderValueSql, modelStringKey, modelValueSql, modelValueTypeSql } from "./sql";
 import type { CompiledModel, ModelInput, ModelPlan, ModelPredicate } from "./types";
 import { modelHash } from "./values";
 
@@ -79,7 +79,7 @@ class PredicateCompiler {
     if (value === null) return "0";
     const string = this.model.definition.fields[field].type === "string";
     this.bindings.push(string ? modelStringKey(String(value)) : (value as SQLQueryBindings));
-    return `(${modelValueTypeSql(field)} IS NOT NULL AND ${modelValueTypeSql(field)}<>'null' AND ${modelValueSql(string ? "o" : "v", field)} ${comparison} ?)`;
+    return `(${modelNullRankSql(field)}=0 AND ${modelOrderValueSql(this.model, field)} ${comparison} ?)`;
   }
 }
 

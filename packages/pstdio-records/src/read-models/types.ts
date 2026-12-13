@@ -1,5 +1,6 @@
 import type { StorageExpression } from "pstdio-sync-contracts";
 import type { Json, JsonObject } from "../core/types";
+import type { ProfileWitness } from "./profile-layout";
 import type { ReadModelClock } from "./storage-state";
 
 export type ModelValueType = "string" | "number" | "boolean" | "array" | "object";
@@ -10,6 +11,8 @@ export interface ModelField {
   derive?:
     | { kind: "string" }
     | { kind: "timestamp" }
+    | { kind: "markdownTitle"; fallbackPath: readonly string[]; empty: string }
+    | { kind: "date"; field: string; viewerParameter: string; part: "day" | "text" | "timestamp" }
     | { kind: "expression"; expression: StorageExpression }
     | { kind: "enum"; field: string; optionsParameter: string; mode: "group" | "rank" };
 }
@@ -28,6 +31,7 @@ export type ModelPredicate =
 export interface ModelOrder {
   field: string;
   direction: "asc" | "desc";
+  localeParameter?: string;
 }
 export interface ModelSummaryDefinition {
   groupBy?: readonly string[];
@@ -67,7 +71,10 @@ export interface CompiledModel {
   name: string;
   definition: ModelDefinition;
   fields: readonly string[];
-  extract(value: JsonObject): JsonObject;
+  extract(value: JsonObject, fields?: readonly string[]): JsonObject;
+  parameters?: JsonObject;
+  dependencies?: ReadonlyMap<string, ReadonlySet<string>>;
+  deferred?: ReadonlySet<string>;
 }
 export interface CompiledBundle {
   id: string;
@@ -78,6 +85,7 @@ export interface CompiledBundle {
   parameters: JsonObject;
 }
 export interface ModelReadVersion {
+  profiles?: readonly ProfileWitness[];
   clock: ReadModelClock;
   bundle: string;
   stamp: string;

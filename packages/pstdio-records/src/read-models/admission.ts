@@ -2,7 +2,14 @@ import { ReadModelError } from "./errors";
 import { isModelFileField } from "./file-fields";
 import { validateModelPredicate } from "./predicate";
 import { modelPredicateFields } from "./sql";
-import type { CompiledModel, ModelField, ModelOrder, ModelPlan, ModelSummaryDefinition } from "./types";
+import type {
+  CompiledModel,
+  ModelField,
+  ModelInputDefinition,
+  ModelOrder,
+  ModelPlan,
+  ModelSummaryDefinition,
+} from "./types";
 
 export const invalidModel = (message: string): never => {
   throw new ReadModelError("model_input_invalid", message);
@@ -48,15 +55,22 @@ const validateSummary = (fields: Readonly<Record<string, ModelField>>, summary: 
   for (const field of summary.fingerprint ?? []) knownModelField(fields, field);
 };
 
-const validateOrder = (fields: Readonly<Record<string, ModelField>>, orderBy: readonly ModelOrder[]) => {
+const validateOrder = (
+  fields: Readonly<Record<string, ModelField>>,
+  orderBy: readonly ModelOrder[],
+  inputs: Readonly<Record<string, ModelInputDefinition>>,
+) => {
   if (!Array.isArray(orderBy) || orderBy.length > 3) invalidModel("Plan needs an admitted Planner order");
   for (const order of orderBy) {
     knownModelField(fields, order.field);
-    if (isModelFileField(fields[order.field]))
+    if (isModelFileField(fields[order.field]) && order.localeParameter === undefined)
       throw new ReadModelError("model_shape_unsupported", "This order needs its owned comparison profile");
     if (!["asc", "desc"].includes(order.direction)) invalidModel("Invalid model order direction");
-    if ("localeParameter" in order)
-      throw new ReadModelError("model_shape_unsupported", "This order requires the comparison dictionary profile");
+    if (
+      order.localeParameter !== undefined &&
+      (fields[order.field].type !== "string" || inputs[order.localeParameter]?.type !== "string")
+    )
+      invalidModel("A locale order needs a declared string field and string input");
   }
 };
 
@@ -64,6 +78,7 @@ export const validateModelPlan = (
   planName: string,
   plan: ModelPlan,
   models: Readonly<Record<string, CompiledModel>>,
+  inputs: Readonly<Record<string, ModelInputDefinition>> = {},
 ) => {
   modelName(planName);
   if (!plan || typeof plan !== "object" || Array.isArray(plan)) invalidModel("Invalid named model plan");
@@ -73,7 +88,7 @@ export const validateModelPlan = (
   if ("view" in plan) throw new ReadModelError("model_shape_unsupported", "This plan requires a renderer profile");
   if (!Array.isArray(plan.fields)) invalidModel("A plan needs declared projection fields");
   for (const field of plan.fields) knownModelField(fields, field);
-  validateOrder(fields, plan.orderBy);
+  validateOrder(fields, plan.orderBy, inputs);
   for (const field of modelPredicateFields(plan.where)) {
     knownModelField(fields, field);
     if (isModelFileField(fields[field]))

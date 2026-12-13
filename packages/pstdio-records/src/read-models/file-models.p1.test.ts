@@ -4,7 +4,7 @@ import { compileModelBundle } from "./compiler";
 import { definitionModel, fileModelFixture } from "./file-model.fixture";
 import { modelQuerySpecs } from "./query";
 import { modelStringKey } from "./sql";
-import { ModelValueUnavailable } from "./value-file-io";
+import { ModelValueIO, ModelValueUnavailable } from "./value-file-io";
 
 test("an indexed definition window distinguishes exactly 500 rows from an actual overflow", async () => {
   const f = await fileModelFixture(
@@ -45,10 +45,14 @@ test("reopened value profiles hydrate only selected files and keep payloads out 
     await f.reopen();
     let sourceDecodes = 0;
     let valueDecodes = 0;
+    const read = ModelValueIO.prototype.read;
+    const reading = spyOn(ModelValueIO.prototype, "read").mockImplementation(function (this: ModelValueIO, ref) {
+      valueDecodes++;
+      return read.call(this, ref);
+    });
     const parse = JSON.parse;
     const decoding = spyOn(JSON, "parse").mockImplementation((text, reviver) => {
-      if (text.includes('"record-model-value-v1"')) valueDecodes++;
-      else if (text.includes('"private payload')) sourceDecodes++;
+      if (!text.includes('"record-model-value-v1"') && text.includes('"private payload')) sourceDecodes++;
       return parse(text, reviver);
     });
     try {
@@ -93,6 +97,7 @@ test("reopened value profiles hydrate only selected files and keep payloads out 
       await selected.close();
     } finally {
       decoding.mockRestore();
+      reading.mockRestore();
     }
   } finally {
     await f.close();

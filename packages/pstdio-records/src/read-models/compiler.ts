@@ -8,9 +8,10 @@ import {
   validateModelPlan,
 } from "./admission";
 import { ReadModelError } from "./errors";
+import { modelFieldGraph } from "./field-graph";
 import { validateModelBundleShape } from "./shape";
 import type { CompiledBundle, CompiledModel, ModelBundle, ModelDefinition } from "./types";
-import { modelFieldValue, modelHash, validateModelField } from "./values";
+import { modelFieldValue, modelHash } from "./values";
 
 const compileModel = (
   owner: string,
@@ -29,26 +30,8 @@ const compileModel = (
     throw new ReadModelError("model_shape_unsupported", "This model requires an indexed relation profile");
   if (!definition.fields || typeof definition.fields !== "object" || Array.isArray(definition.fields))
     invalid("A model needs typed fields");
-  const fields = Object.keys(definition.fields);
-  const names = new Set(fields);
-  const dependencies = new Map<string, Set<string>>();
-  for (const field of fields) {
-    name(field);
-    const descriptor = definition.fields[field];
-    if (descriptor && "lookup" in descriptor)
-      throw new ReadModelError("model_shape_unsupported", "This field requires an indexed relation profile");
-    dependencies.set(field, validateModelField(descriptor, names, inputs));
-  }
-  const checked = new Set<string>();
-  const checkDependencies = (field: string, visiting: ReadonlySet<string>) => {
-    if (checked.has(field)) return;
-    if (visiting.has(field)) invalid("Model recipe has a dependency cycle");
-    const next = new Set([...visiting, field]);
-    for (const dependency of dependencies.get(field) ?? []) checkDependencies(dependency, next);
-    checked.add(field);
-  };
-  for (const field of fields) checkDependencies(field, new Set());
-  const extract = (value: JsonObject) => {
+  const { fields, dependencies, deferred } = modelFieldGraph(definition, inputs);
+  const extract = (value: JsonObject, selected: readonly string[] = fields.filter((field) => !deferred.has(field))) => {
     const result: JsonObject = Object.create(null);
     const complete = new Set<string>();
     const visiting = new Set<string>();
@@ -63,7 +46,7 @@ const compileModel = (
       if (current !== undefined) result[field] = current;
       return current;
     };
-    fields.forEach(resolve);
+    selected.forEach(resolve);
     return result;
   };
   // Resolve the static dependency graph even when a new source kind has no records yet.
@@ -74,6 +57,9 @@ const compileModel = (
     definition,
     fields,
     extract,
+    parameters,
+    dependencies,
+    deferred,
   };
 };
 
@@ -101,6 +87,7 @@ export const compileModelBundle = (
       compileModel(owner, id, key, model, captured, definition.inputs ?? {}, options.validateOnly),
     ]),
   );
-  for (const [planName, plan] of Object.entries(definition.plans)) validateModelPlan(planName, plan, models);
+  for (const [planName, plan] of Object.entries(definition.plans))
+    validateModelPlan(planName, plan, models, definition.inputs);
   return { id, owner, fingerprint, definition, models, parameters: captured };
 };

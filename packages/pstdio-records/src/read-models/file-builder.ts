@@ -1,6 +1,7 @@
 import type { JsonObject } from "../core/types";
 import type { Store } from "../store/store";
 import { ReadModelError } from "./errors";
+import { modelFileFields } from "./file-fields";
 import { ModelProjectionFailure } from "./projection-error";
 import { modelRowData, modelStringKey, modelTable } from "./sql";
 import type { ModelStatements } from "./statements";
@@ -35,6 +36,17 @@ interface Prepared {
   captured: Captured;
   fields?: JsonObject;
   values: ModelPreparedValues;
+  metadata?: { publish(): void; close(): void };
+}
+export interface ModelPreparationHooks {
+  prepare(
+    model: CompiledModel,
+    item: string,
+    fields: JsonObject,
+    values: ModelPreparedValues,
+    signal: AbortSignal,
+  ): Promise<{ publish(): void; close(): void }>;
+  remove(model: CompiledModel, item: string): void;
 }
 const ROWS = 500;
 const BYTES = 4 * 1024 * 1024;
@@ -45,6 +57,7 @@ export class ModelFileBuilder {
     private readonly store: Store,
     private readonly statements: ModelStatements,
     private readonly values: ModelValueStore,
+    private readonly hooks?: ModelPreparationHooks,
   ) {}
 
   private state(model: CompiledModel) {
@@ -68,6 +81,7 @@ export class ModelFileBuilder {
       item: string;
     }[];
     for (const { item } of rows) {
+      this.hooks?.remove(model, item);
       this.values.forget(model.id, item);
       this.statements.get(`DELETE FROM ${modelTable(model.id)} WHERE item=?`).run(item);
     }
@@ -150,7 +164,18 @@ export class ModelFileBuilder {
     } catch (error) {
       throw new ModelProjectionFailure(captured.item, error);
     }
-    return { captured, fields, values: await this.values.prepare(model, fields, signal) };
+    const values = await this.values.prepare(model, fields, signal);
+    try {
+      return {
+        captured,
+        fields,
+        values,
+        metadata: await this.hooks?.prepare(model, captured.item, fields, values, signal),
+      };
+    } catch (error) {
+      this.values.release(values);
+      throw error;
+    }
   }
 
   private same(current: Source | null, captured: Source | null) {
@@ -181,11 +206,13 @@ export class ModelFileBuilder {
         continue;
       }
       if (row.fields) {
-        this.values.publish(model, item, row.values);
+        row.metadata?.publish();
+        if (modelFileFields(model).length) this.values.publish(model, item, row.values);
         this.statements
           .get(`INSERT OR REPLACE INTO ${modelTable(model.id)} VALUES(?,?,?)`)
           .run(item, modelStringKey(item), modelRowData(model, row.fields));
       } else {
+        this.hooks?.remove(model, item);
         this.values.forget(model.id, item);
         this.statements.get(`DELETE FROM ${modelTable(model.id)} WHERE item=?`).run(item);
       }
@@ -198,7 +225,7 @@ export class ModelFileBuilder {
   }
 
   async step(model: CompiledModel, signal: AbortSignal) {
-    this.values.initialize();
+    if (modelFileFields(model).length) this.values.initialize();
     const captured = this.store.readModelPlan(() => {
       signal.throwIfAborted();
       return this.capture(model);
@@ -218,7 +245,10 @@ export class ModelFileBuilder {
       failure = error;
       failed = true;
     }
-    for (const row of prepared) this.values.release(row.values);
+    for (const row of prepared) {
+      row.metadata?.close();
+      this.values.release(row.values);
+    }
     try {
       await this.values.collect(() => {});
     } catch (cleanup) {

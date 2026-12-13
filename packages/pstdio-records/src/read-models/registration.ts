@@ -38,6 +38,7 @@ export const registerModelStorage = (
     statements.get("INSERT OR IGNORE INTO rm_sources VALUES(?,?)").run(model.id, kind);
   for (const plan of Object.values(bundle.definition.plans)) {
     if (plan.model !== model.name) continue;
+    if (plan.orderBy.some((order) => order.localeParameter !== undefined || model.deferred?.has(order.field))) continue;
     const prefix = modelEqualityFields(plan.where).map((field) => modelValueSql("h", field));
     const residual = modelPredicateFields(plan.where).flatMap((field) => [
       modelValueSql("h", field),

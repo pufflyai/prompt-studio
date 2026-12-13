@@ -44,6 +44,7 @@ export class ModelValueStore {
   }
 
   async prepare(model: CompiledModel, fields: JsonObject, signal: AbortSignal): Promise<ModelPreparedValues> {
+    if (!modelFileFields(model).length) return new Map();
     this.initialize();
     const prepared = new Map<string, PreparedModelValue>();
     try {
@@ -68,6 +69,47 @@ export class ModelValueStore {
 
   release(prepared: ModelPreparedValues) {
     for (const value of prepared.values()) value.close();
+  }
+
+  prepareValue(value: string, signal?: AbortSignal) {
+    this.initialize();
+    return this.files!.prepare(value, {
+      signal,
+      beforePublish: (ref, operation) => this.state.prepared(ref, operation),
+    });
+  }
+
+  identity(value: string) {
+    this.assertAvailable();
+    return this.files!.identity(value);
+  }
+
+  async recoverPreparation(ref: ModelValueRef, signal: AbortSignal) {
+    this.initialize();
+    let after = "";
+    for (;;) {
+      signal.throwIfAborted();
+      const candidates = this.state.matchingPreparations(ref, after);
+      for (const { operation } of candidates) {
+        const value = this.files!.preparation(ref, operation);
+        if (value !== undefined)
+          return this.files!.prepare(value, {
+            signal,
+            beforePublish: (prepared, id) => this.state.prepared(prepared, id),
+          });
+      }
+      if (candidates.length < 500) return undefined;
+      after = candidates.at(-1)!.operation;
+      await new Promise<void>((resolve) => setImmediate(resolve));
+    }
+  }
+
+  retainRef(root: string, ref: ModelValueRef) {
+    this.state.root(root, ref);
+  }
+
+  unroot(root: string) {
+    this.state.unroot(root);
   }
 
   /** Existing checked Store plan only; no file operation or nested plan occurs here. */

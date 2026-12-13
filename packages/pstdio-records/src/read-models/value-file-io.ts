@@ -17,6 +17,7 @@ export class ModelValueUnavailable extends Error {
 }
 class ModelValueIntegrityFailure extends Error {}
 const checksum = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
+const STRING_HEADER = Buffer.from("record-model-string-v1\0", "ascii");
 const validRef = (ref: ModelValueRef) => {
   if (!/^[a-f0-9]{64}$/.test(ref.sha256) || !Number.isSafeInteger(ref.byteLength) || ref.byteLength < 1)
     throw new ModelValueUnavailable(new Error("Invalid read-model value reference"));
@@ -53,14 +54,21 @@ export class ModelValueIO {
   }
 
   snapshot(value: Json) {
-    const bytes = Buffer.from(canonicalJson({ format: "record-model-value-v1", value }), "utf8");
+    const bytes =
+      typeof value === "string"
+        ? Buffer.concat([STRING_HEADER, Buffer.from(value, "utf16le")])
+        : Buffer.from(canonicalJson({ format: "record-model-value-v1", value }), "utf8");
     return { ref: Object.freeze({ sha256: checksum(bytes), byteLength: bytes.byteLength }), bytes };
   }
 
   read(ref: ModelValueRef): Json {
+    return this.readPath(ref, this.path(ref));
+  }
+
+  private readPath(ref: ModelValueRef, path: string): Json {
     let fd: number | undefined;
     try {
-      fd = openSync(this.path(ref), "r");
+      fd = openSync(path, "r");
       const before = fstatSync(fd);
       if (!before.isFile() || before.size !== ref.byteLength)
         throw new ModelValueIntegrityFailure("Read-model value length mismatch");
@@ -68,6 +76,10 @@ export class ModelValueIO {
       const after = fstatSync(fd);
       if (before.ino !== after.ino || after.size !== ref.byteLength || checksum(bytes) !== ref.sha256)
         throw new ModelValueIntegrityFailure("Read-model value checksum mismatch");
+      if (bytes.subarray(0, STRING_HEADER.length).equals(STRING_HEADER)) {
+        if ((bytes.length - STRING_HEADER.length) % 2) throw new ModelValueIntegrityFailure("Invalid string units");
+        return bytes.subarray(STRING_HEADER.length).toString("utf16le");
+      }
       const decoded = jsonSchema.parse(JSON.parse(bytes.toString("utf8")));
       if (!decoded || Array.isArray(decoded) || typeof decoded !== "object") throw new Error("Invalid value file");
       if (decoded.format !== "record-model-value-v1" || !Object.hasOwn(decoded, "value"))
@@ -78,6 +90,17 @@ export class ModelValueIO {
       throw new ModelValueUnavailable(error);
     } finally {
       if (fd !== undefined) closeSync(fd);
+    }
+  }
+
+  readPreparation(ref: ModelValueRef, operation: string) {
+    try {
+      return this.readPath(ref, this.temporary(ref, operation));
+    } catch (error) {
+      if (!(error instanceof ModelValueUnavailable)) throw error;
+      const code = (error.cause as NodeJS.ErrnoException)?.code;
+      if (code && code !== "ENOENT") throw error;
+      return undefined;
     }
   }
 

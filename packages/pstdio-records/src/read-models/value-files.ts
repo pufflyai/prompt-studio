@@ -107,6 +107,16 @@ export class ModelValueFiles {
     return this.io.read(ref);
   }
 
+  identity(value: Json) {
+    return this.io.snapshot(value).ref;
+  }
+
+  preparation(ref: ModelValueRef, operation: string) {
+    this.check();
+    // The verified bytes are captured synchronously before their producer can unlink its temporary file.
+    return this.io.readPreparation(ref, operation);
+  }
+
   /** Source snapshots pin the selected immutable version even after its mutable row ref changes. */
   lease(input: ModelValueRef, signal?: AbortSignal) {
     this.check(signal);

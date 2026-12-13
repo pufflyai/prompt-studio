@@ -64,20 +64,25 @@ export interface ModelOrderColumn {
   sql: string;
   direction: "asc" | "desc";
 }
+export const modelNullRankSql = (field: string) =>
+  `CASE WHEN ${modelValueTypeSql(field)} IS NULL OR ${modelValueTypeSql(field)}='null' THEN 1 ELSE 0 END`;
+export const modelOrderValueSql = (model: CompiledModel, field: string) => {
+  const string = model.definition.fields[field].type === "string";
+  return `coalesce(${modelValueSql(string ? "o" : "v", field)},${string ? "''" : "0"})`;
+};
 export const modelOrderColumns = (model: CompiledModel, order: readonly ModelOrder[]): ModelOrderColumn[] => [
   ...order.flatMap((entry) => {
     const field = model.definition.fields[entry.field];
     if (!field) throw new ReadModelError("model_input_invalid", "Unknown order field");
     if (isModelFileField(field))
       throw new ReadModelError("model_shape_unsupported", "This order needs its file comparison profile");
-    const string = field.type === "string";
     return [
       {
-        sql: `CASE WHEN ${modelValueTypeSql(entry.field)} IS NULL OR ${modelValueTypeSql(entry.field)}='null' THEN 1 ELSE 0 END`,
+        sql: modelNullRankSql(entry.field),
         direction: "asc" as const,
       },
       {
-        sql: `coalesce(${modelValueSql(string ? "o" : "v", entry.field)},${string ? "''" : "0"})`,
+        sql: modelOrderValueSql(model, entry.field),
         direction: entry.direction,
       },
     ];
@@ -98,4 +103,18 @@ export const modelPredicateFields = (predicate?: ModelPredicate): string[] => {
     return [...new Set(("all" in predicate ? predicate.all : predicate.any).flatMap(modelPredicateFields))];
   if ("not" in predicate) return modelPredicateFields(predicate.not);
   return "field" in predicate ? [predicate.field] : [];
+};
+
+/** These expressions are explicitly equal to zero in the emitted positive range predicates. */
+export const modelFixedNullRanks = (predicate: ModelPredicate | undefined, args: JsonObject): string[] => {
+  if (!predicate) return [];
+  if ("all" in predicate) return [...new Set(predicate.all.flatMap((child) => modelFixedNullRanks(child, args)))];
+  if (!("field" in predicate) || !["gt", "gte", "lt", "lte"].includes(predicate.op) || !("value" in predicate))
+    return [];
+  const value = predicate.value;
+  const actual =
+    value && typeof value === "object" && !Array.isArray(value) && Object.hasOwn(value, "parameter")
+      ? args[String(value.parameter)]
+      : value;
+  return actual === null ? [] : [modelNullRankSql(predicate.field)];
 };

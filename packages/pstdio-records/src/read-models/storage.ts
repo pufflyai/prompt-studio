@@ -4,6 +4,7 @@ import { ReadModelError } from "./errors";
 import { ModelFileBuilder } from "./file-builder";
 import { modelFileFields } from "./file-fields";
 import { ModelInstallations } from "./installations";
+import { ModelProfiles } from "./profiles";
 import { ModelProjectionFailure } from "./projection-error";
 import { registerModelStorage } from "./registration";
 import { ModelRetirement } from "./retirement";
@@ -37,6 +38,7 @@ export class ModelStorage {
   readonly retirement: ModelRetirement;
   readonly installations: ModelInstallations;
   readonly values: ModelValueStore;
+  readonly profiles: ModelProfiles;
   private readonly fileBuilder: ModelFileBuilder;
   private readonly materializers = new Map<string, () => void>();
   constructor(
@@ -48,7 +50,10 @@ export class ModelStorage {
     this.values = new ModelValueStore(store, owner, valueRoot);
     this.fileBuilder = new ModelFileBuilder(store, this.statements, this.values);
     this.installations = new ModelInstallations(store);
-    this.retirement = new ModelRetirement(store, this.statements, this.installations, this.values);
+    this.profiles = new ModelProfiles(store, this.statements, owner, this.values, (model) =>
+      this.retirement.step(model),
+    );
+    this.retirement = new ModelRetirement(store, this.statements, this.installations, this.values, this.profiles);
   }
 
   register(bundle: CompiledBundle) {
@@ -278,6 +283,8 @@ export class ModelStorage {
     for (const unregister of this.materializers.values()) unregister();
     this.materializers.clear();
     try {
+      await this.profiles.close();
+      await this.profiles.collect(() => {});
       await this.values.close();
     } finally {
       this.statements.close();
