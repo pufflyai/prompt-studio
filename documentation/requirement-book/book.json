@@ -2825,6 +2825,42 @@
       "governing": ["RB 1.A.3"]
     },
     {
+      "ref": "RB 2.A.3",
+      "chapter": 2,
+      "title": "Common workspace scratch location",
+      "level": 2,
+      "statement": "Workspace-owned scratch is disposable execution data tied to a workspace's lifecycle. Use `scratch/<workspace-id>/` under provider-managed runtime storage as its single root on the workspace's execution target. The provider resolves the physical storage base outside project sources and durable project storage. Extension-owned project working files follow RB 7.A.11. Tools must allocate and register workspace scratch through the public workspace interface before use. The public interface reports an unavailable root as an allocation failure. Allocation and reclamation must stay within the owning workspace's scratch root, including when paths change after registration. The workspace lifecycle must reclaim registered scratch on the execution target during normal workspace deletion, removal of workspace backing, or retirement of a workspace when its project or local project copy is removed. Keep cleanup ownership across host restarts and removal of the allocating tool. Report retryable cleanup failures.",
+      "rationale": "A common location makes disposable files from any tool discoverable and eligible for workspace cleanup.",
+      "status": "accepted",
+      "section": "Behavior",
+      "acceptance": [
+        {
+          "statement": "Two tools working in the same workspace allocate below the same scratch root. Local folder and remote providers resolve the root on the execution target, and different workspaces on the same target get distinct roots.",
+          "tests": []
+        },
+        {
+          "statement": "An allocation that would escape the owning root, including through a symbolic link, fails before writing. Cleanup preserves an external target if a registered path later points outside the root. An unavailable root returns an allocation failure.",
+          "tests": []
+        },
+        {
+          "statement": "Normal workspace deletion and backing removal each reclaim registered scratch. Removing a project or local project copy reclaims scratch for its retired default workspace on that target and preserves its user-selected source folder. A workspace in a different project on the same execution target keeps access to its scratch.",
+          "tests": []
+        },
+        {
+          "statement": "Cleanup can recover registered scratch after a host restart or removal of the allocating tool. An unreachable execution target leaves the allocation recorded for retry and surfaces the cleanup failure.",
+          "tests": []
+        }
+      ],
+      "related": [
+        "RB 7.A.11",
+        "RB 6.A.32"
+      ],
+      "governing": [
+        "RB 1.A.3",
+        "RB 2.A.2"
+      ]
+    },
+    {
       "ref": "RB 7.A.12",
       "chapter": 7,
       "title": "Keep structured records small",
