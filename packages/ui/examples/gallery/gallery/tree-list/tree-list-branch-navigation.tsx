@@ -22,6 +22,11 @@ const NavigableBranch = () => {
                 children: [{ id: "note", label: "First note", navigationIntent: { id: "resource", payload: "note" } }],
               },
               { id: "long-label", label: "A navigation title that is too long to fit in the sidebar" },
+              {
+                id: "long-menu-label",
+                label: "A navigation menu title that is too long to fit in the sidebar",
+                menuItems: [{ id: "details", label: "View details", onAction: () => setOpened("Details") }],
+              },
             ],
           },
         ]}

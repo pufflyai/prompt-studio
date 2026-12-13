@@ -36,4 +36,50 @@ test("the sidebar shows the full label only when it is truncated", async ({ page
   await truncated.press("ArrowUp");
   await expect(short).toBeFocused();
   await expect(tooltip).toBeHidden();
+  await short.evaluate(
+    () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+  );
+
+  await short.press("ArrowDown");
+  await expect(tooltip).toHaveText(label);
+  await truncated.press("Escape");
+  const shortLabel = short.getByText("Notes", { exact: true });
+  await shortLabel.evaluate((element) => {
+    element.style.maxWidth = "0px";
+    return new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  });
+  await expect.poll(() => shortLabel.evaluate((element) => element.clientWidth)).toBe(0);
+  await expect(truncated).toBeFocused();
+  await expect(frame.getByRole("tooltip", { name: "Notes", exact: true })).toBeHidden();
+});
+
+test("a clipped navigation row reveals its title and still opens its menu", async ({ page }) => {
+  const frame = await openCanvasPreview(
+    page,
+    "packages/ui/examples/gallery/gallery/tree-list.canvas.tsx#BranchNavigation",
+  );
+  const title = "A navigation menu title that is too long to fit in the sidebar";
+  const previousTitle = "A navigation title that is too long to fit in the sidebar";
+  const row = frame.getByRole("button", { name: title, exact: true });
+  const tooltip = frame.getByRole("tooltip", { name: title, exact: true });
+  await row.hover();
+  await expect(tooltip).toHaveText(title);
+  await page.mouse.move(0, 0);
+  await expect(tooltip).toBeHidden();
+
+  const previous = frame.getByRole("option", { name: previousTitle, exact: true });
+  const first = frame.getByRole("option", { name: "Notes", exact: true });
+  await first.focus();
+  await first.press("ArrowDown");
+  await expect(previous).toBeFocused();
+  const previousTooltip = frame.getByRole("tooltip", { name: previousTitle, exact: true });
+  await expect(previousTooltip).toBeVisible();
+  await previous.press("ArrowDown");
+  await expect(row).toBeFocused();
+  await expect(tooltip).toHaveText(title);
+  await expect(previousTooltip).toBeHidden();
+  await row.click();
+  await expect(tooltip).toBeHidden();
+  await frame.getByRole("menuitem", { name: "View details" }).click();
+  await expect(frame.getByRole("status")).toHaveText("Details");
 });

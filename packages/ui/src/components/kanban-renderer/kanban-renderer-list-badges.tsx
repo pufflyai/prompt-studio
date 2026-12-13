@@ -90,6 +90,8 @@ export const KanbanRendererListBadges = (props: { item: KanbanRendererListItem }
               aria-label="Show row properties"
               onFocus={rememberFocus}
               onMouseDown={preventRowAccessoryDrag}
+              onPointerDown={(event) => event.stopPropagation()}
+              onContextMenu={(event) => event.stopPropagation()}
               onClick={(event) => event.stopPropagation()}
               onKeyDown={(event) => event.stopPropagation()}
             >
@@ -104,6 +106,8 @@ export const KanbanRendererListBadges = (props: { item: KanbanRendererListItem }
                 width="max-content"
                 maxW="xs"
                 p="xs"
+                onPointerDown={(event) => event.stopPropagation()}
+                onContextMenu={(event) => event.stopPropagation()}
                 onClick={(event) => event.stopPropagation()}
                 onDragStart={(event) => event.stopPropagation()}
               >

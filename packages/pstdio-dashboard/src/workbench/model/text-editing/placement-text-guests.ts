@@ -3,6 +3,7 @@ import type { TextEditingEvent, TextEditingRequest } from "@pstdio/sdk/extension
 import { createNativeDocumentKey } from "pstdio-api-contracts";
 import type { HostEventPublisher } from "pstdio-extensions/bridge/host";
 import { registerPlacementCloseGuard } from "../controllers/composition/placement-close-guards";
+import type { PlacementViewerInvocation } from "../controllers/resource-viewers/viewer-captures";
 import type { WorkbenchPanelInstance } from "../registries/layout/layout-model";
 import type { WorkbenchCore } from "../workbench-core-types";
 import { isWorkbenchRetiring } from "../workbench-required-work";
@@ -79,9 +80,8 @@ const retire = (state: Ownership, owner: Owner, retryFailed = true) => {
   return settled.promise;
 };
 
-const createOwner = (input: PlacementTextGuestInput, state: Ownership) => {
+const createOwner = (input: PlacementTextGuestInput, state: Ownership, invocation: PlacementViewerInvocation) => {
   const { workbench, placement, projectId, events } = input;
-  const invocation = workbench.viewers.captureContext(placement.placementIdentity);
   const selectedScope = scopeKey(input.scope);
   const cleanups: (() => void)[] = [];
   const presence = createPlacementTextPresence(workbench);
@@ -154,6 +154,7 @@ const createOwner = (input: PlacementTextGuestInput, state: Ownership) => {
     retainPlacementTextOnRemoval({
       workbench,
       placement,
+      invocation,
       projectId,
       current: () => owner.current(),
       close: () => owner.close(),
@@ -173,9 +174,9 @@ const createOwner = (input: PlacementTextGuestInput, state: Ownership) => {
       void retire(state, owner).catch(report);
     }),
   );
-  if (placement.placementIdentity)
+  if (invocation.getPlacementIdentity())
     cleanups.push(
-      registerPlacementCloseGuard(workbench, placement.placementIdentity, async () => {
+      registerPlacementCloseGuard(workbench, invocation, async () => {
         if (
           placement.resource &&
           workbench.resources.wasRemovedSince(placement.resource, invocation.removalVersion ?? 0)
@@ -196,7 +197,7 @@ const createOwner = (input: PlacementTextGuestInput, state: Ownership) => {
 };
 
 /** One public guest belongs to one live presentation, including while its connection opens. */
-const placementTextOwner = (input: PlacementTextGuestInput, removalVersion: number) => {
+const placementTextOwner = (input: PlacementTextGuestInput, invocation: PlacementViewerInvocation) => {
   if (isWorkbenchRetiring(input.workbench)) throw closed();
   const state = getOwnership(input.workbench);
   // Failed forced cleanup stays owned. A later request or Workbench disposal retries it.
@@ -210,17 +211,17 @@ const placementTextOwner = (input: PlacementTextGuestInput, removalVersion: numb
   if (!owner) {
     if (
       state.disposal ||
-      (input.placement.resource && input.workbench.resources.wasRemovedSince(input.placement.resource, removalVersion))
+      (input.placement.resource &&
+        input.workbench.resources.wasRemovedSince(input.placement.resource, invocation.removalVersion ?? 0))
     )
       throw closed();
-    owner = createOwner(input, state);
+    owner = createOwner(input, state, invocation);
   }
   return owner;
 };
 
-export const createPlacementTextRequester = (input: PlacementTextGuestInput) => {
+export const createPlacementTextRequester = (input: PlacementTextGuestInput, invocation: PlacementViewerInvocation) => {
   let admittedOwner: Owner | undefined;
-  const invocation = input.workbench.viewers.captureContext(input.placement.placementIdentity);
   return async <Request extends TextEditingRequest>(request: Request) => {
     // Pin cleanup to this adapter's admitted owner, including after its viewer lease expires.
     // A publisher can be reused by a successor; looking it up again could release the wrong member.
@@ -238,7 +239,7 @@ export const createPlacementTextRequester = (input: PlacementTextGuestInput) => 
     // A retained owner can drain after removal; its old requester cannot admit another member.
     const owner = placementTextOwner(
       request.operation === "openSelected" ? { ...input, initialMemberId: request.memberId } : input,
-      invocation.removalVersion ?? 0,
+      invocation,
     );
     admittedOwner = owner;
     return owner.presence.request(request, async () => {

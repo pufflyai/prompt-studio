@@ -15,21 +15,23 @@ export interface TooltipProps extends React.ComponentProps<typeof ChakraTooltip.
 
 export const tooltipOpenDelay = 380;
 
+export const isTooltipLabelClipped = (label: HTMLElement) =>
+  [label, ...label.querySelectorAll("*")].some(
+    (element) =>
+      element.textContent?.trim() &&
+      element.getClientRects().length &&
+      !element.closest('[aria-hidden="true"], [hidden]') &&
+      (element.scrollWidth > element.clientWidth ||
+        (element.clientHeight > 0 && element.scrollHeight > element.clientHeight)),
+  );
+
 export const useTooltipOverflow = (overflowRef?: React.RefObject<HTMLElement | null>) => {
   const [overflowing, setOverflowing] = React.useState(false);
 
   React.useLayoutEffect(() => {
     const label = overflowRef?.current;
     if (!label) return;
-    const clipped = (element: Element) =>
-      Boolean(
-        element.textContent?.trim() &&
-          element.getClientRects().length &&
-          !element.closest('[aria-hidden="true"], [hidden]') &&
-          (element.scrollWidth > element.clientWidth ||
-            (element.clientHeight > 0 && element.scrollHeight > element.clientHeight)),
-      );
-    const measure = () => setOverflowing([label, ...label.querySelectorAll("*")].some(clipped));
+    const measure = () => setOverflowing(isTooltipLabelClipped(label));
     const observer = new ResizeObserver(measure);
     const observeLabels = () => {
       observer.disconnect();

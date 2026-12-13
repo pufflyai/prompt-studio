@@ -92,6 +92,7 @@ function TicketResourceInteraction(props: { list?: boolean }) {
     title: "Open related work",
     draggable: true,
     onClick: () => setOpened("Ticket"),
+    contextMenuActions: [{ key: "archive", label: "Archive", onSelect: () => setOpened("Archive") }],
     customSlots,
     badges: [
       { attributeId: "priority", label: "Medium priority" },

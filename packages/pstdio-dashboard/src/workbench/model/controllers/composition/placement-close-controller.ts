@@ -2,7 +2,7 @@ import type { PlacementIdentity } from "@pstdio/sdk/extensions";
 import { placementIdentityKey } from "../../registries/layout/placement-reconciliation";
 import { isPageContent } from "../../registries/pages/page-main";
 import type { WorkbenchCore } from "../../workbench-core-types";
-import { preparePlacementClose } from "./placement-close-guards";
+import { isCurrentClosingPlacement, preparePlacementClose } from "./placement-close-guards";
 import { rememberClosedTab } from "./reopen-tab";
 import { editSharedPagePlacement, isDetachedPagePlacement } from "./shared-page-placement";
 
@@ -45,11 +45,14 @@ export const createPlacementCloseController = (resolveCore: () => WorkbenchCore)
         removalVersion: core.resources.getRemovalVersion(),
       });
   };
-  const invocation = core.viewers.captureContext(identity);
-  const prepared = preparePlacementClose(core, identity);
+  const invocation = core.viewers.capturePlacementContext({
+    instanceId: placement.widgetId,
+    placementIdentity: identity,
+  });
+  const prepared = preparePlacementClose(core, identity, invocation);
   if (prepared)
     return prepared.then(() => {
-      if (invocation.isViewerCurrent?.() === false) return;
+      if (!isCurrentClosingPlacement(invocation, identity)) return;
       completeClose();
     });
   return completeClose();

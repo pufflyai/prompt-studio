@@ -49,7 +49,11 @@ test("a narrow list keeps the ticket title visible and its badges usable", async
   const more = ticket.getByRole("button", { name: "Show row properties" });
   await expect(more).toBeFocused();
   await more.press("Enter");
-  await frame.getByRole("dialog", { name: "Row properties" }).getByText("Medium priority").click();
+  const properties = frame.getByRole("dialog", { name: "Row properties" });
+  const priority = properties.getByText("Medium priority");
+  await priority.click({ button: "right" });
+  await expect(frame.getByRole("menuitem", { name: "Archive", exact: true })).toBeHidden();
+  await priority.click();
   await expect(frame.getByRole("status")).toHaveText("Opened: None; Drags: 0");
   await workspace.click();
   await expect(frame.getByRole("status")).toHaveText("Opened: Workspace; Drags: 0");
@@ -65,4 +69,32 @@ test("a narrow list keeps the ticket title visible and its badges usable", async
   await narrow.evaluate((button: HTMLButtonElement) => button.click());
   await expect(done).toBeHidden();
   await expect(more).toBeFocused();
+});
+
+test.describe("narrow list on touch screens", () => {
+  test.use({ hasTouch: true });
+
+  test("holding row properties leaves the ticket context menu closed", async ({ page }) => {
+    const frame = await openCanvasPreview(
+      page,
+      "packages/ui/examples/gallery/recipes/kanban.canvas.tsx#CollectionBadgeList",
+      "List resources",
+    );
+    await frame.getByRole("button", { name: "Narrow list" }).click();
+    const more = frame.getByRole("button", { name: "Show row properties" });
+    const archive = frame.getByRole("menuitem", { name: "Archive", exact: true });
+    const cdp = await page.context().newCDPSession(page);
+    await page.clock.install();
+    const box = (await more.boundingBox())!;
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) }],
+    });
+    try {
+      await page.clock.runFor(1_000);
+      await expect(archive).toBeHidden();
+    } finally {
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    }
+  });
 });
