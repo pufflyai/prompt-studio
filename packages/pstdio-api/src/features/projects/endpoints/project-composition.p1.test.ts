@@ -79,6 +79,35 @@ test("an explicit empty configuration persists instead of restoring distribution
   });
 });
 
+test("saved Workspaces automatic openings gain their related resources target", async () => {
+  const p = await project();
+  const workspaceBinding = {
+    resourceKind: { kind: "resource-kind", extensionId: "pstdio", id: "workspace" },
+    opener: { kind: "command", extensionId: "pstdio.workspaces", id: "resolve-opening" },
+    relatedOpenings: { kind: "command", extensionId: "pstdio.workspaces", id: "related-openings" },
+  };
+  const defaultRelatedBinding = {
+    resourceKind: { kind: "resource-kind", extensionId: "pstdio.workspaces", id: "workspace-related-resources" },
+    opener: { kind: "page", extensionId: "pstdio.workspaces", id: "attachments" },
+  };
+  const composition = { defaultPage: null, resourceOpeners: [workspaceBinding] };
+  const url = `/v1/projects/${p.id}/composition`;
+  expect((await save(p.id, composition)).status).toBe(200);
+  expect(await (await fixture.app.request(url)).json()).toEqual({
+    ...composition,
+    resourceOpeners: [workspaceBinding, defaultRelatedBinding],
+  });
+  expect(JSON.parse((await fixture.deps.projectInfoService.read(p.id)).composition!)).toEqual(composition);
+
+  const custom = {
+    ...defaultRelatedBinding,
+    opener: { kind: "page", extensionId: "example.tool", id: "custom" },
+  };
+  const customComposition = { ...composition, resourceOpeners: [workspaceBinding, custom] };
+  expect((await save(p.id, customComposition)).status).toBe(200);
+  expect(await (await fixture.app.request(url)).json()).toEqual(customComposition);
+});
+
 test("composition requires fully qualified references and one configured opener per resource kind", async () => {
   const p = await project();
   expect((await save(p.id, { defaultPage: { kind: "page", id: "desk" } })).status).toBe(400);
