@@ -177,4 +177,4 @@ Workspaces declares its own ordinary page references for its grouped list, Files
 
 Bare workspace references use the project’s configured public resource opener. Workspaces owns its normal page references and capability-to-page choices. An ordinary extension can present the same core resource kind through its own declared pages. Core keeps ownership of workspace data and file services.
 
-*Updated at: 2026-11-27*
+*Updated at: 2026-12-13*

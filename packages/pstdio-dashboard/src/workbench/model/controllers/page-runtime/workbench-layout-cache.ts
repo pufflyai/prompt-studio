@@ -116,6 +116,14 @@ const createLayoutAdapter = (
       });
 };
 
+const removeCachedWidget = (
+  layout: WorkbenchLayout | undefined,
+  widgetId: string,
+  save: (layout: WorkbenchLayout) => unknown,
+) => {
+  if (layout) save(selectPlacements(layout, (widget) => widget.widgetId !== widgetId));
+};
+
 /** Main tabs and header choices belong to a page. Auxiliary tabs and geometry belong to its project/mode. */
 export const createWorkbenchLayoutCache = (
   input: createWorkbenchInput,
@@ -217,6 +225,8 @@ export const createWorkbenchLayoutCache = (
     pageMainScope,
     modeScope,
     cachedPlacement: inventory.getPlacement,
+    removeCachedPlacement: (scope: string, widgetId: string) =>
+      removeCachedWidget(read(scope), widgetId, (layout) => write(layout, scope)),
     listPlacements: (current: WorkbenchLayout) => restoreInventory(current).getPlacements(),
     placementIds: (current: WorkbenchLayout) => restoreInventory(current).getIds(),
     listResources: (current: WorkbenchLayout) => restoreInventory(current).getResources(),

@@ -6,6 +6,7 @@ import type { WorkbenchPageContribution, WorkbenchPageRegistryStoreState } from 
 import { resourceMatchesConstraint } from "../../shared/contributions/reference-id";
 import type { WorkbenchCore } from "../../workbench-core-types";
 import { getPageLocationPreparation } from "../page-location/page-location-preparation";
+import { activeMainTrayScope } from "../page-runtime/page-main-scope";
 import { portablePagePanel, portablePageSlotPanel } from "../page-runtime/portable-page-panel";
 import { workbenchPanelPolicy } from "../shell/workbench-panel-policy";
 
@@ -86,17 +87,28 @@ export const resourcePageTab = (
   };
 };
 
+export interface ResourceTabTargetOptions {
+  insertInMainTabs?: boolean;
+  mainTabScope?: string;
+  targetMainTray?: boolean;
+  location?: ViewLocation;
+}
+
 export const resolveResourceTabTarget = (
   core: WorkbenchCore,
-  target: NavigationTargetPage | NavigationTargetPanel,
+  requested: NavigationTargetPage | NavigationTargetPanel,
   state: WorkbenchPageRegistryStoreState<WorkbenchWidgetPlacement>,
-  options: { insertInMainTabs?: boolean; location?: ViewLocation },
+  options: ResourceTabTargetOptions,
 ) => {
+  const inRequestedTray = options.mainTabScope === undefined || activeMainTrayScope(state) === options.mainTabScope;
+  const target =
+    options.targetMainTray && inRequestedTray && (requested.kind === "panel" || requested.resource)
+      ? { ...requested, region: "main" as const }
+      : requested;
   const panelPage = target.kind === "page" && target.region && target.region !== "main";
+  const insertInMainTabs = options.insertInMainTabs && inRequestedTray;
   const tab =
-    target.kind === "page" && (options.insertInMainTabs || panelPage)
-      ? resourcePageTab(core, target, state)
-      : undefined;
+    target.kind === "page" && (insertInMainTabs || panelPage) ? resourcePageTab(core, target, state) : undefined;
   if (panelPage && !tab) {
     const { pageId } = getPageLocationPreparation(core.pageLocations).resolve(target);
     if (state.pages[pageId]?.modeId !== state.activeModeId) {

@@ -2,6 +2,7 @@ import { prepareWorkbenchNavigation } from "./controllers/navigation/compound-na
 import { openPageDialog } from "./controllers/navigation/page-dialog";
 import { canOpenCorePanel } from "./controllers/navigation/panel-target";
 import { resolveResourceTabTarget } from "./controllers/navigation/resource-page-tab";
+import { activeMainTrayScope } from "./controllers/page-runtime/page-main-scope";
 import { currentViewerSource } from "./controllers/resource-viewers/viewer-source";
 import type { WorkbenchRegion } from "./registries/layout/layout-model";
 import {
@@ -33,6 +34,8 @@ export const createCoreNavigationRegistry = (resolveCore: () => WorkbenchCore) =
         prepareNavigation: (targets, context) =>
           prepareWorkbenchNavigation(core, targets, {
             insertInMainTabs: Boolean(context?.trayAction),
+            mainTabScope: context?.trayAction ? activeMainTrayScope(core.pages.store.getState()) : undefined,
+            targetMainTray: Boolean(context?.trayAction) && context?.trayRegion === "main",
             previewSource: sidePreviewSource(core, context),
             onCommit: context?.onNavigationCommit,
           }),
@@ -72,6 +75,7 @@ export const createCoreNavigationRegistry = (resolveCore: () => WorkbenchCore) =
             ...(context?.projectId ? { projectId: context.projectId } : {}),
             removalVersion: context?.removalVersion,
             isViewerCurrent: context?.isViewerCurrent,
+            mainAdd: context?.mainAdd,
           }),
         openHref: (href) => globalThis.open(href, "_blank", "noopener,noreferrer"),
       };

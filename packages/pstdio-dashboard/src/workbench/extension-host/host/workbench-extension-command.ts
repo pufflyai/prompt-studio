@@ -8,10 +8,10 @@ import type {
   WorkbenchModuleContext,
   WorkbenchPanelRegion,
 } from "../../model";
-import { createPageMainScopes } from "../../model/controllers/page-runtime/page-main-scope";
-import { pageLayoutContext } from "../../model/controllers/page-runtime/page-main-tabs";
+import { activeMainTrayScope } from "../../model/controllers/page-runtime/page-main-scope";
 import { resolveCommandResourceParams } from "../../model/registries/commands/command-resource-params";
 import type { WorkbenchOperations } from "../../model/registries/mutations/operations";
+import type { MainAddNavigation } from "../../model/registries/navigation/navigation-registry";
 import { isPageContent } from "../../model/registries/pages/page-main";
 import { applyCommandClipboard } from "./command-clipboard";
 import { unwrapCommandValue } from "./command-response";
@@ -44,6 +44,7 @@ export interface ExecuteWorkbenchExtensionCommandInput {
   placement?: PlacementIdentity;
   region?: WorkbenchPanelRegion;
   source?: WorkbenchCommandExecutionContext["source"];
+  mainAdd?: MainAddNavigation;
   workspaceId?: string;
   signal?: AbortSignal;
   metadata?: Record<string, unknown>;
@@ -109,16 +110,42 @@ const commandBody = (projectId: string, input: ExecuteWorkbenchExtensionCommandI
   metadata: input.metadata,
 });
 
-const mainTrayScope = (pages: WorkbenchModuleContext["pages"]) => {
-  const state = pages.store.getState();
-  const { pageMainScope } = createPageMainScopes(() => Object.values(state.pages));
-  return pageMainScope(pageLayoutContext(state), state.pages[state.activePageId ?? ""]);
+const captureMainAddTray = (
+  pages: WorkbenchModuleContext["pages"],
+  input: ExecuteWorkbenchExtensionCommandInput,
+): MainAddNavigation | undefined => {
+  if (input.mainAdd) return input.mainAdd;
+  if (input.source !== "panel-add" || input.region !== "main") return;
+  const initial = activeMainTrayScope(pages.store.getState());
+  let current = initial;
+  return {
+    isCurrent: () => activeMainTrayScope(pages.store.getState()) === current,
+    trayAction: () => (current === initial ? "panel-add" : undefined),
+    accept(opened: unknown) {
+      // Continue from the committed location if it still owns Main after navigation observers run.
+      if (
+        opened &&
+        typeof opened === "object" &&
+        "ok" in opened &&
+        opened.ok === true &&
+        "location" in opened &&
+        opened.location === pages.store.getState().location
+      ) {
+        current = activeMainTrayScope(pages.store.getState());
+      }
+    },
+  };
 };
 
-const captureMainAddTray = (pages: WorkbenchModuleContext["pages"], input: ExecuteWorkbenchExtensionCommandInput) => {
-  if (input.source !== "panel-add" || input.region !== "main") return;
-  const scope = mainTrayScope(pages);
-  return () => mainTrayScope(pages) === scope;
+const commandPlacement = (
+  target: NavigationTarget,
+  input: ExecuteWorkbenchExtensionCommandInput,
+  addTray?: MainAddNavigation,
+) => {
+  const trayAction = addTray ? addTray.trayAction() : input.source;
+  // Compound Main Add resolves its placement per step. Later steps may leave the receiving tray.
+  const region = addTray && (!trayAction || target.kind === "compound") ? undefined : input.region;
+  return { region, trayAction, trayRegion: input.region };
 };
 
 export const executeWorkbenchExtensionCommandResponse = async (
@@ -130,7 +157,7 @@ export const executeWorkbenchExtensionCommandResponse = async (
   input: ExecuteWorkbenchExtensionCommandInput = {},
 ) => {
   const { pages } = context.workbench;
-  const isAddTrayCurrent = captureMainAddTray(pages, input);
+  const addTray = captureMainAddTray(pages, input);
   const declaredCommand = context.metadata?.commands.find((candidate) => candidate.id === commandId);
   const command = declaredCommand ?? context.workbench.commands?.getCommand(commandId)?.command;
   let body = commandBody(context.projectId, input);
@@ -143,6 +170,7 @@ export const executeWorkbenchExtensionCommandResponse = async (
   const captured = context.workbench.viewers.captureContext(input.placement);
   const invocation = {
     ...captured,
+    mainAdd: addTray,
     onNavigationCommit: input.onNavigationCommit,
     removalVersion: input.removalVersion ?? captured.removalVersion,
     isViewerCurrent: input.isViewerCurrent ?? captured.isViewerCurrent,
@@ -162,18 +190,21 @@ export const executeWorkbenchExtensionCommandResponse = async (
   const outcome = (response as Partial<CommandExecutionResult> | undefined)?.outcome;
   if (outcome?.status === "success") {
     for (const target of outcome.navigationRequests ?? []) {
-      if (input.signal?.aborted || isAddTrayCurrent?.() === false) break;
+      if (input.signal?.aborted || addTray?.isCurrent() === false) break;
       try {
         const navigationTarget = commandViewerTarget(target, captured.viewer, pages);
-        await context.workbench.navigation.openTarget(
-          toWorkbenchNavigationTarget(navigationTarget, { region: input.region }),
+        const placement = commandPlacement(navigationTarget, input, addTray);
+        const [opened] = await context.workbench.navigation.openTarget(
+          toWorkbenchNavigationTarget(navigationTarget, { region: placement.region }),
           {
             ...invocation,
-            trayAction: input.source,
+            trayAction: placement.trayAction,
+            trayRegion: placement.trayRegion,
             onViewerReplace: (resource) => input.onViewerReplace?.(resource, outcome.value),
             projectId: context.projectId,
           },
         );
+        addTray?.accept(opened);
       } catch (error) {
         reportNavigationError(error);
       }
@@ -186,6 +217,7 @@ export const executeWorkbenchExtensionCommand = async (
   commandId: string,
   input: ExecuteWorkbenchExtensionCommandInput = {},
 ) => {
+  const mainAdd = captureMainAddTray(context.workbench.pages, input);
   const command = context.metadata?.commands.find((candidate) => candidate.id === commandId);
   const resolved = command
     ? { ...resolveCommandResourceParams(command.params, input.params, { resource: input.resource }), ...input.params }
@@ -203,6 +235,7 @@ export const executeWorkbenchExtensionCommand = async (
     unwrapCommandValue(
       await executeWorkbenchExtensionCommandResponse(context, id, {
         ...input,
+        mainAdd,
         params: bodyParams,
         signal: signal && input.signal ? AbortSignal.any([signal, input.signal]) : (signal ?? input.signal),
       }),

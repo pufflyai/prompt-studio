@@ -83,10 +83,10 @@ const openPlacementAddTarget = async (
       return;
     }
     await core.navigation.openTarget(
-      target.kind === "compound"
+      target.kind === "compound" && region !== "main"
         ? { ...target, targets: target.targets.map((item) => (item.kind === "panel" ? { ...item, region } : item)) }
         : target,
-      region === "main" ? { trayAction: "panel-add" } : undefined,
+      region === "main" ? { trayAction: "panel-add", trayRegion: region } : undefined,
     );
   }
 };

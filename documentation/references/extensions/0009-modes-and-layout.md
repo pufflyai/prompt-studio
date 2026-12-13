@@ -202,4 +202,4 @@ The host's Project mode and the workbench's [showcase examples](../../../package
 
 Host modes and extension modes use the same settings.
 
-*Updated at: 2026-10-30*
+*Updated at: 2026-12-13*

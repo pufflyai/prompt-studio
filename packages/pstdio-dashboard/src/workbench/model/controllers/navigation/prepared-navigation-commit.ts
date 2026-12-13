@@ -6,6 +6,7 @@ import type { OwnedPlacementPreparation } from "../../registries/placements/owne
 import { batchWorkbenchChanges } from "../../shared/store/workbench-batch";
 import type { WorkbenchCore } from "../../workbench-core-types";
 import type { WorkbenchPageNavigationResult } from "../page-location/page-location-types";
+import { captureCachedWorkbenchPlacement } from "../page-runtime/workbench-layout-context";
 import { replaceViewerHost } from "../resource-viewers/viewer-host-continuity";
 import { captureViewerMenuHosts } from "../resource-viewers/viewer-menu-host-continuity";
 import { retainOutgoingViewerPins } from "./reused-viewer-pin";
@@ -31,7 +32,18 @@ export const commitPreparedNavigation = (input: PreparedNavigationCommit) =>
       // The publisher accepts browser history before committing these live owners.
       input.onCommit?.();
       retainOutgoingViewerPins(input.core, input.pins, input.original);
-      for (const transfer of input.transfers) replaceViewerHost(input.core, transfer.source, transfer.destination);
+      for (const transfer of input.transfers) {
+        replaceViewerHost(input.core, transfer.source, transfer.destination);
+        const layout = input.core.layout;
+        const source = layout
+          .getLayout()
+          .regions.main.widgets.find((widget) => widget.widgetId === transfer.source.widgetId);
+        // A transferred Main tab must leave the outgoing tray before its layout is saved.
+        if (source && source.role !== "location") {
+          captureCachedWorkbenchPlacement(input.core, "main", source.widgetId)?.removePlacement();
+          layout.removeWidgetPlacement(source.widgetId);
+        }
+      }
       for (const { owner, next } of input.owners) owner.apply(next);
     });
     if (result?.ok) for (const transfer of menuTransfers) transfer.complete(transfer.destination);

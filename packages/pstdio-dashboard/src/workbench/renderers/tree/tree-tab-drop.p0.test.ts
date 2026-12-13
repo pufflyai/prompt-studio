@@ -6,6 +6,7 @@ import {
   viewerPanel,
   viewerResource,
 } from "../../model/controllers/resource-viewers/resource-viewer-test-fixture";
+import { viewerHostKey } from "../../model/controllers/resource-viewers/viewer-host-continuity";
 import { createTreeNavigator } from "./tree-navigator";
 import { createTreeTabDropHandler, openTreeTab, treePageTarget } from "./tree-tab-drop";
 
@@ -149,13 +150,30 @@ test("dropping two one-cardinality pages onto a tab strip keeps both as pinned r
   ]);
 });
 
-for (const destination of ["home", "other"])
-  test(`compound resource drops honor the preceding ${destination} page's presentation`, async () => {
+for (const tabs of [false, true])
+  test(`opening an inserted view transfers it to its declared page (tabs=${tabs})`, async () => {
+    const { w } = createResourceViewerFixture({ tabs });
+    const target = { kind: "page" as const, page: viewerPage("reader"), resource: viewerResource("new") };
+    await openTreeTab(w, target, "main");
+    const original = w.layout.getActivePanel("main")!;
+    const host = viewerHostKey(w, original.instanceId);
+    await w.navigation.openPage(target);
+    const activeId = w.pages.getContent()?.widgetId ?? w.layout.getActivePanel("main")!.instanceId;
+    expect(w.pages.store.getState().activePageId).toBe("reader");
+    expect(viewerHostKey(w, activeId)).toBe(host);
+    const currentTabs = () => w.layout.listPanelInstances("main").filter((entry) => entry.resource?.id === "new");
+    expect(currentTabs()).toHaveLength(tabs ? 1 : 0);
+    await w.navigation.openPage({ page: viewerPage("home") });
+    expect(currentTabs().some((entry) => entry.instanceId === original.instanceId)).toBe(false);
+  });
+
+for (const destination of ["another", "other"])
+  test(`a drop on the Home tray preserves the reader page after opening ${destination}`, async () => {
     const { w } = createResourceViewerFixture();
+    w.pages.registerPage({ ...w.pages.getPage("home")!, id: "another", ref: viewerPage("another"), path: "another" });
     const page = w.pages.getPage("reader")!;
     if (page.main.kind !== "view") throw new Error("Expected reader view");
     page.main = { ...page.main, cardinality: "one" };
-    w.pageLocations.navigate({ kind: "page", page: viewerPage(destination === "home" ? "other" : "home") });
     await openTreeTab(
       w,
       {
@@ -167,10 +185,8 @@ for (const destination of ["home", "other"])
       },
       "main",
     );
-    if (destination === "home") {
-      expect(w.pages.store.getState().activePageId).toBe("home");
-      expect(w.layout.getActivePanel("main")?.tabRetention).toBe("persistent");
-    } else expect(w.pages.getContent()?.resource?.id).toBe("a");
+    expect(w.pages.store.getState().activePageId).toBe("reader");
+    expect(w.pages.getContent()?.resource?.id).toBe("a");
   });
 
 test("a compound Main-body drop keeps its explicit full-page resource destination", async () => {
