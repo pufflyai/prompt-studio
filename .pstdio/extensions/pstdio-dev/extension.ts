@@ -16,6 +16,7 @@ import { benchmarkCommands, syncCommandRef } from "./src/benchmarks/commands";
 import { diagnosticsCommands } from "./src/diagnostics/commands";
 import { commands as insightsCommands } from "./src/insights/commands";
 import { analysisIndex } from "./src/insights/store";
+import { releasePreviewStack } from "./src/isolation-cleanup";
 import { navigationTrees, pages, viewMenus, views } from "./src/pages";
 import { healthSync, releaseCommands } from "./src/releases/commands";
 
@@ -123,6 +124,12 @@ const openInIsolationCommand = defineCommand({
 
     const attachments = ctx.workspaces.attachments;
     if (!attachments) throw new Error("This host does not support workspace preview cleanup.");
+    const { stdout: runnerHelp } = await ctx.process.runOrThrow({
+      command: [...ISOLATED_COMMAND, "--", "--help"],
+      cwd: worktreePath,
+    });
+    if (!runnerHelp.includes("PSTDIO_ISOLATED_SCRATCH"))
+      throw new Error("Update the workspace’s dev runner to a revision that supports managed scratch.");
     const stackName = stackNameFrom(workspaceId);
     const { path } = await attachments.allocateScratch(workspaceId, {
       id: previewScratchId,
@@ -153,24 +160,13 @@ const openInIsolationCommand = defineCommand({
   },
 });
 
-const tearDownIsolation = (
-  ctx: Pick<import("@pstdio/sdk/extensions").ExtensionContextBase, "process">,
-  workspaceId: string,
-  options: { cwd?: string; managed?: boolean },
-) =>
-  ctx.process.runOrThrow({
-    command: [...ISOLATED_COMMAND, "--", "--name", stackNameFrom(workspaceId), "--down"],
-    cwd: options.cwd,
-    env: options.managed ? { PSTDIO_ISOLATED_MANAGED_CLEANUP: "1" } : undefined,
-  });
-
 const releaseIsolationCommand = defineCommand({
   id: releasePreviewCommandId,
   title: "Release workspace preview",
   mutating: true,
   async run(ctx) {
     if (!ctx.workspaceId) throw new Error("Workspace is required.");
-    await tearDownIsolation(ctx, ctx.workspaceId, { managed: true });
+    await releasePreviewStack(ctx.process, stackNameFrom(ctx.workspaceId));
   },
 });
 
@@ -198,7 +194,11 @@ const stopIsolationCommand = defineCommand({
     const records = await attachments?.list(workspaceId);
     if (attachments && records?.some((attachment) => attachment.id === previewAttachmentId))
       await attachments.release(workspaceId, previewAttachmentId);
-    else await tearDownIsolation(ctx, workspaceId, { cwd: worktreePath });
+    else
+      await ctx.process.runOrThrow({
+        command: [...ISOLATED_COMMAND, "--", "--name", stackNameFrom(workspaceId), "--down"],
+        cwd: worktreePath,
+      });
 
     return { stackName: stackNameFrom(workspaceId), worktreePath };
   },
