@@ -14,7 +14,6 @@ import { applyCommandClipboard } from "./command-clipboard";
 import { unwrapCommandValue } from "./command-response";
 import { toWorkbenchNavigationTarget } from "./extension-navigation-target";
 import { checkExactGateLaunch, readAndSettleGateLaunch } from "./planner-gate-launch-check";
-import { remoteWorkspaceLaunchCommand, runRemoteWorkspaceLaunch } from "./remote-workspace-launch";
 import { plannerGateLaunch, plannerGateLaunchCheck, runWorkbenchCommandOperation } from "./workbench-command-operation";
 import { type CreateOperationFeedback, runCreateOperation } from "./workbench-create-operation";
 import { resolveWorkbenchResourceMutation, runResourceMutation } from "./workbench-resource-mutation";
@@ -192,15 +191,6 @@ export const executeWorkbenchExtensionCommand = async (
   const operations = context.operations;
   if (operations && hasGateCheck && commandId === plannerGateLaunchCheck)
     return readAndSettleGateLaunch(operations, context.projectId, params?.ticket, send, (value) => value);
-  if (operations && commandId === remoteWorkspaceLaunchCommand) {
-    return runRemoteWorkspaceLaunch({
-      commands: context.metadata?.commands ?? [],
-      operations,
-      projectId: context.projectId,
-      params,
-      execute: (id, values, signal) => send(signal, id, values),
-    });
-  }
   const create = context.createCommandIds?.has(commandId);
   const foreground = input.foreground || input.slot?.kind === "menu";
   if (operations && command?.mutating && !resolveWorkbenchResourceMutation(command) && !create && foreground)

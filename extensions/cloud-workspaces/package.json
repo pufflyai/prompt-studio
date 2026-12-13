@@ -2,19 +2,23 @@
   "name": "pocketcoder",
   "version": "0.1.0",
   "displayName": "Cloud Workspaces",
-  "description": "Manage cloud workspaces, local PocketCoder instances, app previews, and workspace monitoring.",
+  "description": "Manage cloud workspaces, run repository checks, and open app previews.",
   "publisher": "pocketcoder",
   "main": "./extension.ts",
   "engines": {
     "pstdio": "^0.5.1 || ^0.6.0"
   },
   "pstdio": {
-    "scope": "user"
+    "scope": "user",
+    "projectFiles": {
+      "tracked": false
+    }
   },
   "private": true,
   "type": "module",
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "bun test --timeout 10000"
   },
   "dependencies": {
     "@chakra-ui/react": "3.32.0",

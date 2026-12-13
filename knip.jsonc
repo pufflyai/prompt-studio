@@ -196,7 +196,6 @@
         "reports",
         "skills",
         "pstdio-skill-browser",
-        "remote-workspaces",
         "workbench-fixture"
       ]
     },

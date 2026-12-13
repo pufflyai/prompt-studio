@@ -1,3 +1,4 @@
+import { runnerExtensionFor } from "./operator";
 import { command, until } from "./process";
 import type { Actor, Pair } from "./types";
 
@@ -203,12 +204,13 @@ export const configureActorNetwork = async (pair: Pair, actor: Actor, role: "own
   );
 };
 
-export const assertActorReservation = async (actor: Actor) => {
+export const assertActorReservation = async (pair: Pair, actor: Actor) => {
   // Read environments before runs: a run still running afterwards also held the workspace when it was seen busy.
-  const environments = JSON.parse(
-    await command(["pst", "pocketcoder.remote-testing", "environments", "list"]),
-  ) as Array<{ id: string; busy: boolean }>;
-  const runs = JSON.parse(await command(["pst", "pocketcoder.remote-testing", "runs", "list"])) as Array<{
+  const environments = JSON.parse(await command(["pst", runnerExtensionFor(pair), "environments", "list"])) as Array<{
+    id: string;
+    busy: boolean;
+  }>;
+  const runs = JSON.parse(await command(["pst", runnerExtensionFor(pair), "runs", "list"])) as Array<{
     environmentId: string;
     runId: string;
     status: string;
@@ -218,13 +220,13 @@ export const assertActorReservation = async (actor: Actor) => {
   const conflict = runs.some(
     (run) => run.environmentId === actor.workspaceId && run.status === "running" && run.runId !== actor.runId,
   );
-  // The companion exposes only recent runs. Absence never proves that a busy workspace is free.
+  // The runner exposes only recent runs. Absence never proves that a busy workspace is free.
   if (conflict || (environment?.busy && own?.status !== "running"))
     throw new Error(`Cannot prove ownership of busy workspace ${actor.workspaceId}; leaving it untouched`);
   return { holding: Boolean(environment?.busy && own?.status === "running") };
 };
 export const assertPairReservations = async (pair: Pair) => {
   for (const actor of [pair.owner!, pair.member!])
-    if (!(await assertActorReservation(actor)).holding)
-      throw new Error(`Workspace ${actor.workspaceId} lost its provable companion reservation`);
+    if (!(await assertActorReservation(pair, actor)).holding)
+      throw new Error(`Workspace ${actor.workspaceId} lost its provable run reservation`);
 };

@@ -4,8 +4,7 @@ Change an extension so its agent sessions can run on another machine, while cred
 
 Read [Local and remote work](../concepts/0004-local-and-remote.md) first. The [extension API](../../references/extensions/0001-api.md) covers the connection, workspace provider, and harness contracts. [Durable work](../../references/extensions/0007-durable-automation.md) describes how runs are retried, cancelled, and recovered after a restart.
 
-For installation, connection setup, and launching remote sessions, see the
-[Remote Workspaces extension](../../../extensions/remote-workspaces/README.md).
+For an example of a workspace provider and harness, see [Cloud Workspaces](../../../extensions/cloud-workspaces/README.md).
 
 ## Steps
 
