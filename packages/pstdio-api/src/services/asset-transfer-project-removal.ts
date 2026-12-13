@@ -35,18 +35,22 @@ export const createAssetTransferProjectRemoval = (input: {
   root: string;
   projectExists(projectId: string): Promise<boolean>;
   transfers: Pick<ReturnType<typeof createAssetTransfersDBService>, "listProjectInstructionTransfers">;
-  bytes: Pick<ReturnType<typeof createAssetBytesStorage>, "removeTransfer" | "removeVersion">;
+  bytes: Pick<ReturnType<typeof createAssetBytesStorage>, "removeInstructionArtifacts">;
 }) => {
   const root = resolve(input.root);
-  const directory = (projectId: string) => join(root, Buffer.from(projectId).toString("base64url"));
+  const directory = (projectId: string) =>
+    join(root, Buffer.from(z.string().min(1).parse(projectId)).toString("base64url"));
   const cleanReceipt = async (path: string, filename: string) => {
     const { projectId, rows } = receipt.parse(JSON.parse(await readFile(filename, "utf8")));
     if (directory(projectId) !== path) throw new Error("Instruction asset receipt does not match the project.");
     if (!(await input.projectExists(projectId))) {
       for (const row of rows) {
         const owner = { workbenchId: projectId, extensionId: row.extensionId };
-        await input.bytes.removeTransfer(owner, row.operationId);
-        if (row.removeVersion) await input.bytes.removeVersion(owner, row.digest);
+        await input.bytes.removeInstructionArtifacts(
+          owner,
+          row.operationId,
+          row.removeVersion ? row.digest : undefined,
+        );
       }
     }
     await rm(filename);
