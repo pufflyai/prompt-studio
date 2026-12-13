@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
 import { createRegistryClient, parseExtensionCatalog, releaseBundleHost } from "pstdio-extensions/distribution";
+import { requiredExtensionRuntimeHosts } from "./extension-runtime-hosts";
 
 const registry = Bun.argv[2];
 if (!registry) throw new Error("Usage: bun scripts/release/verify-psx-catalog.ts <registry-url>");
@@ -19,15 +20,7 @@ const publicEntries = catalog.extensions.filter(
 );
 if (publicEntries.length === 0) throw new Error("No public host-managed entries to verify.");
 const errors: Error[] = [];
-const build = await Bun.file(join(import.meta.dir, "../embed.json")).json();
-const runtimePrefix = releaseBundleHost().split(":").slice(0, 4).join(":");
-const runtimeHosts = (build.buildTargets as { target: string }[]).map(
-  ({ target }) =>
-    `${runtimePrefix}:${target
-      .replace(/^bun-/, "")
-      .replace(/^windows-/, "win32-")
-      .replace("-", ":")}`,
-);
+const runtimeHosts = await requiredExtensionRuntimeHosts(join(import.meta.dir, "../.."));
 const initialRuntimeBytes = Object.fromEntries(runtimeHosts.map((host) => [host, 0]));
 for (const entry of publicEntries) {
   const temp = await mkdtemp(join(tmpdir(), "pstdio-psx-pilot-"));
