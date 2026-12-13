@@ -18,7 +18,10 @@ export async function routineFixture() {
       extensionId: "pstdio.agents",
       account: { projectSyncStatus: async () => ({ state: "local", offlineReady: true }) },
       workspaces: {
-        get: async () => ({ id: "workspace", projectId: "test-project", rootPath: "/workspace" }),
+        get: async (id) =>
+          id === "workspace" || workspaces.includes(id)
+            ? { id, projectId: "test-project", rootPath: "/workspace" }
+            : null,
         getDefault: async () => ({ id: "workspace", projectId: "test-project", rootPath: "/workspace" }),
         create: async () => {
           const id = `agent-workspace-${workspaces.length + 1}`;
