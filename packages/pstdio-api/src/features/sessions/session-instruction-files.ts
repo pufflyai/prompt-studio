@@ -10,6 +10,7 @@ import { HarnessParamError } from "./harness-params";
 
 const maxInstructionBytes = 64 * 1024;
 const segment = (id: string) => Buffer.from(id).toString("base64url");
+const projectInstructionKey = (id: string) => `project-instructions:${id}`;
 const instructionFileKey = (id: string) => `session-instructions:${id}`;
 const missing = (error: unknown) => (error as NodeJS.ErrnoException).code === "ENOENT";
 
@@ -50,7 +51,10 @@ const canonicalPath = async (path: string): Promise<string> => {
 
 export const createSessionInstructionFiles = (
   root: string,
-  assets: Pick<ReturnType<typeof createAssetTransferService>, "read" | "stage" | "withVerifiedVersion">,
+  assets: Pick<
+    ReturnType<typeof createAssetTransferService>,
+    "read" | "stageSessionInstructions" | "withProjectInstructionRemoval" | "withVerifiedVersion"
+  >,
   getDefaultWorkspace: SessionsRouteDeps["workspaceService"]["getDefault"],
 ) => {
   const read = async (owner: AssetOwner, asset: AssetReference, signal?: AbortSignal) => {
@@ -84,7 +88,7 @@ export const createSessionInstructionFiles = (
       throw new Error("Choose nonempty UTF-8 Markdown for AGENTS.md of at most 64 KiB.");
     const assertOutside = await boundary(owner.workbenchId, workspaceRoot);
     await assertOutside([root]);
-    return assets.stage(owner, randomUUID(), blob, signal, assertOutside);
+    return assets.stageSessionInstructions(owner, blob, signal, assertOutside);
   };
 
   const path = async (
@@ -122,9 +126,16 @@ export const createSessionInstructionFiles = (
     return destination;
   };
   return {
-    stage,
     withVerifiedVersion: assets.withVerifiedVersion,
-    path,
+    stage: (owner: AssetOwner, workspaceRoot: string, markdown: string, signal?: AbortSignal) =>
+      serializeFiles(projectInstructionKey(owner.workbenchId), () => stage(owner, workspaceRoot, markdown, signal)),
+    path: (...[owner, ...args]: Parameters<typeof path>) =>
+      serializeFiles(projectInstructionKey(owner.workbenchId), () => path(owner, ...args)),
+    withProjectRemoval: <Result>(
+      projectId: string,
+      remove: (prepare: () => Promise<() => Promise<void>>) => Promise<Result>,
+    ) =>
+      serializeFiles(projectInstructionKey(projectId), () => assets.withProjectInstructionRemoval(projectId, remove)),
     removeSession: (projectId: string, sessionId: string) =>
       serializeFiles(instructionFileKey(sessionId), () =>
         rm(join(root, segment(projectId), segment(sessionId)), { recursive: true, force: true }),
