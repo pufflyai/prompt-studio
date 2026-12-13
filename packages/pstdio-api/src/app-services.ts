@@ -33,6 +33,8 @@ import { createSessionImportService } from "./features/sessions/imports/service"
 import { EventBus } from "./features/sync/event-bus";
 import { createRequestQuietPeriod } from "./request-quiet-period";
 import { createAppAccount } from "./services/account/app-account";
+import { nativeAccountFile } from "./services/account/native-account";
+import { withPrivateWorkspaceRoot } from "./services/account/private-project-location";
 import { createNativeDocumentService } from "./services/native-documents/documents";
 import { loadNativeMarkdownFile, saveNativeMarkdownFile } from "./services/native-documents/file-source";
 import { resolveNativeTextAccess } from "./services/native-documents/source-access";
@@ -166,7 +168,9 @@ export const buildApp = async (
   const artifactMountWrites = createArtifactMountWriteLedger();
 
   const sessionQueueEntriesService = createAppSessionQueue(dbs, eventBus, (id) => sessions.deliverIdleTurn(id));
+  const accountFile = nativeAccountFile(input.config.database.path, storageRoot, input.config.accountFile);
   const core = createCoreDomainServices({
+    withLocalWorkspaceRoot: (root, bind) => withPrivateWorkspaceRoot(accountFile, root, bind),
     projectWork: work,
     getCommandDeps: () => deps,
     db,

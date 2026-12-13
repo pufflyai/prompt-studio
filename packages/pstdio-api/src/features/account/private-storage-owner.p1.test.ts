@@ -1,8 +1,9 @@
 import { expect, test } from "bun:test";
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createTestApp } from "../../test-utils/create-test-app";
+import { expectRejection } from "../../test-utils/expect-rejection";
 import { createStorageApi } from "../extensions/command-environment/storage";
 
 test("the signed-out runtime owner can settle private data without publishing it as project storage", async () => {
@@ -101,5 +102,54 @@ test("private text cannot be written into a shared project workspace", async () 
   } finally {
     await host.close();
     await rm(workspace, { recursive: true, force: true });
+  }
+});
+
+test("adding a workspace and saving private text share the same device boundary", async () => {
+  const parent = await mkdtemp(join(tmpdir(), "private-later-workspace-"));
+  const safe = join(parent, "safe-workspace");
+  await mkdir(safe);
+  const host = await createTestApp({ storageRoot: join(parent, "host-state") });
+  try {
+    const project = await host.deps.projectService.create({ name: "Private source" });
+    await host.deps.workspaceService.ensureDefault({ project_id: project.id, root_path: safe, name: "Source" });
+    await host.deps.accountService.registerLocalProject(project.id);
+    const privateText = host.deps.accountService.privateData.storage(project.id, "example.private");
+    await privateText.write("note", "synthetic private text");
+
+    const other = await host.deps.projectService.create({ name: "Other project" });
+    const bind = () =>
+      host.deps.workspaceService.ensureDefault({
+        project_id: other.id,
+        root_path: parent,
+        name: "Containing workspace",
+      });
+    const reply = await host.app.request("/v1/projects", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        name: "Containing project",
+        initial_workspace: { provider_id: "pstdio.root", params: { path: parent } },
+      }),
+    });
+
+    expect(reply.status).toBe(400);
+
+    expect((await reply.json()).error).toContain("does not contain this device's private project data");
+
+    expect(await privateText.read("note")).toBe("synthetic private text");
+
+    await expectRejection(bind()).toThrow("does not contain this device's private project data");
+
+    await privateText.delete("note");
+
+    await bind();
+
+    await expectRejection(privateText.write("note", "another entry")).toThrow("outside the shared project tree");
+
+    expect(await privateText.read("note")).toBeUndefined();
+  } finally {
+    await host.close();
+    await rm(parent, { recursive: true, force: true });
   }
 });

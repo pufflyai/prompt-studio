@@ -21,7 +21,7 @@ import { createProjectService } from "./services/project-service";
 import type { createProjectWork } from "./services/project-work";
 import { createSettingsService } from "./services/settings-service";
 import { createSyncService } from "./services/sync-service";
-import { createWorkspaceService } from "./services/workspace-service";
+import { createWorkspaceService, type WorkspaceServiceDeps } from "./services/workspace-service";
 import { createWorkspaceSessionService } from "./services/workspace-session-service";
 
 export const createAppSettingsService = async (input: Parameters<typeof createSettingsService>[0]) => {
@@ -36,6 +36,7 @@ export const createCoreDomainServices = (input: {
   eventBus: EventBus;
   storageRoot: string;
   projectWork?: ReturnType<typeof createProjectWork>;
+  withLocalWorkspaceRoot?: WorkspaceServiceDeps["withLocalRoot"];
 }) => {
   const { db, dbs, eventBus, storageRoot } = input;
   dbs.extensionResourceSequencesDBService.watch(({ projectId, ...payload }) =>
@@ -68,6 +69,7 @@ export const createCoreDomainServices = (input: {
 
   const workspaceService = createWorkspaceService({
     maintenancePath: join(storageRoot, "workspace-maintenance"),
+    withLocalRoot: input.withLocalWorkspaceRoot,
     workspacesDb: dbs.workspacesDBService,
     sessionsDb: dbs.sessionsDBService,
     eventBus,

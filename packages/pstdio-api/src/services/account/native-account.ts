@@ -121,7 +121,7 @@ interface NativeAccountInput {
   file: string;
   environment: RouteDeps["environmentService"];
   projects: Pick<RouteDeps["projectService"], "get">;
-  workspaceRoots?: (projectId: string) => Promise<string[]>;
+  workspaceRoots?: () => Promise<string[]>;
 }
 
 const bindPrivateProjectFiles = (input: NativeAccountInput, localProjectIds: () => Promise<string[]>) =>
