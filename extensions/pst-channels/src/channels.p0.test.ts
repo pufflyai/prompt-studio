@@ -65,11 +65,9 @@ test("qualified commands deny production sends, test posts, and retries before t
     },
   });
   const unavailable = { code: "capability_unavailable" };
-  expect(() => channelCommands.send.run(ctx, params)).toThrow(expect.objectContaining(unavailable));
-  expect(() => channelCommands.testDestination.run(ctx, params)).toThrow(expect.objectContaining(unavailable));
-  expect(() => channelCommands.retryDelivery.run(ctx, { id: pending.id })).toThrow(
-    expect.objectContaining(unavailable),
-  );
+  await expect(channelCommands.send.run(ctx, params)).rejects.toMatchObject(unavailable);
+  await expect(channelCommands.testDestination.run(ctx, params)).rejects.toMatchObject(unavailable);
+  await expect(channelCommands.retryDelivery.run(ctx, { id: pending.id })).rejects.toMatchObject(unavailable);
   expect((await listDeliveries(storage)).records).toHaveLength(0);
 });
 

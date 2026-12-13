@@ -1,17 +1,18 @@
 {
   "name": "channels",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "displayName": "Channels",
   "description": "Set up trusted Slack destinations and inspect delivery status.",
   "publisher": "pstdio",
   "main": "./extension.ts",
   "engines": {
-    "pstdio": "^0.6.3"
+    "pstdio": "^0.6.6"
   },
   "pstdio": {
     "scope": "repo",
     "processEnvironment": [
-      "CHANNELS_SLACK_BOT_TOKEN"
+      "CHANNELS_SLACK_BOT_TOKEN",
+      "CHANNELS_SLACK_APP_TOKEN"
     ]
   },
   "private": true,
@@ -23,7 +24,8 @@
   },
   "dependencies": {
     "@chat-adapter/slack": "4.47.0",
-    "@pstdio/sdk": "0.51.0",
+    "@pstdio/sdk": "0.52.0-preview.sha-e7cb127a028b62d9454413f8a292e5eb19e5e216",
+    "@slack/socket-mode": "2.0.7",
     "@slack/web-api": "7.18.0",
     "chat": "4.47.0"
   },

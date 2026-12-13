@@ -115,22 +115,31 @@ test("a long statement in the worker leaves the calling thread responsive", asyn
   expect(longestGap).toBeLessThan(100);
 });
 
-test("retired-row cleanup runs in the worker and stops when the caller says so", async () => {
-  await database.cleanupRetiredRows(() => false);
-  await database.cleanupRetiredRows(() => true);
-});
-
-test("an on-disk database keeps its lock in the worker and releases it on close", async () => {
+test("the worker releases its lock on close and honors deferred cleanup after reopening", async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "pstdio-db-worker-"));
   const dbPath = path.join(root, "database");
   fs.mkdirSync(dbPath);
   try {
     const first = await createDbInWorker({ path: dbPath });
-    const locked = await createDbInWorker({ path: dbPath }).catch((error: Error) => error);
-    expect(locked).toBeInstanceOf(Error);
-    await first.close();
-    const second = await createDbInWorker({ path: dbPath });
-    await second.close();
+    try {
+      const locked = await createDbInWorker({ path: dbPath }).catch((error: Error) => error);
+      expect(locked).toBeInstanceOf(Error);
+    } finally {
+      await first.close();
+    }
+    const folder = path.join(root, "database-documents", "p-61", "1");
+    fs.mkdirSync(folder, { recursive: true });
+    const orphan = path.join(folder, "unreferenced");
+    fs.writeFileSync(orphan, "abandoned");
+    const second = await createDbInWorker({ path: dbPath, deferCleanup: true });
+    try {
+      await second.cleanupRetiredRows(() => true);
+      expect(fs.existsSync(orphan)).toBe(true);
+      await second.cleanupRetiredRows(() => false);
+      expect(fs.existsSync(orphan)).toBe(false);
+    } finally {
+      await second.close();
+    }
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

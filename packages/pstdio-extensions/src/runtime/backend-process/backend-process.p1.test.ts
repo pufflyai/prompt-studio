@@ -550,6 +550,7 @@ test("the worker environment is the host's without the names Prompt Studio reser
     OPENAI_API_KEY: "provider-key",
     PSTDIO_AUTOMATION_TOKEN: "automation-token",
     PSTDIO_TEST_MODE: "1",
+    PSTDIO_HOME: "relative-runtime-home",
   };
   const previous = Object.fromEntries(Object.keys(names).map((name) => [name, process.env[name]]));
   const previousCwd = process.cwd();
@@ -577,6 +578,7 @@ test("the worker environment is the host's without the names Prompt Studio reser
         expect(env[name]).toBeUndefined();
       // Prompt Studio settings that are not credentials, such as its home and test mode, stay.
       expect(env.PSTDIO_TEST_MODE).toBe("1");
+      expect(env.PSTDIO_HOME).toBe(join(process.cwd(), "relative-runtime-home"));
       expect(env.SECRET_FROM_DOTENV).toBeUndefined();
       expect(env.OPENAI_API_KEY).toBe("provider-key");
       // Windows names it Path; its environment lookups ignore case.

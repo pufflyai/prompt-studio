@@ -1,3 +1,4 @@
+import { resolvePstdioHome } from "pstdio-paths";
 import { isReservedProcessEnvironmentName } from "./process-environment-declaration";
 
 const SAFE_HOST_VARIABLES = [
@@ -155,5 +156,7 @@ export const createBackendWorkerEnvironment = (hostEnv: NodeJS.ProcessEnv = proc
     if (RUNTIME_LAUNCH_NAMES.includes(name.toUpperCase())) continue;
     env[name] = value;
   }
+  // Workers start in an empty temporary cwd, so resolve the runtime home before spawning them.
+  if (env.PSTDIO_HOME !== undefined) env.PSTDIO_HOME = resolvePstdioHome({ env });
   return env;
 };

@@ -22,6 +22,7 @@ import {
 } from "./settings-module";
 import { useSettingsChanges } from "./settings-page-context";
 import { PreviewAsset } from "./settings-preview-asset";
+import { SettingsWorkflowPreview } from "./settings-workflow-preview";
 
 const pages = [
   { id: "runtime", title: "Runtime", icon: "Cpu", section: "workbench" },
@@ -119,55 +120,7 @@ const PreviewFields = (props: { id: string; loading?: boolean }) => {
         ]}
       />
     );
-  if (id === "workflow")
-    return (
-      <ParamEditor
-        changeDelay={0}
-        groups={[
-          {
-            id: "automation",
-            title: "Automation",
-            params: [{ id: "limit", name: "Maximum in-progress tickets", type: "number", min: 0, defaultValue: 2 }],
-          },
-          {
-            id: "implementation",
-            title: "Implementation",
-            params: [
-              { id: "canvas", name: "Update Canvas design", type: "boolean", defaultValue: true },
-              { id: "review", name: "Adversarial review", type: "boolean", defaultValue: true },
-              {
-                id: "branch",
-                name: "Target branch",
-                type: "selection",
-                defaultValue: "origin/main",
-                options: [
-                  { id: "origin/main", name: "origin/main" },
-                  { id: "origin/release", name: "origin/release" },
-                ],
-              },
-            ],
-          },
-          {
-            id: "workflow",
-            title: "Planner workflow",
-            params: [
-              {
-                id: "done",
-                name: "Completed statuses",
-                type: "selection",
-                multiSelect: true,
-                defaultValue: ["done"],
-                options: [
-                  { id: "done", name: "Done" },
-                  { id: "active", name: "In progress" },
-                ],
-              },
-            ],
-          },
-        ]}
-        onChange={(_id, next) => setValue(String(next))}
-      />
-    );
+  if (id === "workflow") return <SettingsWorkflowPreview onChange={setValue} />;
   if (id === "beta")
     return (
       <Stack gap="md">

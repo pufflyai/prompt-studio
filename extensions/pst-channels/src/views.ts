@@ -7,10 +7,16 @@ import {
   l10n,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
+import { bindingParams, inboundAppParams, inboundCommands } from "./bindings";
 import { channelCommands, destinationParams, resolveParams } from "./commands";
 import { configurationCommands } from "./configuration";
 import { connectionCommands, connectionCreateParams } from "./connection";
+import { conversationProblem } from "./conversation-problems";
+import { grantCommands, issueGrantParams } from "./grant-commands";
 import { channelsChanged, listDeliveries, readConnection } from "./store";
+
+const matchColumns = (value: string | undefined, fields: string[]) =>
+  value ? { any: fields.map((field) => ({ field, op: "textContains" as const, value })) } : undefined;
 
 const connectionsTitle = l10n("views.connections", "Connections");
 const destinationTitle = l10n("views.destinations", "Destinations");
@@ -27,6 +33,7 @@ const connectionView = defineView({
       { id: "teamId", label: l10n("connections.team", "Slack workspace ID") },
       { id: "health", label: l10n("views.health", "Status") },
       { id: "desired", label: l10n("views.desired", "Enabled"), type: "boolean" },
+      { id: "inboundAppId", label: l10n("connections.app", "Slack app ID") },
       { id: "deviceId", label: l10n("views.device", "Assigned device") },
     ],
     refreshEvents: [channelsChanged],
@@ -38,6 +45,12 @@ const connectionView = defineView({
         presentation: "primary",
         command: connectionCommands.createConnection.ref,
         input: connectionCreateParams,
+      },
+      {
+        id: "inbound",
+        label: inboundCommands.configureInbound.title,
+        command: inboundCommands.configureInbound.ref,
+        input: inboundAppParams,
       },
     ],
     rowActions: [
@@ -78,6 +91,7 @@ const connectionView = defineView({
                   health: value.health,
                   desired: value.desired,
                   deviceId: value.deviceId,
+                  inboundAppId: value.inboundAppId ?? null,
                 },
               },
             ]
@@ -121,9 +135,7 @@ const destinations = defineView({
     ],
     async query(ctx, { page, sorts }) {
       const fields = ["alias", "channelId", "teamId"];
-      const search = page?.search
-        ? { any: fields.map((field) => ({ field, op: "textContains" as const, value: page.search })) }
-        : undefined;
+      const search = matchColumns(page?.search, fields);
       const orderBy = sorts
         .filter(({ attributeId }) => fields.includes(attributeId))
         .map(({ attributeId, direction }) => ({ field: attributeId, direction }));
@@ -173,7 +185,143 @@ const deliveries = defineView({
   },
 });
 
-const channelViews = [connectionView, destinations, deliveries];
+const grants = defineView({
+  id: "grants",
+  title: l10n("views.grants", "Authorization"),
+  body: {
+    kind: "dataTable",
+    queryMode: "paged",
+    initialPageSize: 25,
+    pageSizeOptions: [25, 50, 100],
+    columns: [
+      { id: "destination", label: l10n("destinations.alias", "Destination alias"), filterable: false },
+      { id: "subject", label: l10n("grants.subject", "Authorized task"), filterable: false },
+      { id: "expiresAt", label: l10n("grants.expiry", "Expires"), filterable: false, type: "date" },
+      { id: "revokedAt", label: l10n("grants.revoked", "Revoked"), filterable: false, type: "date" },
+      { id: "id", label: l10n("send.grant", "Authorization grant ID"), filterable: false },
+    ],
+    refreshEvents: [channelsChanged],
+    toolbarActions: [
+      {
+        id: "issue",
+        label: grantCommands.issueGrant.title,
+        command: grantCommands.issueGrant.ref,
+        input: issueGrantParams,
+      },
+    ],
+    rowActions: [{ id: "revoke", label: grantCommands.revokeGrant.title, command: grantCommands.revokeGrant.ref }],
+    async query(ctx, { page }) {
+      const result = await readCollectionPage(ctx.storage, {
+        index: "grants",
+        page,
+        search: matchColumns(page?.search, ["id", "subject", "destination"]),
+      });
+      return {
+        rows: result.records.map(({ fields }) => ({
+          id: String(fields.id),
+          values: {
+            ...fields,
+            expiresAt: typeof fields.expiresAt === "number" ? new Date(fields.expiresAt).toISOString() : null,
+            revokedAt: typeof fields.revokedAt === "number" ? new Date(fields.revokedAt).toISOString() : null,
+          },
+        })),
+        page: result.page,
+      };
+    },
+  },
+});
+
+const bindings = defineView({
+  id: "bindings",
+  title: l10n("views.bindings", "Bindings"),
+  body: {
+    kind: "dataTable",
+    queryMode: "paged",
+    initialPageSize: 25,
+    pageSizeOptions: [25, 50, 100],
+    columns: [
+      { id: "channelId", label: l10n("destinations.channel", "Slack channel ID"), filterable: false },
+      { id: "harnessId", label: l10n("bindings.harness", "Harness ID"), filterable: false },
+      { id: "model", label: l10n("bindings.model", "Model ID"), filterable: false },
+      { id: "agentId", label: l10n("bindings.agent", "Approved Supervisor ID"), filterable: false },
+      {
+        id: "pendingActivation",
+        label: l10n("bindings.pendingActivation", "Activation pending"),
+        type: "boolean",
+        filterable: false,
+      },
+      { id: "enabled", label: l10n("views.desired", "Enabled"), type: "boolean", filterable: false },
+      {
+        id: "generation",
+        label: l10n("bindings.generation", "Current route generation"),
+        type: "number",
+        filterable: false,
+      },
+    ],
+    refreshEvents: [channelsChanged],
+    toolbarActions: [
+      {
+        id: "save",
+        label: inboundCommands.configureBinding.title,
+        command: inboundCommands.configureBinding.ref,
+        input: bindingParams,
+      },
+      {
+        id: "disable",
+        label: inboundCommands.disableBinding.title,
+        command: inboundCommands.disableBinding.ref,
+        input: inboundCommands.disableBinding.params,
+      },
+    ],
+    async query(ctx, { page }) {
+      const result = await readCollectionPage(ctx.storage, {
+        index: "slack-bindings",
+        page,
+        search: matchColumns(page?.search, ["channelId", "harnessId", "model", "agentId"]),
+      });
+      return {
+        rows: result.records.map(({ fields }) => ({ id: String(fields.channelId), values: fields })),
+        page: result.page,
+      };
+    },
+  },
+});
+
+const conversations = defineView({
+  id: "conversations",
+  title: l10n("views.conversations", "Conversations"),
+  body: {
+    kind: "dataTable",
+    queryMode: "paged",
+    initialPageSize: 25,
+    pageSizeOptions: [25, 50, 100],
+    columns: [
+      { id: "channelId", label: l10n("destinations.channel", "Slack channel ID"), filterable: false },
+      { id: "threadTs", label: l10n("conversations.thread", "Thread timestamp"), filterable: false },
+      { id: "status", label: l10n("views.health", "Status"), filterable: false },
+      { id: "diagnostic", label: l10n("views.error", "Problem"), filterable: false },
+      { id: "sessionId", label: l10n("grants.session", "Session ID"), filterable: false },
+      { id: "priorSessionId", label: l10n("conversations.priorSession", "Prior session ID"), filterable: false },
+    ],
+    refreshEvents: [channelsChanged],
+    async query(ctx, { page }) {
+      const result = await readCollectionPage(ctx.storage, {
+        index: "slack-inbox",
+        page,
+        search: matchColumns(page?.search, ["channelId", "threadTs", "status", "sessionId", "priorSessionId"]),
+      });
+      return {
+        rows: result.records.map(({ fields }) => ({
+          id: String(fields.id),
+          values: { ...fields, diagnostic: conversationProblem(fields.diagnostic, page?.viewer?.locale) },
+        })),
+        page: result.page,
+      };
+    },
+  },
+});
+
+const channelViews = [connectionView, destinations, grants, bindings, conversations, deliveries];
 
 const channelsPage = definePage({
   id: "channels",

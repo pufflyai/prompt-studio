@@ -60,9 +60,14 @@ if (runner === "bun" || runner === "packaged-bun") {
     );
   }
 } else if (
-  ["playwright", "playwright-ui", "packaged-desktop", "packaged-desktop-benchmark", "workbench-benchmark"].includes(
-    runner,
-  )
+  [
+    "playwright",
+    "playwright-ui",
+    "playwright-component",
+    "packaged-desktop",
+    "packaged-desktop-benchmark",
+    "workbench-benchmark",
+  ].includes(runner)
 ) {
   const groups = quarantineGroups(registry, readWorkspacePackages(root), runner, process.platform, process.arch, scope);
   if (!groups.length) {

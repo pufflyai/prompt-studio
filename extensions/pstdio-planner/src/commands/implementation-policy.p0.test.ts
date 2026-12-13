@@ -7,7 +7,10 @@ import { implementationPolicyCommand } from "./implementation-policy";
 describe("implementation workflow policy", () => {
   test("enables adversarial reviews and draft PRs by default", async () => {
     const settings = Object.fromEntries(
-      Object.entries(extension.settings?.properties ?? {}).map(([key, definition]) => [key, definition.default]),
+      Object.entries(extension.settings?.properties ?? {}).map(([key, definition]) => [
+        key,
+        "default" in definition ? definition.default : undefined,
+      ]),
     );
     const result = await implementationPolicyCommand.run(
       ...makeCommandArgs({

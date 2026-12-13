@@ -1,6 +1,6 @@
 {
   "name": "planner",
-  "version": "0.50.0",
+  "version": "0.50.1",
   "displayName": "Project Planner",
   "description": "Built-in Prompt Studio planner: tickets, workspaces, requests, and templates.",
   "publisher": "pstdio",

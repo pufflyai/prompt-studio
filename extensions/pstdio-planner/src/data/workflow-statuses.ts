@@ -16,6 +16,12 @@ export const emptyWorkflowStatuses = (): WorkflowStatusSelections => ({
   activeStatusIds: [],
 });
 
+export const defaultWorkflowStatuses = (): WorkflowStatusSelections => ({
+  completedStatusIds: ["done"],
+  blockedStatusIds: ["blocked"],
+  activeStatusIds: ["in-progress", "in-review"],
+});
+
 export const parseWorkflowStatuses = (value: unknown) => {
   if (value === undefined || value === null || value === "") return emptyWorkflowStatuses();
   if (typeof value !== "object") throw new Error("Workflow status selections must be an object.");
@@ -33,13 +39,25 @@ export const parseWorkflowStatuses = (value: unknown) => {
 
 type WorkflowContext = Pick<ExtensionContextBase, "settings" | "storage">;
 
+const filterWorkflowStatuses = (selections: WorkflowStatusSelections, keep: (id: string) => boolean) => ({
+  completedStatusIds: selections.completedStatusIds.filter(keep),
+  blockedStatusIds: selections.blockedStatusIds.filter(keep),
+  activeStatusIds: selections.activeStatusIds.filter(keep),
+});
+
 export const readWorkflowStatuses = async (ctx: WorkflowContext, definitions?: StoredStatus[]) => {
   const [settings, statuses] = await Promise.all([
     ctx.settings.all(),
     definitions ?? readTicketStatuses(ctx.storage).then((result) => result.statuses),
   ]);
-  const selections = parseWorkflowStatuses(settings["workflow.statuses"]);
+  const saved = settings["workflow.statuses"];
   const known = new Set(statuses.map(({ id }) => id));
+  // Projects may have replaced or removed built-in columns before setting workflow roles.
+  if (saved === undefined) {
+    const selections = filterWorkflowStatuses(defaultWorkflowStatuses(), (id) => known.has(id));
+    return { selections, statuses, missingStatusIds: [] };
+  }
+  const selections = parseWorkflowStatuses(saved);
   const ids = [...selections.completedStatusIds, ...selections.blockedStatusIds, ...selections.activeStatusIds];
   return { selections, statuses, missingStatusIds: ids.filter((id) => !known.has(id)) };
 };
@@ -47,17 +65,13 @@ export const readWorkflowStatuses = async (ctx: WorkflowContext, definitions?: S
 // A removed choice stays visible but cannot supply workflow meaning.
 export const usableWorkflowStatuses = (input: Awaited<ReturnType<typeof readWorkflowStatuses>>) => {
   const missing = new Set(input.missingStatusIds);
-  return {
-    ...input.selections,
-    completedStatusIds: input.selections.completedStatusIds.filter((id) => !missing.has(id)),
-    blockedStatusIds: input.selections.blockedStatusIds.filter((id) => !missing.has(id)),
-    activeStatusIds: input.selections.activeStatusIds.filter((id) => !missing.has(id)),
-  };
+  return filterWorkflowStatuses(input.selections, (id) => !missing.has(id));
 };
 
 export const readCompletedStatusIds = async (ctx: WorkflowContext) => {
   const [settings] = await Promise.all([ctx.settings.all(), ensureDefaultStatuses(ctx.storage)]);
-  const { completedStatusIds } = parseWorkflowStatuses(settings["workflow.statuses"]);
+  const saved = settings["workflow.statuses"];
+  const { completedStatusIds } = saved === undefined ? defaultWorkflowStatuses() : parseWorkflowStatuses(saved);
   if (!completedStatusIds.length) return [];
   const known = new Set((await readStatusDefinitions(ctx.storage)).map(({ id }) => id));
   return completedStatusIds.filter((id) => known.has(id));

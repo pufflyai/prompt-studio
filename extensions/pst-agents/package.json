@@ -1,8 +1,8 @@
 {
   "name": "agents",
-  "version": "0.1.0",
-  "displayName": "Persistent Agents",
-  "description": "Carry approved identity and project memory into fresh Prompt Studio sessions.",
+  "version": "0.2.0",
+  "displayName": "Supervisor",
+  "description": "Carry approved instructions and project memory into fresh Prompt Studio sessions.",
   "publisher": "pstdio",
   "main": "./extension.ts",
   "icon": "bot",
@@ -21,11 +21,22 @@
     "check": "bun run typecheck"
   },
   "dependencies": {
-    "@pstdio/sdk": "0.52.0-preview.sha-3f4a1157b334896e60eb7b51b6d6d3ebddc9633c",
+    "@chakra-ui/react": "^3.21.0",
+    "@emotion/react": "^11.0.0",
+    "@pstdio/sdk": "0.52.0-preview.sha-b000b8d9bf0b3713eb47731b964f2e42ac7153a0",
+    "@pstdio/ui": "0.52.0-preview.sha-b000b8d9bf0b3713eb47731b964f2e42ac7153a0",
+    "@tanstack/react-query": "^5.90.21",
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
     "zod": "^4.3.6"
   },
   "devDependencies": {
     "@types/bun": "1.4.4",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
     "typescript": "6.0.2"
+  },
+  "exports": {
+    "./commands": "./src/public.ts"
   }
 }

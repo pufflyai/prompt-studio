@@ -284,7 +284,6 @@ test("removal confirmation names its resource and keeps failed saves available f
   expect(confirmation.label).toContain(resource.label);
   expect(confirmation.description).toBe(description);
   expect(confirmation.buttonLabel).toBe("Archive note");
-  expect(confirmation.onConfirm).toBeFunction();
   await expect(confirmation.onConfirm!()).rejects.toThrow("Save unavailable");
   expect(context.workbench.commandPalette.store.getState().confirmation).toBe(confirmation);
   expect(context.workbench.resources.preview.resolve(resource)).toEqual(resource);

@@ -5,7 +5,7 @@ and the [account manager](0007-account-manager.md). Service code lives under `se
 deployment files live under `infra/`. Neither image needs a source checkout, a runtime
 package install or developer credentials. Both run as the unprivileged Bun user.
 
-This guide prepares deployment. It does not authorize cloud resources or spending.
+Use the [Terraform self-hosting setup](../../../infra/terraform/README.md) for a new Prompt Studio Cloud deployment. This guide documents the service images and the legacy standalone Relay and Account Manager deployments.
 
 ## Release images
 
@@ -34,6 +34,8 @@ ingress with owned HTTPS fixtures and removes only its disposable containers and
 The [diagnostics guide](0010-service-diagnostics.md) covers optional telemetry injection.
 
 ## Self-hosted Compose
+
+These instructions apply to existing standalone Compose deployments.
 
 Copy `infra/relay/compose.yaml`, `infra/relay/Caddyfile` and
 `infra/relay/.env.example` to an operator folder; rename the last file `.env`.

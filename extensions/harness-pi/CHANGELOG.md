@@ -1,5 +1,15 @@
 # harness-pi
 
+## 0.46.3
+
+_2026-12-13_
+
+### Patch Changes
+
+- e7cb127: Complete first-party extension translation catalogs, including Swedish.
+- 2e36f91: Update dashboard and standalone extension dependencies to patched versions of Zod and cross-spawn.
+- 2269198: Update the bundled Pi CLI to 0.79.10.
+
 ## 0.46.2
 
 _2026-11-29_

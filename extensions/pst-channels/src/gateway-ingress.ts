@@ -1,0 +1,85 @@
+import { slackMessageId } from "./delivery";
+import { encodeGatewayFrame, type GatewayAddress, matchesGateway, slackChannelId } from "./gateway-protocol";
+import { type IngressDisposition, maxInboundLength, type SlackMessage, slackAppId } from "./slack-ingress";
+
+const ingressAckMs = 2_500;
+const dispositions: IngressDisposition[] = ["persisted", "ignored", "retry"];
+const correlationId = /^[a-f0-9-]{36}$/;
+
+const asMessage = (value: unknown): SlackMessage | undefined => {
+  if (!value || typeof value !== "object") return;
+  const message = value as Partial<SlackMessage>;
+  if (
+    typeof message.appId !== "string" ||
+    !slackAppId.test(message.appId) ||
+    typeof message.teamId !== "string" ||
+    typeof message.channelId !== "string" ||
+    !slackChannelId.test(message.channelId) ||
+    typeof message.senderId !== "string" ||
+    !/^[UW][A-Z0-9]{2,40}$/.test(message.senderId) ||
+    typeof message.eventId !== "string" ||
+    !/^Ev[A-Za-z0-9]{2,64}$/.test(message.eventId) ||
+    typeof message.messageTs !== "string" ||
+    !slackMessageId.test(message.messageTs) ||
+    typeof message.threadTs !== "string" ||
+    !slackMessageId.test(message.threadTs) ||
+    (message.kind !== "message" && message.kind !== "app_mention") ||
+    typeof message.text !== "string" ||
+    !message.text.trim() ||
+    message.text.length > maxInboundLength
+  )
+    return;
+  return message as SlackMessage;
+};
+
+export const gatewayIngress = (address: GatewayAddress, write: (frame: Uint8Array) => void) => {
+  const pending = new Map<string, (disposition: IngressDisposition) => void>();
+  return {
+    close() {
+      for (const finish of pending.values()) finish("retry");
+    },
+    receive(value: unknown) {
+      if (
+        !matchesGateway(value, address) ||
+        value.kind !== "ingressReceipt" ||
+        typeof value.correlationId !== "string"
+      ) {
+        return false;
+      }
+      const result = dispositions.find((entry) => entry === value.disposition);
+      if (result) pending.get(value.correlationId)?.(result);
+      return true;
+    },
+    async ingest(message: SlackMessage): Promise<IngressDisposition> {
+      const id = crypto.randomUUID();
+      return new Promise<IngressDisposition>((resolve) => {
+        const finish = (result: IngressDisposition) => {
+          pending.delete(id);
+          clearTimeout(timeout);
+          resolve(result);
+        };
+        const timeout = setTimeout(() => finish("retry"), ingressAckMs);
+        pending.set(id, finish);
+        try {
+          const frame = { version: 1 as const, ...address, kind: "ingress", correlationId: id, message };
+          write(encodeGatewayFrame(frame));
+        } catch {
+          finish("retry");
+        }
+      });
+    },
+  };
+};
+
+export const readGatewayIngress = (value: unknown, address: GatewayAddress) => {
+  if (
+    !matchesGateway(value, address) ||
+    value.kind !== "ingress" ||
+    typeof value.correlationId !== "string" ||
+    !correlationId.test(value.correlationId)
+  )
+    return;
+  const message = asMessage(value.message);
+  if (!message || address.teamId !== message.teamId) return;
+  return { message, correlationId: value.correlationId };
+};

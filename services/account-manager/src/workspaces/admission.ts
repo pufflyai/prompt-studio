@@ -96,7 +96,8 @@ export function createWorkspaceAdmission(pool: Pool, config: PolicyConfig) {
     if (!Object.hasOwn(config.templates, template_name)) return denied();
     const { minutes, cents } = config.templates[template_name]!;
     return reserveTransaction(pool, async (client) => {
-      const { rows: clock } = await client.query<{ at: Date }>("SELECT clock_timestamp() AS at");
+      // Keep PostgreSQL precision when comparing reservation deadlines; Date truncates microseconds.
+      const { rows: clock } = await client.query<{ at: string }>("SELECT clock_timestamp()::text AS at");
       const at = clock[0]!.at;
       const { rows: active } = await client.query<{ active: number; overdue: boolean }>(
         `SELECT count(*) FILTER (WHERE deployment = $1)::int AS active,
@@ -123,7 +124,7 @@ export function createWorkspaceAdmission(pool: Pool, config: PolicyConfig) {
          FROM required LEFT JOIN ${schema}.months funded ON funded.month = required.month
          LEFT JOIN ${schema}.charges charge ON charge.month = required.month
          GROUP BY required.month, funded.fixed_cents`,
-        [workspaceBudgetMonths(at, minutes)],
+        [workspaceBudgetMonths(new Date(at), minutes)],
       );
       if (!months.length || months.some(({ remaining }) => remaining === null || remaining < cents)) return capacity();
       await client.query(
