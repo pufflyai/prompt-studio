@@ -12,7 +12,7 @@ Open **Persistent Agents** in the project navigation and choose **Add agent**. G
 
 Each wake creates a workspace under `.pstdio/extension-storage/pstdio.agents/agent-workspaces/<agent-id>/` in the same checkout. The extension saves the approved `SOUL.md` and `MEMORY.md` there and combines them into `AGENTS.md` for the harness to discover. The task becomes the first user message as entered. Earlier sessions keep their own workspace and selected revisions. Select another harness in **Agent settings** to use it on the next wake. The prototype was checked with Codex and OpenCode. Native instruction limits still apply, including Codex's combined size limit for project instructions.
 
-Each run keeps its workspace so that it can continue using the same files. Delete an agent workspace only when you no longer need to continue its session. Remove these workspaces before uninstalling Persistent Agents.
+Each run keeps its workspace so that it can continue using the same files. Delete an agent workspace only when you no longer need to continue its session. Remove these workspaces before uninstalling Persistent Agents. If setup failed for the default workspace, restore access to it before deleting run folders that still exist.
 
 ## Commands
 

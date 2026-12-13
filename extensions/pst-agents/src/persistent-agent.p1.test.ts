@@ -199,6 +199,7 @@ describe("persistent agent workspaces", () => {
           await mkdir(dirname(target), { recursive: true });
           await writeFile(target, value);
         },
+        delete: async (path) => rm(join(mount, path), { recursive: true }),
       };
       const old = await applyMemory(ctx.storage, agent.id, agent.memoryRevision, [
         { kind: "add", entryId: "fact", content: "Old approved fact", provenance },
