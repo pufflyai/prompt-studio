@@ -15,7 +15,7 @@ const pending = {
 } as const;
 type Source = NonNullable<Awaited<ReturnType<ReturnType<typeof createInstalledExtensionSourcesDBService>["get"]>>>;
 
-/** The embedded first-party catalog and the recorded origin must name the same source. */
+/** Historical migration only: preserve the recorded origin and edited source. */
 export async function upgrade049Tools(
   preferences: Pick<ReturnType<typeof createPreferencesDBService>, "get" | "remove">,
   sources: Pick<ReturnType<typeof createInstalledExtensionSourcesDBService>, "get">,
@@ -29,7 +29,7 @@ export async function upgrade049Tools(
   const upgrade = async (source: Source) => {
     if (!compatibilityError(source)) return;
     if (!isManagedCatalogSource(source, catalog, service.registry)) return;
-    if (!service.releaseRef) throw new Error("A host release is required to upgrade first-party tools");
+    if (!service.releaseRef) throw new Error("A release source is required to upgrade historical tools");
     const parent = dirname(resolve(source.source_path));
     const global = join(resolvePstdioHome({ env: process.env }), "extensions");
     if (parent !== global && (basename(parent) !== "extensions" || basename(dirname(parent)) !== ".pstdio")) return;

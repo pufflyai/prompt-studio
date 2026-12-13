@@ -21,18 +21,20 @@ import { ExtensionContributions } from "./extension-contributions";
 import { ExtensionDeleteSection } from "./extension-delete-section";
 import { ExtensionDetailControls } from "./extension-detail-controls";
 import { ExtensionDetailHealth } from "./extension-detail-health";
+import { ExtensionExportSection } from "./extension-export-section";
 import { ExtensionHealthPopover } from "./extension-health-popover";
 import { ExtensionHostAccess, hasExtensionHostAccess } from "./extension-host-access";
 import { ExtensionIcon } from "./extension-icon";
 import { ExtensionAuthorBadge, ExtensionScopeBadge } from "./extension-labels";
 import { ExtensionManagementNotice } from "./extension-management-notice";
+import { ExtensionPackMembers } from "./extension-pack-members";
 import { ExtensionSettingsForm } from "./extension-settings-form";
 import { settingsToParams } from "./extension-settings-params";
 
 export interface ExtensionDetailProps {
   projectId?: string;
   workbench?: WorkbenchCore;
-  extension: ProjectExtensionInstance;
+  extension: ProjectExtensionInstance & { extensionPack?: readonly string[] };
   metadata: DashboardExtensionMetadata | undefined;
   hasStaleEnvironmentGrant?: boolean;
   automations: WorkbenchExtensionAutomationRecord[];
@@ -51,6 +53,8 @@ export interface ExtensionDetailProps {
   sourceChanging?: boolean;
   upgrading?: boolean;
   uninstalling?: boolean;
+  exporting?: boolean;
+  onExport?: () => void;
   togglingAutomation?: boolean;
   onToggle: (enabled: boolean) => void;
   onToggleAutomation: (automation: WorkbenchExtensionAutomationRecord, enabled: boolean) => void;
@@ -303,6 +307,7 @@ export const ExtensionDetail = (props: ExtensionDetailProps) => {
 
           <Tabs.Content value="contributions">
             <Stack paddingX="lg">
+              <ExtensionPackMembers members={extension.extensionPack} />
               <ExtensionContributions
                 resolveString={resolveString}
                 workbench={props.workbench}
@@ -312,6 +317,9 @@ export const ExtensionDetail = (props: ExtensionDetailProps) => {
               />
             </Stack>
           </Tabs.Content>
+          {props.onExport && (
+            <ExtensionExportSection exporting={props.exporting} disabled={changingSource} onExport={props.onExport} />
+          )}
           <ExtensionDeleteSection
             scope={extension.scope}
             uninstalling={uninstalling}

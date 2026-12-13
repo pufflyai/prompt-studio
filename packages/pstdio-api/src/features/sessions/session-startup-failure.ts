@@ -1,6 +1,6 @@
 import { sessionLogger } from "../../lib/logger";
 import type { SessionsRouteDeps } from "./deps";
-import { checkpointConversation } from "./session-checkpoint";
+import { checkpointConversation, SubmissionOutputWriteError } from "./session-checkpoint";
 import type { ExistingSession } from "./session-scheduler-internals";
 import type { ActiveSession } from "./session-store";
 
@@ -24,23 +24,36 @@ const cleanUpFailedStart = async (deps: SessionsRouteDeps, input: StartupFailure
     ),
   );
   let saved = false;
+  let checkpointSaved = false;
   if (input.entry && conversation && deps.sessionService.store.get(input.session.id) === input.entry) {
     saved = await checkpointConversation(input.session.id, input.entry, deps)
       .then(() => true)
-      .catch(() => false);
+      .catch((error: unknown) => {
+        checkpointSaved = error instanceof SubmissionOutputWriteError;
+        return false;
+      });
   }
-  if (input.submittedQueuePosition !== undefined && (!hasSubmittedReferences || saved)) {
-    await deps.sessionQueueEntriesService.remove(input.submittedQueuePosition);
-  }
+  const queue = deps.sessionQueueEntriesService;
+  const position = input.submittedQueuePosition;
+  const keyed = position !== undefined && (await queue.isSubmission?.(input.session.id, position));
+  const outputReady = saved || !conversation;
+  if (!keyed && position !== undefined && (!hasSubmittedReferences || saved)) await queue.remove(position);
   if (!hasSubmittedReferences) input.entry?.submittedAttachmentFileIds.clear();
+  const checkpointState = checkpointSaved ? "saved" : "pending";
+  const submissionOutputPending = keyed && !outputReady ? checkpointState : undefined;
   await deps.sessionService.transitionStatus(
     input.session.id,
     input.entry?.cancellationRequested ? "cancelled" : "failed",
     {
       expectedLastRequestStarted: input.session.last_request_started,
+      submissionOutputPending,
     },
   );
-  if (saved && input.entry) deps.sessionService.store.remove(input.session.id, input.entry);
+  if (keyed && position !== undefined && outputReady) {
+    await queue.finishSubmissionAfterCheckpoint?.(input.session.id, position);
+    await queue.remove(position);
+  }
+  if ((saved || checkpointSaved) && input.entry) deps.sessionService.store.remove(input.session.id, input.entry);
 };
 
 // Startup failures are often handled in detached promise chains. Cleanup errors are logged here

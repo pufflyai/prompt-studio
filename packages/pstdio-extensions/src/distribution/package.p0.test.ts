@@ -3,7 +3,41 @@ import { mkdir, mkdtemp, readFile, rm, utimes, writeFile } from "node:fs/promise
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expectRejection } from "../test-utils/expect-rejection";
-import { packageMetadata, packExtension, readExtensionPackage, unpackExtension } from "./package";
+import { packageMetadata, packageSha256, packExtension, readExtensionPackage, unpackExtension } from "./package";
+import { createPackageArchive } from "./package-archive";
+
+test("published extension packs retain validated publisher-qualified members", () => {
+  const raw = {
+    publisher: "alice",
+    name: "writing",
+    version: "1.0.0",
+    main: "extension.ts",
+    engines: { pstdio: "^0.6.0" },
+    extensionPack: ["pstdio.notes", "bob.reports"],
+  };
+  expect(packageMetadata(raw).extensionPack).toEqual(raw.extensionPack);
+  for (const members of [[], ["notes"], ["bob.reports", "bob.reports"], ["alice.writing"]])
+    expect(() => packageMetadata({ ...raw, extensionPack: members })).toThrow();
+});
+
+test("identical extension contents retain the released digest across publishing hosts", async () => {
+  const encoder = new TextEncoder();
+  const bytes = await createPackageArchive({
+    "extension.ts": encoder.encode("export default {};\n"),
+    "package.json": encoder.encode(
+      JSON.stringify({
+        publisher: "alice",
+        name: "notes",
+        version: "1.0.0",
+        main: "extension.ts",
+        engines: { pstdio: "^0.6.0" },
+      }),
+    ),
+  });
+  // The Linux reference digest must also be produced by native publishers.
+  expect(packageSha256(bytes)).toBe("00f3968121b1c14956538a21167258756f7b67dab89eade4019d26220e8f66aa");
+  expect((await readExtensionPackage(bytes)).manifest.id).toBe("alice.notes");
+});
 
 const roots: string[] = [];
 afterEach(async () => {

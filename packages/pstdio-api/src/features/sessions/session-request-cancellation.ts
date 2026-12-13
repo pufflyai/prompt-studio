@@ -4,12 +4,25 @@ import type { SessionsRouteDeps } from "./deps";
 import { checkpointConversation } from "./session-checkpoint";
 import { type ActiveSession, cancelSessionControls } from "./session-store";
 
-type CancellationDeps = Pick<SessionsRouteDeps, "sessionService" | "fileService">;
+type CancellationDeps = Pick<SessionsRouteDeps, "sessionService" | "fileService"> &
+  Partial<Pick<SessionsRouteDeps, "sessionQueueEntriesService">>;
+
+const checkpointCancelledConversation = async (sessionId: string, entry: ActiveSession, deps: CancellationDeps) => {
+  const saved = await checkpointConversation(sessionId, entry, deps);
+  const position = entry.submissionCheckpointPosition;
+  if (saved && position !== undefined)
+    await deps.sessionQueueEntriesService?.finishSubmissionAfterCheckpoint?.(sessionId, position);
+  return saved;
+};
 
 const finalizeCancellation = async (sessionId: string, entry: ActiveSession | null, deps: CancellationDeps) => {
   if (!entry || deps.sessionService.store.get(sessionId) !== entry) return;
   cancelSessionControls(entry);
-  await checkpointConversation(sessionId, entry, deps);
+  const saved = await checkpointCancelledConversation(sessionId, entry, deps);
+  const position = entry.submissionCheckpointPosition;
+  const queue = deps.sessionQueueEntriesService;
+  if (saved && position !== undefined && queue && (await queue.isSubmission?.(sessionId, position)))
+    await queue.remove(position);
   deps.sessionService.store.remove(sessionId, entry);
 };
 
@@ -44,7 +57,7 @@ export const bindSessionCancellation = async (
         throw new SessionCancellationCleanupError(error);
       }
       if (deps.sessionService.store.get(sessionId) === entry) {
-        if (entry) await checkpointConversation(sessionId, entry, deps);
+        if (entry) await checkpointCancelledConversation(sessionId, entry, deps);
         await deps.sessionService.transitionStatus(sessionId, "cancelled", {
           expectedOwner: entry,
           exitCause: "request_aborted",

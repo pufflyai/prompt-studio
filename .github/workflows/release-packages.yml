@@ -298,7 +298,7 @@ jobs:
     outputs:
       artifact_id: ${{ steps.archive.outputs.artifact-id }}
     env:
-      PSTDIO_EXTENSION_RELEASE_REF: ${{ needs.plan.outputs.extension_ref }}
+      PSTDIO_EXTENSION_RELEASE_REF: psx:https://base.prompt.studio/psx
       PSTDIO_BUILD_RELEASE_CHANNEL: ${{ needs.plan.outputs.channel }}
       PSTDIO_PREBUILD_UPGRADE_TOOLS: "1"
     steps:
@@ -333,7 +333,7 @@ jobs:
       artifact_attempt: ${{ steps.identity.outputs.attempt }}
       build_artifact_id: ${{ steps.archive.outputs.artifact-id }}
     env:
-      PSTDIO_EXTENSION_RELEASE_REF: ${{ needs.plan.outputs.extension_ref }}
+      PSTDIO_EXTENSION_RELEASE_REF: psx:https://base.prompt.studio/psx
       PSTDIO_BUILD_RELEASE_CHANNEL: ${{ needs.plan.outputs.channel }}
       PSTDIO_PREBUILD_UPGRADE_TOOLS: "1"
     steps:
@@ -504,7 +504,7 @@ jobs:
       packages: write
     env:
       NPM_CONFIG_PROVENANCE: true
-      PSTDIO_EXTENSION_RELEASE_REF: ${{ needs.plan.outputs.extension_ref }}
+      PSTDIO_EXTENSION_RELEASE_REF: psx:https://base.prompt.studio/psx
       PSTDIO_BUILD_RELEASE_CHANNEL: ${{ needs.plan.outputs.channel }}
       DIST_TAG: ${{ needs.plan.outputs.channel == 'nightly' && 'nightly' || 'latest' }}
       PRERELEASE: ${{ needs.plan.outputs.channel == 'nightly' }}
@@ -583,7 +583,7 @@ jobs:
       packages: write
     env:
       NPM_CONFIG_PROVENANCE: true
-      PSTDIO_EXTENSION_RELEASE_REF: ${{ needs.plan.outputs.extension_ref }}
+      PSTDIO_EXTENSION_RELEASE_REF: psx:https://base.prompt.studio/psx
       PSTDIO_BUILD_RELEASE_CHANNEL: ${{ needs.plan.outputs.channel }}
       DIST_TAG: ${{ needs.plan.outputs.channel == 'nightly' && 'nightly' || 'latest' }}
       PRERELEASE: ${{ needs.plan.outputs.channel == 'nightly' }}

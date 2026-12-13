@@ -63,3 +63,16 @@ export const previewExtensions = [
   },
   { installName: "notes", extensionId: "pstdio.notes", displayName: "Notes", icon: "NotebookPen" },
 ];
+
+export const previewPacks = {
+  coding: [
+    "pstdio.workspaces",
+    "pstdio.pstdio-terminal",
+    "pstdio.planner",
+    "pstdio.reports",
+    "pstdio.artifacts",
+    "pstdio.pstdio-skill-browser",
+    "pstdio.base-themes",
+  ],
+  planning: ["pstdio.planner", "pstdio.notes", "pstdio.reports", "pstdio.base-themes"],
+};

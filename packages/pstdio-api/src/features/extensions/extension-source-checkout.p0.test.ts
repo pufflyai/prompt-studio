@@ -3,14 +3,12 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
-import {
-  type BundledExtensionSources,
-  packExtensionReleaseBundle,
-  packExtensionSource,
-} from "pstdio-extensions/distribution";
 import { extensionSourceGit } from "pstdio-scripts/testing";
-import { createSharedNamedSourceCheckout, prepareGitExtensionSource } from "./extension-source-checkout";
+import {
+  createSharedNamedSourceCheckout,
+  prepareGitExtensionSource,
+  prepareNamedSource,
+} from "./extension-source-checkout";
 
 const git = (cwd: string, ...args: string[]) =>
   extensionSourceGit(cwd, ["-c", "user.name=Test", "-c", "user.email=test@example.com", ...args]);
@@ -77,6 +75,43 @@ describe("prepareGitExtensionSource", () => {
     }
   });
 
+  test("full-ID bootstrap retains an explicitly configured catalog commit", async () => {
+    const previous = process.env.PSTDIO_EXTENSION_CATALOG;
+    const catalog = join(root, "catalog.json");
+    writeFileSync(
+      catalog,
+      JSON.stringify({
+        version: 1,
+        extensions: [
+          {
+            installName: "alice.demo",
+            extensionId: "alice.demo",
+            displayName: "Demo",
+            description: "",
+            default: true,
+            origin: { kind: "git", url: pathToFileURL(repo).href, path: "extensions/demo", ref: firstCommit },
+          },
+        ],
+      }),
+    );
+    process.env.PSTDIO_EXTENSION_CATALOG = catalog;
+    try {
+      const source = await prepareNamedSource(
+        "alice.demo",
+        join(root, "configured"),
+        undefined,
+        undefined,
+        "psx:https://unused.registry.example",
+        true,
+      );
+      expect(readFileSync(join(source.path, "version.txt"), "utf8")).toBe("first");
+      expect(source.ref).toContain(firstCommit);
+    } finally {
+      if (previous === undefined) delete process.env.PSTDIO_EXTENSION_CATALOG;
+      else process.env.PSTDIO_EXTENSION_CATALOG = previous;
+    }
+  });
+
   test("checks out a commit by its full SHA", async () => {
     const source = await checkout(firstCommit, "by-sha");
 
@@ -96,69 +131,6 @@ describe("prepareGitExtensionSource", () => {
 });
 
 describe("createSharedNamedSourceCheckout", () => {
-  test("carries a prebuilt runtime through the default extensions' shared checkout", async () => {
-    const root = mkdtempSync(join(tmpdir(), "pstdio-bundled-checkout-"));
-    const name = "harness-codex";
-    try {
-      writeFileSync(
-        join(root, "package.json"),
-        JSON.stringify({
-          publisher: "pstdio",
-          name,
-          version: "1.0.0",
-          main: "extension.ts",
-          engines: { pstdio: `^${EXTENSION_API_VERSION}` },
-        }),
-      );
-      writeFileSync(join(root, "extension.ts"), "export default {};");
-      const source = await packExtensionSource(root);
-      const bundle = await packExtensionReleaseBundle(
-        {
-          extensionId: source.manifest.id,
-          version: source.manifest.version,
-          sourceSha256: source.sha256,
-          webviews: [],
-        },
-        { "runtime.mjs": new TextEncoder().encode("export default {};") },
-      );
-      const manifest: BundledExtensionSources = {
-        ref: "test-release",
-        commit: "a".repeat(40),
-        sources: [
-          {
-            installName: name,
-            url: "https://github.com/pufflyai/prompt-studio",
-            path: `extensions/${name}`,
-            id: source.manifest.id,
-            version: source.manifest.version,
-            sha256: source.sha256,
-            bundles: [bundle.descriptor],
-          },
-        ],
-      };
-      const fixture = {
-        hostReleaseRef: manifest.ref,
-        runCommand: () => {
-          throw new Error("An embedded release does not need Git.");
-        },
-        files: [
-          new File([JSON.stringify(manifest)], "extension-sources/manifest.json"),
-          new File([source.bytes], `extension-sources/${name}.tgz`),
-          new File([bundle.bytes], `extension-sources/runtime/${bundle.descriptor.sha256}.tgz`),
-        ],
-      };
-      const checkout = await createSharedNamedSourceCheckout([name], fixture);
-      try {
-        const prepared = await checkout.prepareNamedSource(name, root);
-        expect(prepared).toMatchObject({ runtimeBundle: { descriptor: bundle.descriptor } });
-      } finally {
-        checkout.cleanup();
-      }
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
-  });
-
   test("passes cancellation to every Git operation", async () => {
     const controller = new AbortController();
     const calls: Array<{ signal?: AbortSignal }> = [];

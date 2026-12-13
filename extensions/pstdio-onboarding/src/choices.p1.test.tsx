@@ -1,16 +1,14 @@
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { WorkChoices } from "./choices";
-import { previewExtensions } from "./preview-inventory";
+import { previewExtensions, previewPacks } from "./preview-inventory";
 import { SetupProvider } from "./provider";
 import type { OnboardingWorkArea } from "./types";
 
 const render = (selected: OnboardingWorkArea[]) => {
   const extensions = previewExtensions
     .filter(({ installName }) =>
-      ["home", "session-browser", "onboarding", "base-themes", "skills", "pstdio-terminal", "workspaces"].includes(
-        installName,
-      ),
+      ["home", "session-browser", "onboarding", "skills", "pstdio-terminal", "workspaces"].includes(installName),
     )
     .map((extension) => ({
       ...extension,
@@ -18,7 +16,12 @@ const render = (selected: OnboardingWorkArea[]) => {
     }));
   return renderToStaticMarkup(
     <SetupProvider>
-      <WorkChoices selected={selected} inventory={{ extensions, marketplace: previewExtensions }} onChange={() => {}} />
+      <WorkChoices
+        selected={selected}
+        inventory={{ extensions, marketplace: previewExtensions }}
+        packs={previewPacks}
+        onChange={() => {}}
+      />
     </SetupProvider>,
   );
 };
@@ -48,15 +51,29 @@ test("distinguishes selected tools from installed and available extensions", () 
 test("shows the project defaults with no work areas selected", () => {
   const markup = render([]);
   expect(rows(markup, "Extensions to add to this project")).toEqual(
-    expect.arrayContaining([
-      ">Home</p>",
-      ">Sessions</p>",
-      ">Onboarding</p>",
-      ">Themes</p>",
-      ">Prompt Studio Skills</p>",
-    ]),
+    expect.arrayContaining([">Home</p>", ">Sessions</p>", ">Onboarding</p>", ">Prompt Studio Skills</p>"]),
   );
   expect(rows(markup, "Installed extensions")).not.toContain(">Home</p>");
   expect(rows(markup, "Installed extensions")).toContain(">Terminal</p>");
+  expect(rows(markup, "Extensions to add to this project")).toContain(">Themes</p>");
+  expect(rows(markup, "Available extensions")).not.toContain(">Themes</p>");
   expect(rows(markup, "Available extensions")).toContain(">Notes</p>");
+});
+
+test("previews an independent publisher's pack member from published metadata", () => {
+  const markup = renderToStaticMarkup(
+    <SetupProvider>
+      <WorkChoices
+        selected={["coding"]}
+        inventory={{
+          extensions: [],
+          marketplace: [{ installName: "alice.review", extensionId: "alice.review", displayName: "Review desk" }],
+        }}
+        packs={{ coding: ["alice.review"], planning: [] }}
+        onChange={() => {}}
+      />
+    </SetupProvider>,
+  );
+  expect(rows(markup, "Extensions to add to this project")).toContain(">Review desk</p>");
+  expect(rows(markup, "Extensions to add to this project")).not.toContain(">Workspaces</p>");
 });

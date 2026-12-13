@@ -45,7 +45,7 @@ export const getProjectExtensionQueries = (projectId: string | undefined, input:
         id: "extensions.list",
         dependsOn: [...dependsOn, accountEvents.changed.id],
         dependency,
-        read: (signal) => client.listProject(projectId!, { signal }),
+        read: (signal) => client.listProject(projectId!, { signal, registryOrigins: true }),
       });
     },
     contributions: (instanceId?: string) =>

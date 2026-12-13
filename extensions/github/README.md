@@ -1,13 +1,13 @@
 # GitHub
 
-GitHub owns reusable pull request resources, discovery by URL, opening and fresh remote evidence. Planner owns ticket progress, submitted revisions and dependency decisions.
+GitHub owns reusable pull request resources, discovery by URL, opening and fresh remote evidence. Planner owns tickets, their workspaces and Activity; agents and people set ticket progress, so a merged pull request does not move a ticket by itself.
 
 In Related resources, choose Link resource and paste a GitHub PR URL. Choose Context for reference or Result for implementation evidence. A reference alone never approves or completes work. Removing a relationship leaves the remote PR unchanged.
 
 ```sh
 pst pstdio.github pull-requests import --url https://github.com/acme/tools/pull/12
 pst pstdio.github pull-requests read --ids '["https://github.com/acme/tools/pull/12"]'
-pst resources link --from '{"type":"ticket","id":"TICKET_ID","extensionId":"pstdio.pstdio-planner"}' --to '{"type":"pull-request","id":"https://github.com/acme/tools/pull/12","extensionId":"pstdio.github"}' --role result
+pst resources link --from '{"type":"ticket","id":"TICKET_ID","extensionId":"pstdio.planner"}' --to '{"type":"pull-request","id":"https://github.com/acme/tools/pull/12","extensionId":"pstdio.github"}' --role result
 ```
 
 PR identities include host, repository and number and are scoped to the current project. Import is idempotent and does not require network access. New catalog identities emit `pull-requests.changed` after persistence so open discovery surfaces refresh. URL discovery also works before import. Opening a resource shows its repository, number and an external GitHub link; this is not a review interface.

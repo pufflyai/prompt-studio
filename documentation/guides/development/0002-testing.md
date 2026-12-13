@@ -307,7 +307,7 @@ Compiled builds generate an empty application database image with the installed 
 
 Use the pinned Bun 1.4.4 toolchain for installs and compiled builds. Bun 1.3.14 can reject a valid large tarball when its first network chunk is shorter than the gzip header. This caused intermittent PGlite installation failures on macOS. The [upstream extraction fix](https://github.com/oven-sh/bun/pull/34861) is included since 1.4.2. CI and Docker builds use the same version. The landing-page builder also provides Node 26.7.0 for Astro and Vite, matching their runtime in regular CI builds; Bun manages dependencies and runs the package scripts.
 
-Tests install local fixture extensions from `packages/e2e/src/default-extensions.ts`. Select `pstdio.workbench-fixture.harness.fake` for ordinary session tests. A Planner attempt starts a session; `startSession: false` is not a supported command parameter. Tests for a real provider must supply a controlled executable or explicitly opt into live integration tests.
+Tests install local fixture extensions from `packages/e2e/src/default-extensions.ts`. Select `pstdio.workbench-fixture.harness.fake` for ordinary session tests. Planner `start-work` starts a session; `startSession: false` is not a supported command parameter. Tests for a real provider must supply a controlled executable or explicitly opt into live integration tests.
 
 ## Browser coverage and failures
 

@@ -10,6 +10,7 @@ import { z } from "zod";
 import { createSessionAccess, type SessionApiScope } from "../extensions/command-environment/session-access";
 import type { ExtensionsRouteDeps } from "../extensions/deps";
 import { createLocalSession, SessionCreateRefused } from "./create-local-session";
+import { recoverDispatchSender } from "./recover-dispatch-sender";
 import { sendSessionFollowUp } from "./send-session-followup";
 import { scheduleAdmittedSessionDispatch } from "./session-queue-drain";
 import { submittedRequestId } from "./submitted-message-identity";
@@ -114,18 +115,25 @@ export const createSessionSubmissionsApi = (
   ): Promise<SessionSubmissionReceipt> => {
     if (row.deleted_at) throw new Error("expired_submission_key");
     const session = await read(() => access.requireProjectSession(row.session_id));
+    if (row.status.startsWith("finishing_saved_") && !deps.sessionService.store.get(session.id)) {
+      const queue = deps.sessionQueueEntriesService;
+      const entry = await read(() => queue.get(row.queue_position));
+      if (entry?.session_id === session.id && entry.dispatch_started_at) {
+        await read(() => recoverDispatchSender(deps, session, entry, "saved", { localOnly: true }));
+        row = (await read(() => queue.getSubmission(row))) ?? row;
+      }
+    }
+    const outputPending = row.status.startsWith("finishing_");
+    const status = outputPending ? "running" : (row.status as SessionSubmissionReceipt["status"]);
     return {
       key: row.key,
       projectId: row.project_id,
       deviceId: row.device_id,
       sessionId: row.session_id,
       requestId: submittedRequestId(row.session_id, row.queue_position),
-      status:
-        row.status === "running" && session.status === "awaiting_input"
-          ? "awaiting-input"
-          : (row.status as SessionSubmissionReceipt["status"]),
-      assistantMessageIds: row.assistant_message_ids,
-      ...(row.exit_cause ? { exitCause: row.exit_cause } : {}),
+      status: !outputPending && status === "running" && session.status === "awaiting_input" ? "awaiting-input" : status,
+      assistantMessageIds: outputPending ? [] : row.assistant_message_ids,
+      ...(row.exit_cause && !outputPending ? { exitCause: row.exit_cause } : {}),
     };
   };
   const reuse = async (saved: Parameters<typeof receipt>[0], fingerprint: string) => {

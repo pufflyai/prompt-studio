@@ -35,6 +35,49 @@ export const createExtensionSettingsRetirement = (ctx: WorkbenchModuleContext) =
       ? widget
       : undefined;
   };
+  let observing = true;
+  let opening = instanceId ? ctx.overlays.captureInvocation(instanceId, { requirePlacement: false }) : undefined;
+  const carried: Array<
+    | { shell: NonNullable<ReturnType<typeof selected>>; projectId: string | undefined; opening: () => boolean }
+    | undefined
+  > = [];
+  const beforeScope = ctx.layout.onWillChangePersistenceScope(() => {
+    const shell = active && observing && prepared && typeof panelId === "string" ? selected() : undefined;
+    if (observing)
+      carried.push(
+        shell?.resource && opening?.() && ctx.layout.getLayout().regions.overlay.widgets.length === 1
+          ? { shell, projectId: ctx.pages.store.getState().projectId, opening }
+          : undefined,
+      );
+  });
+  const afterScope = ctx.layout.onDidChangePersistenceScope(() => {
+    const carry = carried.pop();
+    if (
+      !active ||
+      !observing ||
+      !carry?.opening() ||
+      carry.projectId !== ctx.pages.store.getState().projectId ||
+      ctx.layout.getLayout().regions.overlay.widgets.some((widget) => widget.widgetId !== carry.shell.widgetId)
+    )
+      return;
+    // Replace a restored older Settings destination only while this opening is
+    // current. Explicit navigation rotates the token; unrelated overlays remain.
+    const layout = ctx.layout.getLayout();
+    ctx.layout.restoreLayout({
+      ...layout,
+      regions: {
+        ...layout.regions,
+        overlay: { ...layout.regions.overlay, widgets: [carry.shell], activeWidgetId: carry.shell.widgetId },
+      },
+    });
+    ctx.layout.activateWidget(carry.shell.widgetId);
+  });
+  const stopScopes = () => {
+    observing = false;
+    carried.length = 0;
+    beforeScope.dispose();
+    afterScope.dispose();
+  };
   const prepare = () => {
     if (!active || prepared) return;
     prepared = true;
@@ -50,6 +93,7 @@ export const createExtensionSettingsRetirement = (ctx: WorkbenchModuleContext) =
       title: ctx.views.getView(WORKBENCH_SETTINGS_WIDGET_ID)?.title,
     });
     current = ctx.overlays.captureInvocation(instanceId);
+    opening = ctx.overlays.captureInvocation(instanceId, { requirePlacement: false });
     if (!active && selected()) ctx.overlays.closeOverlay(instanceId);
   };
   return {
@@ -61,6 +105,7 @@ export const createExtensionSettingsRetirement = (ctx: WorkbenchModuleContext) =
       });
     },
     complete() {
+      stopScopes();
       if (!active || typeof panelId !== "string") return;
       const widget = selected();
       if (!widget?.resource) return;
@@ -81,6 +126,7 @@ export const createExtensionSettingsRetirement = (ctx: WorkbenchModuleContext) =
       });
     },
     dispose() {
+      stopScopes();
       active = false;
       const widget = selected();
       if (widget) ctx.overlays.closeOverlay(widget.widgetId);

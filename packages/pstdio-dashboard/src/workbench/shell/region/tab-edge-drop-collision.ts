@@ -23,18 +23,22 @@ export const tabHeaderDropCollisions = (args: Parameters<CollisionDetection>[0])
   for (const tab of tabs) {
     if (tab.data.current?.region === "side") continue;
     const node = tab.node.current!;
-    const sideSlot = node
-      .closest('[data-workbench-panel-drop-frame="side"]')
-      ?.querySelector('[data-workbench-edge-drop="side"][data-workbench-edge-position="left"]')
-      ?.getBoundingClientRect();
-    const bottomSlot = node
-      .closest('[data-workbench-panel-drop-frame="secondary"]')
-      ?.querySelector('[data-workbench-edge-drop="secondary"][data-workbench-edge-position="top"]')
-      ?.getBoundingClientRect();
+    // Reach back only across the edge hit strip, not the whole panel preview, so a
+    // shifted tab cannot cover the strip that opened the preview.
+    const sideFrame = node.closest('[data-workbench-panel-drop-frame="side"]');
+    const sideSlot = sideFrame?.querySelector('[data-workbench-edge-drop="side"][data-workbench-edge-position="left"]')
+      ? sideFrame.querySelector('[data-workbench-edge-hit="side"][data-workbench-edge-position="left"]')
+      : null;
+    const bottomFrame = node.closest('[data-workbench-panel-drop-frame="secondary"]');
+    const bottomSlot = bottomFrame?.querySelector(
+      '[data-workbench-edge-drop="secondary"][data-workbench-edge-position="top"]',
+    )
+      ? bottomFrame.querySelector('[data-workbench-edge-hit="secondary"][data-workbench-edge-position="top"]')
+      : null;
     const rect = rects.get(tab.id);
     if (!rect) continue;
-    const x = sideSlot?.width ?? 0;
-    const y = bottomSlot?.height ?? 0;
+    const x = sideSlot?.getBoundingClientRect().width ?? 0;
+    const y = bottomSlot?.getBoundingClientRect().height ?? 0;
     rects.set(tab.id, {
       ...rect,
       left: rect.left - x,

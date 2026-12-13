@@ -1,7 +1,30 @@
 import { expect, test } from "bun:test";
-import { fixture } from "../commands/auto-build.fixture";
+import type { ResourceRef } from "@pstdio/sdk/extensions";
+import { fixture } from "../commands/project.fixture";
 import { ticketsCollection } from "./collections";
-import { linkedPullRequests, migratePullRequestLinks, ticketReference } from "./pull-request-resources";
+import { isPullRequest, migratePullRequestLinks, ticketReference } from "./pull-request-resources";
+import { ticketRecords } from "./ticket-records";
+
+type Context = Parameters<typeof migratePullRequestLinks>[0];
+const linkedPullRequests = async (ctx: Context, ticket: { id: string }) => {
+  await migratePullRequestLinks(ctx, ticket);
+  if ((await ticketRecords(ctx.storage).get(ticket.id))?.reviewLinks?.some((link) => link.kind === "pull_request"))
+    return null;
+  const results: ResourceRef[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await ctx.resources.queryAnchors({
+      resource: ticketReference(ctx, ticket.id),
+      role: "result",
+      direction: "outgoing",
+      cursor,
+      limit: 100,
+    });
+    results.push(...page.items.map(({ target }) => target).filter(isPullRequest));
+    cursor = page.nextCursor ?? undefined;
+  } while (cursor);
+  return results;
+};
 
 const legacy = (url: string, id: string, createdAt = "2026-10-10T00:00:00Z") => ({
   id,
@@ -77,53 +100,6 @@ test("result links beyond the first relationship page remain available", async (
     })),
   );
   expect(await linkedPullRequests(ctx, task)).toHaveLength(105);
-});
-
-test("unfinished legacy migration cannot turn a PR-backed done dependency into a manual delivery", async () => {
-  const { readDependencyDeliveries } = await import("./dependency-deliveries");
-  const { ctx, ticket } = await fixture();
-  const parent = {
-    ...(await ticket("Parent")),
-    statusId: "done",
-    reviewLinks: [legacy("https://github.com/acme/tools/pull/12", "old")],
-  };
-  const child = await ticket("Child", [parent.id]);
-  await ticketsCollection(ctx).update(parent.id, parent);
-  ctx.commands.execute = async () => ({ ok: false, reason: "disabled" }) as never;
-  expect(
-    (await readDependencyDeliveries(ctx, child, [parent, child], new Set(["done"]), "/repo")).get(parent.id),
-  ).toEqual({ headSha: null, mergeSha: null });
-});
-
-test("legacy replacement chronology keeps the original link ID tie-break", async () => {
-  const { readDependencyDeliveries } = await import("./dependency-deliveries");
-  const { ctx, ticket } = await fixture();
-  const parent = {
-    ...(await ticket("Parent")),
-    statusId: "done",
-    reviewLinks: [
-      legacy("https://github.com/acme/tools/pull/9", "a-old"),
-      legacy("https://github.com/acme/tools/pull/10", "z-replacement"),
-    ],
-  };
-  const child = await ticket("Child", [parent.id]);
-  await ticketsCollection(ctx).update(parent.id, parent);
-  ctx.process.run = async ({ command }) => {
-    const replacement = command.includes("https://github.com/acme/tools/pull/10");
-    return {
-      exitCode: 0,
-      stderr: "",
-      stdout: JSON.stringify({
-        state: replacement ? "OPEN" : "MERGED",
-        baseRefName: "main",
-        headRefOid: replacement ? "new-head" : "old-head",
-        mergeCommit: replacement ? null : { oid: "old-merge" },
-      }),
-    };
-  };
-  expect(
-    (await readDependencyDeliveries(ctx, child, [parent, child], new Set(["done"]), "/repo")).get(parent.id),
-  ).toEqual({ headSha: "new-head", mergeSha: null });
 });
 
 test("a canonical context choice remains authoritative when legacy data arrives", async () => {

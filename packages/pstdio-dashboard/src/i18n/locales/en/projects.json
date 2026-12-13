@@ -76,6 +76,14 @@
       },
       "reload": {
         "action": "Reload",
+        "extension": "Reload extension",
+        "requiredTitle": "{{name}} needs to be reloaded",
+        "errorTitle": "Could not reload {{name}}",
+        "errorDetail": "The extension could not be loaded.",
+        "managedHint": "Ask your team owner to reload this extension.",
+        "unavailableHint": "Open Extensions to check whether you can reload this extension.",
+        "reloadedTitle": "{{name}} reloaded",
+        "retryHint": "Try the action again.",
         "hint": "The source folder changed. Reload to use the new version.",
         "succeeded": "Local changes loaded",
         "failed": "Local changes refused"
@@ -164,7 +172,11 @@
           "commandPaletteResources": "Command palette resources",
           "workspaceTypes": "Workspace types"
         },
-        "deleteHintShared": "Delete this extension's files. This removes it from every project that uses it."
+        "deleteHintShared": "Delete this extension's files. This removes it from every project that uses it.",
+        "exportTitle": "Export",
+        "exportHint": "Download this extension as a ZIP file to share.",
+        "exportAction": "Export extension",
+        "exportFailed": "Could not export extension"
       },
       "toggleAriaLabel": "Toggle {{name}}",
       "toggleErrorTitle": "Failed to update extension",

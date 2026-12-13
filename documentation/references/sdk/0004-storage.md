@@ -565,6 +565,8 @@ Check that `collect` exists before calling it on an older host. This additive me
 is on the development branch and requires the host and SDK release containing it.
 Each response has `examined`, `removed`, and `nextCursor`; continue with that cursor
 until it is null. The default limit is 50; accepted limits are integers from 1 to 100.
+An unfinished reachability scan can return a continuation with zero examined
+candidates. A save during the scan can restart its proof before any bytes are removed.
 The host retains transfers and versions younger than 24 hours, current records,
 pending publication references, recovery points, and frozen session instructions.
 

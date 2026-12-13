@@ -21,11 +21,15 @@ test("the navigation header moves Main and preserves its live content", async ({
   await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
   await page.mouse.down();
   await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2 + 12, { steps: 3 });
-  const destination = preview.locator('[data-workbench-edge-drop="panel-bottom"]');
-  await expect(destination).toBeVisible();
-  const target = (await destination.boundingBox())!;
+  const hit = preview.locator('[data-workbench-edge-hit="panel-bottom"]');
+  await expect(hit).toBeVisible();
+  // Edges reserve no space until targeted; the targeted edge previews the docked panel.
+  await expect(preview.locator("[data-workbench-edge-drop]")).toHaveCount(0);
+  const target = (await hit.boundingBox())!;
   await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 12 });
+  const destination = preview.locator('[data-workbench-edge-drop="panel-bottom"]');
   await expect(destination).toHaveAttribute("data-drop-active", "true");
+  await expect.poll(async () => (await destination.boundingBox())!.height).toBeGreaterThan(target.height);
   await page.mouse.up();
   await expect.poll(async () => (await main.boundingBox())!.y > (await secondary.boundingBox())!.y).toBe(true);
   await expect(main.locator('[data-workbench-region="nav"]')).toBeVisible();
@@ -45,5 +49,5 @@ test("the navigation header moves Main and preserves its live content", async ({
   await nav.getByRole("button", { name: "Hide Bottom Panel", exact: true }).click();
   await expect(secondary).toBeHidden();
   await expect(nav).not.toHaveAttribute("data-panel-draggable", "true");
-  await expect(preview.locator('[data-workbench-edge-drop^="panel-"]')).toHaveCount(0);
+  await expect(preview.locator('[data-workbench-edge-hit^="panel-"]')).toHaveCount(0);
 });

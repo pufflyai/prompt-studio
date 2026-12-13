@@ -79,7 +79,14 @@ const InlineChildren = (props: InlineChildrenProps) => {
         const href = resolveMarkdownUrl(node.url, "link", resolver);
         if (!href) return <InlineChildren key={key} nodes={node.children} />;
         return (
-          <Link key={key} href={href} title={node.title ?? undefined} target="_blank" rel="noopener noreferrer">
+          <Link
+            key={key}
+            href={href}
+            title={node.title ?? undefined}
+            target="_blank"
+            rel="noopener noreferrer"
+            color="fg.link"
+          >
             <InlineChildren nodes={node.children} />
           </Link>
         );

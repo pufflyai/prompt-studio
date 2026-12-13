@@ -1,7 +1,7 @@
 import { defineKeybinding } from "@pstdio/sdk/extensions";
 import { createTicketCommand } from "./commands/create-ticket";
 import { changeKeyboardStatus, keyboardStatusOptions } from "./commands/keyboard-status";
-import { runAttemptCommand } from "./commands/run-attempt";
+import { startWorkCommand } from "./commands/start-work";
 import { breakIntoSubTicketsCommand, refineTicketCommand } from "./commands/ticket-actions";
 import { ticketResourceKind } from "./resource-kinds";
 import { timelinePage } from "./timeline/pages";
@@ -24,7 +24,7 @@ export const plannerShortcuts = [
     [
       ["status", "S", changeKeyboardStatus],
       ["refine", "R", refineTicketCommand],
-      ["implement", "I", runAttemptCommand],
+      ["implement", "I", startWorkCommand],
       ["children", "B", breakIntoSubTicketsCommand],
     ] as const
   ).map(([id, key, command]) =>

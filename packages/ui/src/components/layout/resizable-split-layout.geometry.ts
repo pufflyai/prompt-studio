@@ -10,6 +10,7 @@ const clamp = (value: number, min: number, max: number) => Math.min(Math.max(val
 
 const axes = {
   left: {
+    side: "left",
     rootDirection: "row",
     dimension: "width",
     separatorOrientation: "vertical",
@@ -19,6 +20,7 @@ const axes = {
     panelFirst: true,
   },
   right: {
+    side: "right",
     rootDirection: "row",
     dimension: "width",
     separatorOrientation: "vertical",
@@ -28,6 +30,7 @@ const axes = {
     panelFirst: false,
   },
   top: {
+    side: "top",
     rootDirection: "column",
     dimension: "height",
     separatorOrientation: "horizontal",
@@ -37,6 +40,7 @@ const axes = {
     panelFirst: true,
   },
   bottom: {
+    side: "bottom",
     rootDirection: "column",
     dimension: "height",
     separatorOrientation: "horizontal",

@@ -3,6 +3,7 @@ import type { DbClient } from "../../db/connection.pglite";
 import { assetTransfers, board_views, files, owners, preferences } from "../../db/schemas.pg";
 import { assertStorageOwnerAdmitted } from "../../db/storage-admission";
 import { listBoardDefaults } from "../board-views/board-defaults";
+import { extensionAssetTransfer, rememberSessionAssetsAfterOwnerClear } from "../extension-storage/asset-reachability";
 import { clearOwnerDocuments } from "../extension-storage/clear-documents";
 import { pruneAllDocumentFiles } from "../extension-storage/document-file-retention";
 import { createDocumentStorageDBService } from "../extension-storage/document-storage";
@@ -35,7 +36,7 @@ export const createExtensionUserDataDBService = (db: DbClient) => {
         .select({ id: assetTransfers.operation_id })
         .from(assetTransfers)
         .innerJoin(owners, eq(owners.id, assetTransfers.owner_id))
-        .where(storageOwnerWhere(owner))
+        .where(and(storageOwnerWhere(owner), extensionAssetTransfer))
         .limit(1);
       if (transfer) return true;
       const [sharedPreference] = await db
@@ -92,6 +93,7 @@ export const createExtensionUserDataDBService = (db: DbClient) => {
           .from(files)
           .where(and(eq(files.project_id, owner.workbenchId), eq(files.owner, owner.extensionId)));
         await clearOwnerDocuments(tx, owner);
+        await rememberSessionAssetsAfterOwnerClear(tx, owner);
         await tx
           .delete(preferences)
           // Device automation policy outlives tool data and retained run history.

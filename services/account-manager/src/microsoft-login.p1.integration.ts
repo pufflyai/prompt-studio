@@ -94,7 +94,7 @@ test("Microsoft uses the browser code flow and keeps its tenant-scoped account a
       return response.json();
     };
     expect(await profile(microsoft.token)).toMatchObject({ profile: { email: "owner@fixture.test" } });
-    expect(await profile(google.token)).not.toHaveProperty("profile");
+    expect(await profile(google.token)).toMatchObject({ profile: { email: "owner@fixture.test" } });
     const renamed = await deviceLogin("microsoft", {
       claims: { email: undefined, preferred_username: "renamed@company.test" },
     });

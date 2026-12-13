@@ -9,6 +9,7 @@ interface ExtensionManifest {
   name: string;
   engines?: { pstdio?: string };
   dependencies?: Record<string, string>;
+  extensionPack?: string[];
 }
 
 export async function publishedExtensionDirs(root: string) {
@@ -20,7 +21,11 @@ export async function publishedExtensionDirs(root: string) {
     for await (const path of new Bun.Glob(`${workspace}/package.json`).scan({ cwd: root })) {
       const pkg: ExtensionManifest = await Bun.file(join(root, path)).json();
       const sdk = pkg.dependencies?.["@pstdio/sdk"];
-      if (!ignored.has(pkg.name) && pkg.engines?.pstdio && sdk && !sdk.startsWith("workspace:"))
+      if (
+        !ignored.has(pkg.name) &&
+        pkg.engines?.pstdio &&
+        (pkg.extensionPack || (sdk && !sdk.startsWith("workspace:")))
+      )
         dirs.add(dirname(path));
     }
   }
@@ -71,7 +76,8 @@ export async function verifyPublishedExtension(root: string, dir: string, releas
     ]);
     const packagePath = join(destination, "package.json");
     const manifest = await Bun.file(packagePath).json();
-    const baselines = selectApiBaselines(manifest.engines.pstdio, releases, manifest.dependencies["@pstdio/sdk"]);
+    const sdk = manifest.dependencies?.["@pstdio/sdk"];
+    const baselines = sdk ? selectApiBaselines(manifest.engines.pstdio, releases, sdk) : [];
     for (const baseline of baselines) {
       console.log(`${dir}: checking API ${baseline.api} with SDK ${baseline.sdk}`);
       const pinned = { ...manifest, dependencies: { ...manifest.dependencies, "@pstdio/sdk": baseline.sdk } };

@@ -13,11 +13,12 @@ locals {
   }
   settings = {
     psx = {
-      PSX_HOST    = "0.0.0.0"
-      PSX_PORT    = "8080"
-      S3_ENDPOINT = "https://${var.spaces_region}.digitaloceanspaces.com"
-      S3_REGION   = var.spaces_region
-      S3_BUCKET   = one(digitalocean_spaces_bucket.psx[*].name)
+      PSX_ACCOUNT_ISSUER = "https://${var.host}${var.manager_path}"
+      PSX_HOST           = "0.0.0.0"
+      PSX_PORT           = "8080"
+      S3_ENDPOINT        = "https://${var.spaces_region}.digitaloceanspaces.com"
+      S3_REGION          = var.spaces_region
+      S3_BUCKET          = one(digitalocean_spaces_bucket.psx[*].name)
     }
     relay = {
       RELAY_HOST  = "0.0.0.0"
@@ -26,25 +27,26 @@ locals {
       S3_REGION   = var.spaces_region
       S3_BUCKET   = digitalocean_spaces_bucket.relay.name
     }
-    manager = {
-      MANAGER_HOST                = "0.0.0.0"
-      MANAGER_PORT                = "8443"
-      MANAGER_ORIGIN              = "https://${var.host}${var.manager_path}"
-      RELAY_AUDIENCE              = "https://${var.host}${var.relay_path}"
-      SESSION_LIFETIME_SECONDS    = "604800"
-      SESSION_UPDATE_AGE_SECONDS  = "86400"
-      ACCESS_LIFETIME_SECONDS     = "300"
+    manager = merge({
+      MANAGER_HOST               = "0.0.0.0"
+      MANAGER_PORT               = "8443"
+      MANAGER_ORIGIN             = "https://${var.host}${var.manager_path}"
+      RELAY_AUDIENCE             = "https://${var.host}${var.relay_path}"
+      SESSION_LIFETIME_SECONDS   = "604800"
+      SESSION_UPDATE_AGE_SECONDS = "86400"
+      ACCESS_LIFETIME_SECONDS    = "300"
+      }, var.manager_managed_packages_enabled ? {
       MANAGED_PACKAGE_S3_ENDPOINT = "https://${var.spaces_region}.digitaloceanspaces.com"
       MANAGED_PACKAGE_S3_REGION   = var.spaces_region
       MANAGED_PACKAGE_S3_BUCKET   = digitalocean_spaces_bucket.relay.name
-    }
+    } : {})
   }
   secrets = {
     relay = var.relay_secrets
-    manager = merge(var.manager_secrets, {
+    manager = merge(var.manager_secrets, var.manager_managed_packages_enabled ? {
       MANAGED_PACKAGE_S3_ACCESS_KEY_ID     = var.relay_secrets.S3_ACCESS_KEY_ID
       MANAGED_PACKAGE_S3_SECRET_ACCESS_KEY = var.relay_secrets.S3_SECRET_ACCESS_KEY
-    })
+    } : {})
     psx = var.psx_secrets
   }
   migrations = {

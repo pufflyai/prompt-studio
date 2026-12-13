@@ -121,13 +121,21 @@ variable "manager_secrets" {
   }
 }
 
+variable "manager_managed_packages_enabled" {
+  description = "Configure managed-package storage on the account manager. Disable when rolling out another service while retaining an older manager image."
+  type        = bool
+  default     = true
+  nullable    = false
+}
+
 
 # Required only when services includes psx.
 variable "psx_secrets" {
   type = object({
-    S3_ACCESS_KEY_ID     = string
-    S3_SECRET_ACCESS_KEY = string
-    PSX_PUBLISH_TOKEN    = string
+    S3_ACCESS_KEY_ID        = string
+    S3_SECRET_ACCESS_KEY    = string
+    PSX_PUBLISH_TOKEN       = optional(string)
+    PSX_PUBLISHER_BOOTSTRAP = optional(string)
   })
   sensitive = true
   default   = null

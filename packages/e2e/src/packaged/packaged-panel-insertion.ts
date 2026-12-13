@@ -22,18 +22,24 @@ export const verifyPanelInsertionTargets = async (page: Page) => {
     await page.mouse.move(source.x + 3, source.y + source.height / 2);
     await page.mouse.down();
     await page.mouse.move(source.x + 15, source.y + source.height / 2, { steps: 3 });
-    const target = page.locator(`[data-workbench-edge-drop="panel-${edge}"]`);
-    await expect(target).toBeVisible();
-    const slot = (await target.boundingBox())!;
+    await expect(page.locator(`[data-workbench-edge-hit="panel-${edge}"]`)).toBeVisible();
+    await expect(page.locator('[data-workbench-edge-hit^="panel-"]')).toHaveCount(1);
+    // Edges reserve no space until targeted.
+    await expect(page.locator("[data-workbench-edge-drop]")).toHaveCount(0);
     const content = (await main.boundingBox())!;
-    if (region === "side") expect(slot.x + slot.width).toBeLessThanOrEqual(content.x);
-    else expect(slot.y + slot.height).toBeLessThanOrEqual(content.y);
-    await expect(page.locator('[data-workbench-edge-drop^="panel-"]')).toHaveCount(1);
     await page.mouse.move(content.x + content.width / 3, content.y + content.height / 3, { steps: 6 });
+    const target = page.locator(`[data-workbench-edge-drop="panel-${edge}"]`);
     await expect(target).toHaveAttribute("data-drop-active", "true");
-    await expect(target).toBeEmpty();
-    const fill = await target.evaluate((element) => getComputedStyle(element, "::after").backgroundColor);
-    expect(fill).not.toBe("rgba(0, 0, 0, 0)");
+    // The targeted edge previews the panel at its docked size and moves the content aside.
+    await expect
+      .poll(async () => {
+        const slot = (await target.boundingBox())!;
+        const shifted = (await main.boundingBox())!;
+        return region === "side" ? slot.x + slot.width <= shifted.x : slot.y + slot.height <= shifted.y;
+      })
+      .toBe(true);
+    const border = await target.evaluate((element) => getComputedStyle(element.firstElementChild!).borderTopColor);
+    expect(border).not.toBe("rgba(0, 0, 0, 0)");
     await page.mouse.up();
     await expect
       .poll(async () => {
@@ -144,15 +150,8 @@ const verifyNearbyTabTargets = async (page: Page) => {
       await expect(page.locator("[data-workbench-edge-drop], [data-workbench-tab-drop][data-drop-active]")).toHaveCount(
         1,
       );
-      const slot = (await target.boundingBox())!;
-      await expect
-        .poll(() => main.boundingBox())
-        .toEqual({
-          x: bounds.x + (edge === "left" ? slot.width : 0),
-          y: bounds.y + (edge === "top" ? slot.height : 0),
-          width: bounds.width - (region === "side" ? slot.width : 0),
-          height: bounds.height - (region === "secondary" ? slot.height : 0),
-        });
+      // The preview grows in, so check its placement once Main has moved aside.
+      await expect.poll(() => previewBesideMain(target, main, edge, bounds)).toBe(true);
     }
     await page.keyboard.press("Escape");
     await page.mouse.up();
@@ -183,6 +182,45 @@ const verifyNearbyTabTargets = async (page: Page) => {
   await expect.poll(async () => (await bottom.boundingBox())!.y < (await main.boundingBox())!.y).toBe(true);
 };
 
+type PanelBounds = { x: number; y: number; width: number; height: number };
+type PanelEdge = "left" | "right" | "top" | "bottom";
+
+const isBeside = (first: PanelBounds, second: PanelBounds, edge: PanelEdge) =>
+  ({
+    left: first.x + first.width <= second.x + 0.5,
+    right: second.x + second.width <= first.x + 0.5,
+    top: first.y + first.height <= second.y + 0.5,
+    bottom: second.y + second.height <= first.y + 0.5,
+  })[edge];
+
+const isInside = (content: PanelBounds, bounds: PanelBounds) =>
+  content.x >= bounds.x - 0.5 &&
+  content.y >= bounds.y - 0.5 &&
+  content.x + content.width <= bounds.x + bounds.width + 0.5 &&
+  content.y + content.height <= bounds.y + bounds.height + 0.5;
+
+const previewBesideMain = async (
+  target: Locator,
+  main: Locator,
+  edge: PanelEdge,
+  bounds: PanelBounds,
+  moving?: { panel: Locator; frame: PanelBounds },
+) => {
+  const slot = await target.boundingBox();
+  const content = await main.boundingBox();
+  if (!slot || !content) return false;
+  const vertical = edge === "left" || edge === "right";
+  const shrunk = vertical ? content.width < bounds.width : content.height < bounds.height;
+  if (!isBeside(slot, content, edge) || !shrunk || !isInside(content, moving?.frame ?? bounds)) return false;
+  if (!moving) return true;
+
+  // The original panel can shrink to preserve Main's minimum size while the preview is visible.
+  const origin = await moving.panel.boundingBox();
+  return (
+    origin !== null && isBeside(content, origin, edge) && isInside(origin, moving.frame) && isInside(slot, moving.frame)
+  );
+};
+
 const beginTabDrag = async (page: Page, tab: Locator) => {
   await tab.hover();
   const source = (await tab.boundingBox())!;
@@ -192,7 +230,7 @@ const beginTabDrag = async (page: Page, tab: Locator) => {
   await expect(tab).toHaveCSS("opacity", "0.5");
 };
 
-const verifyLastTabPanelMove = async (page: Page, region: string, position: string) => {
+const verifyLastTabPanelMove = async (page: Page, region: string, position: "left" | "right" | "top" | "bottom") => {
   const panel = page.locator(`[data-workbench-panel="${region}"]:visible`);
   const tab = panel.getByRole("tab", { selected: true });
   // Earlier checks leave a session in Bottom. Close it through its tab menu
@@ -210,6 +248,8 @@ const verifyLastTabPanelMove = async (page: Page, region: string, position: stri
   await tab.hover();
   const before = (await panel.boundingBox())!;
   const bounds = (await main.boundingBox())!;
+  const frame = page.locator(`[data-workbench-panel-drop-frame="${region}"]`);
+  const moving = { panel, frame: (await frame.boundingBox())! };
   const hit = page.locator(`[data-workbench-edge-hit="${region}"]`);
   for (const cancel of [true, false]) {
     await tab.hover();
@@ -223,15 +263,12 @@ const verifyLastTabPanelMove = async (page: Page, region: string, position: stri
     await expect(page.locator("[data-workbench-edge-drop], [data-workbench-tab-drop][data-drop-active]")).toHaveCount(
       1,
     );
-    const slot = (await page.locator(`[data-workbench-edge-drop="${region}"]`).boundingBox())!;
+    const target = page.locator(`[data-workbench-edge-drop="${region}"]`);
     await expect
-      .poll(() => main.boundingBox())
-      .toEqual({
-        x: bounds.x + (position === "left" ? slot.width : 0),
-        y: bounds.y + (position === "top" ? slot.height : 0),
-        width: bounds.width - (region === "side" ? slot.width : 0),
-        height: bounds.height - (region === "secondary" ? slot.height : 0),
-      });
+      .poll(() => previewBesideMain(target, main, position, bounds, moving), {
+        message: `Last-tab preview moves Main aside before ${cancel ? "cancelling" : "dropping"} ${region} at ${position}`,
+      })
+      .toBe(true);
     if (cancel) await page.keyboard.press("Escape");
     await page.mouse.up();
     if (cancel) await expect.poll(() => panel.boundingBox()).toEqual(before);

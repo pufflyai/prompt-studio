@@ -1,4 +1,4 @@
-import type { ChatDraft } from "@pstdio/sdk/extensions";
+import type { ChatDraft, ChatRendererAction } from "@pstdio/sdk/extensions";
 import type { ChatInputQuestionResponse } from "@pstdio/ui/chat-ui";
 import { returnFailedChatInput } from "../../extension-host/contributions/chat-failed-submission";
 import type { ChatSession } from "../../extension-host/contributions/chat-session";
@@ -24,7 +24,7 @@ export const nativeChatInputHandler =
   (input: {
     account: NativeChatHostServices["account"];
     session: ChatSession;
-    run: ChatSession["run"];
+    run: (action: Extract<ChatRendererAction, { type: "submit" }>) => Promise<unknown>;
     draft: Pick<ChatDraft, "attachments" | "values">;
     restoreFailedDraft?: boolean;
   }) =>

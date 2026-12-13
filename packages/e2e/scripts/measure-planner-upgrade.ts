@@ -2,12 +2,7 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { InstallExtensionResponse, UpgradeProjectExtensionResponse } from "pstdio-api-contracts";
-import {
-  type BundledExtensionSources,
-  packExtensionSource,
-  releaseBundleHost,
-  unpackExtension,
-} from "pstdio-extensions/distribution";
+import { packExtensionSource, unpackExtension } from "pstdio-extensions/distribution";
 import { folderProjectInput } from "../src/helpers/folder-project";
 import { runtimeAuthorization, startPackagedServe, stopProcess } from "../src/packaged/packaged-serve-helpers";
 import { startRegistryWireFixture } from "../src/packaged/registry-wire.fixture";
@@ -35,15 +30,15 @@ if (seedConflict && !interactive) throw new Error("--conflict requires --interac
 const samples = Number(argument("samples") ?? "1");
 if (!Number.isInteger(samples) || samples < 1 || samples > 30) throw new Error("Use --samples=1 through --samples=30.");
 
-const archives = resolve(import.meta.dir, "../../../packages/pstdio/files/extension-sources");
-const catalog = (await Bun.file(join(archives, "manifest.json")).json()) as BundledExtensionSources;
-const planner = catalog.sources.find(({ id }) => id === "pstdio.planner");
-const descriptor = planner?.bundles?.find(({ host }) => host === releaseBundleHost());
-if (!planner || !descriptor)
-  throw new Error("Build the packaged CLI and its Planner bundle with bun scripts/build/build-compile.ts.");
-const { version, installName } = planner;
-const sourceArchive = join(archives, `${encodeURIComponent(installName)}.tgz`);
-const runtimeArchive = join(archives, "runtime", `${descriptor.sha256}.tgz`);
+// Measurements consume independently prepared publication artifacts, never a host payload.
+const archives = resolve(argument("publication-dir") ?? "psx-publication");
+const sourceArchive = join(archives, "package.tgz");
+const runtimeArchive = join(archives, "runtime.tgz");
+const { readExtensionPackage } = await import("pstdio-extensions/distribution");
+const { manifest } = await readExtensionPackage(await Bun.file(sourceArchive).bytes());
+const descriptor = await Bun.file(join(archives, "runtime.json")).json();
+const planner = { id: manifest.id, version: manifest.version, sha256: descriptor.sourceSha256 };
+const { version } = planner;
 const [major = 0, minor = 0, patch = 0] = version.split(".").map(Number);
 const previousMinor = minor > 0 ? `${major}.${minor - 1}.999` : "0.0.1";
 const oldVersion = patch > 0 ? `${major}.${minor}.${patch - 1}` : previousMinor;
@@ -77,10 +72,9 @@ const runSample = async (variant: Variant, iteration: number, leaveOpen: boolean
     await mkdir(folder);
     await registry.publishPackage(initialArchive);
     if (leaveOpen) {
-      for (const tool of catalog.sources) {
-        if (tool.id !== planner.id)
-          await registry.publishPackage(join(archives, `${encodeURIComponent(tool.installName)}.tgz`));
-      }
+      throw new Error(
+        "Interactive measurements require explicitly supplied dependent tool publications; use the application Extensions view for production validation.",
+      );
     }
     host = await startPackagedServe(home, { PSTDIO_EXTENSION_RELEASE_REF: `psx:${registry.origin}` });
     const { baseUrl, descriptor: runtime } = host;

@@ -103,6 +103,37 @@ test("unreadable recovery content prevents all version deletion on the candidate
   }
 });
 
+test("large collection scans resume and recheck a record published into an already scanned page", async () => {
+  const f = await fixture();
+  try {
+    const asset = await f.stage("newly referenced after the first page");
+    await f.records.commit({
+      operationId: "many-records",
+      edits: Array.from({ length: 36 }, (_, index) => ({
+        recordId: `record-${String(index).padStart(2, "0")}`,
+        replace: { index },
+      })),
+    });
+    const first = await f.service.collect(f.owner, {});
+    expect(first.removed).toBe(0);
+    expect(first.nextCursor).toBe("proof:");
+    await f.records.commit({ operationId: "pin-during-scan", edits: [{ recordId: "record-00", replace: { asset } }] });
+
+    let cursor = first.nextCursor;
+    for (let attempt = 0; cursor && attempt < 6; attempt++) {
+      const page = await f.service.collect(f.owner, { cursor });
+      expect(page.removed).toBe(0);
+      cursor = page.nextCursor;
+    }
+    expect(cursor).toBeNull();
+    expect(await new Response(await f.service.read(f.owner, asset)).text()).toBe(
+      "newly referenced after the first page",
+    );
+  } finally {
+    await f.close();
+  }
+});
+
 test.each([
   "envelope",
   "admission",

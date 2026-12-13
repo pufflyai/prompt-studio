@@ -3,11 +3,14 @@ import { lstat, mkdir, readFile, realpath, rename, rm, writeFile } from "node:fs
 import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 import type { AssetOwner, AssetReference } from "pstdio-api-contracts";
 import type { createAssetTransferService } from "../../services/asset-transfer-service";
+import { serializeFiles } from "../../services/shared-files/file-state";
 import { hasWorkspaceBinding } from "../workspaces/workspace-config";
 import type { SessionsRouteDeps } from "./deps";
+import { HarnessParamError } from "./harness-params";
 
 const maxInstructionBytes = 64 * 1024;
 const segment = (id: string) => Buffer.from(id).toString("base64url");
+const instructionFileKey = (id: string) => `session-instructions:${id}`;
 const missing = (error: unknown) => (error as NodeJS.ErrnoException).code === "ENOENT";
 
 const inside = (parent: string, child: string) => {
@@ -122,26 +125,41 @@ export const createSessionInstructionFiles = (
     stage,
     path,
     removeSession: (projectId: string, sessionId: string) =>
-      rm(join(root, segment(projectId), segment(sessionId)), { recursive: true, force: true }),
+      serializeFiles(instructionFileKey(sessionId), () =>
+        rm(join(root, segment(projectId), segment(sessionId)), { recursive: true, force: true }),
+      ),
     removeProject: (projectId: string) => rm(join(root, segment(projectId)), { recursive: true, force: true }),
   };
 };
 
-export const resolveSessionInstructionPath = async (
+export const resolveSessionInstructionPath = (
   deps: Partial<Pick<SessionsRouteDeps, "sessionQueueEntriesService" | "sessionInstructionFiles">>,
   sessionId: string,
   workspaceRoot?: string,
   signal?: AbortSignal,
+) =>
+  serializeFiles(instructionFileKey(sessionId), async () => {
+    const binding = await deps.sessionQueueEntriesService?.getSessionInstruction?.(sessionId);
+    if (!binding) return undefined;
+    if (!binding.project_id || !workspaceRoot || !deps.sessionInstructionFiles)
+      throw new Error("The session instruction file is unavailable.");
+    return deps.sessionInstructionFiles.path(
+      { workbenchId: binding.project_id, extensionId: binding.extension_id },
+      sessionId,
+      binding.asset,
+      workspaceRoot,
+      signal,
+    );
+  });
+
+export const assertSessionInstructionHarness = async (
+  deps: Pick<SessionsRouteDeps, "sessionQueueEntriesService" | "harnessRegistry">,
+  session: { id: string; project_id: string | null },
+  agentId: string,
 ) => {
-  const binding = await deps.sessionQueueEntriesService?.getSessionInstruction?.(sessionId);
-  if (!binding) return undefined;
-  if (!binding.project_id || !workspaceRoot || !deps.sessionInstructionFiles)
-    throw new Error("The session instruction file is unavailable.");
-  return deps.sessionInstructionFiles.path(
-    { workbenchId: binding.project_id, extensionId: binding.extension_id },
-    sessionId,
-    binding.asset,
-    workspaceRoot,
-    signal,
-  );
+  if (!(await deps.sessionQueueEntriesService?.getSessionInstruction?.(session.id))) return;
+  const projectId = session.project_id ?? undefined;
+  const harness = await deps.harnessRegistry.get(agentId, { projectId });
+  if (!(await harness?.capabilities({ projectId }))?.includes("SessionInstructionFile"))
+    throw new HarnessParamError("This harness cannot discover the session's AGENTS.md file.");
 };

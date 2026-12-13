@@ -19,6 +19,7 @@ import {
 } from "../features/extensions/review-extension-source";
 import { readExtensionReviewRecord } from "../features/extensions/review-extension-source-record";
 import type { ExtensionReviewSource } from "../features/extensions/review-extension-working-copy";
+import { installUpgradedPackMembers } from "../features/extensions/upgrade-extension-pack";
 import type { ExtensionService, ExtensionUpgradeServiceDeps } from "./extension-upgrade-service";
 import { keepsLocalCheckout } from "./published-extension-alternative";
 
@@ -131,6 +132,11 @@ export const createExtensionUpgradeReviewService = (input: {
       if (resolve(installed.targetPath) === resolve(source.path))
         throw new Error("Published source did not allocate a separate provider.");
       assertExtensionUpgradeWorkingTree(source.path, review.upgrade.workingFingerprint, { ignoreGit: true });
+      if (installed.metadata.extensionPack) {
+        // This review owns candidate rollback, including a local edit while members install.
+        await installUpgradedPackMembers([projectId], { metadata: installed.metadata }, deps.installPackMembers);
+        assertExtensionUpgradeWorkingTree(source.path, review.upgrade.workingFingerprint, { ignoreGit: true });
+      }
     } catch (error) {
       if (installed.installation) await settlePreparedInstall(installed.installation, false);
       throw error;

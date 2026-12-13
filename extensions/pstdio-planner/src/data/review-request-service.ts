@@ -1,8 +1,9 @@
 // Settle review requests and notify readers to refresh pending input and request counts.
 import { type CommandContext, sessionBrowser } from "@pstdio/sdk/extensions";
 import { emitPlannerTicketsChanged } from "../events";
-import { actorFromSource } from "./attempt-actors";
+import { actorFromSource } from "./actors";
 import { ticketsCollection } from "./collections";
+import { notifyRequestActivity } from "./request-activity";
 import { getReviewRequestSession } from "./review-request-session";
 import {
   deleteTicketReviewRequests,
@@ -45,22 +46,30 @@ const ownedRequest = async (ctx: CommandContext, requestId: string, verb: string
 
 // The first answer or cancellation wins atomically. Later decision edits replace only that answer.
 const settle = async (ctx: CommandContext, request: ReviewRequestView, outcome: ReviewOutcome) => {
+  const outcomes = reviewOutcomesCollection(ctx.storage);
   if (request.state === "answered") {
-    await reviewOutcomesCollection(ctx.storage).update(request.id, { ...outcome, requestId: request.id });
+    const previous = await outcomes.get(request.id);
+    await outcomes.update(request.id, {
+      ...outcome,
+      requestId: request.id,
+      activityPending: previous?.activityPending,
+    });
   } else if (
-    !(await reviewOutcomesCollection(ctx.storage).createIfAbsent(request.id, { ...outcome, requestId: request.id }))
+    !(await outcomes.createIfAbsent(request.id, { ...outcome, requestId: request.id, activityPending: true }))
   ) {
     const current = await readReviewRequest(ctx.storage, request.id);
     throw new Error(current ? settledMessage(current) : "The request was removed.");
   }
   await keepOwnedRequest(ctx, request);
   await publishRequestChange(ctx, request.ticketId);
+  await notifyRequestActivity(ctx, request.id);
   return (await readReviewRequest(ctx.storage, request.id)) as ReviewRequestView;
 };
 
 export const answerReviewRequest = async (ctx: CommandContext, requestId: string, response: unknown) => {
   const request = await ownedRequest(ctx, requestId, "answer");
   if (request.state !== "open" && !(request.state === "answered" && request.request.kind === "decision")) {
+    await notifyRequestActivity(ctx, request.id);
     throw new Error(settledMessage(request));
   }
   return settle(ctx, request, {
@@ -74,7 +83,10 @@ export const answerReviewRequest = async (ctx: CommandContext, requestId: string
 export const cancelReviewRequest = async (ctx: CommandContext, requestId: string, reason: string) => {
   if (!reason.trim()) throw new Error("A cancellation reason is required.");
   const request = await ownedRequest(ctx, requestId, "cancel");
-  if (request.state !== "open") throw new Error(settledMessage(request));
+  if (request.state !== "open") {
+    await notifyRequestActivity(ctx, request.id);
+    throw new Error(settledMessage(request));
+  }
   return settle(ctx, request, {
     kind: "cancelled",
     at: new Date().toISOString(),
