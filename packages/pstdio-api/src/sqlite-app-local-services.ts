@@ -6,6 +6,7 @@ import {
   createNotificationsDBService,
   createSessionQueueEntriesDBService,
   createSqliteAutomationTokensAppService,
+  type createSqliteCoreServices,
   createSqliteEnvironmentAppService,
   createSqliteExtensionAutomationPreferencesAppService,
   createSqliteExtensionConnectionsAppService,
@@ -26,32 +27,35 @@ import {
   type LocalResourceLinks,
   type SqliteDbClient,
 } from "pstdio-db/sqlite";
+import { createSqliteHistoryNotifications } from "./sqlite-app-history-notifications";
 
 /** Local execution metadata and adapters to the actual Records owners. */
 export const createSqliteAppLocalServices = (input: {
   db: SqliteDbClient;
+  history: Pick<ReturnType<typeof createSqliteCoreServices>["history"], "revision">;
   core: { links: LocalResourceLinks; preferences: CorePreferenceAdmission };
   cleanup: LocalResourceCleanupHandlers;
 }) => {
   const { db, core, cleanup } = input;
-  const sessionsDBService = createSqliteSessionsAppService(db, core.links, cleanup);
-  const workspacesDBService = createSqliteWorkspacesAppService(db, core.links, cleanup);
+  const historyChanges = createSqliteHistoryNotifications(input.history);
+  const sessionsDBService = historyChanges.observe(createSqliteSessionsAppService(db, core.links, cleanup));
+  const workspacesDBService = historyChanges.observe(createSqliteWorkspacesAppService(db, core.links, cleanup));
   const extensionConnectionsDBService = createSqliteExtensionConnectionsAppService(db, core.preferences);
   return {
     environmentDBService: createSqliteEnvironmentAppService(db),
     projectsDBService: createSqliteProjectsAppService(db),
     automationDBService: createSqliteAutomationTokensAppService(db),
-    sessionQueueEntriesDBService: createSessionQueueEntriesDBService(db),
+    sessionQueueEntriesDBService: historyChanges.observe(createSessionQueueEntriesDBService(db)),
     sessionsDBService,
     settingsDBService: createSqliteSettingsAppService(db),
     workspacesDBService,
-    workspaceSessionsDBService: createSqliteWorkspaceSessionsAppService(db, core.links),
-    filesDBService: createSqliteFilesAppService(db, core.links),
+    workspaceSessionsDBService: historyChanges.observe(createSqliteWorkspaceSessionsAppService(db, core.links)),
+    filesDBService: historyChanges.observe(createSqliteFilesAppService(db, core.links)),
     notificationsDBService: createNotificationsDBService(db),
     installedExtensionSourcesDBService: createInstalledExtensionSourcesDBService(db),
     extensionInstancesDBService: createExtensionInstancesDBService(db),
     extensionConnectionsDBService,
-    extensionFilesDBService: createSqliteExtensionFilesAppService(db),
+    extensionFilesDBService: historyChanges.observe(createSqliteExtensionFilesAppService(db)),
     extensionSkillPreferencesDBService: createSqliteExtensionSkillPreferencesAppService(db, core.preferences),
     extensionAutomationPreferencesDBService: createSqliteExtensionAutomationPreferencesAppService(db, core.preferences),
     extensionSettingsDBService: createSqliteExtensionSettingsAppService(db, core.preferences),
@@ -59,7 +63,14 @@ export const createSqliteAppLocalServices = (input: {
     webviewPreferencesDBService: createSqliteWebviewPreferencesAppService(db, core.preferences),
     extensionOwners: createSqliteExtensionOwners(db),
     syncState: createSqliteSyncState(db, core.links),
-    close: () => closeSqliteAppOperations(db),
+    observeHistoryChanges: historyChanges.subscribe,
+    async close() {
+      try {
+        await closeSqliteAppOperations(db);
+      } finally {
+        historyChanges.close();
+      }
+    },
     async recover() {
       await extensionConnectionsDBService.recover();
       // The one bounded journal includes both session and workspace cleanup receipts.

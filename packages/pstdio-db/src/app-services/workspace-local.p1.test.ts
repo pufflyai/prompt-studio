@@ -22,6 +22,8 @@ test("local workspace IDs, defaults, names and deletion preserve project ownersh
     const root = await service.createDefault({ project_id: "p", name: "Root" });
     await expect(service.rename(root.id, "Changed")).rejects.toBeInstanceOf(WorkspaceNotRenameableError);
     expect((await service.getDefault("p"))?.id).toBe(root.id);
+    const live = local.history.change("workspace", first.id)!;
+    expect(local.history.capture("workspace", first.id, live.revision, historyOwner)?.row?.id).toBe(first.id);
     await service.softDelete(first.id);
     const change = local.history.pending().find(({ id }) => id === first.id)!;
     expect(change).toMatchObject({ kind: "workspace", projectId: "p", deleted: true });

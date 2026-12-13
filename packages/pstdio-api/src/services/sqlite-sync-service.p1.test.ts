@@ -11,6 +11,7 @@ import { createSqliteSyncService } from "./sqlite-sync-service";
 const syncFor = (state: ReturnType<typeof createSqliteRecordsFixture>) => {
   const dbs = createSqliteAppLocalServices({
     db: state.connection.db,
+    history: state.local.history,
     core: state.core,
     cleanup: {
       onCleanupError: (error) => {
@@ -118,6 +119,7 @@ test("SQLite full state includes real Records views, local memberships, canonica
     expect(await sync.service.cascadeDeletes("projects", "missing")).toEqual([]);
   } finally {
     await sync.boards.close();
+    await sync.dbs.close();
     await state.close();
   }
 });
@@ -160,6 +162,7 @@ test("SQLite sync does not create stored settings and excludes deleted metadata 
     expect(await sync.local.projectIds()).toEqual([]);
   } finally {
     await sync.boards.close();
+    await sync.dbs.close();
     await state.close();
   }
 });

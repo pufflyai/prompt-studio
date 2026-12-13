@@ -15,6 +15,7 @@ test("history resumes the latest committed local state and stale publication can
   let connection = openSqliteDatabase({ home, experimental: true });
   try {
     const local = createSqliteCoreServices(connection.db);
+    expect(local.history.revision()).toBe(0);
     local.projects.create({ id: "p", name: "Project" });
     connection.db.transaction((tx) => {
       createSqliteCoreServices(tx).sessions.create({ id: "s", project_id: "p", title: "First" });
@@ -22,6 +23,7 @@ test("history resumes the latest committed local state and stale publication can
     });
     const changes = createSqliteHistoryChangesService(connection.db);
     const first = changes.pending()[0]!;
+    expect(changes.revision()).toBe(first.revision);
     const captured = changes.capture("session", "s", first.revision, historyOwner)!;
     if (captured.kind !== "session") throw new Error("Wrong source kind");
     expect(captured.row?.title).toBe("First");
@@ -36,6 +38,8 @@ test("history resumes the latest committed local state and stale publication can
     connection.close();
     connection = openSqliteDatabase({ home, experimental: true });
     const resumed = createSqliteHistoryChangesService(connection.db);
+    const beforeRollback = resumed.revision();
+    expect(beforeRollback).toBe(resumed.pending()[0]!.revision);
     expect(createSqliteCoreServices(connection.db).sessions.get("s")?.title).toBe("Latest");
     expect(resumed.pending()[0]!.revision).toBeGreaterThan(first.revision);
     expect(() =>
@@ -45,6 +49,7 @@ test("history resumes the latest committed local state and stale publication can
         throw new Error("Publication was not admitted");
       }),
     ).toThrow("not admitted");
+    expect(resumed.revision()).toBe(beforeRollback);
     expect(resumed.pending()[0]!.deleted).toBe(false);
     connection.db.transaction((tx) => {
       tx.delete(sessions).where(eq(sessions.id, "s")).run();
@@ -55,6 +60,7 @@ test("history resumes the latest committed local state and stale publication can
     expect(removed.projectId).toBe("p");
     expect(resumed.ack("session", "s", removed.revision, historyOwner)).toBe(true);
     expect(resumed.pending()).toEqual([]);
+    expect(resumed.revision()).toBe(removed.revision);
   } finally {
     connection.close();
     rmSync(home, { recursive: true, force: true });

@@ -15,6 +15,12 @@ export type HistoryChange = { kind: Kind; id: string; projectId: string | null; 
 const revisionKey = "history:revision";
 const dirtyPrefix = "history:dirty:";
 const keyFor = (kind: Kind, id: string) => `${dirtyPrefix}${JSON.stringify([kind, id])}`;
+const historyRevision = (db: CoreClient) => {
+  const revision = db.select({ value: meta.value }).from(meta).where(eq(meta.key, revisionKey)).get()?.value ?? 0;
+  if (typeof revision !== "number" || !Number.isSafeInteger(revision) || revision < 0)
+    throw new Error("Invalid local history revision");
+  return revision;
+};
 const parseChange = (value: unknown) => {
   const change = value as Partial<HistoryChange> | null;
   if (
@@ -32,14 +38,8 @@ const parseChange = (value: unknown) => {
 
 // Coalesce each entity's current state; acknowledgements remove it only after its private item is durable.
 export const markHistoryChange = (db: CoreClient, kind: Kind, id: string, previousProjectId?: string | null) => {
-  const current = db.select().from(meta).where(eq(meta.key, revisionKey)).get()?.value ?? 0;
-  if (
-    typeof current !== "number" ||
-    !Number.isSafeInteger(current) ||
-    current < 0 ||
-    current >= Number.MAX_SAFE_INTEGER
-  )
-    throw new Error("Invalid local history revision");
+  const current = historyRevision(db);
+  if (current >= Number.MAX_SAFE_INTEGER) throw new Error("Invalid local history revision");
   const revision = current + 1;
   const row =
     kind === "session"
@@ -72,6 +72,8 @@ export const markHistoryChange = (db: CoreClient, kind: Kind, id: string, previo
 };
 
 export const createSqliteHistoryChangesService = (db: CoreClient) => ({
+  /** Existing committed journal clock; a notification hint never replaces pending/capture authority. */
+  revision: () => historyRevision(db),
   change(kind: Kind, id: string) {
     const value = db
       .select({ value: meta.value })
