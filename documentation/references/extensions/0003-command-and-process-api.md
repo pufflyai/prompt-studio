@@ -1109,8 +1109,6 @@ forgery, query changes or host restart cause `stale_history_cursor`; restart the
 bounded query. Every page rechecks session access and snapshot identity before
 returning text. Closing or cancelling an invocation stops its reads.
 
-*Updated at: 2026-12-11*
-
 ## Optional restricted review capability
 
 The SDK declares the optional `ctx.sessions.restricted` contract for extensions
@@ -1118,3 +1116,5 @@ that offer owner-approved memory reviews. A host without a qualified provider
 omits this capability. Keep review unavailable in that case. Never fall back to
 an ordinary session for a restricted request. This declaration alone does not
 enable a provider or authorize access to any session.
+
+*Updated at: 2026-12-13*
