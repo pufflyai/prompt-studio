@@ -23,22 +23,28 @@ export type Health =
 export type Connection = {
   schema: 1;
   teamId: string;
+  inboundAppId?: string;
   deviceId: string;
   workspaceId: string;
   desired: boolean;
   generation: number;
+  deliveryGeneration?: number;
   health: Health;
   runId: string | null;
 };
+
+export const connectionDeliveryGeneration = (connection: Connection) =>
+  connection.deliveryGeneration ?? connection.generation;
 
 export type Destination = {
   schema: 1;
   alias: string;
   teamId: string;
   channelId: string;
+  audienceRevision?: string;
 };
 
-type StoredDelivery = Delivery & { schema: 1; payloadDigest: string };
+export type StoredDelivery = Delivery & { schema: 1; payloadDigest: string };
 
 export const channelIndexes: StorageRecordIndex[] = [
   {
@@ -52,16 +58,32 @@ export const channelIndexes: StorageRecordIndex[] = [
     },
   },
   {
+    name: "grants",
+    keyPrefix: "grant/",
+    orderBy: [{ field: "expiresAt", direction: "desc" }],
+    fields: {
+      id: { path: ["id"], type: "string" },
+      destination: { path: ["destination"], type: "string" },
+      subject: { path: ["subject", "kind"], type: "string" },
+      expiresAt: { path: ["expiresAt"], type: "number" },
+      revokedAt: { path: ["revokedAt"], type: "number" },
+      maxDeliveries: { path: ["maxDeliveries"], type: "number" },
+    },
+  },
+  {
     name: "deliveries",
     keyPrefix: "delivery/",
     orderBy: [{ field: "createdAt", direction: "desc" }],
-    equality: ["status"],
+    equality: ["status", "id"],
+    alternateOrders: [[{ field: "createdAt", direction: "asc" }]],
     fields: {
       id: { path: ["id"], type: "string" },
       destination: { path: ["destination"], type: "string" },
       revision: { path: ["revision"], type: "number" },
       status: { path: ["status"], type: "string" },
+      grantRevision: { path: ["grantRevision"], type: "string" },
       receipt: { path: ["receipt"], type: "string" },
+      streamAction: { path: ["streamAction"], type: "string" },
       error: { path: ["error"], type: "string" },
       retryAt: { path: ["retryAt"], type: "number" },
       createdAt: { path: ["createdAt"], type: "number" },
@@ -69,7 +91,7 @@ export const channelIndexes: StorageRecordIndex[] = [
   },
 ];
 
-const schemaValue = <T>(record: StorageRecord) => {
+export const schemaValue = <T>(record: StorageRecord) => {
   if (!record.exists || record.deleted) return;
   const { value } = record;
   if (!value || typeof value !== "object" || !("schema" in value) || value.schema !== 1) {
@@ -78,7 +100,7 @@ const schemaValue = <T>(record: StorageRecord) => {
   return value as T;
 };
 
-const save = async (
+export const save = async (
   storage: ExtensionStorageApi,
   record: StorageRecord,
   next: NonNullable<StorageRecord["value"]>,
@@ -111,7 +133,7 @@ export const readDestination = async (storage: ExtensionStorageApi, alias: strin
 };
 
 export const writeDestination = (storage: ExtensionStorageApi, observed: StorageRecord, next: Destination) =>
-  save(storage, observed, next);
+  save(storage, observed, { ...next, audienceRevision: storage.ids.create() });
 
 export const listDestinations = (storage: ExtensionStorageApi, cursor?: string) =>
   storage.records.query({ index: "destinations", limit: 50, cursor });
@@ -119,14 +141,16 @@ export const listDestinations = (storage: ExtensionStorageApi, cursor?: string) 
 export const listDeliveries = (storage: ExtensionStorageApi, cursor?: string) =>
   storage.records.query({
     index: "deliveries",
+    where: { field: "createdAt", op: "exists" },
     orderBy: [{ field: "createdAt", direction: "desc" }],
     limit: 50,
     cursor,
   });
 
-const readDelivery = async (storage: ExtensionStorageApi, id: string) => {
+export const readDelivery = async (storage: ExtensionStorageApi, id: string) => {
   const record = await storage.records.read(storage.records.id(`delivery/${id}`));
-  return { record, value: schemaValue<StoredDelivery>(record) };
+  const value = schemaValue<StoredDelivery | { schema: 1; available: true }>(record);
+  return { record, value: value && "status" in value ? value : undefined };
 };
 
 export const deliveryJournal = (storage: ExtensionStorageApi): DeliveryJournal => ({
@@ -149,7 +173,8 @@ export const stageDelivery = async (storage: ExtensionStorageApi, delivery: Deli
       value.destination !== delivery.destination ||
       value.target.channelId !== delivery.target.channelId ||
       value.target.teamId !== delivery.target.teamId ||
-      value.target.generation !== delivery.target.generation
+      value.target.generation !== delivery.target.generation ||
+      value.target.threadTs !== delivery.target.threadTs
     ) {
       throw new Error("This delivery key already belongs to a different message, destination, or grant.");
     }
@@ -158,16 +183,21 @@ export const stageDelivery = async (storage: ExtensionStorageApi, delivery: Deli
 
   const current = await readDelivery(storage, delivery.id);
   if (current.value) return checkReplay(current.value);
-  const payload = await storage.assets.stage({
-    operationId: storage.ids.create(),
-    source: new Blob([text], { type: "text/markdown" }),
-  });
-  await storage.assets.verifyComplete([payload]);
+  const payload = await stageDeliveryPayload(storage, text);
   const next: StoredDelivery = { ...delivery, schema: 1, payloadDigest };
   if (await save(storage, current.record, next, payload)) return next;
   const winner = (await readDelivery(storage, delivery.id)).value;
   if (winner) return checkReplay(winner);
   throw new Error("The delivery receipt could not be saved.");
+};
+
+export const stageDeliveryPayload = async (storage: ExtensionStorageApi, text: string) => {
+  const payload = await storage.assets.stage({
+    operationId: storage.ids.create(),
+    source: new Blob([text], { type: "text/markdown" }),
+  });
+  await storage.assets.verifyComplete([payload]);
+  return payload;
 };
 
 export const readDeliveryText = async (storage: ExtensionStorageApi, delivery: Delivery) => {
@@ -177,9 +207,10 @@ export const readDeliveryText = async (storage: ExtensionStorageApi, delivery: D
   return new Response(source).text();
 };
 
-// No live delivery worker can run before G2. Before enabling one, fence recovery to
-// receipts whose recorded worker completed or lost its lease.
-export const reconcileInterruptedDeliveries = async (storage: ExtensionStorageApi) => {
+export const reconcileInterruptedDeliveries = async (
+  storage: ExtensionStorageApi,
+  workerIsActive: (id: string) => Promise<boolean>,
+) => {
   const { records } = await storage.records.query({
     index: "deliveries",
     where: { field: "status", op: "eq", value: "sending" },
@@ -190,7 +221,10 @@ export const reconcileInterruptedDeliveries = async (storage: ExtensionStorageAp
   const journal = deliveryJournal(storage);
   for (const { fields } of records) {
     if (typeof fields.id !== "string") continue;
-    if (await recoverDelivery(journal, fields.id)) changed = true;
+    const delivery = await journal.read(fields.id);
+    if (!delivery || delivery.status !== "sending") continue;
+    if (delivery.workerId && (await workerIsActive(delivery.workerId))) continue;
+    if (await recoverDelivery(journal, delivery.id, delivery)) changed = true;
   }
   return changed;
 };

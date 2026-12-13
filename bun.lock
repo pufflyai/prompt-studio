@@ -384,7 +384,8 @@
       "version": "0.1.0",
       "dependencies": {
         "@chat-adapter/slack": "4.47.0",
-        "@pstdio/sdk": "0.51.0",
+        "@pstdio/sdk": "0.52.0-preview.sha-e7cb127a028b62d9454413f8a292e5eb19e5e216",
+        "@slack/socket-mode": "2.0.7",
         "@slack/web-api": "7.18.0",
         "chat": "4.47.0",
       },
@@ -5618,7 +5619,7 @@
 
     "canvas/@types/bun": ["@types/bun@1.4.2", "", { "dependencies": { "bun-types": "1.4.2" } }, "sha512-GimotNn7+ZV0uVArItBbriZsR1oNf0+WTzPkdcFrzShI7k2norL0uzEaJT8T33dWr7O/c9ZDuAFQrctKCi72oQ=="],
 
-    "channels/@pstdio/sdk": ["@pstdio/sdk@0.51.0", "", { "dependencies": { "@noble/hashes": "^2.4.0", "@tanstack/query-core": "5.90.20", "mustache": "^4.2.0", "yjs": "^13.6.29", "zod": "^4.3.6" }, "peerDependencies": { "@tanstack/react-query": "^5.0.0", "react": "19.2.4" }, "optionalPeers": ["@tanstack/react-query", "react"] }, "sha512-1fsvZSIz2fl48ld0ar7nFO2Z5yR8GenyL1JT5CYEyX3P3FAccfpn9dhh+O8RzJgtEHkSV3ZTWQibLdR9UtRvww=="],
+    "channels/@pstdio/sdk": ["@pstdio/sdk@0.52.0-preview.sha-e7cb127a028b62d9454413f8a292e5eb19e5e216", "", { "dependencies": { "@noble/hashes": "^2.4.0", "@tanstack/query-core": "5.90.20", "mustache": "^4.2.0", "yjs": "^13.6.29", "zod": "^4.3.6" }, "peerDependencies": { "@tanstack/react-query": "^5.0.0", "react": "19.2.4" }, "optionalPeers": ["@tanstack/react-query", "react"] }, "sha512-xHAnZcOYhtAcztcztwJpxfLC+aM6B0fxDsMVCQYYx1cIJb13ubxOGCT+vlqnYQurcZU6kcA9Tsmd/64CxK8Kow=="],
 
     "cli-truncate/string-width": ["string-width@5.1.2", "", { "dependencies": { "eastasianwidth": "^0.2.0", "emoji-regex": "^9.2.2", "strip-ansi": "^7.0.1" } }, "sha512-HnLOCR3vjcY8beoNLtcjZ5/nxn2afmME6lhrDrebokqMap+XbeW8n9TXpPDOqdGK5qcI3oT0GKTW6wC7EMiVqA=="],
 
