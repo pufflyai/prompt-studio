@@ -1,6 +1,6 @@
 import { lstat, mkdir, realpath, rm, rmdir } from "node:fs/promises";
 import { homedir } from "node:os";
-import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { ExtensionContextBase, ResourceRef } from "@pstdio/sdk/extensions";
 import type { PreviewDockerTarget } from "./isolation-cleanup";
 
@@ -20,7 +20,9 @@ export type PreviewResource = { kind: keyof typeof previewKinds; name: string };
 export type PreviewRecord = PreviewDockerTarget & {
   generation: string;
   resources: PreviewResource[];
-  cleanupPending?: true;
+  state: "starting" | "active" | "cleanup-pending";
+  scratchRoot: string;
+  legacyScratch?: true;
 };
 
 export const previewResourceType = "isolated-preview-resource";
@@ -54,7 +56,10 @@ export const readPreview = async (ctx: ExtensionContextBase, id: string): Promis
     !record.dockerDaemonId.trim() ||
     typeof record.generation !== "string" ||
     !workspaceIdentity.test(record.generation) ||
-    (record.cleanupPending !== undefined && record.cleanupPending !== true) ||
+    !["starting", "active", "cleanup-pending"].includes(record.state) ||
+    typeof record.scratchRoot !== "string" ||
+    resolve(record.scratchRoot) !== record.scratchRoot ||
+    (record.legacyScratch !== undefined && record.legacyScratch !== true) ||
     !Array.isArray(record.resources) ||
     !record.resources.every(validResource)
   ) {
@@ -101,18 +106,35 @@ const runtimeHome = () => {
 
 const isAbsent = (error: unknown) => (error as NodeJS.ErrnoException).code === "ENOENT";
 
-export const requirePreviewScratchOutsideSources = async (sources: string[]) => {
-  const home = runtimeHome();
-  const actualHome = await realpath(home).catch((error: unknown) => {
+export const legacyPreviewScratch = async (worktreePath: string, stackName: string) => {
+  let directory = await realpath(worktreePath);
+  for (const component of ["__test-tmp__", "dev-isolated", stackName]) {
+    directory = join(directory, component);
+    const stat = await lstat(directory).catch((error: unknown) => {
+      if (!isAbsent(error)) throw error;
+    });
+    if (!stat) return;
+    if (!stat.isDirectory()) throw new Error("Legacy preview scratch is not a plain directory.");
+  }
+  return directory;
+};
+
+const canonicalLocation = (path: string): Promise<string> =>
+  realpath(path).catch(async (error: unknown) => {
     if (!isAbsent(error)) throw error;
-    return home;
+    return join(await canonicalLocation(dirname(path)), basename(path));
   });
-  const scratch = join(actualHome, "scratch");
+
+export const initializeScratchRoot = async (sources: string[]) => {
+  const home = await canonicalLocation(runtimeHome());
+  const scratch = join(home, "scratch");
   for (const source of new Set(sources)) {
     const path = relative(await realpath(source), scratch);
     if (!isAbsolute(path) && path !== ".." && !path.startsWith(`..${sep}`))
       throw new Error("Preview scratch must be outside project sources.");
   }
+  await mkdir(home, { recursive: true, mode: 0o700 });
+  return home;
 };
 
 const scratchDirectory = async (scope: string, create: boolean) => {
@@ -130,9 +152,8 @@ const scratchDirectory = async (scope: string, create: boolean) => {
   return true;
 };
 
-const previewScratch = async (workspaceId: string, create: boolean) => {
-  const home = runtimeHome();
-  if (create) await mkdir(home, { recursive: true, mode: 0o700 });
+const previewScratch = async (home: string, workspaceId: string, create: boolean) => {
+  if ((await realpath(home)) !== home) throw new Error("Preview scratch root has moved.");
   const scratch = join(home, "scratch");
   const workspace = join(scratch, workspaceKey(workspaceId));
   const owned = join(workspace, "pstdio-dev");
@@ -140,17 +161,29 @@ const previewScratch = async (workspaceId: string, create: boolean) => {
   if (await scratchDirectory(owned, create)) return owned;
 };
 
-export const createPreviewScratch = async (workspaceId: string) => {
-  const path = await previewScratch(workspaceId, true);
+export const createPreviewScratch = async (home: string, workspaceId: string) => {
+  const path = await previewScratch(home, workspaceId, true);
   if (!path) throw new Error("Could not allocate preview scratch.");
   return path;
 };
 
-export const releasePreviewScratch = async (workspaceId: string) => {
-  const path = await previewScratch(workspaceId, false);
+export const releasePreviewScratch = async (home: string, workspaceId: string) => {
+  const path = await previewScratch(home, workspaceId, false);
   if (!path) return;
   await rm(path, { force: true, recursive: true });
   await rmdir(join(path, "..")).catch((error: NodeJS.ErrnoException) => {
     if (error.code !== "ENOENT" && error.code !== "ENOTEMPTY") throw error;
   });
+};
+
+export const releaseLegacyPreviewScratch = async (worktreePath: string, stackName: string) => {
+  const canonicalWorktree = await realpath(worktreePath).catch((error: unknown) => {
+    if (!isAbsent(error)) throw error;
+  });
+  if (!canonicalWorktree) return;
+  if (canonicalWorktree !== worktreePath) throw new Error("Legacy preview scratch root has moved.");
+  const path = await legacyPreviewScratch(worktreePath, stackName).catch((error: unknown) => {
+    if (!isAbsent(error)) throw error;
+  });
+  if (path) await rm(path, { force: true, recursive: true });
 };

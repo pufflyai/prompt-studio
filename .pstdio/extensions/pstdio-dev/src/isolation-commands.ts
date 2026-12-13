@@ -1,3 +1,4 @@
+import { realpath } from "node:fs/promises";
 import {
   defineCommand,
   defineHook,
@@ -18,13 +19,15 @@ import {
 import {
   createPreviewScratch,
   forgetPreview,
+  initializeScratchRoot,
+  legacyPreviewScratch,
   listPreviews,
   type PreviewRecord,
   type PreviewResource,
   previewResourceRef,
   readPreview,
+  releaseLegacyPreviewScratch,
   releasePreviewScratch,
-  requirePreviewScratchOutsideSources,
   stackNameFrom,
   workspaceKey,
   writePreview,
@@ -54,6 +57,11 @@ const workspaceIdFrom = (ctx: { resource?: { type: string; id: string } }, args:
 const workspaceRef = (ctx: ExtensionContextBase, id: string) =>
   ({ id, type: "workspace", extensionId: "pstdio", projectId: ctx.project.id }) as const;
 
+const localWorkspacePath = async (ctx: ExtensionContextBase, id: string) => {
+  const workspace = await ctx.workspaces.get(id);
+  if (workspace && !workspace.device) return workspace.rootPath?.trim() || workspace.root_path?.trim();
+};
+
 const releaseRegisteredPreview = async (
   ctx: ExtensionContextBase,
   workspaceId: string,
@@ -61,9 +69,14 @@ const releaseRegisteredPreview = async (
 ): Promise<boolean> => {
   const record = await readPreview(ctx, workspaceId);
   if (!record || (generation && record.generation !== generation)) return false;
-  if (!record.cleanupPending) await writePreview(ctx, workspaceId, { ...record, cleanupPending: true });
-  await releasePreviewStack(ctx.process, stackNameFrom(workspaceId), record.dockerContext, record.dockerDaemonId);
-  await releasePreviewScratch(workspaceId);
+  if (record.state !== "cleanup-pending") await writePreview(ctx, workspaceId, { ...record, state: "cleanup-pending" });
+  const stackName = stackNameFrom(workspaceId);
+  await releasePreviewStack(ctx.process, stackName, record.dockerContext, record.dockerDaemonId);
+  if (record.legacyScratch) {
+    await releaseLegacyPreviewScratch(record.scratchRoot, stackName);
+  } else {
+    await releasePreviewScratch(record.scratchRoot, workspaceId);
+  }
   for (const resource of record.resources) await ctx.resources.removed(previewResourceRef(ctx, workspaceId, resource));
   await forgetPreview(ctx, workspaceId);
   return true;
@@ -87,7 +100,32 @@ const linkPreviewResources = async (
     refs.map((resource) => ({ ...resource, role: "result" })),
   );
   for (const resource of obsolete) await ctx.resources.removed(previewResourceRef(ctx, workspaceId, resource));
-  if (obsolete.length) await writePreview(ctx, workspaceId, { ...record, resources });
+  await writePreview(ctx, workspaceId, { ...record, resources, state: "active" });
+};
+
+const preparePreview = async (ctx: ExtensionContextBase, workspaceId: string, worktreePath: string) => {
+  const previous = await readPreview(ctx, workspaceId);
+  if (previous?.state === "active") return previous;
+  if (previous) await releaseRegisteredPreview(ctx, workspaceId);
+
+  const target = await getPreviewDockerTarget(ctx.process);
+  const stackName = stackNameFrom(workspaceId);
+  const existing = await inspectPreviewStack(ctx.process, stackName, target);
+  const legacy = existing.length > 0 || !!(await legacyPreviewScratch(worktreePath, stackName));
+  const home = await ctx.workspaces.getDefault();
+  const projectPath = home?.rootPath || home?.root_path;
+  const record: PreviewRecord = {
+    ...target,
+    generation: crypto.randomUUID(),
+    resources: existing,
+    state: legacy ? "active" : "starting",
+    scratchRoot: legacy
+      ? await realpath(worktreePath)
+      : await initializeScratchRoot([worktreePath, projectPath ?? worktreePath]),
+    ...(legacy ? { legacyScratch: true } : {}),
+  };
+  await writePreview(ctx, workspaceId, record);
+  return record;
 };
 
 export const openInIsolationCommand = defineCommand({
@@ -99,12 +137,8 @@ export const openInIsolationCommand = defineCommand({
   async run(ctx, args) {
     const workspaceId = workspaceIdFrom(ctx, args);
     return runPreviewOperation(workspaceId, async () => {
-      const workspace = await ctx.workspaces.get(workspaceId);
-      const worktreePath = workspace?.rootPath?.trim() ?? workspace?.root_path?.trim();
-      if (!worktreePath || workspace?.device) throw new Error("A local workspace folder is required.");
-      const home = await ctx.workspaces.getDefault();
-      const sources = [worktreePath, home?.rootPath ?? home?.root_path].filter((path): path is string => !!path);
-      await requirePreviewScratchOutsideSources(sources);
+      const worktreePath = await localWorkspacePath(ctx, workspaceId);
+      if (!worktreePath) throw new Error("A local workspace folder is required.");
 
       const { stdout: runnerHelp } = await ctx.process.runOrThrow({
         command: [...managedRunner, "--help"],
@@ -113,22 +147,12 @@ export const openInIsolationCommand = defineCommand({
       if (!runnerHelp.includes("PSTDIO_ISOLATED_BUILDER"))
         throw new Error("Update the workspace’s dev runner to a revision that supports managed preview storage.");
 
-      let previous = await readPreview(ctx, workspaceId);
-      if (previous?.cleanupPending) {
-        await releaseRegisteredPreview(ctx, workspaceId);
-        previous = undefined;
-      }
-      const record = previous ?? {
-        ...(await getPreviewDockerTarget(ctx.process)),
-        generation: crypto.randomUUID(),
-        resources: [],
-      };
+      const record = await preparePreview(ctx, workspaceId, worktreePath);
       const stackName = stackNameFrom(workspaceId);
-      await writePreview(ctx, workspaceId, record);
 
       let dashboardUrl: string;
       try {
-        const path = await createPreviewScratch(workspaceId);
+        const path = record.legacyScratch ? undefined : await createPreviewScratch(record.scratchRoot, workspaceId);
         await ensurePreviewBuilder(ctx.process, stackName, record);
         const result = await ctx.process.runOrThrow({
           command: [...managedRunner, "--name", stackName],
@@ -136,7 +160,7 @@ export const openInIsolationCommand = defineCommand({
           env: {
             DOCKER_CONTEXT: record.dockerContext,
             COMPOSE_DISABLE_ENV_FILE: "1",
-            PSTDIO_ISOLATED_SCRATCH: path,
+            ...(path ? { PSTDIO_ISOLATED_SCRATCH: path } : {}),
             PSTDIO_ISOLATED_BUILDER: stackName,
             PSTDIO_ISOLATED_DOCKER_DAEMON: record.dockerDaemonId,
           },
@@ -148,10 +172,12 @@ export const openInIsolationCommand = defineCommand({
         ];
         await linkPreviewResources(ctx, workspaceId, record, resources);
       } catch (error) {
-        try {
-          await releaseRegisteredPreview(ctx, workspaceId);
-        } catch (cleanupError) {
-          ctx.logger.warn("Preview cleanup will be retried.", { workspaceId, error: String(cleanupError) });
+        if (record.state === "starting") {
+          try {
+            await releaseRegisteredPreview(ctx, workspaceId);
+          } catch (cleanupError) {
+            ctx.logger.warn("Preview cleanup will be retried.", { workspaceId, error: String(cleanupError) });
+          }
         }
         throw error;
       }
@@ -173,9 +199,8 @@ export const stopIsolationCommand = defineCommand({
     return runPreviewOperation(workspaceId, async () => {
       const stackName = stackNameFrom(workspaceId);
       if (await releaseRegisteredPreview(ctx, workspaceId)) return { stackName };
-      const workspace = await ctx.workspaces.get(workspaceId);
-      const worktreePath = workspace?.rootPath?.trim() ?? workspace?.root_path?.trim();
-      if (!worktreePath || workspace?.device) throw new Error("A local workspace folder is required.");
+      const worktreePath = await localWorkspacePath(ctx, workspaceId);
+      if (!worktreePath) throw new Error("A local workspace folder is required.");
       await ctx.process.runOrThrow({
         command: [...legacyRunner, "--", "--name", stackName, "--down"],
         cwd: worktreePath,
@@ -196,7 +221,12 @@ export const cleanupPreviewRun = defineCommand({
 });
 
 const enqueuePreviewCleanup = async (ctx: ExtensionContextBase, workspaceId: string) => {
-  const record = await readPreview(ctx, workspaceId);
+  const record = await runPreviewOperation(workspaceKey(workspaceId), async () => {
+    const current = await readPreview(ctx, workspaceId);
+    if (current && current.state !== "cleanup-pending")
+      await writePreview(ctx, workspaceId, { ...current, state: "cleanup-pending" });
+    return current;
+  });
   if (!record) return;
   const home = await ctx.workspaces.getDefault();
   // The removed worktree can no longer run processes. The automation runs from the project folder.
@@ -223,22 +253,26 @@ export const cleanupRemovedPreview = defineHook({
   },
 });
 
+const hasWorkspaceBacking = async (ctx: ExtensionContextBase, id: string) => {
+  const workspace = await ctx.workspaces.get(id);
+  if (!workspace || workspace.device || !(workspace.rootPath || workspace.root_path)) return false;
+  // The ID lookup includes tombstones. The shorthand lookup includes archived workspaces and excludes tombstones.
+  const shorthand = workspace.shorthand ?? workspace.workspace_shorthand;
+  if (!shorthand) return true;
+  return (await ctx.workspaces.getByShorthand(shorthand))?.id === id;
+};
+
 export const retryPreviewCleanup = defineCommand({
   id: "workspace.retry-preview-cleanup",
   title: "Clean up previews whose workspaces were removed",
   cli: true,
   async run(ctx) {
-    const ids = await listPreviews(ctx);
-    if (!ids.length) return;
-    const active = new Set(
-      (await ctx.workspaces.list())
-        .filter((workspace) => !workspace.device && (workspace.rootPath || workspace.root_path))
-        .map(({ id }) => id.toLowerCase()),
-    );
-    for (const id of ids) {
+    for (const id of await listPreviews(ctx)) {
       try {
         await runPreviewOperation(id, async () => {
-          if (!active.has(id) || (await readPreview(ctx, id))?.cleanupPending) await releaseRegisteredPreview(ctx, id);
+          const record = await readPreview(ctx, id);
+          if (record && (record.state !== "active" || !(await hasWorkspaceBacking(ctx, id))))
+            await releaseRegisteredPreview(ctx, id);
         });
       } catch (error) {
         ctx.logger.warn("Could not clean up isolated preview.", { workspaceId: id, error: String(error) });

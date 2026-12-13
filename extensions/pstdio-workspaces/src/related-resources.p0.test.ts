@@ -22,7 +22,19 @@ test("reads both link directions with pagination and keeps the owner-provided ic
         return query.cursor ? { items: [volume], nextCursor: null } : { items: [container], nextCursor: "next" };
       },
       resolveMany: async (items: ResourceRef[]) =>
-        items[0] === container ? [{ resource: { ...container, label: "Running container" } }] : [],
+        items[0] === container
+          ? [
+              {
+                resource: {
+                  type: container.type,
+                  id: container.id,
+                  extensionId: container.extensionId,
+                  projectId: container.projectId,
+                  label: "Running container",
+                },
+              },
+            ]
+          : [],
     },
   } as unknown as ExtensionContextBase;
   expect(await queryWorkspaceResources(ctx, workspace)).toMatchObject([

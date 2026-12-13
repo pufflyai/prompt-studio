@@ -24,7 +24,7 @@ export const queryWorkspaceResources = async (ctx: ExtensionContextBase, workspa
     const details = await ctx.resources.resolveMany(items);
     const latest = new Map(details.map(({ resource }) => [resourceKey(resource), resource]));
     for (const related of items) {
-      const resource = latest.get(resourceKey(related)) ?? related;
+      const resource = { ...related, ...latest.get(resourceKey(related)) };
       rows.push({
         id: resourceKey(resource),
         title: resource.label ?? resource.shorthand ?? resource.id,

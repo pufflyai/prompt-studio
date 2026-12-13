@@ -59,7 +59,7 @@ export const isolatedPreviewResourceView = defineView({
           { id: "kind", name: "Type", type: "readOnly", value: match.label },
           { id: "name", name: "Name", type: "readOnly", value: match.resource.name },
           { id: "docker-context", name: "Docker context", type: "readOnly", value: match.record.dockerContext },
-          ...(match.record.cleanupPending
+          ...(match.record.state === "cleanup-pending"
             ? [{ id: "status", name: "Status", type: "readOnly" as const, value: "Cleanup pending" }]
             : []),
           {
