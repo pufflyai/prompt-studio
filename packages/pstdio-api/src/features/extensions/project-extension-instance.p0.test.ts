@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { packagedExtensionCatalog } from "./extension-catalog";
 import { toProjectExtensionInstance } from "./project-extension-instance";
 
 const instance = {
@@ -43,7 +44,9 @@ describe("toProjectExtensionInstance", () => {
       manifest_json: manifest,
     });
     expect(result.extensionPack).toEqual(["pstdio.notes"]);
-    expect(result.description).toBe("Plan projects and take notes.");
+    expect(result.description).toBe(
+      packagedExtensionCatalog.extensions.find((entry) => entry.extensionId === "pstdio.planning")!.description,
+    );
     expect(manifest.extensionPack).toHaveLength(2);
   });
 

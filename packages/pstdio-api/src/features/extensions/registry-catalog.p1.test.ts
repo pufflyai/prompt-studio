@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseExtensionCatalog } from "pstdio-extensions/distribution";
 import { resolveCatalogIcon } from "./catalog-icon";
+import { packagedExtensionCatalog } from "./extension-catalog";
 import { loadRegistryCatalog } from "./registry-catalog";
 
 test("registry discovery preserves configured listing choices for every publisher", async () => {
@@ -99,7 +100,9 @@ test("registry discovery applies host pack retirements to live and cached result
       const catalog = await loadRegistryCatalog(server.url.origin, { version: 1, extensions: [] });
       expect(catalog.extensions.map((entry) => entry.extensionId)).toEqual(["alice.reports", "pstdio.planning"]);
       expect(catalog.extensions[1]?.extensionPack).toEqual(["pstdio.planner"]);
-      expect(catalog.extensions[1]?.description).toBe("Plan projects and take notes.");
+      expect(catalog.extensions[1]?.description).toBe(
+        packagedExtensionCatalog.extensions.find((entry) => entry.extensionId === "pstdio.planning")!.description,
+      );
     }
   } finally {
     await server.stop();
