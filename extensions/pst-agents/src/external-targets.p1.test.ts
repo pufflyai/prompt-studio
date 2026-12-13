@@ -331,3 +331,26 @@ test("retires the guarded folder after definitive Slack admission refusal", asyn
   expect(removed).toEqual(f.workspaces);
   expect(submissions).toBe(1);
 });
+
+test("an accepted Slack receipt wins a competing admission refusal", async () => {
+  const f = await fixture();
+  const { revision } = await f.approve();
+  const input = { ...f.start(), revision, prompt: "Exact Slack task" };
+  const submit = f.ctx.sessions.submissions.submit;
+  const removed: string[] = [];
+  f.ctx.sessions.submissions.submit = async (request) => {
+    await submit(request);
+    const error = new Error("A competing attempt was refused");
+    error.name = "SessionCreateRefused";
+    throw error;
+  };
+  f.ctx.workspaces.delete = async (id) => {
+    removed.push(id);
+    return { deleted: true } as never;
+  };
+  await expect(startExternal.run(f.context(gateway), input)).resolves.toMatchObject({
+    target: { sessionId: "s1", requestId: "r1" },
+  });
+  expect(removed).toEqual([]);
+  expect(f.inputs).toHaveLength(1);
+});

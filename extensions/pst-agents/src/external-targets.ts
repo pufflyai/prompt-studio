@@ -235,7 +235,8 @@ const submit = async (
             await currentTarget(ctx, input, input.revision);
             return null;
           }
-          if (workspace) await retireExternalWorkspace(ctx, scope.key, workspace);
+          const admitted = workspace && (await retireExternalWorkspace(ctx, scope.key, workspace));
+          if (admitted) return admitted;
           throw error;
         });
     if (input.operation === "continue") {

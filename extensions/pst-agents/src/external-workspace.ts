@@ -20,11 +20,14 @@ function selection(record: StorageRecord) {
 }
 
 async function cleanUnadmittedFolder(ctx: CommandContext, key: string, id: string) {
+  const receipt = await ctx.sessions.submissions.get({ key });
+  if (receipt) return receipt;
   try {
-    if (!(await ctx.sessions.submissions.get({ key }))) await ctx.workspaces.delete(id);
+    await ctx.workspaces.delete(id);
   } catch {
-    // Preserve the folder when admission cannot be verified or removal needs another attempt.
+    // Cleanup can be retried independently of the confirmed refusal.
   }
+  return null;
 }
 
 export async function retireExternalWorkspace(
@@ -42,10 +45,10 @@ export async function retireExternalWorkspace(
     ]);
   } catch (error) {
     if (!(error instanceof StaleRevision)) throw error;
-    return;
+    return ctx.sessions.submissions.get({ key });
   }
   // With the binding retired, any queued submission either already has a receipt or fails its guard.
-  await cleanUnadmittedFolder(ctx, key, workspace.id);
+  return cleanUnadmittedFolder(ctx, key, workspace.id);
 }
 
 async function provision(
