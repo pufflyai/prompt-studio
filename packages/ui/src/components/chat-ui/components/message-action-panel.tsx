@@ -72,10 +72,12 @@ export const MessageActionPanel = (props: MessageActionPanelProps) => {
   const unsent = message.delivery === "unsent";
   const showTray = copyText || (timestampLabel && !unsent);
   if (!hasSender && !copyText && !timestampLabel) return null;
+  const sender = <MessageSender sender={message.sender} />;
+  const isUserMessage = message.role === "user";
   return (
     <>
       <HStack gap="xs" minH="6">
-        <MessageSender sender={message.sender} />
+        {!isUserMessage && sender}
         {unsent && timestampLabel ? <MessageTimestamp message={message} /> : null}
         {showTray ? (
           <HStack
@@ -98,6 +100,7 @@ export const MessageActionPanel = (props: MessageActionPanelProps) => {
             ) : null}
           </HStack>
         ) : null}
+        {isUserMessage && sender}
       </HStack>
       {forkError ? (
         <AlertMessage compact status="error" title={forkError} onClose={() => setForkError(undefined)} />

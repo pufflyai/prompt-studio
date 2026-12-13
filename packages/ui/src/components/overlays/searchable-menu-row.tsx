@@ -21,19 +21,14 @@ export const SearchableMenuRow = (props: SearchableMenuRowProps) => {
   ) : undefined;
   if (!multiple && item.isSelected) endContent = <Icon as={Check} boxSize="3.5" />;
   const content = (
-    <Box
-      bg="transparent"
-      h="auto"
-      p="0"
-      _hover={{ bg: "transparent" }}
-      _focus={{ bg: "transparent" }}
-      _active={{ bg: "transparent" }}
-    >
+    <Box h="auto" p="0" data-searchable-menu-row="">
       <ListRow
         asChild
         id={item.id}
         role="presentation"
         variant={item.variant ?? "full-width"}
+        hoverBg="transparent"
+        selectedBg="transparent"
         disabled={item.isDisabled}
         tooltip={item.tooltipLabel}
         description={multiple ? undefined : item.secondaryLabel}

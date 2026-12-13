@@ -54,7 +54,7 @@ const RelativeTime = ({ message, timestamp }: { message: SessionMessage; timesta
   const exact = formatExactMessageTimestamp(timestamp);
   return (
     <Tooltip content={exact}>
-      <Text as="span" tabIndex={0} textStyle="label/XS/regular" color="fg.muted" whiteSpace="nowrap">
+      <Text as="span" tabIndex={0} textStyle="sm" color="fg.muted" whiteSpace="nowrap">
         <time dateTime={new Date(timestamp).toISOString()}>{label}</time>
       </Text>
     </Tooltip>
@@ -64,7 +64,7 @@ const RelativeTime = ({ message, timestamp }: { message: SessionMessage; timesta
 export const MessageTimestamp = ({ message }: { message: SessionMessage }) => {
   if (message.delivery === "unsent") {
     return (
-      <Text textStyle="label/XS/regular" color="fg.muted">
+      <Text textStyle="sm" color="fg.muted">
         {getMessageTimestampLabel(message)}
       </Text>
     );
