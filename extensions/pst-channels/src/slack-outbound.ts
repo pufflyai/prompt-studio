@@ -99,6 +99,11 @@ export const openSlackOutbound = async ({
   return {
     botUserId: auth.user_id,
     close: () => chat.shutdown(),
+    async audience(target) {
+      const result = await checkThread(target.channelId);
+      if (!result) return true;
+      return result.kind === "rejected" ? false : "pending";
+    },
     async stream({ target, action }): Promise<PostResult> {
       const { channelId: channel, threadTs } = target;
       if (target.teamId !== teamId || !slackChannelId.test(channel) || !threadTs || !slackMessageId.test(threadTs))

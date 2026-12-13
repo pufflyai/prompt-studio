@@ -5,6 +5,7 @@ import { channelCommands } from "./commands";
 import { connectionCommands } from "./connection";
 import type { Delivery } from "./delivery";
 import { encodeGatewayFrame } from "./gateway-protocol";
+import { inboxIndexes } from "./inbound-store";
 import {
   type Connection,
   channelIndexes,
@@ -38,7 +39,7 @@ const automationRun = (id: string, status: AutomationRun["status"]): AutomationR
 });
 
 const setup = async (value: Connection, previousRun = automationRun("terminal", "succeeded")) => {
-  const storage = createMemoryStorage({ indexes: channelIndexes });
+  const storage = createMemoryStorage({ indexes: [...channelIndexes, ...inboxIndexes] });
   await writeConnection(storage, (await readConnection(storage)).record, value);
   const runs: string[] = [];
   const ctx = makeCommandContext({

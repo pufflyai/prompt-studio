@@ -14,6 +14,10 @@ export type Binding = {
   replyMode?: "multipart" | "stream";
   harness?: { harnessId: string; model?: string; params?: Record<string, string | boolean> };
   agentTarget?: { agentId: string; revision: string };
+  pendingRetirement?: {
+    previous: Pick<Binding, "agentTarget" | "enabled" | "appId" | "channelId" | "teamId" | "generation">;
+    enableAfterRetirement: boolean;
+  };
 };
 export type InboundStatus =
   | "queued"
@@ -46,6 +50,7 @@ export type ThreadConversation = {
 };
 
 const tasksInProgress = ["queued", "submitting", "submitted", "replying"] satisfies InboundStatus[];
+const unfinished = [...tasksInProgress, "uncertain"];
 const maxPending = 100;
 export const inboxIndexes: StorageRecordIndex[] = [
   {
@@ -59,6 +64,7 @@ export const inboxIndexes: StorageRecordIndex[] = [
       harnessId: { path: ["harness", "harnessId"], type: "string" },
       model: { path: ["harness", "model"], type: "string" },
       agentId: { path: ["agentTarget", "agentId"], type: "string" },
+      retiringGeneration: { path: ["pendingRetirement", "previous", "generation"], type: "number" },
     },
   },
   {
@@ -87,6 +93,7 @@ export const inboxIndexes: StorageRecordIndex[] = [
 ];
 
 const sha = (parts: string[]) => Bun.CryptoHasher.hash("sha256", JSON.stringify(parts), "hex");
+const deferredRootAge = 10 * 60 * 1000;
 export const inboundId = (message: Pick<SlackMessage, "appId" | "teamId" | "channelId" | "messageTs">) =>
   sha([message.appId, message.teamId, message.channelId, message.messageTs]);
 
@@ -140,6 +147,22 @@ export const pendingInbound = (storage: ExtensionStorageApi, limit: number, conv
     cursor,
   });
 
+export const replyIsWaiting = async (storage: ExtensionStorageApi, event: Inbound) => {
+  const earlier = await storage.records.query({
+    index: "slack-inbox",
+    where: {
+      all: [
+        { field: "conversationId", op: "eq", value: event.conversationId },
+        { field: "status", op: "eq", value: "uncertain" },
+        { field: "createdAt", op: "lt", value: event.createdAt },
+      ],
+    },
+    fields: ["id"],
+    limit: 1,
+  });
+  return earlier.records.length > 0;
+};
+
 export const allowsInbound = (
   binding: Binding | undefined,
   message: Pick<SlackMessage, "appId" | "teamId" | "channelId" | "senderId">,
@@ -150,13 +173,30 @@ export const allowsInbound = (
   binding.channelId === message.channelId &&
   binding.senderIds.includes(message.senderId);
 
+const deferredRoots = async (storage: ExtensionStorageApi) => {
+  const record = await storage.records.read(storage.records.id("slack-deferred-roots"));
+  const value = schemaValue<{ schema: 1; roots: { id: string; expiresAt: number }[] }>(record);
+  return { record, roots: (value?.roots ?? []).filter(({ expiresAt }) => expiresAt > Date.now()) };
+};
+
+const rememberDeferredRoot = async (storage: ExtensionStorageApi, id: string) => {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const { record, roots } = await deferredRoots(storage);
+    if (roots.some((root) => root.id === id)) return;
+    const next = { id, expiresAt: Date.now() + deferredRootAge };
+    if (await save(storage, record, { schema: 1, roots: [...roots.slice(1 - maxPending), next] })) return;
+  }
+};
+
 const threadDisposition = async (storage: ExtensionStorageApi, message: SlackMessage) => {
   if (message.messageTs === message.threadTs) {
     return message.channelId.startsWith("D") || message.kind === "app_mention" ? "accept" : "ignored";
   }
   const root = await readInbound(storage, inboundId({ ...message, messageTs: message.threadTs }));
-  // Slack can deliver the reply before a backpressured root is retried.
-  return root.value ? "accept" : "retry";
+  if (root.value) return "accept";
+  const { roots } = await deferredRoots(storage);
+  // Slack can deliver the reply before a known backpressured root is retried.
+  return roots.some(({ id }) => id === inboundId({ ...message, messageTs: message.threadTs })) ? "retry" : "ignored";
 };
 
 export const acceptInbound = async (
@@ -172,8 +212,16 @@ export const acceptInbound = async (
   if (disposition !== "accept") return disposition;
   const clock = await storage.records.read(storage.records.id("slack-inbox-clock"));
   const previous = schemaValue<{ schema: 1; lastAcceptedAt: number }>(clock);
-  const pending = await pendingInbound(storage, maxPending);
-  if (pending.records.length >= maxPending) return "retry";
+  const pending = await storage.records.query({
+    index: "slack-inbox",
+    where: { field: "status", op: "in", value: unfinished },
+    fields: ["id"],
+    limit: maxPending,
+  });
+  if (pending.records.length >= maxPending) {
+    if (message.messageTs === message.threadTs) await rememberDeferredRoot(storage, id);
+    return "retry";
+  }
   const { text, ...identity } = message;
   const asset = await stageDeliveryPayload(storage, text);
   const next: Inbound = {
@@ -199,7 +247,9 @@ export const acceptInbound = async (
     ],
   });
   if (outcome.state !== "refused" && outcome.state !== "needs-attention") return "persisted";
-  return (await readInbound(storage, id)).value ? "persisted" : "retry";
+  if ((await readInbound(storage, id)).value) return "persisted";
+  if (message.messageTs === message.threadTs) await rememberDeferredRoot(storage, id);
+  return "retry";
 };
 
 export const readThread = async (storage: ExtensionStorageApi, id: string) => {

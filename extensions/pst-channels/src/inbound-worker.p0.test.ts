@@ -199,7 +199,7 @@ test.each([
   "multipart",
   "stream",
 ] as const)("an operator can confirm an uncertain %s reply and the conversation settles without resending", async (mode) => {
-  const { storage, drain, finish, transport } = await setup();
+  const { storage, drain, finish, submitted, transport } = await setup();
   await writeBinding(storage, mode === "final" ? binding : { ...binding, replyMode: mode });
   const attempts: string[] = [];
   const messageId = "1710000010.123456";
@@ -218,6 +218,10 @@ test.each([
   await drain();
   await drain();
   expect((await readInbound(storage, inboundId(root))).value?.status).toBe("uncertain");
+  await acceptInbound(storage, reply);
+  await drain();
+  await drain();
+  expect(submitted).toHaveLength(1);
   const { records } = await listDeliveries(storage);
   expect(records).toHaveLength(1);
   const { id, revision } = records[0]!.fields;
@@ -227,6 +231,20 @@ test.each([
   expect((await readInbound(storage, inboundId(root))).value).toMatchObject({ status: "completed" });
   expect((await readInbound(storage, inboundId(root))).value?.diagnostic).toBeUndefined();
   expect(attempts).toEqual(mode === "stream" ? ["start", "stop"] : ["post"]);
+});
+
+test("a conversation whose audience changed after persistence never starts a session", async () => {
+  const { storage, drain, submitted, posts, transport } = await setup();
+  await acceptInbound(storage, root);
+  transport.audience = async () => false;
+  await drain();
+  await drain();
+  expect(submitted).toHaveLength(0);
+  expect(posts).toHaveLength(0);
+  expect((await readInbound(storage, inboundId(root))).value).toMatchObject({
+    status: "skipped",
+    diagnostic: "audience_unavailable",
+  });
 });
 
 test("a failed Agents command after durable admission leaves the Slack event recoverable", async () => {
@@ -239,6 +257,7 @@ test("a failed Agents command after durable admission leaves the Slack event rec
     JSON.stringify([agentId, revision, root.appId, root.teamId, root.channelId, root.threadTs, 1]),
     "hex",
   );
+
   let saved: (SessionSubmissionReceipt & { audiencePartition: string }) | null = null;
   let attempts = 0;
   await writeBinding(storage, { ...binding, agentTarget: { agentId, revision } });

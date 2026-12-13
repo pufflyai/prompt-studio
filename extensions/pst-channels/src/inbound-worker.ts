@@ -1,6 +1,7 @@
 import type { CommandContext, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { admissionErrorCode, resolveAgentRequest } from "./agent-target";
 import { type Delivery, type DeliveryAuthorization, type DeliveryTransport, dispatchDelivery } from "./delivery";
+import { setInboundStatus } from "./inbound-status";
 import {
   allowsInbound,
   type Inbound,
@@ -9,36 +10,16 @@ import {
   readBinding,
   readInbound,
   readThread,
+  replyIsWaiting,
   threadRoot,
-  writeInbound,
   writeThread,
 } from "./inbound-store";
 import { finalSlackText, maxSlackReplyLength, planReplySegments, reconcileReplySegments } from "./reply-segments";
 import { maxSlackStreamLength, streamSlackReply } from "./reply-stream";
-import { type Connection, channelsChanged, deliveryJournal, readDeliveryText, save, stageDelivery } from "./store";
+import { type Connection, deliveryJournal, readDeliveryText, save, stageDelivery } from "./store";
 
 const keyOf = (event: Inbound) => `slack:${event.id}:${event.generation}`;
 const replyId = (event: Inbound) => `slack-reply-${event.id}-${event.generation}`;
-const setStatus = async (
-  ctx: CommandContext,
-  event: Inbound,
-  status: Inbound["status"],
-  diagnostic?: string,
-  waitingForDeliveryId?: string,
-) => {
-  const current = await readInbound(ctx.storage, event.id);
-  if (current.value?.status !== event.status) return false;
-  const { diagnostic: _previousDiagnostic, waitingForDeliveryId: _previousDelivery, ...request } = event;
-  const saved = await writeInbound(ctx.storage, current.record, {
-    ...request,
-    status,
-    ...(diagnostic ? { diagnostic } : {}),
-    ...(waitingForDeliveryId ? { waitingForDeliveryId } : {}),
-  });
-  if (saved) await ctx.events.emit(channelsChanged, { section: "conversations" });
-  return saved;
-};
-
 const matchingBinding = async (ctx: CommandContext, event: Inbound) => {
   const { record, value } = await readBinding(ctx.storage, event.channelId);
   if (!value || value.generation !== event.generation || !allowsInbound(value, event)) return;
@@ -55,9 +36,9 @@ const recordRefusedAdmission = async (
 ) => {
   if (!(error instanceof Error) || error.name !== "SessionCreateRefused") throw error;
   const current = await matchingBinding(ctx, event);
-  if (!current) await setStatus(ctx, event, "skipped", "binding_changed");
+  if (!current) await setInboundStatus(ctx, event, "skipped", "binding_changed");
   else if (current.precondition.revision === previous.revision)
-    await setStatus(ctx, event, "failed", "admission_refused");
+    await setInboundStatus(ctx, event, "failed", "admission_refused");
   return null;
 };
 
@@ -184,7 +165,7 @@ const sendMultipart = async (
   authorize: () => Promise<DeliveryAuthorization>,
 ) => {
   const text = await readFinal(ctx, receipt, maxSlackReplyLength);
-  if (!text) return setStatus(ctx, event, "failed", "missing_reply");
+  if (!text) return setInboundStatus(ctx, event, "failed", "missing_reply");
   const plan = planReplySegments(event.conversationId, receipt.requestId, text);
   const journal = deliveryJournal(ctx.storage);
   let failed: Delivery | undefined;
@@ -207,12 +188,12 @@ const sendMultipart = async (
       return readStatus(result) ?? "queued";
     },
   });
-  if (status === "delivered") return setStatus(ctx, event, "completed");
+  if (status === "delivered") return setInboundStatus(ctx, event, "completed");
   if (status === "uncertain" || status === "sending") {
-    return setStatus(ctx, event, "uncertain", "delivery_uncertain", waitingForDeliveryId);
+    return setInboundStatus(ctx, event, "uncertain", "delivery_uncertain", waitingForDeliveryId);
   }
-  if (status === "abandoned") return setStatus(ctx, event, "failed", "delivery_abandoned");
-  if (failed?.retryAt === null) return setStatus(ctx, event, "failed", failed.error ?? "delivery_failed");
+  if (status === "abandoned") return setInboundStatus(ctx, event, "failed", "delivery_abandoned");
+  if (failed?.retryAt === null) return setInboundStatus(ctx, event, "failed", failed.error ?? "delivery_failed");
 };
 
 const sendReply = async (
@@ -227,18 +208,18 @@ const sendReply = async (
   let reply = await journal.read(replyId(event));
   if (!reply) {
     const text = await readFinal(ctx, receipt);
-    if (!text) return setStatus(ctx, event, "failed", "missing_reply");
+    if (!text) return setInboundStatus(ctx, event, "failed", "missing_reply");
     reply = await replyDelivery(ctx, event, replyId(event), text);
   }
   const result = await dispatchReply(ctx, reply, running, transport, authorize);
   if (!result) return;
-  if (result.status === "delivered") return setStatus(ctx, event, "completed");
+  if (result.status === "delivered") return setInboundStatus(ctx, event, "completed");
   if (result.status === "uncertain") {
-    return setStatus(ctx, event, "uncertain", "delivery_uncertain", result.id);
+    return setInboundStatus(ctx, event, "uncertain", "delivery_uncertain", result.id);
   }
-  if (result.status === "abandoned") return setStatus(ctx, event, "failed", "delivery_abandoned");
+  if (result.status === "abandoned") return setInboundStatus(ctx, event, "failed", "delivery_abandoned");
   if (result.status === "failed" && result.retryAt === null) {
-    return setStatus(ctx, event, "failed", result.error ?? "delivery_failed");
+    return setInboundStatus(ctx, event, "failed", result.error ?? "delivery_failed");
   }
 };
 
@@ -251,7 +232,7 @@ const sendStreamReply = async (
   authorize: () => Promise<DeliveryAuthorization>,
 ) => {
   const text = await readFinal(ctx, receipt, maxSlackStreamLength);
-  if (!text) return setStatus(ctx, event, "failed", "missing_reply");
+  if (!text) return setInboundStatus(ctx, event, "failed", "missing_reply");
   const { status, waitingForDeliveryId } = await streamSlackReply({
     ctx,
     event,
@@ -261,10 +242,27 @@ const sendStreamReply = async (
     authorize,
     text,
   });
-  if (status === "delivered") return setStatus(ctx, event, "completed");
-  if (status === "uncertain") return setStatus(ctx, event, "uncertain", "delivery_uncertain", waitingForDeliveryId);
-  if (status === "abandoned") return setStatus(ctx, event, "failed", "delivery_abandoned");
-  if (status === "failed") return setStatus(ctx, event, "failed", "delivery_failed");
+  if (status === "delivered") return setInboundStatus(ctx, event, "completed");
+  if (status === "uncertain")
+    return setInboundStatus(ctx, event, "uncertain", "delivery_uncertain", waitingForDeliveryId);
+  if (status === "abandoned") return setInboundStatus(ctx, event, "failed", "delivery_abandoned");
+  if (status === "failed") return setInboundStatus(ctx, event, "failed", "delivery_failed");
+};
+
+const verifyAudience = async (
+  ctx: CommandContext,
+  event: Inbound,
+  running: Connection,
+  check: NonNullable<DeliveryTransport["audience"]>,
+) => {
+  const audience = await check({
+    teamId: event.teamId,
+    channelId: event.channelId,
+    threadTs: event.threadTs,
+    generation: running.generation,
+  });
+  if (audience === false) await setInboundStatus(ctx, event, "skipped", "audience_unavailable");
+  return audience === true;
 };
 
 const advanceInbound = async (
@@ -276,14 +274,20 @@ const advanceInbound = async (
 ) => {
   const matched = await matchingBinding(ctx, event);
   if (!matched || running.teamId !== event.teamId || running.inboundAppId !== event.appId)
-    return setStatus(ctx, event, "skipped", "binding_changed");
+    return setInboundStatus(ctx, event, "skipped", "binding_changed");
   const { binding } = matched;
   const allow = async () => (await localGateway()) && !!(await matchingBinding(ctx, event));
-  if (event.status === "queued") return setStatus(ctx, event, "submitting");
+  if (event.status === "queued") return setInboundStatus(ctx, event, "submitting");
+  if (
+    event.status === "submitting" &&
+    transport.audience &&
+    !(await verifyAudience(ctx, event, running, transport.audience))
+  )
+    return;
   const receipt = await getAdmission(ctx, event, matched, allow);
   if (!receipt) return;
   if (receipt.projectId !== ctx.projectId || receipt.deviceId !== running.deviceId) {
-    return setStatus(ctx, event, "failed", "execution_device_unavailable");
+    return setInboundStatus(ctx, event, "failed", "execution_device_unavailable");
   }
   const thread = await associateThread(ctx, event, receipt);
   const correlated = {
@@ -293,13 +297,13 @@ const advanceInbound = async (
     ...(thread.priorSessionId ? { priorSessionId: thread.priorSessionId } : {}),
   };
   if (receipt.status === "failed" || receipt.status === "cancelled") {
-    return setStatus(ctx, correlated, "failed", "request_failed");
+    return setInboundStatus(ctx, correlated, "failed", "request_failed");
   }
   if (receipt.status !== "completed") {
-    if (event.status !== "submitted") return setStatus(ctx, correlated, "submitted");
+    if (event.status !== "submitted") return setInboundStatus(ctx, correlated, "submitted");
     return;
   }
-  if (event.status !== "replying") return setStatus(ctx, correlated, "replying");
+  if (event.status !== "replying") return setInboundStatus(ctx, correlated, "replying");
   if (!(await allow())) return;
   const allowReply = async (): Promise<DeliveryAuthorization> => {
     if (!(await allow())) return false;
@@ -317,8 +321,8 @@ const advanceInbound = async (
 
 const recordAdmissionError = async (ctx: CommandContext, event: Inbound, error: unknown) => {
   const code = admissionErrorCode(error);
-  if (code === "agent_off") await setStatus(ctx, event, "skipped", code);
-  else if (code) await setStatus(ctx, event, "failed", code);
+  if (code === "agent_off") await setInboundStatus(ctx, event, "skipped", code);
+  else if (code) await setInboundStatus(ctx, event, "failed", code);
 };
 
 export const drainInbound = async (
@@ -340,7 +344,7 @@ export const drainInbound = async (
     if (!(await localGateway())) return;
     handled.add(fields.conversationId);
     const { value } = await readInbound(ctx.storage, fields.id);
-    if (!value) continue;
+    if (!value || (await replyIsWaiting(ctx.storage, value))) continue;
     try {
       await advanceInbound(ctx, value, running, transport, localGateway);
     } catch (error) {

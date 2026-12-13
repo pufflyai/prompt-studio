@@ -50,7 +50,10 @@ export const resolveAgentApproval = async (ctx: CommandContext, input: Installat
   return { agentId: resolved.value.agentId, revision: resolved.value.revision };
 };
 
-export const fenceAgentBinding = async (ctx: CommandContext, binding?: Binding) => {
+export const fenceAgentBinding = async (
+  ctx: CommandContext,
+  binding: NonNullable<Binding["pendingRetirement"]>["previous"],
+) => {
   if (!binding?.enabled || !binding.agentTarget) return;
   const result = await ctx.commands.execute(retire, {
     params: {

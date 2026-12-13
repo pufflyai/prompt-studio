@@ -14,14 +14,17 @@ import {
   slackChannelId,
 } from "./gateway-protocol";
 
-type PostReceipt = GatewayAddress & { version: 1; kind: "receipt"; correlationId: string; result: PostResult };
+type GatewayResult = PostResult | { kind: "audienceConfirmed" };
+type GatewayReceipt = GatewayAddress & { version: 1; kind: "receipt"; correlationId: string; result: GatewayResult };
 const correlationPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 const receiptTimeoutMs = 12_000;
 const uncertain = { kind: "uncertain" } as const;
 
-const resultFromFrame = (value: unknown): PostResult | undefined => {
+const resultFromFrame = (value: unknown): GatewayResult | undefined => {
   if (!value || typeof value !== "object" || !("kind" in value)) return;
   switch (value.kind) {
+    case "audienceConfirmed":
+      return { kind: "audienceConfirmed" };
     case "delivered":
       if ("messageId" in value && typeof value.messageId === "string" && slackMessageId.test(value.messageId)) {
         return { kind: "delivered", messageId: value.messageId };
@@ -49,7 +52,7 @@ export const gatewayRequests = (
   write: (frame: Uint8Array) => Promise<void>,
   onTransportLost: () => void = () => {},
 ): DeliveryTransport & { receive(value: unknown): void; close(): void } => {
-  let pending: { id: string; finish: (result: PostResult) => void } | undefined;
+  let pending: { id: string; finish: (result: GatewayResult) => void } | undefined;
   let closed = false;
   const close = () => {
     closed = true;
@@ -57,8 +60,8 @@ export const gatewayRequests = (
   };
   const send = async (
     target: SlackTarget,
-    operation: { kind: "post"; text: string } | { kind: "stream"; action: SlackStreamAction },
-  ): Promise<PostResult> => {
+    operation: { kind: "post"; text: string } | { kind: "stream"; action: SlackStreamAction } | { kind: "audience" },
+  ): Promise<GatewayResult> => {
     if (closed || pending || target.teamId !== address.teamId || target.generation !== address.generation)
       return { kind: "rejected" };
     const correlationId = crypto.randomUUID();
@@ -70,7 +73,7 @@ export const gatewayRequests = (
       channelId: target.channelId,
       threadTs: target.threadTs,
     });
-    return new Promise<PostResult>((resolve) => {
+    return new Promise<GatewayResult>((resolve) => {
       const fail = () => {
         close();
         onTransportLost();
@@ -94,8 +97,19 @@ export const gatewayRequests = (
         return;
       pending.finish(resultFromFrame(value.result) ?? uncertain);
     },
-    post: ({ target, text }) => send(target, { kind: "post", text }),
-    stream: ({ target, action }) => send(target, { kind: "stream", action }),
+    async audience(target) {
+      const { kind } = await send(target, { kind: "audience" });
+      if (kind === "audienceConfirmed") return true;
+      return kind === "rejected" ? false : "pending";
+    },
+    async post({ target, text }) {
+      const result = await send(target, { kind: "post", text });
+      return result.kind === "audienceConfirmed" ? uncertain : result;
+    },
+    async stream({ target, action }) {
+      const result = await send(target, { kind: "stream", action });
+      return result.kind === "audienceConfirmed" ? uncertain : result;
+    },
   };
 };
 
@@ -129,7 +143,7 @@ export const serveGatewayPost = async (
   address: GatewayAddress,
   transport: DeliveryTransport,
   value: unknown,
-): Promise<PostReceipt> => {
+): Promise<GatewayReceipt> => {
   if (
     !matchesGateway(value, address) ||
     typeof value.correlationId !== "string" ||
@@ -141,9 +155,14 @@ export const serveGatewayPost = async (
     throw new Error("Invalid gateway request.");
   }
   const target = { ...address, channelId: value.channelId, ...(value.threadTs ? { threadTs: value.threadTs } : {}) };
-  let request: Promise<PostResult>;
+  let request: Promise<GatewayResult>;
   if (value.kind === "post" && validText(value.text)) request = transport.post({ target, text: value.text });
-  else if (value.kind === "stream" && target.threadTs) {
+  else if (value.kind === "audience" && target.threadTs) {
+    request = Promise.resolve(transport.audience?.(target)).then((allowed) => {
+      if (allowed === true) return { kind: "audienceConfirmed" };
+      return allowed === false ? { kind: "rejected" } : uncertain;
+    });
+  } else if (value.kind === "stream" && target.threadTs) {
     const action = readAction(value.action);
     if (!action) throw new Error("Invalid Slack stream action.");
     request = transport.stream?.({ target, action }) ?? Promise.resolve({ kind: "rejected" });
@@ -154,7 +173,7 @@ export const serveGatewayPost = async (
 
 export const serveGatewayRequests = (address: GatewayAddress, transport: DeliveryTransport) => {
   const read = gatewayStream();
-  return async function* (data: Uint8Array): AsyncGenerator<PostReceipt> {
+  return async function* (data: Uint8Array): AsyncGenerator<GatewayReceipt> {
     for (const value of read(data)) yield await serveGatewayPost(address, transport, value);
   };
 };

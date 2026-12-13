@@ -17,6 +17,7 @@
   "conversations.deliveryUncertain": "Impossible de confirmer l’envoi. Vérifiez le fil Slack avant de renvoyer la réponse.",
   "conversations.deliveryFailed": "La réponse n’a pas pu être envoyée. Vérifiez la connexion Slack.",
   "conversations.deliveryAbandoned": "L’envoi du reste de la réponse a été interrompu.",
+  "conversations.audienceUnavailable": "Impossible de vérifier l’audience du fil Slack. Vérifiez le canal et les autorisations de lecture de l’application Slack.",
   "conversations.deliveryAccessDenied": "L’envoi de réponses n’est plus autorisé pour cette conversation. Vérifiez la liaison Slack.",
   "conversations.deliveryRejected": "Slack a refusé la réponse. Vérifiez la connexion et les autorisations de l’application dans le canal.",
   "conversations.deliveryRateLimited": "Slack a limité les envois de réponses. Vérifiez le fil Slack.",

@@ -8,6 +8,7 @@ import {
   pendingInbound,
   readInbound,
   writeBinding,
+  writeInbound,
 } from "./inbound-store";
 import type { SlackMessage } from "./slack-ingress";
 import { channelIndexes } from "./store";
@@ -51,7 +52,7 @@ test("only an authorized mention starts a public-channel thread and replies link
   const event = { ...root, kind: "message" as const };
   expect(await acceptInbound(storage, event)).toBe("ignored");
   expect(await acceptInbound(storage, { ...root, senderId: "U456" })).toBe("ignored");
-  expect(await acceptInbound(storage, reply)).toBe("retry");
+  expect(await acceptInbound(storage, reply)).toBe("ignored");
   expect(await acceptInbound(storage, root)).toBe("persisted");
   expect(await acceptInbound(storage, reply)).toBe("persisted");
 
@@ -117,11 +118,14 @@ test("the bounded inbox defers a new event while still acknowledging a durable r
     expect(disposition).toBe("persisted");
   }
   expect(await acceptInbound(storage, root)).toBe("persisted");
-  expect(
-    await acceptInbound(storage, {
-      ...root,
-      messageTs: "1710000101.000001",
-      threadTs: "1710000101.000001",
-    }),
-  ).toBe("retry");
+  const deferred = { ...root, messageTs: "1710000101.000001", threadTs: "1710000101.000001" };
+  const followUp = { ...reply, messageTs: "1710000102.000001", threadTs: deferred.threadTs };
+  expect(await acceptInbound(storage, deferred)).toBe("retry");
+  expect(await acceptInbound(storage, followUp)).toBe("retry");
+  const accepted = await readInbound(storage, inboundId(root));
+  await writeInbound(storage, accepted.record, { ...accepted.value!, status: "completed" });
+  expect(await acceptInbound(storage, deferred)).toBe("persisted");
+  const recent = await readInbound(storage, inboundId(deferred));
+  await writeInbound(storage, recent.record, { ...recent.value!, status: "completed" });
+  expect(await acceptInbound(storage, followUp)).toBe("persisted");
 });

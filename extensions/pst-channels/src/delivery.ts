@@ -40,6 +40,7 @@ export type SlackStreamAction =
   | { kind: "stop"; messageId: string };
 
 export interface DeliveryTransport {
+  audience?(target: SlackTarget): Promise<DeliveryAuthorization>;
   post(input: { target: SlackTarget; text: string }): Promise<PostResult>;
   stream?(input: { target: SlackTarget; action: SlackStreamAction }): Promise<PostResult>;
 }
@@ -95,9 +96,15 @@ export const dispatchDelivery = async ({
     retryAt: null,
   });
   if (!sending) return;
-  const confirmed = await authorize(sending);
+  // An authorization lookup failure happens before the first network call.
+  const confirmed = await authorize(sending).catch(() => "pending" as const);
   if (confirmed === "pending") {
-    return update(journal, sending, { status: "queued", attempts: pending.attempts });
+    return update(journal, sending, {
+      status: pending.status,
+      attempts: pending.attempts,
+      error: pending.error,
+      retryAt: pending.retryAt,
+    });
   }
   if (!confirmed) {
     return update(journal, sending, { status: "failed", error: "access_denied" });

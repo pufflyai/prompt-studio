@@ -74,6 +74,32 @@ const configureInbound = defineCommand({
   },
 });
 
+const bindingRetirement = (prior: Binding | undefined, enableAfterRetirement: boolean) => {
+  if (!prior?.enabled || !prior.agentTarget) return;
+  const { agentTarget, enabled, appId, channelId, teamId, generation } = prior;
+  return { previous: { agentTarget, enabled, appId, channelId, teamId, generation }, enableAfterRetirement };
+};
+
+const saveBindingChange = async (
+  ctx: CommandContext,
+  next: Binding,
+  observed: Awaited<ReturnType<typeof readBinding>>,
+  connectionRevision: string,
+) => {
+  if (observed.value?.pendingRetirement) throw new Error("Wait for the previous Slack binding to finish retiring.");
+  if (!(await writeBinding(ctx.storage, next, observed.record)))
+    throw new Error("The binding changed. Reload it first.");
+  await ctx.events.emit(channelsChanged, { section: "bindings" });
+  if (!next.pendingRetirement) return next;
+  await verifyBindingApproval(ctx, {
+    channelId: next.channelId,
+    generation: next.generation,
+    connectionRevision,
+    retirePending: true,
+  });
+  return (await readBinding(ctx.storage, next.channelId)).value;
+};
+
 const configureBinding = defineCommand({
   id: "bindings-configure",
   requiresOwnerConfirmation: true,
@@ -97,32 +123,30 @@ const configureBinding = defineCommand({
     if (Boolean(harnessId) === Boolean(agentId) || (agentId && model)) {
       throw new Error("Choose one harness or an approved Supervisor.");
     }
-    const agentTarget =
-      agentId || (observed.value?.enabled && observed.value.agentTarget)
-        ? await verifyBindingApproval(ctx, {
-            agentId,
-            channelId,
-            generation,
-            connectionRevision: connectionRecord.revision,
-          })
-        : undefined;
+    const agentTarget = agentId
+      ? await verifyBindingApproval(ctx, {
+          agentId,
+          channelId,
+          generation,
+          connectionRevision: connectionRecord.revision,
+        })
+      : undefined;
     const target = agentTarget ? { agentTarget } : { harness: { harnessId: harnessId!, ...(model ? { model } : {}) } };
+    const pendingRetirement = bindingRetirement(observed.value, true);
     const next: Binding = {
       schema: 1,
       generation: (generation ?? 0) + 1,
-      enabled: true,
+      enabled: !pendingRetirement,
       teamId: connection.teamId,
       appId: connection.inboundAppId,
       channelId,
       senderIds: allowed,
       workspaceId: connection.workspaceId,
       ...target,
+      ...(pendingRetirement ? { pendingRetirement } : {}),
       ...(replyMode === "multipart" || replyMode === "stream" ? { replyMode } : {}),
     };
-    if (!(await writeBinding(ctx.storage, next, observed.record)))
-      throw new Error("The binding changed. Reload it first.");
-    await ctx.events.emit(channelsChanged, { section: "bindings" });
-    return next;
+    return saveBindingChange(ctx, next, observed, connectionRecord.revision);
   },
 });
 
@@ -134,15 +158,21 @@ const disableBinding = defineCommand({
   params: { channelId: channelIdParam, generation: expectedGeneration },
   async run(ctx, { channelId, generation }) {
     const { record: connectionRecord } = await ownerConnection(ctx);
-    const { record, value } = await readBinding(ctx.storage, channelId);
+    const observed = await readBinding(ctx.storage, channelId);
+    const { value } = observed;
     if (!value || value.generation !== generation) throw new Error("The binding changed. Use its current generation.");
-    if (value.enabled && value.agentTarget) {
-      await verifyBindingApproval(ctx, { channelId, generation, connectionRevision: connectionRecord.revision });
-    }
-    if (!(await writeBinding(ctx.storage, { ...value, enabled: false, generation: value.generation + 1 }, record))) {
-      throw new Error("The binding changed. Reload it first.");
-    }
-    await ctx.events.emit(channelsChanged, { section: "bindings" });
+    const pendingRetirement = bindingRetirement(value, false);
+    await saveBindingChange(
+      ctx,
+      {
+        ...value,
+        enabled: false,
+        generation: value.generation + 1,
+        ...(pendingRetirement ? { pendingRetirement } : {}),
+      },
+      observed,
+      connectionRecord.revision,
+    );
   },
 });
 

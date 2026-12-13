@@ -1,9 +1,9 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { type CommandContext, defineCommand, l10n, params } from "@pstdio/sdk/extensions";
+import { type CommandContext, defineCommand, type ExtensionContextBase, l10n, params } from "@pstdio/sdk/extensions";
 import { fenceAgentBinding, resolveAgentApproval } from "./agent-target";
 import { channelError, ownerPrincipal, requireTaskAuthority } from "./authorization";
-import { readBinding } from "./inbound-store";
-import { readConnection } from "./store";
+import { readBinding, writeBinding } from "./inbound-store";
+import { channelsChanged, readConnection } from "./store";
 
 const commandRef = "pstdio.channels.command.prepare-binding-approval";
 const waitMs = 10_000;
@@ -19,8 +19,9 @@ export const prepareBindingApproval = defineCommand({
     generation: params.number(),
     connectionRevision: params.text({ required: true }),
     expiresAt: params.number({ required: true }),
+    retirePending: params.boolean(),
   },
-  async run(ctx, { channelId, agentId, generation, connectionRevision, expiresAt }) {
+  async run(ctx, { channelId, agentId, generation, connectionRevision, expiresAt, retirePending }) {
     const identity = requireTaskAuthority(ctx);
     if (
       identity.subject.kind !== "automation" ||
@@ -31,46 +32,48 @@ export const prepareBindingApproval = defineCommand({
     )
       throw unavailable();
     const { record, value: connection } = await readConnection(ctx.storage);
-    const { value: previous } = await readBinding(ctx.storage, channelId);
-    if (
-      !connection ||
-      connection.deviceId !== identity.deviceId ||
-      record.revision !== connectionRevision ||
-      previous?.generation !== generation
-    )
-      throw unavailable();
+    const { record: bindingRecord, value: binding } = await readBinding(ctx.storage, channelId);
+    if (connection?.deviceId !== identity.deviceId || binding?.generation !== generation) throw unavailable();
 
-    // A disconnected app must not prevent the owner from revoking the old binding.
-    let target = null;
-    if (agentId) {
-      if (!connection.inboundAppId) throw unavailable();
-      target = await resolveAgentApproval(ctx, {
-        agentId,
-        channelId,
-        teamId: connection.teamId,
-        appId: connection.inboundAppId,
-      });
+    // The old Slack app can be disconnected before its binding retirement recovers.
+    if (retirePending) {
+      if (!binding?.pendingRetirement) return null;
+      const { pendingRetirement, ...next } = binding;
+      await fenceAgentBinding(ctx, pendingRetirement.previous);
+      ctx.signal.throwIfAborted();
+      if (
+        !(await writeBinding(ctx.storage, { ...next, enabled: pendingRetirement.enableAfterRetirement }, bindingRecord))
+      )
+        throw unavailable();
+      await ctx.events.emit(channelsChanged, { section: "bindings" });
+      return null;
     }
-    ctx.signal.throwIfAborted();
-    if (expiresAt < Date.now()) throw unavailable();
-    await fenceAgentBinding(ctx, previous);
-    return target;
+    if (!agentId || !connection.inboundAppId || record.revision !== connectionRevision) throw unavailable();
+    return resolveAgentApproval(ctx, { agentId, channelId, teamId: connection.teamId, appId: connection.inboundAppId });
   },
 });
 
-export const verifyBindingApproval = async (
-  ctx: CommandContext,
-  request: { channelId: string; agentId?: string; generation?: number; connectionRevision: string },
-) => {
-  ownerPrincipal(requireTaskAuthority(ctx));
-  // Human authority is deliberately stripped from nested commands. Only an
-  // owner can enqueue this handoff, and the handler verifies its extension-owned run.
-  const expiresAt = Date.now() + waitMs;
-  const { id } = await ctx.automation.enqueue({
+type ApprovalRequest = {
+  channelId: string;
+  agentId?: string;
+  generation?: number;
+  connectionRevision: string;
+  retirePending?: boolean;
+};
+
+const queueApproval = (ctx: ExtensionContextBase, request: ApprovalRequest, expiresAt: number) =>
+  ctx.automation.enqueue({
     command: commandRef,
     input: { params: { ...request, expiresAt } },
     key: ctx.storage.ids.create(),
   });
+
+export const verifyBindingApproval = async (ctx: CommandContext, request: ApprovalRequest) => {
+  ownerPrincipal(requireTaskAuthority(ctx));
+  // Human authority is deliberately stripped from nested commands. Only an
+  // owner can enqueue this handoff, and the handler verifies its extension-owned run.
+  const expiresAt = Date.now() + waitMs;
+  const { id } = await queueApproval(ctx, request, expiresAt);
   try {
     while (Date.now() < expiresAt) {
       ctx.signal.throwIfAborted();
@@ -83,6 +86,25 @@ export const verifyBindingApproval = async (
   } finally {
     const current = await ctx.automation.get(id);
     if (current?.status === "queued" || current?.status === "running") await ctx.automation.cancel(id);
+  }
+};
+
+export const reconcileBindingRetirements = async (ctx: ExtensionContextBase, connectionRevision: string) => {
+  const active = await ctx.automation.list({ commandId: commandRef, status: ["queued", "running"], limit: 1 });
+  if (active.length) return;
+  const pending = await ctx.storage.records.query({
+    index: "slack-bindings",
+    where: { field: "retiringGeneration", op: "exists" },
+    fields: ["channelId", "generation"],
+    limit: 20,
+  });
+  for (const { fields } of pending.records) {
+    if (typeof fields.channelId !== "string" || typeof fields.generation !== "number") continue;
+    await queueApproval(
+      ctx,
+      { channelId: fields.channelId, generation: fields.generation, connectionRevision, retirePending: true },
+      Date.now() + waitMs,
+    );
   }
 };
 
