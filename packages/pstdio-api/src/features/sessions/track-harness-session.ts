@@ -195,6 +195,8 @@ export const trackHarnessSession = (
           ? "pending"
           : pendingSubmissionOutput(messages, checkpointSaved, submitted?.submittedQueuePosition),
       });
+      // Stop can win after the session read, even when both transitions report cancelled.
+      if (!messages) await markCancelledCheckpoint(sessionId, submitted?.submittedQueuePosition, checkpointSaved, deps);
       await (failUnverified ?? settleCheckpoint)?.();
       releaseConversation();
     })
