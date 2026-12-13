@@ -11,8 +11,9 @@ const collectionPosition = (cursor: string) => {
     if (Buffer.from(after).toString("base64url") !== encoded) throw new Error("Invalid asset collection cursor.");
     return { after, phase: "transfers" as const };
   }
-  if (cursor && !/^[a-f0-9]{64}$/.test(cursor)) throw new Error("Invalid asset collection cursor.");
-  return { after: cursor, phase: "versions" as const };
+  const after = cursor.startsWith("proof:") ? cursor.slice("proof:".length) : cursor;
+  if (after && !/^[a-f0-9]{64}$/.test(after)) throw new Error("Invalid asset collection cursor.");
+  return { after, phase: "versions" as const };
 };
 
 export const createAssetCollection =
@@ -35,22 +36,21 @@ export const createAssetCollection =
     if (!Number.isInteger(limit) || limit < 1 || limit > 100)
       throw new Error("Choose an asset page size from 1 to 100.");
     const olderThan = (deps.now ?? Date.now)() - 24 * 60 * 60_000;
-    const page = await operations.collect(owner, () => {
-      signal?.throwIfAborted();
-      return deps.transfers.collect(
-        owner,
-        { ...position, limit, cutoff: new Date(olderThan).toISOString() },
-        {
-          removeVersion(hash) {
-            signal?.throwIfAborted();
-            return deps.bytes.removeUnreachableVersion(owner, hash, olderThan);
-          },
-          removeTransfer(operationId, asset) {
-            signal?.throwIfAborted();
-            return deps.bytes.removeStaleTransfer(owner, operationId, asset, olderThan);
-          },
+    signal?.throwIfAborted();
+    const page = await deps.transfers.collect(
+      owner,
+      { ...position, limit, cutoff: new Date(olderThan).toISOString() },
+      {
+        exclusively: (run) => operations.collect(owner, run),
+        removeVersion(hash) {
+          signal?.throwIfAborted();
+          return deps.bytes.removeUnreachableVersion(owner, hash, olderThan);
         },
-      );
-    });
+        removeTransfer(operationId, asset) {
+          signal?.throwIfAborted();
+          return deps.bytes.removeStaleTransfer(owner, operationId, asset, olderThan);
+        },
+      },
+    );
     return page ?? { examined: 0, removed: 0, nextCursor: input.cursor ?? null, blocked: "active_transfers" };
   };
