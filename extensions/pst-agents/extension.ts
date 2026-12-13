@@ -1,6 +1,7 @@
 import { defineExtension, defineKeybinding, defineSkill, l10n, packageAsset } from "@pstdio/sdk/extensions";
 import { openProjectAgent } from "./src/agent-directory";
 import { uiCommands } from "./src/agent-ui";
+import { agentWorkspace } from "./src/agent-workspace";
 import { commands } from "./src/commands";
 import { editorCommands, editorPages, editorViews } from "./src/editors";
 import { historyCommands } from "./src/history-commands";
@@ -30,6 +31,7 @@ export default defineExtension({
   ],
   hooks: [learningCompletionHook],
   schedules: [routineSchedule, learningSchedule],
+  workspaceTypes: [agentWorkspace],
   storageIndexes: [agentIndex, memoryIndex, runIndex, routineIndex, occurrenceIndex, learningIndex],
   resourceKinds: [agentResource, runResource, ...routineResources, learningResource],
   views: [...views, ...editorViews, ...routineViews, ...learningViews],

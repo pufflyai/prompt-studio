@@ -7,12 +7,12 @@ import type {
 } from "@pstdio/sdk/extensions";
 import { sessionBrowser } from "@pstdio/sdk/extensions";
 import { z } from "zod";
-import { composeAgentInstructions } from "./agent-instructions";
 import { AgentOff, requireEnabledAgent, withEnabledAgent } from "./agent-state";
 import { changed } from "./events";
-import { agentRef, loadAgent, requireDevice, requireExecutionWorkspace } from "./profiles";
+import { agentRef, loadAgent, requireDevice, requireExecutionWorkspace, supervisorName } from "./profiles";
 import { loadRoutine } from "./routine-store";
 import { type AgentRun, runSchema } from "./run-schema";
+import { bindRunWorkspace } from "./run-workspace";
 import { readMarkdown, runKey, StaleRevision, saveRecords, stageMarkdown } from "./storage";
 
 export const runKind = "persistent-agent-run";
@@ -167,16 +167,14 @@ async function performAdmission(ctx: CommandContext, saved: NonNullable<Awaited<
   if (!run.admissionKey || run.status === "refused" || run.status === "abandoned") return runState(run);
   const key = run.admissionKey;
   const { agent } = await loadAgent(ctx.storage, run.agentId);
+  let bound = saved;
   await requireDevice(ctx, agent);
   ctx.signal.throwIfAborted();
   try {
     const prior = await ctx.sessions.submissions.get({ key: run.admissionKey });
     if (prior) return await saveReceipt(ctx, saved, prior);
     const receipt = await withEnabledAgent(ctx, run.agentId, async ({ record }) => {
-      const [prompt, instructions] = await Promise.all([
-        loadTask(ctx.storage, saved),
-        composeAgentInstructions(ctx.storage, run.agentId, run),
-      ]);
+      const prompt = await loadTask(ctx.storage, saved);
       const preconditions = [];
       if (run.triggerKind === "routine" || run.routineId) {
         const current = run.routineId ? await loadRoutine(ctx, run.routineId) : null;
@@ -187,6 +185,8 @@ async function performAdmission(ctx: CommandContext, saved: NonNullable<Awaited<
         }
         preconditions.push({ recordId: current.record.recordId, revision: current.record.revision });
       }
+      bound = await bindRunWorkspace(ctx, saved, runRef(ctx, run));
+      if (bound.run.status === "refused" || bound.run.status === "abandoned") return null;
       const input = {
         key,
         ...(preconditions.length ? { preconditions } : {}),
@@ -194,9 +194,8 @@ async function performAdmission(ctx: CommandContext, saved: NonNullable<Awaited<
         prompt,
         target: {
           kind: "new" as const,
-          title: "Persistent agent",
-          workspaceId: run.workspaceId,
-          instructions,
+          title: "Supervisor",
+          workspaceId: bound.run.contextWorkspaceId!,
           harness: {
             harnessId: run.harness,
             ...(run.model ? { model: run.model } : {}),
@@ -210,15 +209,15 @@ async function performAdmission(ctx: CommandContext, saved: NonNullable<Awaited<
       };
       return ctx.sessions.submissions.submit(input);
     });
-    return await saveReceipt(ctx, saved, receipt);
+    return receipt ? await saveReceipt(ctx, bound, receipt) : runState(bound.run);
   } catch (error) {
     if (error instanceof AgentOff || (error instanceof Error && error.name === "SessionCreateRefused")) {
       try {
         await saveRecords(ctx.storage, [
           {
-            recordId: saved.record.recordId,
-            expectedRevision: saved.record.revision,
-            replace: { ...run, status: "refused", reason: error.message.slice(0, 512) },
+            recordId: bound.record.recordId,
+            expectedRevision: bound.record.revision,
+            replace: { ...bound.run, status: "refused", reason: error.message.slice(0, 512) },
           },
         ]);
       } catch {
@@ -274,7 +273,7 @@ export async function wakeAgent(
     ...(agent.learningPolicyRevision ? { learningPolicyRevision: agent.learningPolicyRevision } : {}),
     status: "uncertain",
     sessionId: null,
-    agentName: agent.name,
+    agentName: supervisorName,
     admissionKey: `agent-run:${id}`,
     deviceId: agent.deviceId,
     triggerKind: trigger.kind,

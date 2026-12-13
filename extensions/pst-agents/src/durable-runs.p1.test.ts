@@ -35,6 +35,8 @@ test("recovers a lost durable admission response without creating another reques
   expect(repeated.id).toBe(first.id);
   expect(repeated).toMatchObject({ status: "submitted", requestId: "r1", deviceId: "device" });
   expect(f.inputs).toHaveLength(1);
+  expect(f.workspaces).toEqual([repeated.contextWorkspaceId!]);
+  expect(f.inputs[0]?.target).toMatchObject({ workspaceId: repeated.contextWorkspaceId });
   await expect(wakeAgent(f.ctx, { agentId: f.agent.id, key: "same", prompt: "Other work" })).rejects.toThrow();
 });
 
