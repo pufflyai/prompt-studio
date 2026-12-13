@@ -114,7 +114,7 @@ test("durable concurrent wakes bind separate instruction files outside the share
     expect(await readFile(join(cwd, "AGENTS.md"), "utf8")).toBe(originalNested);
     expect((await readdir(repo, { recursive: true })).filter((name) => name.endsWith("AGENTS.md")).sort()).toEqual([
       "AGENTS.md",
-      "nested/AGENTS.md",
+      join("nested", "AGENTS.md"),
     ]);
 
     const activeId = receipts[0]!.sessionId;
