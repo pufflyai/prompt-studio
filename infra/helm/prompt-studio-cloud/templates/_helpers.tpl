@@ -41,6 +41,8 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
   value: "0.0.0.0"
 - name: WORKSPACES_PORT
   value: "8080"
+- name: WORKSPACES_ALLOW_LAUNCH
+  value: {{ .root.Values.workspaces.allowLaunch | quote }}
 - name: WORKSPACES_ACCOUNT_MANAGER_INTERNAL_ORIGIN
   value: {{ printf "http://%s-manager:8443" .root.Release.Name | quote }}
 - name: WORKSPACES_ACCOUNT_MANAGER_ORIGIN

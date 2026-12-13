@@ -72,6 +72,15 @@ internal and publish the view traffic through the separate view ingress. The
 controller mints one-use invitations with a grant limited to the account,
 requested preview, and current authorization lifetime.
 
+## Enable workspace creation
+
+Workspace creation starts disabled. Provision a separate workspace namespace,
+label its worker pool, and configure a controller launch policy that reserves
+capacity and spend before a workspace starts. Supply its URL and token Secret
+under `pocketcoder.launchPolicy`, select only the workspace nodes in
+`pocketcoder.workspace.nodeSelector`, and set `workspaces.allowLaunch` after the
+policy is ready. List and stop stay available while creation is disabled.
+
 ## Package and render
 
 ```sh

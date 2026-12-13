@@ -1,0 +1,9 @@
+{{- if .Values.workspaces.allowLaunch -}}
+{{- $policy := .Values.pocketcoder.launchPolicy -}}
+{{- if or (not $policy.url) (not $policy.tokenSecret.name) -}}
+{{- fail "Workspace launch requires the controller admission policy URL and token Secret" -}}
+{{- end -}}
+{{- if or (not .Values.pocketcoder.workspace.namespace) (eq .Values.pocketcoder.workspace.namespace .Release.Namespace) (not .Values.pocketcoder.workspace.nodeSelector) -}}
+{{- fail "Workspace launch requires a separate workspace namespace and workspace node selector" -}}
+{{- end -}}
+{{- end -}}

@@ -16,7 +16,7 @@ function workspaceResponse(url: URL, previewOrigin?: string) {
   return Response.json({ id: workspaceId, deadline_at: new Date(Date.now() + 90_000).toISOString() });
 }
 
-function fixture(previewOrigin?: string) {
+function fixture(previewOrigin?: string, allowLaunch = true) {
   let revoked = false;
   const calls: { url: string; token: string | null; body?: string }[] = [];
   const stub = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -49,6 +49,7 @@ function fixture(previewOrigin?: string) {
   const gateway = createWorkspaceGateway(
     {
       managerOrigin,
+      allowLaunch,
       ...(previewOrigin && { preview: { api: new URL(managerOrigin), views: new URL("https://views.fixture.net") } }),
       controller: {
         origin: controllerOrigin,
@@ -143,4 +144,16 @@ test("rejects an invitation returned on a different deployment's view host", asy
   });
   expect(response.status).toBe(503);
   expect(await response.text()).not.toContain("fixture-only");
+});
+
+test("refuses launch before the deployment enables an admission policy", async () => {
+  const { call, calls } = fixture(undefined, false);
+  const response = await call("/v1/workspaces", {
+    method: "POST",
+    headers: { authorization: "Bearer workspace-grant", "idempotency-key": "fixture-create" },
+    body: JSON.stringify({ external_id: "Preview", template: { name: "web-preview", version: "1.0.0" } }),
+  });
+  expect(response.status).toBe(503);
+  expect(await response.json()).toMatchObject({ code: "workspace.launch_unavailable" });
+  expect(calls.filter(({ url }) => url.startsWith(controllerOrigin))).toHaveLength(0);
 });

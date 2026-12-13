@@ -24,6 +24,7 @@ const config = z
     WORKSPACES_CONTROLLER_ORIGIN: address,
     WORKSPACES_CONTROLLER_OPERATOR_TOKEN: z.string().min(1),
     WORKSPACES_PREVIEW_VIEW_ORIGIN: publicOrigin.optional(),
+    WORKSPACES_ALLOW_LAUNCH: z.stringbool({ truthy: ["true"], falsy: ["false"] }).default(false),
     WORKSPACES_TEMPLATES: z
       .string()
       .transform((value) =>
@@ -44,6 +45,7 @@ const server = Bun.serve({
   idleTimeout: 50,
   fetch: createWorkspaceGateway({
     managerOrigin: config.WORKSPACES_ACCOUNT_MANAGER_INTERNAL_ORIGIN ?? config.WORKSPACES_ACCOUNT_MANAGER_ORIGIN,
+    allowLaunch: config.WORKSPACES_ALLOW_LAUNCH,
     preview: config.WORKSPACES_PREVIEW_VIEW_ORIGIN && {
       api: new URL(new URL(config.WORKSPACES_ACCOUNT_MANAGER_ORIGIN).origin),
       views: config.WORKSPACES_PREVIEW_VIEW_ORIGIN,

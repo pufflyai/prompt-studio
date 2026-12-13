@@ -28,6 +28,7 @@ relay:
     limits: { memory: 512Mi }
 
 workspaces:
+  allowLaunch: false
   image: ""
   runtimeSecret: ""
   resources:

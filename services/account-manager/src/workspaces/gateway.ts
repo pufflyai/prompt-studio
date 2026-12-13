@@ -8,6 +8,7 @@ export interface WorkspaceGatewayOptions {
   managerOrigin: string;
   controller: ControllerOptions;
   preview?: WorkspacePreviewOrigins;
+  allowLaunch: boolean;
 }
 
 const account = z.object({ accountId: identitySchema, deviceId: identitySchema, expiresAt: z.iso.datetime() });
@@ -107,6 +108,15 @@ export function createWorkspaceGateway(options: WorkspaceGatewayOptions, request
     return account.parse(await response.json());
   };
 
+  const forward = async (target: Operation, incoming: Request, identity: z.infer<typeof account>, url: URL) => {
+    if (target.kind === "preview") return preview(target, identity, incoming.signal);
+    if (target.kind === "create" && !options.allowLaunch)
+      return reply(503, { error: "Workspace launch unavailable", code: "workspace.launch_unavailable" });
+    const request = await prepareRequest(incoming, target, options.controller.templates);
+    if (request instanceof Response) return request;
+    return forwardResponse(await controller.request(identity.accountId, `${url.pathname}${url.search}`, request));
+  };
+
   const preview = async (
     target: Extract<Operation, { kind: "preview" }>,
     identity: z.infer<typeof account>,
@@ -133,12 +143,7 @@ export function createWorkspaceGateway(options: WorkspaceGatewayOptions, request
       const identity = await authorize(grant, incoming.signal);
       if (!identity) return reply(401, { error: "Cloud sign-in required" });
 
-      if (target.kind === "preview") return await preview(target, identity, incoming.signal);
-
-      const forward = await prepareRequest(incoming, target, options.controller.templates);
-      if (forward instanceof Response) return forward;
-      const upstream = await controller.request(identity.accountId, `${url.pathname}${url.search}`, forward);
-      return await forwardResponse(upstream);
+      return await forward(target, incoming, identity, url);
     } catch {
       return reply(503, { error: "Cloud Workspaces unavailable" });
     }
