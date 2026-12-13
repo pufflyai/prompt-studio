@@ -37,7 +37,7 @@ test("the navigation header moves Main and preserves its live content", async ({
 
   await nav.focus();
   await nav.press("Shift+F10");
-  await preview.getByRole("menuitem", { name: "Move panel to top", exact: true }).click();
+  await preview.getByRole("menuitem", { name: "Move panel to the top", exact: true }).click();
   await expect.poll(async () => (await main.boundingBox())!.y < (await secondary.boundingBox())!.y).toBe(true);
   await expect(draft).toHaveValue("Keep Main's unsaved content");
 

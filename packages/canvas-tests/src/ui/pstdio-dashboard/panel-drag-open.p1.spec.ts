@@ -103,7 +103,7 @@ test("closed panels keep the content flush with their edge", async ({ page }) =>
 test("reopen Side when the navigation divider shares its edge", async ({ page }) => {
   const preview = await openCanvasPreview(page, bottomTabs);
   await preview.locator('[data-workbench-region="sidenav"]').click({ button: "right" });
-  await preview.getByRole("menuitem", { name: "Move panel to right", exact: true }).click();
+  await preview.getByRole("menuitem", { name: "Move panel to the right", exact: true }).click();
   await preview.getByRole("button", { name: "Hide Sidenav" }).click();
 
   const side = preview.getByRole("separator", { name: "Resize Side Panel", exact: true });
