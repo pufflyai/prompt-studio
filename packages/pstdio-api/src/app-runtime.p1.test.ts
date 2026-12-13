@@ -328,7 +328,11 @@ test("normal browser command actions carry local owner proof into isolated handl
     );
     await writeFile(
       join(source, "extension.ts"),
-      `export default { commands:[{id:"inspect",ref:{kind:"command",id:"inspect"},title:"Inspect",run:ctx=>ctx.invocation.authority}] };`,
+      `export default { commands:[
+        {id:"inspect",ref:{kind:"command",id:"inspect"},title:"Inspect",run:ctx=>ctx.invocation.authority},
+        {id:"change",ref:{kind:"command",id:"change"},title:"Change",requiresOwnerConfirmation:true,run:ctx=>ctx.invocation.authority},
+        {id:"nested",ref:{kind:"command",id:"nested"},title:"Nested",requiresOwnerConfirmation:true,run:ctx=>ctx.commands.execute({kind:"command",id:"change"})}
+      ] };`,
     );
     const project = await handle.deps.projectService.create({ name: "Local owner authority" });
     await handle.deps.extensionService.enableInstalledSourceForProject({
@@ -341,21 +345,27 @@ test("normal browser command actions carry local owner proof into isolated handl
       sourceKind: "local_path",
       manifest: {},
     });
-    const call = async (token: string) => {
+    const call = async (token: string, command = "inspect", ownerConfirmed?: true) => {
       const response = await handle.app.request(
-        `${runtimeOrigin}/v1/projects/${project.id}/extensions/commands/example.owner-authority.command.inspect/execute`,
+        `${runtimeOrigin}/v1/projects/${project.id}/extensions/commands/example.owner-authority.command.${command}/execute`,
         {
           method: "POST",
           headers: { authorization: `Bearer ${token}`, "content-type": "application/json", origin: runtimeOrigin },
-          body: JSON.stringify({ source: "dashboard", metadata: { principalId: "forged" } }),
+          body: JSON.stringify({ source: "dashboard", ownerConfirmed, metadata: { principalId: "forged" } }),
         },
       );
       expect(response.status).toBe(200);
-      return (await response.json()).outcome.value;
+      return (await response.json()).outcome;
     };
-    expect(await call("runtime-secret")).toMatchObject({ version: 1, subject: null });
-    expect(await call(await signInBrowser())).toMatchObject({ version: 1, subject: null });
-    expect(await call(await signInBrowser(true))).toMatchObject({
+    expect(await call("runtime-secret")).toMatchObject({ value: { version: 1, subject: null } });
+    expect(await call(await signInBrowser())).toMatchObject({ value: { version: 1, subject: null } });
+    const owner = await signInBrowser(true);
+    expect(await call(owner)).toMatchObject({ value: { version: 1, subject: null } });
+    expect(await call(owner, "inspect", true)).toMatchObject({ value: { version: 1, subject: null } });
+    expect(await call(owner, "change")).toMatchObject({ code: "owner_confirmation_required" });
+    expect(await call("runtime-secret", "change", true)).toMatchObject({ code: "owner_confirmation_required" });
+    expect(await call(owner, "nested", true)).toMatchObject({ value: { code: "owner_confirmation_required" } });
+    expect((await call(owner, "change", true)).value).toMatchObject({
       version: 1,
       projectId: project.id,
       subject: { kind: "human" },

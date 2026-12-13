@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import type { CommandContext, CommandInvocation, CommandMiddlewareResult, JsonObject } from "@pstdio/sdk/extensions";
 import type { CommandFailureDetails } from "pstdio-api-contracts/extension-kernel";
 import type { RuntimeMiddlewareRecord } from "../../types/runtime";
@@ -17,7 +18,9 @@ export const runMiddlewareChain = async (
     middleware: RuntimeMiddlewareRecord,
   ) => Promise<CommandContext> | CommandContext,
   authorize?: ExtensionInvocationAuthorization,
+  options?: { preserveInvocation?: boolean },
 ): Promise<MiddlewareChainResult> => {
+  const confirmed = options?.preserveInvocation ? structuredClone(initialInvocation) : undefined;
   let invocation = initialInvocation;
 
   for (const mw of middlewares) {
@@ -62,5 +65,14 @@ export const runMiddlewareChain = async (
     }
   }
 
+  if (confirmed && !isDeepStrictEqual(confirmed, invocation)) {
+    return {
+      status: "reject",
+      rejection: {
+        code: "owner_confirmation_changed",
+        reason: "The confirmed command inputs changed before execution.",
+      },
+    };
+  }
   return { status: "continue", invocation };
 };

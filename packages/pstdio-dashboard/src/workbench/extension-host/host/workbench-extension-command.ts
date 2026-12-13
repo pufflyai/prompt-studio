@@ -1,5 +1,6 @@
 import type { CommandExecuteRequest, CommandExecutionResult, WorkbenchExtensionMetadata } from "@pstdio/sdk/api";
 import type { NavigationTarget, PlacementIdentity } from "@pstdio/sdk/extensions";
+import { text } from "pstdio-extensions/workbench";
 import type {
   ResourceRef,
   WorkbenchCommandExecutionContext,
@@ -71,15 +72,56 @@ const commandViewerTarget = (
   const { page: _mainPage, ...panelTarget } = target;
   return panelTarget;
 };
+
+const confirmOwnerAction = async (
+  palette: WorkbenchModuleContext["commandPalette"] | undefined,
+  command: WorkbenchExtensionMetadata["commands"][number],
+  body: CommandExecuteRequest,
+  signal?: AbortSignal,
+) => {
+  const confirmed = await palette?.requestConfirmation(text(command.title, command.id), {
+    signal,
+    description: JSON.stringify(
+      { params: body.params, resource: body.resource, workspaceId: body.workspaceId },
+      null,
+      2,
+    ),
+  });
+  if (confirmed && !signal?.aborted) return;
+  return {
+    commandId: command.id,
+    extensionId: command.extensionId,
+    outcome: { ok: false, status: "rejected", code: "owner_confirmation_required", reason: "Action not confirmed." },
+  } satisfies CommandExecutionResult;
+};
+
+const commandBody = (projectId: string, input: ExecuteWorkbenchExtensionCommandInput): CommandExecuteRequest => ({
+  projectId,
+  workspaceId: input.workspaceId,
+  params: input.params,
+  resource: input.resource,
+  slot: input.slot,
+  source: "dashboard",
+  metadata: input.metadata,
+});
+
 export const executeWorkbenchExtensionCommandResponse = async (
   context: Pick<WorkbenchExtensionCommandContext, "executeCommand" | "projectId" | "metadata"> & {
     workbench: Pick<WorkbenchModuleContext, "navigation" | "notifications" | "resources" | "viewers" | "pages"> &
-      Partial<Pick<WorkbenchModuleContext, "commands">>;
+      Partial<Pick<WorkbenchModuleContext, "commands" | "commandPalette">>;
   },
   commandId: string,
   input: ExecuteWorkbenchExtensionCommandInput = {},
 ) => {
-  const resource = input.resource;
+  const declaredCommand = context.metadata?.commands.find((candidate) => candidate.id === commandId);
+  const command = declaredCommand ?? context.workbench.commands?.getCommand(commandId)?.command;
+  let body = commandBody(context.projectId, input);
+  if (declaredCommand?.requiresOwnerConfirmation) {
+    body = structuredClone(body);
+    const rejected = await confirmOwnerAction(context.workbench.commandPalette, declaredCommand, body, input.signal);
+    if (rejected) return rejected;
+    body.ownerConfirmed = true;
+  }
   const captured = context.workbench.viewers.captureContext(input.placement);
   const invocation = {
     ...captured,
@@ -88,23 +130,7 @@ export const executeWorkbenchExtensionCommandResponse = async (
     isViewerCurrent: input.isViewerCurrent ?? captured.isViewerCurrent,
   };
   const reportNavigationError = context.workbench.notifications.captureActionError("Open command result");
-  const pendingResponse = Promise.resolve(
-    context.executeCommand(
-      commandId,
-      {
-        projectId: context.projectId,
-        ...(input.workspaceId ? { workspaceId: input.workspaceId } : {}),
-        ...(input.params ? { params: input.params } : {}),
-        ...(resource ? { resource } : {}),
-        ...(input.slot ? { slot: input.slot } : {}),
-        source: "dashboard",
-        ...(input.metadata ? { metadata: input.metadata } : {}),
-      },
-      input.signal,
-    ),
-  );
-  const declaredCommand = context.metadata?.commands.find((candidate) => candidate.id === commandId);
-  const command = declaredCommand ?? context.workbench.commands?.getCommand(commandId)?.command;
+  const pendingResponse = Promise.resolve(context.executeCommand(commandId, body, input.signal));
   // Start writing before awaiting the remote command, while the selecting gesture is active.
   const response = await (command?.copyResultToClipboard
     ? applyCommandClipboard({

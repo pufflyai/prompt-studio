@@ -6,12 +6,13 @@ export const resolveHttpInvocationAuthority = async (
   deps: Pick<ExtensionsRouteDeps, "invocationAuthority">,
   c: Context<AppBindings>,
   projectId: string,
+  ownerConfirmed = false,
 ) => {
   const token = c.req.header("x-pstdio-invocation-token");
   // An invalid credential can never fall back to owner identity.
   if (token)
     return (await deps.invocationAuthority.verify(token, projectId)) ?? deps.invocationAuthority.anonymous(projectId);
-  return c.get("invocationHuman")
+  return ownerConfirmed && c.get("invocationHuman")
     ? deps.invocationAuthority.human(projectId)
     : deps.invocationAuthority.anonymous(projectId);
 };

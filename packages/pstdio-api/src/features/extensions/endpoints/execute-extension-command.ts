@@ -66,7 +66,7 @@ export const executeExtensionCommandHandler = (
         projectId,
         commandId,
         body,
-        authority: await resolveHttpInvocationAuthority(deps, c, projectId),
+        authority: await resolveHttpInvocationAuthority(deps, c, projectId, body.ownerConfirmed === true),
         signal: c.req.raw.signal,
       });
       return c.body(JSON.stringify(response), 200, { "Content-Type": "application/json" });

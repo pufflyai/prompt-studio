@@ -9,7 +9,10 @@ test("claimed source and metadata cannot become authority or override a task cre
   const app = new OpenAPIHono<AppBindings>();
   app.post("/:projectId", async (c) => {
     c.set("invocationHuman", c.req.header("test-authenticated-browser") === "true");
-    return c.json(await resolveHttpInvocationAuthority({ invocationAuthority }, c, c.req.param("projectId")));
+    const confirmed = c.req.header("test-owner-confirmation") === "true";
+    return c.json(
+      await resolveHttpInvocationAuthority({ invocationAuthority }, c, c.req.param("projectId"), confirmed),
+    );
   });
   const execute = async (headers = {}, project = "project") =>
     (
@@ -20,7 +23,9 @@ test("claimed source and metadata cannot become authority or override a task cre
       })
     ).json();
   expect(await execute()).toMatchObject({ version: 1, subject: null });
-  expect(await execute({ "test-authenticated-browser": "true" })).toMatchObject({
+  expect(await execute({ "test-authenticated-browser": "true" })).toMatchObject({ subject: null });
+  expect(await execute({ "test-owner-confirmation": "true" })).toMatchObject({ subject: null });
+  expect(await execute({ "test-authenticated-browser": "true", "test-owner-confirmation": "true" })).toMatchObject({
     subject: { kind: "human", principalId: "local-owner:device" },
   });
   const lease = invocationAuthority.issue(

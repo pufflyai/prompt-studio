@@ -72,16 +72,34 @@ const readOnlyRejection = (
   if ([...createCommands].some((id) => canonicalRuntimeId(runtime, id) === command.id)) return notRead;
 };
 
+const automationRejection = (body: CommandExecuteBody, command?: RuntimeCommandRecord) =>
+  body.source === "automation" && !command?.automation
+    ? { code: "automation_scope_denied", reason: "Command is no longer exposed to automation." }
+    : undefined;
+
 const commandAuthority = (
   deps: ExtensionsRouteDeps,
   input: {
     projectId: string;
     authority?: import("pstdio-api-contracts/extension-kernel").InvocationAuthority;
+    body: CommandExecuteBody;
   },
+  requiresOwnerConfirmation?: boolean,
 ) => {
   const authority = input.authority ?? deps.invocationAuthority?.anonymous(input.projectId);
   if (authority && authority.projectId !== input.projectId) throw new Error("Invocation authority project mismatch.");
-  return authority;
+  const isOwner = authority?.subject?.kind === "human";
+  if (requiresOwnerConfirmation && !isOwner) {
+    return {
+      rejection: {
+        code: "owner_confirmation_required",
+        reason: "Confirm this action in the signed-in owner's workbench.",
+      },
+    };
+  }
+  if (input.body.ownerConfirmed && isOwner && !requiresOwnerConfirmation)
+    return { authority: deps.invocationAuthority?.anonymous(input.projectId) };
+  return { authority };
 };
 
 const executeCommand = async (
@@ -101,27 +119,18 @@ const executeCommand = async (
   if (input.expectedRuntime && input.expectedRuntime !== snapshot.runtime)
     throw new Error("Resource provider changed during the read.");
   const { body, projectId } = input;
-  const authority = commandAuthority(deps, input);
   const { workbenchOrigin: rawWorkbenchOrigin, ...runnerMetadata } = body.metadata ?? {};
   const commandId = canonicalRuntimeId(snapshot.runtime, input.commandId);
   const command = snapshot.runtime.commands.find((candidate) => candidate.id === commandId);
   const handler = command ?? snapshot.runtime.privateHandlers.find((candidate) => candidate.id === commandId);
   if (!handler) throw new ExtensionCommandNotFoundError(commandId);
-  const rejection = readOnlyRejection(body, projectId, snapshot.runtime, command);
+  const { authority, rejection: denied } = commandAuthority(deps, input, command?.requiresOwnerConfirmation);
+  const rejection =
+    denied ?? readOnlyRejection(body, projectId, snapshot.runtime, command) ?? automationRejection(body, command);
   if (rejection) {
     const outcome: CommandOutcome = { ok: false, status: "rejected", ...rejection };
     return { commandId, extensionId: handler.extensionId, eventIds: [], events: [], outcome };
   }
-  if (body.source === "automation" && !command?.automation) {
-    const outcome: CommandOutcome = {
-      ok: false,
-      status: "rejected",
-      code: "automation_scope_denied",
-      reason: "Command is no longer exposed to automation.",
-    };
-    return { commandId, extensionId: handler.extensionId, eventIds: [], events: [], outcome };
-  }
-
   const workspace = body.workspaceId
     ? await createReadBoundary(input.signal)(() => deps.workspaceService.get(body.workspaceId!))
     : await createReadBoundary(input.signal)(() => deps.workspaceService.getDefault(projectId));
