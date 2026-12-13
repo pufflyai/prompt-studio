@@ -129,7 +129,9 @@ export async function executeOccurrence(ctx: CommandContext, id: string) {
     if (!(error instanceof AgentBusy)) throw error;
     const current = await loadRoutine(ctx, saved.occurrence.routineId);
     if (current.routine.overlap !== "skip") throw error;
-    return await updateOccurrence(ctx, saved, { status: "skipped", reason: "active_request" });
+    const latest = await loadOccurrence(ctx, id);
+    if (!latest || !["checking", "ready"].includes(latest.occurrence.status)) throw error;
+    return await updateOccurrence(ctx, latest, { status: "skipped", reason: "active_request" });
   } finally {
     working.delete(flight);
   }

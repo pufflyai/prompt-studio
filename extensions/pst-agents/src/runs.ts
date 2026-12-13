@@ -289,7 +289,11 @@ export async function wakeAgent(
   } catch (error) {
     if (!(error instanceof StaleRevision)) throw error;
     const repeated = await loadRun(ctx.storage, id);
-    if (!repeated) throw error;
+    if (!repeated) {
+      const current = await loadAgent(ctx.storage, agent.id);
+      if (current.agent.activeRunId !== agent.activeRunId) await ensureAvailable(ctx, current.agent.activeRunId);
+      throw error;
+    }
     checkRepeatedWake(repeated.run, promptHash);
     return admitSavedRun(ctx, repeated);
   }
