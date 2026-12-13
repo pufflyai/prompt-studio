@@ -158,7 +158,7 @@ export const importPreparedReleaseBundle = async (
     } catch (error) {
       if (!(await Bun.file(entryPath).exists())) throw error;
     }
-    if (!warmOnly) retainPreparedRevision(revision);
+    if (!warmOnly) await retainPreparedRevision(revision);
     return revision;
   } finally {
     await rm(stage, { recursive: true, force: true });

@@ -43,7 +43,7 @@ export const prepareWebviewArtifact = async (
   const complete = join(root, "complete.json");
   try {
     if (JSON.parse(readFileSync(complete, "utf8")).id === id && existsSync(join(distDir, "module.js"))) {
-      retainPreparedArtifacts(undefined, [id]);
+      await retainPreparedArtifacts(undefined, [id]);
       return { success: true as const, id, distDir };
     }
   } catch {}
@@ -68,7 +68,7 @@ export const prepareWebviewArtifact = async (
       renameSync(join(stage, "dist"), distDir);
       writeFileSync(complete, JSON.stringify({ id }));
     });
-    retainPreparedArtifacts(undefined, [id]);
+    await retainPreparedArtifacts(undefined, [id]);
     return { success: true as const, id, distDir };
   } finally {
     rmSync(stage, { recursive: true, force: true });
@@ -107,7 +107,7 @@ export const prepareWebviewArtifacts = async (inputs: WebviewArtifactInput[], si
       .map((artifact, index) => ({ artifact, index }))
       .filter(({ artifact }) => !isCompleteArtifact(artifact));
     if (!missing.length) {
-      retainPreparedArtifacts(
+      await retainPreparedArtifacts(
         undefined,
         artifacts.map((artifact) => artifact.id),
       );
@@ -152,7 +152,7 @@ export const prepareWebviewArtifacts = async (inputs: WebviewArtifactInput[], si
         rmSync(stage, { recursive: true, force: true });
       }
     }
-    retainPreparedArtifacts(
+    await retainPreparedArtifacts(
       undefined,
       artifacts.map((artifact) => artifact.id),
     );

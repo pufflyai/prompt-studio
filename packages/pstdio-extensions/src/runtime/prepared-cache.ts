@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { withFileMutationLock, withFileMutationLockAsync } from "pstdio-paths";
+import { withFileMutationLockAsync } from "pstdio-paths";
 import { type PreparedExtensionRevision, preparedCacheRoot } from "./prepared-revision";
 
 export { preparationHostIdentity, preparedCacheRoot, revisionDigest, revisionId } from "./prepared-revision";
@@ -14,39 +14,26 @@ export {
 
 const leaseId = `${process.pid}-${crypto.randomUUID()}.json`;
 const leases = new Map<string, { revisions: Set<string>; webviews: Set<string> }>();
-const locked = <T>(work: () => T) => {
-  mkdirSync(preparedCacheRoot(), { recursive: true });
-  return withFileMutationLock(join(preparedCacheRoot(), "maintenance"), work);
-};
-const writeLease = (root: string, revisionId?: string, webviewIds: string[] = []): undefined => {
-  const current = leases.get(root) ?? { revisions: new Set<string>(), webviews: new Set<string>() };
-  if (revisionId) current.revisions.add(revisionId);
-  for (const id of webviewIds) current.webviews.add(id);
-  leases.set(root, current);
-  const directory = join(root, "leases");
-  mkdirSync(directory, { recursive: true });
-  const target = join(directory, leaseId);
-  const temporary = `${target}.tmp`;
-  writeFileSync(
-    temporary,
-    JSON.stringify({ pid: process.pid, revisions: [...current.revisions], webviews: [...current.webviews] }),
-  );
-  renameSync(temporary, target);
+const locked = (work: (root: string) => undefined) => {
+  const root = preparedCacheRoot();
+  return withFileMutationLockAsync(join(root, "maintenance"), () => work(root));
 };
 export const retainPreparedArtifacts = (revisionId?: string, webviewIds: string[] = []) =>
-  locked(() => writeLease(preparedCacheRoot(), revisionId, webviewIds));
-
-export const retainForLoad = (revision: PreparedExtensionRevision) => {
-  const root = preparedCacheRoot();
-  return withFileMutationLockAsync(join(root, "maintenance"), () =>
-    writeLease(
-      root,
-      revision.id,
-      Object.values(revision.webviews ?? {}).map((view) => view.id),
-    ),
-  );
-};
-
+  locked((root) => {
+    const current = leases.get(root) ?? { revisions: new Set<string>(), webviews: new Set<string>() };
+    if (revisionId) current.revisions.add(revisionId);
+    for (const id of webviewIds) current.webviews.add(id);
+    leases.set(root, current);
+    const directory = join(root, "leases");
+    mkdirSync(directory, { recursive: true });
+    const target = join(directory, leaseId);
+    const temporary = `${target}.tmp`;
+    writeFileSync(
+      temporary,
+      JSON.stringify({ pid: process.pid, revisions: [...current.revisions], webviews: [...current.webviews] }),
+    );
+    renameSync(temporary, target);
+  });
 export const retainPreparedRevision = (revision: PreparedExtensionRevision) =>
   retainPreparedArtifacts(
     revision.id,
@@ -67,17 +54,17 @@ const isProcessAlive = (pid: number) => {
     return (error as NodeJS.ErrnoException).code !== "ESRCH";
   }
 };
-const collectRoots = () => {
+const collectRoots = (cache: string) => {
   const revisions = new Set<string>();
   const webviews = new Set<string>();
-  for (const path of records(join(preparedCacheRoot(), "accepted"))) {
+  for (const path of records(join(cache, "accepted"))) {
     try {
       const descriptor: PreparedExtensionRevision = JSON.parse(readFileSync(path, "utf8"));
       revisions.add(descriptor.id);
       for (const view of Object.values(descriptor.webviews ?? {})) webviews.add(view.id);
     } catch {}
   }
-  for (const path of records(join(preparedCacheRoot(), "leases"))) {
+  for (const path of records(join(cache, "leases"))) {
     try {
       const lease: { pid: number; revisions: string[]; webviews: string[] } = JSON.parse(readFileSync(path, "utf8"));
       if (!isProcessAlive(lease.pid)) {
@@ -92,12 +79,14 @@ const collectRoots = () => {
 };
 // A process lease outlives catalog replacement: callbacks and running harnesses can still
 // read their original files. PID reuse conservatively retains files rather than deleting live data.
-export const maintainPreparedCache = (now = Date.now()) => {
-  const garbage = locked(() => {
-    const garbageRoot = join(preparedCacheRoot(), "garbage");
-    const garbage = existsSync(garbageRoot) ? readdirSync(garbageRoot).map((name) => join(garbageRoot, name)) : [];
-    const roots = collectRoots();
-    const cache = preparedCacheRoot();
+export const maintainPreparedCache = async (now = Date.now()) => {
+  const garbage: string[] = [];
+  await locked((cache) => {
+    const garbageRoot = join(cache, "garbage");
+    if (existsSync(garbageRoot)) {
+      for (const name of readdirSync(garbageRoot)) garbage.push(join(garbageRoot, name));
+    }
+    const roots = collectRoots(cache);
     for (const [directory, retained] of [
       [join(cache, "revisions"), roots.revisions],
       [join(cache, "..", "prepared-webviews"), roots.webviews],
@@ -113,7 +102,6 @@ export const maintainPreparedCache = (now = Date.now()) => {
         }
       }
     }
-    return garbage;
   });
   for (const path of garbage) rmSync(path, { recursive: true, force: true });
 };

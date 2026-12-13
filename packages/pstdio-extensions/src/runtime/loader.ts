@@ -15,7 +15,7 @@ import {
 } from "./package-manifest";
 import { PreparationUnavailableError } from "./preparation-error";
 import { inspectRevisionInputs } from "./prepare-revision";
-import { retainForLoad } from "./prepared-cache";
+import { retainPreparedRevision } from "./prepared-cache";
 import { type PreparedExtensionRevision, prepareExtensionRevision } from "./prepared-revision";
 
 export type LoadedExtensionSource = {
@@ -151,7 +151,7 @@ export const loadExtensionPackage = async (
       apiProvider: options.apiProvider,
       priority: "requested",
     });
-    await retainForLoad(preparedRevision);
+    await retainPreparedRevision(preparedRevision);
     const loaded = await loadDefinition(pkg.path, preparedRevision, options);
     definition = (
       options.immutableAssets ? loaded : remapPackageAssets(loaded, preparedRevision.packagePath, pkg.path)

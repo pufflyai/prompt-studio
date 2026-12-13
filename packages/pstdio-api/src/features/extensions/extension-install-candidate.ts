@@ -89,7 +89,7 @@ const prepareFromBundle = async (candidate: InstallCandidate) => {
           ? source.preparedRelease
           : source.runtimeBundle &&
             (await importPreparedReleaseBundle(source.runtimeBundle, installPath, sourceHash, true));
-      if (prepared) retainPreparedRevision(prepared);
+      if (prepared) await retainPreparedRevision(prepared);
       return prepared;
     },
   );

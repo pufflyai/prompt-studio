@@ -105,7 +105,7 @@ export const prepareRevision = async (
   try {
     const cached: PreparedExtensionRevision = JSON.parse(readFileSync(descriptorPath, "utf8"));
     if (cached.host === preparationHostIdentity() && existsSync(cached.entryPath)) {
-      retainPreparedRevision(cached);
+      await retainPreparedRevision(cached);
       return { ...cached, contentKey: inputs.contentKey };
     }
   } catch {}
@@ -141,7 +141,7 @@ export const prepareRevision = async (
     const staging = `${descriptorPath}.${crypto.randomUUID()}.tmp`;
     writeFileSync(staging, JSON.stringify(revision));
     renameSync(staging, descriptorPath);
-    retainPreparedRevision(revision);
+    await retainPreparedRevision(revision);
     return revision;
   } catch (error) {
     rmSync(generationRoot, { recursive: true, force: true });

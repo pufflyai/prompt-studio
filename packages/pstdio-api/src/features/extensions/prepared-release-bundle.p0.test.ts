@@ -5,12 +5,14 @@ import { dirname, join } from "node:path";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
 import {
   acceptPreparedRevision,
+  loadExtensionPackage,
   preparedRevisionState,
   prepareExtensionRevision,
   readAcceptedRevision,
   stopExtensionPreparation,
 } from "pstdio-extensions";
-import { preparedCacheRoot } from "pstdio-extensions/prepared-cache";
+import { preparedCacheRoot, retainPreparedRevision } from "pstdio-extensions/prepared-cache";
+import { acquireFileMutationLock } from "pstdio-paths";
 import { loadExtensionSource } from "./extension-runtime";
 import { exportPreparedReleaseBundle, importPreparedReleaseBundle } from "./prepared-release-bundle";
 
@@ -69,6 +71,26 @@ const releaseInstall = async (apiVersion = EXTENSION_API_VERSION) => {
   writeFileSync(join(accepted, pointer!), JSON.stringify(inherited));
   return { source, release, inherited };
 };
+
+test("a prebuilt install and a reload can retain leases during worker retirement", async () => {
+  const { source, release } = await releaseInstall();
+  const unlock = acquireFileMutationLock(join(preparedCacheRoot(), "maintenance"));
+  const diagnostics: Parameters<typeof loadExtensionPackage>[1] = [];
+  const released = new Promise<void>((resolve) => {
+    setImmediate(() => {
+      unlock();
+      resolve();
+    });
+  });
+  const loading = loadExtensionPackage({ path: source }, diagnostics, { preparedRevision: release });
+  try {
+    await retainPreparedRevision(release);
+    expect((await loading)?.definition.commands?.[0]?.title).toBe("Value");
+    expect(diagnostics).toEqual([]);
+  } finally {
+    await Promise.allSettled([released, loading]);
+  }
+}, 15_000);
 
 test("an updated executable keeps running a release install that has no dependencies to rebuild from", async () => {
   const { source, release } = await releaseInstall();

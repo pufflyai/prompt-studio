@@ -50,3 +50,24 @@ test("a host waking after the lock deadline does not start a late mutation", asy
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("a later lease request cannot pass a waiting reload", async () => {
+  const root = mkdtempSync(join(tmpdir(), "mutation-order-"));
+  const path = join(root, "descriptor");
+  const release = acquireFileMutationLock(path);
+  const order: string[] = [];
+  const record = (name: string) =>
+    withFileMutationLockAsync(path, () => {
+      order.push(name);
+    });
+  try {
+    const first = record("reload");
+    release();
+    const second = record("install");
+    await Promise.all([first, second]);
+    expect(order).toEqual(["reload", "install"]);
+    expect(readdirSync(`${path}.lock`)).toEqual([]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

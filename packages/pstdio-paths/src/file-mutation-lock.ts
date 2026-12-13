@@ -122,7 +122,8 @@ const ensureLockDirectory = (lockPath: string) => {
   }
 };
 
-const claimFileMutationLock = (descriptorPath: string, label: string, blocking: boolean) => {
+// Keep one ticket until acquisition, whether the caller waits synchronously or yields.
+function* claimFileMutationLock(descriptorPath: string, label: string) {
   const lockPath = `${descriptorPath}.lock`;
   ensureLockDirectory(lockPath);
 
@@ -151,13 +152,8 @@ const claimFileMutationLock = (descriptorPath: string, label: string, blocking: 
         }
       }
 
-      if (!blocking) {
-        // A synchronous caller on this thread must never queue behind a suspended claim.
-        removeClaim(waitingPath);
-        return null;
-      }
       if (Date.now() >= deadline) throw new Error(`Timed out waiting for ${label} ownership`);
-      sleep(1);
+      yield;
     }
   } catch (error) {
     removeClaimBestEffort(choosingPath);
@@ -172,25 +168,33 @@ const claimFileMutationLock = (descriptorPath: string, label: string, blocking: 
     process.off("exit", releaseOnExit);
     removeClaim(activePath);
   };
+}
+
+export const acquireFileMutationLock = (descriptorPath: string, label = "file mutation") => {
+  const claim = claimFileMutationLock(descriptorPath, label);
+  let result = claim.next();
+  while (!result.done) {
+    sleep(1);
+    result = claim.next();
+  }
+  return result.value;
 };
 
-export const acquireFileMutationLock = (descriptorPath: string, label = "file mutation") =>
-  claimFileMutationLock(descriptorPath, label, true)!;
-
-// A worker exit may be waiting for this event loop to remove its ownership marker.
-// Yield only while contended. The protected operation itself stays synchronous.
+// Use only for paths whose callers all yield on contention. A worker exit may need
+// the host event loop to remove its ownership marker. Keep the mutation synchronous.
 export const withFileMutationLockAsync = async (descriptorPath: string, operation: () => undefined) => {
   const deadline = Date.now() + LOCK_WAIT_TIMEOUT_MS;
-  let release = claimFileMutationLock(descriptorPath, "file mutation", false);
-  while (!release) {
+  const claim = claimFileMutationLock(descriptorPath, "file mutation");
+  let result = claim.next();
+  while (!result.done) {
     await Bun.sleep(1);
-    if (Date.now() >= deadline) throw new Error("Timed out waiting for file mutation ownership");
-    release = claimFileMutationLock(descriptorPath, "file mutation", false);
+    result = claim.next();
   }
   try {
+    if (Date.now() >= deadline) throw new Error("Timed out waiting for file mutation ownership");
     return operation();
   } finally {
-    release();
+    result.value();
   }
 };
 
