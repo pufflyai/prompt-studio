@@ -1,0 +1,33 @@
+{
+  admin off
+  http_port 8080
+  https_port 8443
+}
+{{ required "edge.host is required" .Values.edge.host }} {
+  tls /etc/cloud-tls/tls.crt /etc/cloud-tls/tls.key
+  handle_path /accounts/* {
+    reverse_proxy {{ .Values.applicationRelease }}-manager:8443
+  }
+  handle_path /relay/* {
+    reverse_proxy {{ .Values.applicationRelease }}-relay:8080
+  }
+  handle_path /workspaces/* {
+    reverse_proxy {{ .Values.applicationRelease }}-workspaces:8080
+  }
+  handle_path /psx/* {
+    reverse_proxy {{ .Values.applicationRelease }}-psx:8080
+  }
+  handle {
+    respond 404
+  }
+}
+{{ required "edge.previewHost is required" .Values.edge.previewHost }} {
+  tls /etc/cloud-preview-tls/tls.crt /etc/cloud-preview-tls/tls.key
+  reverse_proxy pocketcoder-server:7080
+}
+
+{{ required "edge.monitoringHost is required" .Values.edge.monitoringHost }} {
+  tls /etc/monitor-tls/tls.crt /etc/monitor-tls/tls.key
+  encode zstd gzip
+  reverse_proxy pstdio-cloud-monitor:8080
+}

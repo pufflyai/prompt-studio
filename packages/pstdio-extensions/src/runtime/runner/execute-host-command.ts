@@ -8,7 +8,7 @@ import type {
 import type { RuntimeMiddlewareRecord } from "../../types/runtime";
 import type { RunnerState } from "./context";
 import { lifecycleEventId } from "./dispatch";
-import { createEnvironmentCache, environmentFailedOutcome, withNotices } from "./environment";
+import { createEnvironmentCache, environmentFailedOutcome, withNotices, withoutInvocationSubject } from "./environment";
 import { middlewaresFor, serializeError } from "./internals";
 import { type MiddlewareChainResult, runMiddlewareChain } from "./middleware";
 import { createInvocationScope, type InvocationScope } from "./scope";
@@ -72,7 +72,7 @@ const runHostCommand = async <TResult>(
 
   const buildMiddlewareCtx = async (invocation: CommandInvocation, middleware: RuntimeMiddlewareRecord) =>
     state.factory.buildCommandContext(
-      await envFor(middleware),
+      withoutInvocationSubject(await envFor(middleware)),
       middleware,
       input.commandId,
       invocation,

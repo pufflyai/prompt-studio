@@ -62,7 +62,8 @@ export const workspaceTarget = (
 ): NavigationTargetPage => {
   let page = workspacePages.workspace;
   if (workspace.executionKind !== "local" || workspace.capabilities?.files === "none") page = workspacePages.overview;
-  else if (workspace.isDefault || !workspace.capabilities?.diff) page = workspacePages.files;
+  else if (workspace.isDefault) page = metadata?.workspaceFilePath ? workspacePages.files : workspacePages.folder;
+  else if (!workspace.capabilities?.diff) page = workspacePages.folder;
   if (workspace.device) page = workspacePages.history;
   const params =
     page === workspacePages.workspace

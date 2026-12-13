@@ -41,7 +41,6 @@ test("a legacy Markdown declaration selects the public presentation without losi
       editorRevision: 1,
     };
     const connect = getPublicMarkdownConnection(contribution, loaded, input, pageParams);
-    expect(connect).toBeFunction();
     await connect!().close();
     expect(captured).toEqual([{ input, pageParams }]);
     const fallback = createNativeDocumentSession({

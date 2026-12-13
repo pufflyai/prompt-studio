@@ -3,7 +3,7 @@ import { changed } from "./events";
 import { requireLocalProject } from "./profiles";
 import { cleanupHistory, deleteAgent } from "./retention";
 
-const agentId = params.text({ required: true, label: l10n("agents.agent", "Agent") });
+const agentId = params.text({ required: true, label: l10n("agents.agent", "Supervisor") });
 
 const collectAssetPage = async (ctx: ExtensionContextBase, cursor?: string) => {
   const page = await ctx.storage.assets.collect?.({ cursor, limit: 50 });
@@ -36,7 +36,7 @@ export const retentionCommands = [
   }),
   defineCommand({
     id: "delete",
-    title: l10n("agents.delete", "Delete agent"),
+    title: l10n("agents.delete", "Delete Supervisor"),
     cli: true,
     params: {
       agentId,

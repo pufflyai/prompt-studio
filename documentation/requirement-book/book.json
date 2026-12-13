@@ -2825,6 +2825,24 @@
       "governing": ["RB 1.A.3"]
     },
     {
+      "ref": "RB 2.A.3",
+      "chapter": 2,
+      "title": "Common workspace scratch location",
+      "level": 2,
+      "statement": "Put disposable workspace files under scratch/<workspace-id>/ in runtime storage on the execution target, outside source folders and durable project storage. Each tool uses an owned subdirectory and records cleanup ownership before allocation. Tools reclaim their own workspace scratch when the workspace or its backing is removed. Retain the cleanup record until release succeeds so the owner can retry after a restart.",
+      "rationale": "A common location makes disposable workspace files discoverable and eligible for cleanup.",
+      "status": "accepted",
+      "section": "Behavior",
+      "acceptance": [
+        {
+          "statement": "Different tools use distinct subdirectories of the same workspace scratch root. Allocation and cleanup stay within the owning subdirectory.",
+          "tests": []
+        }
+      ],
+      "related": ["RB 7.A.11"],
+      "governing": ["RB 1.A.3", "RB 2.A.2"]
+    },
+    {
       "ref": "RB 7.A.12",
       "chapter": 7,
       "title": "Keep structured records small",

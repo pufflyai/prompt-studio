@@ -15,7 +15,7 @@ on:
       review:
         type: boolean
         default: false
-        description: Run the complete isolated test:review gate on an Ubuntu Docker host
+        description: Run the complete isolated test:review gate on isolated Ubuntu Docker hosts
       profile:
         type: choice
         options:
@@ -92,37 +92,72 @@ env:
   NX_DAEMON: "false"
 
 jobs:
-  isolated_review:
+  review_plan:
     if: github.event_name == 'workflow_dispatch' && inputs.review
-    # Playwright 1.60 supports 24.04; ubuntu-latest has moved to 26.04.
     runs-on: ubuntu-24.04
-    timeout-minutes: 360
+    outputs:
+      legacy: ${{ steps.plan.outputs.legacy }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+      artifact: ${{ steps.inventory.outputs.artifact-id }}
+      head: ${{ steps.checkout.outputs.commit }}
     steps:
       - uses: actions/checkout@v5
+        id: checkout
         with:
           ref: ${{ inputs.source_sha || github.sha }}
           fetch-depth: 0
-      - uses: actions/setup-node@v5
-        with:
-          node-version: "26.7.0"
+          filter: blob:none
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: package.json
-      - uses: ./.github/actions/setup-ci-cache
-      - name: Prepare Docker and browser prerequisites
+      - name: Pin the complete review plan and assignments
+        id: plan
         run: |
-          docker info
-          docker compose version
-          # Temporary isolated-review exception to shared mirror selection; see ADR 0170.
-          printf '%s\n' 'https://azure.archive.ubuntu.com/ubuntu' | sudo tee /etc/apt/apt-mirrors.txt
-          bunx playwright@1.60.0 install --with-deps chromium firefox
-          sudo apt-get install -y openbox x11-utils
-      - name: Run every check selected by the isolated review gate
+          if [[ -f scripts/ci/hosted-review.ts ]]; then
+            bun scripts/ci/hosted-review.ts plan
+          else
+            echo "legacy=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@v5
+        if: steps.plan.outputs.legacy == 'true'
+        with:
+          node-version: "26.7.0"
+      - uses: ./.github/actions/setup-ci-cache
+        if: steps.plan.outputs.legacy == 'true'
+      - name: Prepare browsers for the candidate's single-host review
+        if: steps.plan.outputs.legacy == 'true'
+        env:
+          REVIEW_WEBKIT: "true"
+        run: &install_host_browsers |
+          set -euo pipefail
+
+          # Playwright runs apt-get via sudo. Scope the image's source fragments to Ubuntu
+          # for this step, leaving its main sources.list and signature checks intact (ADR 0177).
+          sources=$(sudo mktemp -d /etc/apt/browser-sources.XXXXXXXX)
+          config=/etc/apt/apt.conf.d/99pstdio-browser-sources
+          trap 'sudo rm -f "$config" && sudo rm -rf "$sources"' EXIT
+          for source in /etc/apt/sources.list.d/ubuntu*.{sources,list}; do
+            if [[ -f "$source" ]]; then sudo ln -s "$source" "$sources/"; fi
+          done
+          printf 'Dir::Etc::sourceparts "%s";\n' "$sources" | sudo tee "$config"
+
+          if [[ "${GITHUB_JOB:-}" == isolated_review || "${GITHUB_JOB:-}" == review_plan ]]; then
+            # Temporary isolated-review mirror selection (ADR 0170).
+            printf '%s\n' 'https://azure.archive.ubuntu.com/ubuntu' | sudo tee /etc/apt/apt-mirrors.txt
+            browsers=(chromium firefox)
+            if [[ "${REVIEW_WEBKIT:-}" == true ]]; then browsers+=(webkit); fi
+            bun run --cwd packages/e2e playwright install --with-deps "${browsers[@]}"
+            sudo apt-get install -y openbox x11-utils
+          else
+            bunx playwright@1.60.0 install --with-deps chromium
+          fi
+      - name: Run the candidate's single-host review
+        if: steps.plan.outputs.legacy == 'true'
         env:
           TMPDIR: ${{ runner.temp }}
         run: xvfb-run -a bun run test:review --base origin/main
-      - name: Preserve review reports, logs and traces
-        if: always()
+      - name: Preserve single-host review evidence
+        if: always() && steps.plan.outputs.legacy == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: isolated-review-${{ github.run_attempt }}
@@ -135,6 +170,93 @@ jobs:
             ${{ runner.temp }}/pstdio-local-review/*/source/packages/e2e/test-results
             ${{ runner.temp }}/pstdio-local-review/*/source/clients/desktop/test-results
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        id: inventory
+        if: steps.plan.outputs.legacy != 'true'
+        with:
+          name: isolated-review-plan-${{ github.run_attempt }}
+          path: test-results/ci/*.json
+          if-no-files-found: error
+  isolated_review:
+    if: needs.review_plan.outputs.legacy != 'true'
+    needs: review_plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.review_plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.review_plan.outputs.head }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "26.7.0"
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - uses: ./.github/actions/setup-ci-cache
+      - uses: ./.github/actions/download-artifact-by-id
+        with:
+          artifact-ids: ${{ needs.review_plan.outputs.artifact }}
+          merge-multiple: true
+          path: test-results/ci
+      - name: Prepare browser prerequisites
+        if: matrix.browser
+        env:
+          REVIEW_WEBKIT: ${{ matrix.webkit }}
+        run: *install_host_browsers
+      - name: Run assigned review checks in the disposable checkout
+        env:
+          CI_PROFILE: production
+          E2E_REQUIRE_WEBVIEW_BROWSERS: "1"
+          REVIEW_GROUP: ${{ matrix.name }}
+          PSTDIO_HOME: ${{ runner.temp }}/runtime-home
+        run: xvfb-run -a bun --no-orphans scripts/ci/hosted-review.ts run
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isolated-review-results-${{ strategy.job-index }}-attempt-${{ github.run_attempt }}
+          path: test-results/ci/planned
+          if-no-files-found: error
+      - name: Preserve review reports, logs and traces
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: isolated-review-${{ github.run_attempt }}-${{ strategy.job-index }}
+          path: |
+            test-results/ci/checks.json
+            test-results/ci/compose-projects.jsonl
+            test-results/local-review
+            packages/e2e/test-results
+            clients/desktop/test-results
+  review_results:
+    needs: [review_plan, isolated_review]
+    if: ${{ !cancelled() && inputs.review && needs.review_plan.result == 'success' && needs.review_plan.outputs.legacy != 'true' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.review_plan.outputs.head }}
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - uses: ./.github/actions/download-artifact-by-id
+        with:
+          artifact-ids: ${{ needs.review_plan.outputs.artifact }}
+          merge-multiple: true
+          path: test-results/ci
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: isolated-review-results-*-attempt-*
+          path: test-results/ci/bundles
+      - name: Require complete review evidence and successful checks
+        env:
+          RESULT: ${{ needs.isolated_review.result }}
+        run: |
+          bun scripts/ci/verify-test-results.ts test-results/ci/plan.json test-results/ci/bundles
+          test "$RESULT" = success
   native_file:
     if: inputs.test_file != '' && !inputs.review
     runs-on: ${{ inputs.test_os || 'windows-latest' }}
@@ -174,7 +296,7 @@ jobs:
             const desktop = plan.runs.some((run) => run.runner === "desktop");
             if (process.env.DIAGNOSTIC_PREBUILT_DESKTOP === "true" && !plan.runs.every((run) => run.runner === "desktop"))
               throw new Error("Cached desktop diagnostics require desktop test files.");
-            const chromium = plan.runs.some((run) => ["app", "packaged-cli"].includes(run.runner) || (run.runner === "desktop" && process.platform === "linux"));
+            const chromium = plan.runs.some((run) => ["app", "component", "packaged-cli"].includes(run.runner) || (run.runner === "desktop" && process.platform === "linux"));
             await Bun.write(process.env.GITHUB_OUTPUT, `chromium=${chromium}\ndesktop=${desktop}\n`);
           '
       - name: Install Chromium prerequisites for the selected tests
@@ -200,6 +322,8 @@ jobs:
           path: |
             test-results/ci
             packages/e2e/test-results
+            packages/canvas-tests/test-results
+            packages/canvas-tests/playwright-report
             clients/desktop/test-results
           if-no-files-found: error
   scope:
@@ -247,6 +371,7 @@ jobs:
       # PRs compare the merge parent; merge groups compare their combined candidate with merge_group.base_sha.
       - uses: actions/checkout@v5
         with:
+          filter: blob:none
           fetch-depth: 0
           ref: ${{ inputs.source_sha || github.sha }}
       - name: Setup Node
@@ -673,8 +798,8 @@ jobs:
         run: git diff --exit-code
   database_tests:
     name: database_tests_${{ matrix.priority }} (${{ matrix.package }} ${{ matrix.shard }})
-    needs: [scope, build_host]
-    # build_host only speeds builds up: this job still builds and reports if it failed.
+    # Build this shard's dependencies while the unrelated host packages build.
+    needs: scope
     if: ${{ !cancelled() && needs.scope.result == 'success' && needs.scope.outputs.database_tests == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -698,7 +823,6 @@ jobs:
           bun-version-file: package.json
       - name: "[phase:install] Install dependencies and restore build cache"
         uses: ./.github/actions/setup-ci-cache
-      - uses: ./.github/actions/use-shared-build
       - name: "[phase:build] Build ${{ matrix.package }} and its dependencies"
         run: bun "$GITHUB_WORKSPACE/scripts/ci/run-ci-checks.ts" --priority "$CI_PRIORITY" --observe-peers -- bash -eo pipefail -c
           "$CI_CHECK_COMMAND"
@@ -1100,7 +1224,7 @@ jobs:
           bun-version-file: package.json
       - name: Provision Chromium for packaged CLI checks
         if: matrix.suite == 'cli'
-        run: bunx playwright@1.60.0 install --with-deps chromium
+        run: *install_host_browsers
       - name: "[phase:install] Install dependencies and restore build cache"
         uses: ./.github/actions/setup-ci-cache
         with:
@@ -1225,8 +1349,6 @@ jobs:
       - name: Require the affected native platform
         run: bun -e 'if (process.platform !== "darwin" || process.arch !== "arm64") throw new Error("Native UI quarantine requires macOS ARM64");'
       - uses: ./.github/actions/setup-ci-cache
-      - name: "[phase:build] Build source UI test dependencies"
-        run: bun run build -- --scope e2e --scope pstdio-dashboard --include-dependencies
       - name: Install native Chromium
         run: bunx playwright@1.60.0 install chromium
       - name: Run every registered native UI case without retries
@@ -1234,7 +1356,7 @@ jobs:
         with:
           plan-artifact-id: ${{ needs.scope.outputs.plan_artifact_id }}
           job: quarantine-ui-native
-          prebuilt: "true"
+          prebuilt: "false"
           display: "false"
       - name: "[phase:report-transfer] Preserve native UI quarantine evidence"
         if: always()
@@ -1244,6 +1366,8 @@ jobs:
           path: |
             packages/e2e/test-results
             packages/e2e/playwright-report
+            packages/canvas-tests/test-results
+            packages/canvas-tests/playwright-report
             test-results/quarantine
           if-no-files-found: warn
       - name: Require committed generated outputs to match their source

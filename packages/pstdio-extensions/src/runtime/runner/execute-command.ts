@@ -13,7 +13,7 @@ import { readCommandRejection } from "./command-rejection";
 import { createCommandStreamWriter } from "./command-stream";
 import type { RunnerState } from "./context";
 import { lifecycleEventId } from "./dispatch";
-import { createEnvironmentCache, environmentFailedOutcome, withNotices } from "./environment";
+import { createEnvironmentCache, environmentFailedOutcome, withNotices, withoutInvocationSubject } from "./environment";
 import { findCommand, findPrivateHandler, middlewaresFor, serializeError } from "./internals";
 import {
   admitInvocation,
@@ -23,7 +23,7 @@ import {
   runAuthorizedInvocation,
   withAdmission,
 } from "./invocation-admission";
-import { type MiddlewareChainResult, runMiddlewareChain } from "./middleware";
+import { changedInvocationRejection, type MiddlewareChainResult, runMiddlewareChain } from "./middleware";
 import { createInvocationScope, type InvocationScope } from "./scope";
 import type { CommandRunnerEnvironment, InternalExecuteInput } from "./types";
 import { validateCommandParams } from "./validate-params";
@@ -95,12 +95,6 @@ const ownerConfirmationRejection = (
   };
 };
 
-const middlewareAuthority = (env: CommandRunnerEnvironment): CommandRunnerEnvironment => {
-  const authority = env.invocationAuthority;
-  if (authority?.subject?.kind !== "human") return env;
-  return { ...env, invocationAuthority: { ...authority, subject: null } };
-};
-
 const runExtensionCommand = async (
   state: RunnerState,
   input: InternalExecuteInput,
@@ -138,6 +132,7 @@ const runExtensionCommand = async (
   const envFor = createEnvironmentCache(state.deps, input.projectId, notices, {
     workspaceDir: input.workspaceDir,
     workspaceId: input.workspaceId,
+    withoutInvocationSubject: input.withoutInvocationSubject,
   });
   let commandEnv: CommandRunnerEnvironment;
   try {
@@ -173,7 +168,7 @@ const runExtensionCommand = async (
     );
   const buildMiddlewareCtx = async (invocation: CommandInvocation, middleware: RuntimeMiddlewareRecord) =>
     state.factory.buildCommandContext(
-      middlewareAuthority(await envFor(middleware)),
+      withoutInvocationSubject(await envFor(middleware)),
       middleware,
       record.id,
       invocation,
@@ -196,7 +191,7 @@ const runExtensionCommand = async (
       initialInvocation,
       buildMiddlewareCtx,
       state.deps,
-      { preserveInvocation: record.requiresOwnerConfirmation },
+      changedInvocationRejection(record, commandEnv),
     );
   } catch (err) {
     return withNotices(environmentFailedOutcome(err), notices);

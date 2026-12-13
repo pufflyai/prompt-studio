@@ -5,6 +5,7 @@ import { channelCommands } from "./commands";
 import { connectionCommands } from "./connection";
 import type { Delivery } from "./delivery";
 import { encodeGatewayFrame } from "./gateway-protocol";
+import { inboxIndexes } from "./inbound-store";
 import {
   type Connection,
   channelIndexes,
@@ -38,7 +39,7 @@ const automationRun = (id: string, status: AutomationRun["status"]): AutomationR
 });
 
 const setup = async (value: Connection, previousRun = automationRun("terminal", "succeeded")) => {
-  const storage = createMemoryStorage({ indexes: channelIndexes });
+  const storage = createMemoryStorage({ indexes: [...channelIndexes, ...inboxIndexes] });
   await writeConnection(storage, (await readConnection(storage)).record, value);
   const runs: string[] = [];
   const ctx = makeCommandContext({
@@ -70,10 +71,16 @@ test("an enabled connection with a finished offline worker starts a fresh genera
     await command.run(ctx, {});
     expect(runs).toEqual(["slack:2"]);
     const state = (await readConnection(storage)).value;
-    expect(state).toMatchObject({ runId: "slack:2", generation: 2, health: "queued" });
+    expect(state).toMatchObject({ runId: "slack:2", generation: 2, deliveryGeneration: 1, health: "queued" });
     await connectionCommands.start.run(ctx, {});
     expect(runs).toEqual(["slack:2"]);
   }
+});
+
+test("an explicitly restarted connection retires the previous delivery generation", async () => {
+  const { ctx, storage } = await setup(baseConnection);
+  await connectionCommands.restart.run(ctx, {});
+  expect((await readConnection(storage)).value).toMatchObject({ generation: 2, deliveryGeneration: 2 });
 });
 
 test("reconciliation finishes an interrupted stop without starting a gateway", async () => {

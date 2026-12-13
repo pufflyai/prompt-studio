@@ -1,0 +1,149 @@
+import { Stack } from "@chakra-ui/react";
+import { EmptyState } from "@pstdio/ui";
+import { useRef, useState } from "react";
+import { acknowledgeDraft } from "./model";
+import { AddRoutine, RoutineCard } from "./routine-card";
+import { RoutineEditor } from "./routine-editor";
+import { ErrorMessage, type ScreenProps, useDraftGuard, usePages } from "./shared";
+
+export function RoutineSettings({ client, agentId, t, enabled }: ScreenProps & { enabled?: boolean }) {
+  const query = usePages(client, (cursor) => client.commands["ui.routines.list"]({ agentId, cursor }), true);
+  const [edit, setEdit] = useState<{
+    id?: string;
+    revision?: string;
+    name: string;
+    prompt: string;
+    time: string;
+    timezone: string;
+  }>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const [starting, setStarting] = useState<string>();
+  const occurrences = useRef(new Map<string, string>());
+  useDraftGuard(!!edit);
+  const run = async (operation: () => Promise<void>) => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await operation();
+    } catch (cause) {
+      setError(String(cause));
+    } finally {
+      setBusy(false);
+      setStarting(undefined);
+    }
+  };
+
+  const form = edit && (
+    <RoutineEditor
+      t={t}
+      edit={edit}
+      busy={busy}
+      error={error}
+      onChange={(patch) => setEdit((current) => current && { ...current, ...patch })}
+      onCancel={() => setEdit(undefined)}
+      onSave={() => {
+        void run(async () => {
+          const { id, revision, ...input } = edit;
+          const saved =
+            id && revision
+              ? await client.commands["routines.configure"]({
+                  routineId: id,
+                  expectedRevision: revision,
+                  ...input,
+                })
+              : await client.commands["routines.create"]({ agentId, ...input });
+          await query.refresh();
+          setEdit((current) => acknowledgeDraft(current, edit, { id: saved.id, revision: saved.revision }));
+        });
+      }}
+    />
+  );
+
+  return (
+    <Stack gap="md">
+      {!edit && (
+        <AddRoutine
+          t={t}
+          disabled={busy}
+          onClick={() =>
+            setEdit({
+              name: "",
+              prompt: "",
+              time: "09:00",
+              timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+            })
+          }
+        />
+      )}
+      {(query.error || (!edit && error)) && (
+        <ErrorMessage
+          error={query.error ?? error}
+          onRetry={() => {
+            void query.retry();
+          }}
+          t={t}
+        />
+      )}
+      {!query.items.some((routine) => routine.id === edit?.id) && form}
+      {!query.loading && query.items.length === 0 && !edit && (
+        <EmptyState
+          title={t("routines.empty", "No routines yet")}
+          description={t("routines.emptyDescription", "Save a prompt to run daily or on demand.")}
+        />
+      )}
+      {query.items.map((routine) => (
+        <Stack key={routine.id} gap="xs">
+          {edit?.id === routine.id ? (
+            form
+          ) : (
+            <RoutineCard
+              t={t}
+              routine={routine}
+              canRun={enabled}
+              running={starting === routine.id || routine.active}
+              busy={busy || !!edit}
+              onRun={() => {
+                void run(async () => {
+                  setStarting(routine.id);
+                  const key = occurrences.current.get(routine.id) ?? new Date().toISOString();
+                  occurrences.current.set(routine.id, key);
+                  const result = await client.commands["routines.run"]({ routineId: routine.id, key });
+                  occurrences.current.delete(routine.id);
+                  if (result.status === "failed" || result.status === "cancelled" || result.status === "skipped") {
+                    throw new Error(
+                      t(
+                        "routines.runSkipped",
+                        "The routine could not start. Check that Supervisor is on and available.",
+                      ),
+                    );
+                  }
+                  await query.refresh();
+                });
+              }}
+              onEdit={() => {
+                void run(async () => {
+                  const { id, revision, name, prompt, time, timezone } = await client.commands["routines.show"]({
+                    routineId: routine.id,
+                  });
+                  setEdit({ id, revision, name, prompt, time, timezone });
+                });
+              }}
+              onPause={() => {
+                void run(async () => {
+                  await client.commands["routines.pause"]({
+                    routineId: routine.id,
+                    expectedRevision: routine.revision,
+                    enabled: !routine.enabled,
+                  });
+                  await query.refresh();
+                });
+              }}
+            />
+          )}
+        </Stack>
+      ))}
+      {query.end}
+    </Stack>
+  );
+}

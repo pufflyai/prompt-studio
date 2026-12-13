@@ -1,5 +1,13 @@
 # pstdio-terminal
 
+## 0.2.2
+
+_2026-12-13_
+
+### Patch Changes
+
+- e7cb127: Complete first-party extension translation catalogs, including Swedish.
+
 ## 0.2.1
 
 _2026-11-29_

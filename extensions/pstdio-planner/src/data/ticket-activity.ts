@@ -74,13 +74,46 @@ export const publishTicketChanges = async (
   );
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(changes)));
   const key = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-  await ctx.activity.publish(
-    { projectId: ctx.projectId, extensionId: ctx.extensionId, type: "ticket", id: after.id },
-    {
-      key: `ticket-change:${after.id}:${after.updatedAt}:${key}`,
-      kind: "change",
-      body: `${fields.map((field) => labels[field]).join(", ")} changed`,
-      changes,
-    },
-  );
+  const ticket = { projectId: ctx.projectId, extensionId: ctx.extensionId, type: "ticket", id: after.id };
+  await ctx.activity.publish(ticket, {
+    key: `ticket-change:${after.id}:${after.updatedAt}:${key}`,
+    kind: "change",
+    body: `${fields.map((field) => labels[field]).join(", ")} changed`,
+    changes,
+  });
+  const invocation = ctx.invocation;
+  const authority = invocation && "authority" in invocation ? invocation.authority : undefined;
+  if (
+    !authority ||
+    typeof authority !== "object" ||
+    !("subject" in authority) ||
+    !("projectId" in authority) ||
+    authority.projectId !== ctx.projectId
+  )
+    return;
+  const subject = authority.subject;
+  if (
+    !subject ||
+    typeof subject !== "object" ||
+    !("kind" in subject) ||
+    subject.kind !== "session-request" ||
+    !("sessionId" in subject) ||
+    typeof subject.sessionId !== "string" ||
+    !("requestId" in subject) ||
+    typeof subject.requestId !== "string"
+  )
+    return;
+  const identity = await ctx.resources.identity({ kind: "ticket", id: after.id });
+  const ticketLabel = identity?.shorthand ?? "ticket";
+  const status = changes.find((change) => change.field === "statusId");
+  await ctx.activity
+    .record({
+      message: status
+        ? `Moved ${ticketLabel} from ${status.beforeLabel} to ${status.afterLabel}`
+        : `Updated ${ticketLabel} · ${changes.map((change) => change.label).join(", ")}`,
+      target: { projectId: ctx.projectId, extensionId: "pstdio", type: "session", id: subject.sessionId },
+      related: [ticket],
+      metadata: { kind: "planner.ticket-change", requestId: subject.requestId },
+    })
+    .catch(() => undefined);
 };

@@ -23,9 +23,9 @@ const settings: ExtensionSettingValueRecord[] = [
     extensionId: "pstdio.planner",
     type: "number",
     scope: "project",
-    default: 2,
+    default: 8,
     title: "Maximum in-progress tickets",
-    value: 2,
+    value: 8,
     source: "default",
   },
   {

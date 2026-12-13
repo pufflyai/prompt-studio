@@ -25,12 +25,10 @@ test("ticket choices localize note and menu actions and forward their navigation
   expect(option.label).toBe("Révision");
   expect(option.note).toBe("Détails");
   expect(option.color).toBe("blue");
-  expect(option.onNoteClick).toBeFunction();
   option.onNoteClick?.();
   const action = option.contextMenuActions?.[0];
   expect(action?.label).toBe("Gérer");
   expect(action?.disabled).toBe(false);
-  expect(action?.onAction).toBeFunction();
   action?.onAction();
   expect(opened).toEqual([noteAction, menuAction]);
 });

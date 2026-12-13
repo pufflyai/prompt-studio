@@ -5,6 +5,7 @@ import { changed } from "./events";
 import { applyMemory, readMemory, rollbackMemory } from "./memory";
 import {
   agentKind,
+  agentSchema,
   configureAgent,
   createAgent,
   loadAgent,
@@ -13,7 +14,8 @@ import {
   requireLocalProject,
   updateIdentity,
 } from "./profiles";
-import { openRunSession, readRun, reconcileRun, wakeAgent } from "./runs";
+import { openRunSession, readRun, reconcileRun, retrySavedRun, wakeAgent } from "./runs";
+import { stateCommands } from "./state-commands";
 import { readRecordPage } from "./storage";
 
 export async function ownedAgent(ctx: ExtensionContextBase, agentId: string) {
@@ -22,35 +24,10 @@ export async function ownedAgent(ctx: ExtensionContextBase, agentId: string) {
   return agent;
 }
 
-export const localWorkspaces = async (ctx: ExtensionContextBase) => {
-  await requireLocalProject(ctx);
-  const [{ items }, { deviceId }] = await Promise.all([
-    ctx.workspaces.query({ limit: 100 }),
-    ctx.workspaces.getCapacity(),
-  ]);
-  return items
-    .filter(
-      (workspace) =>
-        workspace.projectId === ctx.projectId &&
-        workspace.rootPath &&
-        !workspace.initializing &&
-        !workspace.setupError &&
-        workspace.executionKind !== "remote" &&
-        (!workspace.device || workspace.device.id === deviceId),
-    )
-    .map((workspace) => ({ id: workspace.id, label: workspace.name || workspace.shorthand || workspace.id }));
-};
-
-const workspaceChoices = defineCommand({
-  id: "workspace-choices",
-  title: l10n("agents.workspaceChoices", "Available workspaces"),
-  run: localWorkspaces,
-});
-
-const agentId = params.text({ required: true, resolvedFrom: "resource", label: l10n("agents.agent", "Agent") });
+const agentId = params.text({ required: true, resolvedFrom: "resource", label: l10n("agents.agent", "Supervisor") });
 export function selectedAgentId(ctx: CommandContext, id?: string) {
   const agentId = id || (ctx.resource?.type === agentKind ? ctx.resource.id : undefined);
-  if (!agentId) throw new Error("Open an agent or provide --agent-id.");
+  if (!agentId) throw new Error("Open Supervisor or provide --agent-id.");
   return agentId;
 }
 
@@ -61,28 +38,24 @@ const page = {
   cursor: params.text({ label: l10n("agents.cursor", "Page cursor") }),
 };
 const agentSettings = {
-  name: params.text({ required: true, label: l10n("agents.name", "Name") }),
+  name: params.text({ label: l10n("agents.name", "Name") }),
   harness: params.harness({ required: true, label: l10n("agents.model", "Harness and model") }),
-  workspaceId: params.select({
-    label: l10n("agents.workspace", "Workspace"),
-    description: l10n("agents.workspaceChoice", "Choose from recent workspaces or enter a workspace ID or shorthand."),
-    options: { command: workspaceChoices.ref, valueField: "id", labelField: "label" },
-    allowCustomValues: true,
-  }),
 };
 
 export const create = defineCommand({
   id: "create",
-  title: l10n("agents.create", "Add agent"),
-  description: l10n("agents.createDescription", "Create a persistent agent on this device with an approved SOUL.md."),
+  title: l10n("agents.create", "Set up Supervisor"),
+  description: l10n(
+    "agents.createDescription",
+    "Set up Supervisor with an hourly project check. Pause it in Routines.",
+  ),
   cli: true,
-  palette: [{ group: "Persistent Agents", icon: "bot" }],
   params: {
     ...agentSettings,
-    identity: params.markdown({ required: true, label: l10n("agents.identity", "Identity (SOUL.md)") }),
+    identity: params.markdown({ label: l10n("agents.identity", "Instructions") }),
   },
   async run(ctx, input) {
-    const saved = await createAgent(ctx, input);
+    const saved = await createAgent(ctx, { ...input, identity: input.identity ?? "" });
     await changed(ctx, saved.id);
     return saved;
   },
@@ -90,7 +63,7 @@ export const create = defineCommand({
 
 export const configure = defineCommand({
   id: "configure",
-  title: l10n("agents.configure", "Configure agent"),
+  title: l10n("agents.configure", "Configure Supervisor"),
   cli: true,
   params: { ...agentSettings, agentId, expectedRevision: revision },
   async run(ctx, input) {
@@ -102,7 +75,7 @@ export const configure = defineCommand({
 
 const show = defineCommand({
   id: "show",
-  title: l10n("agents.show", "Show agent"),
+  title: l10n("agents.show", "Show Supervisor"),
   cli: true,
   params: { agentId },
   run: (ctx, input) => ownedAgent(ctx, input.agentId),
@@ -110,24 +83,25 @@ const show = defineCommand({
 
 const list = defineCommand({
   id: "list",
-  title: l10n("agents.list", "List agents"),
+  title: l10n("agents.list", "List Supervisor profiles"),
   cli: true,
   params: page,
   async run(ctx, input) {
     await requireLocalProject(ctx);
     const { deviceId } = await ctx.workspaces.getCapacity();
-    return readRecordPage(ctx.storage, "agents", {
+    const result = await readRecordPage(ctx.storage, "agents", {
       ...input,
       where: {
         all: [{ field: "deviceId", op: "eq", value: deviceId }, { not: { field: "deleting", op: "eq", value: true } }],
       },
     });
+    return { ...result, items: result.items.map((item) => agentSchema.parse(item)) };
   },
 });
 
 const identityRead = defineCommand({
   id: "identity.read",
-  title: l10n("agents.identityRead", "Read identity"),
+  title: l10n("agents.identityRead", "Read instructions"),
   cli: true,
   params: { agentId },
   async run(ctx, input) {
@@ -138,12 +112,12 @@ const identityRead = defineCommand({
 
 export const identityUpdate = defineCommand({
   id: "identity.update",
-  title: l10n("agents.identityUpdate", "Save identity"),
+  title: l10n("agents.identityUpdate", "Save instructions"),
   cli: true,
   params: {
     agentId,
     expectedRevision: revision,
-    markdown: params.markdown({ required: true, label: l10n("agents.identity", "Identity (SOUL.md)") }),
+    markdown: params.markdown({ required: true, label: l10n("agents.identity", "Instructions") }),
   },
   async run(ctx, input) {
     const result = await updateIdentity(ctx, input.agentId, input.expectedRevision, input.markdown);
@@ -196,7 +170,12 @@ const memoryHistory = defineCommand({
     return readRecordPage(ctx.storage, "memory-revisions", {
       limit: input.limit,
       cursor: input.cursor,
-      where: { field: "agentId", op: "eq", value: input.agentId },
+      where: {
+        all: [
+          { field: "agentId", op: "eq", value: input.agentId },
+          { field: "visible", op: "eq", value: true },
+        ],
+      },
     });
   },
 });
@@ -224,14 +203,14 @@ export const wakePrompt = params.longText({ required: true, label: l10n("agents.
 
 export const wake = defineCommand({
   id: "wake",
-  title: l10n("agents.wake", "Wake agent"),
+  title: l10n("agents.wake", "Send task"),
   description: l10n(
     "agents.wakeDescription",
-    "Start a session on the local agent’s device with its approved identity and project memory. Use the same key and task to check a prior wake.",
+    "Start a session on the local agent’s device with its approved instructions and project memory. Use the same key and task to check a prior wake.",
   ),
   cli: true,
   params: {
-    agentId: params.text({ resolvedFrom: "resource", label: l10n("agents.agent", "Agent") }),
+    agentId: params.text({ resolvedFrom: "resource", label: l10n("agents.agent", "Supervisor") }),
     prompt: wakePrompt,
     key: params.text({ label: l10n("agents.wakeKey", "Request key") }),
   },
@@ -247,7 +226,7 @@ export const wake = defineCommand({
 
 const runsList = defineCommand({
   id: "runs.list",
-  title: l10n("agents.runsList", "List agent runs"),
+  title: l10n("agents.runsList", "List Supervisor runs"),
   cli: true,
   params: { agentId, ...page },
   async run(ctx, input) {
@@ -270,7 +249,7 @@ const loadOwnedRun = async (ctx: ExtensionContextBase, id: string) => {
 
 const runsShow = defineCommand({
   id: "runs.show",
-  title: l10n("agents.runsShow", "Show agent run"),
+  title: l10n("agents.runsShow", "Show Supervisor run"),
   cli: true,
   params: { runId },
   run: (ctx, input) => loadOwnedRun(ctx, input.runId),
@@ -325,8 +304,15 @@ const runsOpen = defineCommand({
   },
 });
 
+export const runsRetry = defineCommand({
+  id: "runs.retry",
+  title: l10n("agents.runsRetry", "Retry the saved task"),
+  params: { runId },
+  run: (ctx, input) => retrySavedRun(ctx, input.runId, "manual"),
+});
+
 export const commands = [
-  workspaceChoices,
+  ...stateCommands,
   create,
   configure,
   show,
@@ -341,5 +327,6 @@ export const commands = [
   runsList,
   runsShow,
   runsReconcile,
+  runsRetry,
   runsOpen,
 ];

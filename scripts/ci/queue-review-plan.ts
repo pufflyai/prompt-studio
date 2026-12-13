@@ -1,7 +1,7 @@
 import { createCiTestPlan } from "./ci-test-plan";
 import { resolveCiScope } from "./pull-request-ci-scope";
 import type { TestPackage } from "./runner-profiles";
-import { createTestPlan, mergeTestPlans, type SourceIdentity } from "./test-plan";
+import { createTestPlan, mergeTestPlans, type SourceIdentity, usesPlaywrightSharding } from "./test-plan";
 import { quarantineFiles, quarantineRunnerForTest } from "./test-quarantine";
 
 // The review worker consumes the queue's actual runs; no matrix-to-files translation lives here.
@@ -35,7 +35,8 @@ export const queueReviewPlan = (
         target,
         job: run.job,
         lane: run.lane,
-        shard: run.shard,
+        // File shards already contain their partition. Playwright partitions cases at execution.
+        shard: usesPlaywrightSharding(run.runner) ? run.shard : undefined,
         artifact: run.artifact,
         smoke: run.smoke,
         reason: `local ${process.platform}/${process.arch} projection of required profile`,
