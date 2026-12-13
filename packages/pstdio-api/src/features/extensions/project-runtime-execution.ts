@@ -133,6 +133,6 @@ export const runtimeInvocationGuard =
   async <T>(signal: AbortSignal | undefined, invoke: (signal?: AbortSignal) => Promise<T>) => {
     const effective =
       authoritySignal && signal ? AbortSignal.any([authoritySignal, signal]) : (authoritySignal ?? signal);
-    effective?.throwIfAborted();
+    authoritySignal?.throwIfAborted();
     return runWithSelectedRuntimeSnapshot(snapshot, invoke, effective);
   };
