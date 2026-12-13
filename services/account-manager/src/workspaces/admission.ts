@@ -32,6 +32,7 @@ const reconcile = launch.extend({
     .object({
       id: z.string(),
       namespace: z.string(),
+      poolRuntimeId: z.string().min(1).optional(),
       terminationEvidence: z
         .object({
           job: z
@@ -98,7 +99,12 @@ function hasTerminationProof(request: z.infer<typeof reconcile>, namespace: stri
   if (!job) return false;
   if (job.name !== undefined) return job.name === provider_ref.id;
   // PocketCoder can retain a reduced Job receipt after deleting the Job.
-  return job.namespace === namespace && job.labels?.["pocketcoder.workspace"] === request.workspace_id;
+  return (
+    job.namespace === namespace &&
+    (job.labels?.["pocketcoder.workspace"] === request.workspace_id ||
+      (provider_ref.poolRuntimeId !== undefined &&
+        job.labels?.["pocketcoder.pool-runtime"] === provider_ref.poolRuntimeId))
+  );
 }
 
 export function createWorkspaceAdmission(pool: Pool, config: PolicyConfig) {

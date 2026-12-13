@@ -113,6 +113,27 @@ test("independent deployment controllers share the same effective monthly budget
   reducedReceipt.provider_ref.terminationEvidence.job.metadata.labels["pocketcoder.workspace"] =
     newProduction.workspace_id;
   expect(await (await request(1, "/reconcile", reducedReceipt)).json()).toMatchObject({ released: true });
+  const warmWorkspace = launch();
+  expect((await request(1, "", warmWorkspace)).status).toBe(200);
+  const poolRuntimeId = crypto.randomUUID();
+  const warmReceipt = {
+    ...reducedReceipt,
+    ...warmWorkspace,
+    provider_ref: {
+      ...reducedReceipt.provider_ref,
+      poolRuntimeId,
+      terminationEvidence: {
+        job: {
+          metadata: {
+            uid: crypto.randomUUID(),
+            namespace: "workspace-pods",
+            labels: { "pocketcoder.pool-runtime": poolRuntimeId },
+          },
+        },
+      },
+    },
+  };
+  expect(await (await request(1, "/reconcile", warmReceipt)).json()).toMatchObject({ released: true });
   const overdueProduction = launch();
   expect((await request(1, "", overdueProduction)).status).toBe(200);
   await owner.query(
