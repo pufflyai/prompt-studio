@@ -19,6 +19,8 @@ describe("cleanupProjectArtifacts", () => {
     try {
       const source = join(home, "source");
       await mkdir(source);
+      const neighborSource = join(home, "neighbor");
+      await mkdir(neighborSource);
       await writeFile(join(source, "document.txt"), "source");
       const project = await host.deps.projectService.create({ name: "Project" });
       const neighbor = await host.deps.projectService.create({ name: "Neighbor" });
@@ -29,7 +31,7 @@ describe("cleanupProjectArtifacts", () => {
       });
       const other = await host.deps.workspaceService.ensureDefault({
         project_id: neighbor.id,
-        root_path: home,
+        root_path: neighborSource,
         name: "Project folder",
       });
       const tools = createWorkspaceAttachmentsApi(host.deps, { projectId: project.id, extensionId: "example.tool" });
@@ -42,6 +44,10 @@ describe("cleanupProjectArtifacts", () => {
       await writeFile(join(entered.path, "result.txt"), "scratch");
       await writeFile(join(untouched.path, "result.txt"), "other scratch");
       await expectRejection(tools.list(other.id)).toThrow("unavailable in this project");
+      await host.deps.workspaceService.updateProviderProjection(other.id, { root_path: home });
+      await expectRejection(otherTools.allocateScratch(other.id, { id: "inside", label: "Inside source" })).toThrow(
+        "unavailable inside project sources",
+      );
 
       await cleanupProjectArtifacts(host.deps, project.id, { removeProjectStorage: () => {} });
 

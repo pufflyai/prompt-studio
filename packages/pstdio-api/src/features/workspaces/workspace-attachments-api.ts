@@ -1,3 +1,4 @@
+import { isAbsolute, join, relative, sep } from "node:path";
 import {
   viewDataEvents,
   type WorkspaceAttachment,
@@ -10,6 +11,7 @@ import { canonicalResource } from "../extensions/command-environment/resource-li
 import { executeWorkspaceCleanupCommand } from "../extensions/execute-project-extension-command";
 import type { WorkspacesRouteDeps } from "./deps";
 import { createWorkspaceAttachmentStore, type WorkspaceAttachmentEntry } from "./workspace-attachments";
+import { canonicalWorkspacePath } from "./workspace-directory-paths";
 import type { WorkspaceRecord } from "./workspace-provider-projection";
 import { findWorkspaceProvider, runWorkspaceProviderOperation } from "./workspace-provider-runtime";
 
@@ -61,6 +63,18 @@ const providerScratch = async (deps: WorkspacesRouteDeps, workspace: WorkspaceRe
         release(ctx, { ...input(attachmentId), signal: operationSignal }),
       ),
   };
+};
+
+const assertScratchOutsideSources = async (deps: WorkspacesRouteDeps, workspace: WorkspaceRecord) => {
+  const home = await deps.workspaceService.getDefault(workspace.project_id);
+  const scratch = await canonicalWorkspacePath(join(resolvePstdioHome(), "scratch", workspace.id));
+  const sources = new Set([workspace.root_path, home?.root_path]);
+  for (const source of sources) {
+    if (!source) continue;
+    const path = relative(await canonicalWorkspacePath(source), scratch);
+    if (!isAbsolute(path) && path !== ".." && !path.startsWith(`..${sep}`))
+      throw new Error("Workspace scratch is unavailable inside project sources.");
+  }
 };
 
 const disposeAttachment =
@@ -159,9 +173,10 @@ export const createWorkspaceAttachmentsApi = (
         cleanup: { kind: provider ? "provider-scratch" : "scratch" },
       };
       const path = await attachmentStore()
-        .allocate(workspaceId, entry, provider && (() => provider.allocate(entry.id)), () =>
-          requireWorkspace(workspaceId, true),
-        )
+        .allocate(workspaceId, entry, provider && (() => provider.allocate(entry.id)), async () => {
+          const current = await requireWorkspace(workspaceId, true);
+          if (!provider) await assertScratchOutsideSources(deps, current);
+        })
         .finally(() => publishChange(deps, context.projectId, workspaceId));
       return { attachment: publicAttachment(entry), path };
     },
