@@ -15,13 +15,13 @@ import { openIdentity, openMemory, openSettings, runPage } from "./editors";
 import { agentsChanged } from "./events";
 import { agentIndex, runIndex } from "./indexes";
 import { agentsPageReference } from "./navigation";
-import { agentKind, agentRef, requireLocalProject } from "./profiles";
+import { agentKind, agentRef, projectSupervisor, requireLocalProject } from "./profiles";
 import { openRoutines } from "./routine-views";
 import { openRunSession, projectRunStatus, readRun, runKind } from "./runs";
 
 export const agentResource = defineResourceKind({ id: agentKind, label: l10n("agents.agent", "Agent"), icon: "bot" });
 export const runResource = defineResourceKind({ id: runKind, label: l10n("agents.run", "Run") });
-const title = l10n("agents.title", "Agent");
+const title = l10n("agents.title", "Supervisor");
 
 const agentTable = defineView({
   id: "agents",
@@ -69,6 +69,7 @@ const agentTable = defineView({
     async query(ctx, { page, filter, sorts }) {
       await requireLocalProject(ctx);
       const { deviceId } = await ctx.workspaces.getCapacity();
+      const supervisor = await projectSupervisor(ctx.storage);
       const result = await readCollectionViewPage(ctx.storage, {
         index: agentIndex.name,
         fields: {
@@ -77,7 +78,7 @@ const agentTable = defineView({
           model: { field: "model", kind: "string" },
         },
         select: ["id", "name", "harness", "model", "enabled"],
-        where: { field: "deviceId", op: "eq", value: deviceId },
+        where: { field: "id", op: "eq", value: supervisor?.deviceId === deviceId ? supervisor.id : "" },
         orderBy: agentIndex.orderBy,
         filter,
         sorts,
@@ -86,10 +87,10 @@ const agentTable = defineView({
       return {
         page: result.page,
         rows: result.records.map(({ fields }) => {
-          const resource = agentRef(ctx, { id: String(fields.id), name: String(fields.name) });
+          const resource = agentRef(ctx, { id: String(fields.id), name: "Supervisor" });
           return {
             id: resource.id,
-            title: String(fields.name),
+            title: "Supervisor",
             icon: "bot",
             resource,
             target: { kind: "page" as const, page: agentPage.ref, resource },

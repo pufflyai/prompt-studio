@@ -28,7 +28,7 @@ async function fixture() {
         account: { projectSyncStatus: async () => ({ state: "local", offlineReady: true }) },
         workspaces: {
           get: async () => ({ id: "w", projectId: "p", rootPath: "/workspace" }),
-          query: async () => ({ items: [{ id: "w", projectId: "p", rootPath: "/workspace" }], nextCursor: null }),
+          getDefault: async () => ({ id: "w", projectId: "p", rootPath: "/workspace" }),
           getCapacity: async () => ({ deviceId: "d", deviceName: "Local", activeCount: 0, limit: null }),
         },
       },
@@ -57,8 +57,9 @@ test("concurrent creation from independent callers publishes only one project ag
   expect((await f.storage.records.query({ index: "memory-revisions" })).records).toHaveLength(1);
   const winner = results.find((r) => r.status === "fulfilled");
   if (winner?.status !== "fulfilled") throw new Error("Missing winning agent");
+  expect(winner.value.name).toBe("supervisor");
   expect((await readIdentity(f.storage, winner.value.id)).markdown).toBe(
-    winner.value.name === input.name ? input.identity : "Other instructions",
+    results[0]?.status === "fulfilled" ? input.identity : "Other instructions",
   );
 });
 
@@ -112,11 +113,11 @@ test("native project actions offer setup only while empty and opening after the 
   expect(saved[0]).toMatchObject({ action: { kind: "page", resource: { id: agent.id } } });
 });
 
-test("native legacy multiple-profile actions offer no additional creation or arbitrary selection", async () => {
+test("native actions select the canonical Supervisor among legacy profiles", async () => {
   const f = await fixture();
   const first = await createAgent(f.ctx, input);
   await seedLegacyAgent(f.ctx, first, { id: "legacy", name: "Saved second", identity: "Second authority" });
-  expect(await actions(f.ctx)).toEqual([]);
+  expect(await actions(f.ctx)).toMatchObject([{ id: "open-agent", action: { resource: { id: first.id } } }]);
 });
 
 test("owner recreation after a singleton tombstone preserves its earlier document revisions", async () => {
@@ -167,7 +168,6 @@ test("the native setup page supplies fields and applies the guarded public creat
     targets.push(target);
   };
   expect((await agentSetupView.body.query(f.ctx)).params.map((p) => p.id)).toEqual([
-    "name",
     "harness",
     "workspaceId",
     "identity",

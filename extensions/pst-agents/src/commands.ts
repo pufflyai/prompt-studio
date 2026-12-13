@@ -26,21 +26,18 @@ export async function ownedAgent(ctx: ExtensionContextBase, agentId: string) {
 
 export const localWorkspaces = async (ctx: ExtensionContextBase) => {
   await requireLocalProject(ctx);
-  const [{ items }, { deviceId }] = await Promise.all([
-    ctx.workspaces.query({ limit: 100 }),
-    ctx.workspaces.getCapacity(),
-  ]);
-  return items
-    .filter(
-      (workspace) =>
-        workspace.projectId === ctx.projectId &&
-        workspace.rootPath &&
-        !workspace.initializing &&
-        !workspace.setupError &&
-        workspace.executionKind !== "remote" &&
-        (!workspace.device || workspace.device.id === deviceId),
-    )
-    .map((workspace) => ({ id: workspace.id, label: workspace.name || workspace.shorthand || workspace.id }));
+  const [workspace, { deviceId }] = await Promise.all([ctx.workspaces.getDefault(), ctx.workspaces.getCapacity()]);
+  if (
+    workspace?.projectId !== ctx.projectId ||
+    !workspace.rootPath ||
+    workspace.initializing ||
+    workspace.setupError ||
+    workspace.executionKind === "remote" ||
+    (workspace.device && workspace.device.id !== deviceId)
+  ) {
+    return [];
+  }
+  return [{ id: workspace.id, label: workspace.name || workspace.shorthand || workspace.id }];
 };
 
 const workspaceChoices = defineCommand({
@@ -63,7 +60,7 @@ const page = {
   cursor: params.text({ label: l10n("agents.cursor", "Page cursor") }),
 };
 const agentSettings = {
-  name: params.text({ required: true, label: l10n("agents.name", "Name") }),
+  name: params.text({ label: l10n("agents.name", "Name") }),
   harness: params.harness({ required: true, label: l10n("agents.model", "Harness and model") }),
   workspaceId: params.select({
     label: l10n("agents.workspace", "Workspace"),
@@ -75,7 +72,7 @@ const agentSettings = {
 
 export const create = defineCommand({
   id: "create",
-  title: l10n("agents.create", "Set up agent"),
+  title: l10n("agents.create", "Set up Supervisor"),
   description: l10n("agents.createDescription", "Create a persistent agent on this device with an approved SOUL.md."),
   cli: true,
   params: {
