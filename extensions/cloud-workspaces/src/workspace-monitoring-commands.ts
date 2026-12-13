@@ -1,6 +1,13 @@
 import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
-import { deployedName, expectedCloudSignInParam, getDeployed, workspaceAccess } from "./deployed-controller";
+import {
+  deployedName,
+  expectedCloudSignInParam,
+  getDeployed,
+  workspaceAccess,
+  workspaceTargetAccess,
+} from "./deployed-controller";
 import { projectDeployedMachineResource } from "./deployed-machine-resource";
+import { deployedMachineId, selectedWorkspaceSignIn } from "./lab-navigation";
 import { machineStateLabel, machineStates } from "./machine-status";
 import { type ControllerMachine, isTerminal, machinePath } from "./machines";
 import type { WorkspaceActivity } from "./workspace-history";
@@ -134,10 +141,15 @@ const detail = defineCommand({
     }),
   },
   async run(ctx, input) {
-    const access = await workspaceAccess(ctx, input.expectedCloudSignIn);
+    const id = deployedMachineId(input.machineId)!;
+    const access = await workspaceTargetAccess(
+      ctx,
+      selectedWorkspaceSignIn(undefined, input.machineId),
+      input.expectedCloudSignIn,
+    );
     const [settings, machine] = await Promise.all([
       ctx.settings.all(),
-      getDeployed<ControllerMachine>(access, machinePath(input.machineId), ctx.signal),
+      getDeployed<ControllerMachine>(access, machinePath(id), ctx.signal),
     ]);
     return {
       resource: projectDeployedMachineResource(ctx, machine, access),

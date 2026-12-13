@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import type { ExtensionConnectionsApi } from "@pstdio/sdk/extensions";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { deployedMachineLogs } from "./deployed-machine";
 import type { ControllerMachine } from "./machines";
 import { monitoringCommands } from "./workspace-monitoring-commands";
 
@@ -41,6 +42,7 @@ function fixture(respond: (path: string) => unknown) {
       },
     },
   });
+  Reflect.deleteProperty(ctx.account, "workspaceSession");
   return { paths, ctx };
 }
 
@@ -82,4 +84,38 @@ test("monitoring summary can price the legacy activity response without template
   const value = await monitoringCommands["deployed.monitoring-summary"].run(ctx, { range: "hour" });
   expect(paths).toEqual(["/v1/workspaces/activity?range=hour"]);
   expect(value.usage).toMatchObject({ runtimeMs: hour, costUsd: 0.5, unpricedRuntimeMs: 0 });
+});
+
+test("monitoring detail and logs accept an account-scoped ID returned by monitoring", async () => {
+  const { paths, ctx } = fixture(() => null);
+  const session = {
+    managerOrigin: "https://cloud.example.test/accounts",
+    accountId: "account-a",
+    deviceId: "device-a",
+    generation: "session-a",
+  };
+  ctx.account.workspaceSession = async () => session;
+  ctx.account.workspaceRequest = async ({ path }) => {
+    paths.push(path);
+    if (path === "/v1/workspaces?limit=25") return { status: 200, body: { items: [machine], next_cursor: null } };
+    if (path.endsWith("/conversation/open")) return { status: 200, body: { turns: [] } };
+    if (path.includes("?")) return { status: 200, body: { items: [], next_cursor: null } };
+    if (path === "/v1/workspaces/sample") return { status: 200, body: machine };
+    return { status: 404, body: null };
+  };
+  const list = await monitoringCommands["deployed.monitoring-workspaces"].run(ctx, { asOf: end });
+  const id = list.rows[0]!.resource.id;
+  expect(id).toStartWith("cloud.");
+  const detail = await monitoringCommands["deployed.monitoring-workspace"].run(ctx, { machineId: id, asOf: end });
+  expect(detail.resource.id).toBe(id);
+  expect(await deployedMachineLogs.run(ctx, { machineId: id })).toMatchObject({ machineId: machine.id });
+  expect(paths.sort()).toEqual([
+    "/v1/workspaces/sample",
+    "/v1/workspaces/sample/conversation/open",
+    "/v1/workspaces/sample/conversation?limit=100",
+    "/v1/workspaces/sample/logs?limit=100",
+    "/v1/workspaces?limit=25",
+  ]);
+  ctx.account.workspaceSession = async () => ({ ...session, accountId: "account-b" });
+  await expect(deployedMachineLogs.run(ctx, { machineId: id })).rejects.toThrow("Cloud sign-in changed");
 });

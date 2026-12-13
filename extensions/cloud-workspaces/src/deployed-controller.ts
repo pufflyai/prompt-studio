@@ -61,8 +61,11 @@ export const deployedSettings = {
 } as const;
 
 export function deployedName(settings: Record<string, unknown>, access?: WorkspaceAccess) {
-  if (access && usesCloudAccount(access)) {
-    const host = new URL(access.session.managerOrigin).host;
+  let origin: string | undefined;
+  if (access && usesCloudAccount(access)) origin = access.session.managerOrigin;
+  else if (access && "signedOutOrigin" in access) origin = access.signedOutOrigin;
+  if (origin) {
+    const host = new URL(origin).host;
     return host === "base.prompt.studio" ? "Prompt Studio Cloud" : host;
   }
   const name = settings.deployedName;
@@ -72,7 +75,13 @@ export function deployedName(settings: Record<string, unknown>, access?: Workspa
 type Connections = Pick<ExtensionConnectionsApi, "request">;
 type WorkspaceContext = Pick<ExtensionContextBase, "account" | "connections">;
 type WorkspaceSession = NonNullable<Awaited<ReturnType<WorkspaceContext["account"]["workspaceSession"]>>>;
-export type WorkspaceAccess = Connections | { account: WorkspaceContext["account"]; session: WorkspaceSession };
+export type WorkspaceAccess =
+  | Connections
+  | { account: WorkspaceContext["account"]; session: WorkspaceSession }
+  | { signedOutOrigin: string };
+
+const signInRequired = "Sign in to the selected Cloud deployment to access workspaces.";
+const signInChanged = "The Cloud sign-in changed. Open the workspace again and retry the action.";
 
 export function usesCloudAccount(access: WorkspaceAccess) {
   return "session" in access;
@@ -91,6 +100,7 @@ export function workspaceAccountKey(access: WorkspaceAccess) {
 }
 
 export function workspaceSignIn(access: WorkspaceAccess) {
+  if ("signedOutOrigin" in access) throw new Error(signInRequired);
   return usesCloudAccount(access) ? access.session.generation : "legacy";
 }
 
@@ -100,17 +110,33 @@ export async function workspaceAccess(
 ): Promise<WorkspaceAccess> {
   if (expectedGeneration === null || expectedGeneration === "legacy") return ctx.connections;
   // An older host can still open the existing connection-backed views.
-  const session = await ctx.account.workspaceSession?.();
-  const access = session ? { account: ctx.account, session } : ctx.connections;
+  if (!ctx.account.workspaceSession) {
+    if (expectedGeneration !== undefined) throw new Error(signInChanged);
+    return ctx.connections;
+  }
+  const session = await ctx.account.workspaceSession();
+  if (!session) {
+    if (expectedGeneration !== undefined) throw new Error(signInChanged);
+    return { signedOutOrigin: (await ctx.account.deployment()).managerOrigin };
+  }
+  const access = { account: ctx.account, session };
   const account = workspaceAccountKey(access);
   if (
     expectedGeneration !== undefined &&
     expectedGeneration !== workspaceSignIn(access) &&
     (!account || expectedGeneration !== `account:${account}`)
   )
-    throw new Error("The Cloud sign-in changed. Open the workspace again and retry the action.");
+    throw new Error(signInChanged);
   return access;
 }
+
+export async function workspaceTargetAccess(ctx: WorkspaceContext, binding?: string, generation?: string) {
+  const access = await workspaceAccess(ctx, generation ?? binding);
+  if (binding?.startsWith("account:") && binding !== `account:${workspaceAccountKey(access)}`)
+    throw new Error(signInChanged);
+  return access;
+}
+
 type WorkspaceRequest = Omit<ExtensionConnectionRequest, "method"> & { method: "GET" | "POST" | "DELETE" };
 type Page<T> = { items: T[]; next_cursor: string | null };
 
@@ -143,7 +169,7 @@ function needsDeviceSignIn(error: unknown) {
 }
 
 function cloudFailure(status: number, body: unknown) {
-  if (status === 401) return "Sign in to the selected Cloud deployment to access workspaces.";
+  if (status === 401) return signInRequired;
   if (status === 404) return "This workspace or template is unavailable on the selected Cloud deployment.";
   if (status === 403) return "The selected Cloud deployment denied this workspace action.";
   const error = body && typeof body === "object" && "error" in body ? body.error : undefined;
@@ -184,6 +210,7 @@ function legacyFailure(status: number, body: unknown, request: WorkspaceRequest)
 }
 
 async function requestDeployed<T>(access: WorkspaceAccess, request: WorkspaceRequest) {
+  if ("signedOutOrigin" in access) throw new Error(signInRequired);
   const { method, path } = request;
   const cloud = usesCloudAccount(access);
   request.signal?.throwIfAborted();
@@ -252,6 +279,7 @@ export async function listDeployed<T>(connections: WorkspaceAccess, path: string
 }
 
 export async function deployedStatus(connections: WorkspaceAccess) {
+  if ("signedOutOrigin" in connections) return { state: "Setup required", error: signInRequired };
   try {
     await getDeployed(connections, deployedConnection.check.path);
     return { state: "Connected", error: "" };

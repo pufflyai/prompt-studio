@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { accountEvents, type ExtensionConnectionsApi, type NavigationTarget } from "@pstdio/sdk/extensions";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
-import { workspaceAccess, workspaceSignIn } from "./deployed-controller";
+import { deployedName, deployedStatus, workspaceAccess, workspaceSignIn } from "./deployed-controller";
 import { acknowledgeDeployedLaunch, deployedTemplateChoices, launchDeployedWorkspace } from "./deployed-launch";
 import {
   deployedWorkspaceLogsView,
@@ -62,6 +62,7 @@ function fixture(state: ControllerMachine["state"], preview: boolean) {
       },
     },
   });
+  Reflect.deleteProperty(ctx.account, "workspaceSession");
   const row = async () => {
     const result = await listDeployedMachines.run(ctx, {});
     return result.rows[0]?.resource;
@@ -127,6 +128,25 @@ test("opens a ready preview through Cloud Workspaces' own test connection", asyn
   expect(f.opened).toEqual([{ kind: "href", href: f.invitation.url }]);
 });
 
+test("the signed-out host keeps the selected Cloud deployment and retained legacy links stay explicit", async () => {
+  const f = fixture("ready", false);
+  f.ctx.account.workspaceSession = async () => null;
+  f.ctx.account.deployment = async () => ({
+    deploymentOrigin: "https://cloud.example.test",
+    managerOrigin: "https://cloud.example.test/accounts",
+    activeManagerOrigin: null,
+  });
+  const access = await workspaceAccess(f.ctx);
+  expect(deployedName({}, access)).toBe("cloud.example.test");
+  expect(await deployedStatus(access)).toMatchObject({
+    state: "Setup required",
+    error: expect.stringContaining("Sign in"),
+  });
+  await expect(openDeployedMachine.run(f.ctx, { machineId: f.machine.id })).rejects.toThrow("Sign in");
+  expect(f.requests).toEqual([]);
+  expect(await workspaceAccess(f.ctx, "legacy")).toBe(f.ctx.connections);
+});
+
 test("a signed-in user lists, opens a preview and queues shutdown with no controller connection", async () => {
   const f = fixture("ready", false);
   const session = {
@@ -155,12 +175,14 @@ test("a signed-in user lists, opens a preview and queues shutdown with no contro
     return { id: "run-id" } as Awaited<ReturnType<typeof f.ctx.automation.enqueue>>;
   };
 
-  expect((await f.row())?.metadata).toMatchObject({ canStop: true, canOpenPreview: true });
+  const resource = await f.row();
+  expect(resource?.metadata).toMatchObject({ canStop: true, canOpenPreview: true });
   await openDeployedPreview.run(f.ctx, { machineId: f.machine.id });
   expect(f.opened).toEqual([{ kind: "href", href: previewUrl }]);
   await stopDeployedWorkspace.run(f.ctx, { machineId: f.machine.id, confirmed: true });
   const input = { machineId: f.machine.id, expectedCloudSignIn: session.generation };
   current = { ...session, generation: "session-b" };
+  await expect(openDeployedPreview.run({ ...f.ctx, resource }, {})).rejects.toThrow("Cloud sign-in changed");
   await expect(stopDeployedWorkspace.run(f.ctx, { ...input, confirmed: true })).rejects.toThrow(
     "Cloud sign-in changed",
   );

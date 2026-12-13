@@ -16,8 +16,8 @@ import {
   expectedCloudSignInParam,
   getDeployed,
   workspaceAccess,
-  workspaceAccountKey,
   workspaceSignIn,
+  workspaceTargetAccess,
 } from "./deployed-controller";
 import { readTestOutput, readWorkspaceLogs } from "./deployed-machine-output";
 import { deployedMachineIdentity, projectDeployedMachineResource } from "./deployed-machine-resource";
@@ -128,10 +128,11 @@ export const stopDeployedWorkspace = defineCommand({
     if (!id) throw new Error("Choose a deployed workspace.");
     if (!confirmed) throw new Error("Confirm that you want to stop this workspace.");
 
-    const binding = selectedWorkspaceSignIn(ctx.resource, machineId);
-    const access = await workspaceAccess(ctx, expectedCloudSignIn ?? workspaceMutationSignIn(ctx.resource) ?? binding);
-    if (binding?.startsWith("account:") && binding !== `account:${workspaceAccountKey(access)}`)
-      throw new Error("The Cloud sign-in changed. Open the workspace again and retry the action.");
+    const access = await workspaceTargetAccess(
+      ctx,
+      selectedWorkspaceSignIn(ctx.resource, machineId),
+      expectedCloudSignIn ?? workspaceMutationSignIn(ctx.resource),
+    );
     const run = await ctx.automation.enqueue({
       command: stopDeployedWorkspaceWorker.ref,
       input: { params: { machineId: id, expectedCloudSignIn: workspaceSignIn(access) } },
@@ -147,12 +148,10 @@ export const deployedMachineLogs = defineCommand({
   cli: true,
   params: { machineId: params.text({ label: l10n("cloud-workspaces.machine-id", "Machine ID"), required: true }) },
   async run(ctx, { machineId }) {
-    const access = await workspaceAccess(ctx);
-    const [testOutput, logs] = await Promise.all([
-      readTestOutput(access, machineId),
-      readWorkspaceLogs(access, machineId),
-    ]);
-    return { machineId, testOutput, logs };
+    const id = deployedMachineId(machineId)!;
+    const access = await workspaceAccess(ctx, selectedWorkspaceSignIn(undefined, machineId));
+    const [testOutput, logs] = await Promise.all([readTestOutput(access, id), readWorkspaceLogs(access, id)]);
+    return { machineId: id, testOutput, logs };
   },
 });
 
