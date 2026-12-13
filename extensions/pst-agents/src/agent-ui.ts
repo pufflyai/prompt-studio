@@ -1,20 +1,18 @@
 import {
   defineCommand,
   type ExtensionContextBase,
-  l10n,
   params,
   type SessionSubmissionReceipt,
 } from "@pstdio/sdk/extensions";
-import { z } from "zod";
+import { activityAttach, activityCancel, activityImage, upcomingRoutines } from "./activity-actions";
 import { readAnswer, readSessionActions } from "./activity-details";
-import { requireEnabledAgent, showAgentState } from "./agent-state";
+import { showAgentState } from "./agent-state";
 import { listChannels } from "./channel-management";
 import { identityUpdate, memoryApply, ownedAgent, wake, wakePrompt } from "./commands";
 import { openConfiguration, openSettings, runPage } from "./editors";
 import { changed } from "./events";
 import { openExternalApproval } from "./external-approval-ui";
 import { approveExternal } from "./external-targets";
-import { imageType } from "./image-type";
 import { runIndex } from "./indexes";
 import {
   learningApproveCommand,
@@ -30,7 +28,6 @@ import { readIdentity, supervisorName } from "./profiles";
 import { configure, create, pause, run as runRoutine, show } from "./routine-commands";
 import { routineIndex } from "./routine-indexes";
 import { loadOccurrence, loadRoutine, readRoutinePrompt } from "./routine-store";
-import { cancelUpcoming } from "./routines";
 import { type AgentRun, taskFiles } from "./run-schema";
 import { loadRun, loadTask, openRunSession, projectRunStatus, refreshRun, runKind, wakeAgent } from "./runs";
 import { stateSetEnabled } from "./state-commands";
@@ -50,87 +47,6 @@ async function readTurnReceipt(ctx: ExtensionContextBase, run: AgentRun) {
   const session = run.sessionId ? await ctx.sessions.get(run.sessionId) : null;
   return { receipt: null, status: session?.status ?? projectRunStatus(ctx.projectId, run.id, run.status) };
 }
-
-async function upcomingRoutines(ctx: ExtensionContextBase, agent: { id: string; deviceId: string }) {
-  const page = await ctx.storage.records
-    .query({
-      index: routineIndex.name,
-      fields: ["id", "name", "nextDueAt"],
-      limit: 3,
-      where: {
-        all: [
-          { field: "agentId", op: "eq", value: agent.id },
-          { field: "deviceId", op: "eq", value: agent.deviceId },
-          { field: "enabled", op: "eq", value: true },
-          { field: "nextDueAt", op: "gte", value: new Date().toISOString() },
-        ],
-      },
-    })
-    .catch(() => null);
-  return (page?.records ?? []).map(({ fields }) => ({
-    id: String(fields.id),
-    title: String(fields.name),
-    dueAt: String(fields.nextDueAt),
-  }));
-}
-
-const activityCancel = defineCommand({
-  id: "ui.activity.cancel",
-  title: l10n("agents.cancelRun", "Cancel this run"),
-  params: { agentId, routineId: params.text({ required: true }), dueAt: params.text({ required: true }) },
-  async run(ctx, input) {
-    await ownedAgent(ctx, input.agentId);
-    return cancelUpcoming(ctx, input.agentId, input.routineId, input.dueAt);
-  },
-});
-
-const activityImage = defineCommand({
-  id: "ui.activity.image",
-  title: "Preview a Supervisor image",
-  params: { agentId, runId: params.text({ required: true }), fileId: params.text({ required: true }) },
-  async run(ctx, { agentId, runId, fileId }) {
-    const agent = await ownedAgent(ctx, agentId);
-    const saved = await loadRun(ctx.storage, runId);
-    const file = saved?.run.attachments?.find((item) => item.fileId === fileId);
-    const type = file && imageType(file.name);
-    if (!type || !saved || saved.run.projectId !== ctx.projectId || saved.run.agentId !== agent.id)
-      throw new Error("Image unavailable for this conversation.");
-    const bytes = await ctx.sessions.readAttachment(fileId);
-    return `data:${type};base64,${Buffer.from(bytes).toString("base64")}`;
-  },
-});
-
-const activityAttach = defineCommand({
-  id: "ui.activity.attach",
-  title: l10n("agents.attach", "Attach file"),
-  params: { agentId, uploadIds: params.json({ required: true }) },
-  async run(ctx, { agentId, uploadIds }) {
-    const ids = z.array(z.string().min(1)).min(1).max(100).parse(uploadIds);
-    const files = ctx.storage.scope({ type: "supervisor-draft", id: agentId }).files;
-    const saved: { fileId: string; name: string }[] = [];
-    try {
-      await requireEnabledAgent(ctx, agentId);
-      const staged = new Map((await files.list()).map((file) => [file.id, file]));
-      for (const id of ids) {
-        const upload = staged.get(id);
-        if (!upload) throw new Error("The selected file is no longer available.");
-        const file = await ctx.sessions.uploadAttachment({
-          name: upload.name,
-          mimeType: upload.mimeType,
-          data: await files.getBytes(id),
-        });
-        saved.push({ fileId: file.fileId, name: file.name });
-      }
-      return taskFiles.parse(saved);
-    } catch (error) {
-      // Only this batch is known to have never reached admission. Earlier retries may already be in use.
-      for (const file of saved) await ctx.sessions.deleteAttachment(file.fileId).catch(() => undefined);
-      throw error;
-    } finally {
-      for (const id of ids) await files.delete(id).catch(() => undefined);
-    }
-  },
-});
 
 export const activitySubmit = defineCommand({
   id: "ui.activity.submit",

@@ -63,13 +63,14 @@ export function ActivityView(props: ActivityViewProps) {
   const content = useRef<HTMLDivElement>(null);
   const followsTail = useRef(true);
   const [showJump, setShowJump] = useState(false);
-  const latest = items.at(-1)?.id;
+  const lastThread = useRef(queryThread);
   const lastSeen = useRef<string | undefined>(undefined);
   const accepted = props.sentId && items.some((item) => item.id === props.sentId) ? props.sentId : undefined;
   useLayoutEffect(() => {
-    followsTail.current = true;
-  }, [queryThread]);
-  useLayoutEffect(() => {
+    if (lastThread.current !== queryThread) {
+      lastThread.current = queryThread;
+      followsTail.current = true;
+    }
     if (accepted && accepted !== lastSeen.current) {
       lastSeen.current = accepted;
       followsTail.current = true;
@@ -89,7 +90,7 @@ export function ActivityView(props: ActivityViewProps) {
     if (footer.current) observer.observe(footer.current);
     observer.observe(body);
     return () => observer.disconnect();
-  }, [latest, loading, accepted]);
+  }, [queryThread, loading, accepted]);
   const jump = t("agents.jumpLatest", "Scroll to latest");
   return (
     <Activity.Root h="100dvh" minH="0" gap="0" position="relative">

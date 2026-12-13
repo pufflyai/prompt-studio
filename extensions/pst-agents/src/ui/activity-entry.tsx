@@ -25,13 +25,12 @@ export function AgentActivity(props: ScreenProps) {
         });
         uploadIds.push(stage.id);
       }
-    } catch (error) {
+      if (uploadIds.length) {
+        const saved = await client.commands["ui.activity.attach"]({ agentId, uploadIds });
+        for (const [index, file] of pending.entries()) uploaded.set(file, saved[index]);
+      }
+    } finally {
       for (const id of uploadIds) await client.files.delete(id).catch(() => undefined);
-      throw error;
-    }
-    if (uploadIds.length) {
-      const saved = await client.commands["ui.activity.attach"]({ agentId, uploadIds });
-      pending.forEach((file, index) => uploaded.set(file, saved[index]));
     }
     return selected.map((file) => uploaded.get(file)!);
   }
