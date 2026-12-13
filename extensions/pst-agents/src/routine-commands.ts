@@ -137,43 +137,51 @@ const worker = defineCommand({
 });
 
 // The host owns the clock, device assignment, missed schedule journal and durable workers.
-const tick = defineCommand({
+export const tick = defineCommand({
   id: "routines.tick",
   title: l10n("routines.tick", "Check due routines"),
   async run(ctx) {
     await requireLocalProject(ctx);
     const { deviceId } = await ctx.workspaces.getCapacity();
     const now = new Date().toISOString();
-    const due = await ctx.storage.records.query({
-      index: "routines",
-      fields: ["id"],
-      limit: 50,
-      where: {
-        all: [
-          { field: "deviceId", op: "eq", value: deviceId },
-          {
-            any: [
-              { field: "active", op: "eq", value: true },
-              {
-                all: [
-                  { field: "enabled", op: "eq", value: true },
-                  { field: "nextDueAt", op: "lte", value: now },
-                ],
-              },
-            ],
-          },
-        ],
-      },
-    });
-    for (const row of due.records) {
-      const routineId = String(row.fields.id);
+    // A worker can change nextDueAt, the index sort key. Finish paging the
+    // current minute before starting workers so they cannot move the cursor.
+    const routineIds = new Set<string>();
+    let cursor: string | undefined;
+    do {
+      const due = await ctx.storage.records.query({
+        cursor,
+        index: "routines",
+        fields: ["id"],
+        limit: 50,
+        where: {
+          all: [
+            { field: "deviceId", op: "eq", value: deviceId },
+            {
+              any: [
+                { field: "active", op: "eq", value: true },
+                {
+                  all: [
+                    { field: "enabled", op: "eq", value: true },
+                    { field: "nextDueAt", op: "lte", value: now },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      });
+      for (const row of due.records) routineIds.add(String(row.fields.id));
+      cursor = due.cursor ?? undefined;
+    } while (cursor);
+    for (const routineId of routineIds) {
       await ctx.automation.enqueue({
         command: worker.ref,
         input: { params: { routineId } },
         key: `${routineId}:${now.slice(0, 16)}`,
       });
     }
-    return { dispatched: due.records.length, moreDue: Boolean(due.cursor) };
+    return { dispatched: routineIds.size, moreDue: false };
   },
 });
 export const routineCommands = [create, configure, list, show, pause, run, history, reconcile, worker, tick];

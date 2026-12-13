@@ -1,9 +1,11 @@
 import { expect, test } from "bun:test";
 import { routineFixture } from "./routine.test-fixture";
+import { tick } from "./routine-commands";
 import { nextOccurrence } from "./routine-config";
 import { occurrenceIndex, routineIndex } from "./routine-indexes";
 import { loadRoutine, readRoutinePrompt } from "./routine-store";
 import { cancelUpcoming, configureRoutine, pauseRoutine } from "./routines";
+import { saveRecords } from "./storage";
 import { projectStatusCheck } from "./supervisor-defaults";
 
 test("the project check advances one hour on the boundary and across a date change", () => {
@@ -45,4 +47,26 @@ test("new Supervisor gets one hourly routine and skips survive edits and pause",
   const paused = await pauseRoutine(ctx, routine.id, edited.revision, false);
   const resumed = await pauseRoutine(ctx, routine.id, paused.revision, true);
   expect(resumed).toMatchObject({ cadence: "hourly", enabled: true, nextDueAt });
+});
+
+test("one tick schedules all due pages and leaves the future hourly check alone", async () => {
+  const { ctx } = await routineFixture();
+  const { storage } = ctx;
+  await storage.records.defineIndexes([routineIndex, occurrenceIndex]);
+  const ids = Array.from({ length: 51 }, (_, i) => `due-${i}`);
+  for (const id of ids) {
+    await saveRecords(storage, [
+      {
+        recordId: storage.records.id(`routine:${id}`),
+        replace: { id, deviceId: "device", enabled: true, active: false, nextDueAt: "2020-01-01T00:00:00.000Z" },
+      },
+    ]);
+  }
+  const enqueued: string[] = [];
+  ctx.automation.enqueue = async ({ input }) => {
+    enqueued.push(String(input?.params?.routineId));
+    return {} as never;
+  };
+  expect(await tick.run(ctx, {})).toEqual({ dispatched: 51, moreDue: false });
+  expect(enqueued.sort()).toEqual(ids.sort());
 });
