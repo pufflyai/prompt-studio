@@ -51,7 +51,7 @@ export const ResourceParamField = (props: ResourceParamFieldProps) => {
     })),
     clearable: !entry.required,
     placeholder: `Select ${entry.label.toLowerCase()}`,
-    searchable: options.length > 5,
+    searchable: entry.resourceType === "project" || options.length > 5,
     searchPlaceholder: `Search ${entry.label.toLowerCase()}…`,
     emptyText: `No ${entry.label.toLowerCase()} available`,
     disabled: disabled || options.length === 0,

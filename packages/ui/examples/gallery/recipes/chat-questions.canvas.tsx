@@ -17,6 +17,7 @@ export default {
 
 export const AsyncQuestions = {
   render: () => <Gallery title="Async questions" example={ChatPanelAsyncQuestionsExamples} />,
+  description: "Open a pending question to see the primary Send answer action beside Skip.",
 } satisfies CanvasFrame;
 
 export const QuestionIdentity = {

@@ -1,4 +1,4 @@
-import { Box, CloseButton, Input, InputGroup } from "@chakra-ui/react";
+import { Box, CloseButton, Input, InputGroup, type InputProps } from "@chakra-ui/react";
 import type { KeyboardEventHandler, ReactNode, Ref } from "react";
 import { ScrollArea, type ScrollAreaProps } from "@/components/primitives/scroll-area";
 import { ScopedDialog as Dialog } from "@/utils/scoped-overlays";
@@ -10,6 +10,10 @@ export interface SearchModalContentProps {
   searchAriaLabel?: string;
   searchIcon?: ReactNode;
   searchInputRef?: Ref<HTMLInputElement>;
+  searchInputProps?: Pick<
+    InputProps,
+    "role" | "aria-autocomplete" | "aria-expanded" | "aria-controls" | "aria-activedescendant"
+  >;
   searchAutoFocus?: boolean;
   showSearch?: boolean;
   title?: string;
@@ -39,6 +43,7 @@ export const SearchModalContent = (props: SearchModalContentProps) => {
     searchAriaLabel = searchPlaceholder,
     searchIcon,
     searchInputRef,
+    searchInputProps,
     searchAutoFocus,
     showSearch = true,
     title,
@@ -67,12 +72,14 @@ export const SearchModalContent = (props: SearchModalContentProps) => {
           {showSearch && (
             <InputGroup startElement={searchIcon} width="full">
               <Input
+                {...searchInputProps}
                 ref={searchInputRef}
                 value={searchValue}
                 placeholder={searchPlaceholder}
                 aria-label={searchAriaLabel}
                 autoComplete="off"
                 autoFocus={searchAutoFocus}
+                data-autofocus={searchAutoFocus ? "" : undefined}
                 mx="xs"
                 h="3rem"
                 variant="borderless"
