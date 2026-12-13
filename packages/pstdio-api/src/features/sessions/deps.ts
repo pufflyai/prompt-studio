@@ -19,5 +19,4 @@ export type SessionsRouteDeps = Pick<
   | "workspaceService"
   | "workspaceCapacityService"
   | "workspaceSessionService"
-> &
-  Pick<Partial<RouteDeps>, "sessionInstructionFiles">;
+>;

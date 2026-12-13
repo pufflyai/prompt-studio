@@ -3,8 +3,9 @@ import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { readMigrationFiles } from "drizzle-orm/migrator";
 import { resolvePgliteOptions } from "./connection.pglite";
-import { migratePglite } from "./migrate-pglite";
+import { applyPgliteMigrations, migratePglite } from "./migrate-pglite";
 import { openPglite } from "./open-pglite";
 
 const migrations = async (source: string[]) => {
@@ -95,5 +96,31 @@ test("a failing later migration rolls back every pending schema change and histo
   } finally {
     await engine.close();
     await rm(folder, { recursive: true, force: true });
+  }
+});
+
+test("upgrading the December 13 nightly preserves session history and durable receipts", async () => {
+  const migrationsFolder = join(import.meta.dirname, "../../drizzle");
+  const history = readMigrationFiles({ migrationsFolder });
+  const engine = await openPglite(":memory:", await resolvePgliteOptions());
+  try {
+    await applyPgliteMigrations(engine, history.slice(0, 4));
+    await engine.exec(`
+      INSERT INTO projects(id,name,shorthand,created_at,updated_at) VALUES ('p','Project','P',now(),now());
+      INSERT INTO sessions(id,title,project_id,created_at,updated_at) VALUES ('s','Saved','p',now(),now());
+      INSERT INTO session_instruction_files(session_id,extension_id,asset) VALUES ('s','example.tool','{}');
+      INSERT INTO session_submissions(project_id,owner_id,extension_id,key,fingerprint,device_id,session_id,
+        queue_position,status,created_at) VALUES ('p','local','example.tool','task','hash','device','s',1,'completed',now());
+    `);
+    await migratePglite(engine, migrationsFolder);
+    const { rows } = await engine.query(`
+      SELECT s.title, r.key, r.status FROM sessions s JOIN session_submissions r ON r.session_id = s.id
+    `);
+    expect(rows).toEqual([{ title: "Saved", key: "task", status: "completed" }]);
+    expect((await engine.query("SELECT to_regclass('public.session_instruction_files') AS retired")).rows).toEqual([
+      { retired: null },
+    ]);
+  } finally {
+    await engine.close();
   }
 });
