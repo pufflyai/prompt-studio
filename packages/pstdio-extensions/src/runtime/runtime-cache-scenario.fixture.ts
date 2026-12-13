@@ -216,3 +216,44 @@ export const runConcurrentLoads = async () => {
     else process.env.PSTDIO_HOME = previousHome;
   }
 };
+
+export const runLiveHostUpgrade = () => {
+  const home = createTempDir();
+  const source = createTempDir();
+  writeExtension(source);
+  const executable = join(createTempDir(), process.platform === "win32" ? "bun.exe" : "bun");
+  copyFileSync(process.execPath, executable);
+  const script = join(createTempDir(), "upgrade.ts");
+  writeFileSync(
+    script,
+    `
+      import { statSync, utimesSync, writeFileSync } from "node:fs";
+      import { join } from "node:path";
+      import { stopExtensionPreparation } from ${JSON.stringify(join(import.meta.dir, "preparation-client.ts"))};
+      import { acceptPreparedRevision, prepareExtensionRevision, preparedRevisionState, readAcceptedRevision }
+        from ${JSON.stringify(join(import.meta.dir, "prepared-revision.ts"))};
+      const source = process.argv[2];
+      try {
+        const first = await prepareExtensionRevision(source);
+        await acceptPreparedRevision(source, first);
+        await stopExtensionPreparation();
+        const copy = ${JSON.stringify(executable)};
+        const stamp = statSync(copy);
+        utimesSync(copy, stamp.atime, new Date(stamp.mtimeMs + 2000));
+        writeFileSync(join(source, "value.txt"), "updated");
+        const previous = await readAcceptedRevision(source);
+        const next = await prepareExtensionRevision(source);
+        await acceptPreparedRevision(source, next, { expectedState: preparedRevisionState(previous) });
+        console.log(JSON.stringify({ first: first.id, next: next.id, accepted: (await readAcceptedRevision(source))?.id }));
+      } finally {
+        await stopExtensionPreparation();
+      }
+    `,
+  );
+  const result = Bun.spawnSync([executable, script, source], { env: { ...process.env, PSTDIO_HOME: home } });
+  expect(result.exitCode, result.stderr.toString()).toBe(0);
+  const { first, next, accepted } = JSON.parse(result.stdout.toString());
+  expect(next).not.toBe(first);
+  expect(accepted).toBe(next);
+  expect(loadInNewProcess(home, source, executable).id).not.toBe(next);
+};
