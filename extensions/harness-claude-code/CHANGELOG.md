@@ -6,10 +6,9 @@ _2026-12-13_
 
 ### Patch Changes
 
-- 2e36f91: Update dashboard and standalone extension dependencies to patched versions of Zod and cross-spawn.
+- 2e36f91: Refresh standalone dependency locks with security fixes.
 - 2269198: Update the bundled Claude Code CLI to 2.1.341.
-- 7e19318: Show queue merges and reorders immediately, accept another drag while a change saves, and refresh only the queue after an edit. Claude follow-ups reuse the cached model catalog without probing the CLI again.
-  When a send is unconfirmed, keep the text in the composer and let people resume sending from the conversation.
+- 7e19318: Claude follow-ups reuse the cached model catalog without probing the CLI again.
 
 ## 0.48.4
 

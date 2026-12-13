@@ -6,7 +6,7 @@ _2026-12-13_
 
 ### Patch Changes
 
-- 2e36f91: Update dashboard and standalone extension dependencies to patched versions of Zod and cross-spawn.
+- 2e36f91: Refresh standalone dependency locks with security fixes.
 - 2269198: Update the bundled Codex CLI to 0.176.0.
 
 ## 0.48.4
