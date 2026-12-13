@@ -28,16 +28,24 @@ test("the project picker focuses search and lets the keyboard open a filtered pr
   await expect(preview.getByRole("banner", { name: "App header" }).getByText("Studio", { exact: true })).toBeVisible();
 });
 
-test("a resource form's project selector focuses search and accepts an arrow-key choice", async ({ page }) => {
-  const preview = await openCanvasPreview(
-    page,
-    "packages/pstdio-dashboard/src/shared/command-params/dashboard-param-field.canvas.tsx#TemplateAndResourceDropdowns",
-  );
-  await preview.getByRole("button", { name: "Select project", exact: true }).click();
-  const search = preview.getByRole("textbox", { name: "Search project…" });
-  await expect(search).toBeFocused();
-  await page.keyboard.press("ArrowDown");
-  await page.keyboard.press("ArrowDown");
-  await page.keyboard.press("Enter");
-  await expect(preview.getByRole("button", { name: "Prompt Studio Docs", exact: true })).toBeVisible();
-});
+for (const [field, frame] of [
+  ["project", "TemplateAndResourceDropdowns"],
+  ["resource", "MixedResourceChoices"],
+]) {
+  test(`a form's ${field} selector focuses search and accepts an arrow-key project choice`, async ({ page }) => {
+    const preview = await openCanvasPreview(
+      page,
+      `packages/pstdio-dashboard/src/shared/command-params/dashboard-param-field.canvas.tsx#${frame}`,
+    );
+    await preview.getByRole("button", { name: `Select ${field}`, exact: true }).click();
+    const search = preview.getByRole("textbox", { name: `Search ${field}…` });
+    await expect(search).toBeFocused();
+    await page.keyboard.type("Prompt Studio");
+    const docs = preview.getByRole("menuitem", { name: "Prompt Studio Docs", exact: true });
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await expect(docs).toHaveAttribute("data-highlighted", "");
+    await page.keyboard.press("Enter");
+    await expect(preview.getByRole("button", { name: "Prompt Studio Docs", exact: true })).toBeVisible();
+  });
+}

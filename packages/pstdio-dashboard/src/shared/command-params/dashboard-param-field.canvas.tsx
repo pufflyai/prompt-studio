@@ -94,7 +94,7 @@ const projectEntry = {
   required: true,
   resourceType: "project",
 } satisfies CommandParamEntry;
-const DashboardParamFieldsPreview = () => {
+const DashboardParamFieldsPreview = (props: { untypedResource?: boolean }) => {
   // The sandboxed preview has no persistent browser session.
   if (window.origin === "null") Object.defineProperty(window, "localStorage", { value: undefined });
   const [project, setProject] = useState<CommandParamValue>("");
@@ -113,7 +113,11 @@ const DashboardParamFieldsPreview = () => {
               <Stack gap="0">
                 <ResourceParamField
                   workbench={workbench}
-                  entry={projectEntry}
+                  entry={
+                    props.untypedResource
+                      ? { ...projectEntry, label: "Resource", resourceType: undefined }
+                      : projectEntry
+                  }
                   value={project}
                   disabled={false}
                   onChange={setProject}
@@ -157,4 +161,8 @@ export default meta;
 type Story = CanvasFrame<typeof meta>;
 export const TemplateAndResourceDropdowns: Story = {
   id: "commandparams-dashboardparamfields--template-and-resource-dropdowns",
+};
+export const MixedResourceChoices: Story = {
+  id: "commandparams-dashboardparamfields--mixed-resource-choices",
+  args: { untypedResource: true },
 };
