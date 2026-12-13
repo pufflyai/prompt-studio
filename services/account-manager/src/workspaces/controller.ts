@@ -17,7 +17,7 @@ const runtimeScopes = [
   "conversations:read",
   "previews:open",
 ];
-const principal = z.object({ id: z.uuid(), name: z.string() });
+const principal = z.object({ id: z.uuid(), name: z.string(), templates: z.array(z.string()) });
 const principals = z.object({ items: z.array(principal) });
 const key = z.object({ token: z.string().min(1) });
 const keyLifetimeMs = 5 * 60_000;
@@ -43,9 +43,9 @@ export function createWorkspaceController(options: ControllerOptions, request = 
       signal: AbortSignal.any([AbortSignal.timeout(37_000), ...(init?.signal ? [init.signal] : [])]),
     });
 
-  const post = (path: string, body: unknown) =>
+  const manage = (method: "POST" | "PATCH", path: string, body: unknown) =>
     send(operatorToken, path, {
-      method: "POST",
+      method,
       body: JSON.stringify(body),
       headers: { "content-type": "application/json" },
     });
@@ -57,7 +57,7 @@ export function createWorkspaceController(options: ControllerOptions, request = 
   };
 
   const provision = async (name: string) => {
-    const created = await post("/v1/principals", { name, scopes: runtimeScopes, templates });
+    const created = await manage("POST", "/v1/principals", { name, scopes: runtimeScopes, templates });
     if (created.status === 201) return principal.parse(await created.json());
     await created.body?.cancel();
     if (created.status === 409) {
@@ -75,12 +75,19 @@ export function createWorkspaceController(options: ControllerOptions, request = 
       .digest("hex");
     const name = `pstdio-cloud-${digest}`;
     const current = (await findPrincipal(name)) ?? (await provision(name));
+    // Retain access to existing workspaces after a family is removed from launch policy.
+    const permitted = [...new Set([...current.templates, ...templates])].sort();
+    if (permitted.length !== current.templates.length) {
+      const updated = await manage("PATCH", `/v1/principals/${current.id}`, { templates: permitted });
+      await updated.body?.cancel();
+      if (!updated.ok) throw new Error("Controller principal grants could not be updated");
+    }
     const expires = Date.now() + keyLifetimeMs;
-    const issued = await post(`/v1/principals/${current.id}/keys`, {
+    const issued = await manage("POST", `/v1/principals/${current.id}/keys`, {
       request_id: crypto.randomUUID(),
       expires_at: new Date(expires).toISOString(),
       scopes: runtimeScopes,
-      templates,
+      templates: permitted,
     });
     if (!issued.ok) throw new Error("Controller credential unavailable");
     const { token } = key.parse(await issued.json());
@@ -108,12 +115,21 @@ export function createWorkspaceController(options: ControllerOptions, request = 
     return next;
   };
 
-  return {
-    async request(accountId: string, path: string, init: RequestInit) {
-      const { token } = await credential(accountId);
+  const withCredential = async <T>(
+    accountId: string,
+    use: (request: (path: string, init?: RequestInit) => Promise<Response>, expires: number) => Promise<T>,
+  ) => {
+    const { token, expires } = await credential(accountId);
+    const request = async (path: string, init?: RequestInit) => {
       const response = await send(token, path, init);
       if (response.status === 401 && credentials.get(accountId)?.token === token) credentials.delete(accountId);
       return response;
-    },
+    };
+    return use(request, expires);
+  };
+  return {
+    request: (accountId: string, path: string, init: RequestInit) =>
+      withCredential(accountId, (request) => request(path, init)),
+    withCredential,
   };
 }

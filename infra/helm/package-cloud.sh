@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# The upstream OCI package is not anonymously readable. Bundle the chart from
-# the public source commit that corresponds to its release instead.
-pocketcoder_revision=9859e0682034fe19f83b861e08066a1663894197
-pocketcoder_version=0.15.5
+# The Cloud controller needs the upstream account-scoped activity routes.
+# Bundle the chart from the exact source revision used for the controller image.
+pocketcoder_revision=5c969931872bd442335474e43112291d7af6a04c
+pocketcoder_version=0.15.5-post.5c969931
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 destination="${1:-$PWD}"
 mkdir -p "$destination"

@@ -2,10 +2,12 @@ import { identitySchema } from "pstdio-sync-contracts";
 import { z } from "zod";
 import { readBearer } from "../device-http";
 import { type ControllerOptions, createWorkspaceController } from "./controller";
+import { openWorkspacePreview, type WorkspacePreviewOrigins } from "./preview";
 
 export interface WorkspaceGatewayOptions {
   managerOrigin: string;
   controller: ControllerOptions;
+  preview?: WorkspacePreviewOrigins;
 }
 
 const account = z.object({ accountId: identitySchema, deviceId: identitySchema, expiresAt: z.iso.datetime() });
@@ -14,7 +16,7 @@ const workspaceRead = new RegExp(
   `^/v1/workspaces/${workspaceId}(?:/(?:changes|logs|conversation(?:/open)?|previews))?$`,
 );
 const workspaceStop = new RegExp(`^/v1/workspaces/${workspaceId}/cancel$`);
-const workspacePreview = new RegExp(`^/v1/workspaces/${workspaceId}/previews/[a-zA-Z0-9_-]{1,128}$`);
+const workspacePreview = new RegExp(`^/v1/workspaces/(${workspaceId})/previews/([a-z][a-z0-9-]{0,19})$`);
 const templateRead = /^\/v1\/templates(?:\/[a-zA-Z0-9_.-]{1,128})?$/;
 const workspaceCreate = z.strictObject({
   external_id: z.string().trim().min(1).max(256),
@@ -27,9 +29,7 @@ const workspaceCreate = z.strictObject({
 const reply = (status: number, body: unknown) =>
   Response.json(body, { status, headers: { "cache-control": "no-store" } });
 
-interface Operation {
-  kind: "read" | "create" | "stop" | "preview";
-}
+type Operation = { kind: "read" | "create" | "stop" } | { kind: "preview"; workspaceId: string; name: string };
 
 function operation(method: string, path: string): Operation | undefined {
   if (
@@ -43,7 +43,8 @@ function operation(method: string, path: string): Operation | undefined {
   if (method === "POST") {
     if (path === "/v1/workspaces") return { kind: "create" };
     if (workspaceStop.test(path)) return { kind: "stop" };
-    if (workspacePreview.test(path)) return { kind: "preview" };
+    const preview = workspacePreview.exec(path);
+    if (preview) return { kind: "preview", workspaceId: preview[1]!, name: preview[2]! };
   }
 }
 
@@ -74,13 +75,6 @@ async function prepareRequest(
       headers: { "content-type": "application/json", "idempotency-key": input.key },
     };
   }
-  if (operation.kind === "preview")
-    return {
-      method,
-      signal,
-      body: JSON.stringify({ session: { mode: "top_level" } }),
-      headers: { "content-type": "application/json" },
-    };
   return { method, signal };
 }
 
@@ -101,6 +95,30 @@ async function forwardResponse(upstream: Response) {
 export function createWorkspaceGateway(options: WorkspaceGatewayOptions, request = fetch) {
   const controller = createWorkspaceController(options.controller, request);
   const checkUrl = `${options.managerOrigin}/v1/workspace-access/check`;
+  const authorize = async (grant: string, signal: AbortSignal) => {
+    const response = await request(checkUrl, {
+      method: "POST",
+      headers: { authorization: `Bearer ${grant}` },
+      redirect: "error",
+      signal: AbortSignal.any([AbortSignal.timeout(5000), signal]),
+    });
+    if (response.status === 401) return null;
+    if (!response.ok) throw new Error("Workspace authorization unavailable");
+    return account.parse(await response.json());
+  };
+
+  const preview = async (
+    target: Extract<Operation, { kind: "preview" }>,
+    identity: z.infer<typeof account>,
+    signal: AbortSignal,
+  ) => {
+    const origins = options.preview;
+    if (!origins) return reply(503, { error: "Cloud preview service unavailable" });
+    const upstream = await controller.withCredential(identity.accountId, (request, credentialExpires) =>
+      openWorkspacePreview({ ...target, origins, identity, request, credentialExpires, signal }),
+    );
+    return await forwardResponse(upstream);
+  };
 
   return async (incoming: Request) => {
     const url = new URL(incoming.url);
@@ -112,15 +130,10 @@ export function createWorkspaceGateway(options: WorkspaceGatewayOptions, request
     if (!grant || grant.length > 4096) return reply(401, { error: "Cloud sign-in required" });
 
     try {
-      const response = await request(checkUrl, {
-        method: "POST",
-        headers: { authorization: `Bearer ${grant}` },
-        redirect: "error",
-        signal: AbortSignal.any([AbortSignal.timeout(5000), incoming.signal]),
-      });
-      if (response.status === 401) return reply(401, { error: "Cloud sign-in required" });
-      if (!response.ok) throw new Error("Workspace authorization unavailable");
-      const identity = account.parse(await response.json());
+      const identity = await authorize(grant, incoming.signal);
+      if (!identity) return reply(401, { error: "Cloud sign-in required" });
+
+      if (target.kind === "preview") return await preview(target, identity, incoming.signal);
 
       const forward = await prepareRequest(incoming, target, options.controller.templates);
       if (forward instanceof Response) return forward;

@@ -33,7 +33,9 @@ Set `manager.image`, `relay.image`, and `workspaces.image` to digest-pinned imag
 The `workspaces.image` uses the Account Manager image from the same release and
 runs its workspace API entry point as a separate Deployment.
 Set `pocketcoder.image.repository` and `pocketcoder.image.digest` to the
-corresponding upstream controller image built for the pinned chart release.
+controller image built from `5c969931872bd442335474e43112291d7af6a04c`, the
+upstream revision with per-account workspace activity. Build `deploy/image/server.Dockerfile`
+from that revision and use its published digest.
 Set `imagePullSecrets` when the registry requires authentication. The published
 Account Manager and Relay images run in the same form as the portable Compose
 release.
@@ -56,6 +58,19 @@ For a new deployment, bootstrap the Account Manager signing keys in its
 database and supply the public JWKS, issuer and relay audience in
 `RELAY_ACCESS_TRUST`. Preserve the existing trust document and key database on
 a migration. See the [portable deployment guide](../../documentation/guides/development/0012-portable-cloud-deployment.md).
+
+## Public HTTPS
+
+For DOKS Gateway API, set `service.beta.kubernetes.io/do-loadbalancer-type` to
+`REGIONAL` in the Gateway infrastructure annotations to use the dual-stack
+HTTP load balancer. Publish both address records and test them independently.
+Use a separate registrable domain for workspace content. Set
+`WORKSPACES_PREVIEW_VIEW_ORIGIN` only after configuring the controller’s
+`POCKETCODER_PUBLIC_VIEWS` with that view origin, the Cloud API origin, and the
+trusted ingress and workspace gateway peers. Keep the controller’s API service
+internal and publish the view traffic through the separate view ingress. The
+controller mints one-use invitations with a grant limited to the account,
+requested preview, and current authorization lifetime.
 
 ## Package and render
 

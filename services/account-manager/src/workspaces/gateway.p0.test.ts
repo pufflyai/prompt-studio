@@ -6,7 +6,17 @@ const controllerOrigin = "http://controller.fixture.test";
 const workspaceId = "2aaea07d-92a5-4b52-870f-f882416517e4";
 const principalId = "9ac44220-a5fc-451d-8415-184a3f031307";
 
-function fixture() {
+function workspaceResponse(url: URL, previewOrigin?: string) {
+  if (url.pathname.endsWith("/preview-grants")) return Response.json({}, { status: 201 });
+  if (url.pathname.endsWith("/previews/web"))
+    return Response.json({
+      url: `https://${workspaceId.replaceAll("-", "")}-web.${previewOrigin}/.pc/open?token=fixture-only`,
+      expires_at: new Date(Date.now() + 70_000).toISOString(),
+    });
+  return Response.json({ id: workspaceId, deadline_at: new Date(Date.now() + 90_000).toISOString() });
+}
+
+function fixture(previewOrigin?: string) {
   let revoked = false;
   const calls: { url: string; token: string | null; body?: string }[] = [];
   const stub = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -20,7 +30,7 @@ function fixture() {
       return Response.json({
         accountId: "fixture-account",
         deviceId: "fixture-device",
-        expiresAt: new Date().toISOString(),
+        expiresAt: new Date(Date.now() + 120_000).toISOString(),
       });
     }
     if (url.pathname === "/v1/principals" && init?.method !== "POST") return Response.json({ items: [] });
@@ -29,16 +39,17 @@ function fixture() {
       expect(body.scopes).not.toContain("admin");
       expect(body.scopes).not.toContain("templates:write");
       expect(body.templates).toEqual(["web-preview"]);
-      return Response.json({ id: principalId, name: body.name }, { status: 201 });
+      return Response.json({ id: principalId, name: body.name, templates: body.templates }, { status: 201 });
     }
     if (url.pathname === `/v1/principals/${principalId}/keys`)
       return Response.json({ token: "scoped-controller-key" }, { status: 201 });
     expect(token).toBe("Bearer scoped-controller-key");
-    return Response.json({ id: workspaceId });
+    return workspaceResponse(url, previewOrigin);
   }) as typeof fetch;
   const gateway = createWorkspaceGateway(
     {
       managerOrigin,
+      ...(previewOrigin && { preview: { api: new URL(managerOrigin), views: new URL("https://views.fixture.net") } }),
       controller: {
         origin: controllerOrigin,
         operatorToken: "fixture-operator-key",
@@ -103,4 +114,33 @@ test("rejects unknown templates and controller action injection before issuing a
       .status,
   ).toBe(404);
   expect(calls.filter(({ url }) => url.startsWith(controllerOrigin))).toHaveLength(0);
+});
+
+test("opens a one-use invitation on the deployment view host with a bounded grant", async () => {
+  const { call, calls } = fixture("views.fixture.net");
+  const now = Date.now();
+  const response = await call(`/v1/workspaces/${workspaceId}/previews/web`, {
+    method: "POST",
+    headers: { authorization: "Bearer workspace-grant" },
+    body: JSON.stringify({ session: { mode: "local" } }),
+  });
+  expect(response.status).toBe(200);
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  const body = await response.json();
+  expect(new URL(body.url).hostname).toBe(`${workspaceId.replaceAll("-", "")}-web.views.fixture.net`);
+  expect(Date.parse(body.expires_at) - now).toBeLessThan(61_000);
+  const grant = JSON.parse(calls.at(-2)!.body!);
+  expect(grant.previews).toEqual(["web"]);
+  expect(JSON.parse(calls.at(-1)!.body!)).toEqual({ session: { mode: "top_level" }, grantId: grant.id });
+  expect(calls.at(-2)?.token).toBe(calls.at(-1)?.token);
+});
+
+test("rejects an invitation returned on a different deployment's view host", async () => {
+  const { call } = fixture("views.other.test");
+  const response = await call(`/v1/workspaces/${workspaceId}/previews/web`, {
+    method: "POST",
+    headers: { authorization: "Bearer workspace-grant" },
+  });
+  expect(response.status).toBe(503);
+  expect(await response.text()).not.toContain("fixture-only");
 });

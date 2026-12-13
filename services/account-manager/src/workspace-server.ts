@@ -13,12 +13,17 @@ const address = z
       !value.hash,
   )
   .transform((url) => url.href.replace(/\/+$/, ""));
+const publicOrigin = z
+  .url()
+  .transform((value) => new URL(value))
+  .refine((url) => url.protocol === "https:" && !url.username && !url.password && url.href === `${url.origin}/`);
 const config = z
   .object({
     WORKSPACES_ACCOUNT_MANAGER_ORIGIN: address,
     WORKSPACES_ACCOUNT_MANAGER_INTERNAL_ORIGIN: address.optional(),
     WORKSPACES_CONTROLLER_ORIGIN: address,
     WORKSPACES_CONTROLLER_OPERATOR_TOKEN: z.string().min(1),
+    WORKSPACES_PREVIEW_VIEW_ORIGIN: publicOrigin.optional(),
     WORKSPACES_TEMPLATES: z
       .string()
       .transform((value) =>
@@ -39,6 +44,10 @@ const server = Bun.serve({
   idleTimeout: 50,
   fetch: createWorkspaceGateway({
     managerOrigin: config.WORKSPACES_ACCOUNT_MANAGER_INTERNAL_ORIGIN ?? config.WORKSPACES_ACCOUNT_MANAGER_ORIGIN,
+    preview: config.WORKSPACES_PREVIEW_VIEW_ORIGIN && {
+      api: new URL(new URL(config.WORKSPACES_ACCOUNT_MANAGER_ORIGIN).origin),
+      views: config.WORKSPACES_PREVIEW_VIEW_ORIGIN,
+    },
     controller: {
       origin: config.WORKSPACES_CONTROLLER_ORIGIN,
       issuer: config.WORKSPACES_ACCOUNT_MANAGER_ORIGIN,
