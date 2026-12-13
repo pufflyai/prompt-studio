@@ -2,6 +2,7 @@ import type { ExtensionAssetsApi } from "./assets";
 import type { JsonObject, JsonValue } from "./json";
 import type { ExtensionResourcesApi as LegacyResourcesApi, ResourceIdentity } from "./resources";
 import type { ExtensionBlobsApi } from "./storage";
+import type { RecordReadModels } from "./storage-read-models";
 
 /** Host-issued observation of one project space and epoch; never a wall-clock timestamp. */
 export type RecordPosition = string;
@@ -134,6 +135,8 @@ export type ExtensionResourcesApi = RecordsResourcesApi;
 
 /** One owner's records in the bound project space; all writes are locally durable. */
 export interface Records {
+  /** Bounded reads over this owner's admitted declarations. */
+  readModels: RecordReadModels;
   ids: {
     create(prefix?: string): string;
     /** Deterministic UUIDv8 under the current run, project, space and owner. */

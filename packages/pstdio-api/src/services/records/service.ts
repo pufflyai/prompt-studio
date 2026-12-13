@@ -176,6 +176,7 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
       assets,
       serial: run,
       migrate,
+      readModels: readModels.forOwner(owner),
       positions: {
         between(a, b) {
           assertProject(owner);

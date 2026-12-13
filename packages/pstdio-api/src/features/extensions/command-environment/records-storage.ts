@@ -2,6 +2,7 @@ import { canonicalExtensionId } from "pstdio-api-contracts/extension-host";
 import type { RecordsStorageApi } from "pstdio-api-contracts/extension-kernel";
 import type { InvocationScope } from "pstdio-extensions";
 import type { RecordsService } from "../../../services/records/types";
+import { createScopedRecordModelReads } from "./record-model-reads";
 
 const migrationDeferred = new Error("Migration deferred to the published source");
 
@@ -25,9 +26,11 @@ export const createRecordsStorageApi = (input: {
     linksReadOnly: input.resourceLinksReadOnly,
   };
   const records = input.records.forOwner(owner);
+  const readModels = input.scope ? createScopedRecordModelReads(records.readModels, input.scope) : records.readModels;
   const assets = input.records.forAssets(owner);
   const guardedRecords = new Proxy(records, {
     get(target, key, receiver) {
+      if (key === "readModels") return readModels;
       if (key === "commit")
         return async (...args: Parameters<typeof records.commit>) => {
           await input.access.write();

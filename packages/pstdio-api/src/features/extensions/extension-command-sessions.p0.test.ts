@@ -156,7 +156,9 @@ const createSessionEnvironment = (
       projectId: "project-1",
     },
   );
-  return signal ? environment.withScope!({ signal, register: () => {}, close: async () => {} }) : environment;
+  return signal
+    ? environment.withScope!({ signal, readSignal: signal, register: () => {}, close: async () => {} })
+    : environment;
 };
 const startedHarness = () =>
   mock((_input: unknown) => ({

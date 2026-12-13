@@ -14,6 +14,8 @@ export interface InvocationScope {
   collectionQuery?: import("./collection-query").CollectionQueryPolicy;
   /** Aborted when the host cancels the invocation. */
   readonly signal: AbortSignal;
+  /** Presentation reads end synchronously when cleanup starts, before any disposer awaits. */
+  readonly readSignal: AbortSignal;
   /** Registers cleanup for a resource this invocation created. */
   register(dispose: ScopeDisposer): void;
   /** Releases every registered resource, in reverse order. Runs once. */
@@ -28,6 +30,8 @@ export const createInvocationScope = (input: {
   parent?: AbortSignal;
 }): InvocationScope => {
   const controller = new AbortController();
+  const reads = new AbortController();
+  const readSignal = AbortSignal.any([controller.signal, reads.signal]);
   const disposers: ScopeDisposer[] = [];
   let closing: Promise<void> | undefined;
   let detachParent = () => {};
@@ -51,6 +55,7 @@ export const createInvocationScope = (input: {
     get signal() {
       return controller.signal;
     },
+    readSignal,
     register(dispose) {
       // A cancelled invocation may still be running when it creates a resource. Release it at
       // once rather than holding it until a handler that ignores cancellation finally returns.
@@ -61,6 +66,7 @@ export const createInvocationScope = (input: {
       disposers.push(dispose);
     },
     close() {
+      reads.abort(new DOMException("Invocation reads closed", "AbortError"));
       closing ??= disposeAll();
       return closing;
     },

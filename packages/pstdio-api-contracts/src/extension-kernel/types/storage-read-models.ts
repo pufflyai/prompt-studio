@@ -64,10 +64,11 @@ export interface RecordReadModelBundle {
   plans: Readonly<Record<string, RecordReadModelPlan>>;
 }
 
-export type RecordModelReadAt = string & { readonly __modelReadAt: unique symbol };
-export type RecordModelBinding = string & { readonly __modelBinding: unique symbol };
-export type RecordModelSelection = string & { readonly __modelSelection: unique symbol };
-export type RecordModelCursor = string & { readonly __modelCursor: unique symbol };
+/** Structural brands keep the host and self-contained published SDK declarations compatible. */
+export type RecordModelReadAt = string & { readonly __modelReadAt: "RecordModelReadAt" };
+export type RecordModelBinding = string & { readonly __modelBinding: "RecordModelBinding" };
+export type RecordModelSelection = string & { readonly __modelSelection: "RecordModelSelection" };
+export type RecordModelCursor = string & { readonly __modelCursor: "RecordModelCursor" };
 export interface RecordModelReadOptions {
   signal?: AbortSignal;
 }

@@ -48,6 +48,7 @@ export const createOwnerRecords = (input: {
   serial: <T>(key: string, run: () => Promise<T>) => Promise<T>;
   migrate: Records["migrate"];
   positions: Records["positions"];
+  readModels: Records["readModels"];
 }) => {
   const { ownerId, signal } = input.owner;
   const key = `${ownerKey(input.owner)}:${ownerId}`;
@@ -167,6 +168,7 @@ export const createOwnerRecords = (input: {
     });
   };
   const api: Records = {
+    readModels: input.readModels,
     ids: {
       create: createStorageId,
       derive(n) {

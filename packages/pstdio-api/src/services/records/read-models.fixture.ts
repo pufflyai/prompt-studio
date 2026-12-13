@@ -85,8 +85,11 @@ export const readModelHostFixture = async (options: { externalInputs?: boolean; 
           parameters,
           revision: { scope: scope(input.owner), hash: current.hash },
           async close() {
-            await beforeInputClose?.();
-            await handle.close();
+            try {
+              await beforeInputClose?.();
+            } finally {
+              await handle.close();
+            }
           },
         };
       } catch (error) {
@@ -168,7 +171,7 @@ export const readModelHostFixture = async (options: { externalInputs?: boolean; 
       };
     },
   };
-  const { records } = createAppRecordsServices({
+  const { records, core } = createAppRecordsServices({
     home,
     storageRoot: join(home, "storage"),
     deviceId: "model-device",
@@ -194,6 +197,7 @@ export const readModelHostFixture = async (options: { externalInputs?: boolean; 
   return {
     home,
     records,
+    core,
     owner,
     local,
     configure,
