@@ -144,11 +144,11 @@ jobs:
           path: test-results/ci
       - name: Prepare browser prerequisites
         if: matrix.browser
-        run: |
-          bun run --cwd packages/e2e playwright install --with-deps chromium firefox
-          sudo apt-get install -y openbox x11-utils
+        run: bash scripts/ci/install-host-browsers.sh
       - name: Run assigned review checks in the disposable checkout
         env:
+          CI_PROFILE: production
+          E2E_REQUIRE_WEBVIEW_BROWSERS: "1"
           REVIEW_GROUP: ${{ matrix.name }}
           PSTDIO_HOME: ${{ runner.temp }}/runtime-home
         run: xvfb-run -a bun --no-orphans scripts/ci/hosted-review.ts run
@@ -1160,7 +1160,7 @@ jobs:
           bun-version-file: package.json
       - name: Provision Chromium for packaged CLI checks
         if: matrix.suite == 'cli'
-        run: bunx playwright@1.60.0 install --with-deps chromium
+        run: bash scripts/ci/install-host-browsers.sh
       - name: "[phase:install] Install dependencies and restore build cache"
         uses: ./.github/actions/setup-ci-cache
         with:

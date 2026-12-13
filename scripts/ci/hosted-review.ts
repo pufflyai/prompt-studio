@@ -19,6 +19,10 @@ const group = (run: PlannedRun) => {
   if (run.priority === "P0" && run.runner === "bun") return "unit";
   if (run.priority === "P0" && run.runner === "api") return "api-unit";
   if (run.runner === "integration" || run.job.startsWith("contracts-")) return "contracts";
+  if (run.smoke || run.job === "local-additions") return "smoke-and-additions";
+  // Pair adjacent shards on broad reviews. Each keeps its own identity and evidence.
+  const shard = /^(.*)-(\d+)\/(\d+)$/.exec(run.job);
+  if (shard && Number(shard[3]) >= 4) return `${shard[1]}-pair-${Math.ceil(Number(shard[2]) / 2)}`;
   return run.job;
 };
 
@@ -31,7 +35,9 @@ const planReview = async () => {
   const matrix = [...groups].map((name) => ({
     name,
     browser: testPlan.runs.some(
-      (run) => group(run) === name && ["app", "packaged-browser", "desktop", "component", "vite"].includes(run.runner),
+      (run) =>
+        group(run) === name &&
+        ["app", "packaged-cli", "packaged-browser", "desktop", "component", "vite"].includes(run.runner),
     ),
   }));
   matrix.push({ name: "checks", browser: false });
