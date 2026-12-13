@@ -22,6 +22,39 @@ const messages = {
     "Check that a compatible Supervisor extension is installed and that the Slack channel is approved.",
   ),
   agent_off: l10n("conversations.agentOff", "Supervisor is off. Turn it on to accept new Slack messages."),
+  request_failed: l10n("conversations.requestFailed", "The request did not complete. Check the session for details."),
+  execution_device_unavailable: l10n(
+    "conversations.executionDeviceUnavailable",
+    "The session is unavailable on the assigned device. Check the connection and the Slack binding.",
+  ),
+  binding_changed: l10n(
+    "conversations.bindingChanged",
+    "The Slack binding changed before this request could finish. Check the current binding.",
+  ),
+  delivery_uncertain: l10n(
+    "conversations.deliveryUncertain",
+    "Delivery could not be confirmed. Check the Slack thread before sending the reply again.",
+  ),
+  delivery_failed: l10n(
+    "conversations.deliveryFailed",
+    "The reply could not be delivered. Check the Slack connection.",
+  ),
+  access_denied: l10n(
+    "conversations.deliveryAccessDenied",
+    "This conversation is no longer authorized to send replies. Check the Slack binding.",
+  ),
+  platform_rejected: l10n(
+    "conversations.deliveryRejected",
+    "Slack rejected the reply. Check the connection and the app’s permissions in the channel.",
+  ),
+  rate_limited: l10n(
+    "conversations.deliveryRateLimited",
+    "Slack limited how many replies could be sent. Check the Slack thread.",
+  ),
+  retry_window_expired: l10n(
+    "conversations.deliveryRetryExpired",
+    "The time allowed to retry this delivery expired. Check the Slack thread.",
+  ),
 };
 const frenchMessages: Readonly<Record<string, string>> = french;
 

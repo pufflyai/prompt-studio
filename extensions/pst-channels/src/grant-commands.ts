@@ -12,9 +12,21 @@ import { channelsChanged } from "./store";
 const subjectKind = params.select({
   label: l10n("grants.subject", "Authorized task"),
   options: [
-    { value: "human", label: "My dashboard actions" },
-    { value: "session-request", label: "Specific session request" },
-    { value: "automation", label: "Specific automation run" },
+    {
+      value: "human",
+      label: "My dashboard actions",
+      localizedLabel: l10n("grants.subjectHuman", "My dashboard actions"),
+    },
+    {
+      value: "session-request",
+      label: "Specific session request",
+      localizedLabel: l10n("grants.subjectSessionRequest", "Specific session request"),
+    },
+    {
+      value: "automation",
+      label: "Specific automation run",
+      localizedLabel: l10n("grants.subjectAutomation", "Specific automation run"),
+    },
   ],
   required: true,
 });
