@@ -134,20 +134,27 @@ test("adding a workspace and saving private text share the same device boundary"
     });
 
     expect(reply.status).toBe(400);
-
     expect((await reply.json()).error).toContain("does not contain this device's private project data");
-
     expect(await privateText.read("note")).toBe("synthetic private text");
 
+    const privateRoot = join(parent, "host-state", "native-account.json.private-projects");
+    const [device] = await readdir(privateRoot);
+    const [ownerDirectory] = await readdir(join(privateRoot, device));
+    const stored = join(privateRoot, device, ownerDirectory);
+    const [bytes] = (await readdir(stored)).filter((name) => name !== "manifest.json");
+    await rm(join(stored, bytes));
+    expect(await privateText.read("note")).toBeUndefined();
     await expectRejection(bind()).toThrow("does not contain this device's private project data");
-
     await privateText.delete("note");
+    await expectRejection(bind()).toThrow("does not contain this device's private project data");
+    await host.deps.accountService.privateData.delete(project.id, true);
 
     await bind();
-
-    await expectRejection(privateText.write("note", "another entry")).toThrow("outside the shared project tree");
-
-    expect(await privateText.read("note")).toBeUndefined();
+    const fresh = await host.deps.projectService.create({ name: "Third project" });
+    await host.deps.accountService.registerLocalProject(fresh.id);
+    const unrelated = host.deps.accountService.privateData.storage(fresh.id, "example.private");
+    await expectRejection(unrelated.write("note", "another entry")).toThrow("outside the shared project tree");
+    expect(await unrelated.read("note")).toBeUndefined();
   } finally {
     await host.close();
     await rm(parent, { recursive: true, force: true });

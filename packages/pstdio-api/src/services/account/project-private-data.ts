@@ -5,13 +5,8 @@ import { z } from "zod";
 import { AccountRequestError } from "./account-errors";
 import { readPrivateFile, serializeNativeWrite, writePrivateFile } from "./private-file";
 import { privateProjectsRoot, withPrivateStorageWrite } from "./private-project-location";
+import { emptyPrivateManifest, type privateEntryReference, privateManifestSchema } from "./private-project-manifest";
 
-const reference = z.strictObject({
-  extensionId: z.string(),
-  key: z.string(),
-  file: z.string().regex(/^[a-f0-9]{64}$/),
-});
-const schema = z.strictObject({ sealed: z.boolean(), decisionRequired: z.boolean(), entries: z.array(reference) });
 const storedText = z.string().optional();
 const readText = (root: string, file: string) => readPrivateFile(join(root, file), storedText, undefined);
 const identity = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -39,8 +34,7 @@ export const createProjectPrivateData = (input: {
     const path = await paths(projectId);
     return serializeNativeWrite(path.manifest, () => action(path));
   };
-  const read = (manifest: string) =>
-    readPrivateFile(manifest, schema, { sealed: false, decisionRequired: false, entries: [] });
+  const read = (manifest: string) => readPrivateFile(manifest, privateManifestSchema, emptyPrivateManifest());
   const hasPrivateFiles = async (root: string) => {
     const files = await readdir(root).catch((error: NodeJS.ErrnoException) => {
       if (error.code === "ENOENT") return [];
@@ -61,7 +55,7 @@ export const createProjectPrivateData = (input: {
   };
   return {
     storage(projectId: string, extensionId: string) {
-      const find = (entries: z.infer<typeof reference>[], key: string) =>
+      const find = (entries: z.infer<typeof privateEntryReference>[], key: string) =>
         entries.find((entry) => entry.extensionId === extensionId && entry.key === key);
       return {
         read: (key: string) =>
