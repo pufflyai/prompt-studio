@@ -57,7 +57,7 @@ pst pstdio.agents history collect-assets --cursor <nextCursor>
 
 Omit the cursor to start a new sweep. Older hosts have no collection result. If the owner has active transfers or an unverified sync root, the host keeps the bytes and returns the reason.
 
-**Private owner memory:** USER.md remains disabled, including on local single-owner projects. A status check before a save cannot fence Cloud enrollment or prevent already saved assets/provenance from being copied. The current public host has no pre-conversion private-data guard. Local-only owner memory requires that guard and an explicit private-data export/delete decision before any extension bytes sync. Shared or cross-device private memory needs its own qualified capability. Store only project knowledge suitable for project storage.
+**Private owner memory:** USER.md remains disabled, including on local single-owner projects. The host's private storage and conversion guard protect files written through the private storage API. Enabling USER.md also requires an owner editing flow and a way to include its contents in a run without copying them into shared session or recovery data. Store project knowledge suitable for project storage.
 
 ## Uncertain wakes
 
