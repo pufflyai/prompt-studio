@@ -1,6 +1,6 @@
 import type { CommandContext, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { resolveAgentRequest } from "./agent-target";
-import { type Delivery, type DeliveryTransport, dispatchDelivery } from "./delivery";
+import { type Delivery, type DeliveryAuthorization, type DeliveryTransport, dispatchDelivery } from "./delivery";
 import { maxSlackMessageLength } from "./gateway-protocol";
 import {
   allowsInbound,
@@ -186,7 +186,7 @@ const dispatchReply = (
   reply: Delivery,
   running: Connection,
   transport: DeliveryTransport,
-  authorize: () => Promise<boolean>,
+  authorize: () => Promise<DeliveryAuthorization>,
 ) =>
   dispatchDelivery({
     id: reply.id,
@@ -208,7 +208,7 @@ const sendMultipart = async (
   receipt: SessionSubmissionReceipt,
   running: Connection,
   transport: DeliveryTransport,
-  authorize: () => Promise<boolean>,
+  authorize: () => Promise<DeliveryAuthorization>,
 ) => {
   const text = await readFinal(ctx, receipt, maxSlackReplyLength);
   const plan = planReplySegments(event.conversationId, receipt.requestId, text);
@@ -219,7 +219,9 @@ const sendMultipart = async (
       return (await journal.read(id))?.status;
     },
     async send(part) {
-      if (!(await authorize())) return "abandoned";
+      const permission = await authorize();
+      if (permission === "pending") return "queued";
+      if (!permission) return "abandoned";
       const pending = (await journal.read(part.id)) ?? (await replyDelivery(ctx, event, part.id, part.text));
       const result = await dispatchReply(ctx, pending, running, transport, authorize);
       if (result?.status === "failed") failed = result;
@@ -239,7 +241,7 @@ const sendReply = async (
   receipt: SessionSubmissionReceipt,
   running: Connection,
   transport: DeliveryTransport,
-  authorize: () => Promise<boolean>,
+  authorize: () => Promise<DeliveryAuthorization>,
 ) => {
   const journal = deliveryJournal(ctx.storage);
   let reply = await journal.read(replyId(event));
@@ -265,7 +267,7 @@ const sendStreamReply = async (
   receipt: SessionSubmissionReceipt,
   running: Connection,
   stream: NonNullable<DeliveryTransport["stream"]>,
-  authorize: () => Promise<boolean>,
+  authorize: () => Promise<DeliveryAuthorization>,
 ) => {
   const text = await readFinal(ctx, receipt, maxSlackStreamLength);
   const status = await streamSlackReply({ ctx, event, requestId: receipt.requestId, running, stream, authorize, text });
@@ -307,11 +309,12 @@ const advanceInbound = async (
   }
   if (event.status !== "replying") return setStatus(ctx, correlated, "replying");
   if (!(await allow())) return;
-  const allowReply = async () => {
+  const allowReply = async (): Promise<DeliveryAuthorization> => {
     if (!(await allow())) return false;
-    return (
-      !binding.agentTarget || (await resolveAgentRequest(ctx, event, binding, "read"))?.requestId === receipt.requestId
-    );
+    if (!binding.agentTarget) return true;
+    const current = await resolveAgentRequest(ctx, event, binding, "read");
+    if (!current) return "pending";
+    return current.requestId === receipt.requestId;
   };
   const stream = transport.stream;
   if (binding.replyMode === "stream" && stream)

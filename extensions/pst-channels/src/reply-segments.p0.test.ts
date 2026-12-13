@@ -37,3 +37,10 @@ test("reconciliation skips confirmed segments, resumes in order and pauses at an
   expect(await result()).toBe("delivered");
   expect(attempts).toEqual([plan[2]!.id]);
 });
+
+test("blank multipart segments are skipped with the original delivery IDs for visible parts", () => {
+  const leading = "a".repeat(3000);
+  const baseline = planReplySegments("thread", "request-a", `${leading}${"b".repeat(3000)}c`);
+  const actual = planReplySegments("thread", "request-a", `${leading}${" ".repeat(3000)}c`);
+  expect(actual).toEqual([baseline[0]!, baseline[2]!]);
+});

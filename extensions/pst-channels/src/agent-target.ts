@@ -61,6 +61,7 @@ export const fenceAgentBinding = async (ctx: CommandContext, binding?: Binding) 
       generation: binding.generation + 1,
     },
   });
+  if (!result.ok && result.code === "command_not_found") return;
   if (!result.ok || result.value?.contractVersion !== 1 || result.value.fenced !== true) throw notAvailable();
 };
 

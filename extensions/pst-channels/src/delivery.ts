@@ -1,6 +1,7 @@
 import type { GrantSubject } from "./authorization";
 
 export type SlackTarget = { teamId: string; channelId: string; generation: number; threadTs?: string };
+export type DeliveryAuthorization = boolean | "pending";
 export type DeliveryStatus = "queued" | "sending" | "delivered" | "failed" | "uncertain" | "abandoned";
 
 export type Delivery = {
@@ -50,6 +51,10 @@ const update = async (journal: DeliveryJournal, previous: Delivery, patch: Parti
   return (await journal.save(previous, next)) ? next : undefined;
 };
 
+const canDispatch = (delivery: Delivery, at: number) =>
+  (delivery.status === "queued" || (delivery.status === "failed" && delivery.retryAt !== null)) &&
+  (delivery.retryAt === null || at >= delivery.retryAt);
+
 export const dispatchDelivery = async ({
   id,
   journal,
@@ -62,19 +67,19 @@ export const dispatchDelivery = async ({
   id: string;
   journal: DeliveryJournal;
   transport: DeliveryTransport;
-  authorize(delivery: Delivery): Promise<boolean>;
+  authorize(delivery: Delivery): Promise<DeliveryAuthorization>;
   loadText(delivery: Delivery): Promise<string>;
   workerId?: string;
   now?: () => number;
 }) => {
   const pending = await journal.read(id);
-  if (!pending) return;
-  if (pending.status !== "queued" && !(pending.status === "failed" && pending.retryAt !== null)) return pending;
-  if (pending.retryAt !== null && now() < pending.retryAt) return pending;
+  if (!pending || !canDispatch(pending, now())) return pending;
   if (pending.attempts >= maxAttempts || now() >= pending.createdAt + deliveryWindowMs) {
     return update(journal, pending, { status: "failed", error: "retry_window_expired", retryAt: null });
   }
-  if (!(await authorize(pending))) {
+  const permission = await authorize(pending);
+  if (permission === "pending") return pending;
+  if (!permission) {
     return update(journal, pending, { status: "failed", error: "access_denied", retryAt: null });
   }
 
@@ -88,7 +93,11 @@ export const dispatchDelivery = async ({
     retryAt: null,
   });
   if (!sending) return;
-  if (!(await authorize(sending))) {
+  const confirmed = await authorize(sending);
+  if (confirmed === "pending") {
+    return update(journal, sending, { status: "queued", attempts: pending.attempts });
+  }
+  if (!confirmed) {
     return update(journal, sending, { status: "failed", error: "access_denied" });
   }
 

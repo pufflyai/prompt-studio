@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import type { CommandContext } from "@pstdio/sdk/extensions";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
-import { resolveAgentApproval, resolveAgentRequest } from "./agent-target";
+import { fenceAgentBinding, resolveAgentApproval, resolveAgentRequest } from "./agent-target";
 import type { Binding, Inbound } from "./inbound-store";
 
 const installation = { agentId: "agent-a", appId: "A123", teamId: "T123", channelId: "C123" };
@@ -69,4 +69,15 @@ test("recognizes an approved agent's explicit Off result only for attempted new 
   await expect(resolveAgentRequest(off, event, binding, "read")).rejects.toMatchObject({
     code: "target_unavailable",
   });
+});
+
+test("an absent Agents command cannot prevent the owner from clearing an old binding", async () => {
+  const absent = context(
+    async () => ({ ok: false, status: "error", code: "command_not_found", reason: "Absent" }) as never,
+  );
+  const uncertain = context(
+    async () => ({ ok: false, status: "error", code: "temporary_failure", reason: "Unavailable" }) as never,
+  );
+  await expect(fenceAgentBinding(absent, binding)).resolves.toBeUndefined();
+  await expect(fenceAgentBinding(uncertain, binding)).rejects.toMatchObject({ code: "target_unavailable" });
 });

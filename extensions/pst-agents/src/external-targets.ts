@@ -242,7 +242,9 @@ const submit = async (
     try {
       await currentTarget(ctx, input, input.revision);
     } catch (error) {
-      await removeUnadmittedExternalWorkspace(ctx, scope.key, workspaceId);
+      if (error instanceof Error && "code" in error && error.code === "target_unavailable") {
+        await removeUnadmittedExternalWorkspace(ctx, scope.key, workspaceId);
+      }
       throw error;
     }
     return admit({

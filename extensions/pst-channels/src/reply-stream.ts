@@ -1,6 +1,7 @@
 import type { CommandContext } from "@pstdio/sdk/extensions";
 import {
   type Delivery,
+  type DeliveryAuthorization,
   type DeliveryJournal,
   type DeliveryTransport,
   dispatchDelivery,
@@ -39,7 +40,7 @@ export const reconcileSlackStream = async ({
   text: string;
   dispatch: (step: ReplyStep) => Promise<StepReceipt | undefined>;
 }): Promise<StreamOutcome> => {
-  if (!text) return "delivered";
+  if (!text.trim()) return "delivered";
   const parts = planReplySegments(conversationId, requestId, text);
   let streamId: string | null = null;
   for (const part of parts) {
@@ -75,7 +76,7 @@ export const streamSlackReply = async ({
   requestId: string;
   running: Connection;
   stream: NonNullable<DeliveryTransport["stream"]>;
-  authorize: () => Promise<boolean>;
+  authorize: () => Promise<DeliveryAuthorization>;
   text: string;
 }) => {
   const planId = digestOf(JSON.stringify([event.conversationId, requestId]));
@@ -103,7 +104,9 @@ export const streamSlackReply = async ({
     generation: running.generation,
   };
   const dispatch = async ({ id, action }: ReplyStep) => {
-    if (!(await authorize())) return { status: "abandoned" as const, receipt: null, retryAt: null };
+    const permission = await authorize();
+    if (permission === "pending") return { status: "queued" as const, receipt: null, retryAt: null };
+    if (!permission) return { status: "abandoned" as const, receipt: null, retryAt: null };
     const captured = await read(id);
     const digest = digestOf(JSON.stringify(action));
     if (captured.state && captured.state.digest !== digest)
