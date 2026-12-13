@@ -47,6 +47,11 @@ spec:
           env:
             {{- include "prompt-studio-cloud.env" (dict "root" $ "service" $service) | nindent 12 }}
             {{- with $values.extraEnv }}
+            {{- range . }}
+            {{- if not (has .name (list "METRICS_HOST" "METRICS_PORT" "MONITORING_ENVIRONMENT" "TELEMETRY_RELEASE" "OTEL_EXPORTER_OTLP_LOGS_ENDPOINT")) }}
+            {{- fail (printf "%s.extraEnv may only configure service telemetry: %s" $service .name) }}
+            {{- end }}
+            {{- end }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
           resources:
