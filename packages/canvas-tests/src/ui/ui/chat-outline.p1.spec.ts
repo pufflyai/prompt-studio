@@ -59,6 +59,10 @@ test("jump to an earlier turn, then resize the conversation panel", async ({ pag
   const outlineButton = preview.getByRole("button", { name: "Show conversation outline" });
   await outlineButton.hover();
   await expect(rail).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(rail).toBeHidden();
+  await preview.getByRole("button", { name: "Resize conversation" }).hover();
+  await outlineButton.hover();
   await last.hover();
   await expect(rail).toBeVisible();
   await preview.getByRole("button", { name: "Resize conversation" }).hover();
@@ -127,6 +131,7 @@ test.describe("touch navigation", () => {
     await outlineButton.tap();
     await expect(rail).toBeVisible();
     const retry = rail.getByRole("button", { name: "Check for available work.", exact: true }).last();
+    await expect(retry.getByText("Check for available work.", { exact: true })).toBeVisible();
     await retry.tap();
     await expect(retry).toHaveAttribute("aria-current", "location");
     await outlineButton.tap();

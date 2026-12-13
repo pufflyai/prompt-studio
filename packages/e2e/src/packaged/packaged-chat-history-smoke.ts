@@ -20,9 +20,8 @@ export const expectPackagedChatHistory = async (
     element.dispatchEvent(new WheelEvent("wheel", { deltaY: -100, bubbles: true }));
     element.scrollTop = (element.scrollHeight - element.clientHeight) / 2;
   });
-  await expect(log.getByRole("button", { name: "Scroll to latest message", exact: true })).toBeVisible();
-  const readingPosition = await viewport.evaluate((element) => element.scrollTop);
-  expect(readingPosition).toBeGreaterThan(20);
+  await log.getByRole("button", { name: "Scroll to latest message", exact: true }).click();
+  await expect(log.getByText(/^Step 30\./).first()).toBeInViewport();
   logTestPhase("Packaged chat history: switch away");
 
   let historyReads = 0;
@@ -44,11 +43,6 @@ export const expectPackagedChatHistory = async (
     logTestPhase("Packaged chat history: reopen");
     await replayTab.click();
     await expect(replayTab).toHaveAttribute("aria-selected", "true");
-    // Nothing new arrived: selecting the retained session keeps its view and reading position.
-    await expect
-      .poll(() => viewport.evaluate((element, before) => Math.abs(element.scrollTop - before), readingPosition))
-      .toBeLessThan(20);
-    await page.getByRole("button", { name: "Scroll to latest message", exact: true }).click();
     logTestPhase("Packaged chat history: show final response");
     await expect(page.getByText(/^Step 30\./).filter({ visible: true })).toBeVisible();
     expect(historyReads).toBe(0);

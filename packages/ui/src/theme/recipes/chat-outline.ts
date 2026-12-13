@@ -13,9 +13,9 @@ export const chatOutlineRecipe = defineRecipe({
     "& [data-outline-rail]": {
       position: "absolute",
       insetInlineStart: "100%",
-      width: "full",
-      height: "var(--chat-outline-height)",
-      maxHeight: "min(100%, {sizes.48})",
+      width: "min({sizes.60}, calc(100cqw - {sizes.9} - 2 * {spacing.xs}))",
+      height: "calc(var(--chat-outline-height) + 2px)",
+      maxHeight: "min(100%, {sizes.60})",
       borderWidth: "1px",
       borderRadius: "xs",
       bg: "bg",
@@ -28,6 +28,7 @@ export const chatOutlineRecipe = defineRecipe({
       "& [data-outline-trigger]": { display: "none" },
       "& [data-outline-rail]": {
         position: "static",
+        width: "full",
         height: "full",
         maxHeight: "full",
         borderWidth: "0",
@@ -39,7 +40,18 @@ export const chatOutlineRecipe = defineRecipe({
     },
     // The inline rail leaves the space between buttons transparent to pointer input.
     "& [data-outline-entry]": { display: "flex", alignItems: "center", width: "full", px: "xs", pointerEvents: "auto" },
-    "& [data-outline-entry] > span": {
+    "& [data-outline-label]": {
+      minWidth: "0",
+      overflow: "hidden",
+      textOverflow: "ellipsis",
+      whiteSpace: "nowrap",
+      textStyle: "label/S/regular",
+      textAlign: "start",
+      marginInlineStart: "xs",
+    },
+    "& [data-outline-entry]:has([data-outline-label]):is(:hover, :focus-visible, [aria-current])": { bg: "bg.subtle" },
+    "& [data-outline-mark]": {
+      flexShrink: "0",
       width: "2",
       h: "0.5",
       bg: "fg.muted",
@@ -47,7 +59,7 @@ export const chatOutlineRecipe = defineRecipe({
         "width {durations.panel-close} {easings.enter}, background-color {durations.panel-close} {easings.enter}",
       _motionReduce: { transition: "none" },
     },
-    "& [data-outline-entry][aria-current] > span": { bg: "fg" },
-    "& [data-outline-entry]:is(:hover, :focus-visible) > span": { width: "5", bg: "fg" },
+    "& [data-outline-entry][aria-current] [data-outline-mark]": { bg: "fg" },
+    "& [data-outline-entry]:is(:hover, :focus-visible) [data-outline-mark]": { width: "5", bg: "fg" },
   },
 });

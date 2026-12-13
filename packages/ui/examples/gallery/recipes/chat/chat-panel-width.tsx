@@ -110,7 +110,7 @@ const pollingMessages = Array.from({ length: 2 }, (_, index): SessionMessage[] =
 
 export const ConversationOutline: Story = {
   description:
-    "A wide transcript exposes each turn in its outline. Compact avatars sit in the action tray. Activate a session avatar to open its conversation. Arrow keys, Home, End and Tab move focus across virtualized turns, and Enter selects a turn. In the narrow panel, hover over the outline button on the left or activate it to reveal a floating bubble.",
+    "A wide transcript exposes each turn in its outline. Compact avatars sit in the action tray. Activate a session avatar to open its conversation. Arrow keys, Home, End and Tab move focus across virtualized turns, and Enter selects a turn. In the narrow panel, hover over the outline button on the left or activate it to reveal a floating bubble with prompt titles.",
   render: (args) => {
     const [wide, setWide] = useState(true);
     const [polling, setPolling] = useState(false);
