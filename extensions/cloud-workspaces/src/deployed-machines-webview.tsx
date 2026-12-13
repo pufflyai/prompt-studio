@@ -1,6 +1,7 @@
 import "@pstdio/ui/style.css";
 import { Box, Button, ChakraProvider, Flex, HStack, Input, Stack, Table, Text } from "@chakra-ui/react";
 import { accountEvents, createWebviewClient, defineExtensionView } from "@pstdio/sdk/extensions";
+import { useWebviewScope } from "@pstdio/sdk/extensions/react";
 import { Chip, DeleteConfirmationModal, psTheme, ScrollArea, SimpleCard, SimpleCardBody } from "@pstdio/ui";
 import { SelectionInput } from "@pstdio/ui/param-editor";
 import { type RefObject, useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -161,9 +162,10 @@ export default defineExtensionView({
     const root = createRoot(mount);
 
     function AccountMachines() {
+      const scope = useWebviewScope(client.queries);
       const [revision, setRevision] = useState(0);
       useEffect(() => client.events.subscribe(accountEvents.changed, () => setRevision((value) => value + 1)), []);
-      return <MachinesView key={revision} />;
+      return <MachinesView key={scope + revision} />;
     }
 
     function MachinesView() {

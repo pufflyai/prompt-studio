@@ -40,8 +40,13 @@ export const createAppAccount = (
       exportManagedPackage(app.deps, projectId, instanceId),
     );
     const accountEventsOwner = createStatusEvents({
-      status: () => accountService.status(),
-      publish: async (_id, status) => {
+      // A signed-out deployment switch leaves the public account status unchanged.
+      // Compare the selection privately and keep the existing event payload.
+      status: async () => ({
+        status: await accountService.status(),
+        managerOrigin: (await accountService.deployment.status()).managerOrigin,
+      }),
+      publish: async (_id, { status }) => {
         // Account identity is runtime-wide, including when there are no local projects.
         app.deps.eventBus.emit("extension_events", "set", {
           id: crypto.randomUUID(),

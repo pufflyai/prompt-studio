@@ -133,3 +133,34 @@ test("device rejection announces account changes even when the project's sync st
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("changing Cloud deployment while signed out invalidates account views without exposing the origin", async () => {
+  const root = await mkdtemp(join(tmpdir(), "deployment-events-"));
+  const app = await createTestApp({ storageRoot: root });
+  const announced = Promise.withResolvers<unknown>();
+  const stop = app.deps.eventBus.subscribe((event) => {
+    if (event.table === "extension_events" && (event.data as { eventId: string }).eventId === "account.changed")
+      announced.resolve(event.data);
+  });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const store = createNativeStore(join(root, "native-account.json"));
+    const before = await app.deps.accountService.status();
+    expect(before.login).toBeNull();
+    expect(await store.selectDeployment(await store.readDeployment(), "https://cloud.example.test", false)).toBe(true);
+    await app.deps.accountService.refresh();
+    expect(await app.deps.accountService.status()).toEqual(before);
+    const notice = await Promise.race([
+      announced.promise,
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), 1000);
+      }),
+    ]);
+    expect(notice).toEqual({ id: expect.any(String), eventId: "account.changed" });
+  } finally {
+    clearTimeout(timer);
+    stop();
+    await app.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});

@@ -51,12 +51,15 @@ test("records an actionable preview failure and ignores a session resource", asy
   expect(entry).toMatchObject({ workspaceId: null, cause: "preview_workspace_missing", httpStatus: null });
 });
 
-test("retains the selected deployed workspace without trusting arbitrary error fields", async () => {
+test.each([
+  workspaceId,
+  `cloud.${"a".repeat(43)}.${workspaceId}`,
+])("retains the selected deployed workspace without trusting arbitrary error fields (%s)", async (id) => {
   const entry = await failureLog(
     "deployed.machine-stop",
     Promise.reject(Object.assign(new Error(secret), { failureKind: secret, status: 800 })),
     {},
-    { type: "deployed-machine", extensionId: "pstdio.cloud-control", id: workspaceId },
+    { type: "deployed-machine", extensionId: "pstdio.cloud-control", id },
   );
   expect(entry).toMatchObject({ workspaceId, cause: null, httpStatus: null });
 });

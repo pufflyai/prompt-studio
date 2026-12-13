@@ -1,6 +1,7 @@
 import "@pstdio/ui/style.css";
 import { Box, ChakraProvider } from "@chakra-ui/react";
 import { accountEvents, createWebviewClient, defineExtensionView, type PageParams } from "@pstdio/sdk/extensions";
+import { useWebviewScope } from "@pstdio/sdk/extensions/react";
 import { psTheme } from "@pstdio/ui";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
@@ -19,6 +20,7 @@ export default defineExtensionView({
     const root = createRoot(mount);
 
     function Monitoring() {
+      const scope = useWebviewScope(client.queries);
       const props = useSyncExternalStore(propsStore.subscribe, propsStore.get);
       const { resource, pageParams: params } = props;
       const machine = resource?.type === deployedMachineKind.id ? resource : undefined;
@@ -39,7 +41,7 @@ export default defineExtensionView({
           <Box flex="1" minH="0">
             {machine ? (
               <WorkspaceMonitoringDetail
-                key={`${machine.id}:${range}:${signIn}:${revision}`}
+                key={`${machine.id}:${range}:${signIn}:${revision}:${scope}`}
                 client={client}
                 machineId={deployedMachineId(machine.id)!}
                 expectedCloudSignIn={signIn}
@@ -50,7 +52,7 @@ export default defineExtensionView({
               />
             ) : (
               <WorkspaceMonitoringDashboard
-                key={`${range}:${revision}`}
+                key={`${range}:${revision}:${scope}`}
                 client={client}
                 range={range}
                 locale={locale}

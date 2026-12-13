@@ -1,3 +1,5 @@
+import { deployedMachineId } from "./lab-navigation";
+
 // Only these operator-facing categories and canonical IDs may reach the shared log.
 // Controller replies, helper stderr, commands and signed URLs may contain credentials.
 const uuid = (value: unknown) =>
@@ -62,9 +64,11 @@ export function commandFailureDetails(command: string, event: FailureEvent) {
   const environment = params.environmentId || params.environment || params.workspaceId || params.machineId;
   const stopping = command === "environments.stop";
   const row = stopping ? params.rowId : undefined;
+  const target = environment || row || workspaceResource(event.resource);
+  const machine = typeof target === "string" && command.startsWith("deployed.") ? deployedMachineId(target) : target;
   return {
     ...diagnostics(event),
     runId: uuid(run),
-    workspaceId: stopping && params.all ? null : uuid(environment || row || workspaceResource(event.resource)),
+    workspaceId: stopping && params.all ? null : uuid(machine),
   };
 }

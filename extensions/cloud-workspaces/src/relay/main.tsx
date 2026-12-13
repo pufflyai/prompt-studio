@@ -1,6 +1,7 @@
 import { poll } from "./poll";
 import "@pstdio/ui/style.css";
 import { accountEvents, createWebviewClient, defineExtensionView } from "@pstdio/sdk/extensions";
+import { useWebviewScope } from "@pstdio/sdk/extensions/react";
 import { ChakraProvider, psTheme } from "@pstdio/ui";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -13,6 +14,10 @@ type FailurePage = Awaited<ReturnType<(typeof commands)["relay.failures"]["run"]
 export default defineExtensionView({
   render({ mount, host }) {
     const client = createWebviewClient<typeof commands>(host);
+    function ScopedPage() {
+      const scope = useWebviewScope(client.queries);
+      return <Page key={scope} />;
+    }
     const Page = () => {
       const [range, setRange] = useState<WindowRange>("24h");
       const [section, setSection] = useState<Section>("Overview");
@@ -53,10 +58,8 @@ export default defineExtensionView({
         };
         restart();
         const stopAccount = client.events.subscribe(accountEvents.changed, restart);
-        window.addEventListener("focus", restart);
         return () => {
           selection.current++;
-          window.removeEventListener("focus", restart);
           stopAccount();
           owner?.stop();
         };
@@ -106,7 +109,7 @@ export default defineExtensionView({
     const root = createRoot(mount);
     root.render(
       <ChakraProvider value={psTheme}>
-        <Page />
+        <ScopedPage />
       </ChakraProvider>,
     );
     return () => root.unmount();
