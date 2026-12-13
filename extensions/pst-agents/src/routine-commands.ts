@@ -1,4 +1,5 @@
 import { defineCommand, defineSchedule, l10n, params } from "@pstdio/sdk/extensions";
+import { z } from "zod";
 import { ownedAgent, selectedAgentId } from "./commands";
 import { requireLocalProject } from "./profiles";
 import { routineSettings } from "./routine-config";
@@ -11,6 +12,7 @@ import {
   pauseRoutine,
   reconcileRoutine,
 } from "./routines";
+import { hash } from "./runs";
 import { readRecordPage } from "./storage";
 
 const routineId = params.text({ required: true, label: "Routine" });
@@ -136,6 +138,23 @@ const worker = defineCommand({
   },
 });
 
+// Keep the single-routine command registered for work already in the journal.
+// Batches share an automation admission, but each routine keeps its own receipt.
+const batchSize = 10;
+const batchWorker = defineCommand({
+  id: "routines.dispatch-batch",
+  title: l10n("routines.dispatchBatch", "Dispatch routines"),
+  automation: true,
+  params: { routineIds: params.json({ required: true }) },
+  async run(ctx, input) {
+    const ids = z.array(z.string().min(1)).min(1).max(batchSize).parse(input.routineIds);
+    const results = await Promise.allSettled(ids.map((routineId) => worker.run(ctx, { routineId })));
+    const failure = results.find((result) => result.status === "rejected");
+    if (failure) throw failure.reason;
+    return { dispatched: ids.length };
+  },
+});
+
 // The host owns the clock, device assignment, missed schedule journal and durable workers.
 export const tick = defineCommand({
   id: "routines.tick",
@@ -174,17 +193,31 @@ export const tick = defineCommand({
       for (const row of due.records) routineIds.add(String(row.fields.id));
       cursor = due.cursor ?? undefined;
     } while (cursor);
-    for (const routineId of routineIds) {
+    const ids = [...routineIds];
+    for (let offset = 0; offset < ids.length; offset += batchSize) {
+      const batch = ids.slice(offset, offset + batchSize);
       await ctx.automation.enqueue({
-        command: worker.ref,
-        input: { params: { routineId } },
-        key: `${routineId}:${now.slice(0, 16)}`,
+        command: batchWorker.ref,
+        input: { params: { routineIds: batch } },
+        key: `routines:${now.slice(0, 16)}:${await hash(JSON.stringify(batch))}`,
       });
     }
     return { dispatched: routineIds.size, moreDue: false };
   },
 });
-export const routineCommands = [create, configure, list, show, pause, run, history, reconcile, worker, tick];
+export const routineCommands = [
+  create,
+  configure,
+  list,
+  show,
+  pause,
+  run,
+  history,
+  reconcile,
+  worker,
+  batchWorker,
+  tick,
+];
 export const routineSchedule = defineSchedule({
   id: "routines",
   title: l10n("routines.schedule", "Supervisor routines"),

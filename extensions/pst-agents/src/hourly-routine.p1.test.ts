@@ -53,7 +53,7 @@ test("one tick schedules all due pages and leaves the future hourly check alone"
   const { ctx } = await routineFixture();
   const { storage } = ctx;
   await storage.records.defineIndexes([routineIndex, occurrenceIndex]);
-  const ids = Array.from({ length: 51 }, (_, i) => `due-${i}`);
+  const ids = Array.from({ length: 61 }, (_, i) => `due-${i}`);
   for (const id of ids) {
     await saveRecords(storage, [
       {
@@ -63,10 +63,15 @@ test("one tick schedules all due pages and leaves the future hourly check alone"
     ]);
   }
   const enqueued: string[] = [];
+  let admissions = 0;
   ctx.automation.enqueue = async ({ input }) => {
-    enqueued.push(String(input?.params?.routineId));
+    if (++admissions > 60) throw new Error("Automation rate limit exceeded");
+    const batch = input?.params?.routineIds;
+    if (!Array.isArray(batch)) throw new Error("Expected a routine batch");
+    enqueued.push(...batch);
     return {} as never;
   };
-  expect(await tick.run(ctx, {})).toEqual({ dispatched: 51, moreDue: false });
+  expect(await tick.run(ctx, {})).toEqual({ dispatched: 61, moreDue: false });
+  expect(admissions).toBe(7);
   expect(enqueued.sort()).toEqual(ids.sort());
 });

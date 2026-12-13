@@ -1,4 +1,5 @@
 {
+  "routines.dispatchBatch": "Lancer les routines",
   "agents.abandonRun": "Abandonner la demande de lancement non soumise",
   "agents.adoptRun": "Relier la session correspondante",
   "agents.agent": "Supervisor",
