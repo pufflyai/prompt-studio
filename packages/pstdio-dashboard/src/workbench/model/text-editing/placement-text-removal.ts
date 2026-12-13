@@ -1,4 +1,5 @@
 import { resourceKey } from "@pstdio/sdk/extensions";
+import { transferredViewerIdentity } from "../controllers/resource-viewers/viewer-host-continuity";
 import type { WorkbenchPanelInstance } from "../registries/layout/layout-model";
 import type { WorkbenchCore } from "../workbench-core-types";
 
@@ -31,7 +32,7 @@ export const retainPlacementTextOnRemoval = (input: {
         .finally(() => {
           preparing = undefined;
         });
-    return [identity];
+    return [transferredViewerIdentity(workbench, identity)];
   });
   return () => subscription.dispose();
 };

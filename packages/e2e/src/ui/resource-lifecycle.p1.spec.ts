@@ -8,7 +8,7 @@ import {
 import { nativePublicTextEditor } from "../helpers/verify-public-text-editor";
 import { expect, test } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
-import { openTicketInMain } from "./helpers/open-ticket-in-main";
+import { openSelectedTicketInMain, openTicketInMain } from "./helpers/open-ticket-in-main";
 
 const createProject = async (request: import("@playwright/test").APIRequestContext, folderPath?: string) => {
   const response = await request.post(`${apiBase}/v1/projects`, {
@@ -96,10 +96,10 @@ test("remote deletion closes a clean dashboard while keeping another dashboard's
     for (const dashboard of [page, other]) {
       await prepareDashboard(dashboard, project.id);
       await dashboard.goto(`${apiBase}/projects/${project.id}/extensions/pstdio.planner/tickets`);
-      await openTicketInMain(
-        dashboard,
-        dashboard.getByTestId("renderer-card").filter({ hasText: ticket.title }).first(),
-      );
+      await dashboard.getByTestId("renderer-card").filter({ hasText: ticket.title }).first().click();
+      const side = dashboard.locator('[data-workbench-panel="side"]');
+      await expect(side.getByTestId("content-editable")).toContainText(ticket.title);
+      await openSelectedTicketInMain(dashboard);
       await expect(nativePublicTextEditor(dashboard)).toContainText(ticket.title);
     }
     await page.route("**/text-editing/request", async (route) => {
