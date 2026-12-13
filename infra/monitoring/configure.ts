@@ -1,8 +1,14 @@
-import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 const environment = "production";
 const directory = import.meta.dir;
+const deploymentId = process.env.MONITORING_DEPLOYMENT_ID;
+const managerOrigin = process.env.MONITORING_MANAGER_ORIGIN;
+if (Boolean(deploymentId) !== Boolean(managerOrigin)) {
+  throw new Error("Set MONITORING_DEPLOYMENT_ID and MONITORING_MANAGER_ORIGIN together.");
+}
+const deployment = deploymentId && managerOrigin ? { id: deploymentId, managerOrigin } : undefined;
 await mkdir(join(directory, "secrets"), { recursive: true, mode: 0o700 });
 await mkdir(join(directory, "generated"), { recursive: true });
 for (const [name, owner] of [
@@ -19,7 +25,13 @@ for (const [name, owner] of [
   console.log(`State directory ${name}: container uid ${owner}`);
 }
 const path = join(directory, "secrets/gateway.json");
-let credentials: { readToken: string; metricsToken: string; logsToken: string };
+type GatewayConfig = {
+  readToken: string;
+  metricsToken: string;
+  logsToken: string;
+  deployment?: { id: string; managerOrigin: string };
+};
+let credentials: GatewayConfig;
 try {
   credentials = JSON.parse(await readFile(path, "utf8"));
 } catch (error) {
@@ -38,9 +50,19 @@ try {
       metricsOrigin: "http://prometheus:9090",
       logsOrigin: "http://loki:3100",
       alertsOrigin: "http://alertmanager:9093",
+      ...(deployment && { deployment }),
     }),
     { mode: 0o600, flag: "wx" },
   );
+}
+if (
+  deployment &&
+  (credentials.deployment?.id !== deployment.id || credentials.deployment.managerOrigin !== deployment.managerOrigin)
+) {
+  const update = `${path}.${crypto.randomUUID()}.tmp`;
+  const current = JSON.parse(await readFile(path, "utf8")) as GatewayConfig;
+  await writeFile(update, JSON.stringify({ ...current, deployment }), { mode: 0o600, flag: "wx" });
+  await rename(update, path);
 }
 await chmod(path, 0o600);
 const rules = (await readFile(join(directory, "rules.yaml"), "utf8")).replaceAll("__ENVIRONMENT__", environment);

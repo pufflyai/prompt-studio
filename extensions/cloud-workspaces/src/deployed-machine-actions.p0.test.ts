@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { accountEvents, type ExtensionConnectionsApi, type NavigationTarget } from "@pstdio/sdk/extensions";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { workspaceAccess, workspaceSignIn } from "./deployed-controller";
 import { acknowledgeDeployedLaunch, deployedTemplateChoices, launchDeployedWorkspace } from "./deployed-launch";
 import {
   deployedWorkspaceLogsView,
@@ -9,9 +10,11 @@ import {
   stopDeployedWorkspace,
   stopDeployedWorkspaceWorker,
 } from "./deployed-machine";
+import { projectDeployedMachineResource } from "./deployed-machine-resource";
 import { listDeployedMachines } from "./deployed-machines-commands";
 import { openDeployedPreview } from "./deployed-preview";
 import { dismissedDeployedMachineKey } from "./deployed-selection";
+import { deployedMachineId, selectedWorkspaceSignIn } from "./lab-navigation";
 import type { ControllerMachine } from "./machines";
 
 function fixture(state: ControllerMachine["state"], preview: boolean) {
@@ -294,4 +297,39 @@ test("native workspace logs discard data across a Cloud sign-in switch", async (
   expect(await load()).toMatchObject({ emptyState: { title: expect.stringContaining("Cloud sign-in changed") } });
   expect(reads).toBe(1);
   expect(f.requests).toEqual([]);
+});
+
+test("a copied Cloud workspace resource keeps its account binding without display metadata", async () => {
+  const f = fixture("ready", false);
+  let current = {
+    managerOrigin: "https://cloud.example.test/accounts",
+    accountId: "account-a",
+    deviceId: "device-a",
+    generation: "initial",
+  };
+  f.ctx.account.workspaceSession = async () => current;
+  const { metadata: _display, ...copied } = projectDeployedMachineResource(
+    f.ctx,
+    f.machine,
+    await workspaceAccess(f.ctx),
+  );
+  expect(deployedMachineId(copied.id)).toBe(f.machine.id);
+  current = { ...current, generation: "renewed" };
+  expect(workspaceSignIn(await workspaceAccess(f.ctx, selectedWorkspaceSignIn(copied)))).toBe("renewed");
+  current = { ...current, accountId: "other-account", generation: "other" };
+  await expect(workspaceAccess(f.ctx, selectedWorkspaceSignIn(copied))).rejects.toThrow("Cloud sign-in changed");
+});
+
+test("a retained connection-backed workspace still opens while signed in to Cloud", async () => {
+  const f = fixture("ready", false);
+  f.ctx.account.workspaceSession = async () => ({
+    managerOrigin: "https://cloud.example.test/accounts",
+    accountId: "account-a",
+    deviceId: "device-a",
+    generation: "cloud-session",
+  });
+  const retained = { id: f.machine.id, type: "deployed-machine" };
+  expect(await workspaceAccess(f.ctx, selectedWorkspaceSignIn(retained))).toBe(f.ctx.connections);
+  await openDeployedMachine.run({ ...f.ctx, resource: retained }, {});
+  expect(f.requests).toHaveLength(1);
 });

@@ -2,7 +2,7 @@ import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
 import { diagnosticError } from "./command-diagnostics";
 import { getDeployed, openNamedDeployedPreview, usesCloudAccount, workspaceAccess } from "./deployed-controller";
 import { canOpenDeployedPreview } from "./deployed-machine-resource";
-import { selectedWorkspaceSignIn } from "./lab-navigation";
+import { deployedMachineId, selectedWorkspaceSignIn } from "./lab-navigation";
 import { type ControllerMachine, machinePath } from "./machines";
 import { deployedMachineActionsSlot } from "./resources";
 import { openPreview } from "./testing/preview-bridge";
@@ -19,7 +19,7 @@ export const openDeployedPreview = defineCommand({
     machineId: params.text({ label: l10n("cloud-workspaces.machine-id", "Machine ID"), resolvedFrom: "resource" }),
   },
   async run(ctx, input) {
-    const id = input.machineId ?? ctx.resource?.id;
+    const id = deployedMachineId(input.machineId ?? ctx.resource?.id);
     if (!id) throw diagnosticError("preview_workspace_missing", "Choose a deployed preview workspace.");
     const access = await workspaceAccess(ctx, selectedWorkspaceSignIn(ctx.resource));
     const machine = await getDeployed<ControllerMachine>(access, machinePath(id), ctx.signal);

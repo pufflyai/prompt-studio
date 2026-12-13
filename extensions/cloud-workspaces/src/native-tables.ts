@@ -1,4 +1,4 @@
-import { defineView, l10n } from "@pstdio/sdk/extensions";
+import { accountEvents, defineView, l10n } from "@pstdio/sdk/extensions";
 import { refresh } from "./commands";
 import { deployedConnection, deployedName, deployedStatus, workspaceAccess } from "./deployed-controller";
 import { launchInstance } from "./instance-commands";
@@ -39,7 +39,7 @@ export const workspacesView = defineView({
   icon: "cloud",
   body: {
     kind: "dataTable",
-    refreshEvents: [changed],
+    refreshEvents: [changed, accountEvents.changed],
     emptyTitle: l10n("cloud-workspaces.no-cloud-workspaces", "No cloud workspaces"),
     emptyDescription: l10n(
       "cloud-workspaces.configure-the-deployed-controller-or-launch-a-local-instance",

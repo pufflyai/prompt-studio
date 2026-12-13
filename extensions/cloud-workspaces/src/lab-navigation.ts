@@ -41,9 +41,17 @@ export const templateTarget = (projectId: string, path: string) => ({
   },
 });
 
+const cloudMachineId = /^cloud\.([A-Za-z0-9_-]{43})\.(.+)$/;
+
+export function deployedMachineId(id: string | undefined) {
+  return id === undefined ? undefined : (cloudMachineId.exec(id)?.[2] ?? id);
+}
+
 export function selectedWorkspaceSignIn(resource: ResourceRef | undefined) {
   const expected = resource?.metadata?.expectedCloudSignIn;
   if (typeof expected === "string") return expected;
+  const account = resource?.id && cloudMachineId.exec(resource.id)?.[1];
+  if (account) return `account:${account}`;
   // Saved workspace references from before account access used the operator connection.
   return resource?.type === deployedMachineKind.id ? "legacy" : undefined;
 }

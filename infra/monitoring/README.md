@@ -13,3 +13,9 @@ Use the [setup and operations guide](../../documentation/guides/development/0022
 - **External watchdog missed:** check the monitoring VM and ingestion path from outside the host. The watchdog receiver must remain outside its failure domain.
 
 Keep credentials, private addresses, account identifiers and incident evidence out of public issues and pull requests.
+
+### Connect Cloud Control
+
+Set `MONITORING_DEPLOYMENT_ID` and `MONITORING_MANAGER_ORIGIN` when running `configure.ts`. Use the deployment ID you want operators to select and the exact Accounts API base including its path, such as `https://base.prompt.studio/accounts`. Rerun configuration and restart the query gateway to update an existing installation. This keeps its current reader and ingestion tokens.
+
+Verify that authenticated `GET /health` returns the configured `deployment.id` and `deployment.managerOrigin`. In Cloud Control, select the same Cloud deployment, add the reader connection, and set its monitoring deployment ID.

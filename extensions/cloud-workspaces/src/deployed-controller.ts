@@ -98,12 +98,18 @@ export async function workspaceAccess(
   ctx: WorkspaceContext,
   expectedGeneration?: string | null,
 ): Promise<WorkspaceAccess> {
-  if (expectedGeneration === null) return ctx.connections;
+  if (expectedGeneration === null || expectedGeneration === "legacy") return ctx.connections;
   // An older host can still open the existing connection-backed views.
   const session = await ctx.account.workspaceSession?.();
-  if (expectedGeneration !== undefined && expectedGeneration !== (session?.generation ?? "legacy"))
+  const access = session ? { account: ctx.account, session } : ctx.connections;
+  const account = workspaceAccountKey(access);
+  if (
+    expectedGeneration !== undefined &&
+    expectedGeneration !== workspaceSignIn(access) &&
+    (!account || expectedGeneration !== `account:${account}`)
+  )
     throw new Error("The Cloud sign-in changed. Open the workspace again and retry the action.");
-  return session ? { account: ctx.account, session } : ctx.connections;
+  return access;
 }
 type WorkspaceRequest = Omit<ExtensionConnectionRequest, "method"> & { method: "GET" | "POST" | "DELETE" };
 type Page<T> = { items: T[]; next_cursor: string | null };

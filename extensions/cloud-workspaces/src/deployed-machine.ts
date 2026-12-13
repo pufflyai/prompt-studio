@@ -22,6 +22,7 @@ import { readTestOutput, readWorkspaceLogs } from "./deployed-machine-output";
 import { projectDeployedMachineResource } from "./deployed-machine-resource";
 import {
   deployedInstanceTarget,
+  deployedMachineId,
   deployedMachinePageRef,
   deployedPageRef,
   selectedWorkspaceSignIn,
@@ -39,7 +40,7 @@ export const openDeployedMachine = defineCommand({
     machineId: params.text({ label: l10n("cloud-workspaces.machine-id", "Machine ID"), resolvedFrom: "resource" }),
   },
   async run(ctx, input) {
-    const machineId = input.machineId ?? ctx.resource?.id;
+    const machineId = deployedMachineId(input.machineId ?? ctx.resource?.id);
     if (!machineId) throw new Error("Choose a deployed machine.");
     const access = await workspaceAccess(ctx, selectedWorkspaceSignIn(ctx.resource));
     const [settings, machine] = await Promise.all([
@@ -117,7 +118,9 @@ export const stopDeployedWorkspace = defineCommand({
     buttonLabel: l10n("cloud-workspaces.stop-workspace", "Shut down workspace"),
   },
   async run(ctx, { machineId, confirmed, expectedCloudSignIn }) {
-    const id = machineId ?? (ctx.resource?.type === deployedMachineKind.id ? ctx.resource.id : undefined);
+    const id = deployedMachineId(
+      machineId ?? (ctx.resource?.type === deployedMachineKind.id ? ctx.resource.id : undefined),
+    );
     if (!id) throw new Error("Choose a deployed workspace.");
     if (!confirmed) throw new Error("Confirm that you want to stop this workspace.");
 
@@ -155,17 +158,18 @@ function logView(id: string, title: Localizable<string>, read: typeof readTestOu
       kind: "file",
       refreshEvents: [changed, accountEvents.changed],
       async load(ctx, { renderer }) {
-        const machineId = renderer.resource?.id;
+        const machineId = deployedMachineId(renderer.resource?.id);
         if (!machineId) return { emptyState: { title: "Choose a deployed machine" } };
         const expected = selectedWorkspaceSignIn(renderer.resource);
-        const access = await workspaceAccess(ctx);
-        const signIn = workspaceSignIn(access);
         const changedSignIn = {
           emptyState: { title: "Cloud sign-in changed. Reopen this workspace to view its logs." },
         };
-        if (expected !== undefined && expected !== signIn) return changedSignIn;
+        const access = await workspaceAccess(ctx, expected).catch(() => undefined);
+        if (!access) return changedSignIn;
+        const signIn = workspaceSignIn(access);
         const content = await read(access, machineId);
-        if (signIn !== workspaceSignIn(await workspaceAccess(ctx))) return changedSignIn;
+        const current = await workspaceAccess(ctx, expected).catch(() => undefined);
+        if (!current || signIn !== workspaceSignIn(current)) return changedSignIn;
         if (!content) return { emptyState: { title: empty } };
         return { fileName: `${id}.log`, mimeType: "text/plain", content, editable: false, textRenderer: "monaco" };
       },
@@ -189,7 +193,7 @@ export const deployedWorkspaceLogsView = logView(
 const machineTab = (label: Localizable<string>) =>
   ({
     query(_ctx, { renderer }) {
-      const machineId = renderer.resource?.id;
+      const machineId = deployedMachineId(renderer.resource?.id);
       const expectedCloudSignIn = selectedWorkspaceSignIn(renderer.resource);
       return {
         label,

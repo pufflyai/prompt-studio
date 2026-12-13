@@ -4,7 +4,7 @@ import { accountEvents, createWebviewClient, defineExtensionView, type PageParam
 import { psTheme } from "@pstdio/ui";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
-import { selectedWorkspaceSignIn } from "./lab-navigation";
+import { deployedMachineId, selectedWorkspaceSignIn } from "./lab-navigation";
 import { deployedMachineKind } from "./resources";
 import type { monitoringCommands } from "./workspace-monitoring-commands";
 import { WorkspaceMonitoringDashboard } from "./workspace-monitoring-dashboard";
@@ -41,7 +41,7 @@ export default defineExtensionView({
               <WorkspaceMonitoringDetail
                 key={`${machine.id}:${range}:${signIn}:${revision}`}
                 client={client}
-                machineId={machine.id}
+                machineId={deployedMachineId(machine.id)!}
                 expectedCloudSignIn={signIn}
                 range={range}
                 changeRange={(value) => update({ "monitoring-range": value })}

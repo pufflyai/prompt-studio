@@ -8,7 +8,7 @@ import {
   workspaceSignIn,
 } from "./deployed-controller";
 import { stopDeployedWorkspaceWorker } from "./deployed-machine";
-import { selectedWorkspaceSignIn } from "./lab-navigation";
+import { deployedMachineId, selectedWorkspaceSignIn } from "./lab-navigation";
 import { type ControllerMachine, isTerminal, machinePath } from "./machines";
 import { changed, deployedMachineActionsSlot, deployedMachineKind } from "./resources";
 
@@ -93,7 +93,7 @@ export const deleteDeployedMachine = defineCommand({
   async run(ctx, { confirmed }) {
     if (ctx.resource?.type !== deployedMachineKind.id) throw new Error("Choose a deployed machine.");
     if (!confirmed) throw new Error("Confirm that you want to delete this machine.");
-    return queueSelection(ctx, [ctx.resource.id], true);
+    return queueSelection(ctx, [deployedMachineId(ctx.resource.id)!], true);
   },
 });
 

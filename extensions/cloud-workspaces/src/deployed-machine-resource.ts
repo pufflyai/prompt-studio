@@ -1,5 +1,5 @@
 import type { ExtensionContextBase, ResourceRef } from "@pstdio/sdk/extensions";
-import { usesCloudAccount, type WorkspaceAccess, workspaceSignIn } from "./deployed-controller";
+import { usesCloudAccount, type WorkspaceAccess, workspaceAccountKey, workspaceSignIn } from "./deployed-controller";
 import { type ControllerMachine, isTerminal } from "./machines";
 import { deployedMachineKind } from "./resources";
 
@@ -17,11 +17,12 @@ export function projectDeployedMachineResource(
   machine: ControllerMachine,
   access: WorkspaceAccess,
 ) {
+  const account = workspaceAccountKey(access);
   return {
     type: deployedMachineKind.id,
     extensionId: ctx.extensionId,
     projectId: ctx.projectId,
-    id: machine.id,
+    id: account ? `cloud.${account}.${machine.id}` : machine.id,
     label: machine.external_id,
     icon: "bot",
     metadata: {
