@@ -302,7 +302,7 @@ Before teardown, save what the trial needs as evidence:
 3. Copy project files you need: `docker cp <trial>-prompt-studio-1:/workspace/project <evidence>/project`.
 4. Leave out `connection.json` and any login file. They contain tokens.
 
-Then stop the trial with `bun run dev:isolated -- --name <trial> --down`. It removes the trial's containers, network, volumes, and `__test-tmp__/dev-isolated/<trial>/`. Remove its image with `docker image rm <trial>-prompt-studio` when you no longer need it. Fixture runners remove their own stacks after success or failure. List what is left with `docker ps -a --filter label=com.docker.compose.project=<trial>` and `docker volume ls --filter label=com.docker.compose.project=<trial>`. Remove only resources with your trial's name.
+Then stop the trial with `bun run dev:isolated -- --name <trial> --down`. It removes the trial's containers, network, volumes, locally built image, and `__test-tmp__/dev-isolated/<trial>/`. Fixture runners remove their own stacks after success or failure. List what is left with `docker ps -a --filter label=com.docker.compose.project=<trial>` and `docker volume ls --filter label=com.docker.compose.project=<trial>`. Remove only resources with your trial's name.
 
 ## CLI
 
