@@ -20,7 +20,7 @@ import { preparePageNavigation } from "./page-navigation-preparation";
 import { retainPageViewer } from "./page-viewer-transfer";
 import { auxiliarySlotTarget, requireCorePanelTargets } from "./panel-target";
 import { commitPreparedNavigation } from "./prepared-navigation-commit";
-import { resolveResourceTabTarget } from "./resource-page-tab";
+import { type ResourceTabTargetOptions, resolveResourceTabTarget } from "./resource-page-tab";
 import {
   finalHostTransfers,
   panelTransferLocation,
@@ -171,12 +171,10 @@ const retainLinkSource = (
 export const prepareWorkbenchNavigation = (
   core: WorkbenchCore,
   targets: readonly NavigationOperation[],
-  options: {
+  options: ResourceTabTargetOptions & {
     reuseViewers?: boolean;
-    location?: ViewLocation;
     replace?: WorkbenchWidgetPlacement;
     history?: "push" | "replace" | "none";
-    resourceTabs?: boolean;
     previewSource?: LinkSource;
     onCommit?(): void;
   } = {},
@@ -334,7 +332,7 @@ export const prepareWorkbenchNavigation = (
     },
     owned(),
   );
-  const hosts = finalHostTransfers(transfers, final);
+  const hosts = finalHostTransfers(transfers, final, original);
   const retained = retainPageViewer(original, final, hosts);
   return {
     commit: () =>

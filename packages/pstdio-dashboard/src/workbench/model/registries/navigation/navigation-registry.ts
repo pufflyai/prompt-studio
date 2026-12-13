@@ -96,9 +96,20 @@ export interface NavigationDispatcherContext {
   ): Promise<unknown> | unknown;
   openHref?(href: string): Promise<unknown> | unknown;
 }
+export interface MainAddNavigation {
+  isCurrent(): boolean;
+  trayAction(): "panel-add" | undefined;
+  accept(result: unknown): void;
+}
+
 export interface NavigationInvocationContext {
   projectId?: string;
   removalVersion?: number;
+  /** Host action explicitly targeting a tab tray. */
+  trayAction?: "panel-add" | "tab-drop";
+  trayRegion?: WorkbenchPanelRegion;
+  /** Shared by the host while dispatching all results from one Main Add. */
+  mainAdd?: MainAddNavigation;
   /** Host-owned lifetime guard. It is never read from an extension target. */
   isViewerCurrent?(): boolean;
   /** Captured by the host from the calling view, never accepted from extension payloads. */

@@ -82,14 +82,12 @@ const openPlacementAddTarget = async (
       await core.navigation.openTarget({ ...target, region });
       return;
     }
-    if (target.kind === "compound") {
-      await core.navigation.openTarget({
-        ...target,
-        targets: target.targets.map((item) => (item.kind === "panel" ? { ...item, region } : item)),
-      });
-      return;
-    }
-    await core.navigation.openTarget(target);
+    await core.navigation.openTarget(
+      target.kind === "compound" && region !== "main"
+        ? { ...target, targets: target.targets.map((item) => (item.kind === "panel" ? { ...item, region } : item)) }
+        : target,
+      region === "main" ? { trayAction: "panel-add", trayRegion: region } : undefined,
+    );
   }
 };
 const canAddItem = (core: WorkbenchCore, item: WorkbenchOwnedPlacementItem) => {

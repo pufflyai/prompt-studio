@@ -6,10 +6,11 @@ import type { WorkbenchPageContribution, WorkbenchPageRegistryStoreState } from 
 import { resourceMatchesConstraint } from "../../shared/contributions/reference-id";
 import type { WorkbenchCore } from "../../workbench-core-types";
 import { getPageLocationPreparation } from "../page-location/page-location-preparation";
+import { activeMainTrayScope } from "../page-runtime/page-main-scope";
 import { portablePagePanel, portablePageSlotPanel } from "../page-runtime/portable-page-panel";
 import { workbenchPanelPolicy } from "../shell/workbench-panel-policy";
 
-const pageAcceptsRetention = (core: WorkbenchCore, page: WorkbenchPageContribution, resource?: ResourceRef) => {
+export const pageAcceptsRetention = (core: WorkbenchCore, page: WorkbenchPageContribution, resource?: ResourceRef) => {
   if (page.main.kind === "view") return page.main.cardinality === "many";
   if (page.main.kind !== "panels" || typeof page.main.landing !== "object") return false;
   const landing = core.modePlacements.getPlacement(page.main.landing);
@@ -86,15 +87,28 @@ export const resourcePageTab = (
   };
 };
 
+export interface ResourceTabTargetOptions {
+  insertInMainTabs?: boolean;
+  mainTabScope?: string;
+  targetMainTray?: boolean;
+  location?: ViewLocation;
+}
+
 export const resolveResourceTabTarget = (
   core: WorkbenchCore,
-  target: NavigationTargetPage | NavigationTargetPanel,
+  requested: NavigationTargetPage | NavigationTargetPanel,
   state: WorkbenchPageRegistryStoreState<WorkbenchWidgetPlacement>,
-  options: { resourceTabs?: boolean; location?: ViewLocation },
+  options: ResourceTabTargetOptions,
 ) => {
+  const inRequestedTray = options.mainTabScope === undefined || activeMainTrayScope(state) === options.mainTabScope;
+  const target =
+    options.targetMainTray && inRequestedTray && (requested.kind === "panel" || requested.resource)
+      ? { ...requested, region: "main" as const }
+      : requested;
   const panelPage = target.kind === "page" && target.region && target.region !== "main";
+  const insertInMainTabs = options.insertInMainTabs && inRequestedTray;
   const tab =
-    target.kind === "page" && (options.resourceTabs || panelPage) ? resourcePageTab(core, target, state) : undefined;
+    target.kind === "page" && (insertInMainTabs || panelPage) ? resourcePageTab(core, target, state) : undefined;
   if (panelPage && !tab) {
     const { pageId } = getPageLocationPreparation(core.pageLocations).resolve(target);
     if (state.pages[pageId]?.modeId !== state.activeModeId) {
