@@ -1,6 +1,6 @@
 # Persistent Agents
 
-Persistent Agents keeps an approved identity and project memory as you start new Prompt Studio sessions. Use it in a local, single-owner project with an installed, authenticated harness and a ready default project folder. The agent stays on the device where you create it.
+Persistent Agents keeps an approved identity and project memory as you start new Prompt Studio sessions. This prototype supports Codex and OpenCode in a local, single-owner project with a ready default project folder. The agent stays on the device where you create it.
 
 Install the extension from the project directory with the path to this package.
 

@@ -80,6 +80,12 @@ export async function requireDevice(ctx: ExtensionContextBase, agent: Agent) {
   }
 }
 
+export function requireAgentWorkspaceHarness(harnessId: string) {
+  if (!/\.harness\.(codex|opencode)$/.test(harnessId)) {
+    throw new Error("Choose Codex or OpenCode for this Persistent Agents prototype.");
+  }
+}
+
 export async function requireExecutionWorkspace(ctx: ExtensionContextBase, agent: Agent) {
   const workspace = await resolveWorkspace(ctx, agent.workspaceId);
   if (workspace.id !== agent.workspaceId || (workspace.device && workspace.device.id !== agent.deviceId)) {
@@ -104,6 +110,7 @@ function identityText(input: string) {
 export async function createAgent(ctx: ExtensionContextBase, input: AgentSettings & { identity: string }) {
   await requireLocalProject(ctx);
   const settings = settingsSchema.parse(input);
+  requireAgentWorkspaceHarness(settings.harness.harnessId);
   const markdown = identityText(input.identity);
   const [workspace, { deviceId }] = await Promise.all([
     resolveWorkspace(ctx, settings.workspaceId),
@@ -152,6 +159,7 @@ export async function configureAgent(
   await requireDevice(ctx, agent);
   if (agent.configRevision !== input.expectedRevision) throw new StaleRevision();
   const settings = settingsSchema.parse(input);
+  requireAgentWorkspaceHarness(settings.harness.harnessId);
   const workspace = await resolveWorkspace(ctx, settings.workspaceId ?? agent.workspaceId);
   if (workspace.device && workspace.device.id !== agent.deviceId) throw new Error("Choose a workspace on this device.");
   const updated = { ...agent, ...settings, workspaceId: workspace.id, configRevision: crypto.randomUUID() };

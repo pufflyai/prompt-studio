@@ -14,7 +14,7 @@ import { readRun, reconcileRun, wakeAgent } from "./runs";
 import { views } from "./views";
 
 const codex = { harnessId: "pstdio.harness-codex.harness.codex", model: "test-codex-model" };
-const claude = { harnessId: "pstdio.harness-claude-code.harness.claude-code" };
+const opencode = { harnessId: "pstdio.harness-open-code.harness.opencode" };
 const workspace = { id: "workspace-1", projectId: "test-project", rootPath: "/workspace" };
 const provenance = [{ kind: "user-authored" as const }];
 
@@ -207,25 +207,21 @@ describe("persistent agent workspaces", () => {
       const current = await applyMemory(ctx.storage, agent.id, old.revision, [
         { kind: "replace", entryId: "fact", content: "Current approved fact", provenance },
       ]);
-      const prepare = async (memoryRevision: string, harnessId: string) => {
+      const prepare = async (memoryRevision: string) => {
         const ids = { operationId: crypto.randomUUID(), projectId: ctx.projectId, workspaceId: crypto.randomUUID() };
         const result = await agentWorkspace.create(ctx, {
           ...ids,
-          params: { agentId: agent.id, identityRevision: agent.identityRevision, memoryRevision, harnessId },
+          params: { agentId: agent.id, identityRevision: agent.identityRevision, memoryRevision },
         });
         if (result.executionTarget?.kind !== "local" || !result.providerRef) throw new Error("Missing local workspace");
         return { ...ids, providerRef: result.providerRef, rootPath: result.executionTarget.rootPath };
       };
-      const [first, second] = await Promise.all([
-        prepare(old.revision, codex.harnessId),
-        prepare(current.revision, claude.harnessId),
-      ]);
+      const [first, second] = await Promise.all([prepare(old.revision), prepare(current.revision)]);
       expect(first.rootPath).toBe(join(await realpath(mount), "agent-workspaces", agent.id, first.workspaceId));
       expect(await readFile(join(first.rootPath, "SOUL.md"), "utf8")).toBe("Keep changes small.");
       expect(await readFile(join(first.rootPath, "MEMORY.md"), "utf8")).toBe("Old approved fact");
       expect(await readFile(join(first.rootPath, "AGENTS.md"), "utf8")).toContain("Old approved fact");
       expect(await readFile(join(second.rootPath, "AGENTS.md"), "utf8")).toContain("Current approved fact");
-      expect(await readFile(join(second.rootPath, "CLAUDE.md"), "utf8")).toBe("@AGENTS.md\n");
       expect(await agentWorkspace.resolve(ctx, first)).toMatchObject({ executionTarget: { rootPath: first.rootPath } });
       await agentWorkspace.delete?.(ctx, first);
       await expect(realpath(first.rootPath)).rejects.toMatchObject({ code: "ENOENT" });
@@ -253,7 +249,7 @@ describe("manual wakes", () => {
       expectedRevision: agent.configRevision,
       name: agent.name,
       workspaceId: workspace.id,
-      harness: claude,
+      harness: opencode,
     });
     await expect(wakeAgent(ctx, { agentId: agent.id, key: "blocked", prompt: "Do another task" })).rejects.toThrow(
       "active session",
@@ -269,18 +265,16 @@ describe("manual wakes", () => {
         agentId: agent.id,
         identityRevision: agent.identityRevision,
         memoryRevision: firstMemory.revision,
-        harnessId: codex.harnessId,
       },
       {
         agentId: agent.id,
         identityRevision: agent.identityRevision,
         memoryRevision: newMemory.revision,
-        harnessId: claude.harnessId,
       },
     ]);
     expect(submitted[0]).toMatchObject({ harness: codex, workspaceId: first.workspaceId, prompt: task });
     expect(submitted[1]).toMatchObject({
-      harness: claude,
+      harness: opencode,
       workspaceId: second.workspaceId,
       prompt: "Review the next change",
     });

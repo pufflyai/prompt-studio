@@ -53,7 +53,6 @@
   "agents.workspaceChoice": "Choisissez le dossier par défaut du projet.",
   "agents.workspaceChoices": "Espaces de travail disponibles",
   "agents.workspaceFolder": "Dossier de l’agent persistant",
-  "agents.workspaceHarness": "Identifiant du moteur d’agent",
   "agents.workspaceIdentity": "Révision des instructions",
   "agents.workspaceMemory": "Révision de la mémoire du projet"
 }

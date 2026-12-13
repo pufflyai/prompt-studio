@@ -3,7 +3,13 @@ import { sessionBrowser } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { agentWorkspaceProvider } from "./agent-workspace";
 import { changed } from "./events";
-import { agentRef, loadAgent, requireDevice, requireExecutionWorkspace } from "./profiles";
+import {
+  agentRef,
+  loadAgent,
+  requireAgentWorkspaceHarness,
+  requireDevice,
+  requireExecutionWorkspace,
+} from "./profiles";
 import { normalizeMarkdown, requireSaved, runKey, StaleRevision, saveRecords } from "./storage";
 
 export const runKind = "persistent-agent-run";
@@ -145,13 +151,12 @@ async function resolveSubmissionError(ctx: CommandContext, receipt: AgentRun, at
 async function prepareWorkspace(ctx: CommandContext, receipt: AgentRun) {
   return ctx.workspaces.create({
     providerId: agentWorkspaceProvider,
-    shorthandBase: "AGENT",
+    shorthandBase: `AGENT-${receipt.id.slice(0, 24)}`,
     anchors: [{ ...runRef(ctx, receipt), role: "context" }],
     params: {
       agentId: receipt.agentId,
       identityRevision: receipt.identityRevision,
       memoryRevision: receipt.memoryRevision,
-      harnessId: receipt.harness,
     },
   });
 }
@@ -185,6 +190,7 @@ export async function wakeAgent(ctx: CommandContext, input: z.input<typeof wakeS
   if (existing) return checkRepeatedWake(existing.run, promptHash, normalized);
   await ensureAvailable(ctx, agent.activeRunId);
 
+  requireAgentWorkspaceHarness(agent.harness.harnessId);
   await requireExecutionWorkspace(ctx, agent);
   const receipt: AgentRun = {
     id,
@@ -257,15 +263,7 @@ export async function wakeAgent(ctx: CommandContext, input: z.input<typeof wakeS
   }
 }
 
-export async function reconcileRun(ctx: CommandContext, id: string, decision: "adopt" | "abandon") {
-  const saved = await loadRun(ctx.storage, id);
-  if (!saved) throw new Error("Run not found.");
-  const { run, record } = saved;
-  const { agent, record: profile } = await loadAgent(ctx.storage, run.agentId);
-  await requireDevice(ctx, agent);
-  if (runState(run).status !== "uncertain" || agent.activeRunId !== id) {
-    throw new Error("Only the current uncertain run can be resolved.");
-  }
+async function findRunSession(ctx: CommandContext, run: AgentRun) {
   const { items, nextCursor } = await ctx.sessions.query({ anchor: runRef(ctx, run), limit: 2, includeArchived: true });
   const result = items[0];
   const failedBeforeWorkspaceLink =
@@ -277,6 +275,23 @@ export async function reconcileRun(ctx: CommandContext, id: string, decision: "a
   ) {
     throw new Error("The linked session is ambiguous. Verify the run in Sessions before resolving it.");
   }
+  return result;
+}
+
+export async function reconcileRun(ctx: CommandContext, id: string, decision: "adopt" | "abandon") {
+  const saved = await loadRun(ctx.storage, id);
+  if (!saved) throw new Error("Run not found.");
+  const { run, record } = saved;
+  const { agent, record: profile } = await loadAgent(ctx.storage, run.agentId);
+  await requireDevice(ctx, agent);
+  if (decision === "abandon" && run.status === "abandoned") {
+    await removeWakeWorkspace(ctx, run);
+    return run;
+  }
+  if (runState(run).status !== "uncertain" || agent.activeRunId !== id) {
+    throw new Error("Only the current uncertain run can be resolved.");
+  }
+  const result = await findRunSession(ctx, run);
   if (decision === "adopt" && !result) throw new Error("No matching session was found.");
   if (decision === "abandon") {
     if (result) throw new Error("A matching session was found. Adopt it before waking again.");

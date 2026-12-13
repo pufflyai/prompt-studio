@@ -54,10 +54,6 @@ const settingsView = defineView({
       const agent = await ownedAgent(ctx, resourceId(renderer));
       if (agent.configRevision !== currentRevision(renderer)) throw new StaleRevision();
       const workspaces = await localWorkspaces(ctx);
-      if (!workspaces.some(({ id }) => id === agent.workspaceId)) {
-        const current = await ctx.workspaces.get(agent.workspaceId);
-        workspaces.push({ id: agent.workspaceId, label: current?.name ?? "Workspace unavailable" });
-      }
       return {
         params: [
           { type: "text", name: "Name", id: "name", singleLine: true, defaultValue: agent.name },
@@ -65,12 +61,10 @@ const settingsView = defineView({
           {
             type: "selection",
             name: "Workspace",
-            description: "Choose from recent workspaces or enter a workspace ID or shorthand.",
+            description: "Choose the default project folder.",
             id: "workspaceId",
             options: workspaces.map(({ id, label }) => ({ id, name: label })),
-            defaultValue: agent.workspaceId,
-            allowCustomValues: true,
-            searchable: true,
+            defaultValue: workspaces[0]?.id,
           },
         ],
       };

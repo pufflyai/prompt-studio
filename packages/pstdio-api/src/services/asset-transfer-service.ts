@@ -155,7 +155,13 @@ export const createAssetTransferService = (deps: AssetTransferServiceDeps) => {
       },
       requestSignal,
     );
-  const stage = async (owner: AssetOwner, operationId: string, source: AssetStagingSource, signal?: AbortSignal) => {
+  const stage = async (
+    owner: AssetOwner,
+    operationId: string,
+    source: AssetStagingSource,
+    signal?: AbortSignal,
+    assertWritable?: () => Promise<void>,
+  ) => {
     const hash = createHash("sha256");
     const reader = source.stream().getReader();
     const abort = () => {
@@ -179,6 +185,7 @@ export const createAssetTransferService = (deps: AssetTransferServiceDeps) => {
       byteLength: source.size,
       mediaType: source.type || "application/octet-stream",
     };
+    await assertWritable?.();
     return receive(owner, operationId, expected, async (offset) => source.slice(offset).stream(), signal);
   };
   const scoped = <Result>(
@@ -208,8 +215,8 @@ export const createAssetTransferService = (deps: AssetTransferServiceDeps) => {
       scoped(owner, signal, (active) => complete(owner, id, active)),
     receive: (...[owner, id, asset, source, signal]: Parameters<typeof receive>) =>
       scoped(owner, signal, (active) => receive(owner, id, asset, source, active)),
-    stage: (...[owner, id, source, signal]: Parameters<typeof stage>) =>
-      scoped(owner, signal, (active) => stage(owner, id, source, active)),
+    stage: (...[owner, id, source, signal, assertWritable]: Parameters<typeof stage>) =>
+      scoped(owner, signal, (active) => stage(owner, id, source, active, assertWritable)),
     cancel,
     get,
     read,
