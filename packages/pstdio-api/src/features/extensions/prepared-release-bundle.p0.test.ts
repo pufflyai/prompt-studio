@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, spyOn, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -11,8 +11,10 @@ import {
   readAcceptedRevision,
   stopExtensionPreparation,
 } from "pstdio-extensions";
-import { preparedCacheRoot, retainPreparedRevision } from "pstdio-extensions/prepared-cache";
+import { preparedCacheRoot } from "pstdio-extensions/prepared-cache";
 import { acquireFileMutationLock } from "pstdio-paths";
+import { prepareInstallCandidate } from "./extension-install-candidate";
+import * as runtime from "./extension-runtime";
 import { loadExtensionSource } from "./extension-runtime";
 import { exportPreparedReleaseBundle, importPreparedReleaseBundle } from "./prepared-release-bundle";
 
@@ -74,21 +76,37 @@ const releaseInstall = async (apiVersion = EXTENSION_API_VERSION) => {
 
 test("a prebuilt install and a reload can retain leases during worker retirement", async () => {
   const { source, release } = await releaseInstall();
-  const unlock = acquireFileMutationLock(join(preparedCacheRoot(), "maintenance"));
+  const preparedRelease = { ...release, sourceHash: runtime.hashExtensionSource(source) };
   const diagnostics: Parameters<typeof loadExtensionPackage>[1] = [];
-  const released = new Promise<void>((resolve) => {
+  const unlock = acquireFileMutationLock(join(preparedCacheRoot(), "maintenance"));
+  const validation = spyOn(runtime, "checkExtensionSource");
+  const loading = loadExtensionPackage({ path: source }, diagnostics, { preparedRevision: release });
+  const install = prepareInstallCandidate({
+    input: { source: "prepared-release" },
+    installName: "prepared-release",
+    installPath: source,
+    targetPath: source,
+    extensionsRoot: dirname(source),
+    preserveExistingSource: false,
+    source: { kind: "named", name: "prepared-release", path: source, ref: "1.0.0", preparedRelease },
+  });
+  const released = new Promise<number>((resolve) => {
     setImmediate(() => {
+      const started = validation.mock.calls.length;
       unlock();
-      resolve();
+      resolve(started);
     });
   });
-  const loading = loadExtensionPackage({ path: source }, diagnostics, { preparedRevision: release });
   try {
-    await retainPreparedRevision(release);
-    expect((await loading)?.definition.commands?.[0]?.title).toBe("Value");
+    const [loaded, installed, startedBeforeRelease] = await Promise.all([loading, install, released]);
+    expect(startedBeforeRelease).toBe(0);
+    expect(validation).toHaveBeenCalledTimes(1);
+    expect(installed.check.errorCount).toBe(0);
+    expect(loaded?.definition.commands?.[0]?.title).toBe("Value");
     expect(diagnostics).toEqual([]);
   } finally {
-    await Promise.allSettled([released, loading]);
+    await Promise.allSettled([released, loading, install]);
+    validation.mockRestore();
   }
 }, 15_000);
 
