@@ -156,11 +156,12 @@ const openInIsolationCommand = defineCommand({
 const tearDownIsolation = (
   ctx: Pick<import("@pstdio/sdk/extensions").ExtensionContextBase, "process">,
   workspaceId: string,
-  cwd?: string,
+  options: { cwd?: string; managed?: boolean },
 ) =>
   ctx.process.runOrThrow({
     command: [...ISOLATED_COMMAND, "--", "--name", stackNameFrom(workspaceId), "--down"],
-    cwd,
+    cwd: options.cwd,
+    env: options.managed ? { PSTDIO_ISOLATED_MANAGED_CLEANUP: "1" } : undefined,
   });
 
 const releaseIsolationCommand = defineCommand({
@@ -169,7 +170,7 @@ const releaseIsolationCommand = defineCommand({
   mutating: true,
   async run(ctx) {
     if (!ctx.workspaceId) throw new Error("Workspace is required.");
-    await tearDownIsolation(ctx, ctx.workspaceId);
+    await tearDownIsolation(ctx, ctx.workspaceId, { managed: true });
   },
 });
 
@@ -197,8 +198,7 @@ const stopIsolationCommand = defineCommand({
     const records = await attachments?.list(workspaceId);
     if (attachments && records?.some((attachment) => attachment.id === previewAttachmentId))
       await attachments.release(workspaceId, previewAttachmentId);
-    else await tearDownIsolation(ctx, workspaceId, worktreePath);
-    await attachments?.release(workspaceId, previewScratchId);
+    else await tearDownIsolation(ctx, workspaceId, { cwd: worktreePath });
 
     return { stackName: stackNameFrom(workspaceId), worktreePath };
   },

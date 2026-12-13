@@ -18,13 +18,14 @@ import { resolveWorkingTreeDefaultExtensions } from "./working-tree-extensions";
 
 const COMPOSE_FILE = "infra/local/compose.yaml";
 const CREDENTIALS_COMPOSE_FILE = "credentials.compose.json";
+const managedCleanup = () => process.env.PSTDIO_ISOLATED_MANAGED_CLEANUP === "1";
 const composeFiles = (repoRoot: string, projectName: string) => {
   const credentials = join(resolveStackDirectory(repoRoot, projectName), CREDENTIALS_COMPOSE_FILE);
   return [
     "-f",
     COMPOSE_FILE,
     ...(process.env.PSTDIO_ISOLATED_COMPOSE_FILE ? ["-f", process.env.PSTDIO_ISOLATED_COMPOSE_FILE] : []),
-    ...(existsSync(credentials) ? ["-f", credentials] : []),
+    ...(!managedCleanup() && existsSync(credentials) ? ["-f", credentials] : []),
   ];
 };
 const PROJECT_PREFIX = "pstdio-cmp";
@@ -151,7 +152,7 @@ const composeEnv = (
   }),
   HOST_PSTDIO_HOME: resolveIsolatedHome(repoRoot, projectName),
   CONTAINER_PSTDIO_HOME:
-    process.env.PSTDIO_ISOLATED_SCRATCH || process.platform === "win32"
+    process.env.PSTDIO_ISOLATED_SCRATCH || managedCleanup() || process.platform === "win32"
       ? "/workspace/pstdio-home"
       : resolveIsolatedHome(repoRoot, projectName),
   PSTDIO_ISOLATED_CA_DIR: join(resolveStackDirectory(repoRoot, projectName), "extra-ca"),
@@ -292,8 +293,9 @@ const main = async () => {
   const pstdioHome = resolveIsolatedHome(repoRoot, projectName);
 
   if (hasFlag(args, "--down")) {
-    runCompose(projectName, repoRoot, ["down", "-v", "--rmi", "local"]);
-    rmSync(resolveStackDirectory(repoRoot, projectName), { recursive: true, force: true });
+    runCompose(projectName, repoRoot, ["down", "-v", "--rmi", "local", "--remove-orphans"]);
+    // The host releases managed scratch after all attached services stop.
+    if (!managedCleanup()) rmSync(resolveStackDirectory(repoRoot, projectName), { recursive: true, force: true });
     return;
   }
 
