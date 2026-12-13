@@ -15,6 +15,9 @@ import { conversationProblem } from "./conversation-problems";
 import { grantCommands, issueGrantParams } from "./grant-commands";
 import { channelsChanged, listDeliveries, readConnection } from "./store";
 
+const matchColumns = (value: string | undefined, fields: string[]) =>
+  value ? { any: fields.map((field) => ({ field, op: "textContains" as const, value })) } : undefined;
+
 const connectionsTitle = l10n("views.connections", "Connections");
 const destinationTitle = l10n("views.destinations", "Destinations");
 const deliveriesTitle = l10n("views.deliveries", "Deliveries");
@@ -132,9 +135,7 @@ const destinations = defineView({
     ],
     async query(ctx, { page, sorts }) {
       const fields = ["alias", "channelId", "teamId"];
-      const search = page?.search
-        ? { any: fields.map((field) => ({ field, op: "textContains" as const, value: page.search })) }
-        : undefined;
+      const search = matchColumns(page?.search, fields);
       const orderBy = sorts
         .filter(({ attributeId }) => fields.includes(attributeId))
         .map(({ attributeId, direction }) => ({ field: attributeId, direction }));
@@ -210,7 +211,11 @@ const grants = defineView({
     ],
     rowActions: [{ id: "revoke", label: grantCommands.revokeGrant.title, command: grantCommands.revokeGrant.ref }],
     async query(ctx, { page }) {
-      const result = await readCollectionPage(ctx.storage, { index: "grants", page });
+      const result = await readCollectionPage(ctx.storage, {
+        index: "grants",
+        page,
+        search: matchColumns(page?.search, ["id", "subject", "destination"]),
+      });
       return {
         rows: result.records.map(({ fields }) => ({
           id: String(fields.id),
@@ -263,7 +268,11 @@ const bindings = defineView({
       },
     ],
     async query(ctx, { page }) {
-      const result = await readCollectionPage(ctx.storage, { index: "slack-bindings", page });
+      const result = await readCollectionPage(ctx.storage, {
+        index: "slack-bindings",
+        page,
+        search: matchColumns(page?.search, ["channelId", "harnessId", "model", "agentId"]),
+      });
       return {
         rows: result.records.map(({ fields }) => ({ id: String(fields.channelId), values: fields })),
         page: result.page,
@@ -290,7 +299,11 @@ const conversations = defineView({
     ],
     refreshEvents: [channelsChanged],
     async query(ctx, { page }) {
-      const result = await readCollectionPage(ctx.storage, { index: "slack-inbox", page });
+      const result = await readCollectionPage(ctx.storage, {
+        index: "slack-inbox",
+        page,
+        search: matchColumns(page?.search, ["channelId", "threadTs", "status", "sessionId", "priorSessionId"]),
+      });
       return {
         rows: result.records.map(({ fields }) => ({
           id: String(fields.id),

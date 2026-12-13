@@ -100,6 +100,19 @@ const isReceipt = (receipt: TargetResult["target"]): receipt is NonNullable<Targ
   receipt.assistantMessageIds.every((id) => typeof id === "string");
 
 const terminalSessionErrors = new Set(["idempotency_conflict", "expired_submission_key", "session_not_found"]);
+function sessionErrorCode(reason?: string) {
+  if (reason?.startsWith("Session not found: ")) return "session_not_found";
+  return reason && terminalSessionErrors.has(reason) ? reason : undefined;
+}
+
+export function admissionErrorCode(error: unknown) {
+  const code = error && typeof error === "object" && "code" in error ? error.code : undefined;
+  if (code === "agent_off" || code === "target_unavailable" || code === "admission_refused") return code;
+  return (
+    sessionErrorCode(typeof code === "string" ? code : undefined) ??
+    sessionErrorCode(error instanceof Error ? error.message : undefined)
+  );
+}
 
 const unresolvedAdmission = (outcome: Extract<CommandOutcome, { ok: false }>) => {
   const serialized = outcome.error;
@@ -107,7 +120,8 @@ const unresolvedAdmission = (outcome: Extract<CommandOutcome, { ok: false }>) =>
   const reason = serialized?.message ?? outcome.reason;
   if (code === "extension_overloaded") return null;
   if (typeof code === "string" && terminalSessionErrors.has(code)) throw channelError(code, reason);
-  if (terminalSessionErrors.has(reason)) throw channelError(reason, reason);
+  const terminal = sessionErrorCode(reason);
+  if (terminal) throw channelError(terminal, reason);
   if (serialized?.name === "SessionCreateRefused")
     throw channelError("admission_refused", "The host refused this Slack request.");
   if (code === "target_unavailable" || code === "command_not_found" || outcome.status === "rejected")

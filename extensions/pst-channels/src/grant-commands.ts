@@ -50,10 +50,8 @@ const issueGrant = defineCommand({
     } else if (kind === "session-request" && validId(sessionId) && validId(requestId)) {
       subject = { kind, deviceId, sessionId, requestId };
     } else if (kind === "automation" && validId(runId) && validId(commandRef)) {
-      const run = await ctx.automation.get(runId);
-      if (!run || run.commandId !== commandRef) {
-        throw channelError("invalid_grant", "Choose an existing automation run and its exact command reference.");
-      }
+      // The automation catalog is extension-scoped. Like a session grant, this is only usable
+      // when the host verifies the exact task, command, device and project at delivery.
       subject = { kind, deviceId, runId, commandRef };
     } else {
       throw channelError("invalid_grant", "Enter the exact session and request IDs or the automation run and command.");

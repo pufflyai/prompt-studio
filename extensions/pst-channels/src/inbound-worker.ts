@@ -1,5 +1,5 @@
 import type { CommandContext, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
-import { resolveAgentRequest } from "./agent-target";
+import { admissionErrorCode, resolveAgentRequest } from "./agent-target";
 import { type Delivery, type DeliveryAuthorization, type DeliveryTransport, dispatchDelivery } from "./delivery";
 import { maxSlackMessageLength } from "./gateway-protocol";
 import {
@@ -211,6 +211,7 @@ const sendMultipart = async (
   authorize: () => Promise<DeliveryAuthorization>,
 ) => {
   const text = await readFinal(ctx, receipt, maxSlackReplyLength);
+  if (!text) return setStatus(ctx, event, "failed", "missing_reply");
   const plan = planReplySegments(event.conversationId, receipt.requestId, text);
   const journal = deliveryJournal(ctx.storage);
   let failed: Delivery | undefined;
@@ -247,7 +248,7 @@ const sendReply = async (
   let reply = await journal.read(replyId(event));
   if (!reply) {
     const text = await readFinal(ctx, receipt);
-    if (!text) return setStatus(ctx, event, "completed");
+    if (!text) return setStatus(ctx, event, "failed", "missing_reply");
     reply = await replyDelivery(ctx, event, replyId(event), text);
   }
   const result = await dispatchReply(ctx, reply, running, transport, authorize);
@@ -270,6 +271,7 @@ const sendStreamReply = async (
   authorize: () => Promise<DeliveryAuthorization>,
 ) => {
   const text = await readFinal(ctx, receipt, maxSlackStreamLength);
+  if (!text) return setStatus(ctx, event, "failed", "missing_reply");
   const status = await streamSlackReply({ ctx, event, requestId: receipt.requestId, running, stream, authorize, text });
   if (status === "delivered") return setStatus(ctx, event, "completed");
   if (status === "uncertain") return setStatus(ctx, event, "uncertain", "delivery_uncertain");
@@ -284,7 +286,8 @@ const advanceInbound = async (
   localGateway: () => Promise<boolean>,
 ) => {
   const matched = await matchingBinding(ctx, event);
-  if (!matched || running.inboundAppId !== event.appId) return setStatus(ctx, event, "skipped", "binding_changed");
+  if (!matched || running.teamId !== event.teamId || running.inboundAppId !== event.appId)
+    return setStatus(ctx, event, "skipped", "binding_changed");
   const { binding } = matched;
   const allow = async () => (await localGateway()) && !!(await matchingBinding(ctx, event));
   if (event.status === "queued") return setStatus(ctx, event, "submitting");
@@ -323,18 +326,10 @@ const advanceInbound = async (
   return sendReply(ctx, event, receipt, running, transport, allowReply);
 };
 
-const terminalAdmissionCodes = new Set([
-  "admission_refused",
-  "idempotency_conflict",
-  "expired_submission_key",
-  "session_not_found",
-  "target_unavailable",
-]);
-
 const recordAdmissionError = async (ctx: CommandContext, event: Inbound, error: unknown) => {
-  const code = error && typeof error === "object" && "code" in error ? error.code : undefined;
+  const code = admissionErrorCode(error);
   if (code === "agent_off") await setStatus(ctx, event, "skipped", code);
-  else if (typeof code === "string" && terminalAdmissionCodes.has(code)) await setStatus(ctx, event, "failed", code);
+  else if (code) await setStatus(ctx, event, "failed", code);
 };
 
 export const drainInbound = async (
