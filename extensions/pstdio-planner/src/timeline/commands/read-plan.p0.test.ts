@@ -12,6 +12,7 @@ import { ticketIdOfRecord } from "../../data/storage-reads.fixture";
 import { createTicketTag } from "../../data/tag-operations";
 import { timelineBoard } from "../../data/ticket-board";
 import { putTicket, ticketContext, ticketsCollection } from "../../data/ticket-context.fixture";
+import { emptyWorkflowStatuses } from "../../data/workflow-statuses";
 import { createDeadlineCommand } from "./deadline-commands";
 import { registerGate } from "./gate-store";
 import { moveTicketCommand } from "./move-ticket";
@@ -430,7 +431,7 @@ test("an empty completion selection retains review counts and has no observed co
     storage,
     params: {},
     overrides: {
-      settings: { all: async () => ({}) },
+      settings: { all: async () => ({ "workflow.statuses": emptyWorkflowStatuses() }) },
       sessions: {
         create: async () => ({ type: "session", id: "chat", title: "Chat", status: "in_progress" }),
       } as never,

@@ -29,7 +29,7 @@ When you delete a status, its tickets move to the default status.
 
 The implementation agent keeps its ticket's status current while it works, and you can change it at any time. Planner does not move tickets when work starts, sessions stop, or reviews finish. See [Starting work](0002-starting-work.md#who-sets-the-ticket-status).
 
-Planner does not find statuses by name. Choose which statuses count as completed, blocked, and active in Planner's workflow settings: open **Settings → Project Planner → Workflow & automation**. Selections use status IDs, so you can rename or reorder columns freely.
+Open **Settings → Project Planner → Workflow & automation** to choose which statuses count as completed, blocked, and active. Planner defaults to **Done** for completed, **Blocked** for blocked, and **In Progress** and **In Review** for active. Selections use status IDs, so you can rename or reorder columns freely. Clearing a selection saves it as empty.
 
 ## Tags
 

@@ -56,6 +56,8 @@ The options apply only to the current project. Adversarial review and Open PR ar
 
 The skill reads these options with `pst pstdio.planner implementation-policy` and follows them without asking. Instructions you give for a specific task take precedence.
 
+**Maximum in-progress tickets** defaults to 8. Automations that start ticket work can read the limit with `pst pstdio.planner automation-policy`. A limit of 0 pauses new automated starts for callers that use this policy.
+
 Ticket tags have their own panel in **Settings → Project**.
 
 ## Manual ticket order

@@ -14,6 +14,7 @@ import { plannerCommands } from "./src/commands";
 import { queryTicketResources } from "./src/commands/query-ticket-resources";
 import { savePlannerSettings } from "./src/commands/save-planner-settings";
 import { templateCommands } from "./src/commands/template-commands";
+import { defaultMaxInProgress, maxInProgressSetting } from "./src/data/automation-policy";
 import { migrateAttemptsHook, reconcileSyncedAttemptsHook } from "./src/data/migrate-attempts";
 import { recoverRequestActivityHook, requestActivityHook } from "./src/data/request-activity";
 import { findTicket } from "./src/data/resolve";
@@ -50,7 +51,6 @@ export default defineExtension({
       "workflow.statuses": {
         type: "object",
         scope: "project",
-        default: { completedStatusIds: [], blockedStatusIds: [], activeStatusIds: [] },
         title: l10n("settings.workflow.statuses.title", "Workflow status selections"),
         description: l10n(
           "settings.workflow.statuses.description",
@@ -105,6 +105,16 @@ export default defineExtension({
         description: l10n(
           "settings.implementation.openPr.description",
           "Open a draft pull request when the change is ready and link it to the ticket.",
+        ),
+      },
+      [maxInProgressSetting]: {
+        type: "number",
+        scope: "project",
+        default: defaultMaxInProgress,
+        title: l10n("settings.automation.maxInProgress.title", "Maximum in-progress tickets"),
+        description: l10n(
+          "settings.automation.maxInProgress.description",
+          "How many tickets automations may work on at once. Set to 0 to pause new automated work.",
         ),
       },
       "implementation.defaultTargetBranch": {

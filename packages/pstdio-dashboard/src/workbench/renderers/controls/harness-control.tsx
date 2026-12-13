@@ -5,7 +5,7 @@ import type { CommandParamFieldRenderer } from "../../shell/command-palette/comm
 
 interface HarnessControlProps {
   param: HarnessControlDeclaration;
-  presentation?: "chat";
+  presentation?: NonNullable<Parameters<CommandParamFieldRenderer>[0]["harness"]>["presentation"];
   value: ControlValue;
   readOnly: boolean;
   renderParamField?: CommandParamFieldRenderer;

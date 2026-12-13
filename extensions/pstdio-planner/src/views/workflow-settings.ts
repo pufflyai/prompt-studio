@@ -1,5 +1,6 @@
 import type { ControlParam, ControlsQueryResult, ControlValueMap, ExtensionContextBase } from "@pstdio/sdk/extensions";
 import { saveWorkflowStatusSelections } from "../commands/workflow-statuses";
+import { isValidMaxInProgress, maxInProgressSetting, resolveMaxInProgress } from "../data/automation-policy";
 import { reviewHarnessSetting, savedReviewHarness, unselectedHarness } from "../data/review-harness";
 import { readWorkflowStatuses } from "../data/workflow-statuses";
 
@@ -13,17 +14,17 @@ export const workflowSettingsControls = (input: Awaited<ReturnType<typeof readWo
     {
       id: "completedStatusIds",
       name: "Completed statuses",
-      description: "Use these statuses for dependency completion and Timeline completion.",
+      description: "Tickets in these statuses satisfy dependencies and count as complete in the Timeline.",
     },
     {
       id: "blockedStatusIds",
       name: "Blocked statuses",
-      description: "Use these statuses for blocked notifications and Timeline flags.",
+      description: "Tickets in these statuses can trigger blocked notifications and Timeline flags.",
     },
     {
       id: "activeStatusIds",
       name: "Active statuses",
-      description: "Use these statuses for Timeline progress. Running sessions determine execution capacity.",
+      description: "Tickets in these statuses count as active in the Timeline.",
     },
   ] as const;
   const params: ControlParam[] = fields.map((field) => ({
@@ -48,26 +49,53 @@ export const workflowSettingsControls = (input: Awaited<ReturnType<typeof readWo
 };
 
 const implementationFields = [
-  { id: "tickets.deleteLinkedWorkspaces", name: "Delete linked workspaces", type: "boolean", fallback: true },
-  { id: "refinement.updateCanvasDesign", name: "Update Canvas design", type: "boolean", fallback: true },
-  { id: "implementation.adversarialReview", name: "Adversarial review", type: "boolean", fallback: true },
-  { id: "implementation.openPr", name: "Open pull requests", type: "boolean", fallback: true },
-  { id: "implementation.defaultTargetBranch", name: "Target branch", type: "text", fallback: "" },
+  {
+    id: "tickets.deleteLinkedWorkspaces",
+    name: "Delete linked workspaces",
+    description:
+      "When a ticket is archived or deleted, remove workspaces no active ticket uses, including uncommitted changes.",
+    type: "boolean",
+  },
+  {
+    id: "refinement.updateCanvasDesign",
+    name: "Update Canvas design",
+    description: "Update the Canvas design before completing tickets that add or change UI.",
+    type: "boolean",
+  },
+  {
+    id: "implementation.adversarialReview",
+    name: "Adversarial review",
+    description: "Run an independent review before finishing ticket implementation.",
+    type: "boolean",
+  },
+  {
+    id: "implementation.openPr",
+    name: "Open pull requests",
+    description: "Open a draft pull request when the change is ready and link it to the ticket.",
+    type: "boolean",
+  },
+  {
+    id: "implementation.defaultTargetBranch",
+    name: "Target branch",
+    description: "Remote branch for new work. Leave it empty to use the repository default.",
+    type: "text",
+  },
 ] as const;
 export const queryWorkflowSettings = async (ctx: ExtensionContextBase) => {
-  const workflow = workflowSettingsControls(await readWorkflowStatuses(ctx));
-  const settings = await ctx.settings.all();
-  const values: ControlValueMap = {};
+  const [workflowStatuses, settings] = await Promise.all([readWorkflowStatuses(ctx), ctx.settings.all()]);
+  const workflow = workflowSettingsControls(workflowStatuses);
+  const maxInProgress = resolveMaxInProgress(settings[maxInProgressSetting]);
+  const values: ControlValueMap = { [maxInProgressSetting]: maxInProgress };
   const params: ControlParam[] = implementationFields.map((field) => {
     const stored = settings[field.id];
     if (field.type === "boolean") {
-      const value = typeof stored === "boolean" ? stored : field.fallback;
+      const value = typeof stored === "boolean" ? stored : true;
       values[field.id] = value;
-      return { id: field.id, name: field.name, type: "boolean", defaultValue: value };
+      return { ...field, defaultValue: value };
     }
-    const value = typeof stored === "string" ? stored : field.fallback;
+    const value = typeof stored === "string" ? stored : "";
     values[field.id] = value;
-    return { id: field.id, name: field.name, type: "text", defaultValue: value, singleLine: true };
+    return { ...field, defaultValue: value, singleLine: true };
   });
   const reviewHarness = savedReviewHarness(settings);
   values[reviewHarnessSetting] = { ...reviewHarness };
@@ -85,6 +113,21 @@ export const queryWorkflowSettings = async (ctx: ExtensionContextBase) => {
   return {
     groups: [
       {
+        id: "automation",
+        title: "Automation",
+        params: [
+          {
+            id: maxInProgressSetting,
+            name: "Maximum in-progress tickets",
+            description: "How many tickets automations may work on at once. Set to 0 to pause new automated work.",
+            type: "number",
+            min: 0,
+            step: 1,
+            defaultValue: maxInProgress,
+          },
+        ],
+      },
+      {
         id: "implementation",
         title: "Implementation",
         params,
@@ -95,11 +138,15 @@ export const queryWorkflowSettings = async (ctx: ExtensionContextBase) => {
   } satisfies ControlsQueryResult;
 };
 export const saveWorkflowSettings = async (ctx: ExtensionContextBase, values: ControlValueMap) => {
+  const maxInProgress = values[maxInProgressSetting];
+  if (maxInProgress !== undefined && !isValidMaxInProgress(maxInProgress))
+    throw new Error("Enter a whole number of in-progress tickets, 0 or greater.");
   await saveWorkflowStatusSelections(ctx, {
     completedStatusIds: values.completedStatusIds,
     blockedStatusIds: values.blockedStatusIds,
     activeStatusIds: values.activeStatusIds,
   });
+  if (maxInProgress !== undefined) await ctx.settings.set(maxInProgressSetting, maxInProgress);
   for (const field of implementationFields) {
     if (values[field.id] !== undefined) await ctx.settings.set(field.id, values[field.id]);
   }

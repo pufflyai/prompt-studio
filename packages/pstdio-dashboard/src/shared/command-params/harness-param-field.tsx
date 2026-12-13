@@ -49,7 +49,7 @@ const readHarness = (value: CommandParamFieldProps["value"]) => {
 
 export const HarnessParamField = (props: HarnessParamFieldProps) => {
   const { entry, value, disabled, onChange, workbench } = props;
-  const { lockIdentity, preserveSettings, settingsMode } = props.harness ?? {};
+  const { lockIdentity, preserveSettings, settingsMode, presentation } = props.harness ?? {};
   const projectId = getDashboardSelectedProjectId(workbench);
   const { data: project } = useProject(projectId);
   const { data: agents = [], isLoading: isAgentsLoading } = useAgents(projectId);
@@ -201,9 +201,9 @@ export const HarnessParamField = (props: HarnessParamFieldProps) => {
     );
   };
 
-  if (props.harness?.presentation === "chat")
+  if (presentation === "chat" || presentation === "settings")
     return (
-      <HStack gap="2xs" minW="0">
+      <HStack gap="2xs" minW="0" justify="flex-end" wrap={presentation === "settings" ? "wrap" : undefined}>
         <WorkspaceAgentMenu
           agentOptions={agentOptions}
           selectedAgent={isResolvedAgent ? harnessId : ""}
@@ -214,6 +214,7 @@ export const HarnessParamField = (props: HarnessParamFieldProps) => {
           offersModels={selectedAgentInfo?.supportsModels}
           isDisabled={disabled}
           isAgentSwitchDisabled={lockIdentity}
+          shouldDisableSingleAgentSwitch={presentation === "chat" || isResolvedAgent}
           isAgentsLoading={isAgentsLoading}
           isModelsLoading={modelsQuery.isLoading}
           size="xs"

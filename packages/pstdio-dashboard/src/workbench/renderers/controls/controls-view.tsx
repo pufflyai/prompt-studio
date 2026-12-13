@@ -294,11 +294,13 @@ const ControlsContent = (props: ControlsContentProps) => {
     if (param.type !== "harness") return param;
     return {
       id: param.id,
-      name: "",
+      name: settingsPage ? param.name : "",
+      description: settingsPage ? param.description : undefined,
       type: "property",
       value: (
         <HarnessControl
           param={param}
+          presentation={settingsPage ? "settings" : undefined}
           value={state.values[param.id] ?? param.defaultValue}
           readOnly={readOnly}
           renderParamField={renderParamField}

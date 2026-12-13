@@ -1,9 +1,14 @@
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { ParamEditor } from "@pstdio/ui/param-editor";
 import { DEFAULT_STATUSES } from "../data/seed";
-import { emptyWorkflowStatuses } from "../data/workflow-statuses";
+import { defaultWorkflowStatuses, emptyWorkflowStatuses } from "../data/workflow-statuses";
 import { workflowSettingsControls } from "./workflow-settings";
 
+const defaults = workflowSettingsControls({
+  selections: defaultWorkflowStatuses(),
+  statuses: DEFAULT_STATUSES,
+  missingStatusIds: [],
+});
 const controls = workflowSettingsControls({
   selections: {
     ...emptyWorkflowStatuses(),
@@ -28,12 +33,16 @@ const controls = workflowSettingsControls({
 const meta: CanvasMeta<typeof ParamEditor> = {
   title: "Extensions/Planner/Workflow settings",
   component: ParamEditor,
-  args: { variant: "small", groups: controls.groups, defaultValues: controls.values },
+  args: { groups: defaults.groups, defaultValues: defaults.values },
 };
 export default meta;
 type Story = CanvasFrame<typeof ParamEditor>;
+export const DefaultStatuses: Story = {
+  id: "extensions-planner-workflow-settings--default-statuses",
+};
 export const CurrentStatuses: Story = {
   id: "extensions-planner-workflow-settings--current-statuses",
+  args: { groups: controls.groups, defaultValues: controls.values },
 };
 export const EmptyChoices: Story = {
   id: "extensions-planner-workflow-settings--empty-choices",
