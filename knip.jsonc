@@ -381,6 +381,16 @@
       ],
       "project": ["*.ts", "src/**/*.{ts,tsx}"]
     },
+    "extensions/pst-agents": {
+      "entry": [
+        "package.json",
+        "extension.ts",
+        "src/**/*.test.{ts,tsx}",
+        "src/**/*.canvas.tsx",
+        "src/ui/{activity,channel-approval,review-settings,settings}-entry.tsx"
+      ],
+      "project": ["*.ts", "src/**/*.{ts,tsx}"]
+    },
     "extensions/pstdio-onboarding": {
       "entry": ["package.json", "extension.ts", "src/**/*.test.{ts,tsx}", "src/**/*.canvas.tsx", "src/setup-entry.tsx"],
       "project": ["*.ts", "src/**/*.{ts,tsx}"]
