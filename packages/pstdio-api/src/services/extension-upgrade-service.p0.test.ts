@@ -138,6 +138,7 @@ describe("extension upgrade service", () => {
   test.each([
     ["remote-workspaces", "pstdio.remote-workspaces"],
     ["remote-testing", "pocketcoder.remote-testing"],
+    ["pstdio-reports", "pstdio.reports"],
   ])("the retired %s source does not offer a host upgrade", async (name, identity) => {
     const source = {
       ...installedSource,

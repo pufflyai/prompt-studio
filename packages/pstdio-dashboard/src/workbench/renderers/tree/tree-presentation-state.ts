@@ -79,17 +79,25 @@ export const useTreeViewState = (
   isSidenav: boolean,
 ) => {
   "use no memo";
-  const navigation = useTreeNavigationState(workbench, placement);
-  const navigationLocation = useOptionalWorkbenchStore(isSidenav ? workbench.pages.store : undefined, (state) =>
-    state.navigationLocation === undefined ? state.location : (state.navigationLocation ?? undefined),
+  const routed = useTreeNavigationState(workbench, placement);
+  const level = useOptionalWorkbenchStore(
+    isSidenav ? workbench.pages.store : undefined,
+    (state) => state.navigationLocation,
   );
   const resourceMenu = workbench.viewMenus
     .listViewMenus()
     .some((menu) => menu.viewId === treeViewId && menu.purpose === "resources");
+  const scope =
+    isSidenav || resourceMenu
+      ? resourceTreeStateScope(workbench, level === null ? undefined : (level ?? routed.activeLocation))
+      : undefined;
+  // Browsing another level leaves Main in place. Keep its selection only within its own level.
+  const navigation =
+    level && scope !== resourceTreeStateScope(workbench, routed.activeLocation)
+      ? { ...routed, activeLocation: level, activeResource: level.resource, activeSlot: undefined }
+      : routed;
   const stateScope =
-    (isSidenav || resourceMenu
-      ? resourceTreeStateScope(workbench, isSidenav ? navigationLocation : navigation.activeLocation)
-      : undefined) ??
+    scope ??
     (resource ? JSON.stringify(["resource-tree", navigation.projectId, treeViewId, resourceKey(resource)]) : undefined);
   const presentationKey = stateScope ?? JSON.stringify([navigation.projectId, treeViewId]);
   const presentation = useTreePresentationState(workbench, presentationKey);

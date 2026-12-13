@@ -141,7 +141,7 @@ export const ExtensionPack: Story = {
       ...extension,
       extensionId: "pstdio.planning",
       displayName: "Planning",
-      extensionPack: ["pstdio.planner", "pstdio.notes", "pstdio.reports"],
+      extensionPack: ["pstdio.planner", "pstdio.notes", "pstdio.base-themes"],
     },
   },
 };

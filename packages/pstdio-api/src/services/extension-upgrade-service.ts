@@ -116,6 +116,7 @@ const retiredHostFolders = new Map([
   ["extensions/git-workspaces", "pstdio.workspaces"],
   ["extensions/remote-workspaces", null],
   ["extensions/remote-testing", null],
+  ["extensions/pstdio-reports", null],
 ]);
 const repositoryKey = (url: string) =>
   url
