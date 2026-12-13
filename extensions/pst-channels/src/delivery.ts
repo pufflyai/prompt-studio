@@ -1,4 +1,7 @@
-export type SlackTarget = { teamId: string; channelId: string; generation: number };
+import type { GrantSubject } from "./authorization";
+
+export type SlackTarget = { teamId: string; channelId: string; generation: number; threadTs?: string };
+export type DeliveryAuthorization = boolean | "pending";
 export type DeliveryStatus = "queued" | "sending" | "delivered" | "failed" | "uncertain" | "abandoned";
 
 export type Delivery = {
@@ -7,6 +10,9 @@ export type Delivery = {
   destination: string;
   target: SlackTarget;
   grantId: string;
+  grantRevision?: string;
+  grantSubject?: GrantSubject;
+  workerId?: string;
   status: DeliveryStatus;
   attempts: number;
   receipt: string | null;
@@ -26,8 +32,14 @@ export type PostResult =
   | { kind: "rejected" }
   | { kind: "uncertain" };
 
+export type SlackStreamAction =
+  | { kind: "start"; recipientId: string; text: string }
+  | { kind: "append"; messageId: string; text: string }
+  | { kind: "stop"; messageId: string };
+
 export interface DeliveryTransport {
   post(input: { target: SlackTarget; text: string }): Promise<PostResult>;
+  stream?(input: { target: SlackTarget; action: SlackStreamAction }): Promise<PostResult>;
 }
 
 export const slackMessageId = /^\d{10,}\.\d{6}$/;
@@ -39,29 +51,35 @@ const update = async (journal: DeliveryJournal, previous: Delivery, patch: Parti
   return (await journal.save(previous, next)) ? next : undefined;
 };
 
+const canDispatch = (delivery: Delivery, at: number) =>
+  (delivery.status === "queued" || (delivery.status === "failed" && delivery.retryAt !== null)) &&
+  (delivery.retryAt === null || at >= delivery.retryAt);
+
 export const dispatchDelivery = async ({
   id,
   journal,
   transport,
   authorize,
   loadText,
+  workerId,
   now = Date.now,
 }: {
   id: string;
   journal: DeliveryJournal;
   transport: DeliveryTransport;
-  authorize(delivery: Delivery): Promise<boolean>;
+  authorize(delivery: Delivery): Promise<DeliveryAuthorization>;
   loadText(delivery: Delivery): Promise<string>;
+  workerId?: string;
   now?: () => number;
 }) => {
   const pending = await journal.read(id);
-  if (!pending) return;
-  if (pending.status !== "queued" && !(pending.status === "failed" && pending.retryAt !== null)) return pending;
-  if (pending.retryAt !== null && now() < pending.retryAt) return pending;
+  if (!pending || !canDispatch(pending, now())) return pending;
   if (pending.attempts >= maxAttempts || now() >= pending.createdAt + deliveryWindowMs) {
     return update(journal, pending, { status: "failed", error: "retry_window_expired", retryAt: null });
   }
-  if (!(await authorize(pending))) {
+  const permission = await authorize(pending);
+  if (permission === "pending") return pending;
+  if (!permission) {
     return update(journal, pending, { status: "failed", error: "access_denied", retryAt: null });
   }
 
@@ -69,12 +87,17 @@ export const dispatchDelivery = async ({
   const text = await loadText(pending);
   const sending = await update(journal, pending, {
     status: "sending",
+    ...(workerId ? { workerId } : {}),
     attempts: pending.attempts + 1,
     error: null,
     retryAt: null,
   });
   if (!sending) return;
-  if (!(await authorize(sending))) {
+  const confirmed = await authorize(sending);
+  if (confirmed === "pending") {
+    return update(journal, sending, { status: "queued", attempts: pending.attempts });
+  }
+  if (!confirmed) {
     return update(journal, sending, { status: "failed", error: "access_denied" });
   }
 
@@ -104,9 +127,9 @@ export const dispatchDelivery = async ({
 };
 
 // The supervisor calls this only after confirming the old worker is gone.
-export const recoverDelivery = async (journal: DeliveryJournal, id: string) => {
-  const sending = await journal.read(id);
-  if (sending?.status === "sending") {
+export const recoverDelivery = async (journal: DeliveryJournal, id: string, observed?: Delivery) => {
+  const sending = observed ?? (await journal.read(id));
+  if (sending?.status === "sending" && sending.id === id) {
     return update(journal, sending, { status: "uncertain", error: "delivery_uncertain" });
   }
   return sending;
@@ -133,5 +156,19 @@ export const resolveDelivery = async (
       : { status: "delivered", receipt: decision.messageId, error: null },
   );
   if (!next) throw new Error("The delivery changed. Reload it before resolving the outcome.");
+  return next;
+};
+
+export const requeueDelivery = async (journal: DeliveryJournal, current: Delivery) => {
+  if (
+    current.status !== "failed" ||
+    current.error !== "platform_rejected" ||
+    current.attempts >= maxAttempts ||
+    Date.now() >= current.createdAt + deliveryWindowMs
+  ) {
+    throw new Error("This Slack delivery is not eligible for retry. Check its current outcome.");
+  }
+  const next = await update(journal, current, { status: "queued", error: null, retryAt: null });
+  if (!next) throw new Error("The delivery changed. Reload it before retrying.");
   return next;
 };

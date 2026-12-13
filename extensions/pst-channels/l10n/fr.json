@@ -1,4 +1,12 @@
 {
+  "bindings.agent": "Identifiant du Supervisor approuvé",
+  "bindings.replyFinal": "Un seul message final",
+  "bindings.replyMode": "Format des réponses",
+  "bindings.replyMultipart": "Plusieurs messages",
+  "bindings.replyStream": "Diffusion Slack",
+  "conversations.admissionRefused": "Vérifiez le moteur, le modèle et l’espace de travail de la liaison Slack. Pour Supervisor, choisissez un moteur qui prend en charge les instructions propres à la session.",
+  "conversations.agentOff": "Supervisor est désactivé. Activez-le pour accepter de nouveaux messages Slack.",
+  "conversations.targetUnavailable": "Vérifiez qu’une extension Supervisor compatible est installée et que le canal Slack est autorisé.",
   "deliveries.abandon": "Abandonner cet envoi",
   "deliveries.confirm": "Confirmer le message dans Slack",
   "deliveries.decision": "Résolution",
@@ -7,5 +15,6 @@
   "deliveries.resolve": "Résoudre un envoi incertain",
   "deliveries.revision": "Révision attendue de l’envoi",
   "views.deliveries": "Envois",
+  "views.error": "Problème",
   "views.title": "Canaux"
 }
