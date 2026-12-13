@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 
 export const workspacePolicyConfig = z.strictObject({
@@ -57,6 +57,36 @@ export function workspaceBudgetMonths(start: Date, minutes: number) {
   return beginning === end ? [`${beginning}-01`] : [`${beginning}-01`, `${end}-01`];
 }
 
+async function reserveTransaction(pool: Pool, work: (client: PoolClient) => Promise<Response>) {
+  const client = await pool.connect();
+  let committed = false;
+  try {
+    await client.query("BEGIN");
+    // Hosted DOKS deployments share a database and must serialize admission.
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [schema]);
+    const decision = await work(client);
+    await client.query("COMMIT");
+    committed = true;
+    return decision;
+  } finally {
+    try {
+      if (!committed) await client.query("ROLLBACK");
+      client.release();
+    } catch {
+      client.release(true);
+    }
+  }
+}
+
+function hasTerminationProof(request: z.infer<typeof reconcile>, namespace: string) {
+  const { state, launch_attempts, provider_kind, provider_ref } = request;
+  if (!terminal.has(state)) return false;
+  if (!provider_ref) return launch_attempts === 0;
+  if (provider_kind !== "kubernetes" || provider_ref.namespace !== namespace) return false;
+  const evidence = provider_ref.terminationEvidence;
+  return Boolean(evidence?.neverAdmitted) || evidence?.job?.metadata.name === provider_ref.id;
+}
+
 export function createWorkspaceAdmission(pool: Pool, config: PolicyConfig) {
   const credential = hash(`Bearer ${config.token}`);
   const { deployment, namespace } = config;
@@ -65,12 +95,7 @@ export function createWorkspaceAdmission(pool: Pool, config: PolicyConfig) {
     const { workspace_id, principal_id, template_name } = input;
     if (!Object.hasOwn(config.templates, template_name)) return denied();
     const { minutes, cents } = config.templates[template_name]!;
-    const client = await pool.connect();
-    let committed = false;
-    try {
-      await client.query("BEGIN");
-      // Both DOKS deployments use this database. Serialize admission across them.
-      await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [schema]);
+    return reserveTransaction(pool, async (client) => {
       const { rows: clock } = await client.query<{ at: Date }>("SELECT clock_timestamp() AS at");
       const at = clock[0]!.at;
       const { rows: active } = await client.query<{ active: number; overdue: boolean }>(
@@ -111,17 +136,8 @@ export function createWorkspaceAdmission(pool: Pool, config: PolicyConfig) {
          SELECT $1, $2, month, $3 FROM unnest($4::date[]) AS month`,
         [deployment, workspace_id, cents, months.map(({ month }) => month)],
       );
-      await client.query("COMMIT");
-      committed = true;
       return accepted(workspace_id);
-    } finally {
-      try {
-        if (!committed) await client.query("ROLLBACK");
-        client.release();
-      } catch {
-        client.release(true);
-      }
-    }
+    });
   }
 
   return async (request: Request): Promise<Response> => {
@@ -149,16 +165,8 @@ export function createWorkspaceAdmission(pool: Pool, config: PolicyConfig) {
       }
       const input = reconcile.safeParse(body);
       if (!input.success) return new Response(null, { status: 400 });
-      const { workspace_id, state, launch_attempts, provider_kind, provider_ref } = input.data;
-      const evidence = provider_ref?.terminationEvidence;
-      const stopped =
-        terminal.has(state) &&
-        (provider_ref === null
-          ? launch_attempts === 0
-          : provider_kind === "kubernetes" &&
-            provider_ref.namespace === namespace &&
-            (Boolean(evidence?.neverAdmitted) || evidence?.job?.metadata.name === provider_ref.id));
-      if (!stopped) return Response.json({ workspace_id, released: false });
+      const { workspace_id } = input.data;
+      if (!hasTerminationProof(input.data, namespace)) return Response.json({ workspace_id, released: false });
       const { rowCount } = await pool.query(
         `UPDATE ${schema}.reservations SET released_at = coalesce(released_at, now())
          WHERE deployment = $1 AND workspace_id = $2 AND principal_id = $3 AND template_name = $4`,
