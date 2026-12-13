@@ -1,4 +1,4 @@
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { coreReleasePackages, versionScopedChangesets } from "./scoped-changesets";
 
@@ -15,13 +15,10 @@ Nightly build of main.
 // Versions the workspace at `root` as `<next version>-nightly.<datetime>`. The snapshot
 // settings live in `.changeset/config.json`.
 export const versionNightly = async (root: string) => {
-  const note = join(root, ".changeset", "nightly-build.md");
-  writeFileSync(note, NIGHTLY_CHANGESET, { flag: "wx" });
-  try {
-    await versionScopedChangesets(root, await coreReleasePackages(root), { snapshotArgs: ["--snapshot", "nightly"] });
-  } finally {
-    rmSync(note, { force: true });
-  }
+  await versionScopedChangesets(root, await coreReleasePackages(root), {
+    snapshotArgs: ["--snapshot", "nightly"],
+    synthetic: { name: "nightly-build.md", content: NIGHTLY_CHANGESET },
+  });
   const { version } = JSON.parse(readFileSync(join(root, "packages", "pstdio", "package.json"), "utf8")) as {
     version: string;
   };

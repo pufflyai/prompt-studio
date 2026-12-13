@@ -1,4 +1,4 @@
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { coreReleasePackages, versionScopedChangesets } from "./scoped-changesets";
 
@@ -11,15 +11,10 @@ Preview the public SDK and UI packages.
 `;
 
 export const versionPackagePreview = async (root: string) => {
-  const note = join(root, ".changeset", "package-preview.md");
-  writeFileSync(note, previewChangeset, { flag: "wx" });
-  try {
-    await versionScopedChangesets(root, await coreReleasePackages(root), {
-      snapshotArgs: ["--snapshot", "preview", "--snapshot-prerelease-template", "{tag}.sha-{commit}"],
-    });
-  } finally {
-    rmSync(note, { force: true });
-  }
+  await versionScopedChangesets(root, await coreReleasePackages(root), {
+    snapshotArgs: ["--snapshot", "preview", "--snapshot-prerelease-template", "{tag}.sha-{commit}"],
+    synthetic: { name: "package-preview.md", content: previewChangeset },
+  });
   const sdk = JSON.parse(readFileSync(join(root, "packages/sdk/package.json"), "utf8"));
   const ui = JSON.parse(readFileSync(join(root, "packages/ui/package.json"), "utf8"));
   if (sdk.version !== ui.version) throw new Error("SDK/UI preview versions differ");

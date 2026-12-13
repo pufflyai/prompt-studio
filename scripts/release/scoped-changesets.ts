@@ -1,4 +1,4 @@
-import { readdir, rm } from "node:fs/promises";
+import { open, readdir, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import getReleasePlan from "@changesets/get-release-plan";
 import { readWorkspacePackages } from "../ci/workspace-packages";
@@ -35,13 +35,14 @@ const restoreFile = async (path: string, content: string | undefined) => {
   else await Bun.write(path, content);
 };
 
-const withScopedNotes = async (
-  root: string,
+type SyntheticNote = { name: string; content: string };
+
+const projectNotes = async (
+  directory: string,
   packages: ReadonlySet<string>,
   consume: boolean,
   run: () => Promise<void>,
 ) => {
-  const directory = join(root, ".changeset");
   const notes = await Promise.all(
     (await readdir(directory, { withFileTypes: true }))
       .filter((entry) => entry.isFile() && entry.name.endsWith(".md") && entry.name !== "README.md")
@@ -65,6 +66,34 @@ const withScopedNotes = async (
         completed && consume && note.selected !== undefined ? note.remainder : note.original,
       );
     }
+  }
+};
+
+const withScopedNotes = async (
+  root: string,
+  packages: ReadonlySet<string>,
+  consume: boolean,
+  run: () => Promise<void>,
+  synthetic?: SyntheticNote,
+) => {
+  const directory = join(root, ".changeset");
+  const lockPath = join(directory, ".scoped-release.lock");
+  const lock = await open(lockPath, "wx").catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "EEXIST") throw new Error(`Another version command is using this checkout (${lockPath}).`);
+    throw error;
+  });
+  try {
+    if (!synthetic) return await projectNotes(directory, packages, consume, run);
+    const notePath = join(directory, synthetic.name);
+    await writeFile(notePath, synthetic.content, { flag: "wx" });
+    try {
+      await projectNotes(directory, packages, consume, run);
+    } finally {
+      await rm(notePath, { force: true });
+    }
+  } finally {
+    await lock.close();
+    await rm(lockPath, { force: true });
   }
 };
 
@@ -123,19 +152,31 @@ export const versionScopedChangesets = (
     snapshotArgs,
     requireEveryPackage = false,
     finish,
-  }: { snapshotArgs?: string[]; requireEveryPackage?: boolean; finish?: () => Promise<void> } = {},
+    synthetic,
+  }: {
+    snapshotArgs?: string[];
+    requireEveryPackage?: boolean;
+    finish?: () => Promise<void>;
+    synthetic?: SyntheticNote;
+  } = {},
 ) =>
-  withScopedNotes(root, packages, snapshotArgs === undefined, async () => {
-    const plan = await scopedPlan(root, packages);
-    const versioned = new Set(plan.releases.filter(({ type }) => type !== "none").map(({ name }) => name));
-    if (requireEveryPackage) {
-      const missing = [...packages].filter((name) => !versioned.has(name));
-      if (missing.length) throw new Error(`No pending release for: ${missing.join(", ")}.`);
-    }
-    if (versioned.size) {
-      await applyVersion(root, new Set(plan.releases.map(({ name }) => name)), snapshotArgs ?? [], finish);
-    }
-  });
+  withScopedNotes(
+    root,
+    packages,
+    snapshotArgs === undefined,
+    async () => {
+      const plan = await scopedPlan(root, packages);
+      const versioned = new Set(plan.releases.filter(({ type }) => type !== "none").map(({ name }) => name));
+      if (requireEveryPackage) {
+        const missing = [...packages].filter((name) => !versioned.has(name));
+        if (missing.length) throw new Error(`No pending release for: ${missing.join(", ")}.`);
+      }
+      if (versioned.size) {
+        await applyVersion(root, new Set(plan.releases.map(({ name }) => name)), snapshotArgs ?? [], finish);
+      }
+    },
+    synthetic,
+  );
 
 if (import.meta.main) {
   const [operation, output] = Bun.argv.slice(2);

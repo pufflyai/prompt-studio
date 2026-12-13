@@ -66,13 +66,17 @@ test("a core snapshot leaves extension versions and all pending changesets intac
   try {
     const mixed = Bun.file(join(root, ".changeset/mixed.md"));
     const original = await mixed.text();
-    await versionScopedChangesets(root, new Set(["host", "sdk"]), { snapshotArgs: ["--snapshot", "nightly"] });
+    await versionScopedChangesets(root, new Set(["host", "sdk"]), {
+      snapshotArgs: ["--snapshot", "nightly"],
+      synthetic: { name: "nightly-build.md", content: '---\n"host": patch\n---\n\nNightly build.\n' },
+    });
     expect(await version(root, "host")).toMatch(/^1\.1\.0-nightly\./);
     expect(await version(root, "sdk")).toBe(await version(root, "host"));
     expect(await version(root, "starter")).toBe("1.0.0");
     expect(await version(root, "unrelated")).toBe("1.0.0");
     expect(await mixed.text()).toBe(original);
     expect(await Bun.file(join(root, ".changeset/other.md")).exists()).toBe(true);
+    expect(await Bun.file(join(root, ".changeset/nightly-build.md")).exists()).toBe(false);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -119,6 +123,34 @@ test("a failed lockfile update restores the workspace so versioning can be retri
     await versionScopedChangesets(root, selected, { requireEveryPackage: true });
     expect(await version(root, "starter")).toBe("1.0.1");
   } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("overlapping release commands cannot change each other's Changeset selection", async () => {
+  const root = await fixture();
+  const started = Promise.withResolvers<void>();
+  const finish = Promise.withResolvers<void>();
+  const ext = versionScopedChangesets(root, new Set(["starter"]), {
+    finish: async () => {
+      started.resolve();
+      await finish.promise;
+    },
+  });
+  try {
+    await Promise.race([started.promise, ext]);
+    await expect(versionScopedChangesets(root, new Set(["host", "sdk"]))).rejects.toThrow(
+      "Another version command is using this checkout",
+    );
+    expect(await version(root, "host")).toBe("1.0.0");
+    finish.resolve();
+    await ext;
+    await versionScopedChangesets(root, new Set(["host", "sdk"]));
+    expect(await version(root, "host")).toBe("1.1.0");
+    expect(await version(root, "starter")).toBe("1.0.1");
+  } finally {
+    finish.resolve();
+    await ext.catch(() => {});
     await rm(root, { recursive: true, force: true });
   }
 });
