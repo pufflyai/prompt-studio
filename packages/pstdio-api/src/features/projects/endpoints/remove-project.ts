@@ -63,43 +63,66 @@ const projectDeletionConflict = async (service: ProjectsRouteDeps["accountServic
     return "Connect to Cloud so this device can check whether this project syncs.";
 };
 
-const deleteProjectData = async (deps: ProjectsRouteDeps, id: string, folder?: string | null) => {
-  const removeConnectionSecrets = await removeProjectAfterProvisioning(deps, id, async () => {
-    await cleanupProjectArtifacts(deps, id, {
-      removeProjectStorage: deps.fileService.removeProjectStorage,
-    });
-    const removeSecrets = await deps.extensionConnectionService.prepareProjectRemoval(id);
-    await deps.projectService.delete(id);
-    return removeSecrets;
-  });
-  await deps.accountService
-    .forgetLocalProject(id)
-    .catch((error) =>
-      apiLogger.warn({ error, projectId: id }, "Could not clear local project ownership after deletion"),
+const retireProjectWork = async (deps: ProjectsRouteDeps, id: string) => {
+  const work = deps.projectService.work;
+  const results = await Promise.allSettled(
+    [() => deps.automationService.cancelProjectRuns(id), () => work.closeResources(id), () => work.drain(id)].map(
+      (run) => Promise.resolve().then(run),
+    ),
+  );
+  // An admitted open can install its room after suspension, so withdraw only after that work joins.
+  const native = await Promise.allSettled([Promise.resolve().then(() => deps.nativeDocuments.withdrawProject(id))]);
+  const failures = [...results, ...native].filter((result) => result.status === "rejected");
+  if (failures.length === 1) throw failures[0]!.reason;
+  if (failures.length)
+    throw new AggregateError(
+      failures.map((result) => result.reason),
+      "Project work cleanup failed",
     );
-  // The project's own extensions were installed from its folder. Without an instance they would
-  // stay installed, watched and rebuilt for every later project in this runtime. A project in the
-  // home folder shares that folder with the user's installed extensions, which it does not own.
-  const folderExtensions = folder ? join(folder, ".pstdio", "extensions") : null;
-  if (folderExtensions && folderExtensions !== join(resolvePstdioHome({ env: process.env }), "extensions")) {
-    try {
-      await deps.extensionService.removeUnusedFolderSources(folderExtensions);
-    } catch (error) {
-      apiLogger.error(
-        { err: error, event: "extension.project_source_cleanup.failed", projectId: id },
-        "Extensions from the deleted project's folder stay installed",
-      );
-    }
-  }
-  try {
-    await removeConnectionSecrets();
-  } catch (error) {
-    apiLogger.error(
-      { err: error, event: "extension.project_secret_cleanup.deferred", projectId: id },
-      "Project connection secret cleanup will retry at startup",
-    );
-  }
 };
+
+const deleteProjectData = (deps: ProjectsRouteDeps, id: string, folder?: string | null) =>
+  removeProjectAfterProvisioning(deps, id, async () => {
+    const work = deps.projectService.work;
+    work.suspend(id);
+    try {
+      await retireProjectWork(deps, id);
+      await cleanupProjectArtifacts(deps, id, {
+        removeProjectStorage: deps.fileService.removeProjectStorage,
+      });
+      const removeConnectionSecrets = await deps.extensionConnectionService.prepareProjectRemoval(id);
+      await deps.projectService.delete(id);
+      await deps.accountService
+        .forgetLocalProject(id)
+        .catch((error) =>
+          apiLogger.warn({ error, projectId: id }, "Could not clear local project ownership after deletion"),
+        );
+      // The project's own extensions were installed from its folder. Without an instance they would
+      // stay installed, watched and rebuilt for every later project in this runtime. A project in the
+      // home folder shares that folder with the user's installed extensions, which it does not own.
+      const folderExtensions = folder ? join(folder, ".pstdio", "extensions") : null;
+      if (folderExtensions && folderExtensions !== join(resolvePstdioHome({ env: process.env }), "extensions")) {
+        try {
+          await deps.extensionService.removeUnusedFolderSources(folderExtensions);
+        } catch (error) {
+          apiLogger.error(
+            { err: error, event: "extension.project_source_cleanup.failed", projectId: id },
+            "Extensions from the deleted project's folder stay installed",
+          );
+        }
+      }
+      try {
+        await removeConnectionSecrets();
+      } catch (error) {
+        apiLogger.error(
+          { err: error, event: "extension.project_secret_cleanup.deferred", projectId: id },
+          "Project connection secret cleanup will retry at startup",
+        );
+      }
+    } finally {
+      work.release(id);
+    }
+  });
 
 export const removeProjectHandler = (deps: ProjectsRouteDeps): AppRouteHandler<typeof removeProjectRoute> => {
   return async (c) => {

@@ -3,6 +3,7 @@ import { lstat, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { WorkspaceTypeProvider } from "pstdio-api-contracts/extension-kernel";
+import { createMemoryConnectionSecretStore } from "../../features/extensions/connection-secret-store";
 import { openProject } from "../../features/projects/open-project";
 import { remoteWorkspaceCapabilities } from "../../features/workspaces/workspace-provider.test-fixture";
 import type { WorkspaceProviderRuntime } from "../../features/workspaces/workspace-provider-runtime";
@@ -14,7 +15,11 @@ import { createNativeStore } from "./native-store";
 import { createProjectCopyStore } from "./project-copy-store";
 
 const openHost = (root: string) =>
-  createTestApp({ databasePath: join(root, "db"), storageRoot: join(root, "storage") });
+  createTestApp({
+    databasePath: join(root, "db"),
+    storageRoot: join(root, "storage"),
+    connectionSecretStore: createMemoryConnectionSecretStore(),
+  });
 
 const request = (host: Awaited<ReturnType<typeof openHost>>, path: string, body?: object) =>
   host.app.request(

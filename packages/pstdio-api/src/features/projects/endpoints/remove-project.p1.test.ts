@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, mock, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, mock, spyOn, test } from "bun:test";
 import { Buffer } from "node:buffer";
 import { execSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -9,6 +9,7 @@ import { createTestApp } from "../../../test-utils/create-test-app";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
 import { enableGitWorkspaceProvider } from "../../../test-utils/git-workspace-provider.fixture";
 import type { AppBindings } from "../../../types";
+import { createMemoryConnectionSecretStore } from "../../extensions/connection-secret-store";
 import { fireExtensionEvent, fireExtensionEventAsync } from "../../extensions/extension-event-runtime";
 import { hashExtensionSource, loadExtensionSource } from "../../extensions/extension-runtime";
 import { syncRepoExtensionsForProjectFolder } from "../../extensions/repo-extensions";
@@ -31,10 +32,12 @@ beforeAll(async () => {
   previousPstdioHomeEnv = process.env.PSTDIO_HOME;
   previousDefaultExtensionsEnv = process.env.PSTDIO_DEFAULT_EXTENSIONS;
   process.env.PSTDIO_HOME = join(tempRoot, "pstdio-home");
+  mkdirSync(process.env.PSTDIO_HOME, { recursive: true });
   process.env.PSTDIO_DEFAULT_EXTENSIONS = "[]";
   appHandle = await createTestApp({
     databasePath: ":memory:",
     storageRoot,
+    connectionSecretStore: createMemoryConnectionSecretStore(),
   });
   app = appHandle.app;
 });
@@ -116,7 +119,7 @@ describe("DELETE /v1/projects/:id", () => {
     });
     await entered.promise;
 
-    const deleting = app.request(`/v1/projects/${project.id}`, { method: "DELETE" });
+    const deleting = Promise.resolve(app.request(`/v1/projects/${project.id}`, { method: "DELETE" }));
     // A delete that does not wait for provisioning finishes in this time and is then overwritten.
     await Bun.sleep(50);
     release.resolve();
@@ -262,6 +265,159 @@ describe("DELETE /v1/projects/:id", () => {
 
     expect(existsSync(worktreePath!)).toBe(false);
     expect(existsSync(join(repoRoot, "README.md"))).toBe(true);
+  });
+});
+
+describe("project work teardown", () => {
+  test("joins admitted file writes and owned resources before deleting the project", async () => {
+    const project = await createProject("admitted-work");
+    const work = appHandle.deps.projectService.work;
+    const entered = Promise.withResolvers<string>();
+    const cancelled = Promise.withResolvers<void>();
+    const releaseWriter = Promise.withResolvers<void>();
+    const resourceClosing = Promise.withResolvers<void>();
+    const releaseResource = Promise.withResolvers<void>();
+    const forgetResource = work.own(project.id, async () => {
+      resourceClosing.resolve();
+      await releaseResource.promise;
+    });
+    const writing = work.run(project.id, async (signal) => {
+      signal.addEventListener("abort", () => cancelled.resolve(), { once: true });
+      return appHandle.deps.fileService.upload(
+        { project_id: project.id, file_name: "admitted.txt", file_kind: "attachment", data: Buffer.from("joined") },
+        async (file) => {
+          entered.resolve(file.storage_path);
+          await releaseWriter.promise;
+        },
+      );
+    });
+    const path = await entered.promise;
+    const deleting = Promise.resolve(app.request(`/v1/projects/${project.id}`, { method: "DELETE" }));
+    try {
+      expect(await Promise.race([cancelled.promise.then(() => "suspended"), deleting.then(() => "deleted")])).toBe(
+        "suspended",
+      );
+      await resourceClosing.promise;
+      expect((await appHandle.deps.projectService.get(project.id))?.id).toBe(project.id);
+      expect(existsSync(path)).toBe(true);
+      await expect(work.run(project.id, async () => {})).rejects.toThrow("removing its copy");
+      releaseWriter.resolve();
+      await writing;
+      expect((await appHandle.deps.projectService.get(project.id))?.id).toBe(project.id);
+      expect(existsSync(path)).toBe(true);
+      releaseResource.resolve();
+      expect((await deleting).status).toBe(204);
+      expect(await appHandle.deps.projectService.get(project.id)).toBeNull();
+      expect(existsSync(path)).toBe(false);
+      expect(work.blocked(project.id)).toBe(false);
+    } finally {
+      releaseWriter.resolve();
+      releaseResource.resolve();
+      await Promise.allSettled([writing, deleting]);
+      forgetResource();
+    }
+  });
+
+  test("failed owned cleanup preserves project rows and bytes and releases admission for retry", async () => {
+    const project = await createProject("failed-owner-cleanup");
+    const work = appHandle.deps.projectService.work;
+    const file = await appHandle.deps.fileService.upload({
+      project_id: project.id,
+      file_name: "retained.txt",
+      file_kind: "attachment",
+      data: Buffer.from("retained"),
+    });
+    const forget = work.own(project.id, async () => {
+      throw new Error("owner cleanup failed");
+    });
+    try {
+      expect((await app.request(`/v1/projects/${project.id}`, { method: "DELETE" })).status).toBe(500);
+      expect((await appHandle.deps.projectService.get(project.id))?.id).toBe(project.id);
+      expect(existsSync(file.storage_path)).toBe(true);
+      expect(work.blocked(project.id)).toBe(false);
+    } finally {
+      forget();
+    }
+    expect((await app.request(`/v1/projects/${project.id}`, { method: "DELETE" })).status).toBe(204);
+    expect(existsSync(file.storage_path)).toBe(false);
+  });
+
+  test("removes a Native room whose admitted open finishes during project deletion", async () => {
+    const project = await createProject("native-during-delete");
+    const folder = (await appHandle.deps.workspaceService.getDefault(project.id))!.root_path!;
+    writeFileSync(join(folder, "notes.txt"), "Saved Markdown.");
+    const sourcePath = createTestExtensionSource({
+      root: tempRoot,
+      name: "native-delete",
+      installName: "native-delete",
+      displayName: "Native deletion",
+    });
+    writeFileSync(
+      join(sourcePath, "extension.ts"),
+      `export default { views: [{
+      id: "document", ref: { kind: "view", id: "document" }, title: "Document", body: {
+        kind: "file", load: async (ctx) => ({
+          documentSource: { kind: "workspace", path: "notes.txt" },
+          content: await ctx.workspaceFiles.readText("notes.txt"), fileName: "notes.md"
+        }),
+        save: async (ctx, input) => { await ctx.workspaceFiles.writeText("notes.txt", input.content); }
+      }
+    }] };`,
+    );
+    const source = await loadExtensionSource(sourcePath);
+    await appHandle.deps.extensionService.enableInstalledSourceForProject({
+      displayName: source.metadata.displayName,
+      extensionId: source.metadata.id,
+      installName: "native-delete",
+      manifest: source.manifest,
+      name: source.metadata.name,
+      projectId: project.id,
+      sourceHash: hashExtensionSource(sourcePath),
+      sourcePath,
+      version: source.metadata.version ?? null,
+    });
+    const work = appHandle.deps.projectService.work;
+    const native = appHandle.deps.nativeDocuments;
+    const rooms = appHandle.deps.extensionStorageService.nativeRooms;
+    const entered = Promise.withResolvers<void>();
+    const releaseSnapshot = Promise.withResolvers<void>();
+    const cleanupEntered = Promise.withResolvers<void>();
+    const releaseCleanup = Promise.withResolvers<void>();
+    const receive = rooms.receive;
+    const held = spyOn(rooms, "receive").mockImplementation(async (...args) => {
+      const result = await receive(...args);
+      entered.resolve();
+      await releaseSnapshot.promise;
+      return result;
+    });
+    const forget = work.own(project.id, async () => {
+      cleanupEntered.resolve();
+      await releaseCleanup.promise;
+    });
+    const opening = native.open({ projectId: project.id, fileRendererId: `${source.metadata.id}.view.document` });
+    let deleting: Promise<Response> | undefined;
+    try {
+      await Promise.race([
+        entered.promise,
+        opening.then(() => {
+          throw new Error("Native snapshot was not held");
+        }),
+      ]);
+      deleting = Promise.resolve(app.request(`/v1/projects/${project.id}`, { method: "DELETE" }));
+      await cleanupEntered.promise;
+      releaseSnapshot.resolve();
+      const opened = await opening;
+      expect(native.sources.current(opened.owner)).toHaveLength(1);
+      releaseCleanup.resolve();
+      expect((await deleting).status).toBe(204);
+      expect(native.sources.current(opened.owner)).toEqual([]);
+    } finally {
+      releaseSnapshot.resolve();
+      releaseCleanup.resolve();
+      await Promise.allSettled([opening, deleting]);
+      held.mockRestore();
+      forget();
+    }
   });
 });
 

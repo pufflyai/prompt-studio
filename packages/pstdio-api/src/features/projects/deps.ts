@@ -10,5 +10,6 @@ export type ProjectsRouteDeps = ExtensionsRouteDeps &
     | "preferencesDBService"
     | "installedExtensionSourcesService"
     | "environmentService"
+    | "nativeDocuments"
     | "workspaceMergeReceipts"
   >;
