@@ -34,6 +34,8 @@ export interface RecordsService {
     projectId: string,
   ): Promise<Array<{ ownerId: string; kind: string; indexes: readonly (readonly string[])[] }>>;
   subscribeProjectChanges(listener: (event: ProjectRecordsChange) => void): () => void;
+  /** Host-only metadata, including private spaces; never part of the project observer. */
+  subscribeSpaceChanges(projectId: string, listener: (event: SpaceRecordsChange) => void): () => void;
   forOwner(input: RecordsOwner): Records;
   /** Immutable file bytes are staged/uploaded before their references enter a commit. */
   forAssets(input: RecordsOwner): ExtensionAssetsApi;
@@ -82,6 +84,10 @@ export interface ProjectRecordsChange {
   projectId: string;
   kinds: string[];
   origin: "local" | "remote" | "reset";
+}
+
+export interface SpaceRecordsChange extends ProjectRecordsChange {
+  space: RecordsSpace;
 }
 
 export type LocalRecordServices = Pick<

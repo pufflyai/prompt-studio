@@ -2,8 +2,8 @@ import { existsSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { createStorageMigration } from "pstdio-api-contracts";
-import type { RecordKindDeclarations, Records } from "pstdio-api-contracts/extension-kernel";
-import type { Change, Schema, Store } from "pstdio-records";
+import type { Records } from "pstdio-api-contracts/extension-kernel";
+import type { Change, Store } from "pstdio-records";
 import { LocalOrderer, openStore, Replica } from "pstdio-records";
 import { createAssetBytesStorage } from "pstdio-storage";
 import { createAssetTransferOperations } from "../asset-transfer-operations";
@@ -20,11 +20,12 @@ import { createOwnerRecords } from "./facade";
 import type { OpenRecordsSpace } from "./file-reference-guard";
 import { validateFileReferences } from "./file-references";
 import { readHostReferences } from "./host-references";
-import { assertOwner, kindName, ownerKey, requestHash } from "./identity";
+import { assertOwner, ownerKey, requestHash } from "./identity";
+import { createRecordKindService, recordKindDeclarations } from "./kind-declarations";
 import { drainRecordSpaces, serializeRecordWork } from "./lifecycle";
 import { LocalObservations } from "./local-observations";
 import { createRecordPositions } from "./positions";
-import { createProjectObservers, kindRegistry } from "./project-observers";
+import { createProjectObservers } from "./project-observers";
 import { connectRecordsSpace } from "./relay";
 import type { AppRecordsInput, RecordsOwner, RecordsService, RecordsSpace, RecordsSpaceConnection } from "./types";
 
@@ -53,20 +54,6 @@ const spaceFile = (space?: RecordsSpace) => {
   if (space?.type === "local-unclaimed") return "local-unclaimed.db";
   return "project.db";
 };
-const declarations = (owner: string, kinds: RecordKindDeclarations) => {
-  const schema: Schema = {};
-  for (const [kind, definition] of Object.entries(kinds))
-    schema[kindName(owner, kind)] = {
-      indexes: [
-        ["id"],
-        ...(definition.indexes ?? []).map((index) => [...(index.equality ?? []), ...(index.orderBy ?? [])]),
-      ],
-      ...(definition.text && { text: [...definition.text] }),
-      ...(definition.refs && { refs: definition.refs }),
-    };
-  return schema;
-};
-
 /** Local project/private manager; relay attachment is a separate lifecycle operation. */
 export const createAppRecordsServices = (input: AppRecordsInput) => {
   let closed = false;
@@ -111,7 +98,7 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
       const path = join(input.home, "records", segment(owner.projectId), file);
       const store = openStore({
         path,
-        schema: declarations("core", coreKinds),
+        schema: recordKindDeclarations("core", coreKinds),
       });
       const replica = new Replica({
         store,
@@ -134,7 +121,7 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
         entry.handle = handle;
         entry.path = path;
       }
-      if (!owner.space || owner.space.type === "project") projectObservers.attach(owner.projectId, handle);
+      projectObservers.attach(owner.projectId, handle, owner.space);
       return handle;
     });
     spaces.set(key, { projectId: owner.projectId, space: owner.space, promise });
@@ -211,25 +198,11 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
       if (closed) throw new Error("Records service is closed");
       return projectObservers.subscribe(listener);
     },
-    async projectKinds(projectId) {
-      const handle = await spaceFor({ projectId, ownerId: "core" });
-      await handle.store.durable();
+    subscribeSpaceChanges(projectId, listener) {
       assertProject({ projectId, ownerId: "core" });
-      return kindRegistry(handle.store.schema);
+      return projectObservers.subscribeSpace(projectId, listener);
     },
-    async registeredKinds(owner) {
-      const handle = await spaceFor(owner);
-      await handle.store.durable();
-      assertProject(owner);
-      return kindRegistry(handle.store.schema)
-        .filter((entry) => entry.ownerId === owner.ownerId)
-        .map(({ kind, indexes }) => ({ kind, indexes }));
-    },
-    async registerKinds(owner) {
-      const space = await spaceFor(owner);
-      space.store.registerKinds(declarations(owner.ownerId, owner.kinds));
-      await space.store.durable();
-    },
+    ...createRecordKindService({ open: spaceFor, assertOwner: assertProject }),
     forOwner,
     forAssets(owner) {
       if (owner.space?.type === "local-unclaimed") throw new Error("Unclaimed history has no asset API");

@@ -1,7 +1,7 @@
-import type { Schema } from "pstdio-records";
+import type { ChangeEvent, Schema } from "pstdio-records";
 import { apiLogger } from "../../lib/logger";
 import type { SpaceHandle } from "./service";
-import type { ProjectRecordsChange } from "./types";
+import type { ProjectRecordsChange, RecordsSpace, SpaceRecordsChange } from "./types";
 
 export const kindRegistry = (schema: Schema) =>
   Object.entries(schema).map(([qualified, definition]) => {
@@ -15,6 +15,17 @@ export const kindRegistry = (schema: Schema) =>
 
 export const createProjectObservers = (current: (handle: SpaceHandle) => boolean) => {
   const listeners = new Set<(event: ProjectRecordsChange) => void>();
+  const spaceListeners = new Set<{ projectId: string; listener: (event: SpaceRecordsChange) => void }>();
+  const publishSpace = (projectId: string, space: RecordsSpace, event: ChangeEvent) => {
+    for (const entry of spaceListeners) {
+      if (entry.projectId !== projectId) continue;
+      try {
+        entry.listener({ projectId, space: structuredClone(space), kinds: [...event.kinds], origin: event.origin });
+      } catch (err) {
+        apiLogger.warn({ err, event: "records.space_observer.failed" }, "Records space observer failed");
+      }
+    }
+  };
   return {
     subscribe(listener: (event: ProjectRecordsChange) => void) {
       listeners.add(listener);
@@ -22,12 +33,22 @@ export const createProjectObservers = (current: (handle: SpaceHandle) => boolean
         listeners.delete(listener);
       };
     },
-    attach(projectId: string, handle: SpaceHandle) {
+    subscribeSpace(projectId: string, listener: (event: SpaceRecordsChange) => void) {
+      const entry = { projectId, listener };
+      spaceListeners.add(entry);
+      return () => {
+        spaceListeners.delete(entry);
+      };
+    },
+    attach(projectId: string, handle: SpaceHandle, space?: RecordsSpace) {
+      const exactSpace = structuredClone(space ?? { type: "project" as const });
       const stop = handle.replica.on((event) => {
         void handle.store
           .durable()
           .then(() => {
             if (!current(handle)) return;
+            publishSpace(projectId, exactSpace, event);
+            if (exactSpace.type !== "project") return;
             for (const listener of listeners) {
               try {
                 listener({ projectId, kinds: [...event.kinds], origin: event.origin });
@@ -49,6 +70,7 @@ export const createProjectObservers = (current: (handle: SpaceHandle) => boolean
     },
     clear: () => {
       listeners.clear();
+      spaceListeners.clear();
     },
   };
 };
