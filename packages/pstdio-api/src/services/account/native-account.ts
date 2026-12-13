@@ -294,10 +294,7 @@ export const createNativeAccount = (input: NativeAccountInput) => {
   return {
     ...catalog,
     deployment,
-    workspaceSession: async () => {
-      const login = await readLogin();
-      return login ? workspaceSession(login) : null;
-    },
+    workspaceSession: () => readLogin().then((login) => (login ? workspaceSession(login) : null)),
     workspaceRequest: createNativeWorkspaceRequests({ current, manager: call, shutdown: shutdown.signal }),
     publisherIdentity: createPublisherIdentity(current, call),
     ...projectMembership,
