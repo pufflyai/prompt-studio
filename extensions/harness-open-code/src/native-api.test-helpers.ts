@@ -11,7 +11,7 @@ export const nativeMessagesResponse = (messages: OpencodeSessionMessage[]) => {
     const id = info?.id ?? `msg_${index}`;
     const time = { created: info?.time?.created ?? 1 };
     if (role === "user") {
-      data.push(nativeUser(id, time, parts));
+      data.push(nativeUser(id, time, parts, info?.harnessRequestId));
       continue;
     }
     data.push({
@@ -60,12 +60,20 @@ const messageParts = (message: OpencodeSessionMessage) => {
   return [];
 };
 
-const nativeUser = (id: string, time: { created: number }, parts: OpencodeSessionMessagePart[]) => {
+const nativeUser = (
+  id: string,
+  time: { created: number },
+  parts: OpencodeSessionMessagePart[],
+  harnessRequestId?: string,
+) => {
   return {
     type: "user" as const,
     id,
     time,
-    metadata: { pstdioAttachments: parts.filter((part) => part.type === "file").map((part) => part.fileId ?? "") },
+    metadata: {
+      pstdioAttachments: parts.filter((part) => part.type === "file").map((part) => part.fileId ?? ""),
+      ...(harnessRequestId ? { pstdioRequestId: harnessRequestId } : {}),
+    },
     text: parts
       .filter((part) => part.type === "text")
       .map((part) => part.text)

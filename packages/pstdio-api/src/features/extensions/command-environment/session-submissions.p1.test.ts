@@ -329,7 +329,6 @@ test.each([
   try {
     const submitted = await f.api.submissions.submit(f.request);
     await settled(f, submitted.sessionId);
-    expect(await f.api.submissions.get({ key: submitted.key })).toMatchObject({ status: "running" });
     await f.app.close();
     reopened = await createTestApp({ ...f.options, harnessRegistry: f.registry() });
     await reopened.startupSettled;
@@ -346,6 +345,26 @@ test.each([
     rmSync(root, { recursive: true, force: true });
   }
 }, 15_000);
+
+test("reading a saved reply settles an interrupted receipt without a restart", async () => {
+  const f = await fixture();
+  const record = spyOn(f.app.deps.sessionQueueEntriesService, "recordSubmissionMessages")
+    .mockRejectedValueOnce(new Error("Temporary receipt write failure"))
+    .mockRejectedValueOnce(new Error("Receipt write still unavailable"));
+  try {
+    const submitted = await f.api.submissions.submit(f.request);
+    await settled(f, submitted.sessionId);
+    expect(await f.api.submissions.get({ key: submitted.key })).toMatchObject({
+      status: "completed",
+      assistantMessageIds: ["answer-1"],
+    });
+    expect(await f.api.submissions.submit(f.request)).toMatchObject({ status: "completed" });
+    expect(f.starts()).toBe(1);
+  } finally {
+    record.mockRestore();
+    await f.app.close();
+  }
+});
 
 test("a transient receipt write failure is retried in the same run", async () => {
   const f = await fixture();
@@ -505,6 +524,57 @@ test("a stopped request settles before its guard is removed after provider start
     });
   } finally {
     release.resolve();
+    retirement.mockRestore();
+    await f.app.close();
+  }
+});
+
+test("Stop after a dispatch claim prevents the provider from starting", async () => {
+  const f = await fixture();
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const guardRemoved = Promise.withResolvers<void>();
+  const attachment = await f.api.uploadAttachment({ name: "note.txt", data: Buffer.from("A note") });
+  const files = f.app.deps.fileService;
+  const queue = f.app.deps.sessionQueueEntriesService;
+  const get = files.get;
+  const remove = queue.remove;
+  let lookups = 0;
+  const gate = spyOn(files, "get").mockImplementation(async (id) => {
+    if (id === attachment.fileId && ++lookups === 2) {
+      entered.resolve();
+      await release.promise;
+    }
+    return get(id);
+  });
+  const retirement = spyOn(queue, "remove").mockImplementationOnce(async (...args) => {
+    const result = await remove(...args);
+    guardRemoved.resolve();
+    return result;
+  });
+  try {
+    const submitted = await f.api.submissions.submit({ ...f.request, attachments: [{ file_id: attachment.fileId }] });
+    await entered.promise;
+    const committed = Promise.withResolvers<void>();
+    const detach = f.app.eventBus.subscribe((event) => {
+      const data = event.data as { id?: string; status?: string } | undefined;
+      if (event.table === "sessions" && data?.id === submitted.sessionId && data.status === "cancelled")
+        committed.resolve();
+    });
+    try {
+      const cancelled = f.app.deps.sessionService.cancel(submitted.sessionId);
+      await committed.promise;
+      release.resolve();
+      expect(await cancelled).toMatchObject({ status: "cancelled" });
+    } finally {
+      detach();
+    }
+    await guardRemoved.promise;
+    expect(f.starts()).toBe(0);
+    expect(await f.api.submissions.get({ key: submitted.key })).toMatchObject({ status: "cancelled" });
+  } finally {
+    release.resolve();
+    gate.mockRestore();
     retirement.mockRestore();
     await f.app.close();
   }

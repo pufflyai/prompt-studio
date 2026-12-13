@@ -33,6 +33,8 @@ interface ExampleEnvironment {
   name: keyof typeof exampleResources;
   label: string;
   icon: string;
+  /** Icon for the example's resources when it differs from the mode, such as a note in a notebook app. */
+  resourceIcon?: string;
   regions?: ModeContribution["regions"];
   chrome?: ModeContribution["chrome"];
   floatingPanels?: ModeContribution["floatingPanels"];
@@ -57,7 +59,7 @@ export const defineExampleEnvironment = (input: ExampleEnvironment) => {
   const resourceKind = defineResourceKind({
     id: exampleResources[name][0].type,
     label: l10n(`resources.${name}`, label),
-    icon,
+    icon: input.resourceIcon ?? icon,
   });
   const mode = defineMode({
     id: name,

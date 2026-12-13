@@ -130,7 +130,7 @@ export const trackHarnessSession = (
       );
       const settleCheckpoint = await prepareCheckpointSettlement(sessionId, deps, messages, submitted);
       const releaseConversation = () => {
-        if (messages && entry) deps.sessionService.store.remove(sessionId, entry);
+        if ((messages || checkpointSaved) && entry) deps.sessionService.store.remove(sessionId, entry);
       };
 
       if (deps.sessionService.store.get(sessionId) !== entry) return;

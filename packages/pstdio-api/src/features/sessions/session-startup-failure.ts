@@ -53,7 +53,7 @@ const cleanUpFailedStart = async (deps: SessionsRouteDeps, input: StartupFailure
     await queue.finishSubmissionAfterCheckpoint?.(input.session.id, position);
     await queue.remove(position);
   }
-  if (saved && input.entry) deps.sessionService.store.remove(input.session.id, input.entry);
+  if ((saved || checkpointSaved) && input.entry) deps.sessionService.store.remove(input.session.id, input.entry);
 };
 
 // Startup failures are often handled in detached promise chains. Cleanup errors are logged here
