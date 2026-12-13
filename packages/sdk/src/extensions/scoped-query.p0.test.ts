@@ -90,7 +90,8 @@ test("shared queries retain opaque node metadata through changed reads and accep
   await query.read();
   const next = query.getSnapshot().data!;
   expect(next[0].nodes[0][source]).toBe(original);
-  expect(Object.getOwnPropertyDescriptor(next[0].nodes[0], "tooltip")?.get).toBeFunction();
+  label = "Updated after the read";
+  expect(Reflect.get(next[0].nodes[0], "tooltip")).toBe("Updated after the read");
   expect(next[0].stable).toBe(first[0].stable);
   query.accept([{ nodes: [node()], stable: { id: "stable" } }]);
   expect(query.getSnapshot().data![0].nodes[0][source]).toBe(original);
