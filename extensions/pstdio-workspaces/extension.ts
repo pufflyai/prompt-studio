@@ -1,10 +1,11 @@
 import { defineExtension, defineKeybinding, defineViewMenu, packageAsset } from "@pstdio/sdk/extensions";
-import { attachmentCommands, attachmentsView, workspaceAttachment } from "./src/attachments";
+import { attachmentCommands, attachmentDetailsView, attachmentsView, workspaceAttachment } from "./src/attachments";
 import { commands } from "./src/commands";
 import { filesTree, fileView } from "./src/files";
 import { gitWorkspace } from "./src/git/provider";
 import {
   action,
+  attachmentDetails,
   attachments,
   createPage,
   devicePage,
@@ -37,8 +38,20 @@ export default defineExtension({
     actionView,
     sidebarView,
     attachmentsView,
+    attachmentDetailsView,
   ],
-  pages: [workspaces, workspace, files, history, overview, action, attachments, createPage, devicePage],
+  pages: [
+    workspaces,
+    workspace,
+    files,
+    history,
+    overview,
+    action,
+    attachments,
+    attachmentDetails,
+    createPage,
+    devicePage,
+  ],
   viewMenus: [defineViewMenu({ id: "file-tree", owner: fileView.ref, view: filesTree.ref, side: "left" })],
   navigationTrees: [sidebar, ...workspaceSessionTrees],
   keybindings: [

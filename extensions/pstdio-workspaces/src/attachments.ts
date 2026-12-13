@@ -15,9 +15,15 @@ import {
 import { workspaceResource } from "./model";
 import { workspacePages } from "./refs";
 
-export const attachmentsTitle = l10n("attachments.title", "Attachments");
+export const attachmentsTitle = l10n("attachments.title", "Related resources");
+export const attachmentDetailsTitle = l10n("attachments.details", "Resource details");
 const extensionId = "pstdio.workspaces";
 const attachmentType = "workspace-attachment";
+const refreshEvents = [
+  viewDataEvents.workspaceAttachmentsChanged,
+  viewDataEvents.workspacesChanged,
+  viewDataEvents.resourcesChanged,
+];
 
 const attachmentResource = (projectId: string, workspaceId: string, attachment: WorkspaceAttachment): ResourceRef => ({
   type: attachmentType,
@@ -41,7 +47,7 @@ const findAttachment = async (ctx: ExtensionContextBase, resource?: ResourceRef)
 
 const resolveAttachment = defineCommand({
   id: "resolve-attachment",
-  title: l10n("attachments.resolve", "Resolve workspace attachment"),
+  title: l10n("attachments.resolve", "Resolve related workspace resource"),
   readOnly: true,
   async run(ctx) {
     const match = await findAttachment(ctx, ctx.resource);
@@ -51,7 +57,7 @@ const resolveAttachment = defineCommand({
 
 export const workspaceAttachment = defineResourceKind({
   id: attachmentType,
-  label: l10n("attachments.resource", "Workspace attachment"),
+  label: l10n("attachments.resource", "Related resource"),
   icon: "paperclip",
   resolve: resolveAttachment.ref,
 });
@@ -62,7 +68,7 @@ const openAttachments = defineCommand({
   menus: [
     {
       slot: workspaceSlots.headerOverflow,
-      icon: "paperclip",
+      icon: "link",
       when: {
         resourceType: [workbenchResourceKinds.workspace],
         metadata: { workspaceReadOnly: false },
@@ -82,7 +88,7 @@ const openAttachments = defineCommand({
 
 const listAttachmentRecords = defineCommand({
   id: "list-attachments",
-  title: l10n("attachments.list", "List workspace attachments"),
+  title: l10n("attachments.list", "List related workspace resources"),
   cli: { path: ["attachments", "list"] },
   readOnly: true,
   params: { workspaceId: params.text({ required: true }) },
@@ -91,7 +97,26 @@ const listAttachmentRecords = defineCommand({
   },
 });
 
-export const attachmentCommands = [resolveAttachment, openAttachments, listAttachmentRecords];
+const openDetails = (ctx: ExtensionContextBase, match: { workspaceId: string; entry: WorkspaceAttachment }) =>
+  ctx.navigation.open({
+    kind: "page",
+    page: workspacePages.attachmentDetails,
+    region: "side",
+    resource: attachmentResource(ctx.project.id, match.workspaceId, match.entry),
+  });
+
+const viewAttachmentDetails = defineCommand({
+  id: "view-attachment-details",
+  title: attachmentDetailsTitle,
+  readOnly: true,
+  params: { rowId: params.text({ required: true }) },
+  async run(ctx, { rowId }) {
+    const match = await findAttachment(ctx, { type: attachmentType, id: rowId });
+    if (match) openDetails(ctx, match);
+  },
+});
+
+export const attachmentCommands = [resolveAttachment, openAttachments, listAttachmentRecords, viewAttachmentDetails];
 
 const workspaceAttachmentRows = async (
   ctx: ExtensionContextBase,
@@ -105,7 +130,11 @@ const workspaceAttachmentRows = async (
       title: attachment.label,
       icon: resource.icon,
       resource,
-      attributes: { owner: attachment.ownerId, status: attachment.cleanupFailed ? "failed" : "attached" },
+      attributes: {
+        kind: attachment.kind,
+        owner: attachment.ownerId,
+        status: attachment.cleanupFailed ? "failed" : "attached",
+      },
     };
   });
 };
@@ -115,23 +144,44 @@ export const attachmentsView = defineView({
   title: attachmentsTitle,
   body: {
     kind: "resourceList",
-    refreshEvents: [
-      viewDataEvents.workspaceAttachmentsChanged,
-      viewDataEvents.workspacesChanged,
-      viewDataEvents.resourcesChanged,
-    ],
+    refreshEvents,
     hideToolbar: true,
+    rowActions: [
+      {
+        id: "details",
+        label: attachmentDetailsTitle,
+        icon: "info",
+        command: viewAttachmentDetails.ref,
+      },
+    ],
     async onRowActivate(ctx, { row }) {
       const match = await findAttachment(ctx, row.resource);
-      const resource = match?.entry.resource;
-      if (!resource) return;
-      const [opening] = await ctx.resources.resolveOpenings([resource]);
-      if (opening?.target) ctx.navigation.open(opening.target);
+      if (!match) return;
+      if (match.entry.resource) {
+        const [opening] = await ctx.resources.resolveOpenings([match.entry.resource]);
+        if (opening?.target) {
+          ctx.navigation.open(opening.target);
+          return;
+        }
+      }
+      openDetails(ctx, match);
     },
     async query(ctx, { renderer }) {
       return {
         rows: renderer.resource ? await workspaceAttachmentRows(ctx, renderer.resource.id) : [],
         attributes: [
+          {
+            id: "kind",
+            label: l10n("attachments.kind", "Type"),
+            displayable: true,
+            type: {
+              kind: "enum",
+              options: [
+                { value: "scratch", label: l10n("attachments.scratch", "Scratch folder") },
+                { value: "resource", label: l10n("attachments.managed", "Managed resource") },
+              ],
+            },
+          },
           { id: "owner", label: l10n("attachments.owner", "Owner"), displayable: true, type: { kind: "string" } },
           {
             id: "status",
@@ -148,6 +198,63 @@ export const attachmentsView = defineView({
         ],
       };
     },
-    defaultSettings: { displayProperties: ["owner", "status"], showChildren: false },
+    defaultSettings: { displayProperties: ["kind", "owner", "status"], showChildren: false },
+  },
+});
+
+export const attachmentDetailsView = defineView({
+  id: "related-resource-details",
+  title: attachmentDetailsTitle,
+  body: {
+    kind: "controls",
+    refreshEvents,
+    async query(ctx, { renderer }) {
+      const match = await findAttachment(ctx, renderer.resource);
+      if (!match) {
+        return {
+          readOnly: true,
+          params: [{ id: "status", name: "Status", type: "readOnly", value: "This resource is no longer available." }],
+        };
+      }
+      const { entry } = match;
+      return {
+        readOnly: true,
+        params: [
+          {
+            id: "kind",
+            name: "Type",
+            type: "readOnly",
+            value: entry.kind === "scratch" ? "Scratch folder" : "Managed resource",
+          },
+          { id: "owner", name: "Owner", type: "readOnly", value: entry.ownerId },
+          {
+            id: "status",
+            name: "Status",
+            type: "readOnly",
+            value: entry.cleanupFailed ? "Cleanup failed" : "Attached",
+          },
+          {
+            id: "reference",
+            name: "Resource ID",
+            type: "resource",
+            defaultValue: entry.id,
+            options: [{ id: entry.id, name: entry.id, icon: "copy", copyText: entry.id }],
+          },
+          ...(entry.resource
+            ? [
+                {
+                  id: "linked",
+                  name: "Linked resource",
+                  type: "resource" as const,
+                  defaultValue: entry.resource.id,
+                  options: [
+                    { id: entry.resource.id, name: entry.resource.label ?? entry.resource.id, ref: entry.resource },
+                  ],
+                },
+              ]
+            : []),
+        ],
+      };
+    },
   },
 });

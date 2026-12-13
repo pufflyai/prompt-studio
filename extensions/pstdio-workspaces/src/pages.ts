@@ -1,5 +1,11 @@
 import { definePage, l10n, workbenchModes, workbenchResourceKinds } from "@pstdio/sdk/extensions";
-import { attachmentsTitle, attachmentsView } from "./attachments";
+import {
+  attachmentDetailsTitle,
+  attachmentDetailsView,
+  attachmentsTitle,
+  attachmentsView,
+  workspaceAttachment,
+} from "./attachments";
 import { fileView } from "./files";
 import { workspaceCommands, workspaceFileDocument } from "./refs";
 import { actionView, changesView, historyView, summaryView, workspacesView } from "./views";
@@ -145,11 +151,22 @@ export const overview = definePage({
 export const attachments = definePage({
   id: "attachments",
   title: attachmentsTitle,
-  icon: "paperclip",
+  icon: "link",
   path: "attachments",
   mode,
   parent: workspaces.ref,
   resource,
   main: { kind: "view", view: attachmentsView.ref, cardinality: "one", presentation: "page" },
+  slots: [],
+});
+
+export const attachmentDetails = definePage({
+  id: "related-resource",
+  title: attachmentDetailsTitle,
+  path: "related-resource",
+  mode,
+  parent: workspaces.ref,
+  resource: { kinds: [workspaceAttachment.ref] },
+  main: { kind: "view", view: attachmentDetailsView.ref, cardinality: "one", presentation: "page" },
   slots: [],
 });

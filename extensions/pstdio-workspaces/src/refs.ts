@@ -11,6 +11,7 @@ export const workspacePages = {
   overview: page("overview"),
   history: page("history"),
   attachments: page("attachments"),
+  attachmentDetails: page("related-resource"),
   form: page("action"),
   device: page("device"),
 };
