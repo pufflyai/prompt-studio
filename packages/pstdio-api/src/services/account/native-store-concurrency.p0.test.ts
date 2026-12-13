@@ -31,9 +31,14 @@ test.each(["login", "sign-in requirement"])("saving credentials waits for an adm
   const writePrivateFile = privateFiles.writePrivateFile;
   let holdNextRead = true;
   let activeRead = false;
+  let replacementReadCrossed = false;
 
   const controlledRead: typeof privateFiles.readPrivateFile = async (path, schema, empty) => {
-    if (path !== file || !holdNextRead) return readPrivateFile(path, schema, empty);
+    if (path !== file) return readPrivateFile(path, schema, empty);
+    if (!holdNextRead) {
+      if (activeRead) replacementReadCrossed = true;
+      return readPrivateFile(path, schema, empty);
+    }
     holdNextRead = false;
     activeRead = true;
     try {
@@ -66,6 +71,7 @@ test.each(["login", "sign-in requirement"])("saving credentials waits for an adm
     );
     pending.push(saving);
     await nextTurn();
+    expect(replacementReadCrossed).toBe(false);
     gate.resolve();
     expect(await reading).toEqual(kind === "login" ? login : false);
     expect((await saving).error).toBeNull();
