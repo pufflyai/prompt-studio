@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
-import { join, posix, resolve } from "node:path";
+import { isAbsolute, join, posix, resolve } from "node:path";
 import { readRuntimeToken, waitForRuntimeDescriptor } from "./desktop-runtime-startup";
 import { resolveExtensionPreview, watchExtensionPreview } from "./isolated-extension-preview";
 import { resolveCredentialMounts, writeCredentialComposeFile, writeExtraCaContext } from "./isolated-host-files";
@@ -85,7 +85,9 @@ const resolveStackDirectory = (repoRoot: string, projectName: string) => {
   if (!/^[a-z0-9][a-z0-9_-]*$/.test(projectName)) {
     throw new Error(`Invalid isolated stack name: ${projectName}`);
   }
-  return resolve(repoRoot, "__test-tmp__", "dev-isolated", projectName);
+  const scratch = process.env.PSTDIO_ISOLATED_SCRATCH;
+  if (scratch && !isAbsolute(scratch)) throw new Error("Isolated preview scratch must be an absolute path.");
+  return resolve(scratch ?? join(repoRoot, "__test-tmp__", "dev-isolated"), projectName);
 };
 
 export const resolveIsolatedHome = (repoRoot: string, projectName: string) =>
@@ -148,6 +150,10 @@ const composeEnv = (
     repoRoot,
   }),
   HOST_PSTDIO_HOME: resolveIsolatedHome(repoRoot, projectName),
+  CONTAINER_PSTDIO_HOME:
+    process.env.PSTDIO_ISOLATED_SCRATCH || process.platform === "win32"
+      ? "/workspace/pstdio-home"
+      : resolveIsolatedHome(repoRoot, projectName),
   PSTDIO_ISOLATED_CA_DIR: join(resolveStackDirectory(repoRoot, projectName), "extra-ca"),
   PSTDIO_DEFAULT_EXTENSIONS: resolveIsolatedDefaultExtensions(repoRoot),
   PSTDIO_EXTENSION_RELEASE_REF: resolveIsolatedExtensionReleaseRef(repoRoot),
@@ -286,7 +292,7 @@ const main = async () => {
   const pstdioHome = resolveIsolatedHome(repoRoot, projectName);
 
   if (hasFlag(args, "--down")) {
-    runCompose(projectName, repoRoot, ["down", "-v"]);
+    runCompose(projectName, repoRoot, ["down", "-v", "--rmi", "local"]);
     rmSync(resolveStackDirectory(repoRoot, projectName), { recursive: true, force: true });
     return;
   }

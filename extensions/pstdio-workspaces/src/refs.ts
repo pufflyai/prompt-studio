@@ -10,6 +10,7 @@ export const workspacePages = {
   workspace: page("workspace"),
   overview: page("overview"),
   history: page("history"),
+  attachments: page("attachments"),
   form: page("action"),
   device: page("device"),
 };

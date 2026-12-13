@@ -20,6 +20,9 @@ import { navigationTrees, pages, viewMenus, views } from "./src/pages";
 import { healthSync, releaseCommands } from "./src/releases/commands";
 
 const ISOLATED_COMMAND = ["bun", "run", "dev:isolated"];
+const previewAttachmentId = "pstdio-dev-isolated-preview";
+const previewScratchId = "pstdio-dev-isolated-files";
+const releasePreviewCommandId = "workspace.release-isolation";
 const HIGH_IMPACT_ISSUE_DISCOVERY_PROMPT = [
   "Inspect this repository for one high-impact user-facing bug, reliability failure, data-loss risk, security weakness, or material violation of its documented architecture.",
   "Read the applicable AGENTS.md files and relevant documents under documentation/references/architecture/. Run `bun run verify:boundaries`, then inspect documented ownership, layering, dependency direction, public/private package boundaries, and declared sources of truth. Treat only those documents and architecture checks as authoritative; do not invent architecture rules or propose preference-based rewrites.",
@@ -118,11 +121,27 @@ const openInIsolationCommand = defineCommand({
     const worktreePath = workspace?.root_path?.trim();
     if (!worktreePath) throw new Error("Workspace worktree path is required.");
 
+    const attachments = ctx.workspaces.attachments;
+    if (!attachments) throw new Error("This host does not support workspace preview cleanup.");
     const stackName = stackNameFrom(workspaceId);
-    const result = await ctx.process.runOrThrow({
-      command: [...ISOLATED_COMMAND, "--", "--name", stackName],
-      cwd: worktreePath,
+    const { path } = await attachments.allocateScratch(workspaceId, {
+      id: previewScratchId,
+      label: "Isolated preview files",
     });
+    const { result } = await attachments.register(
+      workspaceId,
+      {
+        id: previewAttachmentId,
+        label: "Isolated development preview",
+        commandId: `${ctx.extensionId}.command.${releasePreviewCommandId}`,
+      },
+      () =>
+        ctx.process.runOrThrow({
+          command: [...ISOLATED_COMMAND, "--", "--name", stackName],
+          cwd: worktreePath,
+          env: { PSTDIO_ISOLATED_SCRATCH: path },
+        }),
+    );
     const dashboardUrl = dashboardUrlFrom(result.stdout);
 
     await ctx.process.spawnDetached({
@@ -131,6 +150,26 @@ const openInIsolationCommand = defineCommand({
     });
 
     return { dashboardUrl, stackName, worktreePath };
+  },
+});
+
+const tearDownIsolation = (
+  ctx: Pick<import("@pstdio/sdk/extensions").ExtensionContextBase, "process">,
+  workspaceId: string,
+  cwd?: string,
+) =>
+  ctx.process.runOrThrow({
+    command: [...ISOLATED_COMMAND, "--", "--name", stackNameFrom(workspaceId), "--down"],
+    cwd,
+  });
+
+const releaseIsolationCommand = defineCommand({
+  id: releasePreviewCommandId,
+  title: "Release workspace preview",
+  mutating: true,
+  async run(ctx) {
+    if (!ctx.workspaceId) throw new Error("Workspace is required.");
+    await tearDownIsolation(ctx, ctx.workspaceId);
   },
 });
 
@@ -154,13 +193,14 @@ const stopIsolationCommand = defineCommand({
     const worktreePath = workspace?.root_path?.trim();
     if (!worktreePath) throw new Error("Workspace worktree path is required.");
 
-    const stackName = stackNameFrom(workspaceId);
-    await ctx.process.runOrThrow({
-      command: [...ISOLATED_COMMAND, "--", "--name", stackName, "--down"],
-      cwd: worktreePath,
-    });
+    const attachments = ctx.workspaces.attachments;
+    const records = await attachments?.list(workspaceId);
+    if (attachments && records?.some((attachment) => attachment.id === previewAttachmentId))
+      await attachments.release(workspaceId, previewAttachmentId);
+    else await tearDownIsolation(ctx, workspaceId, worktreePath);
+    await attachments?.release(workspaceId, previewScratchId);
 
-    return { stackName, worktreePath };
+    return { stackName: stackNameFrom(workspaceId), worktreePath };
   },
 });
 
@@ -170,6 +210,7 @@ export default defineExtension({
     openInVscodeCommand,
     openInIsolationCommand,
     stopIsolationCommand,
+    releaseIsolationCommand,
     ...Object.values(benchmarkCommands),
     ...Object.values(releaseCommands),
     ...Object.values(diagnosticsCommands),

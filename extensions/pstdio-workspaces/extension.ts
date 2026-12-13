@@ -1,8 +1,19 @@
 import { defineExtension, defineKeybinding, defineViewMenu, packageAsset } from "@pstdio/sdk/extensions";
+import { attachmentCommands, attachmentsView, workspaceAttachment } from "./src/attachments";
 import { commands } from "./src/commands";
 import { filesTree, fileView } from "./src/files";
 import { gitWorkspace } from "./src/git/provider";
-import { action, createPage, devicePage, files, history, overview, workspace, workspaces } from "./src/pages";
+import {
+  action,
+  attachments,
+  createPage,
+  devicePage,
+  files,
+  history,
+  overview,
+  workspace,
+  workspaces,
+} from "./src/pages";
 import { fileSearch } from "./src/search";
 import { sidebar, sidebarView } from "./src/sidebar";
 import { actionView, changesView, historyView, summaryView, workspacesView } from "./src/views";
@@ -13,10 +24,21 @@ export default defineExtension({
   defaultLocale: "en",
   translations: { fr: packageAsset("./l10n/fr.json", import.meta.url) },
   workspaceTypes: [gitWorkspace],
-  commands: Object.values(commands),
+  commands: [...Object.values(commands), ...attachmentCommands],
+  resourceKinds: [workspaceAttachment],
   commandPaletteResources: [fileSearch],
-  views: [fileView, filesTree, workspacesView, historyView, summaryView, changesView, actionView, sidebarView],
-  pages: [workspaces, workspace, files, history, overview, action, createPage, devicePage],
+  views: [
+    fileView,
+    filesTree,
+    workspacesView,
+    historyView,
+    summaryView,
+    changesView,
+    actionView,
+    sidebarView,
+    attachmentsView,
+  ],
+  pages: [workspaces, workspace, files, history, overview, action, attachments, createPage, devicePage],
   viewMenus: [defineViewMenu({ id: "file-tree", owner: fileView.ref, view: filesTree.ref, side: "left" })],
   navigationTrees: [sidebar, ...workspaceSessionTrees],
   keybindings: [

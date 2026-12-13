@@ -15,5 +15,13 @@
   "command.relatedOpenings": "Ressources liées à l’espace de travail",
   "workspace.git": "Arbre de travail Git",
   "params.base": "Branche de départ",
-  "params.detached-base": "HEAD sélectionne la révision actuelle (sans branche)."
+  "params.detached-base": "HEAD sélectionne la révision actuelle (sans branche).",
+  "attachments.title": "Ressources attachées",
+  "attachments.resolve": "Résoudre une ressource attachée à un espace de travail",
+  "attachments.resource": "Ressource attachée à un espace de travail",
+  "attachments.list": "Lister les ressources attachées à un espace de travail",
+  "attachments.owner": "Propriétaire",
+  "attachments.status": "État",
+  "attachments.attached": "Attachée",
+  "attachments.failed": "Échec du nettoyage"
 }
