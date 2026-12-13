@@ -21,7 +21,7 @@ const workflow = {
   activeStatusIds: [],
   mergeTargetStatusId: null,
 };
-const fixture = async () => {
+const fixture = async (onPublish?: () => void) => {
   const home = mkdtempSync(join(tmpdir(), "runtime-record-storage-"));
   writeFileSync(join(home, "package.json"), "{}");
   const connection = openSqliteDatabase({ home: ":memory:", experimental: true });
@@ -90,6 +90,7 @@ const fixture = async () => {
       },
     },
     loadSources: async () => ({ sources: [source], diagnostics: [] }),
+    observer: { onPublish },
   });
   return {
     source,
@@ -200,6 +201,19 @@ test("ordinary setting options without command parameters retain their owned dec
         options: { commandId: "pstdio.planner.command.choices", valueField: "id", labelField: "label" },
       }),
     );
+  } finally {
+    await f.close();
+  }
+});
+
+test("a failed postcommit runtime observer does not turn the committed snapshot into a stale fallback", async () => {
+  const f = await fixture(() => {
+    throw new Error("Runtime observer interrupted");
+  });
+  try {
+    const snapshot = await f.catalog.get("p");
+    expect(snapshot.stale).toBeNull();
+    expect(f.catalog.readPublishedSnapshot("p")).toBe(snapshot);
   } finally {
     await f.close();
   }

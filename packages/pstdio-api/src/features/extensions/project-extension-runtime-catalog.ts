@@ -25,6 +25,7 @@ import {
   runtimeIndexSignature,
   validateRuntimeReplacement,
 } from "./project-runtime-preparation";
+import { notifyRuntimePublished } from "./project-runtime-publication";
 import { markDirty, type ProjectState, projectRuntimeState, readReadyRuntimeSnapshot } from "./project-runtime-state";
 
 const assertResourcePrefixes = (
@@ -171,18 +172,15 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
       ),
     );
     if (state.revision === context.startRevision) state.dirtyReason = null;
-    deps.observer?.onPublish?.({ projectId: context.projectId, generation, loadCount: state.loadCount });
-    apiLogger.info(
-      {
-        duration_ms: Math.round(performance.now() - context.startedAt),
-        event: "extensions.runtime_catalog.published",
-        generation,
-        project_id: context.projectId,
-        reason: context.reason,
-        source_count: loaded.enabledSources.length,
-      },
-      "Published project extension runtime snapshot",
-    );
+    notifyRuntimePublished({
+      observer: deps.observer,
+      projectId: context.projectId,
+      generation,
+      loadCount: state.loadCount,
+      startedAt: context.startedAt,
+      reason: context.reason,
+      sourceCount: loaded.enabledSources.length,
+    });
     return snapshot;
   };
 
