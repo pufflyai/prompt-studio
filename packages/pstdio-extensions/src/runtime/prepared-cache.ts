@@ -18,7 +18,7 @@ const locked = <T>(work: () => T) => {
   mkdirSync(preparedCacheRoot(), { recursive: true });
   return withFileMutationLock(join(preparedCacheRoot(), "maintenance"), work);
 };
-const writeLease = (root: string, revisionId?: string, webviewIds: string[] = []) => {
+const writeLease = (root: string, revisionId?: string, webviewIds: string[] = []): undefined => {
   const current = leases.get(root) ?? { revisions: new Set<string>(), webviews: new Set<string>() };
   if (revisionId) current.revisions.add(revisionId);
   for (const id of webviewIds) current.webviews.add(id);

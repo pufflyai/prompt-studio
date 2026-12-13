@@ -179,12 +179,12 @@ export const acquireFileMutationLock = (descriptorPath: string, label = "file mu
 
 // A worker exit may be waiting for this event loop to remove its ownership marker.
 // Yield only while contended. The protected operation itself stays synchronous.
-export const withFileMutationLockAsync = async <T>(descriptorPath: string, operation: () => T) => {
+export const withFileMutationLockAsync = async (descriptorPath: string, operation: () => undefined) => {
   const deadline = Date.now() + LOCK_WAIT_TIMEOUT_MS;
   let release = claimFileMutationLock(descriptorPath, "file mutation", false);
   while (!release) {
-    if (Date.now() >= deadline) throw new Error("Timed out waiting for file mutation ownership");
     await Bun.sleep(1);
+    if (Date.now() >= deadline) throw new Error("Timed out waiting for file mutation ownership");
     release = claimFileMutationLock(descriptorPath, "file mutation", false);
   }
   try {

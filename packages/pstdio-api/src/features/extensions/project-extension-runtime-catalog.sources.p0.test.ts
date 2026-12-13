@@ -10,6 +10,8 @@ import {
   prepareExtensionRevision,
   stopExtensionPreparation,
 } from "pstdio-extensions";
+import { preparedCacheRoot } from "pstdio-extensions/prepared-cache";
+import { acquireFileMutationLock } from "pstdio-paths";
 import { createProjectExtensionRuntimeCatalog } from "./project-extension-runtime-catalog";
 import { createExtensionSourceCache } from "./project-extension-runtime-sources";
 
@@ -226,14 +228,24 @@ describe("project extension runtime catalog with real sources", () => {
     expect(imports).toBe(1);
   });
 
-  test("an adopted source is imported once more on the next read", async () => {
+  test("an adopted source is imported once on the next read while a maintenance lock release is pending", async () => {
     const path = join(createTempDir(), "counter");
     writeRuntimeExtension(path, "count");
     let imports = 0;
+    let released: Promise<void> | undefined;
     const catalog = createCatalog({
       sources: () => [sourceRow({ id: "counter", extensionId: "pstdio.hello", path })],
       countImport: () => {
         imports += 1;
+        if (imports !== 2) return;
+        // A retiring worker's exit callback needs a host event-loop turn to release ownership.
+        const release = acquireFileMutationLock(join(preparedCacheRoot(), "maintenance"));
+        released = new Promise<void>((resolve) => {
+          setImmediate(() => {
+            release();
+            resolve();
+          });
+        });
       },
     });
 
@@ -241,9 +253,10 @@ describe("project extension runtime catalog with real sources", () => {
     writeRuntimeExtension(path, "recount");
     await acceptPreparedRevision(path, await prepareExtensionRevision(path));
     catalog.invalidate({ sourcePath: path, reason: "source_changed" });
-    const second = await catalog.get("p1");
+    const second = await catalog.get("p1").finally(() => released);
     const third = await catalog.get("p1");
 
+    expect(released).toBeDefined();
     expect(second.generation).toBe(2);
     expect(second.runtime.commands.map((command) => command.id)).toEqual(["pstdio.hello.command.recount"]);
     expect(third).toBe(second);
