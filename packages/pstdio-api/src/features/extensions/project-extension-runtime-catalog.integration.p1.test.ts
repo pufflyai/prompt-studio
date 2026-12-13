@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { OpenAPIHono } from "@hono/zod-openapi";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import { loadExtensionPackage, readAcceptedRevision } from "pstdio-extensions";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { folderProjectInput } from "../../test-utils/folder-project-input";
@@ -28,7 +28,7 @@ const writeExtension = (root: string, commandTitle: string) => {
       displayName: "Extension Lab",
       publisher: "pstdio",
       main: "./extension.ts",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
     }),
   );
   writeFileSync(
@@ -294,9 +294,9 @@ describe("project extension runtime snapshot integration", () => {
     const other = writeExtension(join(tempRoot, "other"), "Ping");
     writeFileSync(join(other, "extension.ts"), body);
     const diagnostics: Parameters<typeof loadExtensionPackage>[1] = [];
-    const loaded = await loadExtensionPackage({ path: other }, diagnostics);
+    const loaded = await loadExtensionPackage({ path: other }, diagnostics, { extensionApiMode: legacyExtensionApi });
     expect(diagnostics).toEqual([]);
-    expect(loaded!.preparedRevision!.id).toBe((await readAcceptedRevision(sourcePath))!.id);
+    expect(loaded!.preparedRevision!.id).toBe((await readAcceptedRevision(sourcePath, legacyExtensionApi))!.id);
     const [{ run }] = loaded!.definition.commands!;
     expect(await run({} as never, {})).toBe(2);
 
@@ -321,7 +321,7 @@ describe("project extension runtime snapshot integration", () => {
           run: () => title }] };`,
     );
     await handle.deps.extensionService.reloadInstalledSourceBySourcePath(sourcePath);
-    const before = (await readAcceptedRevision(sourcePath))!.id;
+    const before = (await readAcceptedRevision(sourcePath, legacyExtensionApi))!.id;
     await handle.deps.extensionRuntimeCatalog.get(projectId);
     writeFileSync(titlePath, "After");
 
@@ -330,7 +330,7 @@ describe("project extension runtime snapshot integration", () => {
 
     const reload = await handle.deps.extensionService.reloadInstalledSourceBySourcePath(sourcePath);
     expect(reload.installedSource.status).toBe("loaded");
-    expect((await readAcceptedRevision(sourcePath))!.id).toBe(before);
+    expect((await readAcceptedRevision(sourcePath, legacyExtensionApi))!.id).toBe(before);
     expect((await createJson(commandPath, { params: {} })).outcome).toMatchObject({ ok: true, value: "After" });
   });
 

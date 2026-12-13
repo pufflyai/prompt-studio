@@ -64,6 +64,7 @@ export const resolveRuntimeReadFailure = async (
   error: unknown,
   listEnabledSources: ListEnabled,
 ) => {
+  state.lifetime.signal.throwIfAborted();
   if (error instanceof ExtensionRuntimeProjectMissingError) throw error;
   const healthy = state.current;
   if (!healthy || state.indexesUntrusted) throw new ExtensionRuntimeLoadFailedError(projectId, error);
@@ -73,6 +74,7 @@ export const resolveRuntimeReadFailure = async (
     // retained handler still uses its accepted generation, with its own process permissions.
     const revision = state.revision;
     const enabled = await listEnabledSources(projectId).catch(() => undefined);
+    state.lifetime.signal.throwIfAborted();
     if (state.current !== healthy || revision !== state.revision)
       throw new ExtensionRuntimeGenerationStaleError(projectId);
     const retained =
@@ -86,7 +88,7 @@ export const resolveRuntimeReadFailure = async (
   registerRuntimeAdmission(
     stale,
     state.executions,
-    () => state.staleView === stale,
+    () => !state.lifetime.signal.aborted && state.staleView === stale,
     authorizeRuntimeSource(stale, state, enablement, listEnabledSources),
   );
   return stale;
@@ -113,6 +115,7 @@ export const ensureProjectRuntimeReady = async (
   startLoad: (projectId: string, state: ProjectState) => Promise<ProjectExtensionRuntimeSnapshot>,
   listEnabledSources: ListEnabled,
 ): Promise<ProjectExtensionRuntimeSnapshot> => {
+  state.lifetime.signal.throwIfAborted();
   const held = state.executions.inheritedSnapshot(projectId);
   if (held) return held;
   const published = readReadyRuntimeSnapshot(state);
@@ -120,10 +123,12 @@ export const ensureProjectRuntimeReady = async (
   // View asset changes after this call started only need to refresh later reads.
   let requested = state.revision;
   for (;;) {
+    state.lifetime.signal.throwIfAborted();
     if (state.current && !state.indexesUntrusted && state.loadedRevision >= requested) return state.current;
     try {
       await (state.loading ?? startLoad(projectId, state));
     } catch (error) {
+      state.lifetime.signal.throwIfAborted();
       const stale = await recoverRuntimeRead(projectId, state, error, listEnabledSources);
       if (stale) return stale;
       requested = state.revision;

@@ -9,7 +9,7 @@ import { type ExtensionStorageIndexService, installRuntimeCandidate } from "./ex
 import {
   ExtensionRuntimeGenerationStaleError,
   ExtensionRuntimeProjectMissingError,
-  freezeSnapshot,
+  type ProjectExtensionRuntimeSnapshot,
   type RuntimeInvalidationInput,
 } from "./project-extension-runtime-snapshot";
 import {
@@ -18,15 +18,19 @@ import {
   type LoadableExtensionSource,
 } from "./project-extension-runtime-sources";
 import { createProjectRuntimeActivation } from "./project-runtime-activation";
-import { registerRuntimeAdmission } from "./project-runtime-execution";
-import { authorizeRuntimeSource, ensureProjectRuntimeReady } from "./project-runtime-fallback";
+import { type LoadContext, prepareRuntimePublication } from "./project-runtime-commit";
+import { ensureProjectRuntimeReady } from "./project-runtime-fallback";
+import { invalidateRuntimeSources } from "./project-runtime-invalidation";
+import { createRuntimeCatalogLifecycle } from "./project-runtime-lifecycle";
+import { prepareProjectRuntime, validateRuntimeReplacement } from "./project-runtime-preparation";
+import { installRecordRuntimeCandidate } from "./project-runtime-record-installation";
 import {
-  prepareProjectRuntime,
-  runtimeIndexSignature,
-  validateRuntimeReplacement,
-} from "./project-runtime-preparation";
-import { notifyRuntimePublished } from "./project-runtime-publication";
-import { markDirty, type ProjectState, projectRuntimeState, readReadyRuntimeSnapshot } from "./project-runtime-state";
+  createRuntimeRecordSources,
+  type RuntimeRecordOwner,
+  type RuntimeRecordService,
+  unavailableRuntimeRecordDeclarations,
+} from "./project-runtime-record-source";
+import { type ProjectState, projectRuntimeState, readReadyRuntimeSnapshot } from "./project-runtime-state";
 
 const assertResourcePrefixes = (
   loaded: Awaited<ReturnType<ReturnType<typeof createExtensionSourceCache>["collect"]>>,
@@ -37,15 +41,6 @@ const assertResourcePrefixes = (
   );
   if (errors.length)
     throw Object.assign(new Error(errors.map((error) => error.message).join("\n")), { diagnostics: errors });
-};
-
-type LoadContext = {
-  projectId: string;
-  reason: string;
-  startedAt: number;
-  startRevision: number;
-  startContributionRevision: number;
-  startEnablementRevision: number;
 };
 
 const isStale = (state: ProjectState, context: LoadContext) =>
@@ -89,16 +84,6 @@ const contributionSnapshot = (state: ProjectState | undefined) => {
     : null;
 };
 
-const candidateSnapshot = (generation: number, loaded: Awaited<ReturnType<typeof prepareProjectRuntime>>) =>
-  freezeSnapshot({
-    generation,
-    project: { id: loaded.project.id, name: loaded.project.name, shorthand: loaded.project.shorthand },
-    enabledSources: loaded.enabledSources,
-    runtime: loaded.runtime,
-    recordStorage: loaded.recordStorage,
-    stale: null,
-  });
-
 export const createProjectExtensionRuntimeCatalog = (deps: {
   extensionApiMode?: ExtensionApiMode;
   extensionService: Pick<ReturnType<typeof createExtensionService>, "listEnabledSourcesForProject">;
@@ -106,6 +91,8 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
   workspaceService: Pick<ReturnType<typeof createWorkspaceService>, "getDefault" | "list">;
   loadSources?: typeof loadExtensionSources;
   extensionStorageService?: ExtensionStorageIndexService;
+  recordStorageService?: RuntimeRecordService;
+  resolveRecordOwner?(projectId: string, extensionId: string): RuntimeRecordOwner | null;
   observer?: ProjectExtensionRuntimeCatalogObserver;
 }) => {
   const sources = createExtensionSourceCache({
@@ -118,9 +105,33 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
     readSnapshot: (projectId) => contributionSnapshot(states.get(projectId)),
   });
   const invalidationListeners = new Set<(input: RuntimeInvalidationInput) => void>();
-  let generation = 0;
+  const counter = { generation: 0 };
+  const lifetime = new AbortController();
 
-  const stateFor = (projectId: string) => projectRuntimeState(states, projectId);
+  const stateFor = (projectId: string) => {
+    if (lifetime.signal.aborted) throw new Error("Project runtime catalog is closed");
+    return projectRuntimeState(states, projectId);
+  };
+  const recordSources: ReturnType<typeof createRuntimeRecordSources> | undefined = deps.recordStorageService
+    ? createRuntimeRecordSources({
+        records: deps.recordStorageService,
+        resolveOwner: (projectId, extensionId) => {
+          if (!deps.resolveRecordOwner) throw new Error("Record runtime owner resolution is unavailable");
+          return deps.resolveRecordOwner(projectId, extensionId);
+        },
+        state: (projectId) => states.get(projectId),
+        ready: (projectId) => ensureReady(projectId),
+      })
+    : undefined;
+
+  const lifecycle = createRuntimeCatalogLifecycle({
+    states,
+    lifetime,
+    closeSubscriptions: () => {
+      recordSources?.close();
+      invalidationListeners.clear();
+    },
+  });
 
   const discardStaleLoad = (context: LoadContext) => {
     deps.observer?.onDiscard?.({ projectId: context.projectId, code: "extension_runtime_generation_stale" });
@@ -136,52 +147,6 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
       "Discarded a project extension runtime load that was invalidated while in flight",
     );
     return new ExtensionRuntimeGenerationStaleError(context.projectId);
-  };
-
-  const publishSnapshot = (
-    state: ProjectState,
-    context: LoadContext,
-    loaded: Awaited<ReturnType<typeof prepareProjectRuntime>>,
-  ) => {
-    generation += 1;
-    const snapshot = candidateSnapshot(generation, loaded);
-    if (
-      !state.current ||
-      state.loadedContributionRevision !== context.startContributionRevision ||
-      runtimeIndexSignature(state.current.runtime) !== runtimeIndexSignature(snapshot.runtime)
-    )
-      state.executionRevision += 1;
-    const executionRevision = state.executionRevision;
-    state.current = snapshot;
-    state.staleView = null;
-    state.loadedRevision = context.startRevision;
-    state.loadedContributionRevision = context.startContributionRevision;
-    state.loadedEnablementRevision = context.startEnablementRevision;
-    registerRuntimeAdmission(
-      snapshot,
-      state.executions,
-      () =>
-        !state.indexesUntrusted &&
-        state.executionRevision === executionRevision &&
-        state.contributionRevision === context.startContributionRevision,
-      authorizeRuntimeSource(
-        snapshot,
-        state,
-        context.startEnablementRevision,
-        deps.extensionService.listEnabledSourcesForProject,
-      ),
-    );
-    if (state.revision === context.startRevision) state.dirtyReason = null;
-    notifyRuntimePublished({
-      observer: deps.observer,
-      projectId: context.projectId,
-      generation,
-      loadCount: state.loadCount,
-      startedAt: context.startedAt,
-      reason: context.reason,
-      sourceCount: loaded.enabledSources.length,
-    });
-    return snapshot;
   };
 
   const runLoad = async (projectId: string, state: ProjectState) => {
@@ -214,15 +179,45 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
       });
       if (isStale(state, context)) throw discardStaleLoad(context);
       validateRuntimeReplacement(state.current?.runtime, loaded);
+      const preparePublication = () =>
+        prepareRuntimePublication({
+          state,
+          context,
+          loaded,
+          counter,
+          lifetime: lifetime.signal,
+          listEnabled: deps.extensionService.listEnabledSourcesForProject,
+          observer: deps.observer,
+        });
+      const validate = () => {
+        state.lifetime.signal.throwIfAborted();
+        if (isStale(state, context)) throw discardStaleLoad(context);
+      };
+      if (recordSources && deps.recordStorageService)
+        return await installRecordRuntimeCandidate({
+          state,
+          records: deps.recordStorageService,
+          sources: recordSources,
+          source: {
+            project: { id: loaded.project.id, name: loaded.project.name, shorthand: loaded.project.shorthand },
+            enabledSources: loaded.enabledSources,
+            recordStorage: loaded.recordStorage,
+          },
+          validate,
+          preparePublication,
+        });
       return await installRuntimeCandidate({
         state,
         storage: deps.extensionStorageService,
         projectId,
         runtime: loaded.runtime,
-        validate: () => {
-          if (isStale(state, context)) throw discardStaleLoad(context);
+        validate,
+        publish: () => {
+          const publication = preparePublication();
+          publication.commit();
+          publication.notify();
+          return publication.snapshot;
         },
-        publish: () => publishSnapshot(state, context, loaded),
       });
     } catch (error) {
       if (isStale(state, context) && !(error instanceof ExtensionRuntimeGenerationStaleError))
@@ -241,13 +236,14 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
     return loading;
   };
 
-  const ensureReady = (projectId: string) =>
+  const ensureReady: (projectId: string) => Promise<ProjectExtensionRuntimeSnapshot> = lifecycle.own((projectId) =>
     ensureProjectRuntimeReady(
       projectId,
       stateFor(projectId),
       startLoad,
       deps.extensionService.listEnabledSourcesForProject,
-    );
+    ),
+  );
 
   // Runs before an enable is persisted, so the candidate is described by its manifest
   // and source path rather than by a row.
@@ -272,31 +268,9 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
   // Marks affected projects dirty; the replacement snapshot builds lazily on the
   // next read, so several invalidations coalesce into one load.
   const invalidate = (input: RuntimeInvalidationInput) => {
+    if (lifetime.signal.aborted) return;
     contributionDiagnostics.clear(input.projectId);
-    let affected = 0;
-
-    if (input.sourcePath) {
-      const sourcePath = canonicalSourcePath(input.sourcePath);
-      if (input.reason === "source_reloaded") sources.reload(sourcePath);
-      else sources.recheck(sourcePath);
-      for (const [projectId, state] of states) {
-        if (projectId !== input.projectId && !state.knownSourcePaths.has(sourcePath)) continue;
-        markDirty(state, input.reason);
-        affected += 1;
-      }
-    } else if (input.projectId) {
-      const state = states.get(input.projectId);
-      if (state) {
-        markDirty(state, input.reason);
-        affected = 1;
-      }
-    } else {
-      sources.recheckAll();
-      for (const state of states.values()) {
-        markDirty(state, input.reason);
-        affected += 1;
-      }
-    }
+    const affected = invalidateRuntimeSources(states, sources, input);
 
     apiLogger.info(
       {
@@ -308,22 +282,26 @@ export const createProjectExtensionRuntimeCatalog = (deps: {
       },
       "Invalidated project extension runtime snapshots",
     );
+    recordSources?.changed(input);
     for (const listener of invalidationListeners) listener(input);
   };
 
   return {
     get: ensureReady,
+    recordModelDeclarations: recordSources?.declarations ?? unavailableRuntimeRecordDeclarations,
+    close: lifecycle.close,
     reportContributionDiagnostics: contributionDiagnostics.report,
     readContributionDiagnostics: contributionDiagnostics.read,
     ensureReady,
     readPublishedSnapshot: (projectId: string) => readReadyRuntimeSnapshot(states.get(projectId)),
-    getSourcesRuntime: sources.loadRuntime,
-    getSourceWebview: sources.readWebview,
+    getSourcesRuntime: lifecycle.own(sources.loadRuntime),
+    getSourceWebview: lifecycle.own(sources.readWebview),
     ...createProjectRuntimeActivation(ensureReady),
     invalidate,
-    validateResourcePrefixes,
-    validateResourcePrefixSet,
+    validateResourcePrefixes: lifecycle.own(validateResourcePrefixes),
+    validateResourcePrefixSet: lifecycle.own(validateResourcePrefixSet),
     subscribeInvalidation: (listener: (input: RuntimeInvalidationInput) => void) => {
+      lifetime.signal.throwIfAborted();
       invalidationListeners.add(listener);
       return () => {
         invalidationListeners.delete(listener);

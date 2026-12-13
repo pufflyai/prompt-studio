@@ -1,5 +1,6 @@
 import type { ProjectExtensionRuntimeSnapshot, RuntimeInvalidationReason } from "./project-extension-runtime-snapshot";
 import { createProjectRuntimeExecutions } from "./project-runtime-execution";
+import type { RuntimeRecordAdmission } from "./project-runtime-record-source";
 
 export type ProjectState = {
   /** Bumped on every invalidation; a read waits for a snapshot loaded at its starting revision or later. */
@@ -21,6 +22,8 @@ export type ProjectState = {
   knownSourcePaths: Set<string>;
   loadCount: number;
   indexesUntrusted: boolean;
+  lifetime: AbortController;
+  recordModels: RuntimeRecordAdmission;
   executions: ReturnType<typeof createProjectRuntimeExecutions>;
 };
 
@@ -39,6 +42,8 @@ const createProjectState = (): ProjectState => ({
   knownSourcePaths: new Set(),
   loadCount: 0,
   indexesUntrusted: false,
+  lifetime: new AbortController(),
+  recordModels: {},
   executions: createProjectRuntimeExecutions(),
 });
 
@@ -62,4 +67,6 @@ export const projectRuntimeState = (states: Map<string, ProjectState>, projectId
 };
 
 export const readReadyRuntimeSnapshot = (state: ProjectState | undefined) =>
-  state && !state.indexesUntrusted && state.loadedRevision === state.revision ? state.current : null;
+  state && !state.lifetime.signal.aborted && !state.indexesUntrusted && state.loadedRevision === state.revision
+    ? state.current
+    : null;

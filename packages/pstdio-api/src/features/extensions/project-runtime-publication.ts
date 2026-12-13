@@ -16,6 +16,14 @@ const notify = (run: () => void) => {
   }
 };
 
+export const reportRuntimeCleanupFailure = (projectId: string, failures: unknown[]) =>
+  notify(() =>
+    apiLogger.error(
+      { project_id: projectId, err: new AggregateError(failures), event: "extensions.runtime_catalog.cleanup_failed" },
+      "Published runtime cleanup failed",
+    ),
+  );
+
 /** These effects run after the visible-state commit and cannot turn it into a failed installation. */
 export const notifyRuntimePublished = (input: {
   observer?: ProjectExtensionRuntimeCatalogObserver;

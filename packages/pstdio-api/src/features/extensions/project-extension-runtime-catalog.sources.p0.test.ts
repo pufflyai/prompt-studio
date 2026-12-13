@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
+import { legacyExtensionApi } from "pstdio-api-contracts/extension-host";
 import * as extensions from "pstdio-extensions";
 import {
   acceptPreparedRevision,
@@ -40,13 +40,13 @@ for (const scenario of ["cached inspection", "first inspection", "failed inspect
     const captured = Promise.withResolvers<void>();
     const resume = Promise.withResolvers<void>();
     try {
-      const first = await prepareExtensionRevision(path);
+      const first = await prepareExtensionRevision(path, { extensionApiMode: legacyExtensionApi });
       await acceptPreparedRevision(path, first);
       if (scenario !== "first inspection") await cache.load(row);
       const read = extensions.readAcceptedRevision;
       let blocked = false;
-      const check = spyOn(extensions, "readAcceptedRevision").mockImplementation(async (target) => {
-        const accepted = await read(target);
+      const check = spyOn(extensions, "readAcceptedRevision").mockImplementation(async (target, mode) => {
+        const accepted = await read(target, mode);
         if (!blocked) {
           blocked = true;
           expect(accepted?.id).toBe(first.id);
@@ -67,7 +67,10 @@ for (const scenario of ["cached inspection", "first inspection", "failed inspect
           }),
         ]);
         writeRuntimeExtension(path, "new");
-        await acceptPreparedRevision(path, await prepareExtensionRevision(path));
+        await acceptPreparedRevision(
+          path,
+          await prepareExtensionRevision(path, { extensionApiMode: legacyExtensionApi }),
+        );
         if (scenario === "first inspection") cache.recheckAll();
         else cache.recheck(path);
         const upgraded = cache.load(row);
@@ -132,7 +135,7 @@ const writeRuntimeExtension = (root: string, commandName: string, options: { bro
       displayName: "Hello",
       publisher: "pstdio",
       main: "./extension.ts",
-      engines: { pstdio: `^${EXTENSION_API_VERSION}` },
+      engines: { pstdio: `^${legacyExtensionApi.apiVersion}` },
     }),
   );
   const body = options.broken
@@ -239,7 +242,7 @@ describe("project extension runtime catalog with real sources", () => {
 
     await catalog.get("p1");
     writeRuntimeExtension(path, "recount");
-    await acceptPreparedRevision(path, await prepareExtensionRevision(path));
+    await acceptPreparedRevision(path, await prepareExtensionRevision(path, { extensionApiMode: legacyExtensionApi }));
     catalog.invalidate({ sourcePath: path, reason: "source_changed" });
     const second = await catalog.get("p1");
     const third = await catalog.get("p1");
@@ -364,7 +367,7 @@ describe("project extension runtime catalog with real sources", () => {
     ]);
 
     writeRuntimeExtension(path, "config.get");
-    await acceptPreparedRevision(path, await prepareExtensionRevision(path));
+    await acceptPreparedRevision(path, await prepareExtensionRevision(path, { extensionApiMode: legacyExtensionApi }));
     status = "error";
     catalog.invalidate({ sourcePath: path, reason: "source_changed" });
 
