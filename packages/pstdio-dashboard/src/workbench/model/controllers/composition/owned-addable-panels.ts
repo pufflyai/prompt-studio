@@ -86,7 +86,7 @@ const openPlacementAddTarget = async (
       target.kind === "compound"
         ? { ...target, targets: target.targets.map((item) => (item.kind === "panel" ? { ...item, region } : item)) }
         : target,
-      { insertInMainTabs: region === "main" },
+      region === "main" ? { trayAction: "panel-add" } : undefined,
     );
   }
 };

@@ -32,7 +32,7 @@ export const createCoreNavigationRegistry = (resolveCore: () => WorkbenchCore) =
       return {
         prepareNavigation: (targets, context) =>
           prepareWorkbenchNavigation(core, targets, {
-            insertInMainTabs: context?.insertInMainTabs,
+            insertInMainTabs: Boolean(context?.trayAction),
             previewSource: sidePreviewSource(core, context),
             onCommit: context?.onNavigationCommit,
           }),
@@ -50,7 +50,7 @@ export const createCoreNavigationRegistry = (resolveCore: () => WorkbenchCore) =
         openDialogTarget: (target) => openPageDialog(core, target),
         openPageTarget: (target, context) => {
           const resolved = resolveResourceTabTarget(core, target, core.pages.store.getState(), {
-            insertInMainTabs: context?.insertInMainTabs,
+            insertInMainTabs: Boolean(context?.trayAction),
           });
           if (resolved.target.kind === "panel" || context?.onNavigationCommit)
             return prepareWorkbenchNavigation(core, [resolved.target], {
@@ -66,7 +66,8 @@ export const createCoreNavigationRegistry = (resolveCore: () => WorkbenchCore) =
         },
         executeCommand: (commandId, args, region, context) =>
           core.commands.executeCommand(commandId, args, {
-            ...(region ? { region, source: "panel-add" as const } : {}),
+            ...(region ? { region } : {}),
+            ...(context?.trayAction === "panel-add" ? { source: context.trayAction } : {}),
             ...(context?.viewer ? { placement: context.viewer } : {}),
             ...(context?.projectId ? { projectId: context.projectId } : {}),
             removalVersion: context?.removalVersion,

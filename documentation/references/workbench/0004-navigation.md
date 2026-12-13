@@ -14,9 +14,9 @@ The workbench navigates only to explicit targets. This page lists the target kin
 | `href` | Opens an external URL. |
 | `compound` | Prepares page and panel steps against proposed state, then publishes the final state with at most one history entry. |
 
-A page target may carry `resource`, `section` or `position`, `open`, and contextual `parent`. A panel target may carry `resource` and `open`. Both may specify `region: "main" | "side" | "secondary"`; an auxiliary page target requires a resource. Targets do not carry activation callbacks.
+A page target may carry `resource`, `section` or `position`, `open`, and contextual `parent`. A panel target may carry `resource` and `open`. The `open` intent controls tab retention where supported. A single-instance standalone page ignores that intent when opened in Main. Both may specify `region: "main" | "side" | "secondary"`; an auxiliary page target requires a resource. Targets do not carry activation callbacks.
 
-Moving a view into an existing tab strip follows that strip’s presentation. A resource tab there keeps its semantic page context and the receiving page keeps its route. Sidenav clicks, URL loads, Back/Forward, and Main-body drops open the destination page in its declared presentation.
+Moving a view into an existing tab strip follows that strip’s presentation. A resource tab there keeps its semantic page context and the receiving page keeps its route. Sidenav clicks, URL loads, Back/Forward, and drops on the Main page body or breadcrumb header open the destination page in its declared presentation.
 
 [Native chat views](../extensions/0028-native-chat.md) use those same page and panel
 targets. Their action bindings capture the current placement, so conversion does

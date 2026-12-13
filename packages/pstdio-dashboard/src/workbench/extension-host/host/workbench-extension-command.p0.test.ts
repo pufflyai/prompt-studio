@@ -170,8 +170,13 @@ for (const type of ["record", "draft"])
     expect(w.pages.getContent()?.resource).toMatchObject({ id: "created", type });
   });
 
-for (const region of ["main", "side", "secondary"] as const)
-  test(`a resource creation result honors its Add destination: ${region}`, async () => {
+for (const [region, source] of [
+  ["main", undefined],
+  ["main", "panel-add"],
+  ["side", "panel-add"],
+  ["secondary", "panel-add"],
+] as const)
+  test(`a resource creation result uses the declared page or an explicit Add destination (${region}, ${source})`, async () => {
     const { w } = createResourceViewerFixture();
     const location = w.pages.store.getState().location;
     await executeWorkbenchExtensionCommandResponse(
@@ -193,11 +198,38 @@ for (const region of ["main", "side", "secondary"] as const)
         }),
       },
       "create",
-      { region },
+      { region, source },
     );
-    expect(w.pages.store.getState().location).toEqual(location);
-    expect(w.layout.getActivePanel(region)?.resource?.id).toBe("created");
+    if (source === "panel-add") {
+      expect(w.pages.store.getState().location).toEqual(location);
+      expect(w.layout.getActivePanel(region)?.resource?.id).toBe("created");
+    } else {
+      expect(w.pages.store.getState().activePageId).toBe("reader");
+      expect(w.pages.getContent()?.resource?.id).toBe("created");
+    }
   });
+
+test("a delayed Main Add leaves a newly opened page and its tab tray alone", async () => {
+  const { w } = createResourceViewerFixture();
+  const pending = Promise.withResolvers<unknown>();
+  const result = executeWorkbenchExtensionCommandResponse(
+    { projectId: "project", workbench: w, executeCommand: () => pending.promise },
+    "create",
+    { region: "main", source: "panel-add" },
+  );
+  w.pages.registerPage({ ...w.pages.getPage("home")!, id: "another", ref: viewerPage("another"), path: "another" });
+  await w.navigation.openPage({ page: viewerPage("another") });
+  pending.resolve({
+    outcome: {
+      ok: true,
+      status: "success",
+      navigationRequests: [{ kind: "page", page: viewerPage("reader"), resource: viewerResource("late") }],
+    },
+  });
+  await result;
+  expect(w.pages.store.getState().activePageId).toBe("another");
+  expect(w.layout.listPanelInstances("main")).toHaveLength(0);
+});
 
 const setupPage = () => {
   const workbench = createWorkbench();
@@ -279,6 +311,7 @@ describe("executeWorkbenchExtensionCommand", () => {
       { id: "second", label: "Create tool" },
       {
         execute: (_args, context) => {
+          expect(context?.source).toBe("panel-add");
           workbench.shellPlacements.openPlacement({ placementId: "tool", region: context?.region });
         },
       },
@@ -301,7 +334,7 @@ describe("executeWorkbenchExtensionCommand", () => {
         }),
       },
       "create-tool",
-      { region: "secondary" },
+      { region: "secondary", source: "panel-add" },
     );
     expect(workbench.layout.getActivePanel("secondary")).toBeDefined();
     expect(workbench.layout.listPanelInstances("side")).toEqual([]);

@@ -7,11 +7,18 @@ import {
   viewerResource,
 } from "../../model/controllers/resource-viewers/resource-viewer-test-fixture";
 import { createTreeNavigator } from "./tree-navigator";
-import { openTreeTab, treePageTarget } from "./tree-tab-drop";
+import { createTreeTabDropHandler, openTreeTab, treePageTarget } from "./tree-tab-drop";
 
-for (const tabs of [false, true])
-  test(`clicking a Sidenav resource opens its declared page presentation; tabs=${tabs}`, async () => {
+for (const [tabs, open] of [
+  [false, undefined],
+  [false, "pin"],
+  [false, "preview"],
+  [true, undefined],
+] as const)
+  test(`clicking a Sidenav resource opens its declared page presentation (tabs=${tabs}, open=${open})`, async () => {
     const { w } = createResourceViewerFixture({ tabs });
+    const reader = w.pages.getPage("reader")!;
+    if (!tabs && reader.main.kind === "view") reader.main = { ...reader.main, cardinality: "one" };
     w.views.registerView({
       id: "sidenav",
       title: "Navigation",
@@ -31,13 +38,41 @@ for (const tabs of [false, true])
       nodeId: "note",
       intent: {
         id: "target",
-        payload: { kind: "page", page: viewerPage("reader"), resource: viewerResource("note") },
+        payload: { kind: "page", page: viewerPage("reader"), resource: viewerResource("note"), open },
       },
     });
     await opened.promise;
     subscription.dispose();
     expect(w.pages.store.getState().location).toMatchObject({ page: viewerPage("reader"), resource: { id: "note" } });
     expect(w.shell.getPanelPolicy("main").acceptsTabs).toBe(tabs);
+  });
+
+for (const attribute of ["data-workbench-panel-header", "data-workbench-tab-tray"])
+  test(`dropping a Sidenav resource onto ${attribute} follows that surface's presentation`, () => {
+    const { w } = createResourceViewerFixture();
+    const previousDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
+    const hit = {
+      closest: (selector: string) => (selector.includes(`[${attribute}]`) ? hit : null),
+      getAttribute: (name: string) => (name === attribute ? "main" : null),
+    };
+    Object.defineProperty(globalThis, "document", { configurable: true, value: { elementFromPoint: () => hit } });
+    try {
+      const drop = createTreeTabDropHandler(w);
+      const payload = { kind: "page", page: viewerPage("reader"), resource: viewerResource("note") };
+      expect(drop({ id: "note", label: "Note", navigationIntent: { id: "target", payload } }, { x: 0, y: 0 })).toBe(
+        true,
+      );
+      if (attribute === "data-workbench-tab-tray") {
+        expect(w.pages.store.getState().activePageId).toBe("home");
+        expect(w.layout.getActivePanel("main")?.resource?.id).toBe("note");
+      } else {
+        expect(w.pages.store.getState().activePageId).toBe("reader");
+        expect(w.pages.getContent()?.resource?.id).toBe("note");
+      }
+    } finally {
+      if (previousDocument) Object.defineProperty(globalThis, "document", previousDocument);
+      else Reflect.deleteProperty(globalThis, "document");
+    }
   });
 
 for (const compound of [false, true])

@@ -7,7 +7,7 @@ test("Main resource tabs without a page restore on reload and remain isolated fr
   const open = (id: string, retention: "pin" | "preview") =>
     first.w.navigation.openTarget(
       { kind: "page", page: viewerPage("reader"), resource: viewerResource(id), open: retention },
-      { insertInMainTabs: true },
+      { trayAction: "tab-drop" },
     );
   await open("pinned", "pin");
   await open("preview", "preview");

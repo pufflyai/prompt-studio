@@ -99,8 +99,8 @@ export interface NavigationDispatcherContext {
 export interface NavigationInvocationContext {
   projectId?: string;
   removalVersion?: number;
-  /** A host action explicitly targeting the Main tab tray can insert a resource there. */
-  insertInMainTabs?: boolean;
+  /** Host action explicitly targeting a tab tray. */
+  trayAction?: "panel-add" | "tab-drop";
   /** Host-owned lifetime guard. It is never read from an extension target. */
   isViewerCurrent?(): boolean;
   /** Captured by the host from the calling view, never accepted from extension payloads. */

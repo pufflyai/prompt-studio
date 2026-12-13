@@ -15,10 +15,10 @@ test("resource drops add and reuse tabs in the receiving page without changing i
   const { w } = createResourceViewerFixture({ browser });
   const location = w.pages.store.getState().location;
   const url = browser.current().url;
-  await w.navigation.openTarget(target("a"), { insertInMainTabs: true });
-  await w.navigation.openTarget(target("b"), { insertInMainTabs: true });
+  await w.navigation.openTarget(target("a"), { trayAction: "tab-drop" });
+  await w.navigation.openTarget(target("b"), { trayAction: "tab-drop" });
   const order = w.layout.listPanelInstances("main").map((panel) => panel.instanceId);
-  await w.navigation.openTarget(target("a"), { insertInMainTabs: true });
+  await w.navigation.openTarget(target("a"), { trayAction: "tab-drop" });
   expect(w.pages.store.getState().location).toEqual(location);
   expect(browser.current().url).toBe(url);
   expect(w.layout.listPanelInstances("main").map((panel) => panel.instanceId)).toEqual(order);
@@ -65,12 +65,12 @@ test("a resource tab without a public panel retains and refreshes its page param
   });
   await w.navigation.openTarget(
     { ...target("a", "portable"), params: { comparison: "current" } },
-    { insertInMainTabs: true },
+    { trayAction: "tab-drop" },
   );
   const first = w.layout.getActivePanel("main")!;
   await w.navigation.openTarget(
     { ...target("a", "portable"), params: { comparison: "provider" } },
-    { insertInMainTabs: true },
+    { trayAction: "tab-drop" },
   );
   expect(w.pages.store.getState().activePageId).toBe("home");
   expect(w.layout.listPanelInstances("main")).toHaveLength(1);
@@ -118,7 +118,7 @@ test("foreign resource tabs keep a resource container's route through selection 
   const s = createResourceViewerFixture({ collection: true, registerPages });
   s.w.pageLocations.navigate(target("a"));
   const location = s.w.pages.store.getState().location;
-  await s.w.navigation.openTarget(target("b", "foreign"), { insertInMainTabs: true });
+  await s.w.navigation.openTarget(target("b", "foreign"), { trayAction: "tab-drop" });
   expect(s.w.pages.store.getState().location).toEqual(location);
   const [landing, foreign] = s.w.layout.listPanelInstances("main");
   s.w.layout.activatePanel(landing!.instanceId);

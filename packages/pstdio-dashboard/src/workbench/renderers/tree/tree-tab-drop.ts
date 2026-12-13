@@ -93,7 +93,7 @@ export const treeTabTarget = (workbench: WorkbenchCore, target: NavigationTarget
 
 export const openTreeTab = (workbench: WorkbenchCore, intent: NavigationTarget, region: WorkbenchPanelRegion) => {
   const target = treeTabTarget(workbench, intent, region);
-  if (target) return workbench.navigation.openTarget(target, { insertInMainTabs: region === "main" });
+  if (target) return workbench.navigation.openTarget(target, { trayAction: "tab-drop" });
 };
 
 export const treePageTarget = (workbench: WorkbenchCore, intent: NavigationTarget) => {
@@ -122,11 +122,11 @@ export const createTreeTabDropHandler =
     const element = document.elementFromPoint(point.x, point.y);
     if (element?.closest("[inert]")) return false;
     const header = element?.closest("[data-workbench-panel-header], [data-workbench-tab-tray]");
-    if (!header && element?.closest('[data-workbench-panel="main"]')) {
+    const tray = header?.getAttribute("data-workbench-tab-tray");
+    const region = tray ?? header?.getAttribute("data-workbench-panel-header");
+    if ((region === "main" && !tray) || (!header && element?.closest('[data-workbench-panel="main"]'))) {
       return openTreePage(workbench, node);
     }
-    const region =
-      header?.getAttribute("data-workbench-tab-tray") ?? header?.getAttribute("data-workbench-panel-header");
     if (region !== "main" && region !== "side" && region !== "secondary") return false;
     if (node.navigationIntent?.id !== "target") return true;
     void runUserAction(workbench, workbenchText("openTab"), () => {
