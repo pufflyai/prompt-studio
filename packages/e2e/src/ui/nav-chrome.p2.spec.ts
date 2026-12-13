@@ -93,11 +93,16 @@ test("keeps project and panel controls above page navigation", async ({ page, re
     .getByRole("region", { name: "Main", exact: true })
     .getByRole("button", { name: "Own navigation chrome", exact: true });
   await ticketCard.click();
+  const ticketTitle = `${ticket.shorthand} Own navigation chrome`;
+  const breadcrumb = nav.getByRole("navigation", { name: "breadcrumb", exact: true });
+  const ticketBreadcrumb = breadcrumb.getByRole("link", { name: ticketTitle, exact: true });
   const ticketPreview = page
     .getByRole("banner", { name: "Side panel header", exact: true })
-    .getByRole("tab", { name: `${ticket.shorthand} Own navigation chrome`, exact: true, selected: true });
+    .getByRole("tab", { name: ticketTitle, exact: true });
   await expect(ticketPreview).toBeVisible();
+  await expect(ticketPreview).toHaveAttribute("aria-selected", "true");
   await expect(ticketCard).toBeVisible();
+  await ticketPreview.click({ trial: true });
   const tabBounds = (await ticketPreview.boundingBox())!;
   const tabCenter = { x: tabBounds.x + tabBounds.width / 2, y: tabBounds.y + tabBounds.height / 2 };
   await page.mouse.move(tabCenter.x, tabCenter.y);
@@ -109,14 +114,13 @@ test("keeps project and panel controls above page navigation", async ({ page, re
   await page.mouse.move(dropBounds.x + dropBounds.width / 2, dropBounds.y + dropBounds.height / 2, { steps: 10 });
   await expect(mainDrop.and(page.locator("[data-drop-active]"))).toBeVisible();
   await page.mouse.up();
-  await expect(ticketPreview).toHaveCount(0);
-  await expect(page.getByRole("link", { name: `${ticket.shorthand} Own navigation chrome` })).toBeVisible();
+  await expect(ticketBreadcrumb).toBeVisible();
   await expect(back).toBeEnabled();
   await expect(forward).toBeDisabled();
   await back.click();
-  await expect(
-    page.getByRole("navigation", { name: "breadcrumb" }).getByText("Tickets", { exact: true }),
-  ).toBeVisible();
+  await expect(breadcrumb.getByText("Tickets", { exact: true })).toBeVisible();
+  await expect(ticketCard).toBeVisible();
+  await expect(ticketBreadcrumb).toHaveCount(0);
   await expect(forward).toBeEnabled();
   await expect(closedSidenav).toBeVisible();
 
@@ -130,7 +134,7 @@ test("keeps project and panel controls above page navigation", async ({ page, re
   );
 
   await forward.click();
-  await expect(page.getByRole("link", { name: `${ticket.shorthand} Own navigation chrome` })).toBeVisible();
+  await expect(ticketBreadcrumb).toBeVisible();
   await expect(controls.getByRole("button", { name: "Hide Sidenav", exact: true })).toHaveAttribute(
     "aria-pressed",
     "true",
@@ -142,6 +146,7 @@ test("keeps project and panel controls above page navigation", async ({ page, re
   const openSide = controls.getByRole("button", { name: "Hide Side Panel" });
   await expect(openSide).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByTestId("workbench-side-panel-attached")).toBeVisible();
+  await expect(ticketPreview).toHaveCount(0);
   await page.locator('[data-workbench-panel-header="side"]').getByRole("button", { name: "Add panel" }).click();
   await page.getByRole("menuitem", { name: "New session", exact: true }).click();
   const draft = "Keep this draft while the Side Panel moves";
