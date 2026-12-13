@@ -74,6 +74,19 @@ test("dispatches a thread in durable acceptance order when Slack redelivers an o
   expect(pending.records.map(({ fields }) => fields.id)).toEqual([root, laterReply, reply].map(inboundId));
 });
 
+test("asks Slack to retry a follow-up that arrives before a recent root", async () => {
+  const storage = createMemoryStorage({ indexes });
+  await writeBinding(storage, binding);
+  const second = Math.floor(Date.now() / 1000) - 1;
+  const threadTs = `${second}.000001`;
+  const first = { ...root, threadTs, messageTs: threadTs };
+  const follower = { ...reply, threadTs, messageTs: `${second}.000002` };
+  expect(await acceptInbound(storage, follower)).toBe("retry");
+  expect((await readInbound(storage, inboundId(follower))).value).toBeUndefined();
+  expect(await acceptInbound(storage, first)).toBe("persisted");
+  expect(await acceptInbound(storage, follower)).toBe("persisted");
+});
+
 test("concurrent first admissions each have a distinct accepted position", async () => {
   const storage = createMemoryStorage({ indexes });
   await writeBinding(storage, binding);

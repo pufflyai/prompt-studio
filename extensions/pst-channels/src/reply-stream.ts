@@ -142,7 +142,7 @@ export const streamSlackReply = async ({
         : await dispatchDelivery({
             id,
             journal,
-            transport: { post: () => stream({ target, action }) },
+            transport: { post: ({ authorize }) => stream({ target, action, authorize }) },
             loadText: async () => ("text" in action ? action.text : ""),
             authorize,
             workerId: running.runId ?? undefined,

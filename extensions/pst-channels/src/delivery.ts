@@ -31,6 +31,8 @@ export interface DeliveryJournal {
 export type PostResult =
   | { kind: "delivered"; messageId: string }
   | { kind: "rateLimited"; retryAfterMs: number }
+  | { kind: "authorizationPending" }
+  | { kind: "accessDenied" }
   | { kind: "rejected" }
   | { kind: "uncertain" };
 
@@ -41,8 +43,16 @@ export type SlackStreamAction =
 
 export interface DeliveryTransport {
   audience?(target: SlackTarget): Promise<DeliveryAuthorization>;
-  post(input: { target: SlackTarget; text: string }): Promise<PostResult>;
-  stream?(input: { target: SlackTarget; action: SlackStreamAction }): Promise<PostResult>;
+  post(input: {
+    target: SlackTarget;
+    text: string;
+    authorize?: () => Promise<DeliveryAuthorization>;
+  }): Promise<PostResult>;
+  stream?(input: {
+    target: SlackTarget;
+    action: SlackStreamAction;
+    authorize?: () => Promise<DeliveryAuthorization>;
+  }): Promise<PostResult>;
 }
 
 export const slackMessageId = /^\d{10,}\.\d{6}$/;
@@ -97,22 +107,26 @@ export const dispatchDelivery = async ({
   });
   if (!sending) return;
   // An authorization lookup failure happens before the first network call.
-  const confirmed = await authorize(sending).catch(() => "pending" as const);
-  if (confirmed === "pending") {
-    return update(journal, sending, {
+  const restore = () =>
+    update(journal, sending, {
       status: pending.status,
       attempts: pending.attempts,
       error: pending.error,
       retryAt: pending.retryAt,
     });
-  }
-  if (!confirmed) {
-    return update(journal, sending, { status: "failed", error: "access_denied" });
-  }
+  const deny = () => update(journal, sending, { status: "failed", error: "access_denied" });
+  const confirmed = await authorize(sending).catch(() => "pending" as const);
+  if (confirmed === "pending") return restore();
+  if (!confirmed) return deny();
 
   let outcome: PostResult;
   try {
-    outcome = await transport.post({ target: sending.target, text });
+    const authorizeWrite = () => authorize(sending);
+    outcome = await transport.post(
+      sending.target.threadTs
+        ? { target: sending.target, text, authorize: authorizeWrite }
+        : { target: sending.target, text },
+    );
   } catch {
     // A transport exception may occur after Slack accepted the post. Never retry it automatically.
     outcome = { kind: "uncertain" };
@@ -131,6 +145,10 @@ export const dispatchDelivery = async ({
     }
     case "rejected":
       return update(journal, sending, { status: "failed", error: "platform_rejected" });
+    case "authorizationPending":
+      return restore();
+    case "accessDenied":
+      return deny();
   }
   return update(journal, sending, { status: "uncertain", error: "delivery_uncertain" });
 };
@@ -157,8 +175,8 @@ export const resolveDelivery = async (
   if (decision.kind === "confirm" && !slackMessageId.test(decision.messageId)) {
     throw new Error("Enter the Slack message timestamp from the confirmed post.");
   }
-  if (decision.kind === "confirm" && current.expectedReceipt && current.expectedReceipt !== decision.messageId) {
-    throw new Error("Enter the timestamp of the original Slack stream.");
+  if (decision.kind === "confirm" && current.expectedReceipt) {
+    throw new Error("A Slack message timestamp only confirms the start of a stream. Abandon this uncertain step.");
   }
   const next = await update(
     journal,

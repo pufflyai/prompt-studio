@@ -139,8 +139,8 @@ const setup = async (beforeAdmission?: (input: SessionSubmissionInput) => void |
     },
   });
   const transport: DeliveryTransport = {
-    async post(value) {
-      posts.push(value);
+    async post({ target, text }) {
+      posts.push({ target, text });
       return { kind: "delivered", messageId: "1710000010.123456" };
     },
   };
@@ -231,6 +231,30 @@ test.each([
   expect((await readInbound(storage, inboundId(root))).value).toMatchObject({ status: "completed" });
   expect((await readInbound(storage, inboundId(root))).value?.diagnostic).toBeUndefined();
   expect(attempts).toEqual(mode === "stream" ? ["start", "stop"] : ["post"]);
+});
+
+test("a retired binding releases queued replies while preserving an uncertain post", async () => {
+  const { storage, drain, finish, transport } = await setup();
+  transport.post = async () => ({ kind: "uncertain" });
+  await acceptInbound(storage, root);
+  await drain();
+  await drain();
+  finish(0);
+  await drain();
+  await drain();
+  const followers = Array.from({ length: 99 }, (_, index) => ({
+    ...reply,
+    messageTs: `${1710000001 + index}.000001`,
+  }));
+  for (const follower of followers) expect(await acceptInbound(storage, follower)).toBe("persisted");
+  await writeBinding(storage, { ...binding, generation: 2 });
+  await drain();
+  expect((await readInbound(storage, inboundId(root))).value?.status).toBe("uncertain");
+  for (const follower of followers) {
+    expect((await readInbound(storage, inboundId(follower))).value?.status).toBe("skipped");
+  }
+  const newRoot = { ...root, messageTs: "1710000101.000001", threadTs: "1710000101.000001" };
+  expect(await acceptInbound(storage, newRoot)).toBe("persisted");
 });
 
 test("a lost response still recovers the admitted session when audience lookup is unavailable", async () => {

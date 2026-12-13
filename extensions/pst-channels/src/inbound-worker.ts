@@ -149,7 +149,8 @@ const dispatchReply = (
     id: reply.id,
     journal: deliveryJournal(ctx.storage),
     transport: {
-      post: ({ target, text }) => transport.post({ target: { ...target, generation: running.generation }, text }),
+      post: ({ target, text, authorize }) =>
+        transport.post({ target: { ...target, generation: running.generation }, text, authorize }),
     },
     workerId: running.runId ?? undefined,
     authorize,
@@ -271,13 +272,12 @@ const verifyAudience = async (
 const advanceInbound = async (
   ctx: CommandContext,
   event: Inbound,
+  matched: MatchedBinding,
   running: Connection,
   transport: DeliveryTransport,
   localGateway: () => Promise<boolean>,
 ) => {
-  const matched = await matchingBinding(ctx, event);
-  if (!matched || running.teamId !== event.teamId || running.inboundAppId !== event.appId)
-    return setInboundStatus(ctx, event, "skipped", "binding_changed");
+  if (await replyIsWaiting(ctx.storage, event)) return;
   const { binding } = matched;
   const allow = async () => (await localGateway()) && !!(await matchingBinding(ctx, event));
   if (event.status === "queued") return setInboundStatus(ctx, event, "submitting");
@@ -341,11 +341,16 @@ export const drainInbound = async (
     )
       continue;
     if (!(await localGateway())) return;
-    handled.add(fields.conversationId);
     const { value } = await readInbound(ctx.storage, fields.id);
-    if (!value || (await replyIsWaiting(ctx.storage, value))) continue;
+    if (!value) continue;
     try {
-      await advanceInbound(ctx, value, running, transport, localGateway);
+      const matched = await matchingBinding(ctx, value);
+      if (!matched || running.teamId !== value.teamId || running.inboundAppId !== value.appId) {
+        await setInboundStatus(ctx, value, "skipped", "binding_changed");
+        continue;
+      }
+      handled.add(fields.conversationId);
+      await advanceInbound(ctx, value, matched, running, transport, localGateway);
     } catch (error) {
       await recordAdmissionError(ctx, value, error);
     }

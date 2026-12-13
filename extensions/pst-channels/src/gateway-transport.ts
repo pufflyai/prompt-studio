@@ -1,4 +1,5 @@
 import {
+  type DeliveryAuthorization,
   type DeliveryTransport,
   type PostResult,
   type SlackStreamAction,
@@ -42,6 +43,10 @@ const resultFromFrame = (value: unknown): GatewayResult | undefined => {
       break;
     case "rejected":
       return { kind: "rejected" };
+    case "authorizationPending":
+      return { kind: "authorizationPending" };
+    case "accessDenied":
+      return { kind: "accessDenied" };
     case "uncertain":
       return uncertain;
   }
@@ -52,7 +57,13 @@ export const gatewayRequests = (
   write: (frame: Uint8Array) => Promise<void>,
   onTransportLost: () => void = () => {},
 ): DeliveryTransport & { receive(value: unknown): void; close(): void } => {
-  let pending: { id: string; finish: (result: GatewayResult) => void } | undefined;
+  let pending:
+    | {
+        id: string;
+        authorize?: () => Promise<DeliveryAuthorization>;
+        finish: (result: GatewayResult) => void;
+      }
+    | undefined;
   let closed = false;
   const close = () => {
     closed = true;
@@ -61,6 +72,7 @@ export const gatewayRequests = (
   const send = async (
     target: SlackTarget,
     operation: { kind: "post"; text: string } | { kind: "stream"; action: SlackStreamAction } | { kind: "audience" },
+    authorize?: () => Promise<DeliveryAuthorization>,
   ): Promise<GatewayResult> => {
     if (closed || pending || target.teamId !== address.teamId || target.generation !== address.generation)
       return { kind: "rejected" };
@@ -81,6 +93,7 @@ export const gatewayRequests = (
       const timeout = setTimeout(fail, receiptTimeoutMs);
       pending = {
         id: correlationId,
+        authorize,
         finish: (result) => {
           pending = undefined;
           clearTimeout(timeout);
@@ -93,21 +106,45 @@ export const gatewayRequests = (
   return {
     close,
     receive(value) {
-      if (!pending || !matchesGateway(value, address) || value.kind !== "receipt" || value.correlationId !== pending.id)
-        return;
-      pending.finish(resultFromFrame(value.result) ?? uncertain);
+      const request = pending;
+      if (!request || !matchesGateway(value, address) || value.correlationId !== request.id) return;
+      if (value.kind === "receipt") request.finish(resultFromFrame(value.result) ?? uncertain);
+      if (value.kind === "checkWrite") {
+        const authorize = request.authorize;
+        // Consume the callback so a duplicate challenge cannot approve the same write again.
+        request.authorize = undefined;
+        void Promise.resolve()
+          .then(() => authorize?.() ?? false)
+          .catch(() => "pending" as const)
+          .then((permission) => {
+            if (request !== pending) return;
+            return write(
+              encodeGatewayFrame({
+                version: 1 as const,
+                ...address,
+                kind: "writePermission",
+                correlationId: request.id,
+                permission,
+              }),
+            );
+          })
+          .catch(() => {
+            close();
+            onTransportLost();
+          });
+      }
     },
     async audience(target) {
       const { kind } = await send(target, { kind: "audience" });
       if (kind === "audienceConfirmed") return true;
       return kind === "rejected" ? false : "pending";
     },
-    async post({ target, text }) {
-      const result = await send(target, { kind: "post", text });
+    async post({ target, text, authorize }) {
+      const result = await send(target, { kind: "post", text }, authorize);
       return result.kind === "audienceConfirmed" ? uncertain : result;
     },
-    async stream({ target, action }) {
-      const result = await send(target, { kind: "stream", action });
+    async stream({ target, action, authorize }) {
+      const result = await send(target, { kind: "stream", action }, authorize);
       return result.kind === "audienceConfirmed" ? uncertain : result;
     },
   };
@@ -139,10 +176,37 @@ const readAction = (value: unknown): SlackStreamAction | undefined => {
     return { kind: "append", messageId: value.messageId, text: value.text };
 };
 
+// The gateway has already checked Slack's audience when it asks the worker to
+// recheck the project records. No Slack write has started while this is pending.
+export const gatewayWritePermissions = (address: GatewayAddress, write: (frame: Uint8Array) => void) => {
+  let pending: { id: string; resolve(permission: DeliveryAuthorization): void } | undefined;
+  return {
+    check: (correlationId: string) =>
+      new Promise<DeliveryAuthorization>((resolve) => {
+        pending = { id: correlationId, resolve };
+        write(encodeGatewayFrame({ version: 1 as const, ...address, kind: "checkWrite", correlationId }));
+      }),
+    receive(value: unknown) {
+      if (!matchesGateway(value, address) || value.kind !== "writePermission") return false;
+      if (pending && value.correlationId === pending.id) {
+        const { permission } = value;
+        pending.resolve(permission === true || permission === "pending" ? permission : false);
+        pending = undefined;
+      }
+      return true;
+    },
+    close() {
+      pending?.resolve(false);
+      pending = undefined;
+    },
+  };
+};
+
 export const serveGatewayPost = async (
   address: GatewayAddress,
   transport: DeliveryTransport,
   value: unknown,
+  checkWrite?: (correlationId: string) => Promise<DeliveryAuthorization>,
 ): Promise<GatewayReceipt> => {
   if (
     !matchesGateway(value, address) ||
@@ -155,8 +219,11 @@ export const serveGatewayPost = async (
     throw new Error("Invalid gateway request.");
   }
   const target = { ...address, channelId: value.channelId, ...(value.threadTs ? { threadTs: value.threadTs } : {}) };
+  const correlationId = value.correlationId;
+  const authorization = target.threadTs && checkWrite ? { authorize: () => checkWrite(correlationId) } : {};
   let request: Promise<GatewayResult>;
-  if (value.kind === "post" && validText(value.text)) request = transport.post({ target, text: value.text });
+  if (value.kind === "post" && validText(value.text))
+    request = transport.post({ target, text: value.text, ...authorization });
   else if (value.kind === "audience" && target.threadTs) {
     request = Promise.resolve(transport.audience?.(target)).then((allowed) => {
       if (allowed === true) return { kind: "audienceConfirmed" };
@@ -165,7 +232,7 @@ export const serveGatewayPost = async (
   } else if (value.kind === "stream" && target.threadTs) {
     const action = readAction(value.action);
     if (!action) throw new Error("Invalid Slack stream action.");
-    request = transport.stream?.({ target, action }) ?? Promise.resolve({ kind: "rejected" });
+    request = transport.stream?.({ target, action, ...authorization }) ?? Promise.resolve({ kind: "rejected" });
   } else throw new Error("Invalid gateway request.");
   const result = await request.catch(() => uncertain);
   return { version: 1, ...address, kind: "receipt", correlationId: value.correlationId, result };

@@ -1,7 +1,7 @@
 import { createSlackAdapter } from "@chat-adapter/slack";
 import { ErrorCode, type Logger, LogLevel, WebClient, type WebClientOptions } from "@slack/web-api";
 import { Chat, ConsoleLogger } from "chat";
-import { type DeliveryTransport, type PostResult, slackMessageId } from "./delivery";
+import { type DeliveryAuthorization, type DeliveryTransport, type PostResult, slackMessageId } from "./delivery";
 import { slackChannelId } from "./gateway-protocol";
 import { SlackState } from "./slack-state";
 
@@ -99,6 +99,13 @@ export const openSlackOutbound = async ({
       return failure.kind === "uncertain" ? { kind: "rateLimited", retryAfterMs: 0 } : failure;
     }
   };
+  const checkWrite = async (channel: string, authorize?: () => Promise<DeliveryAuthorization>) => {
+    const unavailable = await checkThread(channel);
+    if (unavailable || !authorize) return unavailable;
+    const permission = await authorize().catch(() => "pending" as const);
+    if (permission === "pending") return { kind: "authorizationPending" } as const;
+    if (!permission) return { kind: "accessDenied" } as const;
+  };
 
   return {
     botUserId: auth.user_id,
@@ -108,11 +115,11 @@ export const openSlackOutbound = async ({
       if (!result) return true;
       return result.kind === "rejected" ? false : "pending";
     },
-    async stream({ target, action }): Promise<PostResult> {
+    async stream({ target, action, authorize }): Promise<PostResult> {
       const { channelId: channel, threadTs } = target;
       if (target.teamId !== teamId || !slackChannelId.test(channel) || !threadTs || !slackMessageId.test(threadTs))
         return { kind: "rejected" };
-      const unavailable = await checkThread(channel);
+      const unavailable = await checkWrite(channel, authorize);
       if (unavailable) return unavailable;
       try {
         if (action.kind === "start") {
@@ -135,7 +142,7 @@ export const openSlackOutbound = async ({
         return postFailure(error);
       }
     },
-    async post({ target, text }): Promise<PostResult> {
+    async post({ target, text, authorize }): Promise<PostResult> {
       if (
         target.teamId !== teamId ||
         !slackChannelId.test(target.channelId) ||
@@ -146,7 +153,7 @@ export const openSlackOutbound = async ({
         return { kind: "rejected" };
       }
       if (target.threadTs) {
-        const unavailable = await checkThread(target.channelId);
+        const unavailable = await checkWrite(target.channelId, authorize);
         if (unavailable) return unavailable;
       }
       try {
@@ -172,6 +179,7 @@ const definitiveRejection = new Set([
   "msg_too_long",
   "no_text",
   "restricted_action_thread_locked",
+  "message_not_in_streaming_state",
 ]);
 
 const errorCode = (error: unknown) => (error && typeof error === "object" && "code" in error ? error.code : undefined);

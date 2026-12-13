@@ -142,3 +142,20 @@ test("an unavailable receipt before or after a claim keeps the delivery queued",
   expect(await attempt(post)).toMatchObject({ status: "delivered", attempts: 1 });
   expect(posts).toBe(1);
 });
+
+test.each(["append", "stop"] as const)("a timestamp cannot confirm an uncertain stream %s", async (streamAction) => {
+  const { journal } = fixture();
+  const previous = (await journal.read("delivery-1"))!;
+  const messageId = "1710000000.000001";
+  await journal.save(previous, {
+    ...previous,
+    revision: 2,
+    status: "uncertain",
+    streamAction,
+    expectedReceipt: messageId,
+  });
+  await expect(resolveDelivery(journal, "delivery-1", 2, { kind: "confirm", messageId })).rejects.toThrow(
+    "only confirms the start",
+  );
+  expect(await resolveDelivery(journal, "delivery-1", 2, { kind: "abandon" })).toMatchObject({ status: "abandoned" });
+});

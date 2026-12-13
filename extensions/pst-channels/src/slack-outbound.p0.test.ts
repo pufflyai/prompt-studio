@@ -2,6 +2,8 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { gatewayStream } from "./gateway-protocol";
+import { gatewayRequests, gatewayWritePermissions, serveGatewayPost } from "./gateway-transport";
 import { openSlackOutbound } from "./slack-outbound";
 
 test("the pinned adapter verifies the installation, posts one final message and keeps Slack's receipt", async () => {
@@ -60,7 +62,8 @@ test("uses the qualified Slack stream methods with the exact same recipient, thr
   const calls: [string, Record<string, FormDataEntryValue>][] = [];
   const messageId = "1710000000.000002";
   let external = false;
-  let locked = false;
+  let writeError: string | undefined;
+  let onAudienceLookup = () => {};
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
@@ -69,10 +72,11 @@ test("uses the qualified Slack stream methods with the exact same recipient, thr
       if (method === "/api/auth.test") return Response.json({ ok: true, team_id: "T123", user_id: "U123" });
       if (method === "/api/conversations.info") {
         expect((await request.formData()).get("channel")).toBe("C123");
+        onAudienceLookup();
         return Response.json({ ok: true, channel: { id: "C123", is_ext_shared: external } });
       }
       calls.push([method, Object.fromEntries(await request.formData())]);
-      if (locked) return Response.json({ ok: false, error: "restricted_action_thread_locked" });
+      if (writeError) return Response.json({ ok: false, error: writeError });
       return Response.json({ ok: true, ts: messageId });
     },
   });
@@ -115,9 +119,46 @@ test("uses the qualified Slack stream methods with the exact same recipient, thr
         ["/api/chat.appendStream", { channel: target.channelId, ts: messageId, markdown_text: "second" }],
         ["/api/chat.stopStream", { channel: target.channelId, ts: messageId }],
       ]);
-      locked = true;
+      writeError = "restricted_action_thread_locked";
       const start = { kind: "start" as const, recipientId: "U456", text: "first" };
       expect(await transport.stream!({ target, action: start })).toEqual({ kind: "rejected" });
+      writeError = "message_not_in_streaming_state";
+      expect(await transport.stream!({ target, action: { kind: "append", messageId, text: "late" } })).toEqual({
+        kind: "rejected",
+      });
+
+      const address = { teamId: target.teamId, generation: target.generation };
+      const readChild = gatewayStream();
+      const readHost = gatewayStream();
+      const permissions = gatewayWritePermissions(address, (frame) => {
+        for (const value of readHost(frame)) client.receive(value);
+      });
+      const client = gatewayRequests(address, async (frame) => {
+        for (const value of readChild(frame)) {
+          if (!permissions.receive(value)) {
+            client.receive(await serveGatewayPost(address, transport, value, permissions.check));
+          }
+        }
+      });
+      let permitted = true;
+      const authorize = async () => permitted;
+      onAudienceLookup = () => {
+        permitted = false;
+      };
+      writeError = undefined;
+      const beforeRevocation = calls.length;
+      expect(await client.post({ target, text: "final or multipart reply", authorize })).toEqual({
+        kind: "accessDenied",
+      });
+      permitted = true;
+      expect(await client.stream!({ target, action: start, authorize })).toEqual({ kind: "accessDenied" });
+      expect(calls).toHaveLength(beforeRevocation);
+      onAudienceLookup = () => {};
+      permitted = true;
+      expect(await client.stream!({ target, action: start, authorize })).toEqual({ kind: "delivered", messageId });
+      client.close();
+      permissions.close();
+
       const callsBeforeShare = calls.length;
       external = true;
       expect(await transport.post({ target, text: "later reply" })).toEqual({ kind: "rejected" });

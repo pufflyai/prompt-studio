@@ -193,11 +193,13 @@ const threadDisposition = async (storage: ExtensionStorageApi, message: SlackMes
   if (message.messageTs === message.threadTs) {
     return message.channelId.startsWith("D") || message.kind === "app_mention" ? "accept" : "ignored";
   }
-  const root = await readInbound(storage, inboundId({ ...message, messageTs: message.threadTs }));
+  const rootId = inboundId({ ...message, messageTs: message.threadTs });
+  const root = await readInbound(storage, rootId);
   if (root.value) return "accept";
   const { roots } = await deferredRoots(storage);
-  // Slack can deliver the reply before a known backpressured root is retried.
-  return roots.some(({ id }) => id === inboundId({ ...message, messageTs: message.threadTs })) ? "retry" : "ignored";
+  // Slack can deliver the reply before a recent root or before retrying a backpressured root.
+  const rootAge = Date.now() - Number(message.threadTs) * 1000;
+  return roots.some(({ id }) => id === rootId) || (rootAge >= 0 && rootAge < deferredRootAge) ? "retry" : "ignored";
 };
 
 export const acceptInbound = async (
