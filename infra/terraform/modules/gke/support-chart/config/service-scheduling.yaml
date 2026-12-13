@@ -1,7 +1,7 @@
 apiVersion: admissionregistration.k8s.io/v1
 kind: MutatingAdmissionPolicy
 metadata:
-  name: pstdio-cloud-service-scheduling
+  name: {{ .Values.schedulingPolicyName | default (printf "%s-service-scheduling" .Release.Namespace) }}
 spec:
   failurePolicy: Fail
   reinvocationPolicy: Never
@@ -36,9 +36,9 @@ spec:
 apiVersion: admissionregistration.k8s.io/v1
 kind: MutatingAdmissionPolicyBinding
 metadata:
-  name: pstdio-cloud-service-scheduling
+  name: {{ .Values.schedulingPolicyName | default (printf "%s-service-scheduling" .Release.Namespace) }}
 spec:
-  policyName: pstdio-cloud-service-scheduling
+  policyName: {{ .Values.schedulingPolicyName | default (printf "%s-service-scheduling" .Release.Namespace) }}
   matchResources:
     namespaceSelector:
       matchLabels:
@@ -52,7 +52,7 @@ metadata:
 rules:
   - apiGroups: [""]
     resources: ["secrets"]
-    resourceNames: ["workspaces-runtime"]
+    resourceNames: [{{ .Values.workspaceRuntimeSecret | quote }}]
     verbs: ["get", "patch"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1

@@ -1,5 +1,7 @@
 applicationRelease: prompt-studio-cloud
+schedulingPolicyName: ""
 workerNamespace: pstdio-cloud-workers
+workspaceRuntimeSecret: workspaces-runtime
 systemPool:
   name: pstdio-cloud-system
   label: system

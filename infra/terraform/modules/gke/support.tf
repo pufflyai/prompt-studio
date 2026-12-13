@@ -1,6 +1,9 @@
 variable "support" {
   type = object({
-    worker_namespace = string
+    application_release      = optional(string)
+    scheduling_policy_name   = optional(string)
+    worker_namespace         = string
+    workspace_runtime_secret = optional(string, "workspaces-runtime")
     monitoring = object({
       image            = string
       environment      = string
@@ -38,8 +41,10 @@ resource "helm_release" "support" {
       for file in fileset(local.support_chart, "**") :
       file => filesha256("${local.support_chart}/${file}")
     }))
-    applicationRelease = try(var.release.name, "")
-    workerNamespace    = var.support.worker_namespace
+    applicationRelease     = coalesce(var.support.application_release, try(var.release.name, null), "prompt-studio-cloud")
+    schedulingPolicyName   = coalesce(var.support.scheduling_policy_name, "${var.name}-service-scheduling")
+    workerNamespace        = var.support.worker_namespace
+    workspaceRuntimeSecret = var.support.workspace_runtime_secret
     systemPool = {
       name  = var.system_pool.name
       label = var.system_pool.label
@@ -73,8 +78,12 @@ resource "helm_release" "support" {
 
   lifecycle {
     precondition {
-      condition     = try(var.release.namespace == var.name, false)
+      condition     = var.release == null ? true : var.release.namespace == var.name
       error_message = "The GKE support chart and application release must use the same namespace."
+    }
+    precondition {
+      condition     = var.release == null || var.support.application_release == null ? true : var.support.application_release == var.release.name
+      error_message = "The GKE support chart and application release must use the same application release name."
     }
   }
 }

@@ -20,10 +20,11 @@ variable "platform" {
 
 variable "release" {
   type = object({
-    name         = string
-    namespace    = string
-    chart        = string
-    values_files = list(string)
+    name            = string
+    namespace       = string
+    chart           = string
+    values_files    = list(string)
+    source_revision = string
   })
   default = null
 }
@@ -44,10 +45,11 @@ module "cloud" {
   workspace_min_nodes = var.platform.workspace_min_nodes
 
   release = var.release == null ? null : {
-    name      = var.release.name
-    namespace = var.release.namespace
-    chart     = var.release.chart
-    values    = [for path in var.release.values_files : file(path)]
+    name            = var.release.name
+    namespace       = var.release.namespace
+    chart           = var.release.chart
+    values          = [for path in var.release.values_files : file(path)]
+    source_revision = var.release.source_revision
   }
 }
 

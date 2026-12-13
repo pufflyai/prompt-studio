@@ -5,8 +5,17 @@ data "google_project" "current" {
 locals {
   network_id = "projects/${var.project_id}/global/networks/${var.network_name}"
   pools = {
-    (var.system_pool.name)    = merge(var.system_pool, { max_nodes = 1, sandbox = false })
-    (var.workspace_pool.name) = merge(var.workspace_pool, { sandbox = true })
+    (var.system_pool.name) = merge(var.system_pool, {
+      min_nodes = var.new_cluster == null ? 0 : 1
+      max_nodes = 1
+      sandbox   = false
+      tainted   = var.new_cluster == null
+    })
+    (var.workspace_pool.name) = merge(var.workspace_pool, {
+      min_nodes = 0
+      sandbox   = true
+      tainted   = true
+    })
   }
 }
 
@@ -17,11 +26,11 @@ resource "google_container_node_pool" "cloud" {
   location           = var.cluster_location
   cluster            = try(google_container_cluster.cloud[0].name, var.cluster_name)
   node_locations     = [var.node_zone]
-  initial_node_count = 0
+  initial_node_count = each.value.min_nodes
   max_pods_per_node  = 110
 
   autoscaling {
-    total_min_node_count = 0
+    total_min_node_count = each.value.min_nodes
     total_max_node_count = each.value.max_nodes
     location_policy      = "BALANCED"
   }
@@ -52,10 +61,14 @@ resource "google_container_node_pool" "cloud" {
     labels          = { "pstdio.cloud/pool" = each.value.label }
     metadata        = { disable-legacy-endpoints = "true" }
 
-    taint {
-      key    = "pstdio.cloud/pool"
-      value  = each.value.label
-      effect = "NO_SCHEDULE"
+    # A new cluster needs an untainted node for cluster services such as DNS.
+    dynamic "taint" {
+      for_each = each.value.tainted ? [each.value.label] : []
+      content {
+        key    = "pstdio.cloud/pool"
+        value  = taint.value
+        effect = "NO_SCHEDULE"
+      }
     }
 
     workload_metadata_config {

@@ -1,5 +1,6 @@
 {{- if .Values.edge.enabled }}
 {{- $caddy := tpl (.Files.Get "config/Caddyfile") . }}
+{{- $previewVolume := printf "%s-preview-tls" (.Release.Namespace | trunc 50 | trimSuffix "-") }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -65,7 +66,7 @@ spec:
           volumeMounts:
             - {name: caddyfile, mountPath: /etc/caddy, readOnly: true}
             - {name: public-tls, mountPath: /etc/cloud-tls, readOnly: true}
-            - {name: {{ required "edge.previewTlsSecret is required" .Values.edge.previewTlsSecret }}, mountPath: /etc/cloud-preview-tls, readOnly: true}
+            - {name: {{ $previewVolume }}, mountPath: /etc/cloud-preview-tls, readOnly: true}
             - {name: monitor-tls, mountPath: /etc/monitor-tls, readOnly: true}
             - {name: data, mountPath: /data}
             - {name: config, mountPath: /config}
@@ -76,7 +77,7 @@ spec:
         - name: public-tls
           secret:
             secretName: {{ required "edge.tlsSecret is required" .Values.edge.tlsSecret }}
-        - name: {{ required "edge.previewTlsSecret is required" .Values.edge.previewTlsSecret }}
+        - name: {{ $previewVolume }}
           secret:
             secretName: {{ required "edge.previewTlsSecret is required" .Values.edge.previewTlsSecret }}
         - name: monitor-tls

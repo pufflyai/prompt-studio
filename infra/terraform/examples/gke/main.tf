@@ -28,9 +28,10 @@ variable "platform" {
 
 variable "release" {
   type = object({
-    name         = string
-    chart        = string
-    values_files = list(string)
+    name            = string
+    chart           = string
+    values_files    = list(string)
+    source_revision = string
   })
   default = null
 }
@@ -65,10 +66,11 @@ module "cloud" {
   new_cluster          = var.platform.new_cluster
 
   release = var.release == null ? null : {
-    name      = var.release.name
-    namespace = var.platform.name
-    chart     = var.release.chart
-    values    = [for path in var.release.values_files : file(path)]
+    name            = var.release.name
+    namespace       = var.platform.name
+    chart           = var.release.chart
+    values          = [for path in var.release.values_files : file(path)]
+    source_revision = var.release.source_revision
   }
 
   support = var.support
