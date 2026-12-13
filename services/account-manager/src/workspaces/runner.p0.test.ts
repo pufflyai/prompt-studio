@@ -10,7 +10,7 @@ const runner = {
   previewVersion: "1.2.0",
 };
 
-function fixture(enabled = true, allowLaunch = true, revoke = false) {
+function fixture(enabled = true, allowLaunch = true, revoke = false, ready = true, oldPreview = false) {
   let checks = 0;
   const calls: { path: string; method?: string; body?: unknown; key: string | null }[] = [];
   const request = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -22,6 +22,13 @@ function fixture(enabled = true, allowLaunch = true, revoke = false) {
       return Response.json({ accountId, deviceId: "device", expiresAt: new Date(Date.now() + 60_000).toISOString() });
     }
     expect(url.origin).toBe(runner.origin);
+    if (url.pathname === "/readyz")
+      return Response.json({ checks: { "policy-reconciliation": ready ? "ok" : "disabled" } });
+    if (url.pathname.includes("/previews/")) {
+      const limit = Number(headers.get("x-pstdio-preview-deadline"));
+      calls.push({ path: url.pathname, key: null });
+      return Response.json({ expiresAt: new Date(oldPreview ? Date.now() + 600000 : limit).toISOString() });
+    }
     expect(headers.get("authorization")).toBe("Bearer fixture-runner");
     calls.push({
       path: url.pathname + url.search,
@@ -79,6 +86,10 @@ test("signed-in runs use fixed templates and preserve the launch receipt and lif
     metadata: { purpose: "remote-testing", pstdio_cloud_workspaces_project_id: "project" },
   };
   expect((await call("/workspaces", body)).status).toBe(200);
+  const disabled = fixture(true, true, false, false);
+  expect((await disabled.call("/workspaces", body)).status).toBe(503);
+  expect(disabled.calls).toHaveLength(0);
+  expect((await disabled.call(`/workspaces/${id}/cancel`, {})).status).toBe(200);
   const revoked = fixture(true, true, true);
   expect((await revoked.call("/workspaces", body)).status).toBe(401);
   expect(revoked.calls).toHaveLength(0);
@@ -100,4 +111,13 @@ test("signed-in runs use fixed templates and preserve the launch receipt and lif
     expect(calls.at(-1)?.path).toBe(`/v1${path}`);
   }
   expect(calls).toHaveLength(9);
+});
+
+test("preview invitations cannot exceed the signed-in lease", async () => {
+  const path = `/kito-workflow/previews/${id}`;
+  const response = await fixture().call(path, {});
+  const grant = (await response.json()) as { expiresAt: string };
+  expect(Date.parse(grant.expiresAt)).toBeGreaterThan(Date.now());
+  expect(Date.parse(grant.expiresAt)).toBeLessThanOrEqual(Date.now() + 60000);
+  expect((await fixture(true, true, false, true, true).call(path, {})).status).toBe(502);
 });

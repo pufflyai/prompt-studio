@@ -99,7 +99,8 @@ export async function forwardRunner(
   incoming: Request,
   url: URL,
   accountId: string,
-  allowLaunch: boolean,
+  grantExpiry: number,
+  admissionReady: () => Promise<boolean>,
   request: typeof fetch,
   stillAuthorized: () => Promise<boolean>,
 ) {
@@ -108,10 +109,15 @@ export async function forwardRunner(
   const { method, signal } = incoming;
   const status = method === "GET" && path === "/status";
 
+  const execution = method === "POST" && (path === "/workspaces" || submit.test(path));
+  const allowLaunch = (execution || status) && (await admissionReady());
   const prepared = await prepare(incoming, path, runner, allowLaunch);
   if (prepared instanceof Response) return prepared;
   if (method === "POST" && !(await stillAuthorized())) return reply(401, { error: "Cloud sign-in required" });
   const { headers, body } = prepared;
+  const previewDeadline = Math.min(grantExpiry, Date.now() + 60_000);
+  const opening = method === "POST" && preview.test(path);
+  if (opening) headers.set("x-pstdio-preview-deadline", String(previewDeadline));
   headers.set("authorization", `Bearer ${runner.token}`);
   if (body) headers.set("content-type", "application/json");
   const upstream = new URL(status ? "/v1/kito-workflow/status" : `/v1${path}`, runner.origin);
@@ -123,9 +129,34 @@ export async function forwardRunner(
     redirect: "error",
     signal: AbortSignal.any([signal, AbortSignal.timeout(40_000)]),
   });
+  return runnerResponse(response, { opening, previewDeadline, status, allowLaunch, runner });
+}
+
+async function runnerResponse(
+  response: Response,
+  {
+    opening,
+    previewDeadline,
+    status,
+    allowLaunch,
+    runner,
+  }: {
+    opening: boolean;
+    previewDeadline: number;
+    status: boolean;
+    allowLaunch: boolean;
+    runner: Runner;
+  },
+) {
   if (response.status >= 500 || response.status === 401 || response.status === 403) {
     await response.body?.cancel();
     return reply(502, { error: "Runner unavailable" });
+  }
+  if (opening && response.ok) {
+    const result = await response.json().catch(() => null);
+    const expiry = Date.parse(result?.expiresAt);
+    if (!(expiry > Date.now() && expiry <= previewDeadline)) return reply(502, { error: "Invalid preview lifetime" });
+    return reply(200, result);
   }
   if (status) {
     const result = await response.json().catch(() => null);

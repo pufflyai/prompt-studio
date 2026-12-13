@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
-import { mkdir } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 
-type Preview = { workspaceId: string; expiresAt: number; origin: string };
+type Preview = { leased?: true; workspaceId: string; expiresAt: number; origin: string };
 
 function validPreview(input: Preview, now: number) {
   return (
@@ -13,6 +13,9 @@ function validPreview(input: Preview, now: number) {
   );
 }
 
+function matches(a: Preview, b: Preview) {
+  return a.workspaceId === b.workspaceId && a.origin === b.origin && a.leased === b.leased;
+}
 async function serviceHealthy(port: number) {
   const response = await fetch(`http://127.0.0.1:${port}/__preview/health`, {
     signal: AbortSignal.timeout(2000),
@@ -64,13 +67,25 @@ export function createPreviewAdmin({
     }
   }
 
+  async function resetLease() {
+    // A new lease starts with fresh processes, no browser sessions and no unused invitations.
+    for (const child of children.values()) {
+      if (child.exitCode === null) child.kill();
+      await child.exited;
+    }
+    children.clear();
+    await rm(workDir + "/invitations", { recursive: true, force: true });
+  }
   async function prepare(request: Request) {
     const input = (await request.json()) as Preview;
     if (!validPreview(input, Date.now())) return new Response("Invalid preview", { status: 400 });
-    const existing = await config();
-    if (existing && existing.expiresAt <= Date.now()) return new Response("Expired preview", { status: 410 });
-    if (existing && existing.workspaceId !== input.workspaceId)
-      return new Response("Different preview", { status: 409 });
+    let existing = await config();
+    if (existing && !matches(existing, input)) return new Response("Different preview", { status: 409 });
+    if (existing && existing.expiresAt <= Date.now()) {
+      if (!existing.leased) return new Response("Expired preview", { status: 410 });
+      await resetLease();
+      existing = null;
+    }
     const healthy = existing ? await Promise.all(services.map((service) => serviceHealthy(service.port))) : [];
     const missing = services.filter((_, index) => !healthy[index]);
     if (!missing.length) return Response.json(existing ?? input);
@@ -84,6 +99,15 @@ export function createPreviewAdmin({
     return new Response("Starting", { status: 425 });
   }
 
+  async function inviteBrowser() {
+    const preview = await config();
+    if (!preview || preview.expiresAt <= Date.now()) return new Response("Preview expired", { status: 410 });
+    const invite = randomBytes(32).toString("base64url");
+    const digest = createHash("sha256").update(invite).digest("hex");
+    await Bun.write(`${workDir}/invitations/${digest}`, "");
+    return Response.json({ invite, expiresAt: new Date(preview.expiresAt).toISOString() });
+  }
+
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port,
@@ -92,22 +116,16 @@ export function createPreviewAdmin({
       const path = new URL(request.url).pathname;
       if (request.method === "GET" && path === "/healthz") return new Response("ok");
       if (request.method !== "POST") return new Response("Not found", { status: 404 });
-      if (path === "/prepare") {
+      if (path === "/prepare" || path === "/invite") {
         if (preparing) return new Response("Starting", { status: 425 });
-        preparing = prepare(request);
+        preparing = path === "/prepare" ? prepare(request) : inviteBrowser();
         try {
           return await preparing;
         } finally {
           preparing = undefined;
         }
       }
-      if (path !== "/invite") return new Response("Not found", { status: 404 });
-      const preview = await config();
-      if (!preview || preview.expiresAt <= Date.now()) return new Response("Preview expired", { status: 410 });
-      const invite = randomBytes(32).toString("base64url");
-      const digest = createHash("sha256").update(invite).digest("hex");
-      await Bun.write(`${workDir}/invitations/${digest}`, "");
-      return Response.json({ invite, expiresAt: new Date(preview.expiresAt).toISOString() });
+      return new Response("Not found", { status: 404 });
     },
   });
   return {

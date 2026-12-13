@@ -51,5 +51,8 @@ test("concurrent previews keep their own origin, invitation and original deadlin
   expect(calls.every((c) => c.expiresAt === deadline)).toBe(true);
   expect(routed.sort()).toEqual(ids);
   expect(a.url).toContain("#invite=" + "a".repeat(43));
+  const limit = Date.now() + 30000;
+  await expect(open(ids[0], "operator-key", limit)).rejects.toThrow("Invalid preview invitation");
+  expect(calls.at(-1)?.expiresAt).toBe(limit);
   expect(b.url).toContain("#invite=" + "b".repeat(43));
 });

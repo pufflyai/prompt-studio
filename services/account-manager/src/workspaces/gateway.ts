@@ -111,9 +111,9 @@ export function createWorkspaceGateway(options: WorkspaceGatewayOptions, request
     return account.parse(await response.json());
   };
 
-  const admissionReady = async (signal: AbortSignal) => {
+  const admissionReady = async (signal: AbortSignal, origin = options.controller.origin) => {
     if (!options.allowLaunch) return false;
-    const response = await request(new URL("/readyz", options.controller.origin), {
+    const response = await request(new URL("/readyz", origin), {
       redirect: "error",
       signal: AbortSignal.any([AbortSignal.timeout(3000), signal]),
     }).catch(() => undefined);
@@ -189,7 +189,8 @@ export function createWorkspaceGateway(options: WorkspaceGatewayOptions, request
           incoming,
           url,
           identity.accountId,
-          options.allowLaunch,
+          Date.parse(identity.expiresAt),
+          () => admissionReady(incoming.signal, target.runner.origin),
           request,
           async () => {
             const current = await authorize(grant, incoming.signal);

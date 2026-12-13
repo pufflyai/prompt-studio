@@ -16,7 +16,7 @@ type Dependencies = {
   keyHash: string;
   verifyKey: (key: string) => Promise<boolean>;
   sign: (method: "GET" | "PUT", object: string, seconds: number) => Promise<string>;
-  openPreview: (id: string, key: string) => Promise<{ url: string; expiresAt: string }>;
+  openPreview: (id: string, key: string, deadline?: number) => Promise<{ url: string; expiresAt: string }>;
 };
 const actions = {
   "upload-source": { method: "PUT", prefix: "sources", suffix: ".tar.gz", max: 300 },
@@ -56,6 +56,14 @@ async function authorized(key: string | undefined, hash: Buffer, verify: Depende
   return key;
 }
 
+function readDeadline(request: Request) {
+  const value = request.headers.get("x-pstdio-preview-deadline");
+  const deadline = value === null ? undefined : Number(value);
+  if (deadline !== undefined && (!Number.isSafeInteger(deadline) || deadline <= Date.now()))
+    throw new WorkflowError(410, "Preview access expired.");
+  return deadline;
+}
+
 export function createWorkflowHandler(deps: Dependencies) {
   if (!/^[a-f0-9]{64}$/.test(deps.keyHash)) throw new Error("Expected a workflow key digest.");
   const keyHash = Buffer.from(deps.keyHash, "hex");
@@ -73,8 +81,9 @@ export function createWorkflowHandler(deps: Dependencies) {
         return await storageUrl(request, deps.sign);
       }
       const previewId = pathname.slice((basePath + "/previews/").length);
-      if (request.method === "POST" && pathname.startsWith(basePath + "/previews/") && uuid.test(previewId))
-        return send(await deps.openPreview(previewId, key));
+      if (request.method === "POST" && pathname.startsWith(basePath + "/previews/") && uuid.test(previewId)) {
+        return send(await deps.openPreview(previewId, key, readDeadline(request)));
+      }
       throw new WorkflowError(404, "Unknown Kito workflow route.");
     } catch (error) {
       if (error instanceof WorkflowError) return send({ error: { message: error.message } }, error.status);

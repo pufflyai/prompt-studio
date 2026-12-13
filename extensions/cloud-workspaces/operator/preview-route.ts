@@ -30,13 +30,28 @@ async function workspaceDeadline(controller: string, id: string, key: string) {
   return expiresAt;
 }
 
+async function invite(controller: string, relay: string, key: string, expiresAt: number, origin: string, id: string) {
+  const response = await controllerRequest(controller, relay + "/invite", key, {});
+  if (!response.ok) throw new WorkflowError(response.status, "Could not create a browser invitation.");
+  const invitation = (await response.json()) as { invite: string; expiresAt: string };
+  if (!/^[A-Za-z0-9_-]{43}$/.test(invitation.invite) || Date.parse(invitation.expiresAt) !== expiresAt)
+    throw new Error("Invalid preview invitation.");
+  return {
+    workspaceId: id,
+    url: origin + "/__preview/#invite=" + invitation.invite,
+    expiresAt: invitation.expiresAt,
+  };
+}
+
 export function createPreviewOpener(controller: string, routes: Routes) {
-  return async (id: string, key: string) => {
-    const expiresAt = await workspaceDeadline(controller, id, key);
+  return async (id: string, key: string, deadline?: number) => {
+    const lifetime = await workspaceDeadline(controller, id, key);
+    const expiresAt = Math.min(lifetime, deadline ?? lifetime);
     const origin = routes.origin(id);
     const relay = "/v1/workspaces/" + id + "/services/preview-admin";
     const prepared = await controllerRequest(controller, relay + "/prepare", key, {
       workspaceId: id,
+      ...(deadline === undefined ? {} : { leased: true }),
       expiresAt,
       origin,
     });
@@ -46,18 +61,12 @@ export function createPreviewOpener(controller: string, routes: Routes) {
     const config = (await prepared.json().catch(() => null)) as { origin?: string; expiresAt?: number } | null;
     if (config?.origin !== origin || !config.expiresAt || config.expiresAt > expiresAt)
       throw new WorkflowError(409, "Start a preview with the current isolated preview template.");
-    await routes.ensure(id, config.expiresAt);
+    // Route and certificate setup can span several short browser leases.
+    await routes.ensure(id, deadline === undefined ? config.expiresAt : lifetime);
     if (!(await routes.healthy(origin, id)))
       throw new WorkflowError(425, "The preview HTTPS certificate and route are becoming ready.");
-    const response = await controllerRequest(controller, relay + "/invite", key, {});
-    if (!response.ok) throw new WorkflowError(response.status, "Could not create a browser invitation.");
-    const invitation = (await response.json()) as { invite: string; expiresAt: string };
-    if (!/^[A-Za-z0-9_-]{43}$/.test(invitation.invite) || Date.parse(invitation.expiresAt) !== config.expiresAt)
-      throw new Error("Invalid preview invitation.");
-    return {
-      workspaceId: id,
-      url: origin + "/__preview/#invite=" + invitation.invite,
-      expiresAt: invitation.expiresAt,
-    };
+    if (deadline !== undefined && config.expiresAt <= Date.now() + 5000)
+      throw new WorkflowError(425, "Refreshing preview access.");
+    return invite(controller, relay, key, config.expiresAt, origin, id);
   };
 }
