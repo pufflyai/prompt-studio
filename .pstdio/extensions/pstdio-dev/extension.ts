@@ -16,10 +16,24 @@ import { benchmarkCommands, syncCommandRef } from "./src/benchmarks/commands";
 import { diagnosticsCommands } from "./src/diagnostics/commands";
 import { commands as insightsCommands } from "./src/insights/commands";
 import { analysisIndex } from "./src/insights/store";
+import { openInIsolationCommand, stopIsolationCommand } from "./src/isolation-commands";
 import { navigationTrees, pages, statusBarItems, viewMenus, views } from "./src/pages";
+import {
+  cleanupDeletedPreview,
+  cleanupPreviewRun,
+  cleanupRemovedPreview,
+  recoverPreviewCleanup,
+  retryPreviewCleanup,
+  retryPreviewCleanupSchedule,
+} from "./src/preview-cleanup-automation";
+import {
+  isolatedPreviewResource,
+  isolatedPreviewResourceCommands,
+  isolatedPreviewResourcePage,
+  isolatedPreviewResourceView,
+} from "./src/preview-resource-view";
 import { healthSync, releaseCommands } from "./src/releases/commands";
 
-const ISOLATED_COMMAND = ["bun", "run", "dev:isolated"];
 const HIGH_IMPACT_ISSUE_DISCOVERY_PROMPT = [
   "Inspect this repository for one high-impact user-facing bug, reliability failure, data-loss risk, security weakness, or material violation of its documented architecture.",
   "Read the applicable AGENTS.md files and relevant documents under documentation/references/architecture/. Run `bun run verify:boundaries`, then inspect documented ownership, layering, dependency direction, public/private package boundaries, and declared sources of truth. Treat only those documents and architecture checks as authoritative; do not invent architecture rules or propose preference-based rewrites.",
@@ -34,20 +48,6 @@ const HIGH_IMPACT_ISSUE_DISCOVERY_PROMPT = [
   "If any gate fails or no valuable reproduced fix is found, report that outcome and create no ticket. A no-ticket result is a successful run.",
   "Do not make source changes in this session.",
 ].join("\n");
-
-const dashboardUrlFrom = (output: string) => {
-  const match = output.match(/Dashboard:\s*(https?:\/\/\S+)/);
-  if (!match) throw new Error("Dashboard URL was not printed by the isolated dev command.");
-  return match[1];
-};
-
-const stackNameFrom = (workspaceId: string) => `pstdio-${workspaceId.toLowerCase().replace(/[^a-z0-9_-]+/g, "-")}`;
-
-export const browserOpenCommand = (url: string, platform = process.platform as string) => {
-  if (platform === "darwin") return ["open", url];
-  if (platform === "win32") return ["cmd", "/c", "start", "", url];
-  return ["xdg-open", url];
-};
 
 const workspaceIdFrom = (ctx: { resource?: { type: string; id: string } }, commandParams: { workspaceId?: string }) => {
   const workspaceId = commandParams.workspaceId?.trim();
@@ -98,78 +98,15 @@ const openInVscodeCommand = defineCommand({
   },
 });
 
-const openInIsolationCommand = defineCommand({
-  id: "workspace.open-in-isolation",
-  title: "Open workspace in isolation",
-  cli: true,
-  menus: [
-    {
-      slot: workspaceSlots.headerOverflow,
-      label: "Open in isolation",
-      icon: "container",
-    },
-  ],
-  params: {
-    workspaceId: params.text({ label: "Workspace ID", required: false }),
-  },
-  async run(ctx, commandParams) {
-    const workspaceId = workspaceIdFrom(ctx, commandParams);
-    const workspace = await ctx.workspaces.get(workspaceId);
-    const worktreePath = workspace?.root_path?.trim();
-    if (!worktreePath) throw new Error("Workspace worktree path is required.");
-
-    const stackName = stackNameFrom(workspaceId);
-    const result = await ctx.process.runOrThrow({
-      command: [...ISOLATED_COMMAND, "--", "--name", stackName],
-      cwd: worktreePath,
-    });
-    const dashboardUrl = dashboardUrlFrom(result.stdout);
-
-    await ctx.process.spawnDetached({
-      command: browserOpenCommand(dashboardUrl),
-      cwd: worktreePath,
-    });
-
-    return { dashboardUrl, stackName, worktreePath };
-  },
-});
-
-const stopIsolationCommand = defineCommand({
-  id: "workspace.stop-isolation",
-  title: "Stop workspace isolation",
-  cli: true,
-  menus: [
-    {
-      slot: workspaceSlots.headerOverflow,
-      label: "Stop isolation",
-      icon: "square",
-    },
-  ],
-  params: {
-    workspaceId: params.text({ label: "Workspace ID", required: false }),
-  },
-  async run(ctx, commandParams) {
-    const workspaceId = workspaceIdFrom(ctx, commandParams);
-    const workspace = await ctx.workspaces.get(workspaceId);
-    const worktreePath = workspace?.root_path?.trim();
-    if (!worktreePath) throw new Error("Workspace worktree path is required.");
-
-    const stackName = stackNameFrom(workspaceId);
-    await ctx.process.runOrThrow({
-      command: [...ISOLATED_COMMAND, "--", "--name", stackName, "--down"],
-      cwd: worktreePath,
-    });
-
-    return { stackName, worktreePath };
-  },
-});
-
 export default defineExtension({
   commands: [
     discoverHighImpactIssuesCommand,
     openInVscodeCommand,
     openInIsolationCommand,
     stopIsolationCommand,
+    cleanupPreviewRun,
+    retryPreviewCleanup,
+    ...isolatedPreviewResourceCommands,
     ...Object.values(benchmarkCommands),
     ...Object.values(releaseCommands),
     ...Object.values(diagnosticsCommands),
@@ -177,9 +114,11 @@ export default defineExtension({
     repairRemovedCommand,
     repairDryRunCommand,
   ],
-  views,
-  pages,
+  resourceKinds: [isolatedPreviewResource],
+  views: [...views, isolatedPreviewResourceView],
+  pages: [...pages, isolatedPreviewResourcePage],
   statusBarItems,
+  hooks: [cleanupDeletedPreview, cleanupRemovedPreview, recoverPreviewCleanup],
   // Experimental themes that exercise every `pstdio.uiCore` style; kept here until they are ready to bundle.
   themes: [
     defineTheme({
@@ -265,6 +204,7 @@ export default defineExtension({
     }),
   ],
   schedules: [
+    retryPreviewCleanupSchedule,
     defineSchedule({
       id: "daily-release-health",
       title: "Sync release pipeline health",
