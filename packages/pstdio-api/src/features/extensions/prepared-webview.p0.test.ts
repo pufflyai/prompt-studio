@@ -68,13 +68,16 @@ test("maintenance can reclaim incomplete artifacts after a failed build", async 
   writeFileSync(join(packagePath, "package.json"), JSON.stringify({ name: "broken-view" }));
   const entryPath = join(packagePath, "main.ts");
   writeFileSync(entryPath, "export default ;");
-  const { prepareWebviewArtifact } = await import("./prepared-webview");
-  await expectRejection(
-    prepareWebviewArtifact(
-      { packagePath, entryPath, packageName: "broken-view", installName: "broken-view" },
-      new AbortController().signal,
-    ),
-  ).toThrow();
+  const { prepareWebviewArtifact, prepareWebviewArtifacts } = await import("./prepared-webview");
+  const input = { packagePath, entryPath, packageName: "broken-view", installName: "broken-view" };
+  const signal = new AbortController().signal;
+  const release = acquireFileMutationLock(join(preparedCacheRoot(), "maintenance"));
+  try {
+    await expectRejection(prepareWebviewArtifacts([input], signal)).toThrow(/main.ts|Unexpected|Expected/i);
+  } finally {
+    release();
+  }
+  await expectRejection(prepareWebviewArtifact(input, signal)).toThrow();
   const directory = join(process.env.PSTDIO_HOME, "cache", "prepared-webviews");
   expect(readdirSync(directory)).toHaveLength(1);
   await maintainPreparedCache(Date.now() + 7200000);

@@ -69,6 +69,7 @@ export const readWarmedExtensionRelease = async (
   descriptor: ExtensionReleaseBundle,
   release: { id: string; version: string; sha256: string },
   signal?: AbortSignal,
+  purpose: "install" | "prefetch" = "install",
 ) => {
   const id = warmedRevisionId(descriptor);
   const root = revisionRoot(id);
@@ -93,7 +94,7 @@ export const readWarmedExtensionRelease = async (
     ]);
     // Maintenance can collect the entire warm release before our turn. In that case
     // use the verified download path instead of returning an evicted source.
-    await retainPreparedRevision(revision, signal);
+    if (purpose === "install") await retainPreparedRevision(revision, signal);
     return { path: warmedSource(root), preparedRelease: revision };
   } catch {
     signal?.throwIfAborted();

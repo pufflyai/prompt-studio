@@ -22,6 +22,7 @@ import {
   importPreparedReleaseBundle,
   readWarmedExtensionRelease,
 } from "./prepared-release-bundle";
+import { warmExtensionRelease } from "./warm-extension-release";
 
 const previousHome = process.env.PSTDIO_HOME;
 const roots: string[] = [];
@@ -78,6 +79,29 @@ const releaseInstall = async (apiVersion = EXTENSION_API_VERSION) => {
   writeFileSync(join(accepted, pointer!), JSON.stringify(inherited));
   return { source, release, inherited, bundle: { path, descriptor: archive.descriptor, sourceSha256 } };
 };
+
+test("repeated prefetch leaves unused warm releases eligible for maintenance", async () => {
+  const { source, bundle, release } = await releaseInstall();
+  const warmed = await importPreparedReleaseBundle(bundle, source, runtime.hashExtensionSource(source), true);
+  const target = {
+    url: "https://registry.invalid",
+    id: release.manifest.id,
+    release: {
+      id: release.manifest.id,
+      version: release.manifest.version,
+      sha256: bundle.sourceSha256,
+      enginesPstdio: EXTENSION_API_VERSION,
+      withdrawn: false,
+      bundles: [bundle.descriptor],
+    },
+  };
+  const signal = new AbortController().signal;
+  await warmExtensionRelease(target, signal);
+  await warmExtensionRelease(target, signal);
+  expect(await Bun.file(warmed.entryPath).exists()).toBe(true);
+  await maintainPreparedCache(Date.now() + 7200000);
+  expect(await Bun.file(warmed.entryPath).exists()).toBe(false);
+});
 
 test("a warm release evicted while waiting for maintenance falls back to the registry", async () => {
   const { source, bundle, release } = await releaseInstall();

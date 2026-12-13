@@ -116,7 +116,7 @@ export const prepareWebviewArtifacts = async (inputs: WebviewArtifactInput[], si
     const { sources, signatures } = await inspectPreparedWebviewInputs(inputs, join(batch, "sources"), signal);
     const artifacts = signatures.map((signature) => artifactPaths(artifactId(signature.signature)));
     signal.throwIfAborted();
-    const retained = await retainComplete(artifacts, signal);
+    const retained = artifacts.some(isCompleteArtifact) ? await retainComplete(artifacts, signal) : new Set<string>();
     const missing = artifacts
       .map((artifact, index) => ({ artifact, index }))
       .filter(({ artifact }) => !retained.has(artifact.id));

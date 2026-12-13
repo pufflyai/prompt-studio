@@ -17,6 +17,7 @@ export const resolveRegistrySource = async (
   input: InstallExtensionSourceInput,
   source: NonNullable<InstallExtensionSourceInput["registrySource"]>,
   tempDir: string,
+  purpose: "install" | "prefetch" = "install",
 ) => {
   const { createRegistryClient } = await import("pstdio-extensions/distribution");
   const { EXTENSION_API_VERSION } = await import("pstdio-api-contracts/extension-kernel");
@@ -25,7 +26,7 @@ export const resolveRegistrySource = async (
   const descriptor =
     !input.skipRuntimeBundle &&
     release.bundles?.find((bundle) => bundle.host === releaseBundleHost() && bundle.sourceSha256 === release.sha256);
-  const warmed = descriptor && (await readWarmedExtensionRelease(descriptor, release, input.signal));
+  const warmed = descriptor && (await readWarmedExtensionRelease(descriptor, release, input.signal, purpose));
   input.signal?.throwIfAborted();
   if (warmed) {
     const ref = registrySourceRef({
