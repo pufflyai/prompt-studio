@@ -15,6 +15,9 @@ import { canonicalWorkspacePath } from "./workspace-directory-paths";
 import type { WorkspaceRecord } from "./workspace-provider-projection";
 import { findWorkspaceProvider, runWorkspaceProviderOperation } from "./workspace-provider-runtime";
 
+// Disposers can wait for an engine to remove large volumes or build caches.
+const cleanupCommandTimeoutMs = 120_000;
+
 const stores = new Map<string, ReturnType<typeof createWorkspaceAttachmentStore>>();
 const attachmentStore = () => {
   const root = resolvePstdioHome();
@@ -87,7 +90,7 @@ const disposeAttachment =
         commandId: entry.cleanup.commandId,
         cleanupOwnerId: entry.ownerId,
         body: { workspaceId: workspace.id, params: entry.cleanup.params },
-        signal: AbortSignal.timeout(30_000),
+        signal: AbortSignal.timeout(cleanupCommandTimeoutMs),
       });
       if (!result.outcome.ok) throw new Error(`Could not release workspace attachment: ${entry.label}`);
     }
