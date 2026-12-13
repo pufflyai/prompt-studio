@@ -42,6 +42,7 @@ export { createProjectsDBService } from "./services/projects/projects";
 export { pageBoundary, pageLimit, queryPage } from "./services/query-page";
 export { createResourceLinksDBService } from "./services/resource-links";
 export { createSessionQueueEntriesDBService } from "./services/session-queue-entries/session-queue-entries";
+export { SessionSubmissionPreconditionError } from "./services/session-queue-entries/submissions";
 export { createSessionsDBService } from "./services/sessions/sessions";
 export { createSettingsDBService } from "./services/settings/settings";
 export { createSkillsDBService } from "./services/skills/skills";

@@ -2,11 +2,13 @@ import { and, eq, isNull } from "drizzle-orm";
 import type { DbClient } from "../../db/connection.pglite";
 import { session_queue_entries, sessions } from "../../db/schemas.pg";
 import { sessionColumns } from "../legacy-resource-links";
+import { settleSubmissions } from "../session-queue-entries/submissions";
 import { insertSessionExit } from "./session-exit";
 import { nextSessionRunStart } from "./session-run-start";
 
 export type SessionStatusGuards = {
   exitCause?: string;
+  submissionOutputPending?: "pending" | "saved";
   expectedLastRequestEnded?: string | null;
   expectedLastRequestStarted?: string | null;
   /** Refuse the write unless the row still holds this status. */
@@ -67,7 +69,13 @@ export const updateSessionStatus = async (
       .where(eq(sessions.id, id))
       .returning(sessionColumns);
 
-    if (terminal && updated) await insertSessionExit(tx, updated, options?.exitCause);
+    if (terminal && updated) {
+      await insertSessionExit(tx, updated, options?.exitCause);
+      await settleSubmissions(tx, id, status, options?.exitCause, {
+        queued: current.status === "queued",
+        outputPending: options?.submissionOutputPending,
+      });
+    }
 
     // Stopping an active run preserves accepted follow-ups for explicit later use.
     // Only terminal work that was still queued relinquishes its undelivered request.

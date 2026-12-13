@@ -86,8 +86,6 @@ test("a queue entry without a model never inherits a different active model or p
   expect(
     queuedChatDraft(
       {
-        text: "",
-        attachments: [],
         values: { provider: { harnessId: "test.agent", model: "A", params: { thinking: "A" } } },
       },
       {

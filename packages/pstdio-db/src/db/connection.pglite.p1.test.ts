@@ -28,16 +28,20 @@ afterEach(() => {
 
 for (const storage of ["memory", "disk"])
   it(
-    `creates the final 31-table schema in a fresh ${storage} database`,
+    `creates the final 32-table schema in a fresh ${storage} database`,
     async () => {
       const { dbPath, tempRoot } = createTempDbPath();
       let client: Awaited<ReturnType<typeof createDb>> | undefined;
       try {
         client = await createDb({ path: storage === "memory" ? ":memory:" : dbPath });
-        const { rows } = await client.pglite.query<{ count: number; has_submissions: boolean }>(
-          "SELECT count(*)::int AS count, bool_or(tablename = 'session_submissions') AS has_submissions FROM pg_tables WHERE schemaname='public'",
+        const { rows } = await client.pglite.query<{
+          count: number;
+          has_submissions: boolean;
+          has_instruction_files: boolean;
+        }>(
+          "SELECT count(*)::int AS count, bool_or(tablename = 'session_submissions') AS has_submissions, bool_or(tablename = 'session_instruction_files') AS has_instruction_files FROM pg_tables WHERE schemaname='public'",
         );
-        expect(rows).toEqual([{ count: 31, has_submissions: true }]);
+        expect(rows).toEqual([{ count: 32, has_submissions: true, has_instruction_files: true }]);
       } finally {
         await client?.close();
         fs.rmSync(tempRoot, { recursive: true, force: true });

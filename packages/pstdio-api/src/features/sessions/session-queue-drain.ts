@@ -81,3 +81,13 @@ export const createSessionQueueDrain = (deps: SessionsRouteDeps) => {
 
   return (input?: QueueDrainInput) => deps.sessionQueueLifecycle.run(() => drain(input));
 };
+
+// Admission belongs to the host after commit; lost caller acknowledgements cannot cancel dispatch.
+export const scheduleAdmittedSessionDispatch = (deps: SessionsRouteDeps) => {
+  void createSessionQueueDrain(deps)().catch((err) =>
+    sessionLogger.error(
+      { err, event: "session.submission.dispatch_failed" },
+      "Session submission remains durable after dispatch failure",
+    ),
+  );
+};

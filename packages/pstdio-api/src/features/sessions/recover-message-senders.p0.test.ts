@@ -38,6 +38,14 @@ test("a host checkpoint keeps its exact request identity", () => {
   expect(recoverMessageSenders([delivered], [request])).toEqual([delivered]);
 });
 
+test("an ordinary native dispatch recovers only from an exact, unique request identifier", () => {
+  const native = { ...prompt("native"), harnessRequestId: attributed.requestId };
+  const unrelated = { ...prompt("other"), harnessRequestId: "receiver:2" };
+  expect(recoverMessageSenders([unrelated, native], [request])).toEqual([unrelated, { ...native, sender: attributed }]);
+  const repeated = { ...native, id: "duplicate" };
+  expect(recoverMessageSenders([native, repeated], [request])).toEqual([native, repeated]);
+});
+
 test("uncertain steering restores attribution only for its confirmed delivery identity", () => {
   const old = prompt("old");
   const delivered = prompt("delivery");

@@ -175,6 +175,7 @@ export const buildApp = async (
   });
   const { fileService, notificationService, projectService, workspaceSessionService, workspaceService } = core;
   await fileService.recoverRemovals();
+  await core.assetTransferService.recoverProjectInstructionRemovals();
   const account = await createAccountWithRemovalBarrier(
     input.config,
     dbs.environmentDBService,

@@ -1,5 +1,6 @@
 import type { ChatDraft, ChatRendererSnapshot } from "@pstdio/sdk/extensions";
 import { applySessionMessagePatch } from "@pstdio/ui/chat-ui";
+import { replaceEqualDeep } from "@tanstack/react-query";
 import { createChatStreamReader } from "./chat-stream-reader";
 
 export const createChatEventReader = (input: {
@@ -19,8 +20,12 @@ export const createChatEventReader = (input: {
       revision = event.revision;
       if ("recoverDraft" in event) input.recover(event.recoverDraft);
       else if ("snapshot" in event) {
-        if (event.snapshot.messages) hasMessages = true;
-        input.merge(event.snapshot, issued);
+        const { messages } = event.snapshot;
+        if (messages) {
+          hasMessages = true;
+          // Reconnects and queue refreshes can replay a complete transcript over the wire.
+          input.merge({ ...event.snapshot, messages: replaceEqualDeep(input.messages(), messages) }, issued);
+        } else input.merge(event.snapshot, issued);
       } else input.merge({ messages: applySessionMessagePatch(input.messages(), event.patch) }, issued);
     },
   });

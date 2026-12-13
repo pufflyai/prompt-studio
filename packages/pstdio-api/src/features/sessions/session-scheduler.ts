@@ -1,13 +1,11 @@
-import type {
-  HarnessAttachment,
-  HarnessParams,
-  SessionAttachmentRef,
-  SessionMessageSender,
-} from "pstdio-api-contracts";
-import type { ResourceRef } from "pstdio-db";
 import { sessionLogger } from "../../lib/logger";
 import type { SessionsRouteDeps } from "./deps";
+import type { CreateSessionInput, StartOrQueueResult } from "./session-scheduler-types";
+
+export type { StartOrQueueResult } from "./session-scheduler-types";
+
 import { ANSWER_WITH_FILES_ERROR, hasPendingProviderQuestion, QuestionReplyRejectedError } from "./live-question-reply";
+import { assertSessionInstructionHarness } from "./session-instruction-files";
 import { prepareHostQuestionDelivery } from "./session-question-delivery";
 import { reserveQuestionDispatch } from "./session-question-dispatch";
 import { createSessionQueueDrain } from "./session-queue-drain";
@@ -15,7 +13,6 @@ import { prepareQueuedSessionRecovery } from "./session-queue-recovery";
 import { SessionCancellationCleanupError } from "./session-request-cancellation";
 import {
   createSubmittedDispatchEntry,
-  type DispatchContext,
   type ExistingSession,
   hasCreateCapacity,
   insertAbortAwareFollowUp,
@@ -26,26 +23,6 @@ import {
 } from "./session-scheduler-internals";
 import { logStartupFailure } from "./session-startup-failure";
 import { spawnAgentSession } from "./spawn-agent";
-
-type CreateSessionInput = {
-  sender?: SessionMessageSender;
-  projectId: string;
-  workspaceId?: string;
-  title: string;
-  agentId: string;
-  prompt: string;
-  attachments?: HarnessAttachment[];
-  attachmentRefs?: SessionAttachmentRef[];
-  model?: string;
-  params?: HarnessParams;
-  originalSessionId?: string;
-  cwd?: string;
-  anchors?: ResourceRef[];
-  onCreated?: (session: ExistingSession) => Promise<void>;
-  signal?: AbortSignal;
-};
-
-export type StartOrQueueResult = { status: "dispatched" } | { status: "queued"; queue_position: number };
 
 const runOnCreated = async (
   deps: SessionsRouteDeps,
@@ -66,9 +43,10 @@ const runOnCreated = async (
   }
 };
 
-const resolveDispatchContext = (input: StartExistingInput, fresh: ExistingSession): DispatchContext => {
+const resolveDispatchContext = async (deps: SessionsRouteDeps, input: StartExistingInput, fresh: ExistingSession) => {
   const agentId = input.agentId ?? fresh.agent!;
   const switchingAgent = input.agentId != null && input.agentId !== fresh.agent;
+  if (switchingAgent) await assertSessionInstructionHarness(deps, fresh, agentId);
   const model = input.model ?? (switchingAgent ? undefined : (fresh.last_selected_model ?? undefined));
   const params = input.params ?? (switchingAgent ? undefined : (fresh.params_json ?? undefined));
   return { ...input, session: fresh, agentId, switchingAgent, model, params };
@@ -159,6 +137,39 @@ const assertObservedRun = (input: StartExistingInput, fresh: ExistingSession) =>
     throw new Error("Session execution changed before continuation.");
 };
 
+const queueCreatedSession = async (
+  deps: SessionsRouteDeps,
+  input: CreateSessionInput,
+  cleanup: { drainAfterLock: boolean },
+) => {
+  const queued = await deps.sessionService.createQueuedWithEntry(
+    {
+      submission: input.submission,
+      submissionWorkspaceId: input.submission ? input.workspaceId : undefined,
+      project_id: input.projectId,
+      title: input.title,
+      agent: input.agentId,
+      last_selected_model: input.model,
+      original_session_id: input.originalSessionId,
+      cwd: input.cwd,
+      anchors: input.anchors,
+      params_json: input.params,
+      prompt: input.prompt,
+      sender_json: input.sender,
+      attachments_json: input.attachmentRefs,
+      request_kind: "start",
+    },
+    { emitStartedHook: false },
+  );
+  await runOnCreated(deps, queued, input.onCreated, cleanup);
+  if (!input.submission && input.signal?.aborted) {
+    await deps.sessionService.cancel(queued.id);
+    input.signal.throwIfAborted();
+  }
+
+  return { session: queued, shouldStart: false };
+};
+
 export const createSessionScheduler = (deps: SessionsRouteDeps) => {
   const drainQueue = createSessionQueueDrain(deps);
 
@@ -173,31 +184,8 @@ export const createSessionScheduler = (deps: SessionsRouteDeps) => {
         const hasFirstMessage = Boolean(input.prompt.trim() || input.attachments?.length);
         const hasCapacity = !hasFirstMessage || (await hasCreateCapacity(deps, input.workspaceId));
 
-        if (!hasCapacity) {
-          const queued = await deps.sessionService.createQueuedWithEntry(
-            {
-              project_id: input.projectId,
-              title: input.title,
-              agent: input.agentId,
-              last_selected_model: input.model,
-              original_session_id: input.originalSessionId,
-              cwd: input.cwd,
-              anchors: input.anchors,
-              params_json: input.params,
-              prompt: input.prompt,
-              sender_json: input.sender,
-              attachments_json: input.attachmentRefs,
-              request_kind: "start",
-            },
-            { emitStartedHook: false },
-          );
-          await runOnCreated(deps, queued, input.onCreated, cleanup);
-          if (input.signal?.aborted) {
-            await deps.sessionService.cancel(queued.id);
-            input.signal.throwIfAborted();
-          }
-
-          return { session: queued, shouldStart: false };
+        if (!hasCapacity || input.submission) {
+          return queueCreatedSession(deps, input, cleanup);
         }
 
         const started = await deps.sessionService.create(
@@ -258,8 +246,12 @@ export const createSessionScheduler = (deps: SessionsRouteDeps) => {
     const fresh = await deps.sessionService.get(input.session.id);
     if (!fresh) throw new Error(`Session not found: ${input.session.id}`);
     assertObservedRun(input, fresh);
-    const context = resolveDispatchContext(input, fresh);
+    const context = await resolveDispatchContext(deps, input, fresh);
     const status = fresh.status;
+
+    if (input.submission) {
+      return insertAbortAwareFollowUp(deps, context, !["in_progress", "awaiting_input", "queued"].includes(status));
+    }
 
     // A live run waiting on its own question takes the answer in place: the harness is still
     // attached and finishes the turn with it. Queueing or resuming would start a second run.

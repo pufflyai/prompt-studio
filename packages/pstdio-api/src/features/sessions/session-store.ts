@@ -30,6 +30,7 @@ export type ActiveSession = {
   questionService: QuestionService;
   session: HarnessSession | null;
   cancellationRequested: boolean;
+  submissionCheckpointPosition?: number;
   submittedAttachmentFileIds: Set<string>;
   conversationReady: Promise<SessionConversation>;
   conversation?: SessionConversation;

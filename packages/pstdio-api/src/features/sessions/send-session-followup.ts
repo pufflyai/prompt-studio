@@ -5,6 +5,7 @@ import { buildFollowUpPrompt } from "./follow-up-prompt";
 import { resolveHarnessRunParams } from "./harness-params";
 import { QuestionReplyRejectedError, replyToLiveSessionQuestion } from "./live-question-reply";
 import { withResolvedSubmittingSessionAttachments } from "./session-attachments";
+import { assertSessionInstructionHarness } from "./session-instruction-files";
 import { resolveMessageSender } from "./session-message-sender";
 import { createSessionScheduler } from "./session-scheduler";
 import { updateExistingDispatchSelection } from "./session-scheduler-internals";
@@ -38,6 +39,7 @@ export const sendSessionFollowUp = async (
   input: FollowUpInput,
   options: {
     signal?: AbortSignal;
+    submission?: Parameters<SessionsRouteDeps["sessionService"]["insertEntryForActive"]>[0]["submission"];
     workbenchOrigin?: import("pstdio-api-contracts").WorkbenchOrigin;
     expectedRun?: { status: string; startedAt: string | null; endedAt: string | null };
   } = {},
@@ -54,6 +56,8 @@ export const sendSessionFollowUp = async (
     )
       throw new Error("Session execution changed before continuation.");
   }
+  if (input.question_response && input.agent && input.agent !== session.agent)
+    await assertSessionInstructionHarness(deps, session, input.agent);
   const reply = await replyToLiveSessionQuestion(deps, session.id, input.question_response, input.attachments);
   if (reply) {
     if (!reply.ok) throw new QuestionReplyRejectedError(reply.error);
@@ -72,6 +76,7 @@ export const sendSessionFollowUp = async (
     options.signal?.throwIfAborted();
     return createSessionScheduler(deps).startOrQueueExisting({
       session,
+      submission: options.submission,
       prompt,
       sender: await read(() =>
         resolveMessageSender(

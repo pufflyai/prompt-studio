@@ -153,6 +153,7 @@ export const restoreReleasedPreferenceTables = async (connection: Awaited<Return
   await restoreReleasedTimestampColumns(connection);
   // The released database predates durable session admission. Remove the candidate
   // table before resetting its migration history so the upgrade creates it.
+  await connection.pglite.exec("DROP TABLE IF EXISTS session_instruction_files");
   await connection.pglite.exec("DROP TABLE IF EXISTS session_submissions");
   await connection.pglite.exec("DELETE FROM drizzle.__drizzle_migrations");
   for (const m of readMigrationFiles({ migrationsFolder: folder }).slice(0, 10))

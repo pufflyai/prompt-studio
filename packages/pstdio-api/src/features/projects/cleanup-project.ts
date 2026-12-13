@@ -31,6 +31,7 @@ export const cleanupProjectArtifacts = async (
   }
 
   await options.removeProjectStorage(projectId);
+  await deps.sessionInstructionFiles?.removeProject(projectId);
   await deps.workspaceMergeReceipts.removeProject(projectId);
   const home = projectWorkspaces.find((workspace) => workspace.is_default);
   if (home?.root_path) await removeWorkspaceConfig(home.root_path, projectId, home.id);

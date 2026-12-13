@@ -1,5 +1,5 @@
 import { Box, Image, Spinner } from "@chakra-ui/react";
-import { type ReactNode, useContext } from "react";
+import type { ReactNode } from "react";
 import { AlertMessage } from "@/components/primitives/alert";
 import { ResourceBadge } from "@/components/primitives/resource-badge";
 import { RichMessage } from "@/components/rich-text";
@@ -17,7 +17,7 @@ import { ChatQuestionBubble } from "./chat-question-bubble";
 import type { AlertPart, ChatMessagePart, ErrorPart, FilePart, SessionMessage, ToolPart } from "./message-types";
 import { isTimelineToolPart } from "./tool-invocation-parts";
 import { ToolInvocationTimeline, type ToolInvocationTimelineProps } from "./tool-invocation-timeline";
-import { getToolGroupActivity, ToolActivityContext } from "./working-activity";
+import { getToolGroupActivity, type ToolActivity } from "./working-activity";
 
 type ToolInvocationTimelineComponent = (props: ToolInvocationTimelineProps) => ReactNode;
 
@@ -26,6 +26,7 @@ export interface MessagePartsProps extends ChatLinkProps {
   streaming?: boolean;
   hideQuestionForms?: boolean;
   toolInvocationTimeline?: ToolInvocationTimelineComponent;
+  toolActivity?: ToolActivity;
 }
 
 const filePartLabel = (part: FilePart) => part.filename ?? part.url.split("/").pop() ?? "attachment";
@@ -107,12 +108,16 @@ export function MessagePartsRenderer(props: MessagePartsProps) {
 }
 
 function MessagePartsContent(props: MessagePartsProps) {
-  const { message, streaming = false, hideQuestionForms = false, toolInvocationTimeline } = props;
+  const {
+    message,
+    streaming = false,
+    hideQuestionForms = false,
+    toolInvocationTimeline: RenderToolInvocationTimeline = ToolInvocationTimeline,
+    toolActivity,
+  } = props;
   const linkHandler = useChatLinkHandler();
-  const activity = useContext(ToolActivityContext);
   const imageHistory = useChatImageHistory();
   const localImages = indexChatImageSources([message], linkHandler);
-  const RenderToolInvocationTimeline = toolInvocationTimeline ?? ToolInvocationTimeline;
   const parts = message.parts ?? [];
   const nodes: ReactNode[] = [];
 
@@ -165,7 +170,7 @@ function MessagePartsContent(props: MessagePartsProps) {
               linkHandler={linkHandler}
               labeledBlocks
               hideQuestionForms={hideQuestionForms}
-              activity={getToolGroupActivity(activity, message.animationKey, nextIndex === parts.length - 1)}
+              activity={getToolGroupActivity(toolActivity, message.animationKey, nextIndex === parts.length - 1)}
             />
           </Box>,
         );

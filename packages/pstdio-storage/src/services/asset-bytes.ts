@@ -6,6 +6,19 @@ import { type AssetBytesOwner, assetBytePaths, projectAssetByteRoot } from "../s
 
 const hasCode = (error: unknown, code: string) => (error as NodeJS.ErrnoException).code === code;
 
+const syncRemovedByteDirectory = async (path: string) => {
+  if (process.platform === "win32") return;
+  const directory = await open(dirname(path), "r").catch((error: unknown) => {
+    if (!hasCode(error, "ENOENT")) throw error;
+  });
+  if (!directory) return;
+  try {
+    await directory.sync();
+  } finally {
+    await directory.close();
+  }
+};
+
 const locateBytes = async (file: string, previousFile?: string) => {
   try {
     return { file, stats: await stat(file) };
@@ -168,12 +181,28 @@ export const createAssetBytesStorage = (root: string, historicalExtensionId?: (i
   };
 
   return {
+    writeLocations: (owner: AssetBytesOwner, id: string, sha256: string) => {
+      const current = assetBytePaths(root, owner);
+      const legacy = historicalPaths(owner);
+      return [current.transfer(id), current.version(sha256), ...(legacy ? [legacy.transfer(id)] : [])];
+    },
     append,
     progress,
     publish,
     open: openVersion,
     verify,
     removeTransfer,
+    removeInstructionArtifacts: async (owner: AssetBytesOwner, operationId: string, digest?: string) => {
+      if (digest !== undefined && !/^[a-f0-9]{64}$/.test(digest)) throw new Error("Invalid asset hash");
+      const current = assetBytePaths(root, owner);
+      const paths = [current.transfer(operationId), historicalPaths(owner)?.transfer(operationId)];
+      if (digest !== undefined) paths.push(current.version(digest));
+      for (const path of paths) {
+        if (!path) continue;
+        await rm(path, { force: true });
+        await syncRemovedByteDirectory(path);
+      }
+    },
     removeProject: (id: string) => rm(projectAssetByteRoot(root, id), { recursive: true, force: true }),
   };
 };

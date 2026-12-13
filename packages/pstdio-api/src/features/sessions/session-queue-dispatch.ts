@@ -35,13 +35,13 @@ export const dispatchQueuedEntry = async (
     // dispatch claim for startup recovery instead of recording a tool failure.
     if (deps.sessionQueueLifecycle.isClosing()) return;
     if (error instanceof WorkspaceSessionNotReadyError && error.retryable) {
-      deps.sessionService.store.remove(session.id);
-      await deps.sessionService.recoverQueuedDispatchClaim(
+      if (owner) deps.sessionService.store.remove(session.id, owner);
+      const requeued = await deps.sessionService.recoverQueuedDispatchClaim(
         session.id,
         entry.queue_position,
         dispatchSession.last_request_started,
       );
-      return;
+      if (requeued) return;
     }
     // The queued prompt stays until the failed conversation, and any attachments it submitted, are saved.
     await logStartupFailure(deps, {

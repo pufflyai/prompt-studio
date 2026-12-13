@@ -4,6 +4,7 @@ import { withSessionInvocation } from "../invocation-authority/session";
 import type { SessionsRouteDeps } from "./deps";
 import { resolveHarnessWorkspace } from "./harness-workspace-readiness";
 import { initializeConversation } from "./initialize-conversation";
+import { resolveSessionInstructionPath } from "./session-instruction-files";
 import {
   bindSessionCancellation,
   rejectPersistedSessionCancellation,
@@ -32,6 +33,7 @@ type SpawnInput = {
 type SpawnDeps = Pick<SessionsRouteDeps, "harnessRegistry" | "eventBus" | "fileService" | "sessionService"> & {
   invocationAuthority?: SessionsRouteDeps["invocationAuthority"];
   processExitTimeoutMs?: number;
+  sessionInstructionFiles?: SessionsRouteDeps["sessionInstructionFiles"];
   sessionQueueEntriesService?: SessionsRouteDeps["sessionQueueEntriesService"];
   workspaceSessionService?: SessionsRouteDeps["workspaceSessionService"];
 };
@@ -44,6 +46,20 @@ const resolveHarness = async (deps: SpawnDeps, agentId: string, projectId?: stri
     throw new Error(`Harness not enabled for this project: ${agentId}`);
   }
   throw new Error(`Harness not found: ${agentId}`);
+};
+
+const discoverInstructions = async (
+  deps: SpawnDeps,
+  input: { sessionId: string; projectId?: string; signal?: AbortSignal },
+  harness: Awaited<ReturnType<typeof resolveHarness>>,
+  workspace: Awaited<ReturnType<typeof resolveHarnessWorkspace>>,
+) => {
+  const root = workspace?.executionTarget.kind === "local" ? workspace.executionTarget.rootPath : undefined;
+  const instructionsPath = await resolveSessionInstructionPath(deps, input.sessionId, root, input.signal);
+  if (!instructionsPath) return undefined;
+  if (!(await harness.capabilities({ projectId: input.projectId })).includes("SessionInstructionFile"))
+    throw new Error("This harness cannot discover the session's AGENTS.md file.");
+  return instructionsPath;
 };
 
 const markSubmittedAttachments = (
@@ -71,19 +87,26 @@ export const spawnAgentSession = async (input: SpawnInput, deps: SpawnDeps) => {
     input.signal,
   );
   markSubmittedAttachments(entry, input.attachments);
+  entry.submissionCheckpointPosition = input.submittedQueuePosition;
   entry.executionSettings = { model: input.model ?? null, params: input.params ?? {} };
 
   const conversation = await entry.conversationReady;
   await prepareSubmittedSender(conversation, input, deps);
   entry.workbenchOrigin = (input.sender as WorkbenchSender | undefined)?.workbenchOrigin;
+  const claimed =
+    input.submittedQueuePosition === undefined ? undefined : await deps.sessionService.get(input.sessionId);
+  if (entry.cancellationRequested || claimed?.status === "cancelled")
+    throw new DOMException("Session was cancelled.", "AbortError");
   input.signal?.throwIfAborted();
 
   let cwd = input.cwd;
   if (workspace) cwd = workspace.executionTarget.kind === "local" ? workspace.executionTarget.rootPath : undefined;
+  const instructionsPath = await discoverInstructions(deps, input, harness, workspace);
   const session = await withSessionInvocation(input, deps, entry, (invocationToken) =>
     harness.start(
       {
         invocationToken,
+        instructionsPath,
         prompt: input.prompt,
         attachments: input.attachments,
         model: input.model,
@@ -91,6 +114,7 @@ export const spawnAgentSession = async (input: SpawnInput, deps: SpawnDeps) => {
         cwd,
         workspace,
         sessionId: input.sessionId,
+        harnessRequestId: submittedMessageSender(input)?.requestId,
         events: conversation,
         approvals: entry.approvalService,
         questions: entry.questionService,
@@ -161,17 +185,24 @@ export const resumeAgentSession = async (input: ResumeInput, deps: SpawnDeps) =>
     input.signal,
   );
   markSubmittedAttachments(entry, input.attachments);
+  entry.submissionCheckpointPosition = input.submittedQueuePosition;
   entry.executionSettings = { model: input.model ?? null, params: input.params ?? {} };
 
   const conversation = await entry.conversationReady;
   await prepareSubmittedSender(conversation, input, deps);
   entry.workbenchOrigin = (input.sender as WorkbenchSender | undefined)?.workbenchOrigin;
+  const claimed =
+    input.submittedQueuePosition === undefined ? undefined : await deps.sessionService.get(input.sessionId);
+  if (entry.cancellationRequested || claimed?.status === "cancelled")
+    throw new DOMException("Session was cancelled.", "AbortError");
   input.signal?.throwIfAborted();
 
+  const instructionsPath = await discoverInstructions(deps, input, harness, workspace);
   const session = await withSessionInvocation(input, deps, entry, (invocationToken) =>
     harness.resume(
       {
         invocationToken,
+        instructionsPath,
         agentSessionId: input.agentSessionId,
         prompt: input.prompt,
         attachments: input.attachments,
@@ -180,6 +211,7 @@ export const resumeAgentSession = async (input: ResumeInput, deps: SpawnDeps) =>
         cwd: input.cwd,
         workspace: workspace!,
         sessionId: input.sessionId,
+        harnessRequestId: submittedMessageSender(input)?.requestId,
         events: conversation,
         messageOffset: conversation.getMessages().length,
         questionResponse: input.questionResponse,
@@ -281,12 +313,15 @@ export const reattachAgentSession = async (input: ReattachInput, deps: SpawnDeps
   );
   entry.workbenchOrigin = (input.sender as WorkbenchSender | undefined)?.workbenchOrigin;
   const conversation = await entry.conversationReady;
+  conversation.attributeRecoveredPrompt(submittedMessageSender(input));
   input.signal?.throwIfAborted();
 
   if (!harness.supportsReattach) throw new Error(`Harness does not support reattach: ${input.agentId}`);
+  const instructionsPath = await discoverInstructions(deps, input, harness, workspace);
   const session = await waitForHarnessReattach(
     harness.reattach(
       {
+        instructionsPath,
         sessionId: input.sessionId,
         agentSessionId: input.agentSessionId,
         cwd: input.cwd,
@@ -317,6 +352,7 @@ export const reattachAgentSession = async (input: ReattachInput, deps: SpawnDeps
       sender: submittedMessageSender(input),
       prompt: input.prompt,
       submittedQueuePosition: input.submittedQueuePosition,
+      reattached: true,
     },
     entry,
   );

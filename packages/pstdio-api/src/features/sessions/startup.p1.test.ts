@@ -194,6 +194,7 @@ describe("resolveOrphanedSessions abort", () => {
       fileService: checkpointFileService,
       workspaceSessionService: { getWorkspaceBySessionId: async () => null },
       sessionQueueEntriesService: {
+        recordSubmissionMessages: async () => {},
         listDispatchStarted: async () => [],
         remove: async () => {},
       },
@@ -300,6 +301,7 @@ describe("resolveOrphanedSessions resolution", () => {
       fileService: checkpointFileService,
       workspaceSessionService: { getWorkspaceBySessionId: async () => null },
       sessionQueueEntriesService: {
+        recordSubmissionMessages: async () => {},
         listDispatchStarted: async () => [],
         remove: async () => {},
       },
@@ -364,6 +366,7 @@ describe("resolveOrphanedSessions reattach failures", () => {
       fileService: checkpointFileService,
       workspaceSessionService: { getWorkspaceBySessionId: async () => null },
       sessionQueueEntriesService: {
+        recordSubmissionMessages: async () => {},
         listDispatchStarted: async () => [],
         remove: async () => {},
       },
@@ -444,7 +447,11 @@ describe("resolveOrphanedSessions reattach failures", () => {
         eventBus: { emit: () => {} },
         fileService: checkpointFileService,
         workspaceSessionService: { getWorkspaceBySessionId: async () => null },
-        sessionQueueEntriesService: { listDispatchStarted: async () => [], remove: async () => {} },
+        sessionQueueEntriesService: {
+          listDispatchStarted: async () => [],
+          remove: async () => {},
+          recordSubmissionMessages: async () => {},
+        },
         sessionService: {
           store,
           listActive: async () => [staleSession],
@@ -498,6 +505,7 @@ describe("resolveOrphanedSessions reattach failures", () => {
       fileService: checkpointFileService,
       workspaceSessionService: { getWorkspaceBySessionId: async () => null },
       sessionQueueEntriesService: {
+        recordSubmissionMessages: async () => {},
         listDispatchStarted: async () => [{ session_id: staleSession.id, queue_position: 3 }],
         remove: removeQueueEntry,
       },
@@ -665,7 +673,11 @@ describe("resolveOrphanedSessions readiness gate", () => {
       workspaceSessionService: {
         getWorkspaceBySessionId: async () => ({ id: "w1", initializing: false, setup_error: "skill sync failed" }),
       },
-      sessionQueueEntriesService: { listDispatchStarted: async () => [], remove: async () => {} },
+      sessionQueueEntriesService: {
+        listDispatchStarted: async () => [],
+        remove: async () => {},
+        recordSubmissionMessages: async () => {},
+      },
       sessionService: {
         store,
         get: async () => staleSession,
