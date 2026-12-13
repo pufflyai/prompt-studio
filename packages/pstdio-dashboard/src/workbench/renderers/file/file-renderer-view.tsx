@@ -3,7 +3,7 @@ import type { ResourceRef } from "@pstdio/sdk/extensions";
 import type { MarkdownEditorProps } from "@pstdio/ui/rich-text";
 import { createNativeDocumentKey } from "pstdio-api-contracts";
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type {
   RegisteredFileRendererContribution,
   WorkbenchCore,
@@ -132,7 +132,7 @@ const useFileLoadNotice = (
 };
 
 export const WorkbenchFileRendererView = (props: WorkbenchFileRendererViewProps) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, contribution } = props;
   const resource = props.placement?.resource;
   const instanceId = props.placement?.instanceId;

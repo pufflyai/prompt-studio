@@ -2,7 +2,7 @@ import { Stack } from "@chakra-ui/react";
 import { Activity, AlertMessage } from "@pstdio/ui";
 import type { MarkdownEditorSelection } from "@pstdio/ui/rich-text";
 import { useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { useMarkdownActivity } from "./markdown-activity";
 
 export interface PassageCommentDraft {
@@ -18,7 +18,7 @@ export const MarkdownCommentComposer = (props: {
   onPosted(): void;
   publish: NonNullable<ReturnType<typeof useMarkdownActivity>>["publish"];
 }) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { draft, busy, onBusyChange, onChange, onPosted, publish } = props;
   const pending = useRef(false);
   const [error, setError] = useState<string>();

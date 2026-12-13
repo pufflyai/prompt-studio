@@ -1,6 +1,6 @@
 import { Input, InputGroup } from "@chakra-ui/react";
 import { Header } from "@pstdio/ui";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import { WorkbenchIcon } from "../../shell/shared/icon";
 
 interface TreeViewSearchProps {
@@ -11,7 +11,7 @@ interface TreeViewSearchProps {
 }
 
 export const TreeViewSearch = (props: TreeViewSearchProps) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { visible, placeholder = translate("searchFiles"), value, onChange } = props;
   if (!visible) return null;
 

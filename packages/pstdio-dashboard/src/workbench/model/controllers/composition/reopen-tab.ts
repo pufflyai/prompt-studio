@@ -1,5 +1,5 @@
 import type { PageLocation, PlacementIdentity } from "@pstdio/sdk/extensions";
-import { workbenchText } from "@/i18n/workbench-text";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import { findPlacementByWidgetId } from "../../registries/layout/layout-operations";
 import {
   type WorkbenchPanelRegion,

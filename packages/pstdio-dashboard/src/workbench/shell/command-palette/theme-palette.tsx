@@ -1,5 +1,5 @@
 import type { PaletteEntry, ThemePreference, ThemePreferenceOption } from "@pstdio/ui";
-import { workbenchText } from "@/i18n/workbench-text";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import { WorkbenchIcon } from "../shared/icon";
 
 const THEME_MODE_ID = "theme";

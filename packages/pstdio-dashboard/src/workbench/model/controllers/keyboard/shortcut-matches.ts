@@ -1,4 +1,4 @@
-import { workbenchText } from "@/i18n/workbench-text";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import { getNavigationTargetKey } from "../../registries/navigation/navigation-target-key";
 import type { KeyboardActionChoice } from "./keyboard-controller";
 import { presentationResourceKey, regionLabel } from "./keyboard-presentations";

@@ -2,7 +2,7 @@ import type { NativeDocumentTarget } from "pstdio-api-contracts";
 import type { WebviewHostProps } from "pstdio-api-contracts/extension-kernel";
 import type { ThemePreference, WebviewSizing } from "pstdio-extensions/bridge/contract";
 import { createHostEventPublisher, type HostEventPublisher } from "pstdio-extensions/bridge/host";
-import { workbenchText } from "@/i18n/workbench-text";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import type {
   WorkbenchCore,
   WorkbenchPanelInstance,

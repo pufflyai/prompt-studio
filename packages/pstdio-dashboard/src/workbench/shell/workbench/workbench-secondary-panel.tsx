@@ -1,5 +1,5 @@
 import { Box } from "@chakra-ui/react";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
 import { WorkbenchFocusRegion } from "../focus/focus-region";
 import { WorkbenchPanelMenuLayout } from "../panel-menu/panel-menu";
@@ -16,7 +16,7 @@ interface WorkbenchSecondaryPanelProps {
 }
 
 export const WorkbenchSecondaryPanel = (props: WorkbenchSecondaryPanelProps) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, hasSecondaryHeader } = props;
   const policy = usePanelPolicy(workbench, "secondary");
 

@@ -1,7 +1,7 @@
 import { type UseMenuReturn, VisuallyHidden } from "@chakra-ui/react";
 import { ScopedMenu as Menu, Portal, type ResourceContextAction, ResourceMenuItems, useUiScope } from "@pstdio/ui";
 import { useContext, useId, useRef } from "react";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore, WorkbenchPanelRegion, WorkbenchTabMenuGroup, WorkbenchWidgetPlacement } from "../../model";
 import { createWorkbenchTabTarget } from "../../model/controllers/composition/open-workbench-tab";
 import { closeWorkbenchTab, reopenClosedTabCommandId } from "../../model/controllers/composition/reopen-tab";
@@ -22,7 +22,7 @@ interface RegionTabMenuProps {
   workbench: WorkbenchCore;
 }
 export const RegionTabMenu = (props: RegionTabMenuProps) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { menu, label, groups, placement, region, workbench } = props;
   const labelId = useId();
   useWorkbenchResourceActionResolver(workbench);

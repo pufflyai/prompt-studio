@@ -1,5 +1,5 @@
 import type { PaletteEntry } from "@pstdio/ui";
-import { workbenchText } from "@/i18n/workbench-text";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import { type WorkbenchCore, workbenchPanelRegions } from "../../model";
 import { getPanelLabel, openPanelWidget } from "../region/panel-widget-open";
 import { WorkbenchIcon } from "../shared/icon";

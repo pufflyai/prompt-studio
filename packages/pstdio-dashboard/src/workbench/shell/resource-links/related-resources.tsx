@@ -2,7 +2,7 @@ import { Button, HStack, Stack, Text } from "@chakra-ui/react";
 import { type ResourceRef, type ResourceRole, resourceKey } from "@pstdio/sdk/extensions";
 import { AlertMessage, ScopedDialog as Dialog, ListRow, ScrollArea } from "@pstdio/ui";
 import { useEffect, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import { WorkbenchIcon } from "../shared/icon";
 import { ResourceLinkPicker } from "./resource-link-picker";
 import { ResourceLinkProgress } from "./resource-link-progress";
@@ -20,7 +20,7 @@ const RelatedResourceListRow = (props: {
   onOpen(candidate: ResourceLinkCandidate, placement?: "registered"): Promise<void>;
   onRemove(source: ResourceRef, target: ResourceRef): Promise<void>;
 }) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const {
     row: { edge, candidate, incoming, pending },
     onOpen,
@@ -96,7 +96,7 @@ const ResourceLinkPagination = (props: {
   loading: boolean;
   onChange(cursor?: string): void;
 }) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { cursor, nextCursor, loading, onChange } = props;
   if (!cursor && !nextCursor) return null;
   return (
@@ -116,7 +116,7 @@ const ResourceLinkPagination = (props: {
 };
 
 export const RelatedResources = (props: RelatedResourcesProps) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { resource, service, onClose } = props;
   const [cursor, setCursor] = useState<string>();
   const [picker, setPicker] = useState(false);

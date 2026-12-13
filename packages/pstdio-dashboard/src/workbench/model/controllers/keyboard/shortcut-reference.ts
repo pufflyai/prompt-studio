@@ -1,4 +1,4 @@
-import { workbenchCommandGroup, workbenchText } from "@/i18n/workbench-text";
+import { workbenchCommandGroup, workbenchText } from "@/workbench/model/shared/localization";
 import { getKeybindingSteps } from "../../registries/keybindings/keybinding-registry";
 import { getNavigationTargetKey } from "../../registries/navigation/navigation-target-key";
 import type { WorkbenchCore } from "../../workbench-core-types";

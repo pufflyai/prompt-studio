@@ -1,6 +1,6 @@
 import { Palette } from "@pstdio/ui";
 import { useEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore, WorkbenchResourceSearchRequest } from "../../model";
 import { WorkbenchIcon } from "../shared/icon";
 import { WorkbenchPaletteSurface } from "./palette-surface";
@@ -13,7 +13,7 @@ interface WorkbenchResourceSearchProps {
 }
 
 export const WorkbenchResourceSearch = (props: WorkbenchResourceSearchProps) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, request, onClose } = props;
   const [search, setSearch] = useState(() => ({ request, query: "", resources: request.list("") }));
   const query = search.request === request ? search.query : "";

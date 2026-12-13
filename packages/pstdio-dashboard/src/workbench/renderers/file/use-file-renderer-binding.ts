@@ -1,6 +1,6 @@
 import { type PageParams, type ResourceRef, resourceKey } from "@pstdio/sdk/extensions";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { workbenchText } from "@/i18n/workbench-text";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import {
   getWorkbenchRenderers,
   type RegisteredFileRendererContribution,

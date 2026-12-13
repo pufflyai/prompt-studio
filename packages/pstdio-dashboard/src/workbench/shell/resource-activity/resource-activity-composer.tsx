@@ -3,7 +3,7 @@ import type { PublishResourceActivity, ResourceRef } from "@pstdio/sdk/extension
 import { Activity, AlertMessage, ScopedPopover as Popover, Portal, Tooltip } from "@pstdio/ui";
 import { Reply, X } from "lucide-react";
 import { useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
 import type { ResourceActivityBinding } from "../../model/registries/resources/resource-activity";
 import { useResourceActivityComposer } from "./use-resource-activity-composer";
@@ -14,7 +14,7 @@ export const ResourceActivityComposer = (props: {
   autoFocus?: boolean;
   onPosted?(): void;
 }) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { controller, reply = false, autoFocus, onPosted } = props;
   const { draft, busy } = controller;
   const upload = useRef<HTMLInputElement>(null);
@@ -115,7 +115,7 @@ export const ResourceActivityReplyButton = (props: {
   reviewFinding?: PublishResourceActivity["reviewFinding"];
   onPublished(): Promise<unknown>;
 }) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, binding, resource, replyToId, reviewFinding, onPublished } = props;
   const composer = useResourceActivityComposer(workbench, binding, resource, {
     replyToId,

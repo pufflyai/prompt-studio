@@ -1,4 +1,4 @@
-import { workbenchText } from "@/i18n/workbench-text";
+import { workbenchText } from "@/workbench/model/shared/localization";
 // Owns the editable file renderer's save lifecycle: the last loaded or saved
 // value (the baseline), the local draft, the one in-flight save, and
 // refresh events that arrive while a draft or save exists.

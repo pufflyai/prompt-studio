@@ -2,7 +2,7 @@ import { Button, HStack, Stack, Text } from "@chakra-ui/react";
 import type { ResourceActivityEntry } from "@pstdio/sdk/extensions";
 import { AlertMessage, ScopedPopover as Popover, Portal } from "@pstdio/ui";
 import { useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
 import type { ResourceActivityBinding } from "../../model/registries/resources/resource-activity";
 import { ResourceActivityReplyButton } from "./resource-activity-composer";
@@ -49,7 +49,7 @@ export const FindingResolutionButton = (props: {
   entry: ResourceActivityEntry;
   controller: ReturnType<typeof useResourceActivity>;
 }) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { entry, controller } = props;
   const [error, setError] = useState<string>();
   const button = useRef<HTMLButtonElement>(null);

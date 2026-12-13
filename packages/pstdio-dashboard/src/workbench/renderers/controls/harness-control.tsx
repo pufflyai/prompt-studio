@@ -1,6 +1,6 @@
 import { Text } from "@chakra-ui/react";
 import type { ControlValue, HarnessControl as HarnessControlDeclaration } from "@pstdio/sdk/extensions";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { CommandParamFieldRenderer } from "../../shell/command-palette/command-param-field";
 
 interface HarnessControlProps {
@@ -12,8 +12,16 @@ interface HarnessControlProps {
   onChange: (value: ControlValue) => void;
 }
 
+const HarnessUnavailable = () => {
+  const { t: translate } = useWorkbenchTranslation();
+  return (
+    <Text textStyle="label/S/regular" color="fg.muted">
+      {translate("harnessUnavailable")}
+    </Text>
+  );
+};
+
 export const HarnessControl = (props: HarnessControlProps) => {
-  const { t: translate } = useTranslation("workbench");
   const { param, value, readOnly, renderParamField, onChange } = props;
   const field = renderParamField?.({
     entry: { key: param.id, label: param.name, description: param.description, type: "harness", required: true },
@@ -29,10 +37,5 @@ export const HarnessControl = (props: HarnessControlProps) => {
       if (!readOnly && !param.readOnly && typeof next === "string") onChange(JSON.parse(next));
     },
   });
-  if (field) return field;
-  return (
-    <Text textStyle="label/S/regular" color="fg.muted">
-      {translate("harnessUnavailable")}
-    </Text>
-  );
+  return field || <HarnessUnavailable />;
 };

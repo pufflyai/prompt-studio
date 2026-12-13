@@ -9,7 +9,7 @@ import {
   type WebviewEditingSnapshot,
 } from "pstdio-api-contracts/extension-kernel";
 import type { HostEventPublisher } from "pstdio-extensions/bridge/host";
-import { workbenchText } from "@/i18n/workbench-text";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import type { settingsLeaveGuard } from "../../shell/settings/settings-leave-guard";
 
 import { editingSequence } from "./editing-sequence";

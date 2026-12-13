@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { TreeNode, TreeViewSection, WorkbenchCore } from "../../model";
 import { classifyApiWrite } from "../../model/registries/mutations/operation-failures";
 import type { OperationRead } from "../../model/registries/mutations/operation-types";
@@ -39,7 +39,7 @@ const treeMoveSubject = (input: MovementInput, node?: TreeNode | null) =>
     : operationSubject("tree-node", input.projectId, input.scope, node?.id);
 
 export const useTreeMovement = (input: MovementInput) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, projectId, scope, body, revision, childrenByNodeId, persist, canMove, read, onError } = input;
   const operations = getWorkbenchOperations(getWorkbenchQueries(workbench));
   const { pending: shared } = useSyncExternalStore(

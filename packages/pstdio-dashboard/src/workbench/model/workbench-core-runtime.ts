@@ -1,6 +1,6 @@
 import { type ResourceRef, resourceKey } from "@pstdio/sdk/extensions";
 import { defaultPageResourceCodec } from "pstdio-api-contracts";
-import { workbenchText } from "@/i18n/workbench-text";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import { registerArrangementCommands } from "./controllers/composition/arrangement-commands";
 import { connectMainFullscreen } from "./controllers/fullscreen/main-fullscreen";
 import { registerKeyboardCommands } from "./controllers/keyboard/keyboard-registration";

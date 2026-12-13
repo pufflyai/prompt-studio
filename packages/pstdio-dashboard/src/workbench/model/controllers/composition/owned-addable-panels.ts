@@ -1,6 +1,6 @@
 import type { NavigationTarget, PlacementIdentity, PlacementRef } from "@pstdio/sdk/extensions";
 import { contributionRefId } from "@pstdio/sdk/extensions";
-import { workbenchText } from "@/i18n/workbench-text";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import type {
   WorkbenchLayout,
   WorkbenchPanelRegion,

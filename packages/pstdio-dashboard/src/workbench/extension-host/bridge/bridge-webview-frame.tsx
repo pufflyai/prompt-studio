@@ -3,7 +3,7 @@ import type { WebviewHostProps } from "@pstdio/sdk/extensions";
 import { sizesToContentHeight } from "pstdio-extensions/bridge/contract";
 import { ExtensionFrame, type ExtensionFrameProps } from "pstdio-extensions/bridge/host";
 import { useEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
 import { useBridgeWebviewFrame } from "./use-bridge-webview-frame";
 import { useStatusBarContext } from "./use-status-bar-context";
@@ -16,7 +16,7 @@ type BridgeWebviewFrameProps = Omit<ExtensionFrameProps, "onDiagnostics" | "onEr
 
 /** A bridged webview that shows one failure message, in theme colors, when it cannot load. */
 export const BridgeWebviewFrame = (props: BridgeWebviewFrameProps) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { view, workbench, statusBar, ...frameProps } = props;
   const [pageState, setPageState] = useState(workbench.pages.store.getState);
   useEffect(() => workbench.pages.store.subscribe((state) => setPageState(state)), [workbench]);

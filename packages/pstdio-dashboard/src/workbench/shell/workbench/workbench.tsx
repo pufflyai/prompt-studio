@@ -7,7 +7,7 @@ import {
   UiScopeRoot,
 } from "@pstdio/ui";
 import { type ReactNode, useContext, useLayoutEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore, WorkbenchPanelRegion } from "../../model";
 import { installWorkbenchControlsRenderer } from "../../renderers/controls/install-controls-renderer";
 import { installWorkbenchDataTableRenderer } from "../../renderers/data-table/install-data-table-renderer";
@@ -114,7 +114,7 @@ const resolveSidePanelSlot = (
 };
 
 const WorkbenchContent = (props: WorkbenchProps) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const {
     workbench,
     renderParamField,

@@ -1,6 +1,7 @@
 import i18n from "i18next";
 import LanguageDetector from "i18next-browser-languagedetector";
 import { initReactI18next } from "react-i18next";
+import { configureWorkbenchLocalization } from "@/workbench/public/localization";
 import { type DashboardLocalePreference, normalizeDashboardLocalePreference, SUPPORTED_I18N_CODES } from "./languages";
 import resources from "./resources";
 
@@ -73,6 +74,8 @@ i18n
       convertDetectedLanguage: (locale: string) => normalizeDashboardLocalePreference(locale) ?? locale,
     },
   });
+
+configureWorkbenchLocalization(i18n);
 
 if (typeof window !== "undefined") {
   const updateDocumentLanguage = () => {

@@ -1,6 +1,6 @@
 import { floatingPanelGeometry } from "@pstdio/ui";
 import { type KeyboardEvent, type PointerEvent, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
 import { sidePanelBubblePreferences } from "../../model/controllers/side-panel/side-panel-bubble";
 import { runUserAction } from "../../model/shared/run-user-action";
@@ -17,7 +17,7 @@ const margins = {
 };
 
 export const useSidePanelPosition = (workbench: WorkbenchCore, inset = `${floatingPanelGeometry.inset}px`) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const alignment = useWorkbenchStore(
     workbench.preferences.store,
     () => workbench.preferences.getValue(sidePanelBubblePreferences.alignment) as Alignment,

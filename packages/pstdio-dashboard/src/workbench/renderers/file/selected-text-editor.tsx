@@ -1,7 +1,7 @@
 import type { PageParams } from "@pstdio/sdk/extensions";
 import { AlertMessage } from "@pstdio/ui";
 import type { ReactNode } from "react";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { FileRendererContent, RegisteredFileRendererContribution, WorkbenchPanelRenderInput } from "../../model";
 
 export const selectedTextEditorInput = (
@@ -31,7 +31,7 @@ interface SelectedTextEditorProps {
 }
 
 export const SelectedTextEditor = (props: SelectedTextEditorProps) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   if (!props.open) return null;
   if (!props.presentationInput) return <AlertMessage status="error" title={translate("textSourceNotOpen")} />;
   const input = selectedTextEditorInput(

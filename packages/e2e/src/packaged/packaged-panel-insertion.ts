@@ -16,7 +16,7 @@ export const verifyPanelInsertionTargets = async (page: Page) => {
     await header.focus();
     await header.press("Shift+F10");
     await expect(page.getByRole("menuitem", { name: /^Move panel to / })).toHaveCount(1);
-    await expect(page.getByRole("menuitem", { name: `Move panel to ${edge}`, exact: true })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: `Move panel to the ${edge}`, exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
     const source = (await header.boundingBox())!;
     await page.mouse.move(source.x + 3, source.y + source.height / 2);
@@ -80,7 +80,7 @@ export const verifyPanelInsertionTargets = async (page: Page) => {
     await header.press("Shift+F10");
     await expect(page.getByRole("menuitem", { name: /^Move panel to / })).toHaveCount(1);
     await expect(
-      page.getByRole("menuitem", { name: `Move panel to ${region === "side" ? "right" : "bottom"}`, exact: true }),
+      page.getByRole("menuitem", { name: `Move panel to the ${region === "side" ? "right" : "bottom"}`, exact: true }),
     ).toBeVisible();
     await page.keyboard.press("Escape");
   }
@@ -91,7 +91,7 @@ const verifyNearbyTabTargets = async (page: Page) => {
   const nav = page.locator('[data-workbench-panel-drag="sidenav"]');
   await nav.focus();
   await nav.press("Shift+F10");
-  await page.getByRole("menuitem", { name: "Move panel to right", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Move panel to the right", exact: true }).click();
   const navToggle = page.getByRole("button", { name: /^(Show|Hide) Sidenav$/ });
   await expect(navToggle.locator(".chakra-icon")).toHaveCSS("transform", "matrix(-1, 0, 0, 1, 0, 0)");
   await navToggle.click();

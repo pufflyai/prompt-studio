@@ -1,4 +1,4 @@
-import { workbenchNavigationName, workbenchText } from "@/i18n/workbench-text";
+import { workbenchNavigationName, workbenchText } from "@/workbench/model/shared/localization";
 import { getKeybindingSteps, type RegisteredKeybinding } from "../../registries/keybindings/keybinding-registry";
 import { WORKBENCH_KEYBOARD_SELECT_TAB_COMMAND_ID } from "../../registries/keybindings/keyboard-entry-commands";
 import { sharedShortcutLayer, shortcutLayers } from "../../registries/keybindings/shortcut-preferences";

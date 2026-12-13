@@ -1,5 +1,5 @@
 import { type RelatedResourceOpening, type ResourceRef, resourceKey } from "@pstdio/sdk/extensions";
-import { workbenchText } from "@/i18n/workbench-text";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import { type WorkbenchModuleContext, type WorkbenchRegionState, workbenchPanelRegions } from "../../model";
 import { relatedResourcePageKey } from "./related-resource-page-key";
 

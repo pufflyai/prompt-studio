@@ -1,5 +1,5 @@
 import type { ResourceRef } from "@pstdio/sdk/extensions";
-import { workbenchText } from "@/i18n/workbench-text";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import { type WorkbenchModuleContribution, workbenchCommandPaletteMenuPath } from "../../model";
 import { registerRelatedResourcePreviews } from "./related-resource-previews";
 import { RelatedResources } from "./related-resources";

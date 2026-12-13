@@ -1,6 +1,6 @@
 import type { TextEditingSession } from "@pstdio/sdk/extensions";
 import { useEffect, useRef, useState } from "react";
-import { workbenchText } from "@/i18n/workbench-text";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import { createRetainedTextPresentation } from "../../extension-host/bridge/retained-text-presentation";
 import type { NativeTextPresentation } from "../../model/registries/renderers/file-renderer-registry";
 

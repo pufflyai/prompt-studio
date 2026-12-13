@@ -1,5 +1,5 @@
 import type { PageParams, QueryScope, ResourceRef, ScopedQueryClient } from "@pstdio/sdk/extensions";
-import { workbenchText } from "@/i18n/workbench-text";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import type {
   FileRendererContent,
   FileRendererRefreshOrigin,

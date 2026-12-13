@@ -1,7 +1,7 @@
 import { Box, Button, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
 import { ScopedDialog as Dialog, Portal, SearchModalContent, type TreeVisibilityItem } from "@pstdio/ui";
 import { useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import { WorkbenchIcon } from "../../shell/shared/icon";
 
 interface TreeVisibilityDialogProps {
@@ -12,7 +12,7 @@ interface TreeVisibilityDialogProps {
 }
 
 const VisibilityRow = ({ item, group = false }: { item: TreeVisibilityItem; group?: boolean }) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const action = translate(item.visible ? "hideNamed" : "showNamed", { name: item.label });
   return (
     <HStack justify="space-between" gap="sm">
@@ -32,7 +32,7 @@ const VisibilityRow = ({ item, group = false }: { item: TreeVisibilityItem; grou
 };
 
 export const TreeVisibilityDialog = (props: TreeVisibilityDialogProps) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { items, onReset, onClose, returnFocus } = props;
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");

@@ -1,7 +1,7 @@
 import { Stack } from "@chakra-ui/react";
 import { type SaveTagSettingsInput, TagSettingsPanel } from "@pstdio/ui";
 import { useEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { RegisteredWorkbenchStatusSet, WorkbenchStatusRegistry, WorkflowStatus } from "../../model";
 import { WorkbenchIcon } from "../shared/icon";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
@@ -13,7 +13,7 @@ interface WorkflowStatusSectionProps {
 }
 
 const WorkflowStatusSection = (props: WorkflowStatusSectionProps) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { statusSet, workbench } = props;
   const [statuses, setStatuses] = useState<WorkflowStatus[] | undefined>(() => {
     const cached = workbench.statuses.getStatuses(statusSet.id);

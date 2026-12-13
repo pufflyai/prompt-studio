@@ -1,4 +1,4 @@
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import { createTreeNavigator } from "./tree-navigator";
 
 export { createTreeNavigator } from "./tree-navigator";
@@ -359,7 +359,7 @@ const TreeViewport = ({
 );
 
 const MissingTreeRenderer = () => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   return (
     <Text textStyle="paragraph/S/regular" color="fg.muted" p="sm">
       {translate("treeRendererMissing")}

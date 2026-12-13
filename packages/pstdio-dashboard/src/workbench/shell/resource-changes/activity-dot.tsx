@@ -2,7 +2,7 @@ import { Box } from "@chakra-ui/react";
 import type { ResourceRef } from "@pstdio/sdk/extensions";
 import { Tooltip } from "@pstdio/ui";
 import { useCallback, useEffect, useSyncExternalStore } from "react";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchModuleContext } from "../../model";
 import { resourceChangesFor, subscribeResourceChanges } from "./change-store";
 
@@ -56,7 +56,7 @@ export const NavigationActivityDot = ({ workbench, itemId }: { workbench: Workbe
 };
 
 export const ResourceActivityDot = ({ id }: { id?: string }) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   return (
     <Tooltip content={translate("newActivity")}>
       <Box

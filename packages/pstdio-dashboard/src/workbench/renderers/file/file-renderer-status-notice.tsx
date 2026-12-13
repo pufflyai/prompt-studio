@@ -1,4 +1,4 @@
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { FileEditControllerState } from "./file-renderer-edit-state";
 import { FileRendererErrorNotice } from "./file-renderer-error-notice";
 
@@ -10,7 +10,7 @@ interface FileRendererStatusNoticeProps {
 }
 
 export const FileRendererStatusNotice = (props: FileRendererStatusNoticeProps) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { state, loadError, retryRead, retrySave } = props;
   if (state.removed) return <FileRendererErrorNotice message={translate("removedResourceDraft")} />;
   if (loadError) return <FileRendererErrorNotice message={loadError} onRetry={retryRead} />;

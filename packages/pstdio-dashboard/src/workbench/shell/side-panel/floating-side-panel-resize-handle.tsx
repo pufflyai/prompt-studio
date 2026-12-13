@@ -1,5 +1,5 @@
 import { Box } from "@chakra-ui/react";
-import { workbenchText } from "@/i18n/workbench-text";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import type { FloatingPanelResizeAnchor, FloatingPanelResizeCorner } from "./floating-side-panel-geometry";
 import type { useFloatingSidePanel } from "./use-floating-side-panel";
 

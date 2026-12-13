@@ -1,6 +1,6 @@
 import type { PaletteMode } from "@pstdio/ui";
 import { Search, Terminal } from "lucide-react";
-import { workbenchText } from "@/i18n/workbench-text";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import type { WorkbenchCommandPaletteView } from "../../model";
 import { WorkbenchIcon } from "../shared/icon";
 

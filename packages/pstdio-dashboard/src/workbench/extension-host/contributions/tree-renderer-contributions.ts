@@ -1,7 +1,7 @@
 import type { CommandExecuteRequest } from "@pstdio/sdk/api";
 import { commandRefId } from "@pstdio/sdk/extensions";
 import { text } from "pstdio-extensions/workbench";
-import { workbenchText } from "@/i18n/workbench-text";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import type {
   Disposable,
   NavigationTarget,

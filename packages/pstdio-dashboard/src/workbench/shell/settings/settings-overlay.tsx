@@ -1,7 +1,7 @@
 import { Box, Flex, Text } from "@chakra-ui/react";
 import { resourceKey } from "@pstdio/sdk/extensions";
 import { ResizableSplitLayout, SettingsNavigationSkeleton } from "@pstdio/ui";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { PreferenceScope, SettingsRegistry, WorkbenchPanelRenderInput } from "../../model";
 import { WorkbenchTreeView } from "../../renderers/tree/tree-view";
 import { WorkbenchIcon } from "../shared/icon";
@@ -21,7 +21,7 @@ export interface SettingsOverlayProps {
 // overlay with the new resource — selection stays resource-driven and the dialog
 // never closes mid-navigation.
 export const SettingsOverlay = (props: SettingsOverlayProps) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { input, settings, navTreeId, title, resolveScopeId } = props;
   useSettingsRevision(settings);
   const resource = input.instance.resource;

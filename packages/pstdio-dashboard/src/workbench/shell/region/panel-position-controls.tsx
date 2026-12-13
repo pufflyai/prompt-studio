@@ -2,8 +2,8 @@ import { mergeRefs } from "@chakra-ui/react";
 import { useDraggable } from "@dnd-kit/core";
 import { Header } from "@pstdio/ui";
 import type { ComponentProps, MouseEvent, TouchEvent } from "react";
-import { useTranslation } from "react-i18next";
 import { useShallow } from "zustand/react/shallow";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
 import { resolvePanelPosition, type WorkbenchPositionedRegion } from "../../model/registries/layout/panel-positions";
 import { resolvePageContent } from "../../model/registries/pages/page-content";
@@ -23,7 +23,7 @@ const usePanelMovePositions = (workbench: WorkbenchCore, region: WorkbenchPositi
 };
 
 export const usePanelPositionActions = (workbench: WorkbenchCore, region: WorkbenchPositionedRegion) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const content = useWorkbenchStore(workbench.pages.store, (state) =>
     region === "main" ? resolvePageContent(state) : undefined,
   );
@@ -56,7 +56,7 @@ const interactive =
 
 /** Only unused header space starts a whole-panel drag. Tab and control gestures keep their owners. */
 export const usePanelDragSurface = (workbench: WorkbenchCore, region: WorkbenchPositionedRegion) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const positions = usePanelMovePositions(workbench, region);
   const content = useWorkbenchStore(workbench.pages.store, (state) =>
     region === "main" ? resolvePageContent(state) : undefined,

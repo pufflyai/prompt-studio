@@ -1,4 +1,4 @@
-import { workbenchText } from "@/i18n/workbench-text";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import { resolveArrangement } from "../../registries/layout/panel-positions";
 import type { WorkbenchCore } from "../../workbench-core-types";
 import type { KeyboardPresentation } from "./keyboard-presentations";

@@ -1,7 +1,7 @@
 import { HStack, Stack, Text } from "@chakra-ui/react";
 import { ListRow, SearchModalContent } from "@pstdio/ui";
 import { Fragment, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
 import type { ResolvedShortcut } from "../../model/controllers/keyboard/shortcut-catalog";
 import { shortcutDisplayKeys, shortcutOpeningChord } from "../../model/controllers/keyboard/shortcut-menu";
@@ -46,7 +46,7 @@ interface KeyboardShortcutsPanelProps {
 }
 
 export const WorkbenchKeyboardShortcutsPanel = (props: KeyboardShortcutsPanelProps) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, initialFilter = "", ownerLabels = {} } = props;
   const [query, setQuery] = useState(initialFilter);
   const { catalog } = useShortcutCatalog(workbench);

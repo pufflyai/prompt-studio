@@ -1,6 +1,6 @@
 import type { ResourceRef } from "@pstdio/sdk/extensions";
 import { UnresolvedSubmissionError } from "@pstdio/ui";
-import { workbenchText } from "@/i18n/workbench-text";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import type { WorkbenchCore } from "../../model";
 import { getWorkbenchOperations, operationSubject } from "../../model/registries/mutations/operations";
 import { getWorkbenchQueries } from "../../model/workbench-queries";

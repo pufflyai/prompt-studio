@@ -1,5 +1,5 @@
 import type { ParamEditorProps } from "@pstdio/ui/param-editor";
-import { workbenchText } from "@/i18n/workbench-text";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import type { PreferencePropertySchema, PreferenceValue } from "../../model";
 
 // `@pstdio/ui` does not export the Param union by name, so derive it from the

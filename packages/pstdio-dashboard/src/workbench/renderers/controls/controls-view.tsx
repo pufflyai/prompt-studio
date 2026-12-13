@@ -11,7 +11,7 @@ import {
 } from "@pstdio/ui/param-editor";
 import { controlValueSchema, controlValuesSchema } from "pstdio-api-contracts";
 import { type ReactNode, useContext, useEffect, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import {
   type RegisteredControlsRendererContribution,
   rendererReadKey,
@@ -259,7 +259,7 @@ const WorkbenchControlsForm = (props: WorkbenchControlsViewProps) => {
 };
 
 const SettingsControlsReset = (props: Omit<ControlsFooterProps, "visible"> & { error: ReactNode }) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   if (!props.contribution.reset || props.contribution.apply) return null;
   return (
     <Flex gap="xs">
@@ -286,7 +286,7 @@ interface ControlsContentProps {
   renderParamField?: CommandParamFieldRenderer;
 }
 const ControlsContent = (props: ControlsContentProps) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { state, contribution, readOnly, onChange, renderParamField } = props;
   const settingsPage = useContext(SettingsPageContext);
   // Host-backed controls reuse command fields; the UI editor still owns group layout.

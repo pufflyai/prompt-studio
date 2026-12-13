@@ -1,6 +1,6 @@
 import { IconButton } from "@chakra-ui/react";
 import { ResourceActionMenu } from "@pstdio/ui";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
 import { resolveResourcePreview } from "../../model/registries/resources/resource-preview";
 import { useBreadcrumbPlacement } from "../breadcrumb/use-breadcrumb-placement";
@@ -11,7 +11,7 @@ import { WorkbenchIcon } from "../shared/icon";
 import { placementMenuActions } from "../shared/placement-menu-actions";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 export const WorkbenchBreadcrumbActions = (props: { workbench: WorkbenchCore }) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench } = props;
   const items = useWorkbenchStore(workbench.breadcrumbs.store, (state) => state.items) ?? [];
   const changes = useWorkbenchStore(workbench.resources.preview.store, (state) => state.changes);

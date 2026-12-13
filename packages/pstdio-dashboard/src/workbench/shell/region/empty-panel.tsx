@@ -1,7 +1,7 @@
 import { HStack, SimpleGrid, Stack, Text } from "@chakra-ui/react";
 import { EmptyState, PaletteShortcut, SimpleCard, SimpleCardBody } from "@pstdio/ui";
 import { useLayoutEffect, useRef } from "react";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore, WorkbenchPanelRegion } from "../../model";
 import { numberedTargetShortcut } from "../keybindings/numbered-target-shortcut";
 import { WorkbenchIcon } from "../shared/icon";
@@ -17,7 +17,7 @@ interface EmptyPanelProps {
 }
 
 export const EmptyPanel = (props: EmptyPanelProps) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, region } = props;
   const resource = useWorkbenchLocationResource(workbench);
   const panels = useWorkbenchCompositionRegionPanels(workbench, region).addable;

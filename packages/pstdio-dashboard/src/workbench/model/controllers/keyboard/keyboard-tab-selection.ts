@@ -1,4 +1,4 @@
-import { workbenchText } from "@/i18n/workbench-text";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import type { WorkbenchCore } from "../../workbench-core-types";
 import { openPanelWidget } from "../composition/panel-widget-open";
 

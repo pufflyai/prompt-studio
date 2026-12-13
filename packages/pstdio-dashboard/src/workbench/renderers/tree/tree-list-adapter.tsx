@@ -9,7 +9,7 @@ import {
 } from "@pstdio/ui";
 import { DiffBubble } from "@pstdio/ui/diff";
 import type { ReactNode } from "react";
-import { workbenchText } from "@/i18n/workbench-text";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import {
   type ResourceRef,
   resourceContextMenuPath,

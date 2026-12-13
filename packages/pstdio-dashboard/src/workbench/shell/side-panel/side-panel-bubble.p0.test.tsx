@@ -1,17 +1,17 @@
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import i18n, { getDashboardLocalePreference, setDashboardLocalePreference } from "@/i18n/config";
-import { SUPPORTED_I18N_CODES } from "@/i18n/languages";
+import { getWorkbenchLocalization, workbenchMessages } from "@/workbench/model/shared/localization";
 import { createWorkbench } from "../../model";
 import { createWorkbenchCommandPaletteEntries } from "../command-palette/command-palette";
 import { WorkbenchThemeProvider } from "../theme/workbench-theme-provider";
 import { SidePanelBubble } from "./side-panel-bubble";
 
-test.each(SUPPORTED_I18N_CODES)("the side panel launcher and keyboard commands use %s", async (locale) => {
-  const previous = getDashboardLocalePreference();
+test.each(Object.keys(workbenchMessages))("the side panel launcher and keyboard commands use %s", async (locale) => {
+  const i18n = getWorkbenchLocalization();
+  const previous = i18n.language;
   const workbench = createWorkbench();
   try {
-    await setDashboardLocalePreference(locale);
+    await i18n.changeLanguage(locale);
     const markup = renderToStaticMarkup(
       <WorkbenchThemeProvider>
         <SidePanelBubble workbench={workbench} buttonRef={{ current: null }} bottom="0" isOpen={false} />
@@ -29,26 +29,27 @@ test.each(SUPPORTED_I18N_CODES)("the side panel launcher and keyboard commands u
     expect(firstTab?.label).toBe(i18n.t("selectTabNumber", { ns: "workbench", number: 1 }));
   } finally {
     await workbench.dispose();
-    await setDashboardLocalePreference(previous);
+    await i18n.changeLanguage(previous);
   }
 });
 
 test("registered actions and parameter choices follow later language changes", async () => {
-  const previous = getDashboardLocalePreference();
-  await setDashboardLocalePreference("en");
+  const i18n = getWorkbenchLocalization();
+  const previous = i18n.language;
+  await i18n.changeLanguage("en");
   const workbench = createWorkbench();
   try {
     const command = workbench.commands.getCommand("workbench.reopenPageContent")?.command;
     const move = workbench.commands.getCommand("workbench.movePanel")?.command;
     const original = command?.label;
     expect(original).toBe(i18n.t("restoreMain", { ns: "workbench" }));
-    await setDashboardLocalePreference("sv");
+    await i18n.changeLanguage("sv");
     expect(command?.label).toBe(i18n.t("restoreMain", { ns: "workbench" }));
     expect(command?.label).not.toBe(original);
     const choices = move?.params?.region?.options;
     expect(choices).toContainEqual({ value: "main", label: i18n.t("main", { ns: "workbench" }) });
   } finally {
     await workbench.dispose();
-    await setDashboardLocalePreference(previous);
+    await i18n.changeLanguage(previous);
   }
 });

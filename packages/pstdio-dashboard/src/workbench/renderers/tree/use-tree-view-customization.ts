@@ -13,8 +13,8 @@ import {
   type VisibilityOverride,
 } from "@pstdio/ui";
 import type { ReactNode } from "react";
-import { useTranslation } from "react-i18next";
-import { workbenchText } from "@/i18n/workbench-text";
+import { workbenchText } from "@/workbench/model/shared/localization";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { TreeGroupScope } from "../../model/registries/renderers/tree-renderer-types";
 import { keepSectionsEmptiedByMoves } from "./tree-emptied-sections";
 import { mergeLevelSectionOrder } from "./tree-group-scope";
@@ -138,7 +138,7 @@ export const useTreeViewCustomization = (
   // which rebuilt every section, and every tree row with it, on each render.
   options?: TreeViewCustomizationOptions,
 ): TreeViewCustomization => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const sectionOverrides = useTreeListVisibilityStore(storageKey, (state) => state.sectionOverrides);
   const nodeOverrides = useTreeListVisibilityStore(storageKey, (state) => state.nodeOverrides);
   const toggleSection = useTreeListVisibilityStore(storageKey, (state) => state.toggleSection);

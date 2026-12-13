@@ -13,7 +13,7 @@ import {
 } from "@dnd-kit/core";
 import { Portal, ScrollArea, UiScopeActivity } from "@pstdio/ui";
 import { useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore, WorkbenchStatusBarPosition, WorkbenchStatusBarSlot } from "../../model";
 import { useRetainedViewPlacements } from "../region/use-retained-view-placements";
 import { useWorkbenchActiveModeId } from "../shared/use-workbench-location-resource";
@@ -43,7 +43,7 @@ const statusBarCollisions: CollisionDetection = (args) => {
 const resolveDrop = (event: DragOverEvent) => event.collisions?.[0]?.data?.drop as StatusBarDrop | undefined;
 
 const StatusBarDropSlot = (props: { slot: WorkbenchStatusBarSlot }) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { slot } = props;
   const target = useDroppable({ id: `status-slot:${slot}`, data: { slot } });
   return (
@@ -68,7 +68,7 @@ export const WorkbenchStatusBarItems = (props: {
   visible?: boolean;
   chrome?: string | false;
 }) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, visible = true, chrome } = props;
   const styles = useSlotRecipe({ key: "statusBar" })();
   useWorkbenchStore(workbench.statusBar.store, (state) => state);

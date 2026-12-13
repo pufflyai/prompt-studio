@@ -2,7 +2,7 @@ import { Button, HStack, Icon, IconButton, Stack, Tag, Text } from "@chakra-ui/r
 import { AlertMessage, ScopedPopover as Popover, PopoverHeader, ScrollArea } from "@pstdio/ui";
 import { Bell, TriangleAlert, X } from "lucide-react";
 import { useEffect, useLayoutEffect } from "react";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import { runUserAction, type WorkbenchCore } from "../../model";
 import { workbenchReadNoticeDelayMs } from "../../model/registries/notifications/workbench-read-notice";
 import { useWorkbenchConnection } from "../../renderers/workbench-connection-provider";
@@ -21,7 +21,7 @@ export const systemActivityItemId = "workbench.system-activity";
 const detailsViewId = `${systemActivityItemId}.details`;
 
 export const useSystemActivityStatusItem = (workbench: WorkbenchCore, visible: boolean) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const connected = useWorkbenchConnection();
   useEffect(() => {
     if (connected) return;
@@ -70,7 +70,7 @@ export const useSystemActivityStatusItem = (workbench: WorkbenchCore, visible: b
 };
 
 const useSystemNotices = (workbench: WorkbenchCore) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const notifications = useWorkbenchStore(workbench.notifications.store, (state) => state.notifications);
   const { pending, recovery, dismissProgress, dismissRecovery } = useOperationActivity(workbench);
   const notices = Object.values(notifications)
@@ -109,7 +109,7 @@ const SystemNoticeIndicator = ({ workbench }: { workbench: WorkbenchCore }) => {
 };
 
 const WorkbenchSystemNotices = ({ workbench }: { workbench: WorkbenchCore }) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { notices, pending, recoveryAlerts, dismissProgress, dismissRecovery, label, error, errorOnly } =
     useSystemNotices(workbench);
   const count = notices.length + recoveryAlerts.length + pending.length;

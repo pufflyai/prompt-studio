@@ -2,7 +2,7 @@ import { Box, Center } from "@chakra-ui/react";
 import { contributionRefId, resourceKey } from "@pstdio/sdk/extensions";
 import { sizesToContentHeight } from "pstdio-extensions/bridge/contract";
 import type { ReactNode } from "react";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type {
   RegisteredPlaceholderContribution,
   RegisteredWidgetContribution,
@@ -90,7 +90,7 @@ const toHostedPanel = (input: {
 };
 
 export const WorkbenchWidgetHost = (props: WorkbenchWidgetHostProps) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, placement } = props;
   const widget = props.widget ?? workbench.layout.getWidget(placement.contributionId);
   const viewId = props.viewId ?? placement.viewId;

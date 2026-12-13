@@ -1,7 +1,7 @@
 import { Box } from "@chakra-ui/react";
 import { ListRow } from "@pstdio/ui";
 import { useSyncExternalStore } from "react";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
 import {
   MODE_RETURN_COMMAND_ID,
@@ -14,7 +14,7 @@ import { WorkbenchIcon } from "../../shell/shared/icon";
 import { useWorkbenchStore } from "../../shell/shared/use-workbench-store";
 
 export const TreeModeReturn = (props: { workbench: WorkbenchCore }) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench } = props;
   const pages = useWorkbenchStore(workbench.pages.store, (state) => state);
   const mode = useWorkbenchStore(workbench.modes.store, (state) =>

@@ -1,7 +1,7 @@
 import type { SettingsChanges } from "@pstdio/ui";
 import { createContext, type ReactNode, useContext, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { workbenchText } from "@/i18n/workbench-text";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import type { WorkbenchCore } from "../../model";
 import { settingsLeaveGuard } from "./settings-leave-guard";
 

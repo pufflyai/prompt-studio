@@ -1,4 +1,4 @@
-import { workbenchText } from "@/i18n/workbench-text";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import type { WorkbenchCoreContributionContext, WorkbenchLayout } from "../../model";
 import { registerPlacementCloseGuard } from "../../model/controllers/composition/placement-close-guards";
 import { pageContextChanged } from "../../model/controllers/page-runtime/page-main-tabs";

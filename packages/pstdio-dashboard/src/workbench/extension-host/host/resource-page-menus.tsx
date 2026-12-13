@@ -1,5 +1,5 @@
 import { contributionRefId, resourceKey } from "@pstdio/sdk/extensions";
-import { workbenchText } from "@/i18n/workbench-text";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import type { NavigationTreeOwner, TreeContext, WorkbenchModuleContext, WorkbenchPageContribution } from "../../model";
 import { WorkbenchResourceActivity } from "../../shell/resource-activity/resource-activity";
 import type { InternalRegisterWorkbenchExtensionContributionsInput } from "./workbench-extension-host-types";

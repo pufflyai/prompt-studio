@@ -1,6 +1,6 @@
 import { Box, HStack, IconButton } from "@chakra-ui/react";
 import { ResourceContextMenu, Tooltip } from "@pstdio/ui";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
 import { workbenchTopHeaderLeadingMenuPath, workbenchTopHeaderTrailingMenuPath } from "../../model";
 import { isSingleViewPage } from "../../model/registries/pages/page-main";
@@ -28,7 +28,7 @@ interface WorkbenchNavChromeProps {
 }
 
 const WorkbenchNavigationControls = (props: { workbench: WorkbenchCore }) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench } = props;
   const history = useWorkbenchStore(workbench.pageLocations.historyStore, (state) => state);
 
@@ -61,7 +61,7 @@ const WorkbenchNavigationControls = (props: { workbench: WorkbenchCore }) => {
 };
 
 const MainHeaderIdentity = (props: { workbench: WorkbenchCore; hasNav: boolean; hasMainHeader: boolean }) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, hasNav, hasMainHeader } = props;
   return (
     <>
@@ -92,7 +92,7 @@ const MainPageControls = (props: { workbench: WorkbenchCore; tabbed: boolean; fi
 };
 
 export const WorkbenchNavChrome = (props: WorkbenchNavChromeProps) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const {
     workbench,
     hasNav,

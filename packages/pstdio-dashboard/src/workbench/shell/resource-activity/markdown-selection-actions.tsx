@@ -4,7 +4,7 @@ import { AlertMessage, ScopedPopover as Popover, Portal, resolveIconComponent, T
 import { useMarkdownEditor } from "@pstdio/ui/rich-text";
 import { CircleHelp, MessageSquare } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore, WorkbenchPanelInstance } from "../../model";
 import { editorSelectionMenuPath } from "../../model";
 import { resolveMenuEntries } from "../menus/menu-entries";
@@ -19,7 +19,7 @@ export const ResourceMarkdownSelectionActions = (props: {
   documentPath?: string;
   activity: ReturnType<typeof useMarkdownActivity>;
 }) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, placement, documentPath, activity } = props;
   const editor = useMarkdownEditor();
   useWorkbenchStore(workbench.commands.store, (state) => state.commands);

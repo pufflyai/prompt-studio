@@ -1,6 +1,5 @@
 import { resourceKey } from "@pstdio/sdk/extensions";
-import i18n from "@/i18n/config";
-import { workbenchText } from "@/i18n/workbench-text";
+import { getWorkbenchLocalization, workbenchText } from "@/workbench/model/shared/localization";
 import {
   type PreferenceScope,
   standardResourceIcons,
@@ -184,13 +183,14 @@ export const createWorkbenchSettingsModule = (
           ctx.views.refreshView(WORKBENCH_SETTINGS_NAV_WIDGET_ID);
         }
       };
-      i18n.on("languageChanged", refreshNavigation);
+      const localization = getWorkbenchLocalization();
+      localization.on("languageChanged", refreshNavigation);
       const unsubscribeSettings = ctx.settings.store.subscribe(refreshNavigation);
       const unsubscribeContext = ctx.context.store.subscribe(refreshNavigation);
       return {
         dispose() {
           unsubscribeSettings();
-          i18n.off("languageChanged", refreshNavigation);
+          localization.off("languageChanged", refreshNavigation);
           unsubscribeContext();
         },
       };

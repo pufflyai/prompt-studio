@@ -1,8 +1,8 @@
 import { Box } from "@chakra-ui/react";
 import { Palette, type PaletteEntry, PaletteShortcut, useThemePreference } from "@pstdio/ui";
 import { type ReactNode, useEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
-import { workbenchCommandGroup } from "@/i18n/workbench-text";
+import { workbenchCommandGroup } from "@/workbench/model/shared/localization";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import {
   type Command,
   getNavigationTargetKey,
@@ -218,7 +218,7 @@ export const WorkbenchCommandPalette = (props: WorkbenchCommandPaletteProps) => 
 };
 
 const WorkbenchMainCommandPalette = (props: WorkbenchCommandPaletteProps) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, open, menuPath = workbenchCommandPaletteMenuPath, initialQuery = "", onClose } = props;
   const { chosenThemePreference, themePreferences, setThemePreference, previewThemePreference } = useThemePreference();
   const view = useWorkbenchStore(workbench.commandPalette.store, (state) => state.view);

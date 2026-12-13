@@ -1,6 +1,6 @@
 import { Box, useSlotRecipe, VisuallyHidden } from "@chakra-ui/react";
 import { type ResourceContextAction, ResourceContextMenu } from "@pstdio/ui";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
 import { WorkbenchFocusRegion } from "../focus/focus-region";
 import { useSystemActivityStatusItem } from "../notifications/system-errors";
@@ -18,7 +18,7 @@ interface WorkbenchSidenavProps {
 }
 
 export const WorkbenchSidenav = (props: WorkbenchSidenavProps) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, contextActions } = props;
   const drag = usePanelDragSurface(workbench, "sidenav");
   const positionActions = usePanelPositionActions(workbench, "sidenav");
@@ -58,7 +58,7 @@ interface WorkbenchRegionPanelProps {
 export const WORKBENCH_STATUS_BAR_HEIGHT = "2rem";
 
 export const WorkbenchActivityBar = (props: WorkbenchRegionPanelProps) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench } = props;
   const drag = usePanelDragSurface(workbench, "activity");
   const positionActions = usePanelPositionActions(workbench, "activity");

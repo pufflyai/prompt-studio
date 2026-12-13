@@ -6,7 +6,7 @@ import { renderBadgeListDisplay } from "@pstdio/ui/kanban-renderer";
 import { kanbanBuiltInViews, type WorkbenchExtensionKanbanRendererRecord } from "pstdio-api-contracts";
 import { text } from "pstdio-extensions/workbench";
 import { createElement } from "react";
-import { workbenchText } from "@/i18n/workbench-text";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import type { Disposable, ResourceRef } from "../../model";
 import type { KanbanRendererPlacementBinding } from "../../model/registries/renderers/kanban-renderer-registry";
 import { acceptRendererPage } from "../../model/registries/renderers/renderer-page";

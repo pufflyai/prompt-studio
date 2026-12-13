@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { workbenchText } from "@/i18n/workbench-text";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import { getWorkbenchPanelForMenuRegion, workbenchPanelMenuRegions } from "../../registries/layout/layout-regions";
 import type { WorkbenchCore } from "../../workbench-core-types";
 

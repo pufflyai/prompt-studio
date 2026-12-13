@@ -1,4 +1,4 @@
-import { workbenchText } from "@/i18n/workbench-text";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import {
   WORKBENCH_KEYBOARD_OPEN_COMMAND_ID,
   WORKBENCH_KEYBOARD_SELECT_TAB_COMMAND_ID,

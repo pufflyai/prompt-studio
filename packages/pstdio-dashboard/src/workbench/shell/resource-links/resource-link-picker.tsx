@@ -2,7 +2,7 @@ import { Button, HStack, Input, Stack, Text } from "@chakra-ui/react";
 import { type ResourceRole, resourceKey } from "@pstdio/sdk/extensions";
 import { AlertMessage, ListRow, ScopedMenu as Menu, ScrollArea } from "@pstdio/ui";
 import { useEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import { WorkbenchIcon } from "../shared/icon";
 import type { ResourceLinkCandidate, ResourceLinksService } from "./resource-links-types";
 
@@ -15,7 +15,7 @@ interface ResourceLinkPickerProps {
 }
 
 export const ResourceLinkPicker = (props: ResourceLinkPickerProps) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { service, excludeKey, busy, onCancel, onSelect } = props;
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<ResourceLinkCandidate[]>([]);

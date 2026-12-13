@@ -4,11 +4,11 @@ import { ResourceBadge, Tooltip } from "@pstdio/ui";
 import { AttachmentList } from "@pstdio/ui/chat-ui";
 import { Paperclip, X } from "lucide-react";
 import { useState } from "react";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { ChatSession } from "../../extension-host/contributions/chat-session";
 
 export const NativeChatAttachmentActions = (props: { disabled: boolean; upload(files: File[]): void }) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   return (
     <Tooltip content={translate("attachFiles")}>
       <IconButton
@@ -39,7 +39,7 @@ export const NativeChatAttachmentList = (props: {
   disabled: boolean;
   remove(id: string): void;
 }) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   // Resolved metadata may lag behind draft edits; the draft owns membership.
   const attachments = props.attachments.map(
     (attachment) => props.resolvedAttachments?.find((resolved) => resolved.id === attachment.id) ?? attachment,

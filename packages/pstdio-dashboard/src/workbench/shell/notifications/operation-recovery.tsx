@@ -1,8 +1,8 @@
 import { Button, HStack, Spinner, Text } from "@chakra-ui/react";
 import { AlertMessage } from "@pstdio/ui";
 import { useSyncExternalStore } from "react";
-import { useTranslation } from "react-i18next";
-import { workbenchText } from "@/i18n/workbench-text";
+import { workbenchText } from "@/workbench/model/shared/localization";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import { extensionCommandOperation } from "../../extension-host/host/workbench-command-operation";
 import type { WorkbenchCore } from "../../model";
 import type {
@@ -93,7 +93,7 @@ const RecoverySourceButton = (props: {
   isCurrent: () => boolean;
   onNavigate?: () => void;
 }) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, command, isCurrent, onNavigate } = props;
   const label = command.label ?? translate("returnSource");
   const navigate = () => {
@@ -122,7 +122,7 @@ export const OperationRecoveryItem = (props: {
   onDiscard?: () => void;
   onCheck?: (checking: Promise<void>) => void;
 }) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, entry, onExit, onDiscard, onCheck } = props;
   const { id, draft, status } = entry;
   const operations = getWorkbenchOperations(getWorkbenchQueries(workbench));

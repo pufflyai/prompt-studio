@@ -1,5 +1,5 @@
 import type { ScopedQueryClient } from "@pstdio/sdk/extensions";
-import { workbenchText } from "@/i18n/workbench-text";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import { getWorkbenchOperations, operationSubject } from "../../model/registries/mutations/operations";
 import type { TrackEditingCommand } from "./command-editing-journal";
 import type { CommandEditingOpen, EditingOwner } from "./command-editing-types";

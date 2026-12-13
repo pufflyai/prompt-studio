@@ -3,7 +3,7 @@ import type { ResourceActivityEntry, ResourceRef } from "@pstdio/sdk/extensions"
 import { Activity, AlertMessage, EmptyState, LazyRichMessage } from "@pstdio/ui";
 import { X } from "lucide-react";
 import { useState } from "react";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
 import type { ResourceActivityBinding } from "../../model/registries/resources/resource-activity";
 import { activityActor, activityChangeSummary, activityTime } from "./activity-presentation";
@@ -19,7 +19,7 @@ const EntryBody = (props: {
   workbench: WorkbenchCore;
   ownerInstanceId?: string;
 }) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { entry, controller, workbench, ownerInstanceId } = props;
   const [passageMissing, setPassageMissing] = useState(false);
   const passage = entry.passage;
@@ -146,7 +146,7 @@ const ActivityEntries = (props: {
   workbench: WorkbenchCore;
   ownerInstanceId?: string;
 }) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { binding, controller, workbench, ownerInstanceId } = props;
   const replies = new Map<string, ResourceActivityEntry[]>();
   const findingThreads = new Map<string, ResourceActivityEntry[]>();
@@ -242,7 +242,7 @@ export const WorkbenchResourceActivity = (props: {
   menu?: boolean;
   ownerInstanceId?: string;
 }) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, binding, resource, visible } = props;
   const controller = useResourceActivity(workbench, binding, resource, visible);
   const history = useActivityHistory(controller.items, Boolean(controller.cursor), visible, () =>

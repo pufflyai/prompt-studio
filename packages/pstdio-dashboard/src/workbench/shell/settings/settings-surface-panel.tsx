@@ -2,7 +2,7 @@ import { Box, Flex, HStack, Stack } from "@chakra-ui/react";
 import { resourceKey } from "@pstdio/sdk/extensions";
 import { EmptyState, SettingsContentSkeleton, SettingsPage } from "@pstdio/ui";
 import { type ReactNode, useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import {
   type CollectionSettingsPanel,
   getWorkbenchRenderers,
@@ -33,7 +33,7 @@ const SettingsViewContent = (props: {
   viewId: string;
   embedded?: boolean;
 }) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { input, panelId, viewId } = props;
   const renderer = useWorkbenchStore(getWorkbenchRenderers(input.workbench).store, (state) => state.renderers[viewId]);
   useWorkbenchStore(getWorkbenchRenderers(input.workbench).store, (state) => state.refreshKeys[viewId] ?? 0);
@@ -63,7 +63,7 @@ const CollectionItemView = (props: {
   itemId: string;
   input: WorkbenchPanelRenderInput;
 }) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { panel, itemId, input } = props;
   const resolveCollectionItem = input.workbench.settings.resolveCollectionItem;
   const [state, setState] = useState<{
@@ -94,7 +94,7 @@ const CollectionItemView = (props: {
 // The single main-region renderer for the settings surface. Dispatches the open
 // resource to a schema form, a custom view, or a collection item editor.
 const SettingsSurfaceContent = (props: SettingsSurfacePanelProps) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { input, settings, resolveScopeId } = props;
   const settingsState = useWorkbenchStore(settings.store, (state) => state);
   const resource = input.instance.resource;
@@ -151,7 +151,7 @@ const SettingsSurfaceContent = (props: SettingsSurfacePanelProps) => {
 };
 
 export const SettingsSurfacePanel = (props: SettingsSurfacePanelProps) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { input, settings } = props;
   const state = useWorkbenchStore(settings.store, (value) => value);
   const panelId = input.instance.resource?.metadata?.panelId;

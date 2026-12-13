@@ -9,7 +9,7 @@ import {
   UnresolvedSubmissionError,
 } from "@pstdio/ui";
 import { Fragment, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { Command, RegisteredMenuItem, WorkbenchCommandExecutionContext, WorkbenchCore } from "../../model";
 import { useCommandDialogFocus } from "./command-dialog-focus";
 import type { ExecuteOptionCommand } from "./command-option-resolver";
@@ -77,7 +77,7 @@ export const CommandParamsDialog = (props: CommandParamsDialogProps) => {
 };
 
 const CommandParamsForm = (props: CommandParamsDialogProps & { request: CommandParamsRequest }) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { request, renderParamField, prepareArgs, executeOptionCommand, onClose, onRun } = props;
   const [values, setValues] = useState<Record<string, CommandParamValue>>(() =>
     buildCommandParamInitialValues(

@@ -4,7 +4,7 @@ import { AlertMessage, EmptyState } from "@pstdio/ui";
 import { CodeEditor } from "@pstdio/ui/diff";
 import type { MarkdownEditorProps } from "@pstdio/ui/rich-text";
 import { type ReactNode, type RefObject, Suspense, useLayoutEffect } from "react";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { FileRendererContent } from "../../model";
 import type { NativeDocumentSession } from "../../model/native-documents/native-document-session";
 import type { WorkbenchPresence } from "../../model/presence/workbench-presence";
@@ -37,7 +37,7 @@ export interface FileRendererContentViewProps {
 }
 
 export const FileRendererContentView = (props: FileRendererContentViewProps) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const {
     content,
     position,

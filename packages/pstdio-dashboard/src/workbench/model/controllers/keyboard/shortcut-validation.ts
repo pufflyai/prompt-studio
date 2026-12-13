@@ -8,7 +8,7 @@ import {
   validateHotkey,
 } from "@tanstack/hotkeys";
 import { listReservedKeybindings, withNamedKeyCase } from "pstdio-api-contracts";
-import { workbenchText } from "@/i18n/workbench-text";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import { getKeybindingSteps, isTypingKeybinding } from "../../registries/keybindings/keybinding-registry";
 import {
   readShortcutPreferences,

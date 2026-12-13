@@ -2,7 +2,7 @@ import { Box, Stack } from "@chakra-ui/react";
 import { ResizableSplitLayout } from "@pstdio/ui";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
 import { WorkbenchPanelMenuLayout } from "../panel-menu/panel-menu";
 import { WorkbenchPanelDropFrame } from "../region/panel-drop-frame";
@@ -22,7 +22,7 @@ interface WorkbenchSidePanelRegionPortalProps {
 }
 
 export const WorkbenchSidePanelRegionPortal = (props: WorkbenchSidePanelRegionPortalProps) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, sidePanelHost } = props;
 
   if (!sidePanelHost) return null;
@@ -43,7 +43,7 @@ interface WorkbenchSidePanelRegionHeaderProps {
 }
 
 export const WorkbenchSidePanelRegionHeader = (props: WorkbenchSidePanelRegionHeaderProps) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, hasSideHeader } = props;
 
   return (
@@ -74,7 +74,7 @@ interface WorkbenchAttachedSidePanelLayoutProps {
 }
 
 export const WorkbenchAttachedSidePanelLayout = (props: WorkbenchAttachedSidePanelLayoutProps) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, attached, contentPanel, contentMinSizePx, header, onAttachedSlotChange, onReopenPreview } = props;
   const position = useWorkbenchStore(workbench.layout.store, () => workbench.shell.getArrangement().side);
   const policy = usePanelPolicy(workbench, "side");

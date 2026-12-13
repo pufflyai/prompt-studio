@@ -1,8 +1,8 @@
 import { Stack } from "@chakra-ui/react";
 import { ScopedDialog as Dialog, ScrollArea } from "@pstdio/ui";
 import { useEffect, useLayoutEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
-import { workbenchText } from "@/i18n/workbench-text";
+import { workbenchText } from "@/workbench/model/shared/localization";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import { createWorkbenchStore, type WorkbenchCore } from "../../model";
 import { workbenchCommandPaletteMenuPath } from "../../model/registries/menus/workbench-menu-paths";
 import type { InternalWorkbenchStore } from "../../model/shared/store/workbench-store";
@@ -20,7 +20,7 @@ interface RecoveryDialogProps {
 }
 
 const RecoveryDialog = ({ workbench, selection, close }: RecoveryDialogProps) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { recovery, reconciling } = useOperationActivity(workbench);
   const operationId = useWorkbenchStore(selection, (state) => state.operationId);
   const [checkingIds, setCheckingIds] = useState<ReadonlySet<symbol>>(() => new Set());

@@ -1,6 +1,6 @@
 import { Button, Flex, HStack } from "@chakra-ui/react";
 import { ScopedDialog as Dialog } from "@pstdio/ui";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { RegisteredControlsRendererContribution } from "../../model";
 
 export interface ControlsFooterProps {
@@ -12,7 +12,7 @@ export interface ControlsFooterProps {
   onClose?: () => void;
 }
 export const ControlsFooter = (props: ControlsFooterProps) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   if (props.dialog)
     return (
       <Dialog.Footer>

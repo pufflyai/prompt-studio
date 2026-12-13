@@ -8,7 +8,7 @@ import {
   useKanbanRendererStore,
 } from "@pstdio/ui/kanban-renderer";
 import { type ReactNode, useEffect, useRef, useSyncExternalStore } from "react";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { BoardCreationIntent } from "../../extension-host/host/workbench-create-operation";
 import type {
   KanbanRendererRow,
@@ -162,7 +162,7 @@ const kanbanReadNotice = (error: string | undefined, initial: boolean, retry: ()
   error ? <RendererReadNotice error={error} initial={initial} retry={retry} /> : null;
 
 export const WorkbenchKanbanView = (props: WorkbenchKanbanViewProps) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, placement, Renderer = KanbanRenderer } = props;
   useEffect(() => () => setWorkbenchSelection(workbench, placement.instanceId), [workbench, placement.instanceId]);
   const createDraftAuthority = useOperationAuthority(workbench);

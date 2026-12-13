@@ -1,11 +1,11 @@
 import { DocumentParticipants } from "@pstdio/ui";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
 import { participantColor } from "../shared/participant-color";
 import { useWorkbenchStore } from "../shared/use-workbench-store";
 
 export const WorkbenchPresence = (props: { workbench: WorkbenchCore }) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench } = props;
   const participants = useWorkbenchStore(workbench.presence.store, (state) => state.participants);
   return (

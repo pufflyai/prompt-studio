@@ -1,6 +1,6 @@
 import type { PageRef } from "@pstdio/sdk/extensions";
 import type { TreeListNode } from "@pstdio/ui";
-import { workbenchText } from "@/i18n/workbench-text";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import type { NavigationTarget, NavigationTargetPanel, WorkbenchCore, WorkbenchPanelRegion } from "../../model";
 import { openDroppedPage, panelResourcePageTarget } from "../../model/controllers/composition/panel-page-drop";
 import { resourcePageTab } from "../../model/controllers/navigation/resource-page-tab";

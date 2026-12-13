@@ -2,7 +2,7 @@ import type { TextEditingConnection, TextEditingConnectionInput, TextEditingTran
 import type { TextEditingEvent, TextEditingRequest } from "@pstdio/sdk/extensions";
 import { createNativeDocumentKey } from "pstdio-api-contracts";
 import type { HostEventPublisher } from "pstdio-extensions/bridge/host";
-import { workbenchText } from "@/i18n/workbench-text";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import { registerPlacementCloseGuard } from "../controllers/composition/placement-close-guards";
 import type { PlacementViewerInvocation } from "../controllers/resource-viewers/viewer-captures";
 import type { WorkbenchPanelInstance } from "../registries/layout/layout-model";

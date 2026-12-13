@@ -1,7 +1,7 @@
 import type { CommandExecuteRequest, CommandExecutionResult, WorkbenchExtensionMetadata } from "@pstdio/sdk/api";
 import type { NavigationTarget, PlacementIdentity } from "@pstdio/sdk/extensions";
 import { text } from "pstdio-extensions/workbench";
-import { workbenchText } from "@/i18n/workbench-text";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import type {
   ResourceRef,
   WorkbenchCommandExecutionContext,

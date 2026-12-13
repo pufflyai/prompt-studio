@@ -1,7 +1,7 @@
 import { floatingPanelGeometry } from "@pstdio/ui";
 import { type RefObject, useEffect, useEffectEvent, useLayoutEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
 import { useShallow } from "zustand/react/shallow";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
 import { floatingSidePanelPreferences } from "../../model/controllers/side-panel/floating-side-panel-preferences";
 import { runUserAction } from "../../model/shared/run-user-action";
@@ -19,7 +19,7 @@ interface FloatingSidePanelOptions {
 }
 
 export const useFloatingSidePanel = (options: FloatingSidePanelOptions) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, panelRef, visible, resizable, bottom } = options;
   const snap = useSidePanelPosition(workbench);
   const movement = useWorkbenchStore(workbench.preferences.store, () =>

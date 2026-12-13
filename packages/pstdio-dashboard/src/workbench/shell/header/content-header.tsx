@@ -2,7 +2,7 @@ import { Box, Stack } from "@chakra-ui/react";
 import { DndContext } from "@dnd-kit/core";
 import { Header, ResourceContextMenu } from "@pstdio/ui";
 import { useLayoutEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import { headerTrailingMenuPath, type WorkbenchCore, type WorkbenchPanelRegion } from "../../model";
 import { menuHeaderPositions } from "../../model/controllers/panel-menus/menu-header-settings";
 import { ActionBarDragPreview, SortableActionBarItem, useActionBarDrag } from "../action-bar/action-bar-drag";
@@ -28,8 +28,8 @@ export const WorkbenchContentHeader = (props: {
   inlinePage?: boolean;
   dockDrag?: ReturnType<typeof useMenuHeaderDrag>["handlers"];
 }) => {
-  const { t: translate } = useTranslation("workbench");
-  ("use no memo");
+  "use no memo";
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, panel, compact = false, inlinePage = false, dockDrag } = props;
   const placement = useWorkbenchActivePanel(workbench, panel);
   const header = useWorkbenchStore(workbench.views.store, () =>

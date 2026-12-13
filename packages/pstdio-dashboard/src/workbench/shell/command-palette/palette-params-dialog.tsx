@@ -1,6 +1,6 @@
 import { ActionErrorSlot, AlertMessage, DeleteConfirmationModal } from "@pstdio/ui";
 import { useState } from "react";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
 import { getWorkbenchRenderers } from "../../model";
 import type { WorkbenchCommandConfirmation } from "../../model/controllers/command-palette/command-palette-controller";
@@ -76,7 +76,7 @@ export const PaletteParamsDialog = (props: PaletteParamsDialogProps) => {
 };
 
 export const CommandConfirmationDialog = (props: { confirmation: WorkbenchCommandConfirmation }) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { confirmation } = props;
   const [error, setError] = useState<string>();
   return (

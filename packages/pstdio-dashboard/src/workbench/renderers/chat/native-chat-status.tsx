@@ -1,7 +1,7 @@
 import { Box, Button, Flex, Text } from "@chakra-ui/react";
 import type { ChatRendererSnapshot } from "@pstdio/sdk/extensions";
 import { ActionErrorSlot, AlertMessage } from "@pstdio/ui";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { ChatSession } from "../../extension-host/contributions/chat-session";
 import type { NativeChatHostServices } from "./native-chat-host";
 
@@ -23,7 +23,7 @@ export const NativeChatNotices = ({ host, state }: Omit<NativeChatNoticesProps, 
 };
 
 export const NativeChatErrors = ({ state, session }: Omit<NativeChatNoticesProps, "host">) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const failures = state.pending?.filter((item) => item.failure && !item.failureDismissed && !item.unresolved);
   if (!state.error && !failures?.length) return null;
   return (
@@ -60,7 +60,7 @@ export const NativeChatErrors = ({ state, session }: Omit<NativeChatNoticesProps
 export const NativeChatComposerHeader = (
   props: Omit<NativeChatNoticesProps, "host"> & { unresolved: boolean; startingSession: boolean },
 ) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { state, session, unresolved, startingSession } = props;
   return (
     <>

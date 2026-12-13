@@ -1,6 +1,6 @@
 import { HStack, IconButton } from "@chakra-ui/react";
 import { PANEL_HEADER_CONTROL_SIZE, Tooltip } from "@pstdio/ui";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore, WorkbenchShellOpenRegion } from "../../model";
 import { resolveArrangement } from "../../model/registries/layout/panel-positions";
 import { WorkbenchShortcutHint } from "../keybindings/shortcut-hint";
@@ -56,7 +56,7 @@ export const WorkbenchPanelToggles = (props: {
   workbench: WorkbenchCore;
   regions?: readonly WorkbenchShellOpenRegion[];
 }) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, regions } = props;
   const panels = useWorkbenchPanelToggles(workbench).filter(({ region }) => !regions || regions.includes(region));
   if (!panels.length) return null;

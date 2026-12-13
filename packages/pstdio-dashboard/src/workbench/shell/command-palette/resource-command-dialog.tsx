@@ -1,8 +1,8 @@
 import { Box } from "@chakra-ui/react";
 import { ActionErrorSlot, AlertMessage, Palette, type PaletteEntry } from "@pstdio/ui";
 import { useEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
-import { workbenchText } from "@/i18n/workbench-text";
+import { workbenchText } from "@/workbench/model/shared/localization";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
 import { WorkbenchActionErrors } from "../notifications/action-errors";
 import { WorkbenchIcon } from "../shared/icon";
@@ -28,7 +28,7 @@ export const ResourceCommandDialog = (props: ResourceCommandDialogProps) => {
 };
 
 const ResourceCommandForm = ({ workbench, request, param, onClose }: ResourceCommandDialogProps) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const [execution] = useState(() => createResourceParamCommand(workbench, request));
   const [submitting, setSubmitting] = useState(false);
   const [search, setSearch] = useState({ query: "", limit: RESOURCE_PAGE_SIZE });

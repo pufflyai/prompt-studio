@@ -1,7 +1,7 @@
 import { Box, Flex, Grid } from "@chakra-ui/react";
 import { ResizableSplitLayout } from "@pstdio/ui";
 import { useContext } from "react";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore, WorkbenchRegionSize } from "../../model";
 import { WorkbenchFocusRegion } from "../focus/focus-region";
 import { WorkbenchNavChrome } from "../header/workbench-nav-chrome";
@@ -40,7 +40,7 @@ const resolveRegionSize = (
 });
 
 export const WorkbenchBody = (props: WorkbenchBodyProps) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, hasNav, panelControls, fullscreenControlsInTitleBar } = props;
   const active = useContext(ViewActivityContext);
   const secondaryPreview = usePanelResizePreview(active);

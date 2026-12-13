@@ -6,7 +6,7 @@ import {
   useTreeListOrderStore,
 } from "@pstdio/ui";
 import { useState } from "react";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { TreeGroupScope } from "../../model/registries/renderers/tree-renderer-types";
 import { WorkbenchIcon } from "../../shell/shared/icon";
 import { activeTreeGroupLayout } from "./tree-group-scope";
@@ -24,7 +24,7 @@ export const useTreeViewGroups = (
   enabled: boolean,
   groupScope?: TreeGroupScope,
 ) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const savedGroups = useTreeListOrderStore(storageKey, (state) => state.groups);
   const addGroup = useTreeListOrderStore(storageKey, (state) => state.addGroup);
   const renameGroup = useTreeListOrderStore(storageKey, (state) => state.renameGroup);

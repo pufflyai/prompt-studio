@@ -6,7 +6,7 @@ import {
   type TreeListSection,
 } from "@pstdio/ui";
 import type { ReactNode, RefObject } from "react";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import { TreeViewSkeleton } from "./tree-view-skeleton";
 
 interface TreeViewBodyProps {
@@ -32,7 +32,7 @@ interface TreeViewBodyProps {
 }
 
 export const TreeViewBody = (props: TreeViewBodyProps) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const {
     error,
     loading,

@@ -1,5 +1,5 @@
 import type { PlacementIdentity, ResourceRef, ViewLocation } from "@pstdio/sdk/extensions";
-import { workbenchText } from "@/i18n/workbench-text";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import type { WorkbenchWidgetPlacement } from "../../registries/layout/layout-types";
 import { placementIdentityKey } from "../../registries/layout/placement-reconciliation";
 import { isPageContent } from "../../registries/pages/page-main";

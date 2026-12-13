@@ -1,7 +1,7 @@
 import { IconButton } from "@chakra-ui/react";
 import { ListRow, ScopedMenu as Menu, PANEL_HEADER_CONTROL_SIZE, Portal, Tooltip } from "@pstdio/ui";
 import { useEffect, useRef } from "react";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { ResourceRef, WorkbenchCompositionAddablePanel, WorkbenchCore, WorkbenchPanelRegion } from "../../model";
 import { WorkbenchIcon } from "../shared/icon";
 import { openPanelWidget } from "./panel-widget-open";
@@ -14,7 +14,7 @@ interface WorkbenchPanelAddMenuProps {
 }
 
 export const WorkbenchPanelAddMenu = (props: WorkbenchPanelAddMenuProps) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { panels, region, resource, workbench } = props;
   const triggerRef = useRef<HTMLButtonElement>(null);
   const pendingOpen = useRef<{

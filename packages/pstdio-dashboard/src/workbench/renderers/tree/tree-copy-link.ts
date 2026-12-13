@@ -1,5 +1,5 @@
 import { serializeWorkbenchPageUrl } from "pstdio-api-contracts";
-import { workbenchText } from "@/i18n/workbench-text";
+import { workbenchText } from "@/workbench/model/shared/localization";
 import type { NavigationTarget, WorkbenchCore } from "../../model";
 import { getPageLocationPreparation } from "../../model/controllers/page-location/page-location-preparation";
 import { getWorkbenchPageRegistryInternals } from "../../model/registries/pages/page-registry-internals";

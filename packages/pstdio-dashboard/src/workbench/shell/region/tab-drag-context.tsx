@@ -11,7 +11,7 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import { createContext, type ReactNode, useContext, useId, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore, WorkbenchPanelRegion, WorkbenchTabPosition } from "../../model";
 import { openPanelAsPage, panelPageDropTarget } from "../../model/controllers/composition/panel-page-drop";
 import { findPlacementByWidgetId } from "../../model/registries/layout/layout-operations";
@@ -50,7 +50,7 @@ const TabDragContext = createContext<{
 export const useTabDrag = () => useContext(TabDragContext);
 
 export const WorkbenchTabDragProvider = (props: { workbench: WorkbenchCore; children: ReactNode }) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, children } = props;
   useWorkbenchStore(workbench.layout.store, (state) => state.layout);
   useWorkbenchStore(workbench.modes.store, (state) => state.activeModeId);

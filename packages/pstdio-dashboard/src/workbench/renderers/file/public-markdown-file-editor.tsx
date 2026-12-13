@@ -2,7 +2,7 @@ import { Flex, Text } from "@chakra-ui/react";
 import { LazyMarkdownEditor, preloadMarkdownEditor } from "@pstdio/ui/lazy-markdown-editor";
 import type { MarkdownEditorProps } from "@pstdio/ui/rich-text";
 import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { NativeTextPresentation } from "../../model/registries/renderers/file-renderer-registry";
 import { participantColor } from "../../shell/shared/participant-color";
 import { FileRendererErrorNotice } from "./file-renderer-error-notice";
@@ -25,7 +25,7 @@ const subscribeEmpty = () => () => {};
 const empty = () => undefined;
 
 export const PublicMarkdownFileEditor = (props: PublicMarkdownFileEditorProps) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { connect, focusOnOpen, open, placeholder, sectionNavigation, onActiveSectionChange, errorNotice } = props;
   // File refreshes can replace content while retaining the same open editor.
   const [imageFiles] = useState(() => props.imageFiles);

@@ -2,8 +2,8 @@ import { Center, CloseButton } from "@chakra-ui/react";
 import { ScopedDialog as Dialog, Portal, ScrollArea } from "@pstdio/ui";
 import type { ReactNode } from "react";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
-import { workbenchText } from "@/i18n/workbench-text";
+import { workbenchText } from "@/workbench/model/shared/localization";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import { getWorkbenchRenderers, type WorkbenchCore, type WorkbenchWidgetPlacement } from "../../model";
 import { toPanelContribution, toPanelInstance } from "../../model/registries/layout/panel-api";
 import { getSettingsResourceTitle } from "../settings/settings-resources";
@@ -170,7 +170,7 @@ interface WorkbenchOverlayLayerProps {
 }
 
 export const WorkbenchOverlayLayer = (props: WorkbenchOverlayLayerProps) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench } = props;
   const active = useContext(ViewActivityContext);
   const overlayRegion = useWorkbenchStore(workbench.layout.store, (state) => state.layout.regions.overlay);

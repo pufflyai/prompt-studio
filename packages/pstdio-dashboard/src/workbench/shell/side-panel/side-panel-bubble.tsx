@@ -1,7 +1,7 @@
 import { BubbleButton, ResourceContextMenu } from "@pstdio/ui";
 import { MessageCircle } from "lucide-react";
 import type { ReactNode, RefObject } from "react";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
 import { openSidePanelBubble } from "../../model/controllers/side-panel/side-panel-bubble";
 import { runUserAction } from "../../model/shared/run-user-action";
@@ -19,7 +19,7 @@ interface SidePanelBubbleProps {
 }
 
 export const SidePanelBubble = (props: SidePanelBubbleProps) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, buttonRef, isOpen, bottom, icon, onOpen } = props;
   const fullscreen = useWorkbenchStore(workbench.fullscreen.store, (state) => state.active);
   const position = useSidePanelPosition(workbench, "6");

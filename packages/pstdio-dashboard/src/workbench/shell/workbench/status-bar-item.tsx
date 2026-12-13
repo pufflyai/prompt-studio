@@ -2,7 +2,7 @@ import { Box, useSlotRecipe } from "@chakra-ui/react";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { ScopedPopover as Popover, ResourceContextMenu } from "@pstdio/ui";
 import { useEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore, WorkbenchStatusBarItem, WorkbenchWidgetPlacement } from "../../model";
 import { WorkbenchWidgetHost } from "../region/widget-host";
 import { ViewActivityContext } from "../shared/view-activity-context";
@@ -20,7 +20,7 @@ interface StatusBarItemProps {
 }
 
 export const StatusBarItem = (props: StatusBarItemProps) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, placement, items, visible, left, previewLeft, activeId } = props;
   const styles = useSlotRecipe({ key: "statusBar" })();
   const id = placement.widgetId;

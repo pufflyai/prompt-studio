@@ -1,6 +1,9 @@
 import type { ResourceActivityEntry } from "@pstdio/sdk/extensions";
-import i18n from "@/i18n/config";
-import { workbenchNavigationName, workbenchText } from "@/i18n/workbench-text";
+import {
+  getWorkbenchLocalization,
+  workbenchNavigationName,
+  workbenchText,
+} from "@/workbench/model/shared/localization";
 
 const valueText = (value: unknown) => {
   if (value === null || value === undefined) return workbenchText("none");
@@ -39,10 +42,10 @@ export const activityTime = (createdAt: string, now = Date.now()) => {
     ["minute", 60],
   ] as const) {
     if (seconds >= divisor)
-      return new Intl.RelativeTimeFormat(i18n.resolvedLanguage, { numeric: "auto", style: "short" }).format(
-        -Math.floor(seconds / divisor),
-        unit,
-      );
+      return new Intl.RelativeTimeFormat(getWorkbenchLocalization().resolvedLanguage, {
+        numeric: "auto",
+        style: "short",
+      }).format(-Math.floor(seconds / divisor), unit);
   }
   return workbenchText("justNow");
 };

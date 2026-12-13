@@ -2,7 +2,6 @@ import { useLayoutEffect, useRef, useState } from "react";
 import type { WorkbenchStatusBarItem, WorkbenchStatusBarSlot } from "../../model";
 
 export const statusBarSlots = ["leading", "center", "trailing"] as const;
-export const statusBarSlotLabels = { leading: "left", center: "center", trailing: "right" };
 
 export interface StatusBarDrop {
   slot: WorkbenchStatusBarSlot;

@@ -1,4 +1,4 @@
-import { workbenchNavigationName, workbenchText } from "@/i18n/workbench-text";
+import { workbenchNavigationName, workbenchText } from "@/workbench/model/shared/localization";
 import { workbenchCommandPaletteMenuPath } from "../../registries/menus/workbench-menu-paths";
 import type { WorkbenchCore } from "../../workbench-core-types";
 import { resolveNavigationLevels } from "./navigation-level";

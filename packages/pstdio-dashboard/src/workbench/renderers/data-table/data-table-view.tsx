@@ -11,9 +11,9 @@ import {
   useDataTableViewStore,
 } from "@pstdio/ui/data-table";
 import { type ReactNode, useEffect, useSyncExternalStore } from "react";
-import { useTranslation } from "react-i18next";
 import { useShallow } from "zustand/react/shallow";
-import { workbenchText } from "@/i18n/workbench-text";
+import { workbenchText } from "@/workbench/model/shared/localization";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type {
   DataTableRendererQueryResult,
   RegisteredDataTableRendererContribution,
@@ -114,7 +114,7 @@ const useTableWorkbenchSelection = (
 };
 
 export const WorkbenchDataTableView = (props: WorkbenchDataTableViewProps) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, contribution, placement } = props;
   const pageParams = usePageParams(workbench, placement);
   const resolveResourceActions = useWorkbenchResourceActionResolver(workbench);

@@ -1,6 +1,6 @@
 import { AttachedMenu, ResizableSplitLayout } from "@pstdio/ui";
 import { type ReactNode, useContext } from "react";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore, WorkbenchPanelRegion } from "../../model";
 import { WorkbenchMenuHeaderLayout } from "../header/menu-header-layout";
 import { ViewActivityContext } from "../shared/view-activity-context";
@@ -22,7 +22,7 @@ const WorkbenchPanelMenu = ({ view }: { view: WorkbenchPanelMenuView }) => {
   );
 };
 const MenuSplit = (props: { workbench: WorkbenchCore; view: WorkbenchPanelMenuView; children: ReactNode }) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, view, children } = props;
   return (
     <ResizableSplitLayout

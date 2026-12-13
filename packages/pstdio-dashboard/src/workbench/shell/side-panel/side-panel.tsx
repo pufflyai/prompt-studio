@@ -10,7 +10,7 @@ import {
 } from "@pstdio/ui";
 import { Minimize2, Minus, SquareArrowOutUpRight } from "lucide-react";
 import { type ReactNode, useLayoutEffect, useRef } from "react";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
 import { sidePanelBubblePreferences } from "../../model/controllers/side-panel/side-panel-bubble";
 import { WorkbenchFocusRegion } from "../focus/focus-region";
@@ -40,7 +40,7 @@ const floatingPanelBottom = (bottomOffset: string | undefined) =>
 const launcherBottom = (bottomOffset: string | undefined) => (bottomOffset ? `calc(${bottomOffset} + 1.5rem)` : "6");
 
 const WorkbenchSidePanelTitle = () => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   return (
     <Box flex="1" minW="0">
       <Text textStyle="label/S/medium" color="fg" truncate>
@@ -61,7 +61,7 @@ const WorkbenchSidePanelHeader = (props: WorkbenchSidePanelHeaderProps) => {
 };
 
 export const WorkbenchAttachedSidePanel = (props: WorkbenchSidePanelProps) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, contentSlotRef, header } = props;
   const canFloat = useWorkbenchStore(workbench.modes.store, () => workbench.sidePanel.canFloat());
   const mode = useWorkbenchStore(workbench.layout.store, () => workbench.sidePanel.getMode());
@@ -134,7 +134,7 @@ export const useSidePanelLauncherVisible = (workbench: WorkbenchCore, available:
 };
 
 export const WorkbenchFloatingSidePanel = (props: WorkbenchFloatingSidePanelProps) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench, contentSlotRef, bottomOffset, header, bubbleIcon, onOpen, available = true } = props;
   const mode = useWorkbenchStore(workbench.layout.store, () => workbench.sidePanel.getMode());
   const fullscreen = useWorkbenchStore(workbench.fullscreen.store, (state) => state);

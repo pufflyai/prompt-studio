@@ -1,12 +1,12 @@
 import { Button, Text } from "@chakra-ui/react";
 import { ScopedDialog as Dialog, Portal } from "@pstdio/ui";
 import { useEffect, useSyncExternalStore } from "react";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
 import { settingsLeaveGuard } from "./settings-leave-guard";
 
 export const SettingsLeaveWarning = (props: { workbench: WorkbenchCore }) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const guard = settingsLeaveGuard(props.workbench);
   const warning = useSyncExternalStore(guard.subscribe, guard.getSnapshot);
   useEffect(() => {

@@ -1,9 +1,9 @@
 import { Text } from "@chakra-ui/react";
 import { Header, resolveFileIconElement, useFileIconThemePreference } from "@pstdio/ui";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 
 export const FileRendererPathHeader = (props: { fileName: string; filePath: string; dirty?: boolean }) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { fileName, filePath, dirty } = props;
   const { activeFileIconTheme } = useFileIconThemePreference();
 

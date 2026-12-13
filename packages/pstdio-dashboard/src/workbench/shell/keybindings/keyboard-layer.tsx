@@ -1,7 +1,7 @@
 import { Box, Input, Text, useSlotRecipe } from "@chakra-ui/react";
 import { ScopedDialog as Dialog, Portal, ScrollArea, useUiScope } from "@pstdio/ui";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchCore } from "../../model";
 import { shortcutMenuEntries, shortcutPathLabels } from "../../model/controllers/keyboard/shortcut-menu";
 import { runUserAction } from "../../model/shared/run-user-action";
@@ -14,7 +14,7 @@ import { useKeyboardPreview } from "./use-keyboard-preview";
 import { useShortcutCatalog } from "./use-shortcut-catalog";
 
 export const WorkbenchKeyboardLayer = (props: { workbench: WorkbenchCore }) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { workbench } = props;
   const active = useUiScope()?.active ?? true;
   const state = useWorkbenchStore(workbench.keyboard.store, (state) => state);

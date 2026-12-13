@@ -1,7 +1,7 @@
 import { Box, IconButton } from "@chakra-ui/react";
 import { PANEL_HEADER_CONTROL_SIZE, ScopedPopover as Popover, Portal, Tooltip } from "@pstdio/ui";
 import { useState } from "react";
-import { useTranslation } from "react-i18next";
+import { useWorkbenchTranslation } from "@/workbench/use-workbench-translation";
 import type { WorkbenchPanelRegion } from "../../model";
 import type { MenuHeaderPosition } from "../../model/controllers/panel-menus/menu-header-settings";
 import { usePanelViewSlot } from "../region/panel-view-hosts";
@@ -27,7 +27,7 @@ const HeaderSlot = (props: { panel: WorkbenchPanelRegion; popup?: boolean }) => 
 
 /** Both destinations stay connected so docking a live guest does not remount it. */
 export const WorkbenchHeaderContribution = (props: { panel: WorkbenchPanelRegion; position: MenuHeaderPosition }) => {
-  const { t: translate } = useTranslation("workbench");
+  const { t: translate } = useWorkbenchTranslation();
   const { panel, position } = props;
   const popup = position === "left" || position === "right";
   const [open, setOpen] = useState(false);
