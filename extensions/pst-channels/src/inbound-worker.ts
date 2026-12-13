@@ -78,12 +78,15 @@ const getAdmission = async (
   event: Inbound,
   { binding, precondition }: MatchedBinding,
   allow: () => Promise<boolean>,
+  checkAudience: () => Promise<boolean>,
 ) => {
   const key = keyOf(event);
   const recovered = binding.agentTarget
     ? await resolveAgentRequest(ctx, event, binding, "read")
     : await ctx.sessions.submissions.get({ key });
   if (recovered || event.status !== "submitting") return recovered;
+  // Recover the durable thread first. Only new submissions need admission.
+  if (!(await checkAudience())) return null;
   const existing = (await readThread(ctx.storage, event.conversationId)).value;
   const stored = await readInbound(ctx.storage, event.id);
   if (!stored.record.asset) throw new Error("The Slack message payload is unavailable.");
@@ -278,13 +281,9 @@ const advanceInbound = async (
   const { binding } = matched;
   const allow = async () => (await localGateway()) && !!(await matchingBinding(ctx, event));
   if (event.status === "queued") return setInboundStatus(ctx, event, "submitting");
-  if (
-    event.status === "submitting" &&
-    transport.audience &&
-    !(await verifyAudience(ctx, event, running, transport.audience))
-  )
-    return;
-  const receipt = await getAdmission(ctx, event, matched, allow);
+  const receipt = await getAdmission(ctx, event, matched, allow, async () =>
+    transport.audience ? verifyAudience(ctx, event, running, transport.audience) : true,
+  );
   if (!receipt) return;
   if (receipt.projectId !== ctx.projectId || receipt.deviceId !== running.deviceId) {
     return setInboundStatus(ctx, event, "failed", "execution_device_unavailable");

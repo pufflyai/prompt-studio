@@ -2,6 +2,7 @@
   "conversations.sessionMissing": "La session n’est plus disponible. Modifiez la liaison du canal pour créer un nouveau fil.",
   "conversations.missingReply": "La session s’est terminée sans réponse finale pour cette demande.",
   "conversations.conflict": "La demande enregistrée a changé. Vérifiez la session avant de réessayer.",
+  "bindings.pendingActivation": "Activation en attente",
   "bindings.agent": "Identifiant du Supervisor approuvé",
   "bindings.prepareApproval": "Vérifier l’autorisation de liaison à Supervisor",
   "bindings.replyFinal": "Un seul message final",

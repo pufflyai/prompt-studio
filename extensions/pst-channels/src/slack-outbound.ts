@@ -87,11 +87,15 @@ export const openSlackOutbound = async ({
   };
   // An unsuccessful lookup cannot have posted anything. Retry a transient
   // lookup within the existing delivery window without exposing reply text.
+  let nextLookupAt = 0;
   const checkThread = async (channel: string): Promise<PostResult | undefined> => {
+    const remaining = nextLookupAt - Date.now();
+    if (remaining > 0) return { kind: "rateLimited", retryAfterMs: remaining };
     try {
       if (!(await allowsThreadReply(channel))) return { kind: "rejected" };
     } catch (error) {
       const failure = postFailure(error);
+      if (failure.kind === "rateLimited") nextLookupAt = Math.max(nextLookupAt, Date.now() + failure.retryAfterMs);
       return failure.kind === "uncertain" ? { kind: "rateLimited", retryAfterMs: 0 } : failure;
     }
   };

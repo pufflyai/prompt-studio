@@ -244,6 +244,12 @@ const bindings = defineView({
       { id: "harnessId", label: l10n("bindings.harness", "Harness ID"), filterable: false },
       { id: "model", label: l10n("bindings.model", "Model ID"), filterable: false },
       { id: "agentId", label: l10n("bindings.agent", "Approved Supervisor ID"), filterable: false },
+      {
+        id: "pendingActivation",
+        label: l10n("bindings.pendingActivation", "Activation pending"),
+        type: "boolean",
+        filterable: false,
+      },
       { id: "enabled", label: l10n("views.desired", "Enabled"), type: "boolean", filterable: false },
       {
         id: "generation",

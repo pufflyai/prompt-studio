@@ -233,6 +233,21 @@ test.each([
   expect(attempts).toEqual(mode === "stream" ? ["start", "stop"] : ["post"]);
 });
 
+test("a lost response still recovers the admitted session when audience lookup is unavailable", async () => {
+  const { storage, drain, submitted, posts, transport } = await setup();
+  await acceptInbound(storage, root);
+  await drain();
+  await drain();
+  transport.audience = async () => false;
+  await drain();
+  expect(submitted).toHaveLength(1);
+  expect(posts).toHaveLength(0);
+  expect((await readInbound(storage, inboundId(root))).value).toMatchObject({
+    status: "submitted",
+    sessionId: "session-1",
+  });
+});
+
 test("a conversation whose audience changed after persistence never starts a session", async () => {
   const { storage, drain, submitted, posts, transport } = await setup();
   await acceptInbound(storage, root);

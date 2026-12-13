@@ -64,6 +64,7 @@ export const inboxIndexes: StorageRecordIndex[] = [
       harnessId: { path: ["harness", "harnessId"], type: "string" },
       model: { path: ["harness", "model"], type: "string" },
       agentId: { path: ["agentTarget", "agentId"], type: "string" },
+      pendingActivation: { path: ["pendingRetirement", "enableAfterRetirement"], type: "boolean" },
       retiringGeneration: { path: ["pendingRetirement", "previous", "generation"], type: "number" },
     },
   },

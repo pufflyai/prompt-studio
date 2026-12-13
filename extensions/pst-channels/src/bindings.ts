@@ -161,6 +161,20 @@ const disableBinding = defineCommand({
     const observed = await readBinding(ctx.storage, channelId);
     const { value } = observed;
     if (!value || value.generation !== generation) throw new Error("The binding changed. Use its current generation.");
+    if (value.pendingRetirement) {
+      // Revoke the requested activation even if the old Supervisor is offline.
+      // The reconciler must still fence the original binding before reuse.
+      const next = {
+        ...value,
+        generation: value.generation + 1,
+        enabled: false,
+        pendingRetirement: { ...value.pendingRetirement, enableAfterRetirement: false },
+      };
+      if (!(await writeBinding(ctx.storage, next, observed.record)))
+        throw new Error("The binding changed. Reload it first.");
+      await ctx.events.emit(channelsChanged, { section: "bindings" });
+      return;
+    }
     const pendingRetirement = bindingRetirement(value, false);
     await saveBindingChange(
       ctx,
