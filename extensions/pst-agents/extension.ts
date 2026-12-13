@@ -1,6 +1,7 @@
 import { defineExtension, defineKeybinding, defineSkill, l10n, packageAsset } from "@pstdio/sdk/extensions";
 import { openProjectAgent } from "./src/agent-directory";
 import { uiCommands } from "./src/agent-ui";
+import { agentWorkspace } from "./src/agent-workspace";
 import { commands } from "./src/commands";
 import { editorCommands, editorPages, editorViews } from "./src/editors";
 import { externalApprovalPage, externalApprovalView } from "./src/external-approval-ui";
@@ -25,6 +26,7 @@ export default defineExtension({
     ...externalTargetCommands,
   ],
   schedules: [routineSchedule],
+  workspaceTypes: [agentWorkspace],
   storageIndexes: [agentIndex, memoryIndex, runIndex, routineIndex, occurrenceIndex],
   resourceKinds: [agentResource, runResource, ...routineResources],
   views: [...views, ...editorViews, ...routineViews, externalApprovalView],

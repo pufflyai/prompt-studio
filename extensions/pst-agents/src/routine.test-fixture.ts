@@ -9,6 +9,7 @@ export async function routineFixture() {
   const receipts = new Map<string, SessionSubmissionReceipt>();
   const inputs: SessionSubmissionInput[] = [];
   let loseResponse = false;
+  const workspaces: string[] = [];
   const ctx = makeCommandContext({
     storage,
     params: {},
@@ -18,6 +19,12 @@ export async function routineFixture() {
       account: { projectSyncStatus: async () => ({ state: "local", offlineReady: true }) },
       workspaces: {
         get: async () => ({ id: "workspace", projectId: "test-project", rootPath: "/workspace" }),
+        getDefault: async () => ({ id: "workspace", projectId: "test-project", rootPath: "/workspace" }),
+        create: async () => {
+          const id = `agent-workspace-${workspaces.length + 1}`;
+          workspaces.push(id);
+          return { id, rootPath: "/workspace" } as never;
+        },
         getCapacity: async () => ({ deviceId: "device", deviceName: "Local", activeCount: 0, limit: null }),
       },
       sessions: {
@@ -69,7 +76,7 @@ export async function routineFixture() {
   const agent = await createAgent(ctx, {
     name: "Reviewer",
     identity: "Stay precise",
-    harness: { harnessId: "test" },
+    harness: { harnessId: "pstdio.harness-codex.harness.codex" },
     workspaceId: "workspace",
   });
   return {
@@ -77,6 +84,7 @@ export async function routineFixture() {
     agent,
     receipts,
     inputs,
+    workspaces,
     loseResponse: () => {
       loseResponse = true;
     },

@@ -60,7 +60,7 @@ export const activityList = defineCommand({
           id: run.id,
           createdAt: run.createdAt,
           kind: "message" as const,
-          actor: { name: agent.name },
+          actor: { name: "Supervisor" },
           markdown: Array.from(task).slice(0, 600).join(""),
           status,
           canOpen: Boolean(run.sessionId) || run.status === "uncertain" || run.status === "refused",
@@ -69,7 +69,7 @@ export const activityList = defineCommand({
       }),
     );
     return {
-      agent: { id: agent.id, name: agent.name, enabled: state.enabled },
+      agent: { id: agent.id, name: "Supervisor", enabled: state.enabled },
       stateRevision: state.revision,
       items,
       nextCursor: page.cursor,
@@ -88,7 +88,7 @@ export const settingsRead = defineCommand({
       readMemory(ctx.storage, agent.id, agent.memoryRevision),
     ]);
     return {
-      agent: { id: agent.id, name: agent.name, harness: agent.harness, workspaceId: agent.workspaceId },
+      agent: { id: agent.id, name: "Supervisor", harness: agent.harness, workspaceId: agent.workspaceId },
       identity,
       memory,
     };
