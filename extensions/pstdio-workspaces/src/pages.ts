@@ -7,6 +7,8 @@ import { actionView, changesView, historyView, summaryView, workspacesView } fro
 const mode = workbenchModes.project;
 const resource = { kinds: [workbenchResourceKinds.workspace] };
 const workspaceListTitle = l10n("page.workspaces", "Workspaces");
+const workspaceTitle = l10n("page.workspace", "Workspace");
+const sessionHistoryTitle = l10n("page.sessionHistory", "Session history");
 const filesSlot: PageSlot = {
   id: "files",
   region: "main",
@@ -67,7 +69,7 @@ export const files = definePage({
 });
 export const folder = definePage({
   id: "folder",
-  title: "Workspace",
+  title: workspaceTitle,
   icon: "folder",
   path: "folder",
   mode,
@@ -79,7 +81,7 @@ export const folder = definePage({
 });
 export const workspace = definePage({
   id: "workspace",
-  title: "Workspace",
+  title: workspaceTitle,
   icon: "folder-git-2",
   path: "workspace",
   mode,
@@ -102,7 +104,7 @@ export const workspace = definePage({
 });
 export const history = definePage({
   id: "history",
-  title: "Session history",
+  title: sessionHistoryTitle,
   icon: "history",
   path: "history",
   mode,
@@ -113,7 +115,7 @@ export const history = definePage({
     {
       id: "history",
       region: "main",
-      tab: { query: () => ({ label: "Session history" }) },
+      tab: { query: () => ({ label: sessionHistoryTitle }) },
       order: 1,
       item: { kind: "view", view: historyView.ref, presence: "open" },
     },
@@ -162,7 +164,7 @@ export const devicePage = definePage({
 
 export const overview = definePage({
   id: "overview",
-  title: "Workspace",
+  title: workspaceTitle,
   icon: "folder-git-2",
   path: "overview",
   mode,
@@ -173,7 +175,7 @@ export const overview = definePage({
     {
       id: "overview",
       region: "main",
-      tab: { query: () => ({ label: "Workspace" }) },
+      tab: { query: () => ({ label: workspaceTitle }) },
       order: 1,
       item: { kind: "view", view: summaryView.ref, presence: "open" },
     },

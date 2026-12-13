@@ -3,6 +3,8 @@
   "confirmation.deleteEntryButton": "Supprimer",
   "commands.sessionPresentation": "Lire la présentation de l’espace de travail de la session",
   "page.create": "Créer un espace de travail",
+  "page.sessionHistory": "Historique des sessions",
+  "page.workspace": "Espace de travail",
   "page.workspaces": "Espaces de travail",
   "relatedResources.title": "Ressources associées",
   "relatedResources.owner": "Propriétaire",
