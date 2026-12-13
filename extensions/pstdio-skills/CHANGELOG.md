@@ -1,5 +1,15 @@
 # Prompt Studio Skills
 
+## 0.46.4
+
+_2026-12-12_
+
+### Patch Changes
+
+- 2e36f91: Update dashboard and standalone extension dependencies to patched versions of Zod and cross-spawn.
+- 02e7e34: The extension skill explains when to keep a view preference on the device with the `device` scope.
+- da0bbfe: Point agents to `pst pstdio.planner start-work` and ticket Activity hand-ins instead of Planner's removed attempt and report commands. Git hand-ins name exact commit SHAs; work without Git omits the revision.
+
 ## 0.46.3
 
 _2026-12-08_
