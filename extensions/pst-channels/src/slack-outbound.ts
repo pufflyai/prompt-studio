@@ -74,6 +74,28 @@ export const openSlackOutbound = async ({
     throw new SlackConnectionError("offline", "Could not open Slack adapter state.");
   }
 
+  const allowsThreadReply = async (id: string) => {
+    const { channel } = await client.conversations.info({ channel: id });
+    return (
+      channel?.id === id &&
+      channel.is_ext_shared === false &&
+      channel.is_pending_ext_shared !== true &&
+      (!channel.context_team_id || channel.context_team_id === teamId) &&
+      !channel.shared_team_ids?.some((team) => team !== teamId) &&
+      !channel.pending_connected_team_ids?.length
+    );
+  };
+  // An unsuccessful lookup cannot have posted anything. Retry a transient
+  // lookup within the existing delivery window without exposing reply text.
+  const checkThread = async (channel: string): Promise<PostResult | undefined> => {
+    try {
+      if (!(await allowsThreadReply(channel))) return { kind: "rejected" };
+    } catch (error) {
+      const failure = postFailure(error);
+      return failure.kind === "uncertain" ? { kind: "rateLimited", retryAfterMs: 0 } : failure;
+    }
+  };
+
   return {
     botUserId: auth.user_id,
     close: () => chat.shutdown(),
@@ -81,6 +103,8 @@ export const openSlackOutbound = async ({
       const { channelId: channel, threadTs } = target;
       if (target.teamId !== teamId || !slackChannelId.test(channel) || !threadTs || !slackMessageId.test(threadTs))
         return { kind: "rejected" };
+      const unavailable = await checkThread(channel);
+      if (unavailable) return unavailable;
       try {
         if (action.kind === "start") {
           const result = await client.chat.startStream({
@@ -112,6 +136,10 @@ export const openSlackOutbound = async ({
       ) {
         return { kind: "rejected" };
       }
+      if (target.threadTs) {
+        const unavailable = await checkThread(target.channelId);
+        if (unavailable) return unavailable;
+      }
       try {
         const thread = adapter.encodeThreadId({ channel: target.channelId, threadTs: target.threadTs ?? "" });
         const receipt = await adapter.postMessage(thread, { markdown: text });
@@ -134,6 +162,7 @@ const definitiveRejection = new Set([
   "no_permission",
   "msg_too_long",
   "no_text",
+  "restricted_action_thread_locked",
 ]);
 
 const errorCode = (error: unknown) => (error && typeof error === "object" && "code" in error ? error.code : undefined);

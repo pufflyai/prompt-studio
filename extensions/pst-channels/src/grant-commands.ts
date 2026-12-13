@@ -46,6 +46,7 @@ const validId = (id: string | undefined): id is string => !!id && /^[a-zA-Z0-9._
 
 const issueGrant = defineCommand({
   id: "grants-issue",
+  requiresOwnerConfirmation: true,
   title: l10n("grants.issue", "Authorize Slack deliveries"),
   cli: { path: ["grants", "issue"] },
   params: issueGrantParams,
@@ -87,6 +88,7 @@ const issueGrant = defineCommand({
 
 const revokeGrant = defineCommand({
   id: "grants-revoke",
+  requiresOwnerConfirmation: true,
   title: l10n("grants.revoke", "Revoke Slack authorization"),
   cli: { path: ["grants", "revoke"] },
   params: { rowId: params.text({ required: true, label: l10n("send.grant", "Authorization grant ID") }) },

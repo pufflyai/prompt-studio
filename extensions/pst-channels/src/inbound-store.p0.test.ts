@@ -1,7 +1,18 @@
 import { expect, test } from "bun:test";
 import { createMemoryStorage } from "@pstdio/sdk/testing";
-import { acceptInbound, type Binding, inboundId, inboxIndexes, readInbound, writeBinding } from "./inbound-store";
+import {
+  acceptInbound,
+  type Binding,
+  inboundId,
+  inboxIndexes,
+  pendingInbound,
+  readInbound,
+  writeBinding,
+} from "./inbound-store";
 import type { SlackMessage } from "./slack-ingress";
+import { channelIndexes } from "./store";
+
+const indexes = [...channelIndexes, ...inboxIndexes];
 
 const binding: Binding = {
   schema: 1,
@@ -35,12 +46,12 @@ const reply: SlackMessage = {
 };
 
 test("only an authorized mention starts a public-channel thread and replies link to it", async () => {
-  const storage = createMemoryStorage({ indexes: inboxIndexes });
+  const storage = createMemoryStorage({ indexes });
   await writeBinding(storage, binding);
   const event = { ...root, kind: "message" as const };
   expect(await acceptInbound(storage, event)).toBe("ignored");
   expect(await acceptInbound(storage, { ...root, senderId: "U456" })).toBe("ignored");
-  expect(await acceptInbound(storage, reply)).toBe("ignored");
+  expect(await acceptInbound(storage, reply)).toBe("retry");
   expect(await acceptInbound(storage, root)).toBe("persisted");
   expect(await acceptInbound(storage, reply)).toBe("persisted");
 
@@ -51,8 +62,32 @@ test("only an authorized mention starts a public-channel thread and replies link
   expect(JSON.stringify(first.value)).not.toContain("start task");
 });
 
+test("dispatches a thread in durable acceptance order when Slack redelivers an older message", async () => {
+  const storage = createMemoryStorage({ indexes });
+  await writeBinding(storage, binding);
+  const laterReply = { ...reply, eventId: "Ev125", messageTs: "1710000002.000001" };
+  for (const event of [root, laterReply, reply]) {
+    expect(await acceptInbound(storage, event)).toBe("persisted");
+  }
+  const pending = await pendingInbound(storage, 10);
+  expect(pending.records.map(({ fields }) => fields.id)).toEqual([root, laterReply, reply].map(inboundId));
+});
+
+test("concurrent first admissions each have a distinct accepted position", async () => {
+  const storage = createMemoryStorage({ indexes });
+  await writeBinding(storage, binding);
+  const secondRoot = { ...root, eventId: "Ev125", threadTs: reply.messageTs, messageTs: reply.messageTs };
+  const receipts = await Promise.all([acceptInbound(storage, root), acceptInbound(storage, secondRoot)]);
+  expect(receipts).toContain("persisted");
+  expect(await acceptInbound(storage, root)).toBe("persisted");
+  expect(await acceptInbound(storage, secondRoot)).toBe("persisted");
+  const first = (await readInbound(storage, inboundId(root))).value!;
+  const second = (await readInbound(storage, inboundId(secondRoot))).value!;
+  expect(first.createdAt).not.toBe(second.createdAt);
+});
+
 test("replaying a provider identity cannot execute it in a reset generation", async () => {
-  const storage = createMemoryStorage({ indexes: inboxIndexes });
+  const storage = createMemoryStorage({ indexes });
   await writeBinding(storage, binding);
   expect(await acceptInbound(storage, root)).toBe("persisted");
   const original = await readInbound(storage, inboundId(root));
@@ -66,7 +101,7 @@ test("replaying a provider identity cannot execute it in a reset generation", as
 });
 
 test("a disable that wins before persistence leaves admitted work fenced against its old binding", async () => {
-  const storage = createMemoryStorage({ indexes: inboxIndexes });
+  const storage = createMemoryStorage({ indexes });
   await writeBinding(storage, binding);
   await writeBinding(storage, { ...binding, enabled: false, generation: 2 });
   expect(await acceptInbound(storage, root)).toBe("ignored");
@@ -74,7 +109,7 @@ test("a disable that wins before persistence leaves admitted work fenced against
 });
 
 test("the bounded inbox defers a new event while still acknowledging a durable replay", async () => {
-  const storage = createMemoryStorage({ indexes: inboxIndexes });
+  const storage = createMemoryStorage({ indexes });
   await writeBinding(storage, binding);
   for (let index = 0; index < 100; index++) {
     const messageTs = `${1710000000 + index}.000001`;

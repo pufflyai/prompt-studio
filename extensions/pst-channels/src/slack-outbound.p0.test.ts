@@ -59,13 +59,20 @@ test("the pinned adapter verifies the installation, posts one final message and 
 test("uses the qualified Slack stream methods with the exact same recipient, thread and returned message", async () => {
   const calls: [string, Record<string, FormDataEntryValue>][] = [];
   const messageId = "1710000000.000002";
+  let external = false;
+  let locked = false;
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
     async fetch(request) {
       const method = new URL(request.url).pathname;
       if (method === "/api/auth.test") return Response.json({ ok: true, team_id: "T123", user_id: "U123" });
+      if (method === "/api/conversations.info") {
+        expect((await request.formData()).get("channel")).toBe("C123");
+        return Response.json({ ok: true, channel: { id: "C123", is_ext_shared: external } });
+      }
       calls.push([method, Object.fromEntries(await request.formData())]);
+      if (locked) return Response.json({ ok: false, error: "restricted_action_thread_locked" });
       return Response.json({ ok: true, ts: messageId });
     },
   });
@@ -108,6 +115,17 @@ test("uses the qualified Slack stream methods with the exact same recipient, thr
         ["/api/chat.appendStream", { channel: target.channelId, ts: messageId, markdown_text: "second" }],
         ["/api/chat.stopStream", { channel: target.channelId, ts: messageId }],
       ]);
+      locked = true;
+      const start = { kind: "start" as const, recipientId: "U456", text: "first" };
+      expect(await transport.stream!({ target, action: start })).toEqual({ kind: "rejected" });
+      const callsBeforeShare = calls.length;
+      external = true;
+      expect(await transport.post({ target, text: "later reply" })).toEqual({ kind: "rejected" });
+      expect(await transport.stream!({ target, action: start })).toEqual({ kind: "rejected" });
+      expect(await transport.stream!({ target, action: { kind: "append", messageId, text: "later" } })).toEqual({
+        kind: "rejected",
+      });
+      expect(calls).toHaveLength(callsBeforeShare);
     } finally {
       await transport.close();
     }

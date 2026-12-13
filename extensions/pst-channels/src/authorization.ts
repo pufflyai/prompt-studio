@@ -9,6 +9,7 @@ import type {
 import type { Delivery } from "./delivery";
 import { maxSlackMessageLength } from "./gateway-protocol";
 import {
+  connectionDeliveryGeneration,
   type Destination,
   readConnection,
   readDelivery,
@@ -251,7 +252,11 @@ export const admitAuthorizedDelivery = async (
       id,
       revision: 1,
       destination: grant.destination,
-      target: { teamId: grant.teamId, channelId: grant.channelId, generation: connection.generation },
+      target: {
+        teamId: grant.teamId,
+        channelId: grant.channelId,
+        generation: connectionDeliveryGeneration(connection),
+      },
       grantId: grant.id,
       payloadDigest,
       grantRevision: record.revision,

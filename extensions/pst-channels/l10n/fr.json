@@ -3,6 +3,7 @@
   "conversations.missingReply": "La session s’est terminée sans réponse finale pour cette demande.",
   "conversations.conflict": "La demande enregistrée a changé. Vérifiez la session avant de réessayer.",
   "bindings.agent": "Identifiant du Supervisor approuvé",
+  "bindings.prepareApproval": "Vérifier l’autorisation de liaison à Supervisor",
   "bindings.replyFinal": "Un seul message final",
   "bindings.replyMode": "Format des réponses",
   "bindings.replyMultipart": "Plusieurs messages",
@@ -15,6 +16,7 @@
   "conversations.bindingChanged": "La liaison Slack a changé avant la fin de la demande. Vérifiez la liaison actuelle.",
   "conversations.deliveryUncertain": "Impossible de confirmer l’envoi. Vérifiez le fil Slack avant de renvoyer la réponse.",
   "conversations.deliveryFailed": "La réponse n’a pas pu être envoyée. Vérifiez la connexion Slack.",
+  "conversations.deliveryAbandoned": "L’envoi du reste de la réponse a été interrompu.",
   "conversations.deliveryAccessDenied": "L’envoi de réponses n’est plus autorisé pour cette conversation. Vérifiez la liaison Slack.",
   "conversations.deliveryRejected": "Slack a refusé la réponse. Vérifiez la connexion et les autorisations de l’application dans le canal.",
   "conversations.deliveryRateLimited": "Slack a limité les envois de réponses. Vérifiez le fil Slack.",
@@ -29,6 +31,7 @@
   "grants.subjectHuman": "Mes actions dans le tableau de bord",
   "grants.subjectSessionRequest": "Demande de session précise",
   "grants.subjectAutomation": "Exécution d’automatisation précise",
+  "send.ownerTitle": "Envoyer un message Slack en tant que propriétaire du projet",
   "views.deliveries": "Envois",
   "views.error": "Problème",
   "views.title": "Canaux"

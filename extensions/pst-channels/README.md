@@ -47,6 +47,8 @@ The adapter state stores expiry, subscription, lock and queue metadata in local 
 
 ## Accept Slack threads
 
+Grant the bot the read scope for each conversation type it can reply to. Use `channels:read` for public channels, `groups:read` for private channels, `im:read` for DMs, and `mpim:read` for group DMs. Channels checks the current audience before every thread reply and withholds the reply if Slack reports an external or pending share, or the audience cannot be verified.
+
 1. Enable Socket Mode and event subscriptions in the same Slack app. Give its app-level token the `connections:write` scope. Set `CHANNELS_SLACK_APP_TOKEN` in the Prompt Studio launch environment and grant it for this project and extension source.
 2. Subscribe to `app_mention` and the message events for conversations the bot will handle, such as `message.channels`, `message.groups` or `message.im`. Give the bot the corresponding read scopes and invite it to the authorized channels. Use the same app installation for both tokens.
 3. Stop the connection, set the exact Slack App ID through **Configure Slack inbound**, and restart. In **Bindings**, choose the exact channel or DM, allowed Slack member IDs, and either an installed harness or Supervisor. All members who can see that thread can see the assistant's replies.
@@ -62,7 +64,7 @@ Open **Supervisor → Instructions → Channels**. Choose **Allow access** for a
 
 In **Channels**, enter the approved Supervisor ID in the binding and leave the harness and model blank. A thread stays on that agent and its dedicated session. Changing an approved Instructions or memory revision requires a renewed approval and binding. Replacing or disabling a binding retires its previous generation before publishing the local change. A missing or incompatible Supervisor extension stops the route and shows an unavailable target. Harness-only bindings work with Channels installed by itself.
 
-The version 1 command contract uses the public Supervisor references `external-policy`, `external-start`, `external-continue`, and `external-receipt`. Approval lookup requires the host-verified project owner. Session operations require the original Channels supervisor automation on the assigned device. Requests pin the approval revision, Slack installation, channel, thread and binding generation. A different audience creates a different session partition.
+The version 1 command contract uses the public Supervisor references `external-policy`, `external-fence-binding`, `external-start`, `external-continue`, and `external-receipt`. A project owner approves the target in Supervisor. When the owner changes a Slack binding, a verified Channels job looks up that approval or retires the previous binding. Session operations require the original Channels supervisor automation on the assigned device. Requests pin the approval revision, Slack installation, channel, thread and binding generation. A different audience creates a different session partition.
 
 ## Choose a reply format
 

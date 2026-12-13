@@ -11,6 +11,7 @@ import { requeueDelivery, resolveDelivery } from "./delivery";
 import { slackChannelId } from "./gateway-protocol";
 import {
   channelsChanged,
+  connectionDeliveryGeneration,
   deliveryJournal,
   listDeliveries,
   listDestinations,
@@ -132,6 +133,22 @@ const testDestination = defineCommand({
   run: (ctx, input) => send.run(ctx, { ...input, message: "Prompt Studio Slack connection test." }),
 });
 
+const ownerSend = defineCommand({
+  id: "send-owner",
+  title: l10n("send.ownerTitle", "Send Slack message as project owner"),
+  requiresOwnerConfirmation: true,
+  params: send.params,
+  run: send.run,
+});
+
+const ownerTestDestination = defineCommand({
+  id: "test-owner",
+  title: testDestination.title,
+  requiresOwnerConfirmation: true,
+  params: testDestination.params,
+  run: testDestination.run,
+});
+
 const deliveries = defineCommand({
   id: "deliveries-list",
   title: l10n("deliveries.list", "List Slack deliveries"),
@@ -178,6 +195,7 @@ export const resolveParams = {
 
 const resolve = defineCommand({
   id: "deliveries-resolve",
+  requiresOwnerConfirmation: true,
   title: l10n("deliveries.resolve", "Resolve uncertain delivery"),
   cli: { path: ["deliveries", "resolve"] },
   params: resolveParams,
@@ -211,7 +229,7 @@ const retryDelivery = defineCommand({
     const { value: connection } = await readConnection(ctx.storage);
     if (
       !connection?.desired ||
-      connection.generation !== delivery.target.generation ||
+      connectionDeliveryGeneration(connection) !== delivery.target.generation ||
       connection.deviceId !== authority.deviceId
     ) {
       throw channelError("connection_disabled", "The original connection generation is no longer active.");
@@ -222,6 +240,14 @@ const retryDelivery = defineCommand({
   },
 });
 
+const ownerRetryDelivery = defineCommand({
+  id: "deliveries-retry-owner",
+  title: retryDelivery.title,
+  requiresOwnerConfirmation: true,
+  params: retryDelivery.params,
+  run: retryDelivery.run,
+});
+
 const publicDelivery = <T extends import("./delivery").Delivery>(item: T) => ({
   id: item.id,
   revision: item.revision,
@@ -229,6 +255,7 @@ const publicDelivery = <T extends import("./delivery").Delivery>(item: T) => ({
   target: item.target,
   status: item.status,
   attempts: item.attempts,
+  ...(item.streamAction ? { streamAction: item.streamAction } : {}),
   receipt: item.receipt,
   error: item.error,
   retryAt: item.retryAt,
@@ -240,9 +267,12 @@ export const channelCommands = {
   configureDestination,
   destinations,
   send,
+  ownerSend,
   testDestination,
+  ownerTestDestination,
   deliveries,
   showDelivery,
   resolve,
   retryDelivery,
+  ownerRetryDelivery,
 };

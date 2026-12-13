@@ -6,11 +6,11 @@ import {
   type SessionSubmissionReceipt,
 } from "@pstdio/sdk/extensions";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
-import type { DeliveryTransport } from "./delivery";
+import { type DeliveryTransport, resolveDelivery } from "./delivery";
 import { acceptInbound, type Binding, inboundId, inboxIndexes, readInbound, writeBinding } from "./inbound-store";
 import { drainInbound } from "./inbound-worker";
 import type { SlackMessage } from "./slack-ingress";
-import { type Connection, channelIndexes } from "./store";
+import { type Connection, channelIndexes, deliveryJournal, listDeliveries } from "./store";
 import { channelViews } from "./views";
 
 const binding: Binding = {
@@ -192,6 +192,41 @@ test("reset after admission suppresses the old response and gives follow-ups a f
   await drain();
   expect(submitted[1]?.target).toMatchObject({ kind: "new" });
   expect((await readInbound(storage, inboundId(reply))).value?.priorSessionId).toBe("session-1");
+});
+
+test.each([
+  "final",
+  "multipart",
+  "stream",
+] as const)("an operator can confirm an uncertain %s reply and the conversation settles without resending", async (mode) => {
+  const { storage, drain, finish, transport } = await setup();
+  await writeBinding(storage, mode === "final" ? binding : { ...binding, replyMode: mode });
+  const attempts: string[] = [];
+  const messageId = "1710000010.123456";
+  transport.post = async () => {
+    attempts.push("post");
+    return { kind: "uncertain" };
+  };
+  transport.stream = async ({ action }) => {
+    attempts.push(action.kind);
+    return action.kind === "start" ? { kind: "uncertain" } : { kind: "delivered", messageId };
+  };
+  await acceptInbound(storage, root);
+  await drain();
+  await drain();
+  finish(0);
+  await drain();
+  await drain();
+  expect((await readInbound(storage, inboundId(root))).value?.status).toBe("uncertain");
+  const { records } = await listDeliveries(storage);
+  expect(records).toHaveLength(1);
+  const { id, revision } = records[0]!.fields;
+  await resolveDelivery(deliveryJournal(storage), String(id), Number(revision), { kind: "confirm", messageId });
+  await drain();
+  await drain();
+  expect((await readInbound(storage, inboundId(root))).value).toMatchObject({ status: "completed" });
+  expect((await readInbound(storage, inboundId(root))).value?.diagnostic).toBeUndefined();
+  expect(attempts).toEqual(mode === "stream" ? ["start", "stop"] : ["post"]);
 });
 
 test("a failed Agents command after durable admission leaves the Slack event recoverable", async () => {

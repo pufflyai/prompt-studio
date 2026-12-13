@@ -28,9 +28,13 @@ export type Connection = {
   workspaceId: string;
   desired: boolean;
   generation: number;
+  deliveryGeneration?: number;
   health: Health;
   runId: string | null;
 };
+
+export const connectionDeliveryGeneration = (connection: Connection) =>
+  connection.deliveryGeneration ?? connection.generation;
 
 export type Destination = {
   schema: 1;
@@ -70,7 +74,7 @@ export const channelIndexes: StorageRecordIndex[] = [
     name: "deliveries",
     keyPrefix: "delivery/",
     orderBy: [{ field: "createdAt", direction: "desc" }],
-    equality: ["status"],
+    equality: ["status", "id"],
     alternateOrders: [[{ field: "createdAt", direction: "asc" }]],
     fields: {
       id: { path: ["id"], type: "string" },
@@ -79,6 +83,7 @@ export const channelIndexes: StorageRecordIndex[] = [
       status: { path: ["status"], type: "string" },
       grantRevision: { path: ["grantRevision"], type: "string" },
       receipt: { path: ["receipt"], type: "string" },
+      streamAction: { path: ["streamAction"], type: "string" },
       error: { path: ["error"], type: "string" },
       retryAt: { path: ["retryAt"], type: "number" },
       createdAt: { path: ["createdAt"], type: "number" },

@@ -1,6 +1,6 @@
 import { type CommandContext, defineCommand, l10n, params } from "@pstdio/sdk/extensions";
-import { fenceAgentBinding, resolveAgentApproval } from "./agent-target";
 import { channelError, ownerPrincipal, requireTaskAuthority } from "./authorization";
+import { prepareBindingApproval, verifyBindingApproval } from "./binding-approval";
 import { slackChannelId } from "./gateway-protocol";
 import { type Binding, readBinding, writeBinding } from "./inbound-store";
 import { slackAppId } from "./slack-ingress";
@@ -57,6 +57,7 @@ const ownerConnection = async (ctx: CommandContext) => {
 
 const configureInbound = defineCommand({
   id: "connections-inbound",
+  requiresOwnerConfirmation: true,
   title: l10n("connections.inbound", "Configure Slack inbound"),
   cli: { path: ["connections", "inbound"] },
   params: inboundAppParams,
@@ -75,11 +76,12 @@ const configureInbound = defineCommand({
 
 const configureBinding = defineCommand({
   id: "bindings-configure",
+  requiresOwnerConfirmation: true,
   title: l10n("bindings.configure", "Save Slack binding"),
   cli: { path: ["bindings", "configure"] },
   params: bindingParams,
   async run(ctx, { channelId, senderIds, harnessId, agentId, model, generation, replyMode }) {
-    const { value: connection } = await ownerConnection(ctx);
+    const { record: connectionRecord, value: connection } = await ownerConnection(ctx);
     if (!connection.inboundAppId) throw new Error("Configure a Slack Socket Mode app before creating a binding.");
     const allowed = [...new Set(senderIds.split(/[\s,]+/).filter(Boolean))].sort();
     if (
@@ -95,16 +97,16 @@ const configureBinding = defineCommand({
     if (Boolean(harnessId) === Boolean(agentId) || (agentId && model)) {
       throw new Error("Choose one harness or an approved Supervisor.");
     }
-    const target = agentId
-      ? {
-          agentTarget: await resolveAgentApproval(ctx, {
+    const agentTarget =
+      agentId || (observed.value?.enabled && observed.value.agentTarget)
+        ? await verifyBindingApproval(ctx, {
             agentId,
             channelId,
-            teamId: connection.teamId,
-            appId: connection.inboundAppId,
-          }),
-        }
-      : { harness: { harnessId: harnessId!, ...(model ? { model } : {}) } };
+            generation,
+            connectionRevision: connectionRecord.revision,
+          })
+        : undefined;
+    const target = agentTarget ? { agentTarget } : { harness: { harnessId: harnessId!, ...(model ? { model } : {}) } };
     const next: Binding = {
       schema: 1,
       generation: (generation ?? 0) + 1,
@@ -117,7 +119,6 @@ const configureBinding = defineCommand({
       ...target,
       ...(replyMode === "multipart" || replyMode === "stream" ? { replyMode } : {}),
     };
-    await fenceAgentBinding(ctx, observed.value);
     if (!(await writeBinding(ctx.storage, next, observed.record)))
       throw new Error("The binding changed. Reload it first.");
     await ctx.events.emit(channelsChanged, { section: "bindings" });
@@ -127,14 +128,17 @@ const configureBinding = defineCommand({
 
 const disableBinding = defineCommand({
   id: "bindings-disable",
+  requiresOwnerConfirmation: true,
   title: l10n("bindings.disable", "Disable Slack binding"),
   cli: { path: ["bindings", "disable"] },
   params: { channelId: channelIdParam, generation: expectedGeneration },
   async run(ctx, { channelId, generation }) {
-    await ownerConnection(ctx);
+    const { record: connectionRecord } = await ownerConnection(ctx);
     const { record, value } = await readBinding(ctx.storage, channelId);
     if (!value || value.generation !== generation) throw new Error("The binding changed. Use its current generation.");
-    await fenceAgentBinding(ctx, value);
+    if (value.enabled && value.agentTarget) {
+      await verifyBindingApproval(ctx, { channelId, generation, connectionRevision: connectionRecord.revision });
+    }
     if (!(await writeBinding(ctx.storage, { ...value, enabled: false, generation: value.generation + 1 }, record))) {
       throw new Error("The binding changed. Reload it first.");
     }
@@ -153,4 +157,10 @@ const listBindings = defineCommand({
   },
 });
 
-export const inboundCommands = { configureInbound, configureBinding, disableBinding, listBindings };
+export const inboundCommands = {
+  configureInbound,
+  configureBinding,
+  disableBinding,
+  listBindings,
+  prepareBindingApproval,
+};

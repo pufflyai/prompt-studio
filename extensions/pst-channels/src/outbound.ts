@@ -3,7 +3,14 @@ import type { CommandContext } from "@pstdio/sdk/extensions";
 import { deliveryGrantAllows } from "./authorization";
 import { type Delivery, type DeliveryTransport, dispatchDelivery } from "./delivery";
 import { drainInbound } from "./inbound-worker";
-import { type Connection, channelsChanged, deliveryJournal, readConnection, readDeliveryText } from "./store";
+import {
+  type Connection,
+  channelsChanged,
+  connectionDeliveryGeneration,
+  deliveryJournal,
+  readConnection,
+  readDeliveryText,
+} from "./store";
 
 const lookupPending = async (ctx: CommandContext, status: "queued" | "failed") =>
   ctx.storage.records.query({
@@ -51,7 +58,7 @@ export const outboundWorker = async (
     if (
       signal.aborted ||
       delivery.target.teamId !== running.teamId ||
-      delivery.target.generation !== running.generation ||
+      delivery.target.generation !== connectionDeliveryGeneration(running) ||
       !(await localGateway())
     )
       return false;
@@ -67,7 +74,9 @@ export const outboundWorker = async (
       const result = await dispatchDelivery({
         id: fields.id,
         journal,
-        transport,
+        transport: {
+          post: ({ target, text }) => transport.post({ target: { ...target, generation: running.generation }, text }),
+        },
         workerId: running.runId,
         authorize,
         loadText: (pending) => readDeliveryText(ctx.storage, pending),

@@ -13,6 +13,8 @@ export type Delivery = {
   grantRevision?: string;
   grantSubject?: GrantSubject;
   workerId?: string;
+  streamAction?: SlackStreamAction["kind"];
+  expectedReceipt?: string;
   status: DeliveryStatus;
   attempts: number;
   receipt: string | null;
@@ -147,6 +149,9 @@ export const resolveDelivery = async (
   }
   if (decision.kind === "confirm" && !slackMessageId.test(decision.messageId)) {
     throw new Error("Enter the Slack message timestamp from the confirmed post.");
+  }
+  if (decision.kind === "confirm" && current.expectedReceipt && current.expectedReceipt !== decision.messageId) {
+    throw new Error("Enter the timestamp of the original Slack stream.");
   }
   const next = await update(
     journal,

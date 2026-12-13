@@ -39,6 +39,7 @@ const messages = {
     "conversations.deliveryFailed",
     "The reply could not be delivered. Check the Slack connection.",
   ),
+  delivery_abandoned: l10n("conversations.deliveryAbandoned", "The remaining reply delivery was stopped."),
   access_denied: l10n(
     "conversations.deliveryAccessDenied",
     "This conversation is no longer authorized to send replies. Check the Slack binding.",

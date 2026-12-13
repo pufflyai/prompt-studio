@@ -14,6 +14,7 @@ import { slackTeamId } from "./gateway-protocol";
 import {
   type Connection,
   channelsChanged,
+  connectionDeliveryGeneration,
   type Health,
   readConnection,
   reconcileInterruptedDeliveries,
@@ -102,7 +103,16 @@ const begin = async (ctx: ExtensionContextBase, expectedRevision?: string) => {
     if (value.desired) return value;
     throw new Error("Wait for the previous connection process to finish stopping.");
   }
-  const next = { ...value, desired: true, health: "queued" as const, generation: value.generation + 1, runId: null };
+  const generation = value.generation + 1;
+  const next: Connection = {
+    ...value,
+    desired: true,
+    health: "queued",
+    generation,
+    // Crash recovery starts a new worker for the same authorized connection.
+    deliveryGeneration: value.desired ? connectionDeliveryGeneration(value) : generation,
+    runId: null,
+  };
   if (!(await writeConnection(ctx.storage, record, next))) {
     throw new Error("The connection changed. Reload it before starting.");
   }

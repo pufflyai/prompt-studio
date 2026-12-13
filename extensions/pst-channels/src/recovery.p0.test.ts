@@ -70,10 +70,16 @@ test("an enabled connection with a finished offline worker starts a fresh genera
     await command.run(ctx, {});
     expect(runs).toEqual(["slack:2"]);
     const state = (await readConnection(storage)).value;
-    expect(state).toMatchObject({ runId: "slack:2", generation: 2, health: "queued" });
+    expect(state).toMatchObject({ runId: "slack:2", generation: 2, deliveryGeneration: 1, health: "queued" });
     await connectionCommands.start.run(ctx, {});
     expect(runs).toEqual(["slack:2"]);
   }
+});
+
+test("an explicitly restarted connection retires the previous delivery generation", async () => {
+  const { ctx, storage } = await setup(baseConnection);
+  await connectionCommands.restart.run(ctx, {});
+  expect((await readConnection(storage)).value).toMatchObject({ generation: 2, deliveryGeneration: 2 });
 });
 
 test("reconciliation finishes an interrupted stop without starting a gateway", async () => {

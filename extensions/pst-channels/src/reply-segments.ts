@@ -1,3 +1,4 @@
+import type { CommandContext, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import type { DeliveryStatus } from "./delivery";
 import { maxSlackMessageLength } from "./gateway-protocol";
 
@@ -49,4 +50,38 @@ export const reconcileReplySegments = async (
     if (next !== "delivered") return next;
   }
   return "delivered";
+};
+
+type ConversationMessages = Awaited<ReturnType<CommandContext["sessions"]["getConversation"]>>["messages"];
+
+export const finalSlackText = (
+  receipt: SessionSubmissionReceipt,
+  messages: ConversationMessages,
+  limit = maxSlackMessageLength,
+) => {
+  const ids = new Set(receipt.assistantMessageIds);
+  let last: ConversationMessages[number] | undefined;
+  for (let index = messages.length - 1; index >= 0; index--) {
+    const message = messages[index];
+    if (message?.role === "assistant" && ids.has(message.id)) {
+      last = message;
+      break;
+    }
+  }
+  if (!last) return "";
+  let afterTool = 0;
+  for (let index = 0; index < last.parts.length; index++) {
+    if (last.parts[index]?.type === "tool") afterTool = index + 1;
+  }
+  const parts: string[] = [];
+  let length = 0;
+  for (const part of last.parts.slice(afterTool)) {
+    if (part.type !== "text") continue;
+    const available = limit - length;
+    parts.push(part.text.slice(0, available));
+    length += part.text.length;
+    if (length >= limit) break;
+  }
+  const text = parts.join("").trim();
+  return length > limit ? `${text.slice(0, limit - 1).replace(/[\uD800-\uDBFF]$/, "")}…` : text;
 };

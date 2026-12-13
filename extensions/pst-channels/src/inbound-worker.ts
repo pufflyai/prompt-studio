@@ -1,7 +1,6 @@
 import type { CommandContext, SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { admissionErrorCode, resolveAgentRequest } from "./agent-target";
 import { type Delivery, type DeliveryAuthorization, type DeliveryTransport, dispatchDelivery } from "./delivery";
-import { maxSlackMessageLength } from "./gateway-protocol";
 import {
   allowsInbound,
   type Inbound,
@@ -14,53 +13,27 @@ import {
   writeInbound,
   writeThread,
 } from "./inbound-store";
-import { maxSlackReplyLength, planReplySegments, reconcileReplySegments } from "./reply-segments";
+import { finalSlackText, maxSlackReplyLength, planReplySegments, reconcileReplySegments } from "./reply-segments";
 import { maxSlackStreamLength, streamSlackReply } from "./reply-stream";
 import { type Connection, channelsChanged, deliveryJournal, readDeliveryText, save, stageDelivery } from "./store";
 
-type ConversationMessages = Awaited<ReturnType<CommandContext["sessions"]["getConversation"]>>["messages"];
-
-export const finalSlackText = (
-  receipt: SessionSubmissionReceipt,
-  messages: ConversationMessages,
-  limit = maxSlackMessageLength,
-) => {
-  const ids = new Set(receipt.assistantMessageIds);
-  let last: ConversationMessages[number] | undefined;
-  for (let index = messages.length - 1; index >= 0; index--) {
-    const message = messages[index];
-    if (message?.role === "assistant" && ids.has(message.id)) {
-      last = message;
-      break;
-    }
-  }
-  if (!last) return "";
-  let afterTool = 0;
-  for (let index = 0; index < last.parts.length; index++) {
-    if (last.parts[index]?.type === "tool") afterTool = index + 1;
-  }
-  const parts: string[] = [];
-  let length = 0;
-  for (const part of last.parts.slice(afterTool)) {
-    if (part.type !== "text") continue;
-    const available = limit - length;
-    parts.push(part.text.slice(0, available));
-    length += part.text.length;
-    if (length >= limit) break;
-  }
-  const text = parts.join("").trim();
-  return length > limit ? `${text.slice(0, limit - 1).replace(/[\uD800-\uDBFF]$/, "")}…` : text;
-};
-
 const keyOf = (event: Inbound) => `slack:${event.id}:${event.generation}`;
 const replyId = (event: Inbound) => `slack-reply-${event.id}-${event.generation}`;
-const setStatus = async (ctx: CommandContext, event: Inbound, status: Inbound["status"], diagnostic?: string) => {
+const setStatus = async (
+  ctx: CommandContext,
+  event: Inbound,
+  status: Inbound["status"],
+  diagnostic?: string,
+  waitingForDeliveryId?: string,
+) => {
   const current = await readInbound(ctx.storage, event.id);
   if (current.value?.status !== event.status) return false;
+  const { diagnostic: _previousDiagnostic, waitingForDeliveryId: _previousDelivery, ...request } = event;
   const saved = await writeInbound(ctx.storage, current.record, {
-    ...event,
+    ...request,
     status,
     ...(diagnostic ? { diagnostic } : {}),
+    ...(waitingForDeliveryId ? { waitingForDeliveryId } : {}),
   });
   if (saved) await ctx.events.emit(channelsChanged, { section: "conversations" });
   return saved;
@@ -215,9 +188,14 @@ const sendMultipart = async (
   const plan = planReplySegments(event.conversationId, receipt.requestId, text);
   const journal = deliveryJournal(ctx.storage);
   let failed: Delivery | undefined;
+  let waitingForDeliveryId: string | undefined;
+  const readStatus = (delivery: Delivery | undefined) => {
+    if (delivery?.status === "sending" || delivery?.status === "uncertain") waitingForDeliveryId = delivery.id;
+    return delivery?.status;
+  };
   const status = await reconcileReplySegments(plan, {
     async read(id) {
-      return (await journal.read(id))?.status;
+      return readStatus(await journal.read(id));
     },
     async send(part) {
       const permission = await authorize();
@@ -226,13 +204,14 @@ const sendMultipart = async (
       const pending = (await journal.read(part.id)) ?? (await replyDelivery(ctx, event, part.id, part.text));
       const result = await dispatchReply(ctx, pending, running, transport, authorize);
       if (result?.status === "failed") failed = result;
-      return result?.status ?? "queued";
+      return readStatus(result) ?? "queued";
     },
   });
   if (status === "delivered") return setStatus(ctx, event, "completed");
-  if (status === "uncertain" || status === "abandoned") {
-    return setStatus(ctx, event, "uncertain", "delivery_uncertain");
+  if (status === "uncertain" || status === "sending") {
+    return setStatus(ctx, event, "uncertain", "delivery_uncertain", waitingForDeliveryId);
   }
+  if (status === "abandoned") return setStatus(ctx, event, "failed", "delivery_abandoned");
   if (failed?.retryAt === null) return setStatus(ctx, event, "failed", failed.error ?? "delivery_failed");
 };
 
@@ -254,9 +233,10 @@ const sendReply = async (
   const result = await dispatchReply(ctx, reply, running, transport, authorize);
   if (!result) return;
   if (result.status === "delivered") return setStatus(ctx, event, "completed");
-  if (result.status === "uncertain" || result.status === "abandoned") {
-    return setStatus(ctx, event, "uncertain", "delivery_uncertain");
+  if (result.status === "uncertain") {
+    return setStatus(ctx, event, "uncertain", "delivery_uncertain", result.id);
   }
+  if (result.status === "abandoned") return setStatus(ctx, event, "failed", "delivery_abandoned");
   if (result.status === "failed" && result.retryAt === null) {
     return setStatus(ctx, event, "failed", result.error ?? "delivery_failed");
   }
@@ -272,9 +252,18 @@ const sendStreamReply = async (
 ) => {
   const text = await readFinal(ctx, receipt, maxSlackStreamLength);
   if (!text) return setStatus(ctx, event, "failed", "missing_reply");
-  const status = await streamSlackReply({ ctx, event, requestId: receipt.requestId, running, stream, authorize, text });
+  const { status, waitingForDeliveryId } = await streamSlackReply({
+    ctx,
+    event,
+    requestId: receipt.requestId,
+    running,
+    stream,
+    authorize,
+    text,
+  });
   if (status === "delivered") return setStatus(ctx, event, "completed");
-  if (status === "uncertain") return setStatus(ctx, event, "uncertain", "delivery_uncertain");
+  if (status === "uncertain") return setStatus(ctx, event, "uncertain", "delivery_uncertain", waitingForDeliveryId);
+  if (status === "abandoned") return setStatus(ctx, event, "failed", "delivery_abandoned");
   if (status === "failed") return setStatus(ctx, event, "failed", "delivery_failed");
 };
 
