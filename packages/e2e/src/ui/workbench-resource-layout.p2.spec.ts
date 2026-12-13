@@ -1,7 +1,7 @@
 import { rmSync } from "node:fs";
 import { defaultPageResourceCodec } from "@pstdio/sdk/extensions";
 import { folderProjectInput } from "../helpers/folder-project";
-import { createPlannerAttempt, createPlannerTicket } from "../helpers/planner-api";
+import { createPlannerTicket, startPlannerWork } from "../helpers/planner-api";
 import { type APIRequestContext, expect, type Page, test } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
 import { showSidenavEntry } from "./helpers/sidenav-navigation";
@@ -57,10 +57,10 @@ test("keeps the mode's secondary panel preference across resources and reload", 
   try {
     const ticketA = await createPlannerTicket(request, apiBase, project.id, { content: "Workspace A" });
     const ticketB = await createPlannerTicket(request, apiBase, project.id, { content: "Workspace B" });
-    const attemptA = await createPlannerAttempt(request, apiBase, project.id, {
+    const attemptA = await startPlannerWork(request, apiBase, project.id, {
       ticketId: ticketA.id,
     });
-    const attemptB = await createPlannerAttempt(request, apiBase, project.id, {
+    const attemptB = await startPlannerWork(request, apiBase, project.id, {
       ticketId: ticketB.id,
     });
 

@@ -46,7 +46,6 @@ export const makeCommandContext = <TParams extends Record<string, unknown>>(inpu
               completedStatusIds: ["done"],
               blockedStatusIds: ["blocked"],
               activeStatusIds: ["in-progress", "in-review"],
-              mergeTargetStatusId: "done",
             },
           }),
           ...input.overrides?.settings,

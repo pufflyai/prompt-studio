@@ -5,6 +5,7 @@ import { observeTreeRows } from "../helpers/tree-continuity";
 import { expect, test } from "../scripts/session-test";
 import { uiOrigin } from "../ui-server";
 import { enableCloudWorkspaceProvider } from "./helpers/cloud-workspace-provider";
+import { openTicketInMain } from "./helpers/open-ticket-in-main";
 
 test("a ticket keeps selection and document context while its workspaces preview in Side", async ({
   page,
@@ -75,7 +76,7 @@ test("a ticket keeps selection and document context while its workspaces preview
     const linkedRow = sidenav.getByRole("option", { name: linkedWorkspace.workspace_shorthand, exact: true });
     await page.goto(board);
     const card = page.getByTestId("renderer-card").filter({ hasText: "Workspace selection" });
-    await card.getByText("Workspace selection", { exact: true }).click();
+    await openTicketInMain(page, card.getByText("Workspace selection", { exact: true }));
     await expect(body).toHaveAttribute("aria-selected", "true");
     const finishObservingRows = await observeTreeRows(sidenav, [
       body,

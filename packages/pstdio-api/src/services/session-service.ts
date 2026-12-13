@@ -23,8 +23,11 @@ type HookSessionRecord = { id: string; project_id: string; status: string; origi
 
 export type CapacityAvailableInput = { releasedSessionId?: string };
 
-export type SessionServiceDeps = {
-  sessionsDb: ReturnType<typeof createSessionsDBService> | ReturnType<typeof createSqliteSessionsAppService>;
+type SessionDatabase = ReturnType<typeof createSessionsDBService> | ReturnType<typeof createSqliteSessionsAppService>;
+
+export type SessionServiceDeps<T extends SessionDatabase = SessionDatabase> = {
+  removeInstructionFiles?: (projectId: string, sessionId: string) => Promise<void>;
+  sessionsDb: T;
   eventBus: EventBus;
   validateCreatedAnchors?: (source: ResourceRef & { projectId: string }, anchors: ResourceAnchor[]) => Promise<void>;
   onSessionStarted?: (session: HookSessionRecord) => void;
@@ -87,7 +90,7 @@ const validateCreationAnchors =
       input.anchors ?? [],
     ) ?? Promise.resolve();
 
-export const createSessionService = (deps: SessionServiceDeps) => {
+export const createSessionService = <T extends SessionDatabase>(deps: SessionServiceDeps<T>) => {
   const raw = deps.sessionsDb;
   const store = createSessionStore({ onIdleTurn: deps.onIdleTurn });
 
@@ -139,10 +142,9 @@ export const createSessionService = (deps: SessionServiceDeps) => {
     const updated = await transitionStatus(id, "cancelled", {
       expectedLastRequestStarted: existing?.last_request_started ?? null,
       exitCause: "user_stop",
+      submissionOutputPending: entry?.submissionCheckpointPosition === undefined ? undefined : "pending",
     });
-    if (updated) {
-      entry?.eventStore.push({ op: "replace", path: "/status", value: "cancelled" });
-    }
+    if (updated) entry?.eventStore.push({ op: "replace", path: "/status", value: "cancelled" });
 
     return updated;
   };
@@ -151,7 +153,7 @@ export const createSessionService = (deps: SessionServiceDeps) => {
   const emitResumedHook = sessionHook(deps.onSessionResumed);
   const emitStatusChanged = sessionHook(deps.onSessionStatusChanged);
 
-  const create = async (input: Parameters<typeof raw.create>[0], options: CreateSessionOptions = {}) => {
+  const create = async (input: Parameters<T["create"]>[0], options: CreateSessionOptions = {}) => {
     const session = await createWithChosenId(input.id, raw.get, () =>
       raw.create(input, validateCreationAnchors(deps, input)),
     );
@@ -164,7 +166,7 @@ export const createSessionService = (deps: SessionServiceDeps) => {
   };
 
   const createQueuedWithEntry = async (
-    input: Parameters<typeof raw.createQueuedWithEntry>[0],
+    input: Parameters<T["createQueuedWithEntry"]>[0],
     options: CreateSessionOptions = {},
   ) => {
     const session = await createWithChosenId(input.id, raw.get, () =>
@@ -178,7 +180,7 @@ export const createSessionService = (deps: SessionServiceDeps) => {
     return session;
   };
 
-  const queueExistingWithEntry = async (input: Parameters<typeof raw.queueExistingWithEntry>[0]) => {
+  const queueExistingWithEntry = async (input: Parameters<T["queueExistingWithEntry"]>[0]) => {
     const { session, entry } = await raw.queueExistingWithEntry(input);
     if (!session) return { session: null, entry: null };
 
@@ -187,7 +189,7 @@ export const createSessionService = (deps: SessionServiceDeps) => {
     return { session, entry };
   };
 
-  const insertEntryForActive = async (input: Parameters<typeof raw.insertEntryForActive>[0]) => {
+  const insertEntryForActive = async (input: Parameters<T["insertEntryForActive"]>[0]) => {
     const entry = await raw.insertEntryForActive(input);
     if (entry) {
       await update(input.id, {});
@@ -230,7 +232,7 @@ export const createSessionService = (deps: SessionServiceDeps) => {
     return updated;
   };
 
-  const update = async (id: string, input: Parameters<typeof raw.update>[1]) => {
+  const update = async (id: string, input: Parameters<T["update"]>[1]) => {
     const updated = await raw.update(id, input);
     if (!updated) {
       logNoOpSet("update", id);
@@ -304,7 +306,7 @@ export const createSessionService = (deps: SessionServiceDeps) => {
     listByAgentSession,
     countActive,
     create,
-    importHistorical: async (input: Parameters<typeof raw.importHistorical>[0]) => {
+    importHistorical: async (input: Parameters<T["importHistorical"]>[0]) => {
       const result = await raw.importHistorical(input);
       if (result.created) deps.eventBus.emit("sessions", "set", result.session);
       if (result.workspaceLink) deps.eventBus.emit("workspace_sessions", "set", result.workspaceLink);

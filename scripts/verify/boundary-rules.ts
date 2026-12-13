@@ -133,7 +133,6 @@ export const ALLOWED_WORKSPACE_DEPS: Record<string, string[]> = {
     "reports",
     "skills",
     "pstdio-skill-browser",
-    "remote-workspaces",
     "workbench-fixture",
     "pstdio-benchmarks",
     "storage-scale-fixture",

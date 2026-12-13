@@ -2,9 +2,10 @@ import type { HarnessSession, SessionMessage } from "pstdio-api-contracts";
 import { resolveHarnessExit } from "pstdio-api-runtime-host";
 import { sessionLogger } from "../../lib/logger";
 import type { SessionsRouteDeps } from "./deps";
-import { checkpointConversation } from "./session-checkpoint";
+import { checkpointConversation, SubmissionOutputWriteError } from "./session-checkpoint";
 import { type ActiveSession, cancelSessionControls } from "./session-store";
 import { hasSubmittedMessageCheckpoint } from "./submitted-message-checkpoint";
+import { submittedRequestId } from "./submitted-message-identity";
 
 type TrackingDeps = Pick<SessionsRouteDeps, "fileService" | "sessionService"> & {
   processExitTimeoutMs?: number;
@@ -24,6 +25,7 @@ const finishControls = async (entry: ActiveSession | null, status: string) => {
 type SubmittedMessages = {
   submittedAttachmentFileIds: string[];
   submittedQueuePosition?: number;
+  reattached?: true;
   sender?: SessionMessage["sender"];
   prompt?: string;
 };
@@ -32,10 +34,11 @@ const saveCompletedConversation = async (
   entry: ActiveSession | null,
   deps: TrackingDeps,
   completed: boolean,
-  submitted?: SubmittedMessages,
 ) => {
   if (entry) {
+    let checkpointSaved = false;
     const messages = await checkpointConversation(sessionId, entry, deps, completed).catch((err) => {
+      checkpointSaved = err instanceof SubmissionOutputWriteError;
       sessionLogger.error(
         {
           err,
@@ -47,15 +50,7 @@ const saveCompletedConversation = async (
       return null;
     });
 
-    // Keep the attachment guard until the complete checkpoint is durable.
-    if (submitted?.submittedQueuePosition !== undefined && deps.sessionQueueEntriesService) {
-      const persistedReference = messages !== null && hasSubmittedMessageCheckpoint(messages, submitted);
-
-      if (persistedReference) {
-        await deps.sessionQueueEntriesService.remove(submitted.submittedQueuePosition);
-      }
-    }
-    return messages !== null;
+    return { messages, checkpointSaved };
   }
   sessionLogger.warn(
     {
@@ -65,7 +60,65 @@ const saveCompletedConversation = async (
     "No store entry found on session exit; messages were not persisted",
   );
 
-  return false;
+  return { messages: null, checkpointSaved: false };
+};
+
+const pendingSubmissionOutput = (messages: SessionMessage[] | null, checkpointSaved: boolean, position?: number) => {
+  if (messages || position === undefined) return undefined;
+  return checkpointSaved ? "saved" : "pending";
+};
+
+const markCancelledCheckpoint = async (
+  sessionId: string,
+  position: number | undefined,
+  checkpointSaved: boolean,
+  deps: TrackingDeps,
+) => {
+  if (checkpointSaved && position !== undefined)
+    await deps.sessionQueueEntriesService?.markSubmissionCheckpointSaved?.(sessionId, position);
+};
+
+const checkpointEvidence = (messages: SessionMessage[] | null, checkpointSaved: boolean, entry: ActiveSession | null) =>
+  messages ?? (checkpointSaved ? (entry?.conversation?.getMessages() ?? null) : null);
+
+const unverifiedReattachedRequest = async (
+  sessionId: string,
+  deps: TrackingDeps,
+  messages: SessionMessage[] | null,
+  submitted?: SubmittedMessages,
+) => {
+  const position = submitted?.submittedQueuePosition;
+  if (!submitted?.reattached || position === undefined || !messages) return undefined;
+  if (
+    messages.some(
+      (message) => message.role === "user" && message.sender?.requestId === submittedRequestId(sessionId, position),
+    )
+  )
+    return undefined;
+  const queue = deps.sessionQueueEntriesService;
+  if (!(await queue?.isSubmission?.(sessionId, position))) return undefined;
+  return () => queue?.failSubmissionWithoutCheckpoint?.(sessionId, position);
+};
+
+const prepareCheckpointSettlement = async (
+  sessionId: string,
+  deps: TrackingDeps,
+  messages: SessionMessage[] | null,
+  submitted?: SubmittedMessages,
+) => {
+  const position = submitted?.submittedQueuePosition;
+  const queue = deps.sessionQueueEntriesService;
+  if (!messages || !submitted || position === undefined || !queue) return;
+  const canRemoveGuard = hasSubmittedMessageCheckpoint(messages, submitted);
+  if (!(await queue.isSubmission?.(sessionId, position))) {
+    if (canRemoveGuard) await queue.remove(position);
+    return;
+  }
+  // Keep the attachment guard until both the transcript and its receipt are durable.
+  return async () => {
+    await queue.finishSubmissionAfterCheckpoint?.(sessionId, position);
+    if (canRemoveGuard) await queue.remove(position);
+  };
 };
 
 export const trackHarnessSession = (
@@ -76,6 +129,7 @@ export const trackHarnessSession = (
   submitted?: SubmittedMessages,
   entry: ActiveSession | null = deps.sessionService.store.get(sessionId),
 ) => {
+  if (entry) entry.submissionCheckpointPosition = submitted?.submittedQueuePosition;
   let timedOut = false;
   return resolveHarnessExit({
     session,
@@ -102,13 +156,24 @@ export const trackHarnessSession = (
       entry?.questionService.dispose();
 
       if (deps.sessionService.store.get(sessionId) !== entry) return;
-      const persisted = await saveCompletedConversation(sessionId, entry, deps, exit.status === "completed", submitted);
+      const { messages, checkpointSaved } = await saveCompletedConversation(
+        sessionId,
+        entry,
+        deps,
+        exit.status === "completed",
+      );
+      const settleCheckpoint = await prepareCheckpointSettlement(sessionId, deps, messages, submitted);
+      const releaseConversation = () => {
+        if ((messages || checkpointSaved) && entry) deps.sessionService.store.remove(sessionId, entry);
+      };
 
       if (deps.sessionService.store.get(sessionId) !== entry) return;
       const current = await deps.sessionService.get(sessionId);
       if (deps.sessionService.store.get(sessionId) !== entry) return;
       if (current?.status === "cancelled") {
-        if (persisted && entry) deps.sessionService.store.remove(sessionId, entry);
+        await markCancelledCheckpoint(sessionId, submitted?.submittedQueuePosition, checkpointSaved, deps);
+        await settleCheckpoint?.();
+        releaseConversation();
         return;
       }
 
@@ -121,11 +186,19 @@ export const trackHarnessSession = (
           "Harness session exited with failure",
         );
       }
+      const observed = checkpointEvidence(messages, checkpointSaved, entry);
+      const failUnverified = await unverifiedReattachedRequest(sessionId, deps, observed, submitted);
       await deps.sessionService.transitionStatus(sessionId, exit.status, {
         expectedOwner: entry,
         exitCause: timedOut ? "timeout" : undefined,
+        submissionOutputPending: failUnverified
+          ? "pending"
+          : pendingSubmissionOutput(messages, checkpointSaved, submitted?.submittedQueuePosition),
       });
-      if (persisted && entry) deps.sessionService.store.remove(sessionId, entry);
+      // Stop can win after the session read, even when both transitions report cancelled.
+      if (!messages) await markCancelledCheckpoint(sessionId, submitted?.submittedQueuePosition, checkpointSaved, deps);
+      await (failUnverified ?? settleCheckpoint)?.();
+      releaseConversation();
     })
     .catch((err) => {
       sessionLogger.error(

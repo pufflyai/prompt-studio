@@ -2,6 +2,7 @@ import { folderProjectInput } from "../helpers/folder-project";
 import { createPlannerTicket, createPlannerTicketFile, getPlannerTicketStatuses } from "../helpers/planner-api";
 import { expect, test } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
+import { openTicketPageInMain } from "./helpers/open-ticket-in-main";
 
 const deleteAllProjects = async (request: import("@playwright/test").APIRequestContext) => {
   const res = await request.get(`${apiBase}/v1/projects`);
@@ -125,7 +126,7 @@ test("restores markdown scroll when returning to a retained ticket or file", asy
 
   const card = page.getByTestId("renderer-card").filter({ hasText: ticket.title }).first();
   await expect(card).toBeVisible({ timeout: 15_000 });
-  await card.click();
+  await openTicketPageInMain(page, request, project.id, ticket.id);
 
   await expect(page.locator('[role="textbox"]:visible').first()).toContainText("ticket-scroll-reset line 001");
   // Different offsets prove each retained document owns its scroll position.
@@ -165,7 +166,7 @@ test("restores markdown scroll when returning to a retained ticket or file", asy
       .getByText("Your first artifact starts with an idea", { exact: true }),
   ).toBeVisible();
   await page.getByRole("option", { name: "Tickets", exact: true }).click();
-  await card.click();
+  await openTicketPageInMain(page, request, project.id, ticket.id);
   await expectEditorLine(page, ticketLine);
   await fileRow.click();
   await expectEditorLine(page, fileLine);

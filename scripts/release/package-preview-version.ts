@@ -1,5 +1,6 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { coreReleasePackages, versionScopedChangesets } from "./scoped-changesets";
 
 const previewChangeset = `---
 "@pstdio/sdk": patch
@@ -10,20 +11,10 @@ Preview the public SDK and UI packages.
 `;
 
 export const versionPackagePreview = async (root: string) => {
-  writeFileSync(join(root, ".changeset", "package-preview.md"), previewChangeset);
-  const result = Bun.spawnSync(
-    [
-      process.execPath,
-      Bun.resolveSync("@changesets/cli/bin.js", import.meta.dir),
-      "version",
-      "--snapshot",
-      "preview",
-      "--snapshot-prerelease-template",
-      "{tag}.sha-{commit}",
-    ],
-    { cwd: root, stdout: "inherit", stderr: "inherit" },
-  );
-  if (result.exitCode) throw new Error(`Package preview versioning failed (${result.exitCode})`);
+  await versionScopedChangesets(root, await coreReleasePackages(root), {
+    snapshotArgs: ["--snapshot", "preview", "--snapshot-prerelease-template", "{tag}.sha-{commit}"],
+    synthetic: { name: "package-preview.md", content: previewChangeset },
+  });
   const sdk = JSON.parse(readFileSync(join(root, "packages/sdk/package.json"), "utf8"));
   const ui = JSON.parse(readFileSync(join(root, "packages/ui/package.json"), "utf8"));
   if (sdk.version !== ui.version) throw new Error("SDK/UI preview versions differ");

@@ -60,7 +60,7 @@ export const createCommonCommandApis = (
     enabledSource.instance.id,
     enabledSource.installedSource,
   );
-  const scopedHostApis = (scope?: InvocationScope) => {
+  const scopedHostApis = (scope?: InvocationScope, authority?: CommandEnvironmentInput["invocationAuthority"]) => {
     const signal = scope?.signal;
     // Pin identity when the invocation starts, before extension code can await other work.
     const oauthOwner = scope ? deps.extensionConnectionService?.oauth?.currentOwner() : undefined;
@@ -104,7 +104,7 @@ export const createCommonCommandApis = (
     });
 
     const apis = {
-      account: createAccountApi(deps.accountService, input.projectId, signal),
+      account: createAccountApi(deps.accountService, input.projectId, signal, authority?.subject?.kind === "human"),
       artifacts: createArtifactsApi(
         resolveProjectPath,
         {

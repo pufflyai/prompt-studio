@@ -90,10 +90,8 @@ export const createCiTestPlan = (
       );
   }
   for (const row of scope.packagedMatrix) {
-    const request = packagedRequest(row);
-    // Production has a dedicated browser quarantine job. PR and queue shards own this evidence for their files.
-    const lane = row.suite === "browser" && !scope.production ? undefined : "stable";
-    add(request.job, request.files, { ...request.extra, lane });
+    const request = packagedRequest(row, scope.production);
+    add(request.job, request.files, request.extra);
   }
   if (scope.production && !scope.diagnosticPlatform && scope.harnessCli)
     add(
@@ -106,12 +104,16 @@ export const createCiTestPlan = (
   return sealTestPlan({ ...body, emptyJobs });
 };
 
-const packagedRequest = (row: Scope["packagedMatrix"][number]) => {
+const packagedRequest = (row: Scope["packagedMatrix"][number], production: boolean) => {
   const job = `packaged-${row.suite}-${row.priority}-${row.shard}`;
   const files = (JSON.parse(row.files) as string[]).map((file) => `packages/e2e/${file}`);
+  // Production has separate quarantine jobs. PR and queue shards own this evidence for their files.
+  const lane: PlanInput["lane"] =
+    !production && (row.suite === "browser" || row.suite === "cli") ? undefined : "stable";
   // Own browser file assignment here: Playwright's whole-file case sharding can leave a row empty.
-  if (row.suite === "browser") return { job, files: shardTestFiles(files, { shard: row.shard }).files, extra: {} };
-  return { job, files, extra: { shard: row.shard } };
+  if (row.suite === "browser")
+    return { job, files: shardTestFiles(files, { shard: row.shard }).files, extra: { lane } };
+  return { job, files, extra: { shard: row.shard, lane } };
 };
 
 const windowsRequests = (scope: Scope, tests: string[], packages: TestPackage[]) => {

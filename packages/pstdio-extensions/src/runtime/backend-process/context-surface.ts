@@ -2,6 +2,7 @@ import { storagePositionsDevice } from "pstdio-api-contracts";
 import {
   type ExtensionApiMode,
   extensionContextApi,
+  type LegacyExtensionStorageApi,
   type RecordsContextData,
   recordsContextData,
 } from "pstdio-api-contracts/extension-host";
@@ -18,7 +19,7 @@ const calls = (...names: string[]) =>
   Object.fromEntries<BackendSurface>(names.map((name) => [name, { kind: "async" }]));
 const values = (...names: string[]) => Object.fromEntries<BackendSurface>(names.map((name) => [name, value]));
 
-type StorageData = { namespace?: string[]; deviceId?: string; filePrefix: string };
+type StorageData = { namespace?: string[]; deviceId?: string; filePrefix: string; privateVersion?: number };
 
 const blobs = (filePrefix: string) =>
   object({
@@ -64,15 +65,29 @@ const records = (namespace?: string[]) =>
 
 const log = object({ ...calls("append", "read"), follow: { kind: "iterate", signalArg: 0 } });
 
-const storageMembers = ({ projectId, namespace, deviceId, filePrefix }: StorageData & { projectId: string }) =>
+const storageMembers = ({
+  projectId,
+  namespace,
+  deviceId,
+  filePrefix,
+  privateVersion,
+}: StorageData & { projectId: string }) =>
   ({
     ...calls("get", "set", "delete", "canMigrate", "readLegacy"),
+    ...(privateVersion !== undefined
+      ? {
+          private: object({
+            version: { kind: "constant", value: privateVersion },
+            ...calls("read", "write", "delete"),
+          }),
+        }
+      : {}),
     migrate: { kind: "migrate", projectId },
     observe: { kind: "subscribe" },
     text: { kind: "factory", returns: object(calls("edit")) },
     log: { kind: "factory", returns: log, snapshotArguments: true },
     assets: object({
-      ...calls("getTransfer", "cancel", "read", "verifyComplete"),
+      ...calls("getTransfer", "cancel", "read", "verifyComplete", "collect"),
       stage: { kind: "asset-stage" },
     }),
     ids: object({ create: { kind: "local", name: "storageId" } }),
@@ -144,6 +159,7 @@ const terminalSurface = object({
 /** Describes only supported services that are present on this invocation's host context. */
 export const extensionContextSurface = (context: ContextData) => {
   const { projectId, extensionId, storage } = context;
+  const legacyStorage = storage as Partial<Pick<LegacyExtensionStorageApi, "private" | "positions">> | undefined;
   const records = context[extensionContextApi]?.storage === "records";
   const filePrefix = `/v1/projects/${encodeURIComponent(projectId)}/extensions/${encodeURIComponent(extensionId ?? "")}/files/`;
   const services: Members = {
@@ -170,9 +186,8 @@ export const extensionContextSurface = (context: ContextData) => {
     storage: records
       ? recordsStorageSurface(storage, filePrefix)
       : storageSurface(projectId, {
-          deviceId: (
-            (storage as { positions?: object } | undefined)?.positions as Record<symbol, string> | undefined
-          )?.[storagePositionsDevice],
+          deviceId: (legacyStorage?.positions as Record<symbol, string> | undefined)?.[storagePositionsDevice],
+          privateVersion: legacyStorage?.private?.version,
           filePrefix,
         }),
   };

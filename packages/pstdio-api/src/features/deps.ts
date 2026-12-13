@@ -10,6 +10,8 @@ import type {
   createInstalledExtensionSourcesDBService,
   createPreferencesDBService,
   createResourceLinksDBService,
+  createSessionQueueEntriesDBService,
+  createSessionsDBService,
   createWebviewPreferencesDBService,
 } from "pstdio-db";
 import type { createNativeAccount } from "../services/account/native-account";
@@ -51,6 +53,7 @@ import type { ProjectExtensionRuntimeCatalog } from "./extensions/project-extens
 import type { HarnessRegistryService } from "./harnesses/harness-registry-service";
 import type { RuntimeRouteDeps } from "./runtime/routes";
 import type { createSessionImportService } from "./sessions/imports/service";
+import type { createSessionInstructionFiles } from "./sessions/session-instruction-files";
 import type { createSessionQueueLifecycle } from "./sessions/session-queue-lifecycle";
 import type { EventBus } from "./sync/event-bus";
 import type { createWorkspaceMergeReceipts } from "./workspaces/workspace-merge-receipts";
@@ -74,6 +77,7 @@ export interface RouteDeps {
     projectId: string,
     access: Pick<PublishedExtensionInput, "authorizeWrite" | "readPolicy" | "signal">,
   ) => ReturnType<typeof createCorePublishedExtensions>;
+  invocationAuthority: ReturnType<typeof import("./invocation-authority/authority").createInvocationAuthority>;
   accountService: ReturnType<typeof createNativeAccount>;
   personalHistoryService: ReturnType<typeof createPersonalHistoryService>;
   assetTransferService: ReturnType<typeof createAssetTransferService>;
@@ -86,9 +90,12 @@ export interface RouteDeps {
   automationService: ReturnType<typeof createAutomationService>;
   harnessRegistry: HarnessRegistryService;
   projectService: ReturnType<typeof createProjectService>;
-  sessionService: ReturnType<typeof createSessionService>;
+  sessionService: ReturnType<typeof createSessionService<ReturnType<typeof createSessionsDBService>>>;
+  sessionInstructionFiles: ReturnType<typeof createSessionInstructionFiles>;
   sessionImports: ReturnType<typeof createSessionImportService>;
-  sessionQueueEntriesService: ReturnType<typeof createSessionQueueService>;
+  sessionQueueEntriesService: ReturnType<
+    typeof createSessionQueueService<ReturnType<typeof createSessionQueueEntriesDBService>>
+  >;
   sessionQueueLifecycle: ReturnType<typeof createSessionQueueLifecycle>;
   settingsService: ReturnType<typeof createSettingsService>;
   workspaceCapacityService: ReturnType<typeof createWorkspaceCapacityService>;

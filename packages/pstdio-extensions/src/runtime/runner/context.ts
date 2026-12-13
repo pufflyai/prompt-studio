@@ -43,6 +43,7 @@ export interface ContextFactory {
     depth: number,
     scope?: InvocationScope,
     navigationScope?: NavigationScope,
+    authority?: HostCommandRunnerEnvironment["invocationAuthority"],
   ): HostExtensionContext;
   buildCommandContext(
     env: HostCommandRunnerEnvironment,
@@ -167,12 +168,16 @@ const buildCommandsApi = (
 const isRecordsEnvironment = (env: HostCommandRunnerEnvironment): env is RecordsCommandRunnerEnvironment =>
   env.extensionApiMode?.storage === "records";
 
-const bindStorageContext = (env: HostCommandRunnerEnvironment, scope?: InvocationScope) => {
+const bindStorageContext = (
+  env: HostCommandRunnerEnvironment,
+  scope?: InvocationScope,
+  authority?: HostCommandRunnerEnvironment["invocationAuthority"],
+) => {
   if (isRecordsEnvironment(env)) {
-    const apis = scope ? env.withScope(scope) : env;
+    const apis = scope ? env.withScope(scope, authority) : env;
     return { storage: apis.storage, resources: apis.resources, activity: env.activity, sessions: apis.sessions };
   }
-  const apis = scope ? env.withScope(scope) : env;
+  const apis = scope ? env.withScope(scope, authority) : env;
   return {
     storage: scope?.collectionQuery ? boundedQueryStorage(apis.storage) : apis.storage,
     resources: apis.resources,
@@ -217,14 +222,14 @@ export const createContextFactory = (
   createExecute: (origin: NestedExecuteOrigin) => CommandHelpersApi["execute"],
   runtime: ExtensionRuntime,
 ): ContextFactory => ({
-  buildExtensionContext(env, ids, depth, scope, navigationScope) {
+  buildExtensionContext(env, ids, depth, scope, navigationScope, authority) {
     const mode = env.extensionApiMode ?? legacyExtensionApi;
     const source = runtime.extensions.find((source) => source.id === canonicalExtensionId(ids.extensionId));
     if (source?.extensionApiMode && source.extensionApiMode.apiVersion !== mode.apiVersion)
       throw new Error(
         `Extension ${ids.extensionId} requires API ${source.extensionApiMode.apiVersion}; this provider exposes ${mode.apiVersion}`,
       );
-    const hostApis = scope ? env.withScope(scope) : env;
+    const hostApis = scope ? env.withScope(scope, authority) : env;
     const origin = {
       collectionQuery: scope?.collectionQuery,
       navigationScope,
@@ -243,7 +248,7 @@ export const createContextFactory = (
       extensionId: ids.extensionId,
       name: ids.name,
       [extensionContextApi]: mode,
-      ...bindStorageContext(env, scope),
+      ...bindStorageContext(env, scope, authority),
       views: env.views ?? unavailableViewsApi,
       navigation: navigationScope
         ? markNavigationScoped({
@@ -292,6 +297,8 @@ export const createContextFactory = (
     workspace,
     navigationScope,
   ) {
+    const admitted = env.invocationAuthority;
+    const authority = depth > 0 && admitted?.subject?.kind === "human" ? { ...admitted, subject: null } : admitted;
     const base = this.buildExtensionContext(
       withInvocationActivity(env, source),
       {
@@ -304,6 +311,7 @@ export const createContextFactory = (
       depth,
       scope,
       navigationScope,
+      authority,
     );
     return {
       ...base,
@@ -314,6 +322,7 @@ export const createContextFactory = (
       schedule: env.schedule,
       signal: scope.signal,
       invocation: {
+        authority,
         source,
         attachment: invocation.attachment,
         slot: invocation.slot,

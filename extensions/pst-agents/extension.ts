@@ -1,13 +1,14 @@
 import { defineExtension, defineKeybinding, defineSkill, l10n, packageAsset } from "@pstdio/sdk/extensions";
 import { commands, create } from "./src/commands";
 import { editorCommands, editorPages, editorViews } from "./src/editors";
-import { agentIndex, memoryIndex, runIndex } from "./src/indexes";
+import { agentIndex, identityIndex, memoryIndex, runIndex } from "./src/indexes";
+import { retentionCommands } from "./src/retention-commands";
 import { agentResource, agentsNavigation, agentsPage, pages, runResource, views } from "./src/views";
 
 export default defineExtension({
   translations: { fr: packageAsset("./l10n/fr.json", import.meta.url) },
-  commands: [...commands, ...editorCommands],
-  storageIndexes: [agentIndex, memoryIndex, runIndex],
+  commands: [...commands, ...editorCommands, ...retentionCommands],
+  storageIndexes: [agentIndex, identityIndex, memoryIndex, runIndex],
   resourceKinds: [agentResource, runResource],
   views: [...views, ...editorViews],
   pages: [...pages, ...editorPages],

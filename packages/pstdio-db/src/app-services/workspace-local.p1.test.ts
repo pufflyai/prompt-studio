@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
+import { eq } from "drizzle-orm";
 import { WorkspaceNameConflictError, WorkspaceNotRenameableError } from "pstdio-api-contracts";
 import { openSqliteDatabase } from "../db/connection.sqlite";
+import { workspaces } from "../db/schemas.sqlite";
 import { createSqliteCoreServices } from "../sqlite-services/core-services";
 import { createSqliteWorkspaceLocalService } from "./workspaces-local";
 
@@ -28,6 +30,28 @@ test("local workspace IDs, defaults, names and deletion preserve project ownersh
     const change = local.history.pending().find(({ id }) => id === first.id)!;
     expect(change).toMatchObject({ kind: "workspace", projectId: "p", deleted: true });
     expect(local.history.capture("workspace", first.id, change.revision, historyOwner)?.row?.id).toBe(first.id);
+  } finally {
+    connection.close();
+  }
+});
+
+test("local roots retain archived copies and exclude removed, remote and unbound workspaces", async () => {
+  const connection = openSqliteDatabase({ home: ":memory:", experimental: true });
+  try {
+    const local = createSqliteCoreServices(connection.db);
+    local.projects.create({ id: "roots", name: "Project" });
+    const service = createSqliteWorkspaceLocalService(connection.db);
+    const create = (name: string, root_path?: string) =>
+      service.create({ project_id: "roots", shorthand_base: "P", name, root_path });
+    await create("Local", "/owned/local");
+    const archived = await create("Archived", "/owned/archived");
+    await service.archive(archived.id);
+    const removed = await create("Removed", "/owned/removed");
+    await service.softDelete(removed.id);
+    const remote = await create("Remote", "/owned/remote");
+    connection.db.update(workspaces).set({ execution_kind: "remote" }).where(eq(workspaces.id, remote.id)).run();
+    await create("Unbound");
+    expect((await service.listLocalRoots()).sort()).toEqual(["/owned/archived", "/owned/local"]);
   } finally {
     connection.close();
   }

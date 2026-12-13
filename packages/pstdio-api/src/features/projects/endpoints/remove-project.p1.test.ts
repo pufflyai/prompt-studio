@@ -101,6 +101,17 @@ describe("DELETE /v1/projects/:id", () => {
     expect(getRes.status).toBe(404);
   });
 
+  test("deleting a local project waits for the owner to settle device-local private data", async () => {
+    const project = await createProject("private-notes");
+    const privateData = appHandle.deps.accountService.privateData;
+    await privateData.storage(project.id, "example.private").write("notes", "private notes");
+
+    expect((await app.request(`/v1/projects/${project.id}`, { method: "DELETE" })).status).toBe(409);
+    expect(await privateData.storage(project.id, "example.private").read("notes")).toBe("private notes");
+    await privateData.delete(project.id, true);
+    expect((await app.request(`/v1/projects/${project.id}`, { method: "DELETE" })).status).toBe(204);
+  });
+
   test("removes the folder config even while provisioning for the project is still writing it", async () => {
     const project = await createProject("provisioning-race");
     const folder = (await appHandle.deps.workspaceService.getDefault(project.id))?.root_path;
@@ -269,6 +280,36 @@ describe("DELETE /v1/projects/:id", () => {
 });
 
 describe("project work teardown", () => {
+  test("joins admitted work before acquiring the instruction removal boundary", async () => {
+    const project = await createProject("instruction-removal-order");
+    const work = appHandle.deps.projectService.work;
+    const ready = Promise.withResolvers<void>();
+    const finish = Promise.withResolvers<void>();
+    let joined = false;
+    const admitted = work.run(project.id, async (signal) => {
+      signal.addEventListener("abort", () => finish.resolve(), { once: true });
+      ready.resolve();
+      await finish.promise;
+      joined = true;
+    });
+    const files = appHandle.deps.sessionInstructionFiles;
+    const original = files.withProjectRemoval;
+    files.withProjectRemoval = (...args) => {
+      expect(joined).toBe(true);
+      return original(...args);
+    };
+    try {
+      await ready.promise;
+      const response = await app.request(`/v1/projects/${project.id}`, { method: "DELETE" });
+      expect(response.status).toBe(204);
+      expect(await appHandle.deps.projectService.get(project.id)).toBeNull();
+    } finally {
+      files.withProjectRemoval = original;
+      finish.resolve();
+      await admitted;
+    }
+  });
+
   test("joins admitted file writes and owned resources before deleting the project", async () => {
     const project = await createProject("admitted-work");
     const work = appHandle.deps.projectService.work;

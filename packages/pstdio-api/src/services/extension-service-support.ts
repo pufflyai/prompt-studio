@@ -62,10 +62,12 @@ export class ProjectNotFoundError extends Error {
   }
 }
 
+import type { createAssetTransferService } from "./asset-transfer-service";
 import type { createFileService } from "./file-service";
 
 export type ExtensionServiceDeps = ExtensionChoicePolicy & {
   extensionApiMode?: ExtensionApiMode;
+  assetTransferService?: Pick<ReturnType<typeof createAssetTransferService>, "purgeOwner">;
   fileService?: Pick<ReturnType<typeof createFileService>, "remove" | "recoverRemovals">;
   extensionInstancesService: ReturnType<typeof createExtensionInstancesDBService>;
   installedExtensionSourcesService: ReturnType<typeof createInstalledExtensionSourcesDBService>;

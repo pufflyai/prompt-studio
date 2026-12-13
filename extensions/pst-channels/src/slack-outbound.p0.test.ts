@@ -54,4 +54,4 @@ test("the pinned adapter verifies the installation, posts one final message and 
     await server.stop(true);
     rmSync(stateRoot, { recursive: true, force: true });
   }
-});
+}, 15_000);

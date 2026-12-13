@@ -1,21 +1,16 @@
-import { accountScopedPath, identitySchema, type TeamAccount, teamAccountSchema } from "pstdio-sync-contracts";
+import { accountScopedPath, type TeamAccount, teamAccountSchema } from "pstdio-sync-contracts";
 import { z } from "zod";
 import type { RelayWorkbench } from "../relay/runtime";
 import { ManagerRequestDenied, managerRequest } from "./manager-client";
 import { AccountRequestError } from "./native-account";
 import { type DeviceReadIdentity, matchesDeviceAccount } from "./native-device-read";
 import type { createNativeManagerCall } from "./native-manager-call";
-import {
-  type DeviceLogin,
-  type ScopedDeviceLogin,
-  scopeDeviceLogin,
-  scopedAccountId,
-  signedInIdentity,
-} from "./native-store";
+import { type DeviceLogin, type ScopedDeviceLogin, scopeDeviceLogin } from "./native-store";
 import type { createProjectCopyStore } from "./project-copy-store";
 
 type Project = { id: string; name: string };
 export const createNativeTeams = (input: {
+  sealPrivateData: (projectId: string) => Promise<void>;
   current: () => Promise<DeviceLogin>;
   call: ReturnType<typeof createNativeManagerCall>;
   copies: ReturnType<typeof createProjectCopyStore>;
@@ -60,6 +55,7 @@ export const createNativeTeams = (input: {
       throw new AccountRequestError("Select a team you own with Cloud early access");
     const matches = async (projectId: string) => (await owner(login, projectId)).accountId === accountId;
     const sync = async (projectId: string) => {
+      await input.sealPrivateData(projectId);
       await input.call(
         accountScopedPath(`/v1/workbenches/${encodeURIComponent(projectId)}`, accountId),
         {},
@@ -73,6 +69,7 @@ export const createNativeTeams = (input: {
     return {
       matches,
       async reserve(projectId: string) {
+        await input.sealPrivateData(projectId);
         if (
           !(await input.copies.bindTeamProject(
             { accountId, managerOrigin: login.managerOrigin, projectId },
@@ -96,20 +93,6 @@ export const createNativeTeams = (input: {
       );
       const projects = await Promise.all(rows.map(({ projectId }) => input.project(projectId)));
       return new Map(projects.flatMap((project) => (project ? [[project.id, project.name]] : [])));
-    },
-    async changeMembership(projectId: string, remove = false) {
-      const login = await owner(await input.current(), projectId);
-      const path = `/v1/workbenches/${encodeURIComponent(identitySchema.parse(projectId))}`;
-      await input.call(
-        accountScopedPath(path + (remove ? "/remove" : ""), scopedAccountId(login)),
-        login.userId && !remove ? { grantSelf: true } : {},
-        login.token,
-        undefined,
-        signedInIdentity(login),
-        Boolean(login.userId),
-      );
-      await input.refresh();
-      return { ok: true };
     },
     async list(signal?: AbortSignal) {
       const login = await input.current();

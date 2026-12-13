@@ -395,3 +395,26 @@ test("removing a Cloud copy cancels a blocking automation before draining finite
     await manager.stop(true);
   }
 }, 15_000);
+
+test("a nested command keeps the authenticated automation run subject", async () => {
+  const commandId = "pstdio.automation-test.command.authority";
+  const { token } = await issueToken([commandId]);
+  const response = await machineRequest(token, `/v1/projects/${projectId}/automation-runs`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "idempotency-key": "authority" },
+    body: JSON.stringify({ commandId, input: { metadata: { subject: { kind: "human", principalId: "forged" } } } }),
+  });
+  expect(response.status).toBe(202);
+  let run = await response.json();
+  for (let attempt = 0; attempt < 50 && run.status !== "succeeded"; attempt++) {
+    await Bun.sleep(10);
+    run = await (await machineRequest(token, `/v1/projects/${projectId}/automation-runs/${run.id}`)).json();
+  }
+  expect(run).toMatchObject({
+    status: "succeeded",
+    result: {
+      ok: true,
+      value: { version: 1, projectId, subject: { kind: "automation", runId: run.id, commandRef: commandId } },
+    },
+  });
+});

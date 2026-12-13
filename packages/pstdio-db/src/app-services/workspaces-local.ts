@@ -11,7 +11,7 @@ import {
   updateProviderProjection,
 } from "./provider-operations";
 import { renameWorkspace } from "./rename-workspace";
-import { attachInitialProvider, findByPath } from "./workspace-location";
+import { attachInitialProvider, findByPath, listLocalRoots } from "./workspace-location";
 import {
   buildWorkspaceRecord,
   type CreateInput,
@@ -199,6 +199,7 @@ export const createLocalWorkspaceOperations = (db: DbClient) => {
     get,
     list,
     listForProviderReconciliation,
+    listLocalRoots: () => listLocalRoots(db),
     getByShorthand,
     softDelete,
     archive,

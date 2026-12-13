@@ -9,7 +9,7 @@ RUN bun build infra/container-entrypoint.ts --target bun --outfile /entrypoint.j
 FROM oven/bun:1.4.4-slim
 WORKDIR /app
 COPY --from=build /repo/services/psx/dist ./dist
-COPY --from=build /repo/services/psx/drizzle ./drizzle
+COPY --from=build --chown=bun:bun /repo/services/psx/drizzle ./drizzle
 COPY --from=build /entrypoint.js ./container-entrypoint.ts
 USER bun
 EXPOSE 8080

@@ -1,9 +1,11 @@
+import { sessionBrowserId } from "@pstdio/sdk/extensions";
 import { useSyncExternalStore } from "react";
 import { useApiFileParts, useApiFileUrls } from "@/lib/api-file-url";
 import { useNativeHarnessAccount } from "@/shared/agents/use-native-harness-account";
 import type { NativeChatHostProps } from "@/workbench/public/extensions";
 import type { WorkbenchCore } from "@/workbench/public/index";
 import { nativeChatFileAllowed } from "./native-chat-files";
+import { steerNativeChat } from "./native-chat-steering";
 import { useSessionLinks } from "./use-session-links";
 
 interface DashboardChatHostProps extends NativeChatHostProps {
@@ -28,7 +30,7 @@ const DashboardChatHost = ({
     conversation,
     messages: presented,
     initializing,
-  } = useSyncExternalStore(session.subscribeToView, session.getSnapshot, session.getSnapshot);
+  } = useSyncExternalStore(session.subscribeToView, session.getViewSnapshot, session.getViewSnapshot);
   const messages = useApiFileParts(presented, (url) => nativeChatFileAllowed(url, projectId, extensionId));
   const attachmentUrls = useApiFileUrls([
     ...new Set(
@@ -57,6 +59,7 @@ const DashboardChatHost = ({
     })),
     linkHandler: conversation.nativeLinks ? links.handler : linkHandler,
     linkNotice: conversation.nativeLinks ? links.notice : undefined,
+    steer: extensionId === sessionBrowserId ? steerNativeChat : undefined,
     account,
   });
 };

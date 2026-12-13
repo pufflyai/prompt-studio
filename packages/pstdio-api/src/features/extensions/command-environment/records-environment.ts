@@ -37,8 +37,11 @@ export const createRecordsCommandEnvironment = (options: {
     extensionInstanceId: enabledSource.instance.id,
     source: enabledSource.installedSource,
   });
-  const scoped = (scope?: InvocationScope): RecordsScopedHostApis => {
-    const { sessions: legacySessions, ...apis } = common(scope);
+  const scoped = (
+    scope?: InvocationScope,
+    authority?: CommandEnvironmentInput["invocationAuthority"],
+  ): RecordsScopedHostApis => {
+    const { sessions: legacySessions, ...apis } = common(scope, authority);
     const { listActivity: _lifecycleActivity, ...sessions } = legacySessions;
     const storage = createRecordsStorageApi({
       records,

@@ -121,6 +121,13 @@ variable "manager_secrets" {
   }
 }
 
+variable "manager_managed_packages_enabled" {
+  description = "Configure managed-package storage on the account manager. Disable when rolling out another service while retaining an older manager image."
+  type        = bool
+  default     = true
+  nullable    = false
+}
+
 
 # Required only when services includes psx.
 variable "psx_secrets" {

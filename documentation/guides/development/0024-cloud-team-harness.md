@@ -1,7 +1,7 @@
 # Two Cloud Workspaces team harness
 
 Run this explicitly from a local operator machine. Nothing registers it with CI or test discovery.
-It uses the configured Cloud Workspaces / Remote Testing companion to provision and reserve **two independent Cloud Workspaces**, each with its own native process, home, database,
+It uses the configured Cloud Workspaces extension to provision and reserve **two independent Cloud Workspaces**, each with its own native process, home, database,
 account and device identity. A disposable Kubernetes Job supplies PostgreSQL and RustFS; the owner
 workspace runs the source checkout's actual account manager and Relay. The member downloads its
 required extension through that manager and object storage, rather than sharing the owner's files.
@@ -15,13 +15,13 @@ server build. Credentials stay in private local state or the owned pods, outside
 
 Each run installs narrow network policies for its two pods and storage. They select the run's own labelled pods, so a retained policy never applies to a later pod of the same workspace. The owner admits only this run's two pods on the manager and Relay ports, the member admits no pod traffic, and storage admits only the owner. Egress rules add explicit peers on top of the namespace's existing egress policy. This is required on
 [GKE Dataplane V2](https://docs.cloud.google.com/kubernetes-engine/docs/how-to/network-policy#ipblock_behavior_in_gke_dataplane_v2),
-where broad IP rules exclude pod traffic. A bounded companion holder keeps each workspace busy and prevents ordinary reuse while the app runs. The member can reach the manager/Relay; only the owner
+where broad IP rules exclude pod traffic. A bounded test run keeps each workspace busy and prevents ordinary reuse while the app runs. The member can reach the manager/Relay; only the owner
 receives database/object-store credentials and storage access. Cleanup removes these policies too.
 
 ## Prerequisites
 
-- Bun and `pst`, from a project linked to the configured Remote Testing companion.
-- `pst pocketcoder.remote-testing status` reports available. The native runtime descriptor is read from the configured `PSTDIO_HOME` (default `~/.pstdio`); explicit `PSTDIO_API_URL` and `PSTDIO_API_TOKEN` overrides must identify the same operator used by `pst`. These credentials stay on the local machine.
+- Bun and `pst`, from a project linked to the configured Cloud Workspaces extension.
+- `pst pocketcoder.pocketcoder status` reports available. The native runtime descriptor is read from the configured `PSTDIO_HOME` (default `~/.pstdio`); explicit `PSTDIO_API_URL` and `PSTDIO_API_TOKEN` overrides must identify the same operator used by `pst`. These credentials stay on the local machine.
 - A configured `kubectl` executable or wrapper with access to that controller's namespace. The runner
   needs permission to create/delete its own Job, Services, Secret and NetworkPolicies, exec into the two workspace
   pods, and read the namespace's `kube-root-ca.crt` ConfigMap. Its UID binds `test` and `down` to the original cluster; they refuse to run if kubectl now targets another one. It does not change controller deployments or use the shared browser preview bridge.
@@ -54,7 +54,7 @@ The scenario checks:
 A failed assertion exits nonzero. Results and original failures are retained as `results.jsonl`. Before removing a failed startup pod, the runner attempts to save a bounded, redacted `<role>-bootstrap.json` log with disk-space evidence. Failure to collect diagnostics is recorded without hiding the original error. A unique holder marker is saved before each launch. Provisioning uses the normal public native command endpoint with a finite 20-minute request allowance, allowing a cold queue to exceed Bun's default client idle timeout. If the response is lost, `down` must recover the exact holder from recent runs; otherwise it reports uncertain cleanup and retains the backend. It never retries provisioning blindly or stops a workspace inferred from creation time.
 The runner stops its own Cloud Workspaces and deletes its labelled disposable backend. `--keep`
 retains the setup on success or failure for diagnosis. Jobs and workspace runs have finite lifetimes;
-use `down` to remove Services/Secrets too. Nothing touches another run's workspace or project.
+use `down` to remove the Services and Secrets. For a saved pair created by the previous installation, run `down` before disabling that installation. The script uses the runner that owns the saved reservation.
 
 ## Keep a signed-in pair for exploration
 

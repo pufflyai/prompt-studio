@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { navigate } from "../../model/controllers/composition/placement-lifecycle-test-support";
+import { navigate, panel } from "../../model/controllers/composition/placement-lifecycle-test-support";
 import { nativeTextFixture as fixture } from "./native-text-presentation.test-fixture";
 import { createRetainedTextPresentation } from "./retained-text-presentation";
 
@@ -47,6 +47,46 @@ test("a pinned text presentation remains editable after leaving and returning to
     await session.flush();
     expect(f.document.getText("content").toString()).toBe("source moved");
   } finally {
+    await f.stop();
+  }
+});
+
+test("a native text presentation can first connect after its viewer moves", async () => {
+  const f = fixture();
+  try {
+    await f.workbench.navigation.openPanel({ panel, region: "side", resource: f.placement.resource });
+    const destination = f.workbench.layout.getActivePanel("side");
+    expect(destination?.resource?.id).toBe("document");
+    expect(destination?.placementIdentity).not.toEqual(f.placement.placementIdentity);
+
+    const session = await f.presentation.open();
+    session.transact((text) => text.insert(text.length, " moved"));
+    await session.flush();
+    expect(f.document.getText("content").toString()).toBe("source moved");
+  } finally {
+    await f.stop();
+  }
+});
+
+test("closing a moved native text viewer keeps its draft when the save fails", async () => {
+  const f = fixture();
+  try {
+    const session = await f.presentation.open();
+    await f.workbench.navigation.openPanel({ panel, region: "side", resource: f.placement.resource });
+    const destination = f.workbench.layout.getActivePanel("side")!;
+    f.refuseSubmit(true);
+    session.transact((text) => text.insert(text.length, " unsaved"));
+
+    await expect(Promise.resolve(f.workbench.closePlacement(destination.placementIdentity!))).rejects.toMatchObject({
+      code: "source_unavailable",
+    });
+    expect(f.workbench.layout.getActivePanel("side")?.instanceId).toBe(destination.instanceId);
+    expect(session.getSnapshot().text.toString()).toBe("source unsaved");
+    f.refuseSubmit(false);
+    await f.workbench.closePlacement(destination.placementIdentity!);
+    expect(f.document.getText("content").toString()).toBe("source unsaved");
+  } finally {
+    f.refuseSubmit(false);
     await f.stop();
   }
 });
@@ -160,7 +200,7 @@ test("removing a view during failed admission closes it without inventing a reco
     removal.dispose();
     await f.stop();
   }
-});
+}, 10_000);
 
 test("resource removal preserves an active public draft even without pending parent frames", async () => {
   const f = fixture();

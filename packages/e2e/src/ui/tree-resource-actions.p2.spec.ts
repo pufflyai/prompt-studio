@@ -1,12 +1,13 @@
 import { rmSync } from "node:fs";
 import {
-  createPlannerAttempt,
   createPlannerTicket,
   createPlannerTicketFile,
   getPlannerTicket,
+  startPlannerWork,
 } from "../helpers/planner-api";
 import { type APIRequestContext, expect, test } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
+import { openTicketInMain } from "./helpers/open-ticket-in-main";
 import {
   createResourceActionsProject,
   expectResourceMenuItems,
@@ -44,11 +45,7 @@ test("tree menus act on an inactive sub-ticket and preserve the open ticket", as
     await page.goto(`/projects/${project.id}/tickets`);
     const sidenav = page.locator('[data-workbench-region="sidenav"]');
     await sidenav.getByRole("option", { name: "Tickets", exact: true }).first().click();
-    await page
-      .getByTestId("renderer-card")
-      .filter({ hasText: parent.title })
-      .getByText(parent.title, { exact: true })
-      .click();
+    await openTicketInMain(page, page.getByTestId("renderer-card").getByText(parent.title, { exact: true }));
     const parentRow = sidenav.getByRole("option", { name: `${parent.shorthand} ${parent.title}` });
     const childRow = sidenav.getByRole("option", { name: `${child.shorthand} ${child.title}` });
     await expect(parentRow).toBeVisible();
@@ -94,16 +91,12 @@ test("tree file menus rename and delete files while workspace menus delete the c
       name: "notes.md",
       content: fileContent,
     });
-    const attempt = await createPlannerAttempt(request, apiBase, project.id, { ticketId: ticket.id });
+    const attempt = await startPlannerWork(request, apiBase, project.id, { ticketId: ticket.id });
     await prepareResourceActionsDashboard(page, project.id);
     await page.goto(`/projects/${project.id}/tickets`);
     const sidenav = page.locator('[data-workbench-region="sidenav"]');
     await sidenav.getByRole("option", { name: "Tickets", exact: true }).first().click();
-    await page
-      .getByTestId("renderer-card")
-      .filter({ hasText: ticket.title })
-      .getByText(ticket.title, { exact: true })
-      .click();
+    await openTicketInMain(page, page.getByTestId("renderer-card").getByText(ticket.title, { exact: true }));
     const fileRow = sidenav.getByRole("option", { name: "notes.md" });
     await fileRow.click();
     await expect(page.getByTestId("content-editable").filter({ visible: true }).first()).toContainText(fileContent);

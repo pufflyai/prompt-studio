@@ -41,6 +41,15 @@ API 0.6.6 also lets a token-based HTTP connection declare a fixed endpoint with
 published SDK containing these declarations and a host that supports API 0.6.6.
 See [Connections](0003-command-and-process-api.md#named-connections).
 
+API 0.6.6 also introduces optional device-local `storage.private` and owner-only
+`account.projectPrivacy` settlement. These require the matching published host and
+SDK; feature detection and adoption limits are in [private project conversion](0031-private-project-data.md).
+
+API 0.6.6 also lets Activity `implementation` and `review` entries omit `revision`,
+so work without a Git commit can be handed in and reviewed. A given revision
+still names exact commit hashes, so older devices can read every synced entry.
+API 0.6.6 also adds `reviewFinding` for a comment that starts a discussion on a specific finding. Earlier hosts omit that link when saving the comment. Require `^0.6.6` for revisionless outcomes and finding discussions. For prerelease testing, use a host build that includes these Activity changes.
+
 An installed extension outside the host's supported API range keeps its identity
 and compatibility diagnostic, but contributes no commands, views, hooks, or other
 runtime capabilities. The host does not import its entry module or build its
@@ -678,4 +687,13 @@ may see. Each resource identifies the request project with `projectId` and inclu
 kind and command must belong to the same extension. The command must declare `readOnly: true`. The optional
 `activity.refreshEvents` and `activity.refreshFields` narrow when the workbench checks again. See [changed since last seen](../sdk/0002-resources.md#changed-since-last-seen).
 
-*Updated at: 2026-12-09*
+
+## Verified invocation identity (API 0.6.6)
+
+Supporting hosts expose optional `ctx.invocation.authority` with a versioned
+verified subject, and optional `HarnessStartInput.invocationToken` for exact task
+delegation. This shares the current additive step. Publish the matching host and
+SDK, and separately qualify the harness credential transport, before consumers
+enable authorized sends. See [invocation authority](0030-invocation-authority.md).
+
+*Updated at: 2026-12-11*

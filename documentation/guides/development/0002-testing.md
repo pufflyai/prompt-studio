@@ -80,7 +80,7 @@ bun run test:review --base origin/main
 bun run test:review --base origin/main --test packages/e2e/src/ui/startup.p1.spec.ts
 ```
 
-Agents primarily execute this gate in a configured cloud workspace using the [cloud test skill](../../../extensions/cloud-workspaces/skills/run-cloud-tests/SKILL.md). The equipped runtime includes a dedicated Docker daemon and self-contained Git history with comparison refs. Commit the candidate, fetch its intended base on the host, then pass `--ref <commit>` to `pst pocketcoder.remote-testing run` with the review command in `--command`. Add `--desktop-in-ci` when native desktop checks need GitHub Actions, and retain passing evidence for that candidate. Use local execution only for a concrete cloud availability or workload limitation, following [cloud execution guidance](../../guidance/0005-testing.md#cloud-execution).
+Agents primarily execute this gate in a configured cloud workspace using the [cloud test skill](../../../extensions/cloud-workspaces/skills/run-cloud-tests/SKILL.md). The equipped runtime includes a dedicated Docker daemon and self-contained Git history with comparison refs. Commit the candidate, fetch its intended base on the host, then pass `--ref <commit>` to `pst pocketcoder.pocketcoder run` with the review command in `--command`. Add `--desktop-in-ci` when native desktop checks need GitHub Actions, and retain passing evidence for that candidate. Use local execution only for a concrete cloud availability or workload limitation, following [cloud execution guidance](../../guidance/0005-testing.md#cloud-execution).
 
 Fetch the base first, following [PR completion](../../guidance/0004-ci.md#1-finishing-a-pull-request). The command rejects dirty source, unknown options, and unknown extra tests. It selects from the merge base through HEAD, including changes in earlier commits and deletions. The list operation does not install or build.
 
@@ -307,7 +307,7 @@ Compiled builds generate an empty application database image with the installed 
 
 Use the pinned Bun 1.4.4 toolchain for installs and compiled builds. Bun 1.3.14 can reject a valid large tarball when its first network chunk is shorter than the gzip header. This caused intermittent PGlite installation failures on macOS. The [upstream extraction fix](https://github.com/oven-sh/bun/pull/34861) is included since 1.4.2. CI and Docker builds use the same version. The landing-page builder also provides Node 26.7.0 for Astro and Vite, matching their runtime in regular CI builds; Bun manages dependencies and runs the package scripts.
 
-Tests install local fixture extensions from `packages/e2e/src/default-extensions.ts`. Select `pstdio.workbench-fixture.harness.fake` for ordinary session tests. A Planner attempt starts a session; `startSession: false` is not a supported command parameter. Tests for a real provider must supply a controlled executable or explicitly opt into live integration tests.
+Tests install local fixture extensions from `packages/e2e/src/default-extensions.ts`. Select `pstdio.workbench-fixture.harness.fake` for ordinary session tests. Planner `start-work` starts a session; `startSession: false` is not a supported command parameter. Tests for a real provider must supply a controlled executable or explicitly opt into live integration tests.
 
 ## Browser coverage and failures
 

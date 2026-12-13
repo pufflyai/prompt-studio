@@ -4,6 +4,7 @@ import { createPlannerTicket } from "../helpers/planner-api";
 import { expect, test } from "../scripts/session-test";
 import { uiOrigin } from "../ui-server";
 import { enableCloudWorkspaceProvider } from "./helpers/cloud-workspace-provider";
+import { openTicketInMain } from "./helpers/open-ticket-in-main";
 import { showSidenavEntry } from "./helpers/sidenav-navigation";
 
 test("a plain-folder ticket creates a linked cloud workspace through its provider form", async ({ page, request }) => {
@@ -41,7 +42,10 @@ test("a plain-folder ticket creates a linked cloud workspace through its provide
       if (/\/v1\/workspaces\/[^/]+\/diff/.test(request.url())) gitRequests.push(request.url());
     });
     await page.goto(`/projects/${projectId}/extensions/pstdio.planner/tickets`);
-    await page.getByTestId("renderer-card").getByText("Cloud workspace ticket", { exact: true }).click();
+    await openTicketInMain(
+      page,
+      page.getByTestId("renderer-card").getByText("Cloud workspace ticket", { exact: true }),
+    );
     const sidenav = page.locator('[data-workbench-region="sidenav"]');
     const ticketRow = sidenav.getByRole("option", { name: `${ticket.shorthand} ${ticket.title}`, exact: true });
     await ticketRow.click({ button: "right" });

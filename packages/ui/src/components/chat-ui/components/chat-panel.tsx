@@ -1,4 +1,4 @@
-import { Box, Flex, useRecipe } from "@chakra-ui/react";
+import { Flex, useRecipe } from "@chakra-ui/react";
 import { MessageCircleIcon } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { EmptyState } from "@/components/primitives/empty-state";
@@ -14,7 +14,7 @@ import type { ChatInputQuestionPrompt, ChatInputQuestionResponse } from "./chat-
 import { ChatMessageList } from "./chat-message-list";
 import { buildChatTranscript } from "./chat-message-rows";
 import { ChatOutlineHost } from "./chat-outline";
-import { ChatPanelComposer, useQueuedFollowUpComposer } from "./chat-panel-composer";
+import { type ChatInputDraftSource, ChatPanelComposer } from "./chat-panel-composer";
 import { ChatQuestionNavigationContext, useChatQuestionNavigation } from "./chat-question-navigation";
 import type { ComposerDecision } from "./composer-decision";
 import type { QueuedFollowUp, SessionMessage } from "./message-types";
@@ -48,11 +48,16 @@ export interface ChatPanelProps extends ChatLinkProps {
   loaderComponent?: ReactNode;
   chatInputPlaceholder: string;
   chatInputDefaultValue?: string;
+  /** Subscribe to text changes in the composer without updating the transcript. */
+  chatInputDraft?: ChatInputDraftSource;
+  /** Gate ordinary submission using the current draft text. */
+  canSubmitDraft?: (text: string) => boolean;
   onSubmitMessage?: (
     text: string,
     attachments: string[],
     questionResponse?: ChatInputQuestionResponse,
   ) => void | Promise<void>;
+  onSubmitNow?: (text: string, attachments: string[]) => void | Promise<void>;
   onInterrupt?: () => void;
   /** Open an independent conversation through the selected agent reply. */
   onForkMessage?: (messageId: string) => void | Promise<void>;
@@ -104,19 +109,26 @@ export interface ChatPanelProps extends ChatLinkProps {
   onQueuedFollowUpRestoreDraft?: (itemId: string) => void;
   /** Allow recovery only when the normal draft has no files or uploads and the host can transfer the edit. */
   canRestoreQueuedEditToDraft?: boolean;
-  onQueuedFollowUpSelect?: (item: QueuedFollowUp | null) => void;
+  onQueuedFollowUpSelect?: (item: QueuedFollowUp | null, editKey?: string) => void;
   onQueuedFollowUpDiscard?: (itemId: string) => void;
   onQueuedFollowUpSteer?: (item: QueuedFollowUp) => void | Promise<void>;
   onQueuedFollowUpCombine?: (source: QueuedFollowUp, target: QueuedFollowUp) => void | Promise<void>;
   queueSteeringUnavailableReason?: string | null;
   unsavedQueueItemIds?: string[];
+  /** Edit keys from onQueuedFollowUpSelect with unsaved settings or attachments. */
+  unsavedQueueEditKeys?: string[];
 
-  onQueuedFollowUpRemove?: (itemId: string) => void;
+  onQueuedFollowUpRemove?: (itemId: string, item?: QueuedFollowUp) => void;
   onQueuedFollowUpMove?: (
     itemId: string,
     direction: QueuedFollowUpMoveDirection,
     steps?: number,
-    selection?: { source: QueuedFollowUp; items: QueuedFollowUp[] },
+    selection?: {
+      source: QueuedFollowUp;
+      items: QueuedFollowUp[];
+      target?: QueuedFollowUp;
+      placement?: "before" | "after";
+    },
   ) => void;
   chatInputCommands?: PromptCommand[];
 }
@@ -183,9 +195,6 @@ export const ChatPanel = (props: ChatPanelProps) => {
     onQueuedFollowUpUpdate,
     onQueuedFollowUpCreate,
     onQueuedFollowUpRestoreDraft,
-    canRestoreQueuedEditToDraft,
-    onQueuedFollowUpSelect,
-    onQueuedFollowUpDiscard,
     onQueuedFollowUpSteer,
     onQueuedFollowUpCombine,
     queueSteeringUnavailableReason,
@@ -226,7 +235,6 @@ export const ChatPanel = (props: ChatPanelProps) => {
     showAgentQuestionAlongsideDraft,
     agentQuestionSubmitDisabled,
   );
-  const hideActiveQuestionForms = Boolean(activeQuestionPrompt);
   const showWorkingIndicator = streaming && !workspaceInitializing && !activeQuestionPrompt && !approvalActive;
   const isMessageViewportReady = !messageListIdentity || readyMessageListKey === messageListIdentity;
   const onVisibleMessageIdsChange = useChatVisibility(
@@ -235,19 +243,6 @@ export const ChatPanel = (props: ChatPanelProps) => {
     activeQuestionPrompt?.callId,
     rows,
   );
-  const queuedComposer = useQueuedFollowUpComposer({
-    queuedFollowUps,
-    defaultValue: chatInputDefaultValue,
-    onChange: onChatInputChange,
-    onSubmit: onSubmitMessage,
-    onUpdate: onQueuedFollowUpUpdate,
-    onCreate: onQueuedFollowUpCreate,
-    onRestoreDraft: onQueuedFollowUpRestoreDraft,
-    canRestoreDraft: canRestoreQueuedEditToDraft,
-    disabled: inputDisabled,
-    onSelect: onQueuedFollowUpSelect,
-    onDiscard: onQueuedFollowUpDiscard,
-  });
   const toggleStickyMessageExpanded = (rowKey: string) =>
     setExpandedStickyMessageKeys((current) => {
       const next = new Set(current);
@@ -279,7 +274,7 @@ export const ChatPanel = (props: ChatPanelProps) => {
                         key={messageListIdentity}
                         outlineHost={outlineHost}
                         rows={rows}
-                        hideActiveQuestionForms={hideActiveQuestionForms}
+                        hideActiveQuestionForms={Boolean(activeQuestionPrompt)}
                         expandedStickyMessageKeys={expandedStickyMessageKeys}
                         onToggleStickyMessage={toggleStickyMessageExpanded}
                         onReady={() => setReadyMessageListKey(messageListIdentity)}
@@ -299,51 +294,61 @@ export const ChatPanel = (props: ChatPanelProps) => {
               </ChatPrimitives.Viewport>
               {isMessageViewportReady ? <ChatPrimitives.ScrollToBottom aria-label="Scroll to latest message" /> : null}
             </ChatPrimitives.Root>
-            {!hideComposer && (
-              <Box layerStyle="chatContent" flexShrink="0">
-                {approvalPrompt}
-                <ChatPanelComposer
-                  conversationKey={conversationKey ?? messages[0]?.id}
-                  recentUserMessages={getRecentUserPrompts(historyMessages)}
-                  actions={actions}
-                  attachmentActions={attachmentActions}
-                  composerHeader={composerHeader}
-                  composerFallback={composerFallback}
-                  readOnlyQueue={readOnlyQueue}
-                  attachedResources={attachedResources}
-                  attachmentList={attachmentList}
-                  chatInputAutoFocus={chatInputAutoFocus}
-                  chatInputPlaceholder={chatInputPlaceholder}
-                  chatInputQuestionPrompt={activeQuestionPrompt}
-                  {...questionComposer}
-                  composerDecision={
-                    composerRequestsDisabled || questionNavigation.prompt ? undefined : composerDecision
-                  }
-                  chatInputCommands={chatInputCommands}
-                  hasWorkspaceHub={hasWorkspaceHub}
-                  inputDisabled={inputDisabled}
-                  keepDraftEditableWhileDisabled={props.keepDraftEditableWhileDisabled}
-                  keepDraftEditableWhileSubmitting={keepDraftEditableWhileSubmitting}
-                  submitDisabled={submitDisabled}
-                  onAttachFiles={onAttachFiles}
-                  onAttachText={onAttachText}
-                  onClearAttachments={onClearAttachments}
-                  onInterrupt={onInterrupt}
-                  onQueuedFollowUpMove={onQueuedFollowUpMove}
-                  onQueuedFollowUpRemove={onQueuedFollowUpRemove}
-                  onQueuedFollowUpUpdate={onQueuedFollowUpUpdate}
-                  onQueuedFollowUpSteer={onQueuedFollowUpSteer}
-                  onQueuedFollowUpCombine={onQueuedFollowUpCombine}
-                  queueSteeringUnavailableReason={queueSteeringUnavailableReason}
-                  unsavedQueueItemIds={unsavedQueueItemIds}
-                  queuedComposer={queuedComposer}
-                  queuedFollowUps={queuedFollowUps}
-                  streaming={streaming}
-                  workspaceHub={workspaceHub}
-                  workspaceActivityRef={setWorkspaceActivityHost}
-                />
-              </Box>
-            )}
+            <ChatPanelComposer
+              hidden={hideComposer}
+              approvalPrompt={approvalPrompt}
+              conversationKey={conversationKey ?? messages[0]?.id}
+              recentUserMessages={getRecentUserPrompts(historyMessages)}
+              actions={actions}
+              attachmentActions={attachmentActions}
+              composerHeader={composerHeader}
+              composerFallback={composerFallback}
+              readOnlyQueue={readOnlyQueue}
+              attachedResources={attachedResources}
+              attachmentList={attachmentList}
+              chatInputAutoFocus={chatInputAutoFocus}
+              chatInputPlaceholder={chatInputPlaceholder}
+              chatInputQuestionPrompt={activeQuestionPrompt}
+              {...questionComposer}
+              composerDecision={composerRequestsDisabled || questionNavigation.prompt ? undefined : composerDecision}
+              chatInputCommands={chatInputCommands}
+              hasWorkspaceHub={hasWorkspaceHub}
+              inputDisabled={inputDisabled}
+              keepDraftEditableWhileDisabled={props.keepDraftEditableWhileDisabled}
+              keepDraftEditableWhileSubmitting={keepDraftEditableWhileSubmitting}
+              submitDisabled={submitDisabled}
+              onAttachFiles={onAttachFiles}
+              onAttachText={onAttachText}
+              onClearAttachments={onClearAttachments}
+              onInterrupt={onInterrupt}
+              onQueuedFollowUpMove={onQueuedFollowUpMove}
+              onQueuedFollowUpRemove={onQueuedFollowUpRemove}
+              onQueuedFollowUpUpdate={onQueuedFollowUpUpdate}
+              onQueuedFollowUpSteer={onQueuedFollowUpSteer}
+              onQueuedFollowUpCombine={onQueuedFollowUpCombine}
+              queueSteeringUnavailableReason={queueSteeringUnavailableReason}
+              unsavedQueueItemIds={unsavedQueueItemIds}
+              draftSource={props.chatInputDraft}
+              canSubmitDraft={props.canSubmitDraft}
+              composerInput={{
+                defaultValue: chatInputDefaultValue,
+                unsavedEditKeys: props.unsavedQueueEditKeys,
+                onChange: onChatInputChange,
+                onSubmit: onSubmitMessage,
+                onUpdate: onQueuedFollowUpUpdate,
+                onCreate: onQueuedFollowUpCreate,
+                onRestoreDraft: onQueuedFollowUpRestoreDraft,
+                canRestoreDraft: props.canRestoreQueuedEditToDraft,
+                disabled: inputDisabled,
+                onSelect: props.onQueuedFollowUpSelect,
+                onDiscard: props.onQueuedFollowUpDiscard,
+              }}
+              onSubmitNow={props.onSubmitNow}
+              queuedFollowUps={queuedFollowUps}
+              streaming={streaming}
+              workspaceHub={workspaceHub}
+              workspaceActivityRef={setWorkspaceActivityHost}
+            />
           </Flex>
         </ChatQuestionNavigationContext>
       </ChatLinkProvider>

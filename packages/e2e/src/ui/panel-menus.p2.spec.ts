@@ -5,6 +5,7 @@ import { switchSession } from "../helpers/session-side-panel";
 import { verifyNativePublicTextEditor } from "../helpers/verify-public-text-editor";
 import { expect, test } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
+import { openTicketInMain } from "./helpers/open-ticket-in-main";
 import { addSideNewSession, openSideNewSession } from "./helpers/resource-actions";
 
 const openTabCustomMenu = async (tab: import("@playwright/test").Locator) => {
@@ -44,7 +45,7 @@ test("preserves browser Forward history between extension pages after refresh", 
   await page.goto(`/projects/${project.id}`);
 
   await page.getByRole("option", { name: "Tickets", exact: true }).click();
-  await page.getByText(ticket.content, { exact: true }).click();
+  await openTicketInMain(page, page.getByText(ticket.content, { exact: true }));
   await expect(page).toHaveURL(/\/extensions\/pstdio\.planner\/ticket\?resource=/);
 
   await page.goBack();
@@ -224,7 +225,7 @@ test("renames a moved session and restores its destination after reload", async 
   const dialog = page.getByRole("dialog", { name: "Rename session", exact: true });
   const title = "Renamed session";
   await dialog.getByRole("textbox").fill(title);
-  await dialog.getByRole("button", { name: "Rename", exact: true }).click();
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
   const renamed = bottom.getByRole("tab", { name: title, exact: true });
   await expect(renamed).toBeVisible();
   // The tab updates optimistically while the rename is still being saved.

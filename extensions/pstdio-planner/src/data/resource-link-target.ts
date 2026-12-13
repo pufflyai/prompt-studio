@@ -1,7 +1,9 @@
 import type { NavigationTarget, NavigationTargetPage, NavigationTargetPanel } from "@pstdio/sdk/extensions";
 
 /** Follow a reference beside its source. A caller may supply an explicit destination on the target. */
-export const resourceLinkTarget = (target: NavigationTarget): NavigationTarget => {
+export function resourceLinkTarget(target: NavigationTargetPage): NavigationTargetPage;
+export function resourceLinkTarget(target: NavigationTarget): NavigationTarget;
+export function resourceLinkTarget(target: NavigationTarget): NavigationTarget {
   const preview = (
     item: NavigationTargetPage | NavigationTargetPanel,
   ): NavigationTargetPage | NavigationTargetPanel => {
@@ -17,4 +19,4 @@ export const resourceLinkTarget = (target: NavigationTarget): NavigationTarget =
     return resources.length ? { ...target, targets: resources.map(preview) } : target;
   }
   return target.kind === "page" || target.kind === "panel" ? preview(target) : target;
-};
+}

@@ -1,6 +1,5 @@
 ---
 "pstdio": patch
-"onboarding": patch
 ---
 
 Enable Terminal and Workspaces when Coding is selected and keep unselected optional tools off in new projects, even if they are installed.

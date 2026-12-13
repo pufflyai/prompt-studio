@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { assetBytePaths } from "../storage/asset-byte-paths";
@@ -155,4 +155,19 @@ test("internal download prefixes survive public cancellation and publish verifie
   expect(await new Response(await reopened.open(scope, asset)).text()).toBe("download");
   expect(await reopened.progress(internal, operation)).toBe(0);
   await expect(reopened.open(internal, asset)).rejects.toThrow();
+});
+
+test("asset collection and owner cleanup require ordinary storage ancestors", async () => {
+  const temp = await mkdtemp(join(tmpdir(), "pstdio-asset-paths-"));
+  roots.push(temp);
+  const root = join(temp, "storage");
+  const directory = join(temp, "separate");
+  await Promise.all([mkdir(root), mkdir(directory)]);
+  await symlink(directory, join(root, "asset-bytes"), "junction");
+  const bytes = createAssetBytesStorage(root);
+  await expect(bytes.removeUnreachableVersion(scope, reference("unavailable").sha256, Date.now())).rejects.toThrow(
+    "ordinary host-owned directories",
+  );
+  await expect(bytes.purgeOwner(scope, async () => new Set())).rejects.toThrow("ordinary host-owned directories");
+  expect(await readdir(directory)).toEqual([]);
 });

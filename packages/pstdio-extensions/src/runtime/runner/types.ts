@@ -76,6 +76,8 @@ export interface CommandRunnerEnvironment {
   extensionApiMode?: Extract<ExtensionApiMode, { storage: "legacy" }>;
   run?: { readonly id: string };
   schedule?: { readonly occurrence: string };
+  /** Supplied only by the authenticated host boundary, never command metadata. */
+  invocationAuthority?: import("@pstdio/sdk/extensions").InvocationAuthority;
   project: ExtensionProjectContext;
   /** Host workspace id when the environment is built for a worktree-backed workspace. */
   workspaceId?: string;
@@ -108,7 +110,7 @@ export interface CommandRunnerEnvironment {
   diagnostics?: ExtensionDiagnosticsApi;
   settings: ExtensionSettingsApi;
   /** Rebinds every resource-creating host helper to the invocation that uses it. */
-  withScope: (scope: InvocationScope) => ScopedHostApis;
+  withScope: (scope: InvocationScope, authority?: CommandRunnerEnvironment["invocationAuthority"]) => ScopedHostApis;
 }
 
 /** Records hosts provide the new surface in full; they never inherit legacy storage methods. */
@@ -123,7 +125,10 @@ export interface RecordsCommandRunnerEnvironment
   activity: ExtensionActivityApi;
   activityForInvocation?: (source?: CommandSource) => ExtensionActivityApi;
   sessions: ExtensionSessionsApi;
-  withScope: (scope: InvocationScope) => RecordsScopedHostApis;
+  withScope: (
+    scope: InvocationScope,
+    authority?: CommandRunnerEnvironment["invocationAuthority"],
+  ) => RecordsScopedHostApis;
 }
 export type RecordsScopedHostApis = Omit<ScopedHostApis, "storage" | "resources" | "sessions"> & {
   storage: RecordsStorageApi;
@@ -154,6 +159,8 @@ export interface CommandRunnerHostDeps {
   guardInvocation?: <T>(signal: AbortSignal | undefined, invoke: (signal?: AbortSignal) => Promise<T>) => Promise<T>;
   /** Rechecks the selected source at the point where its handler is invoked. */
   authorizeInvocation?: ExtensionInvocationAuthorization;
+  /** Reports the source that needs a reload, including failures inside nested commands. */
+  onExtensionReloadRequired?: (extensionId: string, reason: string) => void;
   /** Receives each transient extension event before its hooks run. */
   onWillDispatchEvent?: (
     eventId: string,

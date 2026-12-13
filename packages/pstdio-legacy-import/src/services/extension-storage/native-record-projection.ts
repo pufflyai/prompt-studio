@@ -6,6 +6,7 @@ import { fingerprint, type Json, type StorageRecord } from "pstdio-sync-contract
 import * as Y from "yjs";
 import type { DbClient } from "../../db/connection.pglite";
 import { projects, owners as recordOwners, records } from "../../db/schemas.pg";
+import { noteStoragePublication } from "./asset-collection-revision";
 import { orderedAssetRevision } from "./ordered-native-assets";
 import { derivedQueryValues, readDerivedQueryIndexes } from "./record-derived-fields";
 import { decodeProjectionValue, encodeProjectionValue, projectionKey } from "./record-projection-codec";
@@ -21,8 +22,11 @@ export type NativeProjectedRecord = StorageRecord & {
 export const nativeDocumentId = (key: string) => JSON.stringify(["native-markdown", key]);
 
 /** Record and text writes take this lock first so their shared SQL projections commit together. */
-export const lockStorageProject = (tx: Transaction, projectId: string) =>
-  tx.select({ id: projects.id }).from(projects).where(eq(projects.id, projectId)).for("update");
+export const lockStorageProject = async (tx: Transaction, projectId: string) => {
+  const rows = await tx.select({ id: projects.id }).from(projects).where(eq(projects.id, projectId)).for("update");
+  noteStoragePublication(projectId);
+  return rows;
+};
 
 export const readNativeTextIn = async (tx: Transaction, owner: StorageOwner, key: string) => {
   const id = nativeDocumentId(key);

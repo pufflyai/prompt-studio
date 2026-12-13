@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { contrast } from "./color";
 import { createThemeTokens } from "./roles";
+import { uiCoreGeometryFromTokens } from "./ui-core-geometry";
 import { createMonacoTheme, inferThemeMode, parseVsCodeColorTheme } from "./vscode";
 
 describe("theme asset conversion", () => {
@@ -100,5 +101,42 @@ describe("theme asset conversion", () => {
       pstdio: { colors: { "bg.button.primary.pressed": "#FFFFFF00" } },
     });
     expect(contrast(tokens["colors.fg.button.primary.pressed"], "#000000")).toBeGreaterThanOrEqual(4.5);
+  });
+
+  test("maps the VS Code link color to the link role only when the theme sets one", () => {
+    expect(createThemeTokens("light", { colors: { "textLink.foreground": "#8A3FFC" } })["colors.fg.link"]).toBe(
+      "#8A3FFC",
+    );
+    expect(createThemeTokens("light", {})["colors.fg.link"]).toBeUndefined();
+    expect(
+      createThemeTokens("light", {
+        colors: { "textLink.foreground": "#8A3FFC" },
+        pstdio: { colors: { "fg.link": "#005C5C" } },
+      })["colors.fg.link"],
+    ).toBe("#005C5C");
+  });
+
+  test("keeps valid display and document typefaces and drops invalid ones", () => {
+    const tokens = createThemeTokens("light", {
+      pstdio: {
+        uiCore: {
+          displayFontFamily: ["Playfair Display", "serif"],
+          documentFontFamily: ["Georgia", "serif"],
+        },
+      },
+    });
+    expect(tokens["uiCore.displayFontFamily"]).toBe("Playfair Display,serif");
+    expect(tokens["uiCore.documentFontFamily"]).toBe("Georgia,serif");
+    expect(uiCoreGeometryFromTokens(tokens)).toEqual({
+      displayFontFamily: ["Playfair Display", "serif"],
+      documentFontFamily: ["Georgia", "serif"],
+    });
+
+    const invalid = createThemeTokens("light", {
+      pstdio: { uiCore: { displayFontFamily: [], documentFontFamily: ["Georgia; color: red", "serif"] } },
+    });
+    expect(invalid["uiCore.displayFontFamily"]).toBeUndefined();
+    expect(invalid["uiCore.documentFontFamily"]).toBeUndefined();
+    expect(uiCoreGeometryFromTokens({ "uiCore.documentFontFamily": "Georgia,url(x)" })).toEqual({});
   });
 });

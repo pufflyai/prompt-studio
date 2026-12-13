@@ -1,24 +1,40 @@
+import { isDeepStrictEqual } from "node:util";
 import type { CommandInvocation, CommandMiddlewareResult, JsonObject } from "@pstdio/sdk/extensions";
 import type { HostCommandContext as CommandContext } from "pstdio-api-contracts/extension-host";
 import type { CommandFailureDetails } from "pstdio-api-contracts/extension-kernel";
 import type { RuntimeMiddlewareRecord } from "../../types/runtime";
+import { ExtensionDefinitionMismatchError } from "../backend-process/protocol";
 import { asExtension, runAuthorizedInvocation } from "./invocation-admission";
 
-import type { ExtensionInvocationAuthorization } from "./types";
+import type { CommandRunnerHostDeps } from "./types";
 
 export type MiddlewareChainResult =
   | { status: "continue"; invocation: CommandInvocation }
   | { status: "reject"; rejection: CommandFailureDetails };
 
+type BuildMiddlewareContext = (
+  invocation: CommandInvocation,
+  middleware: RuntimeMiddlewareRecord,
+) => Promise<CommandContext> | CommandContext;
+type MiddlewareHost = Pick<CommandRunnerHostDeps, "authorizeInvocation" | "onExtensionReloadRequired">;
+
+const applyMiddleware = (invocation: CommandInvocation, result: CommandMiddlewareResult): CommandInvocation => {
+  if (!result) return invocation;
+  if (result.type === "patchParams")
+    return { ...invocation, params: { ...invocation.params, ...(result.params as JsonObject) } };
+  if (result.type === "replaceParams") return { ...invocation, params: result.params as JsonObject };
+  if (result.type === "replaceInvocation") return result.invocation as CommandInvocation;
+  return invocation;
+};
+
 export const runMiddlewareChain = async (
   middlewares: RuntimeMiddlewareRecord[],
   initialInvocation: CommandInvocation,
-  buildCtx: (
-    invocation: CommandInvocation,
-    middleware: RuntimeMiddlewareRecord,
-  ) => Promise<CommandContext> | CommandContext,
-  authorize?: ExtensionInvocationAuthorization,
+  buildCtx: BuildMiddlewareContext,
+  host: MiddlewareHost,
+  options?: { preserveInvocation?: boolean },
 ): Promise<MiddlewareChainResult> => {
+  const confirmed = options?.preserveInvocation ? structuredClone(initialInvocation) : undefined;
   let invocation = initialInvocation;
 
   for (const mw of middlewares) {
@@ -26,11 +42,13 @@ export const runMiddlewareChain = async (
     let result: CommandMiddlewareResult;
     try {
       const params = invocation.params;
-      result = (await runAuthorizedInvocation(authorize, mw.extensionId, () => {
+      result = (await runAuthorizedInvocation(host.authorizeInvocation, mw.extensionId, () => {
         ctx.signal?.throwIfAborted();
         return asExtension(mw.extensionId, mw.id, ctx.projectId, () => mw.handler(ctx, params));
       })) as CommandMiddlewareResult;
     } catch (err) {
+      if (err instanceof ExtensionDefinitionMismatchError)
+        host.onExtensionReloadRequired?.(err.extensionId, err.message);
       const message = err instanceof Error ? err.message : String(err);
       return {
         status: "reject",
@@ -38,9 +56,7 @@ export const runMiddlewareChain = async (
       };
     }
 
-    if (!result || result.type === "continue") continue;
-
-    if (result.type === "reject") {
+    if (result && result.type === "reject") {
       const { type: _type, ...rejection } = result;
       return {
         status: "reject",
@@ -48,18 +64,15 @@ export const runMiddlewareChain = async (
       };
     }
 
-    if (result.type === "patchParams") {
-      invocation = { ...invocation, params: { ...invocation.params, ...(result.params as JsonObject) } };
-      continue;
-    }
-
-    if (result.type === "replaceParams") {
-      invocation = { ...invocation, params: result.params as JsonObject };
-      continue;
-    }
-
-    if (result.type === "replaceInvocation") {
-      invocation = result.invocation as CommandInvocation;
+    invocation = applyMiddleware(invocation, result);
+    if (confirmed && !isDeepStrictEqual(confirmed, invocation)) {
+      return {
+        status: "reject",
+        rejection: {
+          code: "owner_confirmation_changed",
+          reason: "The confirmed command inputs changed before execution.",
+        },
+      };
     }
   }
 

@@ -221,53 +221,6 @@ test.each(["error", "rejected"] as const)("retains the correct recovery after co
   }
 });
 
-test("a remote launch retains the prepared workspace after the session response is lost", async () => {
-  const queries = createScopedQueryClient({ runtimeId: "desktop", extensionId: "pstdio" });
-  const operations = getWorkbenchOperations(queries);
-  const workbench = createWorkbench({ queries });
-  const launchId = "pstdio.remote-workspaces.command.launch";
-  const provision = "pstdio.remote-workspaces.command.prepare-launch-workspace";
-  const start = "pstdio.remote-workspaces.command.start-launch-session";
-  const metadata = {
-    commands: [launchId, provision, start].map((id) => ({ id, title: id, extensionId: "pstdio.remote-workspaces" })),
-  };
-  const calls: { id: string; params: unknown }[] = [];
-  const sessionResponse = Promise.withResolvers<unknown>();
-  const sessionStarted = Promise.withResolvers<void>();
-  const executeCommand = (id: string, body: { params?: unknown }) => {
-    calls.push({ id, params: body.params });
-    if (id === provision) return { workspaceId: "workspace-7", shorthand: "REMOTE-7", ready: true };
-    sessionStarted.resolve();
-    return sessionResponse.promise;
-  };
-  const input = { projectId: "project", workbench, operations, metadata, executeCommand };
-  const params = { template: "pi", prompt: "Keep this draft" };
-  try {
-    const first = executeWorkbenchExtensionCommand(input, launchId, { params }).catch((error: unknown) => error);
-    await sessionStarted.promise;
-    sessionResponse.reject(new PstdioConnectionError(new Error("Session response lost")));
-    expect(await first).toMatchObject({
-      name: "UnresolvedSubmissionError",
-      message: expect.stringContaining("REMOTE-7"),
-    });
-    const retained = operations.getSnapshot().recovery[0];
-    expect(retained).toMatchObject({
-      status: "unknown",
-      description: "Workspace REMOTE-7 was created. Session creation could not be confirmed.",
-      draft: { params, workspace: { id: "workspace-7", shorthand: "REMOTE-7" }, stage: "session" },
-    });
-    operations.dismiss(retained.id);
-    await expect(executeWorkbenchExtensionCommand(input, launchId, { params })).rejects.toThrow("REMOTE-7");
-    expect(calls).toEqual([
-      { id: provision, params: { template: "pi" } },
-      { id: start, params: { workspaceId: "workspace-7", prompt: "Keep this draft" } },
-    ]);
-  } finally {
-    await workbench.dispose();
-    queries.dispose();
-  }
-});
-
 test("admits the board draft before transport and only reconciles with the returned identity", async () => {
   const queries = createScopedQueryClient({ runtimeId: "desktop", extensionId: "pstdio" });
   const operations = getWorkbenchOperations(queries);
@@ -470,77 +423,20 @@ test("retiring a board read after a create acknowledgement does not fence new cr
   }
 });
 
-test.each(["AttemptLaunchRefused", "Error"])("classifies a Planner attempt report from %s", async (name) => {
-  const queries = createScopedQueryClient({ runtimeId: "desktop", extensionId: "pstdio" });
-  const operations = getWorkbenchOperations(queries);
-  const workbench = createWorkbench({ queries });
-  const command = {
-    id: "pstdio.planner.command.run-attempt",
-    extensionId: "pstdio.planner",
-    title: "Run attempt",
-    mutating: true,
-  };
-  const response = Promise.withResolvers<unknown>();
-  const ticket = { type: "ticket", id: "ticket-1", projectId: "project", extensionId: "pstdio.planner" };
-  const draft = {
-    ticket: "PS-289",
-    newVariant: true,
-    agent: { harnessId: "codex", model: "model" },
-    workspace: { providerId: "pstdio.worktree", params: { base: "main" } },
-  };
-  let admitted = false;
-  const run = () =>
-    executeWorkbenchExtensionCommand(
-      {
-        workbench,
-        projectId: "project",
-        operations,
-        metadata: { commands: [command] },
-        executeCommand: () => response.promise,
-      },
-      command.id,
-      {
-        resource: ticket,
-        foreground: true,
-        params: { ...draft, agent: { ...draft.agent, params: { token: "private" } } },
-        onAdmitted: () => {
-          admitted = true;
-        },
-      },
-    );
-  try {
-    const pending = run();
-    expect(admitted).toBe(true);
-    expect(operations.getSnapshot().pending[0]).toMatchObject({ title: "Run attempt", showPending: true });
-    response.resolve({
-      outcome: { ok: false, status: "error", reason: "Could not run", error: { name, message: "Could not run" } },
-    });
-    await expect(pending).rejects.toThrow("Could not run");
-    expect(operations.getSnapshot().recovery[0]).toMatchObject({
-      status: name === "AttemptLaunchRefused" ? "rejected" : "unknown",
-      source: ticket,
-      draft: { commandId: command.id, ...draft },
-    });
-    expect(operations.getSnapshot().recovery[0]?.draft).toEqual({ commandId: command.id, ...draft });
-  } finally {
-    await workbench.dispose();
-    queries.dispose();
-  }
-});
-
-test("returning to a Planner authority cannot replay an unconfirmed attempt", async () => {
+test("returning to a Planner authority cannot replay an unconfirmed start", async () => {
   const queries = createScopedQueryClient({ runtimeId: "desktop", extensionId: "pstdio", accountId: "original" });
   const operations = getWorkbenchOperations(queries);
   const workbench = createWorkbench({ queries });
   const command = {
-    id: "pstdio.planner.command.run-attempt",
+    id: "pstdio.planner.command.start-work",
     extensionId: "pstdio.planner",
-    title: "Run attempt",
+    title: "Implement ticket",
     mutating: true,
   };
   const transmitted = Promise.withResolvers<void>();
   const firstReply = Promise.withResolvers<unknown>();
   let writes = 0;
+  let admitted = false;
   const run = () =>
     executeWorkbenchExtensionCommand(
       {
@@ -557,12 +453,19 @@ test("returning to a Planner authority cannot replay an unconfirmed attempt", as
         },
       },
       command.id,
-      { foreground: true, params: { ticket: "PS-289", newVariant: true } },
+      {
+        foreground: true,
+        params: { ticket: "PS-289", agent: { harnessId: "codex", params: { token: "private" } } },
+        onAdmitted: () => {
+          admitted = true;
+        },
+      },
     );
   try {
     const first = run();
     const settled = first.catch((error: unknown) => error);
     await transmitted.promise;
+    expect(admitted).toBe(true);
     queries.setAuthority({ accountId: "other" });
     queries.setAuthority({ accountId: "original" });
     firstReply.resolve({ outcome: { ok: true, status: "success", value: { id: "first" } } });
@@ -570,6 +473,7 @@ test("returning to a Planner authority cannot replay an unconfirmed attempt", as
     expect(operations.getSnapshot().pending).toHaveLength(0);
     const [recovery] = operations.getSnapshot().recovery;
     expect(recovery).toMatchObject({ status: "unknown", canCheck: false });
+    expect(recovery?.draft).toEqual({ commandId: command.id, ticket: "PS-289", agent: { harnessId: "codex" } });
     await expect(run()).rejects.toThrow("System activity");
     expect(writes).toBe(1);
     operations.discard(recovery.id);

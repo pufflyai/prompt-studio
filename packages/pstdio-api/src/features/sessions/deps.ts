@@ -3,6 +3,7 @@ import type { RouteDeps } from "../deps";
 
 export type SessionsRouteDeps = Pick<
   RouteDeps,
+  | "invocationAuthority"
   | "accountService"
   | "activityEventsService"
   | "harnessRegistry"
@@ -18,7 +19,8 @@ export type SessionsRouteDeps = Pick<
   | "workspaceService"
   | "workspaceCapacityService"
   | "workspaceSessionService"
-> & {
-  personalHistoryService: Omit<RouteDeps["personalHistoryService"], "getSession" | "queuedMessages"> &
-    HistorySessionReads;
-};
+> &
+  Pick<Partial<RouteDeps>, "sessionInstructionFiles"> & {
+    personalHistoryService: Omit<RouteDeps["personalHistoryService"], "getSession" | "queuedMessages"> &
+      HistorySessionReads;
+  };

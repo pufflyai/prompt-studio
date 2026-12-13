@@ -1,4 +1,5 @@
 import { resourceKey } from "@pstdio/sdk/extensions";
+import type { PlacementViewerInvocation } from "../controllers/resource-viewers/viewer-captures";
 import type { WorkbenchPanelInstance } from "../registries/layout/layout-model";
 import type { WorkbenchCore } from "../workbench-core-types";
 
@@ -6,15 +7,15 @@ import type { WorkbenchCore } from "../workbench-core-types";
 export const retainPlacementTextOnRemoval = (input: {
   workbench: WorkbenchCore;
   placement: WorkbenchPanelInstance;
+  invocation: PlacementViewerInvocation;
   projectId: string;
   current: () => boolean;
   close: () => Promise<void>;
 }) => {
-  const { workbench, placement, projectId } = input;
+  const { workbench, placement, invocation, projectId } = input;
   const identity = placement.placementIdentity;
   const resource = placement.resource;
   if (!identity || !resource) return () => {};
-  const invocation = workbench.viewers.captureContext(identity);
   const report = workbench.notifications.captureActionError("Close removed text editor", placement.instanceId);
   let preparing: Promise<void> | undefined;
   const subscription = workbench.resources.onWillRemove((removed) => {
@@ -31,7 +32,7 @@ export const retainPlacementTextOnRemoval = (input: {
         .finally(() => {
           preparing = undefined;
         });
-    return [identity];
+    return [invocation.getPlacementIdentity() ?? identity];
   });
   return () => subscription.dispose();
 };

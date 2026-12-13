@@ -1,6 +1,6 @@
 import { and, eq, isNull } from "drizzle-orm";
 import type { DbClient } from "../../db/connection.pglite";
-import { session_queue_entries } from "../../db/schemas.pg";
+import { session_queue_entries, session_submissions } from "../../db/schemas.pg";
 
 export interface MovePendingInput {
   sessionId: string;
@@ -40,6 +40,18 @@ export const movePending = (db: DbClient, input: MovePendingInput) =>
     if (!source || (input.expectedRevision && source.revision !== input.expectedRevision)) return null;
     const destination = index + (input.direction === "up" ? -input.steps : input.steps);
     if (destination < 0 || destination >= entries.length) return null;
+    const receipts = await tx
+      .select({ position: session_submissions.queue_position })
+      .from(session_submissions)
+      .where(eq(session_submissions.session_id, input.sessionId));
+    if (
+      receipts.some((receipt) =>
+        entries
+          .slice(Math.min(index, destination), Math.max(index, destination) + 1)
+          .some((entry) => entry.queue_position === receipt.position),
+      )
+    )
+      return null;
     const reordered = [...entries];
     reordered.splice(index, 1);
     reordered.splice(destination, 0, source);
@@ -58,7 +70,8 @@ export const movePending = (db: DbClient, input: MovePendingInput) =>
           question_response_json: entry.question_response_json,
           created_at: entry.created_at,
           updated_at: timestamp,
-          revision: crypto.randomUUID(),
+          // The revision belongs to the request payload and follows it to its new slot.
+          revision: entry.revision,
         })
         .where(eq(session_queue_entries.queue_position, entries[offset].queue_position));
     }

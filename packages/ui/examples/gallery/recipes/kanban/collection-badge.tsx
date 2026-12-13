@@ -1,4 +1,4 @@
-import { Box, Stack, Text, Wrap } from "@chakra-ui/react";
+import { Box, Button, Stack, Text, Wrap } from "@chakra-ui/react";
 import type { CanvasFrame, CanvasMeta } from "@pstdio/canvas";
 import { useState } from "react";
 import { CollectionBadge } from "@/components/kanban-renderer/collection-badge";
@@ -80,6 +80,8 @@ export const ReviewRequestCounts: Story = {
 function TicketResourceInteraction(props: { list?: boolean }) {
   const [opened, setOpened] = useState("None");
   const [drags, setDrags] = useState(0);
+  const [narrow, setNarrow] = useState(false);
+  const [status, setStatus] = useState("Todo");
   const customSlots = [
     <CollectionBadge key="workspace" label="Working copy" icon="folder" onClick={() => setOpened("Workspace")} />,
     <CollectionBadge key="artifact" label="Prototype" icon="file-code" onClick={() => setOpened("Artifact")} />,
@@ -90,10 +92,31 @@ function TicketResourceInteraction(props: { list?: boolean }) {
     title: "Open related work",
     draggable: true,
     onClick: () => setOpened("Ticket"),
+    contextMenuActions: [{ key: "archive", label: "Archive", onSelect: () => setOpened("Archive") }],
     customSlots,
+    badges: [
+      { attributeId: "priority", label: "Medium priority" },
+      {
+        attributeId: "status",
+        label: status,
+        value: status,
+        isEditable: true,
+        options: [
+          { label: "Todo", value: "Todo" },
+          { label: "Done", value: "Done" },
+        ],
+      },
+    ],
+    onBadgeChange: (_attribute: string, value: unknown) => setStatus(String(value)),
   };
+  const listWidth = narrow ? "240px" : "full";
   return (
-    <Stack maxW={props.list ? "full" : "sm"} gap="md">
+    <Stack maxW={props.list ? listWidth : "sm"} gap="md">
+      {props.list ? (
+        <Button alignSelf="start" onClick={() => setNarrow(!narrow)}>
+          {narrow ? "Widen list" : "Narrow list"}
+        </Button>
+      ) : null}
       {props.list ? (
         <KanbanRendererListRow
           row={{ id: item.id, item, depth: 0, isGroup: false, canExpand: false }}

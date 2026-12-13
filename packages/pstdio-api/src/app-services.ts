@@ -28,6 +28,7 @@ import type { RouteDeps } from "./features/deps";
 import { createArtifactMountWriteLedger } from "./features/extensions/artifact-mount-watch/write-ledger";
 import { provisionWorkspacesUsingSource } from "./features/extensions/extension-skill-cleanup";
 import { createExtensionWebviewAccess } from "./features/extensions/extension-webview-access";
+import { createInvocationAuthority } from "./features/invocation-authority/authority";
 import { runtimeOperationOrigin } from "./features/performance/operation-origin";
 import type { RuntimeRouteDeps } from "./features/runtime/routes";
 import { deliverIdleFollowUp } from "./features/sessions/idle-turn";
@@ -35,6 +36,8 @@ import { createSessionImportService } from "./features/sessions/imports/service"
 import { EventBus } from "./features/sync/event-bus";
 import { createRequestQuietPeriod } from "./request-quiet-period";
 import { createAppAccount } from "./services/account/app-account";
+import { nativeAccountFile } from "./services/account/native-account";
+import { withPrivateWorkspaceRoot } from "./services/account/private-project-location";
 import { createPersonalIdentity } from "./services/personal-history/identity";
 import { createSessionLogFiles } from "./services/personal-history/log-files";
 import { createProjectWork } from "./services/project-work";
@@ -77,6 +80,26 @@ const registerAppRuntime = (
 
 const extensionApiMode = legacyExtensionApi;
 
+const createCoreWithAccount = async (
+  config: CreateAppInput["config"],
+  environmentId: string,
+  input: Parameters<typeof createCoreDomainServices>[0],
+) => {
+  const accountFile = nativeAccountFile(config.database.path, input.storageRoot, config.accountFile);
+  const core = createCoreDomainServices({
+    ...input,
+    withLocalWorkspaceRoot: (root, bind) => withPrivateWorkspaceRoot(accountFile, root, bind),
+  });
+  await core.fileService.recoverRemovals();
+  await core.assetTransferService.recoverProjectInstructionRemovals();
+  const account = createAppAccount(config, input.dbs.environmentDBService, core.projectService, core.workspaceService);
+  await account.accountService.restoreLocalRemovalBarrier(environmentId, (id) => {
+    core.projectService.work.suspend(id);
+    core.projectService.work.hide(id);
+  });
+  return { core, account };
+};
+
 export const buildApp = async (
   input: CreateAppInput,
   dependencies: AppDependencies = productionAppDependencies,
@@ -109,7 +132,7 @@ export const buildApp = async (
     const artifactMountWrites = createArtifactMountWriteLedger();
 
     const sessionQueueEntriesService = createAppSessionQueue(dbs, eventBus, (id) => sessions.deliverIdleTurn(id));
-    const core = createCoreDomainServices({
+    const { core, account } = await createCoreWithAccount(input.config, environmentId, {
       projectWork: work,
       getCommandDeps: () => deps,
       db,
@@ -118,14 +141,8 @@ export const buildApp = async (
       storageRoot,
     });
     const { fileService, notificationService, projectService, workspaceSessionService, workspaceService } = core;
-    await fileService.recoverRemovals();
-    const account = createAppAccount(input.config, dbs.environmentDBService, projectService);
     const personalOwners = createAppHistoryLifetime(account.accountService);
     historyLifetime = personalOwners;
-    await account.accountService.restoreLocalRemovalBarrier(environmentId, (id) => {
-      projectService.work.suspend(id);
-      projectService.work.hide(id);
-    });
     const identity = personalOwners.ownIdentity(
       createPersonalIdentity({ account: account.accountService, eventBus, changed: () => {} }),
     );
@@ -154,6 +171,7 @@ export const buildApp = async (
       provisionWorkspacesUsingSource: (sourcePath) => provisionWorkspacesUsingSource(deps, sourcePath),
       getProjectExtensionDeps: () => deps,
       fileService,
+      assetTransferService: core.assetTransferService,
       getTargetDeps: () => deps,
       workspaceService,
       storageRoot,
@@ -204,6 +222,7 @@ export const buildApp = async (
     deps = {
       extensionApiMode,
       ...core,
+      invocationAuthority: createInvocationAuthority(environmentId),
       personalHistoryService: personalOwners.ownHistory(
         createAppPersonalHistory(dbs.extensionStorageDBService, {
           identity,

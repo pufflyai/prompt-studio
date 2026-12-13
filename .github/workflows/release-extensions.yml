@@ -3,6 +3,13 @@ name: Release Extensions
 # Manual while the independent delivery rollout is being qualified.
 on:
   workflow_dispatch:
+    inputs:
+      extensions:
+        description: Comma-separated PSX IDs to release. Leave empty to scan all eligible extensions on main.
+        type: string
+      source_sha:
+        description: Required with selected extensions. Use the full merged source SHA.
+        type: string
 
 concurrency:
   group: release-extensions
@@ -13,10 +20,46 @@ permissions:
 
 env:
   PSTDIO_EXTENSION_REGISTRY: https://base.prompt.studio/psx
+  PSTDIO_RELEASE_EXTENSION_IDS: ${{ inputs.extensions }}
 
 jobs:
-  prepare:
+  plan:
     if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      source: ${{ steps.source.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: source
+        name: Freeze the merged release source
+        env:
+          REQUESTED_SOURCE: ${{ inputs.source_sha }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$REQUESTED_SOURCE" && -z "$PSTDIO_RELEASE_EXTENSION_IDS" ]]; then
+            echo "An exact source SHA requires selected extensions." >&2
+            exit 1
+          fi
+          if [[ -n "$PSTDIO_RELEASE_EXTENSION_IDS" && -z "$REQUESTED_SOURCE" ]]; then
+            echo "Selected extensions require an exact source SHA." >&2
+            exit 1
+          fi
+          source="${REQUESTED_SOURCE:-$GITHUB_SHA}"
+          if [[ ! "$source" =~ ^[0-9a-f]{40}$ ]] || ! git merge-base --is-ancestor "$source" "$GITHUB_SHA"; then
+            echo "Use a full source SHA included in main." >&2
+            exit 1
+          fi
+          if [[ -n "$PSTDIO_RELEASE_EXTENSION_IDS" ]] && ! git cat-file -e "$source:scripts/release/extension-runtime-hosts.ts"; then
+            echo "The selected source must include the independent extension release tooling." >&2
+            exit 1
+          fi
+          echo "sha=$source" >> "$GITHUB_OUTPUT"
+
+  prepare:
+    needs: plan
     strategy:
       fail-fast: false
       matrix:
@@ -45,6 +88,7 @@ jobs:
           GIT_CONFIG_KEY_0: core.autocrlf
           GIT_CONFIG_VALUE_0: "false"
         with:
+          ref: ${{ needs.plan.outputs.source }}
           fetch-depth: 0
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
@@ -53,18 +97,63 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: "26.7.0"
+      - name: Set up Windows temporary storage
+        if: runner.os == 'Windows'
+        uses: ./.github/actions/setup-windows-temp
       - run: bun install --frozen-lockfile
       - name: Build host packages used by release preparation
         run: bun run build -- --scope @pstdio/sdk --scope @pstdio/ui --include-dependencies
       - name: Prepare extension archives and public contribution previews
+        env:
+          PSTDIO_RELEASE_EXTENSION_TARGET: ${{ matrix.target }}
         run: bun scripts/release/publish-extensions.ts prepare "$RUNNER_TEMP/psx-releases"
       - uses: actions/upload-artifact@v4
         with:
           name: psx-releases-${{ matrix.target }}
           path: ${{ runner.temp }}/psx-releases
+          overwrite: true
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: inputs.extensions != ''
+        with:
+          name: extension-selection-${{ matrix.target }}
+          path: ${{ runner.temp }}/psx-releases/selection.json
+          overwrite: true
+          if-no-files-found: error
+
+  check_selection:
+    needs: [plan, prepare]
+    if: inputs.extensions != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.plan.outputs.source }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: extension-selection-*
+          path: ${{ runner.temp }}/extension-selections
+      - name: Require identical source releases on all CLI targets
+        run: |
+          set -euo pipefail
+          selections="$RUNNER_TEMP/extension-selections"
+          targets=$(jq -er '.buildTargets[].target | sub("^bun-"; "") | sub("^windows-"; "win32-")' scripts/embed.json)
+          shopt -s nullglob
+          receipts=("$selections"/*/selection.json)
+          if [[ "${#receipts[@]}" -ne "$(wc -l <<< "$targets")" ]]; then
+            echo "Expected one release selection from every CLI target." >&2
+            exit 1
+          fi
+          for target in $targets; do
+            cmp "$selections/extension-selection-linux-x64/selection.json" "$selections/extension-selection-$target/selection.json"
+          done
+
   publish:
-    needs: prepare
+    needs: [plan, prepare, check_selection]
+    if: >-
+      ${{ !cancelled() && needs.prepare.result == 'success' &&
+      (needs.check_selection.result == 'success' || (inputs.extensions == '' && needs.check_selection.result == 'skipped')) }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -73,6 +162,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
+          ref: ${{ needs.plan.outputs.source }}
           persist-credentials: false
       - uses: oven-sh/setup-bun@v2
         with:
@@ -88,3 +178,23 @@ jobs:
         env:
           PSX_PUBLISH_TOKEN: ${{ secrets.PSX_PUBLISH_TOKEN }}
         run: bun scripts/release/publish-extensions.ts publish "$RUNNER_TEMP/psx-releases"
+
+  verify_selection:
+    needs: [plan, publish]
+    if: inputs.extensions != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.plan.outputs.source }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: extension-selection-linux-x64
+          path: ${{ runner.temp }}/extension-selection
+      - name: Verify the selected releases and native runtimes in PSX
+        run: bun scripts/release/publish-extensions.ts verify "$RUNNER_TEMP/extension-selection"

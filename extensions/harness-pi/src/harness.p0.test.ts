@@ -104,7 +104,7 @@ test("detects the bundled Pi version without initializing the agent", async () =
   const resolved = resolvePiCommand({ which: () => null });
   expect(await detectPi(fixture.context, { ...resolved, env: { ...resolved.env, PI_PACKAGE_DIR: "" } })).toMatchObject({
     available: true,
-    version: "0.79.0",
+    version: "0.79.10",
   });
   expect(commands).toEqual([]);
 });
@@ -118,7 +118,7 @@ test("discovers authenticated Pi models", async () => {
   ]);
   expect(account.status).toBe("signed_in");
   expect(account.providers.find((provider) => provider.id === "fixture")?.canLogout).toBe(false);
-  expect(detection).toMatchObject({ available: true, version: "0.79.0" });
+  expect(detection).toMatchObject({ available: true, version: "0.79.10" });
   expect(models).toContainEqual({
     id: "fixture/test",
     label: "Local fixture",

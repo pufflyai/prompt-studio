@@ -3,6 +3,7 @@ import { folderProjectInput } from "../helpers/folder-project";
 import { createPlannerTicket, executePlannerCommand } from "../helpers/planner-api";
 import { expect, test } from "../scripts/session-test";
 import { uiOrigin } from "../ui-server";
+import { openTicketInMain } from "./helpers/open-ticket-in-main";
 import { showSidenavEntry } from "./helpers/sidenav-navigation";
 
 test("ticket work opens a shared non-Git folder and loads files without Git requests", async ({ page, request }) => {
@@ -50,7 +51,7 @@ test("ticket work opens a shared non-Git folder and loads files without Git requ
     ).toBeVisible();
     await page.unroute(providerRoute);
     await page.goto(`/projects/${projectId}/extensions/pstdio.planner/tickets`);
-    await page.getByTestId("renderer-card").getByText("Plain folder ticket", { exact: true }).click();
+    await openTicketInMain(page, page.getByTestId("renderer-card").getByText("Plain folder ticket", { exact: true }));
     const sidenav = page.locator('[data-workbench-region="sidenav"]');
     await expect(
       sidenav.getByRole("option", { name: `${ticket.shorthand} ${ticket.title}`, exact: true }),

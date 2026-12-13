@@ -1,18 +1,15 @@
 import { Box, Flex, Stack, useSlotRecipe } from "@chakra-ui/react";
-import type { ReactNode, Ref } from "react";
+import { type ReactNode, type Ref, useSyncExternalStore } from "react";
+import type { PromptCommand } from "@/components/rich-text";
 import { chatComposerRecipe } from "@/theme/recipes/chat-composer";
 import { queuedFollowUpRecipe } from "@/theme/recipes/queued-follow-up";
-import type { useQueuedFollowUpComposer } from "./use-queued-follow-up-composer";
-
-export { useQueuedFollowUpComposer } from "./use-queued-follow-up-composer";
-
-import type { PromptCommand } from "@/components/rich-text";
 import type { ChatInputQuestionPrompt } from "./chat-input-question-prompt";
 import type { ComposerDecision } from "./composer-decision";
 import type { QueuedFollowUp } from "./message-types";
 import { QueuedComposerInput } from "./queued-composer-input";
 import { QueuedFollowUpList } from "./queued-follow-up-list";
 import type { QueuedFollowUpMoveDirection } from "./queued-follow-up-list-state";
+import { type QueuedFollowUpComposerInput, useQueuedFollowUpComposer } from "./use-queued-follow-up-composer";
 
 export interface ChatPanelComposerProps {
   conversationKey?: string;
@@ -42,13 +39,19 @@ export interface ChatPanelComposerProps {
   onAttachText?: (text: string) => void;
   onClearAttachments?: () => void;
   onInterrupt?: () => void;
+  onSubmitNow?: (text: string, attachments: string[]) => void | Promise<void>;
   onQueuedFollowUpMove?: (
     itemId: string,
     direction: QueuedFollowUpMoveDirection,
     steps?: number,
-    selection?: { source: QueuedFollowUp; items: QueuedFollowUp[] },
+    selection?: {
+      source: QueuedFollowUp;
+      items: QueuedFollowUp[];
+      target?: QueuedFollowUp;
+      placement?: "before" | "after";
+    },
   ) => void;
-  onQueuedFollowUpRemove?: (itemId: string) => void;
+  onQueuedFollowUpRemove?: (itemId: string, item?: QueuedFollowUp) => void;
   onQueuedFollowUpUpdate?: (itemId: string, prompt: string) => void | Promise<void>;
   onQueuedFollowUpSteer?: (item: QueuedFollowUp) => void | Promise<void>;
   onQueuedFollowUpCombine?: (source: QueuedFollowUp, target: QueuedFollowUp) => void | Promise<void>;
@@ -61,7 +64,41 @@ export interface ChatPanelComposerProps {
   workspaceActivityRef?: Ref<HTMLDivElement>;
 }
 
-export const ChatPanelComposer = (props: ChatPanelComposerProps) => {
+export interface ChatInputDraftSource {
+  subscribe(listener: () => void): () => void;
+  getSnapshot(): string;
+}
+
+interface ChatPanelComposerStateProps extends Omit<ChatPanelComposerProps, "queuedComposer"> {
+  composerInput: Omit<QueuedFollowUpComposerInput, "queuedFollowUps">;
+  draftSource?: ChatInputDraftSource;
+  canSubmitDraft?: (text: string) => boolean;
+  hidden: boolean;
+  approvalPrompt?: ReactNode;
+}
+
+const subscribeToStaticDraft = () => () => {};
+
+export const ChatPanelComposer = (props: ChatPanelComposerStateProps) => {
+  const { composerInput, draftSource, canSubmitDraft, hidden, approvalPrompt, ...composerProps } = props;
+  const readDraft = draftSource?.getSnapshot ?? (() => composerInput.defaultValue);
+  const defaultValue = useSyncExternalStore(draftSource?.subscribe ?? subscribeToStaticDraft, readDraft, readDraft);
+  const queuedComposer = useQueuedFollowUpComposer({
+    ...composerInput,
+    defaultValue,
+    queuedFollowUps: composerProps.queuedFollowUps,
+  });
+  const submitDisabled = composerProps.submitDisabled || canSubmitDraft?.(defaultValue) === false;
+  if (hidden) return null;
+  return (
+    <Box layerStyle="chatContent" flexShrink="0">
+      {approvalPrompt}
+      <ChatPanelComposerContent {...composerProps} queuedComposer={queuedComposer} submitDisabled={submitDisabled} />
+    </Box>
+  );
+};
+
+const ChatPanelComposerContent = (props: ChatPanelComposerProps) => {
   const {
     composerHeader,
     composerFallback,
@@ -114,7 +151,7 @@ export const ChatPanelComposer = (props: ChatPanelComposerProps) => {
             <QueuedFollowUpList
               items={queuedFollowUps}
               readOnly={readOnlyQueue}
-              editor={editing ? editor : undefined}
+              editor={editing && !queuedComposer.createNew ? editor : undefined}
               retainedEditor={editing && queuedComposer.createNew ? editor : undefined}
               retainedEditorPosition={queuedComposer.editingItem?.position}
               dirtyItemIds={[...queuedComposer.dirtyItemIds, ...unsavedQueueItemIds]}
@@ -122,10 +159,23 @@ export const ChatPanelComposer = (props: ChatPanelComposerProps) => {
               onSteer={onQueuedFollowUpSteer}
               onCombine={onQueuedFollowUpCombine}
               editingItemId={queuedComposer.editingItemId}
+              itemKeys={queuedComposer.itemKeys}
               onEdit={onQueuedFollowUpUpdate && !keepDraftVisibleForQuestion ? queuedComposer.edit : undefined}
               onRemove={onQueuedFollowUpRemove}
               onMove={onQueuedFollowUpMove}
             />
+            {!hasPendingResponse &&
+              queuedComposer.retainedEdits.map(({ key, text }) => (
+                <Box key={key} css={styles.draft} asChild>
+                  <button
+                    type="button"
+                    disabled={queuedComposer.updating}
+                    onClick={() => queuedComposer.resumeEdit(key)}
+                  >
+                    {text ? `Unsaved queue edit · ${text}` : "Unsaved queue edit"}
+                  </button>
+                </Box>
+              ))}
             {editing && (
               <Box css={styles.draft} asChild>
                 <button type="button" onClick={queuedComposer.selectDraft} aria-label="Edit saved draft">

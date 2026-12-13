@@ -25,6 +25,7 @@ export type WorkspaceServiceDeps = {
   workspacesDb: ReturnType<typeof createWorkspacesDBService> | ReturnType<typeof createSqliteWorkspacesAppService>;
   eventBus: EventBus;
   maintenancePath?: string;
+  withLocalRoot?: <T>(root: string | null | undefined, bind: () => Promise<T>) => Promise<T>;
   onCreated?: (workspace: WorkspaceRecord) => void;
   onDeleted?: (workspace: WorkspaceRecord) => void;
   validateCreatedAnchors?: (source: ResourceRef & { projectId: string }, anchors: ResourceAnchor[]) => Promise<void>;
@@ -33,6 +34,8 @@ export type WorkspaceServiceDeps = {
 export const createWorkspaceService = (deps: WorkspaceServiceDeps) => {
   const raw = deps.workspacesDb;
   const maintenance = createWorkspaceMaintenance(deps.maintenancePath);
+  const bindLocalRoot = <T>(root: string | null | undefined, bind: () => Promise<T>) =>
+    deps.withLocalRoot ? deps.withLocalRoot(root, bind) : bind();
 
   // Transition-seam contract: every state-changing method either emits a single
   // `workspaces` set/delete event or logs `sync_emit_skipped` for the no-op so a
@@ -69,13 +72,15 @@ export const createWorkspaceService = (deps: WorkspaceServiceDeps) => {
   const create = async (input: Parameters<typeof raw.create>[0]) => {
     const workspace = canonicalWorkspace(
       await createWithChosenId(input.id, raw.get, () =>
-        raw.create(
-          input,
-          (row) =>
-            deps.validateCreatedAnchors?.(
-              { type: "workspace", id: row.id, projectId: row.project_id!, extensionId: "pstdio" },
-              input.anchors ?? [],
-            ) ?? Promise.resolve(),
+        bindLocalRoot(input.root_path, () =>
+          raw.create(
+            input,
+            (row) =>
+              deps.validateCreatedAnchors?.(
+                { type: "workspace", id: row.id, projectId: row.project_id!, extensionId: "pstdio" },
+                input.anchors ?? [],
+              ) ?? Promise.resolve(),
+          ),
         ),
       ),
     );
@@ -88,13 +93,15 @@ export const createWorkspaceService = (deps: WorkspaceServiceDeps) => {
   const createStandalone = async (input: Parameters<typeof raw.createStandalone>[0]) => {
     const workspace = canonicalWorkspace(
       await createWithChosenId(input.id, raw.get, () =>
-        raw.createStandalone(
-          input,
-          (row) =>
-            deps.validateCreatedAnchors?.(
-              { type: "workspace", id: row.id, projectId: row.project_id!, extensionId: "pstdio" },
-              input.anchors ?? [],
-            ) ?? Promise.resolve(),
+        bindLocalRoot(input.root_path, () =>
+          raw.createStandalone(
+            input,
+            (row) =>
+              deps.validateCreatedAnchors?.(
+                { type: "workspace", id: row.id, projectId: row.project_id!, extensionId: "pstdio" },
+                input.anchors ?? [],
+              ) ?? Promise.resolve(),
+          ),
         ),
       ),
     );
@@ -110,7 +117,7 @@ export const createWorkspaceService = (deps: WorkspaceServiceDeps) => {
     const existing = await raw.getDefault(input.project_id);
     if (existing) return canonicalWorkspace(existing);
 
-    const workspace = canonicalWorkspace(await raw.createDefault(input));
+    const workspace = canonicalWorkspace(await bindLocalRoot(input.root_path, () => raw.createDefault(input)));
     deps.eventBus.emit("workspaces", "set", workspace);
     publishCreatedResourceAnchors(deps.eventBus, "workspace", workspace);
     deps.onCreated?.(workspace);
@@ -156,12 +163,17 @@ export const createWorkspaceService = (deps: WorkspaceServiceDeps) => {
   const clearWorktree = async (id: string) => emitOrLog("set", id, await raw.clearWorktree(id));
 
   const updateProviderProjection = async (id: string, patch: Parameters<typeof raw.updateProviderProjection>[1]) =>
-    emitOrLog("set", id, await raw.updateProviderProjection(id, patch));
+    emitOrLog("set", id, await bindLocalRoot(patch.root_path, () => raw.updateProviderProjection(id, patch)));
 
   const updateProviderOperationProjection = async (
     id: string,
     input: Parameters<typeof raw.updateProviderOperationProjection>[1],
-  ) => emitOrLog("set", id, await raw.updateProviderOperationProjection(id, input));
+  ) =>
+    emitOrLog(
+      "set",
+      id,
+      await bindLocalRoot(input.patch.root_path, () => raw.updateProviderOperationProjection(id, input)),
+    );
 
   const beginProviderOperation = async (id: string, input: Parameters<typeof raw.beginProviderOperation>[1]) =>
     emitOrLog("set", id, await raw.beginProviderOperation(id, input));
@@ -172,11 +184,12 @@ export const createWorkspaceService = (deps: WorkspaceServiceDeps) => {
     getByShorthand,
     getDefault,
     attachInitialProvider: async (id: string, input: Parameters<typeof raw.attachInitialProvider>[1]) =>
-      emitOrLog("set", id, await raw.attachInitialProvider(id, input)),
+      emitOrLog("set", id, await bindLocalRoot(input.root_path, () => raw.attachInitialProvider(id, input))),
     findByPath: async (rootPath: string) => canonicalWorkspace(await raw.findByPath(rootPath)),
     list,
     query,
     listForProviderReconciliation,
+    listLocalRoots: raw.listLocalRoots,
     create,
     createStandalone,
     ensureDefault,

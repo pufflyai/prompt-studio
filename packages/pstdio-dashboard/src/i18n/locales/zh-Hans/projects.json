@@ -1,4 +1,5 @@
 {
+  "confirmDeletePrivateData": "要从此设备删除此项目的所有私有数据吗？",
   "loading": "加载项目中...",
   "chatInput": {
     "agent": {
@@ -73,6 +74,14 @@
       },
       "reload": {
         "action": "重新加载",
+        "extension": "重新加载扩展",
+        "requiredTitle": "需要重新加载 {{name}}",
+        "errorTitle": "无法重新加载 {{name}}",
+        "errorDetail": "无法加载此扩展。",
+        "managedHint": "请让团队所有者重新加载此扩展。",
+        "unavailableHint": "打开「扩展」查看是否可以重新加载此扩展。",
+        "reloadedTitle": "已重新加载 {{name}}",
+        "retryHint": "请重试刚才的操作。",
         "hint": "源文件夹已更改。重新加载以使用新版本。",
         "succeeded": "已加载本地更改",
         "failed": "本地更改被拒绝"
@@ -161,7 +170,11 @@
           "commandPaletteResources": "命令面板资源",
           "workspaceTypes": "工作区类型"
         },
-        "deleteHintShared": "删除此扩展的文件。它将从所有使用它的项目中移除。"
+        "deleteHintShared": "删除此扩展的文件。它将从所有使用它的项目中移除。",
+        "exportTitle": "导出",
+        "exportHint": "将此扩展下载为 ZIP 文件以便分享。",
+        "exportAction": "导出扩展",
+        "exportFailed": "无法导出扩展"
       },
       "toggleAriaLabel": "切换 {{name}}",
       "toggleErrorTitle": "更新扩展失败",

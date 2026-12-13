@@ -2,7 +2,18 @@ import { expect, test } from "bun:test";
 import { chatRendererActionSchema } from "pstdio-api-contracts";
 import { createChatSession } from "../../extension-host/contributions/chat-session";
 import { runNativeChatAction } from "./native-chat-action";
-import { queuedChatDraft } from "./native-chat-queue";
+import { queuedChatDraft, resolveQueuedChatUpdate } from "./native-chat-queue";
+
+test("resolving a moved edit preserves the projected request and uses its new address", () => {
+  const saved = { id: "slot-1", position: 1, revision: "revision", prompt: "Second" };
+  const projected = { ...saved, prompt: "First\n\nSecond" };
+  expect(resolveQueuedChatUpdate([saved], projected)).toBe(projected);
+  expect(resolveQueuedChatUpdate([{ ...saved, id: "slot-2", position: 2 }], projected)).toEqual({
+    ...projected,
+    id: "slot-2",
+    position: 2,
+  });
+});
 
 test("a live steering capability refresh clears a prior block but preserves per-request restrictions", () => {
   const session = createChatSession({
@@ -75,8 +86,6 @@ test("a queue entry without a model never inherits a different active model or p
   expect(
     queuedChatDraft(
       {
-        text: "",
-        attachments: [],
         values: { provider: { harnessId: "test.agent", model: "A", params: { thinking: "A" } } },
       },
       {

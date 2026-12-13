@@ -154,6 +154,8 @@ export interface CommandDefinition<
   cli?: true | CliContribution;
   /** Exposes this exact command and its params schema to scoped machine tokens. */
   automation?: true;
+  /** The trusted workbench must confirm the command and its inputs with the signed-in owner. */
+  requiresOwnerConfirmation?: true;
   /** Copy the successful string result in the dashboard. CLI/API calls still return the result without copying. */
   copyResultToClipboard?: boolean;
   /** Preview a resource rename or removal in the dashboard while this command saves. Removal asks for confirmation. */

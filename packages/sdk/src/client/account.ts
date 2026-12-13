@@ -24,6 +24,7 @@ import {
   type TeamMembershipWrite,
   type TeamMembershipWriteResult,
 } from "pstdio-api-contracts";
+import type { ProjectPrivacyStatus } from "pstdio-api-contracts/extension-kernel";
 import { verifyAccountLogin } from "../internal/account-login";
 import { PstdioApiError, type RequestFn } from "./request";
 
@@ -92,6 +93,15 @@ export const createAccountClient = (request: RequestFn) => {
   const project = (id: string) => `/v1/account/projects/${encodeURIComponent(id)}`;
   const login = (id: string) => `/v1/account/login/${encodeURIComponent(id)}`;
   return {
+    projectPrivacy: {
+      status: (projectId: string) => request<ProjectPrivacyStatus>(`${project(projectId)}/private-data/status`),
+      /** Seals writes and downloads a finite owner export. Keep it outside every project folder. */
+      export: (projectId: string) =>
+        request<{ extensionId: string; key: string; text: string }[]>(`${project(projectId)}/private-data/export`, {
+          method: "POST",
+        }),
+      delete: (projectId: string) => request<Ok>(`${project(projectId)}/private-data/delete`, { method: "POST" }),
+    },
     /** Sends an online-only action to one of your devices. Commands are never saved for later delivery. */
     sendDeviceCommand: (projectId: string, deviceId: string, command: DeviceCommand, signal?: AbortSignal) =>
       request<{ status: number; body: unknown }>(

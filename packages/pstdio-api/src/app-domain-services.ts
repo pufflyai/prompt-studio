@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { join } from "node:path";
 import { historicalExtensionId } from "pstdio-api-contracts/extension-host";
 import { resourceEvents, workspaceEvents } from "pstdio-api-contracts/extension-kernel";
 import { createAssetBytesStorage } from "pstdio-storage";
@@ -8,6 +10,7 @@ import { validateLegacyAnchors } from "./features/extensions/command-environment
 import { fireExtensionEventAsync } from "./features/extensions/extension-event-runtime";
 import { selectPublicationSource } from "./features/extensions/publication/prepare-activation";
 import { createPublicationStorageAccess } from "./features/extensions/publication/storage-access";
+import { createSessionInstructionFiles } from "./features/sessions/session-instruction-files";
 import type { EventBus } from "./features/sync/event-bus";
 import { createAssetTransferService } from "./services/asset-transfer-service";
 import { createExtensionFileService } from "./services/extension-file-service";
@@ -16,6 +19,7 @@ import { createPersonalHistoryService } from "./services/personal-history/servic
 import type { createProjectWork } from "./services/project-work";
 import { createSettingsService } from "./services/settings-service";
 import { createSyncService } from "./services/sync-service";
+import type { WorkspaceServiceDeps } from "./services/workspace-service";
 
 export const createAppSettingsService = async (input: Parameters<typeof createSettingsService>[0]) => {
   await input.settingsDb.get();
@@ -29,6 +33,7 @@ export const createCoreDomainServices = (input: {
   eventBus: EventBus;
   storageRoot: string;
   projectWork?: ReturnType<typeof createProjectWork>;
+  withLocalWorkspaceRoot?: WorkspaceServiceDeps["withLocalRoot"];
 }) => {
   const { db, dbs, eventBus, storageRoot } = input;
   dbs.extensionResourceSequencesDBService.watch(({ projectId, ...payload }) =>
@@ -46,6 +51,7 @@ export const createCoreDomainServices = (input: {
     projectWork: input.projectWork,
     onNotificationChanged: createNotificationActivity(dbs.activityEventsDBService),
     workspaceHooks: {
+      withLocalRoot: input.withLocalWorkspaceRoot,
       onCreated: (workspace) =>
         fireExtensionEventAsync(
           input.getCommandDeps(),
@@ -65,16 +71,29 @@ export const createCoreDomainServices = (input: {
       validateCreatedAnchors: (source, anchors) => validateLegacyAnchors(input.getCommandDeps(), source, anchors),
     },
   });
-  const { fileService, projectService } = local;
+  const { fileService, projectService, workspaceService } = local;
   const assetTransferService = createAssetTransferService({
     transfers: dbs.assetTransfersDBService,
     bytes: createAssetBytesStorage(storageRoot, historicalExtensionId),
     projectWork: projectService.work,
+    instructionRemovals: {
+      root: join(
+        storageRoot,
+        "instruction-asset-removals",
+        createHash("sha256").update(dbs.filesDBService.authority).digest("hex"),
+      ),
+      projectExists: async (id) => Boolean(await dbs.projectsDBService.get(id)),
+    },
   });
 
   return {
     ...local,
     assetTransferService,
+    sessionInstructionFiles: createSessionInstructionFiles(
+      join(storageRoot, "session-instructions"),
+      assetTransferService,
+      workspaceService.getDefault,
+    ),
     extensionFileService: createExtensionFileService({
       beforeWrite: async (file) => {
         const deps = input.getCommandDeps();

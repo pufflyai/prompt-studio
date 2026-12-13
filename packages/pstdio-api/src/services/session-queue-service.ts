@@ -5,10 +5,10 @@ type LegacyQueue = ReturnType<typeof createSessionQueueEntriesDBService>;
 type Queue = ReturnType<typeof createSqliteQueue>;
 
 /** All API queue mutations publish the owning session after their transaction commits. */
-export const createSessionQueueService = (
-  raw: Queue | LegacyQueue,
+export const createSessionQueueService = <T extends Queue | LegacyQueue>(
+  raw: T,
   touch: (sessionId: string) => Promise<unknown>,
-): Queue => {
+) => {
   const pending = new Map<string, Promise<void>>();
   const notify = (sessionId: string) => {
     const existing = pending.get(sessionId);
@@ -24,8 +24,7 @@ export const createSessionQueueService = (
     if (result) await notify(result.session_id);
     return result;
   };
-  return {
-    ...raw,
+  const wrapped = {
     hasEntries: async (id) => raw.hasEntries(id),
     get: async (position) => raw.get(position),
     listPending: async () => raw.listPending(),
@@ -68,5 +67,6 @@ export const createSessionQueueService = (
       await raw.removeBySession(sessionId);
       await notify(sessionId);
     },
-  };
+  } satisfies Partial<Queue>;
+  return Object.assign({}, raw, wrapped);
 };

@@ -7,6 +7,7 @@ import type {
 } from "pstdio-db";
 import { runExtensionPreparation } from "../features/extensions/extension-preparation";
 import type { EventBus } from "../features/sync/event-bus";
+import type { createAssetTransferService } from "./asset-transfer-service";
 import type { createFileService } from "./file-service";
 
 type UninstallProjectExtensionDeps = {
@@ -15,6 +16,7 @@ type UninstallProjectExtensionDeps = {
   extensionUserDataService: ReturnType<typeof createExtensionUserDataDBService>;
   recovery: Pick<ReturnType<typeof createExtensionStorageDBService>["recovery"], "exclusive">;
   eventBus?: EventBus;
+  assetTransferService?: Pick<ReturnType<typeof createAssetTransferService>, "purgeOwner">;
   fileService?: Pick<ReturnType<typeof createFileService>, "remove" | "recoverRemovals">;
   notifyInstalledSourcesChanged: (sourcePath?: string) => Promise<void>;
 };
@@ -29,16 +31,30 @@ const deleteInstanceData = async (
   deps: UninstallProjectExtensionDeps,
   instance: { id: string; scope_id: string },
   owner: string,
+  removeInstance: () => Promise<void>,
 ) => {
   // A restore running at the same time would write the deleted records back.
   await deps.recovery.exclusive(instance.scope_id, async () => {
-    await deps.fileService?.recoverRemovals({ projectId: instance.scope_id, owner });
-    const deleted = await deps.extensionUserDataService.deleteForInstance(instance.id);
-    for (const row of deleted.boardViews) deps.eventBus?.emit("board_views", "delete", boardViewSyncRow(row));
-    for (const row of deleted.boardDefaults)
-      deps.eventBus?.emit("board_default_views", "delete", boardDefaultSyncRow(row));
-    if (deleted.files.length && !deps.fileService) throw new Error("Owned file cleanup service is unavailable.");
-    for (const file of deleted.files) await deps.fileService!.remove(file.id);
+    const clear = async () => {
+      await deps.fileService?.recoverRemovals({ projectId: instance.scope_id, owner });
+      const deleted = await deps.extensionUserDataService.deleteForInstance(instance.id);
+      for (const row of deleted.boardViews) deps.eventBus?.emit("board_views", "delete", boardViewSyncRow(row));
+      for (const row of deleted.boardDefaults)
+        deps.eventBus?.emit("board_default_views", "delete", boardDefaultSyncRow(row));
+      if (deleted.files.length && !deps.fileService) throw new Error("Owned file cleanup service is unavailable.");
+      for (const file of deleted.files) await deps.fileService!.remove(file.id);
+      return Boolean(deleted.clearedOwner);
+    };
+    if (deps.assetTransferService)
+      await deps.assetTransferService.purgeOwner(
+        { workbenchId: instance.scope_id, extensionId: owner },
+        clear,
+        removeInstance,
+      );
+    else {
+      await clear();
+      await removeInstance();
+    }
   });
 };
 
@@ -63,9 +79,15 @@ export const uninstallProjectExtension = async (
         extensionInstance.scope_id,
         installedSource.extension_id,
       );
+    const removeInstance = async () => {
+      const removed = await deps.extensionInstancesService.remove(extensionInstance.id);
+      if (removed) deps.eventBus?.emit("extension_instances", "delete", removed);
+    };
     if (input.deleteUserData) {
-      await deleteInstanceData(deps, extensionInstance, installedSource.extension_id);
-    } else if (await deps.extensionUserDataService.hasUserData(extensionInstance.id)) {
+      await deleteInstanceData(deps, extensionInstance, installedSource.extension_id, removeInstance);
+      continue;
+    }
+    if (await deps.extensionUserDataService.hasUserData(extensionInstance.id)) {
       // Preserve user data: keep a disabled instance so a reinstall to the same path restores it.
       const disabled = await deps.extensionInstancesService.update(extensionInstance.id, { enabled: false });
       if (disabled) deps.eventBus?.emit("extension_instances", "set", disabled);
@@ -73,10 +95,7 @@ export const uninstallProjectExtension = async (
       continue;
     }
 
-    const removed = await deps.extensionInstancesService.remove(extensionInstance.id);
-    if (removed) {
-      deps.eventBus?.emit("extension_instances", "delete", removed);
-    }
+    await removeInstance();
   }
 
   // A retained instance still references the installed source, so it can only be removed once no

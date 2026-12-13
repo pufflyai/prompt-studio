@@ -35,7 +35,7 @@ export const createAppLocalDomainServices = (input: {
   onNotificationChanged?: Parameters<typeof createNotificationService>[0]["onChanged"];
   workspaceHooks: Pick<
     Parameters<typeof createWorkspaceService>[0],
-    "onCreated" | "onDeleted" | "validateCreatedAnchors"
+    "onCreated" | "onDeleted" | "validateCreatedAnchors" | "withLocalRoot"
   >;
 }) => {
   const { dbs, eventBus, storageRoot } = input;

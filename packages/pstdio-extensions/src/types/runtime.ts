@@ -100,6 +100,7 @@ export interface RuntimeCommandRecord {
   mutating: boolean;
   readOnly?: true;
   confirmation?: import("@pstdio/sdk/extensions").CommandDefinition["confirmation"];
+  requiresOwnerConfirmation?: true;
   resourceMutation?: import("@pstdio/sdk/extensions").CommandDefinition["resourceMutation"];
   // biome-ignore lint/suspicious/noExplicitAny: handler invoked with extension-specific params
   run: HostExtensionHandler<HostCommandContext, any, any>;

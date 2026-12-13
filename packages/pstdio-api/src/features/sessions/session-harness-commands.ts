@@ -15,6 +15,7 @@ import { getSessionHarness } from "./get-session-harness";
 import { type HarnessCommandDiscovery, unavailableWorkspaceCommands } from "./harness-command-discovery";
 import { initializeConversation } from "./initialize-conversation";
 import { emitSessionCommandsChanged } from "./session-command-events";
+import { resolveSessionInstructionPath } from "./session-instruction-files";
 import {
   bindSessionCancellation,
   rejectPersistedSessionCancellation,
@@ -57,6 +58,14 @@ const resolve = async (deps: SessionsRouteDeps, id: string, operation = false) =
     throw new HarnessOperationError("This harness requires a local workspace.", 400);
   const input: HarnessCommandContext = {
     sessionId: id,
+    instructionsPath:
+      readiness.kind === "ready"
+        ? await resolveSessionInstructionPath(
+            deps,
+            id,
+            workspace?.executionTarget.kind === "local" ? workspace.executionTarget.rootPath : undefined,
+          )
+        : undefined,
     agentSessionId: session.agent_session_id ?? undefined,
     cwd: workspace?.executionTarget.kind === "local" ? workspace.executionTarget.rootPath : (session.cwd ?? undefined),
     workspace,
@@ -194,6 +203,8 @@ export const invokeSessionHarnessOperation = async (
     const { session, harness, input, options } = await resolve(deps, id, true);
     if (expectedHarnessId && harness.id !== expectedHarnessId)
       throw new HarnessOperationError("The harness changed. Reload its commands before trying again.", 409);
+    if (input.instructionsPath && !(await harness.capabilities(options)).includes("SessionInstructionFile"))
+      throw new HarnessOperationError("The selected harness cannot load this session's saved instructions.", 409);
     let prepared: Awaited<ReturnType<typeof harness.prepareOperation>>;
     try {
       prepared = await harness.prepareOperation(input, operation, options);

@@ -12,7 +12,7 @@ import type { NativeChatHostServices } from "./native-chat-host";
 interface NativeChatControlsProps {
   run: ChatSession["run"];
   conversation: ChatRendererSnapshot;
-  draft: ChatDraft;
+  draft: Pick<ChatDraft, "values">;
   renderParamField?: CommandParamFieldRenderer;
   editingQueuedRequest?: boolean;
   unavailable?: boolean;

@@ -59,11 +59,10 @@ const stampFile = async (file: string) => {
   return true;
 };
 
-const main = async () => {
-  const files = await findChangelogs();
+export const stampChangelogs = async (files: string[]) => {
   const stamped: string[] = [];
   for (const file of files) {
-    if (await stampFile(file)) stamped.push(file);
+    if ((await Bun.file(file).exists()) && (await stampFile(file))) stamped.push(file);
   }
   if (stamped.length > 0) {
     console.log(`stamped dates in:\n${stamped.map((f) => `  ${f}`).join("\n")}`);
@@ -71,5 +70,5 @@ const main = async () => {
 };
 
 if (import.meta.main) {
-  await main();
+  await stampChangelogs(await findChangelogs());
 }

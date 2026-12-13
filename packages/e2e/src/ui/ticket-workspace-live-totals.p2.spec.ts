@@ -5,6 +5,7 @@ import { expect, test } from "@playwright/test";
 import { folderProjectInput } from "../helpers/folder-project";
 import { createPlannerTicket } from "../helpers/planner-api";
 import { uiOrigin } from "../ui-server";
+import { openTicketInMain } from "./helpers/open-ticket-in-main";
 import { prepareDashboard } from "./helpers/workspace-files";
 import { createGitRepo } from "./helpers/workspace-session-attempt";
 
@@ -46,7 +47,7 @@ test("ticket workspace totals stay live without rereading the tree command", asy
       route.fulfill({ status: 503, json: { error: { message: "Unavailable" } } }),
     );
     await page.goto(`/projects/${projectId}/extensions/pstdio.planner/tickets`);
-    await page.getByTestId("renderer-card").getByText("Live ticket totals", { exact: true }).click();
+    await openTicketInMain(page, page.getByTestId("renderer-card").getByText("Live ticket totals", { exact: true }));
     const sidenav = page.locator('[data-workbench-region="sidenav"]');
     const row = sidenav.getByRole("option").filter({ hasText: workspace.workspace_shorthand });
     await expect(row).toBeVisible();

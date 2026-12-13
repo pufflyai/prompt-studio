@@ -3,6 +3,7 @@ import { folderProjectInput } from "../helpers/folder-project";
 import { createPlannerTicket } from "../helpers/planner-api";
 import { createTreeGroup, verifyTreeGroups } from "../helpers/tree-groups";
 import { uiOrigin } from "../ui-server";
+import { openTicketInMain } from "./helpers/open-ticket-in-main";
 import { showSidenavEntry } from "./helpers/sidenav-navigation";
 
 test.beforeEach(async ({ page, request }) => {
@@ -30,7 +31,7 @@ test("shows custom groups only at the navigation level where they were created",
   const ticket = await createPlannerTicket(request, uiOrigin, projectId, { content: "Navigation group ticket" });
   const openTicket = async () => {
     await (await showSidenavEntry(page, "Tickets")).click();
-    await page.getByTestId("renderer-card").filter({ hasText: ticket.title }).click();
+    await openTicketInMain(page, page.getByTestId("renderer-card").filter({ hasText: ticket.title }));
   };
   const sidenav = page.locator('[data-workbench-region="sidenav"]');
   const search = sidenav.getByRole("option", { name: "Search", exact: true });

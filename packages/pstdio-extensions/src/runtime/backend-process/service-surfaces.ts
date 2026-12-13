@@ -93,8 +93,9 @@ export const serviceSurfaces: Members = {
     ...calls("request", "oauthStatus", "callTool"),
     stream: { kind: "iterate", signalArg: 1 },
   }),
-  account: object(
-    calls(
+  account: object({
+    projectPrivacy: object(calls("status")),
+    ...calls(
       "status",
       "createTeam",
       "readTeamMembership",
@@ -112,7 +113,7 @@ export const serviceSurfaces: Members = {
       "stopProjectSync",
       "resolveReturnedChanges",
     ),
-  ),
+  }),
   extensions: object(calls("list", "install")),
   workspaces: object(
     calls(
@@ -144,8 +145,9 @@ export const serviceSurfaces: Members = {
       "delete",
     ),
   ),
-  sessions: object(
-    calls(
+  sessions: object({
+    submissions: object(calls("submit", "get")),
+    ...calls(
       "getQueuedFollowUps",
       "updateQueuedFollowUp",
       "combineQueuedFollowUps",
@@ -182,7 +184,7 @@ export const serviceSurfaces: Members = {
       "stream",
       "retainResources",
     ),
-  ),
+  }),
 };
 
 /** Context functions process mode does not offer. Storage entries apply at every `storage.scope(...)` depth. */

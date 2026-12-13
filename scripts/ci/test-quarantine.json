@@ -350,37 +350,6 @@
   },
   {
     "runner": "bun",
-    "file": "extensions/pstdio-planner/src/commands/auto-build-dispatch-readback.p0.test.ts",
-    "name": "a later-page wake refresh failure preserves the successful dispatch and receipt",
-    "platforms": ["linux"],
-    "arch": "x64",
-    "owner": "PS-1331",
-    "evidence": [
-      "https://github.com/pufflyai/prompt-studio/pull/2677#issuecomment-7298031403",
-      "https://github.com/pufflyai/prompt-studio/actions/runs/46512763561/job/142195627948"
-    ],
-    "removalCriteria": "Diagnose why the later-page wake refresh did not settle on the cloud host and ensure fixture teardown drains the in-flight gate before the next case. The unchanged test and covered code passed dry-run candidate 695d6e6132b8b970bcdae0d692b0913c021c812a in 3709.14 ms; cloud review ef464f8b of the same product code failed after 10003.97 ms. Preserve successful dispatch, receipt and wake-refresh assertions and the existing 10000 ms case allowance. Restore the case after a cause repair and first-attempt Linux x64 evidence through its owning runner. Missing, skipped, retried, incomplete, setup, differently failing or non-case errors remain blocking; quarantine does not waive PGlite is closed or other teardown errors.",
-    "failureMessageIncludes": ["test timed out"]
-  },
-  {
-    "runner": "bun",
-    "file": "extensions/pstdio-planner/src/commands/auto-build-dispatch-readback.p0.test.ts",
-    "name": "pausing during the wake refresh does not stamp the old mode snapshot",
-    "platforms": ["linux"],
-    "arch": "x64",
-    "owner": "PS-1331",
-    "evidence": [
-      "https://github.com/pufflyai/prompt-studio/pull/2677#issuecomment-7298031403",
-      "https://github.com/pufflyai/prompt-studio/actions/runs/46512763561/job/142195627948"
-    ],
-    "removalCriteria": "Diagnose the Planner gate left busy after the preceding wake-refresh case timed out, then restore both readback cases together. The unchanged test and covered code passed dry-run candidate 695d6e6132b8b970bcdae0d692b0913c021c812a in 207.19 ms; cloud review ef464f8b of the same product code failed after 118.54 ms. Preserve the dispatch receipt, wake paging, current-mode snapshot and pause assertions and the existing execution allowances. Restore the case after a cause repair and first-attempt Linux x64 evidence through its owning runner. Missing, skipped, retried, incomplete, setup, differently failing or non-case errors remain blocking; quarantine does not waive PGlite is closed or other teardown errors.",
-    "failureMessageIncludes": [
-      "Another Planner write is running. Retry when it finishes.",
-      "auto-build-dispatch-readback.p0.test.ts:61:41"
-    ]
-  },
-  {
-    "runner": "bun",
     "file": "packages/pstdio-api/src/features/extensions/extension-process-spawn.p1.test.ts",
     "name": "closing the invocation stops a call-owned child and its descendants",
     "platforms": ["linux"],
@@ -734,41 +703,6 @@
   },
   {
     "runner": "bun",
-    "file": "extensions/pstdio-planner/src/commands/auto-build-dispatch-readback.p0.test.ts",
-    "name": "a later-page wake refresh failure preserves the successful dispatch and receipt",
-    "platforms": ["darwin"],
-    "arch": "arm64",
-    "owner": "PS-1331",
-    "evidence": [
-      "https://github.com/pufflyai/prompt-studio/pull/2677#issuecomment-7298031403",
-      "https://github.com/pufflyai/prompt-studio/actions/runs/46512763561/job/142195627948",
-      "https://github.com/pufflyai/prompt-studio/actions/runs/46570131273/job/142385946771",
-      "https://github.com/pufflyai/prompt-studio/pull/2693#issuecomment-7309053259"
-    ],
-    "removalCriteria": "Diagnose why the later-page wake refresh did not settle on the cloud host and ensure fixture teardown drains the in-flight gate before the next case. The unchanged test and covered code passed dry-run candidate 695d6e6132b8b970bcdae0d692b0913c021c812a in 3709.14 ms; cloud review ef464f8b of the same product code failed after 10003.97 ms. Preserve successful dispatch, receipt and wake-refresh assertions and the existing 10000 ms case allowance. Restore the case after a cause repair and first-attempt Linux x64 evidence through its owning runner. Missing, skipped, retried, incomplete, setup, differently failing or non-case errors remain blocking; quarantine does not waive PGlite is closed or other teardown errors. The same unchanged case also failed on Darwin arm64 in local review pstdio-local-review-9CIgCD at source 4e780fd330cee19bfbcb96698beb2984ddd5d401, while both cases passed the previous dry run 46570131273. Restore this target only after a cause repair and first-attempt Darwin arm64 evidence preserving all original assertions and allowances; retain the PS-1331 owner and restore the two readback cases together.",
-    "failureMessageIncludes": ["test timed out"]
-  },
-  {
-    "runner": "bun",
-    "file": "extensions/pstdio-planner/src/commands/auto-build-dispatch-readback.p0.test.ts",
-    "name": "pausing during the wake refresh does not stamp the old mode snapshot",
-    "platforms": ["darwin"],
-    "arch": "arm64",
-    "owner": "PS-1331",
-    "evidence": [
-      "https://github.com/pufflyai/prompt-studio/pull/2677#issuecomment-7298031403",
-      "https://github.com/pufflyai/prompt-studio/actions/runs/46512763561/job/142195627948",
-      "https://github.com/pufflyai/prompt-studio/actions/runs/46570131273/job/142385946771",
-      "https://github.com/pufflyai/prompt-studio/pull/2693#issuecomment-7309053259"
-    ],
-    "removalCriteria": "Diagnose the Planner gate left busy after the preceding wake-refresh case timed out, then restore both readback cases together. The unchanged test and covered code passed dry-run candidate 695d6e6132b8b970bcdae0d692b0913c021c812a in 207.19 ms; cloud review ef464f8b of the same product code failed after 118.54 ms. Preserve the dispatch receipt, wake paging, current-mode snapshot and pause assertions and the existing execution allowances. Restore the case after a cause repair and first-attempt Linux x64 evidence through its owning runner. Missing, skipped, retried, incomplete, setup, differently failing or non-case errors remain blocking; quarantine does not waive PGlite is closed or other teardown errors. The same unchanged case also failed on Darwin arm64 in local review pstdio-local-review-9CIgCD at source 4e780fd330cee19bfbcb96698beb2984ddd5d401, while both cases passed the previous dry run 46570131273. Restore this target only after a cause repair and first-attempt Darwin arm64 evidence preserving all original assertions and allowances; retain the PS-1331 owner and restore the two readback cases together.",
-    "failureMessageIncludes": [
-      "Another Planner write is running. Retry when it finishes.",
-      "auto-build-dispatch-readback.p0.test.ts:61:41"
-    ]
-  },
-  {
-    "runner": "bun",
     "file": "packages/pstdio-extensions/src/runtime/prepared-host-compatibility.p0.test.ts",
     "name": "a restarted host reuses prepared bundles but a replaced executable rejects their acceptance",
     "platforms": ["darwin"],
@@ -851,6 +785,28 @@
     ],
     "removalCriteria": "Diagnose the extra mount refresh across complete-watch access renewal on Darwin arm64. The unchanged test and covered Relay, mount, watcher and extension runtime code passed dry-run candidates bb4a390275f05e75611aab5f0ee9e08dd81b2f17 in 3697.29 ms and 6e67a6734aa6db183f81109e3d65f4599d237694 in 4107.72 ms, then expected 2 refreshes but received 3 after 2156.65 ms in local review run-RMsDLg at source 4cedf916497b27a98c6a15880a339b419c1434fd. Restore this exact case after a cause repair and first-attempt Darwin arm64 evidence through the owning API runner, preserving full watch coverage, zero renewal rescans, continued live file publication, the original workload and 15000 ms case allowance. Other platforms and the incomplete-watch variant remain stable. Missing, skipped, retried, incomplete, setup, differently failing, non-case and cleanup errors remain blocking.",
     "failureMessageIncludes": ["expect(received).toBe(expected)", "Expected: 2", "Received: 3"]
+  },
+  {
+    "runner": "packaged-bun",
+    "file": "packages/e2e/src/packaged/packaged-queued-requests-smoke.p2.test.ts",
+    "name": "packaged queued requests > editor cancellation with steering",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-1517",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/49086066317/job/150992021683",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/49087911372",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/49088392329",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/49089898177/job/151004204196"
+    ],
+    "removalCriteria": "Capture why the first pointer gesture on the second queued message sometimes leaves it inactive after dismissing the inline editor. Restore this case after repairing that cause and demonstrating first-attempt Linux x64 packaged CLI coverage. Keep the original pointer and keyboard gestures, draft restoration, ordering and acknowledgement assertions, execution allowance and cleanup. Other cases, setup, cleanup, missing execution and other failures remain blocking.",
+    "failureMessageIncludes": [
+      "expect(locator).toHaveAttribute(expected) failed",
+      "Edit queued message: Second",
+      "Expected: \"true\"",
+      "Received: \"false\"",
+      "data-drag-source=\"false\""
+    ]
   },
   {
     "runner": "packaged-bun",

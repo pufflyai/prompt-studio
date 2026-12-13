@@ -1,10 +1,29 @@
 import type { PstdioClient } from "@pstdio/sdk/client";
 import type { ExtensionAccountApi } from "pstdio-api-contracts/extension-kernel";
+import i18n from "@/i18n";
 import { getApiClient } from "@/lib/api";
 
-// Webview account calls use the runtime's account routes, the same owner as `ctx.account`.
-export const createAccountAdapter = (projectId: string, client: Pick<PstdioClient, "account"> = getApiClient()) =>
+const confirmDeletePrivateData = () =>
+  typeof globalThis.confirm === "function" &&
+  globalThis.confirm(i18n.t("confirmDeletePrivateData", { ns: "projects" }));
+
+export const createAccountAdapter = (
+  projectId: string,
+  client: Pick<PstdioClient, "account"> = getApiClient(),
+  confirm = confirmDeletePrivateData,
+) =>
   ({
+    projectPrivacy: {
+      status: async (id = projectId) => {
+        if (id !== projectId) throw new Error("A webview can read private-data status only for its own project.");
+        return client.account.projectPrivacy.status(id);
+      },
+      delete: async (id = projectId) => {
+        if (id !== projectId) throw new Error("A webview can request private-data deletion only for its own project.");
+        if (!confirm()) throw new DOMException("Private-data deletion was canceled.", "AbortError");
+        await client.account.projectPrivacy.delete(id);
+      },
+    },
     createTeam: (name, expected) => client.account.createTeam(name, expected),
     readTeamMembership: (request, expected) => client.account.readTeamMembership(request, expected),
     writeTeamMembership: (request, expected) => client.account.writeTeamMembership(request, expected),

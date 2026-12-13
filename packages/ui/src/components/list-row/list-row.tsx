@@ -5,12 +5,18 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   useId,
+  useRef,
   useState,
 } from "react";
 import type { ListRowItem, ListRowProps } from "./list-row.types";
 import { ListRowChrome } from "./list-row-chrome";
 import { ListRowContent } from "./list-row-content";
-import { computePaddingLeft, createListRowRootProps, resolveListRowSizing } from "./list-row-root-props";
+import {
+  computePaddingLeft,
+  createListRowRootProps,
+  resolveListRowControls,
+  resolveListRowSizing,
+} from "./list-row-root-props";
 
 export const ListRow = forwardRef<HTMLElement, ListRowProps>((props, ref) => {
   const {
@@ -24,6 +30,7 @@ export const ListRow = forwardRef<HTMLElement, ListRowProps>((props, ref) => {
     startContent,
     actionsVisibility,
     tooltip,
+    showClippedLabel,
     disabled,
     isContainer,
     isNavigable,
@@ -61,6 +68,8 @@ export const ListRow = forwardRef<HTMLElement, ListRowProps>((props, ref) => {
   } = props;
   const [menuOpen, setMenuOpen] = useState(false);
   const labelId = useId();
+  const labelRef = useRef<HTMLParagraphElement>(null);
+  const overflowRef = showClippedLabel && !tooltip && typeof label === "string" ? labelRef : undefined;
 
   const item: ListRowItem = {
     id,
@@ -88,15 +97,19 @@ export const ListRow = forwardRef<HTMLElement, ListRowProps>((props, ref) => {
 
   const dragProps = { draggable, onDragStart, onDragOver, onDragEnd, onDrop };
 
-  const hasChildren = (item.children?.length ?? 0) > 0 || item.isContainer === true;
-  const hasMenuItems = (item.menuItems?.length ?? 0) > 0;
-  const hasActions = (item.actions?.length ?? 0) > 0 || (item.contextMenuItems?.length ?? 0) > 0;
-  const showChevron = showExpandToggle && hasChildren;
+  const { hasMenuItems, hasInteractiveAccessories, showChevron } = resolveListRowControls(
+    item,
+    variant,
+    showExpandToggle,
+  );
   const isDisabled = item.disabled === true;
 
   const handleActivate = () => {
     if (isDisabled) return;
-    if (hasMenuItems) return;
+    if (hasMenuItems) {
+      setMenuOpen((current) => !current);
+      return;
+    }
     if (showChevron && expandOnClick) {
       onToggleExpand?.();
       return;
@@ -112,8 +125,7 @@ export const ListRow = forwardRef<HTMLElement, ListRowProps>((props, ref) => {
       event.preventDefault();
       return;
     }
-    if (hasMenuItems) setMenuOpen((current) => !current);
-    else handleActivate();
+    handleActivate();
   };
 
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
@@ -123,12 +135,6 @@ export const ListRow = forwardRef<HTMLElement, ListRowProps>((props, ref) => {
     if (event.key !== "Enter" && event.key !== " ") return;
 
     event.preventDefault();
-    if (isDisabled) return;
-    if (hasMenuItems) {
-      setMenuOpen((current) => !current);
-      return;
-    }
-
     handleActivate();
   };
 
@@ -163,6 +169,7 @@ export const ListRow = forwardRef<HTMLElement, ListRowProps>((props, ref) => {
   const content = (
     <ListRowContent
       labelId={labelId}
+      labelRef={overflowRef}
       item={item}
       isExpanded={isExpanded}
       showChevron={showChevron}
@@ -177,6 +184,7 @@ export const ListRow = forwardRef<HTMLElement, ListRowProps>((props, ref) => {
   const wrap = (children: ReactElement) => (
     <ListRowChrome
       item={item}
+      overflowRef={overflowRef}
       menuOpen={menuOpen}
       onMenuOpenChange={setMenuOpen}
       onMenuSelect={(menuItem) => {
@@ -209,7 +217,7 @@ export const ListRow = forwardRef<HTMLElement, ListRowProps>((props, ref) => {
     );
   }
 
-  if (hasActions || (showChevron && !expandOnClick)) {
+  if (hasInteractiveAccessories || (showChevron && !expandOnClick)) {
     return wrap(
       <chakra.div
         ref={ref}

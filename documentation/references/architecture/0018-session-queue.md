@@ -181,7 +181,7 @@ At startup, a dispatch marker without a live runtime is recovered before orphan-
 
 Each entry owns its prompt, model, complete resolved harness parameters, and attachment references. A nullable model means the provider default. Legacy entries snapshot the session selection once during migration. Later session selections do not change saved requests. Dispatch reads the saved request again under the scheduler lock.
 
-A queue position is a slot. A random revision identifies the current request in that slot, including identical prompts. Editing, reordering, and combining change revisions. Dashboard operations carry revision preconditions. Reorder moves the whole payload in one transaction. Combining requires two pending ordinary follow-ups in one session with matching model and all parameters. It joins their text in queue order with a blank line, retains the target slot, deduplicates target-first attachments, and removes the source atomically. There is no item limit.
+A queue position is a slot. A random revision identifies each request payload, including identical prompts. Editing and combining change revisions. Reordering moves the payload and its revision together in one transaction. Dashboard operations carry revision preconditions. Older execution hosts can change revisions during a reorder, so a subsequent gesture captured before an older host acknowledges the move may need to be retried. Combining requires two pending ordinary follow-ups in one session with matching model and all parameters. It joins their text in queue order with a blank line, retains the target slot, deduplicates target-first attachments, and removes the source atomically. There is no item limit.
 
 Explicit steering uses the active harness handle's optional live-input capability. The host reserves one revision and captures its run owner under scheduler coordination. It keeps a control invocation open until delivery settles, while provider I/O runs outside the global scheduler lock. Questions and approvals block steering. Different saved execution settings require a future turn.
 
@@ -190,3 +190,13 @@ Before provider I/O, the host persists a delivery identity and run identity on t
 The dashboard shows live input as a sent conversation message immediately. The pending request keeps its submitted content until the durable handoff or confirmed message takes over. Queue removal alone does not clear that optimistic message. A definite rejection restores the saved queue row. Uncertain input stays visible without a delivery notice, including after reload; it is never sent again automatically.
 
 The harness emits one user message with the host delivery identity before returning acceptance. Native history preserves that identity so recovery can match the delivery after a restart. A transport failure does not prove rejection. Stopping and resuming a process is a separate operation and does not implement steering.
+
+## Recoverable extension admission
+
+Extension API 0.6.6 adds [session submission receipts](../extensions/0003-command-and-process-api.md#recover-a-session-submission). Their metadata lives in `session_submissions`; prompt and attachments continue to use `session_queue_entries`, and transcript bytes stay in file storage. The receipt and queue row share one transaction. New-session admission also saves the workspace association in that transaction. Keys are owner/extension/project scoped and fingerprint the validated input.
+
+The stable request identity is the existing `${sessionId}:${queuePosition}` sender identity. Dispatch marks the matching receipt running. Checkpoint publication records only assistant IDs following that request's attributed user message, stopping at the next user message. Terminal session transitions save request status and exit cause in their transaction. Queue cleanup cannot erase a terminal receipt. Initial/continuation submissions always enter the durable scheduler queue; they do not steer into a running native execution.
+
+Live keys last as long as their session; session deletion clears output IDs and starts a 90-day no-content tombstone window. Reads opportunistically delete expired tombstones for their exact owner/extension/project scope. Project deletion cascades receipt metadata. Existing create and follow-up APIs keep their behavior.
+
+*Updated at: 2026-12-11*

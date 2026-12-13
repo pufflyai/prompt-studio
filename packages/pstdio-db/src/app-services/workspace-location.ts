@@ -1,4 +1,4 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import type { SqliteDbClient as DbClient } from "../db/connection.sqlite";
 import { projects, workspaces } from "../db/schemas.sqlite";
 import { workspaceColumns } from "./local-columns";
@@ -44,3 +44,11 @@ export const findByPath = (db: DbClient, rootPath: string) => {
     .all();
   return rows.at(0)?.workspace ?? null;
 };
+
+export const listLocalRoots = (db: DbClient) =>
+  db
+    .selectDistinct({ root: workspaces.root_path })
+    .from(workspaces)
+    .where(and(eq(workspaces.execution_kind, "local"), isNotNull(workspaces.root_path), isNull(workspaces.deleted_at)))
+    .all()
+    .flatMap(({ root }) => (root ? [root] : []));

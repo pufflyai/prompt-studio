@@ -64,7 +64,7 @@ The website publishes some folders as the Docs tab at [prompt.studio/docs](https
 
 - Guides: `guides/getting-started/`, `guides/features/`, `guides/concepts/`, `guides/extensions/`, and `guides/sdk/`
 - References: `references/cli/`, `references/extensions/`, `references/sdk/`, and `references/workbench/`
-- Extensions: `extensions/<name>/README.md` and the numbered files in `extensions/<name>/docs/` for Planner, Notes, Reports, Artifacts, Remote Workspaces, the Claude Code, Codex, OpenCode, and Pi harnesses, and Extension Lab
+- Extensions: `extensions/<name>/README.md` and the numbered files in `extensions/<name>/docs/` for Planner, Notes, Reports, Artifacts, the Claude Code, Codex, OpenCode, and Pi harnesses, and Extension Lab
 
 Nothing else is published. This guide, `guides/development/`, `references/architecture/`, PRDs, ADRs, lessons learned, and `extensions/pstdio-planner/docs/superseded/` stay in the repository. The allow-list of published folders and their sidebar labels lives in `clients/landing-page/src/content/docs-topics.json`. A folder that is not on that list is never published, so a new folder stays private until someone adds it.
 
@@ -346,7 +346,6 @@ Use the [canonical Requirement book](../requirement-book/book.json), its [usage 
 - [0019 — Temporary space-free Linux desktop package paths](../adrs/0019-temporary-linux-desktop-package-paths.md)
 - [0020 — Temporary packaged debugger attachment order](../adrs/0020-temporary-packaged-debugger-attachment-order.md)
 - [0021 — Temporary native title bar updates after the first show](../adrs/0021-temporary-title-bar-updates-after-first-show.md)
-- [0022 — Temporary PocketCoder turn cursor](../adrs/0022-temporary-pocketcoder-turn-cursor.md)
 - [0023 — Temporary keyboard drag activation barrier](../adrs/0023-temporary-keyboard-drag-activation-barrier.md)
 - [0024 — Temporary Git subprocess pipe ownership](../adrs/0024-temporary-git-subprocess-pipe-ownership.md)
 - [0025 — Temporary registry source for Electron node-gyp](../adrs/0025-temporary-electron-node-gyp-registry-source.md)

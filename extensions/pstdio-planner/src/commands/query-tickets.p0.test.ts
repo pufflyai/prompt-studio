@@ -36,6 +36,18 @@ describe("queryTicketsCommand", () => {
     expect(counter.writes).toBe(0);
   });
 
+  test("the board opens an existing ticket in Side while the command keeps its canonical page target", async () => {
+    const storage = createMemoryStorage();
+    await putTicket(storage, makeTicket({}));
+    const ctx = makeCommandContext({ storage, params: {} });
+
+    const board = await queryTicketRenderer(ctx, {});
+    const canonical = await queryTickets(ctx, {});
+
+    expect(board.rows[0]?.target).toEqual({ ...canonical.rows[0]?.target, region: "side", open: "preview" });
+    expect(canonical.rows[0]?.target).not.toHaveProperty("region");
+  });
+
   test("reads current filter options without fetching tickets or linked resources", async () => {
     const storage = createMemoryStorage();
     await putTicket(storage, makeTicket({}));

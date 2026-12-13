@@ -117,6 +117,7 @@ export const createCommandContextDefaults = <
       delete: unavailable,
     },
     sessions: {
+      submissions: { submit: unavailable, get: async () => null },
       observeMetadata: async () => ({ close() {} }),
       getConversation: unavailable,
       getConversationSources: unavailable,

@@ -37,6 +37,7 @@ export const createCommandEnvironment = (
   const common = createCommonCommandApis(deps, enabledSource, input, runtimeDeps);
   const hostApis = common();
   const base = {
+    invocationAuthority: input.invocationAuthority ?? deps.invocationAuthority?.anonymous(input.projectId),
     project: input.project,
     workspaceId: input.workspaceId,
     ...hostApis,
@@ -52,9 +53,12 @@ export const createCommandEnvironment = (
   };
   if (deps.extensionApiMode.storage === "records")
     return createRecordsCommandEnvironment({ deps, input, enabledSource, base, common });
-  const scoped = (scope?: InvocationScope): ScopedHostApis => {
+  const scoped = (
+    scope?: InvocationScope,
+    authority?: CommandEnvironmentInput["invocationAuthority"],
+  ): ScopedHostApis => {
     const apis = {
-      ...common(scope),
+      ...common(scope, authority),
       resources: createResourcesApi(deps, { ...input, signal: resourceReadSignal(scope) }),
       storage: createStorageApi(deps, {
         scope,
@@ -63,6 +67,7 @@ export const createCommandEnvironment = (
         source: enabledSource.installedSource,
         projectId: input.projectId,
         signal: scope?.signal,
+        privateAuthority: Boolean(authority?.subject),
       }),
     };
     return input.resourceLinksReadOnly ? restrictResourceLinkMutations(apis) : apis;

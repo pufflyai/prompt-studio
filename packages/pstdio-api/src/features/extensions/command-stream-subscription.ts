@@ -8,6 +8,8 @@ import { executeProjectExtensionCommand } from "./execute-project-extension-comm
 export const prepareCommandSubscription = async (
   deps: ExtensionsRouteDeps,
   command: { project_id: string; command_id: string; body: CommandExecuteBody },
+  authority?: import("pstdio-api-contracts/extension-kernel").InvocationAuthority,
+  leaseSignal?: AbortSignal,
 ) => {
   const { project_id: projectId, body } = command;
   let commandId = command.command_id;
@@ -33,19 +35,22 @@ export const prepareCommandSubscription = async (
       const controller = new AbortController();
       sink.onAbort(() => controller.abort());
       if (sink.aborted) controller.abort();
+      const signal = leaseSignal ? AbortSignal.any([controller.signal, leaseSignal]) : controller.signal;
       try {
         const response = await executeProjectExtensionCommand(deps, {
           projectId,
           commandId,
           body,
-          signal: controller.signal,
+          authority,
+          authoritySignal: leaseSignal,
+          signal,
           onChunk: (chunk) => sink.write("chunk", chunk),
         });
         await sink.write("end", response);
       } catch (error) {
         await sink.write("error", {
           message: error instanceof Error ? error.message : String(error),
-          code: controller.signal.aborted ? "command_stream_cancelled" : "command_stream_failed",
+          code: signal.aborted ? "command_stream_cancelled" : "command_stream_failed",
         });
       }
     },

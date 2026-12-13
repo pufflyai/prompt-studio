@@ -7,6 +7,7 @@ import type {
 } from "@pstdio/sdk/extensions";
 import { withRuntimeOperationOrigin } from "pstdio-diagnostics";
 import type { RuntimeCommandRecord, RuntimeMiddlewareRecord } from "../../types/runtime";
+import { ExtensionDefinitionMismatchError } from "../backend-process/protocol";
 import { validateCollectionQueryRequest, validateCollectionQueryResult } from "./collection-query";
 import { readCommandRejection } from "./command-rejection";
 import { createCommandStreamWriter } from "./command-stream";
@@ -29,6 +30,12 @@ import { validateCommandParams } from "./validate-params";
 
 const streamCancelled = (input: InternalExecuteInput, scope: InvocationScope) =>
   Boolean(input.onChunk && scope.signal.aborted);
+
+const serializeCommandFailure = (state: RunnerState, error: unknown) => {
+  if (error instanceof ExtensionDefinitionMismatchError)
+    state.deps.onExtensionReloadRequired?.(error.extensionId, error.message);
+  return serializeError(error);
+};
 
 const buildRequestPayload = (
   record: RuntimeCommandRecord,
@@ -73,12 +80,33 @@ export const executeExtensionCommand = async (
   }
 };
 
+const ownerConfirmationRejection = (
+  record: RuntimeCommandRecord,
+  input: InternalExecuteInput,
+  env: HostCommandRunnerEnvironment,
+): CommandOutcome | undefined => {
+  if (!record.requiresOwnerConfirmation || (input.depth === 0 && env.invocationAuthority?.subject?.kind === "human"))
+    return;
+  return {
+    ok: false,
+    status: "rejected",
+    code: "owner_confirmation_required",
+    reason: "Confirm this action in the signed-in owner's workbench.",
+  };
+};
+
+const middlewareAuthority = (env: HostCommandRunnerEnvironment): HostCommandRunnerEnvironment => {
+  const authority = env.invocationAuthority;
+  if (authority?.subject?.kind !== "human") return env;
+  return { ...env, invocationAuthority: { ...authority, subject: null } };
+};
+
 const runExtensionCommand = async (
   state: RunnerState,
   input: InternalExecuteInput,
   scope: InvocationScope,
 ): Promise<CommandOutcome> => {
-  if (input.signal?.aborted) throw input.signal.reason;
+  input.signal?.throwIfAborted();
   if (input.depth > state.maxDepth) {
     return {
       ok: false,
@@ -117,6 +145,8 @@ const runExtensionCommand = async (
   } catch (err) {
     return environmentFailedOutcome(err);
   }
+  const restriction = ownerConfirmationRejection(record, input, commandEnv);
+  if (restriction) return restriction;
 
   const invocationId = state.generateId();
   const initialInvocation: CommandInvocation = {
@@ -143,7 +173,7 @@ const runExtensionCommand = async (
     );
   const buildMiddlewareCtx = async (invocation: CommandInvocation, middleware: RuntimeMiddlewareRecord) =>
     state.factory.buildCommandContext(
-      await envFor(middleware),
+      middlewareAuthority(await envFor(middleware)),
       middleware,
       record.id,
       invocation,
@@ -165,7 +195,8 @@ const runExtensionCommand = async (
       middlewaresFor(state.runtime, record.id),
       initialInvocation,
       buildMiddlewareCtx,
-      state.deps.authorizeInvocation,
+      state.deps,
+      { preserveInvocation: record.requiresOwnerConfirmation },
     );
   } catch (err) {
     return withNotices(environmentFailedOutcome(err), notices);
@@ -237,7 +268,7 @@ const runExtensionCommand = async (
       return withNotices({ ...rejection, ok: false, status: "rejected" }, notices);
     }
     const elapsedMs = Date.now() - start;
-    const error = serializeError(err);
+    const error = serializeCommandFailure(state, err);
     await state.dispatcher.dispatch(
       lifecycleEventId("failed", record.id),
       {
@@ -330,20 +361,17 @@ const executePrivateHandler = async (
     return withNotices({ ok: true, status: "success", value }, notices);
   } catch (err) {
     const elapsedMs = Date.now() - start;
-    const message = err instanceof Error ? err.message : String(err);
+    const error = serializeCommandFailure(state, err);
     await state.dispatcher.dispatch(
       lifecycleEventId("failed", handler.id),
       {
         ...requestPayload,
-        reason: message,
-        error: serializeError(err),
+        reason: error.message,
+        error: structuredClone(error),
         elapsedMs,
       },
       input,
     );
-    return withNotices(
-      { ok: false, status: "error", code: "handler_threw", reason: message, error: serializeError(err) },
-      notices,
-    );
+    return withNotices({ ok: false, status: "error", code: "handler_threw", reason: error.message, error }, notices);
   }
 };

@@ -206,3 +206,60 @@ test.each([
     await app.close();
   }
 });
+
+test("checkpoint recovery records receipt output before retiring the exact dispatch guard", async () => {
+  const app = await createTestApp();
+  try {
+    await app.startupSettled;
+    const project = await app.deps.projectService.create({ name: "Receipt checkpoint recovery" });
+    const sender = { type: "user" as const, id: "local", name: "Local user" };
+    const submission = {
+      project_id: project.id,
+      owner_id: "local",
+      extension_id: "pstdio.test",
+      key: "interrupted",
+      fingerprint: "digest",
+      device_id: "local",
+    };
+    const session = await app.deps.sessionService.createQueuedWithEntry({
+      project_id: project.id,
+      title: "Interrupted checkpoint",
+      agent: "unavailable",
+      prompt: "Original prompt",
+      request_kind: "start",
+      sender_json: sender,
+      submission,
+    });
+    const [queued] = await app.deps.sessionQueueEntriesService.listPendingBySession(session.id);
+    const claimed = await app.deps.sessionService.claimQueuedForDispatch(session.id, queued!.queue_position);
+    await app.deps.sessionQueueEntriesService.setDispatchSenderBoundary(
+      queued!.queue_position,
+      0,
+      claimed!.last_request_started!,
+    );
+    const dispatch = (await app.deps.sessionQueueEntriesService.get(queued!.queue_position))!;
+    await persistSessionMessages(
+      session.id,
+      [
+        {
+          id: "submitted",
+          role: "user",
+          sender: { ...sender, requestId: `${session.id}:${queued!.queue_position}` },
+          parts: [{ type: "text", text: "Original prompt" }],
+        },
+        { id: "correlated-answer", role: "assistant", parts: [{ type: "text", text: "Original answer" }] },
+        { id: "unrelated-user", role: "user", parts: [{ type: "text", text: "Other prompt" }] },
+        { id: "unrelated-answer", role: "assistant", parts: [{ type: "text", text: "Other answer" }] },
+      ],
+      app.deps,
+    );
+    expect((await app.deps.sessionQueueEntriesService.getSubmission(submission))!.assistant_message_ids).toEqual([]);
+    await recoverDispatchSender(app.deps, (await app.deps.sessionService.get(session.id))!, dispatch);
+    expect((await app.deps.sessionQueueEntriesService.getSubmission(submission))!.assistant_message_ids).toEqual([
+      "correlated-answer",
+    ]);
+    expect(await app.deps.sessionQueueEntriesService.get(queued!.queue_position)).toBeNull();
+  } finally {
+    await app.close();
+  }
+});

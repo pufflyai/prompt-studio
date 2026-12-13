@@ -136,8 +136,9 @@ export const createClaudeCodeHarness = (overrides: Partial<ClaudeCodeDeps> = {})
   let modelCache: { expiresAt: number; value: Promise<AgentModel[]> } | undefined;
 
   const listModels = async (ctx: HarnessContext) => {
-    if (!(await deps.detect(ctx)).available) return [];
+    // Follow-up settings reuse the catalog. Starting a turn checks the CLI separately.
     if (modelCache && modelCache.expiresAt > deps.now()) return modelCache.value;
+    if (!(await deps.detect(ctx)).available) return [];
 
     const value = deps.listModels(ctx).catch((error) => {
       modelCache = undefined;
