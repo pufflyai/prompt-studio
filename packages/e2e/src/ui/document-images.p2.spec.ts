@@ -4,6 +4,7 @@ import { folderProjectInput } from "../helpers/folder-project";
 import { createPlannerTicket } from "../helpers/planner-api";
 import { nativePublicTextEditor } from "../helpers/verify-public-text-editor";
 import { uiOrigin } from "../ui-server";
+import { openTicketInMain } from "./helpers/open-ticket-in-main";
 
 const png =
   "iVBORw0KGgoAAAANSUhEUgAAAAwAAAAICAIAAABChommAAAANklEQVR4nGN49OIDQcQAZ1k3fUOWQOaiK4LLIXMZ0PhwEqciZDlkBgOyNJocHDGg8bEiohQBALyizkc72HIbAAAAAElFTkSuQmCC";
@@ -32,7 +33,7 @@ for (const kind of ["note", "ticket"] as const) {
         const ticket = await createPlannerTicket(request, uiOrigin, projectId, { content: "# Image ticket" });
         await page.goto(`/projects/${projectId}/extensions/pstdio.planner/tickets`);
         const card = page.getByTestId("renderer-card").filter({ hasText: ticket.title }).first();
-        await card.getByText(ticket.title, { exact: true }).click();
+        await openTicketInMain(page, card.getByText(ticket.title, { exact: true }));
       }
 
       const editor = nativePublicTextEditor(page);

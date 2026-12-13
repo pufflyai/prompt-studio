@@ -19,7 +19,7 @@ export interface WorkbenchTextEditingInput {
 export const createWorkbenchTextEditingAdapter = (input: WorkbenchTextEditingInput) => {
   const { workbench, placement, projectId, webviewId, textTarget, textEditing, hostEvents } = input;
   if (!placement || !projectId || !textEditing || !hostEvents || (!webviewId && !textTarget)) return undefined;
-  const invocation = workbench.viewers.captureContext(placement.placementIdentity);
+  const invocation = workbench.viewers.capturePlacementContext(placement);
   const assertCurrent = () => {
     if (workbench.pages.store.getState().projectId !== projectId || invocation.isViewerCurrent?.() === false)
       throw Object.assign(new Error("This text view is no longer open"), { code: "session_closed", retryable: false });
@@ -35,15 +35,18 @@ export const createWorkbenchTextEditingAdapter = (input: WorkbenchTextEditingInp
         ]),
       ),
   };
-  const dispatch = createPlacementTextRequester({
-    workbench,
-    placement,
-    projectId,
-    scope: { kind: "placement", viewId: webviewId, target },
-    transport: textEditing,
-    events: hostEvents,
-    prepareSessionClose: input.prepareSessionClose,
-  });
+  const dispatch = createPlacementTextRequester(
+    {
+      workbench,
+      placement,
+      projectId,
+      scope: { kind: "placement", viewId: webviewId, target },
+      transport: textEditing,
+      events: hostEvents,
+      prepareSessionClose: input.prepareSessionClose,
+    },
+    invocation,
+  );
   const request: NonNullable<ExtensionWebviewHostAdapters["textEditing"]>["request"] = async (request) => {
     if (request.operation !== "close" && request.operation !== "abandon") assertCurrent();
     return dispatch(request);

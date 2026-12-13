@@ -1,12 +1,26 @@
 import type { chakra } from "@chakra-ui/react";
 import type { ComponentPropsWithoutRef } from "react";
-import type { ListRowProps } from "./list-row.types";
+import type { ListRowItem, ListRowProps } from "./list-row.types";
 
 type ListRowRootProps = ComponentPropsWithoutRef<typeof chakra.div>;
 
 export const computePaddingLeft = (depth: number) => {
   if (depth <= 0) return undefined;
   return `calc(var(--chakra-spacing-1) + ${depth} * 12px)`;
+};
+
+export const resolveListRowControls = (
+  item: ListRowItem,
+  variant: ListRowProps["variant"],
+  showExpandToggle: boolean,
+) => {
+  const hasChildren = (item.children?.length ?? 0) > 0 || item.isContainer === true;
+  const hasActions = (item.actions?.length ?? 0) > 0 || (item.contextMenuItems?.length ?? 0) > 0;
+  return {
+    hasMenuItems: (item.menuItems?.length ?? 0) > 0,
+    hasInteractiveAccessories: hasActions || (variant === "collection" && Boolean(item.endContent)),
+    showChevron: showExpandToggle && hasChildren,
+  };
 };
 
 const isFixedHeightDenseVariant = (variant: ListRowProps["variant"]) =>

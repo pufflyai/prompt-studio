@@ -5,6 +5,7 @@ import { createPlannerTicket } from "../helpers/planner-api";
 import { expect, test } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
 import { verifyFreeFloatingSidePanel } from "./helpers/floating-side-panel";
+import { openTicketInMain } from "./helpers/open-ticket-in-main";
 import { createGitRepo } from "./helpers/workspace-session-attempt";
 
 const bypassOnboarding = async (page: import("@playwright/test").Page, projectId: string) => {
@@ -200,7 +201,7 @@ test.describe("Session bubble workspace selection", () => {
 
     await page.goto(`/projects/${projectId}`);
     await page.getByRole("option", { name: "Tickets", exact: true }).click();
-    await page.getByText(ticket.content, { exact: true }).click();
+    await openTicketInMain(page, page.getByText(ticket.content, { exact: true }));
     await expect(page).toHaveURL(/\/extensions\/pstdio\.planner\/ticket\?resource=/);
     const ticketUrl = page.url();
 

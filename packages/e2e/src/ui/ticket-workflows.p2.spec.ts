@@ -5,6 +5,7 @@ import { folderProjectInput } from "../helpers/folder-project";
 import { createPlannerTicket, executePlannerCommand } from "../helpers/planner-api";
 import { type APIRequestContext, test as base, expect, type Page } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
+import { openTicketInMain } from "./helpers/open-ticket-in-main";
 
 const repoRoot = resolve(import.meta.dirname, "../../../..");
 const fakeHarness = "pstdio.workbench-fixture.harness.fake";
@@ -81,11 +82,7 @@ const test = base.extend<{ fixture: Awaited<ReturnType<typeof createFixture>> }>
 
 const openTicket = async (page: Page, projectId: string) => {
   await page.goto(`/projects/${projectId}/extensions/pstdio.planner/tickets`);
-  await page
-    .getByTestId("renderer-card")
-    .filter({ hasText: "Ticket workflow" })
-    .getByText("Ticket workflow", { exact: true })
-    .click();
+  await openTicketInMain(page, page.getByTestId("renderer-card").getByText("Ticket workflow", { exact: true }));
   await expect(page.getByTestId("content-editable").filter({ visible: true }).first()).toContainText(
     "Check navigation and actions.",
   );

@@ -8,6 +8,7 @@ import {
 import { nativePublicTextEditor } from "../helpers/verify-public-text-editor";
 import { expect, test } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
+import { openSelectedTicketInMain, openTicketInMain } from "./helpers/open-ticket-in-main";
 
 const createProject = async (request: import("@playwright/test").APIRequestContext, folderPath?: string) => {
   const response = await request.post(`${apiBase}/v1/projects`, {
@@ -54,7 +55,7 @@ test("returns to a resource's parent after deleting the open resource", async ({
   await page.goto(`/projects/${project.id}/extensions/pstdio.planner/tickets`);
   const ticketCard = page.getByTestId("renderer-card").filter({ hasText: "Delete open resource" }).first();
   await expect(ticketCard).toBeVisible();
-  await ticketCard.getByText("Delete open resource", { exact: true }).click();
+  await openTicketInMain(page, ticketCard.getByText("Delete open resource", { exact: true }));
   await expect(nativePublicTextEditor(page)).toContainText("Delete open resource");
 
   await page.locator("[data-workbench-breadcrumb-resource-actions]").click();
@@ -96,6 +97,9 @@ test("remote deletion closes a clean dashboard while keeping another dashboard's
       await prepareDashboard(dashboard, project.id);
       await dashboard.goto(`${apiBase}/projects/${project.id}/extensions/pstdio.planner/tickets`);
       await dashboard.getByTestId("renderer-card").filter({ hasText: ticket.title }).first().click();
+      const side = dashboard.locator('[data-workbench-panel="side"]');
+      await expect(side.getByTestId("content-editable")).toContainText(ticket.title);
+      await openSelectedTicketInMain(dashboard);
       await expect(nativePublicTextEditor(dashboard)).toContainText(ticket.title);
     }
     await page.route("**/text-editing/request", async (route) => {

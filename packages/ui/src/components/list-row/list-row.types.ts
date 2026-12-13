@@ -130,6 +130,8 @@ export interface ListRowProps
       | keyof ListRowItem
     > {
   depth?: number;
+  /** Show the full string label on hover or focus when it is clipped. */
+  showClippedLabel?: boolean;
   /** Applies selected styling without owning selection state. */
   isSelected?: boolean;
   /** Controls child expansion styling and chevron state. */

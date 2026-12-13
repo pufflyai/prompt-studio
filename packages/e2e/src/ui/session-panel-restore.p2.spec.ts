@@ -2,6 +2,7 @@ import { folderProjectInput } from "../helpers/folder-project";
 import { createPlannerTicket, executePlannerCommand, getPlannerTicketStatuses } from "../helpers/planner-api";
 import { type APIRequestContext, expect, type Page, test } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
+import { openTicketInMain } from "./helpers/open-ticket-in-main";
 import { leaveSidenavLevel } from "./helpers/sidenav-navigation";
 
 const deleteAllProjects = async (request: APIRequestContext) => {
@@ -51,7 +52,7 @@ const openTicketBoard = async (page: Page) => {
 const openTicketCard = async (page: Page, ticketContent: string) => {
   const card = page.getByTestId("renderer-card").filter({ hasText: ticketContent }).first();
   await expect(card).toBeVisible({ timeout: 15_000 });
-  await card.click();
+  await openTicketInMain(page, card);
 };
 
 test("reuses a dashboard session tab selected again from a planner ticket", async ({ page, request }) => {

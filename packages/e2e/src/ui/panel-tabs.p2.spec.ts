@@ -4,6 +4,7 @@ import { createPlannerTicket } from "../helpers/planner-api";
 import { fixtureTest } from "../scripts/fixture-test";
 import { expect, test } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
+import { openTicketInMain } from "./helpers/open-ticket-in-main";
 
 const openTabCustomMenu = async (tab: import("@playwright/test").Locator) => {
   await tab.click({ button: "right" });
@@ -37,7 +38,7 @@ test("opens the Session tab context menu while normal clicks only select", async
   const ticket = await createPlannerTicket(request, apiBase, project.id, { content: "Inspect Session tab menu" });
   await page.goto(`/projects/${project.id}/tickets`);
   await page.getByRole("option", { name: "Tickets", exact: true }).click();
-  await page.getByText(ticket.content, { exact: true }).click();
+  await openTicketInMain(page, page.getByText(ticket.content, { exact: true }));
 
   await page.getByRole("group", { name: "Panel controls" }).getByRole("button", { name: "Show Side Panel" }).click();
   await page.locator('[data-workbench-panel-header="side"]').getByRole("button", { name: "Add panel" }).click();

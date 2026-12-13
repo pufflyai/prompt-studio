@@ -3,6 +3,7 @@ import { folderProjectInput } from "../helpers/folder-project";
 import { createPlannerTicket, getPlannerTicketStatuses, startPlannerWork } from "../helpers/planner-api";
 import { type APIRequestContext, expect, type Page, test } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
+import { openTicketInMain } from "./helpers/open-ticket-in-main";
 import { createGitRepo } from "./helpers/workspace-session-attempt";
 
 const createProject = async (request: APIRequestContext, folderPath?: string) => {
@@ -70,7 +71,7 @@ test("navigates ticket ancestry to a linked workspace and back", async ({ page, 
     await page.getByRole("option", { name: "Tickets", exact: true }).click();
     const rootCard = page.getByTestId("renderer-card").filter({ hasText: root.title }).first();
     await expect(rootCard).toBeVisible({ timeout: 30_000 });
-    await rootCard.getByText(root.title, { exact: true }).click();
+    await openTicketInMain(page, rootCard.getByText(root.title, { exact: true }));
 
     const sidenav = page.locator('[data-workbench-region="sidenav"]');
     const breadcrumb = page.getByRole("navigation", { name: "breadcrumb" });

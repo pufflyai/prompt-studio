@@ -2,6 +2,7 @@ import { folderProjectInput } from "../helpers/folder-project";
 import { createPlannerTicket, getPlannerTicketStatuses } from "../helpers/planner-api";
 import { expect, test } from "../scripts/session-test";
 import { uiOrigin as apiBase } from "../ui-server";
+import { openTicketInMain } from "./helpers/open-ticket-in-main";
 
 const deleteAllProjects = async (request: import("@playwright/test").APIRequestContext) => {
   const response = await request.get(`${apiBase}/v1/projects`);
@@ -46,7 +47,7 @@ test("reopens the Main right menu from a single-resource page", async ({ page, r
   });
   await prepareDashboard(page, project.id);
   await page.getByRole("option", { name: "Tickets", exact: true }).click();
-  await page.getByText("Reopen ticket details", { exact: true }).click();
+  await openTicketInMain(page, page.getByText(ticket.title, { exact: true }));
   const ticketLink = page.getByRole("link", { name: `${ticket.shorthand} Reopen ticket details` });
   await expect(ticketLink).toBeVisible();
 

@@ -15,22 +15,23 @@ export interface TooltipProps extends React.ComponentProps<typeof ChakraTooltip.
 
 export const tooltipOpenDelay = 380;
 
-export const Tooltip = React.forwardRef<HTMLDivElement, TooltipProps>(function Tooltip(props, ref) {
-  const { children, disabled, portalled = true, content, contentProps, portalRef, ids, overflowRef, ...rest } = props;
+export const isTooltipLabelClipped = (label: HTMLElement) =>
+  [label, ...label.querySelectorAll("*")].some(
+    (element) =>
+      element.textContent?.trim() &&
+      element.getClientRects().length &&
+      !element.closest('[aria-hidden="true"], [hidden]') &&
+      (element.scrollWidth > element.clientWidth ||
+        (element.clientHeight > 0 && element.scrollHeight > element.clientHeight)),
+  );
+
+export const useTooltipOverflow = (overflowRef?: React.RefObject<HTMLElement | null>) => {
   const [overflowing, setOverflowing] = React.useState(false);
 
   React.useLayoutEffect(() => {
     const label = overflowRef?.current;
     if (!label) return;
-    const clipped = (element: Element) =>
-      Boolean(
-        element.textContent?.trim() &&
-          element.getClientRects().length &&
-          !element.closest('[aria-hidden="true"], [hidden]') &&
-          ((element.clientWidth > 0 && element.scrollWidth > element.clientWidth) ||
-            (element.clientHeight > 0 && element.scrollHeight > element.clientHeight)),
-      );
-    const measure = () => setOverflowing([label, ...label.querySelectorAll("*")].some(clipped));
+    const measure = () => setOverflowing(isTooltipLabelClipped(label));
     const observer = new ResizeObserver(measure);
     const observeLabels = () => {
       observer.disconnect();
@@ -38,6 +39,7 @@ export const Tooltip = React.forwardRef<HTMLDivElement, TooltipProps>(function T
       for (const child of label.querySelectorAll("*")) if (child.textContent?.trim()) observer.observe(child);
     };
     observeLabels();
+    measure();
     const textObserver = new MutationObserver(() => {
       observeLabels();
       measure();
@@ -53,6 +55,13 @@ export const Tooltip = React.forwardRef<HTMLDivElement, TooltipProps>(function T
       textObserver.disconnect();
     };
   }, [overflowRef]);
+
+  return overflowing;
+};
+
+export const Tooltip = React.forwardRef<HTMLDivElement, TooltipProps>(function Tooltip(props, ref) {
+  const { children, disabled, portalled = true, content, contentProps, portalRef, ids, overflowRef, ...rest } = props;
+  const overflowing = useTooltipOverflow(overflowRef);
 
   const isEmptyContent = (node: React.ReactNode): boolean => {
     if (node === null || node === undefined || node === false) return true;

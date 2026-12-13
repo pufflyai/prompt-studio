@@ -1,5 +1,6 @@
 import { Box, chakra, HStack, Icon, Stack, Text, useRecipe } from "@chakra-ui/react";
 import { ChevronDown, ChevronRight } from "lucide-react";
+import type { Ref } from "react";
 import { Tooltip } from "@/components/primitives/tooltip";
 import type { ListRowItem, ListRowProps, RowContentProps } from "./list-row.types";
 import { preventRowAccessoryDrag } from "./list-row-accessory-events";
@@ -56,12 +57,20 @@ const resolveLabelColor = (input: {
   return "fg";
 };
 
-const RowLabel = (props: { label: ListRowItem["label"]; textStyle: string; color: string; labelId: string }) => {
-  const { label, textStyle, color, labelId } = props;
+interface RowLabelProps {
+  label: ListRowItem["label"];
+  textStyle: string;
+  color: string;
+  labelId: string;
+  labelRef?: Ref<HTMLParagraphElement>;
+}
+
+const RowLabel = (props: RowLabelProps) => {
+  const { label, textStyle, color, labelId, labelRef } = props;
 
   if (typeof label === "string") {
     return (
-      <Text id={labelId} textStyle={textStyle} color={color} truncate>
+      <Text id={labelId} ref={labelRef} textStyle={textStyle} color={color} truncate>
         {label}
       </Text>
     );
@@ -148,8 +157,10 @@ const RowChevron = (
   );
 };
 
-const RowContent = (props: RowContentProps & { labelId: string; onToggleExpand?: () => void }) => {
-  const { item, isExpanded, showChevron, isDisabled, variant, tone, labelId, onToggleExpand } = props;
+const RowContent = (
+  props: RowContentProps & Pick<RowLabelProps, "labelId" | "labelRef"> & { onToggleExpand?: () => void },
+) => {
+  const { item, isExpanded, showChevron, isDisabled, variant, tone, labelId, labelRef, onToggleExpand } = props;
   const isEmptyStateVariant = variant === "empty-state";
   const isDenseVariant = denseVariants.has(variant ?? "");
   const labelTextStyle = isDenseVariant ? "label/S/regular" : "label/M/regular";
@@ -199,7 +210,13 @@ const RowContent = (props: RowContentProps & { labelId: string; onToggleExpand?:
               </Box>
             </Tooltip>
           ) : null}
-          <RowLabel labelId={labelId} label={item.label} textStyle={labelTextStyle} color={labelColor} />
+          <RowLabel
+            labelId={labelId}
+            labelRef={labelRef}
+            label={item.label}
+            textStyle={labelTextStyle}
+            color={labelColor}
+          />
         </HStack>
         <RowDescription
           id={`${labelId}-description`}
@@ -215,6 +232,7 @@ const RowContent = (props: RowContentProps & { labelId: string; onToggleExpand?:
 
 export const ListRowContent = (props: {
   labelId: string;
+  labelRef?: Ref<HTMLParagraphElement>;
   item: ListRowItem;
   isExpanded: boolean;
   showChevron: boolean;
@@ -226,6 +244,7 @@ export const ListRowContent = (props: {
 }) => {
   const {
     labelId,
+    labelRef,
     item,
     isDisabled,
     isExpanded,
@@ -241,6 +260,7 @@ export const ListRowContent = (props: {
     <>
       <RowContent
         labelId={labelId}
+        labelRef={labelRef}
         item={item}
         isExpanded={isExpanded}
         showChevron={showChevron}

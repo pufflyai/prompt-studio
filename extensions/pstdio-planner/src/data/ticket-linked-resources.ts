@@ -118,7 +118,7 @@ export const loadTicketLinkedResources = async (
                   label: "…",
                   icon: "ellipsis",
                   tooltip: "More linked resources",
-                  action: ticketPageTarget(ticket),
+                  action: resourceLinkTarget(ticketPageTarget(ticket)),
                 },
               ]
             : [],

@@ -1,8 +1,11 @@
 import type { PlacementIdentity, ResourceRef } from "@pstdio/sdk/extensions";
+import type { WorkbenchPanelInstance } from "../../registries/layout/layout-model";
 import { placementIdentityKey } from "../../registries/layout/placement-reconciliation";
 import { observeWorkbenchStoreTransitions } from "../../shared/store/workbench-store";
 import type { WorkbenchCore } from "../../workbench-core-types";
 import { viewerResourceKey } from "./displayed-viewers";
+import { captureViewerHost, hasViewerHost, type ViewerHost } from "./viewer-host-continuity";
+import { currentViewerSource } from "./viewer-source";
 
 interface CaptureSource {
   resource?: ResourceRef;
@@ -16,6 +19,7 @@ interface CaptureSource {
 interface CaptureLease {
   readonly generation: number;
   identity: PlacementIdentity;
+  host?: ViewerHost;
   projectId?: string;
   resourceKey?: string;
   owner?: CaptureSource["owner"];
@@ -28,7 +32,7 @@ interface CaptureLease {
 
 export const createViewerCaptures = (
   resolveCore: () => WorkbenchCore,
-  resolveSource: (core: WorkbenchCore, identity: PlacementIdentity) => CaptureSource | undefined,
+  resolveSource: (core: WorkbenchCore, identity: PlacementIdentity, host?: ViewerHost) => CaptureSource | undefined,
 ) => {
   const leases = new Map<string, CaptureLease>();
   let nextGeneration = 0;
@@ -65,7 +69,7 @@ export const createViewerCaptures = (
     for (const [key, lease] of leases) {
       const sameProject = lease.projectId === projectId;
       const retained = !lease.parked || lease.isRetained?.() === true;
-      const source = sameProject && retained && resolveSource(core, lease.identity);
+      const source = sameProject && retained && resolveSource(core, lease.identity, lease.host);
       if (source) {
         updateOpenLease(core, key, lease, source);
         continue;
@@ -100,10 +104,10 @@ export const createViewerCaptures = (
       const captured = projectScope;
       return () => captured === projectScope;
     },
-    capture(identity: PlacementIdentity) {
+    capture(identity: PlacementIdentity, host?: ViewerHost) {
       const core = resolveCore();
-      const source = resolveSource(core, identity);
-      const key = placementIdentityKey(identity);
+      const source = resolveSource(core, identity, host);
+      const key = host?.key ?? placementIdentityKey(identity);
       let lease = leases.get(key);
       if (!source && !lease?.isRetained?.()) return undefined;
       watch(core);
@@ -111,6 +115,7 @@ export const createViewerCaptures = (
         lease = {
           generation: ++nextGeneration,
           identity,
+          host,
           projectId: core.pages.store.getState().projectId,
           resourceKey: source.resource ? viewerResourceKey(core, source.resource, identity) : undefined,
           owner: source.owner,
@@ -143,3 +148,39 @@ export const createViewerCaptures = (
     },
   };
 };
+
+type Capture = ReturnType<typeof createViewerCaptures>["capture"];
+
+export const captureViewerInvocation = (
+  core: WorkbenchCore,
+  capture: Capture,
+  identity?: PlacementIdentity,
+  host?: ViewerHost,
+) => {
+  const lease = identity && capture(identity, host);
+  return {
+    viewer: identity,
+    projectId: core.pages.store.getState().projectId,
+    removalVersion: core.resources.getRemovalVersion(),
+    ...(identity ? { isViewerCurrent: lease?.isCurrent ?? (() => false), isViewerParked: lease?.isParked } : {}),
+  };
+};
+
+/** A mounted editor follows its host when the same slot is reused for another resource. */
+export const capturePlacementViewerInvocation = (
+  core: WorkbenchCore,
+  capture: Capture,
+  placement: Pick<WorkbenchPanelInstance, "instanceId" | "placementIdentity">,
+) => {
+  const host = captureViewerHost(core, placement.instanceId);
+  const identity = placement.placementIdentity;
+  const context = captureViewerInvocation(core, capture, identity, host);
+  return {
+    ...context,
+    isViewerCurrent: () => hasViewerHost(core, host) && context.isViewerCurrent?.() !== false,
+    getPlacementIdentity: () =>
+      identity && (currentViewerSource(core, identity, host)?.identity ?? host.placementIdentity ?? identity),
+  };
+};
+
+export type PlacementViewerInvocation = ReturnType<typeof capturePlacementViewerInvocation>;

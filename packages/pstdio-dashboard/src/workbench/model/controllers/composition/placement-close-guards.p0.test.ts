@@ -1,4 +1,9 @@
 import { expect, test } from "bun:test";
+import {
+  createResourceViewerFixture,
+  viewerPanel,
+  viewerResource,
+} from "../resource-viewers/resource-viewer-test-fixture";
 import { registerPlacementCloseGuard } from "./placement-close-guards";
 import { harness, navigate, openFile } from "./placement-lifecycle-test-support";
 
@@ -95,4 +100,37 @@ test("draining close guards never prepares a new viewer reusing the original ide
   await closing;
   expect(prepared).toBe(false);
   expect(workbench.layout.getActivePanel("main")?.instanceId).toBe(replacement.instanceId);
+});
+
+test("moving an editor during close does not prepare the editor that reuses its Side slot", async () => {
+  const { w, openMain, side } = createResourceViewerFixture({ homePage: true, viewerCardinality: "one" });
+  const openSide = (id: string) =>
+    w.navigation.openPanel({ panel: viewerPanel, resource: viewerResource(id), region: "side" });
+  await openSide("first");
+  const first = side();
+  const acknowledged = Promise.withResolvers<void>();
+  const releaseFirst = registerPlacementCloseGuard(
+    w,
+    w.viewers.capturePlacementContext(first),
+    () => acknowledged.promise,
+  );
+  const closing = w.closePlacement(first.placementIdentity!);
+  await openMain("first");
+  await openSide("second");
+  const second = side();
+  expect(second.placementIdentity).toEqual(first.placementIdentity);
+  let prepared = false;
+  const releaseSecond = registerPlacementCloseGuard(w, w.viewers.capturePlacementContext(second), async () => {
+    prepared = true;
+  });
+  try {
+    acknowledged.resolve();
+    await closing;
+    expect(prepared).toBe(false);
+    expect(side()?.instanceId).toBe(second.instanceId);
+  } finally {
+    releaseFirst();
+    releaseSecond();
+    await w.dispose();
+  }
 });

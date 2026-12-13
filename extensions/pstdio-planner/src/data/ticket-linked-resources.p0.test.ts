@@ -127,7 +127,7 @@ test("resources without a saved or resolved label are hidden instead of showing 
   expect(lookup.get("one")).toEqual([]);
 });
 
-test("overview relationships use a bounded preview with a continuation to the ticket", async () => {
+test("overflowing relationships use a bounded preview with a continuation in Side", async () => {
   const ctx = makeCommandContext({
     storage: createMemoryStorage(),
     params: {},
@@ -142,7 +142,12 @@ test("overview relationships use a bounded preview with a continuation to the ti
   };
   const lookup = await loadTicketLinkedResources(ctx.resources, [ticket("one")]);
   expect(lookup.get("one")).toHaveLength(9);
-  expect(lookup.get("one")!.at(-1)?.action).toMatchObject({ kind: "page", resource: ticket("one") });
+  expect(lookup.get("one")!.at(-1)?.action).toMatchObject({
+    kind: "page",
+    resource: ticket("one"),
+    region: "side",
+    open: "preview",
+  });
   expect(sizes).toEqual([8]);
 });
 
