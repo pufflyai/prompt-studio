@@ -4,7 +4,7 @@ import { withFileMutationLock } from "pstdio-paths";
 import { hashExtensionSource } from "../authoring/hash-extension-source";
 import { bundleEntry } from "./bundle-entry";
 import { type ExtensionApiProvider, readPackageManifest, unavailableManifestLoadKey } from "./package-manifest";
-import { retainPreparedRevision } from "./prepared-cache";
+import { PreparedEntryUnavailableError, retainPreparedRevision } from "./prepared-cache";
 import {
   acceptedRevisionPath,
   type PreparedExtensionRevision,
@@ -102,13 +102,20 @@ export const prepareRevision = async (
   // the very same artifacts rather than building again at the final path.
   const root = join(preparedCacheRoot(), "revisions", inputs.id);
   const descriptorPath = join(root, "revision.json");
+  let cached: PreparedExtensionRevision | undefined;
   try {
-    const cached: PreparedExtensionRevision = JSON.parse(readFileSync(descriptorPath, "utf8"));
-    if (cached.host === preparationHostIdentity() && existsSync(cached.entryPath)) {
+    const descriptor: PreparedExtensionRevision = JSON.parse(readFileSync(descriptorPath, "utf8"));
+    if (descriptor.host === preparationHostIdentity() && existsSync(descriptor.entryPath)) cached = descriptor;
+  } catch {}
+  if (cached) {
+    try {
       await retainPreparedRevision(cached);
       return { ...cached, contentKey: inputs.contentKey };
+    } catch (error) {
+      // Only eviction calls for a rebuild. A second wait would reset the lock deadline.
+      if (!(error instanceof PreparedEntryUnavailableError)) throw error;
     }
-  } catch {}
+  }
   // Unique immutable paths also keep Bun's resolver from retaining a replaced package's exports.
   // Partial directories are never described or accepted and can be removed by cache maintenance.
   // A short name keeps dependency executables within Windows' path limit; see revisionSnapshot.
