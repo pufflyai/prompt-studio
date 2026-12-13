@@ -69,11 +69,16 @@ export const spawnAgentSession = async (input: SpawnInput, deps: SpawnDeps) => {
     input.signal,
   );
   markSubmittedAttachments(entry, input.attachments);
+  entry.submissionCheckpointPosition = input.submittedQueuePosition;
   entry.executionSettings = { model: input.model ?? null, params: input.params ?? {} };
 
   const conversation = await entry.conversationReady;
   await prepareSubmittedSender(conversation, input, deps);
   entry.workbenchOrigin = (input.sender as WorkbenchSender | undefined)?.workbenchOrigin;
+  const claimed =
+    input.submittedQueuePosition === undefined ? undefined : await deps.sessionService.get(input.sessionId);
+  if (entry.cancellationRequested || claimed?.status === "cancelled")
+    throw new DOMException("Session was cancelled.", "AbortError");
   input.signal?.throwIfAborted();
 
   let cwd = input.cwd;
@@ -87,6 +92,7 @@ export const spawnAgentSession = async (input: SpawnInput, deps: SpawnDeps) => {
       cwd,
       workspace,
       sessionId: input.sessionId,
+      harnessRequestId: submittedMessageSender(input)?.requestId,
       events: conversation,
       approvals: entry.approvalService,
       questions: entry.questionService,
@@ -156,11 +162,16 @@ export const resumeAgentSession = async (input: ResumeInput, deps: SpawnDeps) =>
     input.signal,
   );
   markSubmittedAttachments(entry, input.attachments);
+  entry.submissionCheckpointPosition = input.submittedQueuePosition;
   entry.executionSettings = { model: input.model ?? null, params: input.params ?? {} };
 
   const conversation = await entry.conversationReady;
   await prepareSubmittedSender(conversation, input, deps);
   entry.workbenchOrigin = (input.sender as WorkbenchSender | undefined)?.workbenchOrigin;
+  const claimed =
+    input.submittedQueuePosition === undefined ? undefined : await deps.sessionService.get(input.sessionId);
+  if (entry.cancellationRequested || claimed?.status === "cancelled")
+    throw new DOMException("Session was cancelled.", "AbortError");
   input.signal?.throwIfAborted();
 
   const session = await harness.resume(
@@ -173,6 +184,7 @@ export const resumeAgentSession = async (input: ResumeInput, deps: SpawnDeps) =>
       cwd: input.cwd,
       workspace: workspace!,
       sessionId: input.sessionId,
+      harnessRequestId: submittedMessageSender(input)?.requestId,
       events: conversation,
       messageOffset: conversation.getMessages().length,
       questionResponse: input.questionResponse,
@@ -273,6 +285,7 @@ export const reattachAgentSession = async (input: ReattachInput, deps: SpawnDeps
   );
   entry.workbenchOrigin = (input.sender as WorkbenchSender | undefined)?.workbenchOrigin;
   const conversation = await entry.conversationReady;
+  conversation.attributeRecoveredPrompt(submittedMessageSender(input));
   input.signal?.throwIfAborted();
 
   if (!harness.supportsReattach) throw new Error(`Harness does not support reattach: ${input.agentId}`);
@@ -309,6 +322,7 @@ export const reattachAgentSession = async (input: ReattachInput, deps: SpawnDeps
       sender: submittedMessageSender(input),
       prompt: input.prompt,
       submittedQueuePosition: input.submittedQueuePosition,
+      reattached: true,
     },
     entry,
   );

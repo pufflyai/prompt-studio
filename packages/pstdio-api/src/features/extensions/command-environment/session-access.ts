@@ -3,6 +3,7 @@ import type { ExtensionsRouteDeps } from "../deps";
 
 export interface SessionApiScope {
   projectId: string;
+  extensionId?: string;
   signal?: AbortSignal;
   scope?: InvocationScope;
   workbenchOrigin?: import("pstdio-api-contracts").WorkbenchOrigin;

@@ -43,5 +43,5 @@ export const createWorkspaceCapacityService = (deps: {
     const active = await deps.activeWorkspaceIds();
     return Boolean(workspaceId && active.includes(workspaceId)) || active.length < limit;
   };
-  return { get, update, hasCapacity };
+  return { deviceId: deps.deviceId, get, update, hasCapacity };
 };

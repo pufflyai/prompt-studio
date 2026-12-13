@@ -12,6 +12,7 @@ export const createSessionConversation = (
   const senders = createPromptSenders();
   let closed = false;
   return {
+    attributeRecoveredPrompt: senders.attributeRecoveredPrompt,
     attributePrompt: (prompt: string, sender: SessionMessage["sender"], deliveryId?: string, afterTurn?: number) =>
       senders.attributePrompt(messages, prompt, sender, deliveryId, afterTurn),
     get closed() {

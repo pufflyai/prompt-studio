@@ -16,6 +16,7 @@ export type PendingQueueEntry = Awaited<
 >[number];
 
 export type StartExistingInput = {
+  submission?: Parameters<SessionsRouteDeps["sessionService"]["insertEntryForActive"]>[0]["submission"];
   sender?: SessionMessageSender;
   session: ExistingSession;
   expectedRun?: { status: ExistingSession["status"]; startedAt: string | null; endedAt: string | null };
@@ -95,11 +96,17 @@ export const insertFollowUpEntry = async (
   deps: SessionsRouteDeps,
   input: DispatchContext & { transitionToQueued: boolean },
 ) => {
-  await updateExistingDispatchSelection(deps, input);
+  if (!input.submission) await updateExistingDispatchSelection(deps, input);
+  const selection =
+    input.submission && (input.model || input.params)
+      ? { last_selected_model: input.model, params_json: input.params }
+      : undefined;
 
   const payload = {
     id: input.session.id,
+    submission: input.submission,
     expectedRun: input.expectedRun,
+    selection,
     prompt: input.prompt,
     sender_json: input.sender,
     request_kind: "follow_up",
@@ -127,7 +134,7 @@ export const insertAbortAwareFollowUp = async (
 ) => {
   context.signal?.throwIfAborted();
   const queuePosition = await insertFollowUpEntry(deps, { ...context, transitionToQueued });
-  if (context.signal?.aborted) {
+  if (!context.submission && context.signal?.aborted) {
     if (queuePosition !== null) await deps.sessionQueueEntriesService.remove(queuePosition);
     context.signal.throwIfAborted();
   }
