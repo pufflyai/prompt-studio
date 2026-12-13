@@ -114,7 +114,13 @@ export const ActivityComposer = (props: ActivityComposerProps) => {
                 <Paperclip />
               </IconButton>
             )}
-            <SendButton type="submit" title={submitLabel} canInterrupt={false} disabled={!canSubmit} />
+            <SendButton
+              type="submit"
+              title={submitLabel}
+              shortcut={canSubmit ? "Enter" : undefined}
+              canInterrupt={false}
+              disabled={!canSubmit}
+            />
           </Box>
         </Box>
       </chakra.form>

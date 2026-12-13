@@ -42,6 +42,8 @@ export interface ChatInputProps {
   textAttachmentPasteLineThreshold?: number;
   streaming?: boolean;
   attachedResources?: string[];
+  /** The host accepts an attachment without accompanying text. */
+  hasAttachments?: boolean;
   onClearAttachments?: () => void;
   isDisabled?: boolean;
   /** Keep typing while the composer actions are disabled, such as during an attachment upload. */
@@ -112,6 +114,7 @@ export const ChatInput = (props: ChatInputProps) => {
     textAttachmentPasteLineThreshold = DEFAULT_TEXT_ATTACHMENT_PASTE_LINE_THRESHOLD,
     streaming = false,
     attachedResources = [],
+    hasAttachments = false,
     onClearAttachments,
     isDisabled = false,
     keepDraftEditableWhileDisabled = false,
@@ -192,11 +195,12 @@ export const ChatInput = (props: ChatInputProps) => {
     isDisabled: isDisabled || submitting,
     streaming,
     text,
+    hasAttachments,
   };
   const buttonAction = resolveChatInputButtonAction(actionState);
   const messageTitle = streaming ? "Queue message" : "Send message";
   const submitMessage = async (send = onSubmit) => {
-    if (!canSubmit || !text.trim()) return;
+    if (!canSubmit || (!text.trim() && !hasAttachments)) return;
     const sentText = text;
     history.reset();
     setSubmitting(true);
