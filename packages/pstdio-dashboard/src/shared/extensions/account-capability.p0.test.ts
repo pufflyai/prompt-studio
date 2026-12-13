@@ -22,3 +22,19 @@ test("webview account calls without a project id use the webview's project", asy
 
   expect(requested).toEqual(["status:project-1", "local:project-1", "local:project-2"]);
 });
+
+test("global Cloud settings can select a deployment without gaining project access", async () => {
+  const deployment = {
+    deploymentOrigin: "https://cloud.example.test",
+    managerOrigin: "https://cloud.example.test/accounts",
+    activeManagerOrigin: null,
+  };
+  const account = {
+    deployment: async () => deployment,
+    selectDeployment: async () => deployment,
+  };
+  const capability = createAccountAdapter(undefined, { account } as unknown as Pick<PstdioClient, "account">);
+  expect(await capability.deployment()).toEqual(deployment);
+  expect(await capability.selectDeployment({ deploymentOrigin: deployment.deploymentOrigin })).toEqual(deployment);
+  await expect(capability.syncProject("an-unowned-project")).rejects.toThrow("requires a project");
+});
