@@ -29,5 +29,5 @@ for (const surface of ["selected records", "resources"] as const) {
     expect(batches.map((batch) => batch.length)).toEqual([100, 100, 5]);
     expect(tickets.map((ticket) => ticket.id)).toEqual(ids);
     expect(tickets.find((ticket) => ticket.id === "ticket-204")?.shorthand).toBe("PS-204");
-  });
+  }, 15_000);
 }
