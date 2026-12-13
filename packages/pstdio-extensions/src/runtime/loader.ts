@@ -151,7 +151,7 @@ export const loadExtensionPackage = async (
       apiProvider: options.apiProvider,
       priority: "requested",
     });
-    retainPreparedRevision(preparedRevision);
+    await retainPreparedRevision(preparedRevision);
     const loaded = await loadDefinition(pkg.path, preparedRevision, options);
     definition = (
       options.immutableAssets ? loaded : remapPackageAssets(loaded, preparedRevision.packagePath, pkg.path)

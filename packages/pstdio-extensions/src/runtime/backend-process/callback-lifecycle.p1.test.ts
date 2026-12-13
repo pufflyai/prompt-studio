@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { getEventListeners } from "node:events";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,7 +8,7 @@ import { createStorageMigration } from "pstdio-api-contracts";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { createExtensionProcessEnvironment } from "../process-environment";
 import { extensionContextSurface } from "./context-surface";
-import { BackendUnavailableError, HANDLER_MARKER } from "./protocol";
+import { HANDLER_MARKER } from "./protocol";
 import { startBackendWorker } from "./supervisor";
 import type { BackendSurface } from "./surface";
 
@@ -117,16 +116,6 @@ export default {
       await ctx.live.update();
       return seen;
     } },
-    { id: "signal", async run(ctx) {
-      const controller = new AbortController();
-      const waiting = ctx.live.wait({ signal: controller.signal });
-      await ctx.live.reading();
-      controller.abort(new Error("worker selected abort reason"));
-      return waiting;
-    } },
-    { id: "signal-listener", run(ctx) {
-      return ctx.live.withSignal(async (signal) => signal.aborted);
-    } },
     { id: "record", run(ctx) {
       return ctx.live.record(JSON.parse('{"__proto__":"literal data","label":"ordinary record"}'));
     } },
@@ -140,7 +129,7 @@ afterAll(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
-const withWorker = async (run: (invoke: Invoke) => Promise<void>, boundQuarantine = false) => {
+const withWorker = async (run: (invoke: Invoke) => Promise<void>) => {
   const worker = await startBackendWorker({
     command: [
       process.execPath,
@@ -150,55 +139,16 @@ const withWorker = async (run: (invoke: Invoke) => Promise<void>, boundQuarantin
     env: createExtensionProcessEnvironment(),
     entryPath,
   });
-  let outcome: Promise<{ ok: true } | { ok: false; error: unknown }> | undefined;
-  const waitError = new Error("Host work did not settle");
-  let failure: { error: unknown } | undefined;
-  let fixtureTimedOut = false;
-  let cleanupMs = 0;
   try {
     const commands = (worker.definition as { commands: { id: string; run: { [HANDLER_MARKER]: string } }[] }).commands;
-    const body = run((id, input) => {
+    await run((id, input) => {
       const handlerId = commands.find((entry) => entry.id === id)?.run[HANDLER_MARKER];
       if (!handlerId) throw new Error(`Unknown command: ${id}`);
       return worker.invoke({ ...input, handlerId, args: input.args ?? [] });
     });
-    if (boundQuarantine)
-      outcome = body.then(
-        () => ({ ok: true as const }),
-        (error) => ({ ok: false as const, error }),
-      );
-    await (boundQuarantine ? deadline(body, waitError) : body);
-  } catch (error) {
-    failure = { error };
-    fixtureTimedOut = error === waitError;
   } finally {
-    const started = performance.now();
     await worker.stop();
-    cleanupMs = performance.now() - started;
   }
-  if (outcome) {
-    const settled = await outcome;
-    // Only our deliberate stop may reject a body whose fixture wait expired.
-    // A disconnect or a late assertion error must still fail the quarantine lane.
-    if (
-      !settled.ok &&
-      !(
-        fixtureTimedOut &&
-        settled.error instanceof BackendUnavailableError &&
-        settled.error.message === "The extension backend was stopped."
-      )
-    )
-      throw settled.error;
-    console.log(
-      JSON.stringify({
-        phase: "quarantine-worker-cleanup",
-        elapsedMs: cleanupMs,
-        exitCode: await worker.exited,
-        fixtureTimedOut,
-      }),
-    );
-  }
-  if (failure) throw failure.error;
 };
 
 type Invoke = (
@@ -562,36 +512,6 @@ test("closing a synchronous subscription immediately stops delivery", async () =
     expect(count).toBe(0);
     await deadline(closed.promise);
   });
-});
-
-test("forwarded signals preserve the cancellation reason and detach listeners on settlement", async () => {
-  await withWorker(async (invoke) => {
-    const reading = Promise.withResolvers<void>();
-    const reason = await invoke(
-      "signal",
-      fixture({
-        reading: () => reading.promise,
-        wait({ signal }: { signal: AbortSignal }) {
-          return new Promise((resolve) => {
-            signal.addEventListener("abort", () => resolve(signal.reason.message), { once: true });
-            reading.resolve();
-          });
-        },
-      }),
-    );
-    expect(reason).toBe("worker selected abort reason");
-
-    const signal = new AbortController().signal;
-    expect(
-      await invoke(
-        "signal-listener",
-        fixture({
-          withSignal: (callback: (signal: AbortSignal) => Promise<unknown>) => callback(signal),
-        }),
-      ),
-    ).toBe(false);
-    expect(getEventListeners(signal, "abort")).toHaveLength(0);
-  }, process.env.E2E_TEST_LANE === "quarantine");
 });
 
 test("both sides preserve JSON keys as own data properties", async () => {

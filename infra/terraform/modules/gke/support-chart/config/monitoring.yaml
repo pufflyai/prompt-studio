@@ -1,0 +1,270 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: pstdio-cloud-monitor
+  namespace: {{ .Release.Namespace }}
+spec:
+  selector:
+    app.kubernetes.io/name: pstdio-cloud-monitor
+  ports:
+    - name: gateway
+      port: 8080
+      targetPort: gateway
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pstdio-cloud-manager-metrics
+  namespace: {{ .Release.Namespace }}
+spec:
+  selector:
+    app.kubernetes.io/instance: {{ .Values.applicationRelease }}
+    app.kubernetes.io/component: manager
+  ports:
+    - name: metrics
+      port: 9464
+      targetPort: 9464
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pstdio-cloud-relay-telemetry
+  namespace: {{ .Release.Namespace }}
+spec:
+  selector:
+    app.kubernetes.io/instance: {{ .Values.applicationRelease }}
+    app.kubernetes.io/component: relay
+  ports:
+    - name: otlp-http
+      port: 4318
+      targetPort: 4318
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: pstdio-cloud-monitor
+  namespace: {{ .Release.Namespace }}
+spec:
+  serviceName: pstdio-cloud-monitor
+  replicas: 1
+  persistentVolumeClaimRetentionPolicy:
+    whenDeleted: Retain
+    whenScaled: Retain
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: pstdio-cloud-monitor
+  template:
+    metadata:
+      annotations:
+        checksum/monitoring-config: {{ list (tpl (.Files.Get "config/prometheus.yaml") .) (.Files.Get "config/loki.yaml") (include "gke-support.rules" .) (.Files.Get "config/alertmanager.yaml") (.Files.Get "config/blackbox.yaml") | toJson | sha256sum }}
+      labels:
+        app.kubernetes.io/name: pstdio-cloud-monitor
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        cloud.google.com/gke-nodepool: {{ .Values.systemPool.name }}
+      tolerations:
+        - key: pstdio.cloud/pool
+          operator: Equal
+          value: {{ .Values.systemPool.label }}
+          effect: NoSchedule
+      securityContext:
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
+      containers:
+        - name: gateway
+          image: {{ required "monitoring.image is required" .Values.monitoring.image }}
+          command: ["bun", "gateway-main.js"]
+          ports:
+            - name: gateway
+              containerPort: 8080
+          readinessProbe:
+            tcpSocket:
+              port: gateway
+          resources:
+            requests:
+              cpu: 20m
+              memory: 48Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: gateway-secret
+              mountPath: /run/secrets
+              readOnly: true
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            capabilities:
+              drop: [ALL]
+        - name: blackbox
+          image: prom/blackbox-exporter@sha256:a50c4c0eda297baa1678cd4dc4712a67fdea713b832d43ce7fcc5f9bea05094d
+          args:
+            - --config.file=/etc/monitoring/blackbox.yaml
+            - --web.listen-address=127.0.0.1:9115
+          resources:
+            requests:
+              cpu: 15m
+              memory: 32Mi
+            limits:
+              memory: 96Mi
+          volumeMounts:
+            - name: configuration
+              mountPath: /etc/monitoring
+              readOnly: true
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 65534
+            capabilities:
+              drop: [ALL]
+        - name: prometheus
+          image: prom/prometheus@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+          args:
+            - --config.file=/etc/monitoring/prometheus.yaml
+            - --web.listen-address=127.0.0.1:9090
+            - --web.enable-remote-write-receiver
+            - --query.timeout=10s
+            - --query.max-concurrency=2
+            - --storage.tsdb.path=/prometheus
+            - --storage.tsdb.retention.time=30d
+            - --storage.tsdb.retention.size=5GB
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 384Mi
+          volumeMounts:
+            - name: configuration
+              mountPath: /etc/monitoring
+              readOnly: true
+            - name: metrics
+              mountPath: /prometheus
+        - name: loki
+          image: grafana/loki@sha256:b43c257ccfc925d4a50b8717cac61a3b51df8c48d01847936057e5c4075a24a7
+          args: [--config.file=/etc/monitoring/loki.yaml]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 384Mi
+          volumeMounts:
+            - name: configuration
+              mountPath: /etc/monitoring
+              readOnly: true
+            - name: logs
+              mountPath: /loki
+        - name: alertmanager
+          image: prom/alertmanager@sha256:e638797febd034838eca8b98cdbd46f951e9bf7f178777aa8669167406a9946c
+          args:
+            - --config.file=/etc/monitoring/alertmanager.yaml
+            - --web.listen-address=127.0.0.1:9093
+            - --storage.path=/alertmanager
+            - --cluster.listen-address=
+          resources:
+            requests:
+              cpu: 15m
+              memory: 32Mi
+            limits:
+              memory: 96Mi
+          volumeMounts:
+            - name: configuration
+              mountPath: /etc/monitoring
+              readOnly: true
+            - name: alerts
+              mountPath: /alertmanager
+      volumes:
+        - name: gateway-secret
+          secret:
+            secretName: pstdio-cloud-monitor
+        - name: configuration
+          configMap:
+            name: pstdio-cloud-monitor
+        - name: alerts
+          emptyDir: {}
+  volumeClaimTemplates:
+    - metadata:
+        name: metrics
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: standard-rwo
+        resources:
+          requests:
+            storage: 10Gi
+    - metadata:
+        name: logs
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: standard-rwo
+        resources:
+          requests:
+            storage: 10Gi
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: pstdio-cloud-monitor
+  namespace: {{ .Release.Namespace }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: pstdio-cloud-monitor
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prompt-studio-gke-standard-edge
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: {{ .Values.applicationRelease }}
+              app.kubernetes.io/component: relay
+      ports:
+        - port: gateway
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: pstdio-cloud-manager-metrics
+  namespace: {{ .Release.Namespace }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Values.applicationRelease }}
+      app.kubernetes.io/component: manager
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: {{ .Values.applicationRelease }}
+              app.kubernetes.io/component: relay
+      ports:
+        - port: 9464
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: pstdio-cloud-relay-telemetry
+  namespace: {{ .Release.Namespace }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Values.applicationRelease }}
+      app.kubernetes.io/component: relay
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: {{ .Values.applicationRelease }}
+              app.kubernetes.io/component: manager
+      ports:
+        - port: 4318
+          protocol: TCP

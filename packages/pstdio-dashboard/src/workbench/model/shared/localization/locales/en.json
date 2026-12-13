@@ -391,7 +391,6 @@
   "mode": "mode",
   "goToDestination": "Go to {{name}}",
   "runtime": "Runtime",
-  "experimental": "Experimental",
   "projectFolder": "Project folder",
   "template": "Template",
   "templates": "Templates",

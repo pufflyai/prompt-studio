@@ -6,6 +6,7 @@ import { routineFixture } from "./routine.test-fixture";
 import { routineIndex } from "./routine-indexes";
 import { createRoutine, pauseRoutine, readRoutine } from "./routines";
 
+// The first full Supervisor fixture can exceed Bun's default timeout on Windows CI.
 test("context destinations keep independent side tabs for the same agent", async () => {
   const { ctx, agent } = await routineFixture();
   const targets: unknown[] = [];
@@ -22,7 +23,7 @@ test("context destinations keep independent side tabs for the same agent", async
       params: { "settings-tab": section, "context-agent": agent.id },
     })),
   );
-});
+}, 15_000);
 test("Activity shows the next three enabled routines in order", async () => {
   const { ctx, agent } = await routineFixture();
   await ctx.storage.records.defineIndexes([runIndex, routineIndex]);

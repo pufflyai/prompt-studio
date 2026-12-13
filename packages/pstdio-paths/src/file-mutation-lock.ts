@@ -122,7 +122,8 @@ const ensureLockDirectory = (lockPath: string) => {
   }
 };
 
-export const acquireFileMutationLock = (descriptorPath: string, label = "file mutation") => {
+// Keep one ticket until acquisition, whether the caller waits synchronously or yields.
+function* claimFileMutationLock(descriptorPath: string, label: string, signal?: AbortSignal) {
   const lockPath = `${descriptorPath}.lock`;
   ensureLockDirectory(lockPath);
 
@@ -152,7 +153,8 @@ export const acquireFileMutationLock = (descriptorPath: string, label = "file mu
       }
 
       if (Date.now() >= deadline) throw new Error(`Timed out waiting for ${label} ownership`);
-      sleep(1);
+      yield;
+      signal?.throwIfAborted();
     }
   } catch (error) {
     removeClaimBestEffort(choosingPath);
@@ -167,6 +169,39 @@ export const acquireFileMutationLock = (descriptorPath: string, label = "file mu
     process.off("exit", releaseOnExit);
     removeClaim(activePath);
   };
+}
+
+export const acquireFileMutationLock = (descriptorPath: string, label = "file mutation") => {
+  const claim = claimFileMutationLock(descriptorPath, label);
+  let result = claim.next();
+  while (!result.done) {
+    sleep(1);
+    result = claim.next();
+  }
+  return result.value;
+};
+
+// Use only for paths whose callers all yield on contention. A worker exit may need
+// the host event loop to remove its ownership marker. Keep the mutation synchronous.
+export const withFileMutationLockAsync = async (
+  descriptorPath: string,
+  operation: () => undefined,
+  signal?: AbortSignal,
+) => {
+  signal?.throwIfAborted();
+  const deadline = Date.now() + LOCK_WAIT_TIMEOUT_MS;
+  const claim = claimFileMutationLock(descriptorPath, "file mutation", signal);
+  let result = claim.next();
+  while (!result.done) {
+    await Bun.sleep(1);
+    result = claim.next();
+  }
+  try {
+    if (Date.now() >= deadline) throw new Error("Timed out waiting for file mutation ownership");
+    return operation();
+  } finally {
+    result.value();
+  }
 };
 
 export const withFileMutationLock = <T>(descriptorPath: string, operation: () => T) => {

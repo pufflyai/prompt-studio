@@ -131,6 +131,7 @@ export const viewDataEvents = {
   extensionTranslationsChanged: hostEventRef<{ projectId: string; extensionId: string }>(
     "view.extension-translations.changed",
   ),
+  featureFlagsChanged: hostEventRef<{ projectId: string }>("view.feature-flags.changed"),
   recentResourcesChanged: hostEventRef<{ projectId: string }>("view.recent-resources.changed"),
   boardViewsChanged: hostEventRef<{ projectId: string }>("view.board-views.changed"),
   resourceAnchorsChanged: hostEventRef<{ projectId: string }>("view.resource-anchors.changed"),

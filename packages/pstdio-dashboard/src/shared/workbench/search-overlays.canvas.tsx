@@ -29,7 +29,13 @@ const SearchOverlayStory = (props: SearchOverlayStoryProps) => {
         })),
       );
     }
-    receiveSettings({ notifications_enabled: true, machine_tokens_enabled: false, max_concurrent_sessions: null });
+    receiveSettings({
+      notifications_enabled: true,
+      machine_tokens_enabled: false,
+      teams_enabled: false,
+      managed_extensions_enabled: false,
+      max_concurrent_sessions: null,
+    });
     const projects = workbench.registerModule(createProjectsModule());
     const notifications = workbench.registerModule(createNotificationsModule());
     selectDashboardProject(workbench, { id: "preview-search-overlays", name: "Prompt Studio" });

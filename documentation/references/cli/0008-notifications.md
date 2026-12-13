@@ -2,9 +2,7 @@
 
 Notifications put work that still needs a person or an agent into the project's Prompt Studio inbox. These commands list, create, and resolve them.
 
-To show the inbox in the dashboard, turn on **Settings → Experimental → Beta features → Notifications**. It starts off. The CLI and notification producers work while the dashboard feature is off.
-
-![Settings with Beta features selected and the Notifications switch turned off.](../../images/beta-features.png)
+To show the inbox in the dashboard, turn on **Flags → Notifications** in the status bar with Prompt Studio Dev enabled. It starts off. The CLI and notification producers work while the dashboard feature is off.
 
 The switch is global: it changes the dashboard feature for every project. It controls whether the inbox is visible, rather than whether notifications can be created. Use the commands below to inspect them even before turning the dashboard feature on.
 

@@ -36,15 +36,7 @@
     "failedToSetDefaultModel": "기본 모델을 설정하지 못했습니다",
     "defaultsLabel": "기본 에이전트 및 모델"
   },
-  "betaFeatures": {
-    "title": "베타 기능",
-    "description": "베타 기능을 사용해 보세요. 이 설정은 이 설치에 연결된 모든 프로젝트와 대시보드에 적용됩니다.",
-    "notifications": "알림",
-    "notificationsDescription": "작업에 확인이 필요하거나 작업이 끝날 때 알림을 표시합니다.",
-    "machineTokens": "머신 토큰",
-    "machineTokensDescription": "다른 기기가 이 설치에 연결할 수 있도록 프로젝트 토큰을 만듭니다.",
-    "loading": "설정 불러오는 중…"
-  },
+  "machineTokens": "머신 토큰",
   "developerTools": {
     "title": "개발자 도구",
     "description": "이 앱의 동작을 확인하는 도구입니다. 이 설정은 이 기기에만 저장됩니다."

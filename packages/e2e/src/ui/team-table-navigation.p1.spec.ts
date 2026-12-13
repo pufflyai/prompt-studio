@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./helpers/team-feature";
 import { teamSettingsFixture } from "./helpers/team-settings-fixture";
 
 test("team tables keep keyboard navigation, search and project membership writes usable", async ({ page, request }) => {

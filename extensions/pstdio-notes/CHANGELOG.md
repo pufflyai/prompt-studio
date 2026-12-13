@@ -1,5 +1,13 @@
 # pstdio-notes
 
+## 0.47.4
+
+_2026-12-13_
+
+### Patch Changes
+
+- e7cb127: Complete first-party extension translation catalogs, including Swedish.
+
 ## 0.47.3
 
 _2026-12-12_
