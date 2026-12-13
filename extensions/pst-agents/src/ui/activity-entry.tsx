@@ -48,7 +48,16 @@ export function AgentActivity({ client, agentId, t }: ScreenProps) {
         ...item,
         attention: {
           statusLabel: activityStatus(item.status, t),
-          actions: item.canOpen ? [{ id: "open", label: t("agents.openActivity", "Open") }] : undefined,
+          actions: item.canOpen
+            ? [
+                {
+                  id: "open",
+                  label: item.needsResolution
+                    ? t("agents.reviewActivity", "Review task")
+                    : t("agents.openActivity", "Open"),
+                },
+              ]
+            : undefined,
         },
       }))}
       end={query.end}

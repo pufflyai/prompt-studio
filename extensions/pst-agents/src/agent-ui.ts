@@ -59,7 +59,7 @@ export const activityList = defineCommand({
           id: run.id,
           createdAt: run.createdAt,
           kind: "message" as const,
-          actor: { name: "Supervisor" },
+          actor: { name: run.triggerKind === "routine" ? "Routine" : "You" },
           markdown: Array.from(task).slice(0, 600).join(""),
           status,
           canOpen: Boolean(run.sessionId) || run.status === "uncertain" || run.status === "refused",
@@ -140,7 +140,9 @@ export const activityOpen = defineCommand({
       if (current.sessionId) return openRunSession(ctx, current);
       if (current.status === "refused")
         throw new Error(current.reason ?? "The task was refused. Repair the reported problem, then send it again.");
-      throw new Error("Acceptance is still unconfirmed. Keep the same task and retry to recover its receipt.");
+      if (current.triggerKind !== "manual") {
+        throw new Error("Acceptance for this scheduled task is still unconfirmed.");
+      }
     }
     if (saved.run.sessionId) return openRunSession(ctx, saved.run);
     if (saved.run.status === "uncertain" || saved.run.status === "refused")

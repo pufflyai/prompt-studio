@@ -114,22 +114,24 @@ async function saveReceipt(
   return updated;
 }
 
+export class AgentBusy extends Error {}
+
 async function ensureAvailable(ctx: ExtensionContextBase, activeRunId: string | null) {
   if (!activeRunId) return;
-  if (admissions.has(flightId(ctx.projectId, activeRunId))) throw new Error("This agent is starting a request.");
+  if (admissions.has(flightId(ctx.projectId, activeRunId))) throw new AgentBusy("This agent is starting a request.");
   const saved = await readRun(ctx.storage, activeRunId);
   if (isTerminalRequest(saved) || saved.status === "abandoned") return;
   const active = await refreshRun(ctx, activeRunId);
   if (active.status === "refused") return;
   if (active.admissionKey) {
-    if (!isTerminalRequest(active)) throw new Error("This agent already has an active request.");
+    if (!isTerminalRequest(active)) throw new AgentBusy("This agent already has an active request.");
     return;
   }
-  if (active.status === "uncertain") throw new Error("Review and resolve the uncertain run before waking again.");
-  if (active.status === "submitting") throw new Error("This agent is starting a session.");
+  if (active.status === "uncertain") throw new AgentBusy("Review and resolve the uncertain run before waking again.");
+  if (active.status === "submitting") throw new AgentBusy("This agent is starting a session.");
   if (active.status === "submitted" && active.sessionId) {
     const session = await ctx.sessions.get(active.sessionId);
-    if (session && activeStatuses.has(session.status)) throw new Error("This agent already has an active session.");
+    if (session && activeStatuses.has(session.status)) throw new AgentBusy("This agent already has an active session.");
   }
 }
 
@@ -173,6 +175,7 @@ async function performAdmission(ctx: CommandContext, saved: NonNullable<Awaited<
   try {
     const prior = await ctx.sessions.submissions.get({ key: run.admissionKey });
     if (prior) return await saveReceipt(ctx, saved, prior);
+    if (run.requestId) return runState(run);
     const receipt = await withEnabledAgent(ctx, run.agentId, async ({ record }) => {
       const prompt = await loadTask(ctx.storage, saved);
       const preconditions = [];
@@ -186,7 +189,7 @@ async function performAdmission(ctx: CommandContext, saved: NonNullable<Awaited<
         preconditions.push({ recordId: current.record.recordId, revision: current.record.revision });
       }
       bound = await bindRunWorkspace(ctx, saved, runRef(ctx, run));
-      if (bound.run.status === "refused" || bound.run.status === "abandoned") return null;
+      if (bound.run.requestId || bound.run.status === "refused" || bound.run.status === "abandoned") return null;
       const input = {
         key,
         ...(preconditions.length ? { preconditions } : {}),
@@ -296,6 +299,14 @@ export async function wakeAgent(
   await changed(ctx, agent.id).catch(() => undefined);
   const saved = await loadRun(ctx.storage, id);
   if (!saved) throw new Error("Run intent is unavailable.");
+  return admitSavedRun(ctx, saved);
+}
+
+export async function retrySavedRun(ctx: CommandContext, runId: string, trigger: "manual" | "routine") {
+  const saved = await loadRun(ctx.storage, runId);
+  if (!saved?.run.admissionKey || saved.run.triggerKind !== trigger) {
+    throw new Error("This saved run cannot be retried here.");
+  }
   return admitSavedRun(ctx, saved);
 }
 

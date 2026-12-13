@@ -1,23 +1,25 @@
 import type { CommandContext, ResourceRef, StorageRecord } from "@pstdio/sdk/extensions";
 import { agentWorkspaceProvider } from "./agent-workspace";
+import { supportsSupervisorHarness } from "./profiles";
 import { type AgentRun, runSchema } from "./run-schema";
 import { StaleRevision, saveRecords } from "./storage";
 
 type SavedRun = { record: StorageRecord; run: AgentRun };
 
 export async function bindRunWorkspace(ctx: CommandContext, saved: SavedRun, anchor: ResourceRef) {
-  if (saved.run.contextWorkspaceId) return saved;
   const { run } = saved;
+  if (run.contextWorkspaceId) {
+    const current = await ctx.workspaces.get(run.contextWorkspaceId);
+    if (current?.rootPath && !current.initializing && !current.setupError) return saved;
+    if (current?.initializing) throw new Error("The run folder is still being prepared.");
+  }
   const source = await ctx.workspaces.getDefault();
   if (source?.id !== run.workspaceId || !source.rootPath || source.setupError || source.initializing) {
     const error = new Error("Choose the default project folder for Supervisor.");
     error.name = "SessionCreateRefused";
     throw error;
   }
-  if (
-    run.harness !== "pstdio.harness-codex.harness.codex" &&
-    run.harness !== "pstdio.harness-open-code.harness.opencode"
-  ) {
+  if (!supportsSupervisorHarness(run.harness)) {
     const error = new Error("Choose Codex or OpenCode for Supervisor.");
     error.name = "SessionCreateRefused";
     throw error;
