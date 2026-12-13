@@ -14,6 +14,7 @@ export const recoverDispatchSender = async (
   session: ExistingSession,
   entry: PendingQueueEntry,
   outputPending?: "pending" | "saved",
+  options?: { localOnly?: boolean },
 ) => {
   if (!entry.sender_json || entry.sender_json.afterTurn === undefined) return false;
   const sender = entry.sender_json;
@@ -61,7 +62,7 @@ export const recoverDispatchSender = async (
     }
     return { fingerprint: checkpoint.fingerprint };
   });
-  if (!initial) return true;
+  if (!initial || options?.localOnly) return true;
 
   // Provider history and harness reconciliation may wait on remote I/O. Keep
   // that work outside the shared lock so other projects can keep sending.
