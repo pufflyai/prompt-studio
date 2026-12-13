@@ -3,7 +3,7 @@ import type { createActivityEventsDBService } from "pstdio-db";
 
 type Activity = ReturnType<typeof createActivityEventsDBService>;
 export const readSessionExit = async (
-  activity: Activity,
+  activity: Pick<Activity, "listByResource">,
   session: {
     id: string;
     project_id: string;

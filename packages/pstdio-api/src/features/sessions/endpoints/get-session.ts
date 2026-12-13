@@ -1,6 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { extensionSessionSchema } from "pstdio-api-contracts";
 import { createReadBoundary } from "pstdio-extensions";
+import type { HistorySessionReads } from "../../../services/personal-history/session-reads";
 import { readSessionExit } from "../../../services/session-exit";
 import type { AppRouteHandler } from "../../../types";
 import type { SessionsRouteDeps } from "../deps";
@@ -32,7 +33,12 @@ export const getSessionRoute = createRoute({
   },
 });
 
-export const getSessionHandler = (deps: SessionsRouteDeps): AppRouteHandler<typeof getSessionRoute> => {
+export const getSessionHandler = (deps: {
+  sessionService: Pick<SessionsRouteDeps["sessionService"], "get">;
+  personalHistoryService: Pick<HistorySessionReads, "getSession">;
+  workspaceSessionService: Pick<SessionsRouteDeps["workspaceSessionService"], "getWorkspaceBySessionId">;
+  activityEventsService: Parameters<typeof readSessionExit>[0];
+}): AppRouteHandler<typeof getSessionRoute> => {
   return async (c) => {
     const { id } = c.req.valid("param");
     const signal = c.req.raw.signal;
