@@ -1,28 +1,21 @@
-import { join } from "node:path";
 import { historicalExtensionId } from "pstdio-api-contracts/extension-host";
-import { resourceEvents, viewDataEvents, workspaceEvents } from "pstdio-api-contracts/extension-kernel";
-import { createAssetBytesStorage, createFilesStorageService } from "pstdio-storage";
+import { resourceEvents, workspaceEvents } from "pstdio-api-contracts/extension-kernel";
+import { createAssetBytesStorage } from "pstdio-storage";
 import type { createAppDatabaseServices } from "./app-database";
+import { createAppLocalDomainServices } from "./app-local-domain-services";
 import type { RouteDeps } from "./features/deps";
 import { validateLegacyAnchors } from "./features/extensions/command-environment/resource-link-policy";
 import { fireExtensionEventAsync } from "./features/extensions/extension-event-runtime";
-import { createExtensionSettingsService } from "./features/extensions/extension-settings-service";
 import { selectPublicationSource } from "./features/extensions/publication/prepare-activation";
 import { createPublicationStorageAccess } from "./features/extensions/publication/storage-access";
 import type { EventBus } from "./features/sync/event-bus";
-import { createWorkspaceMergeReceipts } from "./features/workspaces/workspace-merge-receipts";
 import { createAssetTransferService } from "./services/asset-transfer-service";
-import { createExtensionAutomationPreferencesService } from "./services/extension-automation-preferences-service";
 import { createExtensionFileService } from "./services/extension-file-service";
-import { createFileService } from "./services/file-service";
 import { createNotificationService } from "./services/notification-service";
 import { createPersonalHistoryService } from "./services/personal-history/service";
-import { createProjectService } from "./services/project-service";
 import type { createProjectWork } from "./services/project-work";
 import { createSettingsService } from "./services/settings-service";
 import { createSyncService } from "./services/sync-service";
-import { createWorkspaceService } from "./services/workspace-service";
-import { createWorkspaceSessionService } from "./services/workspace-session-service";
 
 export const createAppSettingsService = async (input: Parameters<typeof createSettingsService>[0]) => {
   await input.settingsDb.get();
@@ -41,63 +34,46 @@ export const createCoreDomainServices = (input: {
   dbs.extensionResourceSequencesDBService.watch(({ projectId, ...payload }) =>
     fireExtensionEventAsync(input.getCommandDeps(), projectId, resourceEvents.renumbered, payload),
   );
-  const filesStorageService = createFilesStorageService(storageRoot);
-
   const syncService = createSyncService({
     db,
     personalState: () => input.getCommandDeps().personalHistoryService.fullState(),
   });
-  const projectService = createProjectService({
-    projectsDBService: dbs.projectsDBService,
+  const local = createAppLocalDomainServices({
+    dbs,
     syncService,
     eventBus,
-    work: input.projectWork,
+    storageRoot,
+    projectWork: input.projectWork,
+    workspaceHooks: {
+      onCreated: (workspace) =>
+        fireExtensionEventAsync(
+          input.getCommandDeps(),
+          workspace.project_id,
+          workspaceEvents.created,
+          { workspace },
+          workspace,
+        ),
+      onDeleted: (workspace) =>
+        fireExtensionEventAsync(
+          input.getCommandDeps(),
+          workspace.project_id,
+          workspaceEvents.deleted,
+          { workspace },
+          workspace,
+        ),
+      validateCreatedAnchors: (source, anchors) => validateLegacyAnchors(input.getCommandDeps(), source, anchors),
+    },
   });
-  const fileService = createFileService({
-    filesDBService: dbs.filesDBService,
-    filesStorageService,
-    eventBus,
-    projectWork: projectService.work,
-    removeOwnedBytes: filesStorageService.removeProject,
-  });
+  const { fileService, projectService } = local;
   const assetTransferService = createAssetTransferService({
     transfers: dbs.assetTransfersDBService,
     bytes: createAssetBytesStorage(storageRoot, historicalExtensionId),
     projectWork: projectService.work,
   });
 
-  const workspaceService = createWorkspaceService({
-    maintenancePath: join(storageRoot, "workspace-maintenance"),
-    workspacesDb: dbs.workspacesDBService,
-    sessionsDb: dbs.sessionsDBService,
-    eventBus,
-    onCreated: (workspace) =>
-      fireExtensionEventAsync(
-        input.getCommandDeps(),
-        workspace.project_id,
-        workspaceEvents.created,
-        { workspace },
-        workspace,
-      ),
-    onDeleted: (workspace) =>
-      fireExtensionEventAsync(
-        input.getCommandDeps(),
-        workspace.project_id,
-        workspaceEvents.deleted,
-        { workspace },
-        workspace,
-      ),
-    validateCreatedAnchors: (source, anchors) => validateLegacyAnchors(input.getCommandDeps(), source, anchors),
-  });
   return {
-    extensionAutomationPreferencesService: createExtensionAutomationPreferencesService({
-      db: dbs.extensionAutomationPreferencesDBService,
-      eventBus,
-    }),
-    fileService,
-    workspaceMergeReceipts: createWorkspaceMergeReceipts(storageRoot),
+    ...local,
     assetTransferService,
-    projectService,
     extensionFileService: createExtensionFileService({
       beforeWrite: async (file) => {
         const deps = input.getCommandDeps();
@@ -122,34 +98,11 @@ export const createCoreDomainServices = (input: {
       installedExtensionSourcesDBService: dbs.installedExtensionSourcesDBService,
       extensionStorageService: dbs.extensionStorageDBService,
     }),
-    syncService,
     notificationService: createNotificationService({
       notificationsDb: dbs.notificationsDBService,
       activityEventsService: dbs.activityEventsDBService,
       eventBus,
     }),
-    extensionSettingsService: createExtensionSettingsService({
-      extensionSettingsDBService: dbs.extensionSettingsDBService,
-      onChanged: async (context, definition) => {
-        // Settings can change derived catalog entries, such as setup visibility.
-        // Device/global owners affect every project; instance owners affect one.
-        const instance =
-          definition.scope === "project"
-            ? await dbs.extensionInstancesDBService.get(context.extensionInstanceId)
-            : undefined;
-        eventBus.emit("extension_events", "set", {
-          id: crypto.randomUUID(),
-          eventId: viewDataEvents.extensionCatalogChanged.id,
-          ...(instance && { projectId: instance.scope_id }),
-        });
-      },
-    }),
-    workspaceSessionService: createWorkspaceSessionService({
-      workspaceSessionsDBService: dbs.workspaceSessionsDBService,
-      maintenance: workspaceService.maintenance,
-      eventBus,
-    }),
-    workspaceService,
   };
 };
 
