@@ -1,14 +1,21 @@
-import { statSync } from "node:fs";
+import { statSync, utimesSync } from "node:fs";
+import { join } from "node:path";
 import { closeBackendWorkers } from "./backend-process/backend-workers";
 import { loadExtensionPackage } from "./loader";
 import { stopExtensionPreparation } from "./preparation-client";
-import { acceptPreparedRevision, prepareExtensionRevision, readAcceptedRevision } from "./prepared-revision";
+import {
+  acceptPreparedRevision,
+  preparedRevisionState,
+  prepareExtensionRevision,
+  readAcceptedRevision,
+} from "./prepared-revision";
 
 export interface PreparedHostObservation {
   host: { executable: string; executableMtimeMs: number; bunVersion: string; bunRevision: string };
   phases: { name: string; elapsedMs: number; state: "completed" | "failed" }[];
   acceptedBefore?: { id: string; host: string } | null;
   prepared?: { id: string; host: string; entryPath: string };
+  upgraded?: { id: string; host: string; entryPath: string; version: string };
   artifact?: { ino: number; mtimeMs: number; size: number };
   value?: unknown;
   error?: string;
@@ -55,6 +62,29 @@ try {
   observation.value = await phase("execute", async () => loaded.definition.commands![0].run({} as never, {}));
   const artifact = statSync(prepared.entryPath);
   observation.artifact = { ino: artifact.ino, mtimeMs: artifact.mtimeMs, size: artifact.size };
+
+  const executableCopy = process.argv[3];
+  if (executableCopy) {
+    await phase("upgrade", async () => {
+      // The desktop updates in place while the host stays alive. The next worker
+      // starts after the update and must still recognize the accepted revision.
+      await stopExtensionPreparation();
+      const stamp = statSync(executableCopy);
+      utimesSync(executableCopy, stamp.atime, new Date(stamp.mtimeMs + 2000));
+      const manifest = Bun.file(join(source, "package.json"));
+      await Bun.write(manifest, JSON.stringify({ ...(await manifest.json()), version: "1.0.1" }));
+      const next = await prepareExtensionRevision(source);
+      await acceptPreparedRevision(source, next, { expectedState: preparedRevisionState(prepared) });
+      const current = await readAcceptedRevision(source);
+      if (!current || current.id !== next.id) throw new Error("Host did not accept the upgraded revision");
+      observation.upgraded = {
+        id: current.id,
+        host: current.host,
+        entryPath: current.entryPath,
+        version: current.manifest.version,
+      };
+    });
+  }
 } catch (error) {
   observation.error = String(error);
   process.exitCode = 1;
