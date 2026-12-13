@@ -86,3 +86,17 @@ variable "workspace_pool" {
     error_message = "The workspace pool maximum must be a whole number between 1 and 12."
   }
 }
+
+variable "sql_restore" {
+  type = object({
+    connection_name = string
+    switch_proxy    = optional(bool, false)
+  })
+  description = "Temporarily authorize a restored Cloud SQL instance in this project. Switch the SQL proxy after the restored instance has been verified."
+  default     = null
+
+  validation {
+    condition     = var.sql_restore == null ? true : can(regex("^[a-z][a-z0-9-]+:[a-z0-9-]+:[a-z][a-z0-9-]+$", var.sql_restore.connection_name))
+    error_message = "Use a Cloud SQL connection name in project:region:instance form."
+  }
+}

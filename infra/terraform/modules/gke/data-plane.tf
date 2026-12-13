@@ -87,6 +87,11 @@ resource "google_service_account" "sql_proxy" {
   display_name = "Prompt Studio Cloud SQL proxy"
 }
 
+locals {
+  sql_original_permission = "resource.name == 'projects/${var.project_id}/instances/${google_sql_database_instance.cloud.name}'"
+  sql_restore_instance    = var.sql_restore == null ? null : split(":", var.sql_restore.connection_name)[2]
+}
+
 resource "google_project_iam_member" "sql_proxy" {
   project = var.project_id
   role    = "roles/cloudsql.client"
@@ -94,7 +99,14 @@ resource "google_project_iam_member" "sql_proxy" {
 
   condition {
     title      = var.name
-    expression = "resource.name == 'projects/${var.project_id}/instances/${google_sql_database_instance.cloud.name}'"
+    expression = local.sql_restore_instance == null ? local.sql_original_permission : "${local.sql_original_permission} || resource.name == 'projects/${var.project_id}/instances/${local.sql_restore_instance}'"
+  }
+
+  lifecycle {
+    precondition {
+      condition     = var.sql_restore == null ? true : split(":", var.sql_restore.connection_name)[0] == var.project_id
+      error_message = "The restore instance must belong to this Google Cloud project."
+    }
   }
 }
 

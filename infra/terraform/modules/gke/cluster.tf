@@ -19,6 +19,11 @@ resource "google_container_cluster" "cloud" {
   deletion_protection      = true
   datapath_provider        = "ADVANCED_DATAPATH"
 
+  node_config {
+    service_account = var.node_service_account
+    oauth_scopes    = ["https://www.googleapis.com/auth/cloud-platform"]
+  }
+
   ip_allocation_policy {
     cluster_secondary_range_name  = "pods"
     services_secondary_range_name = var.new_cluster.service_range_name

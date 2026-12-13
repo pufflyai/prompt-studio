@@ -51,7 +51,7 @@ resource "helm_release" "support" {
     }
     database = {
       proxyServiceAccount = google_service_account.sql_proxy.email
-      connectionName      = google_sql_database_instance.cloud.connection_name
+      connectionName      = try(var.sql_restore.switch_proxy, false) ? var.sql_restore.connection_name : google_sql_database_instance.cloud.connection_name
     }
     monitoring = {
       image          = var.support.monitoring.image
@@ -72,7 +72,7 @@ resource "helm_release" "support" {
   })]
 
   depends_on = [
-    google_container_node_pool.cloud,
+    module.workspace_pool,
     google_service_account_iam_member.sql_workload,
   ]
 

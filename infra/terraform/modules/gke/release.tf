@@ -15,5 +15,5 @@ module "cloud_release" {
   count  = var.release == null ? 0 : 1
 
   release    = var.release
-  depends_on = [google_container_node_pool.cloud, google_sql_database.service, helm_release.support]
+  depends_on = [module.workspace_pool, google_sql_database.service, helm_release.support]
 }
