@@ -45,7 +45,7 @@ export function ActivityView(props: ActivityViewProps) {
           <Switch.Control>
             <Switch.Thumb />
           </Switch.Control>
-          <Switch.Label>{t("agents.agentOn", "Agent On")}</Switch.Label>
+          <Switch.Label>{t("agents.agentOn", "Supervisor On")}</Switch.Label>
         </Switch.Root>
         <Button ml="auto" variant="outline" size="sm" onClick={onSettings}>
           {t("agents.settings", "Settings")}
@@ -57,7 +57,7 @@ export function ActivityView(props: ActivityViewProps) {
             items={items}
             isLoading={loading}
             emptyTitle={t("agents.emptyActivity", "No activity yet")}
-            emptyDescription={t("agents.startTask", "Give the agent a task to get started.")}
+            emptyDescription={t("agents.startTask", "Give the Supervisor a task to get started.")}
             onActionSelect={(_, item) => onOpen(item.id)}
           />
           {end}
@@ -73,10 +73,10 @@ export function ActivityView(props: ActivityViewProps) {
           }}
           actions={
             !enabled ? (
-              <Text color="fg.muted">{t("agents.offTaskHint", "Turn the agent On to submit this draft.")}</Text>
+              <Text color="fg.muted">{t("agents.offTaskHint", "Turn the Supervisor On to submit this draft.")}</Text>
             ) : undefined
           }
-          placeholder={t("agents.taskPlaceholder", "Give the agent a task")}
+          placeholder={t("agents.taskPlaceholder", "Give the Supervisor a task")}
           submitLabel={t("agents.wake", "Send task")}
         />
       </Stack>
