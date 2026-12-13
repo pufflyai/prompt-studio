@@ -2,7 +2,7 @@ import { expect, spyOn, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { setImmediate as nextTurn } from "node:timers/promises";
+import { setImmediate as nextTurn, setTimeout as timeout } from "node:timers/promises";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { createNativeStore } from "./native-store";
 import * as privateFiles from "./private-file";
@@ -15,6 +15,9 @@ const login = {
   token: "first-credential",
 };
 const newer = { ...login, token: "newer-credential" };
+
+const waitForAdmission = (admitted: Promise<void>) =>
+  Promise.race([admitted, timeout(2_000, undefined, { ref: false })]);
 
 test.each(["login", "sign-in requirement"])("saving credentials waits for an admitted %s read", async (kind) => {
   const root = await mkdtemp(join(tmpdir(), "native-account-read-owner-"));
@@ -81,6 +84,7 @@ test("a credential read admitted after a pending replacement observes the newer 
   const store = createNativeStore(file);
   const observer = createNativeStore(file);
   const gate = Promise.withResolvers<void>();
+  const writeAdmitted = Promise.withResolvers<void>();
   const pending: Promise<unknown>[] = [];
   const restore: (() => void)[] = [];
   const readPrivateFile = privateFiles.readPrivateFile;
@@ -93,6 +97,7 @@ test("a credential read admitted after a pending replacement observes the newer 
     if (path !== file || !holdNextWrite) return writePrivateFile(path, value);
     holdNextWrite = false;
     activeWrite = true;
+    writeAdmitted.resolve();
     try {
       await gate.promise;
       await writePrivateFile(path, value);
@@ -112,7 +117,7 @@ test("a credential read admitted after a pending replacement observes the newer 
     restore.push(() => write.mockRestore());
     const saving = store.save(newer);
     pending.push(saving);
-    await nextTurn();
+    await waitForAdmission(writeAdmitted.promise);
     expect(activeWrite).toBe(true);
     const reading = observer.read();
     pending.push(reading);
@@ -137,6 +142,7 @@ test("an admitted credential read leaves another native account file independent
   const first = createNativeStore(firstFile);
   const second = createNativeStore(secondFile);
   const gate = Promise.withResolvers<void>();
+  const writeAdmitted = Promise.withResolvers<void>();
   const pending: Promise<unknown>[] = [];
   const restore: (() => void)[] = [];
   const readPrivateFile = privateFiles.readPrivateFile;
@@ -157,7 +163,10 @@ test("an admitted credential read leaves another native account file independent
     }
   };
   const controlledWrite: typeof privateFiles.writePrivateFile = async (path, value) => {
-    if (path === secondFile) secondWriteAdmitted = true;
+    if (path === secondFile) {
+      secondWriteAdmitted = true;
+      writeAdmitted.resolve();
+    }
     await writePrivateFile(path, value);
   };
   try {
@@ -175,7 +184,7 @@ test("an admitted credential read leaves another native account file independent
       (error: unknown) => ({ error }),
     );
     pending.push(saving);
-    await nextTurn();
+    await waitForAdmission(writeAdmitted.promise);
     expect(secondWriteAdmitted).toBe(true);
     expect(activeRead).toBe(true);
     gate.resolve();
