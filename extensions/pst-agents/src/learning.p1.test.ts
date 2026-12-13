@@ -82,6 +82,7 @@ async function fixture() {
       cancelled.push(key);
     },
   };
+  const projectWorkspace = { id: "workspace", projectId: "project", rootPath: "/fixture" };
   const ctx = makeCommandContext({
     projectId: "project",
     storage,
@@ -98,7 +99,8 @@ async function fixture() {
       },
       account: { projectSyncStatus: async () => ({ state: "local", offlineReady: true }) },
       workspaces: {
-        get: async () => ({ id: "workspace", projectId: "project", rootPath: "/fixture" }),
+        get: async () => projectWorkspace,
+        getDefault: async () => projectWorkspace,
         getCapacity: async () => ({ deviceId: "device", deviceName: "Fixture", activeCount: 0, limit: null }),
       },
       sessions: { restricted },
@@ -113,7 +115,7 @@ async function fixture() {
               projectId: "project",
               agentId: agent.id,
               createdAt: sourceCreatedAt,
-              harness: "fixture",
+              harness: "pstdio.harness-open-code.harness.opencode",
               workspaceId: "workspace",
               configRevision: agent.configRevision,
               identityRevision: agent.identityRevision,
@@ -134,7 +136,7 @@ async function fixture() {
   const agent = await createAgent(ctx, {
     name: "Fixture",
     identity: "Owner identity",
-    harness: { harnessId: "fixture" },
+    harness: { harnessId: "pstdio.harness-open-code.harness.opencode" },
     workspaceId: "workspace",
   });
   return {
@@ -210,7 +212,9 @@ describe("explicit review executor consent", () => {
     expect(f.submissions).toEqual([
       expect.objectContaining({ harness: f.reviewTarget().harness, qualifiedTargetId: f.reviewTarget().id }),
     ]);
-    expect((await loadAgent(f.ctx.storage, f.agent.id)).agent.harness).toEqual({ harnessId: "fixture" });
+    expect((await loadAgent(f.ctx.storage, f.agent.id)).agent.harness).toEqual({
+      harnessId: "pstdio.harness-open-code.harness.opencode",
+    });
   });
   test("a changed review destination requires a new owner selection and cannot debit or infer", async () => {
     const f = await fixture();
