@@ -35,8 +35,18 @@ test("packaged page params and server preferences survive browser and runtime re
     await signInBrowser(page, started.descriptor);
     const path = `/projects/${project.id}/extensions/test.page-params/board?range=now-6h`;
     await page.goto(`${started.baseUrl}${path}`);
-    const view = page.frameLocator('iframe[title="Page params"]');
+    const selector = 'iframe[title="Page params"]';
+    const view = page.frameLocator(selector);
     await view.locator("#range").getByText("now-6h").waitFor();
+    // Startup can replace the webview after rendering the range. Require the same frame
+    // to stay mounted before starting the one save gesture.
+    await page.waitForFunction(async (selector) => {
+      const frame = document.querySelector(selector);
+      if (!frame) return false;
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      return frame.isConnected;
+    }, selector);
+    await view.locator("#saved").getByText("unset", { exact: true }).waitFor();
     await view.getByRole("button", { name: "Save preference" }).click();
     await view.locator("#saved").getByText("now-6h").waitFor();
     await page.reload();
