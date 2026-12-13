@@ -7,6 +7,7 @@ import {
   queryChangeEnvelopeSchema,
   resolveCommandResourceParams,
 } from "pstdio-api-contracts";
+import { canonicalExtensionId, extensionReloadRequiredCode } from "pstdio-api-contracts/extension-host";
 import {
   canonicalRuntimeId,
   createCommandRunner,
@@ -22,7 +23,11 @@ import { createCommandEnvironment } from "./command-environment";
 import type { ExtensionsRouteDeps } from "./deps";
 import { publishExtensionEventNotifications } from "./extension-event-notifications";
 import { createExtensionLogger } from "./extension-logger";
-import type { ProjectExtensionRuntimeSnapshot } from "./project-extension-runtime-snapshot";
+import {
+  type ProjectExtensionRuntimeSnapshot,
+  resolveEnabledSourceForRecord,
+} from "./project-extension-runtime-snapshot";
+import { canonicalSourcePath } from "./project-extension-runtime-sources";
 import {
   authorizeRuntimeInvocation,
   runtimeInvocationGuard,
@@ -41,6 +46,60 @@ export class CommandWorkspaceNotFoundError extends Error {
 }
 export const resolveCommandWorkspaceDir = (workspace: { root_path: string | null; execution_kind: string }) =>
   workspace.execution_kind === "local" ? (workspace.root_path ?? undefined) : undefined;
+
+const mentionsMismatch = (value: JsonValue | undefined, message: string): boolean => {
+  if (typeof value === "string") return value.includes(message);
+  return (
+    value !== undefined &&
+    value !== null &&
+    typeof value === "object" &&
+    Object.values(value).some((item) => mentionsMismatch(item, message))
+  );
+};
+
+const withReloadRequired = (
+  outcome: CommandOutcome,
+  mismatches: Map<string, string>,
+  { runtime, enabledSources }: ProjectExtensionRuntimeSnapshot,
+): CommandOutcome => {
+  const diagnostics = outcome.diagnostics?.filter(({ code }) => code !== extensionReloadRequiredCode);
+  // Only surface host-observed mismatches that the caller forwards in the failure.
+  const reloads = outcome.ok
+    ? []
+    : [...mismatches].filter(
+        ([, message]) =>
+          outcome.reason.includes(message) ||
+          mentionsMismatch(outcome.cause, message) ||
+          mentionsMismatch(outcome.error?.cause, message),
+      );
+  if (!reloads.length && diagnostics?.length === outcome.diagnostics?.length) return outcome;
+  return {
+    ...outcome,
+    diagnostics: [
+      ...(diagnostics ?? []),
+      ...reloads.map(([extensionId]) => {
+        const record = runtime.extensions.find(({ id }) => canonicalExtensionId(id) === extensionId);
+        const candidates = enabledSources.filter(
+          ({ installedSource }) => canonicalExtensionId(installedSource.extension_id) === extensionId,
+        );
+        const source = record && resolveEnabledSourceForRecord(record.sourcePath, candidates, runtime.extensions);
+        const packagePath = record?.originalPackagePath && canonicalSourcePath(record.originalPackagePath);
+        const aliasedSource =
+          !source && packagePath
+            ? candidates.find(({ installedSource }) => canonicalSourcePath(installedSource.source_path) === packagePath)
+            : undefined;
+        const instance = (source ?? aliasedSource)?.instance;
+        return {
+          code: extensionReloadRequiredCode,
+          extensionId,
+          message: "The extension needs to be reloaded.",
+          severity: "error" as const,
+          ...(instance && { metadata: { instanceId: instance.id } }),
+        };
+      }),
+    ],
+  };
+};
 
 const readOnlyRejection = (
   body: CommandExecuteBody,
@@ -116,9 +175,11 @@ const executeCommand = async (
   const eventIds = new Set<string>();
   const eventKeys = new Set<string>();
   const events: NonNullable<CommandExecuteResponse["events"]> = [];
+  const reloadRequired = new Map<string, string>();
   const runner = createCommandRunner(snapshot.runtime, {
     guardInvocation: runtimeInvocationGuard(snapshot),
     authorizeInvocation: authorizeRuntimeInvocation(snapshot),
+    onExtensionReloadRequired: (extensionId, reason) => reloadRequired.set(canonicalExtensionId(extensionId), reason),
     createLogger: createExtensionLogger,
     onDidDispatchEvent: (id, refresh) => {
       eventIds.add(id);
@@ -176,7 +237,11 @@ const executeCommand = async (
   const observed = expected
     ? await withStorageObservation(expected, execute)
     : { value: await execute(), versions: undefined };
-  let outcome: typeof observed.value & { data?: CommandExecuteResponse["outcome"]["data"] } = observed.value;
+  let outcome: CommandOutcome & { data?: CommandExecuteResponse["outcome"]["data"] } = withReloadRequired(
+    observed.value,
+    reloadRequired,
+    snapshot,
+  );
   if (observed.versions && outcome.ok)
     outcome = {
       ...outcome,

@@ -230,7 +230,7 @@ test("publishes HTML, isolates its preview, and preserves revisions across live 
     await artifactMenu.click();
     await page.getByRole("menuitem", { name: "Rename artifact…", exact: true }).click();
     await page.getByRole("textbox", { name: "Artifact name" }).fill("Launch notes");
-    await page.getByRole("button", { name: "Rename", exact: true }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(breadcrumbs.getByText("Launch notes", { exact: true })).toBeVisible();
     await breadcrumbs.getByText("Artifacts", { exact: true }).click();
     const card = frame.getByRole("button", { name: "Launch notes", exact: true });

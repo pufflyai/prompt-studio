@@ -1,7 +1,6 @@
 ---
 "pstdio": patch
 "@pstdio/ui": patch
-"session-browser": patch
 "harness-claude-code": patch
 ---
 

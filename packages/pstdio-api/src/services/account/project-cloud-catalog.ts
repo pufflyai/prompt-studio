@@ -34,12 +34,14 @@ import {
   syncNeedsRetry,
 } from "./project-copy-retry";
 import { createProjectCopyStore, type ProjectCopy, projectCopyAccount } from "./project-copy-store";
+import { writeProjectMembership } from "./project-membership";
 
 interface CatalogInput {
   accountFile: string;
   login: () => Promise<DeviceLogin | null>;
   projectLogin?: (login: DeviceLogin, projectId: string) => Promise<ScopedDeviceLogin>;
   cloud: (login: ScopedDeviceLogin) => Awaited<ReturnType<typeof readManagerAccount>> | undefined;
+  membershipRemoved: (login: ScopedDeviceLogin, id: string) => void;
   projects: Pick<RouteDeps["projectService"], "get">;
   online: () => boolean;
   syncStatus: (id: string) => Promise<ProjectSyncStatus>;
@@ -234,6 +236,20 @@ export const createProjectCloudCatalog = (input: CatalogInput) => {
   };
 
   return {
+    changeMembership: (id: string, remove = false) =>
+      removal.serialize(id, async () => {
+        const login = await requireDevice(id);
+        await writeProjectMembership(input.call, login, id, remove);
+        if (remove) {
+          await requireCurrent(login);
+          // Drain discovery before forgetting its download marker. Other copy phases own separate user decisions.
+          await input.withdraw?.(id);
+          await copies.stopDownload({ ...login, projectId: id });
+          input.membershipRemoved(login, id);
+        }
+        await input.refresh();
+        return { ok: true };
+      }),
     async acceptsRelayWorkbench(connection: RelayWorkbench) {
       const choices = await copies.forAccount({
         managerOrigin: connection.managerOrigin,
@@ -253,7 +269,7 @@ export const createProjectCloudCatalog = (input: CatalogInput) => {
         .remove(login.deviceId, new Set([...ids, ...deletions.map(({ workbenchId }) => workbenchId)]))
         .catch((error) => apiLogger.warn({ error }, "Could not clear local ownership for Cloud projects"));
       await copies
-        .rememberRoster(login, { ids, deletions, projectDeletion })
+        .rememberRoster(login, { ids, deletions, projectDeletion }, account.features.relay && discovered !== undefined)
         .catch((error) =>
           apiLogger.warn(
             { event: "account.cloud_catalog.persist_failed", error },

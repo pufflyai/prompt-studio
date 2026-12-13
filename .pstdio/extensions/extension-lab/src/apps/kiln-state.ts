@@ -7,6 +7,7 @@ const stateStore = createExampleStore("kiln", exampleDefaults.kiln);
 let snapshot = stateStore.getState();
 let sourceState = JSON.stringify(snapshot);
 const listeners = new Set<() => void>();
+let playbackTimer: number | undefined;
 const update = () => {
   const state = stateStore.getState();
   const frame = sampleKilnPlayback(state, Date.now());
@@ -24,53 +25,51 @@ export const kilnStore = {
   getState: () => snapshot,
   subscribe(listener: () => void) {
     listeners.add(listener);
+    if (playbackTimer === undefined) {
+      playbackTimer = window.setInterval(() => {
+        if (stateStore.getState().playing) update();
+      }, 1000 / kilnFrameRate);
+    }
     return () => {
       listeners.delete(listener);
-    };
-  },
-  connect(...args: Parameters<typeof stateStore.connect>) {
-    const disconnect = stateStore.connect(...args);
-    const timer = window.setInterval(() => {
-      if (stateStore.getState().playing) update();
-    }, 1000 / kilnFrameRate);
-    return () => {
-      window.clearInterval(timer);
-      disconnect();
+      if (listeners.size === 0) {
+        window.clearInterval(playbackTimer);
+        playbackTimer = undefined;
+      }
     };
   },
 };
 
-export const updateKilnVector = (
-  objectId: string,
-  property: "position" | "rotation" | "scale",
-  axis: number,
-  value: number,
-) => {
+export const kilnObjectState = (state: typeof snapshot, id: string) =>
+  state.objects[id] ?? exampleDefaults.kiln.objects[id];
+
+/** Moves the object on the first frame, or keys its position at the current frame, as the showcase does. */
+export const keyKilnPosition = (objectId: string, position: KilnVector) => {
   kilnStore.setState((state) => {
-    const objectState = state.objectStates[objectId];
-    if (!objectState) return state;
-    const vector = [...objectState[property]] as KilnVector;
-    vector[axis] = value;
+    const object = kilnObjectState(state, objectId);
+    const frame = snapshot.frame;
     return {
       ...state,
-      objectStates: {
-        ...state.objectStates,
-        [objectId]: { ...objectState, [property]: vector },
+      frame,
+      playing: false,
+      objects: {
+        ...state.objects,
+        [objectId]:
+          frame === 1
+            ? { ...object, position }
+            : {
+                ...object,
+                positionKeys: [...object.positionKeys.filter((key) => key.frame !== frame), { frame, position }].sort(
+                  (a, b) => a.frame - b.frame,
+                ),
+              },
       },
     };
   });
 };
 
-export const toggleKilnVisibility = (objectId: string) => {
-  kilnStore.setState((state) => {
-    const objectState = state.objectStates[objectId];
-    if (!objectState) return state;
-    return {
-      ...state,
-      objectStates: {
-        ...state.objectStates,
-        [objectId]: { ...objectState, visible: !objectState.visible },
-      },
-    };
-  });
-};
+export const setKilnColor = (objectId: string, color: string) =>
+  kilnStore.setState((state) => ({
+    ...state,
+    objects: { ...state.objects, [objectId]: { ...kilnObjectState(state, objectId), color } },
+  }));
