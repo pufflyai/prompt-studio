@@ -127,7 +127,7 @@ test("disables and enables an extension automation", async ({ page, request }) =
       .getByRole("navigation", { name: "breadcrumb" })
       .getByRole("button", { name: "Extensions", exact: true })
       .click();
-    await expect(installedRow.getByTestId("extension-automation-status")).toContainText("1/2");
+    await expect(installedRow.getByTestId("extension-automation-status")).toHaveText("1/2");
   } finally {
     await heldPatch.continue();
   }
@@ -152,12 +152,12 @@ test("disables and enables an extension automation", async ({ page, request }) =
     .getByRole("navigation", { name: "breadcrumb" })
     .getByRole("button", { name: "Extensions", exact: true })
     .click();
-  await expect(installedRow.getByTestId("extension-automation-status")).toContainText("2/2");
+  await expect(installedRow.getByTestId("extension-automation-status")).toHaveText("2/2");
   await enableAutomationReads.wait();
   await enableAutomationReads.release();
 
   await openExtensions(page, project.id);
-  await expect(installedRow.getByTestId("extension-automation-status")).toContainText("2/2");
+  await expect(installedRow.getByTestId("extension-automation-status")).toHaveText("2/2");
 });
 
 // Critical risk: overlapping saves can overwrite an automation preference.
@@ -217,7 +217,7 @@ test("turns automations off and on in the extension list dropdown", async ({ pag
     await heldPatch.continue();
     expect((await response).status()).toBe(200);
     await expect(checkbox).toBeChecked({ checked: enabled });
-    await expect(trigger).toContainText(enabled ? "2/2" : "1/2");
+    await expect(trigger).toHaveText(enabled ? "2/2" : "1/2");
     await expect(popover).toBeVisible();
     await expect(page.getByTestId("extensions-panel")).toBeVisible();
     await reads.wait();
@@ -230,5 +230,5 @@ test("turns automations off and on in the extension list dropdown", async ({ pag
   const automationRow = page.getByTestId("extension-automation-row").filter({ hasText: "Contract heartbeat" });
   await expect(automationRow.getByRole("checkbox")).toBeChecked();
   await openExtensions(page, project.id);
-  await expect(installedRow.getByTestId("extension-automation-status")).toContainText("2/2");
+  await expect(installedRow.getByTestId("extension-automation-status")).toHaveText("2/2");
 });
