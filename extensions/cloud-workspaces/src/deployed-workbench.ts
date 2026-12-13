@@ -1,6 +1,6 @@
-import { defineCommand, defineView, l10n, packageAsset } from "@pstdio/sdk/extensions";
+import { accountEvents, defineCommand, defineView, l10n, packageAsset } from "@pstdio/sdk/extensions";
 import { refresh } from "./commands";
-import { deployedName, deployedStatus, listDeployed, workspaceAccess } from "./deployed-controller";
+import { deployedName, deployedStatus, listDeployed, workspaceAccess, workspaceSignIn } from "./deployed-controller";
 import type { LabTemplate } from "./lab-model";
 import { deployedInstanceTarget } from "./lab-navigation";
 import { machineStateLabel } from "./machine-status";
@@ -55,7 +55,7 @@ export const deployedTemplatesView = defineView({
   icon: "package",
   body: {
     kind: "dataTable",
-    refreshEvents: [changed],
+    refreshEvents: [changed, accountEvents.changed],
     emptyTitle: l10n("cloud-workspaces.no-visible-templates", "No visible templates"),
     toolbarActions: refreshActions,
     columns: [
@@ -67,6 +67,7 @@ export const deployedTemplatesView = defineView({
     async query(ctx) {
       const access = await workspaceAccess(ctx);
       const templates = await listDeployed<LabTemplate>(access, "/v1/templates");
+      if (workspaceSignIn(access) !== workspaceSignIn(await workspaceAccess(ctx))) return { rows: [] };
       return {
         rows: templates.map(({ name, version, status, description }) => ({
           id: `${name}@${version}`,

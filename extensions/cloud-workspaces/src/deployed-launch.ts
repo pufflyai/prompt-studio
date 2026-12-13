@@ -107,6 +107,9 @@ export const launchDeployedWorkspace = defineCommand({
       throw error;
     });
     await ctx.events.emit(changed, {});
+    // The form sends a request ID and acknowledges delivery separately. Palette and CLI calls without
+    // an explicit request ID start a new launch after a successful invocation.
+    if (!input.requestId) await clearLaunchRecord(ctx, record, key);
     return { machineId: machine.id, state: machine.state, requestId: key };
   },
 });

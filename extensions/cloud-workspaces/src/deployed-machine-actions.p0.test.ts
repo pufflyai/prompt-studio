@@ -1,9 +1,14 @@
 import { expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
-import type { ExtensionConnectionsApi, NavigationTarget } from "@pstdio/sdk/extensions";
+import { accountEvents, type ExtensionConnectionsApi, type NavigationTarget } from "@pstdio/sdk/extensions";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
 import { acknowledgeDeployedLaunch, launchDeployedWorkspace } from "./deployed-launch";
-import { openDeployedMachine, stopDeployedWorkspace, stopDeployedWorkspaceWorker } from "./deployed-machine";
+import {
+  deployedWorkspaceLogsView,
+  openDeployedMachine,
+  stopDeployedWorkspace,
+  stopDeployedWorkspaceWorker,
+} from "./deployed-machine";
 import { listDeployedMachines } from "./deployed-machines-commands";
 import { openDeployedPreview } from "./deployed-preview";
 import { dismissedDeployedMachineKey } from "./deployed-selection";
@@ -198,4 +203,61 @@ test("retrying a signed-in launch with a new invocation reuses the saved request
   await acknowledgeDeployedLaunch.run(f.ctx, { ...input, requestId: "original" });
   await launchDeployedWorkspace.run(f.ctx, { ...input, requestId: "another" });
   expect(requests[3]?.key).toBe("another");
+});
+
+test("a palette launch retries an interrupted request and a later successful invocation gets a new launch key", async () => {
+  const f = fixture("queued", false);
+  f.ctx.account.workspaceSession = async () => ({
+    managerOrigin: "https://cloud.example.test/accounts",
+    accountId: "account-a",
+    deviceId: "device-a",
+    generation: "session-a",
+  });
+  const keys: Array<string | undefined> = [];
+  f.ctx.account.workspaceRequest = async ({ idempotencyKey }) => {
+    keys.push(idempotencyKey);
+    if (keys.length === 1) throw new Error("Connection interrupted");
+    return { status: 201, body: f.machine };
+  };
+  const input = { template: "web@1" };
+  const launch = (invocationId: string) => launchDeployedWorkspace.run({ ...f.ctx, invocationId }, input);
+  await expect(launch("original")).rejects.toThrow("Connection interrupted");
+  expect(await launch("retry")).toMatchObject({ requestId: "original" });
+  expect(await launch("new")).toMatchObject({ requestId: "new" });
+  expect(keys).toEqual(["original", "original", "new"]);
+});
+
+test("native workspace logs discard data across a Cloud sign-in switch", async () => {
+  const f = fixture("ready", false);
+  let generation = "original";
+  f.ctx.account.workspaceSession = async () => ({
+    managerOrigin: "https://cloud.example.test/accounts",
+    accountId: "account-a",
+    deviceId: "device-a",
+    generation,
+  });
+  const body = deployedWorkspaceLogsView.body;
+  if (body.kind !== "file") throw new Error("Expected the native log view");
+  expect(body.refreshEvents).toContain(accountEvents.changed);
+  let reads = 0;
+  f.ctx.account.workspaceRequest = async () => {
+    reads++;
+    generation = "new";
+    return { status: 200, body: { items: [{ content: "private workspace log" }], next_cursor: null } };
+  };
+  const entry = {
+    renderer: {
+      rendererId: deployedWorkspaceLogsView.id,
+      resource: {
+        type: "deployed-machine",
+        id: f.machine.id,
+        metadata: { expectedCloudSignIn: "original" },
+      },
+    },
+  };
+  const load = () => body.load(f.ctx, entry);
+  expect(await load()).toMatchObject({ emptyState: { title: expect.stringContaining("Cloud sign-in changed") } });
+  expect(await load()).toMatchObject({ emptyState: { title: expect.stringContaining("Cloud sign-in changed") } });
+  expect(reads).toBe(1);
+  expect(f.requests).toEqual([]);
 });

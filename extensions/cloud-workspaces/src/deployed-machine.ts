@@ -1,4 +1,5 @@
 import {
+  accountEvents,
   defineCommand,
   definePage,
   defineView,
@@ -20,10 +21,10 @@ import {
 import { readTestOutput, readWorkspaceLogs } from "./deployed-machine-output";
 import { projectDeployedMachineResource } from "./deployed-machine-resource";
 import {
-  selectedWorkspaceSignIn,
   deployedInstanceTarget,
   deployedMachinePageRef,
   deployedPageRef,
+  selectedWorkspaceSignIn,
 } from "./lab-navigation";
 import { type ControllerMachine, isTerminal, machinePath } from "./machines";
 import { changed, deployedMachineActionsSlot, deployedMachineKind } from "./resources";
@@ -152,11 +153,19 @@ function logView(id: string, title: Localizable<string>, read: typeof readTestOu
     icon: "file",
     body: {
       kind: "file",
-      refreshEvents: [changed],
+      refreshEvents: [changed, accountEvents.changed],
       async load(ctx, { renderer }) {
         const machineId = renderer.resource?.id;
         if (!machineId) return { emptyState: { title: "Choose a deployed machine" } };
-        const content = await read(await workspaceAccess(ctx, selectedWorkspaceSignIn(renderer.resource)), machineId);
+        const expected = selectedWorkspaceSignIn(renderer.resource);
+        const access = await workspaceAccess(ctx);
+        const signIn = workspaceSignIn(access);
+        const changedSignIn = {
+          emptyState: { title: "Cloud sign-in changed. Reopen this workspace to view its logs." },
+        };
+        if (expected !== undefined && expected !== signIn) return changedSignIn;
+        const content = await read(access, machineId);
+        if (signIn !== workspaceSignIn(await workspaceAccess(ctx))) return changedSignIn;
         if (!content) return { emptyState: { title: empty } };
         return { fileName: `${id}.log`, mimeType: "text/plain", content, editable: false, textRenderer: "monaco" };
       },
