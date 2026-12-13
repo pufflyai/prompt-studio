@@ -5,6 +5,7 @@ import type { ChatMessagePartRange } from "./chat-message-rows";
 import { MessageActionPanel } from "./message-action-panel";
 import { MessagePartsRenderer } from "./message-parts-renderer";
 import { getMessageOrigin, type SessionMessage } from "./message-types";
+import type { ToolActivity } from "./working-activity";
 
 interface ChatMessageListResponseProps {
   message: SessionMessage;
@@ -14,7 +15,8 @@ interface ChatMessageListResponseProps {
   occurrences?: number;
   streaming: boolean;
   hideQuestionForms?: boolean;
-  animatedKeys: Set<string>;
+  animatedKeys?: Set<string>;
+  toolActivity?: ToolActivity;
   showAssistantActions: boolean;
   onForkMessage?: (messageId: string) => void | Promise<void>;
   forkDisabledReason?: string;
@@ -46,6 +48,7 @@ export const ChatMessageListResponse = (props: ChatMessageListResponseProps) => 
           message={displayed}
           streaming={streaming && from === "assistant"}
           hideQuestionForms={hideQuestionForms}
+          toolActivity={props.toolActivity}
         />
         <MessageOccurrences count={props.occurrences} />
         {!continues && (showActions || message.sender) ? (

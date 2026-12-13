@@ -88,7 +88,7 @@ export const getWorkingActivityLabel = (latestOutput?: ChatMessagePart, trailing
   return latestOutput?.type === "text" ? "Responding…" : "Thinking…";
 };
 
-interface ToolActivity {
+export interface ToolActivity {
   rowKey: string;
   startedAt?: number;
   announce?: boolean;
@@ -96,8 +96,11 @@ interface ToolActivity {
 
 export const ToolActivityContext = createContext<ToolActivity | null>(null);
 
-export const getToolGroupActivity = (activity: ToolActivity | null, rowKey: string | undefined, atEnd: boolean) =>
-  activity && activity.rowKey === rowKey && atEnd ? activity : undefined;
+export const getToolGroupActivity = (
+  activity: ToolActivity | null | undefined,
+  rowKey: string | undefined,
+  atEnd: boolean,
+) => (activity && activity.rowKey === rowKey && atEnd ? activity : undefined);
 
 export const getTrailingToolActivity = (
   rows: readonly ChatMessageRow[],

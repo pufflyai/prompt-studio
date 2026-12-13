@@ -26,7 +26,7 @@ test("native composer requests compact harness controls without changing setting
             },
           ],
         }}
-        draft={{ text: "Keep draft", attachments: [], values: { agent: { harnessId: "claude", model: "sonnet" } } }}
+        draft={{ values: { agent: { harnessId: "claude", model: "sonnet" } } }}
         editingQueuedRequest
         changeValues={() => {}}
         renderParamField={(field) => {

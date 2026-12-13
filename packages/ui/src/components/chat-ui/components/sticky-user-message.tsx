@@ -15,7 +15,7 @@ interface StickyUserMessageProps {
   rowKey: string;
   expanded: boolean;
   occurrences?: number;
-  animatedKeys: Set<string>;
+  animatedKeys?: Set<string>;
   onToggle: (rowKey: string) => void;
   layoutRef: Ref<HTMLDivElement>;
   layoutProps: Record<`data-${string}`, string | number | undefined>;
