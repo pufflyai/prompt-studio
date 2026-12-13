@@ -82,3 +82,24 @@ test("only opens the Related resources tab in the default folder when it has att
     { resource: { id: "root", type: "workspace-related-resources" }, region: "secondary", autoOpen: true },
   ]);
 });
+
+test("keeps the session preview available when attachment data cannot be read", async () => {
+  const ctx = {
+    project: { id: "project" },
+    resource: { type: "workspace", extensionId: "pstdio", projectId: "project", id: "workspace" },
+    logger: { warn: () => {} },
+    workspaces: {
+      get: async () => ({ id: "workspace" }),
+      attachments: {
+        async list() {
+          throw new Error("Ledger is unavailable");
+        },
+      },
+    },
+    sessions: { query: async () => ({ items: [{ id: "latest", title: "Latest session" }] }) },
+  } as unknown as Parameters<typeof relatedOpenings.run>[0];
+
+  expect(await relatedOpenings.run(ctx, {})).toMatchObject([
+    { resource: { type: "session", id: "latest" }, autoOpen: true, region: "side" },
+  ]);
+});

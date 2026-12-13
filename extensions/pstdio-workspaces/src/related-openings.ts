@@ -9,7 +9,15 @@ export const relatedOpenings = defineCommand({
     const resource = ctx.resource;
     if (resource?.extensionId !== "pstdio" || resource.type !== "workspace") return [];
     const workspace = !resource.device ? await ctx.workspaces.get(resource.id) : null;
-    const attachments = workspace && (await ctx.workspaces.attachments?.list(workspace.id));
+    const attachments =
+      workspace &&
+      (await ctx.workspaces.attachments?.list(workspace.id).catch((error: unknown) => {
+        ctx.logger.warn("Could not read related workspace resources.", {
+          workspaceId: workspace.id,
+          error: String(error),
+        });
+        return [];
+      }));
     const resources =
       workspace && attachments?.length
         ? [
