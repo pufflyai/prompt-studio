@@ -66,7 +66,7 @@ const storageMembers = ({ projectId, namespace, deviceId, filePrefix }: StorageD
     text: { kind: "factory", returns: object(calls("edit")) },
     log: { kind: "factory", returns: log, snapshotArguments: true },
     assets: object({
-      ...calls("getTransfer", "cancel", "read", "verifyComplete"),
+      ...calls("getTransfer", "cancel", "read", "verifyComplete", "collect"),
       stage: { kind: "asset-stage" },
     }),
     ids: object({ create: { kind: "local", name: "storageId" } }),

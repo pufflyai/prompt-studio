@@ -29,7 +29,36 @@ export const prepareRecoveryBytes = async (content: RecoveryBytes) => {
   return { sha256: hash(data), bytes: data.length, data };
 };
 export type PreparedRecoveryBytes = Awaited<ReturnType<typeof prepareRecoveryBytes>>;
+export class RecoveryScanLimit extends Error {
+  constructor() {
+    super("The recovery point is too large to prove reachability in a bounded collection pass.");
+  }
+}
+
+export const decompressRecoveryBytes = async (bytes: Uint8Array, limit?: number) => {
+  try {
+    return await decompress(bytes, limit === undefined ? undefined : { maxOutputLength: limit });
+  } catch (error) {
+    if (limit !== undefined && (error as NodeJS.ErrnoException).code === "ERR_BUFFER_TOO_LARGE")
+      throw new RecoveryScanLimit();
+    throw error;
+  }
+};
+
 const missing = (error: unknown) => (error as NodeJS.ErrnoException).code === "ENOENT";
+const readRecoveryFile = async (path: string, limit?: number) => {
+  if (limit === undefined) return readFile(path);
+  try {
+    return new Uint8Array(
+      await Bun.file(path)
+        .slice(0, limit + 1)
+        .arrayBuffer(),
+    );
+  } catch (error) {
+    if (!missing(error)) throw error;
+    throw new Error("The saved recovery file is missing", { cause: error });
+  }
+};
 const projectSegment = (projectId: string) => `p-${Buffer.from(projectId).toString("hex")}`;
 const address = (projectId: string, hours: number, sha256: string) => JSON.stringify([projectId, hours, sha256]);
 const verify = (bytes: Uint8Array, reference: RecoveryReference) => {
@@ -110,13 +139,19 @@ export const createRecoveryFiles = (root?: string) => {
       await flushDirectory(dirname(file));
       return reference;
     },
-    async read(projectId: string, hours: number, reference: RecoveryReference) {
-      const bytes = root
-        ? await readFile(filePath(projectId, hours, reference.sha256))
+    async read(projectId: string, hours: number, reference: RecoveryReference, limit?: number) {
+      if (limit !== undefined && reference.bytes > limit) throw new RecoveryScanLimit();
+      const path = root && filePath(projectId, hours, reference.sha256);
+      const bytes = path
+        ? await readRecoveryFile(path, limit)
         : memory.get(address(projectId, hours, reference.sha256));
       if (!bytes) throw new Error("The saved recovery file is missing");
+      if (limit !== undefined && bytes.byteLength > limit) throw new RecoveryScanLimit();
       verify(bytes, reference);
-      const value = JSON.parse((await decompress(bytes)).toString()) as { records?: unknown; metadata?: unknown };
+      const value = JSON.parse((await decompressRecoveryBytes(bytes, limit)).toString()) as {
+        records?: unknown;
+        metadata?: unknown;
+      };
       if (typeof value.records !== "string" || typeof value.metadata !== "string")
         throw new Error("Invalid saved recovery file");
       const records = Buffer.from(value.records, "base64");

@@ -199,6 +199,7 @@ export const buildApp = async (
       provisionWorkspacesUsingSource: (sourcePath) => provisionWorkspacesUsingSource(deps, sourcePath),
       getProjectExtensionDeps: () => deps,
       fileService,
+      assetTransferService: core.assetTransferService,
       getTargetDeps: () => deps,
       workspaceService,
       storageRoot,

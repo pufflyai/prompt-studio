@@ -2,6 +2,12 @@ import { and, eq, isNull } from "drizzle-orm";
 import type { AssetOwner, AssetReference } from "pstdio-api-contracts";
 import type { DbClient } from "../../db/connection.pglite";
 import { assetTransfers } from "../../db/schemas.pg";
+import {
+  type AssetCollectionActions,
+  type AssetCollectionInput,
+  collectProvenAssetPage,
+} from "../extension-storage/asset-reachability";
+import { lockStorageProject } from "../extension-storage/native-record-projection";
 import { ensureStorageOwner, storageOwnerKey } from "../extension-storage/storage-owner-key";
 
 const matches = (owner: AssetOwner, operationId: string) =>
@@ -16,6 +22,7 @@ export const createAssetTransfersDBService = (db: DbClient) => {
   };
   const begin = async (owner: AssetOwner, operationId: string, expected: AssetReference) => {
     await db.transaction(async (tx) => {
+      await lockStorageProject(tx, owner.workbenchId);
       const ownerId = await ensureStorageOwner(tx, owner);
       await tx
         .insert(assetTransfers)
@@ -36,5 +43,11 @@ export const createAssetTransfersDBService = (db: DbClient) => {
       .where(and(matches(owner, operationId), isNull(assetTransfers.cancelled_at)));
     return get(owner, operationId);
   };
-  return { begin, get, cancel };
+  return {
+    begin,
+    get,
+    cancel,
+    collect: (owner: AssetOwner, input: AssetCollectionInput, actions: AssetCollectionActions) =>
+      collectProvenAssetPage(db, owner, input, actions),
+  };
 };
