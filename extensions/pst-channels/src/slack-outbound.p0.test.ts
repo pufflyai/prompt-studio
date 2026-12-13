@@ -175,3 +175,13 @@ test("uses the qualified Slack stream methods with the exact same recipient, thr
     rmSync(stateRoot, { recursive: true, force: true });
   }
 });
+
+test("disconnect defers outstanding and late permission checks without sending another challenge", async () => {
+  const frames: Uint8Array[] = [];
+  const permissions = gatewayWritePermissions({ teamId: "T123", generation: 1 }, (frame) => frames.push(frame));
+  const outstanding = permissions.check(crypto.randomUUID());
+  permissions.close();
+  expect(await outstanding).toBe("pending");
+  expect(await permissions.check(crypto.randomUUID())).toBe("pending");
+  expect(frames).toHaveLength(1);
+});

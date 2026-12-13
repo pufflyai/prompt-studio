@@ -179,10 +179,12 @@ const readAction = (value: unknown): SlackStreamAction | undefined => {
 // The gateway has already checked Slack's audience when it asks the worker to
 // recheck the project records. No Slack write has started while this is pending.
 export const gatewayWritePermissions = (address: GatewayAddress, write: (frame: Uint8Array) => void) => {
+  let closed = false;
   let pending: { id: string; resolve(permission: DeliveryAuthorization): void } | undefined;
   return {
     check: (correlationId: string) =>
       new Promise<DeliveryAuthorization>((resolve) => {
+        if (closed) return resolve("pending");
         pending = { id: correlationId, resolve };
         write(encodeGatewayFrame({ version: 1 as const, ...address, kind: "checkWrite", correlationId }));
       }),
@@ -196,7 +198,8 @@ export const gatewayWritePermissions = (address: GatewayAddress, write: (frame: 
       return true;
     },
     close() {
-      pending?.resolve(false);
+      closed = true;
+      pending?.resolve("pending");
       pending = undefined;
     },
   };
