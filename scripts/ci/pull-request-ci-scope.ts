@@ -140,7 +140,9 @@ const requiredEditedRows = (
 
 const selectsNativeUiQuarantine = (input: CiScopeInput) =>
   input.legacyNativeUiQuarantine ||
-  quarantineFiles("playwright-ui", { platform: "darwin", arch: "arm64" }).some((file) => input.tests.includes(file));
+  ["playwright-ui", "playwright-component"].some((runner) =>
+    quarantineFiles(runner, { platform: "darwin", arch: "arm64" }).some((file) => input.tests.includes(file)),
+  );
 
 export const resolveBaseScope = (input: CiScopeInput) => {
   const { event, changedFiles, packages, tests, profile, releaseChannel = "stable", signedCandidate = false } = input;
