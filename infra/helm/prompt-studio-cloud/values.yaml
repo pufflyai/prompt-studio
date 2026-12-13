@@ -63,6 +63,9 @@ pocketcoder:
     runtimeClassName: ""
     nodeSelector: {}
     tolerations: []
+  extraEnv:
+    - name: POCKETCODER_MAX_ACTIVE_WORKSPACES
+      value: "12"
   networkPolicy:
     enabled: true
     ingress:

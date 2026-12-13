@@ -114,3 +114,51 @@ complete before the application deployments update. Restore and verify a copy of
 the state before deploying a schema change. Before routing users, verify actual
 OAuth sign-in, relay sync on two devices, and workspace launch and shutdown. A
 successful process health probe alone establishes only that its listener is up.
+
+## DigitalOcean admission policy
+
+Keep staging and production controllers on the same budget database. Apply
+`workspace-budget.sql` once with the database owner. Give the controller
+sidecars a dedicated login role such as `pstdio_workspace_admission`. Grant
+only the capabilities below. Use separate controller tokens and deployment
+IDs.
+
+```sql
+GRANT USAGE ON SCHEMA pstdio_workspace_budget TO pstdio_workspace_admission;
+GRANT SELECT ON ALL TABLES IN SCHEMA pstdio_workspace_budget TO pstdio_workspace_admission;
+GRANT INSERT ON pstdio_workspace_budget.reservations, pstdio_workspace_budget.charges TO pstdio_workspace_admission;
+GRANT UPDATE (released_at) ON pstdio_workspace_budget.reservations TO pstdio_workspace_admission;
+```
+
+Seed each UTC month with the maximum fixed footprint, committed spend outside the ledger, and metering
+headroom in `pstdio_workspace_budget.months.fixed_cents`. Pre-fund the next
+month so valid work can span the month boundary.
+
+Use the [DOKS budget values](doks-budget.values.example.yaml) with the pinned
+Account Manager image. Populate the configuration Secret with the unique
+`deployment`, exact workspace `namespace`, and an approved `templates` map.
+Each template entry declares its upper bound in `minutes` and `cents`. Include
+runtime, boot, node scale-down, storage, transfer and applicable taxes in the
+reservation calculation. Keep warm capacity outside the dynamic worker pools
+unless its maximum cost is already included in the monthly fixed allocation.
+
+A single shared transaction checks the monthly ceiling of 20,000 cents for
+both deployments and reserves the full maximum before allowing a workspace.
+An unconfigured month or an overdue unresolved reservation closes admission.
+Terminal workspaces free their slot after the controller supplies termination
+evidence. The full charge remains reserved against that month's allowance.
+Configure each provider's workspace pools to total at most 12 nodes. The
+controller also limits active workspaces to 12 across its template families.
+
+Before enabling public launch, verify template lifetimes, pool limits,
+scale-down and bounds on every billable resource on both deployments. The
+ledger controls amounts admitted under those bounds. Provider alerts and the
+ledger do not change provider billing or remove orphaned infrastructure.
+
+The pinned controller can report a terminal failure with launch attempts and no
+provider reference, even if its driver proved that submission never began. Its
+reconciliation payload cannot distinguish that case from an unknown submission.
+Keep the reservation until the controller provides durable proof or the deployment
+operator fences the controller and records authoritative provider evidence of no
+running workload for that exact launch. Release only the matching slot and retain
+its monthly charges. Qualify this recovery before opening workspace creation.
