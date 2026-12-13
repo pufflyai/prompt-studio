@@ -1,4 +1,5 @@
 import type { ExtensionContextBase, ResourceRef } from "@pstdio/sdk/extensions";
+import { usesCloudAccount, type WorkspaceAccess, workspaceSignIn } from "./deployed-controller";
 import { type ControllerMachine, isTerminal } from "./machines";
 import { deployedMachineKind } from "./resources";
 
@@ -14,7 +15,7 @@ export function canOpenDeployedPreview(machine: ControllerMachine, cloudAccount 
 export function projectDeployedMachineResource(
   ctx: Pick<ExtensionContextBase, "extensionId" | "projectId">,
   machine: ControllerMachine,
-  cloudAccount = false,
+  access: WorkspaceAccess,
 ) {
   return {
     type: deployedMachineKind.id,
@@ -25,7 +26,8 @@ export function projectDeployedMachineResource(
     icon: "bot",
     metadata: {
       canStop: !isTerminal(machine) && machine.state !== "terminating",
-      canOpenPreview: canOpenDeployedPreview(machine, cloudAccount),
+      canOpenPreview: canOpenDeployedPreview(machine, usesCloudAccount(access)),
+      expectedCloudSignIn: workspaceSignIn(access),
     },
   } satisfies ResourceRef;
 }

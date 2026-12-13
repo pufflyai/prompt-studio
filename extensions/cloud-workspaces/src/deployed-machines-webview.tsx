@@ -14,9 +14,11 @@ import {
   emptyDeployedMachineFilters,
   filterDeployedMachines,
 } from "./deployed-machines-filters";
-import { deployedMachinePageRef, deployedPageRef } from "./lab-navigation";
+import { selectedWorkspaceSignIn, deployedMachinePageRef, deployedPageRef } from "./lab-navigation";
 import { changed } from "./resources";
 import { MonitoringError, type Translate } from "./workspace-monitoring-ui";
+
+type TemplateChoices = Awaited<ReturnType<typeof deployedTemplateChoices.run>>;
 
 type CommandDefinitions = typeof deployedMachinesCommands & {
   "deployed.template-choices": typeof deployedTemplateChoices;
@@ -64,7 +66,7 @@ export default defineExtensionView({
       const props = useSyncExternalStore(propsStore.subscribe, propsStore.get);
       const controller = props.resource;
       const [rows, setRows] = useState<DeployedMachineRow[]>();
-      const [templates, setTemplates] = useState<{ value: string; label: string }[]>();
+      const [templates, setTemplates] = useState<TemplateChoices>();
       const [filters, setFilters] = useState(emptyDeployedMachineFilters);
       // A background read replaces only its own error, so an action error stays until dismissed.
       const [listError, setListError] = useState<string>();
@@ -72,7 +74,8 @@ export default defineExtensionView({
       const [launching, setLaunching] = useState(false);
       const [submitting, setSubmitting] = useState(false);
       const launchInFlight = useRef(false);
-      const templatesInFlight = useRef(false);
+      const accountRevision = useRef(0);
+      const templatesInFlight = useRef<number | undefined>(undefined);
       const [template, setTemplate] = useState("");
       const [name, setName] = useState("");
       const [pendingStop, setPendingStop] = useState<DeployedMachineRow>();
@@ -87,13 +90,14 @@ export default defineExtensionView({
         let reading = false;
         let stale = false;
         const readOnce = async () => {
+          const revision = accountRevision.current;
           try {
             const value = await client.commands["deployed.machines-list"]();
-            if (!active) return;
+            if (!active || revision !== accountRevision.current) return;
             setRows(value.rows);
             setListError(undefined);
           } catch (failure) {
-            if (active) setListError(message(failure));
+            if (active && revision === accountRevision.current) setListError(message(failure));
           }
         };
         const read = async () => {
@@ -112,6 +116,7 @@ export default defineExtensionView({
         void read();
         const stopChanged = client.events.subscribe(changed, reload.current);
         const stopAccount = client.events.subscribe(accountEvents.changed, () => {
+          accountRevision.current++;
           setRows(undefined);
           setTemplates(undefined);
           setPendingStop(undefined);
@@ -133,36 +138,54 @@ export default defineExtensionView({
       const openLaunch = async () => {
         setLaunching(true);
         setActionError(undefined);
-        if (templates || templatesInFlight.current) return;
-        templatesInFlight.current = true;
+        const revision = accountRevision.current;
+        if (templates || templatesInFlight.current === revision) return;
+        templatesInFlight.current = revision;
         try {
           const choices = await client.commands["deployed.template-choices"]();
+          if (revision !== accountRevision.current) return;
           setTemplates(choices);
           setTemplate(choices[0]?.value ?? "");
         } catch (failure) {
-          setActionError(message(failure));
+          if (revision === accountRevision.current) setActionError(message(failure));
         } finally {
-          templatesInFlight.current = false;
+          if (templatesInFlight.current === revision) templatesInFlight.current = undefined;
         }
       };
 
-      const launchIntent = useRef<{ template: string; name: string; requestId: string } | undefined>(undefined);
+      const launchIntent = useRef<
+        { template: string; name: string; requestId: string; expectedCloudSignIn: string } | undefined
+      >(undefined);
       const launch = async () => {
-        if (!template || launchInFlight.current) return;
+        const choice = templates?.find(({ value }) => template === value);
+        if (!choice || launchInFlight.current) return;
         launchInFlight.current = true;
         setSubmitting(true);
         setActionError(undefined);
+        const revision = accountRevision.current;
         try {
           const workspaceName = name.trim();
-          if (launchIntent.current?.template !== template || launchIntent.current.name !== workspaceName)
-            launchIntent.current = { template, name: workspaceName, requestId: crypto.randomUUID() };
+          const expected = choice.expectedCloudSignIn;
+          if (
+            launchIntent.current?.template !== template ||
+            launchIntent.current.name !== workspaceName ||
+            launchIntent.current.expectedCloudSignIn !== expected
+          ) {
+            launchIntent.current = {
+              template,
+              name: workspaceName,
+              requestId: crypto.randomUUID(),
+              expectedCloudSignIn: expected,
+            };
+          }
           await client.commands["deployed.machine-launch"](launchIntent.current);
           launchIntent.current = undefined;
+          if (revision !== accountRevision.current) return;
           setLaunching(false);
           setName("");
           reload.current();
         } catch (failure) {
-          setActionError(message(failure));
+          if (revision === accountRevision.current) setActionError(message(failure));
         } finally {
           launchInFlight.current = false;
           setSubmitting(false);
@@ -172,7 +195,11 @@ export default defineExtensionView({
       const stop = async (row: DeployedMachineRow) => {
         setStopError(undefined);
         try {
-          await client.commands["deployed.machine-stop"]({ machineId: row.id, confirmed: true });
+          await client.commands["deployed.machine-stop"]({
+            machineId: row.id,
+            confirmed: true,
+            expectedCloudSignIn: selectedWorkspaceSignIn(row.resource),
+          });
         } catch (failure) {
           // The confirmation stays open, so the failure is shown inside it.
           setStopError(message(failure));

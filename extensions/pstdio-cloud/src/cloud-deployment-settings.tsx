@@ -1,4 +1,5 @@
 import { Field, HStack, Input, Stack, Text } from "@chakra-ui/react";
+import { accountEvents } from "@pstdio/sdk/extensions";
 import { AlertMessage, SimpleCard, SimpleCardBody } from "@pstdio/ui";
 import { useEffect, useState } from "react";
 import { Button } from "./button";
@@ -27,11 +28,12 @@ export function CloudDeploymentSettings({ onChange, disabled }: CloudDeploymentS
   const { client, t } = useCloudContext();
   const [selection, setSelection] = useState<Awaited<ReturnType<typeof client.account.deployment>>>();
   const [draft, setDraft] = useState("");
-  const [confirm, setConfirm] = useState(false);
+  const [confirmedSwitch, setConfirmedSwitch] = useState<{ current: string; target: string }>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const target = deploymentOrigin(draft);
   const targetManager = target && `${target}/accounts`;
+  const confirm = Boolean(confirmedSwitch && confirmedSwitch.target === targetManager);
   const canSave = Boolean(
     selection &&
       targetManager &&
@@ -51,24 +53,39 @@ export function CloudDeploymentSettings({ onChange, disabled }: CloudDeploymentS
         if (mounted) setError(cause instanceof Error ? cause.message : String(cause));
       },
     );
+    const stop = client.events.subscribe(accountEvents.changed, () => {
+      setConfirmedSwitch(undefined);
+      void client.account.deployment().then(
+        (current) => {
+          if (mounted) setSelection(current);
+        },
+        (cause) => {
+          if (mounted) setError(cause instanceof Error ? cause.message : String(cause));
+        },
+      );
+    });
     return () => {
       mounted = false;
+      stop();
     };
   }, [client]);
 
   const save = async () => {
     if (!target || !selection) return;
-    if (selection.activeManagerOrigin && selection.activeManagerOrigin !== targetManager && !confirm) {
-      setConfirm(true);
-      return;
-    }
     setBusy(true);
     setError(undefined);
     try {
+      const before = await client.account.deployment();
+      setSelection(before);
+      const active = before.activeManagerOrigin;
+      if (active && targetManager && active !== targetManager && (!confirm || confirmedSwitch?.current !== active)) {
+        setConfirmedSwitch({ current: active, target: targetManager });
+        return;
+      }
       const current = await client.account.selectDeployment({ deploymentOrigin: target, confirmed: confirm });
       setSelection(current);
       setDraft(current.deploymentOrigin ?? new URL(current.managerOrigin).origin);
-      setConfirm(false);
+      setConfirmedSwitch(undefined);
       onChange();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -93,7 +110,7 @@ export function CloudDeploymentSettings({ onChange, disabled }: CloudDeploymentS
               value={draft}
               onChange={(event) => {
                 setDraft(event.target.value);
-                setConfirm(false);
+                setConfirmedSwitch(undefined);
               }}
             />
             <Field.HelperText>
@@ -129,7 +146,7 @@ export function CloudDeploymentSettings({ onChange, disabled }: CloudDeploymentS
               disabled={disabled || busy || !selection || (!confirm && draft === hosted)}
               onClick={() => {
                 if (!confirm) setDraft(hosted);
-                setConfirm(false);
+                setConfirmedSwitch(undefined);
               }}
             >
               {confirm ? t("actions.cancel", "Cancel") : t("deployment.useHosted", "Use Prompt Studio Cloud URL")}

@@ -12,13 +12,19 @@ import { refresh } from "./commands";
 import {
   cancelDeployedWorkspace,
   deployedName,
+  expectedCloudSignInParam,
   getDeployed,
-  usesCloudAccount,
   workspaceAccess,
+  workspaceSignIn,
 } from "./deployed-controller";
 import { readTestOutput, readWorkspaceLogs } from "./deployed-machine-output";
 import { projectDeployedMachineResource } from "./deployed-machine-resource";
-import { deployedInstanceTarget, deployedMachinePageRef, deployedPageRef } from "./lab-navigation";
+import {
+  selectedWorkspaceSignIn,
+  deployedInstanceTarget,
+  deployedMachinePageRef,
+  deployedPageRef,
+} from "./lab-navigation";
 import { type ControllerMachine, isTerminal, machinePath } from "./machines";
 import { changed, deployedMachineActionsSlot, deployedMachineKind } from "./resources";
 import { monitoringRangeParam } from "./workspace-monitoring-range";
@@ -34,7 +40,7 @@ export const openDeployedMachine = defineCommand({
   async run(ctx, input) {
     const machineId = input.machineId ?? ctx.resource?.id;
     if (!machineId) throw new Error("Choose a deployed machine.");
-    const access = await workspaceAccess(ctx);
+    const access = await workspaceAccess(ctx, selectedWorkspaceSignIn(ctx.resource));
     const [settings, machine] = await Promise.all([
       ctx.settings.all(),
       getDeployed<ControllerMachine>(access, machinePath(machineId), ctx.signal),
@@ -42,15 +48,11 @@ export const openDeployedMachine = defineCommand({
     ctx.navigation.open({
       kind: "page",
       page: deployedMachinePageRef,
-      resource: projectDeployedMachineResource(ctx, machine, usesCloudAccount(access)),
+      resource: projectDeployedMachineResource(ctx, machine, access),
       parent: deployedInstanceTarget(ctx, deployedName(settings, access)),
     });
     return { machineId: machine.id };
   },
-});
-
-export const expectedCloudSignInParam = params.text({
-  label: l10n("cloud-workspaces.expected-sign-in", "Expected Cloud sign-in"),
 });
 
 export const stopDeployedWorkspaceWorker = defineCommand({
@@ -101,6 +103,7 @@ export const stopDeployedWorkspace = defineCommand({
   menus: [{ slot: deployedMachineActionsSlot, icon: "square", when: { metadata: { canStop: true } } }],
   params: {
     machineId: params.text({ label: l10n("cloud-workspaces.machine-id", "Machine ID"), resolvedFrom: "resource" }),
+    expectedCloudSignIn: expectedCloudSignInParam,
     confirmed: params.boolean({ label: l10n("cloud-workspaces.confirm-stop", "Confirm stop"), default: false }),
   },
   confirmation: {
@@ -112,16 +115,15 @@ export const stopDeployedWorkspace = defineCommand({
     ),
     buttonLabel: l10n("cloud-workspaces.stop-workspace", "Shut down workspace"),
   },
-  async run(ctx, { machineId, confirmed }) {
+  async run(ctx, { machineId, confirmed, expectedCloudSignIn }) {
     const id = machineId ?? (ctx.resource?.type === deployedMachineKind.id ? ctx.resource.id : undefined);
     if (!id) throw new Error("Choose a deployed workspace.");
     if (!confirmed) throw new Error("Confirm that you want to stop this workspace.");
 
-    const access = await workspaceAccess(ctx);
-    const expectedCloudSignIn = usesCloudAccount(access) ? access.session.generation : undefined;
+    const access = await workspaceAccess(ctx, expectedCloudSignIn ?? selectedWorkspaceSignIn(ctx.resource));
     const run = await ctx.automation.enqueue({
       command: stopDeployedWorkspaceWorker.ref,
-      input: { params: { machineId: id, expectedCloudSignIn } },
+      input: { params: { machineId: id, expectedCloudSignIn: workspaceSignIn(access) } },
       key: `deployed-stop:${id}:${crypto.randomUUID()}`,
     });
     return { machineId: id, runId: run.id };
@@ -154,7 +156,7 @@ function logView(id: string, title: Localizable<string>, read: typeof readTestOu
       async load(ctx, { renderer }) {
         const machineId = renderer.resource?.id;
         if (!machineId) return { emptyState: { title: "Choose a deployed machine" } };
-        const content = await read(await workspaceAccess(ctx), machineId);
+        const content = await read(await workspaceAccess(ctx, selectedWorkspaceSignIn(renderer.resource)), machineId);
         if (!content) return { emptyState: { title: empty } };
         return { fileName: `${id}.log`, mimeType: "text/plain", content, editable: false, textRenderer: "monaco" };
       },
@@ -179,6 +181,7 @@ const machineTab = (label: Localizable<string>) =>
   ({
     query(_ctx, { renderer }) {
       const machineId = renderer.resource?.id;
+      const expectedCloudSignIn = selectedWorkspaceSignIn(renderer.resource);
       return {
         label,
         menu: [
@@ -193,7 +196,10 @@ const machineTab = (label: Localizable<string>) =>
                       icon: "square",
                       action: {
                         kind: "command" as const,
-                        target: { command: stopDeployedWorkspace.ref, params: { machineId } },
+                        target: {
+                          command: stopDeployedWorkspace.ref,
+                          params: { machineId, ...(expectedCloudSignIn && { expectedCloudSignIn }) },
+                        },
                       },
                     },
                   ]

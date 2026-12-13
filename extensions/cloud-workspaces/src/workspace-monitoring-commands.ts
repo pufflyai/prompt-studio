@@ -1,5 +1,5 @@
 import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
-import { deployedName, getDeployed, usesCloudAccount, workspaceAccess } from "./deployed-controller";
+import { deployedName, getDeployed, workspaceAccess } from "./deployed-controller";
 import { projectDeployedMachineResource } from "./deployed-machine-resource";
 import { machineStateLabel, machineStates } from "./machine-status";
 import { type ControllerMachine, isTerminal, machinePath } from "./machines";
@@ -113,7 +113,7 @@ const list = defineCommand({
     const to = input.asOf ?? Date.now();
     return {
       rows: page.items.map((machine) => ({
-        resource: projectDeployedMachineResource(ctx, machine, usesCloudAccount(access)),
+        resource: projectDeployedMachineResource(ctx, machine, access),
         ...projectUsage(machine, input.range, to, rates, defaultRate),
       })),
       nextCursor: page.next_cursor,
@@ -139,7 +139,7 @@ const detail = defineCommand({
       getDeployed<ControllerMachine>(access, machinePath(input.machineId), ctx.signal),
     ]);
     return {
-      resource: projectDeployedMachineResource(ctx, machine, usesCloudAccount(access)),
+      resource: projectDeployedMachineResource(ctx, machine, access),
       reason: machine.reason_code,
       ...projectUsage(
         machine,

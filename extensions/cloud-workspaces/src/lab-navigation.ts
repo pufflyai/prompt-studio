@@ -40,3 +40,8 @@ export const templateTarget = (projectId: string, path: string) => ({
     icon: "package",
   },
 });
+
+export function selectedWorkspaceSignIn(resource: ResourceRef | undefined) {
+  const expected = resource?.metadata?.expectedCloudSignIn;
+  return typeof expected === "string" ? expected : undefined;
+}

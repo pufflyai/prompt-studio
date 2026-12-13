@@ -84,6 +84,15 @@ export const request = async (ctx: CommandContext, path: string, deployment?: De
     release();
   }
 };
+export async function checkDeployment(ctx: CommandContext, actual: Deployment) {
+  const [cloud, settings] = await Promise.all([ctx.account.deployment(), ctx.settings.all()]);
+  const expectedManager = cloud.activeManagerOrigin ?? cloud.managerOrigin;
+  const expectedDeployment =
+    typeof settings.relayMonitoringDeployment === "string" ? settings.relayMonitoringDeployment.trim() : "";
+  if (actual.managerOrigin !== expectedManager || actual.id !== expectedDeployment)
+    throw new Error("Relay monitoring belongs to a different Cloud deployment.");
+}
+
 export const checkConnection = async (ctx: CommandContext) => {
   await localOnly(ctx);
   const body = z
@@ -95,13 +104,7 @@ export const checkConnection = async (ctx: CommandContext) => {
       backends: z.object({ metrics: z.boolean(), logs: z.boolean(), alerts: z.boolean() }).optional(),
     })
     .parse(await request(ctx, "/health"));
-  const cloud = await ctx.account.deployment();
-  const expectedManager = cloud.activeManagerOrigin ?? cloud.managerOrigin;
-  const settings = await ctx.settings.all();
-  const expectedDeployment =
-    typeof settings.relayMonitoringDeployment === "string" ? settings.relayMonitoringDeployment.trim() : "";
-  if (body.deployment.managerOrigin !== expectedManager || body.deployment.id !== expectedDeployment)
-    throw new Error("Relay monitoring belongs to a different Cloud deployment.");
+  await checkDeployment(ctx, body.deployment);
   return {
     status: "connected" as const,
     queriedAt: Date.now() / 1000,
@@ -254,6 +257,7 @@ export const readSnapshot = async (ctx: CommandContext, raw: unknown): Promise<S
         }[points.get(time + step) ?? "unknown"],
       });
   }
+  await checkDeployment(ctx, readiness.deployment);
   return snapshot;
 };
 

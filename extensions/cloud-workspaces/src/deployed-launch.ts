@@ -1,6 +1,16 @@
-import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
+import { createHash } from "node:crypto";
+import { type CommandContext, defineCommand, l10n, params } from "@pstdio/sdk/extensions";
 import { diagnosticError } from "./command-diagnostics";
-import { createDeployedWorkspace, listDeployed, usesCloudAccount, workspaceAccess } from "./deployed-controller";
+import {
+  createDeployedWorkspace,
+  expectedCloudSignInParam,
+  listDeployed,
+  usesCloudAccount,
+  type WorkspaceAccess,
+  workspaceAccess,
+  workspaceAccountKey,
+  workspaceSignIn,
+} from "./deployed-controller";
 import type { LabTemplate } from "./lab-model";
 import { changed } from "./resources";
 
@@ -18,10 +28,58 @@ export const deployedTemplateChoices = defineCommand({
       .sort((a, b) => Number(b.status === "active") - Number(a.status === "active"))
       .map(({ name, version, status }) => ({
         value: `${name}@${version}`,
+        expectedCloudSignIn: workspaceSignIn(access),
         label: `${name} ${version}${status === "active" ? " (active)" : ""}`,
       }));
   },
 });
+
+async function reserveLaunchKey(
+  ctx: CommandContext,
+  access: WorkspaceAccess,
+  template: string,
+  name: string,
+  proposedKey: string,
+) {
+  const account = workspaceAccountKey(access);
+  if (!account || !usesCloudAccount(access)) return { key: proposedKey, settle: async () => {} };
+  const identity = createHash("sha256")
+    .update(JSON.stringify([account, access.session.deviceId, template, name]))
+    .digest("base64url");
+  const records = ctx.storage.records;
+  const recordId = records.id(`pending-workspace-launch:${identity}`);
+  let key: string | undefined;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    ctx.signal.throwIfAborted();
+    const current = await records.read(recordId);
+    const value = current.value;
+    if (!current.deleted && value && typeof value === "object" && "key" in value && typeof value.key === "string") {
+      key = value.key;
+      break;
+    }
+    const saved = await records.commit({
+      operationId: crypto.randomUUID(),
+      edits: [{ recordId, expectedRevision: current.revision, replace: { key: proposedKey }, deleted: false }],
+    });
+    if (saved.state !== "refused") {
+      key = proposedKey;
+      break;
+    }
+  }
+  if (!key) throw new Error("Could not save this workspace launch. Try again.");
+  return {
+    key,
+    async settle() {
+      const current = await records.read(recordId);
+      const value = current.value;
+      if (current.deleted || !value || typeof value !== "object" || !("key" in value) || value.key !== key) return;
+      await records.commitIfCurrent({
+        operationId: crypto.randomUUID(),
+        edits: [{ recordId, expectedRevision: current.revision, deleted: true }],
+      });
+    },
+  };
+}
 
 export const launchDeployedWorkspace = defineCommand({
   id: "deployed.machine-launch",
@@ -34,16 +92,24 @@ export const launchDeployedWorkspace = defineCommand({
       options: { command: deployedTemplateChoices.ref, valueField: "value", labelField: "label" },
     }),
     name: params.text({ label: l10n("cloud-workspaces.workspace-name", "Workspace name") }),
+    expectedCloudSignIn: expectedCloudSignInParam,
     requestId: params.text({ label: l10n("cloud-workspaces.launch-request-id", "Launch request ID") }),
   },
   async run(ctx, input) {
     const [name, version] = input.template.split("@");
     if (!name || !version) throw diagnosticError("template_version_missing", "Choose a published template version.");
-    const idempotencyKey = input.requestId ?? ctx.invocationId;
-    if (!/^[a-zA-Z0-9_-]{1,200}$/.test(idempotencyKey)) throw new Error("Invalid workspace launch request ID.");
-    const externalId = input.name?.trim() || `lab-${idempotencyKey}`;
-    const access = await workspaceAccess(ctx);
-    const machine = await createDeployedWorkspace(access, { name, version, externalId, idempotencyKey }, ctx.signal);
+    const requestedKey = input.requestId ?? ctx.invocationId;
+    if (!/^[a-zA-Z0-9_-]{1,200}$/.test(requestedKey)) throw new Error("Invalid workspace launch request ID.");
+    const access = await workspaceAccess(ctx, input.expectedCloudSignIn);
+    const workspaceName = input.name?.trim() ?? "";
+    const { key, settle } = await reserveLaunchKey(ctx, access, input.template, workspaceName, requestedKey);
+    const externalId = workspaceName || `lab-${key}`;
+    const machine = await createDeployedWorkspace(
+      access,
+      { name, version, externalId, idempotencyKey: key },
+      ctx.signal,
+    );
+    await settle().catch(() => undefined);
     await ctx.events.emit(changed, {});
     return { machineId: machine.id, state: machine.state };
   },

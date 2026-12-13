@@ -1,9 +1,11 @@
+import { createHash } from "node:crypto";
 import {
   defineConnection,
   type ExtensionContextBase,
   type ExtensionConnectionRequest,
   type ExtensionConnectionsApi,
   l10n,
+  params,
 } from "@pstdio/sdk/extensions";
 import { deployedConnectionId } from "./lab-navigation";
 import { type ControllerMachine, machinePath } from "./machines";
@@ -76,13 +78,29 @@ export function usesCloudAccount(access: WorkspaceAccess) {
   return "session" in access;
 }
 
+export const expectedCloudSignInParam = params.text({
+  label: l10n("cloud-workspaces.expected-sign-in", "Expected Cloud sign-in"),
+});
+
+export function workspaceAccountKey(access: WorkspaceAccess) {
+  if (!usesCloudAccount(access)) return null;
+  const { managerOrigin, accountId } = access.session;
+  return createHash("sha256")
+    .update(JSON.stringify([managerOrigin, accountId]))
+    .digest("base64url");
+}
+
+export function workspaceSignIn(access: WorkspaceAccess) {
+  return usesCloudAccount(access) ? access.session.generation : "legacy";
+}
+
 export async function workspaceAccess(
   ctx: WorkspaceContext,
   expectedGeneration?: string | null,
 ): Promise<WorkspaceAccess> {
   if (expectedGeneration === null) return ctx.connections;
   const session = await ctx.account.workspaceSession();
-  if (expectedGeneration !== undefined && expectedGeneration !== session?.generation)
+  if (expectedGeneration !== undefined && expectedGeneration !== (session?.generation ?? "legacy"))
     throw new Error("The Cloud sign-in changed. Open the workspace again and retry the action.");
   return session ? { account: ctx.account, session } : ctx.connections;
 }

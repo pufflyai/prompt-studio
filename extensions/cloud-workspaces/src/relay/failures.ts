@@ -1,7 +1,7 @@
 import type { CommandContext } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { type WindowRange, windows } from "./model";
-import { checkConnection, request } from "./source";
+import { checkConnection, checkDeployment, request } from "./source";
 
 const timestamp = z.string().regex(/^\d{19}$/);
 const cursorSchema = z.object({
@@ -108,5 +108,6 @@ export const readFailures = async (ctx: CommandContext, range: WindowRange, befo
           "base64url",
         )
       : null;
+  await checkDeployment(ctx, deployment);
   return { rows, next, boundaryLimited, truncated: page.length === 200 };
 };

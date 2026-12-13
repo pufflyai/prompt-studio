@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
 import type { ExtensionConnectionsApi, NavigationTarget } from "@pstdio/sdk/extensions";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { launchDeployedWorkspace } from "./deployed-launch";
 import { openDeployedMachine, stopDeployedWorkspace, stopDeployedWorkspaceWorker } from "./deployed-machine";
 import { listDeployedMachines } from "./deployed-machines-commands";
 import { openDeployedPreview } from "./deployed-preview";
@@ -152,6 +153,9 @@ test("a signed-in user lists, opens a preview and queues shutdown with no contro
   await stopDeployedWorkspace.run(f.ctx, { machineId: f.machine.id, confirmed: true });
   const input = { machineId: f.machine.id, expectedCloudSignIn: session.generation };
   current = { ...session, generation: "session-b" };
+  await expect(stopDeployedWorkspace.run(f.ctx, { ...input, confirmed: true })).rejects.toThrow(
+    "Cloud sign-in changed",
+  );
   await expect(stopDeployedWorkspaceWorker.run(f.ctx, input)).rejects.toThrow("Cloud sign-in changed");
   expect(cloudRequests.some(({ path }) => path.endsWith("/cancel"))).toBe(false);
   current = session;
@@ -164,4 +168,31 @@ test("a signed-in user lists, opens a preview and queues shutdown with no contro
     { method: "POST", path: `/v1/workspaces/${f.machine.id}/cancel` },
   ]);
   expect(f.requests).toEqual([]);
+});
+
+test("retrying a signed-in launch with a new invocation reuses the saved request after a lost reply", async () => {
+  const f = fixture("queued", false);
+  f.ctx.account.workspaceSession = async () => ({
+    managerOrigin: "https://cloud.example.test/accounts",
+    accountId: "account-a",
+    deviceId: "device-a",
+    generation: "session-a",
+  });
+  const requests: { key?: string; body: unknown }[] = [];
+  f.ctx.account.workspaceRequest = async ({ idempotencyKey, body }) => {
+    requests.push({ key: idempotencyKey, body });
+    if (requests.length === 1) throw new Error("Connection interrupted");
+    return { status: 201, body: f.machine };
+  };
+  const input = { template: "web@1", expectedCloudSignIn: "session-a" };
+  await expect(launchDeployedWorkspace.run(f.ctx, { ...input, requestId: "original" })).rejects.toThrow(
+    "Connection interrupted",
+  );
+  expect(await launchDeployedWorkspace.run(f.ctx, { ...input, requestId: "reopened" })).toMatchObject({
+    machineId: f.machine.id,
+  });
+  expect(requests[1]).toEqual(requests[0]);
+  expect(requests[1]?.key).toBe("original");
+  await launchDeployedWorkspace.run(f.ctx, { ...input, requestId: "another" });
+  expect(requests[2]?.key).toBe("another");
 });
