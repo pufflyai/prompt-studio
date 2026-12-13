@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { retainPreparedArtifacts } from "pstdio-extensions/prepared-cache";
+import { retainPreparedWebviews } from "pstdio-extensions/prepared-cache";
 import { resolvePstdioHome, withFileMutationLock } from "pstdio-paths";
 import {
   inspectManagedWebviewBuildInputsAsync,
@@ -40,11 +40,10 @@ export const prepareWebviewArtifact = async (
   const id = artifactId(buildInputs.signature);
   const artifact = artifactPaths(id);
   const { root, distDir, complete } = artifact;
-  // Check for a cache hit only after earlier maintenance has finished. The lease
-  // protects both reused artifacts and files published by this preparation.
-  await retainPreparedArtifacts(undefined, [id]);
-  signal.throwIfAborted();
-  if (isCompleteArtifact(artifact)) return { success: true as const, id, distDir };
+  if (isCompleteArtifact(artifact)) {
+    const retained = await retainComplete([artifact], signal);
+    if (retained.has(id)) return { success: true as const, id, distDir };
+  }
   const stage = join(root, `staging-${crypto.randomUUID()}`);
   mkdirSync(stage, { recursive: true });
   try {
@@ -66,6 +65,7 @@ export const prepareWebviewArtifact = async (
       renameSync(join(stage, "dist"), distDir);
       writeFileSync(complete, JSON.stringify({ id }));
     });
+    await retainComplete([artifact], signal, true);
     return { success: true as const, id, distDir };
   } finally {
     rmSync(stage, { recursive: true, force: true });
@@ -87,6 +87,21 @@ const isCompleteArtifact = (artifact: ReturnType<typeof artifactPaths>) => {
     return false;
   }
 };
+const retainComplete = async (
+  artifacts: ReturnType<typeof artifactPaths>[],
+  signal: AbortSignal,
+  requireAll = false,
+) => {
+  const retained = new Set<string>();
+  await retainPreparedWebviews(() => {
+    const ids = artifacts.filter(isCompleteArtifact).map((artifact) => artifact.id);
+    for (const id of ids) retained.add(id);
+    if (requireAll && ids.length !== artifacts.length) throw new Error("Prepared webview is no longer available.");
+    return ids;
+  }, signal);
+  signal.throwIfAborted();
+  return retained;
+};
 // One child builds a candidate's managed views together. Shared dependencies are inspected
 // once per package and common frontend modules are compiled once rather than once per view.
 export const prepareWebviewArtifacts = async (inputs: WebviewArtifactInput[], signal: AbortSignal) => {
@@ -101,14 +116,10 @@ export const prepareWebviewArtifacts = async (inputs: WebviewArtifactInput[], si
     const { sources, signatures } = await inspectPreparedWebviewInputs(inputs, join(batch, "sources"), signal);
     const artifacts = signatures.map((signature) => artifactPaths(artifactId(signature.signature)));
     signal.throwIfAborted();
-    await retainPreparedArtifacts(
-      undefined,
-      artifacts.map((artifact) => artifact.id),
-    );
-    signal.throwIfAborted();
+    const retained = await retainComplete(artifacts, signal);
     const missing = artifacts
       .map((artifact, index) => ({ artifact, index }))
-      .filter(({ artifact }) => !isCompleteArtifact(artifact));
+      .filter(({ artifact }) => !retained.has(artifact.id));
     if (!missing.length) return artifacts;
     const entries = missing.map(({ index }) => {
       const entry = join(batch, `entry-${index}.ts`);
@@ -149,6 +160,7 @@ export const prepareWebviewArtifacts = async (inputs: WebviewArtifactInput[], si
         rmSync(stage, { recursive: true, force: true });
       }
     }
+    await retainComplete(artifacts, signal, true);
     return artifacts;
   } finally {
     rmSync(batch, { recursive: true, force: true });

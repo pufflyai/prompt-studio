@@ -14,27 +14,38 @@ export {
 
 const leaseId = `${process.pid}-${crypto.randomUUID()}.json`;
 const leases = new Map<string, { revisions: Set<string>; webviews: Set<string> }>();
-const locked = (work: (root: string) => undefined) => {
+const locked = (work: (root: string) => undefined, signal?: AbortSignal) => {
   const root = preparedCacheRoot();
-  return withFileMutationLockAsync(join(root, "maintenance"), () => work(root));
+  return withFileMutationLockAsync(join(root, "maintenance"), () => work(root), signal);
 };
+const recordLease = (root: string, revisionId: string | undefined, webviewIds: string[]) => {
+  const current = leases.get(root) ?? { revisions: new Set<string>(), webviews: new Set<string>() };
+  if (revisionId) current.revisions.add(revisionId);
+  for (const id of webviewIds) current.webviews.add(id);
+  leases.set(root, current);
+  const directory = join(root, "leases");
+  mkdirSync(directory, { recursive: true });
+  const target = join(directory, leaseId);
+  const temporary = `${target}.tmp`;
+  writeFileSync(
+    temporary,
+    JSON.stringify({ pid: process.pid, revisions: [...current.revisions], webviews: [...current.webviews] }),
+  );
+  renameSync(temporary, target);
+};
+
+// Recheck under the maintenance lock. Failed or cancelled builds must not pin incomplete files.
+export const retainPreparedWebviews = (completeIds: () => string[], signal: AbortSignal) =>
+  locked((root) => {
+    const ids = completeIds();
+    if (ids.length) recordLease(root, undefined, ids);
+  }, signal);
+
 export const retainPreparedArtifacts = (revisionId?: string, webviewIds: string[] = [], entryPath?: string) =>
   locked((root) => {
     // Maintenance ahead of this lease may have removed a previously warm entry.
     if (entryPath && !existsSync(entryPath)) throw new Error("Prepared extension entry is no longer available.");
-    const current = leases.get(root) ?? { revisions: new Set<string>(), webviews: new Set<string>() };
-    if (revisionId) current.revisions.add(revisionId);
-    for (const id of webviewIds) current.webviews.add(id);
-    leases.set(root, current);
-    const directory = join(root, "leases");
-    mkdirSync(directory, { recursive: true });
-    const target = join(directory, leaseId);
-    const temporary = `${target}.tmp`;
-    writeFileSync(
-      temporary,
-      JSON.stringify({ pid: process.pid, revisions: [...current.revisions], webviews: [...current.webviews] }),
-    );
-    renameSync(temporary, target);
+    recordLease(root, revisionId, webviewIds);
   });
 export const retainPreparedRevision = (revision: PreparedExtensionRevision) =>
   retainPreparedArtifacts(

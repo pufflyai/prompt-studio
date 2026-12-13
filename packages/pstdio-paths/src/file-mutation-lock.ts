@@ -123,7 +123,7 @@ const ensureLockDirectory = (lockPath: string) => {
 };
 
 // Keep one ticket until acquisition, whether the caller waits synchronously or yields.
-function* claimFileMutationLock(descriptorPath: string, label: string) {
+function* claimFileMutationLock(descriptorPath: string, label: string, signal?: AbortSignal) {
   const lockPath = `${descriptorPath}.lock`;
   ensureLockDirectory(lockPath);
 
@@ -154,6 +154,7 @@ function* claimFileMutationLock(descriptorPath: string, label: string) {
 
       if (Date.now() >= deadline) throw new Error(`Timed out waiting for ${label} ownership`);
       yield;
+      signal?.throwIfAborted();
     }
   } catch (error) {
     removeClaimBestEffort(choosingPath);
@@ -182,9 +183,14 @@ export const acquireFileMutationLock = (descriptorPath: string, label = "file mu
 
 // Use only for paths whose callers all yield on contention. A worker exit may need
 // the host event loop to remove its ownership marker. Keep the mutation synchronous.
-export const withFileMutationLockAsync = async (descriptorPath: string, operation: () => undefined) => {
+export const withFileMutationLockAsync = async (
+  descriptorPath: string,
+  operation: () => undefined,
+  signal?: AbortSignal,
+) => {
+  signal?.throwIfAborted();
   const deadline = Date.now() + LOCK_WAIT_TIMEOUT_MS;
-  const claim = claimFileMutationLock(descriptorPath, "file mutation");
+  const claim = claimFileMutationLock(descriptorPath, "file mutation", signal);
   let result = claim.next();
   while (!result.done) {
     await Bun.sleep(1);

@@ -15,7 +15,7 @@ import { pathToFileURL } from "node:url";
 import { Worker } from "node:worker_threads";
 import { stopExtensionPreparation } from "pstdio-extensions";
 import { createPreparationClient } from "pstdio-extensions/preparation-client";
-import { preparedCacheRoot } from "pstdio-extensions/prepared-cache";
+import { maintainPreparedCache, preparedCacheRoot } from "pstdio-extensions/prepared-cache";
 import { acquireFileMutationLock } from "pstdio-paths";
 import { expectRejection } from "../../test-utils/expect-rejection";
 
@@ -59,6 +59,28 @@ test("batched prepared views expose their entry stylesheet to native webview met
   }
 });
 
+test("maintenance can reclaim incomplete artifacts after a failed build", async () => {
+  const root = mkdtempSync(join(tmpdir(), "webview-failed-"));
+  roots.push(root);
+  process.env.PSTDIO_HOME = join(root, "home");
+  const packagePath = join(root, "source");
+  mkdirSync(packagePath);
+  writeFileSync(join(packagePath, "package.json"), JSON.stringify({ name: "broken-view" }));
+  const entryPath = join(packagePath, "main.ts");
+  writeFileSync(entryPath, "export default ;");
+  const { prepareWebviewArtifact } = await import("./prepared-webview");
+  await expectRejection(
+    prepareWebviewArtifact(
+      { packagePath, entryPath, packageName: "broken-view", installName: "broken-view" },
+      new AbortController().signal,
+    ),
+  ).toThrow();
+  const directory = join(process.env.PSTDIO_HOME, "cache", "prepared-webviews");
+  expect(readdirSync(directory)).toHaveLength(1);
+  await maintainPreparedCache(Date.now() + 7200000);
+  expect(readdirSync(directory)).toHaveLength(0);
+});
+
 for (const batch of [false, true])
   test(`${batch ? "batch" : "single"} cached views handle maintenance and cancellation while awaiting a lease`, async () => {
     const root = mkdtempSync(join(tmpdir(), "webview-lease-"));
@@ -86,6 +108,10 @@ for (const batch of [false, true])
         for (let attempt = 0; attempt < 2000 && !waiting(); attempt++) await Bun.sleep(1);
         expect(waiting()).toBe(true);
         beforeRelease();
+        if (controller.signal.aborted) {
+          await pending.catch(() => undefined);
+          expect(waiting()).toBe(false);
+        }
       } finally {
         release();
       }
