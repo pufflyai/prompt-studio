@@ -143,7 +143,7 @@ test(
       await removeTestDirectory(root);
     };
 
-    for (let index = 0; index < 2; index++) {
+    const writeSource = (index: number, version: string, entry: string) => {
       const source = join(repo, `source-${index}`);
       mkdirSync(source, { recursive: true });
       writeFileSync(
@@ -151,16 +151,14 @@ test(
         JSON.stringify({
           name: `concurrent-${index}`,
           publisher: "test",
-          version: "1.0.0",
+          version,
           main: "./extension.ts",
           engines: { pstdio: `^${EXTENSION_API_VERSION}` },
         }),
       );
-      writeFileSync(
-        join(source, "extension.ts"),
-        `await fetch(${JSON.stringify(new URL(String(index), gate.url).href)}); export default {};`,
-      );
-    }
+      writeFileSync(join(source, "extension.ts"), entry);
+    };
+    for (let index = 0; index < 2; index++) writeSource(index, "1.0.0", "export default {};");
     const executable = join(root, process.platform === "win32" ? "pstdio.exe" : "pstdio");
     copyFileSync(PACKAGED_BINARY_PATH, executable);
     const host = await startPackagedServe(root, {}, executable);
@@ -176,22 +174,33 @@ test(
     const path = `${host.baseUrl}/v1/projects/${project.id}/extensions`;
     const initial = await fetch(path, { headers });
     expect(initial.status).toBe(200);
-    // A worker started for the second install must share the running host's key
-    // even if an updater has replaced the executable since the host started.
+    const install = (index: number, force: boolean) =>
+      fetch(`${path}/install`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          source: { kind: "project-folder", path: `source-${index}` },
+          installName: `concurrent-${index}`,
+          skipInstall: true,
+          force,
+        }),
+      });
+    // Seed both revisions sequentially before the update starts another worker.
+    for (let index = 0; index < 2; index++) {
+      const first = await install(index, false);
+      expect(first.status).toBe(201);
+      expect((await first.json()).extension.version).toBe("1.0.0");
+    }
     const stamp = statSync(executable);
     utimesSync(executable, stamp.atime, new Date(stamp.mtimeMs + 2000));
-    for (let index = 0; index < 2; index++)
-      installs.push(
-        fetch(`${path}/install`, {
-          method: "POST",
-          headers,
-          body: JSON.stringify({
-            source: { kind: "project-folder", path: `source-${index}` },
-            installName: `concurrent-${index}`,
-            skipInstall: true,
-          }),
-        }),
+    for (let index = 0; index < 2; index++) {
+      writeSource(
+        index,
+        "1.0.1",
+        `await fetch(${JSON.stringify(new URL(String(index), gate.url).href)}); export default {};`,
       );
+      installs.push(install(index, true));
+    }
     // Both native worker evaluations must enter while neither can complete.
     // The existing whole-test allowance owns failure; this is not a speed budget.
     await Promise.all(entered.map((entry) => entry.promise));
@@ -207,7 +216,7 @@ test(
     const result = (await inventory.json()) as { extensions: { installName: string; enabled: boolean }[] };
     for (let index = 0; index < 2; index++)
       expect(result.extensions).toContainEqual(
-        expect.objectContaining({ installName: `concurrent-${index}`, enabled: true }),
+        expect.objectContaining({ installName: `concurrent-${index}`, version: "1.0.1", enabled: true }),
       );
   },
   PACKAGED_TEST_TIMEOUT,
