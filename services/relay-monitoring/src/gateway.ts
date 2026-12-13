@@ -37,9 +37,7 @@ export const createMonitoringGateway = (config: GatewayConfig) => {
     const denied = authorize(request, tokens, health ? "reader" : route!.role);
     if (denied) return denied;
     if (health) return readiness(config, request.signal);
-    const expectedDeployment = request.headers.get(deploymentHeader);
-    if (expectedDeployment !== null && expectedDeployment !== config.deployment?.id)
-      return json("monitoring-deployment-mismatch", 409);
+    if (!matchesDeployment(request, config)) return json("monitoring-deployment-mismatch", 409);
     if (active >= 8) return json("monitoring-busy", 429);
     if (url.search.length > 8192) return json("query-limit-exceeded", 400);
     const target = new URL(route!.path, config[route!.backend]);
@@ -61,6 +59,10 @@ export const createMonitoringGateway = (config: GatewayConfig) => {
 };
 const cancelBody = async (request: Request) => {
   if (request.body && !request.body.locked) await request.body.cancel().catch(() => {});
+};
+const matchesDeployment = (request: Request, config: GatewayConfig) => {
+  const expectedDeployment = request.headers.get(deploymentHeader);
+  return expectedDeployment === null || expectedDeployment === config.deployment?.id;
 };
 const healthRequest = (request: Request, url: URL) =>
   request.method === "GET" && url.pathname === "/health" && !url.search;
