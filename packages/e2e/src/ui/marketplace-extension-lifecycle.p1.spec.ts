@@ -127,7 +127,7 @@ test("disables and enables an extension automation", async ({ page, request }) =
       .getByRole("navigation", { name: "breadcrumb" })
       .getByRole("button", { name: "Extensions", exact: true })
       .click();
-    await expect(installedRow.getByTestId("extension-automation-status")).toContainText("0/1");
+    await expect(installedRow.getByTestId("extension-automation-status")).toContainText("1/2");
   } finally {
     await heldPatch.continue();
   }
@@ -152,40 +152,43 @@ test("disables and enables an extension automation", async ({ page, request }) =
     .getByRole("navigation", { name: "breadcrumb" })
     .getByRole("button", { name: "Extensions", exact: true })
     .click();
-  await expect(installedRow.getByTestId("extension-automation-status")).toContainText("1/1");
+  await expect(installedRow.getByTestId("extension-automation-status")).toContainText("2/2");
   await enableAutomationReads.wait();
   await enableAutomationReads.release();
 
   await openExtensions(page, project.id);
-  await expect(installedRow.getByTestId("extension-automation-status")).toContainText("1/1");
+  await expect(installedRow.getByTestId("extension-automation-status")).toContainText("2/2");
 });
 
 // Critical risk: overlapping saves can overwrite an automation preference.
 test("keeps all dropdown automation switches disabled while a change is saving", async ({ page, request }) => {
   const project = await createProject(request);
   await openExtensions(page, project.id);
-  const installedRow = page.getByTestId("extension-entry").filter({ hasText: "Project Planner" });
+  const installedRow = page.getByTestId("extension-entry").filter({ hasText: "Automation fixture" });
   await installedRow.getByTestId("extension-automations-trigger").click();
-  const checkboxes = page.getByTestId("extension-automations-popover").filter({ visible: true }).getByRole("checkbox");
-  await expect(checkboxes.nth(1)).toBeEnabled();
+  const popover = page.getByTestId("extension-automations-popover").filter({ visible: true });
+  const heartbeat = popover.getByRole("checkbox", { name: "Toggle automation Contract heartbeat", exact: true });
+  const statusCheck = popover.getByRole("checkbox", { name: "Toggle automation Contract status check", exact: true });
+  await expect(heartbeat).toBeEnabled();
+  await expect(statusCheck).toBeEnabled();
 
   const patch = Promise.withResolvers<import("@playwright/test").Route>();
   await page.route("**/automations/**", (route) => patch.resolve(route), { times: 1 });
   const response = page.waitForResponse(
     (entry) => entry.request().method() === "PATCH" && entry.url().includes("/automations/"),
   );
-  await checkboxes.first().focus();
+  await heartbeat.focus();
   await page.keyboard.press("Space");
   const heldPatch = await patch.promise;
   try {
-    await expect(checkboxes.first()).toBeDisabled();
-    await expect(checkboxes.nth(1)).toBeDisabled();
+    await expect(heartbeat).toBeDisabled();
+    await expect(statusCheck).toBeDisabled();
   } finally {
     await heldPatch.continue();
   }
   expect((await response).status()).toBe(200);
-  await expect(checkboxes.first()).toBeEnabled();
-  await expect(checkboxes.nth(1)).toBeEnabled();
+  await expect(heartbeat).toBeEnabled();
+  await expect(statusCheck).toBeEnabled();
 });
 
 // Critical risk: automation controls must be reachable without leaving the extension list.
@@ -214,7 +217,7 @@ test("turns automations off and on in the extension list dropdown", async ({ pag
     await heldPatch.continue();
     expect((await response).status()).toBe(200);
     await expect(checkbox).toBeChecked({ checked: enabled });
-    await expect(trigger).toContainText(enabled ? "1/1" : "0/1");
+    await expect(trigger).toContainText(enabled ? "2/2" : "1/2");
     await expect(popover).toBeVisible();
     await expect(page.getByTestId("extensions-panel")).toBeVisible();
     await reads.wait();
@@ -224,7 +227,8 @@ test("turns automations off and on in the extension list dropdown", async ({ pag
   await trigger.click();
   await expect(popover).not.toBeVisible();
   await installedRow.click();
-  await expect(page.getByTestId("extension-automation-row").getByRole("checkbox")).toBeChecked();
+  const automationRow = page.getByTestId("extension-automation-row").filter({ hasText: "Contract heartbeat" });
+  await expect(automationRow.getByRole("checkbox")).toBeChecked();
   await openExtensions(page, project.id);
-  await expect(installedRow.getByTestId("extension-automation-status")).toContainText("1/1");
+  await expect(installedRow.getByTestId("extension-automation-status")).toContainText("2/2");
 });
