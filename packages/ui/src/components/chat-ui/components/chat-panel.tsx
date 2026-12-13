@@ -211,7 +211,6 @@ export const ChatPanel = (props: ChatPanelProps) => {
   const hasMessages = merged.length > 0;
   const messageListKey = conversationKey ?? merged[0]?.id;
   const messageListIdentity = hasMessages ? (messageListKey ?? "active-conversation") : null;
-  const [expandedStickyMessageKeys, setExpandedStickyMessageKeys] = useState(() => new Set<string>());
   const [readyMessageListKey, setReadyMessageListKey] = useState<string | null>(null);
   const showLoadingState = !hasMessages && loading;
   const defaultEmptyContent = (
@@ -243,19 +242,12 @@ export const ChatPanel = (props: ChatPanelProps) => {
     activeQuestionPrompt?.callId,
     rows,
   );
-  const toggleStickyMessageExpanded = (rowKey: string) =>
-    setExpandedStickyMessageKeys((current) => {
-      const next = new Set(current);
-      if (!next.delete(rowKey)) next.add(rowKey);
-      return next;
-    });
   return (
     <ChatImageHistoryContext value={indexChatImageSources(messages, linkHandler)}>
       <ChatLinkProvider handler={linkHandler}>
         <ChatQuestionNavigationContext value={questionNavigation.value}>
           <Flex className="ps-chat-panel" css={panelStyles}>
             <ChatPrimitives.Root key={messageListKey} containerType="inline-size">
-              <ChatOutlineHost enabled={merged.length > 2} onAvailable={setOutlineHost} />
               <AutoScroll conversationKey={messageListKey ?? null} messages={merged} reading={props.reading} />
               <ChatPrimitives.Viewport visibility={isMessageViewportReady ? "visible" : "hidden"}>
                 <ChatTurnActivity
@@ -275,8 +267,6 @@ export const ChatPanel = (props: ChatPanelProps) => {
                         outlineHost={outlineHost}
                         rows={rows}
                         hideActiveQuestionForms={Boolean(activeQuestionPrompt)}
-                        expandedStickyMessageKeys={expandedStickyMessageKeys}
-                        onToggleStickyMessage={toggleStickyMessageExpanded}
                         onReady={() => setReadyMessageListKey(messageListIdentity)}
                         onVisibleMessageIdsChange={onVisibleMessageIdsChange}
                         onForkMessage={onForkMessage}
@@ -292,6 +282,7 @@ export const ChatPanel = (props: ChatPanelProps) => {
                   )}
                 </ChatTurnActivity>
               </ChatPrimitives.Viewport>
+              <ChatOutlineHost enabled={isMessageViewportReady && merged.length > 2} onAvailable={setOutlineHost} />
               {isMessageViewportReady ? <ChatPrimitives.ScrollToBottom aria-label="Scroll to latest message" /> : null}
             </ChatPrimitives.Root>
             <ChatPanelComposer

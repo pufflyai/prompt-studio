@@ -56,6 +56,31 @@ test("jump to an earlier turn, then resize the conversation panel", async ({ pag
   await expect(last).toHaveAttribute("aria-current", "location");
   await preview.getByRole("button", { name: "Resize conversation" }).click();
   await expect(rail).toBeHidden();
+  const outlineButton = preview.getByRole("button", { name: "Show conversation outline" });
+  await outlineButton.hover();
+  await expect(rail).toBeVisible();
+  await last.hover();
+  await expect(rail).toBeVisible();
+  await preview.getByRole("button", { name: "Resize conversation" }).hover();
+  await expect(rail).toBeHidden();
+
+  await outlineButton.focus();
+  await outlineButton.press("Enter");
+  await expect(outlineButton).toHaveAttribute("aria-expanded", "true");
+  await expect(rail).toBeVisible();
+  await outlineButton.press("Tab");
+  await expect(rail.locator(":focus")).toBeVisible();
+  await rail.locator(":focus").press("Home");
+  await expect(first).toBeFocused();
+  await first.press("Enter");
+  await expect(preview.locator('[data-chat-message-id="q-0"]')).toBeInViewport();
+  await first.press("Escape");
+  await expect(outlineButton).toBeFocused();
+  await expect(rail).toBeHidden();
+
+  await preview.getByRole("button", { name: "Resize conversation" }).click();
+  await expect(rail).toBeVisible();
+  await expect(outlineButton).toBeHidden();
 });
 
 test("select each original turn and report its message IDs when repeated prompts share a row", async ({ page }) => {
@@ -83,4 +108,28 @@ test("select each original turn and report its message IDs when repeated prompts
   for (const id of ["poll-0", "poll-1", "error-0", "error-1"]) {
     await expect(visible).toContainText(id);
   }
+});
+
+test.describe("touch navigation", () => {
+  test.use({ hasTouch: true });
+
+  test("opens and selects a turn in the narrow outline", async ({ page }) => {
+    const preview = await openCanvasPreview(
+      page,
+      "packages/ui/examples/gallery/recipes/chat-panel.canvas.tsx#Width",
+      "Conversation outline",
+    );
+    await preview.getByRole("button", { name: "Resize conversation" }).tap();
+    await preview.getByRole("button", { name: "Show repeated prompts" }).tap();
+    const outlineButton = preview.getByRole("button", { name: "Show conversation outline" });
+    const rail = preview.getByRole("navigation", { name: "Conversation outline" });
+    await expect(rail).toBeHidden();
+    await outlineButton.tap();
+    await expect(rail).toBeVisible();
+    const retry = rail.getByRole("button", { name: "Check for available work.", exact: true }).last();
+    await retry.tap();
+    await expect(retry).toHaveAttribute("aria-current", "location");
+    await outlineButton.tap();
+    await expect(rail).toBeHidden();
+  });
 });

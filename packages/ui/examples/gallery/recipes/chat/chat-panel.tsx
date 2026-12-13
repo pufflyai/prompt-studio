@@ -505,6 +505,7 @@ export const WorkingIndicatorLongRun: Story = {
 };
 export const LongStickyUserPrompt: Story = {
   id: "patterns-chat-chat-panel--long-sticky-user-prompt",
+  name: "Long user prompt",
   render: (args) => (
     <Box {...panelContainerStyles}>
       <MockChatPanelRenderer {...args} />

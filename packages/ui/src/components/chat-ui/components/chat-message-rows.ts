@@ -18,7 +18,7 @@ export type ChatMessageRow = {
   messageIds: string[];
   message: SessionMessage;
 } & (
-  | { type: "user"; endIndex: number }
+  | { type: "user" }
   | {
       type: "response";
       userIndex: number | null;
@@ -161,13 +161,11 @@ export const buildChatMessageRows = (
       key: claimRowKey(sourceRowKey(group.userMessage.animationKey ?? group.userMessage.id)),
       message: group.userMessage,
       messageIds: groups.slice(index, last + 1).map((turn) => turn.userMessage.id),
-      endIndex: userIndex,
     };
     rows.push(userRow);
     const responses =
       last === index ? group.responses : groups.slice(index, last + 1).flatMap((turn) => turn.responses);
     appendResponses(responses, userIndex, last, last === groups.length - 1);
-    userRow.endIndex = rows.length - 1;
     index = last;
   }
 
@@ -183,7 +181,7 @@ export const buildChatTranscript = (messages: SessionMessage[], streaming: boole
   };
 };
 
-export const getChatStickyRowIndex = (rows: ChatMessageRow[], index: number) => {
+export const getChatTurnPromptIndex = (rows: ChatMessageRow[], index: number) => {
   const row = rows[index];
   return row?.type === "user" ? index : (row?.userIndex ?? null);
 };
@@ -193,6 +191,6 @@ export const hasChatRowGap = (rows: ChatMessageRow[], index: number) => {
   return (
     Boolean(next) &&
     !isChatMessageContinuation(rows[index]) &&
-    (next.type === "user" || getChatStickyRowIndex(rows, index) === null)
+    (next.type === "user" || getChatTurnPromptIndex(rows, index) === null)
   );
 };
