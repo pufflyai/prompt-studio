@@ -34,11 +34,7 @@ const planReview = async () => {
   const groups = new Set(testPlan.runs.map(group));
   const matrix = [...groups].map((name) => ({
     name,
-    browser: testPlan.runs.some(
-      (run) =>
-        group(run) === name &&
-        ["app", "packaged-cli", "packaged-browser", "desktop", "component", "vite"].includes(run.runner),
-    ),
+    browser: testPlan.runs.some((run) => group(run) === name && !["bun", "api", "integration"].includes(run.runner)),
   }));
   matrix.push({ name: "checks", browser: false });
   await Bun.write(inventory, JSON.stringify(review));
@@ -55,9 +51,8 @@ const runGroup = async (name: string) => {
   validateTestPlan(plan.testPlan, testPlanSource(root));
   const runs = plan.testPlan.runs.filter((run) => group(run) === name);
   if (name === "checks") {
-    plan.setup = plan.setup.filter(
-      (step) => step.id === "generate-installed-theme-declarations" || step.id === "build-test-dependencies",
-    );
+    // setup-ci-cache generated the theme declarations in this install.
+    plan.setup = plan.setup.filter((step) => step.id === "build-test-dependencies");
   } else {
     if (!runs.length) throw new Error(`Unknown hosted review group: ${name}`);
     plan.staticChecks = [];
@@ -73,7 +68,7 @@ const runGroup = async (name: string) => {
       root,
       review,
       join(directory, "checks.json"),
-      undefined,
+      process.env.NX_SELF_HOSTED_REMOTE_CACHE_SERVER,
       runs.map((run) => run.id),
     );
   } finally {
