@@ -70,10 +70,13 @@ const publish = async (registry: string, token: string, output: string) => {
   for (const release of staged) {
     if (!/^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*@[^/\\]+$/.test(release))
       throw new Error(`Invalid staged release: ${release}`);
-    const path = join(output, release);
+    const path = resolve(output, release);
     const args = [
       process.execPath,
-      resolve(import.meta.dir, "../../packages/pstdio/src/index.ts"),
+      "run",
+      "--cwd",
+      resolve(import.meta.dir, "../../packages/pstdio"),
+      "pstdio",
       "extensions",
       "publish",
       join(path, "package.tgz"),

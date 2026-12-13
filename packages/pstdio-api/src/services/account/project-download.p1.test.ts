@@ -244,8 +244,11 @@ test("reconnecting after Cloud retirement keeps the project's offline edits on t
   const databasePath = join(root, "db");
   const storageRoot = join(root, "storage");
   const id = crypto.randomUUID();
+  const partialId = crypto.randomUUID();
+  const deletionId = crypto.randomUUID();
   let connected = true;
   let retired = false;
+  let deletionStatusAvailable = true;
   const manager = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
@@ -253,8 +256,23 @@ test("reconnecting after Cloud retirement keeps the project's offline edits on t
       if (!connected) return Response.json({ error: "Offline" }, { status: 503 });
       const path = new URL(request.url).pathname;
       if (path === "/v1/account") return Response.json({ features: { relay: true }, projectDeletion: true });
-      if (path === "/v1/workbenches") return Response.json(retired ? [] : [{ workbenchId: id }]);
-      if (path === "/v1/project-deletions") return Response.json([]);
+      if (path === "/v1/workbenches")
+        return Response.json(retired ? [] : [{ workbenchId: id }, { workbenchId: partialId }]);
+      if (path === "/v1/project-deletions" && !deletionStatusAvailable) return new Response(null, { status: 503 });
+      if (path === "/v1/project-deletions")
+        return Response.json(
+          retired
+            ? [
+                {
+                  workbenchId: partialId,
+                  operationId: deletionId,
+                  state: "deleting",
+                  startedAt: "2026-12-01T00:00:00.000Z",
+                  completedAt: null,
+                },
+              ]
+            : [],
+        );
       if (path === "/v1/devices/presence") return Response.json({ ok: true });
       return Response.json({ error: "Unavailable" }, { status: 503 });
     },
@@ -275,7 +293,6 @@ test("reconnecting after Cloud retirement keeps the project's offline edits on t
     await host.deps.accountService.refresh();
     expect((await host.deps.accountService.status()).cloudProjects).toContain(id);
 
-    const partialId = crypto.randomUUID();
     await host.deps.accountService.recordCloudDiscovery(
       {
         workbenchId: partialId,
@@ -303,6 +320,10 @@ test("reconnecting after Cloud retirement keeps the project's offline edits on t
 
     retired = true;
     connected = true;
+    deletionStatusAvailable = false;
+    await host.deps.accountService.refresh();
+    expect((await host.deps.accountService.projectSyncStatus(partialId)).state).toBe("first-download-incomplete");
+    deletionStatusAvailable = true;
     await host.deps.accountService.refresh();
     expect(await host.deps.accountService.projectSyncStatus(id)).toMatchObject({ state: "local" });
     expect(await host.deps.accountService.projectSyncStatus(partialId)).toEqual({

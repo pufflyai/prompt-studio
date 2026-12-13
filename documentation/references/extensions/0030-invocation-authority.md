@@ -17,9 +17,11 @@ Follow RB 1.A.3, RB 1.A.4 and RB 6.A.32.
   The shell uses a separate random secret from the protected runtime descriptor;
   ordinary API discovery never exports that secret. Generic browser login codes
   produce normal browser sessions without owner authority. Cloud login is not
-  required. Desktop dashboard actions and subscriptions carry owner proof.
-  CLI-created browser links, generic runtime bearers and unauthenticated loopback
-  traffic do not prove a human action.
+  required. Declare `requiresOwnerConfirmation: true` on commands that need an
+  explicit owner action. The workbench shows the command and captured inputs for
+  approval, then submits that invocation. Background browser calls,
+  subscriptions, CLI-created browser links and runtime bearers have no owner
+  confirmation.
 - `session-request` identifies one project, device, session and canonical queued
   request (`<sessionId>:<queuePosition>`). The host creates a random opaque
   credential only after validating a durable queue dispatch. It supplies it as
@@ -29,10 +31,11 @@ Follow RB 1.A.3, RB 1.A.4 and RB 6.A.32.
   reference. The executor checks machine credentials again before starting
   queued work. Extension-owned automations use their host-owned run as well.
 
-The host supplies the same identity across nested `ctx.commands.execute` calls,
-subject to the existing dependency rules. Middleware may replace invocation
-metadata but cannot replace the host identity. Isolated workers receive identity
-as data; changing the worker's copy does not change nested command authority.
+Task and automation identity carry across nested `ctx.commands.execute` calls,
+subject to the existing dependency rules. Owner identity applies to the command
+the person approved. Nested commands require their own owner confirmation, and
+middleware changes to the confirmed invocation cause rejection. Isolated workers
+receive identity as data; changing the worker's copy cannot change host authority.
 `source`, metadata, environment session IDs and command parameters never prove
 identity. This trust boundary does not isolate hostile code running as the same
 OS user with access to the owner's host credentials.

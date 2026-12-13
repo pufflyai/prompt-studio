@@ -14,6 +14,38 @@ import {
   executeWorkbenchExtensionCommandResponse,
 } from "./workbench-extension-command";
 
+test("an owner confirms the captured workbench command inputs before they are dispatched", async () => {
+  const { w } = createResourceViewerFixture();
+  const params = { destination: "selected destination" };
+  const sent: unknown[] = [];
+  const command = {
+    id: "write",
+    extensionId: "example",
+    title: "Approve destination",
+    requiresOwnerConfirmation: true as const,
+  };
+  const request = executeWorkbenchExtensionCommandResponse(
+    {
+      projectId: "project",
+      workbench: w,
+      metadata: { commands: [command] },
+      executeCommand(_id, body) {
+        sent.push(body);
+        return { outcome: { ok: true, status: "success" } };
+      },
+    },
+    command.id,
+    { params },
+  );
+  const dialog = w.commandPalette.store.getState().confirmation;
+  expect(dialog?.description).toContain(params.destination);
+  expect(sent).toHaveLength(0);
+  params.destination = "changed destination";
+  dialog?.resolve(true);
+  await request;
+  expect(sent).toMatchObject([{ ownerConfirmed: true, params: { destination: "selected destination" } }]);
+});
+
 test.each([
   "run-attempt",
   "start-work",

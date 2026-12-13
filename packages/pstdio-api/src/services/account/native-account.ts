@@ -131,6 +131,23 @@ const bindPrivateProjectFiles = (
     isLocal: async (id) => Boolean(await input.projects.get(id)) && (await localProjectIds()).includes(id),
   });
 
+const nativeTeamActions = (
+  teams: ReturnType<typeof createNativeTeams>,
+  membership: ReturnType<typeof createNativeTeamMembership>,
+  managed: ReturnType<typeof createNativeManagedExtensions>,
+) => ({
+  listTeams: teams.list,
+  createTeam: teams.create,
+  readTeamMembership: membership.read,
+  writeTeamMembership: membership.write,
+  readManagedProjectPolicy: managed.projectPolicy,
+  readCachedManagedProjectPolicy: managed.cachedProjectPolicy,
+  downloadManagedPackage: managed.download,
+  isExtensionManaged: managed.required,
+  connectManagedPackageSource: managed.connect,
+  prepareTeamProject: teams.prepareProject,
+});
+
 export const createNativeAccount = (input: {
   file: string;
   environment: RouteDeps["environmentService"];
@@ -210,6 +227,7 @@ export const createNativeAccount = (input: {
     projectLogin: teams.owner,
     login: readLogin,
     cloud: cloud.snapshot,
+    membershipRemoved: cloud.membershipRemoved,
     projects: input.projects,
     online: cloud.online,
     syncStatus: async (id) => {
@@ -281,23 +299,21 @@ export const createNativeAccount = (input: {
   const logout = createNativeLogout({ logins, readLogin, store, refresh });
   const status = () =>
     readNativeStatus({ environment: input.environment, readLogin, logins, store, cloud, catalog, copies });
-  const projectMembership = createProjectMembership({ ...input, copies, catalog, current, status, teams });
+  const projectMembership = createProjectMembership({
+    ...input,
+    copies,
+    catalog,
+    current,
+    status,
+    sealPrivateData: privateData.seal,
+  });
   return {
     ...catalog,
     publisherIdentity: createPublisherIdentity(current, call),
     ...projectMembership,
     privateData,
-    listTeams: teams.list,
-    createTeam: teams.create,
-    readTeamMembership: membership.read,
-    writeTeamMembership: membership.write,
-    readManagedProjectPolicy: managed.projectPolicy,
-    readCachedManagedProjectPolicy: managed.cachedProjectPolicy,
+    ...nativeTeamActions(teams, membership, managed),
     managedProjectCopies: createManagedProjectCopies({ copies, login: readLogin, exists: input.projects.get }),
-    downloadManagedPackage: managed.download,
-    isExtensionManaged: managed.required,
-    connectManagedPackageSource: managed.connect,
-    prepareTeamProject: teams.prepareProject,
     canPublishProjectExtensions: canPublishProjectExtensions({ copies, readLogin, call }),
     ...createDeviceIdentity({ current, store, call }),
     sendDeviceCommand: commands.send,

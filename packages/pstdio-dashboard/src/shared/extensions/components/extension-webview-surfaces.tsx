@@ -2,7 +2,7 @@ import { Box, Center, Stack, Text } from "@chakra-ui/react";
 import type { LocalizableString } from "@pstdio/sdk/api";
 import { sizesToContentHeight } from "pstdio-extensions/bridge/contract";
 import { ExtensionFrame, type ExtensionFrameProps, extensionIframeAllow } from "pstdio-extensions/bridge/host";
-import { useEffect, useState } from "react";
+import { type Ref, useEffect, useState } from "react";
 import { buildApiUrl } from "@/lib/api";
 import { useBridgeWebviewFrame } from "@/workbench/public/extensions";
 import type { WorkbenchCore } from "@/workbench/public/index";
@@ -73,6 +73,7 @@ export const StaticWebviewSurface = (props: {
 };
 
 interface BridgedWebviewSurfaceProps {
+  surfaceRef?: Ref<HTMLDivElement>;
   visible?: boolean;
   workbench?: WorkbenchCore;
   sizing?: ExtensionFrameProps["sizing"];
@@ -99,6 +100,7 @@ export const BridgedWebviewSurface = (props: BridgedWebviewSurfaceProps) => {
 
   return (
     <Box
+      ref={props.surfaceRef}
       position="relative"
       width={props.sizing === "content-width" ? "max-content" : "full"}
       height={sizesToContentHeight(props.sizing) ? "auto" : "full"}

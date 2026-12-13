@@ -262,6 +262,7 @@ export const createContextFactory = (
     workspace,
     navigationScope,
   ) {
+    const authority = env.invocationAuthority;
     const base = this.buildExtensionContext(
       env,
       {
@@ -283,7 +284,7 @@ export const createContextFactory = (
       invocationId,
       signal: scope.signal,
       invocation: {
-        authority: env.invocationAuthority,
+        authority: depth > 0 && authority?.subject?.kind === "human" ? { ...authority, subject: null } : authority,
         source,
         attachment: invocation.attachment,
         slot: invocation.slot,
