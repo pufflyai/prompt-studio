@@ -1,6 +1,6 @@
 import { Box } from "@chakra-ui/react";
 import { defaultRangeExtractor, measureElement } from "@tanstack/react-virtual";
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useContext, useEffect, useLayoutEffect, useState } from "react";
 import { useStickToBottomContext } from "use-stick-to-bottom";
 import { useVirtualizer } from "@/utils/use-virtualizer";
 import { shouldJumpToStart } from "./chat-home-key";
@@ -16,6 +16,7 @@ import { ChatOutline } from "./chat-outline";
 import { ChatToolExpansionContext } from "./chat-tool-expansion";
 import { useChatMessageVisibility } from "./use-chat-message-visibility";
 import { useTailReady } from "./use-chat-tail-ready";
+import { ToolActivityContext } from "./working-activity";
 
 interface ChatMessageListProps {
   outlineHost?: HTMLElement | null;
@@ -47,6 +48,7 @@ export const ChatMessageList = (props: ChatMessageListProps) => {
   const { scrollRef, state, stopScroll, isAtBottom } = useStickToBottomContext();
   const rowKeys = rows.map((row) => row.key);
   const animatedKeys = useMessageAnimationKeys(rowKeys);
+  const activity = useContext(ToolActivityContext);
   const [toolExpansion] = useState(() => new Map<string, Set<string>>());
   const initialHeight = scrollRef.current?.clientHeight || 1;
   const gapCount = rows.reduce((count, _row, index) => count + Number(hasChatRowGap(rows, index)), 0);
@@ -177,7 +179,8 @@ export const ChatMessageList = (props: ChatMessageListProps) => {
                 hasGap={hasChatRowGap(rows, virtualItem.index)}
                 measureElement={virtualizer.measureElement}
                 expanded={row.type === "user" && expandedStickyMessageKeys.has(row.key)}
-                animatedKeys={animatedKeys}
+                animatedKeys={animatedKeys.has(row.key) ? animatedKeys : undefined}
+                toolActivity={activity?.rowKey === row.key ? activity : undefined}
                 onToggleStickyMessage={onToggleStickyMessage}
                 streaming={row.type === "response" && row.streaming}
                 hideQuestionForms={row.type === "response" && (!row.isActiveTurn || hideActiveQuestionForms)}

@@ -1,6 +1,4 @@
 import type { ChatDraft, ChatRendererAction, ChatRendererSnapshot, ControlValueMap } from "@pstdio/sdk/extensions";
-import type { SessionMessage } from "@pstdio/ui/chat-ui";
-import { chatRendererSnapshotSchema } from "pstdio-api-contracts";
 import { type ChatActionOperations, executeChatAction, trackChatActionExecution } from "./chat-action-operations";
 import {
   createChatDraftRestoration,
@@ -10,13 +8,14 @@ import {
 import { createChatEventReader } from "./chat-event-reader";
 import { returnFailedChatInput } from "./chat-failed-submission";
 import { type ChatQueryContext, createChatFiniteRead } from "./chat-finite-read";
-import { type ChatPendingSubmission, createChatSubmissionPresentation } from "./chat-pending-submission";
+import { createChatSubmissionPresentation } from "./chat-pending-submission";
 import { createChatSessionDraft } from "./chat-session-draft";
 import { watchChatSession } from "./chat-session-watch";
 import { createChatSnapshot } from "./chat-snapshot";
 import { createChatProjection } from "./chat-stream-paint";
 import { createChatSubmissionRunner, type DirectChatSubmission, type TrackChatSubmission } from "./chat-submission";
 import { createChatSubmissionHandoff } from "./chat-submission-handoff";
+import { createChatViewReaders, initialChatState, projectChatState, sameChatView } from "./chat-view-state";
 
 export interface ChatSessionInput {
   initial?: ChatRendererSnapshot;
@@ -47,38 +46,6 @@ const applyChatActionDraft = (
   capturedSave?: ChatSessionInput["saveDraft"],
 ) => {
   if (incoming && drafts.edits() === expectedEdits) drafts.change(incoming, capturedSave);
-};
-
-const initialChatState = (initial?: ChatRendererSnapshot) => ({
-  conversation: {
-    ...chatRendererSnapshotSchema.parse(initial ?? {}),
-    ...(initial?.decisions && !initial.decision ? { decision: initial.decisions[0] ?? null } : {}),
-  },
-  draft: { text: "", attachments: [], values: { ...initial?.values } } as ChatDraft,
-  messages: (initial?.messages ?? []) as SessionMessage[],
-  historyMessages: (initial?.messages ?? []) as SessionMessage[],
-  queuedFollowUps: initial?.queuedFollowUps ?? [],
-  pending: undefined as ChatPendingSubmission[] | undefined,
-  loading: false,
-  initializing: true,
-  sending: false,
-  error: undefined as string | undefined,
-  canRefreshError: false,
-});
-
-const projectChatState = (
-  state: ReturnType<typeof initialChatState>,
-  update: Partial<ReturnType<typeof initialChatState>>,
-  present: ReturnType<typeof createChatSubmissionPresentation>,
-) => {
-  const next = { ...state, ...(Object.hasOwn(update, "error") ? { canRefreshError: false } : {}), ...update };
-  const unchanged =
-    next.conversation.messages === state.conversation.messages &&
-    next.conversation.queuedFollowUps === state.conversation.queuedFollowUps &&
-    next.pending === state.pending;
-  return unchanged
-    ? next
-    : { ...next, ...present(next.conversation.messages ?? [], next.pending, next.conversation.queuedFollowUps) };
 };
 
 const failChatAction = (fail: (error: unknown) => void, action: ChatRendererAction) => (error: unknown) => {
@@ -154,7 +121,7 @@ const captureChatWatchError = (
 export const createChatSession = (input: ChatSessionInput) => {
   let state = initialChatState(input.initial);
   let errorRevision = 0;
-  const projection = createChatProjection(state);
+  const projection = createChatProjection(state, sameChatView);
   const present = createChatSubmissionPresentation();
   const publish = (update: Partial<typeof state>, transcriptOnly = false) => {
     if (Object.hasOwn(update, "error")) errorRevision++;
@@ -221,7 +188,7 @@ export const createChatSession = (input: ChatSessionInput) => {
     values: snapshots.values,
     fail: (error) => publish(refreshFailure(error)),
     clearError: (error) => {
-      if (state.error === error) publish({ error: undefined });
+      if (error !== undefined && state.error === error) publish({ error: undefined });
     },
     pin,
     idle: () => input.onIdle?.(),
@@ -311,7 +278,7 @@ export const createChatSession = (input: ChatSessionInput) => {
     finite.stop();
   };
   return {
-    getSnapshot: () => (retired ? retiredState : state),
+    ...createChatViewReaders(() => (retired ? retiredState : state), projection.subscriptions.subscribe),
     query: finite.query,
     actionOperations: input.actionOperations,
     suspend: stop,

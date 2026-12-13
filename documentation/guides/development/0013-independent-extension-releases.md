@@ -27,10 +27,20 @@ The `pstdio` namespace uses those same commands and scoped credentials.
 
 ## Release a fix
 
-Add a changeset for the changed extension. An extension-only version PR bumps
-only that extension and writes its changelog. It does not trigger a host release.
-Do not edit package versions by hand. The next host release notes include each
-extension whose version changed since the previous host release.
+Add a changeset for the changed extension and merge it. In a clean workspace
+based on main, pass the full PSX IDs for the extensions you want to version.
+
+~~~bash
+bun run --cwd scripts release:version:extensions pstdio.session-browser pstdio.onboarding pstdio.skills
+~~~
+
+Open a version PR with the generated versions, changelogs, and lockfile updates.
+Every selected extension needs a pending Changeset entry.
+Changesets consumes the selected extension entries and leaves all remaining
+entries for their own releases, including entries in the same changeset file.
+Core stable, nightly, and SDK/UI preview versioning have their own scope. The next
+host release notes include each extension whose version changed since the
+previous host release.
 
 The compatibility check discovers releasable extension manifests outside the
 host fixed group. It also typechecks against the first stable SDK supported
@@ -51,11 +61,24 @@ preview does not add that API to existing hosts.
 
 ## Publish to PSX
 
-release-extensions.yml finds unpublished extension versions, checks them against
-published dependencies, and packs them. The preparation job also generates a
-versioned JSON Contributions preview from the typed extension declaration. A
+After merging the extension version PR, dispatch Release Extensions on main
+with the same PSX IDs and the full merge SHA in `merge_sha`.
+
+~~~bash
+gh workflow run release-extensions.yml --ref main \
+  -f extensions=pstdio.session-browser,pstdio.onboarding,pstdio.skills \
+  -f source_sha="$merge_sha"
+~~~
+
+The source commit must include the selected-release tooling. For versions merged
+before the tooling landed, use a later main commit with identical extension
+archives. Leaving both inputs empty scans all eligible releases on main.
+
+The workflow checks those releases against published dependencies and packs
+them. The Linux x64 runner generates a single versioned JSON Contributions
+preview from the typed extension declaration for each selected release. A
 separate job publishes the artifacts and holds the publish credential. Run the
-workflow manually from main. A retry skips complete releases and can backfill a
+workflow manually from main. A retry with the same IDs and SHA skips complete releases and can backfill a
 missing preview when the package digest still matches. Published package and
 preview bytes are immutable. When only catalog metadata is missing, publication
 uses `--source-only` to refresh it from the identical archive. Preparation runs natively for every CLI platform in
@@ -66,8 +89,10 @@ publishes its runtime variant through the same public CLI. The matrix uses
 Preparation builds the host SDK and UI packages before extracting previews or
 runtime bundles. A fresh checkout contains their source but not the distribution
 files used by the extractor. These builds and all extension verification stay in
-the preparation job, without the publishing credential. Publication starts only
-after every extension has been prepared successfully.
+the preparation job, without the publishing credential. A selected publication
+starts after all six runners agree on each requested version and source digest.
+The workflow then verifies the source archive, contribution preview, and all six
+runtime downloads in PSX.
 
 PSX accepts stable and prerelease semantic versions without build metadata.
 Ordinary stable selection excludes prereleases. A host bootstrap may pin an exact

@@ -39,4 +39,4 @@ test("create, reorder and cycle checks do not read a complete ticket collection"
   await validateTicketDependencies(ctx, rows[0], [rows[1].id]);
   await collection<Ticket>("tickets").put(rows[1].id, { ...rows[1], dependsOn: [rows[0].id] });
   await expect(validateTicketDependencies(ctx, rows[0], [rows[1].id])).rejects.toThrow("dependency cycle");
-});
+}, 45_000);

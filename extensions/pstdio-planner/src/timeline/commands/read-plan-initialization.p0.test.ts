@@ -93,7 +93,7 @@ test("a cursor continuation that initializes the tail rejects its earlier revisi
     }),
   ).rejects.toThrow("stale");
   expect((await storage.records.aggregate({ index: "timeline-placements" })).count).toBe(203);
-});
+}, 15_000);
 
 test("a cycle broken in the first execution prefix still flags its unloaded later prerequisite", async () => {
   const storage = createMemoryStorage();

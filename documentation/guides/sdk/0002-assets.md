@@ -64,4 +64,10 @@ Keep an asset readable by attaching it through the record edit’s `asset` field
 
 Project cleanup removes its mutable blobs and preserves immutable asset versions.
 
-*Updated at: 2026-10-20*
+## Reclaim unreachable assets
+
+A host that supports asset collection exposes `ctx.storage.assets.collect()` to the owning extension. Each call checks a bounded page and examines up to 100 candidates. Check `blocked` before following `nextCursor`. An unblocked response with a null cursor ends the pass.
+
+Recent transfers, stored records, pending saves and recovery points keep their references. The host checks these references against the owning device's records. An active transfer or an unverifiable sync or recovery root produces a blocked result. A retained snapshot larger than the scan limit returns `blocked: "unverified_recovery_roots"` with zero deletions. The null cursor ends that attempt with cleanup incomplete. The host retains any bytes whose reachability is uncertain.
+
+*Updated at: 2026-12-11*

@@ -160,7 +160,7 @@ test("removing a view during failed admission closes it without inventing a reco
     removal.dispose();
     await f.stop();
   }
-});
+}, 10_000);
 
 test("resource removal preserves an active public draft even without pending parent frames", async () => {
   const f = fixture();

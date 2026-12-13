@@ -2,6 +2,7 @@ import type { SessionMessage } from "pstdio-api-contracts";
 import type { SessionsRouteDeps } from "./deps";
 import { getSessionHarness } from "./get-session-harness";
 import { getSessionHistory } from "./session-history";
+import { publishWithSessionInstruction, resolveSessionInstructionPath } from "./session-instruction-files";
 import { persistSessionMessages } from "./session-messages";
 import { withSchedulingLock } from "./session-scheduler-internals";
 import { toHarnessWorkspaceContext } from "./session-workspace-context";
@@ -56,7 +57,8 @@ const resolveForkWorkspace = async (deps: SessionsRouteDeps, id: string, cwdRequ
   if (context?.executionTarget.kind === "remote" && cwdRequirement === "required") {
     throw new SessionForkError("This harness requires a local workspace.", 400);
   }
-  return { workspace, context };
+  const localRoot = context?.executionTarget.kind === "local" ? context.executionTarget.rootPath : undefined;
+  return { workspace, context, localRoot };
 };
 
 export const forkSession = async (deps: SessionsRouteDeps, id: string, messageId?: string) => {
@@ -65,21 +67,25 @@ export const forkSession = async (deps: SessionsRouteDeps, id: string, messageId
     return await withSchedulingLock(async () => {
       const source = await deps.sessionService.get(id);
       if (!source) throw new SessionForkError("Session not found.", 404);
-      if (!source.project_id || !source.agent) throw new SessionForkError("This session has no agent or project.", 400);
+      const { project_id: projectId, agent } = source;
+      if (!projectId || !agent) throw new SessionForkError("This session has no agent or project.", 400);
       await assertForkSourceReady(deps, id, source.status, messageId);
       const harness = await getSessionHarness(deps.harnessRegistry, source);
       if (!harness?.supportsFork)
         throw new SessionForkError("This harness does not support forking conversations.", 400);
       if (!source.agent_session_id) throw new SessionForkError("Send a message before forking this conversation.", 409);
-      const { workspace, context } = await resolveForkWorkspace(deps, id, harness.cwdRequirement);
+      const { workspace, context, localRoot } = await resolveForkWorkspace(deps, id, harness.cwdRequirement);
       const messages = selectForkMessages(
         await getSessionHistory(id, deps),
         messageId,
         Boolean(deps.sessionService.store.get(id)?.session),
       );
+      const instructionsPath = await resolveSessionInstructionPath(deps, id, localRoot);
+      const instructionBinding = await deps.sessionQueueEntriesService.getSessionInstruction?.(id);
       const native = await harness.fork(
         {
           sessionId: id,
+          instructionsPath,
           agentSessionId: source.agent_session_id,
           messageId,
           cwd: source.cwd ?? undefined,
@@ -87,39 +93,43 @@ export const forkSession = async (deps: SessionsRouteDeps, id: string, messageId
           model: source.last_selected_model,
           params: source.params_json ?? undefined,
         },
-        { projectId: source.project_id ?? undefined },
+        { projectId },
       );
       assertIndependentFork(source.agent_session_id, native.agentSessionId);
       const nativeMessages = await harness.getMessages(
         {
           agentSessionId: native.agentSessionId,
+          instructionsPath,
           cwd: source.cwd ?? undefined,
           workspace: context,
         },
-        { projectId: source.project_id },
+        { projectId },
       );
       // Providers may assign new message IDs while copying their transcript.
       const recovered = await harness.recoverMessages(
-        { knownMessages: messages, nativeMessages, cwd: source.cwd ?? undefined, workspace: context },
-        { projectId: source.project_id },
+        { knownMessages: messages, nativeMessages, cwd: source.cwd ?? undefined, workspace: context, instructionsPath },
+        { projectId },
       );
       if (recovered.kind === "conflict")
         throw new SessionForkError("The copied conversation history could not be reconciled.", 409);
       // A workspace can be removed while the provider copies its history.
       await resolveForkWorkspace(deps, id, harness.cwdRequirement);
-      const fork = await deps.sessionService.create(
-        {
-          project_id: source.project_id,
-          title: `${source.title} (fork)`,
-          agent: source.agent,
-          original_session_id: id,
-          cwd: source.cwd ?? undefined,
-          last_selected_model: source.last_selected_model ?? undefined,
-          params_json: source.params_json ?? undefined,
-          status: "completed",
-        },
-        { emitStartedHook: false },
-      );
+      const create = () =>
+        deps.sessionService.create(
+          {
+            project_id: projectId,
+            instructionBinding: instructionBinding ?? undefined,
+            title: `${source.title} (fork)`,
+            agent,
+            original_session_id: id,
+            cwd: source.cwd ?? undefined,
+            last_selected_model: source.last_selected_model ?? undefined,
+            params_json: source.params_json ?? undefined,
+            status: "completed",
+          },
+          { emitStartedHook: false },
+        );
+      const fork = await publishWithSessionInstruction(deps, projectId, instructionBinding ?? undefined, create);
       createdId = fork.id;
       await deps.sessionService.update(fork.id, { agent_session_id: native.agentSessionId });
       await persistSessionMessages(fork.id, recovered.messages, deps);

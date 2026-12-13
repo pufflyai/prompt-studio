@@ -18,7 +18,7 @@ export const createRetainedHarnessCalls = (
       retired = true;
     },
     invoke: async <T>(
-      input: { sessionId?: string },
+      input: { sessionId?: string; instructionsPath?: string },
       options: HarnessCallOptions | undefined,
       action: () => Promise<T>,
       until?: (result: T) => Promise<unknown>,
@@ -29,7 +29,10 @@ export const createRetainedHarnessCalls = (
       const ctx = await context(options);
       ensureActive();
       const finished = await resources.acquire(owner, sessionId, async () =>
-        provider.releaseSession!(ctx, { sessionId }),
+        provider.releaseSession!(ctx, {
+          sessionId,
+          ...(input.instructionsPath ? { instructionsPath: input.instructionsPath } : {}),
+        }),
       );
       try {
         ensureActive();

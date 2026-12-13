@@ -30,7 +30,7 @@ const DashboardChatHost = ({
     conversation,
     messages: presented,
     initializing,
-  } = useSyncExternalStore(session.subscribeToView, session.getSnapshot, session.getSnapshot);
+  } = useSyncExternalStore(session.subscribeToView, session.getViewSnapshot, session.getViewSnapshot);
   const messages = useApiFileParts(presented, (url) => nativeChatFileAllowed(url, projectId, extensionId));
   const attachmentUrls = useApiFileUrls([
     ...new Set(

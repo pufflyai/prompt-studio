@@ -38,5 +38,11 @@ try {
   process.exitCode = await child.exited;
 } finally {
   for (const signal of ["SIGINT", "SIGTERM"] as const) process.off(signal, forward);
-  await profile?.close();
+  try {
+    await profile?.close();
+  } catch (error) {
+    // The test plan reserves exit status 1 for a reported quarantine case failure.
+    console.error("Packaged consumer cleanup failed", error);
+    process.exitCode = 2;
+  }
 }

@@ -89,6 +89,7 @@ export const stubEnvironment = (
       create: async () => createSessionResource(),
       followup: async () => {},
       stop: async () => {},
+      submissions: { submit: queuedRequestsRequireHost, get: async () => null },
       getQueuedFollowUps: queuedRequestsRequireHost,
       updateQueuedFollowUp: queuedRequestsRequireHost,
       combineQueuedFollowUps: queuedRequestsRequireHost,

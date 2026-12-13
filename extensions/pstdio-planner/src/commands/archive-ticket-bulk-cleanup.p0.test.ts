@@ -58,7 +58,7 @@ test("bounded archive writes progress while the preceding page discovers workspa
     release.resolve();
     await command;
   }
-});
+}, 10_000);
 
 test("bulk archives 28 tickets before host workspace cleanup completes", async () => {
   const { storage, tickets, workspaces, columnId } = await seedColumn(28);

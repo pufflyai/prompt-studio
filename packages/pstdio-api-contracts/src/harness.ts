@@ -25,6 +25,7 @@ export const AGENT_CAPABILITIES = [
   "ContextUsage",
   "Approvals",
   "SessionReattach",
+  "SessionInstructionFile",
   "Attachments",
 ] as const;
 
@@ -168,8 +169,12 @@ export type HarnessStartInput = {
   prompt: string;
   /** Host session id (correlation / env injection). */
   sessionId: string;
+  /** Stable request identity to preserve in native history when that provider supports it. */
+  harnessRequestId?: string;
   cwd?: string;
   workspace?: HarnessWorkspaceContext;
+  /** Host-owned AGENTS.md for this exact session, consumed through native instruction discovery. */
+  instructionsPath?: string;
   model?: string | null;
   params?: HarnessParams;
   attachments?: HarnessAttachment[];
@@ -196,6 +201,7 @@ export type HarnessReattachInput = {
   agentSessionId: string;
   cwd?: string;
   workspace?: HarnessWorkspaceContext;
+  instructionsPath?: string;
   events: HarnessEventSink;
   /** Aborted when the host stops orphan recovery, including during shutdown. */
   signal?: AbortSignal;
@@ -203,6 +209,7 @@ export type HarnessReattachInput = {
 
 export type HarnessMessagesInput = {
   agentSessionId: string;
+  instructionsPath?: string;
   cwd?: string;
   workspace?: HarnessWorkspaceContext;
 };
@@ -210,6 +217,7 @@ export type HarnessMessagesInput = {
 export type HarnessRecoveryInput = {
   knownMessages: readonly SessionMessage[];
   nativeMessages: readonly SessionMessage[];
+  instructionsPath?: string;
   cwd?: string;
   workspace?: HarnessWorkspaceContext;
 };

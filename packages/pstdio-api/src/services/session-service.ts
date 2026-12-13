@@ -22,6 +22,7 @@ type HookSessionRecord = { id: string; project_id: string; status: string; origi
 export type CapacityAvailableInput = { releasedSessionId?: string };
 
 export type SessionServiceDeps = {
+  removeInstructionFiles?: (projectId: string, sessionId: string) => Promise<void>;
   sessionsDb: ReturnType<typeof createSessionsDBService>;
   eventBus: EventBus;
   validateCreatedAnchors?: (source: ResourceRef & { projectId: string }, anchors: ResourceAnchor[]) => Promise<void>;
@@ -129,10 +130,9 @@ export const createSessionService = (deps: SessionServiceDeps) => {
     const updated = await transitionStatus(id, "cancelled", {
       expectedLastRequestStarted: existing?.last_request_started ?? null,
       exitCause: "user_stop",
+      submissionOutputPending: entry?.submissionCheckpointPosition === undefined ? undefined : "pending",
     });
-    if (updated) {
-      entry?.eventStore.push({ op: "replace", path: "/status", value: "cancelled" });
-    }
+    if (updated) entry?.eventStore.push({ op: "replace", path: "/status", value: "cancelled" });
 
     return updated;
   };

@@ -180,6 +180,7 @@ export const buildApp = async (
   });
   const { fileService, notificationService, projectService, workspaceSessionService, workspaceService } = core;
   await fileService.recoverRemovals();
+  await core.assetTransferService.recoverProjectInstructionRemovals();
   const account = await createAccountWithRemovalBarrier(
     input.config,
     dbs.environmentDBService,
@@ -206,6 +207,7 @@ export const buildApp = async (
       provisionWorkspacesUsingSource: (sourcePath) => provisionWorkspacesUsingSource(deps, sourcePath),
       getProjectExtensionDeps: () => deps,
       fileService,
+      assetTransferService: core.assetTransferService,
       getTargetDeps: () => deps,
       workspaceService,
       storageRoot,

@@ -15,7 +15,7 @@ test("draft and submitted native input tags coexist and hide through provider ac
   const actions: unknown[] = [];
   const tags = NativeChatHarnessControls({
     conversation,
-    draft: { text: "Unsent", attachments: [], values: { provider: "B" } },
+    draft: { values: { provider: "B" } },
     run: async (action) => {
       actions.push(action);
     },
@@ -39,7 +39,7 @@ test("read-only conversations can reconnect through explicit host refresh withou
         { id: "mutate", label: "Change data" },
       ],
     }),
-    draft: { text: "Keep draft", attachments: [], values: {} },
+    draft: { values: {} },
     run: async (action) => {
       actions.push(action);
     },

@@ -93,6 +93,7 @@ export const createScopedHostApis = (
 
   return {
     sessions: createSessionsApi(deps, {
+      extensionId: input.extensionId,
       projectId: input.projectId,
       project: input.project,
       signal,

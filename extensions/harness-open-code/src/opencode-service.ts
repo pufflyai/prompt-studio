@@ -30,6 +30,7 @@ type OpencodeServiceDeps = {
 type OpencodeSessionStartInput = {
   signal?: AbortSignal;
   prompt: string;
+  harnessRequestId?: string;
   attachments?: HarnessAttachment[];
   model?: string | null;
   params?: HarnessParams;
@@ -45,6 +46,7 @@ type OpencodeSessionMessageInput = {
   signal?: AbortSignal;
   sessionId: string;
   prompt: string;
+  harnessRequestId?: string;
   attachments?: HarnessAttachment[];
   model?: string | null;
   params?: HarnessParams;
@@ -67,6 +69,15 @@ const toFilePart = async (attachment: HarnessAttachment) => {
   const mime = attachment.mimeType || "application/octet-stream";
   const bytes = await readFile(attachment.localPath);
   return { name: attachment.fileName, uri: `data:${mime};base64,${bytes.toString("base64")}` };
+};
+
+const promptBody = async (text: string, attachments?: HarnessAttachment[], harnessRequestId?: string) => {
+  const files = attachments?.length ? await Promise.all(attachments.map(toFilePart)) : undefined;
+  const metadata = {
+    ...(attachments?.length ? { pstdioAttachments: attachments.map(({ fileId }) => fileId) } : {}),
+    ...(harnessRequestId ? { pstdioRequestId: harnessRequestId } : {}),
+  };
+  return { text, files, metadata: files || harnessRequestId ? metadata : undefined };
 };
 
 export const createOpencodeService = (overrides: Partial<OpencodeServiceDeps> = {}) => {
@@ -111,6 +122,7 @@ export const createOpencodeService = (overrides: Partial<OpencodeServiceDeps> = 
     model?: string | null,
     params?: HarnessParams,
     signal?: AbortSignal,
+    harnessRequestId?: string,
   ) => {
     const headers = buildHeaders(directory);
     const selectedModel = toOpencodeModel(model, params);
@@ -132,15 +144,7 @@ export const createOpencodeService = (overrides: Partial<OpencodeServiceDeps> = 
       method: "POST",
       headers,
       signal,
-      body: {
-        text: prompt,
-        ...(attachments?.length
-          ? {
-              files: await Promise.all(attachments.map(toFilePart)),
-              metadata: { pstdioAttachments: attachments.map((attachment) => attachment.fileId) },
-            }
-          : {}),
-      },
+      body: await promptBody(prompt, attachments, harnessRequestId),
     });
     requireResponseOk(messageResponse.response, messageResponse.text, "OpenCode session.prompt failed");
     if (!messageResponse.parsed?.data?.id) throw new Error("OpenCode did not accept the prompt.");
@@ -187,6 +191,7 @@ export const createOpencodeService = (overrides: Partial<OpencodeServiceDeps> = 
         input.model,
         input.params,
         input.signal,
+        input.harnessRequestId,
       ).then(() => waitForIdle(sessionId, directory, input.signal));
 
       return { sessionId, messageComplete };
@@ -209,6 +214,7 @@ export const createOpencodeService = (overrides: Partial<OpencodeServiceDeps> = 
         input.model,
         input.params,
         input.signal,
+        input.harnessRequestId,
       ),
     );
 

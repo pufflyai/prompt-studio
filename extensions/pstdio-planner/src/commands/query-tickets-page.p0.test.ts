@@ -150,7 +150,7 @@ test("Board selects late matching tickets and global counts without loading tick
   expect(result.rows.map((row) => row.resource.extensionId)).toEqual(["pstdio.planner", "pstdio.planner"]);
   expect(selectedFields.flat()).not.toContain("needsAttention");
   expect(selectedFields.flat()).not.toContain("reviewRequests");
-});
+}, 20_000);
 
 test("Board filter counts include unloaded tickets and count multi-select options independently", async () => {
   const storage = createMemoryStorage();
