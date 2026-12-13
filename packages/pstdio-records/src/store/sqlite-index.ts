@@ -63,9 +63,11 @@ export class SqliteIndex {
     try {
       this.db.exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON");
       this.db.exec("PRAGMA temp_store=MEMORY; PRAGMA cache_size=-65536; PRAGMA mmap_size=268435456");
-      this.migrate();
-      Object.assign(this.schema, readKinds(this.db));
-      this.registerKinds(schema);
+      this.db.transaction(() => {
+        this.migrate();
+        Object.assign(this.schema, readKinds(this.db));
+        this.registerKinds(schema);
+      })();
     } catch (error) {
       this.db.close();
       throw error;
