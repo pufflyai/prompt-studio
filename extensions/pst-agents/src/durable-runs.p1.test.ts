@@ -57,7 +57,7 @@ test("Activity opens a lost-response receipt while Off, never the legacy reconci
   expect(f.inputs).toHaveLength(1);
 });
 
-test("Activity keeps unresolved durable submissions out of legacy adoption", async () => {
+test("Activity opens the saved run for explicit durable recovery", async () => {
   const f = await routineFixture();
   f.ctx.sessions.submissions.submit = async () => {
     throw new Error("Transport unavailable");
@@ -67,8 +67,9 @@ test("Activity keeps unresolved durable submissions out of legacy adoption", asy
   f.ctx.navigation.open = (target) => {
     opened.push(target);
   };
-  await expect(activityOpen.run(f.ctx, { agentId: f.agent.id, itemId: run.id })).rejects.toThrow("same task");
-  expect(opened).toEqual([]);
+  await activityOpen.run(f.ctx, { agentId: f.agent.id, itemId: run.id });
+  expect(opened).toMatchObject([{ kind: "dialog", resource: { id: run.id } }]);
+  expect(f.inputs).toHaveLength(0);
 });
 
 test("reads terminal evidence for the exact request rather than the latest session", async () => {
