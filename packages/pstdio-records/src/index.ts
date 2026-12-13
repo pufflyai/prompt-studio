@@ -34,6 +34,7 @@ export { ReadModelEngine } from "./read-models/engine";
 export type { ModelBundle } from "./read-models/types";
 export type * from "./store/asset-metadata-types";
 export { decodeStamps, decodeTexts, encodeStamps, encodeTexts } from "./store/codec";
+export { readNativeStoreReferences } from "./store/native-inventory";
 export { references } from "./store/references";
 export { SqliteIndex } from "./store/sqlite-index";
 export { openStore, Store, type StoreOptions, type StorePlan, type StoreReadView } from "./store/store";
