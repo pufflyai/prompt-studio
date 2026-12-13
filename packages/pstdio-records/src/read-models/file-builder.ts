@@ -40,16 +40,17 @@ interface Prepared {
   captured: Captured;
   fields?: JsonObject;
   values: ModelPreparedValues;
-  metadata?: { publish(): void; close(): void };
+  metadata?: { publish(): void; close(): void | Promise<void> };
 }
 export interface ModelPreparationHooks {
+  drain?(model: CompiledModel): boolean;
   prepare(
     model: CompiledModel,
     item: string,
     fields: JsonObject,
     values: ModelPreparedValues,
     signal: AbortSignal,
-  ): Promise<{ publish(): void; close(): void }>;
+  ): Promise<{ publish(): void; close(): void | Promise<void> }>;
   remove(model: CompiledModel, item: string): void;
 }
 const ROWS = 500;
@@ -147,6 +148,7 @@ export class ModelFileBuilder {
 
   private capture(model: CompiledModel): Attempt | boolean {
     const state = this.state(model);
+    if (this.hooks?.drain?.(model)) return false;
     if (state.ready) return true;
     drainModelRelation(model, this.statements);
     if (state.error) throw new ReadModelError("model_not_ready", state.error);
@@ -259,16 +261,22 @@ export class ModelFileBuilder {
       failure = error;
       failed = true;
     }
-    for (const row of prepared) {
-      row.metadata?.close();
-      this.values.release(row.values);
-    }
+    const cleanup: unknown[] = [];
+    for (const row of prepared)
+      try {
+        await row.metadata?.close();
+      } catch (error) {
+        cleanup.push(error);
+      } finally {
+        this.values.release(row.values);
+      }
     try {
       await this.values.collect(() => {});
-    } catch (cleanup) {
-      if (failed) throw new AggregateError([failure, cleanup], "Value preparation and cleanup failed");
-      throw cleanup;
+    } catch (error) {
+      cleanup.push(error);
     }
+    if (cleanup.length)
+      throw new AggregateError([...(failed ? [failure] : []), ...cleanup], "Value preparation and cleanup failed");
     if (failed) throw failure;
     return false;
   }

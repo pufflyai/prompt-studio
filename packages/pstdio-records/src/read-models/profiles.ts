@@ -1,3 +1,4 @@
+import type { JsonObject } from "../core/types";
 import type { Store } from "../store/store";
 import { waitForModel } from "./bindings";
 import { recoverComparison } from "./comparison-repair";
@@ -5,6 +6,7 @@ import { ComparisonState, DictionaryUnavailable } from "./comparison-state";
 import { ComparisonTree } from "./comparison-tree";
 import { ReadModelError } from "./errors";
 import { ModelFileBuilder } from "./file-builder";
+import { ModelMembership } from "./membership-builder";
 import {
   makeProfileSpec,
   needsModelProfile,
@@ -15,6 +17,7 @@ import {
 import { ProfileState } from "./profile-state";
 import { registerModelStorage, registerRelationIndexes } from "./registration";
 import { modelRelationWitness, projectModelSource, validateRelationWitness } from "./relation-project";
+import { modelRangesEmpty } from "./relation-ranges";
 import type { ModelStatements } from "./statements";
 import type { CompiledBundle, CompiledModel, ModelPlan, ModelSummaryDefinition } from "./types";
 import type { ModelValueStore } from "./value-store";
@@ -31,6 +34,7 @@ export class ModelProfiles {
   readonly state: ProfileState;
   readonly dictionary: ComparisonState;
   readonly tree: ComparisonTree;
+  readonly membership: ModelMembership;
   private readonly runtime = new Map<string, Runtime>();
   private readonly jobs = new Map<string, { promise: Promise<ProfileWitness>; abort: AbortController }>();
   private readonly active = new Map<string, number>();
@@ -48,6 +52,7 @@ export class ModelProfiles {
     this.state = new ProfileState(store, statements, owner);
     this.dictionary = new ComparisonState(store, statements, owner, values);
     this.tree = new ComparisonTree(this.dictionary);
+    this.membership = new ModelMembership(store, statements);
   }
   private check(signal?: AbortSignal) {
     this.interrupt.signal.throwIfAborted();
@@ -78,8 +83,10 @@ export class ModelProfiles {
   }
   removeItem(model: string, item: string) {
     if (this.isProfile(model)) this.state.removeItem(this.tree, model, item);
+    this.membership.state.remove(model, item);
   }
   removed(model: string) {
+    this.membership.state.drop(model);
     if (!this.state.present()) return;
     const row = this.statements.get("SELECT logical FROM rm_profile_models WHERE model=?").get(model) as {
       logical: string;
@@ -100,7 +107,7 @@ export class ModelProfiles {
   }
 
   retireAttempts(model: string) {
-    return this.isProfile(model) && this.state.recoverAttempts(this.tree, model) > 0;
+    return this.membership.retire(model) || (this.isProfile(model) && this.state.recoverAttempts(this.tree, model) > 0);
   }
 
   async collect(check: () => void) {
@@ -180,12 +187,15 @@ export class ModelProfiles {
     fields: readonly string[],
     signal?: AbortSignal,
     summary?: ModelSummaryDefinition,
+    args?: JsonObject,
   ) {
     this.check(signal);
     const base = bundle.models[plan.model];
+    if (args && modelRangesEmpty(plan.where, args)) return { model: base, plan, witness: undefined };
     if (!needsModelProfile(base, plan, fields)) return { model: base, plan, witness: undefined };
     const spec = makeProfileSpec(bundle, base, plan, fields, summary);
     this.state.own(bundle.id, spec.logical);
+    if (spec.members.length) this.membership.state.initialize();
     let job = this.jobs.get(spec.logical);
     if (job?.abort.signal.aborted) {
       await waitForModel(
@@ -233,6 +243,7 @@ export class ModelProfiles {
         model,
       );
       registerRelationIndexes(this.statements, [model], [spec.plan]);
+      this.membership.state.register(model, spec.plan);
     });
     return model;
   }
@@ -260,7 +271,7 @@ export class ModelProfiles {
       this.store,
       this.statements,
       this.values,
-      this.state.hooks(this.tree, spec, generations),
+      this.membership.hooks(this.state.hooks(this.tree, spec, generations)),
     );
     for (;;) {
       this.check(signal);

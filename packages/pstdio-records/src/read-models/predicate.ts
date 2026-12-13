@@ -2,6 +2,7 @@ import type { SQLQueryBindings } from "bun:sqlite";
 import type { Json, JsonObject } from "../core/types";
 import { ReadModelError } from "./errors";
 import { isModelFileField } from "./file-fields";
+import { modelMemberTable } from "./membership-layout";
 import type { ModelSelectionResolver } from "./relation-types";
 import {
   modelNullRankSql,
@@ -83,14 +84,14 @@ class PredicateCompiler {
     return `(${sourceType}='text' AND EXISTS(SELECT 1 FROM ${modelTable(target.id)} ${alias} WHERE ${targetExpression}=${source} AND ${targetType}='text' AND (${predicate})))`;
   }
 
-  visit(node: ModelPredicate, depth = 0): string {
+  visit(node: ModelPredicate, depth = 0, negative = false): string {
     if (++this.budget.nodes > 256 || depth > 8)
       throw new ReadModelError("model_input_invalid", "Model predicate exceeds its bounds");
     if (!node || typeof node !== "object" || Array.isArray(node))
       throw new ReadModelError("model_input_invalid", "Invalid model predicate");
-    if ("all" in node) return this.group(node.all, true, depth);
-    if ("any" in node) return this.group(node.any, false, depth);
-    if ("not" in node) return `(NOT (${this.visit(node.not, depth + 1)}))`;
+    if ("all" in node) return this.group(node.all, true, depth, negative);
+    if ("any" in node) return this.group(node.any, false, depth, negative);
+    if ("not" in node) return `(NOT (${this.visit(node.not, depth + 1, true)}))`;
     if ("relation" in node) return this.relation(node, depth);
     if (!("field" in node) || !Object.hasOwn(this.model.definition.fields, node.field))
       throw new ReadModelError("model_shape_unsupported", "This predicate needs an admitted indexed profile");
@@ -99,13 +100,15 @@ class PredicateCompiler {
       (this.model.deferred?.has(node.field) || isModelFileField(this.model.definition.fields[node.field]))
     )
       throw new ReadModelError("model_shape_unsupported", "This related field needs its admitted indexed profile");
+    if (node.op === "overlaps" && negative)
+      throw new ReadModelError("model_shape_unsupported", "This family admits positive array overlap only");
     return this.local(node);
   }
 
-  private group(children: readonly ModelPredicate[], all: boolean, depth: number) {
+  private group(children: readonly ModelPredicate[], all: boolean, depth: number, negative: boolean) {
     if (!Array.isArray(children)) throw new ReadModelError("model_input_invalid", "Invalid model predicate group");
     if (!children.length) return all ? "1" : "0";
-    return `(${children.map((child) => this.visit(child, depth + 1)).join(all ? " AND " : " OR ")})`;
+    return `(${children.map((child) => this.visit(child, depth + 1, negative)).join(all ? " AND " : " OR ")})`;
   }
 
   private local(node: Extract<ModelPredicate, { field: string }>) {
@@ -120,8 +123,25 @@ class PredicateCompiler {
     }
     if (!("value" in node)) throw new ReadModelError("model_input_invalid", "Invalid scalar predicate");
     const value = input(node.value, this.args);
+    if (node.op === "overlaps") return this.overlaps(field, value);
     if (node.op === "in" || node.op === "notIn") return this.membership(field, node.op, value);
     return this.compare(field, node.op, scalar(this.model, field, value));
+  }
+
+  private overlaps(field: string, value: Json) {
+    if (
+      this.model.definition.fields[field].type !== "array" ||
+      !Array.isArray(value) ||
+      value.some((entry) => typeof entry !== "string")
+    )
+      throw new ReadModelError("model_input_invalid", "Overlap requires an array field and string references");
+    if (!value.length || this.options.validate) return "0";
+    if (!this.model.members?.includes(field)) throw new ReadModelError("model_not_ready");
+    const alias = `member_${this.alias++}`;
+    this.bindings.push(this.model.id, field, ...value.map(modelHash));
+    return `EXISTS(SELECT 1 FROM ${modelMemberTable(this.model.id)} ${alias}
+      JOIN rm_member_heads head_${alias} ON head_${alias}.model=? AND head_${alias}.item=${alias}.item AND head_${alias}.attempt=${alias}.attempt
+      WHERE ${alias}.field=? AND ${alias}.token IN (${value.map(() => "?").join(",")}) AND ${alias}.item=${modelTable(this.model.id)}.item)`;
   }
 
   private membership(field: string, operation: "in" | "notIn", value: Json) {

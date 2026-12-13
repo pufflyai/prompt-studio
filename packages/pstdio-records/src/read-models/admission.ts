@@ -1,5 +1,6 @@
 import { ReadModelError } from "./errors";
 import { isModelFileField } from "./file-fields";
+import { modelOverlapFields, onlyModelMemberUses, validateModelMemberConjunctions } from "./membership-layout";
 import { validateModelPredicate } from "./predicate";
 import { modelPredicateFields } from "./sql";
 import type {
@@ -86,7 +87,14 @@ const validatePlanSummaries = (model: CompiledModel, plan: ModelPlan) => {
   for (const summary of Object.values(plan.summaries ?? {})) {
     validateSummary(fields, summary);
     for (const metric of Object.values(summary.metrics ?? {}))
-      if (metric.when) validateModelPredicate(model, metric.when, {});
+      if (metric.when) {
+        if (modelOverlapFields(metric.when).length)
+          throw new ReadModelError(
+            "model_shape_unsupported",
+            "Conditional review sums require declared scalar metadata",
+          );
+        validateModelPredicate(model, metric.when, {});
+      }
   }
 };
 
@@ -107,7 +115,7 @@ export const validateModelPlan = (
   validateOrder(fields, plan.orderBy, inputs);
   for (const field of modelPredicateFields(plan.where, model)) {
     knownModelField(fields, field);
-    if (isModelFileField(fields[field]))
+    if (isModelFileField(fields[field]) && !(fields[field].type === "array" && onlyModelMemberUses(plan.where, field)))
       throw new ReadModelError("model_shape_unsupported", "This predicate needs its owned file index profile");
   }
   for (const [parameter, descriptor] of Object.entries(plan.parameters ?? {})) {
@@ -116,5 +124,6 @@ export const validateModelPlan = (
       invalidModel("Invalid plan parameter type");
   }
   validateModelPredicate(model, plan.where, plan.parameters ?? {});
+  validateModelMemberConjunctions(plan.where);
   validatePlanSummaries(model, plan);
 };

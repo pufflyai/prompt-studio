@@ -47,6 +47,8 @@ export const projectEngineSelection = async (input: {
     original,
     limit === 0 ? [] : (input.request.fields ?? original.fields),
     input.signal,
+    undefined,
+    selected.args,
   );
   const check = () => {
     input.check();

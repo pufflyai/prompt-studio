@@ -6,6 +6,7 @@ import {
   validateStorageExpressionResult,
 } from "pstdio-sync-contracts";
 import type { Json, JsonObject } from "../core/types";
+import { modelSelections, modelStringList, validateArrayRecipe } from "./array-recipes";
 import { ReadModelError } from "./errors";
 import { profileRecipeValue, validateProfileRecipe } from "./profile-recipes";
 import { conditionDependencies, modelCondition } from "./relation-condition";
@@ -26,7 +27,7 @@ export const modelPath = (value: Json, path: readonly string[]) => {
 
 export const typedModelValue = (value: Json | undefined, type: ModelField["type"]) => {
   if (value === undefined || value === null) return value;
-  if (type === "array") return Array.isArray(value) && value.every((v) => typeof v === "string") ? value : undefined;
+  if (type === "array") return Array.isArray(value) ? value : undefined;
   if (type === "object") return typeof value === "object" && !Array.isArray(value) ? value : undefined;
   if (typeof value === "number" && !Number.isFinite(value)) return undefined;
   return typeof value === type ? value : undefined;
@@ -52,6 +53,15 @@ const enumValue = (
   return options.get(selected) ?? options.size + 1;
 };
 
+const conditionValue = (
+  recipe: Extract<NonNullable<ModelField["derive"]>, { kind: "condition" }>,
+  resolve: (name: string) => Json | undefined,
+  related?: ModelRelatedTest,
+) => {
+  const selected = recipe.cases.find((entry) => modelCondition(entry.when, resolve, related));
+  return selected ? selected.value : recipe.otherwise;
+};
+
 export const modelFieldValue = (
   value: JsonObject,
   field: ModelField,
@@ -62,19 +72,15 @@ export const modelFieldValue = (
 ) => {
   let current = modelPath(value, field.path ?? []);
   const recipe = field.derive;
-  if (recipe?.kind === "condition") {
-    current = recipe.otherwise;
-    for (const entry of recipe.cases)
-      if (modelCondition(entry.when, resolve, related)) {
-        current = entry.value;
-        break;
-      }
-  } else if (recipe?.kind === "itemKey") current = identity ? modelItemKey(identity.id, recipe.prefix) : undefined;
+  if (recipe?.kind === "condition") current = conditionValue(recipe, resolve, related);
+  else if (recipe?.kind === "itemKey") current = identity ? modelItemKey(identity.id, recipe.prefix) : undefined;
   else if (recipe?.kind === "string") current = String(current);
   else if (recipe?.kind === "timestamp") {
     const instant = typeof current === "string" ? Date.parse(current) : Number.NaN;
     current = Number.isFinite(instant) ? instant : undefined;
-  } else if (recipe?.kind === "expression") {
+  } else if (recipe?.kind === "stringList") current = modelStringList(current, recipe);
+  else if (recipe?.kind === "selections") current = modelSelections(current, modelPath(value, recipe.selectionPath));
+  else if (recipe?.kind === "expression") {
     current = evaluateStorageExpression(recipe.expression, resolve, { value: current });
   } else if (recipe?.kind === "enum") current = enumValue(recipe, resolve, parameters);
   else if (recipe) current = profileRecipeValue(value, current, recipe, resolve, parameters, modelPath);
@@ -86,9 +92,18 @@ const validateLocalField = (field: ModelField) => {
     throw new ReadModelError("model_input_invalid", "Invalid projected field type");
   if (
     field.derive &&
-    !["string", "timestamp", "expression", "enum", "markdownTitle", "date", "itemKey", "condition"].includes(
-      field.derive.kind,
-    )
+    ![
+      "string",
+      "timestamp",
+      "stringList",
+      "selections",
+      "expression",
+      "enum",
+      "markdownTitle",
+      "date",
+      "itemKey",
+      "condition",
+    ].includes(field.derive.kind)
   )
     throw new ReadModelError("model_shape_unsupported", "The declared projection recipe is not admitted");
   if (field.derive?.kind === "enum" && !["group", "rank"].includes(field.derive.mode))
@@ -111,6 +126,7 @@ export const validateModelField = (
   inputs: Readonly<Record<string, ModelInputDefinition>>,
 ) => {
   validateLocalField(field);
+  validateArrayRecipe(field);
   validateItemKey(field);
   const dependencies = new Set([
     ...validateProfileRecipe(field, names, inputs),

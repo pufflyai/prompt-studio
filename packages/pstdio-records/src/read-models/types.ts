@@ -12,6 +12,8 @@ export interface ModelField {
   derive?:
     | { kind: "string" }
     | { kind: "timestamp" }
+    | { kind: "stringList"; trim?: boolean; exclude?: readonly string[] }
+    | { kind: "selections"; selectionPath: readonly string[] }
     | { kind: "markdownTitle"; fallbackPath: readonly string[]; empty: string }
     | { kind: "date"; field: string; viewerParameter: string; part: "day" | "text" | "timestamp" }
     | { kind: "expression"; expression: StorageExpression }
@@ -28,7 +30,7 @@ export type ModelPredicate =
   | { relation: string; where?: ModelPredicate; selectionParameter?: string }
   | {
       field: string;
-      op: "eq" | "ne" | "gt" | "gte" | "lt" | "lte" | "in" | "notIn";
+      op: "eq" | "ne" | "gt" | "gte" | "lt" | "lte" | "in" | "notIn" | "overlaps";
       value: ModelInput;
     }
   | { field: string; op: "missing" | "empty" | "notEmpty" };
@@ -94,6 +96,7 @@ export interface CompiledModel {
   parameters?: JsonObject;
   dependencies?: ReadonlyMap<string, ReadonlySet<string>>;
   deferred?: ReadonlySet<string>;
+  members?: readonly string[];
 }
 export interface CompiledBundle {
   id: string;

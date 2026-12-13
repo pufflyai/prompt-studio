@@ -2,6 +2,7 @@ import type { SQLQueryBindings } from "bun:sqlite";
 import type { Json, JsonObject } from "../core/types";
 import { ReadModelError } from "./errors";
 import { isModelFileField } from "./file-fields";
+import { modelMemberQuerySpecs } from "./membership-query";
 import { modelWhereSql } from "./predicate";
 import { type ModelRangePartition, mergeModelRanges, modelMembershipRanges } from "./relation-ranges";
 import type { ModelSelectionResolver } from "./relation-types";
@@ -108,6 +109,8 @@ export const modelQuerySpecs = (
         false,
       ).map((spec) => ({ ...spec, partition }));
     });
+  const membership = modelMemberQuerySpecs(model, plan, args, columns, order, after, resolveSelection, columnBindings);
+  if (membership) return membership;
   const where = modelWhereSql(model, plan.where, args, { parameters: plan.parameters, resolveSelection });
   const keys = modelOrderColumns(model, order);
   const fixed = new Set(modelFixedNullRanks(plan.where, args));
@@ -249,6 +252,16 @@ export class ModelQuery {
   }
 
   count(model: CompiledModel, plan: ModelPlan, args: JsonObject) {
+    if (modelMembershipRanges(plan.where, args)) {
+      let total = 0;
+      let after: SQLQueryBindings[] | undefined;
+      for (;;) {
+        const page = this.read(this.specs(model, plan, args, ["item"], [], after), 500);
+        total += page.length;
+        if (page.length < 500) return total;
+        after = modelRowKeys(page.at(-1)!, 1);
+      }
+    }
     const where = modelWhereSql(model, plan.where, args, {
       parameters: plan.parameters,
       resolveSelection: this.resolveSelection,

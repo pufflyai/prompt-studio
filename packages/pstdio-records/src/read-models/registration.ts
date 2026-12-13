@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Store } from "../store/store";
+import { declaredModelBranches } from "./membership-layout";
 import { modelRelationNodes } from "./relation-project";
 import { registerModelRelations, relatedIndex } from "./relation-state";
 import {
@@ -49,29 +50,31 @@ export const registerModelStorage = (
   for (const plan of Object.values(bundle.definition.plans)) {
     if (plan.model !== model.name) continue;
     if (plan.orderBy.some((order) => order.localeParameter !== undefined || model.deferred?.has(order.field))) continue;
-    const prefix = modelSeekFields(plan.where).map((field) => modelValueSql("h", field));
-    const residual = modelPredicateFields(plan.where, model).flatMap((field) => [
-      modelValueSql("h", field),
-      modelValueSql("v", field),
-    ]);
-    index([...prefix, ...modelOrderColumns(model, plan.orderBy).map((c) => `${c.sql} ${c.direction}`), ...residual]);
-    for (const summary of Object.values(plan.summaries ?? {})) {
-      const groups: ModelOrder[] = (summary.groupBy ?? []).map((field) => ({ field, direction: "asc" }));
-      const metrics = Object.values(summary.metrics ?? {}).flatMap((metric) => [
-        modelValueSql("v", metric.field),
-        ...modelPredicateFields(metric.when, model).flatMap((field) => [
-          modelValueSql("h", field),
-          modelValueSql("v", field),
-        ]),
+    for (const branch of declaredModelBranches(plan.where)) {
+      const prefix = modelSeekFields(branch).map((field) => modelValueSql("h", field));
+      const residual = modelPredicateFields(plan.where, model).flatMap((field) => [
+        modelValueSql("h", field),
+        modelValueSql("v", field),
       ]);
-      index([
-        ...prefix,
-        ...modelOrderColumns(model, groups).map((c) => `${c.sql} ${c.direction}`),
-        ...metrics,
-        ...residual,
-      ]);
-      if (summary.fingerprint)
-        index([...prefix, "tie", ...summary.fingerprint.map((field) => modelValueSql("h", field)), ...residual]);
+      index([...prefix, ...modelOrderColumns(model, plan.orderBy).map((c) => `${c.sql} ${c.direction}`), ...residual]);
+      for (const summary of Object.values(plan.summaries ?? {})) {
+        const groups: ModelOrder[] = (summary.groupBy ?? []).map((field) => ({ field, direction: "asc" }));
+        const metrics = Object.values(summary.metrics ?? {}).flatMap((metric) => [
+          modelValueSql("v", metric.field),
+          ...modelPredicateFields(metric.when, model).flatMap((field) => [
+            modelValueSql("h", field),
+            modelValueSql("v", field),
+          ]),
+        ]);
+        index([
+          ...prefix,
+          ...modelOrderColumns(model, groups).map((c) => `${c.sql} ${c.direction}`),
+          ...metrics,
+          ...residual,
+        ]);
+        if (summary.fingerprint)
+          index([...prefix, "tie", ...summary.fingerprint.map((field) => modelValueSql("h", field)), ...residual]);
+      }
     }
   }
 };

@@ -29,7 +29,7 @@ export const selectEnginePlan = async (input: {
   if (!plan) throw new ReadModelError("model_input_invalid", "Undeclared model plan");
   const originalArgs = modelArguments(plan, request.args);
   const { args, witnesses } = await input.related.prepare(context, plan, originalArgs, input.signal);
-  const needed = await input.storage.profiles.ensure(context.bundle, plan, [], input.signal);
+  const needed = await input.storage.profiles.ensure(context.bundle, plan, [], input.signal, undefined, args);
   input.check();
   input.query.admit(needed.model, needed.plan, args);
   const at =

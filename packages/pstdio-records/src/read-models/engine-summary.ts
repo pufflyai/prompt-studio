@@ -28,7 +28,14 @@ export const summarizeEngineSelection = async (input: {
     ]),
     ...(definition.fingerprint ?? []),
   ];
-  const needed = await storage.profiles.ensure(input.context.bundle, plan, fields, input.signal, definition);
+  const needed = await storage.profiles.ensure(
+    input.context.bundle,
+    plan,
+    fields,
+    input.signal,
+    definition,
+    selected.args,
+  );
   const check = () => {
     input.check();
     if (selected.profile) storage.profiles.validate(selected.profile);

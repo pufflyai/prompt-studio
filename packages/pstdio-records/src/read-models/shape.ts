@@ -86,6 +86,8 @@ const field = (value: unknown) => {
   if (node.derive === undefined) return;
   const recipe = object(node.derive);
   if (recipe.kind === "string" || recipe.kind === "timestamp") keys(recipe, ["kind"]);
+  else if (recipe.kind === "stringList") keys(recipe, ["kind", "trim", "exclude"]);
+  else if (recipe.kind === "selections") keys(recipe, ["kind", "selectionPath"]);
   else if (recipe.kind === "expression") {
     keys(recipe, ["kind", "expression"]);
     expression(recipe.expression);

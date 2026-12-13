@@ -1,6 +1,7 @@
 import { release, version } from "node:os";
 import type { Json, JsonObject } from "../core/types";
 import { ReadModelError } from "./errors";
+import { modelOverlapFields } from "./membership-layout";
 import { profileViewer } from "./profile-recipes";
 import { modelPredicateTargets, modelRelationNodes } from "./relation-project";
 import { modelPredicateFields } from "./sql";
@@ -19,6 +20,7 @@ export interface ProfileSpec {
   logical: string;
   base: CompiledModel;
   fields: string[];
+  members: string[];
   columns: LocaleColumn[];
   plan: ModelPlan;
   definition: CompiledModel["definition"];
@@ -52,6 +54,7 @@ export const profileDependencies = (model: CompiledModel, names: readonly string
 };
 
 export const needsModelProfile = (model: CompiledModel, plan: ModelPlan, selected: readonly string[]) =>
+  modelOverlapFields(plan.where).length > 0 ||
   plan.orderBy.some((order) => order.localeParameter !== undefined) ||
   profileDependencies(model, [
     ...selected,
@@ -153,7 +156,7 @@ export const makeProfileSpec = (
     fields.some((field) => model.deferred?.has(field)) ? profileRuntime() : null,
     ...(related.length ? [["relation-dependencies-v1", model.id, related]] : []),
   ]);
-  return { logical, base: model, fields, columns, plan: lowered, definition };
+  return { logical, base: model, fields, members: modelOverlapFields(plan.where), columns, plan: lowered, definition };
 };
 
 export const profileModel = (spec: ProfileSpec, generations: readonly string[]): CompiledModel => ({
@@ -166,6 +169,7 @@ export const profileModel = (spec: ProfileSpec, generations: readonly string[]):
   relationBase: spec.base.id,
   relations: spec.base.relations,
   deferred: new Set(),
+  members: spec.members,
   extract(value, selected, identity, related) {
     if (selected) return spec.base.extract(value, selected, identity, related);
     const fields = spec.base.extract(value, spec.fields, identity, related);
