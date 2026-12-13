@@ -42,6 +42,24 @@
   },
   {
     "runner": "playwright",
+    "file": "packages/e2e/src/packaged/packaged-empty-panels.p2.spec.ts",
+    "name": "adding a tool keeps the other empty panel open",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-919",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/48830686580/job/150144326823",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/48835043451/job/150159429607",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/48833798327/job/150154988587"
+    ],
+    "removalCriteria": "Identify and fix the intermittent preview geometry failure on the second Bottom panel drag after cancelling the first drag. Restore the case to the stable lane after first-attempt Linux x64 Chromium evidence with its original gestures, assertions and timeouts.",
+    "failureMessageIncludes": [
+      "Last-tab preview moves Main aside before dropping secondary at top",
+      "Timeout 5000ms exceeded while waiting on the predicate"
+    ]
+  },
+  {
+    "runner": "playwright",
     "file": "packages/e2e/src/packaged/packaged-notes-page.p2.spec.ts",
     "name": "Notes creates dedicated pages and reclaims Side views into the current tabbed page",
     "platforms": ["linux"],

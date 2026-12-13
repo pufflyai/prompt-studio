@@ -250,7 +250,11 @@ const verifyLastTabPanelMove = async (page: Page, region: string, position: "lef
       1,
     );
     const target = page.locator(`[data-workbench-edge-drop="${region}"]`);
-    await expect.poll(() => previewBesideMain(target, main, position, bounds)).toBe(true);
+    await expect
+      .poll(() => previewBesideMain(target, main, position, bounds), {
+        message: `Last-tab preview moves Main aside before ${cancel ? "cancelling" : "dropping"} ${region} at ${position}`,
+      })
+      .toBe(true);
     if (cancel) await page.keyboard.press("Escape");
     await page.mouse.up();
     if (cancel) await expect.poll(() => panel.boundingBox()).toEqual(before);
