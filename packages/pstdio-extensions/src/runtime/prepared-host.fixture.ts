@@ -1,8 +1,13 @@
-import { statSync } from "node:fs";
+import { statSync, utimesSync } from "node:fs";
 import { closeBackendWorkers } from "./backend-process/backend-workers";
 import { loadExtensionPackage } from "./loader";
 import { stopExtensionPreparation } from "./preparation-client";
-import { acceptPreparedRevision, prepareExtensionRevision, readAcceptedRevision } from "./prepared-revision";
+import {
+  acceptPreparedRevision,
+  preparedRevisionState,
+  prepareExtensionRevision,
+  readAcceptedRevision,
+} from "./prepared-revision";
 
 export interface PreparedHostObservation {
   host: { executable: string; executableMtimeMs: number; bunVersion: string; bunRevision: string };
@@ -44,9 +49,18 @@ try {
   const source = process.argv[2]!;
   const accepted = await phase("read-accepted", () => readAcceptedRevision(source));
   observation.acceptedBefore = accepted ? { id: accepted.id, host: accepted.host } : null;
+  // Simulate an in-place update after the host reads the accepted source but before
+  // its first preparation worker starts. Only the next process should see the new stamp.
+  const executableCopy = process.argv[3];
+  if (executableCopy) {
+    const stamp = statSync(executableCopy);
+    utimesSync(executableCopy, stamp.atime, new Date(stamp.mtimeMs + 2000));
+  }
   const prepared = await phase("prepare", () => prepareExtensionRevision(source));
   observation.prepared = { id: prepared.id, host: prepared.host, entryPath: prepared.entryPath };
-  await phase("accept", () => acceptPreparedRevision(source, prepared));
+  await phase("accept", () =>
+    acceptPreparedRevision(source, prepared, { expectedState: preparedRevisionState(accepted) }),
+  );
   const diagnostics: never[] = [];
   const loaded = await phase("load", () =>
     loadExtensionPackage({ path: source }, diagnostics, { preparedRevision: prepared }),

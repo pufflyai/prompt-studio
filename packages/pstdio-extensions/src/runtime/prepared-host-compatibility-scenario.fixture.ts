@@ -1,5 +1,5 @@
 import { expect } from "bun:test";
-import { copyFileSync, mkdirSync, mkdtempSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -17,7 +17,9 @@ export const cleanup = async () => {
 };
 
 const observeHost = async (executable: string, home: string, source: string, scenario: string) => {
-  const child = Bun.spawn([executable, join(import.meta.dir, "prepared-host.fixture.ts"), source], {
+  const args = [executable, join(import.meta.dir, "prepared-host.fixture.ts"), source];
+  if (scenario === "same-build-restart") args.push(executable);
+  const child = Bun.spawn(args, {
     env: { ...process.env, PSTDIO_HOME: home },
     stdin: "ignore",
     stdout: "pipe",
@@ -84,8 +86,6 @@ export const runCompatibility = async () => {
   expect(restarted.prepared).toEqual(first.prepared);
   expect(restarted.artifact).toEqual(first.artifact);
 
-  const stamp = statSync(executable);
-  utimesSync(executable, stamp.atime, new Date(stamp.mtimeMs + 2000));
   const replaced = await observeHost(executable, home, source, "replaced-host-build");
   expect(replaced.host.executable).toBe(first.host.executable);
   expect(replaced.host.executableMtimeMs).not.toBe(first.host.executableMtimeMs);

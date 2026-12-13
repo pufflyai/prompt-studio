@@ -1,10 +1,11 @@
 import { afterEach, expect, test } from "bun:test";
 import type { ChildProcess } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
 import { folderProjectInput } from "../helpers/folder-project";
+import { PACKAGED_BINARY_PATH } from "./packaged-helpers";
 import { enablePackagedProjectExtension } from "./packaged-project-extensions";
 import { runtimeAuthorization, startPackagedServe, stopProcess } from "./packaged-serve-helpers";
 import { setupPackagedSmokeTests } from "./packaged-smoke-setup";
@@ -160,7 +161,9 @@ test(
         `await fetch(${JSON.stringify(new URL(String(index), gate.url).href)}); export default {};`,
       );
     }
-    const host = await startPackagedServe(root);
+    const executable = join(root, process.platform === "win32" ? "pstdio.exe" : "pstdio");
+    copyFileSync(PACKAGED_BINARY_PATH, executable);
+    const host = await startPackagedServe(root, {}, executable);
     child = host.child;
     const headers = { ...runtimeAuthorization(host.descriptor), "content-type": "application/json" };
     const created = await fetch(`${host.baseUrl}/v1/projects`, {
@@ -173,6 +176,10 @@ test(
     const path = `${host.baseUrl}/v1/projects/${project.id}/extensions`;
     const initial = await fetch(path, { headers });
     expect(initial.status).toBe(200);
+    // A worker started for the second install must share the running host's key
+    // even if an updater has replaced the executable since the host started.
+    const stamp = statSync(executable);
+    utimesSync(executable, stamp.atime, new Date(stamp.mtimeMs + 2000));
     for (let index = 0; index < 2; index++)
       installs.push(
         fetch(`${path}/install`, {
