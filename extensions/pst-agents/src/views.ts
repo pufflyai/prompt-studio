@@ -1,6 +1,6 @@
 import { readCollectionViewPage } from "@pstdio/sdk/data";
 import {
-  defineNavigationItem,
+  defineNavigationTree,
   definePage,
   defineResourceKind,
   defineView,
@@ -9,7 +9,7 @@ import {
 } from "@pstdio/sdk/extensions";
 import { agentHeader, agentSetupPage, agentSetupView, agentStateView, openProjectAgent } from "./agent-directory";
 import { setAgentEnabled, showAgentState } from "./agent-state";
-import { agentActivityView } from "./agent-ui-views";
+import { agentActivityView, settingsSections, settingsTarget } from "./agent-ui-views";
 import { agentsChanged } from "./events";
 import { agentIndex } from "./indexes";
 import { agentsPageReference } from "./navigation";
@@ -130,14 +130,59 @@ const agentsPage = definePage({
   slots: [],
 });
 
-export const agentsNavigation = defineNavigationItem({
-  id: "agents",
-  owner: workbenchModes.project,
-  slot: "header",
-  label: title,
-  icon: "bot",
-  action: { kind: "command", target: { command: openProjectAgent.ref } },
+const supervisorTree = defineView({
+  id: "supervisor-navigation",
+  title,
+  body: {
+    kind: "tree",
+    refreshEvents: [agentsChanged],
+    defaultExpandedNodeIds: ["supervisor"],
+    async body(ctx) {
+      if ((await ctx.account.projectSyncStatus()).state !== "local") return [];
+      const supervisor = await projectSupervisor(ctx.storage);
+      const resource =
+        supervisor && supervisor.deviceId === (await ctx.workspaces.getCapacity()).deviceId
+          ? agentRef(ctx, { id: supervisor.id, name: "Supervisor" })
+          : undefined;
+      const children = resource
+        ? [
+            {
+              id: "activity",
+              label: agentActivityView.title,
+              resource: { ...resource, icon: "messages-square" },
+              target: { kind: "page" as const, page: agentPage.ref, resource },
+            },
+            ...settingsSections.map(({ id, label, icon }) => {
+              const target = settingsTarget(resource, id);
+              return { id, label, resource: { ...target.resource, icon }, target };
+            }),
+          ]
+        : [
+            {
+              id: "open",
+              label: supervisor ? openProjectAgent.title : agentSetupPage.title,
+              icon: supervisor ? "bot" : "plus",
+              target: { kind: "command" as const, target: { command: openProjectAgent.ref } },
+            },
+          ];
+      return [
+        {
+          id: "agents",
+          collapsible: false,
+          nodes: [{ id: "supervisor", label: title, icon: "bot", collapsible: true, children }],
+        },
+      ];
+    },
+  },
 });
 
-export const views = [agentHeader, agentSetupView, agentStateView, agentTable, agentActivityView];
+export const agentsNavigation = defineNavigationTree({
+  id: "agents",
+  owner: workbenchModes.project,
+  slot: "content",
+  resourceScope: "project",
+  view: supervisorTree.ref,
+});
+
+export const views = [agentHeader, agentSetupView, agentStateView, agentTable, agentActivityView, supervisorTree];
 export const pages = [agentsPage, agentSetupPage, agentPage];

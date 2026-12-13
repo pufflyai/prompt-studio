@@ -1,85 +1,185 @@
-import { Button, HStack, Stack, Switch, Text } from "@chakra-ui/react";
-import { Activity, ScrollArea } from "@pstdio/ui";
-import { ResourceActivityFeed, type ResourceActivityFeedItem } from "@pstdio/ui/rich-text";
-import type { ReactNode } from "react";
-import { ErrorMessage, type Translate } from "./shared";
+import { Box, Button, IconButton, Stack, Switch, Text } from "@chakra-ui/react";
+import { Activity, EmptyState, resolveIconComponent, ScrollArea, Tooltip } from "@pstdio/ui";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import type { ActivityFile, ReadImage } from "./activity-files";
+import { Thread } from "./activity-thread";
+import { MessageComposer } from "./message-composer";
+import { groupThreads } from "./model";
+import { ErrorMessage, LoadingIndicator, type Translate } from "./shared";
+import { type UpcomingAction, UpcomingActions } from "./upcoming-actions";
+export interface ActivityTurn {
+  id: string;
+  threadId: string;
+  actor: { name: string };
+  createdAt: string;
+  markdown: string;
+  attachments?: ActivityFile[];
+  status: string;
+  answer: { text: string; createdAt?: number; truncated: boolean } | null;
+  actions: { id: string; summary: string; createdAt: string }[];
+  startsSession: boolean;
+  canReply: boolean;
+  canReflect: boolean;
+  canOpen: boolean;
+  needsResolution: boolean;
+}
 
 export interface ActivityViewProps {
   t: Translate;
   enabled: boolean;
   busy?: boolean;
-  error?: string;
-  draft: string;
   loading?: boolean;
-  items: readonly ResourceActivityFeedItem[];
+  error?: string;
+  replyError?: { threadId?: string; message: string };
+  sentId?: string;
+  name: string;
+  drafts: Record<string, string>;
+  files: Record<string, File[]>;
+  readImage?: ReadImage;
+  onFiles(files: File[], threadId?: string): void;
+  queryThread?: string;
+  upcoming: UpcomingAction[];
+  items: ActivityTurn[];
   end?: ReactNode;
-  onDraft(value: string): void;
-  onSubmit(): void;
-  onSettings(): void;
+  onDraft(value: string, threadId?: string): void;
+  onSubmit(value: string, threadId?: string): void;
+  onCancelUpcoming(action: UpcomingAction): void;
+  onThread(id?: string): void;
   onToggle(enabled: boolean): void;
-  onAction(actionId: string, itemId: string): void;
+  onAction(actionId: "open" | "reflect", itemId: string): void;
   onRetry?(): void;
 }
+
+const Down = resolveIconComponent("arrow-down");
+function remaining(node: HTMLDivElement) {
+  return node.scrollHeight - node.clientHeight - node.scrollTop;
+}
+
 export function ActivityView(props: ActivityViewProps) {
-  const {
-    t,
-    enabled,
-    busy,
-    error,
-    draft,
-    loading,
-    items,
-    end,
-    onDraft,
-    onSubmit,
-    onSettings,
-    onToggle,
-    onAction,
-    onRetry,
-  } = props;
+  const { t, enabled, busy, loading, error, items, queryThread, end, onThread, onToggle, onRetry, upcoming } = props;
+  const viewport = useRef<HTMLDivElement>(null);
+  const footer = useRef<HTMLDivElement>(null);
+  const [footerHeight, setFooterHeight] = useState(0);
+  const content = useRef<HTMLDivElement>(null);
+  const followsTail = useRef(true);
+  const [showJump, setShowJump] = useState(false);
+  const latest = items.at(-1)?.id;
+  const lastSeen = useRef<string | undefined>(undefined);
+  const accepted = props.sentId && items.some((item) => item.id === props.sentId) ? props.sentId : undefined;
+  useLayoutEffect(() => {
+    followsTail.current = true;
+  }, [queryThread]);
+  useLayoutEffect(() => {
+    if (accepted && accepted !== lastSeen.current) {
+      lastSeen.current = accepted;
+      followsTail.current = true;
+    }
+    const node = viewport.current;
+    const body = content.current;
+    if (loading || !node || !body) return;
+    const follow = () => {
+      if (!node.clientHeight) return;
+      setFooterHeight(footer.current?.offsetHeight ?? 0);
+      if (followsTail.current) node.scrollTop = node.scrollHeight;
+      setShowJump(remaining(node) > 80);
+    };
+    follow();
+    const observer = new ResizeObserver(follow);
+    observer.observe(node);
+    if (footer.current) observer.observe(footer.current);
+    observer.observe(body);
+    return () => observer.disconnect();
+  }, [latest, loading, accepted]);
+  const jump = t("agents.jumpLatest", "Scroll to latest");
   return (
-    <Stack h="100dvh" minH="0" gap="0">
-      <HStack p="sm" borderBottomWidth="1px" borderColor="border.subtle">
-        <Switch.Root checked={enabled} disabled={busy} onCheckedChange={({ checked }) => onToggle(checked)}>
-          <Switch.HiddenInput />
-          <Switch.Control>
-            <Switch.Thumb />
-          </Switch.Control>
-          <Switch.Label>{t("agents.agentOn", "Supervisor On")}</Switch.Label>
-        </Switch.Root>
-        <Button ml="auto" variant="outline" size="sm" onClick={onSettings}>
-          {t("agents.settings", "Settings")}
+    <Activity.Root h="100dvh" minH="0" gap="0" position="relative">
+      {queryThread && (
+        <Button size="sm" m="sm" alignSelf="start" type="button" variant="ghost" onClick={() => onThread()}>
+          {t("agents.allActivity", "← All activity")}
         </Button>
-      </HStack>
-      <ScrollArea flex="1" minH="0" viewportProps={{ "aria-label": t("agents.activity", "Activity") }}>
-        <Stack p="md" w="full">
-          <ResourceActivityFeed
-            items={items}
-            isLoading={loading}
-            emptyTitle={t("agents.emptyActivity", "No activity yet")}
-            emptyDescription={t("agents.startTask", "Give the Supervisor a task to get started.")}
-            onActionSelect={(action, item) => onAction(action.id, item.id)}
-          />
-          {end}
+      )}
+      <ScrollArea
+        flex="1"
+        minH="0"
+        viewportRef={viewport}
+        contentRef={content}
+        viewportProps={{
+          "aria-label": t("agents.activity", "Activity"),
+          onScroll: (event) => {
+            const distance = remaining(event.currentTarget);
+            followsTail.current = distance < 32;
+            setShowJump(distance > 80);
+          },
+        }}
+      >
+        <Stack width="full" maxW="3xl" px="md" py="md" mx="auto" gap="md">
+          <Box>
+            {end}
+            <Activity.Feed gap="md" aria-busy={loading}>
+              {loading && <LoadingIndicator t={t} />}
+              {groupThreads(items).map((turns) => (
+                <Thread key={turns[0].threadId} turns={turns} view={props} />
+              ))}
+              {!loading && !items.length && !error && (
+                <EmptyState
+                  title={t("agents.emptyActivity", "No activity yet")}
+                  description={
+                    enabled
+                      ? t("agents.startTask", "Message Supervisor to start a thread.")
+                      : t("agents.supervisorOff", "Supervisor is off.")
+                  }
+                />
+              )}
+              {!queryThread && enabled && (
+                <UpcomingActions actions={upcoming} t={t} busy={busy} onCancel={props.onCancelUpcoming} />
+              )}
+            </Activity.Feed>
+          </Box>
+          <ErrorMessage error={error} onRetry={onRetry} t={t} />
+          <Stack ref={footer} position="sticky" bottom="0" bg="bg" zIndex="1" py="xs" gap="sm">
+            {!queryThread && enabled && <MessageComposer view={props} />}
+            <Switch.Root
+              alignSelf="start"
+              size="sm"
+              checked={enabled}
+              disabled={busy}
+              onCheckedChange={({ checked }) => onToggle(checked)}
+            >
+              <Switch.HiddenInput aria-label={t("agents.agentOn", "Supervisor on")} />
+              <Switch.Control>
+                <Switch.Thumb />
+              </Switch.Control>
+              <Switch.Label>
+                <Text as="span" textStyle="label/XS/regular" color="fg.muted">
+                  {t("agents.title", "Supervisor")} · {enabled ? t("agents.on", "On") : t("agents.off", "Off")}
+                </Text>
+              </Switch.Label>
+            </Switch.Root>
+          </Stack>
         </Stack>
       </ScrollArea>
-      <Stack p="md" pb="4xl">
-        <ErrorMessage error={error} onRetry={onRetry} t={t} />
-        <Activity.Composer
-          value={draft}
-          onChange={onDraft}
-          onSubmit={() => {
-            if (!busy && enabled) onSubmit();
-          }}
-          actions={
-            !enabled ? (
-              <Text color="fg.muted">{t("agents.offTaskHint", "Turn the Supervisor On to submit this draft.")}</Text>
-            ) : undefined
-          }
-          placeholder={t("agents.taskPlaceholder", "Give the Supervisor a task")}
-          submitLabel={t("agents.wake", "Send task")}
-        />
-      </Stack>
-    </Stack>
+      {showJump && (
+        <Box position="absolute" bottom={`calc(${footerHeight}px + {spacing.md})`} alignSelf="center" zIndex="2">
+          <Tooltip content={jump}>
+            <IconButton
+              type="button"
+              size="sm"
+              aria-label={jump}
+              variant="outline"
+              bg="bg"
+              shadow="sm"
+              rounded="full"
+              onClick={() => {
+                followsTail.current = true;
+                const node = viewport.current;
+                if (node) node.scrollTop = node.scrollHeight;
+              }}
+            >
+              {Down && <Down />}
+            </IconButton>
+          </Tooltip>
+        </Box>
+      )}
+    </Activity.Root>
   );
 }

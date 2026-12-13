@@ -9,6 +9,7 @@ import {
   workbenchModes,
 } from "@pstdio/sdk/extensions";
 import { z } from "zod";
+import { settingsTarget } from "./agent-ui-views";
 import { ownedAgent, selectedAgentId } from "./commands";
 import { agentsChanged } from "./events";
 import { showProposal } from "./learning-candidate";
@@ -159,7 +160,7 @@ export const openLearning = defineCommand({
   params: { agentId: params.text({ resolvedFrom: "resource" }) },
   async run(ctx, input) {
     const agent = await ownedAgent(ctx, selectedAgentId(ctx, input.agentId));
-    ctx.navigation.open({ kind: "page", page: learningPage.ref, resource: agentRef(ctx, agent) });
+    ctx.navigation.open(settingsTarget(agentRef(ctx, agent), "memory"));
   },
 });
 export const learningResource = defineResourceKind({ id: learningKind, label: "Learning review", icon: "book-open" });

@@ -43,6 +43,14 @@ export async function createRoutine(ctx: ExtensionContextBase, input: RoutineSet
   return routine;
 }
 
+// Editing a prompt or toggling a routine must preserve any runs the user already cancelled.
+function nextScheduledTime(routine: Routine, { time, timezone }: Pick<Routine, "time" | "timezone">) {
+  const now = new Date();
+  if (routine.time === time && routine.timezone === timezone && routine.nextDueAt > now.toISOString())
+    return routine.nextDueAt;
+  return nextOccurrence(time, timezone, now);
+}
+
 export async function configureRoutine(
   ctx: ExtensionContextBase,
   id: string,
@@ -65,7 +73,7 @@ export async function configureRoutine(
     ...routine,
     ...metadata,
     revision: crypto.randomUUID(),
-    nextDueAt: nextOccurrence(settings.time, settings.timezone, new Date()),
+    nextDueAt: nextScheduledTime(routine, settings),
   };
   await requireDevice(ctx, agent);
   await saveRecords(ctx.storage, [
@@ -84,7 +92,7 @@ export async function pauseRoutine(ctx: ExtensionContextBase, id: string, expect
     enabled,
     revision: crypto.randomUUID(),
     pendingOccurrenceId: null,
-    nextDueAt: nextOccurrence(routine.time, routine.timezone, new Date()),
+    nextDueAt: nextScheduledTime(routine, routine),
   };
   const edits: StorageGroup["edits"] = [
     { recordId: record.recordId, expectedRevision: record.revision, replace: updated },
@@ -116,6 +124,41 @@ function occurrenceDisposition(routine: Routine, agentEnabled: boolean, due: Dat
   return { status, reason };
 }
 
+function occurrenceId(routine: Routine, dueAt: string) {
+  return hash(JSON.stringify([routine.id, routine.revision, dueAt]));
+}
+
+export async function cancelUpcoming(ctx: ExtensionContextBase, agentId: string, routineId: string, dueAt: string) {
+  const { routine, record, agent } = await loadRoutine(ctx, routineId);
+  if (
+    routine.agentId !== agentId ||
+    !agent.enabled ||
+    !routine.enabled ||
+    routine.nextDueAt !== dueAt ||
+    dueAt <= new Date().toISOString()
+  )
+    throw new StaleRevision();
+
+  const id = await occurrenceId(routine, dueAt);
+  if (await loadOccurrence(ctx, id)) throw new StaleRevision();
+  const nextDueAt = nextOccurrence(routine.time, routine.timezone, new Date(dueAt));
+  // Record the same key a dispatch would use, without changing the revision of an active run.
+  const occurrence: Occurrence = {
+    id,
+    routineId,
+    dueAt,
+    revision: routine.revision,
+    status: "cancelled",
+    reason: "user_cancelled",
+  };
+  await saveRecords(ctx.storage, [
+    { recordId: record.recordId, expectedRevision: record.revision, set: { "/nextDueAt": nextDueAt } },
+    { recordId: ctx.storage.records.id(occurrenceKey(id)), replace: occurrence },
+  ]);
+  await changed(ctx, agentId).catch(() => undefined);
+  return { nextDueAt };
+}
+
 export async function dispatchOccurrence(
   ctx: CommandContext,
   routineId: string,
@@ -125,7 +168,7 @@ export async function dispatchOccurrence(
   const { routine, record, agent } = await loadRoutine(ctx, routineId);
   const due = new Date(dueAt);
   if (!Number.isFinite(due.getTime()) || due.toISOString() !== dueAt) throw new Error("Use an exact UTC occurrence.");
-  const id = await hash(JSON.stringify([routineId, routine.revision, dueAt]));
+  const id = await occurrenceId(routine, dueAt);
   const existing = await loadOccurrence(ctx, id);
   if (existing) return executeOccurrence(ctx, id);
   const { status, reason } = occurrenceDisposition(routine, agent.enabled, due, options.manual);

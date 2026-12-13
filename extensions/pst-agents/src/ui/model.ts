@@ -6,19 +6,35 @@ export function mergePage<T extends { id: string }>(fresh: readonly T[], retaine
   return [...fresh, ...retained.filter((item) => !ids.has(item.id))];
 }
 
+type Attachment = { fileId: string; name: string };
+type Task = { key: string; prompt: string; threadId?: string; attachments?: Attachment[] };
+
 export function createTaskSender<T extends { requestId?: string; status?: string }>(
-  submit: (input: { key: string; prompt: string }) => Promise<T>,
+  submit: (input: Task) => Promise<T>,
 ) {
-  let request: { key: string; prompt: string } | undefined;
+  const attempts = new Map<string | undefined, Task>();
   let pending = false;
-  return async (prompt: string, enabled: boolean) => {
+  return async (prompt: string, enabled: boolean, threadId?: string, attachments: Attachment[] = []) => {
     if (!enabled) throw new Error("Turn the agent On to submit this draft.");
     if (pending) return;
-    if (!request || request.prompt !== prompt) request = { key: crypto.randomUUID(), prompt };
+    let request = attempts.get(threadId);
+    if (
+      !request ||
+      request.prompt !== prompt ||
+      JSON.stringify(request.attachments ?? []) !== JSON.stringify(attachments)
+    ) {
+      request = {
+        key: crypto.randomUUID(),
+        prompt,
+        ...(threadId ? { threadId } : {}),
+        ...(attachments.length ? { attachments } : {}),
+      };
+      attempts.set(threadId, request);
+    }
     pending = true;
     try {
       const result = await submit(request);
-      if (result.requestId || result.status === "refused") request = undefined;
+      if (result.requestId || result.status === "refused") attempts.delete(threadId);
       return result;
     } finally {
       pending = false;
@@ -121,4 +137,16 @@ export function subscribeAgentData(events: WebviewEventsClient, refresh: () => v
 
 export function acknowledgeDraft<T extends object>(current: T | undefined, submitted: T, saved: Partial<T>) {
   return current === submitted ? undefined : current && { ...current, ...saved };
+}
+
+// Input is oldest first. Move a conversation to the end when it gets a new turn.
+export function groupThreads<T extends { threadId: string }>(items: readonly T[]) {
+  const threads = new Map<string, T[]>();
+  for (const item of items) {
+    const turns = threads.get(item.threadId) ?? [];
+    turns.push(item);
+    threads.delete(item.threadId);
+    threads.set(item.threadId, turns);
+  }
+  return [...threads.values()];
 }

@@ -128,7 +128,7 @@ export async function loadAgent(storage: ExtensionStorageApi, id: string) {
 function identityText(input: string) {
   const markdown = normalizeMarkdown(input);
   if (Array.from(markdown).length > identityLimit) {
-    throw new Error(`Keep SOUL.md within ${identityLimit} characters.`);
+    throw new Error(`Keep instructions within ${identityLimit} characters.`);
   }
   return markdown;
 }

@@ -7,9 +7,9 @@ import { agentsPageReference } from "./navigation";
 import { agentKind, agentRef } from "./profiles";
 
 const inputs = [
-  ["appId", "external.app", "Slack app ID"],
-  ["teamId", "external.team", "Slack workspace ID"],
-  ["channelId", "external.channel", "Slack channel ID"],
+  ["appId", "external.app", "App ID"],
+  ["teamId", "external.team", "Workspace ID"],
+  ["channelId", "external.channel", "Channel ID"],
 ] as const;
 const approval = z.object({
   appId: z.string(),
@@ -57,7 +57,7 @@ export const externalApprovalView = defineView({
 export const externalApprovalPage = definePage({
   id: "external-approval",
   title: approveExternal.title,
-  path: "slack-approval",
+  path: "channel-approval",
   mode: workbenchModes.project,
   parent: agentsPageReference,
   resource: { kinds: [{ kind: "resource-kind", id: agentKind }] },

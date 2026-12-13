@@ -4,7 +4,7 @@ import type { Translate } from "./shared";
 const labels = {
   starting: l10n("activity.status.starting", "Starting"),
   queued: l10n("activity.status.queued", "Queued"),
-  running: l10n("activity.status.running", "Running"),
+  running: l10n("agents.typing", "{{name}} is typing"),
   waiting: l10n("activity.status.waiting", "Waiting for input"),
   completed: l10n("activity.status.completed", "Completed"),
   failed: l10n("activity.status.failed", "Failed"),
@@ -26,7 +26,9 @@ const states: Record<string, keyof typeof labels> = {
   cancelled: "stopped",
   abandoned: "stopped",
 };
-export const activityStatus = (status: string, t: Translate) => {
+export const isTyping = (status: string) => states[status] === "running";
+
+export const activityStatus = (status: string, t: Translate, name: string) => {
   const label = labels[states[status] ?? "attention"];
-  return t(label.$l10n, label.default);
+  return t(label.$l10n, label.default, { name });
 };

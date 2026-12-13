@@ -1,21 +1,25 @@
-import { Button, Card, HStack, Input, Stack, Text } from "@chakra-ui/react";
+import { Stack } from "@chakra-ui/react";
 import { EmptyState } from "@pstdio/ui";
-import { MarkdownEditor, RichMessage } from "@pstdio/ui/rich-text";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { acknowledgeDraft } from "./model";
+import { AddRoutine, RoutineCard } from "./routine-card";
+import { RoutineEditor } from "./routine-editor";
 import { ErrorMessage, type ScreenProps, useDraftGuard, usePages } from "./shared";
 
-export function RoutineSettings({ client, agentId, t }: ScreenProps) {
-  const query = usePages(client, (cursor) => client.commands["ui.routines.list"]({ agentId, cursor }));
+export function RoutineSettings({ client, agentId, t, enabled }: ScreenProps & { enabled?: boolean }) {
+  const query = usePages(client, (cursor) => client.commands["ui.routines.list"]({ agentId, cursor }), true);
   const [edit, setEdit] = useState<{
     id?: string;
     revision?: string;
+    name: string;
     prompt: string;
     time: string;
     timezone: string;
   }>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const [starting, setStarting] = useState<string>();
+  const occurrences = useRef(new Map<string, string>());
   useDraftGuard(!!edit);
   const run = async (operation: () => Promise<void>) => {
     setBusy(true);
@@ -26,141 +30,120 @@ export function RoutineSettings({ client, agentId, t }: ScreenProps) {
       setError(String(cause));
     } finally {
       setBusy(false);
+      setStarting(undefined);
     }
   };
+
+  const form = edit && (
+    <RoutineEditor
+      t={t}
+      edit={edit}
+      busy={busy}
+      error={error}
+      onChange={(patch) => setEdit((current) => current && { ...current, ...patch })}
+      onCancel={() => setEdit(undefined)}
+      onSave={() => {
+        void run(async () => {
+          const { id, revision, ...input } = edit;
+          const saved =
+            id && revision
+              ? await client.commands["routines.configure"]({
+                  routineId: id,
+                  expectedRevision: revision,
+                  ...input,
+                })
+              : await client.commands["routines.create"]({ agentId, ...input });
+          await query.refresh();
+          setEdit((current) => acknowledgeDraft(current, edit, { id: saved.id, revision: saved.revision }));
+        });
+      }}
+    />
+  );
+
   return (
     <Stack gap="md">
-      <HStack>
-        <Button
-          size="sm"
-          disabled={!!edit || busy}
+      {!edit && (
+        <AddRoutine
+          t={t}
+          disabled={busy}
           onClick={() =>
-            setEdit({ prompt: "", time: "09:00", timezone: Intl.DateTimeFormat().resolvedOptions().timeZone })
+            setEdit({
+              name: "",
+              prompt: "",
+              time: "09:00",
+              timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+            })
           }
-        >
-          {t("routines.create", "Add routine")}
-        </Button>
-      </HStack>
-      <ErrorMessage
-        error={edit ? query.error : (error ?? query.error)}
-        onRetry={() => {
-          void query.retry();
-        }}
-        t={t}
-      />
-      {!query.loading && query.items.length === 0 && (
+        />
+      )}
+      {(query.error || (!edit && error)) && (
+        <ErrorMessage
+          error={query.error ?? error}
+          onRetry={() => {
+            void query.retry();
+          }}
+          t={t}
+        />
+      )}
+      {!edit?.id && form}
+      {!query.loading && query.items.length === 0 && !edit && (
         <EmptyState
           title={t("routines.empty", "No routines yet")}
-          description={t("routines.emptyDescription", "Add a prompt to run on a daily schedule.")}
+          description={t("routines.emptyDescription", "Save a prompt to run daily or on demand.")}
         />
       )}
       {query.items.map((routine) => (
-        <Card.Root key={routine.id} variant="outline">
-          <Card.Body gap="sm">
-            <Text>
-              {t("routines.daily", "Daily")} {routine.time} · {routine.timezone} ·{" "}
-              {routine.enabled ? t("routines.enabled", "On") : t("routines.paused", "Paused")}
-            </Text>
-            <RichMessage defaultState={routine.promptPreview} fullWidth />
-            <HStack>
-              <Button
-                size="xs"
-                variant="ghost"
-                disabled={busy || !!edit}
-                onClick={() => {
-                  void run(async () => {
-                    const saved = await client.commands["routines.show"]({ routineId: routine.id });
-                    setEdit({
-                      id: saved.id,
-                      revision: saved.revision,
-                      prompt: saved.prompt,
-                      time: saved.time,
-                      timezone: saved.timezone,
-                    });
+        <Stack key={routine.id} gap="xs">
+          {edit?.id === routine.id ? (
+            form
+          ) : (
+            <RoutineCard
+              t={t}
+              routine={routine}
+              canRun={enabled}
+              running={starting === routine.id || routine.active}
+              busy={busy || !!edit}
+              onRun={() => {
+                void run(async () => {
+                  setStarting(routine.id);
+                  const key = occurrences.current.get(routine.id) ?? new Date().toISOString();
+                  occurrences.current.set(routine.id, key);
+                  const result = await client.commands["routines.run"]({ routineId: routine.id, key });
+                  occurrences.current.delete(routine.id);
+                  if (result.status === "failed" || result.status === "cancelled" || result.status === "skipped") {
+                    throw new Error(
+                      t(
+                        "routines.runSkipped",
+                        "The routine could not start. Check that Supervisor is on and available.",
+                      ),
+                    );
+                  }
+                  await query.refresh();
+                });
+              }}
+              onEdit={() => {
+                void run(async () => {
+                  const { id, revision, name, prompt, time, timezone } = await client.commands["routines.show"]({
+                    routineId: routine.id,
                   });
-                }}
-              >
-                {t("agents.edit", "Edit")}
-              </Button>
-              <Button
-                size="xs"
-                variant="ghost"
-                disabled={busy || edit?.id === routine.id}
-                onClick={() => {
-                  void run(async () => {
-                    await client.commands["routines.pause"]({
-                      routineId: routine.id,
-                      expectedRevision: routine.revision,
-                      enabled: !routine.enabled,
-                    });
-                    await query.refresh();
+                  setEdit({ id, revision, name, prompt, time, timezone });
+                });
+              }}
+              onPause={() => {
+                void run(async () => {
+                  await client.commands["routines.pause"]({
+                    routineId: routine.id,
+                    expectedRevision: routine.revision,
+                    enabled: !routine.enabled,
                   });
-                }}
-              >
-                {routine.enabled ? t("routines.pause", "Pause") : t("routines.resume", "Resume")}
-              </Button>
-            </HStack>
-          </Card.Body>
-        </Card.Root>
+                  await query.refresh();
+                });
+              }}
+            />
+          )}
+        </Stack>
       ))}
       {query.end}
-      {edit && (
-        <Card.Root variant="outline">
-          <Card.Body gap="md">
-            <Text color="fg.muted">{t("agents.unsaved", "Unsaved changes")}</Text>
-            <ErrorMessage error={error} t={t} />
-            <MarkdownEditor
-              isEditable
-              ariaLabel={t("routines.prompt", "Routine prompt")}
-              defaultState={edit.prompt}
-              onChange={(prompt) => setEdit((current) => current && { ...current, prompt })}
-              fullWidth
-            />
-            <HStack>
-              <label htmlFor="routine-time">{t("routines.dailyTime", "Daily time")}</label>
-              <Input
-                id="routine-time"
-                type="time"
-                value={edit.time}
-                onChange={(event) => setEdit((current) => current && { ...current, time: event.target.value })}
-              />
-            </HStack>
-            <HStack>
-              <label htmlFor="routine-timezone">{t("routines.timezone", "Timezone")}</label>
-              <Input
-                id="routine-timezone"
-                value={edit.timezone}
-                onChange={(event) => setEdit((current) => current && { ...current, timezone: event.target.value })}
-              />
-            </HStack>
-            <HStack>
-              <Button
-                size="sm"
-                disabled={busy || !edit.prompt.trim() || !edit.time || !edit.timezone}
-                onClick={() => {
-                  void run(async () => {
-                    const input = { prompt: edit.prompt, time: edit.time, timezone: edit.timezone };
-                    const saved = edit.id
-                      ? await client.commands["routines.configure"]({
-                          routineId: edit.id,
-                          expectedRevision: edit.revision!,
-                          ...input,
-                        })
-                      : await client.commands["routines.create"]({ agentId, ...input });
-                    await query.refresh();
-                    setEdit((current) => acknowledgeDraft(current, edit, { id: saved.id, revision: saved.revision }));
-                  });
-                }}
-              >
-                {t("routines.save", "Save routine")}
-              </Button>
-              <Button size="sm" variant="ghost" disabled={busy} onClick={() => setEdit(undefined)}>
-                {t("agents.cancel", "Cancel")}
-              </Button>
-            </HStack>
-          </Card.Body>
-        </Card.Root>
-      )}
     </Stack>
   );
 }

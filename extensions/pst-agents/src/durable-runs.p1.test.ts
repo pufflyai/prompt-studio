@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import { setAgentEnabled, showAgentState } from "./agent-state";
-import { activityOpen, activitySubmit } from "./agent-ui";
+import { activityList, activityOpen, activitySubmit } from "./agent-ui";
+import { runIndex } from "./indexes";
+import { applyMemory } from "./memory";
 import { routineFixture } from "./routine.test-fixture";
 import { refreshRun, retrySavedRun, wakeAgent } from "./runs";
 
@@ -166,4 +168,115 @@ test("replaying a run cannot submit it again after receipt expiration", async ()
   f.receipts.clear();
   expect(await wakeAgent(f.ctx, request)).toMatchObject({ requestId: original.requestId });
   expect(f.inputs).toHaveLength(1);
+});
+
+test("Activity replies reuse the thread session and workspace", async () => {
+  const f = await routineFixture();
+  const first = await activitySubmit.run(f.ctx, { agentId: f.agent.id, key: "start-thread", prompt: "Start" });
+  f.receipts.get(first.admissionKey!)!.status = "completed";
+
+  const input = { agentId: f.agent.id, key: "reply-thread", prompt: "Continue", threadId: first.id };
+  const reply = await activitySubmit.run(f.ctx, input);
+  expect(reply.sessionId).toBe(first.sessionId);
+  expect(f.inputs[1]?.target).toEqual({ kind: "existing", sessionId: first.sessionId! });
+  expect(f.workspaces).toHaveLength(1);
+  expect((await activitySubmit.run(f.ctx, input)).requestId).toBe(reply.requestId);
+  await expect(activitySubmit.run(f.ctx, { ...input, threadId: "other-thread" })).rejects.toThrow();
+});
+
+test("Activity shows only the final answer and actions for that request", async () => {
+  const f = await routineFixture();
+  await f.ctx.storage.records.defineIndexes([runIndex]);
+  const turn = await activitySubmit.run(f.ctx, {
+    agentId: f.agent.id,
+    key: "show-answer",
+    prompt: "Update the ticket",
+  });
+  const receipt = f.receipts.get(turn.admissionKey!)!;
+  receipt.status = "completed";
+  receipt.assistantMessageIds = ["commentary", "answer"];
+  f.ctx.sessions.history.read = async ({ sessionId, messageId }) => ({
+    items: [
+      { sessionId, messageId: messageId!, role: "assistant", excerpt: "The ticket is active.", truncated: false },
+    ],
+    nextCursor: null,
+    coverage: "complete",
+    unavailable: [],
+    scannedBytes: 20,
+  });
+  const event = {
+    projectId: f.ctx.projectId,
+    resourceType: "session",
+    resourceId: receipt.sessionId,
+    sourceExtensionId: "planner",
+    eventType: "extension.command",
+    actorType: "system" as const,
+    actorId: null,
+    source: "api" as const,
+    createdAt: "2026-12-13T10:00:00Z",
+  };
+  f.ctx.sessions.listActivity = async () => ({
+    items: [
+      {
+        ...event,
+        id: "other",
+        summary: "Moved another issue",
+        payloadJson: { metadata: { kind: "planner.ticket-change", requestId: "other" } },
+      },
+      {
+        ...event,
+        id: "actual",
+        summary: "Moved PS-148 from Todo to Active",
+        payloadJson: { metadata: { kind: "planner.ticket-change", requestId: receipt.requestId } },
+      },
+    ],
+    nextCursor: null,
+  });
+  const { items } = await activityList.run(f.ctx, { agentId: f.agent.id });
+  expect(items[0]).toMatchObject({
+    answer: { text: "The ticket is active." },
+    actions: [{ id: "actual", summary: "Moved PS-148 from Todo to Active" }],
+  });
+});
+
+test("a removed thread cannot reserve the next Supervisor request", async () => {
+  const f = await routineFixture();
+  const first = await activitySubmit.run(f.ctx, { agentId: f.agent.id, key: "removed-thread", prompt: "Start" });
+  f.receipts.get(first.admissionKey!)!.status = "completed";
+  f.ctx.sessions.get = async () => null;
+  await expect(
+    activitySubmit.run(f.ctx, {
+      agentId: f.agent.id,
+      key: "reply-removed-thread",
+      prompt: "Continue",
+      threadId: first.id,
+    }),
+  ).rejects.toThrow("This conversation is unavailable");
+  const fresh = await activitySubmit.run(f.ctx, { agentId: f.agent.id, key: "new-thread", prompt: "Start again" });
+  expect(fresh.sessionId).not.toBe(first.sessionId);
+});
+
+test("changing a memory category preserves its text and source", async () => {
+  const { ctx, agent } = await routineFixture();
+  const provenance = [
+    { kind: "verified-fact" as const, sessionId: "session", requestId: "request", messageId: "message" },
+  ];
+  const first = await applyMemory(ctx.storage, agent.id, agent.memoryRevision, [
+    {
+      kind: "add",
+      entryId: "fact",
+      content: "Use Riverstone",
+      provenance,
+    },
+  ]);
+  const categorized = await applyMemory(ctx.storage, agent.id, first.revision, [
+    {
+      kind: "categorize",
+      entryId: "fact",
+      category: "project",
+    },
+  ]);
+  expect(categorized.entries).toEqual([
+    { entryId: "fact", category: "project", content: "Use Riverstone", provenance },
+  ]);
 });

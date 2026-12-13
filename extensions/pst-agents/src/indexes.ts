@@ -24,11 +24,12 @@ export const runIndex = {
     createdAt: { path: ["createdAt"], type: "string" },
     status: { path: ["status"], type: "string" },
     sessionId: { path: ["sessionId"], type: "string" },
+    threadId: { path: ["threadId"], type: "string" },
     admissionKey: { path: ["admissionKey"], type: "string" },
     harness: { path: ["harness"], type: "string" },
     model: { path: ["model"], type: "string" },
   },
-  equality: ["agentId", "sessionId"],
+  equality: ["agentId", "sessionId", "threadId"],
   orderBy: [
     { field: "createdAt", direction: "desc" },
     { field: "id", direction: "desc" },
@@ -52,4 +53,15 @@ export const memoryIndex = {
   },
   equality: ["agentId", "visible"],
   orderBy: [{ field: "createdAt", direction: "desc" }],
+} satisfies StorageRecordIndex;
+
+export const channelApprovalIndex = {
+  name: "channel-approvals",
+  keyPrefix: "external-policy:",
+  fields: {
+    agentId: { path: ["agentId"], type: "string" },
+    channelId: { path: ["channelId"], type: "string" },
+  },
+  equality: ["agentId"],
+  orderBy: [{ field: "channelId", direction: "asc" }],
 } satisfies StorageRecordIndex;

@@ -228,7 +228,7 @@ test("the localized approval dialog submits the selected Agent through the guard
   const renderer = { rendererId: externalApprovalView.id, resource: target.resource, pageParams: target.params };
   const form = await externalApprovalView.body.query(context, { renderer });
   expect(form.params).toMatchObject([
-    { id: "appId", name: "Identifiant de l’application Slack" },
+    { id: "appId", name: "Identifiant de l’application" },
     { id: "teamId" },
     { id: "channelId" },
     { id: "enabled", defaultValue: false },

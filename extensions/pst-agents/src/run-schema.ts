@@ -1,4 +1,9 @@
 import { z } from "zod";
+import { type Agent, supervisorName } from "./profiles";
+
+export const taskFiles = z
+  .array(z.strictObject({ fileId: z.string().min(1).max(128), name: z.string().min(1).max(512) }))
+  .max(100);
 
 export const runSchema = z.strictObject({
   id: z.string(),
@@ -6,10 +11,12 @@ export const runSchema = z.strictObject({
   agentId: z.string(),
   createdAt: z.string(),
   promptHash: z.string(),
+  attachments: taskFiles.optional(),
   harness: z.string(),
   model: z.string().optional(),
   params: z.record(z.string(), z.union([z.string(), z.boolean()])).optional(),
   workspaceId: z.string(),
+  threadId: z.string().optional(),
   contextWorkspaceId: z.string().optional(),
   configRevision: z.string(),
   identityRevision: z.string(),
@@ -32,3 +39,77 @@ export const runSchema = z.strictObject({
   reason: z.string().optional(),
 });
 export type AgentRun = z.infer<typeof runSchema>;
+
+export const wakeSchema = z.strictObject({
+  agentId: z.string().min(1).max(100),
+  attachments: taskFiles.optional(),
+  key: z.string().trim().min(1).max(160),
+  prompt: z
+    .string()
+    .max(64_000)
+    .refine(
+      (prompt) =>
+        !!prompt.trim() &&
+        !prompt.includes("\0") &&
+        !/[\uD800-\uDFFF]/u.test(prompt) &&
+        new TextEncoder().encode(prompt).byteLength <= 64 * 1024,
+      "Enter a task of at most 64 KiB.",
+    ),
+  threadId: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
+});
+export type WakeRequest = z.input<typeof wakeSchema>;
+
+export function checkRepeatedWake(run: AgentRun, promptHash: string, { threadId, attachments }: WakeRequest) {
+  if (
+    run.promptHash !== promptHash ||
+    run.threadId !== threadId ||
+    JSON.stringify(run.attachments ?? []) !== JSON.stringify(attachments ?? [])
+  ) {
+    throw new Error("This wake key has already been used with a different task or thread.");
+  }
+}
+
+export interface RunTrigger {
+  kind: "manual" | "routine" | "learning";
+  routineId?: string;
+  routineRevision?: string;
+}
+
+export function createRunIntent(
+  projectId: string,
+  agent: Agent,
+  thread: AgentRun | undefined,
+  trigger: RunTrigger,
+  id: string,
+  promptHash: string,
+): AgentRun {
+  const model = thread ? thread.model : agent.harness.model;
+  const harnessParams = thread ? thread.params : agent.harness.params;
+  return {
+    id,
+    projectId,
+    agentId: agent.id,
+    createdAt: new Date().toISOString(),
+    promptHash,
+    harness: thread?.harness ?? agent.harness.harnessId,
+    ...(thread ? { threadId: thread.id } : {}),
+    ...(model ? { model } : {}),
+    ...(harnessParams ? { params: harnessParams } : {}),
+    workspaceId: thread?.workspaceId ?? agent.workspaceId,
+    configRevision: thread?.configRevision ?? agent.configRevision,
+    identityRevision: thread?.identityRevision ?? agent.identityRevision,
+    memoryRevision: thread?.memoryRevision ?? agent.memoryRevision,
+    ...(agent.learningPolicyRevision ? { learningPolicyRevision: agent.learningPolicyRevision } : {}),
+    status: "uncertain",
+    sessionId: null,
+    agentName: supervisorName,
+    admissionKey: `agent-run:${id}`,
+    deviceId: agent.deviceId,
+    triggerKind: trigger.kind,
+    ...(trigger.routineId ? { routineId: trigger.routineId } : {}),
+    ...(trigger.routineRevision ? { routineRevision: trigger.routineRevision } : {}),
+  };
+}

@@ -6,7 +6,7 @@ import {
   type ExtensionViewRenderContext,
   type WebviewHostProps,
 } from "@pstdio/sdk/extensions";
-import { ChakraProvider, psTheme } from "@pstdio/ui";
+import { ChakraProvider, LogoLoader, psTheme } from "@pstdio/ui";
 import { type ComponentType, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import type { uiCommandMap } from "../agent-ui";
@@ -21,30 +21,35 @@ export interface ScreenProps {
   locale?: string;
   t: Translate;
 }
+export function LoadingIndicator({ t }: { t: Translate }) {
+  return (
+    <Box role="status" aria-label={t("agents.loading", "Loading…")} alignSelf="center" py="md">
+      <LogoLoader />
+    </Box>
+  );
+}
+
 export function ErrorMessage({ error, onRetry, t }: { error?: string; onRetry?: () => void; t?: Translate }) {
   const [dismissed, setDismissed] = useState(false);
   useEffect(() => {
     if (!error) setDismissed(false);
   }, [error]);
+  if (!error || dismissed) return null;
   return (
-    <HStack minH="8" role={error && !dismissed ? "alert" : undefined}>
-      {error && !dismissed && (
-        <>
-          <Text color="fg.error" flex="1" lineClamp={1} title={error}>
-            {error}
-          </Text>
-          {onRetry && (
-            <Button size="2xs" variant="ghost" onClick={onRetry}>
-              {t?.("agents.retry", "Retry") ?? "Retry"}
-            </Button>
-          )}
-          <CloseButton
-            size="2xs"
-            aria-label={t?.("agents.dismissError", "Dismiss error") ?? "Dismiss error"}
-            onClick={() => setDismissed(true)}
-          />
-        </>
+    <HStack minH="8" role="alert">
+      <Text color="fg.error" flex="1" lineClamp={1} title={error}>
+        {error}
+      </Text>
+      {onRetry && (
+        <Button size="2xs" variant="ghost" onClick={onRetry}>
+          {t?.("agents.retry", "Retry") ?? "Retry"}
+        </Button>
       )}
+      <CloseButton
+        size="2xs"
+        aria-label={t?.("agents.dismissError", "Dismiss error") ?? "Dismiss error"}
+        onClick={() => setDismissed(true)}
+      />
     </HStack>
   );
 }
@@ -83,9 +88,17 @@ export function usePages<T extends { items: { id: string }[]; nextCursor: string
   client: Client,
   read: (cursor?: string) => Promise<T>,
   activity = false,
+  scope?: string,
 ) {
+  const currentScope = useRef(scope);
   const pages = useRef(1);
   const query = useRead(client, () => readPages(read, pages.current), activity);
+  useEffect(() => {
+    if (currentScope.current === scope) return;
+    currentScope.current = scope;
+    pages.current = 1;
+    void query.refresh();
+  }, [scope, query.refresh]);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string>();
   const inFlight = useRef(false);
@@ -150,7 +163,7 @@ export function entry(Screen: ComponentType<ScreenProps>) {
   function Root({ context }: { context: ExtensionViewRenderContext<WebviewHostProps> }) {
     const props = useSyncExternalStore(context.propsStore.subscribe, context.propsStore.get, context.propsStore.get);
     const [client] = useState(() => createWebviewClient<typeof uiCommandMap>(context.host));
-    const agentId = String(props.resource?.id ?? props.pageParams.agentId ?? "");
+    const agentId = String(props.pageParams["context-agent"] ?? props.resource?.id ?? props.pageParams.agentId ?? "");
     const scope = JSON.stringify([props.projectId, props.queryScope, agentId]);
     return (
       <ChakraProvider value={psTheme}>

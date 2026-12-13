@@ -1,62 +1,92 @@
-import { Button, HStack, Stack, Tabs, Text } from "@chakra-ui/react";
-import { ScrollArea } from "@pstdio/ui";
+import { Button, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
+import { LogoLoader, resolveIconComponent, ScrollArea, Tooltip } from "@pstdio/ui";
 import type { ReactNode } from "react";
-import { ErrorMessage, type Translate } from "./shared";
+import { ErrorMessage, LoadingIndicator, type Translate } from "./shared";
 
 interface SettingsViewProps {
   t: Translate;
   section?: string;
   error?: string;
   onRetry?(): void;
-  onConfiguration?(): void;
-  onExternalApproval?(): void;
   instructions?: ReactNode;
   memory?: ReactNode;
   routines?: ReactNode;
 }
-export function SettingsView(props: SettingsViewProps) {
-  const { t, section, error, onRetry, onConfiguration, onExternalApproval, instructions, memory, routines } = props;
+const Gear = resolveIconComponent("settings");
+
+export function InstructionsHeader({
+  t,
+  busy,
+  dirty,
+  channels,
+  onConfiguration,
+  onReset,
+  onSave,
+}: {
+  t: Translate;
+  busy?: boolean;
+  dirty: boolean;
+  channels?: ReactNode;
+  onConfiguration?(): void;
+  onReset(): void;
+  onSave(): void;
+}) {
+  const config = t("agents.configuration", "Agent configuration");
   return (
-    <Stack h="100dvh" minH="0" p="md" gap="sm">
-      <ErrorMessage error={error} onRetry={onRetry} t={t} />
-      {(onConfiguration || onExternalApproval) && (
-        <HStack flexWrap="wrap">
-          {onConfiguration && (
-            <Button size="sm" variant="outline" onClick={onConfiguration}>
-              {t("agents.configuration", "Agent configuration")}
-            </Button>
-          )}
-          {onExternalApproval && (
-            <Button size="sm" variant="outline" onClick={onExternalApproval}>
-              {t("external.approve", "Approve an agent for a Slack channel")}
-            </Button>
-          )}
-        </HStack>
-      )}
-      {instructions ? (
-        <Tabs.Root
-          defaultValue={section ?? "instructions"}
-          lazyMount
-          unmountOnExit={false}
-          display="flex"
-          flexDirection="column"
-          flex="1"
-          minH="0"
+    <HStack justify="space-between" flexWrap="wrap">
+      <Text as="h2" textStyle="label/M/medium">
+        {t("agents.identity", "Instructions")}
+      </Text>
+      <HStack gap="xs" flexWrap="wrap">
+        {channels}
+        {onConfiguration && (
+          <Tooltip content={config}>
+            <IconButton
+              size="sm"
+              type="button"
+              aria-label={config}
+              variant="ghost"
+              disabled={busy}
+              onClick={onConfiguration}
+            >
+              {Gear && <Gear />}
+            </IconButton>
+          </Tooltip>
+        )}
+        <Button size="sm" variant="ghost" disabled={busy || !dirty} onClick={onReset}>
+          {t("agents.reset", "Reset")}
+        </Button>
+        <Button
+          size="sm"
+          loading={busy}
+          spinner={<LogoLoader boxSize="4" color="currentColor" />}
+          disabled={busy || !dirty}
+          onClick={onSave}
         >
-          <Tabs.List>
-            <Tabs.Trigger value="instructions">{t("agents.identity", "Instructions")}</Tabs.Trigger>
-            <Tabs.Trigger value="memory">{t("agents.memory", "Memory")}</Tabs.Trigger>
-            <Tabs.Trigger value="routines">{t("routines.title", "Routines")}</Tabs.Trigger>
-          </Tabs.List>
-          <ScrollArea flex="1" minH="0" viewportProps={{ "aria-label": t("agents.settings", "Settings") }}>
-            <Tabs.Content value="instructions">{instructions}</Tabs.Content>
-            <Tabs.Content value="memory">{memory}</Tabs.Content>
-            <Tabs.Content value="routines">{routines}</Tabs.Content>
-          </ScrollArea>
-        </Tabs.Root>
-      ) : (
-        <Text role="status">{t("agents.loading", "Loading…")}</Text>
-      )}
+          {t("agents.save", "Save")}
+        </Button>
+      </HStack>
+    </HStack>
+  );
+}
+
+export function SettingsView(props: SettingsViewProps) {
+  const { t, section = "instructions", error, onRetry, instructions, memory, routines } = props;
+  const titles = {
+    instructions: t("agents.identity", "Instructions"),
+    memory: t("agents.memories", "Memories"),
+    routines: t("routines.title", "Routines"),
+  };
+  const key = section === "memory" || section === "routines" ? section : "instructions";
+  const content = { instructions, memory, routines }[key];
+  return (
+    <Stack h="100dvh" maxH="full" minH="0" gap="0">
+      <ErrorMessage error={error} onRetry={onRetry} t={t} />
+      <ScrollArea flex="1" minH="0" viewportProps={{ "aria-label": titles[key] }}>
+        <Stack padding="md" gap="md" maxW="3xl" mx="auto" width="full">
+          {content ?? (!error && <LoadingIndicator t={t} />)}
+        </Stack>
+      </ScrollArea>
     </Stack>
   );
 }

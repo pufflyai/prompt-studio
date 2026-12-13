@@ -1,16 +1,44 @@
-import { useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { ActivityView } from "./activity-view";
 import { createReflectionSender, createTaskSender } from "./model";
 import { entry, type ScreenProps, useDraftGuard, usePages } from "./shared";
-import { activityStatus } from "./status";
 
-export function AgentActivity({ client, agentId, t }: ScreenProps) {
-  const query = usePages(client, (cursor) => client.commands["ui.activity.list"]({ agentId, cursor }), true);
-  const [error, setError] = useState<string>();
+export function AgentActivity(props: ScreenProps) {
+  const { client, agentId, t } = props;
+  const readImage = useCallback(
+    (runId: string, fileId: string) => client.commands["ui.activity.image"]({ agentId, runId, fileId }),
+    [client, agentId],
+  );
+  const [files, setFiles] = useState<Record<string, File[]>>({});
+  const [uploaded] = useState(() => new WeakMap<File, { fileId: string; name: string }>());
+  async function attach(file: File) {
+    const prior = uploaded.get(file);
+    if (prior) return prior;
+    const stage = await client.files.upload({
+      scope: { type: "supervisor-draft", id: agentId },
+      name: file.name,
+      mimeType: file.type || undefined,
+      data: await file.arrayBuffer(),
+    });
+    const saved = await client.commands["ui.activity.attach"]({ agentId, uploadId: stage.id });
+    uploaded.set(file, saved);
+    return saved;
+  }
+  const [error, setError] = useState<{ message: string; threadId?: string }>();
+  const [sentId, setSentId] = useState<string>();
   const [busy, setBusy] = useState(false);
-  const [draft, setDraft] = useState("");
-  const draftRef = useRef(draft);
-  draftRef.current = draft;
+  const [queryThread, setQueryThread] = useState<string>();
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+
+  const query = usePages(
+    client,
+    (cursor) => client.commands["ui.activity.list"]({ agentId, cursor, threadId: queryThread }),
+    true,
+    queryThread,
+  );
+  const currentItems = query.data?.threadId === queryThread ? query.items : [];
+  const visible = currentItems.filter((item) => !item.isLearning);
+  const items = visible.slice().reverse();
   const [sendTask] = useState(() =>
     createTaskSender((input) => client.commands["ui.activity.submit"]({ agentId, ...input })),
   );
@@ -20,56 +48,39 @@ export function AgentActivity({ client, agentId, t }: ScreenProps) {
       await client.commands["learning.open"]({ agentId });
     }),
   );
-  useDraftGuard(!!draft);
-  const run = async (operation: () => Promise<unknown>) => {
+  const enabled = query.data?.agent.enabled ?? false;
+  useDraftGuard(
+    Object.values(drafts).some((value) => !!value.trim()) || Object.values(files).some((list) => list.length > 0),
+  );
+  const run = async (operation: () => Promise<unknown>, threadId?: string) => {
     setBusy(true);
     setError(undefined);
     try {
       await operation();
     } catch (cause) {
-      setError(String(cause));
+      setError({ message: String(cause), threadId });
     } finally {
       setBusy(false);
     }
   };
-  const send = () =>
-    run(async () => {
-      const prompt = draftRef.current;
-      const result = await sendTask(prompt, query.data?.agent.enabled ?? false);
-      if (!result) return;
-      if (result.requestId) {
-        if (draftRef.current === prompt) setDraft("");
-        await query.refresh();
-      } else setError(result.reason ?? t("agents.taskUnaccepted", "The task was not accepted. Your draft is kept."));
-    });
   return (
     <ActivityView
       t={t}
-      enabled={query.data?.agent.enabled ?? false}
+      enabled={enabled}
+      files={files}
+      readImage={readImage}
+      onFiles={(list, key = "") => setFiles((current) => ({ ...current, [key]: list }))}
       busy={busy || !query.data}
-      error={error ?? query.error}
-      draft={draft}
+      error={error?.threadId ? query.error : (error?.message ?? query.error)}
+      replyError={error?.threadId ? error : undefined}
+      sentId={sentId}
+      name={query.data?.agent.name ?? "Supervisor"}
+      drafts={drafts}
+      queryThread={queryThread}
       loading={query.loading && !query.data}
-      items={query.items.map((item) => ({
-        ...item,
-        attention: {
-          statusLabel: activityStatus(item.status, t),
-          actions: [
-            ...(item.canOpen
-              ? [
-                  {
-                    id: "open",
-                    label: item.needsResolution
-                      ? t("agents.reviewActivity", "Review task")
-                      : t("agents.openActivity", "Open"),
-                  },
-                ]
-              : []),
-            ...(item.canReflect ? [{ id: "reflect", label: t("agents.reflectActivity", "Reflect") }] : []),
-          ],
-        },
-      }))}
-      end={query.end}
+      items={items}
+      upcoming={query.data?.upcoming ?? []}
+      end={query.data?.threadId === queryThread ? query.end : undefined}
       onRetry={
         error
           ? undefined
@@ -77,16 +88,44 @@ export function AgentActivity({ client, agentId, t }: ScreenProps) {
               void query.retry();
             }
       }
-      onDraft={(value) => {
-        draftRef.current = value;
-        setDraft(value);
+      onDraft={(value, draftKey = "") => {
+        setDrafts((current) => ({ ...current, [draftKey]: value }));
       }}
-      onSubmit={() => {
-        void send();
+      onSubmit={(prompt, threadId) => {
+        if (!enabled || busy) return;
+        const draftKey = threadId ?? "";
+        void run(async () => {
+          const attachments = [];
+          for (const file of files[draftKey] ?? []) attachments.push(await attach(file));
+          const task = prompt || t("agents.filesOnly", "Files attached.");
+          const result = await sendTask(task, enabled, threadId, attachments);
+          if (!result) return;
+          if (!result.requestId) {
+            setError({
+              threadId,
+              message: result.reason ?? t("agents.taskUnaccepted", "Review the task or retry. Your draft is kept."),
+            });
+            return;
+          }
+          setFiles((current) => ({ ...current, [draftKey]: [] }));
+          setDrafts((current) => {
+            if (current[draftKey]?.trim() !== prompt.trim()) return current;
+            const remaining = { ...current };
+            delete remaining[draftKey];
+            return remaining;
+          });
+
+          setSentId(result.id);
+          await query.refresh();
+        }, threadId);
       }}
-      onSettings={() => {
-        void run(() => client.commands["open-settings"]({ agentId }));
+      onCancelUpcoming={({ id, dueAt }) => {
+        void run(async () => {
+          await client.commands["ui.activity.cancel"]({ agentId, routineId: id, dueAt });
+          await query.refresh();
+        });
       }}
+      onThread={setQueryThread}
       onToggle={(enabled) => {
         void run(async () => {
           if (!query.data) return;

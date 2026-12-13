@@ -91,7 +91,7 @@ export const pause = defineCommand({
   params: { routineId, expectedRevision, enabled: params.boolean({ label: "Enabled" }) },
   run: (ctx, input) => pauseRoutine(ctx, input.routineId, input.expectedRevision, input.enabled ?? false),
 });
-const run = defineCommand({
+export const run = defineCommand({
   id: "routines.run",
   title: l10n("routines.run", "Run routine now"),
   cli: true,

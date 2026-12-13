@@ -1,13 +1,14 @@
 import { defineExtension, defineKeybinding, defineSkill, l10n, packageAsset } from "@pstdio/sdk/extensions";
 import { openProjectAgent } from "./src/agent-directory";
 import { uiCommands } from "./src/agent-ui";
+import { agentContextResource } from "./src/agent-ui-views";
 import { agentWorkspace } from "./src/agent-workspace";
 import { commands } from "./src/commands";
 import { editorCommands, editorPages, editorViews } from "./src/editors";
 import { externalApprovalPage, externalApprovalView } from "./src/external-approval-ui";
 import { externalTargetCommands } from "./src/external-targets";
 import { historyCommands } from "./src/history-commands";
-import { agentIndex, memoryIndex, runIndex } from "./src/indexes";
+import { agentIndex, channelApprovalIndex, memoryIndex, runIndex } from "./src/indexes";
 import { learningCompletionHook, learningDispatch, learningSchedule } from "./src/learning-automation";
 import { learningCommands } from "./src/learning-commands";
 import { learningIndex } from "./src/learning-storage";
@@ -35,11 +36,19 @@ export default defineExtension({
   hooks: [learningCompletionHook],
   schedules: [routineSchedule, learningSchedule],
   workspaceTypes: [agentWorkspace],
-  storageIndexes: [agentIndex, memoryIndex, runIndex, routineIndex, occurrenceIndex, learningIndex],
-  resourceKinds: [agentResource, runResource, ...routineResources, learningResource],
+  storageIndexes: [
+    agentIndex,
+    channelApprovalIndex,
+    memoryIndex,
+    runIndex,
+    routineIndex,
+    occurrenceIndex,
+    learningIndex,
+  ],
+  resourceKinds: [agentResource, agentContextResource, runResource, ...routineResources, learningResource],
   views: [...views, ...editorViews, ...routineViews, ...learningViews, externalApprovalView],
   pages: [...pages, ...editorPages, ...routinePages, ...learningPages, externalApprovalPage],
-  navigationItems: [agentsNavigation],
+  navigationTrees: [agentsNavigation],
   keybindings: [
     defineKeybinding({
       id: "create-agent",

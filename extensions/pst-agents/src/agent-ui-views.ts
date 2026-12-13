@@ -1,6 +1,18 @@
-import { definePage, defineView, l10n, packageAsset, workbenchModes } from "@pstdio/sdk/extensions";
+import {
+  definePage,
+  defineResourceKind,
+  defineView,
+  l10n,
+  packageAsset,
+  type ResourceRef,
+  workbenchModes,
+} from "@pstdio/sdk/extensions";
 import { agentsPageReference } from "./navigation";
-import { agentKind } from "./profiles";
+export const agentContextKind = "persistent-agent-context";
+export const agentContextResource = defineResourceKind({
+  id: agentContextKind,
+  label: l10n("agents.context", "Context"),
+});
 
 export const agentActivityView = defineView({
   id: "agent-activity",
@@ -8,13 +20,13 @@ export const agentActivityView = defineView({
   body: {
     kind: "webview",
     entry: packageAsset("./ui/activity-entry.tsx", import.meta.url),
-    capabilities: ["commands.execute", "navigation.open"],
+    capabilities: ["commands.execute", "navigation.open", "files.upload", "editing.session"],
   },
 });
 
 export const agentSettingsView = defineView({
   id: "agent-settings-content",
-  title: l10n("agents.settings", "Settings"),
+  title: l10n("agents.context", "Context"),
   body: {
     kind: "webview",
     entry: packageAsset("./ui/settings-entry.tsx", import.meta.url),
@@ -24,14 +36,31 @@ export const agentSettingsView = defineView({
 
 export const agentSettingsPage = definePage({
   id: "agent-settings",
-  title: l10n("agents.settings", "Settings"),
+  title: l10n("agents.context", "Context"),
   path: "settings",
   mode: workbenchModes.project,
   parent: agentsPageReference,
-  resource: { kinds: [{ kind: "resource-kind", id: agentKind }] },
+  resource: { kinds: [{ kind: "resource-kind", id: agentContextKind }] },
   params: {
+    "context-agent": { type: "string" },
     "settings-tab": { type: "string", default: "instructions", values: ["instructions", "memory", "routines"] },
   },
   main: { kind: "view", view: agentSettingsView.ref, cardinality: "one", presentation: "page" },
   slots: [],
 });
+
+export const settingsSections = [
+  { id: "instructions", label: l10n("agents.identity", "Instructions"), icon: "file-text" },
+  { id: "memory", label: l10n("agents.memories", "Memories"), icon: "brain" },
+  { id: "routines", label: l10n("routines.title", "Routines"), icon: "clock" },
+] as const;
+
+export function settingsTarget(agent: ResourceRef, section: (typeof settingsSections)[number]["id"]) {
+  const label = settingsSections.find(({ id }) => id === section)?.label.default ?? section;
+  return {
+    kind: "page" as const,
+    page: agentSettingsPage.ref,
+    resource: { ...agent, type: agentContextKind, id: `${agent.id}:${section}`, label },
+    params: { "settings-tab": section, "context-agent": agent.id },
+  };
+}

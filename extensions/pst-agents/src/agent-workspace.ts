@@ -89,7 +89,7 @@ export const agentWorkspace = defineWorkspaceType({
     await requireDevice(ctx, agent);
     const dir = folder(snapshot, input.workspaceId);
     const root = await workspaceRoot(ctx, dir);
-    const names = ["SOUL.md", "MEMORY.md", "AGENTS.md"];
+    const names = ["INSTRUCTIONS.md", "MEMORY.md", "AGENTS.md"];
     await Promise.all(names.map((name) => assertWorkspacePath(join(root, name))));
     const files = extensionFiles(ctx);
     const [identity, memory] = await Promise.all([
@@ -97,7 +97,7 @@ export const agentWorkspace = defineWorkspaceType({
       readMemory(ctx.storage, agent.id, snapshot.memoryRevision),
     ]);
     try {
-      await files.writeText(`${dir}/SOUL.md`, identity.markdown);
+      await files.writeText(`${dir}/INSTRUCTIONS.md`, identity.markdown);
       await files.writeText(`${dir}/MEMORY.md`, memory.markdown);
       await files.writeText(
         `${dir}/AGENTS.md`,

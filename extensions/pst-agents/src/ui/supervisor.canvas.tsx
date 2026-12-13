@@ -1,152 +1,169 @@
-import { Button, Card, HStack, Stack, Text } from "@chakra-ui/react";
-import { ChakraProvider, psTheme } from "@pstdio/ui";
-import { ParamEditor } from "@pstdio/ui/param-editor";
-import { MarkdownEditor, RichMessage } from "@pstdio/ui/rich-text";
+import { Stack, Text } from "@chakra-ui/react";
+import { MarkdownEditor } from "@pstdio/ui/rich-text";
 import { useState } from "react";
-import { learningProposalDecision, learningProposalTextFields } from "../learning-proposal-fields";
-import { ActivityView } from "./activity-view";
+import { type ActivityTurn, ActivityView } from "./activity-view";
+import { PreviewHeader } from "./instructions-preview";
 import { SettingsView } from "./settings-view";
+import { PreviewMemories, usePreviewRoutines } from "./supervisor-preview";
 
-export default { title: "Agents/Supervisor", fullscreen: true };
-export function Supervisor() {
-  const [settings, setSettings] = useState(false);
+export default { title: "Extensions/Agents/Supervisor", fullscreen: true };
+
+const t = (_: string, fallback?: string) => fallback?.replace("{{name}}", "Supervisor") ?? "";
+
+export function Activity() {
+  const [files, setFiles] = useState<Record<string, File[]>>({});
+  const [sentId, setSentId] = useState<string>();
   const [enabled, setEnabled] = useState(true);
-  const [draft, setDraft] = useState("");
-  const [submitted, setSubmitted] = useState<string[]>([]);
-  const [instructions, setInstructions] = useState("Help me maintain this project. Ask before contacting anyone.");
-  const [memory, setMemory] = useState("Run focused checks before proposing a change.");
-  const [prompt, setPrompt] = useState("Review the open tickets and tell me what needs attention.");
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [session, setSession] = useState<string>();
+  const routines = usePreviewRoutines(t, enabled);
+  const [items, setItems] = useState<ActivityTurn[]>(() => [
+    {
+      id: "first",
+      threadId: "first",
+      actor: { name: "You" },
+      createdAt: new Date(Date.now() - 24 * 60000).toISOString(),
+      markdown: "Review the open tickets and pick the next issue.",
+      answer: {
+        createdAt: Date.now() - 23 * 60000,
+        text: "**PS-148** was the next priority. I moved it to Active and linked the investigation notes.",
+        truncated: false,
+      },
+      actions: [
+        {
+          id: "move",
+          summary: "Moved PS-148 from Todo to Active",
+          createdAt: new Date(Date.now() - 24 * 60000).toISOString(),
+        },
+      ],
+      status: "completed",
+      startsSession: true,
+      canReply: true,
+      canReflect: false,
+      canOpen: true,
+      needsResolution: false,
+    },
+    {
+      id: "follow-up",
+      threadId: "first",
+      actor: { name: "You" },
+      createdAt: new Date(Date.now() - 9 * 60000).toISOString(),
+      markdown: "What happens when the ticket list is narrow?",
+      answer: {
+        text: "The status and priority icons wrap below the title. I’ll keep them on the same row and let the title truncate first.\n\nI’ll also keep the full title available on hover and keyboard focus.",
+        createdAt: Date.now() - 8 * 60000,
+        truncated: false,
+      },
+      actions: [],
+      status: "completed",
+      startsSession: false,
+      canReply: true,
+      canReflect: false,
+      canOpen: true,
+      needsResolution: false,
+    },
+  ]);
+
   return (
-    <ChakraProvider value={psTheme}>
-      {settings ? (
-        <Stack h="100dvh" minH="0" gap="0">
-          <Button size="sm" alignSelf="start" variant="ghost" onClick={() => setSettings(false)}>
-            Back to Activity
-          </Button>
-          <SettingsView
-            t={(_, fallback) => fallback ?? ""}
-            instructions={
-              <Stack gap="md">
-                <Text>Instructions (SOUL.md)</Text>
-                <MarkdownEditor
-                  isEditable
-                  ariaLabel="Instructions"
-                  defaultState={instructions}
-                  onChange={setInstructions}
-                  fullWidth
-                />
-                <Button size="sm" onClick={() => setSettings(false)}>
-                  Save instructions
-                </Button>
-              </Stack>
-            }
-            memory={
-              <Card.Root variant="outline">
-                <Card.Body gap="md">
-                  <RichMessage key={memory} defaultState={memory} fullWidth />
-                  <MarkdownEditor
-                    isEditable
-                    ariaLabel="Memory entry"
-                    defaultState={memory}
-                    onChange={setMemory}
-                    fullWidth
-                  />
-                  <HStack>
-                    <Button size="sm" onClick={() => setSettings(false)}>
-                      Save entry
-                    </Button>
-                    <Button size="sm" variant="ghost" colorPalette="red" onClick={() => setMemory("")}>
-                      Remove
-                    </Button>
-                  </HStack>
-                </Card.Body>
-              </Card.Root>
-            }
-            routines={
-              <Card.Root variant="outline">
-                <Card.Body gap="md">
-                  <Text>Daily at 09:00 · Europe/Stockholm</Text>
-                  <MarkdownEditor
-                    isEditable
-                    ariaLabel="Routine prompt"
-                    defaultState={prompt}
-                    onChange={setPrompt}
-                    fullWidth
-                  />
-                  <Button size="sm" onClick={() => setSettings(false)}>
-                    Save routine
-                  </Button>
-                </Card.Body>
-              </Card.Root>
-            }
-          />
-        </Stack>
-      ) : (
-        <ActivityView
-          t={(_, fallback) => fallback ?? ""}
-          enabled={enabled}
-          draft={draft}
-          onDraft={setDraft}
-          onSubmit={() => {
-            if (!draft.trim()) return;
-            setSubmitted((tasks) => [...tasks, draft]);
-            setDraft("");
-          }}
-          onToggle={setEnabled}
-          onSettings={() => setSettings(true)}
-          onAction={() => {}}
-          items={[
-            {
-              id: "finished",
-              kind: "message",
-              createdAt: "2026-12-11T09:00:00Z",
-              actor: { name: "Supervisor" },
-              markdown: "Reviewed the open tickets and found two that need attention.",
-              attention: { statusLabel: "Completed" },
-            },
-            ...submitted.map((markdown, index) => ({
-              id: `task-${index}`,
-              kind: "message" as const,
-              createdAt: new Date(2026, 11, 11, 9, index + 1).toISOString(),
-              actor: { name: "You" },
-              markdown,
-              attention: { statusLabel: "Queued" },
-            })),
-          ]}
-        />
-      )}
-    </ChakraProvider>
+    <ActivityView
+      t={t}
+      enabled={enabled}
+      name="Supervisor"
+      queryThread={session}
+      end={
+        session && (
+          <Text mb="sm" textStyle="label/S/medium" color="fg.muted">
+            Session preview
+          </Text>
+        )
+      }
+      drafts={drafts}
+      sentId={sentId}
+      files={files}
+      onFiles={(list, key = "") => setFiles((current) => ({ ...current, [key]: list }))}
+      upcoming={routines.actions}
+      onCancelUpcoming={(action) => routines.cancel(action.id)}
+      items={
+        session
+          ? items
+              .filter((item) => item.threadId === session)
+              .map((item) => ({ ...item, startsSession: false, canOpen: false }))
+          : items
+      }
+      onDraft={(value, key = "") => setDrafts((current) => ({ ...current, [key]: value }))}
+      onSubmit={(prompt, threadId) => {
+        if (!enabled) return;
+        const id = crypto.randomUUID();
+        setSentId(id);
+        setItems((current) => [
+          ...current.map((item) =>
+            item.threadId === threadId && item.status === "running" ? { ...item, status: "completed" } : item,
+          ),
+          {
+            id,
+            threadId: threadId ?? id,
+            actor: { name: "You" },
+            markdown: prompt || "Files attached.",
+            attachments: files[threadId ?? ""],
+            createdAt: new Date().toISOString(),
+            status: "running",
+            answer: null,
+            actions: [],
+            startsSession: !threadId,
+            canOpen: true,
+            canReply: true,
+            canReflect: false,
+            needsResolution: false,
+          },
+        ]);
+        setFiles((current) => ({ ...current, [threadId ?? ""]: [] }));
+        setDrafts((current) => ({ ...current, [threadId ?? ""]: "" }));
+      }}
+      onToggle={setEnabled}
+      onThread={setSession}
+      onAction={(_, id) => setSession(items.find((item) => item.id === id)?.threadId)}
+    />
   );
 }
 
-export function LearningProposal() {
-  const [decision, setDecision] = useState("");
-  const [saved, setSaved] = useState(false);
-  const fields = learningProposalTextFields({
-    source: "Message example\n\nDocument test fixture limits.",
-    before: "Run focused checks.",
-    after: "---\nsource: project guidance\n---\n\nDocument test fixture limits.\n\n<!-- Review this source note. -->",
-  });
+export function Instructions() {
+  const [instructions, setInstructions] = useState("Help me maintain this project. Ask before contacting anyone.");
+  const [editorKey, setEditorKey] = useState(0);
+  const [savedInstructions, setSavedInstructions] = useState(instructions);
   return (
-    <ChakraProvider value={psTheme}>
-      <Stack maxW="2xl" p="md">
-        {saved ? (
-          <Text>{decision === "approve" ? "Applied" : "Rejected"}</Text>
-        ) : (
-          <>
-            <ParamEditor
-              fullWidth
-              params={[...fields, learningProposalDecision]}
-              onChange={(id, value) => {
-                if (id === "decision") setDecision(String(value ?? ""));
-              }}
-            />
-            <Button alignSelf="end" size="sm" disabled={!decision} onClick={() => setSaved(true)}>
-              Apply
-            </Button>
-          </>
-        )}
-      </Stack>
-    </ChakraProvider>
+    <SettingsView
+      t={t}
+      section="instructions"
+      instructions={
+        <Stack gap="md">
+          <PreviewHeader
+            t={t}
+            dirty={instructions !== savedInstructions}
+            onSave={() => setSavedInstructions(instructions)}
+            onReset={() => {
+              setInstructions(savedInstructions);
+              setEditorKey((key) => key + 1);
+            }}
+          />
+          <MarkdownEditor
+            key={editorKey}
+            isEditable
+            ariaLabel="Instructions"
+            defaultState={savedInstructions}
+            onChange={setInstructions}
+            fullWidth
+          />
+        </Stack>
+      }
+    />
   );
+}
+
+export function Memories() {
+  return <SettingsView t={t} section="memory" memory={<PreviewMemories t={t} />} />;
+}
+
+export function Routines() {
+  const routines = usePreviewRoutines(t, true);
+  return <SettingsView t={t} section="routines" routines={routines.panel} />;
 }

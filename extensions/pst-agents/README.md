@@ -8,13 +8,15 @@ Install the extension from the project directory with the path to this package.
 pst extensions add /path/to/extensions/pst-agents
 ```
 
-Open **Supervisor** in project navigation. Choose **Set up Supervisor** and select Codex or OpenCode. Write the Supervisor’s responsibilities in **Settings → Instructions (SOUL.md)**. The saved Supervisor opens directly into **Activity**. Write a task in the composer to start a session, then open its Activity entry to return to the conversation. **Settings** also contains memory cards and routines.
+Expand **Supervisor** in the project navigation panel. Choose **Set up Supervisor** and select Codex or OpenCode. Choose **Instructions** to edit the instructions and **Save** in the header to apply changes. **Reset** restores the last saved instructions. The gear in the header opens **Agent configuration**. **Channels** lists saved destinations and lets you grant, renew or revoke access individually. **Memories** and **Routines** each have their own section.
 
-Each run starts in its own folder under `.pstdio/extension-storage/pstdio.agents/agent-workspaces/`. The extension writes the approved SOUL.md and MEMORY.md revisions there and generates an AGENTS.md for that run. The harness reads it through normal instruction discovery. The task is submitted verbatim, and the extension only writes inside its own folder.
+In **Activity**, type in **Leave a reply…** below the last message in a conversation. Each conversation keeps its own draft. Use the paperclip on the left to attach files. Send a message from the bottom composer to start a separate conversation. Choose the **Open in Sessions** icon in the top right of a conversation to open its full session. The feed lists the next three scheduled routines in local time above the composer. Choose **Cancel this run** beside a scheduled time and confirm to skip that occurrence and keep future runs scheduled.
 
-Activity includes an **Supervisor On** switch. Existing agents default On.
+Each run starts in its own folder under `.pstdio/extension-storage/pstdio.agents/agent-workspaces/`. The extension writes the approved instructions and memory there and generates an AGENTS.md for that run. The harness reads it through normal instruction discovery. The task is submitted verbatim, and the extension only writes inside its own folder.
+
+Use the switch below the Activity composer to turn Supervisor on or off. Existing agents default On.
 Off prevents new manual, scheduled and channel admissions without deleting settings,
-Instructions (SOUL.md), MEMORY.md, run history or sessions. Accepted requests and
+instructions, memory, run history or sessions. Accepted requests and
 reviews may finish and their receipts remain readable. Turn the Supervisor On to resume
 new work; missed routine times are skipped. The switch changes only operational
 state, preserving the saved configuration and document revisions.
@@ -33,11 +35,11 @@ pst pstdio.agents wake --agent-id <agent-id> --key review-2026-12-10 --prompt 'S
 pst pstdio.agents runs list --agent-id <agent-id>
 ```
 
-Supervisor uses the default project folder. Use `--workspace-id` with that folder's ID or shorthand to move a legacy profile to it. Read the profile for `configRevision` before using `configure`, or read SOUL.md with `identity read` before using `identity update`.
+Supervisor uses the default project folder. Use `--workspace-id` with that folder's ID or shorthand to move a legacy profile to it. Read the profile for `configRevision` before using `configure`, or read the current instructions with `identity read` before using `identity update`.
 
 ## Project memory
 
-Keep project facts in MEMORY.md and manage its individual entry cards in **Settings → Memory**. It fits up to 2,200 Unicode code points in NFC-normalized Markdown, including blank lines between entries, with up to 128 entries. An overflowing or stale batch leaves the approved document unchanged. Review the latest saved version before reapplying a stale draft. An entry deleted elsewhere cannot be overwritten by that draft; restoring its content requires explicitly adding a new entry. Typing during a pending save stays in the editor for the next save.
+Keep project facts in MEMORY.md and manage its individual entry cards in **Supervisor → Memories**. It fits up to 2,200 Unicode code points in NFC-normalized Markdown, including blank lines between entries, with up to 128 entries. An overflowing or stale batch leaves the approved document unchanged. Review the latest saved version before reapplying a stale draft. An entry deleted elsewhere cannot be overwritten by that draft; restoring its content requires explicitly adding a new entry. Typing during a pending save stays in the editor for the next save.
 
 ```sh
 pst pstdio.agents memory read --agent-id <agent-id>
@@ -71,7 +73,7 @@ pst extensions check ./extensions/pst-agents
 
 ## Review learned memory
 
-Learning starts off. Open **Settings → Memory → Review learned memory**, then choose **Learning settings**. Explicitly select a qualified **Review executor**, check its displayed destination and exact model, and opt in. Completed task excerpts and current project memory go only to that saved choice. The ordinary task harness is unchanged. An unset, changed or unavailable choice cannot start new inference or silently choose another provider. Existing enabled policies without a saved choice also fail closed.
+Learning starts off. Open **Supervisor → Memories**, then choose **Learning settings** beside **Review proposals**. Explicitly select a qualified **Review executor**, check its displayed destination and exact model, and opt in. Completed task excerpts and current project memory go only to that saved choice. The ordinary task harness is unchanged. An unset, changed or unavailable choice cannot start new inference or silently choose another provider. Existing enabled policies without a saved choice also fail closed.
 
 A successfully completed foreground request can reserve one restricted review. The daily limit is 1–10 reviews per agent per UTC day (10 by default). Reviews use an additional model session and may incur model costs. Each review has a 10 minute limit, at most 128 KiB of selected request context and 16 KiB of candidate output.
 
@@ -79,7 +81,7 @@ The host must provide qualified version 1 `sessions.restricted` execution and ex
 
 Each review freezes that owner-approved executor with its source and memory revisions. The host rechecks the native destination policy immediately before launch. A provider configuration change requires a new owner selection for future work. Already accepted review receipts remain recoverable without redirecting work to the new configuration.
 
-Open a pending proposal to read its source message excerpts, reason and complete before/after memory. Choose **Approve proposed memory** or **Reject proposed memory**, then apply. No choice is selected by default. Approval publishes only the exact proposed MEMORY.md revision. A stale memory or learning policy leaves published memory unchanged; reject the stale proposal and request a new reflection. Learning cannot change SOUL.md, harness settings, privileges or routines, and never publishes skills.
+Open a pending proposal to read its source message excerpts, reason and complete before/after memory. Choose **Approve** or **Reject** in the expanded row. Choose **All reviews** to see earlier decisions without leaving Memories. Approval publishes only the exact proposed MEMORY.md revision. A stale memory or learning policy leaves published memory unchanged; reject the stale proposal and request a new reflection. Learning cannot change instructions, harness settings, privileges or routines, and never publishes skills.
 
 Disabling learning fences new admission, cancels queued reviews and requests native cancellation of active reviews. Late output cannot become a pending proposal or update memory under the old policy. An unavailable cancellation remains visible to the dispatcher until acknowledged. Pending proposals expire after 30 days; terminal review files and records are removed after 90 days. Cleanup only selects profiles assigned to the current device. Unapproved memory snapshots cannot be read, restored or listed as approved history and are removed after 30 days. Approved memory and its minimal source provenance follow the normal memory retention policy.
 
@@ -99,7 +101,7 @@ pst pstdio.agents reflect --agent-id <agent> --run-id <completed-run> --key <ref
 
 ## Daily routines
 
-Open **Settings → Routines → Add routine**. Write a prompt and choose its daily time and timezone. There is no executable or JSON check to configure. The prompt is submitted verbatim with the agent’s separately frozen Instructions and approved memory.
+Open **Context → Routines → Add routine**. Enter a title and a prompt. New routines run daily at 09:00 in your local time zone. Editing a routine keeps its schedule. Use the CLI to set a different schedule. The prompt is submitted verbatim with the agent’s separately frozen Instructions and approved memory.
 
 Pause stops future scheduled tasks. Agent Off prevents new manual, scheduled and channel-triggered work while preserving accepted sessions, configuration and history. The host retains durable occurrence identities and receipt-first recovery across reloads. New routines skip an overlapping occurrence by default; the CLI also supports one coalesced continuation.
 

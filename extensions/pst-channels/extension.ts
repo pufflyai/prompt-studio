@@ -6,10 +6,12 @@ import { connectionCommands, connectionOpened, connectionSchedule } from "./src/
 import { grantCommands } from "./src/grant-commands";
 import { inboxIndexes } from "./src/inbound-store";
 import { channelIndexes } from "./src/store";
+import { supervisorDestinations } from "./src/supervisor-destinations";
 import { channelKeybindings, channelNavigation, channelPages, channelViews } from "./src/views";
 
 export default defineExtension({
   commands: [
+    supervisorDestinations,
     ...Object.values(connectionCommands),
     ...Object.values(inboundCommands),
     ...Object.values(channelCommands),

@@ -7,7 +7,12 @@ import type {
 } from "@pstdio/sdk/extensions";
 import { defineCommand, definePage, defineView, l10n, params, workbenchModes } from "@pstdio/sdk/extensions";
 import { z } from "zod";
-import { agentSettingsView, agentSettingsPage as richSettingsPage } from "./agent-ui-views";
+import {
+  agentSettingsView,
+  agentSettingsPage as richSettingsPage,
+  settingsSections,
+  settingsTarget,
+} from "./agent-ui-views";
 import {
   configure,
   identityUpdate,
@@ -331,21 +336,13 @@ export const openSettings = defineCommand({
   params: {
     agentId: agentParam,
     section: params.select({
-      options: [
-        { value: "instructions", label: "Instructions" },
-        { value: "memory", label: "Memory" },
-        { value: "routines", label: "Routines" },
-      ],
+      options: settingsSections.map(({ id, label }) => ({ value: id, label })),
     }),
   },
   async run(ctx, { agentId, section }) {
     const agent = await ownedAgent(ctx, selectedAgentId(ctx, agentId));
-    ctx.navigation.open({
-      kind: "dialog",
-      page: richSettingsPage.ref,
-      resource: agentRef(ctx, agent),
-      params: { "settings-tab": section ?? "instructions" },
-    });
+    const tab = section === "memory" || section === "routines" ? section : "instructions";
+    ctx.navigation.open({ ...settingsTarget(agentRef(ctx, agent), tab), region: "side", open: "pin" });
   },
 });
 export const openIdentity = openEditor("open-identity", identityPage, "identityRevision");

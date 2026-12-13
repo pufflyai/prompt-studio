@@ -9,6 +9,7 @@ import {
 } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { AgentOff, requireEnabledAgent, withEnabledAgent } from "./agent-state";
+import { changed } from "./events";
 import { externalWorkspace, retireExternalWorkspace } from "./external-workspace";
 import {
   agentRef,
@@ -30,7 +31,7 @@ const installationSchema = z.strictObject({
   channelId: z.string().regex(/^[CDG][A-Z0-9]{2,40}$/),
 });
 
-const policySchema = installationSchema.extend({
+export const policySchema = installationSchema.extend({
   revision: z.string(),
   configRevision: z.string(),
   identityRevision: z.string(),
@@ -94,9 +95,9 @@ const currentTarget = async (
 
 const installationParams = {
   agentId: params.text({ required: true, label: l10n("external.agent", "Agent ID") }),
-  appId: params.text({ required: true, label: l10n("external.app", "Slack app ID") }),
-  teamId: params.text({ required: true, label: l10n("external.team", "Slack workspace ID") }),
-  channelId: params.text({ required: true, label: l10n("external.channel", "Slack channel ID") }),
+  appId: params.text({ required: true, label: l10n("external.app", "App ID") }),
+  teamId: params.text({ required: true, label: l10n("external.team", "Workspace ID") }),
+  channelId: params.text({ required: true, label: l10n("external.channel", "Channel ID") }),
 };
 
 export const externalApprovalParams = {
@@ -122,14 +123,19 @@ const savePolicy = (
     },
   ]);
 
+export const channelContext = (agent: { configRevision: string; identityRevision: string; memoryRevision: string }) =>
+  [agent.configRevision, agent.identityRevision, agent.memoryRevision].join(":");
+
 export const approveExternal = defineCommand({
   id: "external-approve",
-  title: l10n("external.approve", "Approve an agent for a Slack channel"),
+  title: l10n("external.approve", "Manage channel access"),
   params: {
     ...externalApprovalParams,
+    expectedRevision: params.text(),
+    expectedContext: params.text(),
     agentId: params.text({ required: true, resolvedFrom: "resource", label: l10n("external.agent", "Agent ID") }),
   },
-  async run(ctx, { enabled, ...fields }) {
+  async run(ctx, { enabled, expectedRevision, expectedContext, ...fields }) {
     const owner = requireCaller(ctx, "owner");
     const input = installationSchema.parse(fields);
     const { agent, record: savedAgent } = await loadAgent(ctx.storage, input.agentId);
@@ -137,6 +143,11 @@ export const approveExternal = defineCommand({
     if (owner.deviceId !== agent.deviceId) throw unavailable();
     const id = await policyAddress(ctx, input);
     const current = await ctx.storage.records.read(id);
+    const previous = current.exists && !current.deleted ? policySchema.parse(current.value) : undefined;
+    if (expectedRevision !== undefined && expectedRevision !== (previous?.revision ?? "new"))
+      throw new Error("Channel access changed. Review it again.");
+    if (enabled && expectedContext && expectedContext !== channelContext(agent))
+      throw new Error("The saved instructions, memory or configuration changed. Review them again.");
     const policy = {
       ...input,
       configRevision: agent.configRevision,
@@ -147,6 +158,7 @@ export const approveExternal = defineCommand({
       enabled: enabled === true,
     };
     await savePolicy(ctx, current, savedAgent, policy);
+    await changed(ctx, agent.id).catch(() => undefined);
     return { contractVersion: 1 as const, revision: policy.revision, enabled: policy.enabled };
   },
 });
