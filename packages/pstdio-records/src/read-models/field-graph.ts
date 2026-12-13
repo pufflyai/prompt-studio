@@ -26,7 +26,9 @@ export const modelFieldGraph = (definition: ModelDefinition, inputs: NonNullable
   for (const field of fields) checkDependencies(field, new Set());
   const deferred = new Set<string>();
   const isDeferred = (field: string): boolean =>
-    definition.fields[field].derive?.kind === "date" || [...(dependencies.get(field) ?? [])].some(isDeferred);
+    definition.fields[field].derive?.kind === "date" ||
+    definition.fields[field].derive?.kind === "condition" ||
+    [...(dependencies.get(field) ?? [])].some(isDeferred);
   const carriesText = (field: string): boolean => {
     const recipe = definition.fields[field].derive;
     return (

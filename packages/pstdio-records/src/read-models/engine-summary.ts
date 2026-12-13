@@ -1,6 +1,7 @@
 import type { ModelContext } from "./bindings";
 import type { ModelSelectedDescription } from "./engine-projection";
 import { ReadModelError } from "./errors";
+import { modelPredicateFields } from "./sql";
 import type { ModelStorage } from "./storage";
 import type { ModelSummary } from "./summary";
 
@@ -21,7 +22,10 @@ export const summarizeEngineSelection = async (input: {
   if (!definition) throw new ReadModelError("model_input_invalid", "Undeclared model summary");
   const fields = [
     ...(definition.groupBy ?? []),
-    ...Object.values(definition.metrics ?? {}).map((metric) => metric.field),
+    ...Object.values(definition.metrics ?? {}).flatMap((metric) => [
+      metric.field,
+      ...modelPredicateFields(metric.when, input.context.bundle.models[plan.model]),
+    ]),
     ...(definition.fingerprint ?? []),
   ];
   const needed = await storage.profiles.ensure(input.context.bundle, plan, fields, input.signal, definition);

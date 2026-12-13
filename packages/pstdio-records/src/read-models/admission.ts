@@ -32,8 +32,15 @@ const validateMetrics = (
     knownModelField(fields, metric.field);
     if (fields[metric.field].type !== "number" || !["sum", "min", "max"].includes(metric.operation))
       invalidModel("Invalid numeric summary recipe");
-    if ("when" in metric)
-      throw new ReadModelError("model_shape_unsupported", "Conditional summaries require an admitted condition field");
+    const recipe = fields[metric.field].derive;
+    if (
+      metric.when &&
+      (metric.operation !== "sum" ||
+        recipe?.kind !== "expression" ||
+        !("literal" in recipe.expression) ||
+        recipe.expression.literal !== 1)
+    )
+      invalidModel("Conditional review sums require a declared literal-one field");
   }
 };
 
@@ -74,6 +81,15 @@ const validateOrder = (
   }
 };
 
+const validatePlanSummaries = (model: CompiledModel, plan: ModelPlan) => {
+  const fields = model.definition.fields;
+  for (const summary of Object.values(plan.summaries ?? {})) {
+    validateSummary(fields, summary);
+    for (const metric of Object.values(summary.metrics ?? {}))
+      if (metric.when) validateModelPredicate(model, metric.when, {});
+  }
+};
+
 export const validateModelPlan = (
   planName: string,
   plan: ModelPlan,
@@ -89,16 +105,16 @@ export const validateModelPlan = (
   if (!Array.isArray(plan.fields)) invalidModel("A plan needs declared projection fields");
   for (const field of plan.fields) knownModelField(fields, field);
   validateOrder(fields, plan.orderBy, inputs);
-  for (const field of modelPredicateFields(plan.where)) {
+  for (const field of modelPredicateFields(plan.where, model)) {
     knownModelField(fields, field);
     if (isModelFileField(fields[field]))
       throw new ReadModelError("model_shape_unsupported", "This predicate needs its owned file index profile");
   }
   for (const [parameter, descriptor] of Object.entries(plan.parameters ?? {})) {
     modelName(parameter);
-    if (!["string", "number", "boolean", "strings"].includes(descriptor.type))
+    if (!["string", "number", "boolean", "strings", "selection"].includes(descriptor.type))
       invalidModel("Invalid plan parameter type");
   }
   validateModelPredicate(model, plan.where, plan.parameters ?? {});
-  for (const summary of Object.values(plan.summaries ?? {})) validateSummary(fields, summary);
+  validatePlanSummaries(model, plan);
 };

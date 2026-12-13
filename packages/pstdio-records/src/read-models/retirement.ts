@@ -1,6 +1,7 @@
 import type { Store } from "../store/store";
 import { isModelFileField } from "./file-fields";
 import type { ModelInstallations } from "./installations";
+import { removeModelRelations } from "./relation-state";
 import { modelTable } from "./sql";
 import type { ModelStatements } from "./statements";
 import type { ModelDefinition } from "./types";
@@ -70,7 +71,8 @@ export class ModelRetirement {
       .get("SELECT item FROM rm_dirty WHERE model=? ORDER BY item LIMIT ?")
       .all(id, ROWS - rows.length) as { item: string }[];
     for (const row of dirty) this.statements.get("DELETE FROM rm_dirty WHERE model=? AND item=?").run(id, row.item);
-    if (rows.length || dirty.length) return false;
+    const related = removeModelRelations(id, this.statements, Math.max(0, ROWS - rows.length - dirty.length));
+    if (rows.length || dirty.length || related) return false;
     this.statements.get("DELETE FROM rm_resets WHERE model=?").run(id);
     this.statements.get("DELETE FROM rm_models WHERE id=?").run(id);
     this.profiles?.removed(id);

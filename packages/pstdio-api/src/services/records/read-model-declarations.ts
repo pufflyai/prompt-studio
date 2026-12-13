@@ -1,7 +1,7 @@
 import type { RecordReadModelBundle } from "pstdio-api-contracts/extension-kernel";
 import type { ModelBundle, Schema } from "pstdio-records";
 import { jsonSchema } from "pstdio-sync-contracts";
-import { kindName } from "./identity";
+import { kindName, recordId } from "./identity";
 import { recordModelError } from "./read-model-inputs";
 import type { RecordModelDeclarationSnapshot } from "./read-model-types";
 
@@ -38,6 +38,8 @@ export const qualifyRecordModelDeclaration = (owner: string, schema: Schema, def
     for (const kind of kinds)
       if (!schema[kind]) throw recordModelError("model_input_invalid", `Undeclared source kind: ${kind}`);
     model.kinds = kinds;
+    for (const field of Object.values(model.fields))
+      if (field.derive?.kind === "itemKey") field.derive.prefix = recordId(owner, field.derive.prefix);
   }
   // Preserve all members: Core explicitly refuses profiles it has not implemented.
   return data as unknown as ModelBundle;

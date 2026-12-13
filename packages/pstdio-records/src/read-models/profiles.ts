@@ -13,7 +13,8 @@ import {
   profileModel,
 } from "./profile-layout";
 import { ProfileState } from "./profile-state";
-import { registerModelStorage } from "./registration";
+import { registerModelStorage, registerRelationIndexes } from "./registration";
+import { modelRelationWitness, projectModelSource, validateRelationWitness } from "./relation-project";
 import type { ModelStatements } from "./statements";
 import type { CompiledBundle, CompiledModel, ModelPlan, ModelSummaryDefinition } from "./types";
 import type { ModelValueStore } from "./value-store";
@@ -231,6 +232,7 @@ export class ModelProfiles {
         { ...bundle, definition, models: { [model.name]: model } },
         model,
       );
+      registerRelationIndexes(this.statements, [model], [spec.plan]);
     });
     return model;
   }
@@ -317,8 +319,11 @@ export class ModelProfiles {
       vdel: number;
     } | null;
     if (!row || row.vdel || !runtime.model.definition.kinds.includes(row.kind)) return undefined;
-    const current = runtime.model.extract(JSON.parse(row.val))[field];
-    return typeof current === "string" ? { value: current, source: row.val } : undefined;
+    const related = modelRelationWitness(runtime.model, this.statements);
+    const current = projectModelSource(runtime.model, { ...row, id: item }, this.statements)[field];
+    return typeof current === "string"
+      ? { value: current, source: row.val, check: () => validateRelationWitness(related, this.statements) }
+      : undefined;
   }
 
   close() {

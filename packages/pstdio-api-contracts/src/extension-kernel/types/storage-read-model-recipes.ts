@@ -47,7 +47,7 @@ export type RecordModelPredicate =
   | { any: readonly RecordModelPredicate[] }
   | { not: RecordModelPredicate }
   | { test: RecordModelExpression }
-  | { relation: string; where?: RecordModelPredicate }
+  | { relation: string; where?: RecordModelPredicate; selectionParameter?: string }
   | {
       field: string;
       op: "eq" | "ne" | "gt" | "gte" | "lt" | "lte" | "in" | "notIn" | "contains" | "overlaps" | "containsAll";
@@ -71,7 +71,12 @@ export interface RecordModelField {
     | { kind: "expression"; expression: RecordModelExpression }
     | { kind: "date"; field: string; viewerParameter: string; part: "day" | "text" | "timestamp" }
     | { kind: "enum"; field: string; optionsParameter: string; mode: "first-known" | "known-array" | "rank" | "group" }
-    | { kind: "itemKey"; prefix: string; codec: "utf16hex-v1" };
+    | { kind: "itemKey"; prefix: string; codec: "utf16hex-v1" }
+    | {
+        kind: "condition";
+        cases: readonly { when: RecordModelPredicate; value: JsonValue }[];
+        otherwise: JsonValue;
+      };
   lookup?: { relation: string; field: string };
 }
 

@@ -8,6 +8,9 @@ import {
 import type { Json, JsonObject } from "../core/types";
 import { ReadModelError } from "./errors";
 import { profileRecipeValue, validateProfileRecipe } from "./profile-recipes";
+import { conditionDependencies, modelCondition } from "./relation-condition";
+import { modelItemKey, validateItemKey } from "./relation-keys";
+import type { ModelRelatedTest, ModelRowIdentity } from "./relation-types";
 import type { ModelField, ModelInputDefinition } from "./types";
 
 export const modelHash = (value: Json) => createHash("sha256").update(canonicalJson(value)).digest("hex");
@@ -54,10 +57,20 @@ export const modelFieldValue = (
   field: ModelField,
   resolve: (name: string) => Json | undefined,
   parameters: JsonObject,
+  identity?: ModelRowIdentity,
+  related?: ModelRelatedTest,
 ) => {
   let current = modelPath(value, field.path ?? []);
   const recipe = field.derive;
-  if (recipe?.kind === "string") current = String(current);
+  if (recipe?.kind === "condition") {
+    current = recipe.otherwise;
+    for (const entry of recipe.cases)
+      if (modelCondition(entry.when, resolve, related)) {
+        current = entry.value;
+        break;
+      }
+  } else if (recipe?.kind === "itemKey") current = identity ? modelItemKey(identity.id, recipe.prefix) : undefined;
+  else if (recipe?.kind === "string") current = String(current);
   else if (recipe?.kind === "timestamp") {
     const instant = typeof current === "string" ? Date.parse(current) : Number.NaN;
     current = Number.isFinite(instant) ? instant : undefined;
@@ -73,7 +86,9 @@ const validateLocalField = (field: ModelField) => {
     throw new ReadModelError("model_input_invalid", "Invalid projected field type");
   if (
     field.derive &&
-    !["string", "timestamp", "expression", "enum", "markdownTitle", "date"].includes(field.derive.kind)
+    !["string", "timestamp", "expression", "enum", "markdownTitle", "date", "itemKey", "condition"].includes(
+      field.derive.kind,
+    )
   )
     throw new ReadModelError("model_shape_unsupported", "The declared projection recipe is not admitted");
   if (field.derive?.kind === "enum" && !["group", "rank"].includes(field.derive.mode))
@@ -96,7 +111,11 @@ export const validateModelField = (
   inputs: Readonly<Record<string, ModelInputDefinition>>,
 ) => {
   validateLocalField(field);
-  const dependencies = validateProfileRecipe(field, names, inputs);
+  validateItemKey(field);
+  const dependencies = new Set([
+    ...validateProfileRecipe(field, names, inputs),
+    ...conditionDependencies(field, names),
+  ]);
   if (field.derive?.kind === "expression") {
     validateStorageExpression(
       field.derive.expression,

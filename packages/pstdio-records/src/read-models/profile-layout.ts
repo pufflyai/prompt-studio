@@ -2,6 +2,7 @@ import { release, version } from "node:os";
 import type { Json, JsonObject } from "../core/types";
 import { ReadModelError } from "./errors";
 import { profileViewer } from "./profile-recipes";
+import { modelPredicateTargets, modelRelationNodes } from "./relation-project";
 import { modelPredicateFields } from "./sql";
 import type { CompiledBundle, CompiledModel, ModelField, ModelOrder, ModelPlan, ModelSummaryDefinition } from "./types";
 import { modelHash } from "./values";
@@ -54,7 +55,7 @@ export const needsModelProfile = (model: CompiledModel, plan: ModelPlan, selecte
   plan.orderBy.some((order) => order.localeParameter !== undefined) ||
   profileDependencies(model, [
     ...selected,
-    ...modelPredicateFields(plan.where),
+    ...modelPredicateFields(plan.where, model),
     ...plan.orderBy.map((order) => order.field),
   ]).some((field) => model.deferred?.has(field));
 
@@ -87,7 +88,7 @@ export const makeProfileSpec = (
 ): ProfileSpec => {
   const fields = profileDependencies(model, [
     ...selected,
-    ...modelPredicateFields(plan.where),
+    ...modelPredicateFields(plan.where, model),
     ...plan.orderBy.map((order) => order.field),
   ]);
   const descriptors: Record<string, ModelField> = Object.fromEntries(
@@ -130,9 +131,19 @@ export const makeProfileSpec = (
     columns.push(column);
     orderBy.push({ field: column.rank, direction: "asc" }, { field: column.key, direction: order.direction });
   }
-  const definition = { kinds: model.definition.kinds, fields: descriptors };
+  const definition = {
+    kinds: model.definition.kinds,
+    fields: descriptors,
+    ...(model.definition.relations ? { relations: model.definition.relations } : {}),
+  };
   const { summaries: _summaries, ...sourcePlan } = plan;
   const lowered = { ...sourcePlan, orderBy, ...(summary ? { summaries: { selected: summary } } : {}) };
+  const related = [
+    ...new Set([
+      ...modelPredicateTargets(model, plan.where),
+      ...modelRelationNodes(model, fields).map((node) => model.relations![node.relation].target.id),
+    ]),
+  ].sort();
   const logical = modelHash([
     bundle.owner,
     definition as unknown as Json,
@@ -140,6 +151,7 @@ export const makeProfileSpec = (
     effectiveParameters(model, fields),
     columns.map((column) => column.dictionary),
     fields.some((field) => model.deferred?.has(field)) ? profileRuntime() : null,
+    ...(related.length ? [["relation-dependencies-v1", model.id, related]] : []),
   ]);
   return { logical, base: model, fields, columns, plan: lowered, definition };
 };
@@ -150,9 +162,13 @@ export const profileModel = (spec: ProfileSpec, generations: readonly string[]):
   definition: spec.definition,
   fields: Object.keys(spec.definition.fields),
   parameters: spec.base.parameters,
+  context: spec.base.context,
+  relationBase: spec.base.id,
+  relations: spec.base.relations,
   deferred: new Set(),
-  extract(value) {
-    const fields = spec.base.extract(value, spec.fields);
+  extract(value, selected, identity, related) {
+    if (selected) return spec.base.extract(value, selected, identity, related);
+    const fields = spec.base.extract(value, spec.fields, identity, related);
     for (const column of spec.columns) {
       const current = fields[column.field];
       if (typeof current === "string") fields[column.value] = current;

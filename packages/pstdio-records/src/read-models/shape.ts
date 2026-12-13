@@ -44,6 +44,17 @@ const expression = (value: unknown, depth = 0) => {
   }
 };
 
+const scalarPredicate = (node: Record<string, unknown>) => {
+  keys(node, ["field", "op", "value"]);
+  if (["missing", "empty", "notEmpty"].includes(String(node.op))) {
+    if (Object.hasOwn(node, "value")) invalid("Unary model predicates have no value");
+  } else if (!Object.hasOwn(node, "value")) invalid("Model predicate needs a value");
+  if (node.value && typeof node.value === "object" && !Array.isArray(node.value)) {
+    const input = object(node.value);
+    if (Object.hasOwn(input, "parameter")) keys(input, ["parameter"]);
+  }
+};
+
 const predicate = (value: unknown, depth = 0) => {
   if (depth > 8) invalid("Model predicate is too deep");
   const node = object(value);
@@ -57,17 +68,14 @@ const predicate = (value: unknown, depth = 0) => {
   } else if (Object.hasOwn(node, "not")) {
     keys(node, ["not"]);
     visit(node.not);
-  } else if (Object.hasOwn(node, "test") || Object.hasOwn(node, "relation")) {
-    throw new ReadModelError("model_shape_unsupported", "This predicate needs its indexed profile");
+  } else if (Object.hasOwn(node, "test")) {
+    keys(node, ["test"]);
+    expression(node.test);
+  } else if (Object.hasOwn(node, "relation")) {
+    keys(node, ["relation", "where", "selectionParameter"]);
+    if (node.where !== undefined) visit(node.where);
   } else {
-    keys(node, ["field", "op", "value"]);
-    if (["missing", "empty", "notEmpty"].includes(String(node.op))) {
-      if (Object.hasOwn(node, "value")) invalid("Unary model predicates have no value");
-    } else if (!Object.hasOwn(node, "value")) invalid("Model predicate needs a value");
-    if (node.value && typeof node.value === "object" && !Array.isArray(node.value)) {
-      const input = object(node.value);
-      if (Object.hasOwn(input, "parameter")) keys(input, ["parameter"]);
-    }
+    scalarPredicate(node);
   }
 };
 
@@ -84,7 +92,16 @@ const field = (value: unknown) => {
   } else if (recipe.kind === "enum") keys(recipe, ["kind", "field", "optionsParameter", "mode"]);
   else if (recipe.kind === "markdownTitle") keys(recipe, ["kind", "fallbackPath", "empty"]);
   else if (recipe.kind === "date") keys(recipe, ["kind", "field", "viewerParameter", "part"]);
-  else throw new ReadModelError("model_shape_unsupported", "This recipe needs its indexed profile");
+  else if (recipe.kind === "itemKey") keys(recipe, ["kind", "prefix", "codec"]);
+  else if (recipe.kind === "condition") {
+    keys(recipe, ["kind", "cases", "otherwise"]);
+    if (!Object.hasOwn(recipe, "otherwise")) invalid("A condition needs its otherwise literal");
+    list(recipe.cases, (entry) => {
+      const branch = keys(entry, ["when", "value"]);
+      if (!Object.hasOwn(branch, "value")) invalid("A condition needs a literal result");
+      predicate(branch.when);
+    });
+  } else throw new ReadModelError("model_shape_unsupported", "This recipe needs its indexed profile");
 };
 
 const summary = (value: unknown) => {
@@ -95,7 +112,12 @@ const plan = (value: unknown) => {
   const node = keys(value, ["model", "parameters", "fields", "where", "orderBy", "summaries", "view"]);
   if (node.parameters !== undefined)
     entries(node.parameters, (entry) => {
-      const parameter = keys(entry, ["type", "optional"]);
+      const parameter = keys(entry, ["type", "optional", "nullable", "model", "plans"]);
+      if (
+        parameter.nullable !== undefined &&
+        (typeof parameter.nullable !== "boolean" || !["string", "number", "boolean"].includes(String(parameter.type)))
+      )
+        invalid("Nullable parameters require an explicitly declared scalar type");
       if (parameter.optional !== undefined && typeof parameter.optional !== "boolean")
         invalid("Invalid optional plan parameter");
     });
@@ -137,6 +159,11 @@ export const validateModelBundleShape = (value: unknown) => {
     (value) => {
       const model = keys(value, ["kinds", "fields", "relations", "hierarchy"]);
       entries(model.fields, field);
+      if (model.relations !== undefined)
+        entries(model.relations, (edge) => {
+          const relation = keys(edge, ["model", "on"]);
+          list(relation.on, (on) => keys(on, ["sourceField", "targetField", "op"]));
+        });
     },
     true,
   );

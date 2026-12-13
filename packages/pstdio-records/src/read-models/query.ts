@@ -3,6 +3,8 @@ import type { Json, JsonObject } from "../core/types";
 import { ReadModelError } from "./errors";
 import { isModelFileField } from "./file-fields";
 import { modelWhereSql } from "./predicate";
+import { type ModelRangePartition, mergeModelRanges, modelMembershipRanges } from "./relation-ranges";
+import type { ModelSelectionResolver } from "./relation-types";
 import {
   modelFieldTypeSql,
   modelFixedNullRanks,
@@ -12,7 +14,7 @@ import {
   modelValueSql,
 } from "./sql";
 import type { ModelStatements } from "./statements";
-import type { CompiledModel, ModelOrder, ModelPlan, ModelProjection } from "./types";
+import type { CompiledModel, ModelOrder, ModelParameter, ModelPlan, ModelProjection } from "./types";
 import { ModelValueUnavailable } from "./value-file-io";
 
 export interface ModelQueryRow {
@@ -25,21 +27,25 @@ export interface ModelPage {
   after?: SQLQueryBindings[];
 }
 export interface ModelQuerySpec {
+  partition?: ModelRangePartition;
   sql: string;
   bindings: SQLQueryBindings[];
 }
+
+const validModelArgument = (descriptor: ModelParameter | undefined, value: Json) => {
+  if (!descriptor) return false;
+  if (value === null) return "nullable" in descriptor && descriptor.nullable === true;
+  if (descriptor.type === "strings") return Array.isArray(value) && value.every((part) => typeof part === "string");
+  const type = descriptor.type === "selection" ? "string" : descriptor.type;
+  return typeof value === type && (typeof value !== "number" || Number.isFinite(value));
+};
 
 export const modelArguments = (plan: ModelPlan, input: JsonObject = {}) => {
   if (!input || typeof input !== "object" || Array.isArray(input))
     throw new ReadModelError("model_input_invalid", "Plan arguments must be an object");
   const declared = plan.parameters ?? {};
   for (const [key, value] of Object.entries(input)) {
-    const type = declared[key]?.type;
-    const valid =
-      type === "strings"
-        ? Array.isArray(value) && value.every((part) => typeof part === "string")
-        : typeof value === type;
-    if (!type || !valid || (typeof value === "number" && !Number.isFinite(value)))
+    if (!validModelArgument(declared[key], value))
       throw new ReadModelError("model_input_invalid", `Invalid plan argument: ${key}`);
   }
   for (const [key, value] of Object.entries(declared)) {
@@ -67,8 +73,42 @@ export const modelQuerySpecs = (
   columns: readonly string[],
   order: readonly ModelOrder[],
   after?: readonly SQLQueryBindings[],
-) => {
-  const where = modelWhereSql(model, plan.where, args);
+  resolveSelection?: ModelSelectionResolver,
+  columnBindings: readonly SQLQueryBindings[] = [],
+  splitRanges = true,
+): ModelQuerySpec[] => {
+  const ranges = splitRanges ? modelMembershipRanges(plan.where, args) : undefined;
+  if (ranges)
+    return ranges.flatMap((where, id) => {
+      const partition: ModelRangePartition = {
+        id,
+        keys: modelOrderColumns(model, order),
+        resume: (keys) =>
+          modelQuerySpecs(
+            model,
+            { ...plan, where },
+            args,
+            columns,
+            order,
+            keys,
+            resolveSelection,
+            columnBindings,
+            false,
+          ),
+      };
+      return modelQuerySpecs(
+        model,
+        { ...plan, where },
+        args,
+        columns,
+        order,
+        after,
+        resolveSelection,
+        columnBindings,
+        false,
+      ).map((spec) => ({ ...spec, partition }));
+    });
+  const where = modelWhereSql(model, plan.where, args, { parameters: plan.parameters, resolveSelection });
   const keys = modelOrderColumns(model, order);
   const fixed = new Set(modelFixedNullRanks(plan.where, args));
   const selected = [...columns, ...keys.map((key, index) => `${key.sql} AS k${index}`)].join(",");
@@ -77,7 +117,8 @@ export const modelQuerySpecs = (
     .map((key) => `${key.sql} ${key.direction}`)
     .join(",");
   const root = `SELECT ${selected} FROM ${modelTable(model.id)} WHERE ${where.sql}`;
-  if (!after) return [{ sql: `${root} ORDER BY ${ordered} LIMIT ? OFFSET ?`, bindings: where.bindings }];
+  if (!after)
+    return [{ sql: `${root} ORDER BY ${ordered} LIMIT ? OFFSET ?`, bindings: [...columnBindings, ...where.bindings] }];
   if (after.length !== keys.length || after.some((value) => typeof value !== "string" && typeof value !== "number"))
     throw new ReadModelError("model_input_invalid", "Invalid model cursor tuple");
   return keys
@@ -93,7 +134,7 @@ export const modelQuerySpecs = (
         .join(",");
       return {
         sql: `${root} AND ${range} ORDER BY ${suffix} LIMIT ? OFFSET ?`,
-        bindings: [...where.bindings, ...after.slice(0, index + 1)],
+        bindings: [...columnBindings, ...where.bindings, ...after.slice(0, index + 1)],
       };
     })
     .reverse();
@@ -103,10 +144,24 @@ export const modelRowKeys = (row: ModelQueryRow, count: number) =>
   Array.from({ length: count }, (_, index) => row[`k${index}`]);
 
 export class ModelQuery {
-  constructor(private readonly statements: ModelStatements) {}
+  constructor(
+    private readonly statements: ModelStatements,
+    private readonly resolveSelection?: ModelSelectionResolver,
+  ) {}
+  specs(
+    model: CompiledModel,
+    plan: ModelPlan,
+    args: JsonObject,
+    columns: readonly string[],
+    order: readonly ModelOrder[],
+    after?: readonly SQLQueryBindings[],
+    columnBindings: readonly SQLQueryBindings[] = [],
+  ) {
+    return modelQuerySpecs(model, plan, args, columns, order, after, this.resolveSelection, columnBindings);
+  }
 
   admit(model: CompiledModel, plan: ModelPlan, args: JsonObject) {
-    for (const spec of modelQuerySpecs(model, plan, args, ["item"], plan.orderBy))
+    for (const spec of this.specs(model, plan, args, ["item"], plan.orderBy))
       this.statements.admit(spec.sql, [...spec.bindings, 0, 0]);
   }
 
@@ -135,7 +190,7 @@ export class ModelQuery {
       }),
       ...fields.map((field, index) => `${modelFieldTypeSql(model, field)} AS t${index}`),
     ];
-    const found = this.read(modelQuerySpecs(model, plan, args, columns, plan.orderBy, input.after), limit + 1, offset);
+    const found = this.read(this.specs(model, plan, args, columns, plan.orderBy, input.after), limit + 1, offset);
     const rows = found.slice(0, limit);
     return {
       values: rows
@@ -180,7 +235,9 @@ export class ModelQuery {
     };
   }
 
-  read(specs: readonly ModelQuerySpec[], limit: number, offset = 0) {
+  read(specs: readonly ModelQuerySpec[], limit: number, offset = 0): ModelQueryRow[] {
+    if (specs.some((spec) => spec.partition))
+      return mergeModelRanges(specs, limit, offset, (ranges, size) => this.read(ranges, size));
     const result: ModelQueryRow[] = [];
     for (const spec of specs) {
       const bindings = [...spec.bindings, limit - result.length, offset];
@@ -192,7 +249,10 @@ export class ModelQuery {
   }
 
   count(model: CompiledModel, plan: ModelPlan, args: JsonObject) {
-    const where = modelWhereSql(model, plan.where, args);
+    const where = modelWhereSql(model, plan.where, args, {
+      parameters: plan.parameters,
+      resolveSelection: this.resolveSelection,
+    });
     const sql = `SELECT count(*) AS n FROM ${modelTable(model.id)} WHERE ${where.sql}`;
     const [row] = this.statements.indexed(sql, where.bindings) as { n: number }[];
     return row.n;

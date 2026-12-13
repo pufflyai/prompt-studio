@@ -3,7 +3,8 @@ import { createHash } from "node:crypto";
 import { createDecimalSum } from "pstdio-sync-contracts";
 import type { Json, JsonObject } from "../core/types";
 import { ReadModelError } from "./errors";
-import { type ModelQuery, type ModelQueryRow, modelQuerySpecs, modelRowKeys } from "./query";
+import { modelWhereSql } from "./predicate";
+import { type ModelQuery, type ModelQueryRow, modelRowKeys } from "./query";
 import { modelOrderColumns, modelStringFromKey, modelValueSql } from "./sql";
 import type { CompiledModel, ModelOrder, ModelPlan, ModelSummaryDefinition } from "./types";
 import { modelHash } from "./values";
@@ -49,12 +50,13 @@ export class ModelSummary {
     order: ModelOrder[],
     check: () => void,
     consume: (row: ModelQueryRow) => void,
+    columnBindings: readonly SQLQueryBindings[] = [],
   ) {
     let after: SQLQueryBindings[] | undefined;
     const keyCount = modelOrderColumns(model, order).length;
     for (;;) {
       check();
-      const rows = this.query.read(modelQuerySpecs(model, plan, args, columns, order, after), CHUNK);
+      const rows = this.query.read(this.query.specs(model, plan, args, columns, order, after, columnBindings), CHUNK);
       rows.forEach(consume);
       check();
       if (rows.length < CHUNK) return;
@@ -74,13 +76,19 @@ export class ModelSummary {
     const fields = definition.groupBy ?? [];
     const metricEntries = Object.entries(definition.metrics ?? {});
     const order: ModelOrder[] = fields.map((field) => ({ field, direction: "asc" }));
+    const columnBindings: SQLQueryBindings[] = [];
     const columns = [
       "item",
       ...fields.map(
         (field, index) =>
           `${modelValueSql(model.definition.fields[field].type === "string" ? "o" : "v", field)} AS g${index}`,
       ),
-      ...metricEntries.map(([, metric], index) => `${modelValueSql("v", metric.field)} AS m${index}`),
+      ...metricEntries.map(([, metric], index) => {
+        if (!metric.when) return `${modelValueSql("v", metric.field)} AS m${index}`;
+        const where = modelWhereSql(model, metric.when);
+        columnBindings.push(...where.bindings);
+        return `CASE WHEN ${where.sql} THEN ${modelValueSql("v", metric.field)} END AS m${index}`;
+      }),
     ];
     const total = metricAccumulator(definition.metrics ?? {});
     const groups: { values: Json[]; count: number; metrics: Record<string, number | null> }[] = [];
@@ -91,26 +99,35 @@ export class ModelSummary {
     const finishGroup = () => {
       if (current) groups.push({ values: current.values, count: current.count, metrics: current.accumulator.value() });
     };
-    await this.stream(model, plan, args, columns, order, check, (row) => {
-      count++;
-      total.add(row);
-      if (!fields.length) return;
-      const values = fields.map((field, index) => {
-        const value = row[`g${index}`];
-        if (value === null) return null;
-        if (model.definition.fields[field].type === "string") return modelStringFromKey(value as string);
-        return model.definition.fields[field].type === "boolean" ? Boolean(value) : (value as Json);
-      });
-      const key = modelHash(values);
-      if (current?.key !== key) {
-        finishGroup();
-        if (groups.length >= 500)
-          throw new ReadModelError("model_input_invalid", "Summary has more than 500 groups; narrow its selection");
-        current = { key, values, count: 0, accumulator: metricAccumulator(definition.metrics ?? {}) };
-      }
-      current.count++;
-      current.accumulator.add(row);
-    });
+    await this.stream(
+      model,
+      plan,
+      args,
+      columns,
+      order,
+      check,
+      (row) => {
+        count++;
+        total.add(row);
+        if (!fields.length) return;
+        const values = fields.map((field, index) => {
+          const value = row[`g${index}`];
+          if (value === null) return null;
+          if (model.definition.fields[field].type === "string") return modelStringFromKey(value as string);
+          return model.definition.fields[field].type === "boolean" ? Boolean(value) : (value as Json);
+        });
+        const key = modelHash(values);
+        if (current?.key !== key) {
+          finishGroup();
+          if (groups.length >= 500)
+            throw new ReadModelError("model_input_invalid", "Summary has more than 500 groups; narrow its selection");
+          current = { key, values, count: 0, accumulator: metricAccumulator(definition.metrics ?? {}) };
+        }
+        current.count++;
+        current.accumulator.add(row);
+      },
+      columnBindings,
+    );
     finishGroup();
     const fingerprint = definition.fingerprint
       ? await this.fingerprint(model, plan, args, definition.fingerprint, check, selectionFingerprint)

@@ -2,7 +2,10 @@ import type { JsonObject } from "../core/types";
 import type { Store } from "../store/store";
 import { ReadModelError } from "./errors";
 import { modelFileFields } from "./file-fields";
-import { ModelProjectionFailure } from "./projection-error";
+import { normalizeRelatedDirty } from "./relation-materializer";
+import { modelRelationWitness, modelSourceRead, projectModelSource, validateRelationWitness } from "./relation-project";
+import { modelSourceBytes } from "./relation-rows";
+import { drainModelRelation, modelRelatedPending, noteModelRow } from "./relation-state";
 import { modelRowData, modelStringKey, modelTable } from "./sql";
 import type { ModelStatements } from "./statements";
 import type { CompiledModel } from "./types";
@@ -30,6 +33,7 @@ interface Attempt {
   state: State;
   generation: number;
   rows: Captured[];
+  related: ReturnType<typeof modelRelationWitness>;
   next?: string;
 }
 interface Prepared {
@@ -106,7 +110,7 @@ export class ModelFileBuilder {
     for (const source of this.statements
       .get("SELECT id,kind,val,vdel FROM items WHERE kind=? AND vdel=0 AND id>? ORDER BY id LIMIT ?")
       .iterate(kind, cursor.after, ROWS) as Iterable<Source>) {
-      const size = Buffer.byteLength(source.val);
+      const size = modelSourceBytes(model, source, this.statements);
       if (rows.length && bytes + size > BYTES) break;
       rows.push({ item: source.id, source });
       bytes += size;
@@ -127,7 +131,13 @@ export class ModelFileBuilder {
     let bytes = 0;
     for (const entry of pending) {
       const source = this.source(entry.item);
-      const size = source ? Buffer.byteLength(source.val) : 0;
+      if (normalizeRelatedDirty(model, entry.item, this.statements, modelSourceRead(this.statements))) {
+        this.statements
+          .get("DELETE FROM rm_dirty WHERE model=? AND item=? AND version=?")
+          .run(model.id, entry.item, entry.version);
+        continue;
+      }
+      const size = modelSourceBytes(model, source, this.statements);
       if (rows.length && bytes + size > BYTES) break;
       rows.push({ ...entry, source });
       bytes += size;
@@ -138,17 +148,20 @@ export class ModelFileBuilder {
   private capture(model: CompiledModel): Attempt | boolean {
     const state = this.state(model);
     if (state.ready) return true;
+    drainModelRelation(model, this.statements);
     if (state.error) throw new ReadModelError("model_not_ready", state.error);
     if (this.reset(model)) return false;
     const generation = (
       this.statements.get("SELECT generation FROM rm_clock WHERE id=1").get() as { generation: number }
     ).generation;
+    const related = modelRelationWitness(model, this.statements);
     if (!state.backfilled) {
       const batch = this.backfill(model, state);
-      return batch ? { state, generation, ...batch } : false;
+      return batch ? { state, generation, related, ...batch } : false;
     }
     const rows = this.dirty(model);
-    if (rows.length) return { state, generation, rows };
+    if (rows.length) return { state, generation, related, rows };
+    if (modelRelatedPending(model.id, this.statements)) return false;
     this.statements.get("UPDATE rm_models SET ready=1,stamp=stamp+1 WHERE id=?").run(model.id);
     return true;
   }
@@ -156,14 +169,7 @@ export class ModelFileBuilder {
   private async prepare(model: CompiledModel, captured: Captured, signal: AbortSignal): Promise<Prepared> {
     const source = captured.source;
     if (!source || source.vdel || !model.definition.kinds.includes(source.kind)) return { captured, values: new Map() };
-    // Actual source reads/decoding stay outside the pure recipe-error classification.
-    const value = JSON.parse(source.val) as JsonObject;
-    let fields: JsonObject;
-    try {
-      fields = model.extract(value);
-    } catch (error) {
-      throw new ModelProjectionFailure(captured.item, error);
-    }
+    const fields = projectModelSource(model, source, this.statements);
     const values = await this.values.prepare(model, fields, signal);
     try {
       return {
@@ -190,6 +196,7 @@ export class ModelFileBuilder {
   private publish(model: CompiledModel, captured: Attempt, prepared: readonly Prepared[], signal: AbortSignal) {
     signal.throwIfAborted();
     const state = this.state(model);
+    if (!validateRelationWitness(captured.related, this.statements)) return;
     if (
       state.cursor !== captured.state.cursor ||
       state.backfilled !== captured.state.backfilled ||
@@ -205,6 +212,9 @@ export class ModelFileBuilder {
           .run(model.id, item);
         continue;
       }
+      const previous = this.statements.get(`SELECT data FROM ${modelTable(model.id)} WHERE item=?`).get(item) as {
+        data: string;
+      } | null;
       if (row.fields) {
         row.metadata?.publish();
         if (modelFileFields(model).length) this.values.publish(model, item, row.values);
@@ -216,6 +226,10 @@ export class ModelFileBuilder {
         this.values.forget(model.id, item);
         this.statements.get(`DELETE FROM ${modelTable(model.id)} WHERE item=?`).run(item);
       }
+      const current = this.statements.get(`SELECT data FROM ${modelTable(model.id)} WHERE item=?`).get(item) as {
+        data: string;
+      } | null;
+      noteModelRow(this.statements, model, previous?.data ?? null, current?.data ?? null);
       this.statements
         .get("DELETE FROM rm_dirty WHERE model=? AND item=? AND version<=?")
         .run(model.id, item, row.captured.version ?? captured.generation);

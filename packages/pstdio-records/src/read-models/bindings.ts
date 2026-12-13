@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { ReadModelError } from "./errors";
 import { modelFileFields } from "./file-fields";
+import { relationBuildOrder } from "./relation-compiler";
 import { ModelProjectionFailure, type ModelStorage } from "./storage";
 import type { CompiledBundle } from "./types";
 
@@ -50,7 +51,7 @@ export class ModelBindings {
   }
 
   private async build(context: ModelContext) {
-    for (const model of Object.values(context.bundle.models)) {
+    for (const model of relationBuildOrder(context.bundle.models)) {
       for (;;) {
         this.check();
         context.interrupt.signal.throwIfAborted();

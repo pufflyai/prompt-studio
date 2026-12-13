@@ -97,11 +97,26 @@ export const modelEqualityFields = (predicate?: ModelPredicate): string[] => {
   return "field" in predicate && predicate.op === "eq" ? [predicate.field] : [];
 };
 
-export const modelPredicateFields = (predicate?: ModelPredicate): string[] => {
+/** Membership streams become equality seeks, retaining the same declared ordered page. */
+export const modelSeekFields = (predicate?: ModelPredicate): string[] => {
+  if (!predicate) return [];
+  if ("all" in predicate) return [...new Set(predicate.all.flatMap(modelSeekFields))].sort();
+  return "field" in predicate && (predicate.op === "eq" || predicate.op === "in") ? [predicate.field] : [];
+};
+
+export const modelPredicateFields = (predicate?: ModelPredicate, model?: CompiledModel): string[] => {
   if (!predicate) return [];
   if ("all" in predicate || "any" in predicate)
-    return [...new Set(("all" in predicate ? predicate.all : predicate.any).flatMap(modelPredicateFields))];
-  if ("not" in predicate) return modelPredicateFields(predicate.not);
+    return [
+      ...new Set(
+        ("all" in predicate ? predicate.all : predicate.any).flatMap((node) => modelPredicateFields(node, model)),
+      ),
+    ];
+  if ("not" in predicate) return modelPredicateFields(predicate.not, model);
+  if ("relation" in predicate) {
+    const source = model?.relations?.[predicate.relation]?.sourceField;
+    return source ? [source] : [];
+  }
   return "field" in predicate ? [predicate.field] : [];
 };
 

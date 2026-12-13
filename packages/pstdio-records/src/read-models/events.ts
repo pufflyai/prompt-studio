@@ -38,3 +38,14 @@ export const noteReadModelChange = (db: Database) => {
     for (const listener of hub.listeners) listener(error);
   });
 };
+
+/** The controller owns this disposer set and closes it before its Store. */
+export const ownReadModelChange = (db: Database, owned: Set<() => void>, listener: (error?: unknown) => void) => {
+  const unsubscribe = onReadModelChange(db, listener);
+  const stop = () => {
+    unsubscribe();
+    owned.delete(stop);
+  };
+  owned.add(stop);
+  return stop;
+};

@@ -9,6 +9,9 @@ import {
 } from "./admission";
 import { ReadModelError } from "./errors";
 import { modelFieldGraph } from "./field-graph";
+import { compileModelRelations } from "./relation-compiler";
+import { validateModelSelections } from "./relation-selection";
+import type { ModelRelatedTest, ModelRowIdentity } from "./relation-types";
 import { validateModelBundleShape } from "./shape";
 import type { CompiledBundle, CompiledModel, ModelBundle, ModelDefinition } from "./types";
 import { modelFieldValue, modelHash } from "./values";
@@ -26,12 +29,17 @@ const compileModel = (
   if (!definition || typeof definition !== "object" || Array.isArray(definition)) invalid("Invalid model declaration");
   if (!Array.isArray(definition.kinds) || !definition.kinds.length) invalid("A model needs source kinds");
   for (const kind of definition.kinds) if (ownerOf(kind) !== owner) invalid("Model source belongs to another owner");
-  if ("relations" in definition || "hierarchy" in definition)
+  if ("hierarchy" in definition)
     throw new ReadModelError("model_shape_unsupported", "This model requires an indexed relation profile");
   if (!definition.fields || typeof definition.fields !== "object" || Array.isArray(definition.fields))
     invalid("A model needs typed fields");
   const { fields, dependencies, deferred } = modelFieldGraph(definition, inputs);
-  const extract = (value: JsonObject, selected: readonly string[] = fields.filter((field) => !deferred.has(field))) => {
+  const extract = (
+    value: JsonObject,
+    selected: readonly string[] = fields.filter((field) => !deferred.has(field)),
+    identity?: ModelRowIdentity,
+    related?: ModelRelatedTest,
+  ) => {
     const result: JsonObject = Object.create(null);
     const complete = new Set<string>();
     const visiting = new Set<string>();
@@ -40,7 +48,7 @@ const compileModel = (
       if (complete.has(field)) return result[field];
       if (visiting.has(field)) invalid("Model recipe has a dependency cycle");
       visiting.add(field);
-      const current = modelFieldValue(value, definition.fields[field], resolve, parameters);
+      const current = modelFieldValue(value, definition.fields[field], resolve, parameters, identity, related);
       visiting.delete(field);
       complete.add(field);
       if (current !== undefined) result[field] = current;
@@ -87,6 +95,9 @@ export const compileModelBundle = (
       compileModel(owner, id, key, model, captured, definition.inputs ?? {}, options.validateOnly),
     ]),
   );
+  for (const model of Object.values(models)) model.context = id;
+  compileModelRelations(models);
+  validateModelSelections(definition);
   for (const [planName, plan] of Object.entries(definition.plans))
     validateModelPlan(planName, plan, models, definition.inputs);
   return { id, owner, fingerprint, definition, models, parameters: captured };

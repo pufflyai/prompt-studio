@@ -4,9 +4,17 @@ import type { RecordState } from "../core/types";
 import type { CommitBatch } from "../store/types";
 import { ReadModelError } from "./errors";
 import { noteReadModelChange } from "./events";
+import { modelRelationFenceSql } from "./relation-fence";
+import type { ModelSourceRead } from "./relation-types";
 
 const instances = new WeakMap<Database, string>();
-type Materializer = (record: RecordState, version: number) => "applied" | "deferred" | "failed";
+type MaterializeResult = "applied" | "deferred" | "failed";
+export interface ModelPhasedMaterializer {
+  row(record: RecordState, version: number): MaterializeResult;
+  finish(read: ModelSourceRead, records: readonly RecordState[], version: number): void;
+}
+export type ModelMaterializer = ((record: RecordState, version: number) => MaterializeResult) | ModelPhasedMaterializer;
+type Materializer = ModelMaterializer;
 const materializers = new WeakMap<Database, Map<string, Set<Materializer>>>();
 
 /** Trusted compiled metadata recipes only; no extension function or asynchronous work enters Store. */
@@ -120,40 +128,32 @@ export const invalidateReadModels = (db: Database, kinds?: readonly string[]) =>
   return version;
 };
 
-const noteItem = (db: Database, record: RecordState, previous: string | undefined, version: number) => {
+const noteItem = (
+  db: Database,
+  record: RecordState,
+  previous: string | undefined,
+  version: number,
+  finishes: Set<ModelPhasedMaterializer>,
+  related: boolean,
+) => {
   const targets = db.query<{ model: string }, [string]>("SELECT model FROM rm_sources WHERE kind=?");
   const queueOne = db.query(`INSERT INTO rm_dirty VALUES(?,?,?)
     ON CONFLICT(model,item) DO UPDATE SET version=excluded.version`);
-  const queue = db.query(`INSERT INTO rm_dirty(model,item,version)
-    SELECT model,?,? FROM rm_sources WHERE kind=?
-    ON CONFLICT(model,item) DO UPDATE SET version=excluded.version`);
-  const mark = db.query(
-    "UPDATE rm_models SET ready=0,error=NULL WHERE id IN (SELECT model FROM rm_sources WHERE kind=?)",
-  );
   const kinds = [...new Set([record.kind, previous])].filter((kind): kind is string => Boolean(kind));
   const active = materializers.get(db);
-  if (!active?.size) {
-    for (const kind of kinds) {
-      queue.run(record.id, version, kind);
-      mark.run(kind);
-    }
-    return;
-  }
-  const handled = new Set<string>();
-  for (const kind of kinds) {
-    for (const { model } of targets.all(kind)) {
-      if (handled.has(model)) continue;
-      handled.add(model);
-      const apply = active.get(model)?.values().next().value;
-      const result = apply?.(record, version) ?? "deferred";
-      if (result === "applied") continue;
-      queueOne.run(model, record.id, version);
-      db.query(`UPDATE rm_models SET ready=0${result === "failed" ? "" : ",error=NULL"} WHERE id=?`).run(model);
-    }
+  const models = new Set(kinds.flatMap((kind) => targets.all(kind).map(({ model }) => model)));
+  for (const model of models) {
+    const apply = active?.get(model)?.values().next().value;
+    if (apply && typeof apply !== "function") finishes.add(apply);
+    const result = typeof apply === "function" ? apply(record, version) : (apply?.row(record, version) ?? "deferred");
+    if (result === "applied") continue;
+    queueOne.run(model, record.id, version);
+    db.query(`UPDATE rm_models SET ready=0${result === "failed" ? "" : ",error=NULL"} WHERE id=?`).run(model);
+    if (related) db.query(modelRelationFenceSql).run(model, model);
   }
 };
 
-/** No body decoding, files, asynchronous work or public operation outcomes in source admission. */
+/** Trusted synchronous metadata projection only; final-batch related reads share this source transaction. */
 export const noteReadModelMutation = (db: Database, batch: CommitBatch) => {
   if (
     !batch.puts?.length &&
@@ -174,10 +174,14 @@ export const noteReadModelMutation = (db: Database, batch: CommitBatch) => {
   // Ordinary replicas without installed models still advance the read clock, with no per-item work.
   if (!db.query("SELECT 1 FROM rm_sources LIMIT 1").get()) return;
   const oldKind = db.query<{ kind: string }, [string]>("SELECT kind FROM items WHERE id=?");
-  const pendingKinds = new Map<string, string>();
-  for (const record of batch.puts ?? []) {
-    const previous = pendingKinds.get(record.id) ?? oldKind.get(record.id)?.kind;
-    pendingKinds.set(record.id, record.kind);
-    noteItem(db, record, previous, version);
-  }
+  const final = new Map((batch.puts ?? []).map((record) => [record.id, record]));
+  const finishes = new Set<ModelPhasedMaterializer>();
+  const related = !!db.query("SELECT 1 FROM sqlite_master WHERE name='rm_related' AND type='table'").get();
+  for (const record of final.values()) noteItem(db, record, oldKind.get(record.id)?.kind, version, finishes, related);
+  const read: ModelSourceRead = (id) => {
+    const record = final.get(id);
+    if (record) return { id, kind: record.kind, val: record.val, vdel: record.vdeleted ? 1 : 0 };
+    return db.query("SELECT id,kind,val,vdel FROM items WHERE id=?").get(id) as ReturnType<ModelSourceRead>;
+  };
+  for (const apply of finishes) apply.finish(read, [...final.values()], version);
 };

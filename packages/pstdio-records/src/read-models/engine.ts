@@ -8,12 +8,14 @@ import {
   projectEngineSelection,
   type ModelSelectedDescription as Selection,
 } from "./engine-projection";
+import { selectEnginePlan } from "./engine-select";
 import { summarizeEngineSelection } from "./engine-summary";
 import { ReadModelError } from "./errors";
-import { onReadModelChange } from "./events";
+import { ownReadModelChange } from "./events";
 import { installationCheck, type ModelInstallationScope } from "./installations";
 import type { ModelProjectRequest } from "./projection";
-import { ModelQuery, modelArguments } from "./query";
+import { ModelQuery } from "./query";
+import { ModelSelectionLinks } from "./relation-selection";
 import { ModelStorage } from "./storage";
 import { type ReadModelClock, readModelClock, validateReadModelClock } from "./storage-state";
 import { ModelSummary } from "./summary";
@@ -55,6 +57,7 @@ export class ReadModelEngine {
   private readonly listeners = new Set<() => void>();
   private readonly bindings: ModelBindings;
   private readonly catalog: ModelCatalog;
+  private readonly related: ModelSelectionLinks;
 
   constructor(
     private readonly input: {
@@ -72,7 +75,12 @@ export class ReadModelEngine {
   ) {
     this.storage = new ModelStorage(input.store, input.owner, input.valueRoot);
     this.bindings = new ModelBindings(this.storage);
-    this.query = new ModelQuery(this.storage.statements);
+    this.related = new ModelSelectionLinks({
+      tokens: this.tokens,
+      storage: this.storage,
+      selected: (token) => this.selected(token),
+    });
+    this.query = new ModelQuery(this.storage.statements, this.related.resolve);
     this.summaries = new ModelSummary(this.query);
     this.catalog = new ModelCatalog(input.bundles);
   }
@@ -137,13 +145,7 @@ export class ReadModelEngine {
 
   onChange(listener: (error?: unknown) => void) {
     this.check();
-    const unsubscribe = onReadModelChange(this.input.store.idx.db, listener);
-    const stop = () => {
-      unsubscribe();
-      this.listeners.delete(stop);
-    };
-    this.listeners.add(stop);
-    return stop;
+    return ownReadModelChange(this.input.store.idx.db, this.listeners, listener);
   }
 
   private context(binding: string) {
@@ -235,24 +237,22 @@ export class ReadModelEngine {
     await waitForModel(this.bindings.ensure(context), options.signal);
     this.check(options.signal);
     this.context(input.binding);
-    const plan = context.bundle.definition.plans[input.plan];
-    if (!plan) throw new ReadModelError("model_input_invalid", "Undeclared model plan");
-    const args = modelArguments(plan, input.args);
-    const needed = await this.storage.profiles.ensure(context.bundle, plan, [], options.signal);
-    this.query.admit(needed.model, needed.plan, args);
-    const at =
-      input.at ?? this.tokens.seal("at", this.version(context, options.inputs, needed.witness ? [needed.witness] : []));
-    this.validateAt(at, context);
-    const fingerprint = modelHash([context.bundle.id, input.plan, args]);
-    const selection = this.tokens.seal("selection", {
-      binding: input.binding,
-      plan: input.plan,
-      args,
-      at,
-      fingerprint,
-      ...(needed.witness ? { profile: needed.witness } : {}),
-    } satisfies Selection);
-    return { selection, at, observed: this.input.observe?.() };
+    return selectEnginePlan({
+      context,
+      request: input,
+      signal: options.signal,
+      storage: this.storage,
+      related: this.related,
+      query: this.query,
+      tokens: this.tokens,
+      version: (profiles) => this.version(context, options.inputs, profiles),
+      validate: (at) => this.validateAt(at, context),
+      check: () => {
+        this.check(options.signal);
+        this.context(input.binding);
+      },
+      observe: () => this.input.observe?.(),
+    });
   }
 
   private selected(selection: string, signal?: AbortSignal) {
@@ -262,6 +262,7 @@ export class ReadModelEngine {
     this.validateAt(selected.at, context);
     if (selected.profile) this.storage.profiles.validate(selected.profile);
     const plan = context.bundle.definition.plans[selected.plan]!;
+    this.related.check(context.bundle.models[plan.model], plan, selected.args);
     return { selected, context, plan, model: context.bundle.models[plan.model] };
   }
 
@@ -281,7 +282,13 @@ export class ReadModelEngine {
       sealCursor: (value) => this.tokens.seal("cursor", value),
       check: () => {
         this.check(options.signal);
+        this.context(selected.binding);
         this.validateAt(selected.at, context);
+        this.related.check(
+          context.bundle.models[context.bundle.definition.plans[selected.plan].model],
+          context.bundle.definition.plans[selected.plan],
+          selected.args,
+        );
       },
       observe: () => this.input.observe?.(),
     });
@@ -317,6 +324,11 @@ export class ReadModelEngine {
         this.check(options.signal);
         this.context(selected.binding);
         this.validateAt(selected.at, context);
+        this.related.check(
+          context.bundle.models[context.bundle.definition.plans[selected.plan].model],
+          context.bundle.definition.plans[selected.plan],
+          selected.args,
+        );
       },
       observe: () => this.input.observe?.(),
     });

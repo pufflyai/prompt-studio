@@ -27,7 +27,12 @@ export interface RecordReadModelSummary {
 export interface RecordReadModelPlan {
   model: string;
   parameters?: Readonly<
-    Record<string, { type: "string" | "number" | "boolean" | "strings" | "view-filter"; optional?: boolean }>
+    Record<
+      string,
+      | { type: "string" | "number" | "boolean"; optional?: boolean; nullable?: boolean }
+      | { type: "strings" | "view-filter"; optional?: boolean }
+      | { type: "selection"; model: string; plans: readonly string[]; optional?: boolean }
+    >
   >;
   fields: readonly string[];
   where?: RecordModelPredicate;

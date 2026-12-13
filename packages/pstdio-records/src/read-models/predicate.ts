@@ -1,7 +1,16 @@
 import type { SQLQueryBindings } from "bun:sqlite";
 import type { Json, JsonObject } from "../core/types";
 import { ReadModelError } from "./errors";
-import { modelNullRankSql, modelOrderValueSql, modelStringKey, modelValueSql, modelValueTypeSql } from "./sql";
+import { isModelFileField } from "./file-fields";
+import type { ModelSelectionResolver } from "./relation-types";
+import {
+  modelNullRankSql,
+  modelOrderValueSql,
+  modelStringKey,
+  modelTable,
+  modelValueSql,
+  modelValueTypeSql,
+} from "./sql";
 import type { CompiledModel, ModelInput, ModelPlan, ModelPredicate } from "./types";
 import { modelHash } from "./values";
 
@@ -23,22 +32,73 @@ const scalar = (model: CompiledModel, field: string, value: Json) => {
 
 class PredicateCompiler {
   readonly bindings: SQLQueryBindings[] = [];
-  private nodes = 0;
+  private alias = 0;
   constructor(
     private readonly model: CompiledModel,
     private readonly args: JsonObject,
+    private readonly options: {
+      parameters?: NonNullable<ModelPlan["parameters"]>;
+      resolveSelection?: ModelSelectionResolver;
+      validate?: boolean;
+    } = {},
+    private readonly scope?: string,
+    private readonly budget = { nodes: 0 },
   ) {}
+  private column(sql: string) {
+    return this.scope ? sql.replaceAll(/\bdata\b/g, `${this.scope}.data`) : sql;
+  }
+  private relation(node: Extract<ModelPredicate, { relation: string }>, depth: number) {
+    const edge = this.model.relations?.[node.relation];
+    if (!edge) throw new ReadModelError("model_input_invalid", "Unknown declared relation");
+    let target = edge.target;
+    let where = node.where;
+    let args = this.args;
+    if (node.selectionParameter) {
+      const parameter = this.options.parameters?.[node.selectionParameter];
+      if (parameter?.type !== "selection" || parameter.model !== target.name || node.where)
+        throw new ReadModelError("model_input_invalid", "Invalid source-selection relation");
+      if (!this.options.validate) {
+        if (!this.options.resolveSelection)
+          throw new ReadModelError("model_input_invalid", "Source selection is unavailable");
+        const source = this.options.resolveSelection(this.args[node.selectionParameter], this.model, parameter);
+        target = source.model;
+        where = source.plan.where;
+        args = source.args;
+      }
+    }
+    const alias = `${this.scope ?? "r"}_${this.alias++}`;
+    const child = new PredicateCompiler(target, args, this.options, alias, this.budget);
+    const predicate = where ? child.visit(where, depth + 1) : "1";
+    this.bindings.push(...child.bindings);
+    const source = this.column(modelValueSql("h", edge.sourceField)).replaceAll(
+      /(?<![.\w])data\b/g,
+      `${this.scope ?? modelTable(this.model.id)}.data`,
+    );
+    const targetExpression = modelValueSql("h", edge.targetField).replaceAll(/\bdata\b/g, `${alias}.data`);
+    const sourceType = modelValueTypeSql(edge.sourceField).replaceAll(
+      /\bdata\b/g,
+      `${this.scope ?? modelTable(this.model.id)}.data`,
+    );
+    const targetType = modelValueTypeSql(edge.targetField).replaceAll(/\bdata\b/g, `${alias}.data`);
+    return `(${sourceType}='text' AND EXISTS(SELECT 1 FROM ${modelTable(target.id)} ${alias} WHERE ${targetExpression}=${source} AND ${targetType}='text' AND (${predicate})))`;
+  }
 
   visit(node: ModelPredicate, depth = 0): string {
-    if (++this.nodes > 256 || depth > 8)
+    if (++this.budget.nodes > 256 || depth > 8)
       throw new ReadModelError("model_input_invalid", "Model predicate exceeds its bounds");
     if (!node || typeof node !== "object" || Array.isArray(node))
       throw new ReadModelError("model_input_invalid", "Invalid model predicate");
     if ("all" in node) return this.group(node.all, true, depth);
     if ("any" in node) return this.group(node.any, false, depth);
     if ("not" in node) return `(NOT (${this.visit(node.not, depth + 1)}))`;
+    if ("relation" in node) return this.relation(node, depth);
     if (!("field" in node) || !Object.hasOwn(this.model.definition.fields, node.field))
       throw new ReadModelError("model_shape_unsupported", "This predicate needs an admitted indexed profile");
+    if (
+      this.scope &&
+      (this.model.deferred?.has(node.field) || isModelFileField(this.model.definition.fields[node.field]))
+    )
+      throw new ReadModelError("model_shape_unsupported", "This related field needs its admitted indexed profile");
     return this.local(node);
   }
 
@@ -50,9 +110,11 @@ class PredicateCompiler {
 
   private local(node: Extract<ModelPredicate, { field: string }>) {
     const field = node.field;
-    if (node.op === "missing") return `${modelValueTypeSql(field)} IS NULL`;
+    if (node.op === "missing") return `${this.column(modelValueTypeSql(field))} IS NULL`;
     if (node.op === "empty" || node.op === "notEmpty") {
-      const empty = `(${modelValueTypeSql(field)} IS NULL OR ${modelValueTypeSql(field)}='null' OR ${modelValueSql("h", field)}=?)`;
+      const empty = this.column(
+        `(${modelValueTypeSql(field)} IS NULL OR ${modelValueTypeSql(field)}='null' OR ${modelValueSql("h", field)}=?)`,
+      );
       this.bindings.push(modelHash(""));
       return node.op === "empty" ? empty : `(NOT ${empty})`;
     }
@@ -66,25 +128,34 @@ class PredicateCompiler {
     if (!Array.isArray(value)) throw new ReadModelError("model_input_invalid", "Membership input must be an array");
     if (!value.length) return operation === "in" ? "0" : "1";
     for (const entry of value) this.bindings.push(modelHash(scalar(this.model, field, entry)));
-    return `${modelValueSql("h", field)} ${operation === "in" ? "IN" : "NOT IN"} (${value.map(() => "?").join(",")})`;
+    return `${this.column(modelValueSql("h", field))} ${operation === "in" ? "IN" : "NOT IN"} (${value.map(() => "?").join(",")})`;
   }
 
   private compare(field: string, operation: string, value: Json) {
     if (operation === "eq" || operation === "ne") {
       this.bindings.push(modelHash(value));
-      return `${modelValueSql("h", field)} ${operation === "eq" ? "=" : "<>"} ?`;
+      return `${this.column(modelValueSql("h", field))} ${operation === "eq" ? "=" : "<>"} ?`;
     }
     const comparison = { gt: ">", gte: ">=", lt: "<", lte: "<=" }[operation];
     if (!comparison) throw new ReadModelError("model_shape_unsupported");
     if (value === null) return "0";
     const string = this.model.definition.fields[field].type === "string";
     this.bindings.push(string ? modelStringKey(String(value)) : (value as SQLQueryBindings));
-    return `(${modelNullRankSql(field)}=0 AND ${modelOrderValueSql(this.model, field)} ${comparison} ?)`;
+    return this.column(`(${modelNullRankSql(field)}=0 AND ${modelOrderValueSql(this.model, field)} ${comparison} ?)`);
   }
 }
 
-export const modelWhereSql = (model: CompiledModel, predicate?: ModelPredicate, args: JsonObject = {}) => {
-  const compiler = new PredicateCompiler(model, args);
+export const modelWhereSql = (
+  model: CompiledModel,
+  predicate?: ModelPredicate,
+  args: JsonObject = {},
+  options: {
+    parameters?: NonNullable<ModelPlan["parameters"]>;
+    resolveSelection?: ModelSelectionResolver;
+    validate?: boolean;
+  } = {},
+) => {
+  const compiler = new PredicateCompiler(model, args, options);
   return { sql: predicate ? compiler.visit(predicate) : "1", bindings: compiler.bindings };
 };
 
@@ -96,9 +167,10 @@ export const validateModelPredicate = (
 ) => {
   const representatives: JsonObject = Object.create(null);
   for (const [name, descriptor] of Object.entries(parameters)) {
-    if (descriptor.type === "strings") representatives[name] = [""];
+    if (descriptor.type === "selection") representatives[name] = "";
+    else if (descriptor.type === "strings") representatives[name] = [""];
     else if (descriptor.type === "string") representatives[name] = "";
     else representatives[name] = descriptor.type === "number" ? 0 : false;
   }
-  modelWhereSql(model, predicate, representatives);
+  modelWhereSql(model, predicate, representatives, { parameters, validate: true });
 };

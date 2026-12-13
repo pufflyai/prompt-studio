@@ -1,4 +1,4 @@
-import type { JsonObject, RecordState } from "../core/types";
+import type { RecordState } from "../core/types";
 import type { Store } from "../store/store";
 import { ReadModelError } from "./errors";
 import { ModelFileBuilder } from "./file-builder";
@@ -6,9 +6,13 @@ import { modelFileFields } from "./file-fields";
 import { ModelInstallations } from "./installations";
 import { ModelProfiles } from "./profiles";
 import { ModelProjectionFailure } from "./projection-error";
-import { registerModelStorage } from "./registration";
+import { registerModelStorage, registerRelationIndexes } from "./registration";
+import { modelPairMaterializer, normalizeRelatedDirty } from "./relation-materializer";
+import { modelSourceRead } from "./relation-project";
+import { modelSourceBytes, writeModelSource } from "./relation-rows";
+import { drainModelRelation, initializeModelRelations, modelRelatedPending, relatedIndex } from "./relation-state";
 import { ModelRetirement } from "./retirement";
-import { modelRowData, modelStringKey, modelTable } from "./sql";
+import { modelTable, modelValueSql } from "./sql";
 import { ModelStatements } from "./statements";
 import { registerReadModelMaterializer } from "./storage-state";
 import type { CompiledBundle, CompiledModel } from "./types";
@@ -47,6 +51,7 @@ export class ModelStorage {
     valueRoot?: string,
   ) {
     this.statements = new ModelStatements(store.idx.db);
+    initializeModelRelations(this.statements);
     this.values = new ModelValueStore(store, owner, valueRoot);
     this.fileBuilder = new ModelFileBuilder(store, this.statements, this.values);
     this.installations = new ModelInstallations(store);
@@ -61,14 +66,25 @@ export class ModelStorage {
     this.store.readModelPlan(() => {
       for (const model of Object.values(bundle.models))
         registerModelStorage(this.store, this.statements, bundle, model);
+      registerRelationIndexes(this.statements, Object.values(bundle.models), Object.values(bundle.definition.plans));
     });
     for (const model of Object.values(bundle.models)) {
       if (this.materializers.has(model.id)) continue;
       this.materializers.set(
         model.id,
-        registerReadModelMaterializer(this.store.idx.db, model.id, (record) => this.materialize(model, record)),
+        registerReadModelMaterializer(
+          this.store.idx.db,
+          model.id,
+          model.paired?.size && !modelFileFields(model).length
+            ? modelPairMaterializer(model, this.statements)
+            : (record) => this.materialize(model, record),
+        ),
       );
     }
+  }
+
+  indexRelatedKey(model: CompiledModel, field: string) {
+    this.store.readModelPlan(() => relatedIndex(this.statements, model, [modelValueSql("h", field), "item"]));
   }
 
   state(model: CompiledModel) {
@@ -79,38 +95,19 @@ export class ModelStorage {
     return row;
   }
 
-  private write(model: CompiledModel, id: string, value: JsonObject) {
-    let fields: JsonObject;
-    try {
-      fields = model.extract(value);
-    } catch (error) {
-      throw new ModelProjectionFailure(id, error);
-    }
-    const data = modelRowData(model, fields);
-    const previous = this.statements.get(`SELECT data FROM ${modelTable(model.id)} WHERE item=?`).get(id) as {
-      data: string;
-    } | null;
-    if (previous?.data === data) return;
-    this.statements
-      .get(`INSERT OR REPLACE INTO ${modelTable(model.id)} VALUES(?,?,?)`)
-      .run(id, modelStringKey(id), data);
-  }
-
   private put(model: CompiledModel, row: SourceRow) {
-    if (row.vdel || !model.definition.kinds.includes(row.kind)) {
-      this.statements.get(`DELETE FROM ${modelTable(model.id)} WHERE item=?`).run(row.id);
-      return;
-    }
-    this.write(model, row.id, JSON.parse(row.val) as JsonObject);
+    writeModelSource(model, row, this.statements);
   }
 
   private materialize(model: CompiledModel, record: RecordState) {
     if (modelFileFields(model).length) return "deferred" as const;
     if (this.statements.get("SELECT 1 FROM rm_resets WHERE model=?").get(model.id)) return "deferred" as const;
     try {
-      if (record.vdeleted || !model.definition.kinds.includes(record.kind))
-        this.statements.get(`DELETE FROM ${modelTable(model.id)} WHERE item=?`).run(record.id);
-      else this.write(model, record.id, record.val);
+      writeModelSource(
+        model,
+        { id: record.id, kind: record.kind, val: record.val, vdel: record.vdeleted ? 1 : 0 },
+        this.statements,
+      );
     } catch (error) {
       if (!(error instanceof ModelProjectionFailure)) throw error;
       this.statements
@@ -157,7 +154,7 @@ export class ModelStorage {
     for (const source of this.statements
       .get("SELECT id,kind,val,vdel FROM items WHERE kind=? AND vdel=0 AND id>? ORDER BY id LIMIT ?")
       .iterate(kind, cursor.after, BATCH_ROWS) as Iterable<SourceRow>) {
-      const size = Buffer.byteLength(source.val);
+      const size = modelSourceBytes(model, source, this.statements);
       if (rows && bytes + size > BATCH_BYTES) break;
       this.put(model, source);
       cursor.after = source.id;
@@ -180,7 +177,13 @@ export class ModelStorage {
       const source = this.statements
         .get("SELECT id,kind,val,vdel FROM items WHERE id=?")
         .get(row.item) as SourceRow | null;
-      const size = source ? Buffer.byteLength(source.val) : 0;
+      if (normalizeRelatedDirty(model, row.item, this.statements, modelSourceRead(this.statements))) {
+        this.statements
+          .get("DELETE FROM rm_dirty WHERE model=? AND item=? AND version=?")
+          .run(model.id, row.item, row.version);
+        continue;
+      }
+      const size = modelSourceBytes(model, source, this.statements);
       if (bytes && bytes + size > BATCH_BYTES) break;
       if (source) this.put(model, source);
       else this.statements.get(`DELETE FROM ${modelTable(model.id)} WHERE item=?`).run(row.item);
@@ -198,10 +201,11 @@ export class ModelStorage {
     return this.store.readModelPlan(() => {
       const state = this.state(model);
       if (state.ready) return true;
+      drainModelRelation(model, this.statements);
       if (state.error) throw new ReadModelError("model_not_ready", state.error);
       if (this.retireReset(model)) return false;
       if (!state.backfilled) this.backfill(model, state);
-      else if (!this.dirty(model)) {
+      else if (!this.dirty(model) && !modelRelatedPending(model.id, this.statements)) {
         this.statements.get("UPDATE rm_models SET ready=1,stamp=stamp+1 WHERE id=?").run(model.id);
         return true;
       }

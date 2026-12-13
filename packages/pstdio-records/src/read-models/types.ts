@@ -1,6 +1,7 @@
 import type { StorageExpression } from "pstdio-sync-contracts";
 import type { Json, JsonObject } from "../core/types";
 import type { ProfileWitness } from "./profile-layout";
+import type { CompiledRelation, ModelRelatedTest, ModelRelation, ModelRowIdentity } from "./relation-types";
 import type { ReadModelClock } from "./storage-state";
 
 export type ModelValueType = "string" | "number" | "boolean" | "array" | "object";
@@ -14,6 +15,8 @@ export interface ModelField {
     | { kind: "markdownTitle"; fallbackPath: readonly string[]; empty: string }
     | { kind: "date"; field: string; viewerParameter: string; part: "day" | "text" | "timestamp" }
     | { kind: "expression"; expression: StorageExpression }
+    | { kind: "itemKey"; prefix: string; codec: "utf16hex-v1" }
+    | { kind: "condition"; cases: readonly { when: ModelPredicate; value: Json }[]; otherwise: Json }
     | { kind: "enum"; field: string; optionsParameter: string; mode: "group" | "rank" };
 }
 export type ModelInput = Json | { parameter: string };
@@ -21,6 +24,8 @@ export type ModelPredicate =
   | { all: readonly ModelPredicate[] }
   | { any: readonly ModelPredicate[] }
   | { not: ModelPredicate }
+  | { test: StorageExpression }
+  | { relation: string; where?: ModelPredicate; selectionParameter?: string }
   | {
       field: string;
       op: "eq" | "ne" | "gt" | "gte" | "lt" | "lte" | "in" | "notIn";
@@ -35,18 +40,23 @@ export interface ModelOrder {
 }
 export interface ModelSummaryDefinition {
   groupBy?: readonly string[];
-  metrics?: Readonly<Record<string, { operation: "sum" | "min" | "max"; field: string }>>;
+  metrics?: Readonly<Record<string, { operation: "sum" | "min" | "max"; field: string; when?: ModelPredicate }>>;
   fingerprint?: readonly string[];
 }
+export type ModelParameter =
+  | { type: "string" | "number" | "boolean"; optional?: boolean; nullable?: boolean }
+  | { type: "strings"; optional?: boolean }
+  | { type: "selection"; model: string; plans: readonly string[]; optional?: boolean };
 export interface ModelPlan {
   model: string;
-  parameters?: Readonly<Record<string, { type: "string" | "number" | "boolean" | "strings"; optional?: boolean }>>;
+  parameters?: Readonly<Record<string, ModelParameter>>;
   fields: readonly string[];
   where?: ModelPredicate;
   orderBy: readonly ModelOrder[];
   summaries?: Readonly<Record<string, ModelSummaryDefinition>>;
 }
 export interface ModelDefinition {
+  relations?: Readonly<Record<string, ModelRelation>>;
   kinds: readonly string[];
   fields: Readonly<Record<string, ModelField>>;
 }
@@ -71,7 +81,16 @@ export interface CompiledModel {
   name: string;
   definition: ModelDefinition;
   fields: readonly string[];
-  extract(value: JsonObject, fields?: readonly string[]): JsonObject;
+  context?: string;
+  relationBase?: string;
+  relations?: Readonly<Record<string, CompiledRelation>>;
+  paired?: ReadonlySet<string>;
+  extract(
+    value: JsonObject,
+    fields?: readonly string[],
+    identity?: ModelRowIdentity,
+    related?: ModelRelatedTest,
+  ): JsonObject;
   parameters?: JsonObject;
   dependencies?: ReadonlyMap<string, ReadonlySet<string>>;
   deferred?: ReadonlySet<string>;

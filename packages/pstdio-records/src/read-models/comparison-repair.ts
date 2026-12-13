@@ -42,7 +42,7 @@ const repairCurrent = async (
           const source = statements.get("SELECT val FROM items WHERE id=? AND vdel=0").get(root.item) as {
             val: string;
           } | null;
-          return source?.val === current.source;
+          return source?.val === current.source && current.check();
         });
         if (restored) return true;
       } finally {
