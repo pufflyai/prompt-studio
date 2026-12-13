@@ -204,17 +204,18 @@ export const createAssetTransferService = (deps: AssetTransferServiceDeps) => {
     operationId: string,
     source: AssetStagingSource,
     signal?: AbortSignal,
-    instruction?: { assertWriteLocations(paths: readonly string[]): Promise<void> },
+    assertWriteLocations?: (paths: readonly string[]) => Promise<void>,
+    sessionInstruction?: true,
   ) => {
     const expected = await hashAssetSource(source, signal);
-    await instruction?.assertWriteLocations(deps.bytes.writeLocations(owner, operationId, expected.sha256));
+    await assertWriteLocations?.(deps.bytes.writeLocations(owner, operationId, expected.sha256));
     return receive(
       owner,
       operationId,
       expected,
       async (offset) => source.slice(offset).stream(),
       signal,
-      instruction ? true : undefined,
+      sessionInstruction,
     );
   };
   const scoped = <Result>(
@@ -236,14 +237,14 @@ export const createAssetTransferService = (deps: AssetTransferServiceDeps) => {
       scoped(owner, signal, (active) => complete(owner, id, active)),
     receive: (...[owner, id, asset, source, signal]: Parameters<typeof receive>) =>
       scoped(owner, signal, (active) => receive(owner, id, asset, source, active)),
-    stage: (owner: AssetOwner, id: string, source: AssetStagingSource, signal?: AbortSignal) =>
-      scoped(owner, signal, (active) => stage(owner, id, source, active)),
+    stage: (...[owner, id, source, signal, assertWriteLocations]: Parameters<typeof stage>) =>
+      scoped(owner, signal, (active) => stage(owner, id, source, active, assertWriteLocations)),
     stageSessionInstructions: (
       owner: AssetOwner,
       source: AssetStagingSource,
       signal: AbortSignal | undefined,
       assertWriteLocations: (paths: readonly string[]) => Promise<void>,
-    ) => scoped(owner, signal, (active) => stage(owner, randomUUID(), source, active, { assertWriteLocations })),
+    ) => scoped(owner, signal, (active) => stage(owner, randomUUID(), source, active, assertWriteLocations, true)),
     cancel,
     get,
     read,
