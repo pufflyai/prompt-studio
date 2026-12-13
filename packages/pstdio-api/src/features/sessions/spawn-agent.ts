@@ -322,6 +322,7 @@ export const reattachAgentSession = async (input: ReattachInput, deps: SpawnDeps
       sender: submittedMessageSender(input),
       prompt: input.prompt,
       submittedQueuePosition: input.submittedQueuePosition,
+      reattached: true,
     },
     entry,
   );
