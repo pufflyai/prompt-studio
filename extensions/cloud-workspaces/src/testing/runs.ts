@@ -208,7 +208,7 @@ export async function startRun(
     await notifyRunChange(deps);
     return { record, files, bytes };
   } catch (error) {
-    const definitive = submissionAttempted && isDefinitiveSubmissionRejection(error);
+    const definitive = isDefinitiveSubmissionRejection(error, submissionAttempted);
     if (submissionAttempted && record && !definitive) {
       // An unacknowledged POST may already be executing. Its saved identity and
       // claim must survive transport failure and caller cancellation.

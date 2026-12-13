@@ -108,9 +108,19 @@ test("collectors refresh the owner login, ignore broken launch preferences and r
   expect(await collecting.api(read)).toEqual({ phase: "done" });
   await expect(launch.api(read)).rejects.toMatchObject({ status: 401 });
   const submit = { method: "POST" as const, path: `/v1/workspaces/${id}/requests` };
-  expect(await launch.api(submit).then(() => null, isDefinitiveSubmissionRejection)).toBe(true);
+  expect(
+    await launch.api(submit).then(
+      () => null,
+      (error) => isDefinitiveSubmissionRejection(error, true),
+    ),
+  ).toBe(true);
   ctx.account.workspaceRequest = async () => ({ status: 401, body: {} });
-  expect(await collecting.api(submit).then(() => null, isDefinitiveSubmissionRejection)).toBe(false);
+  expect(
+    await collecting.api(submit).then(
+      () => null,
+      (error) => isDefinitiveSubmissionRejection(error, true),
+    ),
+  ).toBe(false);
   ctx.settings.all = async () => ({ testCommand: "", timeoutMinutes: 0 });
   await runDeps(ctx, { runId, recover: false });
   ctx.account.workspaceSession = async () => ({ ...refreshed, accountId: "account-b" });
@@ -126,6 +136,11 @@ test("only explicit pre-admission rejections prove that a submission never start
     ["unavailable", false],
   ] as const) {
     ctx.account.workspaceRequest = async () => ({ status: 503, body: { error: { code, message: "Unavailable" } } });
-    expect(await deps.api(submit).then(() => null, isDefinitiveSubmissionRejection)).toBe(definitive);
+    expect(
+      await deps.api(submit).then(
+        () => null,
+        (error) => isDefinitiveSubmissionRejection(error, true),
+      ),
+    ).toBe(definitive);
   }
 });

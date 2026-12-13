@@ -7,7 +7,8 @@ import type { RunDeps, RunRecord, RunSummary } from "./runs";
 
 // These explicit rejections happen before dispatch. A generic outage or lost
 // response must keep the original claim until the receipt can be reconciled.
-export function isDefinitiveSubmissionRejection(error: unknown) {
+export function isDefinitiveSubmissionRejection(error: unknown, submissionAttempted: boolean) {
+  if (!submissionAttempted) return false;
   if (error instanceof RunnerSignInChangedBeforeDispatch) return true;
   return (
     error instanceof PocketCoderError &&
