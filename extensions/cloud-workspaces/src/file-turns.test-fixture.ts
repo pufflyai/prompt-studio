@@ -50,6 +50,11 @@ export async function fileTurnFixture(
       }),
       name: "fixture",
       logger: console,
+      targetFiles: {
+        readText: async () => {
+          throw new Error("Not used in tests");
+        },
+      },
       state: {
         get: (key) => state.get(key),
         set: (key, value) => state.set(key, value),

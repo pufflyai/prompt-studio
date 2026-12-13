@@ -1,5 +1,5 @@
 import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
-import { deployedName, getDeployed } from "./deployed-controller";
+import { deployedName, getDeployed, usesCloudAccount, workspaceAccess } from "./deployed-controller";
 import { projectDeployedMachineResource } from "./deployed-machine-resource";
 import { machineStateLabel, machineStates } from "./machine-status";
 import { type ControllerMachine, isTerminal, machinePath } from "./machines";
@@ -53,15 +53,16 @@ const summary = defineCommand({
   cli: true,
   params: { range: rangeParam },
   async run(ctx, input) {
+    const access = await workspaceAccess(ctx);
     const range = monitoringRange(input.range);
     const [settings, activity] = await Promise.all([
       ctx.settings.all(),
-      getDeployed<WorkspaceActivity>(ctx.connections, `/v1/workspaces/activity?range=${range}`, ctx.signal),
+      getDeployed<WorkspaceActivity>(access, `/v1/workspaces/activity?range=${range}`, ctx.signal),
     ]);
     const bounds = monitoringWindow(range, activity.points.at(-1)?.time);
     const { running, peak, points } = activity;
     return {
-      name: deployedName(settings),
+      name: deployedName(settings, access),
       running,
       peak,
       points,
@@ -96,6 +97,7 @@ const list = defineCommand({
     }),
   },
   async run(ctx, input) {
+    const access = await workspaceAccess(ctx);
     const query = new URLSearchParams({ limit: "25" });
     const name = input.name?.trim();
     if (name) query.set("external_id", name);
@@ -104,14 +106,14 @@ const list = defineCommand({
 
     const [settings, page] = await Promise.all([
       ctx.settings.all(),
-      getDeployed<WorkspacePage>(ctx.connections, `/v1/workspaces?${query}`, ctx.signal),
+      getDeployed<WorkspacePage>(access, `/v1/workspaces?${query}`, ctx.signal),
     ]);
     const rates = parseRates(settings.monitoringHourlyUsd);
     const defaultRate = parseDefaultRate(settings.monitoringDefaultHourlyUsd);
     const to = input.asOf ?? Date.now();
     return {
       rows: page.items.map((machine) => ({
-        resource: projectDeployedMachineResource(ctx, machine),
+        resource: projectDeployedMachineResource(ctx, machine, usesCloudAccount(access)),
         ...projectUsage(machine, input.range, to, rates, defaultRate),
       })),
       nextCursor: page.next_cursor,
@@ -131,12 +133,13 @@ const detail = defineCommand({
     }),
   },
   async run(ctx, input) {
+    const access = await workspaceAccess(ctx);
     const [settings, machine] = await Promise.all([
       ctx.settings.all(),
-      getDeployed<ControllerMachine>(ctx.connections, machinePath(input.machineId), ctx.signal),
+      getDeployed<ControllerMachine>(access, machinePath(input.machineId), ctx.signal),
     ]);
     return {
-      resource: projectDeployedMachineResource(ctx, machine),
+      resource: projectDeployedMachineResource(ctx, machine, usesCloudAccount(access)),
       reason: machine.reason_code,
       ...projectUsage(
         machine,

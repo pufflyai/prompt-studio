@@ -1,6 +1,6 @@
 import type { ResourceRef } from "@pstdio/sdk/extensions";
 import { defineCommand, l10n } from "@pstdio/sdk/extensions";
-import { listDeployed } from "./deployed-controller";
+import { listDeployed, usesCloudAccount, workspaceAccess } from "./deployed-controller";
 import { projectDeployedMachineResource } from "./deployed-machine-resource";
 import { dismissedDeployedMachineKey } from "./deployed-selection";
 import { machineStateLabel } from "./machine-labels";
@@ -24,7 +24,8 @@ export const listDeployedMachines = defineCommand({
   title: l10n("cloud-workspaces.list-deployed-workspaces", "List deployed workspaces"),
   cli: true,
   async run(ctx) {
-    const machines = await listDeployed<ControllerMachine>(ctx.connections, "/v1/workspaces");
+    const access = await workspaceAccess(ctx);
+    const machines = await listDeployed<ControllerMachine>(access, "/v1/workspaces");
     const dismissed = await Promise.all(
       machines.map(async ({ id }) => Boolean(await ctx.storage.get(dismissedDeployedMachineKey(id)))),
     );
@@ -41,7 +42,7 @@ export const listDeployedMachines = defineCommand({
         version: machine.template.version,
         createdAt: machine.created_at,
         canStop: !isTerminal(machine) && machine.state !== "terminating",
-        resource: projectDeployedMachineResource(ctx, machine),
+        resource: projectDeployedMachineResource(ctx, machine, usesCloudAccount(access)),
       });
     }
     return { rows };

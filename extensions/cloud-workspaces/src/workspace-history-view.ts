@@ -1,5 +1,5 @@
 import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
-import { deployedName, getDeployed } from "./deployed-controller";
+import { deployedName, getDeployed, workspaceAccess } from "./deployed-controller";
 import type { WorkspaceActivity } from "./workspace-history";
 import { defaultHistoryRange, historyRanges, workspaceHistoryCommandId } from "./workspace-history-range";
 
@@ -14,16 +14,13 @@ const read = defineCommand({
     }),
   },
   async run(ctx, input) {
+    const access = await workspaceAccess(ctx);
     const range = input.range ?? defaultHistoryRange;
     const [settings, activity] = await Promise.all([
       ctx.settings.all(),
-      getDeployed<WorkspaceActivity>(
-        ctx.connections,
-        `/v1/workspaces/activity?range=${encodeURIComponent(range)}`,
-        ctx.signal,
-      ),
+      getDeployed<WorkspaceActivity>(access, `/v1/workspaces/activity?range=${encodeURIComponent(range)}`, ctx.signal),
     ]);
-    return { name: deployedName(settings), ...activity };
+    return { name: deployedName(settings, access), ...activity };
   },
 });
 

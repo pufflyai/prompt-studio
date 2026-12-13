@@ -69,7 +69,17 @@ async function connectionFixture(options: { retained?: boolean; historyFailure?:
   const storage = createMemoryStorage();
   const state = createMemoryStorage();
   const ctx = makeCommandContext({ storage, params: {}, overrides: { extensionId: "pocketcoder.pocketcoder" } });
-  const harnessCtx = { ...ctx, name: "fixture", state, logger: console };
+  const harnessCtx = {
+    ...ctx,
+    name: "fixture",
+    state,
+    logger: console,
+    targetFiles: {
+      readText: async () => {
+        throw new Error("Not used in tests");
+      },
+    },
+  };
   const harness = createMachineHarness(() => instances);
   const messages: SessionMessage[] = [];
   const opened: unknown[] = [];

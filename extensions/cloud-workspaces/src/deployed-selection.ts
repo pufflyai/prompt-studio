@@ -1,6 +1,6 @@
 import { type CommandContext, defineCommand, l10n, params } from "@pstdio/sdk/extensions";
-import { getDeployed } from "./deployed-controller";
-import { stopDeployedWorkspaceWorker } from "./deployed-machine";
+import { getDeployed, usesCloudAccount, workspaceAccess } from "./deployed-controller";
+import { expectedCloudSignInParam, stopDeployedWorkspaceWorker } from "./deployed-machine";
 import { type ControllerMachine, isTerminal, machinePath } from "./machines";
 import { changed, deployedMachineActionsSlot, deployedMachineKind } from "./resources";
 
@@ -11,17 +11,19 @@ export const deployedSelectionWorker = defineCommand({
   title: l10n("cloud-workspaces.update-selected-machines-in-background", "Update selected machines in background"),
   automation: true,
   params: {
+    expectedCloudSignIn: expectedCloudSignInParam,
     rowIds: params.list({ label: l10n("cloud-workspaces.selected-machines", "Selected machines"), required: true }),
     remove: params.boolean({
       label: l10n("cloud-workspaces.remove-from-cloud-workspaces", "Remove from Cloud Workspaces"),
       default: false,
     }),
   },
-  async run(ctx, { rowIds, remove }) {
+  async run(ctx, { rowIds, remove, expectedCloudSignIn }) {
+    const access = await workspaceAccess(ctx, expectedCloudSignIn ?? null);
     const results = await Promise.allSettled(
       rowIds.map(async (machineId) => {
-        const machine = await getDeployed<ControllerMachine>(ctx.connections, machinePath(machineId), ctx.signal);
-        if (!isTerminal(machine)) await stopDeployedWorkspaceWorker.run(ctx, { machineId });
+        const machine = await getDeployed<ControllerMachine>(access, machinePath(machineId), ctx.signal);
+        if (!isTerminal(machine)) await stopDeployedWorkspaceWorker.run(ctx, { machineId, expectedCloudSignIn });
         if (remove) {
           await ctx.storage.set(dismissedDeployedMachineKey(machineId), true);
           await ctx.resources.removed({
@@ -51,9 +53,11 @@ export const deployedSelectionWorker = defineCommand({
 async function queueSelection(ctx: CommandContext, rowIds: string[], remove: boolean) {
   const ids = [...new Set(rowIds)];
   if (!ids.length) throw new Error("Select at least one machine.");
+  const access = await workspaceAccess(ctx);
+  const expectedCloudSignIn = usesCloudAccount(access) ? access.session.generation : undefined;
   const run = await ctx.automation.enqueue({
     command: deployedSelectionWorker.ref,
-    input: { params: { rowIds: ids, remove } },
+    input: { params: { rowIds: ids, remove, expectedCloudSignIn } },
     key: `deployed-selection:${crypto.randomUUID()}`,
   });
   return { rowIds: ids, runId: run.id };

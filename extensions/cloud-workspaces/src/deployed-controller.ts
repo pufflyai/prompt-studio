@@ -1,5 +1,6 @@
 import {
   defineConnection,
+  type ExtensionContextBase,
   type ExtensionConnectionRequest,
   type ExtensionConnectionsApi,
   l10n,
@@ -57,12 +58,35 @@ export const deployedSettings = {
   },
 } as const;
 
-export function deployedName(settings: Record<string, unknown>) {
+export function deployedName(settings: Record<string, unknown>, access?: WorkspaceAccess) {
+  if (access && usesCloudAccount(access)) {
+    const host = new URL(access.session.managerOrigin).host;
+    return host === "base.prompt.studio" ? "Prompt Studio Cloud" : host;
+  }
   const name = settings.deployedName;
   return (typeof name === "string" && name.trim()) || deployedSettings.deployedName.default;
 }
 
 type Connections = Pick<ExtensionConnectionsApi, "request">;
+type WorkspaceContext = Pick<ExtensionContextBase, "account" | "connections">;
+type WorkspaceSession = NonNullable<Awaited<ReturnType<WorkspaceContext["account"]["workspaceSession"]>>>;
+export type WorkspaceAccess = Connections | { account: WorkspaceContext["account"]; session: WorkspaceSession };
+
+export function usesCloudAccount(access: WorkspaceAccess) {
+  return "session" in access;
+}
+
+export async function workspaceAccess(
+  ctx: WorkspaceContext,
+  expectedGeneration?: string | null,
+): Promise<WorkspaceAccess> {
+  if (expectedGeneration === null) return ctx.connections;
+  const session = await ctx.account.workspaceSession();
+  if (expectedGeneration !== undefined && expectedGeneration !== session?.generation)
+    throw new Error("The Cloud sign-in changed. Open the workspace again and retry the action.");
+  return session ? { account: ctx.account, session } : ctx.connections;
+}
+type WorkspaceRequest = Omit<ExtensionConnectionRequest, "method"> & { method: "GET" | "POST" | "DELETE" };
 type Page<T> = { items: T[]; next_cursor: string | null };
 
 function rejectsWorkspaceActivity(status: number, error: unknown) {
@@ -93,8 +117,32 @@ function needsDeviceSignIn(error: unknown) {
   );
 }
 
-async function requestDeployed<T>(connections: Connections, request: ExtensionConnectionRequest) {
-  const { body, status } = await connections.request<T>(deployedConnection.id, { timeoutMs: 25_000, ...request });
+function cloudFailure(status: number, body: unknown) {
+  if (status === 401) return "Sign in to the selected Cloud deployment to access workspaces.";
+  if (status === 404) return "This workspace or template is unavailable on the selected Cloud deployment.";
+  if (status === 403) return "The selected Cloud deployment denied this workspace action.";
+  const error = body && typeof body === "object" && "error" in body ? body.error : undefined;
+  if (typeof error === "string") return error;
+  if (error && typeof error === "object" && "message" in error && typeof error.message === "string")
+    return error.message;
+  return `The selected Cloud deployment returned HTTP ${status}.`;
+}
+
+async function requestDeployed<T>(access: WorkspaceAccess, request: WorkspaceRequest) {
+  const { method, path } = request;
+  const cloud = usesCloudAccount(access);
+  request.signal?.throwIfAborted();
+  const { body, status } = cloud
+    ? await access.account.workspaceRequest({
+        expected: access.session,
+        method,
+        path,
+        body: request.body,
+        idempotencyKey: request.headers?.["Idempotency-Key"],
+      })
+    : await access.request<T>(deployedConnection.id, { timeoutMs: 25_000, ...request });
+  request.signal?.throwIfAborted();
+  if (cloud && (status < 200 || status >= 300)) throw Object.assign(new Error(cloudFailure(status, body)), { status });
   const failure = (message: string) => Object.assign(new Error(message), { status });
   const controllerError = typeof body === "object" && body !== null && "error" in body ? body.error : undefined;
   if (status === 401) {
@@ -122,24 +170,24 @@ async function requestDeployed<T>(connections: Connections, request: ExtensionCo
     const message = typeof body === "object" && body !== null && "message" in body ? body.message : undefined;
     throw failure(typeof message === "string" ? message : `The deployed controller returned HTTP ${status}.`);
   }
-  return body;
+  return body as T;
 }
 
-export const getDeployed = <T>(connections: Connections, path: string, signal?: AbortSignal) =>
+export const getDeployed = <T>(connections: WorkspaceAccess, path: string, signal?: AbortSignal) =>
   requestDeployed<T>(connections, { method: "GET", path, signal });
 
-export const cancelDeployedWorkspace = (connections: Connections, id: string, signal?: AbortSignal) =>
+export const cancelDeployedWorkspace = (connections: WorkspaceAccess, id: string, signal?: AbortSignal) =>
   requestDeployed<ControllerMachine>(connections, { method: "POST", path: `${machinePath(id)}/cancel`, signal });
 
 export const createDeployedWorkspace = (
-  connections: Connections,
-  input: { name: string; version: string; externalId: string },
+  connections: WorkspaceAccess,
+  input: { name: string; version: string; externalId: string; idempotencyKey: string },
   signal?: AbortSignal,
 ) =>
   requestDeployed<ControllerMachine>(connections, {
     method: "POST",
     path: "/v1/workspaces",
-    headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
+    headers: { "Content-Type": "application/json", "Idempotency-Key": input.idempotencyKey },
     body: {
       external_id: input.externalId,
       template: { name: input.name, version: input.version },
@@ -148,7 +196,15 @@ export const createDeployedWorkspace = (
     signal,
   });
 
-export async function* deployedItems<T>(connections: Connections, path: string) {
+export function openNamedDeployedPreview(access: WorkspaceAccess, id: string, name: string, signal?: AbortSignal) {
+  return requestDeployed<{ url: string; expires_at: string }>(access, {
+    method: "POST",
+    path: `${machinePath(id)}/previews/${encodeURIComponent(name)}`,
+    signal,
+  });
+}
+
+export async function* deployedItems<T>(connections: WorkspaceAccess, path: string) {
   const query = new URLSearchParams({ limit: "100" });
   let cursor: string | null;
   do {
@@ -159,13 +215,13 @@ export async function* deployedItems<T>(connections: Connections, path: string) 
   } while (cursor);
 }
 
-export async function listDeployed<T>(connections: Connections, path: string) {
+export async function listDeployed<T>(connections: WorkspaceAccess, path: string) {
   const items: T[] = [];
   for await (const item of deployedItems<T>(connections, path)) items.push(item);
   return items;
 }
 
-export async function deployedStatus(connections: Connections) {
+export async function deployedStatus(connections: WorkspaceAccess) {
   try {
     await getDeployed(connections, deployedConnection.check.path);
     return { state: "Connected", error: "" };

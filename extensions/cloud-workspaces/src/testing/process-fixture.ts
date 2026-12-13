@@ -16,6 +16,9 @@ export const localProcess: ExtensionProcessApi = {
     if (result.exitCode !== 0) throw new Error(`${input.command.join(" ")} failed: ${result.stderr}`);
     return result;
   },
+  spawn() {
+    throw new Error("Not used in tests");
+  },
   async spawnDetached() {
     throw new Error("Not used in tests");
   },

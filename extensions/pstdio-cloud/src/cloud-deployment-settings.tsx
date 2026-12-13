@@ -1,0 +1,142 @@
+import { Field, HStack, Input, Stack, Text } from "@chakra-ui/react";
+import { AlertMessage, SimpleCard, SimpleCardBody } from "@pstdio/ui";
+import { useEffect, useState } from "react";
+import { Button } from "./button";
+import { useCloudContext } from "./cloud-context";
+import { CloudError } from "./cloud-error";
+import { CloudIcon } from "./cloud-label";
+
+const hosted = "https://base.prompt.studio";
+
+function deploymentOrigin(value: string) {
+  try {
+    const url = new URL(value.trim());
+    if (url.protocol === "https:" && !url.username && !url.password && url.href === `${url.origin}/`) return url.origin;
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
+interface CloudDeploymentSettingsProps {
+  onChange(): void;
+  disabled?: boolean;
+}
+
+export function CloudDeploymentSettings({ onChange, disabled }: CloudDeploymentSettingsProps) {
+  const { client, t } = useCloudContext();
+  const [selection, setSelection] = useState<Awaited<ReturnType<typeof client.account.deployment>>>();
+  const [draft, setDraft] = useState("");
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const target = deploymentOrigin(draft);
+  const targetManager = target && `${target}/accounts`;
+  const canSave = Boolean(
+    selection &&
+      targetManager &&
+      (targetManager !== selection.managerOrigin ||
+        (selection.activeManagerOrigin && targetManager !== selection.activeManagerOrigin)),
+  );
+
+  useEffect(() => {
+    let mounted = true;
+    void client.account.deployment().then(
+      (current) => {
+        if (!mounted) return;
+        setSelection(current);
+        setDraft(current.deploymentOrigin ?? new URL(current.managerOrigin).origin);
+      },
+      (cause) => {
+        if (mounted) setError(cause instanceof Error ? cause.message : String(cause));
+      },
+    );
+    return () => {
+      mounted = false;
+    };
+  }, [client]);
+
+  const save = async () => {
+    if (!target || !selection) return;
+    if (selection.activeManagerOrigin && selection.activeManagerOrigin !== targetManager && !confirm) {
+      setConfirm(true);
+      return;
+    }
+    setBusy(true);
+    setError(undefined);
+    try {
+      const current = await client.account.selectDeployment({ deploymentOrigin: target, confirmed: confirm });
+      setSelection(current);
+      setDraft(current.deploymentOrigin ?? new URL(current.managerOrigin).origin);
+      setConfirm(false);
+      onChange();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <SimpleCard>
+      <SimpleCardBody>
+        <Stack gap="sm">
+          <HStack gap="xs">
+            <CloudIcon name="cloud" />
+            <Text textStyle="label/M/medium">{t("deployment.title", "Cloud deployment")}</Text>
+          </HStack>
+          <Field.Root invalid={Boolean(draft && !target)} disabled={disabled || busy || !selection}>
+            <Field.Label>{t("deployment.url", "Deployment URL")}</Field.Label>
+            <Input
+              type="url"
+              size="sm"
+              value={draft}
+              onChange={(event) => {
+                setDraft(event.target.value);
+                setConfirm(false);
+              }}
+            />
+            <Field.HelperText>
+              {t("deployment.help", "Use the address supplied by your Cloud administrator.")}
+            </Field.HelperText>
+            <Field.ErrorText>
+              {t("deployment.invalid", "Enter an HTTPS origin such as https://cloud.example.org.")}
+            </Field.ErrorText>
+          </Field.Root>
+          {confirm && (
+            <AlertMessage status="warning" title={t("deployment.confirm", "Switch Cloud deployment?")}>
+              {t(
+                "deployment.confirmEffect",
+                "This signs you out on this device. Local project copies stay available. Sign in at {{origin}} to use its Cloud projects and workspaces.",
+                { origin: target ?? "" },
+              )}
+            </AlertMessage>
+          )}
+          {error && <CloudError inline message={error} />}
+          <HStack flexWrap="wrap">
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={disabled || busy || !canSave}
+              loading={busy}
+              onClick={() => void save()}
+            >
+              {confirm ? t("deployment.switch", "Switch and sign out") : t("deployment.save", "Save deployment")}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={disabled || busy || !selection || (!confirm && draft === hosted)}
+              onClick={() => {
+                if (!confirm) setDraft(hosted);
+                setConfirm(false);
+              }}
+            >
+              {confirm ? t("actions.cancel", "Cancel") : t("deployment.useHosted", "Use Prompt Studio Cloud URL")}
+            </Button>
+          </HStack>
+        </Stack>
+      </SimpleCardBody>
+    </SimpleCard>
+  );
+}

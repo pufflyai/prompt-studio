@@ -1,6 +1,6 @@
 import { defineView, l10n } from "@pstdio/sdk/extensions";
 import { refresh } from "./commands";
-import { deployedConnection, deployedName, deployedStatus } from "./deployed-controller";
+import { deployedConnection, deployedName, deployedStatus, workspaceAccess } from "./deployed-controller";
 import { launchInstance } from "./instance-commands";
 import { instancesFor } from "./instances";
 import { deployedInstanceResource } from "./lab-navigation";
@@ -40,10 +40,10 @@ export const workspacesView = defineView({
   body: {
     kind: "dataTable",
     refreshEvents: [changed],
-    emptyTitle: l10n("cloud-workspaces.no-cloud-workspaces", "No cloud workspaces connected"),
+    emptyTitle: l10n("cloud-workspaces.no-cloud-workspaces", "No cloud workspaces"),
     emptyDescription: l10n(
       "cloud-workspaces.configure-the-deployed-controller-or-launch-a-local-instance",
-      "Configure the deployed controller or launch a local PocketCoder instance.",
+      "Sign in to browse your cloud workspaces, or launch a local PocketCoder instance.",
     ),
     toolbarActions: [
       launchInstanceAction,
@@ -74,17 +74,18 @@ export const workspacesView = defineView({
       await ctx.commands.execute(openCloudWorkspace.ref, { params: { rowId: row.id } });
     },
     async query(ctx) {
+      const access = await workspaceAccess(ctx);
       const instances = instancesFor(ctx.projectId);
       const [settings, status, localInstances] = await Promise.all([
         ctx.settings.all(),
-        deployedStatus(ctx.connections),
+        deployedStatus(access),
         instances.list(),
       ]);
       const deployedWorkspace = {
         id: `deployed:${deployedConnection.id}`,
-        resource: deployedInstanceResource(ctx, deployedName(settings)),
+        resource: deployedInstanceResource(ctx, deployedName(settings, access)),
         values: {
-          name: deployedName(settings),
+          name: deployedName(settings, access),
           type: "Deployed",
           state: status.state,
           connection: status.state,

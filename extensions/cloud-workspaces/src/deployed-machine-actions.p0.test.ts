@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
 import type { ExtensionConnectionsApi, NavigationTarget } from "@pstdio/sdk/extensions";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
-import { openDeployedMachine } from "./deployed-machine";
+import { openDeployedMachine, stopDeployedWorkspace, stopDeployedWorkspaceWorker } from "./deployed-machine";
 import { listDeployedMachines } from "./deployed-machines-commands";
 import { openDeployedPreview } from "./deployed-preview";
 import { dismissedDeployedMachineKey } from "./deployed-selection";
@@ -116,4 +116,52 @@ test("opens a ready preview through Cloud Workspaces' own test connection", asyn
     { connection: "pocketcoder", path: `/v1/kito-workflow/previews/${f.machine.id}` },
   ]);
   expect(f.opened).toEqual([{ kind: "href", href: f.invitation.url }]);
+});
+
+test("a signed-in user lists, opens a preview and queues shutdown with no controller connection", async () => {
+  const f = fixture("ready", false);
+  const session = {
+    managerOrigin: "https://cloud.example.test/accounts",
+    accountId: "account-a",
+    deviceId: "device-a",
+    generation: "session-a",
+  };
+  let current = session;
+  const previewUrl = "https://workspace.preview.example.test/.pc/open?token=preview";
+  const cloudRequests: Array<{ method: string; path: string }> = [];
+  f.ctx.account.workspaceSession = async () => current;
+  f.ctx.account.workspaceRequest = async ({ expected, method, path }) => {
+    expect(expected).toEqual(session);
+    cloudRequests.push({ method, path });
+    if (path === "/v1/workspaces?limit=100") return { status: 200, body: { items: [f.machine], next_cursor: null } };
+    if (path.endsWith("/previews")) return { status: 200, body: [{ name: "web", port: 8080 }] };
+    if (path.endsWith("/previews/web"))
+      return { status: 200, body: { url: previewUrl, expires_at: f.invitation.expiresAt } };
+    if (path.endsWith("/cancel")) return { status: 200, body: { ...f.machine, state: "canceled" } };
+    return { status: 200, body: f.machine };
+  };
+  f.ctx.notify.action = async () => ({ id: "notification-id" }) as never;
+  f.ctx.automation.enqueue = async (input) => {
+    expect(input.input?.params).toEqual({ machineId: f.machine.id, expectedCloudSignIn: session.generation });
+    return { id: "run-id" } as Awaited<ReturnType<typeof f.ctx.automation.enqueue>>;
+  };
+
+  expect((await f.row())?.metadata).toMatchObject({ canStop: true, canOpenPreview: true });
+  await openDeployedPreview.run(f.ctx, { machineId: f.machine.id });
+  expect(f.opened).toEqual([{ kind: "href", href: previewUrl }]);
+  await stopDeployedWorkspace.run(f.ctx, { machineId: f.machine.id, confirmed: true });
+  const input = { machineId: f.machine.id, expectedCloudSignIn: session.generation };
+  current = { ...session, generation: "session-b" };
+  await expect(stopDeployedWorkspaceWorker.run(f.ctx, input)).rejects.toThrow("Cloud sign-in changed");
+  expect(cloudRequests.some(({ path }) => path.endsWith("/cancel"))).toBe(false);
+  current = session;
+  expect(await stopDeployedWorkspaceWorker.run(f.ctx, input)).toMatchObject({ state: "canceled" });
+  expect(cloudRequests).toEqual([
+    { method: "GET", path: "/v1/workspaces?limit=100" },
+    { method: "GET", path: `/v1/workspaces/${f.machine.id}` },
+    { method: "GET", path: `/v1/workspaces/${f.machine.id}/previews` },
+    { method: "POST", path: `/v1/workspaces/${f.machine.id}/previews/web` },
+    { method: "POST", path: `/v1/workspaces/${f.machine.id}/cancel` },
+  ]);
+  expect(f.requests).toEqual([]);
 });

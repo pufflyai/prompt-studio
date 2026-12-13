@@ -2,7 +2,8 @@ import type { ExtensionContextBase, ResourceRef } from "@pstdio/sdk/extensions";
 import { type ControllerMachine, isTerminal } from "./machines";
 import { deployedMachineKind } from "./resources";
 
-export function canOpenDeployedPreview(machine: ControllerMachine) {
+export function canOpenDeployedPreview(machine: ControllerMachine, cloudAccount = false) {
+  if (cloudAccount) return machine.state === "ready";
   return (
     machine.state === "ready" &&
     machine.metadata?.purpose === "pstdio-preview" &&
@@ -13,6 +14,7 @@ export function canOpenDeployedPreview(machine: ControllerMachine) {
 export function projectDeployedMachineResource(
   ctx: Pick<ExtensionContextBase, "extensionId" | "projectId">,
   machine: ControllerMachine,
+  cloudAccount = false,
 ) {
   return {
     type: deployedMachineKind.id,
@@ -23,7 +25,7 @@ export function projectDeployedMachineResource(
     icon: "bot",
     metadata: {
       canStop: !isTerminal(machine) && machine.state !== "terminating",
-      canOpenPreview: canOpenDeployedPreview(machine),
+      canOpenPreview: canOpenDeployedPreview(machine, cloudAccount),
     },
   } satisfies ResourceRef;
 }

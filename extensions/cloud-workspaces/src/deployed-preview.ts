@@ -1,6 +1,6 @@
 import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
 import { diagnosticError } from "./command-diagnostics";
-import { getDeployed } from "./deployed-controller";
+import { getDeployed, openNamedDeployedPreview, usesCloudAccount, workspaceAccess } from "./deployed-controller";
 import { canOpenDeployedPreview } from "./deployed-machine-resource";
 import { type ControllerMachine, machinePath } from "./machines";
 import { deployedMachineActionsSlot } from "./resources";
@@ -14,12 +14,29 @@ export const openDeployedPreview = defineCommand({
   cli: true,
   menus: [{ slot: deployedMachineActionsSlot, icon: "external-link", when: { metadata: { canOpenPreview: true } } }],
   params: {
+    previewName: params.text({ label: l10n("cloud-workspaces.preview-name", "Preview name") }),
     machineId: params.text({ label: l10n("cloud-workspaces.machine-id", "Machine ID"), resolvedFrom: "resource" }),
   },
   async run(ctx, input) {
     const id = input.machineId ?? ctx.resource?.id;
     if (!id) throw diagnosticError("preview_workspace_missing", "Choose a deployed preview workspace.");
-    const machine = await getDeployed<ControllerMachine>(ctx.connections, machinePath(id), ctx.signal);
+    const access = await workspaceAccess(ctx);
+    const machine = await getDeployed<ControllerMachine>(access, machinePath(id), ctx.signal);
+    if (usesCloudAccount(access)) {
+      if (machine.state !== "ready")
+        throw diagnosticError("preview_workspace_unavailable", "Choose a ready workspace.");
+      const previews = await getDeployed<{ name: string; port: number }[]>(
+        access,
+        `${machinePath(machine.id)}/previews`,
+        ctx.signal,
+      );
+      const requested = input.previewName?.trim();
+      const selected = requested ? previews.find(({ name }) => name === requested) : previews[0];
+      if (!selected) throw diagnosticError("preview_workspace_unavailable", "This workspace has no matching preview.");
+      const link = await openNamedDeployedPreview(access, machine.id, selected.name, ctx.signal);
+      ctx.navigation.open({ kind: "href", href: link.url });
+      return { workspaceId: machine.id, url: link.url, expiresAt: link.expires_at };
+    }
     if (!canOpenDeployedPreview(machine))
       throw diagnosticError(
         "preview_workspace_unavailable",

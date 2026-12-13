@@ -1,6 +1,6 @@
 import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
 import { diagnosticError } from "./command-diagnostics";
-import { createDeployedWorkspace, listDeployed } from "./deployed-controller";
+import { createDeployedWorkspace, listDeployed, usesCloudAccount, workspaceAccess } from "./deployed-controller";
 import type { LabTemplate } from "./lab-model";
 import { changed } from "./resources";
 
@@ -11,9 +11,10 @@ export const deployedTemplateChoices = defineCommand({
     "List launchable templates on the deployed controller",
   ),
   async run(ctx) {
-    const templates = await listDeployed<LabTemplate>(ctx.connections, "/v1/templates");
+    const access = await workspaceAccess(ctx);
+    const templates = await listDeployed<LabTemplate>(access, "/v1/templates");
     return templates
-      .filter((template) => template.status !== "retired")
+      .filter((template) => (usesCloudAccount(access) ? template.status === "active" : template.status !== "retired"))
       .sort((a, b) => Number(b.status === "active") - Number(a.status === "active"))
       .map(({ name, version, status }) => ({
         value: `${name}@${version}`,
@@ -38,7 +39,12 @@ export const launchDeployedWorkspace = defineCommand({
     const [name, version] = input.template.split("@");
     if (!name || !version) throw diagnosticError("template_version_missing", "Choose a published template version.");
     const externalId = input.name?.trim() || `lab-${crypto.randomUUID()}`;
-    const machine = await createDeployedWorkspace(ctx.connections, { name, version, externalId }, ctx.signal);
+    const access = await workspaceAccess(ctx);
+    const machine = await createDeployedWorkspace(
+      access,
+      { name, version, externalId, idempotencyKey: ctx.invocationId },
+      ctx.signal,
+    );
     await ctx.events.emit(changed, {});
     return { machineId: machine.id, state: machine.state };
   },

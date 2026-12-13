@@ -1,6 +1,6 @@
 import { defineCommand, defineView, l10n, packageAsset } from "@pstdio/sdk/extensions";
 import { refresh } from "./commands";
-import { deployedName, deployedStatus, listDeployed } from "./deployed-controller";
+import { deployedName, deployedStatus, listDeployed, workspaceAccess } from "./deployed-controller";
 import type { LabTemplate } from "./lab-model";
 import { deployedInstanceTarget } from "./lab-navigation";
 import { machineStateLabel } from "./machine-status";
@@ -12,7 +12,8 @@ export const openDeployed = defineCommand({
   title: l10n("cloud-workspaces.browse-deployed-pocketcoder-instance", "Browse deployed PocketCoder instance"),
   cli: true,
   async run(ctx) {
-    const name = deployedName(await ctx.settings.all());
+    const access = await workspaceAccess(ctx);
+    const name = deployedName(await ctx.settings.all(), access);
     ctx.navigation.open(deployedInstanceTarget(ctx, name));
     return { name };
   },
@@ -32,12 +33,13 @@ export const readDeployed = defineCommand({
   title: l10n("cloud-workspaces.read-deployed-pocketcoder-instance", "Read deployed PocketCoder instance"),
   cli: true,
   async run(ctx) {
-    const name = deployedName(await ctx.settings.all());
-    const status = await deployedStatus(ctx.connections);
+    const access = await workspaceAccess(ctx);
+    const name = deployedName(await ctx.settings.all(), access);
+    const status = await deployedStatus(access);
     if (status.state !== "Connected") return { name, ...status, machines: [], templates: [] };
     const [machines, templates] = await Promise.all([
-      listDeployed<ControllerMachine>(ctx.connections, "/v1/workspaces"),
-      listDeployed<LabTemplate>(ctx.connections, "/v1/templates"),
+      listDeployed<ControllerMachine>(access, "/v1/workspaces"),
+      listDeployed<LabTemplate>(access, "/v1/templates"),
     ]);
     return { name, ...status, machines: machines.map(projectMachine), templates };
   },
@@ -63,7 +65,8 @@ export const deployedTemplatesView = defineView({
       { id: "description", label: l10n("cloud-workspaces.description", "Description") },
     ],
     async query(ctx) {
-      const templates = await listDeployed<LabTemplate>(ctx.connections, "/v1/templates");
+      const access = await workspaceAccess(ctx);
+      const templates = await listDeployed<LabTemplate>(access, "/v1/templates");
       return {
         rows: templates.map(({ name, version, status, description }) => ({
           id: `${name}@${version}`,

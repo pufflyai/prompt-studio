@@ -1,10 +1,8 @@
 import type { ConversationMessage, LogChunk } from "@pstdio/pocketcoder-sdk";
-import type { ExtensionConnectionsApi } from "@pstdio/sdk/extensions";
-import { deployedItems, getDeployed } from "./deployed-controller";
+import { deployedItems, getDeployed, type WorkspaceAccess } from "./deployed-controller";
 import { createLogTail } from "./log-tail";
 import { machinePath } from "./machines";
 
-type Connections = Pick<ExtensionConnectionsApi, "request">;
 type Message = Omit<ConversationMessage, "seq">;
 type OutputMessage = Pick<Message, "role" | "occurred_at" | "parts">;
 const outputLimit = 64 * 1024;
@@ -27,7 +25,7 @@ function createTestOutput() {
   };
 }
 
-export async function readTestOutput(connections: Connections, machineId: string) {
+export async function readTestOutput(connections: WorkspaceAccess, machineId: string) {
   const path = `${machinePath(machineId)}/conversation`;
   const { turns } = await getDeployed<{ turns: { messages: Message[] }[] }>(connections, `${path}/open`);
   const output = createTestOutput();
@@ -43,7 +41,7 @@ export async function readTestOutput(connections: Connections, machineId: string
   return output.read();
 }
 
-export async function readWorkspaceLogs(connections: Connections, machineId: string) {
+export async function readWorkspaceLogs(connections: WorkspaceAccess, machineId: string) {
   const output = createLogTail(outputLimit);
   for await (const chunk of deployedItems<LogChunk>(connections, `${machinePath(machineId)}/logs`))
     output.append(chunk.content);
