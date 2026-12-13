@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { historicalExtensionId } from "pstdio-api-contracts/extension-host";
 import { resourceEvents, viewDataEvents, workspaceEvents } from "pstdio-api-contracts/extension-kernel";
@@ -10,7 +9,6 @@ import { fireExtensionEventAsync } from "./features/extensions/extension-event-r
 import { createExtensionSettingsService } from "./features/extensions/extension-settings-service";
 import { selectPublicationSource } from "./features/extensions/publication/prepare-activation";
 import { createPublicationStorageAccess } from "./features/extensions/publication/storage-access";
-import { createSessionInstructionFiles } from "./features/sessions/session-instruction-files";
 import type { EventBus } from "./features/sync/event-bus";
 import { createWorkspaceMergeReceipts } from "./features/workspaces/workspace-merge-receipts";
 import { createAssetTransferService } from "./services/asset-transfer-service";
@@ -66,14 +64,6 @@ export const createCoreDomainServices = (input: {
     transfers: dbs.assetTransfersDBService,
     bytes: createAssetBytesStorage(storageRoot, historicalExtensionId),
     projectWork: projectService.work,
-    instructionRemovals: {
-      root: join(
-        storageRoot,
-        "instruction-asset-removals",
-        createHash("sha256").update(dbs.filesDBService.authority).digest("hex"),
-      ),
-      projectExists: async (id) => Boolean(await dbs.projectsDBService.get(id)),
-    },
   });
 
   const workspaceService = createWorkspaceService({
@@ -107,11 +97,6 @@ export const createCoreDomainServices = (input: {
     fileService,
     workspaceMergeReceipts: createWorkspaceMergeReceipts(storageRoot),
     assetTransferService,
-    sessionInstructionFiles: createSessionInstructionFiles(
-      join(storageRoot, "session-instructions"),
-      assetTransferService,
-      workspaceService.getDefault,
-    ),
     projectService,
     extensionFileService: createExtensionFileService({
       beforeWrite: async (file) => {
