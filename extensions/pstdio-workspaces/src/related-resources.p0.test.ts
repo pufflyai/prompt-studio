@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import type { ExtensionContextBase, NavigationTarget, ResourceRef } from "@pstdio/sdk/extensions";
+import { fileView } from "./files";
 import { files, history, overview, workspace as workspacePage } from "./pages";
 import { queryWorkspaceResources, relatedResourcesView } from "./related-resources";
 
@@ -14,8 +15,13 @@ const container: ResourceRef = {
 };
 const volume: ResourceRef = { ...container, id: "volume", label: "Named volume", icon: "archive" };
 
-test("Related resources is reachable from each workspace page", () => {
-  for (const page of [files, history, overview, workspacePage]) {
+test("opening project Files opens the file view by itself", () => {
+  expect(files.main).toMatchObject({ kind: "view", view: fileView.ref });
+  expect(files.slots).toEqual([]);
+});
+
+test("Related resources is reachable from the workspace views", () => {
+  for (const page of [history, overview, workspacePage]) {
     expect(page.slots).toContainEqual(
       expect.objectContaining({
         id: "related-resources",
