@@ -14,6 +14,8 @@ import {
 } from "./storage";
 
 export const agentKind = "persistent-agent";
+export const supervisorName = "supervisor";
+export const supervisorId = "project-agent";
 const identityLimit = 12_000;
 const workspaceParam = z.string().trim().min(1).max(200);
 const harnessSchema = z
@@ -25,7 +27,7 @@ const harnessSchema = z
   .refine(({ params }) => !params || Object.keys(params).length <= 32, "Choose at most 32 harness settings.");
 
 export const settingsSchema = z.object({
-  name: z.string().trim().min(1).max(100),
+  name: z.string().trim().min(1).max(100).default(supervisorName),
   harness: harnessSchema,
   workspaceId: workspaceParam.optional(),
 });
@@ -56,6 +58,13 @@ export async function projectAgents(storage: ExtensionStorageApi) {
     name: String(fields.name),
     deviceId: String(fields.deviceId),
   }));
+}
+
+export async function projectSupervisor(storage: ExtensionStorageApi) {
+  const canonical = await storage.records.read(storage.records.id(agentKey(supervisorId)));
+  if (canonical.exists && !canonical.deleted) return agentSchema.parse(canonical.value);
+  const agents = await projectAgents(storage);
+  return agents.length === 1 ? agents[0] : undefined;
 }
 
 const existingAgentMessage = "This project already has an agent. Open the saved agent on its assigned device.";
@@ -127,7 +136,7 @@ export async function createAgent(ctx: ExtensionContextBase, input: AgentSetting
     throw new Error(existingAgentMessage);
   }
   // Storage is already scoped to this project/extension. Every creation surface shares this CAS.
-  const id = "project-agent";
+  const id = supervisorId;
   const baseline = await ctx.storage.records.read(ctx.storage.records.id(agentKey(id)));
   if (baseline.exists && !baseline.deleted) throw new Error(existingAgentMessage);
   const settings = settingsSchema.parse(input);
@@ -144,6 +153,7 @@ export async function createAgent(ctx: ExtensionContextBase, input: AgentSetting
   await requireLocalProject(ctx);
   const agent: Agent = {
     ...settings,
+    name: supervisorName,
     workspaceId: workspace.id,
     id,
     deviceId,
@@ -186,7 +196,13 @@ export async function configureAgent(
   const settings = settingsSchema.parse(input);
   const workspace = await resolveWorkspace(ctx, settings.workspaceId ?? agent.workspaceId);
   if (workspace.device && workspace.device.id !== agent.deviceId) throw new Error("Choose a workspace on this device.");
-  const updated = { ...agent, ...settings, workspaceId: workspace.id, configRevision: crypto.randomUUID() };
+  const updated = {
+    ...agent,
+    ...settings,
+    name: supervisorName,
+    workspaceId: workspace.id,
+    configRevision: crypto.randomUUID(),
+  };
   await saveRecords(ctx.storage, [{ recordId: record.recordId, expectedRevision: record.revision, replace: updated }]);
   return updated;
 }

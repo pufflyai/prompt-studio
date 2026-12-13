@@ -5,11 +5,12 @@ import { useState } from "react";
 import { ActivityView } from "./activity-view";
 import { SettingsView } from "./settings-view";
 
-export default { title: "Agent/Activity and settings", fullscreen: true };
-export function Agent() {
+export default { title: "Agents/Supervisor", fullscreen: true };
+export function Supervisor() {
   const [settings, setSettings] = useState(false);
   const [enabled, setEnabled] = useState(true);
   const [draft, setDraft] = useState("");
+  const [submitted, setSubmitted] = useState<string[]>([]);
   const [instructions, setInstructions] = useState("Help me maintain this project. Ask before contacting anyone.");
   const [memory, setMemory] = useState("Run focused checks before proposing a change.");
   const [prompt, setPrompt] = useState("Review the open tickets and tell me what needs attention.");
@@ -32,7 +33,9 @@ export function Agent() {
                   onChange={setInstructions}
                   fullWidth
                 />
-                <Button size="sm">Save</Button>
+                <Button size="sm" onClick={() => setSettings(false)}>
+                  Save instructions
+                </Button>
               </Stack>
             }
             memory={
@@ -47,7 +50,9 @@ export function Agent() {
                     fullWidth
                   />
                   <HStack>
-                    <Button size="sm">Save entry</Button>
+                    <Button size="sm" onClick={() => setSettings(false)}>
+                      Save entry
+                    </Button>
                     <Button size="sm" variant="ghost" colorPalette="red" onClick={() => setMemory("")}>
                       Remove
                     </Button>
@@ -66,7 +71,9 @@ export function Agent() {
                     onChange={setPrompt}
                     fullWidth
                   />
-                  <Button size="sm">Save routine</Button>
+                  <Button size="sm" onClick={() => setSettings(false)}>
+                    Save routine
+                  </Button>
                 </Card.Body>
               </Card.Root>
             }
@@ -78,7 +85,11 @@ export function Agent() {
           enabled={enabled}
           draft={draft}
           onDraft={setDraft}
-          onSubmit={() => setDraft("")}
+          onSubmit={() => {
+            if (!draft.trim()) return;
+            setSubmitted((tasks) => [...tasks, draft]);
+            setDraft("");
+          }}
           onToggle={setEnabled}
           onSettings={() => setSettings(true)}
           onOpen={() => {}}
@@ -87,10 +98,18 @@ export function Agent() {
               id: "finished",
               kind: "message",
               createdAt: "2026-12-11T09:00:00Z",
-              actor: { name: "Project agent" },
+              actor: { name: "Supervisor" },
               markdown: "Reviewed the open tickets and found two that need attention.",
-              attention: { statusLabel: "Completed", actions: [{ id: "open", label: "Open session" }] },
+              attention: { statusLabel: "Completed" },
             },
+            ...submitted.map((markdown, index) => ({
+              id: `task-${index}`,
+              kind: "message" as const,
+              createdAt: new Date(2026, 11, 11, 9, index + 1).toISOString(),
+              actor: { name: "You" },
+              markdown,
+              attention: { statusLabel: "Queued" },
+            })),
           ]}
         />
       )}
