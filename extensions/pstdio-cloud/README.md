@@ -7,7 +7,7 @@ Other files in the project folder, such as source code, stay on each device and 
 never uploaded. `node_modules`, `.git`, `.DS_Store` and `Thumbs.db` never sync, even
 inside `.pstdio`.
 
-Turn on the [Teams flag](../../documentation/guides/features/0017-settings.md#feature-flags) to show **Teams** under **Cloud** and enable team account selection, project creation, and project sharing in Cloud settings and the project picker.
+Turn on the [Teams flag](../../.pstdio/extensions/pstdio-dev/README.md#feature-flags) to show **Teams** under **Cloud** and enable team account selection, project creation, and project sharing in Cloud settings and the project picker.
 Open **Settings → Cloud → Teams** and choose a team in the header. Create or join a team from the **…** menu. Owners can invite people from the header and remove members or offer ownership from a member row. Team actions retains invitation revocation and ownership acceptance/cancellation. Members can leave from **…**.
 
 Enable the separate **Managed Extensions** flag to see the policy tab. It starts off. Hiding the tab leaves existing policies in force. The **Members**, **Projects** and **Managed Extensions** tabs use searchable tables. Search expands from its icon in the tab tray. Each project row opens **Manage members**, a compact searchable resource modal. Revoking access still requires confirmation. Team role and project membership stay independent; authorized members retain the existing project-access controls.
