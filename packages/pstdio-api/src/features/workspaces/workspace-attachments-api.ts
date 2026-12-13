@@ -32,7 +32,7 @@ const publicAttachment = (entry: WorkspaceAttachmentEntry): WorkspaceAttachment 
   ...(entry.cleanupFailed ? { cleanupFailed: true } : {}),
 });
 
-const providerScratch = async (deps: WorkspacesRouteDeps, workspace: WorkspaceRecord) => {
+const providerScratch = async (deps: WorkspacesRouteDeps, workspace: WorkspaceRecord, signal?: AbortSignal) => {
   const handle = await findWorkspaceProvider(deps, {
     projectId: workspace.project_id,
     providerId: workspace.provider_id,
@@ -50,12 +50,16 @@ const providerScratch = async (deps: WorkspacesRouteDeps, workspace: WorkspaceRe
     relativePath: `scratch/${workspace.id}/${attachmentId}`,
   });
   return {
-    // A provider can return an allocation after a network interruption. Keep
-    // the store's workspace gate until the provider has settled its request.
     allocate: (attachmentId: string) =>
-      runWorkspaceProviderOperation(handle, (ctx) => allocate(ctx, input(attachmentId)), { timeoutMs: null }),
+      runWorkspaceProviderOperation(
+        handle,
+        (ctx, operationSignal) => allocate(ctx, { ...input(attachmentId), signal: operationSignal }),
+        { signal },
+      ),
     release: (attachmentId: string) =>
-      runWorkspaceProviderOperation(handle, (ctx) => release(ctx, input(attachmentId))),
+      runWorkspaceProviderOperation(handle, (ctx, operationSignal) =>
+        release(ctx, { ...input(attachmentId), signal: operationSignal }),
+      ),
   };
 };
 
@@ -148,7 +152,8 @@ export const createWorkspaceAttachmentsApi = (
     },
     async allocateScratch(workspaceId, input) {
       const workspace = await requireWorkspace(workspaceId, true);
-      const provider = workspace.execution_kind === "remote" ? await providerScratch(deps, workspace) : undefined;
+      const provider =
+        workspace.execution_kind === "remote" ? await providerScratch(deps, workspace, context.signal) : undefined;
       const entry: WorkspaceAttachmentEntry = {
         ...(await registration(input)),
         cleanup: { kind: provider ? "provider-scratch" : "scratch" },

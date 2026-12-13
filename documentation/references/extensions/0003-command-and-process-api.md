@@ -800,7 +800,8 @@ reference lets a person open an existing resource from the attachments list.
 Remote providers implement both `allocateScratch` and `releaseScratch` if
 their managed execution target supports scratch. Use the supplied relative path
 under the provider's runtime storage and the attachment ID to make both calls
-safe to retry. Once release succeeds, a delayed allocation for the same
+safe to retry. Forward the supplied abort signal to target requests. Once
+release succeeds, a delayed allocation for the same
 released operation cannot create a new directory. Without these provider
 callbacks, remote scratch allocation reports that it is unavailable.
 

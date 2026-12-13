@@ -250,6 +250,7 @@ export interface WorkspaceProviderScratchInput extends WorkspaceProviderResolveI
   attachmentId: string;
   /** Logical path relative to the provider's managed storage on the execution target. */
   relativePath: string;
+  signal: AbortSignal;
 }
 
 export interface WorkspaceProviderSpawnInput extends WorkspaceProviderResolveInput {

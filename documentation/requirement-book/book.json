@@ -2851,14 +2851,8 @@
           "tests": []
         }
       ],
-      "related": [
-        "RB 7.A.11",
-        "RB 6.A.32"
-      ],
-      "governing": [
-        "RB 1.A.3",
-        "RB 2.A.2"
-      ]
+      "related": ["RB 7.A.11", "RB 6.A.32"],
+      "governing": ["RB 1.A.3", "RB 2.A.2"]
     },
     {
       "ref": "RB 7.A.12",
