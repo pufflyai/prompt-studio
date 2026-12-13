@@ -788,6 +788,28 @@
   },
   {
     "runner": "packaged-bun",
+    "file": "packages/e2e/src/packaged/packaged-queued-requests-smoke.p2.test.ts",
+    "name": "packaged queued requests > editor cancellation with steering",
+    "platforms": ["linux"],
+    "arch": "x64",
+    "owner": "PS-1517",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/49086066317/job/150992021683",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/49087911372",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/49088392329",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/49089898177/job/151004204196"
+    ],
+    "removalCriteria": "Capture why the first pointer gesture on the second queued message sometimes leaves it inactive after dismissing the inline editor. Restore this case after repairing that cause and demonstrating first-attempt Linux x64 packaged CLI coverage. Keep the original pointer and keyboard gestures, draft restoration, ordering and acknowledgement assertions, execution allowance and cleanup. Other cases, setup, cleanup, missing execution and other failures remain blocking.",
+    "failureMessageIncludes": [
+      "expect(locator).toHaveAttribute(expected) failed",
+      "Edit queued message: Second",
+      "Expected: \"true\"",
+      "Received: \"false\"",
+      "data-drag-source=\"false\""
+    ]
+  },
+  {
+    "runner": "packaged-bun",
     "file": "packages/e2e/src/packaged/extension-smoke.p2.test.ts",
     "name": "packaged extension smoke reports forged-diagnostic outside the checkout",
     "platforms": ["linux"],
