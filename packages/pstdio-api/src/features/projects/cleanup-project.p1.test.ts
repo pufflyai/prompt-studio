@@ -4,8 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createTestApp } from "../../test-utils/create-test-app";
 import { expectRejection } from "../../test-utils/expect-rejection";
-import { createWorkspaceAttachmentsApi } from "../workspaces/workspace-attachments-api";
+import { createWorkspaceAttachmentsApi, releaseWorkspaceAttachments } from "../workspaces/workspace-attachments-api";
 import { ensureWorkspaceConfig } from "../workspaces/workspace-config";
+import { remoteWorkspaceCapabilities } from "../workspaces/workspace-provider.test-fixture";
 import { cleanupProjectArtifacts, evictProjectCopy } from "./cleanup-project";
 import { prepareManagedProjectFolder } from "./managed-project-folder";
 
@@ -47,6 +48,72 @@ describe("cleanupProjectArtifacts", () => {
       await expectRejection(readFile(join(entered.path, "result.txt"), "utf8")).toThrow("ENOENT");
       expect(await readFile(join(source, "document.txt"), "utf8")).toBe("source");
       expect(await readFile(join(untouched.path, "result.txt"), "utf8")).toBe("other scratch");
+    } finally {
+      await host.close();
+      if (previous === undefined) delete process.env.PSTDIO_HOME;
+      else process.env.PSTDIO_HOME = previous;
+      await rm(home, { recursive: true, force: true });
+    }
+  });
+
+  test("routes scratch to its remote provider and retries its reclamation", async () => {
+    const home = await realpath(await mkdtemp(join(tmpdir(), "remote-scratch-cleanup-")));
+    const previous = process.env.PSTDIO_HOME;
+    process.env.PSTDIO_HOME = home;
+    const host = await createTestApp();
+    try {
+      const project = await host.deps.projectService.create({ name: "Remote project" });
+      const created = await host.deps.workspaceService.create({
+        project_id: project.id,
+        shorthand_base: "REMOTE",
+        provider_id: "example.remote",
+        provider_state: "ready",
+      });
+      const providerRef = { version: 1, data: { target: "fixture" } };
+      const workspace = (await host.deps.workspaceService.updateProviderProjection(created.id, {
+        execution_kind: "remote",
+        provider_ref_json: providerRef,
+      }))!;
+      const calls: string[] = [];
+      const ready = () => ({
+        state: "ready" as const,
+        executionKind: "remote" as const,
+        providerRef,
+        capabilities: remoteWorkspaceCapabilities,
+      });
+      const deps = {
+        ...host.deps,
+        workspaceProviderRuntime: {
+          find: async () => ({
+            context: {} as never,
+            provider: {
+              id: "remote",
+              label: "Remote",
+              ref: { kind: "workspace-type" as const, id: "remote" },
+              create: ready,
+              resolve: ready,
+              allocateScratch: (_ctx: unknown, { relativePath }: { relativePath: string }) => {
+                calls.push(`allocate:${relativePath}`);
+                return `/remote/${relativePath}`;
+              },
+              releaseScratch: (_ctx: unknown, { relativePath }: { relativePath: string }) => {
+                calls.push(`release:${relativePath}`);
+                if (calls.length === 2) throw new Error("Remote target unavailable.");
+              },
+            },
+          }),
+        },
+      };
+      const api = createWorkspaceAttachmentsApi(deps, { projectId: project.id, extensionId: "example.tool" });
+      const relativePath = `scratch/${workspace.id}/files`;
+      expect((await api.allocateScratch(workspace.id, { id: "files", label: "Files" })).path).toBe(
+        `/remote/${relativePath}`,
+      );
+      await expectRejection(releaseWorkspaceAttachments(deps, workspace)).toThrow("Remote target unavailable");
+      expect(await api.list(workspace.id)).toEqual([expect.objectContaining({ id: "files", cleanupFailed: true })]);
+      await releaseWorkspaceAttachments(deps, workspace);
+      expect(await api.list(workspace.id)).toEqual([]);
+      expect(calls).toEqual([`allocate:${relativePath}`, `release:${relativePath}`, `release:${relativePath}`]);
     } finally {
       await host.close();
       if (previous === undefined) delete process.env.PSTDIO_HOME;

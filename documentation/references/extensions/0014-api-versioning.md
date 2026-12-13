@@ -46,6 +46,11 @@ so work without a Git commit can be handed in and reviewed. A given revision
 still names exact commit hashes, so older devices can read every synced entry.
 API 0.6.6 also adds `reviewFinding` for a comment that starts a discussion on a specific finding. Earlier hosts omit that link when saving the comment. Require `^0.6.6` for revisionless outcomes and finding discussions. For prerelease testing, use a host build that includes these Activity changes.
 
+API 0.6.6 also introduces workspace attachments and managed scratch. A tool can
+register its own cleanup command and start a disposable external resource in a
+single operation. A remote workspace provider can implement scratch allocation
+and reclamation on its execution target. See [Workspace attachments](0003-command-and-process-api.md#workspace-attachments).
+
 An installed extension outside the host's supported API range keeps its identity
 and compatibility diagnostic, but contributes no commands, views, hooks, or other
 runtime capabilities. The host does not import its entry module or build its

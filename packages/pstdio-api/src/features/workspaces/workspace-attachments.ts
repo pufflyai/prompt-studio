@@ -1,3 +1,4 @@
+import { lstatSync, mkdirSync, renameSync, rmdirSync } from "node:fs";
 import { lstat, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
@@ -17,7 +18,7 @@ type Dispose = (attachment: WorkspaceAttachmentEntry) => Promise<void>;
 const missing = (error: unknown) => (error as NodeJS.ErrnoException).code === "ENOENT";
 const alreadyExists = (error: unknown) => (error as NodeJS.ErrnoException).code === "EEXIST";
 const component = (id: string) => {
-  if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/.test(id)) throw new Error("Invalid workspace or attachment identity.");
+  if (!/^[a-z0-9][a-z0-9_-]{0,127}$/.test(id)) throw new Error("Invalid workspace or attachment identity.");
   return id;
 };
 
@@ -87,6 +88,7 @@ export const createWorkspaceAttachmentStore = (runtimeRoot: string) => {
     const entries = await list(workspaceId);
     const existing = entries.find((item) => item.id === entry.id);
     if (existing) {
+      if (existing.cleanupFailed) throw new Error("Release this workspace attachment before reusing its identity.");
       const { cleanupFailed: _cleanupFailed, ...registration } = existing;
       if (!isDeepStrictEqual(registration, entry)) throw new Error("Workspace attachment identity is already in use.");
       return;
@@ -94,19 +96,52 @@ export const createWorkspaceAttachmentStore = (runtimeRoot: string) => {
     await save(workspaceId, [...entries, entry]);
   };
   const scratchRoot = join(runtimeRoot, "scratch");
-  const workspaceScratch = async (workspaceId: string, create: boolean) => {
-    const directory = join(scratchRoot, component(workspaceId));
-    if (create) await mkdir(runtimeRoot, { recursive: true, mode: 0o700 });
-    if (!(await managedDirectory(scratchRoot, create))) return null;
-    return managedDirectory(directory, create);
+  const scratchDirectory = (path: string, create: boolean) => {
+    if (create) {
+      try {
+        mkdirSync(path, { mode: 0o700 });
+      } catch (error) {
+        if (!alreadyExists(error)) throw error;
+      }
+    }
+    const stats = lstatSync(path, { throwIfNoEntry: false });
+    if (!stats) return null;
+    const owner = process.getuid?.();
+    if (!stats.isDirectory() || (owner !== undefined && (stats.uid !== owner || (stats.mode & 0o022) !== 0)))
+      throw new Error("Workspace scratch is not a private managed directory.");
+    return path;
+  };
+  const workspaceScratch = (workspaceId: string, create: boolean) =>
+    scratchDirectory(scratchRoot, create) && scratchDirectory(join(scratchRoot, component(workspaceId)), create);
+
+  const removeScratch = async (workspaceId: string, id: string) => {
+    // Move the leaf without following links. Recursive deletion then runs under
+    // the private registry, away from paths a running tool uses for scratch.
+    if (!scratchDirectory(registry, false)) throw new Error("Workspace attachment registry is unavailable.");
+    const directory = workspaceScratch(workspaceId, false);
+    const staged = join(registry, `${component(workspaceId)}.${component(id)}.scratch`);
+    if (directory && !lstatSync(staged, { throwIfNoEntry: false })) {
+      try {
+        renameSync(join(directory, id), staged);
+      } catch (error) {
+        if (!missing(error)) throw error;
+      }
+    }
+    await rm(staged, { force: true, recursive: true });
+  };
+  const removeEmptyWorkspaceScratch = (workspaceId: string) => {
+    const directory = workspaceScratch(workspaceId, false);
+    if (!directory) return;
+    try {
+      rmdirSync(directory);
+    } catch (error) {
+      if (!missing(error) && (error as NodeJS.ErrnoException).code !== "ENOTEMPTY") throw error;
+    }
   };
   const remove = async (workspaceId: string, entry: WorkspaceAttachmentEntry, dispose: Dispose) => {
     try {
       if (entry.cleanup.kind !== "scratch") await dispose(entry);
-      else {
-        const directory = await workspaceScratch(workspaceId, false);
-        if (directory) await rm(join(directory, component(entry.id)), { force: true, recursive: true });
-      }
+      else await removeScratch(workspaceId, entry.id);
     } catch (error) {
       await save(
         workspaceId,
@@ -134,14 +169,14 @@ export const createWorkspaceAttachmentStore = (runtimeRoot: string) => {
     async register<Result>(
       workspaceId: string,
       entry: WorkspaceAttachmentEntry,
+      start: () => Promise<Result>,
       admit?: () => Promise<unknown>,
-      start?: () => Promise<Result>,
     ) {
       assertCanMutate(workspaceId);
       return serialize(workspaceId, async () => {
         await admit?.();
         await remember(workspaceId, entry);
-        return start?.();
+        return start();
       });
     },
     async allocate(
@@ -159,8 +194,8 @@ export const createWorkspaceAttachmentStore = (runtimeRoot: string) => {
           if (!allocateRemote) throw new Error("Workspace provider scratch is unavailable.");
           return allocateRemote();
         }
-        const directory = await workspaceScratch(workspaceId, true);
-        const allocated = directory && (await managedDirectory(join(directory, component(entry.id)), true));
+        const directory = workspaceScratch(workspaceId, true);
+        const allocated = directory && scratchDirectory(join(directory, component(entry.id)), true);
         if (!allocated) throw new Error("Workspace scratch is unavailable.");
         return allocated;
       });
@@ -176,7 +211,11 @@ export const createWorkspaceAttachmentStore = (runtimeRoot: string) => {
         }),
       );
     },
-    async releaseAll(workspaceId: string, dispose: Dispose, didChange?: () => void) {
+    async releaseAll(
+      workspaceId: string,
+      dispose: Dispose,
+      callbacks?: { didChange(): void; complete?: () => Promise<void> },
+    ) {
       assertCanMutate(workspaceId);
       await serialize(workspaceId, () =>
         withRelease(workspaceId, async () => {
@@ -186,10 +225,10 @@ export const createWorkspaceAttachmentStore = (runtimeRoot: string) => {
               await remove(workspaceId, entry, dispose);
             for (const entry of entries.filter((item) => item.cleanup.kind !== "command"))
               await remove(workspaceId, entry, dispose);
-            const directory = await workspaceScratch(workspaceId, false);
-            if (directory) await rm(directory, { force: true, recursive: true });
+            removeEmptyWorkspaceScratch(workspaceId);
+            await callbacks?.complete?.();
           } finally {
-            if (entries.length) didChange?.();
+            if (entries.length) callbacks?.didChange();
           }
         }),
       );

@@ -52,8 +52,8 @@ test("recovers registrations after restart and reclaims only the owning workspac
 test("preserves registrations for a retry when a disposer fails", async () => {
   const store = createWorkspaceAttachmentStore(await createRoot());
   const path = await store.allocate("workspace-a", scratch("files"));
-  await store.register("workspace-a", service);
-  await store.register("workspace-a", service);
+  await store.register("workspace-a", service, async () => {});
+  await store.register("workspace-a", service, async () => {});
   await expect(
     store.releaseAll("workspace-a", async () => {
       throw new Error("provider offline");
@@ -90,7 +90,7 @@ test("deletion waits for startup after the attachment is recorded", async () => 
   const finish = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   const order: string[] = [];
-  const registration = store.register("workspace-a", service, undefined, async () => {
+  const registration = store.register("workspace-a", service, async () => {
     entered.resolve();
     await finish.promise;
     order.push("started");
@@ -104,4 +104,13 @@ test("deletion waits for startup after the attachment is recorded", async () => 
   finish.resolve();
   await Promise.all([registration, deletion, release.promise]);
   expect(order).toEqual(["started", "released"]);
+});
+
+test("rejects identities that alias another allocation on a case-insensitive filesystem", async () => {
+  const store = createWorkspaceAttachmentStore(await createRoot());
+  const path = await store.allocate("workspace-a", scratch("logs"));
+  await expect(store.allocate("workspace-a", scratch("Logs"))).rejects.toThrow(
+    "Invalid workspace or attachment identity",
+  );
+  expect(existsSync(path)).toBe(true);
 });

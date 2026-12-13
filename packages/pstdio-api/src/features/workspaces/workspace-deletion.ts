@@ -2,6 +2,7 @@ import { worktreeEvents } from "pstdio-api-contracts/extension-kernel";
 import { fireExtensionEventAsync } from "../extensions/extension-event-runtime";
 import type { WorkspacesRouteDeps } from "./deps";
 import { toExtensionWorkspace } from "./extension-workspace";
+import { releaseWorkspaceAttachments } from "./workspace-attachments-api";
 import {
   assertWorkspaceDeleteAllowed,
   deleteProviderBackedWorkspace,
@@ -91,6 +92,7 @@ export const deleteWorkspace = (
           );
         }
       }
+      await releaseWorkspaceAttachments(deps, current);
       await finalizeWorkspaceDelete(deps, current, { forget: true });
       return;
     }

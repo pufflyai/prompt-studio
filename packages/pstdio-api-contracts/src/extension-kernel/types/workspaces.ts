@@ -108,7 +108,7 @@ export interface WorkspaceCapacity {
 }
 
 export interface WorkspaceAttachmentInput {
-  /** Stable identity chosen by the allocating tool for retrying the same registration. */
+  /** Stable lower-case identity chosen by the allocating tool for retrying the same registration. */
   id: string;
   label: string;
   resource?: ResourceRef;
@@ -126,14 +126,14 @@ export interface WorkspaceAttachmentsApi {
    * Register a cleanup intent before creating an external resource. The fully-qualified command
    * belongs to this extension and must tolerate repeats and resources that were never created.
    * Store stable resource identifiers in params. Use extension secrets for credentials.
-   * If supplied, start runs after registration while cleanup of this workspace waits.
+   * Start runs after registration while cleanup of this workspace waits.
    * The start callback must not change workspace attachments or remove the workspace.
    */
-  register<Result = undefined>(
+  register<Result>(
     workspaceId: string,
     input: WorkspaceAttachmentInput & { commandId: string; params?: JsonObject },
-    start?: () => Promise<Result>,
-  ): Promise<{ attachment: WorkspaceAttachment; result: Result | undefined }>;
+    start: () => Promise<Result>,
+  ): Promise<{ attachment: WorkspaceAttachment; result: Result }>;
   /** Returns a directory on the workspace execution target, outside project files. */
   allocateScratch(
     workspaceId: string,

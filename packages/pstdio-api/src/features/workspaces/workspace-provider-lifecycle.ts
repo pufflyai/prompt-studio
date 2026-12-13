@@ -102,6 +102,7 @@ const runProviderMutation = async (
     : await persistOperation(deps, workspace, input.kind, input.pendingState);
   const operationId = input.operationId ?? pending.provider_operation_id!;
   try {
+    await releaseWorkspaceAttachments(deps, pending);
     const result = await runWorkspaceProviderOperation(input.handle, (ctx) =>
       input.mutate(ctx, {
         operationId,
@@ -213,6 +214,7 @@ export const cancelProviderBackedWorkspace = async (
   }
 
   try {
+    await releaseWorkspaceAttachments(deps, pending);
     await runWorkspaceProviderOperation(handle, (ctx) =>
       handle.provider.delete!(ctx, {
         operationId,

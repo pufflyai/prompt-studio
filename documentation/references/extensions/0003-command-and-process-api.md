@@ -773,6 +773,37 @@ checks required fields, value types, fixed choices, and provider availability.
 Harness params and Kanban create-row forms require fixed options.
 Fixed choices keep their string `label` fallback and can add `localizedLabel: l10n("stable.key", "Default copy")`. The dashboard translates the display label while option values stay unchanged across locales.
 
+## Workspace attachments
+
+On a host with this API 0.6.6 addition, `ctx.workspaces.attachments` lists and
+manages disposable resources for a workspace in the current project. Its
+records belong to the extension that created them. An optional `resource`
+reference lets a person open an existing resource from the attachments list.
+
+- Call `allocateScratch(workspaceId, { id, label })` before using scratch. The
+  returned path is on the workspace execution target, under that target's
+  provider-managed `scratch/<workspace-id>/` directory. Release it once the run's
+  files are no longer needed.
+- Call `register(workspaceId, { id, label, commandId, params }, start)` for a
+  service or other external resource. The host persists the cleanup command
+  and parameters before calling `start`. The start callback runs while workspace
+  cleanup waits. Do not mutate attachments or remove the workspace in that
+  callback. Use a stable lower-case attachment ID for retries.
+- Use the owning extension's fully qualified command ID for cleanup. The host
+  invokes it with the original parameters and workspace ID. It must handle
+  resources that were never started and repeated calls after interruption. Keep
+  secrets in extension connections or secret storage.
+- Call `release(workspaceId, id)` to explicitly release an attachment from its
+  owner. Workspace removal otherwise releases resources before reclaiming scratch
+  and removing backing. The host keeps failed cleanup records for retry.
+
+Remote providers implement both `allocateScratch` and `releaseScratch` if
+their managed execution target supports scratch. Use the supplied relative path
+under the provider's runtime storage and the attachment ID to make both calls
+safe to retry. Once release succeeds, a delayed allocation for the same
+released operation cannot create a new directory. Without these provider
+callbacks, remote scratch allocation reports that it is unavailable.
+
 ## Local workspace providers on main
 
 These additions share API 0.4.0 on `main`, after 0.46.0. Publish the supporting

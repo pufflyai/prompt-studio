@@ -30,13 +30,18 @@ const listReconciliationWorkspaces = async (deps: WorkspacesRouteDeps, projectId
 };
 
 const updateResult = async (deps: WorkspacesRouteDeps, workspace: WorkspaceRecord, result: WorkspaceProviderResult) => {
-  const updated = await updateReconciledProjection(deps, workspace, {
-    ...normalizeResult(workspace.provider_id, result, {
-      providerRef: workspace.provider_ref_json as unknown as WorkspaceProviderRef,
-    }),
-    ...(result.state === "cancelled" ? { root_path: null, branch: null, display_path: null } : {}),
-  });
-  if (updated?.provider_state === "archived") await finalizeWorkspaceDelete(deps, updated);
+  const projectResult = async () => {
+    const updated = await updateReconciledProjection(deps, workspace, {
+      ...normalizeResult(workspace.provider_id, result, {
+        providerRef: workspace.provider_ref_json as unknown as WorkspaceProviderRef,
+      }),
+      ...(result.state === "cancelled" ? { root_path: null, branch: null, display_path: null } : {}),
+    });
+    if (updated?.provider_state === "archived") await finalizeWorkspaceDelete(deps, updated);
+  };
+  if (result.state === "archived" || result.state === "cancelled")
+    await releaseWorkspaceAttachments(deps, workspace, projectResult);
+  else await projectResult();
 };
 
 const settleWithoutProviderMethod = async (

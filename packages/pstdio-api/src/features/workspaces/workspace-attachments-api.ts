@@ -50,8 +50,10 @@ const providerScratch = async (deps: WorkspacesRouteDeps, workspace: WorkspaceRe
     relativePath: `scratch/${workspace.id}/${attachmentId}`,
   });
   return {
+    // A provider can return an allocation after a network interruption. Keep
+    // the store's workspace gate until the provider has settled its request.
     allocate: (attachmentId: string) =>
-      runWorkspaceProviderOperation(handle, (ctx) => allocate(ctx, input(attachmentId))),
+      runWorkspaceProviderOperation(handle, (ctx) => allocate(ctx, input(attachmentId)), { timeoutMs: null }),
     release: (attachmentId: string) =>
       runWorkspaceProviderOperation(handle, (ctx) => release(ctx, input(attachmentId))),
   };
@@ -82,10 +84,15 @@ const publishChange = (deps: WorkspacesRouteDeps, projectId: string, workspaceId
   });
 };
 
-export const releaseWorkspaceAttachments = (deps: WorkspacesRouteDeps, workspace: WorkspaceRecord) =>
-  attachmentStore().releaseAll(workspace.id, disposeAttachment(deps, workspace), () =>
-    publishChange(deps, workspace.project_id, workspace.id),
-  );
+export const releaseWorkspaceAttachments = (
+  deps: WorkspacesRouteDeps,
+  workspace: WorkspaceRecord,
+  complete?: () => Promise<void>,
+) =>
+  attachmentStore().releaseAll(workspace.id, disposeAttachment(deps, workspace), {
+    didChange: () => publishChange(deps, workspace.project_id, workspace.id),
+    complete,
+  });
 
 export const createWorkspaceAttachmentsApi = (
   deps: WorkspacesRouteDeps,
@@ -97,7 +104,10 @@ export const createWorkspaceAttachmentsApi = (
     context.signal?.throwIfAborted();
     if (!workspace || workspace.deleted_at || workspace.project_id !== context.projectId)
       throw new Error("Workspace is unavailable in this project.");
-    if (allocation && workspace.provider_state !== "ready") throw new Error("Workspace is not ready for attachments.");
+    if (allocation) {
+      deps.projectService.work.assertAvailable(context.projectId);
+      if (workspace.provider_state !== "ready") throw new Error("Workspace is not ready for attachments.");
+    }
     return workspace;
   };
   const ownerId = () => {
@@ -132,7 +142,7 @@ export const createWorkspaceAttachmentsApi = (
         cleanup: { kind: "command", commandId, params: input.params ?? {} },
       };
       const result = await attachmentStore()
-        .register(workspaceId, entry, () => requireWorkspace(workspaceId, true), start)
+        .register(workspaceId, entry, start, () => requireWorkspace(workspaceId, true))
         .finally(() => publishChange(deps, context.projectId, workspaceId));
       return { attachment: publicAttachment(entry), result };
     },
