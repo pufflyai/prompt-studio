@@ -36,12 +36,24 @@ export const createCorePreferences = (
   },
 ) => {
   const store = createPreferenceStore(input);
-  const active = new AsyncLocalStorage<string>();
+  const active = new AsyncLocalStorage<{ extensionId: string; active: boolean }>();
   const withOwnerAdmission = <T>(extensionId: string, run: () => Promise<T>) => {
     assertOwner(extensionId);
-    if (active.getStore() === extensionId) return run();
-    if (active.getStore()) throw new Error("Cannot nest preference admissions for different owners");
-    return input.serial(`preferences:${extensionId}`, () => active.run(extensionId, run));
+    const current = active.getStore();
+    if (current?.active) {
+      if (current.extensionId === extensionId) return run();
+      throw new Error("Cannot nest preference admissions for different owners");
+    }
+    return input.serial(`preferences:${extensionId}`, () => {
+      const admission = { extensionId, active: true };
+      return active.run(admission, async () => {
+        try {
+          return await run();
+        } finally {
+          admission.active = false;
+        }
+      });
+    });
   };
   const privateSpace = async () => {
     const lease = await input.privateOwner?.();
