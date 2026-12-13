@@ -42,7 +42,6 @@ const run = async () => {
       teamId,
       token: process.env[slackTokenVariable],
     });
-    const reader = Bun.stdin.stream().getReader();
     const read = gatewayStream();
     const ingress = gatewayIngress(address, (frame) => {
       process.stdout.write(frame);
@@ -56,15 +55,13 @@ const run = async () => {
           installation: { teamId, appId, botUserId: transport.botUserId },
           ingest: ingress.ingest,
           disconnected: () => {
-            void reader.cancel();
+            process.stdin.destroy();
           },
         });
       }
       report("verified");
-      for (;;) {
-        const chunk = await reader.read();
-        if (chunk.done) break;
-        for (const frame of read(chunk.value)) {
+      for await (const chunk of process.stdin) {
+        for (const frame of read(chunk)) {
           if (ingress.receive(frame)) continue;
           if (posting) throw new Error("Unexpected concurrent Slack post.");
           // Keep the read loop available for Slack ingress acknowledgements while a post is in flight.
@@ -74,7 +71,7 @@ const run = async () => {
                 process.stdout.write(encodeGatewayFrame(receipt));
               },
               () => {
-                void reader.cancel();
+                process.stdin.destroy();
               },
             )
             .finally(() => {
@@ -85,7 +82,7 @@ const run = async () => {
     } finally {
       ingress.close();
       await closeInbound?.();
-      await reader.cancel();
+      process.stdin.destroy();
       await posting;
       await transport.close();
     }
