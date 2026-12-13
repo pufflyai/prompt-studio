@@ -5,7 +5,7 @@ import type { CreateSessionInput, StartOrQueueResult } from "./session-scheduler
 export type { StartOrQueueResult } from "./session-scheduler-types";
 
 import { ANSWER_WITH_FILES_ERROR, hasPendingProviderQuestion, QuestionReplyRejectedError } from "./live-question-reply";
-import { assertSessionInstructionHarness } from "./session-instruction-files";
+import { assertSessionInstructionHarness, publishWithSessionInstruction } from "./session-instruction-files";
 import { prepareHostQuestionDelivery } from "./session-question-delivery";
 import { reserveQuestionDispatch } from "./session-question-dispatch";
 import { createSessionQueueDrain } from "./session-queue-drain";
@@ -142,25 +142,31 @@ const queueCreatedSession = async (
   input: CreateSessionInput,
   cleanup: { drainAfterLock: boolean },
 ) => {
-  const queued = await deps.sessionService.createQueuedWithEntry(
-    {
-      submission: input.submission,
-      submissionWorkspaceId: input.submission ? input.workspaceId : undefined,
-      project_id: input.projectId,
-      title: input.title,
-      agent: input.agentId,
-      last_selected_model: input.model,
-      original_session_id: input.originalSessionId,
-      cwd: input.cwd,
-      anchors: input.anchors,
-      params_json: input.params,
-      prompt: input.prompt,
-      sender_json: input.sender,
-      attachments_json: input.attachmentRefs,
-      request_kind: "start",
-    },
-    { emitStartedHook: false },
-  );
+  const create = () =>
+    deps.sessionService.createQueuedWithEntry(
+      {
+        submission: input.submission,
+        submissionWorkspaceId: input.submission ? input.workspaceId : undefined,
+        project_id: input.projectId,
+        title: input.title,
+        agent: input.agentId,
+        last_selected_model: input.model,
+        original_session_id: input.originalSessionId,
+        cwd: input.cwd,
+        anchors: input.anchors,
+        params_json: input.params,
+        prompt: input.prompt,
+        sender_json: input.sender,
+        attachments_json: input.attachmentRefs,
+        request_kind: "start",
+      },
+      { emitStartedHook: false },
+    );
+  const submission = input.submission;
+  const binding = submission?.instructions
+    ? { extension_id: submission.extension_id, asset: submission.instructions }
+    : undefined;
+  const queued = await publishWithSessionInstruction(deps, input.projectId, binding, create, input.signal);
   await runOnCreated(deps, queued, input.onCreated, cleanup);
   if (!input.submission && input.signal?.aborted) {
     await deps.sessionService.cancel(queued.id);

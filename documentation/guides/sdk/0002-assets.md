@@ -68,6 +68,6 @@ Project cleanup removes its mutable blobs and preserves immutable asset versions
 
 A host that supports asset collection exposes `ctx.storage.assets.collect()` to the owning extension. Each call checks a bounded page. Pass the returned `nextCursor` to continue until it is null. A single call examines up to 100 candidates.
 
-Recent transfers, stored records, pending saves and recovery points keep their references. The host checks these references against the owning device's records. An active transfer or a sync state the host cannot prove produces a blocked result. The host retains any bytes whose reachability is uncertain.
+Recent transfers, stored records, pending saves and recovery points keep their references. The host checks these references against the owning device's records. An active transfer or an unverifiable sync or recovery root produces a blocked result. Large recovery files that exceed the scan limit remain protected. The host retains any bytes whose reachability is uncertain.
 
 *Updated at: 2026-12-11*

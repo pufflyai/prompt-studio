@@ -5,15 +5,14 @@ import type { createAssetBytesStorage } from "pstdio-storage";
 import type { createAssetTransferOperations } from "./asset-transfer-operations";
 
 const collectionPosition = (cursor: string) => {
-  if (cursor.startsWith("transfers:")) {
-    const encoded = cursor.slice("transfers:".length);
-    const after = Buffer.from(encoded, "base64url").toString("utf8");
-    if (Buffer.from(after).toString("base64url") !== encoded) throw new Error("Invalid asset collection cursor.");
-    return { after, phase: "transfers" as const };
-  }
-  const after = cursor.startsWith("proof:") ? cursor.slice("proof:".length) : cursor;
-  if (after && !/^[a-f0-9]{64}$/.test(after)) throw new Error("Invalid asset collection cursor.");
-  return { after, phase: "versions" as const };
+  if (!cursor) return { after: "", phase: "versions" as const };
+  const [kind, encoded] = cursor.split(":");
+  if (encoded === undefined || !["versions", "transfers", "proof"].includes(kind))
+    throw new Error("Invalid asset collection cursor.");
+  const after = Buffer.from(encoded, "base64url").toString("utf8");
+  if (`${kind}:${Buffer.from(after).toString("base64url")}` !== cursor)
+    throw new Error("Invalid asset collection cursor.");
+  return { after, phase: kind === "transfers" ? ("transfers" as const) : ("versions" as const) };
 };
 
 export const createAssetCollection =

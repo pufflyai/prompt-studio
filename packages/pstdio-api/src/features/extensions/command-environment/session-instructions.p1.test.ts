@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
@@ -217,6 +217,60 @@ test("rejects enclosing Git roots and asset storage aliases that resolve into th
     expect(await readdir(destination)).toEqual([]);
     expect(await readdir(outer)).not.toContain("generated");
   } finally {
+    await app.close();
+    await rm(temp, { recursive: true, force: true });
+  }
+});
+
+test("purging staged instructions before admission refuses the session without saving a receipt", async () => {
+  const temp = await mkdtemp(join(tmpdir(), "pst-agent-instruction-purge-"));
+  const cwd = join(temp, "workspace");
+  await mkdir(cwd);
+  const harness = createTestHarnessRecord("instructions", {
+    provider: { capabilities: () => ["SessionInstructionFile"] },
+  });
+  const app = await createTestApp({
+    storageRoot: join(temp, "host-state"),
+    harnessRegistry: createTestHarnessRegistry([harness]),
+  });
+  const { sessionInstructionFiles, assetTransferService } = app.deps;
+  const stage = sessionInstructionFiles.stage;
+  const retire = spyOn(sessionInstructionFiles, "stage").mockImplementation(async (...args) => {
+    const asset = await stage(...args);
+    await assetTransferService.purgeOwner(args[0], async () => true);
+    return asset;
+  });
+  try {
+    const project = await app.deps.projectService.create({ name: "Asset purge" });
+    const workspace = await app.deps.workspaceService.ensureDefault({
+      project_id: project.id,
+      root_path: cwd,
+      name: "Workspace",
+    });
+    const api = createSessionsApi(app.deps, {
+      projectId: project.id,
+      project: { ...project, shorthand: "P" },
+      extensionId: "pstdio.test",
+    });
+    const key = "purged-instructions";
+    await expectRejection(
+      api.submissions.submit({
+        key,
+        prompt: "Task",
+        target: {
+          kind: "new",
+          title: "Refused session",
+          workspaceId: workspace.id,
+          harness: { harnessId: testHarnessId("instructions") },
+          instructions: "Approved marker",
+        },
+      }),
+    ).toThrow();
+    expect(retire).toHaveBeenCalledTimes(1);
+    expect(await api.submissions.get({ key })).toBeNull();
+    expect(await app.deps.sessionService.list(project.id)).toEqual([]);
+  } finally {
+    retire.mockRestore();
     await app.close();
     await rm(temp, { recursive: true, force: true });
   }

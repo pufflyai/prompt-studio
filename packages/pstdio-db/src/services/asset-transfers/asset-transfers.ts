@@ -9,6 +9,7 @@ import {
   extensionAssetTransfer,
   sessionAssetPins,
 } from "../extension-storage/asset-reachability";
+import { lockStorageProject } from "../extension-storage/native-record-projection";
 import { ensureStorageOwner, storageOwnerKey } from "../extension-storage/storage-owner-key";
 
 const matches = (owner: AssetOwner, operationId: string) =>
@@ -27,6 +28,7 @@ export const createAssetTransfersDBService = (db: DbClient) => {
   };
   const begin = async (owner: AssetOwner, operationId: string, expected: AssetReference) => {
     await db.transaction(async (tx) => {
+      await lockStorageProject(tx, owner.workbenchId);
       const ownerId = await ensureStorageOwner(tx, owner);
       await tx
         .insert(assetTransfers)

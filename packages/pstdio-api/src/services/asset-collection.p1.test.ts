@@ -69,8 +69,8 @@ test("collection retains current and recoverable content and resumes after resta
       const collector = makeService(reopened.db, () => Date.now() + 25 * 60 * 60_000);
       const firstPage = await collector.collect(owner, { limit: 1 });
       expect(firstPage.examined).toBe(1);
-      expect(firstPage.nextCursor).toMatch(/^[a-f0-9]{64}$/);
-      const rest = await collector.collect(owner, { cursor: firstPage.nextCursor!, limit: 3 });
+      expect(firstPage.nextCursor).toMatch(/^versions:[A-Za-z0-9_-]+$/);
+      const rest = await collector.collect(owner, { cursor: firstPage.nextCursor!, limit: 4 });
       expect(rest.nextCursor).toBe("transfers:");
       expect(firstPage.removed + rest.removed).toBe(1);
       const partials = await collector.collect(owner, { cursor: rest.nextCursor!, limit: 10 });

@@ -1,31 +1,27 @@
-import { and, eq, gt, gte, inArray, lt, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, sql } from "drizzle-orm";
 import { type AssetReference, assetReferenceSchema } from "pstdio-api-contracts";
 import type { StorageOwner } from "pstdio-sync";
 import type { DbClient } from "../../db/connection.pglite";
 import {
   assetTransfers,
   owners,
-  recovery_point_owners,
   session_instruction_files,
   sessions,
   storage_current_records,
   storage_ordered_operations,
 } from "../../db/schemas.pg";
 import { type AssetProof, dropAssetProof, findAssetProof, storeAssetProof } from "./asset-collection-proof";
+import { advanceRecoveryProof, recoveryPoints } from "./asset-collection-recovery";
 import { watchAssetCollectionRevision } from "./asset-collection-revision";
 import { collectReferences } from "./asset-reference-scan";
 import { withOrderedOwner } from "./ordered-journal";
 import { decodeOrderedJson, type OrderedTransaction } from "./ordered-sql";
 import { orderedOwnerJoinedCloud } from "./ordered-stream-state";
 import { decodeProjectionValue } from "./record-projection-codec";
-import { decodeRecovery } from "./recovery-content";
-import type { RecoveryRecord } from "./recovery-edits";
-import { recoveryFilesFor } from "./recovery-files";
 import { readCanonicalRecord } from "./retained-records";
 import { ensureStorageOwner, storageOwnerWhere } from "./storage-owner-key";
 
 const recordPage = 32;
-const deferredRecoveryBytes = 512 * 1_024;
 const retainedAssetKey = "retainedSessionAsset";
 const retainedAssetTransfer = sql`${assetTransfers.expected} ? ${retainedAssetKey}`;
 export const extensionAssetTransfer = sql`NOT (${retainedAssetTransfer})`;
@@ -37,7 +33,16 @@ export type AssetCollectionActions = {
   removeTransfer(operationId: string, asset: AssetReference): Promise<{ removed: boolean; expire: boolean }>;
 };
 
-const transferCursor = (operation: string) => `transfers:${Buffer.from(operation).toString("base64url")}`;
+const pageCursor = (phase: "versions" | "transfers" | "proof", operation: string) =>
+  `${phase}:${Buffer.from(operation).toString("base64url")}`;
+
+const transferRows = (db: Pick<DbClient, "select">, ownerId: number, after: string, limit: number) =>
+  db
+    .select()
+    .from(assetTransfers)
+    .where(and(eq(assetTransfers.owner_id, ownerId), after ? gt(assetTransfers.operation_id, after) : undefined))
+    .orderBy(assetTransfers.operation_id)
+    .limit(limit);
 
 const transferPage = async (
   tx: OrderedTransaction,
@@ -45,22 +50,11 @@ const transferPage = async (
   input: AssetCollectionInput,
   remove: AssetCollectionActions["removeTransfer"],
 ) => {
-  const page = await tx
-    .select()
-    .from(assetTransfers)
-    .where(
-      and(
-        eq(assetTransfers.owner_id, ownerId),
-        extensionAssetTransfer,
-        lt(assetTransfers.created_at, input.cutoff),
-        input.after ? gt(assetTransfers.operation_id, input.after) : undefined,
-      ),
-    )
-    .orderBy(assetTransfers.operation_id)
-    .limit(input.limit + 1);
+  const page = await transferRows(tx, ownerId, input.after, input.limit + 1);
   const items = page.slice(0, input.limit);
+  const stale = items.filter((row) => row.created_at < input.cutoff && !isRetainedTransfer(row.expected));
   let removed = 0;
-  for (const row of items) {
+  for (const row of stale) {
     const result = await remove(row.operation_id, assetReferenceSchema.parse(row.expected));
     if (result.removed) removed++;
     if (result.expire && !row.cancelled_at) {
@@ -71,9 +65,9 @@ const transferPage = async (
     }
   }
   return {
-    examined: items.length,
+    examined: stale.length,
     removed,
-    nextCursor: page.length > input.limit ? transferCursor(items.at(-1)!.operation_id) : null,
+    nextCursor: page.length > input.limit ? pageCursor("transfers", items.at(-1)!.operation_id) : null,
   };
 };
 
@@ -151,59 +145,55 @@ const retainPending = async (db: DbClient, proof: AssetProof) => {
   return false;
 };
 
-const recoveryPoints = (db: Pick<DbClient, "select">, owner: StorageOwner, ownerId: number) => {
-  const points = recovery_point_owners;
-  return db
-    .select({ hours: points.hours, sha256: points.sha256, bytes: points.bytes })
-    .from(points)
-    .where(and(eq(points.project_id, owner.workbenchId), eq(points.owner_id, ownerId)))
-    .orderBy(points.hours);
-};
-
-const retainRecovery = async (db: DbClient, owner: StorageOwner, proof: AssetProof) => {
-  const { candidates } = proof;
-  for (const point of proof.recoveryPoints ?? []) {
-    if (!candidates.size) break;
-    const files = await recoveryFilesFor(db).read(owner.workbenchId, point.hours, point);
-    const records = await decodeRecovery<RecoveryRecord[]>(files.records);
-    if (!Array.isArray(records)) throw new Error("The owner's recovery records are unreadable.");
-    collectReferences(records, candidates);
-  }
-};
-
 const hasUnverifiedSyncRoots = (state: typeof owners.$inferSelect) =>
   orderedOwnerJoinedCloud(state) || state.state_id !== null || state.receipt_root !== null;
 
-const candidateDigest = sql<string>`${assetTransfers.expected}->>'sha256'`;
-const retainTransfersAndSessions = async (
-  tx: OrderedTransaction,
-  owner: StorageOwner,
-  ownerId: number,
-  cutoff: string,
-  candidates: Set<string>,
-) => {
-  if (!candidates.size) return;
-  const digests = [...candidates];
-  const recent = await tx
-    .selectDistinct({ sha256: candidateDigest })
-    .from(assetTransfers)
+const isRetainedTransfer = (asset: AssetReference) => retainedAssetKey in asset;
+
+const retainRecentTransfers = async (db: DbClient, proof: AssetProof) => {
+  const rows = await transferRows(db, proof.ownerId, proof.transfersAfter, recordPage);
+  for (const row of rows) {
+    if (row.created_at >= proof.cutoff && !isRetainedTransfer(row.expected)) {
+      proof.candidates.delete(row.expected.sha256);
+    }
+  }
+  if (!proof.candidates.size || rows.length < recordPage) return true;
+  proof.transfersAfter = rows.at(-1)!.operation_id;
+  return false;
+};
+
+const retainSessionPins = async (db: DbClient, owner: StorageOwner, proof: AssetProof) => {
+  const after = proof.sessionsAfter;
+  const page = await db
+    .select({ id: sessions.id, createdAt: sessions.created_at, asset: session_instruction_files.asset })
+    .from(sessions)
+    .leftJoin(
+      session_instruction_files,
+      and(
+        eq(sessions.id, session_instruction_files.session_id),
+        eq(session_instruction_files.extension_id, owner.extensionId),
+      ),
+    )
     .where(
       and(
-        eq(assetTransfers.owner_id, ownerId),
-        extensionAssetTransfer,
-        gte(assetTransfers.created_at, cutoff),
-        inArray(candidateDigest, digests),
+        eq(sessions.project_id, owner.workbenchId),
+        after ? sql`(${sessions.created_at}, ${sessions.id}) > (${after.createdAt}, ${after.id})` : undefined,
       ),
-    );
-  for (const { sha256 } of recent) candidates.delete(sha256);
-  if (!candidates.size) return;
-  const sessionPins = await sessionAssetPins(tx, owner, [...candidates]);
-  for (const { sha256 } of sessionPins) candidates.delete(sha256);
+    )
+    .orderBy(sessions.created_at, sessions.id)
+    .limit(recordPage);
+  for (const row of page) {
+    if (row.asset) proof.candidates.delete(row.asset.sha256);
+  }
+  if (!proof.candidates.size || page.length < recordPage) return true;
+  const { id, createdAt } = page.at(-1)!;
+  proof.sessionsAfter = { id, createdAt };
+  return false;
 };
 
 const emptyPage = (nextCursor: string | null) => ({ examined: 0, removed: 0, nextCursor });
 const blockedPage = () => ({ ...emptyPage(null), blocked: "unverified_sync_roots" as const });
-const retryProof = (after: string) => emptyPage(`proof:${after}`);
+const retryProof = (after: string) => emptyPage(pageCursor("proof", after));
 
 const beginProof = async (db: DbClient, owner: StorageOwner, input: AssetCollectionInput) => {
   const watch = watchAssetCollectionRevision(owner.workbenchId);
@@ -213,13 +203,9 @@ const beginProof = async (db: DbClient, owner: StorageOwner, input: AssetCollect
     const [state] = await db.select().from(owners).where(storageOwnerWhere(owner));
     if (!state) return { page: emptyPage(null) };
     if (hasUnverifiedSyncRoots(state)) return { page: blockedPage() };
-    const page = await db
-      .selectDistinct({ sha256: candidateDigest })
-      .from(assetTransfers)
-      .where(and(eq(assetTransfers.owner_id, state.id), sql`${candidateDigest} > ${input.after}`))
-      .orderBy(candidateDigest)
-      .limit(input.limit + 1);
+    const page = await transferRows(db, state.id, input.after, input.limit + 1);
     const items = page.slice(0, input.limit);
+    const candidates = new Set(items.map(({ expected }) => expected.sha256));
     const proof: AssetProof = {
       watch,
       revision,
@@ -227,11 +213,13 @@ const beginProof = async (db: DbClient, owner: StorageOwner, input: AssetCollect
       after: input.after,
       limit: input.limit,
       cutoff: input.cutoff,
-      candidates: new Set(items.map(({ sha256 }) => sha256)),
-      examined: items.length,
-      nextVersion: page.length > input.limit ? items.at(-1)?.sha256 : undefined,
+      candidates,
+      examined: candidates.size,
+      retiredTransfers: items.filter((row) => isRetainedTransfer(row.expected)),
+      nextVersion: page.length > input.limit ? items.at(-1)?.operation_id : undefined,
       recordsAfter: "",
       pendingAfter: "",
+      transfersAfter: "",
       stage: "records",
       touchedAt: Date.now(),
     };
@@ -243,7 +231,6 @@ const beginProof = async (db: DbClient, owner: StorageOwner, input: AssetCollect
   }
 };
 
-let pendingRecovery = Promise.resolve();
 const advanceProof = async (db: DbClient, owner: StorageOwner, proof: AssetProof) => {
   if (!proof.candidates.size) return true;
   if (proof.stage === "records") {
@@ -252,33 +239,42 @@ const advanceProof = async (db: DbClient, owner: StorageOwner, proof: AssetProof
   }
   if (proof.stage === "pending" && proof.candidates.size) {
     if (!(await retainPending(db, proof))) return false;
+    proof.stage = "transfers";
+  }
+  if (proof.stage === "transfers" && proof.candidates.size) {
+    if (!(await retainRecentTransfers(db, proof))) return false;
+    proof.stage = "sessions";
+  }
+  if (proof.stage === "sessions" && proof.candidates.size) {
+    if (!(await retainSessionPins(db, owner, proof))) return false;
     proof.stage = "recovery";
   }
-  if (!proof.candidates.size) return true;
-  proof.recoveryPoints ??= await recoveryPoints(db, owner, proof.ownerId);
-  if (!proof.recovery && proof.recoveryPoints.some(({ bytes }) => bytes > deferredRecoveryBytes)) {
-    const recovery: NonNullable<AssetProof["recovery"]> = { settled: false };
-    proof.recovery = recovery;
-    pendingRecovery = pendingRecovery
-      .then(async () => {
-        if (!proof.closed) await retainRecovery(db, owner, proof);
-      })
-      .then(
-        () => {
-          recovery.settled = true;
-        },
-        (error: unknown) => {
-          recovery.error = error;
-          recovery.settled = true;
-        },
-      );
+  return !proof.candidates.size || advanceRecoveryProof(db, owner, proof);
+};
+
+const reclaimAssetCandidates = async (
+  tx: OrderedTransaction,
+  ownerId: number,
+  proof: AssetProof,
+  removeVersion: AssetCollectionActions["removeVersion"],
+) => {
+  const reclaimed = new Set<string>();
+  for (const hash of proof.candidates) {
+    if (await removeVersion(hash)) reclaimed.add(hash);
   }
-  if (proof.recovery) {
-    if (proof.recovery.error) throw proof.recovery.error;
-    return proof.recovery.settled;
+  const markers = proof.retiredTransfers.filter(({ expected }) => reclaimed.has(expected.sha256));
+  if (markers.length) {
+    await tx.delete(assetTransfers).where(
+      and(
+        eq(assetTransfers.owner_id, ownerId),
+        inArray(
+          assetTransfers.operation_id,
+          markers.map(({ operation_id }) => operation_id),
+        ),
+      ),
+    );
   }
-  await retainRecovery(db, owner, proof);
-  return true;
+  return reclaimed.size;
 };
 
 const reclaimVersionPage = (db: DbClient, owner: StorageOwner, proof: AssetProof, actions: AssetCollectionActions) =>
@@ -295,24 +291,14 @@ const reclaimVersionPage = (db: DbClient, owner: StorageOwner, proof: AssetProof
       JSON.stringify(await recoveryPoints(tx, owner, state.id)) !== JSON.stringify(proof.recoveryPoints)
     )
       return retryProof(proof.after);
-    await retainTransfersAndSessions(tx, owner, state.id, proof.cutoff, proof.candidates);
-    let removed = 0;
-    for (const hash of proof.candidates) {
-      if (!(await actions.removeVersion(hash))) continue;
-      removed++;
-      await tx
-        .delete(assetTransfers)
-        .where(and(eq(assetTransfers.owner_id, state.id), retainedAssetTransfer, eq(candidateDigest, hash)));
-    }
-    if (proof.nextVersion) return { examined: proof.examined, removed, nextCursor: proof.nextVersion };
-    const [oldTransfer] = await tx
-      .select({ id: assetTransfers.operation_id })
-      .from(assetTransfers)
-      .where(
-        and(eq(assetTransfers.owner_id, state.id), extensionAssetTransfer, lt(assetTransfers.created_at, proof.cutoff)),
-      )
-      .limit(1);
-    return { examined: proof.examined, removed, nextCursor: oldTransfer ? transferCursor("") : null };
+    if (proof.recoveryBlocked) return { ...emptyPage(null), blocked: "unverified_recovery_roots" as const };
+    const removed = await reclaimAssetCandidates(tx, state.id, proof, actions.removeVersion);
+    const nextCursor = proof.nextVersion ? pageCursor("versions", proof.nextVersion) : null;
+    return {
+      examined: proof.examined,
+      removed,
+      nextCursor: nextCursor ?? (proof.examined ? pageCursor("transfers", "") : null),
+    };
   });
 
 export const collectProvenAssetPage = async (

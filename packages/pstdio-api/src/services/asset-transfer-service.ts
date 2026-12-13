@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { type AssetOwner, type AssetReference, assetOwnerSchema, assetReferenceSchema } from "pstdio-api-contracts";
 import type { createAssetTransfersDBService } from "pstdio-db";
 import { AssetIntegrityError, type createAssetBytesStorage } from "pstdio-storage";
@@ -24,6 +24,30 @@ const sameReference = (first: AssetReference, second: AssetReference) =>
 type AssetStagingSource = Pick<Blob, "size" | "type" | "stream"> & {
   slice(offset: number): Pick<Blob, "stream">;
 };
+
+const createAssetVersionPublisher =
+  (
+    operations: ReturnType<typeof createAssetTransferOperations>,
+    scoped: <Result>(
+      owner: AssetOwner,
+      signal: AbortSignal | undefined,
+      action: (signal?: AbortSignal) => Promise<Result>,
+    ) => Promise<Result>,
+    verify: (owner: AssetOwner, assets: AssetReference[], signal?: AbortSignal) => Promise<void>,
+  ) =>
+  <Result>(owner: AssetOwner, asset: AssetReference, publish: () => Promise<Result>, signal?: AbortSignal) =>
+    scoped(owner, signal, (active) =>
+      operations.run(
+        owner,
+        randomUUID(),
+        async (current) => {
+          await verify(owner, [asset], current);
+          current.throwIfAborted();
+          return publish();
+        },
+        active,
+      ),
+    );
 
 export const createAssetTransferService = (deps: AssetTransferServiceDeps) => {
   const operations = createAssetTransferOperations();
@@ -195,6 +219,7 @@ export const createAssetTransferService = (deps: AssetTransferServiceDeps) => {
   ) => (deps.projectWork ? deps.projectWork.run(owner.workbenchId, action, signal) : action(signal));
 
   return {
+    withVerifiedVersion: createAssetVersionPublisher(operations, scoped, verifyComplete),
     collect: (...[owner, input, signal]: Parameters<typeof collect>) =>
       scoped(owner, signal, (active) => collect(owner, input, active)),
     purgeOwner: (owner: AssetOwner, clear: () => Promise<boolean>, afterPurge?: () => Promise<void>) =>
