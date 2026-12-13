@@ -26,8 +26,8 @@ interface ChatOutlineProps {
   onJump: (index: number) => void;
 }
 
-// The wide rail compresses long histories. The floating outline gives each prompt a readable row.
-const outlineEntryPitch = { max: 16, min: 4, compact: 32 };
+// The wide rail compresses long histories to fit more turns at a glance.
+const outlineEntryPitch = { max: 16, min: 4 };
 
 const outlineButtonIndex = (target: EventTarget | null) => {
   const button = target instanceof Element ? target.closest<HTMLButtonElement>("[data-outline-entry]") : null;
@@ -39,7 +39,8 @@ export const ChatOutline = ({ host, rows, active, onJump }: ChatOutlineProps) =>
   const hasEntries = entries.length > 0;
   const [selectedEntryId, setSelectedEntryId] = useState<string>();
   const [open, setOpen] = useState(false);
-  const [{ height, compact }, setLayout] = useState({ height: 0, compact: false });
+  const [{ height, compactPitch }, setLayout] = useState({ height: 0, compactPitch: 0 });
+  const compact = compactPitch > 0;
   const outlineId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const outline = useRef<HTMLDivElement>(null);
@@ -47,12 +48,17 @@ export const ChatOutline = ({ host, rows, active, onJump }: ChatOutlineProps) =>
   useLayoutEffect(() => {
     const element = viewport.current;
     const button = trigger.current;
-    if (!hasEntries || !element || !button) return;
+    if (!hasEntries || !element || !button) {
+      setOpen(false);
+      return;
+    }
     const update = () => {
       const height = element.clientHeight;
-      const compact = button.offsetWidth > 0;
-      if (!compact) setOpen(false);
-      setLayout((layout) => (layout.height === height && layout.compact === compact ? layout : { height, compact }));
+      const compactPitch = button.offsetHeight;
+      if (!compactPitch) setOpen(false);
+      setLayout((layout) =>
+        layout.height === height && layout.compactPitch === compactPitch ? layout : { height, compactPitch },
+      );
     };
     const observer = new ResizeObserver(update);
     observer.observe(element);
@@ -60,12 +66,9 @@ export const ChatOutline = ({ host, rows, active, onJump }: ChatOutlineProps) =>
     update();
     return () => observer.disconnect();
   }, [hasEntries]);
-  const pitch = compact
-    ? outlineEntryPitch.compact
-    : Math.max(
-        outlineEntryPitch.min,
-        Math.min(outlineEntryPitch.max, Math.floor(height / Math.max(1, entries.length))),
-      );
+  const pitch =
+    compactPitch ||
+    Math.max(outlineEntryPitch.min, Math.min(outlineEntryPitch.max, Math.floor(height / Math.max(1, entries.length))));
   const { virtualizer, virtualItems, totalSize } = useVirtualizer<HTMLDivElement, HTMLDivElement>({
     count: entries.length,
     getScrollElement: () => viewport.current,
@@ -87,6 +90,11 @@ export const ChatOutline = ({ host, rows, active, onJump }: ChatOutlineProps) =>
   useLayoutEffect(() => {
     if (pendingFocus.current !== null) focusEntry(pendingFocus.current);
   });
+  const scrollAndFocusEntry = (index: number) => {
+    pendingFocus.current = index;
+    virtualizer.scrollToIndex(index, { align: "auto" });
+    focusEntry(index);
+  };
   const moveFocus = (event: KeyboardEvent<HTMLElement>) => {
     const index = outlineButtonIndex(event.target);
     if (index === undefined) return;
@@ -99,9 +107,7 @@ export const ChatOutline = ({ host, rows, active, onJump }: ChatOutlineProps) =>
     else return;
     if (next < 0 || next >= entries.length) return;
     event.preventDefault();
-    pendingFocus.current = next;
-    virtualizer.scrollToIndex(next, { align: "auto" });
-    focusEntry(next);
+    scrollAndFocusEntry(next);
   };
   const selectedEntry = selectedEntryId
     ? entries.findIndex((entry) => entry.index === active && entry.id === selectedEntryId)
@@ -137,12 +143,13 @@ export const ChatOutline = ({ host, rows, active, onJump }: ChatOutlineProps) =>
       ref={outline}
       data-chat-outline=""
       data-outline-open={open ? "" : undefined}
-      style={{ "--chat-outline-height": `${entries.length * outlineEntryPitch.compact}px` } as CSSProperties}
+      style={{ "--chat-outline-height": `${entries.length * pitch}px` } as CSSProperties}
       onPointerLeave={(event) => {
         if (event.pointerType === "mouse" && !event.currentTarget.querySelector(":focus-visible")) setOpen(false);
       }}
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+        // Scrollbar drags can clear the focused entry. Outside pointer presses are handled separately.
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
       }}
       onKeyDown={(event) => {
         if (event.key !== "Escape" || !open || !compact) return;
@@ -165,6 +172,24 @@ export const ChatOutline = ({ host, rows, active, onJump }: ChatOutlineProps) =>
           if (event.pointerType === "mouse") setOpen(true);
         }}
         onClick={() => setOpen((current) => !current)}
+        onKeyDown={(event) => {
+          const scroller = viewport.current;
+          if (
+            !open ||
+            !scroller ||
+            event.key !== "Tab" ||
+            event.shiftKey ||
+            event.altKey ||
+            event.ctrlKey ||
+            event.metaKey
+          )
+            return;
+          // Tab should enter the visible rows even when earlier turns are mounted for overscan.
+          const first = Math.min(entries.length - 1, Math.ceil(scroller.scrollTop / pitch));
+          const last = Math.floor((scroller.scrollTop + scroller.clientHeight) / pitch) - 1;
+          event.preventDefault();
+          scrollAndFocusEntry(activeEntry >= first && activeEntry <= last ? activeEntry : first);
+        }}
       >
         <ListIcon />
       </IconButton>

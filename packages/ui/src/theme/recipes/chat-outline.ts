@@ -8,14 +8,35 @@ export const chatOutlineRecipe = defineRecipe({
     pointerEvents: "none",
     width: "9",
     zIndex: 2,
-    "& [data-chat-outline]": { position: "relative", display: "flex", alignItems: "center", height: "full" },
-    "& [data-outline-trigger]": { boxSize: "9", borderRadius: "full", bg: "bg", pointerEvents: "auto" },
+    "& [data-chat-outline]": {
+      position: "relative",
+      display: "flex",
+      alignItems: "center",
+      height: "full",
+      "--chat-outline-bubble-height": "min(100%, {sizes.60}, calc(var(--chat-outline-height) + 2px))",
+    },
+    // Make the gutter beside the open bubble hoverable so the pointer can travel diagonally to any row.
+    "& [data-outline-open]::before": {
+      content: '""',
+      position: "absolute",
+      insetInline: "0",
+      insetBlockStart: "50%",
+      transform: "translateY(-50%)",
+      height: "var(--chat-outline-bubble-height)",
+      pointerEvents: "auto",
+    },
+    "& [data-outline-trigger]": {
+      position: "relative",
+      boxSize: "9",
+      borderRadius: "full",
+      bg: "bg",
+      pointerEvents: "auto",
+    },
     "& [data-outline-rail]": {
       position: "absolute",
       insetInlineStart: "100%",
       width: "min({sizes.60}, calc(100cqw - {sizes.9} - 2 * {spacing.xs}))",
-      height: "calc(var(--chat-outline-height) + 2px)",
-      maxHeight: "min(100%, {sizes.60})",
+      height: "var(--chat-outline-bubble-height)",
       borderWidth: "1px",
       borderRadius: "xs",
       bg: "bg",
@@ -25,12 +46,11 @@ export const chatOutlineRecipe = defineRecipe({
     "& [data-outline-open] [data-outline-rail]": { visibility: "visible", pointerEvents: "auto" },
     // The reading column is 46rem wide. The inline outline fits when each side has a 3rem gutter.
     "@container (min-width: 52rem)": {
-      "& [data-outline-trigger]": { display: "none" },
+      "& [data-outline-trigger], & [data-outline-open]::before": { display: "none" },
       "& [data-outline-rail]": {
         position: "static",
         width: "full",
         height: "full",
-        maxHeight: "full",
         borderWidth: "0",
         bg: "transparent",
         shadow: "none",

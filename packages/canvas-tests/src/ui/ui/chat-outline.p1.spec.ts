@@ -63,7 +63,10 @@ test("jump to an earlier turn, then resize the conversation panel", async ({ pag
   await expect(rail).toBeHidden();
   await preview.getByRole("button", { name: "Resize conversation" }).hover();
   await outlineButton.hover();
-  await last.hover();
+  const lastTitle = last.getByText("Check build 240", { exact: true });
+  await expect(lastTitle).toBeInViewport();
+  const titleBounds = (await lastTitle.boundingBox())!;
+  await page.mouse.move(titleBounds.x + 2, titleBounds.y + titleBounds.height / 2, { steps: 12 });
   await expect(rail).toBeVisible();
   await preview.getByRole("button", { name: "Resize conversation" }).hover();
   await expect(rail).toBeHidden();
@@ -73,14 +76,32 @@ test("jump to an earlier turn, then resize the conversation panel", async ({ pag
   await expect(outlineButton).toHaveAttribute("aria-expanded", "true");
   await expect(rail).toBeVisible();
   await outlineButton.press("Tab");
-  await expect(rail.locator(":focus")).toBeVisible();
-  await rail.locator(":focus").press("Home");
+  await expect(last).toBeFocused();
+  await last.press("Home");
   await expect(first).toBeFocused();
   await first.press("Enter");
   await expect(preview.locator('[data-chat-message-id="q-0"]')).toBeInViewport();
   await first.press("Escape");
   await expect(outlineButton).toBeFocused();
   await expect(rail).toBeHidden();
+
+  await outlineButton.press("Enter");
+  await outlineButton.press("Tab");
+  await expect(first).toBeFocused();
+  await rail.hover();
+  const thumb = rail.locator('[data-part="thumb"]');
+  await thumb.hover();
+  const thumbBounds = (await thumb.boundingBox())!;
+  const viewport = rail.locator('[data-part="viewport"]');
+  const beforeScroll = await viewport.evaluate((element) => element.scrollTop);
+  await page.mouse.down();
+  try {
+    await page.mouse.move(thumbBounds.x + thumbBounds.width / 2, thumbBounds.y + 42, { steps: 6 });
+    await expect(rail).toBeVisible();
+    await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(beforeScroll);
+  } finally {
+    await page.mouse.up();
+  }
 
   await preview.getByRole("button", { name: "Resize conversation" }).click();
   await expect(rail).toBeVisible();
