@@ -77,7 +77,7 @@ test("dispatches a thread in durable acceptance order when Slack redelivers an o
 test("asks Slack to retry a follow-up that arrives before a recent root", async () => {
   const storage = createMemoryStorage({ indexes });
   await writeBinding(storage, binding);
-  const second = Math.floor(Date.now() / 1000) - 1;
+  const second = Math.floor(Date.now() / 1000) + 2;
   const threadTs = `${second}.000001`;
   const first = { ...root, threadTs, messageTs: threadTs };
   const follower = { ...reply, threadTs, messageTs: `${second}.000002` };
@@ -141,4 +141,21 @@ test("the bounded inbox defers a new event while still acknowledging a durable r
   const recent = await readInbound(storage, inboundId(deferred));
   await writeInbound(storage, recent.record, { ...recent.value!, status: "completed" });
   expect(await acceptInbound(storage, followUp)).toBe("persisted");
+});
+
+test("retired uncertain deliveries remain available without blocking new ingress", async () => {
+  const storage = createMemoryStorage({ indexes });
+  await writeBinding(storage, binding);
+  for (let index = 0; index < 100; index++) {
+    const messageTs = `${1710000000 + index}.000001`;
+    const event = { ...root, messageTs, threadTs: messageTs };
+    expect(await acceptInbound(storage, event)).toBe("persisted");
+    const saved = await readInbound(storage, inboundId(event));
+    await writeInbound(storage, saved.record, { ...saved.value!, status: "uncertain" });
+  }
+  const fresh = { ...root, messageTs: "1710000101.000001", threadTs: "1710000101.000001" };
+  expect(await acceptInbound(storage, fresh)).toBe("retry");
+  await writeBinding(storage, { ...binding, generation: 2 });
+  expect(await acceptInbound(storage, fresh)).toBe("persisted");
+  expect((await readInbound(storage, inboundId(root))).value?.status).toBe("uncertain");
 });

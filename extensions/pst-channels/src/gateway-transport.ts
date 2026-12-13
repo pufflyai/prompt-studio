@@ -61,13 +61,14 @@ export const gatewayRequests = (
     | {
         id: string;
         authorize?: () => Promise<DeliveryAuthorization>;
+        mayHaveWritten: boolean;
         finish: (result: GatewayResult) => void;
       }
     | undefined;
   let closed = false;
   const close = () => {
     closed = true;
-    pending?.finish(uncertain);
+    pending?.finish(pending.mayHaveWritten ? uncertain : { kind: "authorizationPending" });
   };
   const send = async (
     target: SlackTarget,
@@ -94,6 +95,7 @@ export const gatewayRequests = (
       pending = {
         id: correlationId,
         authorize,
+        mayHaveWritten: operation.kind === "post" && !target.threadTs,
         finish: (result) => {
           pending = undefined;
           clearTimeout(timeout);
@@ -118,6 +120,7 @@ export const gatewayRequests = (
           .catch(() => "pending" as const)
           .then((permission) => {
             if (request !== pending) return;
+            if (permission === true) request.mayHaveWritten = true;
             return write(
               encodeGatewayFrame({
                 version: 1 as const,

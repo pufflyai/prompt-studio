@@ -309,7 +309,7 @@ const advanceInbound = async (
     if (!binding.agentTarget) return true;
     const current = await resolveAgentRequest(ctx, event, binding, "read");
     if (!current) return "pending";
-    return current.requestId === receipt.requestId;
+    return current.requestId === receipt.requestId && (await allow());
   };
   const stream = transport.stream;
   if (binding.replyMode === "stream" && stream)

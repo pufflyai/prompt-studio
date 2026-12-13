@@ -286,7 +286,10 @@ test("a conversation whose audience changed after persistence never starts a ses
   });
 });
 
-test("a failed Agents command after durable admission leaves the Slack event recoverable", async () => {
+test.each([
+  false,
+  true,
+])("recovers durable Agent admission and rechecks reply permission (revoked: %s)", async (revoke) => {
   const { storage, ctx, transport, posts } = await setup();
   const agentId = "agent-a";
   const revision = "approved";
@@ -299,6 +302,12 @@ test("a failed Agents command after durable admission leaves the Slack event rec
 
   let saved: (SessionSubmissionReceipt & { audiencePartition: string }) | null = null;
   let attempts = 0;
+  let checkingWritePermission = false;
+  const post = transport.post;
+  transport.post = async (input) => {
+    checkingWritePermission = true;
+    return (await input.authorize?.()) ? post(input) : { kind: "accessDenied" };
+  };
   await writeBinding(storage, { ...binding, agentTarget: { agentId, revision } });
   await acceptInbound(storage, task);
   const agent = {
@@ -328,6 +337,9 @@ test("a failed Agents command after durable admission leaves the Slack event rec
           };
         }
         expect(command.id).toBe("external-receipt");
+        if (revoke && checkingWritePermission) {
+          await writeBinding(storage, { ...binding, enabled: false, generation: 2 });
+        }
         return {
           ok: true,
           status: "success",
@@ -343,8 +355,8 @@ test("a failed Agents command after durable admission leaves the Slack event rec
   await drain();
   await drain();
   expect(attempts).toBe(1);
-  expect(posts).toHaveLength(1);
-  expect((await readInbound(storage, inboundId(task))).value?.status).toBe("completed");
+  expect(posts).toHaveLength(revoke ? 0 : 1);
+  expect((await readInbound(storage, inboundId(task))).value?.status).toBe(revoke ? "failed" : "completed");
 });
 
 test("disabling a binding fences a request that has reached host admission", async () => {

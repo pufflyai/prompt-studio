@@ -54,3 +54,28 @@ test("rejects stale targets and treats loss of a live request as uncertain", asy
   expect(writes).toHaveLength(1);
   expect(await client.post({ target, text: "Closed" })).toEqual({ kind: "rejected" });
 });
+
+test.each([false, true])("a lost gateway can restore a write before permission is sent (sent: %s)", async (permit) => {
+  const { promise: permissionSent, resolve: sent } = Promise.withResolvers<void>();
+  const { promise: delayedAuthorization, resolve: authorize } = Promise.withResolvers<boolean>();
+  const read = gatewayStream();
+  const client = gatewayRequests(address, async (frame) => {
+    for (const value of read(frame)) {
+      if (!value || typeof value !== "object" || !("kind" in value)) continue;
+      if (value.kind === "writePermission") sent();
+      else client.receive({ ...value, kind: "checkWrite" });
+    }
+  });
+  const pending = client.post({
+    target: { ...target, threadTs: "1710000000.000001" },
+    text: "Synthetic delivery",
+    authorize: () => delayedAuthorization,
+  });
+  if (permit) {
+    authorize(true);
+    await permissionSent;
+  }
+  client.close();
+  authorize(false);
+  expect(await pending).toEqual({ kind: permit ? "uncertain" : "authorizationPending" });
+});

@@ -50,7 +50,26 @@ export type ThreadConversation = {
 };
 
 const tasksInProgress = ["queued", "submitting", "submitted", "replying"] satisfies InboundStatus[];
-const unfinished = [...tasksInProgress, "uncertain"];
+const unfinished: StoragePredicate = {
+  any: [
+    { field: "status", op: "in", value: tasksInProgress },
+    {
+      all: [
+        { field: "status", op: "eq", value: "uncertain" },
+        {
+          exists: {
+            index: "slack-bindings",
+            on: [
+              { sourceField: "channelId", relatedField: "channelId" },
+              { sourceField: "generation", relatedField: "generation" },
+            ],
+            where: { field: "enabled", op: "eq", value: true },
+          },
+        },
+      ],
+    },
+  ],
+};
 const maxPending = 100;
 export const inboxIndexes: StorageRecordIndex[] = [
   {
@@ -80,6 +99,7 @@ export const inboxIndexes: StorageRecordIndex[] = [
       id: { path: ["id"], type: "string" },
       eventId: { path: ["eventId"], type: "string" },
       channelId: { path: ["channelId"], type: "string" },
+      generation: { path: ["generation"], type: "number" },
       threadTs: { path: ["threadTs"], type: "string" },
       messageTs: { path: ["messageTs"], type: "string" },
       createdAt: { path: ["createdAt"], type: "number" },
@@ -95,6 +115,7 @@ export const inboxIndexes: StorageRecordIndex[] = [
 
 const sha = (parts: string[]) => Bun.CryptoHasher.hash("sha256", JSON.stringify(parts), "hex");
 const deferredRootAge = 10 * 60 * 1000;
+const allowedSlackClockSkew = 60 * 1000;
 export const inboundId = (message: Pick<SlackMessage, "appId" | "teamId" | "channelId" | "messageTs">) =>
   sha([message.appId, message.teamId, message.channelId, message.messageTs]);
 
@@ -199,7 +220,9 @@ const threadDisposition = async (storage: ExtensionStorageApi, message: SlackMes
   const { roots } = await deferredRoots(storage);
   // Slack can deliver the reply before a recent root or before retrying a backpressured root.
   const rootAge = Date.now() - Number(message.threadTs) * 1000;
-  return roots.some(({ id }) => id === rootId) || (rootAge >= 0 && rootAge < deferredRootAge) ? "retry" : "ignored";
+  return roots.some(({ id }) => id === rootId) || (rootAge >= -allowedSlackClockSkew && rootAge < deferredRootAge)
+    ? "retry"
+    : "ignored";
 };
 
 export const acceptInbound = async (
@@ -217,7 +240,7 @@ export const acceptInbound = async (
   const previous = schemaValue<{ schema: 1; lastAcceptedAt: number }>(clock);
   const pending = await storage.records.query({
     index: "slack-inbox",
-    where: { field: "status", op: "in", value: unfinished },
+    where: unfinished,
     fields: ["id"],
     limit: maxPending,
   });
