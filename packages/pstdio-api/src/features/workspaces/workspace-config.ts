@@ -39,7 +39,6 @@ const readConfig = async (path: string) => {
     return null;
   }
 };
-export const hasWorkspaceBinding = async (directory: string) => Boolean(await readConfig(configPath(directory)));
 const generatedConfigGitignore = "config.json\n";
 
 const ensureConfigGitignore = async (dir: string) => {

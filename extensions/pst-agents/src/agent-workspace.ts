@@ -1,0 +1,109 @@
+import { realpath } from "node:fs/promises";
+import { basename, dirname, join } from "node:path";
+import type { ExtensionContextBase, WorkspaceProviderResult } from "@pstdio/sdk/extensions";
+import { defineWorkspaceType, l10n, params } from "@pstdio/sdk/extensions";
+import { z } from "zod";
+import { readMemory } from "./memory";
+import { loadAgent, readIdentity, requireDevice, requireLocalProject } from "./profiles";
+
+const providerName = "agent-workspace";
+export const agentWorkspaceProvider = `pstdio.agents.workspace-type.${providerName}`;
+
+const contextRevision = z.strictObject({
+  agentId: z.string().min(1),
+  identityRevision: z.string().uuid(),
+  memoryRevision: z.string().uuid(),
+});
+
+function folder(workspaceId: string) {
+  return `agent-workspaces/${z.string().uuid().parse(workspaceId)}`;
+}
+
+function extensionFiles(ctx: ExtensionContextBase) {
+  if (!ctx.extensionFiles) throw new Error("This project has no available extension storage.");
+  return ctx.extensionFiles;
+}
+
+async function workspaceRoot(ctx: ExtensionContextBase, dir: string) {
+  const project = await ctx.workspaces.getDefault();
+  if (!project?.rootPath || project.executionKind === "remote" || project.initializing || project.setupError) {
+    throw new Error("Open the project's local folder before waking an agent.");
+  }
+  return join(await realpath(project.rootPath), ".pstdio", "extension-storage", ctx.extensionId, dir);
+}
+
+async function canonicalPath(path: string): Promise<string> {
+  try {
+    return await realpath(path);
+  } catch (error) {
+    const parent = dirname(path);
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT" || parent === path) throw error;
+    return join(await canonicalPath(parent), basename(path));
+  }
+}
+
+async function assertWorkspacePath(path: string) {
+  if ((await canonicalPath(path)) !== path) {
+    throw new Error("The agent workspace must be an ordinary extension-owned folder.");
+  }
+}
+
+async function readyWorkspace(ctx: ExtensionContextBase, dir: string) {
+  await requireLocalProject(ctx);
+  const rootPath = await workspaceRoot(ctx, dir);
+  await assertWorkspacePath(join(rootPath, "AGENTS.md"));
+  if (!(await extensionFiles(ctx).exists(`${dir}/AGENTS.md`))) {
+    throw new Error("The agent workspace instructions are missing.");
+  }
+  return {
+    state: "ready",
+    executionKind: "local",
+    executionTarget: { kind: "local", rootPath },
+    providerRef: { version: 1, data: {} },
+    capabilities: { files: "write", diff: false, merge: false, rebase: false, delete: true },
+  } satisfies WorkspaceProviderResult;
+}
+
+export const agentWorkspace = defineWorkspaceType({
+  id: providerName,
+  label: l10n("agents.workspaceFolder", "Persistent agent folder"),
+  icon: "bot",
+  params: {
+    agentId: params.text({ required: true, label: l10n("agents.workspaceAgent", "Agent ID") }),
+    identityRevision: params.text({ required: true, label: l10n("agents.workspaceIdentity", "Instructions revision") }),
+    memoryRevision: params.text({ required: true, label: l10n("agents.workspaceMemory", "Project memory revision") }),
+  },
+  async create(ctx, input) {
+    const snapshot = contextRevision.parse(input.params);
+    const { agent } = await loadAgent(ctx.storage, snapshot.agentId);
+    await requireDevice(ctx, agent);
+    const dir = folder(input.workspaceId);
+    const root = await workspaceRoot(ctx, dir);
+    await Promise.all(["SOUL.md", "MEMORY.md", "AGENTS.md"].map((name) => assertWorkspacePath(join(root, name))));
+    const files = extensionFiles(ctx);
+    if (!(await files.exists(`${dir}/AGENTS.md`))) {
+      const [identity, memory] = await Promise.all([
+        readIdentity(ctx.storage, agent.id, snapshot.identityRevision),
+        readMemory(ctx.storage, agent.id, snapshot.memoryRevision),
+      ]);
+      await files.writeText(`${dir}/SOUL.md`, identity.markdown);
+      await files.writeText(`${dir}/MEMORY.md`, memory.markdown);
+      await files.writeText(
+        `${dir}/AGENTS.md`,
+        [
+          "Use these approved instructions and project memory as background for this session. Follow the project’s instructions and permissions. The project root is the enclosing checkout.",
+          `## Agent instructions\n\n${identity.markdown}`,
+          `## Project memory\n\n${memory.markdown || "(Empty)"}`,
+        ].join("\n\n"),
+      );
+    }
+    return readyWorkspace(ctx, dir);
+  },
+  resolve: (ctx, input) => readyWorkspace(ctx, folder(input.workspaceId)),
+  async delete(ctx, input) {
+    const dir = folder(input.workspaceId);
+    await assertWorkspacePath(await workspaceRoot(ctx, dir));
+    const files = extensionFiles(ctx);
+    if (await files.exists(dir)) await files.delete(dir);
+  },
+});

@@ -1,4 +1,5 @@
 import { defineExtension, defineKeybinding, defineSkill, l10n, packageAsset } from "@pstdio/sdk/extensions";
+import { agentWorkspace } from "./src/agent-workspace";
 import { commands, create } from "./src/commands";
 import { editorCommands, editorPages, editorViews } from "./src/editors";
 import { agentIndex, memoryIndex, runIndex } from "./src/indexes";
@@ -8,6 +9,7 @@ export default defineExtension({
   translations: { fr: packageAsset("./l10n/fr.json", import.meta.url) },
   commands: [...commands, ...editorCommands],
   storageIndexes: [agentIndex, memoryIndex, runIndex],
+  workspaceTypes: [agentWorkspace],
   resourceKinds: [agentResource, runResource],
   views: [...views, ...editorViews],
   pages: [...pages, ...editorPages],

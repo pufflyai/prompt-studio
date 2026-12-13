@@ -1,6 +1,6 @@
 # Persistent Agents
 
-Persistent Agents keeps an approved identity and project memory as you start new Prompt Studio sessions. Use it in a local, single-owner project with an installed, authenticated harness and a ready local workspace. The agent stays on the device where you create it.
+Persistent Agents keeps an approved identity and project memory as you start new Prompt Studio sessions. Use it in a local, single-owner project with an installed, authenticated harness and a ready default project folder. The agent stays on the device where you create it.
 
 Install the extension from the project directory with the path to this package.
 
@@ -10,7 +10,7 @@ pst extensions add /path/to/extensions/pst-agents
 
 Open **Persistent Agents** in the project navigation and choose **Add agent**. Give the profile a name, choose a harness and workspace, and write its responsibility and preferences in **Identity (SOUL.md)**. Enter a workspace ID or shorthand to select a workspace outside the recent choices. Open the agent to edit its settings, identity, or project memory. **Wake agent** starts a session with the saved profile and the task you enter. Select a past run to open its conversation in **Sessions**.
 
-Each wake freezes its harness settings, SOUL.md, and MEMORY.md revisions. Select another harness in **Agent settings** to use it on the next wake. Earlier sessions retain their own harness and context. Prompt Studio applies its usual workspace permissions and repository instructions.
+Each wake creates a workspace under `.pstdio/extension-storage/pstdio.agents/agent-workspaces/` in the same checkout. The extension saves the approved `SOUL.md` and `MEMORY.md` there and combines them into `AGENTS.md` for the harness to discover. The task becomes the first user message as entered. Earlier sessions keep their own workspace and selected revisions. Select another harness in **Agent settings** to use it on the next wake.
 
 ## Commands
 
@@ -24,7 +24,7 @@ pst pstdio.agents wake --agent-id <agent-id> --key review-2026-12-10 --prompt 'S
 pst pstdio.agents runs list --agent-id <agent-id>
 ```
 
-The optional `--workspace-id` accepts a workspace ID or shorthand. Creation defaults to this project's default workspace. Configuration keeps the saved workspace if you omit it. Read the profile for `configRevision` before using `configure`, or read SOUL.md with `identity read` before using `identity update`.
+The optional `--workspace-id` accepts a workspace ID or shorthand. Creation defaults to this project's default workspace. Wakes in this prototype require the default workspace as their source. Read the profile for `configRevision` before using `configure`, or read SOUL.md with `identity read` before using `identity update`.
 
 ## Project memory
 

@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { DEFAULT_DATA_TABLE_SETTINGS, type ExtensionSession } from "@pstdio/sdk/extensions";
 import { createMemoryStorage, makeCommandContext } from "@pstdio/sdk/testing";
+import { agentWorkspace } from "./agent-workspace";
 import { memoryApply, wake } from "./commands";
 import { editorViews } from "./editors";
 import { agentIndex, memoryIndex, runIndex } from "./indexes";
@@ -16,6 +20,7 @@ const provenance = [{ kind: "user-authored" as const }];
 
 async function fixture() {
   const submitted: Parameters<ReturnType<typeof makeCommandContext>["sessions"]["create"]>[0][] = [];
+  const provisioned: Parameters<ReturnType<typeof makeCommandContext>["workspaces"]["create"]>[0][] = [];
   let fail = false;
   let status: ExtensionSession["status"] = "in_progress";
   const storage = createMemoryStorage();
@@ -29,6 +34,12 @@ async function fixture() {
       account: { projectSyncStatus: async () => ({ state: "local", offlineReady: true }) },
       workspaces: {
         get: async (id) => (id === workspace.id ? workspace : null),
+        getDefault: async () => workspace as never,
+        create: async (input) => {
+          provisioned.push(input);
+          return { id: `agent-workspace-${provisioned.length}`, rootPath: "/workspace/agent-folder" } as never;
+        },
+        delete: async () => {},
         getCapacity: async () => ({ deviceId: "device-1", deviceName: "Local", activeCount: 0, limit: null }),
       },
       sessions: {
@@ -52,6 +63,7 @@ async function fixture() {
     ctx,
     agent,
     submitted,
+    provisioned,
     loseResponse: () => {
       fail = true;
     },
@@ -167,12 +179,66 @@ describe("approved project knowledge", () => {
 });
 
 describe("manual wakes", () => {
+  test("materializes each workspace from its approved revisions and only deletes the selected workspace", async () => {
+    const { ctx, agent } = await fixture();
+    const project = await mkdtemp(join(tmpdir(), "pst-agent-workspaces-"));
+    try {
+      const mount = join(project, ".pstdio", "extension-storage", ctx.extensionId);
+      const instructions = join(project, "AGENTS.md");
+      await writeFile(instructions, "Repository instructions\n");
+      ctx.workspaces.getDefault = async () => ({ ...workspace, rootPath: project }) as never;
+      ctx.extensionFiles = {
+        ...ctx.extensionFiles!,
+        exists: async (path) =>
+          realpath(join(mount, path)).then(
+            () => true,
+            () => false,
+          ),
+        writeText: async (path, value) => {
+          const target = join(mount, path);
+          await mkdir(dirname(target), { recursive: true });
+          await writeFile(target, value);
+        },
+        delete: async (path) => rm(join(mount, path), { recursive: true }),
+      };
+      const old = await applyMemory(ctx.storage, agent.id, agent.memoryRevision, [
+        { kind: "add", entryId: "fact", content: "Old approved fact", provenance },
+      ]);
+      const current = await applyMemory(ctx.storage, agent.id, old.revision, [
+        { kind: "replace", entryId: "fact", content: "Current approved fact", provenance },
+      ]);
+      const prepare = async (memoryRevision: string) => {
+        const ids = { operationId: crypto.randomUUID(), projectId: ctx.projectId, workspaceId: crypto.randomUUID() };
+        const result = await agentWorkspace.create(ctx, {
+          ...ids,
+          params: { agentId: agent.id, identityRevision: agent.identityRevision, memoryRevision },
+        });
+        if (result.executionTarget?.kind !== "local" || !result.providerRef) throw new Error("Missing local workspace");
+        return { ...ids, providerRef: result.providerRef, rootPath: result.executionTarget.rootPath };
+      };
+      const [first, second] = await Promise.all([prepare(old.revision), prepare(current.revision)]);
+      expect(first.rootPath).toBe(join(await realpath(mount), "agent-workspaces", first.workspaceId));
+      expect(await readFile(join(first.rootPath, "SOUL.md"), "utf8")).toBe("Keep changes small.");
+      expect(await readFile(join(first.rootPath, "MEMORY.md"), "utf8")).toBe("Old approved fact");
+      expect(await readFile(join(first.rootPath, "AGENTS.md"), "utf8")).toContain("Old approved fact");
+      expect(await readFile(join(second.rootPath, "AGENTS.md"), "utf8")).toContain("Current approved fact");
+      expect(await agentWorkspace.resolve(ctx, first)).toMatchObject({ executionTarget: { rootPath: first.rootPath } });
+      await agentWorkspace.delete?.(ctx, first);
+      await expect(realpath(first.rootPath)).rejects.toMatchObject({ code: "ENOENT" });
+      expect(await readFile(join(second.rootPath, "MEMORY.md"), "utf8")).toBe("Current approved fact");
+      expect(await readFile(instructions, "utf8")).toBe("Repository instructions\n");
+    } finally {
+      await rm(project, { recursive: true, force: true });
+    }
+  });
+
   test("keeps the first session snapshot and starts a fresh session with approved knowledge on a different harness", async () => {
-    const { ctx, agent, submitted, endSession } = await fixture();
+    const { ctx, agent, submitted, provisioned, endSession } = await fixture();
     const firstMemory = await applyMemory(ctx.storage, agent.id, agent.memoryRevision, [
       { kind: "add", entryId: "fact", content: "First approved fact", provenance },
     ]);
-    const first = await wakeAgent(ctx, { agentId: agent.id, key: "first", prompt: "Review this change" });
+    const task = "  Review this change\r\nfrom the top.\r\n";
+    const first = await wakeAgent(ctx, { agentId: agent.id, key: "first", prompt: task });
     const newMemory = await applyMemory(ctx.storage, agent.id, firstMemory.revision, [
       { kind: "replace", entryId: "fact", content: "Revised approved fact", provenance },
     ]);
@@ -192,12 +258,18 @@ describe("manual wakes", () => {
     expect(first).toMatchObject({ status: "submitted", sessionId: "session-1", memoryRevision: firstMemory.revision });
     expect(second).toMatchObject({ status: "submitted", sessionId: "session-2", memoryRevision: newMemory.revision });
     expect((await readRun(ctx.storage, first.id)).memoryRevision).toBe(firstMemory.revision);
-    expect(submitted[0]).toMatchObject({ harness: codex, workspaceId: workspace.id });
-    expect(submitted[0]?.prompt).toContain("First approved fact");
-    expect(submitted[0]?.prompt).not.toContain("Revised approved fact");
-    expect(submitted[1]).toMatchObject({ harness: claude, workspaceId: workspace.id });
-    expect(submitted[1]?.prompt).toContain("Keep changes small.");
-    expect(submitted[1]?.prompt).toContain("Revised approved fact");
+    expect(provisioned.map(({ params }) => params)).toEqual([
+      { agentId: agent.id, identityRevision: agent.identityRevision, memoryRevision: firstMemory.revision },
+      { agentId: agent.id, identityRevision: agent.identityRevision, memoryRevision: newMemory.revision },
+    ]);
+    expect(submitted[0]).toMatchObject({ harness: codex, workspaceId: first.workspaceId, prompt: task });
+    expect(submitted[1]).toMatchObject({
+      harness: claude,
+      workspaceId: second.workspaceId,
+      prompt: "Review the next change",
+    });
+    expect(first.workspaceId).not.toBe(workspace.id);
+    expect(second.workspaceId).not.toBe(first.workspaceId);
     expect(submitted[1]?.originalSessionId).toBeUndefined();
   });
 

@@ -1,9 +1,9 @@
 import type { CommandContext, ExtensionContextBase, ExtensionStorageApi, ResourceRef } from "@pstdio/sdk/extensions";
 import { sessionBrowser } from "@pstdio/sdk/extensions";
 import { z } from "zod";
+import { agentWorkspaceProvider } from "./agent-workspace";
 import { changed } from "./events";
-import { readMemory } from "./memory";
-import { agentRef, loadAgent, readIdentity, requireDevice, requireExecutionWorkspace } from "./profiles";
+import { agentRef, loadAgent, requireDevice, requireExecutionWorkspace } from "./profiles";
 import { normalizeMarkdown, requireSaved, runKey, StaleRevision, saveRecords } from "./storage";
 
 export const runKind = "persistent-agent-run";
@@ -84,7 +84,7 @@ async function ensureAvailable(ctx: ExtensionContextBase, activeRunId: string | 
 
 type AdmissionResult = { status: "submitted"; sessionId: string } | { status: "refused"; reason: string };
 
-async function beginSubmission(storage: ExtensionStorageApi, id: string) {
+async function beginSubmission(storage: ExtensionStorageApi, id: string, workspaceId: string) {
   const saved = await loadRun(storage, id);
   if (!saved || saved.run.status !== "uncertain" || saved.run.submissionStarted !== false) {
     throw new Error("The wake receipt changed before submission.");
@@ -97,7 +97,7 @@ async function beginSubmission(storage: ExtensionStorageApi, id: string) {
         {
           recordId: saved.record.recordId,
           expectedRevision: saved.record.revision,
-          set: { "/submissionStarted": true },
+          set: { "/submissionStarted": true, "/workspaceId": workspaceId },
         },
       ],
     }),
@@ -141,31 +141,41 @@ async function resolveSubmissionError(ctx: CommandContext, receipt: AgentRun, at
   return unknownSubmission(ctx, receipt);
 }
 
-const quote = (markdown: string) =>
-  markdown
-    .split("\n")
-    .map((line) => `> ${line}`)
-    .join("\n");
+async function prepareWorkspace(ctx: CommandContext, receipt: AgentRun) {
+  return ctx.workspaces.create({
+    providerId: agentWorkspaceProvider,
+    shorthandBase: "AGENT",
+    params: {
+      agentId: receipt.agentId,
+      identityRevision: receipt.identityRevision,
+      memoryRevision: receipt.memoryRevision,
+    },
+  });
+}
+
+async function removeRefusedWorkspace(ctx: CommandContext, id: string | undefined, attempted: boolean, error: unknown) {
+  if (id && (!attempted || (error instanceof Error && error.name === "SessionCreateRefused"))) {
+    await ctx.workspaces.delete(id).catch(() => undefined);
+  }
+}
 
 export async function wakeAgent(ctx: CommandContext, input: z.input<typeof wakeSchema>): Promise<AgentRun> {
   const request = wakeSchema.parse(input);
-  const prompt = normalizeMarkdown(request.prompt);
-  if (!prompt.trim() || new TextEncoder().encode(prompt).byteLength > 64 * 1024) {
+  const { prompt } = request;
+  const normalized = normalizeMarkdown(prompt);
+  if (!normalized.trim() || new TextEncoder().encode(prompt).byteLength > 64 * 1024) {
     throw new Error("Enter a task of at most 64 KiB.");
   }
 
   const { agent, record } = await loadAgent(ctx.storage, request.agentId);
   await requireDevice(ctx, agent);
-  const [id, promptHash] = await Promise.all([hash(JSON.stringify([agent.id, request.key])), hash(prompt)]);
+  const [id, promptHash] = await Promise.all([hash(JSON.stringify([agent.id, request.key])), hash(normalized)]);
   const existing = await loadRun(ctx.storage, id);
   if (existing) return checkRepeatedWake(existing.run, promptHash);
   await ensureAvailable(ctx, agent.activeRunId);
 
-  const [identity, memory] = await Promise.all([
-    readIdentity(ctx.storage, agent.id, agent.identityRevision),
-    readMemory(ctx.storage, agent.id, agent.memoryRevision),
-    requireExecutionWorkspace(ctx, agent),
-  ]);
+  const [source, project] = await Promise.all([requireExecutionWorkspace(ctx, agent), ctx.workspaces.getDefault()]);
+  if (source.id !== project?.id) throw new Error("This agent must use the default project folder.");
   const receipt: AgentRun = {
     id,
     projectId: ctx.projectId,
@@ -177,8 +187,8 @@ export async function wakeAgent(ctx: CommandContext, input: z.input<typeof wakeS
     ...(agent.harness.params ? { params: agent.harness.params } : {}),
     workspaceId: agent.workspaceId,
     configRevision: agent.configRevision,
-    identityRevision: identity.revision,
-    memoryRevision: memory.revision,
+    identityRevision: agent.identityRevision,
+    memoryRevision: agent.memoryRevision,
     status: "uncertain",
     sessionId: null,
     submissionStarted: false,
@@ -203,22 +213,23 @@ export async function wakeAgent(ctx: CommandContext, input: z.input<typeof wakeS
 
     await changed(ctx, agent.id).catch(() => undefined);
     let attempted = false;
+    let workspaceId: string | undefined;
     try {
       await requireDevice(ctx, agent);
       ctx.signal.throwIfAborted();
-      await beginSubmission(ctx.storage, id);
+      const workspace = await prepareWorkspace(ctx, receipt);
+      workspaceId = workspace.id;
+      if (!workspace.rootPath || workspace.setupError) {
+        throw new Error(workspace.setupError ?? "The agent workspace did not become ready.");
+      }
+      await beginSubmission(ctx.storage, id, workspaceId);
       ctx.signal.throwIfAborted();
       attempted = true;
       const session = await ctx.sessions.create({
         title: agent.name,
-        prompt: [
-          "Use the approved identity and project memory as background context. Follow the host’s permissions and repository instructions.",
-          `## Approved identity (SOUL.md)\n\n${quote(identity.markdown)}`,
-          `## Approved project memory (MEMORY.md)\n\n${quote(memory.markdown || "(Empty)")}`,
-          `## Current task\n\n${prompt}`,
-        ].join("\n\n"),
+        prompt,
         harness: agent.harness,
-        workspaceId: agent.workspaceId,
+        workspaceId,
         anchors: [
           { ...agentRef(ctx, agent), role: "primary" },
           { ...runRef(ctx, receipt), role: "context" },
@@ -226,6 +237,7 @@ export async function wakeAgent(ctx: CommandContext, input: z.input<typeof wakeS
       });
       return await finishRun(ctx, id, { status: "submitted", sessionId: session.id });
     } catch (error) {
+      await removeRefusedWorkspace(ctx, workspaceId, attempted, error);
       return await resolveSubmissionError(ctx, receipt, attempted, error);
     }
   } finally {

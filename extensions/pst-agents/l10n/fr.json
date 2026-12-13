@@ -49,6 +49,10 @@
   "agents.wakeDescription": "Démarrer une session sur l’appareil de l’agent avec son identité et la mémoire du projet approuvées. Réutilisez la même clé et la même tâche pour vérifier une demande précédente.",
   "agents.wakeKey": "Clé de la demande",
   "agents.workspace": "Espace de travail",
+  "agents.workspaceAgent": "Identifiant de l’agent",
   "agents.workspaceChoice": "Choisissez un espace de travail récent ou saisissez son identifiant ou son raccourci.",
-  "agents.workspaceChoices": "Espaces de travail disponibles"
+  "agents.workspaceChoices": "Espaces de travail disponibles",
+  "agents.workspaceFolder": "Dossier de l’agent persistant",
+  "agents.workspaceIdentity": "Révision des instructions",
+  "agents.workspaceMemory": "Révision de la mémoire du projet"
 }
