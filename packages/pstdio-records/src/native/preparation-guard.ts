@@ -3,7 +3,8 @@ import type { PendingEntry } from "../store/types";
 import { nativeHash } from "./binding";
 import type { nativeCoalescingCandidate } from "./coalescing";
 import type { verifyNativeContext } from "./context";
-import { readNative } from "./metadata";
+import { nativeFieldAddress, readNative } from "./metadata";
+import { nativeOriginIdentity, nativeOrigins } from "./origins";
 import { nativeSaveIdentity } from "./save-identity";
 import { nativeTerminalRecord } from "./terminal";
 
@@ -20,7 +21,9 @@ export const nativePreparationGuard = (
     ...new Set([lineage.latestCarrier, intent?.carrierId].filter((id) => id !== null && id !== undefined)),
   ];
   const pendingIds = new Set(pending.flatMap(({ save }) => [save.id, ...(save.supersedes ?? [])]));
-  const originalRequirements = basis.requirements.map((id) => {
+  const originalRequirements = [
+    ...new Set([...basis.requirements, ...(intent?.requirements ?? []), ...lineage.completionRequirements]),
+  ].map((id) => {
     const row = readNative(read, "native-requirement", source.binding.itemId, id);
     const pending = row ? [row.producer, ...row.aliases].some((id) => pendingIds.has(id)) : false;
     return { row, pending };
@@ -34,6 +37,18 @@ export const nativePreparationGuard = (
       carriers: carrierIds.map((id) => readNative(read, "native-carrier", id, id)),
       terminal: nativeTerminalRecord(read, source.binding),
       originalRequirements,
+      origins: nativeOrigins(read, source.binding.itemId, lineage.id).map((origin) => {
+        const identity = nativeOriginIdentity(origin);
+        return {
+          origin,
+          producers: origin.requirementIds.map((id) => {
+            const requirement = readNative(read, "native-requirement", source.binding.itemId, id);
+            return requirement && readNative(read, "native-carrier", requirement.producer, requirement.producer);
+          }),
+          baseline: identity && readNative(read, "native-basis", nativeFieldAddress(source.binding), identity.baseline),
+          view: identity && readNative(read, "native-basis", nativeFieldAddress(source.binding), identity.view),
+        };
+      }),
     }),
   );
 };

@@ -26,8 +26,12 @@ export { createNativeEvidenceIO, syncNativeDirectory } from "./native/evidence-i
 export * from "./native/evidence-types";
 export { validateNativeFrame } from "./native/frame";
 export { NativeGraphError, nativeGraphCovers, normalizeNativeGraph } from "./native/graph";
+export type * from "./native/host-turn";
 export type { NativeContext, NativeMetadata, NativeSigner } from "./native/metadata-types";
+export type { NativeOpenInput } from "./native/open";
+export type * from "./native/operation-types";
 export { NativeOperations, NativeOwnerBusyError, NativeOwnerClosedError } from "./native/operations";
+export type { NativeSubmitInput } from "./native/preparation";
 export type { NativePublicationTarget } from "./native/publication-snapshot";
 export { observeNativePublication, prepareNativePublishIntents } from "./native/publish-intent";
 export { ReadModelEngine } from "./read-models/engine";

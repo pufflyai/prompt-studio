@@ -49,6 +49,7 @@ test("an actual native join retains its assigned conditional body and file-owned
     const conditional = await f.engine.submit({
       context: f.opened.context,
       signer: f.signer,
+      admission: f.admission,
       memberSequence: 2,
       conditional: true,
       changes: [{ id: f.binding.itemId, kind: f.binding.kind, set: { "/title": "guarded" } }],

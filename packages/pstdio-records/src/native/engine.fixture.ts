@@ -12,6 +12,7 @@ import { NativeEngine } from "./engine";
 import { NativeEvidenceFiles } from "./evidence-files";
 import { createNativeEvidenceIO } from "./evidence-io";
 import type { NativeEvidenceIO } from "./evidence-types";
+import type { NativeHostFinalize, NativeMutationGuard } from "./host-turn";
 import type { NativeSigned, NativeSigner } from "./metadata-types";
 
 /** Real Core/file owners, with only the external prepared signer capability injected. No OS keychain. */
@@ -37,7 +38,14 @@ export const coreNativeFixture = async (
     wrapEvidenceIO ? wrapEvidenceIO(createNativeEvidenceIO(root)) : undefined,
   );
   const replica = new Replica({ store, device, schema, nativeEvidence: files, foldThreshold: 1 });
-  const engine = new NativeEngine({ replica, files });
+  const controller = new AbortController();
+  const admission = { signal: controller.signal, assertCurrent: () => controller.signal.throwIfAborted() };
+  const guard: NativeMutationGuard = { assertCurrent: admission.assertCurrent, validateChanges() {} };
+  const finalize: NativeHostFinalize = async (request, mutate) => {
+    request.admission.assertCurrent();
+    return mutate(guard);
+  };
+  const engine = new NativeEngine({ replica, files, finalize });
   const key = randomBytes(32);
   let active = true;
   const homeId = nativeHash(root);
@@ -91,16 +99,20 @@ export const coreNativeFixture = async (
     replica.orderer = null;
     const opened = await engine.open({
       binding,
+      admission,
       signer,
       lineageId: "writer",
       familyId: "family",
       draftUUID: crypto.randomUUID(),
     });
     const update = textEdit(opened.state, "abcA", opened.context.writer.clientID);
-    const ready = await engine.submit({ context: opened.context, signer, memberSequence: 1, update });
+    const ready = await engine.submit({ context: opened.context, signer, admission, memberSequence: 1, update });
     if (ready.kind !== "ready") throw new Error("Expected a real ready native carrier");
     return {
       root,
+      admission,
+      guard,
+      finalize,
       store,
       files,
       replica,

@@ -25,10 +25,11 @@ test("versioned native proof and receipt retain their identity through a same-ow
     reopened = openStore({ path: join(f.root, "records.db"), schema });
     files = new NativeEvidenceFiles(f.root);
     const replica = new Replica({ store: reopened, device: f.replica.device, schema, nativeEvidence: files });
-    engine = new NativeEngine({ replica, files });
+    engine = new NativeEngine({ replica, files, finalize: f.finalize });
     const repeated = await engine.submit({
       context: f.opened.context,
       signer: f.signer,
+      admission: f.admission,
       memberSequence: 1,
       update: f.update,
     });

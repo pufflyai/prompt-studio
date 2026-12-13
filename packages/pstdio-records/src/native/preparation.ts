@@ -5,12 +5,15 @@ import { classifyNativeIntentAsync } from "./classifier";
 import { completeNativeSave } from "./completion";
 import { captureNativeConditions, needsNativeConditionWitness } from "./condition-witness";
 import { verifyNativeContext } from "./context";
-import { validateNativeFrameAsync } from "./frame";
-import { mergeNativeGraphs, NativeGraphError } from "./graph";
-import { nativeFieldAddress, readNative } from "./metadata";
-import type { NativeContext, NativeReceipt, NativeRequirement, NativeSigner, NativeTransition } from "./metadata-types";
+import { NativeGraphError } from "./graph";
+import type { NativeSourceAdmission } from "./host-turn";
+import { nativeFieldAddress, nativeRows, readNative } from "./metadata";
+import type { NativeContext, NativeReceipt, NativeSigner, NativeTransition } from "./metadata-types";
 import { prepareNativeRequirements } from "./open";
+import { captureNativeOriginProofs, prepareNativeOriginProofs } from "./origin-proof";
+import { nativeOrigins } from "./origins";
 import { nativePreparationGuard, nativeRepresentationIdentity } from "./preparation-guard";
+import { prepareNativeRawDependencies } from "./raw-dependencies";
 import { prepareNativeRepresentation } from "./represented";
 import type { NativeResources } from "./resources";
 import { NativeProofUnavailable } from "./resources";
@@ -18,6 +21,7 @@ import { nativeSaveIdentity } from "./save-identity";
 import { NativeSourceUnavailable, pendingFieldGraph, snapshotNativeField } from "./snapshot";
 
 export interface NativeSubmitInput {
+  admission: NativeSourceAdmission;
   context: NativeContext;
   update: string;
   signer: NativeSigner;
@@ -71,15 +75,6 @@ const assertSequence = (sequence: number) => {
     throw new NativeSourceUnavailable("Native member sequence must be a positive safe integer");
 };
 
-const resolveRequirements = async (rows: (NativeRequirement | undefined)[], resources: NativeResources) => {
-  const resolved = [];
-  for (const row of rows) {
-    if (!row) throw new NativeProofUnavailable(new Error("Original native requirement is missing"));
-    resolved.push({ row, graph: await resources.existingGraphAsync(row.graph) });
-  }
-  return resolved;
-};
-
 const resolveTransitions = async (rows: (NativeTransition | undefined)[], resources: NativeResources) => {
   const graphs: string[] = [];
   for (const row of rows) {
@@ -113,13 +108,31 @@ const captureAuthor = (store: Store, device: string, input: NativeSubmitInput, a
   const oldRequirements = verified.basis.requirements.map((id) =>
     readNative(store, "native-requirement", binding.itemId, id),
   );
+  const origins = nativeOrigins(store, binding.itemId, verified.lineage.id);
+  const originProofs = captureNativeOriginProofs(store, origins, binding.itemId, nativeFieldAddress(binding));
+  const priorIntents = [...nativeRows(store, "native-intent", verified.lineage.id)]
+    .filter((row) => row.sequence < input.memberSequence)
+    .sort((a, b) => a.sequence - b.sequence);
   const oldTransitions = verified.lineage.transitions.map((id) =>
     readNative(store, "native-transition", nativeFieldAddress(binding), id),
   );
   const latest = verified.lineage.latestCarrier
     ? readNative(store, "native-carrier", verified.lineage.latestCarrier, verified.lineage.latestCarrier)
     : undefined;
-  return { verified, previous, original, snapshot, guard, originalWitness, oldRequirements, oldTransitions, latest };
+  return {
+    verified,
+    previous,
+    original,
+    snapshot,
+    guard,
+    originalWitness,
+    oldRequirements,
+    oldTransitions,
+    latest,
+    origins,
+    originProofs,
+    priorIntents,
+  };
 };
 
 export const prepareNativeAuthor = async (
@@ -129,8 +142,20 @@ export const prepareNativeAuthor = async (
   resources: NativeResources,
   at: number,
 ) => {
-  const { verified, previous, original, snapshot, guard, originalWitness, oldRequirements, oldTransitions, latest } =
-    captureAuthor(store, device, input, at);
+  const {
+    verified,
+    previous,
+    original,
+    snapshot,
+    guard,
+    originalWitness,
+    oldRequirements,
+    oldTransitions,
+    latest,
+    origins,
+    originProofs,
+    priorIntents,
+  } = captureAuthor(store, device, input, at);
   const { binding } = input.context;
   if (previous) resources.existingBody(previous.original);
   const rawFrame = await resources.raw(input.update);
@@ -154,17 +179,32 @@ export const prepareNativeAuthor = async (
   try {
     if (originalCondition) resources.existingCondition(originalCondition);
     const basisGraph = await resources.existingGraphAsync(verified.basis.graph);
-    const priorGraph = verified.lineage.draft ? await resources.existingGraphAsync(verified.lineage.draft) : basisGraph;
-    const acceptedBasis = mergeNativeGraphs([priorGraph, snapshot.canonical]);
-    const raw = await validateNativeFrameAsync(
-      acceptedBasis,
-      input.update,
-      new Set([input.context.writer.clientID]),
-      resources.signal,
-      resources.views,
-    );
-    const draft = await resources.graph(raw);
     const transitions = await resolveTransitions(oldTransitions, resources);
+    const requirements = await prepareNativeRequirements(resources, snapshot, verified.source.id);
+    const completionRequirements = [];
+    for (const fresh of requirements) {
+      const row = readNative(store, "native-requirement", binding.itemId, fresh.id) ?? fresh;
+      completionRequirements.push({ row, graph: await resources.existingGraphAsync(fresh.graph) });
+    }
+    const frames = priorIntents.map((intent) => {
+      resources.existingBody(intent.original);
+      return resources.existingRaw(intent.rawFrame);
+    });
+    frames.push(input.update);
+    const catalogue = await prepareNativeOriginProofs(originProofs, verified, resources, input.signer);
+    const proof = await prepareNativeRawDependencies({
+      basis: basisGraph,
+      accepted: [snapshot.canonical, ...transitions],
+      frames,
+      writer: input.context.writer.clientID,
+      basisRequirements: oldRequirements,
+      origins,
+      catalogue,
+      completionRequirements,
+      resources,
+    });
+    const raw = proof.raw;
+    const draft = await resources.graph(raw);
     const initial = completeNativeSave(store, device, snapshot.pending, original, binding, raw);
     const represented = await prepareNativeRepresentation(
       store,
@@ -184,13 +224,6 @@ export const prepareNativeAuthor = async (
     const body = await resources.body(planned.save);
     const graph = await resources.graph(completed);
     const condition = witness && (await resources.condition(witness));
-    const requirements = await prepareNativeRequirements(resources, snapshot, verified.source.id);
-    const originalRequirements = await resolveRequirements(oldRequirements, resources);
-    const completionRequirements = [];
-    for (const fresh of requirements) {
-      const row = readNative(store, "native-requirement", binding.itemId, fresh.id) ?? fresh;
-      completionRequirements.push({ row, graph: await resources.existingGraphAsync(fresh.graph) });
-    }
     const classified = await classifyNativeIntentAsync(
       {
         basis: verified.basis,
@@ -199,7 +232,7 @@ export const prepareNativeAuthor = async (
         canonical: snapshot.canonical,
         raw,
         completed,
-        originalRequirements,
+        originalRequirements: [...proof.originalRequirements],
         completionRequirements,
         producerGraphs: snapshot.producers.map(({ graph }) => graph),
         pendingIds: new Set(snapshot.pending.flatMap(({ save }) => [save.id, ...(save.supersedes ?? [])])),
@@ -217,7 +250,15 @@ export const prepareNativeAuthor = async (
       body,
       graph,
       condition,
-      requirements,
+      requirements: [
+        ...new Map(
+          [...requirements, ...proof.originalRequirements.map(({ row }) => row)].map((row) => [row.id, row]),
+        ).values(),
+      ],
+      originalRequirementIds: proof.originalRequirements.map(({ row }) => row.id),
+      completionRequirementIds: proof.completionRequirements
+        .map(({ row }) => row.id)
+        .filter((id) => !proof.originalRequirements.some(({ row }) => row.id === id)),
       classified,
       represented: represented && nativeRepresentationIdentity(represented.candidate),
     };

@@ -41,6 +41,7 @@ test.each([
     const input = {
       context: f.opened.context,
       signer: f.signer,
+      admission: f.admission,
       memberSequence: 1,
       update: f.update,
     };

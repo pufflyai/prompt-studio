@@ -108,7 +108,7 @@ export const planNativeAuthor = (read: StoreReadView, device: string, prepared: 
     rawHash: nativeHash(input.update),
     rawFrame: prepared.rawFrame,
     draft: prepared.draft,
-    completionRequirements: prepared.requirements.map((requirement) => requirement.id),
+    completionRequirements: prepared.completionRequirementIds,
     status: classified.kind === "ready" ? ("active" as const) : classified.kind,
     latestCarrier: classified.kind === "ready" ? authored.save.id : verified.lineage.latestCarrier,
   };
@@ -128,7 +128,7 @@ export const planNativeAuthor = (read: StoreReadView, device: string, prepared: 
     originalCondition: prepared.originalCondition,
     draft: prepared.draft,
     disposition: classified.kind,
-    requirements: prepared.requirements.map((requirement) => requirement.id),
+    requirements: prepared.originalRequirementIds,
     ...(classified.kind === "ready" && { body: prepared.body, carrierId: authored.save.id }),
   };
   overlay.put(lineage);

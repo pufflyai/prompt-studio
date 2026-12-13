@@ -2,6 +2,7 @@ import type { Change, JsonObject, OrderedBatch, Save, Schema } from "../core/typ
 import { assertNativeResend, sealNativeAssignments } from "../native/assignment";
 import { foldGenericRuns } from "../native/coalescing";
 import type { NativeEvidenceFiles } from "../native/evidence-files";
+import type { NativeMutationGuard } from "../native/host-turn";
 import { NativeOverlay } from "../native/metadata";
 import type { NativeAuthorPreparation } from "../native/preparation";
 import { type NativeJoinTarget, prepareReplicaJoin } from "../native/replica-join";
@@ -121,19 +122,29 @@ export class Replica {
   }
 
   /** Private native final planner; no file/secret await can occur inside its mutation. */
-  nativeCommit(prepared: NativeAuthorPreparation) {
+  nativeCommit(prepared: NativeAuthorPreparation, guard: NativeMutationGuard) {
     const result = this.store.plan<ReturnType<typeof planReplicaNative>["value"]>("commit", (read) =>
       planReplicaNative(
         read,
         this.device,
         prepared,
+        guard,
         !!this.orderer?.immediate,
         this.opts.orderedPolicy,
         this.opts.nativeEvidence,
       ),
     );
-    if ("authored" in result && result.authored) this.installAuthored(result.authored);
-    return result.result;
+    let afterWrite: { error: unknown } | undefined;
+    try {
+      if ("authored" in result && result.authored) this.installAuthored(result.authored);
+    } catch (error) {
+      afterWrite = { error };
+    }
+    return {
+      afterWrite,
+      value: result.result,
+      visibleChanges: "authored" in result && result.authored ? result.authored.save.changes : [],
+    };
   }
 
   private installAuthored(state: AuthoredState) {

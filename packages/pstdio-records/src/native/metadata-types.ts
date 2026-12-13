@@ -75,6 +75,7 @@ export interface NativeLineage extends NativeRow {
   draft?: NativeGraphReference;
   attemptId?: string;
   status: "active" | "held" | "unknown" | "retired";
+  /** Support introduced only by completion, never original raw provenance. */
   completionRequirements: string[];
   latestCarrier: string | null;
   transitions: string[];
@@ -93,6 +94,7 @@ export interface NativeIntent extends NativeRow {
   body?: NativeBodyReference;
   carrierId?: string;
   disposition: "held" | "ready" | "unknown" | "retired";
+  /** Exact selected raw dependencies (including the immutable original basis). */
   requirements: string[];
 }
 export interface NativeRequirement extends NativeRow {

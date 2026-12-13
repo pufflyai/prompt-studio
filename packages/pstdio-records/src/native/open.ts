@@ -2,6 +2,12 @@ import { canonicalOf } from "../engine/state";
 import type { Store } from "../store/store";
 import { type NativeFieldBinding, nativeAuthorityId, nativeEvidenceScope, nativeHash } from "./binding";
 import type { NativeEvidenceFiles } from "./evidence-files";
+import {
+  assertNativeAdmission,
+  finalizeNative,
+  type NativeHostFinalize,
+  type NativeSourceAdmission,
+} from "./host-turn";
 import { NativeOverlay, nativeFieldAddress, readNative } from "./metadata";
 import type {
   NativeBasis,
@@ -18,6 +24,7 @@ import { assertNativeExposure, NativeSourceUnavailable, snapshotNativeField } fr
 import { observeNativeTerminal } from "./terminal";
 
 export interface NativeOpenInput {
+  admission: NativeSourceAdmission;
   binding: NativeFieldBinding;
   signer: NativeSigner;
   lineageId: string;
@@ -66,12 +73,26 @@ export const prepareNativeRequirements = async (
   return requirements;
 };
 
+const assertNewWriter = (
+  overlay: NativeOverlay,
+  address: string,
+  lineageId: string,
+  clientID: number,
+  present: boolean,
+) => {
+  if (overlay.get("native-lineage", address, lineageId))
+    throw new NativeSourceUnavailable("An existing lineage must resume with its original context");
+  if (present || overlay.rows("native-lineage", address).some((row) => row.writer.clientID === clientID))
+    throw new NativeSourceUnavailable("Native writer identity is already registered");
+};
+
 export const openNativeSource = async (
   store: Store,
   device: string,
   files: NativeEvidenceFiles,
   input: NativeOpenInput,
   signal: AbortSignal,
+  finalize: NativeHostFinalize,
 ) => {
   const { binding, signer } = input;
   assertNativeSigner(binding, device, signer);
@@ -85,11 +106,20 @@ export const openNativeSource = async (
     signal.throwIfAborted();
     let snapshot: ReturnType<typeof snapshotNativeField> | undefined = snapshotNativeField(store, binding);
     if (canonicalOf(store.get(binding.itemId))?.deleted) {
-      store.plan("commit", (read) => {
-        const overlay = new NativeOverlay(read);
-        observeNativeTerminal(overlay, binding, canonicalOf(read.get(binding.itemId)), read.meta().epoch);
-        return { batch: overlay.patch(), value: undefined };
-      });
+      await finalizeNative(
+        store,
+        finalize,
+        { operation: "open", binding, admission: input.admission, recordIds: [] },
+        (guard) => ({
+          value: store.plan("commit", (read) => {
+            guard.assertCurrent();
+            const overlay = new NativeOverlay(read);
+            observeNativeTerminal(overlay, binding, canonicalOf(read.get(binding.itemId)), read.meta().epoch);
+            return { batch: overlay.patch(), value: undefined };
+          }),
+          visibleChanges: [],
+        }),
+      );
       await store.durable();
     }
     assertNativeExposure(snapshot);
@@ -114,7 +144,7 @@ export const openNativeSource = async (
       const requirements = await prepareNativeRequirements(resources, snapshot, sourceId);
       const accepted =
         snapshot.readiness.kind === "ready" && (await resources.views.covers(snapshot.canonical, snapshot.visible));
-      const position = store.meta().appliedPos;
+      const position = snapshot.position.appliedPos;
       const familyPayload: NativeFamilyPayload = {
         format: "records-t-v1",
         sourceId,
@@ -143,74 +173,80 @@ export const openNativeSource = async (
       // The finalizer needs these facts, not the preparation's pending/canonical/proof bodies.
       snapshot = undefined;
       resources.views.clear();
-      const result = store.plan("commit", (read) => {
-        resources.assertActive();
-        assertNativeSigner(binding, device, signer);
-        const current = snapshotNativeField(read, binding);
-        assertNativeExposure(current);
-        if (current.token !== readToken) return { batch: {}, value: undefined };
-        const overlay = new NativeOverlay(read);
-        if (overlay.get("native-lineage", address, lineageId))
-          throw new NativeSourceUnavailable("An existing lineage must resume with its original context");
-        if (
-          overlay.rows("native-lineage", address).some((row) => row.writer.clientID === writer.clientID) ||
-          writerPresent
-        )
-          throw new NativeSourceUnavailable("Native writer identity is already registered");
-        const signedBasis = signer.sign(basisPayload);
-        const basis: NativeBasis = {
-          format: 1,
-          type: "native-basis",
-          id: basisId,
-          binding,
-          localAuthorityId: source.localAuthorityId,
-          revision: 1,
-          sourceId,
-          graph,
-          canonical,
-          position,
-          accepted,
-          requirements: requirements.map((requirement) => requirement.id),
-          mac: signedBasis.mac,
-        };
-        const lineage: NativeLineage = {
-          format: 1,
-          type: "native-lineage",
-          id: lineageId,
-          binding,
-          localAuthorityId: source.localAuthorityId,
-          revision: 1,
-          sourceId,
-          lineageId: input.lineageId,
-          basisId,
-          familyHash: nativeHash(JSON.stringify(family)),
-          writer,
-          sequence: 0,
-          rawHash: null,
-          status: "active",
-          completionRequirements: [],
-          latestCarrier: null,
-          transitions: [],
-        };
-        overlay.put(source);
-        overlay.put(basis);
-        overlay.put(lineage);
-        for (const requirement of requirements)
-          if (!overlay.get("native-requirement", binding.itemId, requirement.id)) overlay.put(requirement);
-        const context: NativeContext = {
-          format: "records-t-v1",
-          binding,
-          localAuthorityId: source.localAuthorityId,
-          lineageId,
-          basis: signedBasis,
-          family,
-          writer,
-        };
-        return { batch: overlay.patch(), value: { context, state } };
-      });
+      const turn = await finalizeNative(
+        store,
+        finalize,
+        { operation: "open", binding, admission: input.admission, recordIds: [] },
+        (guard) => ({
+          value: store.plan("commit", (read) => {
+            guard.assertCurrent();
+            resources.assertActive();
+            assertNativeSigner(binding, device, signer);
+            const current = snapshotNativeField(read, binding);
+            assertNativeExposure(current);
+            if (current.token !== readToken) return { batch: {}, value: undefined };
+            const overlay = new NativeOverlay(read);
+            assertNewWriter(overlay, address, lineageId, writer.clientID, writerPresent);
+            const signedBasis = signer.sign(basisPayload);
+            const basis: NativeBasis = {
+              format: 1,
+              type: "native-basis",
+              id: basisId,
+              binding,
+              localAuthorityId: source.localAuthorityId,
+              revision: 1,
+              sourceId,
+              graph,
+              canonical,
+              position,
+              accepted,
+              requirements: requirements.map((requirement) => requirement.id),
+              mac: signedBasis.mac,
+            };
+            const lineage: NativeLineage = {
+              format: 1,
+              type: "native-lineage",
+              id: lineageId,
+              binding,
+              localAuthorityId: source.localAuthorityId,
+              revision: 1,
+              sourceId,
+              lineageId: input.lineageId,
+              basisId,
+              familyHash: nativeHash(JSON.stringify(family)),
+              writer,
+              sequence: 0,
+              rawHash: null,
+              status: "active",
+              completionRequirements: [],
+              latestCarrier: null,
+              transitions: [],
+            };
+            overlay.put(source);
+            overlay.put(basis);
+            overlay.put(lineage);
+            for (const requirement of requirements)
+              if (!overlay.get("native-requirement", binding.itemId, requirement.id)) overlay.put(requirement);
+            const context: NativeContext = {
+              format: "records-t-v1",
+              binding,
+              localAuthorityId: source.localAuthorityId,
+              lineageId,
+              basis: signedBasis,
+              family,
+              writer,
+            };
+            return { batch: overlay.patch(), value: { context, state } };
+          }),
+          visibleChanges: [],
+        }),
+      );
+      const result = turn.value;
       if (!result) continue;
       await store.durable();
       resources.assertActive();
+      assertNativeAdmission(input.admission);
+      assertNativeSigner(binding, device, signer);
       return result;
     } finally {
       resources.release();

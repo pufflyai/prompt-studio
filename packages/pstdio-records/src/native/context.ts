@@ -1,11 +1,30 @@
 import type { StoreReadView } from "../store/store";
 import { nativeBindingKey, nativeHash } from "./binding";
 import { nativeFieldAddress, readNative } from "./metadata";
-import type { NativeBasisPayload, NativeContext, NativeFamilyPayload, NativeSigner } from "./metadata-types";
+import type {
+  NativeBasis,
+  NativeBasisPayload,
+  NativeContext,
+  NativeFamilyPayload,
+  NativeSigner,
+} from "./metadata-types";
 import { assertNativeSigner, nativeWriterId } from "./open";
 import { NativeSourceUnavailable } from "./snapshot";
 import { nativeNormalization } from "./span-types";
 import { nativeTerminalRecord } from "./terminal";
+
+export const nativeBasisPayload = (basis: NativeBasis, generation: string): NativeBasisPayload => ({
+  format: "records-t-v1",
+  binding: basis.binding,
+  localAuthorityId: basis.localAuthorityId,
+  sourceId: basis.sourceId,
+  sourceGeneration: generation,
+  basisId: basis.id,
+  graph: basis.graph,
+  position: basis.position,
+  accepted: basis.accepted,
+  requirements: basis.requirements,
+});
 
 /** Protected verification is synchronous here; the signer was hydrated by its owner before planning. */
 export const verifyNativeContext = (

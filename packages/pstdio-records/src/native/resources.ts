@@ -224,6 +224,23 @@ export class NativeResources {
     }
   }
 
+  existingRaw(ref: import("./evidence-types").NativeEvidenceRef) {
+    try {
+      this.assertOpen();
+      if (ref.kind !== "raw-frame") throw new NativeEvidenceUnavailable(new Error("Expected original raw frame"));
+      const lease = this.files.pinSync(
+        { field: this.binding, localAuthorityId: this.localAuthorityId },
+        ref,
+        this.signal,
+      );
+      this.leases.push(lease);
+      return Buffer.from(lease.read()).toString("utf8");
+    } catch (error) {
+      if (unavailable(error)) throw new NativeProofUnavailable(error);
+      throw error;
+    }
+  }
+
   assertActive() {
     this.assertOpen();
     for (const lease of this.leases) lease.assertActive();

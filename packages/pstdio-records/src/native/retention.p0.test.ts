@@ -90,6 +90,7 @@ test("file-backed original retirement keeps its structural identity reserved wit
     const retry = await f.engine.submit({
       context: f.opened.context,
       signer: f.signer,
+      admission: f.admission,
       memberSequence: 1,
       update: f.update,
     });

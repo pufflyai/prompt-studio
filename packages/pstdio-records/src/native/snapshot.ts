@@ -6,6 +6,7 @@ import type { StoreReadView } from "../store/store";
 import type { PendingEntry } from "../store/types";
 import { type NativeFieldBinding, nativeBindingKey, nativeHash } from "./binding";
 import { nativeFieldAddress, nativeRows } from "./metadata";
+import { nativeOrigins } from "./origins";
 import { nativeSaveIdentity } from "./save-identity";
 import { nativeTerminalRecord } from "./terminal";
 
@@ -84,6 +85,7 @@ export const snapshotNativeField = (read: StoreReadView, binding: NativeFieldBin
     pending,
     readiness: sourceReadiness(read, binding, own, visible),
     epoch: read.meta().epoch,
+    position: { epoch: read.meta().epoch, appliedSeq: read.meta().appliedSeq, appliedPos: read.meta().appliedPos },
     token: nativeReadToken(read, binding, pending, changes),
   };
 };
@@ -100,6 +102,9 @@ export const nativeReadToken = (
   const rows = [
     ...nativeRows(read, "native-source", binding.itemId),
     ...nativeRows(read, "native-lineage", address),
+    ...[...nativeRows(read, "native-lineage", address)].flatMap((lineage) =>
+      nativeOrigins(read, binding.itemId, lineage.id),
+    ),
     ...nativeRows(read, "native-basis", address),
     ...nativeRows(read, "native-requirement", binding.itemId),
     ...nativeRows(read, "native-transition", address),

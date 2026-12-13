@@ -5,6 +5,7 @@ import type { NativeEvidenceFiles } from "./evidence-files";
 import { NativeGraphError, nativeGraphCovers } from "./graph";
 import { type NativeOverlay, nativeFieldAddress } from "./metadata";
 import type { NativeCarrier, NativeLineage, NativeRequirement } from "./metadata-types";
+import { settleNativeLineageDependencies } from "./ordered-dependencies";
 import { NativeProofUnavailable, readNativeGraph } from "./resources";
 import { nativeSaveIdentity } from "./save-identity";
 import { observeNativeTerminal } from "./terminal";
@@ -75,20 +76,8 @@ const settleLineage = (
   let status: NativeLineage["status"] = lineage.status;
   if (canonical?.deleted || (canonical && canonical.kind !== lineage.binding.kind)) status = "retired";
   else {
-    const basis = overlay.get("native-basis", nativeFieldAddress(lineage.binding), lineage.basisId);
-    if (!basis) return;
-    const requirements = basis.requirements.map((id) => overlay.get("native-requirement", lineage.binding.itemId, id));
     try {
-      const graph = readNativeGraph(files, lineage.binding, lineage.localAuthorityId, basis.graph);
-      const actual = canonical?.texts?.[lineage.binding.path] ?? mergeText([]).state;
-      if (nativeGraphCovers(actual, graph)) status = "active";
-      else if (requirements.some((row) => row?.status === "unknown" || !row)) status = "unknown";
-      else if (
-        requirements.some(
-          (row) => row?.status === "refused" || row?.status === "dropped" || row?.status === "unconfirmed",
-        )
-      )
-        status = "retired";
+      status = settleNativeLineageDependencies(overlay, files, lineage, canonical);
     } catch (error) {
       if (!proofUnavailable(error)) throw error;
       status = "unknown";

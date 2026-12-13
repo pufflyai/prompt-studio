@@ -38,6 +38,7 @@ test("an ordinary source edit during native evidence preparation requires a fres
     const opened = await f.engine.open({
       binding: f.binding,
       signer: f.signer,
+      admission: f.admission,
       lineageId: "prepared-source-reader",
       familyId: "prepared-source-family",
       draftUUID: crypto.randomUUID(),
@@ -45,6 +46,7 @@ test("an ordinary source edit during native evidence preparation requires a fres
     const input = {
       context: opened.context,
       signer: f.signer,
+      admission: f.admission,
       memberSequence: 1,
       update: textEdit(opened.state, "abcAX", opened.context.writer.clientID),
     };
@@ -52,7 +54,7 @@ test("an ordinary source edit during native evidence preparation requires a fres
       f.replica.save([{ id: f.binding.itemId, kind: f.binding.kind, set: { "/title": "ordinary progress" } }]);
     };
     const prepared = await prepareNativeAuthor(f.store, f.replica.device, input, resources, Date.now());
-    expect(f.replica.nativeCommit(prepared).kind).toBe("needs-preparation");
+    expect(f.replica.nativeCommit(prepared, f.guard).value.kind).toBe("needs-preparation");
     await f.store.durable();
     expect(f.store.get(f.binding.itemId)?.val).toMatchObject({ body: "abcA", title: "ordinary progress" });
     resources.release();
@@ -85,6 +87,7 @@ test("an abandoned native preparation cannot publish after its file pins have be
       {
         context: f.opened.context,
         signer: f.signer,
+        admission: f.admission,
         memberSequence: 2,
         update,
       },
@@ -94,7 +97,7 @@ test("an abandoned native preparation cannot publish after its file pins have be
     expect(prepared.kind).toBe("prepared");
     const before = f.store.pending();
     resources.release();
-    expect(() => f.replica.nativeCommit(prepared)).toThrow(NativeOwnerClosedError);
+    expect(() => f.replica.nativeCommit(prepared, f.guard)).toThrow(NativeOwnerClosedError);
     expect(f.store.pending()).toEqual(before);
     expect(f.store.get(f.binding.itemId)?.val.body).toBe("abcA");
   } finally {
