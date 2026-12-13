@@ -94,7 +94,7 @@ A resource-free panel collection and its tabbed detail pages share one Main tab 
 
 Home uses a tabless Main view. Sessions also uses a tabless Main view. Its root opens the new-session composer, whose tab presentation supplies the current breadcrumb label and menu. A resource or draft replaces Main content. Its independent Session panel view offers new drafts and can switch its own resource. Creating from a routed Main draft opens `workbenchPages.session`; creating in a panel replaces that actual viewer. Late completion cannot reopen a source that has closed, switched, or left its project. Tickets uses a tabless board with an independent browser panel view. Ticket uses a page presentation with its Properties menu in the same header. Notes tree, search, creation and path links target the Note page; its independent viewer retains the old note-slot reference as a replacement. UI Canvas resource pages use page presentation and keep one live Main viewer across designs. Explicit panel opens use Canvas’s independent resource binding. The Workspaces list and project Files page are tabless. Diff-capable workspace details use Files and Changes tabs in Main; Changes is not a shared file-view menu. Timeline is tabless without a panel view. Artifacts keeps a tabbed collection with a singleton library browser and independent resource viewers.
 
-Normal resource opens inherit the current Main container. In a tabbed page, a resource with one representable Main renderer opens as a selected tab and leaves the container route intact. The tab retains its resource page context, params, section and source position. Selecting it or reopening it through Recent resources preserves that semantic destination. Multi-view pages open their complete page rather than nesting their tabs. Explicit page-location navigation, URL loads, history traversal and drops onto the Main body retain their full-page meaning. A drop onto a tab header follows that container's tab presentation.
+Normal resource opens activate the destination page and use its declared Main presentation. Standalone pages open directly in Main and tabbed pages open with their own tab tray. Moving a compatible resource view into an existing tab strip keeps the container’s route. That tab retains its resource page context, params, section and source position. Selecting it or reopening it through Recent resources preserves that semantic destination.
 
 Right-click, Shift+F10, the Context Menu key, and touch long-press open the same grouped tab menu. Normal clicks select. Preview and pinned tabs can appear in any order. Pin and Unpin change retention without changing position. Alt+Left and Alt+Right reorder the focused tab.
 
@@ -202,4 +202,4 @@ The host's Project mode and the workbench's [showcase examples](../../../package
 
 Host modes and extension modes use the same settings.
 
-*Updated at: 2026-10-30*
+*Updated at: 2026-12-13*

@@ -75,9 +75,9 @@ test("Recent keeps a resource tab's semantic destination when it is selected and
     slots: [],
   });
   w.pageLocations.navigate({ kind: "page", page: page("collection") });
-  await w.navigation.openTarget({ ...open("ticket", "a"), open: "pin" });
+  await w.navigation.openTarget({ ...open("ticket", "a"), open: "pin" }, { trayAction: "tab-drop" });
   const first = w.layout.getActivePanel("main")!;
-  await w.navigation.openTarget({ ...open("artifact", "b"), open: "pin" });
+  await w.navigation.openTarget({ ...open("artifact", "b"), open: "pin" }, { trayAction: "tab-drop" });
   w.layout.activatePanel(first.instanceId);
   const recent = (await read())[0]!;
   expect(recent.target).toMatchObject(open("ticket", "a"));
@@ -116,7 +116,7 @@ test("Recent distinguishes a selected semantic tab from its container with the s
   const workspace = resource("workspace", "a");
   const history = { kind: "page" as const, page: page("history"), resource: workspace };
   w.pageLocations.navigate({ kind: "page", page: page("workspace-detail"), resource: workspace });
-  await w.navigation.openTarget({ ...history, open: "pin" });
+  await w.navigation.openTarget({ ...history, open: "pin" }, { trayAction: "tab-drop" });
   expect((await read())[0]!.target).toMatchObject(history);
   const tab = w.layout.getActivePanel("main")!;
   const files = w.layout.listPanelInstances("main").find((tab) => tab.placementIdentity?.kind === "page")!;
@@ -128,7 +128,7 @@ test("Recent distinguishes a selected semantic tab from its container with the s
   });
   w.layout.activatePanel(tab.instanceId);
   expect((await read())[0]!.target).toMatchObject(history);
-  await w.navigation.openTarget({ ...open("ticket", "other"), open: "pin" });
+  await w.navigation.openTarget({ ...open("ticket", "other"), open: "pin" }, { trayAction: "tab-drop" });
   w.layout.activatePanel(tab.instanceId);
   expect((await read())[0]!.target).toMatchObject(history);
   expect(w.pages.store.getState().activePageId).toBe("workspace-detail");

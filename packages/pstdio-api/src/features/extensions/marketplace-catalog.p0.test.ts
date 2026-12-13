@@ -40,7 +40,6 @@ describe("extension catalog", () => {
       "pstdio.workspaces",
       "pstdio.pstdio-terminal",
       "pstdio.planner",
-      "pstdio.reports",
       "pstdio.base-themes",
     ]);
   });

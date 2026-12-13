@@ -416,3 +416,78 @@ test("tree presentation keeps live drafts while expiring old closed-resource fil
     environment.IS_REACT_ACT_ENVIRONMENT = previous;
   }
 });
+
+test("browsing Sessions highlights the same navigation row regardless of what stays open in Main", async () => {
+  const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
+  const previous = environment.IS_REACT_ACT_ENVIRONMENT;
+  environment.IS_REACT_ACT_ENVIRONMENT = true;
+  const w = filesWorkbench();
+  const conversation = { type: "session", id: "current", extensionId: "example" };
+  const sections: TreeViewSection[] = [
+    {
+      id: "pinned",
+      nodes: ["home", "extensions", "sessions"].map((id) => ({
+        id,
+        label: id,
+        target: { kind: "page", page: page(id) },
+      })),
+    },
+    { id: "conversations", nodes: [{ id: "current", label: "Current", resource: conversation }] },
+  ];
+  let active: unknown;
+  const Probe = () => {
+    const state = useTreeViewState(w, "tree", undefined, undefined, true);
+    active = useTreeSelection(w, "tree", { ...state, sections, childrenByNodeId: {} }, state.stateScope);
+    return null;
+  };
+  let renderer: ReactTestRenderer | undefined;
+  try {
+    for (const id of ["extensions", "sessions"]) {
+      w.pages.registerPage({ ...w.pages.getPage("home")!, id, ref: page(id), path: id });
+    }
+    w.pages.registerPage({
+      ...w.pages.getPage("home")!,
+      id: "conversation",
+      ref: page("conversation"),
+      path: "conversation",
+      parentId: "sessions",
+      resource: { kinds: [{ ...kind, id: "session" }] },
+    });
+    w.navigationTrees.registerContribution({
+      id: "sessions.list",
+      owner: { kind: "page", id: "sessions", extensionId: "example" },
+      sourceExtensionId: "example",
+      declarationIndex: 0,
+      slot: "content",
+      getSections: () => [],
+    });
+    const navigate = createTreeNavigator({ workbench: w, treeViewId: "tree", isSidenav: true });
+    await act(async () => {
+      renderer = create(<Probe />);
+    });
+    const browseSessions = () =>
+      act(async () => {
+        navigate({ nodeId: "sessions", intent: { id: "target", payload: { kind: "page", page: page("sessions") } } });
+      });
+    for (const id of ["home", "extensions"]) {
+      await act(async () => {
+        w.pageLocations.navigate({ kind: "page", page: page(id) });
+      });
+      expect(active).toBe(id);
+      await browseSessions();
+      expect(w.pages.store.getState().location?.page).toEqual(page(id));
+      expect(active).toBe("sessions");
+    }
+    await act(async () => {
+      w.pageLocations.navigate({ kind: "page", page: page("conversation"), resource: conversation });
+    });
+    expect(active).toBe("current");
+    await act(async () => w.pages.setNavigationLocation(null));
+    await browseSessions();
+    expect(active).toBe("current");
+  } finally {
+    await act(async () => renderer?.unmount());
+    await w.dispose();
+    environment.IS_REACT_ACT_ENVIRONMENT = previous;
+  }
+});

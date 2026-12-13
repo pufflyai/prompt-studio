@@ -113,7 +113,6 @@ export const ALLOWED_WORKSPACE_DEPS: Record<string, string[]> = {
     "cloud",
     "performance",
     "planner",
-    "reports",
     "skills",
     "pstdio-skill-browser",
     "workbench-fixture",

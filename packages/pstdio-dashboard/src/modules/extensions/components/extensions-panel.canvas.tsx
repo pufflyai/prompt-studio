@@ -160,17 +160,17 @@ const diagnostics: ExtensionDiagnostic[] = [
 ];
 const marketplace = [
   {
-    installName: "pstdio-reports",
-    extensionId: "pstdio.reports",
+    installName: "notes",
+    extensionId: "pstdio.notes",
     author: { kind: "publisher" as const, publisher: "pstdio" },
-    icon: "FileChartColumn",
-    displayName: "Agent Reports",
-    description: "Workspace reports for agent handoffs.",
+    icon: "NotebookPen",
+    displayName: "Notes",
+    description: "Write and organize project notes.",
     installed: false,
     origin: {
       kind: "git" as const,
       url: "https://github.com/pufflyai/prompt-studio",
-      path: "extensions/pstdio-reports",
+      path: "extensions/pstdio-notes",
       ref: "pstdio@0.28.0",
     },
     publisher: "pufflyai",
@@ -232,7 +232,7 @@ export const Populated: Story = {
         displayName: "Code",
         description: "Tools for building software.",
         icon: "Package",
-        extensionPack: ["pstdio.reports", "pstdio.planner"],
+        extensionPack: ["pstdio.workspaces", "pstdio.planner"],
       },
     ],
     diagnostics,
@@ -312,7 +312,7 @@ export const InstallingMultipleAvailableExtensions: Story = {
     diagnostics: [],
     automations,
     actionStates: {
-      "marketplace:pstdio-reports": { status: "running", label: "Installing" },
+      "marketplace:notes": { status: "running", label: "Installing" },
       "marketplace:pstdio-planner": { status: "running", label: "Installing" },
     },
   },
