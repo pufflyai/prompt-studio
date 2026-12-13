@@ -203,6 +203,8 @@ export const invokeSessionHarnessOperation = async (
     const { session, harness, input, options } = await resolve(deps, id, true);
     if (expectedHarnessId && harness.id !== expectedHarnessId)
       throw new HarnessOperationError("The harness changed. Reload its commands before trying again.", 409);
+    if (input.instructionsPath && !(await harness.capabilities(options)).includes("SessionInstructionFile"))
+      throw new HarnessOperationError("The selected harness cannot load this session's saved instructions.", 409);
     let prepared: Awaited<ReturnType<typeof harness.prepareOperation>>;
     try {
       prepared = await harness.prepareOperation(input, operation, options);

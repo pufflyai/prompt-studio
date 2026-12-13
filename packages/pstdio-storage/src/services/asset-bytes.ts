@@ -178,6 +178,10 @@ export const createAssetBytesStorage = (root: string, historicalExtensionId?: (i
     publish,
     open: openVersion,
     verify,
+    removeVersion: async (owner: AssetBytesOwner, sha256: string) => {
+      if (!/^[a-f0-9]{64}$/.test(sha256)) throw new Error("Invalid asset hash");
+      await rm(assetBytePaths(root, owner).version(sha256), { force: true });
+    },
     removeTransfer,
     removeProject: (id: string) => rm(projectAssetByteRoot(root, id), { recursive: true, force: true }),
   };
