@@ -7,6 +7,7 @@ import { createTestApp } from "../../../test-utils/create-test-app";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
 import { waitForSyncEvent } from "../../../test-utils/wait-for-sync-event";
 import type { AppBindings } from "../../../types";
+import { createMemoryConnectionSecretStore } from "../../extensions/connection-secret-store";
 import { writeExtension } from "../../extensions/default-extensions-test-fixtures";
 
 let app: OpenAPIHono<AppBindings>;
@@ -26,6 +27,7 @@ beforeAll(async () => {
     databasePath: ":memory:",
     storageRoot: join(tempRoot, "storage"),
     buildWebviews: false,
+    connectionSecretStore: createMemoryConnectionSecretStore(),
   });
   app = appHandle.app;
 });
@@ -92,6 +94,14 @@ describe("notification routes", () => {
     const created = (await createRes.json()) as { id: string; title: string; status: string };
     expect(created).toMatchObject({ title: "Ticket proposal refined", status: "open" });
     expect(await syncEvent).toMatchObject({ table: "notifications", op: "set" });
+    const activity = await appHandle.deps.activityEventsService.listByResource({
+      projectId: project.id,
+      resourceType: "notification",
+      resourceId: created.id,
+    });
+    expect(activity.events).toEqual([
+      expect.objectContaining({ event_type: "notification.created", source: "api", actor_type: "system" }),
+    ]);
 
     const listRes = await app.request(`/v1/projects/${project.id}/notifications`);
     expect(listRes.status).toBe(200);

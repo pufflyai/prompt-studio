@@ -11,7 +11,7 @@ import { createPublicationStorageAccess } from "./features/extensions/publicatio
 import type { EventBus } from "./features/sync/event-bus";
 import { createAssetTransferService } from "./services/asset-transfer-service";
 import { createExtensionFileService } from "./services/extension-file-service";
-import { createNotificationService } from "./services/notification-service";
+import { createNotificationActivity } from "./services/notification-activity";
 import { createPersonalHistoryService } from "./services/personal-history/service";
 import type { createProjectWork } from "./services/project-work";
 import { createSettingsService } from "./services/settings-service";
@@ -44,6 +44,7 @@ export const createCoreDomainServices = (input: {
     eventBus,
     storageRoot,
     projectWork: input.projectWork,
+    onNotificationChanged: createNotificationActivity(dbs.activityEventsDBService),
     workspaceHooks: {
       onCreated: (workspace) =>
         fireExtensionEventAsync(
@@ -97,11 +98,6 @@ export const createCoreDomainServices = (input: {
       assetTransferService,
       installedExtensionSourcesDBService: dbs.installedExtensionSourcesDBService,
       extensionStorageService: dbs.extensionStorageDBService,
-    }),
-    notificationService: createNotificationService({
-      notificationsDb: dbs.notificationsDBService,
-      activityEventsService: dbs.activityEventsDBService,
-      eventBus,
     }),
   };
 };

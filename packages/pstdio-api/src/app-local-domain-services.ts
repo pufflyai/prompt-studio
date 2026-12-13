@@ -6,6 +6,7 @@ import type { EventBus } from "./features/sync/event-bus";
 import { createWorkspaceMergeReceipts } from "./features/workspaces/workspace-merge-receipts";
 import { createExtensionAutomationPreferencesService } from "./services/extension-automation-preferences-service";
 import { createFileService } from "./services/file-service";
+import { createNotificationService } from "./services/notification-service";
 import { createProjectService } from "./services/project-service";
 import type { createProjectWork } from "./services/project-work";
 import type { createSyncService } from "./services/sync-service";
@@ -17,6 +18,7 @@ export const createAppLocalDomainServices = (input: {
   dbs: {
     projectsDBService: Parameters<typeof createProjectService>[0]["projectsDBService"];
     filesDBService: Parameters<typeof createFileService>[0]["filesDBService"];
+    notificationsDBService: Parameters<typeof createNotificationService>[0]["notificationsDb"];
     workspacesDBService: Parameters<typeof createWorkspaceService>[0]["workspacesDb"];
     sessionsDBService: Parameters<typeof createWorkspaceService>[0]["sessionsDb"];
     workspaceSessionsDBService: Parameters<typeof createWorkspaceSessionService>[0]["workspaceSessionsDBService"];
@@ -30,6 +32,7 @@ export const createAppLocalDomainServices = (input: {
   eventBus: EventBus;
   storageRoot: string;
   projectWork?: ReturnType<typeof createProjectWork>;
+  onNotificationChanged?: Parameters<typeof createNotificationService>[0]["onChanged"];
   workspaceHooks: Pick<
     Parameters<typeof createWorkspaceService>[0],
     "onCreated" | "onDeleted" | "validateCreatedAnchors"
@@ -59,6 +62,11 @@ export const createAppLocalDomainServices = (input: {
   });
   return {
     fileService,
+    notificationService: createNotificationService({
+      notificationsDb: dbs.notificationsDBService,
+      eventBus,
+      onChanged: input.onNotificationChanged,
+    }),
     projectService,
     workspaceService,
     syncService: input.syncService,

@@ -11,7 +11,7 @@ import type {
   SetNotificationStatusInput,
   UpdateNotificationInput,
 } from "pstdio-api-contracts";
-import type { createActivityEventsDBService, createNotificationsDBService, notifications } from "pstdio-db";
+import type { createNotificationsDBService, notifications } from "pstdio-db";
 import type { EventBus } from "../features/sync/event-bus";
 
 type NotificationRow = typeof notifications.$inferSelect;
@@ -27,7 +27,7 @@ type CreateNotificationServiceInput = CreateNotificationInput & {
 
 type NotificationServiceDeps = {
   notificationsDb: NotificationsDb;
-  activityEventsService: ReturnType<typeof createActivityEventsDBService>;
+  onChanged?: (row: NotificationRow, eventType: string, summary: string) => Promise<void>;
   eventBus: EventBus;
 };
 
@@ -59,48 +59,9 @@ const toNotification = (row: NotificationRow): Notification => ({
   expiresAt: row.expires_at,
 });
 
-const activitySourceFor = (source: string) => {
-  if (source === "dashboard" || source === "command-panel" || source === "cli") return "ui";
-  if (source === "event" || source === "automation") return "hook";
-  if (source === "agent") return "agent";
-  if (source === "schedule") return "system";
-  return "api";
-};
-
-const actorTypeFor = (value: string | null) => {
-  if (value === "user" || value === "agent" || value === "system") return value;
-  return "system";
-};
-
-const emitActivity = async (
-  deps: NotificationServiceDeps,
-  row: NotificationRow,
-  eventType: string,
-  summary: string,
-) => {
-  await deps.activityEventsService.create({
-    projectId: row.project_id,
-    resourceType: "notification",
-    resourceId: row.id,
-    sourceExtensionId: row.source_extension_id,
-    eventType,
-    actorType: actorTypeFor(row.actor_type),
-    actorId: row.actor_id ?? undefined,
-    source: activitySourceFor(row.source),
-    summary,
-    payloadJson: {
-      notificationId: row.id,
-      kind: row.kind,
-      priority: row.priority,
-      dedupeKey: row.dedupe_key,
-      target: row.target_json,
-    },
-  });
-};
-
 const emitUpdate = async (deps: NotificationServiceDeps, row: NotificationRow, eventType: string, summary: string) => {
   deps.eventBus.emit("notifications", "set", row);
-  await emitActivity(deps, row, eventType, summary);
+  await deps.onChanged?.(row, eventType, summary);
 };
 
 const parseStatuses = (value: ListNotificationsQuery["status"]) => value;

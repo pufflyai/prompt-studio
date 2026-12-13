@@ -3,6 +3,7 @@ import { createClient } from "@pstdio/sdk/client";
 import { createTestApp } from "../../../test-utils/create-test-app";
 import { folderProjectInput } from "../../../test-utils/folder-project-input";
 import { createNotifyApi } from "../../extensions/command-environment/notifications";
+import { createMemoryConnectionSecretStore } from "../../extensions/connection-secret-store";
 
 let handle: Awaited<ReturnType<typeof createTestApp>>;
 let server: ReturnType<typeof Bun.serve>;
@@ -11,7 +12,7 @@ let previousExtensions: string | undefined;
 beforeAll(async () => {
   previousExtensions = process.env.PSTDIO_DEFAULT_EXTENSIONS;
   process.env.PSTDIO_DEFAULT_EXTENSIONS = "[]";
-  handle = await createTestApp();
+  handle = await createTestApp({ connectionSecretStore: createMemoryConnectionSecretStore() });
   server = Bun.serve({ port: 0, fetch: handle.app.fetch });
   client = createClient({ baseUrl: server.url.toString() });
 });
