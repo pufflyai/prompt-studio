@@ -28,7 +28,7 @@ function diagnostics(event: FailureEvent) {
 function workspaceResource(resource: FailureEvent["resource"]) {
   if (resource?.type === "workspace" && resource.extensionId === "pstdio") return resource.id;
   if (
-    resource?.extensionId === "pocketcoder.pocketcoder" &&
+    resource?.extensionId === "pstdio.cloud-control" &&
     (resource.type === "deployed-machine" || resource.type === "machine")
   )
     return resource.id;

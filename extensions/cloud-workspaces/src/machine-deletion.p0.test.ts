@@ -35,7 +35,7 @@ test.each([
       storage,
       projectId: "test",
       params: {},
-      overrides: { extensionId: "pocketcoder.pocketcoder" },
+      overrides: { extensionId: "pstdio.cloud-control" },
     });
     await storage.set(`dismissed-machines:${instance}`, ["previously-deleted"]);
     const save = storage.set.bind(storage);

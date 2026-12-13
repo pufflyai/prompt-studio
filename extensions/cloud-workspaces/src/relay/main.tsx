@@ -6,7 +6,9 @@ import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { commands } from "./commands";
 import { Dashboard } from "./dashboard";
-import type { FailureRow, Section, Snapshot, WindowRange } from "./model";
+import type { Section, Snapshot, WindowRange } from "./model";
+
+type FailurePage = Awaited<ReturnType<(typeof commands)["relay.failures"]["run"]>>;
 
 export default defineExtensionView({
   render({ mount, host }) {
@@ -18,55 +20,70 @@ export default defineExtensionView({
       const [error, setError] = useState<string>();
       const [loading, setLoading] = useState(false);
       const refresh = useRef(() => {});
-      const [failures, setFailures] = useState<FailureRow[]>();
-      const [failureCursor, setFailureCursor] = useState<string | null>(null);
+      const [failures, setFailures] = useState<FailurePage>();
       const [failureNote, setFailureNote] = useState<string>();
       const selection = useRef(0);
       useEffect(() => {
         let owner: ReturnType<typeof poll> | undefined;
-        const restart = () => {
-          owner?.stop();
+        let deployment: Snapshot["deployment"];
+        const clearFailures = () => {
           selection.current++;
           setFailures(undefined);
-          setFailureCursor(null);
           setFailureNote(undefined);
+        };
+        const publish = (value?: Snapshot) => {
+          const next = value?.deployment;
+          if (!next || next.id !== deployment?.id || next.managerOrigin !== deployment.managerOrigin) clearFailures();
+          deployment = next;
+          setSnapshot(value);
+          setError(value ? undefined : "Monitoring query unavailable");
+        };
+        const restart = () => {
+          owner?.stop();
+          clearFailures();
+          setSnapshot(undefined);
+          setError(undefined);
           owner = poll(
             client.commands["relay.history"].query({ range, section }),
-            (value) => {
-              setSnapshot(value);
-              setError(undefined);
-            },
-            () => setError("Monitoring query unavailable"),
+            publish,
+            () => publish(),
             setLoading,
           );
           refresh.current = owner.refresh;
         };
         restart();
-        const stopAccount = client.events.subscribe(accountEvents.changed, () => {
-          setSnapshot(undefined);
-          restart();
-        });
+        const stopAccount = client.events.subscribe(accountEvents.changed, restart);
+        window.addEventListener("focus", restart);
         return () => {
           selection.current++;
+          window.removeEventListener("focus", restart);
           stopAccount();
           owner?.stop();
         };
       }, [range, section]);
       const loadFailures = async (before?: string) => {
-        const selected = selection.current;
+        const deployment = snapshot?.deployment;
+        if (!deployment) return;
+        const selected = ++selection.current;
         try {
           const result = await client.commands["relay.failures"]({ range, before });
-          if (selected === selection.current) {
-            setFailures(result.rows);
-            setFailureCursor(result.next);
-            setFailureNote(
-              result.boundaryLimited
-                ? "The source page limit was reached at one timestamp. Inspect that boundary in the log backend for additional entries."
-                : undefined,
-            );
+          if (selected !== selection.current) return;
+          if (result.deployment.id !== deployment.id || result.deployment.managerOrigin !== deployment.managerOrigin) {
+            setSnapshot(undefined);
+            refresh.current();
+            throw new Error("Deployment changed");
           }
+          setFailures(result);
+          setFailureNote(
+            result.boundaryLimited
+              ? "The source page limit was reached at one timestamp. Inspect that boundary in the log backend for additional entries."
+              : undefined,
+          );
         } catch {
-          if (selected === selection.current) setFailureNote("Failure query unavailable");
+          if (selected === selection.current) {
+            setFailures(undefined);
+            setFailureNote("Failure query unavailable");
+          }
         }
       };
       return (
@@ -79,10 +96,10 @@ export default defineExtensionView({
           onRange={setRange}
           onSection={setSection}
           onRefresh={() => refresh.current()}
-          failures={failures}
+          failures={failures?.rows}
           failuresNote={failureNote}
           onFailures={() => void loadFailures()}
-          onOlder={failureCursor ? () => void loadFailures(failureCursor) : undefined}
+          onOlder={failures?.next ? () => void loadFailures(failures.next ?? undefined) : undefined}
         />
       );
     };

@@ -1,5 +1,5 @@
 import "@pstdio/ui/style.css";
-import { HStack, Icon, Stack, Text } from "@chakra-ui/react";
+import { Button, HStack, Icon, Stack, Text } from "@chakra-ui/react";
 import { createWebviewClient, defineExtensionView } from "@pstdio/sdk/extensions";
 import {
   useScopedQueries,
@@ -74,6 +74,16 @@ export default defineExtensionView({
                   <HStack gap="xs">
                     <Icon as={resolveIconComponent("monitor")} boxSize="4" aria-hidden="true" />
                     <Text textStyle="label/M/medium">{t("cloud-workspaces.devices", "Your devices")}</Text>
+                    {query && (
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        loading={devices?.fetching}
+                        onClick={() => void query.refresh().catch(() => {})}
+                      >
+                        {t("cloud-workspaces.refresh", "Refresh")}
+                      </Button>
+                    )}
                   </HStack>
                   {deviceContent()}
                 </Stack>

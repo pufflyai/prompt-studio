@@ -184,6 +184,7 @@ export const readSnapshot = async (ctx: CommandContext, raw: unknown): Promise<S
       "Connect or check the read-only monitoring connection in Settings. No current observation is available.";
     return snapshot;
   }
+  snapshot.deployment = readiness.deployment;
   snapshot.connection = "connected";
   if (readiness.backends?.metrics === false) {
     snapshot.connection = "unavailable";

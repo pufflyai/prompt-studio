@@ -68,7 +68,7 @@ async function connectionFixture(options: { retained?: boolean; historyFailure?:
   const instances = createInstances(root);
   const storage = createMemoryStorage();
   const state = createMemoryStorage();
-  const ctx = makeCommandContext({ storage, params: {}, overrides: { extensionId: "pocketcoder.pocketcoder" } });
+  const ctx = makeCommandContext({ storage, params: {}, overrides: { extensionId: "pstdio.cloud-control" } });
   const harnessCtx = {
     ...ctx,
     name: "fixture",

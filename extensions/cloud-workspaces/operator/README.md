@@ -54,7 +54,7 @@ bun prepare-template.ts /private/approved-preview.json /private/isolated-preview
 ```
 
 5. Install the matching Cloud Workspaces source through the supported extension installation workflow. Preserve device connection bindings and the project's approved test/preview manifests. Enable **Kito API key** in Cloud Workspaces settings.
-6. Run and open two new previews through `pst pocketcoder.pocketcoder preview run/open`. Verify distinct origins, valid TLS, invitation login, independent dashboard state, an extension view and simultaneous reloads in one browser profile. Stop one owned preview and verify its ingress/certificate disappear while the other remains usable. Keep links and expiry in private evidence. Do not stop other people's workspaces or use `--all`.
+6. Run and open two new previews through `pst pstdio.cloud-control preview run/open`. Verify distinct origins, valid TLS, invitation login, independent dashboard state, an extension view and simultaneous reloads in one browser profile. Stop one owned preview and verify its ingress/certificate disappear while the other remains usable. Keep links and expiry in private evidence. Do not stop other people's workspaces or use `--all`.
 
 ## Checks
 

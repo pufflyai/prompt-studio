@@ -46,7 +46,7 @@ export async function fileTurnFixture(
         storage: createMemoryStorage(),
         projectId: "test",
         params: {},
-        overrides: { extensionId: "pocketcoder.pocketcoder" },
+        overrides: { extensionId: "pstdio.cloud-control" },
       }),
       name: "fixture",
       logger: console,

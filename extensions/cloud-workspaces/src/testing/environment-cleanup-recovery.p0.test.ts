@@ -83,7 +83,7 @@ async function recoveryFixture() {
     storage: store,
     params: {},
     overrides: {
-      extensionId: "pocketcoder.pocketcoder",
+      extensionId: "pstdio.cloud-control",
       connections: { request },
       settings: { all: async () => ({ templateVersion: "1", storageBucket: "fixture", signerAccount: "fixture" }) },
       automation: {

@@ -17,7 +17,7 @@ import { unavailableMachineMessage } from "./machine-status";
 import { type ControllerMachine, isTerminal, launchInputOf, machinePath, providerParams } from "./machines";
 import { changed } from "./resources";
 
-const ref = (id: string) => commandRef({ extensionId: "pocketcoder.pocketcoder", id });
+const ref = (id: string) => commandRef({ extensionId: "pstdio.cloud-control", id });
 const machineParams = {
   instance: params.text({ label: l10n("cloud-workspaces.instance-id", "Instance ID"), required: true }),
   machineId: params.text({ label: l10n("cloud-workspaces.machine-id", "Machine ID"), required: true }),

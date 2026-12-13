@@ -70,7 +70,7 @@ test.each([
     params: {},
     projectId: "project",
     overrides: {
-      extensionId: "pocketcoder.pocketcoder",
+      extensionId: "pstdio.cloud-control",
       signal: parent.signal,
       process: localProcess,
       connections: { request: scopedRequest(parent.signal) },

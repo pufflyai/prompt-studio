@@ -15,7 +15,7 @@ export class UnknownRunError extends Error {
   override name = "UnknownRunError";
 
   constructor(runId: string) {
-    super(`Unknown run ${runId}. List runs with: pst pocketcoder.pocketcoder runs list`);
+    super(`Unknown run ${runId}. List runs with: pst pstdio.cloud-control runs list`);
   }
 }
 

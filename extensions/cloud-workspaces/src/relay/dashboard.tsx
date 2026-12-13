@@ -171,7 +171,7 @@ export const Dashboard = (props: DashboardProps) => {
               </Text>
             </>
           )}
-          {section === "Failures" && <FailureDetails {...props} />}
+          {section === "Failures" && current?.deployment && <FailureDetails {...props} />}
         </Stack>
       </ScrollArea>
     </Flex>

@@ -56,7 +56,7 @@ test("retains the selected deployed workspace without trusting arbitrary error f
     "deployed.machine-stop",
     Promise.reject(Object.assign(new Error(secret), { failureKind: secret, status: 800 })),
     {},
-    { type: "deployed-machine", extensionId: "pocketcoder.pocketcoder", id: workspaceId },
+    { type: "deployed-machine", extensionId: "pstdio.cloud-control", id: workspaceId },
   );
   expect(entry).toMatchObject({ workspaceId, cause: null, httpStatus: null });
 });

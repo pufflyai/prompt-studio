@@ -21,7 +21,7 @@ export const templatePage = definePage({
   id: "template",
   title: l10n("cloud-workspaces.agent-template", "Agent template"),
   icon: "package",
-  path: "pocketcoder-template",
+  path: "cloud-control-template",
   mode: workbenchModes.project,
   parent: catalogPageRef,
   resource: { kinds: [templateKind.ref] },

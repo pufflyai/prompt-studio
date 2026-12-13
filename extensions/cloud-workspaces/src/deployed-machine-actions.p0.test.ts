@@ -47,7 +47,7 @@ function fixture(state: ControllerMachine["state"], preview: boolean) {
     projectId: "project",
     params: {},
     overrides: {
-      extensionId: "pocketcoder.pocketcoder",
+      extensionId: "pstdio.cloud-control",
       navigation: { open: (target) => opened.push(target) },
       connections: {
         request: async <TBody>(

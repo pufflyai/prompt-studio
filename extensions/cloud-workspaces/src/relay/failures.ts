@@ -110,5 +110,5 @@ export const readFailures = async (ctx: CommandContext, range: WindowRange, befo
       ? Buffer.from(JSON.stringify({ ...cursor, end: oldest, seen })).toString("base64url")
       : null;
   await checkDeployment(ctx, deployment);
-  return { rows, next, boundaryLimited, truncated: page.length === 200 };
+  return { deployment, rows, next, boundaryLimited, truncated: page.length === 200 };
 };

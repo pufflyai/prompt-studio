@@ -10,7 +10,7 @@ Use cloud workspaces as the primary place to run agent tests, including focused 
 ## Check that it is available
 
 ```sh
-pst pocketcoder.pocketcoder status
+pst pstdio.cloud-control status
 ```
 
 `available: true` means you can use it. If it says `available: false`, run the tests locally as usual and mention the listed problems to the user. Do not try to fix the setup yourself.
@@ -20,7 +20,7 @@ pst pocketcoder.pocketcoder status
 From the repository root:
 
 ```sh
-pst pocketcoder.pocketcoder run --path "$(git rev-parse --show-toplevel)"
+pst pstdio.cloud-control run --path "$(git rev-parse --show-toplevel)"
 ```
 
 This waits until the run ends and prints JSON:
@@ -34,10 +34,10 @@ This waits until the run ends and prints JSON:
 Without `--command`, the run uses the project's configured test command (`testCommand` in `status`). To run part of the suite, pass a shell command that runs in the repository root, for example:
 
 ```sh
-pst pocketcoder.pocketcoder run --path "$(git rev-parse --show-toplevel)" --command "bun install --frozen-lockfile && bun run test:unit"
+pst pstdio.cloud-control run --path "$(git rev-parse --show-toplevel)" --command "bun install --frozen-lockfile && bun run test:unit"
 ```
 
-The run is linked to your session automatically. List runs with `pst pocketcoder.pocketcoder runs list` and read one with `runs show`.
+The run is linked to your session automatically. List runs with `pst pstdio.cloud-control runs list` and read one with `runs show`.
 
 A run starts an isolated environment unless you select one with `--environment <id>`. It stops the environment after the result is finalized, including when the suite fails. Pass `--keep-environment true` to keep it warm, then select its ID explicitly for another run.
 
@@ -50,7 +50,7 @@ The equipped test runtime supplies Docker and Compose through a daemon dedicated
 Add `--wait false` to start a run and get its `runId` immediately. Then wait for it later:
 
 ```sh
-pst pocketcoder.pocketcoder runs show --run-id <runId>
+pst pstdio.cloud-control runs show --run-id <runId>
 ```
 
 `runs show` also picks up a run whose `run` command was interrupted. `runs list` shows recent runs. `runs cancel --run-id <runId>` stops a run.
@@ -58,17 +58,17 @@ pst pocketcoder.pocketcoder runs show --run-id <runId>
 ## Manage environments
 
 ```sh
-pst pocketcoder.pocketcoder environments list                 # id, state, busy
-pst pocketcoder.pocketcoder environments create               # start one ahead of time
-pst pocketcoder.pocketcoder environments stop --environment <id>
-pst pocketcoder.pocketcoder environments stop --all
+pst pstdio.cloud-control environments list                 # id, state, busy
+pst pstdio.cloud-control environments create               # start one ahead of time
+pst pstdio.cloud-control environments stop --environment <id>
+pst pstdio.cloud-control environments stop --all
 ```
 
 Environments expire at the approved template's deadline. Stop the ones you started when your task is done and you do not expect more runs soon. During concurrent work, stop only your own environment IDs.
 
 ## Agent branch workspaces
 
-Pass `--path` for the target worktree. Use `--ref <branch-or-commit>` to test an exact commit, or `--branch-template true` to publish a version for the current worktree including uncommitted edits. For a Prompt Studio instance, use `pst pocketcoder.pocketcoder preview run --path <worktree> [--ref <branch-or-commit>]`. When it returns a workspace ID, run `pst pocketcoder.pocketcoder preview open --workspace-id <id>` to obtain a browser link on the configured operator device. Share the expiring link only with the intended viewer.
+Pass `--path` for the target worktree. Use `--ref <branch-or-commit>` to test an exact commit, or `--branch-template true` to publish a version for the current worktree including uncommitted edits. For a Prompt Studio instance, use `pst pstdio.cloud-control preview run --path <worktree> [--ref <branch-or-commit>]`. When it returns a workspace ID, run `pst pstdio.cloud-control preview open --workspace-id <id>` to obtain a browser link on the configured operator device. Share the expiring link only with the intended viewer.
 
 Each Kito preview receives an independent HTTPS origin, invitation, browser session and app state. Multiple previews can stay open together within actual cloud capacity; never stop another session's preview to open yours. New certificates may take several minutes to become ready. Save `workspaceId`, `url` and `expiresAt` separately for each preview; keep the invitation URLs private. Reopening does not extend the preview lifetime.
 

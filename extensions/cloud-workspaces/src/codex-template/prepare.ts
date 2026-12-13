@@ -44,6 +44,6 @@ const manifest = {
     timeouts: { start: "5m", maxAge: "1h", idle: "20m", terminateGrace: "10s" },
   },
 };
-const path = join(repo, ".pstdio/extension-storage/pocketcoder.pocketcoder/templates/prompt-studio-codex.json");
+const path = join(repo, ".pstdio/extension-storage/pstdio.cloud-control/templates/prompt-studio-codex.json");
 await Bun.write(path, JSON.stringify(manifest, null, 2));
 console.log(`Prepared ${manifest.metadata.name}@${manifest.spec.version}\n${path}`);

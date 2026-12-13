@@ -5,7 +5,7 @@ This guide configures the test runner and preview commands in [Cloud Workspaces]
 A run uploads the working tree as Git sees it: committed files, uncommitted edits and new
 files that are not ignored. It starts an isolated test environment, runs the test
 command there, stops the environment when the run finishes, and saves the full log under
-`.pstdio/extension-storage/pocketcoder.pocketcoder/runs/`.
+`.pstdio/extension-storage/pstdio.cloud-control/runs/`.
 
 ## Collection
 
@@ -50,10 +50,10 @@ The result stores the last 60 lines of output, up to 16 KiB. The full uploaded l
 ## Commands
 
 ```sh
-pst pocketcoder.pocketcoder status
-pst pocketcoder.pocketcoder run --path "$(git rev-parse --show-toplevel)" [--command "<cmd>"] [--wait false] [--keep-environment true]
-pst pocketcoder.pocketcoder runs list | show --run-id <id> | cancel --run-id <id>
-pst pocketcoder.pocketcoder environments list | create | stop --environment <id> | stop --all
+pst pstdio.cloud-control status
+pst pstdio.cloud-control run --path "$(git rev-parse --show-toplevel)" [--command "<cmd>"] [--wait false] [--keep-environment true]
+pst pstdio.cloud-control runs list | show --run-id <id> | cancel --run-id <id>
+pst pstdio.cloud-control environments list | create | stop --environment <id> | stop --all
 ```
 
 ## Branch and workspace templates
@@ -61,11 +61,11 @@ pst pocketcoder.pocketcoder environments list | create | stop --environment <id>
 Launch a test or preview from the CLI. Pass another repository or worktree with `--path`.
 
 ```sh
-pst pocketcoder.pocketcoder run --path /path/to/worktree --ref feature/my-branch
-pst pocketcoder.pocketcoder run --path /path/to/worktree --branch-template true
-pst pocketcoder.pocketcoder preview run --path /path/to/worktree --ref feature/my-branch
-pst pocketcoder.pocketcoder preview open --workspace-id <workspace-id>
-pst pocketcoder.pocketcoder templates branch --kind tests --path /path/to/worktree --ref feature/my-branch
+pst pstdio.cloud-control run --path /path/to/worktree --ref feature/my-branch
+pst pstdio.cloud-control run --path /path/to/worktree --branch-template true
+pst pstdio.cloud-control preview run --path /path/to/worktree --ref feature/my-branch
+pst pstdio.cloud-control preview open --workspace-id <workspace-id>
+pst pstdio.cloud-control templates branch --kind tests --path /path/to/worktree --ref feature/my-branch
 ```
 
 `--ref` packages the named Git commit. With no ref, the launcher uses the current worktree, including uncommitted files that Git does not ignore. A branch launch publishes a version pinned to the source archive and starts it with that archive. Use `--command` if the workspace needs a different test command than the project default. Tests stop their machine after collection unless explicitly kept. Prompt Studio uses a build of the snapshot when the source is Prompt Studio itself, or opens the snapshot as a project in a pinned Prompt Studio release.

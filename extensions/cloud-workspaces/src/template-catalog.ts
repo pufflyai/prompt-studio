@@ -1,6 +1,6 @@
 import type { ArtifactMount, CommandContext } from "@pstdio/sdk/extensions";
 
-export const templateDirectory = ".pstdio/extension-storage/pocketcoder.pocketcoder/templates";
+export const templateDirectory = ".pstdio/extension-storage/pstdio.cloud-control/templates";
 const object = (value: unknown) => {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Expected a Template object.");
   return value as Record<string, unknown>;

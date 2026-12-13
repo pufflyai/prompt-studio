@@ -16,6 +16,7 @@ import { changed } from "./resources";
 
 export const deployedTemplateChoices = defineCommand({
   id: "deployed.template-choices",
+  cli: true,
   title: l10n(
     "cloud-workspaces.list-launchable-templates-on-the-deployed-controller",
     "List launchable templates on the deployed controller",
@@ -86,6 +87,7 @@ async function reserveLaunchKey(ctx: CommandContext, recordId: string | undefine
 
 export const launchDeployedWorkspace = defineCommand({
   id: "deployed.machine-launch",
+  cli: true,
   title: l10n("cloud-workspaces.launch-workspace", "Launch workspace"),
   mutating: true,
   params: {
@@ -126,6 +128,7 @@ export const launchDeployedWorkspace = defineCommand({
 
 export const acknowledgeDeployedLaunch = defineCommand({
   id: "deployed.machine-launch-acknowledge",
+  cli: true,
   title: l10n("cloud-workspaces.acknowledge-launch", "Acknowledge workspace launch"),
   mutating: true,
   params: {

@@ -18,7 +18,7 @@ const runParams = {
 };
 const runOf = (input: { runId?: string; rowId?: string }) => {
   const id = input.runId || input.rowId;
-  if (!id) throw new Error("Pass --run-id <id>. List runs with: pst pocketcoder.pocketcoder runs list");
+  if (!id) throw new Error("Pass --run-id <id>. List runs with: pst pstdio.cloud-control runs list");
   return id;
 };
 

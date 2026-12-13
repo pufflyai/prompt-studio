@@ -2,7 +2,7 @@ import { type ExtensionContextBase, qualifyRef, type ResourceRef } from "@pstdio
 import type { Instance } from "./instances";
 import { deployedInstanceKind, deployedMachineKind } from "./resources";
 
-const owner = "pocketcoder.pocketcoder";
+const owner = "pstdio.cloud-control";
 export const deployedConnectionId = "deployed-controller";
 export const instancesPageRef = qualifyRef(owner, { kind: "page", id: "instances" });
 export const instancePageRef = qualifyRef(owner, { kind: "page", id: "instance" });

@@ -3,7 +3,7 @@ import { Box, Button, ChakraProvider, Flex, HStack, Input, Stack, Table, Text } 
 import { accountEvents, createWebviewClient, defineExtensionView } from "@pstdio/sdk/extensions";
 import { Chip, DeleteConfirmationModal, psTheme, ScrollArea, SimpleCard, SimpleCardBody } from "@pstdio/ui";
 import { SelectionInput } from "@pstdio/ui/param-editor";
-import { type RefObject, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type RefObject, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import type { acknowledgeDeployedLaunch, deployedTemplateChoices, launchDeployedWorkspace } from "./deployed-launch";
 import type { stopDeployedWorkspace } from "./deployed-machine";
@@ -121,18 +121,18 @@ function useWorkspaceLaunch(
         : { template, name: workspaceName, requestId: crypto.randomUUID(), expectedCloudSignIn: expected };
       launchIntent.current = active;
       const receipt = await client.commands["deployed.machine-launch"](active);
-      launchIntent.current = undefined;
+      launchIntent.current = { ...active, requestId: receipt.requestId };
       if (revision !== accountRevision.current) return;
       await client.commands["deployed.machine-launch-acknowledge"]({
         ...active,
         requestId: receipt.requestId,
-      }).catch(() => undefined);
+      });
+      launchIntent.current = undefined;
       if (revision !== accountRevision.current) return;
       setLaunching(false);
       setName("");
       reload.current();
     } catch (failure) {
-      if (launchIntent.current?.expectedCloudSignIn !== "legacy") launchIntent.current = undefined;
       if (revision === accountRevision.current) setActionError(message(failure));
     } finally {
       launchInFlight.current = false;
@@ -140,10 +140,6 @@ function useWorkspaceLaunch(
     }
   };
 
-  const resetLaunch = useCallback(() => {
-    setTemplates(undefined);
-    setLaunching(false);
-  }, []);
   return {
     launching,
     submitting,
@@ -155,7 +151,6 @@ function useWorkspaceLaunch(
     setLaunching,
     openLaunch,
     launch,
-    resetLaunch,
   };
 }
 
@@ -164,6 +159,12 @@ export default defineExtensionView({
     const { host, mount, propsStore, t } = context;
     const client = createWebviewClient<CommandDefinitions>(host);
     const root = createRoot(mount);
+
+    function AccountMachines() {
+      const [revision, setRevision] = useState(0);
+      useEffect(() => client.events.subscribe(accountEvents.changed, () => setRevision((value) => value + 1)), []);
+      return <MachinesView key={revision} />;
+    }
 
     function MachinesView() {
       const props = useSyncExternalStore(propsStore.subscribe, propsStore.get);
@@ -188,7 +189,6 @@ export default defineExtensionView({
         setLaunching,
         openLaunch,
         launch,
-        resetLaunch,
       } = useWorkspaceLaunch(client, accountRevision, reload, setActionError);
 
       // A controller list read takes seconds, while project events arrive every few seconds. A retained
@@ -224,24 +224,17 @@ export default defineExtensionView({
         reload.current = () => void read();
         void read();
         const stopChanged = client.events.subscribe(changed, reload.current);
-        const stopAccount = client.events.subscribe(accountEvents.changed, () => {
-          accountRevision.current++;
-          setRows(undefined);
-          resetLaunch();
-          setPendingStop(undefined);
-          reload.current();
-        });
         const stopAutomation = client.events.subscribe(
-          "pocketcoder.pocketcoder.event.automation-run-changed",
+          "pstdio.cloud-control.event.automation-run-changed",
           reload.current,
         );
         return () => {
           active = false;
           stopChanged();
-          stopAccount();
+          accountRevision.current++;
           stopAutomation();
         };
-      }, [resetLaunch]);
+      }, []);
 
       const stop = async (row: DeployedMachineRow) => {
         setStopError(undefined);
@@ -451,7 +444,7 @@ export default defineExtensionView({
 
     root.render(
       <ChakraProvider value={psTheme}>
-        <MachinesView />
+        <AccountMachines />
       </ChakraProvider>,
     );
     return () => root.unmount();

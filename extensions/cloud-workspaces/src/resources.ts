@@ -24,7 +24,7 @@ export const deployedMachineKind = defineResourceKind({
   menuSlots: [{ id: "actions", placement: "context-menu", access: "owner" }],
 });
 export const deployedMachineActionsSlot = resourceMenuSlotRef(deployedMachineKind.ref, "actions");
-export const changed = eventRef({ extensionId: "pocketcoder.pocketcoder", id: "changed" });
+export const changed = eventRef({ extensionId: "pstdio.cloud-control", id: "changed" });
 export const templateKind = defineResourceKind({
   id: "template",
   label: l10n("cloud-workspaces.agent-template", "Agent template"),

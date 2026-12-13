@@ -24,7 +24,7 @@ function fixture(respond: (path: string) => unknown) {
     projectId: "project",
     params: {},
     overrides: {
-      extensionId: "pocketcoder.pocketcoder",
+      extensionId: "pstdio.cloud-control",
       settings: {
         all: async () => ({ monitoringDefaultHourlyUsd: "0.5" }),
         get: async () => undefined,

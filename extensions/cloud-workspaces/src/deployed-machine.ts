@@ -104,6 +104,7 @@ export const stopDeployedWorkspaceWorker = defineCommand({
 
 export const stopDeployedWorkspace = defineCommand({
   id: "deployed.machine-stop",
+  cli: true,
   title: l10n("cloud-workspaces.stop-workspace", "Shut down workspace"),
   mutating: true,
   menus: [{ slot: deployedMachineActionsSlot, icon: "square", when: { metadata: { canStop: true } } }],
@@ -239,7 +240,7 @@ export const deployedMachinePage = definePage({
   id: "deployed-machine",
   title: l10n("cloud-workspaces.deployed-workspace", "Deployed workspace"),
   icon: "bot",
-  path: "pocketcoder-deployed-machine",
+  path: "cloud-control-deployed-machine",
   mode: workbenchModes.project,
   parent: deployedPageRef,
   resource: { kinds: [deployedMachineKind.ref] },

@@ -27,7 +27,8 @@ interface CloudDeploymentSettingsProps {
 export function CloudDeploymentSettings({ onChange, disabled }: CloudDeploymentSettingsProps) {
   const { client, t } = useCloudContext();
   const [selection, setSelection] = useState<Awaited<ReturnType<typeof client.account.deployment>>>();
-  const [draft, setDraft] = useState("");
+  const [edit, setDraft] = useState<string>();
+  const draft = edit ?? (selection ? (selection.deploymentOrigin ?? new URL(selection.managerOrigin).origin) : "");
   const [confirmedSwitch, setConfirmedSwitch] = useState<{ current: string; target: string }>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -35,7 +36,11 @@ export function CloudDeploymentSettings({ onChange, disabled }: CloudDeploymentS
     typeof client.account.deployment === "function" && typeof client.account.selectDeployment === "function";
   const target = deploymentOrigin(draft);
   const targetManager = target && `${target}/accounts`;
-  const confirm = Boolean(confirmedSwitch && confirmedSwitch.target === targetManager);
+  const confirm = Boolean(
+    confirmedSwitch &&
+      confirmedSwitch.current === selection?.activeManagerOrigin &&
+      confirmedSwitch.target === targetManager,
+  );
   const canSave = Boolean(
     selection &&
       targetManager &&
@@ -45,33 +50,30 @@ export function CloudDeploymentSettings({ onChange, disabled }: CloudDeploymentS
 
   useEffect(() => {
     if (!supported) return;
-    let mounted = true;
-    void client.account.deployment().then(
-      (current) => {
-        if (!mounted) return;
-        setSelection(current);
-        setDraft(current.deploymentOrigin ?? new URL(current.managerOrigin).origin);
-      },
-      (cause) => {
-        if (mounted) setError(cause instanceof Error ? cause.message : String(cause));
-      },
-    );
-    const stop = client.events.subscribe(accountEvents.changed, () => {
-      setConfirmedSwitch(undefined);
+    let revision = 0;
+    const refresh = () => {
+      const request = ++revision;
       void client.account.deployment().then(
         (current) => {
-          if (mounted) setSelection(current);
+          if (request === revision) setSelection(current);
         },
         (cause) => {
-          if (mounted) setError(cause instanceof Error ? cause.message : String(cause));
+          if (request === revision) setError(cause instanceof Error ? cause.message : String(cause));
         },
       );
+    };
+    if (!busy) refresh();
+    const stop = client.events.subscribe(accountEvents.changed, () => {
+      setConfirmedSwitch(undefined);
+      if (!busy) refresh();
     });
+    if (!busy) window.addEventListener("focus", refresh);
     return () => {
-      mounted = false;
+      revision++;
+      window.removeEventListener("focus", refresh);
       stop();
     };
-  }, [client, supported]);
+  }, [client, supported, busy]);
 
   const save = async () => {
     if (!target || !selection) return;
@@ -87,7 +89,7 @@ export function CloudDeploymentSettings({ onChange, disabled }: CloudDeploymentS
       }
       const current = await client.account.selectDeployment({ deploymentOrigin: target, confirmed: confirm });
       setSelection(current);
-      setDraft(current.deploymentOrigin ?? new URL(current.managerOrigin).origin);
+      setDraft(undefined);
       setConfirmedSwitch(undefined);
       onChange();
     } catch (cause) {

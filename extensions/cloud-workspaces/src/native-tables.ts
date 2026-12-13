@@ -216,7 +216,7 @@ export const machinesView = defineView({
   icon: "bot",
   body: {
     kind: "dataTable",
-    refreshEvents: [changed, "pocketcoder.pocketcoder.event.automation-run-changed"],
+    refreshEvents: [changed, "pstdio.cloud-control.event.automation-run-changed"],
     emptyTitle: l10n("cloud-workspaces.no-machines-on-this-instance", "No machines on this instance"),
     emptyDescription: l10n(
       "cloud-workspaces.launch-a-machine-from-a-published-template-then-connect-when-it-is-ready",

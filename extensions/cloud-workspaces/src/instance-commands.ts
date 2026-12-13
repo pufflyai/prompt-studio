@@ -5,7 +5,7 @@ import { isTerminal, type Machine } from "./machines";
 import { changed } from "./resources";
 import { catalogFiles, listCatalog, selectedTemplate } from "./template-catalog";
 
-const ref = (id: string) => commandRef({ extensionId: "pocketcoder.pocketcoder", id });
+const ref = (id: string) => commandRef({ extensionId: "pstdio.cloud-control", id });
 const binaryParam = params.text({
   label: l10n("cloud-workspaces.pocketcoder-executable-optional", "PocketCoder executable (optional)"),
   description: l10n(

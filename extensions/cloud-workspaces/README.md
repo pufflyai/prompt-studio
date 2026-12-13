@@ -1,4 +1,4 @@
-# Cloud Workspaces
+# Cloud Control
 
 Manage workspace deployments, run repository checks, and open app previews. Install this user-scoped extension from source.
 
@@ -7,39 +7,20 @@ Manage workspace deployments, run repository checks, and open app previews. Inst
 From the Prompt Studio checkout:
 
 ```sh
-pst extensions add ./extensions/cloud-workspaces --name cloud-workspaces --force
+pst extensions add ./extensions/cloud-workspaces --name cloud-control
 ```
-
-The extension requires host support for global connections. Machine management and remote testing use separate scoped credentials in the same settings.
 
 ## Connect a deployment
 
-Open **Cloud Workspaces** in extension settings and configure **Deployed PocketCoder controller**. This connection is shared by projects that enable Cloud Workspaces on this device.
+Sign in through **Settings → Cloud** or run `pst login`. The default deployment is `https://base.prompt.studio`. To connect to a self-hosted deployment, save its HTTPS origin in Cloud settings and sign in there. Confirming a switch signs out the previous account on this device and keeps local copies.
 
-For Kaset, use a PocketCoder CLI build that includes `pcd auth login`:
+Run `pst pstdio.cloud-control deployed read` to check the selected deployment and its workspace templates. To see the current devices, open **Your devices** and select **Refresh**. Relay monitoring requires an operator-provided reader and the matching deployment ID. The remote test runner needs its own setup as described below.
 
-```sh
-pcd auth login https://workspaces.kaset.dev
-```
-
-Set **Endpoint** to `https://workspaces.kaset.dev` and paste the `sessionToken` from `~/.config/pocketcoder/device.json` into **Credential**. Select **Connect** (or **Reconnect**) and then **Check**. Open **Cloud Workspaces**. The Kaset service renews the short-lived PocketCoder key as needed. A device session expires after 30 days of inactivity. `pcd auth logout` revokes the same session if you use it in both clients.
-
-If the session expires or is revoked, run `pcd auth logout`, sign in again, and paste the new token into the same connection. To keep the extension session separate from your CLI session, use the same `POCKETCODER_CREDENTIAL_FILE` for its logout and login:
-
-```sh
-POCKETCODER_CREDENTIAL_FILE="$HOME/.config/pocketcoder/kaset-extension.json" pcd auth logout
-POCKETCODER_CREDENTIAL_FILE="$HOME/.config/pocketcoder/kaset-extension.json" pcd auth login https://workspaces.kaset.dev
-```
-
-Use the `sessionToken` from that file when connecting the extension. For a direct PocketCoder deployment, enter the controller URL and its scoped API key.
-
-Use `templates:read`, `workspaces:read`, `conversations:read`, and `logs:read` to browse the deployment. Add `workspaces:create` and `workspaces:cancel` to launch and stop workspaces. Limit keys to the required template families. The controller decides which machines and templates the principal may see.
-
-Deployment endpoints and credentials belong in host-managed connection settings. Keep Google authentication, provider credentials, operator helpers, and deployment configuration outside the repository. Shared packages contain source and dependency manifests. Workspace credentials must be scoped to that workspace and expire with it.
+Cloud Control uses the extension ID `pstdio.cloud-control`. Previous installations keep their own settings, connections, templates and run history. Finish active runs there before disabling an old installation. Configure any operator connections in Cloud Control using the host's connection settings.
 
 ## Browse cloud workspaces
 
-Open **Cloud Workspaces** to see every connected workspace: the deployed controller and any local PocketCoder instances. Open a row to reach its workspace deployment page. A deployed workspace has **Monitoring**, **Machines**, and **Templates** tabs. The Machines tab filters by one state, reason, or template at a time and can launch or shut down a workspace. Shut down is also available from a workspace page's tab menu.
+Open **Cloud Control** to see every connected workspace: the deployed controller and any local PocketCoder instances. Open a row to reach its workspace deployment page. A deployed workspace has **Monitoring**, **Machines**, and **Templates** tabs. The Machines tab filters by one state, reason, or template at a time and can launch or shut down a workspace. Shut down is also available from a workspace page's tab menu.
 
 ## Workspace Monitoring
 
@@ -50,9 +31,9 @@ Set **Default workspace hourly rate (USD)** in the extension settings to apply o
 Read the same data through the CLI:
 
 ```sh
-pst pocketcoder.pocketcoder deployed monitoring-summary --range week
-pst pocketcoder.pocketcoder deployed monitoring-workspaces --state failed
-pst pocketcoder.pocketcoder deployed monitoring-workspace --machine-id <workspace-id>
+pst pstdio.cloud-control deployed monitoring-summary --range week
+pst pstdio.cloud-control deployed monitoring-workspaces --state failed
+pst pstdio.cloud-control deployed monitoring-workspace --machine-id <workspace-id>
 ```
 
 ## Tests and demos
@@ -60,23 +41,23 @@ pst pocketcoder.pocketcoder deployed monitoring-workspace --machine-id <workspac
 Configure the test runner connection using the [remote tests and previews guide](remote-testing.md). The bundled `run-cloud-tests` and `launch-cloud-demo` skills cover branch selection, commands, logs, and cleanup.
 
 ```sh
-pst pocketcoder.pocketcoder status
-pst pocketcoder.pocketcoder run --path /absolute/repository --command "bun install --frozen-lockfile && bun run test" --wait false
-pst pocketcoder.pocketcoder preview run --path /absolute/prompt-studio
+pst pstdio.cloud-control status
+pst pstdio.cloud-control run --path /absolute/repository --command "bun install --frozen-lockfile && bun run test" --wait false
+pst pstdio.cloud-control preview run --path /absolute/prompt-studio
 ```
 
 Each test run starts an isolated workspace by default and stops it after its result is collected. A kept workspace can be selected explicitly within the project that created it. Save the run ID and full log path. Do not stop another agent's workspaces.
 
 ## Preview URL helper
 
-Preview ingress is managed by the deployment operator. For deployments that use a local helper, provision it on the host and set **Preview URL helper** in Cloud Workspaces settings. This device setting is shared across local projects. The helper is a TypeScript executable run with Bun. It accepts one workspace ID and prints JSON with `url` and `expiresAt`.
+Preview ingress is managed by the deployment operator. For deployments that use a local helper, provision it on the host and set **Preview URL helper** in Cloud Control settings. This device setting is shared across local projects. The helper is a TypeScript executable run with Bun. It accepts one workspace ID and prints JSON with `url` and `expiresAt`.
 
 The helper must verify the selected workspace, return HTTPS URLs with bounded access, support the app's extension assets, and expire sessions with the workspace. Keep its ingress configuration and credentials outside the repository. The preview launcher checks for a configured helper before allocating a machine. Bridge capacity varies by deployment; coordinate before replacing an active preview target.
 
 Use **Open app preview** from a ready preview machine, or:
 
 ```sh
-pst pocketcoder.pocketcoder preview open --workspace-id <workspace-id>
+pst pstdio.cloud-control preview open --workspace-id <workspace-id>
 ```
 
 Login links are private task output. Keep them out of commits and public PR text.
@@ -106,6 +87,6 @@ Cloud smoke runs verify test collection, automatic shutdown, and runnable previe
 
 ## Diagnose a failed workspace
 
-Run `pst logs --path` to locate the host JSONL log. Filter for the Cloud Workspaces extension ID. Failed and rejected commands record the command, invocation and project IDs. Controller failures include a numeric HTTP status. Recognized setup and preview failures include a fixed cause such as `shallow_repository` or `preview_helper_failed`, even before a run exists. Failed test collection results also identify the run, workspace, exit status and whether a runner log was available. Use `pst pocketcoder.pocketcoder runs show --run-id <id>` for the saved outcome and output.
+Run `pst logs --path` to locate the host JSONL log. Filter for the Cloud Control extension ID. Failed and rejected commands record the command, invocation and project IDs. Controller failures include a numeric HTTP status. Recognized setup and preview failures include a fixed cause such as `shallow_repository` or `preview_helper_failed`, even before a run exists. Failed test collection results also identify the run, workspace, exit status and whether a runner log was available. Use `pst pstdio.cloud-control runs show --run-id <id>` for the saved outcome and output.
 
 For a workspace that stays queued or provisioning, inspect the controller timeline and the scheduler and autoscaler events for its Pod. On GKE, search Logs Explorer for the cluster and workspace ID. Check the autoscaling maximum on the node pool selected by the admitted Pod. Test and preview templates may select a dedicated pool. Count simultaneous ready workspaces when verifying capacity.
