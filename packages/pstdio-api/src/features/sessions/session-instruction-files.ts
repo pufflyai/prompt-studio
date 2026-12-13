@@ -53,7 +53,7 @@ export const createSessionInstructionFiles = (
   root: string,
   assets: Pick<
     ReturnType<typeof createAssetTransferService>,
-    "read" | "stageSessionInstructions" | "removeProjectInstructionBytes" | "withVerifiedVersion"
+    "read" | "stageSessionInstructions" | "withProjectInstructionRemoval" | "withVerifiedVersion"
   >,
   getDefaultWorkspace: SessionsRouteDeps["workspaceService"]["getDefault"],
 ) => {
@@ -131,10 +131,11 @@ export const createSessionInstructionFiles = (
       serializeFiles(projectInstructionKey(owner.workbenchId), () => stage(owner, workspaceRoot, markdown, signal)),
     path: (...[owner, ...args]: Parameters<typeof path>) =>
       serializeFiles(projectInstructionKey(owner.workbenchId), () => path(owner, ...args)),
-    withProjectRemoval: <Result>(projectId: string, remove: (removeBytes: () => Promise<void>) => Promise<Result>) =>
-      serializeFiles(projectInstructionKey(projectId), () =>
-        remove(() => assets.removeProjectInstructionBytes(projectId)),
-      ),
+    withProjectRemoval: <Result>(
+      projectId: string,
+      remove: (prepare: () => Promise<() => Promise<void>>) => Promise<Result>,
+    ) =>
+      serializeFiles(projectInstructionKey(projectId), () => assets.withProjectInstructionRemoval(projectId, remove)),
     removeSession: (projectId: string, sessionId: string) =>
       serializeFiles(instructionFileKey(sessionId), () =>
         rm(join(root, segment(projectId), segment(sessionId)), { recursive: true, force: true }),

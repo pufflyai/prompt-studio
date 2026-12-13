@@ -5,8 +5,9 @@ import { AssetIntegrityError, type createAssetBytesStorage } from "pstdio-storag
 import { createAssetCollection } from "./asset-collection";
 import { AssetTransferError } from "./asset-transfer-errors";
 import { createAssetTransferOperations } from "./asset-transfer-operations";
+import { createAssetTransferProjectRemoval } from "./asset-transfer-project-removal";
 import { openAssetTransferSource } from "./asset-transfer-source";
-import type { createProjectWork } from "./project-work";
+import { createProjectWork } from "./project-work";
 
 export { AssetTransferError } from "./asset-transfer-errors";
 
@@ -15,6 +16,7 @@ interface AssetTransferServiceDeps {
   bytes: ReturnType<typeof createAssetBytesStorage>;
   projectWork?: ReturnType<typeof createProjectWork>;
   now?: () => number;
+  instructionRemovals?: { root: string; projectExists(projectId: string): Promise<boolean> };
 }
 
 const sameReference = (first: AssetReference, second: AssetReference) =>
@@ -74,23 +76,39 @@ const hashAssetSource = async (source: AssetStagingSource, signal?: AbortSignal)
   };
 };
 
-const removeProjectInstructionBytes = async (deps: AssetTransferServiceDeps, projectId: string) => {
-  let after: { ownerId: number; operationId: string } | undefined;
-  for (;;) {
-    const rows = await deps.transfers.listProjectInstructionTransfers(projectId, after);
-    if (!rows.length) return;
-    for (const row of rows) {
-      const owner = { workbenchId: projectId, extensionId: row.extensionId };
-      await deps.bytes.removeTransfer(owner, row.operationId);
-      if (row.removeVersion) await deps.bytes.removeVersion(owner, row.digest);
-    }
-    after = rows.at(-1);
-  }
+const createAssetRemovalBoundary = (deps: AssetTransferServiceDeps) => {
+  const assets = createProjectWork();
+  const removals =
+    deps.instructionRemovals && createAssetTransferProjectRemoval({ ...deps, ...deps.instructionRemovals });
+  return {
+    run: <Result>(
+      owner: AssetOwner,
+      signal: AbortSignal | undefined,
+      action: (signal?: AbortSignal) => Promise<Result>,
+    ) =>
+      assets.run(
+        owner.workbenchId,
+        (current) => (deps.projectWork ? deps.projectWork.run(owner.workbenchId, action, current) : action(current)),
+        signal,
+      ),
+    recover: () => removals?.recover(),
+    async retire<Result>(id: string, remove: (prepare: () => Promise<() => Promise<void>>) => Promise<Result>) {
+      if (!removals) throw new Error("Instruction asset removal storage is unavailable.");
+      assets.freeze(id);
+      try {
+        await assets.drain(id);
+        return await remove(() => removals.prepare(id));
+      } finally {
+        assets.release(id);
+      }
+    },
+  };
 };
 
 export const createAssetTransferService = (deps: AssetTransferServiceDeps) => {
   const operations = createAssetTransferOperations();
   const collect = createAssetCollection(deps, operations);
+  const projectAssets = createAssetRemovalBoundary(deps);
   const get = async (owner: AssetOwner, operationId: string, signal?: AbortSignal) => {
     assetOwnerSchema.parse(owner);
     const record = await deps.transfers.get(owner, operationId);
@@ -244,11 +262,7 @@ export const createAssetTransferService = (deps: AssetTransferServiceDeps) => {
       sessionInstruction,
     );
   };
-  const scoped = <Result>(
-    owner: AssetOwner,
-    signal: AbortSignal | undefined,
-    action: (signal?: AbortSignal) => Promise<Result>,
-  ) => (deps.projectWork ? deps.projectWork.run(owner.workbenchId, action, signal) : action(signal));
+  const scoped = projectAssets.run;
 
   return {
     withVerifiedVersion: createAssetVersionPublisher(operations, scoped, verifyComplete),
@@ -268,7 +282,8 @@ export const createAssetTransferService = (deps: AssetTransferServiceDeps) => {
         }),
       ),
     removeProjectBytes: deps.bytes.removeProject,
-    removeProjectInstructionBytes: (id: string) => removeProjectInstructionBytes(deps, id),
+    recoverProjectInstructionRemovals: projectAssets.recover,
+    withProjectInstructionRemoval: projectAssets.retire,
     begin: (owner: AssetOwner, id: string, asset: AssetReference, signal?: AbortSignal) =>
       scoped(owner, signal, (active) =>
         operations.run(owner, id, (current) => begin(owner, id, asset, current), active),
