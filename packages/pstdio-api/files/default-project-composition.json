@@ -25,6 +25,18 @@
     {
       "resourceKind": {
         "kind": "resource-kind",
+        "extensionId": "pstdio.workspaces",
+        "id": "workspace-related-resources"
+      },
+      "opener": {
+        "kind": "page",
+        "extensionId": "pstdio.workspaces",
+        "id": "attachments"
+      }
+    },
+    {
+      "resourceKind": {
+        "kind": "resource-kind",
         "extensionId": "pstdio",
         "id": "session"
       },

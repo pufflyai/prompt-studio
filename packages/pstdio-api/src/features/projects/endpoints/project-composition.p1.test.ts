@@ -64,6 +64,10 @@ test("project composition stores explicit ordinary references in the existing sy
     opener: { kind: "command", extensionId: "pstdio.planner", id: "resolve-ticket-opening" },
     relatedOpenings: { kind: "command", extensionId: "pstdio.planner", id: "ticket-related-openings" },
   });
+  expect(defaults.resourceOpeners).toContainEqual({
+    resourceKind: { kind: "resource-kind", extensionId: "pstdio.workspaces", id: "workspace-related-resources" },
+    opener: { kind: "page", extensionId: "pstdio.workspaces", id: "attachments" },
+  });
 });
 
 test("an explicit empty configuration persists instead of restoring distribution defaults", async () => {
