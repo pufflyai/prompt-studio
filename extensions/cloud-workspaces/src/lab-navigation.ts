@@ -57,3 +57,8 @@ export function selectedWorkspaceSignIn(resource: ResourceRef | undefined, reque
   // Saved workspace references from before account access used the operator connection.
   return resource?.type === deployedMachineKind.id ? "legacy" : undefined;
 }
+
+export function workspaceMutationSignIn(resource: ResourceRef | undefined) {
+  const generation = resource?.metadata?.expectedCloudSignIn;
+  return typeof generation === "string" ? generation : selectedWorkspaceSignIn(resource);
+}

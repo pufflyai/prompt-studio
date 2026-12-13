@@ -27,6 +27,7 @@ import {
   deployedMachinePageRef,
   deployedPageRef,
   selectedWorkspaceSignIn,
+  workspaceMutationSignIn,
 } from "./lab-navigation";
 import { type ControllerMachine, isTerminal, machinePath } from "./machines";
 import { changed, deployedMachineActionsSlot, deployedMachineKind } from "./resources";
@@ -128,7 +129,7 @@ export const stopDeployedWorkspace = defineCommand({
     if (!confirmed) throw new Error("Confirm that you want to stop this workspace.");
 
     const binding = selectedWorkspaceSignIn(ctx.resource, machineId);
-    const access = await workspaceAccess(ctx, expectedCloudSignIn ?? binding);
+    const access = await workspaceAccess(ctx, expectedCloudSignIn ?? workspaceMutationSignIn(ctx.resource) ?? binding);
     if (binding?.startsWith("account:") && binding !== `account:${workspaceAccountKey(access)}`)
       throw new Error("The Cloud sign-in changed. Open the workspace again and retry the action.");
     const run = await ctx.automation.enqueue({
@@ -200,7 +201,7 @@ const machineTab = (label: Localizable<string>) =>
   ({
     query(_ctx, { renderer }) {
       const machineId = deployedMachineId(renderer.resource?.id);
-      const expectedCloudSignIn = selectedWorkspaceSignIn(renderer.resource);
+      const expectedCloudSignIn = workspaceMutationSignIn(renderer.resource);
       return {
         label,
         menu: [

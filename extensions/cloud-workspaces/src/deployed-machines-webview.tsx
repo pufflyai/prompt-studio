@@ -14,7 +14,7 @@ import {
   emptyDeployedMachineFilters,
   filterDeployedMachines,
 } from "./deployed-machines-filters";
-import { deployedMachinePageRef, deployedPageRef, selectedWorkspaceSignIn } from "./lab-navigation";
+import { deployedMachinePageRef, deployedPageRef, workspaceMutationSignIn } from "./lab-navigation";
 import { changed } from "./resources";
 import { MonitoringError, type Translate } from "./workspace-monitoring-ui";
 
@@ -249,7 +249,7 @@ export default defineExtensionView({
           await client.commands["deployed.machine-stop"]({
             machineId: row.id,
             confirmed: true,
-            expectedCloudSignIn: selectedWorkspaceSignIn(row.resource),
+            expectedCloudSignIn: workspaceMutationSignIn(row.resource),
           });
         } catch (failure) {
           // The confirmation stays open, so the failure is shown inside it.

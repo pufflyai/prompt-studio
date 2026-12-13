@@ -9,7 +9,7 @@ import {
 } from "./deployed-controller";
 import { stopDeployedWorkspaceWorker } from "./deployed-machine";
 import { deployedMachineIdentity } from "./deployed-machine-resource";
-import { deployedMachineId, selectedWorkspaceSignIn } from "./lab-navigation";
+import { deployedMachineId, workspaceMutationSignIn } from "./lab-navigation";
 import { type ControllerMachine, isTerminal, machinePath } from "./machines";
 import { changed, deployedMachineActionsSlot, deployedMachineKind } from "./resources";
 
@@ -60,7 +60,7 @@ export const deployedSelectionWorker = defineCommand({
 async function queueSelection(ctx: CommandContext, rowIds: string[], remove: boolean) {
   const ids = [...new Set(rowIds)];
   if (!ids.length) throw new Error("Select at least one machine.");
-  const access = await workspaceAccess(ctx, selectedWorkspaceSignIn(ctx.resource));
+  const access = await workspaceAccess(ctx, workspaceMutationSignIn(ctx.resource));
   const run = await ctx.automation.enqueue({
     command: deployedSelectionWorker.ref,
     input: { params: { rowIds: ids, remove, expectedCloudSignIn: workspaceSignIn(access) } },
