@@ -119,10 +119,18 @@ successful process health probe alone establishes only that its listener is up.
 
 Keep staging and production controllers on the same budget database. Apply
 `workspace-budget.sql` once with the database owner. Give the controller
-sidecars read access to the month and charge tables, insert access to the
-reservation and charge tables, and update access to reservation release state.
-Use separate controller tokens and deployment IDs. Seed each UTC month with
-the maximum fixed footprint, committed spend outside the ledger, and metering
+sidecars a dedicated login role such as `pstdio_workspace_admission`. Grant
+only the capabilities below. Use separate controller tokens and deployment
+IDs.
+
+```sql
+GRANT USAGE ON SCHEMA pstdio_workspace_budget TO pstdio_workspace_admission;
+GRANT SELECT ON ALL TABLES IN SCHEMA pstdio_workspace_budget TO pstdio_workspace_admission;
+GRANT INSERT ON pstdio_workspace_budget.reservations, pstdio_workspace_budget.charges TO pstdio_workspace_admission;
+GRANT UPDATE (released_at) ON pstdio_workspace_budget.reservations TO pstdio_workspace_admission;
+```
+
+Seed each UTC month with the maximum fixed footprint, committed spend outside the ledger, and metering
 headroom in `pstdio_workspace_budget.months.fixed_cents`. Pre-fund the next
 month so valid work can span the month boundary.
 
@@ -146,3 +154,11 @@ Before enabling public launch, verify template lifetimes, pool limits,
 scale-down and bounds on every billable resource on both deployments. The
 ledger controls amounts admitted under those bounds. Provider alerts and the
 ledger do not change provider billing or remove orphaned infrastructure.
+
+The pinned controller can report a terminal failure with launch attempts and no
+provider reference, even if its driver proved that submission never began. Its
+reconciliation payload cannot distinguish that case from an unknown submission.
+Keep the reservation until the controller provides durable proof or the deployment
+operator fences the controller and records authoritative provider evidence of no
+running workload for that exact launch. Release only the matching slot and retain
+its monthly charges. Qualify this recovery before opening workspace creation.

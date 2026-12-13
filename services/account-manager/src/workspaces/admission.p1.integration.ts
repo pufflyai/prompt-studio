@@ -5,14 +5,30 @@ import * as implementation from "../index";
 import { createWorkspaceAdmission, workspaceBudgetMonths } from "./admission";
 
 const fixture = createAuthorityFixture(implementation);
-const pool = new Pool({ connectionString: fixture.databaseUrl, max: 5 });
+const admin = new Pool({ connectionString: process.env.MANAGER_TEST_ADMIN_URL });
+const owner = new Pool({ connectionString: fixture.databaseUrl });
+const role = `workspace_policy_${crypto.randomUUID().replaceAll("-", "")}`;
+const runtime = new URL(fixture.databaseUrl);
+runtime.username = role;
+runtime.password = `${role}-fixture`;
+const pool = new Pool({ connectionString: runtime.href, max: 5 });
 
 beforeAll(async () => {
   await fixture.initialize();
-  await pool.query(await Bun.file(new URL("../../../../infra/helm/workspace-budget.sql", import.meta.url)).text());
+  await owner.query(await Bun.file(new URL("../../../../infra/helm/workspace-budget.sql", import.meta.url)).text());
+  await admin.query(`CREATE ROLE ${role} LOGIN PASSWORD '${runtime.password}'`);
+  await admin.query(`GRANT CONNECT ON DATABASE ${runtime.pathname.slice(1)} TO ${role}`);
+  await owner.query(`
+    GRANT USAGE ON SCHEMA pstdio_workspace_budget TO ${role};
+    GRANT SELECT ON ALL TABLES IN SCHEMA pstdio_workspace_budget TO ${role};
+    GRANT INSERT ON pstdio_workspace_budget.reservations, pstdio_workspace_budget.charges TO ${role};
+    GRANT UPDATE (released_at) ON pstdio_workspace_budget.reservations TO ${role};
+  `);
 });
 afterAll(async () => {
   await pool.end();
+  await owner.end();
+  await admin.end();
   await fixture.close();
 });
 
@@ -43,7 +59,7 @@ test("independent deployment controllers share the same effective monthly budget
   });
   const monthly = workspaceBudgetMonths(new Date(), 120);
   expect((await request(0, "", launch())).status).toBe(403);
-  await pool.query("INSERT INTO pstdio_workspace_budget.months SELECT month, 19700 FROM unnest($1::date[]) AS month", [
+  await owner.query("INSERT INTO pstdio_workspace_budget.months SELECT month, 19700 FROM unnest($1::date[]) AS month", [
     monthly,
   ]);
   const flights = Array.from({ length: 5 }, (_, i) => ({ target: i % 2, input: launch() }));
@@ -66,13 +82,17 @@ test("independent deployment controllers share the same effective monthly budget
   });
   expect((await request(1, "", launch())).status).toBe(403);
 
-  await pool.query("UPDATE pstdio_workspace_budget.months SET fixed_cents = 0");
+  await owner.query("UPDATE pstdio_workspace_budget.months SET fixed_cents = 0");
   await Promise.all(Array.from({ length: 15 }, () => request(0, "", launch())));
   const active = await pool.query<{ count: number }>(
     "SELECT count(*)::int AS count FROM pstdio_workspace_budget.reservations WHERE deployment = 'staging' AND released_at IS NULL",
   );
   expect(active.rows[0]?.count).toBe(12);
-  expect((await request(1, "", launch())).status).toBe(200);
-  await pool.query("UPDATE pstdio_workspace_budget.reservations SET reserved_until = now() WHERE released_at IS NULL");
+  const newProduction = launch();
+  expect((await request(1, "", newProduction)).status).toBe(200);
+  await owner.query(
+    "UPDATE pstdio_workspace_budget.reservations SET reserved_until = now() WHERE deployment = 'staging' AND released_at IS NULL",
+  );
   expect((await request(1, "", launch())).status).toBe(403);
+  expect((await request(1, "", newProduction)).status).toBe(403);
 });

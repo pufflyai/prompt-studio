@@ -73,6 +73,13 @@ export function createWorkspaceAdmission(pool: Pool, config: PolicyConfig) {
       await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [schema]);
       const { rows: clock } = await client.query<{ at: Date }>("SELECT clock_timestamp() AS at");
       const at = clock[0]!.at;
+      const { rows: active } = await client.query<{ active: number; overdue: boolean }>(
+        `SELECT count(*) FILTER (WHERE deployment = $1)::int AS active,
+                coalesce(bool_or(reserved_until <= $2::timestamptz), false) AS overdue
+         FROM ${schema}.reservations WHERE released_at IS NULL`,
+        [deployment, at],
+      );
+      if (!active[0] || active[0].overdue) return capacity();
       const { rows: prior } = await client.query<Reservation>(
         `SELECT principal_id, template_name, released_at, reserved_until <= $3::timestamptz AS expired
          FROM ${schema}.reservations WHERE deployment = $1 AND workspace_id = $2`,
@@ -83,13 +90,7 @@ export function createWorkspaceAdmission(pool: Pool, config: PolicyConfig) {
         const same = existing.principal_id === principal_id && existing.template_name === template_name;
         return same && !existing.released_at && !existing.expired ? accepted(workspace_id) : denied();
       }
-      const { rows: active } = await client.query<{ active: number; overdue: boolean }>(
-        `SELECT count(*) FILTER (WHERE deployment = $1)::int AS active,
-                coalesce(bool_or(reserved_until <= $2::timestamptz), false) AS overdue
-         FROM ${schema}.reservations WHERE released_at IS NULL`,
-        [deployment, at],
-      );
-      if (!active[0] || active[0].active >= 12 || active[0].overdue) return capacity();
+      if (active[0].active >= 12) return capacity();
       // Reserve the entire amount in every touched UTC month. Retain the charge after releasing the slot.
       const { rows: months } = await client.query<{ month: string; remaining: number | null }>(
         `WITH required AS (SELECT unnest($1::date[]) AS month)
