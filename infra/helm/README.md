@@ -1,0 +1,76 @@
+# Prompt Studio Cloud Helm chart
+
+The chart packages Account Manager, Relay, a workspace API and the upstream
+PocketCoder controller. It can also carry the hosted extension registry for a
+deployment that already serves `/psx`. Use a separate namespace for each release
+because PocketCoder uses fixed Service names within its namespace.
+
+## Prepare a cluster
+
+- Supply an HTTPS Gateway API listener and a certificate for the deployment
+  hostname. The Gateway implementation must support HTTPRoute path rewrites and
+  WebSockets. The chart routes `/accounts`, `/relay`, and `/workspaces` on that
+  hostname and optionally `/psx`. It keeps the PocketCoder API on an internal
+  Service, callable by the workspace gateway.
+- Give Account Manager, Relay and PocketCoder their own PostgreSQL databases
+  and credentials. Configure TLS and backups on the database server. For an
+  existing hosted registry, retain its separate database and object bucket.
+- Supply private S3-compatible storage, workspace block storage, approved
+  templates and a sandbox runtime. Configure the workspace namespace and node
+  pool separately from the service pods. Provider infrastructure sets the
+  workspace node limit. Supply the ingress peer policy that matches your
+  Gateway’s data plane and configure egress rules for your storage and OAuth
+  endpoints. On GKE Gateway, set `gateway.gkeHealthChecks` and include the
+  load balancer health probes in the ingress peer policy.
+- Register the required Google OAuth callback and any optional Microsoft callback
+  under the exact Accounts path
+  the client uses. For example, register
+  `https://cloud.example.org/accounts/api/auth/callback/google`.
+
+## Provide the image digests and Secrets
+
+Set `manager.image`, `relay.image`, and `workspaces.image` to digest-pinned images.
+The `workspaces.image` uses the Account Manager image from the same release and
+runs its workspace API entry point as a separate Deployment.
+Set `pocketcoder.image.repository` and `pocketcoder.image.digest` to the
+corresponding upstream controller image built for the pinned chart release.
+Set `imagePullSecrets` when the registry requires authentication. The published
+Account Manager and Relay images run in the same form as the portable Compose
+release.
+
+| Service | Runtime Secret | Migration Secret |
+| --- | --- | --- |
+| Account Manager | `DATABASE_URL`, `BETTER_AUTH_SECRET`, configured provider credentials, and managed-package storage inputs if used | `DATABASE_URL` using the migration owner and optional `DATABASE_CA_CERT` |
+| Relay | `DATABASE_URL`, `S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, and `RELAY_ACCESS_TRUST` | `DATABASE_URL` using the migration owner and optional `DATABASE_CA_CERT` |
+| Workspaces | `WORKSPACES_CONTROLLER_OPERATOR_TOKEN` and `WORKSPACES_TEMPLATES` (comma-separated approved template names) | — |
+| PSX when enabled | Retain the registry's database, storage and authentication inputs | `DATABASE_URL` using the migration owner and optional `DATABASE_CA_CERT` |
+| PocketCoder | See the upstream chart's `store.database.urlSecret` and `keys.secretName` | Configured by the upstream subchart |
+
+Use `manager`, `relay` and `psx` as the respective runtime database roles. The
+migration hooks grant each role access to its own database. Create the Secrets
+and provision storage before installing. Provide `DATABASE_CA_CERT` in runtime
+Secrets when the database requires a custom CA. Where configured, the
+project-deletion credential must match between Account Manager and Relay.
+
+For a new deployment, bootstrap the Account Manager signing keys in its
+database and supply the public JWKS, issuer and relay audience in
+`RELAY_ACCESS_TRUST`. Preserve the existing trust document and key database on
+a migration. See the [portable deployment guide](../../documentation/guides/development/0012-portable-cloud-deployment.md).
+
+## Package and render
+
+```sh
+infra/helm/package-cloud.sh ./dist
+helm lint ./dist/prompt-studio-cloud-0.1.0.tgz -f cloud-values.yaml
+helm template cloud ./dist/prompt-studio-cloud-0.1.0.tgz -n prompt-studio -f cloud-values.yaml
+```
+
+The packaging step fetches the pinned public PocketCoder source and bundles
+its Helm chart. The target cluster installs the resulting archive without
+fetching another Helm repository.
+
+Use `helm upgrade --install` with that archive and those values. Migration Jobs
+complete before the application deployments update. Restore and verify a copy of
+the state before deploying a schema change. Before routing users, verify actual
+OAuth sign-in, relay sync on two devices, and workspace launch and shutdown. A
+successful process health probe alone establishes only that its listener is up.

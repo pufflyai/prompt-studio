@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# The upstream OCI package is not anonymously readable. Bundle the chart from
+# the public source commit that corresponds to its release instead.
+pocketcoder_revision=9859e0682034fe19f83b861e08066a1663894197
+pocketcoder_version=0.15.5
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+destination="${1:-$PWD}"
+mkdir -p "$destination"
+destination="$(cd -- "$destination" && pwd)"
+scratch="$(mktemp -d)"
+trap 'rm -rf -- "$scratch"' EXIT
+
+git init --quiet "$scratch/upstream"
+git -C "$scratch/upstream" fetch --quiet --depth 1 https://github.com/pufflyai/pocketcoder.git "$pocketcoder_revision"
+git -C "$scratch/upstream" archive FETCH_HEAD deploy/helm/pocketcoder | tar -xf - -C "$scratch"
+
+cp -R "$script_dir/prompt-studio-cloud" "$scratch/cloud"
+mkdir -p "$scratch/cloud/charts"
+helm package "$scratch/deploy/helm/pocketcoder" \
+  --version "$pocketcoder_version" --app-version "$pocketcoder_version" --destination "$scratch/cloud/charts"
+helm package "$scratch/cloud" --destination "$destination"

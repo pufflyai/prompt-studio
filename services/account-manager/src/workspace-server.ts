@@ -1,0 +1,54 @@
+import { z } from "zod";
+import { createWorkspaceGateway } from "./workspaces/gateway";
+
+const address = z
+  .url()
+  .transform((value) => new URL(value))
+  .refine(
+    (value) =>
+      ["http:", "https:"].includes(value.protocol) &&
+      !value.username &&
+      !value.password &&
+      !value.search &&
+      !value.hash,
+  )
+  .transform((url) => url.href.replace(/\/+$/, ""));
+const config = z
+  .object({
+    WORKSPACES_ACCOUNT_MANAGER_ORIGIN: address,
+    WORKSPACES_ACCOUNT_MANAGER_INTERNAL_ORIGIN: address.optional(),
+    WORKSPACES_CONTROLLER_ORIGIN: address,
+    WORKSPACES_CONTROLLER_OPERATOR_TOKEN: z.string().min(1),
+    WORKSPACES_TEMPLATES: z
+      .string()
+      .transform((value) =>
+        value
+          .split(",")
+          .map((name) => name.trim())
+          .filter(Boolean),
+      )
+      .pipe(z.array(z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/)).min(1)),
+    WORKSPACES_HOST: z.string().default("127.0.0.1"),
+    WORKSPACES_PORT: z.coerce.number().int().min(1).max(65535).default(8080),
+  })
+  .parse(process.env);
+const server = Bun.serve({
+  hostname: config.WORKSPACES_HOST,
+  port: config.WORKSPACES_PORT,
+  maxRequestBodySize: 64 * 1024,
+  idleTimeout: 50,
+  fetch: createWorkspaceGateway({
+    managerOrigin: config.WORKSPACES_ACCOUNT_MANAGER_INTERNAL_ORIGIN ?? config.WORKSPACES_ACCOUNT_MANAGER_ORIGIN,
+    controller: {
+      origin: config.WORKSPACES_CONTROLLER_ORIGIN,
+      issuer: config.WORKSPACES_ACCOUNT_MANAGER_ORIGIN,
+      operatorToken: config.WORKSPACES_CONTROLLER_OPERATOR_TOKEN,
+      templates: config.WORKSPACES_TEMPLATES,
+    },
+  }),
+});
+for (const signal of ["SIGINT", "SIGTERM"] as const) {
+  process.on(signal, () => {
+    void server.stop();
+  });
+}

@@ -14,7 +14,7 @@ COPY services/account-manager/scripts/database-migration.ts ./services/account-m
 RUN bun build services/account-manager/database-migration.ts --target bun --outfile dist/database-migration.js
 COPY services/account-manager/scripts/account-feature.ts ./services/account-manager/scripts/account-feature.ts
 RUN bun build services/account-manager/scripts/account-feature.ts --target bun --outfile dist/account-feature.js
-RUN bun build services/account-manager/src/server.ts services/account-manager/src/index.ts services/account-manager/src/environment-access.ts --target bun --outdir dist
+RUN bun build services/account-manager/src/server.ts services/account-manager/src/workspace-server.ts services/account-manager/src/index.ts services/account-manager/src/environment-access.ts --target bun --outdir dist
 
 FROM oven/bun:1.4.4-slim
 WORKDIR /app

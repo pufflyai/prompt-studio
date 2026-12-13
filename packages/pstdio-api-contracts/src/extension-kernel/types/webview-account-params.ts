@@ -1,5 +1,6 @@
 import type {
   AccountSignInProvider,
+  CloudDeploymentSelection,
   ExtensionAccountApi,
   ProjectReturnAction,
   TeamMembershipRead,
@@ -12,6 +13,7 @@ import type { WebviewAccountQuery, WebviewServiceQueryRequest } from "./webview-
 export type WebviewAccountReadParams =
   | { op: "query"; query: WebviewServiceQueryRequest<WebviewAccountQuery> }
   | { op: "status" }
+  | { op: "deployment" }
   | { op: "loginStatus"; id: string }
   | {
       op: "readTeamMembership";
@@ -26,6 +28,7 @@ export type WebviewAccountManageParams =
   | { op: "login"; managerOrigin?: string; provider?: AccountSignInProvider }
   | { op: "cancelLogin"; id: string }
   | { op: "logout" }
+  | { op: "selectDeployment"; selection: CloudDeploymentSelection }
   | { op: "createTeam"; name: string; expected?: Parameters<ExtensionAccountApi["createTeam"]>[1] }
   | {
       op: "writeTeamMembership";

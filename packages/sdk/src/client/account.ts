@@ -5,6 +5,8 @@ import {
   type AccountLoginStatus,
   type AccountSignInProvider,
   type AccountStatus,
+  type CloudDeploymentSelection,
+  type CloudDeploymentStatus,
   type CloudProjectCatalog,
   type CloudProjectDeletion,
   type DeleteCloudProjectInput,
@@ -27,7 +29,14 @@ import {
 import { verifyAccountLogin } from "../internal/account-login";
 import { PstdioApiError, type RequestFn } from "./request";
 
-export type { AccountDevice, AccountSignInProvider, AccountStatus, DeviceLogin } from "pstdio-api-contracts";
+export type {
+  AccountDevice,
+  AccountSignInProvider,
+  AccountStatus,
+  CloudDeploymentSelection,
+  CloudDeploymentStatus,
+  DeviceLogin,
+} from "pstdio-api-contracts";
 
 type Ok = { ok: boolean };
 export type AccountReadIdentity = { accountId: string; managerOrigin: string };
@@ -98,6 +107,9 @@ export const createAccountClient = (request: RequestFn) => {
         `${project(projectId)}/devices/${encodeURIComponent(deviceId)}/commands`,
         { method: "POST", body: command, signal },
       ),
+    deployment: () => request<CloudDeploymentStatus>("/v1/account/deployment"),
+    selectDeployment: (selection: CloudDeploymentSelection) =>
+      request<CloudDeploymentStatus>("/v1/account/deployment", { method: "PUT", body: selection }),
     /** Uses the host's account service when no address is supplied. */
     async login(managerOrigin?: string, provider?: AccountSignInProvider) {
       const attempt = await request<AccountLogin>("/v1/account/login", {

@@ -2,6 +2,7 @@ import * as agentsCommand from "./agents";
 import * as authCommand from "./auth";
 import * as automationCommand from "./automation";
 import * as closeCommand from "./close";
+import * as cloudDeploymentCommand from "./cloud-deployment";
 import * as connectionsCommand from "./connections";
 import * as devicesCommand from "./devices";
 import * as extensionsCommand from "./extensions";
@@ -27,6 +28,7 @@ export const topLevelCommandModules = [
   authCommand,
   automationCommand,
   closeCommand,
+  cloudDeploymentCommand,
   connectionsCommand,
   devicesCommand,
   extensionsCommand,

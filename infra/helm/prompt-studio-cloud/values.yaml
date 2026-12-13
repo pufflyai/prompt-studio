@@ -1,0 +1,74 @@
+# The deployment URL a Prompt Studio user enters in Cloud settings.
+host: ""
+
+# The HTTPS Gateway and listener must exist before installing this chart.
+gateway:
+  name: ""
+  namespace: ""
+  sectionName: https
+  # Include the Gateway data plane and any separate load balancer probe sources.
+  ingressPeers: []
+  # Enable for GKE Gateway API managed load balancers.
+  gkeHealthChecks: false
+
+manager:
+  image: ""
+  runtimeSecret: ""
+  migrationSecret: ""
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits: { memory: 512Mi }
+
+relay:
+  image: ""
+  runtimeSecret: ""
+  migrationSecret: ""
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits: { memory: 512Mi }
+
+workspaces:
+  image: ""
+  runtimeSecret: ""
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits: { memory: 256Mi }
+
+# Enable on hosted deployments that already serve the extension registry.
+psx:
+  enabled: false
+  image: ""
+  runtimeSecret: ""
+  migrationSecret: ""
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits: { memory: 512Mi }
+
+# Each service can have its own registry credentials. Values are Secret names.
+imagePullSecrets: []
+
+pocketcoder:
+  image:
+    repository: ""
+    digest: ""
+  keys:
+    secretName: ""
+  store:
+    database:
+      urlSecret:
+        name: ""
+  workspace:
+    namespace: ""
+    runtimeClassName: ""
+    nodeSelector: {}
+    tolerations: []
+  networkPolicy:
+    enabled: true
+    ingress:
+      - from:
+          - podSelector:
+              matchLabels:
+                app.kubernetes.io/part-of: prompt-studio-cloud
+                app.kubernetes.io/component: workspaces
+        ports:
+          - port: http

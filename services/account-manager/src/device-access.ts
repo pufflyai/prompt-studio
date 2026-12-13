@@ -160,6 +160,7 @@ export const createDeviceAccess = (
     accountId === userId || (await resolveTeamCapabilities(transaction, accountId, userId, workbenchId)).manageProject;
 
   return {
+    identity: (token: string) => apply(token, async (_transaction, identity) => identity),
     members: (token: string, id: string) => team(token, id, listTeamMembers),
     ownershipOffer: (token: string, id: string) => team(token, id, readOwnershipOffer),
     offerOwnership: (token: string, id: string, recipientUserId: string) =>

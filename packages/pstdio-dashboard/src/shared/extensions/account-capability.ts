@@ -9,6 +9,8 @@ export const createAccountAdapter = (projectId: string, client: Pick<PstdioClien
     readTeamMembership: (request, expected) => client.account.readTeamMembership(request, expected),
     writeTeamMembership: (request, expected) => client.account.writeTeamMembership(request, expected),
     status: () => client.account.status(),
+    deployment: () => client.account.deployment(),
+    selectDeployment: (selection) => client.account.selectDeployment(selection),
     login: (managerOrigin, provider) => client.account.login(managerOrigin, provider),
     loginStatus: async (id) => (await client.account.loginStatus(id)).status,
     cancelLogin: async (id) => (await client.account.cancelLogin(id)).status,
@@ -33,4 +35,4 @@ export const createAccountAdapter = (projectId: string, client: Pick<PstdioClien
     resolveReturnedChanges: async (action, id = projectId) => {
       await client.account.resolveReturnedChanges(id, action);
     },
-  }) satisfies ExtensionAccountApi;
+  }) satisfies Omit<ExtensionAccountApi, "workspaceSession" | "workspaceRequest">;
