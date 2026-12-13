@@ -4,6 +4,7 @@ import {
   pendingQueuedFollowUpsResponseSchema,
   queuedFollowUpUpdateResponseSchema,
 } from "pstdio-api-contracts";
+import { createReadBoundary } from "pstdio-extensions";
 import type { AppRouteHandler } from "../../../types";
 import type { SessionsRouteDeps } from "../deps";
 import { pendingQueuedRequests } from "../pending-queued-requests";
@@ -46,19 +47,21 @@ export const pendingQueuedFollowUpsHandler =
   (deps: SessionsRouteDeps): AppRouteHandler<typeof pendingQueuedFollowUpsRoute> =>
   async (c) => {
     const { id } = c.req.valid("param");
-    if (!(await deps.sessionService.get(id))) {
+    const signal = c.req.raw.signal;
+    const read = createReadBoundary(signal);
+    if (!(await read(() => deps.sessionService.get(id)))) {
       const forwarded = await remoteSessionAction(
         pendingQueuedFollowUpsRoute,
         deps,
         id,
         { type: "session.queuedFollowUps", id },
-        c.req.raw.signal,
+        signal,
       );
       if (forwarded instanceof Response && forwarded.ok) return forwarded;
-      const shared = await deps.personalHistoryService.queuedMessages(id);
+      const shared = await read(() => deps.personalHistoryService.queuedMessages(id, undefined, { signal }));
       return shared ? c.json(shared.queue, 200) : c.json({ error: "Session not found." }, 404);
     }
-    return c.json(await pendingQueuedRequests(deps, id), 200);
+    return c.json(await read(() => pendingQueuedRequests(deps, id)), 200);
   };
 export const combineQueuedFollowUpsHandler =
   (deps: SessionsRouteDeps): AppRouteHandler<typeof combineQueuedFollowUpsRoute> =>
