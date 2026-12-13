@@ -60,8 +60,7 @@ test.each([
           change_cursor: 0,
           metadata: {
             purpose: "remote-testing",
-            pstdio_project_id: "project",
-            pstdio_workflow_owner: "cloud-workspaces",
+            pstdio_cloud_workspaces_project_id: "project",
           },
         } as TBody,
       };

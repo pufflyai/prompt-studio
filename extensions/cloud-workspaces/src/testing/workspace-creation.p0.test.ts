@@ -42,6 +42,8 @@ function fixture(options: { reply?: Promise<void>; stopFailures?: boolean } = {}
     if (method === "POST" && path === "/v1/workspaces") {
       const input = body as { external_id: string; metadata: Record<string, string> };
       expect(headers?.["Idempotency-Key"]).toBe(input.external_id);
+      expect(input.metadata.pstdio_cloud_workspaces_project_id).toBe("project");
+      expect(input.metadata).not.toHaveProperty("pstdio_project_id");
       workspace.external_id = input.external_id;
       workspace.metadata = input.metadata;
       posted.resolve();
@@ -53,7 +55,11 @@ function fixture(options: { reply?: Promise<void>; stopFailures?: boolean } = {}
       expect(query.get("external_id")).toBe(workspace.external_id);
       return {
         items: [
-          { ...workspace, id: "other-project", metadata: { purpose: "remote-testing", pstdio_project_id: "other" } },
+          {
+            ...workspace,
+            id: "other-project",
+            metadata: { purpose: "remote-testing", pstdio_cloud_workspaces_project_id: "other" },
+          },
           ...(visible ? [workspace] : []),
         ],
         next_cursor: null,

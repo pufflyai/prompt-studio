@@ -30,7 +30,7 @@ test("lists owned branch environments across controller pages", async () => {
     created_at: "2026-01-01T00:00:00Z",
     deadline_at: null,
     template: { name: template, version: "1.0.0" },
-    metadata: { purpose: "remote-testing", pstdio_project_id: projectId, pstdio_workflow_owner: "cloud-workspaces" },
+    metadata: { purpose: "remote-testing", pstdio_cloud_workspaces_project_id: projectId },
     failure: null,
   });
   const server = Bun.serve({

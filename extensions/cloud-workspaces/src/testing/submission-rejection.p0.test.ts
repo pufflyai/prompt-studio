@@ -47,7 +47,11 @@ test.each([
         );
       }
       if (method === "GET" && path.includes("/requests/")) throw new PocketCoderError(404, "Agent request not found.");
-      return { id: "kept", state: "ready", metadata: { pstdio_project_id: "project" } } as never;
+      return {
+        id: "kept",
+        state: "ready",
+        metadata: { purpose: "remote-testing", pstdio_cloud_workspaces_project_id: "project" },
+      } as never;
     };
     const intents: EnvironmentCleanupInput[] = [];
     const deps: RunDeps = {
@@ -122,7 +126,11 @@ test.each([
         submissions++;
         throw new PocketCoderError(status, "Submission response is uncertain", code);
       }
-      return { id: "kept", state: "ready", metadata: { pstdio_project_id: "project" } } as never;
+      return {
+        id: "kept",
+        state: "ready",
+        metadata: { purpose: "remote-testing", pstdio_cloud_workspaces_project_id: "project" },
+      } as never;
     };
     const deps: RunDeps = {
       projectId: "project",

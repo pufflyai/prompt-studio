@@ -135,6 +135,36 @@ describe("extension upgrade service", () => {
     expect(await service.canUpgrade(unlisted)).toBe(true);
   });
 
+  test.each([
+    ["remote-workspaces", "pstdio.remote-workspaces"],
+    ["remote-testing", "pocketcoder.remote-testing"],
+  ])("the retired %s source does not offer a host upgrade", async (name, identity) => {
+    const source = {
+      ...installedSource,
+      install_name: name,
+      extension_id: identity,
+      source_ref: `https://github.com/pufflyai/prompt-studio@${"0".repeat(40)}#extensions/${name}`,
+    };
+    const resolveReleaseCommit = mock(async () => "f".repeat(40));
+    const service = createExtensionUpgradeService({
+      extensionService: idleExtensionService,
+      release: { source: "git", ref: "pstdio@0.52.0" },
+      resolveReleaseCommit,
+      workspaceService: emptyWorkspaceService,
+    });
+    expect(await service.canUpgrade(source)).toBe(false);
+    expect(resolveReleaseCommit).not.toHaveBeenCalled();
+    expect(
+      await service.canUpgrade({
+        ...source,
+        source_ref: source.source_ref.replace(
+          "https://github.com/pufflyai/prompt-studio",
+          "https://github.com/example/extensions",
+        ),
+      }),
+    ).toBe(true);
+  });
+
   test("resolves an annotated release tag to its commit", async () => {
     const releaseCommit = "b".repeat(40);
     const run = mock(async () => ({

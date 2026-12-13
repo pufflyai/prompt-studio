@@ -18,7 +18,6 @@ Each action has one default shortcut. The Keyboard shortcuts reference groups as
 | Shape Art | G S studio | P piece | R render; P read, while the studio is visible |
 | Social Radar | G R radar | I reply idea for a selected thread | R daily run; D digest; S selected thread status |
 | Development tools | — | — | O VS Code; I isolated app; S stop; D service discovery, with normal workspace forms |
-| Remote Workspaces | — | S PocketCoder session | Uses the public launch flow |
 | Extension Lab | G R Scribble; G B Boombox; G Z Zipline; G P Pigeon; G K Kiln; G M Marmalade | — | Keeps its current enabled or disabled state |
 
 Creation uses the first letter of the resource-kind ID. Shared letters split into numbered choices automatically: C A offers artifact and animation actions when both tools are enabled. Navigation conflicts use the same numbered chooser: G K offers Tickets and Kiln, and G R offers Scribble and Social Radar. Each chooser shows the full action label.

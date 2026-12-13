@@ -11,7 +11,7 @@ pst pocketcoder.pocketcoder preview run --path /absolute/prompt-studio --timeout
 
 The path selects the source checkout, including non-ignored working changes. Add `--ref <commit>` for a committed snapshot. Keep the returned `runId`, `workspaceId`, and template reference. The runner reuses the approved preview template family; do not create a template name for each agent or branch. The preview builds the dashboard when the source is the Prompt Studio monorepo.
 
-Configure the operator-managed Preview URL helper on this device before launch, following the extension setup. Obtain the browser link:
+For deployments that use a local helper, configure **Preview URL helper** before launch. Obtain the browser link:
 
 ```sh
 pst pocketcoder.pocketcoder preview open --workspace-id <workspaceId>

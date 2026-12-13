@@ -15,7 +15,7 @@ const environment = (id: string, purpose: string, project = "owned", state = "re
   deadline_at: null,
   template: { name: id, version: "1" },
   failure: null,
-  metadata: { purpose, pstdio_project_id: project, pstdio_workflow_owner: "cloud-workspaces" },
+  metadata: { purpose, pstdio_cloud_workspaces_project_id: project },
 });
 
 test("project preview environments remain listable and stoppable from the CLI", async () => {

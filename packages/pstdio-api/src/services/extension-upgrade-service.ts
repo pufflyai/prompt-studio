@@ -111,8 +111,12 @@ const recordedGitCatalogEntry = (
   return parsed && matchesCatalogOrigin(historical, parsed) ? historical : undefined;
 };
 
-/** Retired host extension folders and the catalog extension that adopts their projects. */
-const retiredHostFolders = new Map([["extensions/git-workspaces", "pstdio.workspaces"]]);
+// A null successor marks a retired source whose projects do not migrate to a catalog entry.
+const retiredHostFolders = new Map([
+  ["extensions/git-workspaces", "pstdio.workspaces"],
+  ["extensions/remote-workspaces", null],
+  ["extensions/remote-testing", null],
+]);
 const repositoryKey = (url: string) =>
   url
     .trim()
@@ -120,12 +124,11 @@ const repositoryKey = (url: string) =>
     .replace(/\.git$/, "")
     .toLowerCase();
 
-// A host folder a newer release merged into another tool has no source at that release.
-// Its successor's adoption replaces it, so it never offers an upgrade.
 const isRetiredHostSource = (catalog: ExtensionCatalog, parsed: ReturnType<typeof parseExtensionSourceRef>) => {
-  const successor = parsed && retiredHostFolders.get(parsed.path);
-  if (!successor) return false;
-  const entry = selectExtensionCatalogEntry(catalog, successor);
+  if (!parsed) return false;
+  const successor = retiredHostFolders.get(parsed.path);
+  if (successor === null) return repositoryKey(parsed.url) === "https://github.com/pufflyai/prompt-studio";
+  const entry = successor && selectExtensionCatalogEntry(catalog, successor);
   return Boolean(entry && repositoryKey(entry.origin.url) === repositoryKey(parsed.url));
 };
 

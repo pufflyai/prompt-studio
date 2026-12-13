@@ -17,16 +17,12 @@ export interface Environment {
 
 const PURPOSE = "remote-testing";
 const MANAGED_PURPOSES = [PURPOSE, "pstdio-preview"];
-export const workflowOwner = "cloud-workspaces";
+export const workspaceProjectKey = "pstdio_cloud_workspaces_project_id";
 
 // The previous installation owns separate run claims. Its workers stay outside this inventory.
 export function isManagedEnvironment(environment: Environment, projectId: string) {
   const metadata = environment.metadata;
-  return (
-    metadata?.pstdio_workflow_owner === workflowOwner &&
-    metadata.pstdio_project_id === projectId &&
-    MANAGED_PURPOSES.includes(metadata.purpose)
-  );
+  return metadata?.[workspaceProjectKey] === projectId && MANAGED_PURPOSES.includes(metadata.purpose);
 }
 const ACTIVE = ["queued", "provisioning", "connected", "ready"];
 const ENDED = ["succeeded", "failed", "canceled", "expired", "preserved"];

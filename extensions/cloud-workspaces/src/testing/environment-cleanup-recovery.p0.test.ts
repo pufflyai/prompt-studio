@@ -376,8 +376,7 @@ test("an expired legacy orphan stays owned until its owned workspace is stopped"
       state,
       metadata: {
         purpose: "remote-testing",
-        pstdio_project_id: f.ctx.projectId,
-        pstdio_workflow_owner: "cloud-workspaces",
+        pstdio_cloud_workspaces_project_id: f.ctx.projectId,
       },
     };
     if (input.path.startsWith("/v1/workspaces?"))
@@ -387,7 +386,11 @@ test("an expired legacy orphan stays owned until its owned workspace is stopped"
         body: {
           items: [
             owned,
-            { ...owned, id: "foreign", metadata: { ...owned.metadata, pstdio_project_id: "another-project" } },
+            {
+              ...owned,
+              id: "foreign",
+              metadata: { ...owned.metadata, pstdio_cloud_workspaces_project_id: "another-project" },
+            },
           ],
           next_cursor: null,
         } as T,

@@ -1,8 +1,8 @@
 import { join } from "node:path";
 import type { ExtensionContextBase } from "@pstdio/sdk/extensions";
+import { diagnosticError } from "../command-diagnostics";
 import { publishBranchTemplate } from "./branch-templates";
 import { collectRun } from "./collection";
-import { diagnosticError } from "../command-diagnostics";
 import { connectionApi } from "./connection";
 import { enqueueEnvironmentCleanup, resumeEnvironmentCleanups } from "./environment-cleanup";
 import { changed } from "./events";

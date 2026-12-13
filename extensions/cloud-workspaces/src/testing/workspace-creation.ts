@@ -6,7 +6,7 @@ import {
   isManagedEnvironment,
   releaseEnvironment,
   stopEnvironment,
-  workflowOwner,
+  workspaceProjectKey,
 } from "./environments";
 import { TRANSFER_ALLOWANCE_SECONDS } from "./run-deadline";
 import type { Settings } from "./settings";
@@ -63,8 +63,7 @@ export async function createTrackedEnvironment(
         metadata: {
           ...input.metadata,
           purpose,
-          pstdio_project_id: deps.projectId,
-          pstdio_workflow_owner: workflowOwner,
+          [workspaceProjectKey]: deps.projectId,
         },
       },
       signal,

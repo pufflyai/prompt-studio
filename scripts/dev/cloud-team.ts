@@ -4,7 +4,7 @@ import { dirname, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { assertActorReservation, assertPairReservations, clusterIdentity, kube, provision } from "./cloud-team/infra";
 import { createActorLauncher } from "./cloud-team/launch";
-import { recoverProvisioning } from "./cloud-team/operator";
+import { cloudWorkspacesExtension, recoverProvisioning, runnerExtensionFor } from "./cloud-team/operator";
 import { command, setExecutionSignal, until } from "./cloud-team/process";
 import { evidence, setup, verify } from "./cloud-team/scenario";
 import type { Actor, Pair } from "./cloud-team/types";
@@ -57,6 +57,7 @@ if (mode === "test" || mode === "down") {
     !text(saved.deadline) ||
     !Number.isFinite(Date.parse(saved.deadline)) ||
     (saved.cluster !== undefined && !uuid(saved.cluster)) ||
+    (saved.runnerExtension !== undefined && saved.runnerExtension !== cloudWorkspacesExtension) ||
     !validActor(saved.owner) ||
     !validActor(saved.member)
   )
@@ -72,6 +73,7 @@ if (mode === "test" || mode === "down") {
   const id = crypto.randomUUID();
   const source = resolve(values.source!);
   pair = {
+    runnerExtension: cloudWorkspacesExtension,
     id,
     source,
     sourceCommit: (await command(["git", "-C", source, "rev-parse", "HEAD"])).trim(),
@@ -116,13 +118,13 @@ const down = async () => {
     [pair.owner, pair.member]
       .filter((actor) => actor !== undefined)
       .map(async (actor) => {
-        await assertActorReservation(actor);
+        await assertActorReservation(pair, actor);
         if (!actor.runId) throw new Error(`No holding run for ${actor.workspaceId}; refusing unguarded stop`);
-        await command(["pst", "pocketcoder.pocketcoder", "runs", "cancel", "--run-id", actor.runId]);
+        await command(["pst", runnerExtensionFor(pair), "runs", "cancel", "--run-id", actor.runId]);
         // stopAfterRun=true collection stops the environment while retaining the run's exact claim.
         // Do not release then call environments.stop: an explicit reuse could claim it between those steps.
         return command(
-          ["pst", "pocketcoder.pocketcoder", "runs", "show", "--run-id", actor.runId],
+          ["pst", runnerExtensionFor(pair), "runs", "show", "--run-id", actor.runId],
           undefined,
           false,
           120_000,
@@ -203,7 +205,7 @@ try {
         .update(await readFile(`${pair.directory}/source.tar.gz`))
         .digest("hex");
       await save();
-      const status = JSON.parse(await command(["pst", "pocketcoder.pocketcoder", "status"]));
+      const status = JSON.parse(await command(["pst", runnerExtensionFor(pair), "status"]));
       if (!status.available)
         throw new Error("Configure remote testing in Cloud Workspaces on the operator device first");
       const secret = () => randomBytes(32).toString("hex");

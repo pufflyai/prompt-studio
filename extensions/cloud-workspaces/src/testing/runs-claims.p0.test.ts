@@ -71,7 +71,7 @@ test.each([
     id: "branch-env",
     state: "provisioning",
     change_cursor: 0,
-    metadata: { purpose: "remote-testing", pstdio_project_id: "project", pstdio_workflow_owner: "cloud-workspaces" },
+    metadata: { purpose: "remote-testing", pstdio_cloud_workspaces_project_id: "project" },
   };
   const server = Bun.serve({
     port: 0,
@@ -140,8 +140,7 @@ test.each([
         state: "ready",
         metadata: {
           purpose: "remote-testing",
-          pstdio_project_id: "project",
-          pstdio_workflow_owner: "cloud-workspaces",
+          pstdio_cloud_workspaces_project_id: "project",
         },
       });
     },
@@ -187,7 +186,7 @@ test.each(["synchronous", "asynchronous"])("an accepted run survives notificatio
     return {
       id: "accepted-env",
       state: "ready",
-      metadata: { purpose: "remote-testing", pstdio_project_id: "project", pstdio_workflow_owner: "cloud-workspaces" },
+      metadata: { purpose: "remote-testing", pstdio_cloud_workspaces_project_id: "project" },
     } as never;
   };
   const deps = {
@@ -215,7 +214,7 @@ test("a recovered setup cannot submit after its original caller resumes", async 
     id: "env",
     state: "provisioning",
     change_cursor: 0,
-    metadata: { purpose: "remote-testing", pstdio_project_id: "project", pstdio_workflow_owner: "cloud-workspaces" },
+    metadata: { purpose: "remote-testing", pstdio_cloud_workspaces_project_id: "project" },
   };
   const api: Api = async ({ path }) => {
     if (path.includes("/changes?")) {
@@ -260,7 +259,7 @@ test("submission acknowledgement preserves a concurrently collected result", asy
     return {
       id: "env",
       state: "ready",
-      metadata: { purpose: "remote-testing", pstdio_project_id: "project", pstdio_workflow_owner: "cloud-workspaces" },
+      metadata: { purpose: "remote-testing", pstdio_cloud_workspaces_project_id: "project" },
     } as never;
   };
   const { record } = await startRun(runDeps(api, store), { root });
@@ -293,7 +292,7 @@ test("a lost submission reply preserves a concurrently saved timeout", async () 
     return {
       id: "env",
       state: "ready",
-      metadata: { purpose: "remote-testing", pstdio_project_id: "project", pstdio_workflow_owner: "cloud-workspaces" },
+      metadata: { purpose: "remote-testing", pstdio_cloud_workspaces_project_id: "project" },
     } as never;
   };
   await expect(startRun(runDeps(api, store), { root })).rejects.toThrow("Lost submission reply");
@@ -316,7 +315,7 @@ test("a lost accepted submission reply keeps a reused workspace claimed until th
     return {
       id: "env",
       state: "ready",
-      metadata: { purpose: "remote-testing", pstdio_project_id: "project", pstdio_workflow_owner: "cloud-workspaces" },
+      metadata: { purpose: "remote-testing", pstdio_cloud_workspaces_project_id: "project" },
     } as never;
   };
   const recovered: string[] = [];
@@ -358,7 +357,7 @@ test.each([true, false])("an accepted run survives failure to persist acknowledg
     ({
       id: "env",
       state: "ready",
-      metadata: { purpose: "remote-testing", pstdio_project_id: "project", pstdio_workflow_owner: "cloud-workspaces" },
+      metadata: { purpose: "remote-testing", pstdio_cloud_workspaces_project_id: "project" },
     }) as never;
   const { record } = await startRun(runDeps(api, store), { root, ...(reused ? { environmentId: "env" } : {}) });
   expect((await listRuns(store))[0]?.summary).toBeUndefined();

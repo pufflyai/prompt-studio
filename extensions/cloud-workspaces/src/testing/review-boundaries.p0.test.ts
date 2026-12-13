@@ -156,7 +156,7 @@ test("legacy claims for ended owned workspaces are reconciled and released witho
     const owned = {
       id: "env",
       state: "canceled",
-      metadata: { purpose: "remote-testing", pstdio_project_id: "project" },
+      metadata: { purpose: "remote-testing", pstdio_cloud_workspaces_project_id: "project" },
     };
     if (input.method === "POST") stops++;
     return {

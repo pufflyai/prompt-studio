@@ -69,7 +69,7 @@ Each test run starts an isolated workspace by default and stops it after its res
 
 ## Preview URL helper
 
-Preview ingress is managed by the deployment operator. Provision an operator helper on the host, then set **Preview URL helper** in Cloud Workspaces settings. This device setting is shared across local projects. The helper is a TypeScript executable run with Bun. It accepts one workspace ID and prints JSON with `url` and `expiresAt`.
+Preview ingress is managed by the deployment operator. For deployments that use a local helper, provision it on the host and set **Preview URL helper** in Cloud Workspaces settings. This device setting is shared across local projects. The helper is a TypeScript executable run with Bun. It accepts one workspace ID and prints JSON with `url` and `expiresAt`.
 
 The helper must verify the selected workspace, return HTTPS URLs with bounded access, support the app's extension assets, and expire sessions with the workspace. Keep its ingress configuration and credentials outside the repository. The preview launcher checks for a configured helper before allocating a machine. Bridge capacity varies by deployment; coordinate before replacing an active preview target.
 

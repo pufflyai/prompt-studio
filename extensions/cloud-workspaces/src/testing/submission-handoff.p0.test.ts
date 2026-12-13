@@ -41,7 +41,11 @@ test.each([
       throw new PocketCoderError(409, "Registration rejected before admission", "attachment.unsupported");
     if (path.includes("/requests/")) throw new Error("A saved rejection must not poll or replay its request");
     if (method === "POST" && path.endsWith("/cancel")) state = "canceled";
-    return { id: "env", state, metadata: { pstdio_project_id: "project" } } as never;
+    return {
+      id: "env",
+      state,
+      metadata: { purpose: "remote-testing", pstdio_cloud_workspaces_project_id: "project" },
+    } as never;
   };
   type Job = NonNullable<Awaited<ReturnType<ExtensionAutomationApi["get"]>>>;
   const failed: Job = {

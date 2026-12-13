@@ -1,7 +1,7 @@
 import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
+import { diagnosticError } from "../command-diagnostics";
 import { publishBranchTemplate } from "./branch-templates";
 import { startCollection } from "./collection";
-import { diagnosticError } from "../command-diagnostics";
 import { projectRoot, runDeps } from "./context";
 import { openPreview, requirePreviewBridge } from "./preview-bridge";
 import { previewCommand } from "./prompt-studio-preview";

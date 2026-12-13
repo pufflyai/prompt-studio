@@ -8,7 +8,7 @@ A workspace is the place where an agent session runs. Every project has a defaul
 
 A Git worktree workspace gives a session its own copy of the repository, in a separate folder on a new branch. Work there does not touch your folder until you merge it.
 
-Workspace providers create the other kinds of workspace. The installed Workspaces extension provides Git worktrees, and the Remote Workspaces extension runs sessions on another computer.
+Workspace providers create the other kinds of workspace. The installed Workspaces extension provides Git worktrees. To access sessions on another enrolled device, use [Cloud and Relay](../concepts/0007-cloud-sync.md).
 
 A folder workspace is not a sandbox. The agent can reach anything its own process can reach.
 

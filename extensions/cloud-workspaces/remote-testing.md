@@ -72,7 +72,7 @@ pst pocketcoder.pocketcoder templates branch --kind tests --path /path/to/worktr
 
 `templates branch` registers the version and returns its name. The launch commands also upload the source and start a workspace.
 
-**preview open** uses an operator-managed helper configured in the device setting **Preview URL helper**. Provision this helper on the host before launching previews. It accepts one workspace ID as a command argument and prints JSON containing `url` and `expiresAt`. It must verify the target workspace, use HTTPS and bounded authentication, support extension assets, and expire sessions with the workspace. Keep ingress addresses, credentials and provider configuration outside the repository. The launcher checks for this helper before allocating a preview. The helper must provide an independent browser origin for each workspace. Opening one preview must preserve the routes and sessions of every other live preview.
+If the deployment uses a local helper, set **Preview URL helper** on the host before launching previews. It accepts one workspace ID as a command argument and prints JSON containing `url` and `expiresAt`. It must verify the target workspace, use HTTPS and bounded authentication, support extension assets, and expire sessions with the workspace. Keep ingress addresses, credentials and provider configuration outside the repository. The launcher checks for this helper before allocating a preview. The helper must provide an independent browser origin for each workspace. Opening one preview must preserve the routes and sessions of every other live preview.
 
 ## Kito previews
 
@@ -94,12 +94,8 @@ Connections are global on this device. Configure them once through any local pro
 1. Configure the test runner connection with the controller URL and a
    finite machine key for the `remote-testing` principal. The host keeps the key; it never
    reaches settings, the repository or a test environment.
-2. Set the extension settings: the template version, the test command, the bucket and the
-   signer account.
-3. Log in to Google once with `gcloud auth application-default login`. Uploads, downloads
-   and URL signing use that login. Your account needs object access to the bucket and
-   permission to sign as the signer account; the cluster stage grants both to
-   `remote_test_developers`.
+2. Set the test template version and command in Cloud Workspaces settings. For deployment-managed storage, enable **Kito API key**.
+3. For locally signed storage URLs, set the bucket and signer account and run `gcloud auth application-default login`. Your account needs object access to the bucket and permission to sign as the signer account. The cluster stage grants both to `remote_test_developers`.
 
 When updating an existing installation, let active runs finish collecting in the previous extension. Disable the previous extension after collection. Re-enter the test runner connection in Cloud Workspaces and set the project defaults there. Move approved branch template files to the new extension's `branch-templates` project folder where the deployment requires them. Cloud Workspaces starts its own test environments. Previously collected logs are readable at their saved paths.
 
@@ -113,6 +109,6 @@ The memory-backed `/tmp` is only 256 MiB and cannot hold a downloaded browser al
 the producer journal. Keep both browser caches and that journal on the workspace volume.
 Apply these values to the published default template and both approved branch bases.
 
-For branch launches on deployments with a separate template publisher, install approved rendered manifests as `branch-templates/tests.json` and `branch-templates/preview.json` in this extension's project storage. Configure **PocketCoder branch templates** with a finite `templates:write` key scoped to `remote-tests-branch` and `prompt-studio-preview-branch`. Configure the runner key to launch both branch families. Both keys stay on the Prompt Studio host.
+For branch launches, install approved rendered manifests as `branch-templates/tests.json` and `branch-templates/preview.json` in this extension's project storage. If the deployment uses a separate template publisher, configure its connection with a finite `templates:write` key scoped to `remote-tests-branch` and `prompt-studio-preview-branch`. Configure the runner key to launch both branch families. Both keys stay on the Prompt Studio host.
 
 Source history covers the selected candidate and comparison base, with refs pointing into those histories. The default base is `origin/main` (then local `main` or `master` when available). Choose a named branch, tag, custom ref or commit SHA; resolve HEAD-relative expressions to a SHA on the host. Pass `--base <ref>` to the remote command for another comparison base, and use the same base in `test:review`. Fetch it on the host before upload. Unrelated workspace branch histories stay on the host.
