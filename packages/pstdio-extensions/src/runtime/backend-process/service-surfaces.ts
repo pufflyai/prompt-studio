@@ -114,8 +114,9 @@ export const serviceSurfaces: Members = {
     ),
   ),
   extensions: object(calls("list", "install")),
-  workspaces: object(
-    calls(
+  workspaces: object({
+    attachments: object(calls("list", "register", "allocateScratch", "release")),
+    ...calls(
       "rename",
       "listFiles",
       "readFile",
@@ -143,7 +144,7 @@ export const serviceSurfaces: Members = {
       "removeWorktree",
       "delete",
     ),
-  ),
+  }),
   sessions: object({
     submissions: object(calls("submit", "get")),
     ...calls(

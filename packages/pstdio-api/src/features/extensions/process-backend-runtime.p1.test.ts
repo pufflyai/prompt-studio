@@ -40,6 +40,32 @@ export default {
   ],
   commands: [
     {
+      id: "workspace-attachments",
+      ref: { kind: "command", id: "workspace-attachments" },
+      title: "Workspace attachments",
+      async run(ctx) {
+        const ws = await ctx.workspaces.getDefault();
+        const api = ctx.workspaces.attachments;
+        const { result } = await api.register(ws.id, {
+          id: "preview",
+          label: "Preview",
+          commandId: ctx.extensionId + ".command.release-attachment",
+        }, async () => ({ pid: process.pid, ids: (await api.list(ws.id)).map((item) => item.id) }));
+        const scratch = await api.allocateScratch(ws.id, { id: "files", label: "Files" });
+        await api.release(ws.id, scratch.attachment.id);
+        await api.release(ws.id, "preview");
+        return { started: result, released: await ctx.storage.get("released-attachment"), remaining: await api.list(ws.id) };
+      },
+    },
+    {
+      id: "release-attachment",
+      ref: { kind: "command", id: "release-attachment" },
+      title: "Release attachment",
+      async run(ctx) {
+        await ctx.storage.set("released-attachment", ctx.workspaceId);
+      },
+    },
+    {
       id: "workspace-files",
       ref: { kind: "command", id: "workspace-files" },
       title: "Workspace files",
@@ -420,6 +446,17 @@ test("the process-mode surface accounts for every function of the host's real ct
   const captured = await captureHostContext();
   expect(captured.projectId).toBe(projectId);
   expect(uncoveredContextFunctions(captured)).toEqual([]);
+});
+
+test("a process-mode extension starts and releases workspace attachments through the host", async () => {
+  const workspace = await handle.deps.workspaceService.getDefault(terminalProjectId);
+  const { outcome } = await execute("workspace-attachments", {}, undefined, terminalProjectId);
+  expect(outcome).toMatchObject({
+    ok: true,
+    value: { started: { ids: ["preview"] }, released: workspace?.id, remaining: [] },
+  });
+  const result = outcome.value as { started: { pid: number } };
+  expect(result.started.pid).not.toBe(process.pid);
 });
 
 test("host services answer a process-mode command", async () => {
