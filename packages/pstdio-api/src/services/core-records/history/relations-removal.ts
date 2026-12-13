@@ -22,14 +22,20 @@ export const createHistoryRemoval = (
   const purge = async (
     target: HistoryLinkSource,
     owner?: HistorySourceOwner,
-    options: { collectChanges?: boolean } = {},
+    options: { collectChanges?: boolean; signal?: AbortSignal } = {},
   ) => {
+    const { signal } = options;
+    signal?.throwIfAborted();
     const changes: LocalLinkChange[] = [];
     const reader = await incoming.forTarget(target, owner);
+    signal?.throwIfAborted();
     let after: string | undefined;
     do {
+      signal?.throwIfAborted();
       const page = await reader.page({ cleanup: true, limit: 200, after });
+      signal?.throwIfAborted();
       for (const { binding, keys } of page.rows) {
+        signal?.throwIfAborted();
         const links = structuredClone(historyLinksIn(binding.row!.val));
         for (const key of keys) {
           const anchor = historyTarget(target.projectId, key, links[key]);
@@ -38,6 +44,7 @@ export const createHistoryRemoval = (
           delete links[key];
         }
         await writeHistoryLinks(binding, links);
+        signal?.throwIfAborted();
       }
       after = page.next ?? undefined;
     } while (after);

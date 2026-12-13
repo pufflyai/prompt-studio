@@ -22,13 +22,16 @@ export const createHistoryRepair = (
   ownership: HistoryLinkOwnership,
   removal: ReturnType<typeof createHistoryRemoval>,
 ) => {
-  const namespaces = async (projectId: string, owner?: HistorySourceOwner) => {
+  const namespaces = async (projectId: string, owner?: HistorySourceOwner, signal?: AbortSignal) => {
     const result: Namespace[] = [];
     const local = ownership.unclaimedOwner(projectId);
     const requested: RecordsOwner[] = owner ? [ownership.privateOwner(projectId, owner), local] : [local];
     for (const space of requested) {
+      signal?.throwIfAborted();
       if (!input.exists(space)) continue;
-      result.push({ owner: space, handle: await input.open(space) });
+      const handle = await input.open(space);
+      signal?.throwIfAborted();
+      result.push({ owner: space, handle });
     }
     return result;
   };
@@ -94,28 +97,44 @@ export const createHistoryRepair = (
       next: (more || ordered.length > 200) && last ? last : null,
     };
   };
-  const repairWitnesses = async (projectId: string, exact: HistorySourceOwner | undefined, witnesses: Witness[]) => {
+  const repairWitnesses = async (
+    projectId: string,
+    exact: HistorySourceOwner | undefined,
+    witnesses: Witness[],
+    signal?: AbortSignal,
+  ) => {
     const repaired = new Set<string>();
     for (const witness of witnesses) {
+      signal?.throwIfAborted();
       if (repaired.has(witness.ref.dst)) continue;
       const target = targetFor(projectId, witness, exact);
       if (!target || !(await terminal(target, exact))) continue;
+      signal?.throwIfAborted();
       const claim = target.deviceId === input.deviceId ? ownership.claimed(target) : undefined;
-      await removal.purge(target, exact ?? claim?.owner, { collectChanges: false });
+      await removal.purge(target, exact ?? claim?.owner, { collectChanges: false, signal });
+      signal?.throwIfAborted();
       const local = target.deviceId === input.deviceId ? await ownership.local(target) : undefined;
+      signal?.throwIfAborted();
       if (local?.row && !local.row.vdeleted) await removal.retire(local);
+      signal?.throwIfAborted();
       repaired.add(witness.ref.dst);
     }
   };
-  const repair = async (projectId: string, exact?: HistorySourceOwner) => {
-    const spaces = await namespaces(projectId, exact);
+  const repair = async (projectId: string, exact?: HistorySourceOwner, options: { signal?: AbortSignal } = {}) => {
+    const { signal } = options;
+    signal?.throwIfAborted();
+    const spaces = await namespaces(projectId, exact, signal);
     let after: HistoryReferenceCursor | undefined;
     while (true) {
+      signal?.throwIfAborted();
       const page = await input.admission.fresh(projectId, async () => {
+        signal?.throwIfAborted();
         const page = targetPage(spaces, after);
-        await repairWitnesses(projectId, exact, page.witnesses);
+        await repairWitnesses(projectId, exact, page.witnesses, signal);
+        signal?.throwIfAborted();
         return page;
       });
+      signal?.throwIfAborted();
       if (!page.next) return;
       after = page.next;
     }
