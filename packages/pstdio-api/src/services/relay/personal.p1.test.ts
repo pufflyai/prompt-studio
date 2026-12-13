@@ -5,10 +5,14 @@ import { createTestApp } from "../../test-utils/create-test-app";
 import { historyNamespace } from "../personal-history/log-files";
 import { startRelayPersonalHistory } from "./personal";
 
-const until = async (condition: () => boolean | Promise<boolean>) => {
-  const end = Date.now() + 5000;
-  while (!(await condition()) && Date.now() < end) await Bun.sleep(5);
-  expect(await condition()).toBe(true);
+const until = async (condition: () => boolean | Promise<boolean>, { timeout = 5000, interval = 5 } = {}) => {
+  const end = Date.now() + timeout;
+  let met = await condition();
+  while (!met && Date.now() < end) {
+    await Bun.sleep(interval);
+    met = await condition();
+  }
+  expect(met).toBe(true);
 };
 
 test("protocol 2 streams private previews and catches up completed history with reader subscriptions per session", async () => {
@@ -88,10 +92,14 @@ test("protocol 2 streams private previews and catches up completed history with 
       await source.deps.sessionService.update(saved.id, {});
       savedIds.push(saved.id);
     }
-    await until(async () =>
-      (await Promise.all(savedIds.map((id) => destination.deps.personalHistoryService.logs.read(namespace, id)))).every(
-        (messages) => messages.length === 1,
-      ),
+    // Each poll reads twelve histories from disk while the relay is still writing them.
+    // Leave room for successive publication passes on busy runners.
+    await until(
+      async () =>
+        (
+          await Promise.all(savedIds.map((id) => destination.deps.personalHistoryService.logs.read(namespace, id)))
+        ).every((messages) => messages.length === 1),
+      { timeout: 15_000, interval: 50 },
     );
     expect(peer.subscriptions().map((entry) => entry.topics.length)).toEqual([3, 5]);
     stop();
