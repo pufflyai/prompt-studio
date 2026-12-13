@@ -6,23 +6,22 @@ interface ChatInputActionState {
   isDisabled: boolean;
   streaming: boolean;
   text: string;
-  hasAttachments?: boolean;
 }
 
 export type ChatInputAction = "interrupt" | "none" | "submit";
 
-const hasMessage = (state: ChatInputActionState) => state.text.trim().length > 0 || state.hasAttachments;
+const hasMessageText = (text: string) => text.trim().length > 0;
 
 export const resolveChatInputKeyboardAction = (state: ChatInputActionState): ChatInputAction => {
-  const { canSubmit, isDisabled } = state;
-  if (isDisabled || !canSubmit || !hasMessage(state)) return "none";
+  const { canSubmit, isDisabled, text } = state;
+  if (isDisabled || !canSubmit || !hasMessageText(text)) return "none";
   return "submit";
 };
 
 export const resolveChatInputButtonAction = (state: ChatInputActionState): ChatInputAction => {
-  const { canInterrupt, canSubmit, hasQuestionPrompt, isDisabled, streaming } = state;
+  const { canInterrupt, canSubmit, hasQuestionPrompt, isDisabled, streaming, text } = state;
   if (isDisabled) return "none";
-  if (canSubmit && hasMessage(state)) return "submit";
+  if (canSubmit && hasMessageText(text)) return "submit";
   if (streaming && !hasQuestionPrompt) return canInterrupt ? "interrupt" : "none";
   return "none";
 };
