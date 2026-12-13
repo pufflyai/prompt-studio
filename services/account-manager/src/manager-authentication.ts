@@ -1,4 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
+import type { BetterAuthOptions } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { betterAuth } from "better-auth/minimal";
 import { bearer } from "better-auth/plugins/bearer";
@@ -26,6 +27,19 @@ import { createTeamManagedExtensions } from "./team-managed-extensions";
 import { canPublishForTeam, prepareTeamPublicationGrant, sameDeviceAccess } from "./team-publication-access";
 import { lockAccount, withAccountTransaction } from "./transactions";
 import { createWorkspaceAccess } from "./workspace-access";
+
+const googleSignInPolicy = (allowedEmails: string[] | undefined) => {
+  if (!allowedEmails) return undefined;
+  return {
+    validateUserInfo({ source }) {
+      const profile =
+        source.method === "oauth" && source.oauth?.providerId === "google" ? source.oauth.profile : undefined;
+      const email = teamInviteEmailSchema.safeParse(profile?.email);
+      if (profile?.email_verified !== true || !email.success || !allowedEmails.includes(email.data))
+        return { error: "access_denied", errorDescription: "This account cannot sign in to this Cloud deployment." };
+    },
+  } satisfies NonNullable<BetterAuthOptions["user"]>;
+};
 
 export const createManagerAuthentication = (input: ManagerAuthConfig, objects?: ManagedPackageObjects) => {
   const config = parseManagerAuthConfig(input);
@@ -87,6 +101,7 @@ export const createManagerAuthentication = (input: ManagerAuthConfig, objects?: 
           }
         : undefined,
     },
+    user: googleSignInPolicy(config.allowedGoogleSignInEmails),
     session: { expiresIn: config.sessionLifetimeSeconds, updateAge: config.sessionUpdateAgeSeconds },
     account: { accountLinking: { enabled: false }, encryptOAuthTokens: true },
     logger: { disabled: true },

@@ -167,3 +167,41 @@ test("web OAuth sign-in ignores caller-supplied native approval context", async 
     await auth.close();
   }
 });
+
+test("restricted browser sign-in sends denied accounts back to the native app without a code", async () => {
+  const config = { ...authenticationConfig(fixture.databaseUrl), allowedGoogleSignInEmails: ["allowed@fixture.test"] };
+  const auth = implementation.createManagerAuthentication(config);
+  const oauth = await createOAuthCodeFixture();
+  const handler = implementation.createManagerHandler(auth, config.origin);
+  const params = new URLSearchParams({
+    callback: "http://127.0.0.1:54321/callback",
+    state: "owned-restricted-state-012345678901234567890",
+  });
+  const login = async (email: string, issuedAt: number) => {
+    const start = await handler(new Request(`${config.origin}/v1/native-login?${params}`));
+    const callback = await oauth.complete("google", new URL(start.headers.get("location")!), {
+      claims: { sub: "owned-restricted-browser-user", email, iat: issuedAt },
+    });
+    return handler(new Request(callback, { headers: { cookie: oauthBrowserCookie(start) } }));
+  };
+  try {
+    const issuedAt = Math.floor(Date.now() / 1000) - 10;
+    const denied = await login("other@fixture.test", issuedAt);
+    expect(denied.status).toBe(302);
+    const error = new URL(denied.headers.get("location")!);
+    expect(error.pathname).toBe("/v1/native-error");
+    expect(oauthBrowserCookie(denied)).not.toContain("session_token=");
+    const returned = await handler(new Request(error));
+    const local = new URL(returned.headers.get("location")!);
+    expect(local.origin).toBe("http://127.0.0.1:54321");
+    expect(local.searchParams.get("error")).toBe("provider-denied");
+    expect(local.searchParams.get("code")).toBeNull();
+
+    const approved = await login("allowed@fixture.test", issuedAt + 1);
+    expect(new URL(approved.headers.get("location")!).pathname).toBe("/v1/native-callback");
+    expect(oauthBrowserCookie(approved)).toContain("session_token=");
+  } finally {
+    oauth.close();
+    await auth.close();
+  }
+});

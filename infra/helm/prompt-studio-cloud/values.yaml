@@ -12,6 +12,7 @@ gateway:
   gkeHealthChecks: false
 
 manager:
+  restrictGoogleSignIn: false
   image: ""
   runtimeSecret: ""
   migrationSecret: ""

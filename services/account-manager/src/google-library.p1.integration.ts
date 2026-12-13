@@ -146,3 +146,32 @@ test("team invitations follow the latest verified Google address and survive add
     await Promise.all([auth.close(), manager.close()]);
   }
 });
+
+test("restricted deployments accept only verified Google identities on the sign-in allowlist", async () => {
+  const subject = crypto.randomUUID();
+  const address = `${subject}@fixture.test`;
+  const config = { ...authenticationConfig(fixture.databaseUrl), allowedGoogleSignInEmails: [address.toUpperCase()] };
+  const auth = implementation.createManagerAuthentication(config);
+  const google = await createGoogleProviderFixture(config.googleClientId);
+  let issuedAt = Math.floor(Date.now() / 1000) - 10;
+  const login = async (email: string, email_verified: boolean, iat = issuedAt++) => {
+    const token = await google.token(subject, { email, email_verified, iat });
+    return auth.handler(
+      new Request(`${config.origin}/api/auth/sign-in/social`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: config.origin },
+        body: JSON.stringify({ provider: "google", idToken: { token, nonce: "login-attempt" } }),
+      }),
+    );
+  };
+  try {
+    expect((await login(`other-${address}`, true)).status).toBe(403);
+    expect((await login(address, false)).status).toBe(403);
+    expect((await login(address, true)).status).toBe(200);
+    expect((await login(address, false, issuedAt - 2)).status).toBe(403);
+    expect((await login(`renamed-${address}`, true)).status).toBe(403);
+  } finally {
+    google.close();
+    await auth.close();
+  }
+});

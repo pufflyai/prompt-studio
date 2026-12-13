@@ -25,6 +25,13 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
   value: {{ printf "%s/relay" $origin | quote }}
 - name: WORKSPACES_API_BASE_URL
   value: {{ printf "%s/workspaces" $origin | quote }}
+{{- if .root.Values.manager.restrictGoogleSignIn }}
+- name: ALLOWED_GOOGLE_SIGN_IN_EMAILS
+  valueFrom:
+    secretKeyRef:
+      name: {{ required "manager.runtimeSecret is required" .root.Values.manager.runtimeSecret | quote }}
+      key: ALLOWED_GOOGLE_SIGN_IN_EMAILS
+{{- end }}
 - name: SESSION_LIFETIME_SECONDS
   value: "604800"
 - name: SESSION_UPDATE_AGE_SECONDS

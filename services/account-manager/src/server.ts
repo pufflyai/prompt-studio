@@ -21,6 +21,7 @@ const auth = createManagerAuthentication(
     projectDeletionRelayToken: process.env.PROJECT_DELETION_RELAY_TOKEN || undefined,
     googleClientId: process.env.GOOGLE_CLIENT_ID ?? "",
     googleClientSecret: process.env.GOOGLE_CLIENT_SECRET ?? "",
+    allowedGoogleSignInEmails: process.env.ALLOWED_GOOGLE_SIGN_IN_EMAILS?.split(","),
     microsoft:
       process.env.MICROSOFT_CLIENT_ID || process.env.MICROSOFT_CLIENT_SECRET
         ? { clientId: process.env.MICROSOFT_CLIENT_ID ?? "", clientSecret: process.env.MICROSOFT_CLIENT_SECRET ?? "" }
