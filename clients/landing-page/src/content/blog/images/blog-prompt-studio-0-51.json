@@ -1,0 +1,25 @@
+{
+  "seed": "release-051-agent",
+  "width": 1600,
+  "height": 400,
+  "layout": "shelf",
+  "kinds": [
+    "page",
+    "command",
+    "editor",
+    "skill",
+    "hook",
+    "automation"
+  ],
+  "count": 14,
+  "scale": 1.27,
+  "offsetX": 0,
+  "offsetY": 0,
+  "backgroundTop": "#0A0C10",
+  "backgroundBottom": "#141A28",
+  "bleed": 0.4,
+  "layers": 36,
+  "texture": 0.6,
+  "gradient": 0.5,
+  "grain": 0.4
+}
