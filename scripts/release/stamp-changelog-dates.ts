@@ -59,8 +59,7 @@ const stampFile = async (file: string) => {
   return true;
 };
 
-const main = async () => {
-  const files = await findChangelogs();
+export const stampChangelogs = async (files: string[]) => {
   const stamped: string[] = [];
   for (const file of files) {
     if (await stampFile(file)) stamped.push(file);
@@ -71,5 +70,5 @@ const main = async () => {
 };
 
 if (import.meta.main) {
-  await main();
+  await stampChangelogs(await findChangelogs());
 }

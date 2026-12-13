@@ -736,7 +736,7 @@ jobs:
         run: |
           set -euo pipefail
           bun scripts/release/align-release-baseline.ts
-          bunx changeset status --output "$RUNNER_TEMP/changeset-status.json"
+          bun scripts/release/scoped-changesets.ts status "$RUNNER_TEMP/changeset-status.json"
           RELEASE_COUNT=$(jq -er '.releases | arrays | length' "$RUNNER_TEMP/changeset-status.json")
           if [ "$RELEASE_COUNT" -gt 0 ] || ! git diff --quiet; then
             echo "changed=true" >> "$GITHUB_OUTPUT"

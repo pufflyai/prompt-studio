@@ -1,0 +1,79 @@
+import { expect, test } from "bun:test";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { versionScopedChangesets } from "./scoped-changesets";
+
+const fixture = async () => {
+  const root = await mkdtemp(join(tmpdir(), "pstdio-scoped-release-"));
+  await mkdir(join(root, ".changeset"));
+  await Bun.write(
+    join(root, "package.json"),
+    JSON.stringify({ name: "fixture", private: true, workspaces: ["packages/*"] }),
+  );
+  await Bun.write(
+    join(root, ".changeset/config.json"),
+    JSON.stringify({
+      commit: false,
+      fixed: [["host", "sdk"]],
+      snapshot: { useCalculatedVersion: true, prereleaseTemplate: "{tag}.{datetime}" },
+      privatePackages: { version: true },
+    }),
+  );
+  for (const name of ["host", "sdk", "starter", "unrelated"]) {
+    await Bun.write(join(root, "packages", name, "package.json"), JSON.stringify({ name, version: "1.0.0" }));
+  }
+  await Bun.write(join(root, ".changeset/mixed.md"), '---\n"host": minor\n"starter": patch\n---\n\nShared note.\n');
+  await Bun.write(join(root, ".changeset/other.md"), '---\n"unrelated": patch\n---\n\nOther note.\n');
+  const git = Bun.spawnSync(["git", "init", "-b", "main"], { cwd: root });
+  if (git.exitCode) throw new Error(git.stderr.toString());
+  return root;
+};
+
+const version = async (root: string, name: string) =>
+  (await Bun.file(join(root, "packages", name, "package.json")).json()).version;
+
+for (const first of ["extension", "core"] as const) {
+  test(`releasing the ${first} first preserves the other part of a shared release note`, async () => {
+    const root = await fixture();
+    try {
+      const ext = new Set(["starter"]);
+      const core = new Set(["host", "sdk"]);
+      await versionScopedChangesets(root, first === "extension" ? ext : core);
+      expect(await version(root, "starter")).toBe(first === "extension" ? "1.0.1" : "1.0.0");
+      expect(await version(root, "host")).toBe(first === "core" ? "1.1.0" : "1.0.0");
+      const remainder = first === "extension" ? '"host": minor' : '"starter": patch';
+      expect(await Bun.file(join(root, ".changeset/mixed.md")).text()).toBe(`---\n${remainder}\n---\n\nShared note.\n`);
+      await versionScopedChangesets(root, first === "extension" ? core : ext);
+      expect(await version(root, "starter")).toBe("1.0.1");
+      expect(await version(root, "host")).toBe("1.1.0");
+      expect(await version(root, "sdk")).toBe("1.1.0");
+      expect(await version(root, "unrelated")).toBe("1.0.0");
+      for (const name of ["host", "starter"]) {
+        const changelog = await Bun.file(join(root, "packages", name, "CHANGELOG.md")).text();
+        expect(changelog.match(/Shared note\./g)).toHaveLength(1);
+      }
+      expect(await Bun.file(join(root, ".changeset/mixed.md")).exists()).toBe(false);
+      expect(await Bun.file(join(root, ".changeset/other.md")).exists()).toBe(true);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+}
+
+test("a core snapshot leaves extension versions and all pending changesets intact", async () => {
+  const root = await fixture();
+  try {
+    const mixed = Bun.file(join(root, ".changeset/mixed.md"));
+    const original = await mixed.text();
+    await versionScopedChangesets(root, new Set(["host", "sdk"]), ["--snapshot", "nightly"]);
+    expect(await version(root, "host")).toMatch(/^1\.1\.0-nightly\./);
+    expect(await version(root, "sdk")).toBe(await version(root, "host"));
+    expect(await version(root, "starter")).toBe("1.0.0");
+    expect(await version(root, "unrelated")).toBe("1.0.0");
+    expect(await mixed.text()).toBe(original);
+    expect(await Bun.file(join(root, ".changeset/other.md")).exists()).toBe(true);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

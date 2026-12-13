@@ -6,7 +6,7 @@ bun ./scripts/release/align-release-baseline.ts
 if [ "${1:-}" = "--nightly" ]; then
   bun ./scripts/release/version-nightly.ts
 else
-  bunx changeset version
+  bun ./scripts/release/scoped-changesets.ts version
 fi
 bun run --cwd scripts release:stamp-dates
 bun run --cwd scripts release:platforms:sync
