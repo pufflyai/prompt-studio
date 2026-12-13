@@ -52,7 +52,10 @@ export interface RecordReadModelBundle {
       string,
       {
         type: "string" | "number" | "boolean" | "array" | "object";
-        source: "parameter" | { setting: string } | { model: string; field: string; limit: number };
+        source:
+          | "parameter"
+          | { setting: string }
+          | { bundle?: string; model: string; plan?: string; field: string; limit: number };
         optional?: boolean;
       }
     >

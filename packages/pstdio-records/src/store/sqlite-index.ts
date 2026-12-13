@@ -3,7 +3,8 @@ import { canonicalOf } from "../core/identity";
 import { bucketOf } from "../core/ids";
 import { valueAt } from "../core/paths";
 import type { CountQuery, Cursor, RecordState, Schema, WindowQuery, WindowResult } from "../core/types";
-import { decodeStamps, decodeTexts, encodeStamps, encodeTexts } from "./codec";
+import { initializeReadModelState, invalidateReadModels, noteReadModelMutation } from "../read-models/storage-state";
+import { decodeStagedEntry, decodeStamps, decodeTexts, encodeStamps, encodeTexts } from "./codec";
 import { countMatching, valueBytes } from "./count";
 import { removedPendingIds, writeOutcomes } from "./outcomes";
 import { windowSql } from "./query";
@@ -65,6 +66,7 @@ export class SqliteIndex {
       this.db.exec("PRAGMA temp_store=MEMORY; PRAGMA cache_size=-65536; PRAGMA mmap_size=268435456");
       this.db.transaction(() => {
         this.migrate();
+        initializeReadModelState(this.db);
         Object.assign(this.schema, readKinds(this.db));
         this.registerKinds(schema);
       })();
@@ -106,6 +108,7 @@ export class SqliteIndex {
     );
     if (!Object.keys(changed).length) return;
     this.db.transaction(() => {
+      invalidateReadModels(this.db, Object.keys(changed));
       registerKinds(this.db, changed);
       for (const [kind, definition] of Object.entries(changed)) {
         const rows = this.db.query<{ id: string; val: string; vdel: number }, [string]>(
@@ -164,6 +167,7 @@ export class SqliteIndex {
 
   /** Caller owns a transaction or savepoint. */
   apply(batch: CommitBatch) {
+    noteReadModelMutation(this.db, batch);
     if (batch.clearBuckets?.length) this.clearBuckets(batch.clearBuckets);
     for (const record of batch.puts ?? []) this.put(record);
     const removed = this.applyPending(batch);
@@ -249,14 +253,7 @@ export class SqliteIndex {
     const row = this.stmt("SELECT * FROM staged WHERE owner = ? AND operation = ?").get(owner, operation) as
       | (Omit<StagedEntry, "expected"> & { expected: string })
       | null;
-    if (!row) return undefined;
-    const data = JSON.parse(row.expected);
-    return {
-      ...row,
-      ...(Array.isArray(data)
-        ? { expected: data as string[] }
-        : (data as Pick<StagedEntry, "expected" | "assets" | "internal">)),
-    };
+    return row ? decodeStagedEntry(row) : undefined;
   }
 
   query(query: WindowQuery) {
@@ -331,6 +328,7 @@ export class SqliteIndex {
   }
 
   clearRecords() {
+    invalidateReadModels(this.db);
     this.db.exec("DELETE FROM items; DELETE FROM refs");
   }
 

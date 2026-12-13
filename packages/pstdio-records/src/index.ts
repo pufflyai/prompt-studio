@@ -18,6 +18,8 @@ export * from "./native/evidence-types";
 export { validateNativeFrame } from "./native/frame";
 export { NativeGraphError, nativeGraphCovers, normalizeNativeGraph } from "./native/graph";
 export { NativeOperations, NativeOwnerBusyError, NativeOwnerClosedError } from "./native/operations";
+export { ReadModelEngine } from "./read-models/engine";
+export type { ModelBundle } from "./read-models/types";
 export type * from "./store/asset-metadata-types";
 export { decodeStamps, decodeTexts, encodeStamps, encodeTexts } from "./store/codec";
 export { references } from "./store/references";

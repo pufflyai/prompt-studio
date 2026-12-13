@@ -6,6 +6,7 @@
 
  */
 import type { Stamp } from "../core/types";
+import type { StagedEntry } from "./types";
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -95,3 +96,14 @@ export function decodeTexts(raw: unknown) {
   }
   return out;
 }
+
+/** Decode the existing staged encodings without changing their row identity. */
+export const decodeStagedEntry = (row: Omit<StagedEntry, "expected"> & { expected: string }) => {
+  const data = JSON.parse(row.expected);
+  return {
+    ...row,
+    ...(Array.isArray(data)
+      ? { expected: data as string[] }
+      : (data as Pick<StagedEntry, "expected" | "assets" | "internal">)),
+  };
+};

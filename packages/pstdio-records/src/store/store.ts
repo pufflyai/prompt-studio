@@ -207,6 +207,15 @@ export class Store {
   commit(batch: CommitBatch) {
     this.plan("commit", () => ({ batch, value: undefined }));
   }
+
+  /** Trusted derived-index SQL only; source writes continue to use the ordinary plan. */
+  readModelPlan<T>(mutate: () => T) {
+    this.assertMutable();
+    this.endGroup();
+    const value = this.plan("commit", () => ({ batch: {}, value: mutate() }));
+    this.endGroup();
+    return value;
+  }
   reset(batch: CommitBatch) {
     this.plan("reset", () => ({ batch, value: undefined }));
   }

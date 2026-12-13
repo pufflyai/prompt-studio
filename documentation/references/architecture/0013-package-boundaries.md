@@ -353,6 +353,12 @@ Full application SQLite selection is explicitly refused until Phase 4 replaces
 legacy record and core-kind callers. The importer keeps legacy migration assets
 and build helpers until the later upgrade and deletion phases retire them.
 
+The Records engine imports shared pure JSON, expression and decimal primitives
+from `pstdio-sync-contracts` for bounded read-model compilation and reductions.
+That package remains a lower-level leaf in this dependency graph. Extension
+declaration normalization uses its pure JSON validator for finite read-model
+declarations through the existing `pstdio-extensions` dependency on that leaf.
+
 The staged Records API integration adds explicit module contracts rather than
 cross-package file imports. `pstdio-records` has exactly four exports: its engine
 and three browser-safe position, query-shape and local-observation modules.

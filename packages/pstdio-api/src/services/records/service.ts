@@ -24,6 +24,7 @@ import { assertOwner, ownerKey, requestHash } from "./identity";
 import { createRecordKindService, recordKindDeclarations } from "./kind-declarations";
 import { drainRecordSpaces, serializeRecordWork } from "./lifecycle";
 import { LocalObservations } from "./local-observations";
+import { createManagerReadModels } from "./model-manager-input";
 import { createRecordPositions } from "./positions";
 import { createProjectObservers } from "./project-observers";
 import { connectRecordsSpace } from "./relay";
@@ -140,6 +141,11 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
       cleanupSerial: serialize,
       operations: assetOperations,
     });
+  const readModels = createManagerReadModels({
+    readModels: input.readModels,
+    open: spaceFor,
+    assertOwner: assertProject,
+  });
   const cleanAssets = (entry: OpenRecordsSpace, handle: SpaceHandle) =>
     cleanRecordSpaceAssets({ ...entry, store: handle.store, storageRoot: input.storageRoot });
   const forOwner = (owner: RecordsOwner) => {
@@ -204,6 +210,11 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
     },
     ...createRecordKindService({ open: spaceFor, assertOwner: assertProject }),
     forOwner,
+    forReadModels: readModels.forOwner,
+    prepareDeclaredReadModel: readModels.prepareDeclared,
+    assertPreparedReadModel: readModels.assertPrepared,
+    beginReadModelInstallation: readModels.beginInstallation,
+    reconcileReadModels: readModels.reconcileAdmitted,
     forAssets(owner) {
       if (owner.space?.type === "local-unclaimed") throw new Error("Unclaimed history has no asset API");
       return createSpaceAssets(assetInput(owner));

@@ -1,10 +1,17 @@
-import type { ExtensionAssetsApi, RecordKindDeclarations, Records } from "pstdio-api-contracts/extension-kernel";
+import type {
+  ExtensionAssetsApi,
+  RecordKindDeclarations,
+  RecordReadModels,
+  Records,
+} from "pstdio-api-contracts/extension-kernel";
 import type { createSqliteCoreServices, LocalResourceLinks } from "pstdio-db/sqlite";
 import type { ChangeEvent } from "pstdio-records";
 import type { RelayTransportOptions } from "pstdio-records-sync";
 import type { EventBus } from "../../features/sync/event-bus";
 import type { PrivateRecordOwner } from "../core-records/preferences-store";
 import type { RecordAssetTransfers } from "../record-storage/asset-types";
+import type { RecordReadModelManagerInput } from "./read-model-types";
+import type { createRecordReadModelManager } from "./read-models";
 
 /** Local unclaimed history is host-internal and never attaches to a relay. */
 export type RecordsSpace = { type: "project" } | { type: "private"; userId: string } | { type: "local-unclaimed" };
@@ -37,6 +44,11 @@ export interface RecordsService {
   /** Host-only metadata, including private spaces; never part of the project observer. */
   subscribeSpaceChanges(projectId: string, listener: (event: SpaceRecordsChange) => void): () => void;
   forOwner(input: RecordsOwner): Records;
+  forReadModels(input: RecordsOwner): RecordReadModels;
+  prepareDeclaredReadModel: ReturnType<typeof createRecordReadModelManager>["prepareDeclared"];
+  assertPreparedReadModel: ReturnType<typeof createRecordReadModelManager>["assertPrepared"];
+  beginReadModelInstallation: ReturnType<typeof createRecordReadModelManager>["beginInstallation"];
+  reconcileReadModels: ReturnType<typeof createRecordReadModelManager>["reconcileAdmitted"];
   /** Immutable file bytes are staged/uploaded before their references enter a commit. */
   forAssets(input: RecordsOwner): ExtensionAssetsApi;
   forAssetTransfers(input: RecordsOwner): RecordAssetTransfers;
@@ -96,6 +108,7 @@ export type LocalRecordServices = Pick<
 >;
 
 export interface AppRecordsInput {
+  readModels?: Pick<RecordReadModelManagerInput, "declarations" | "inputs">;
   home: string;
   storageRoot: string;
   deviceId: string;

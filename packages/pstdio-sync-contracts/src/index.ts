@@ -1,5 +1,6 @@
 export * from "./account-sign-in";
 export type * from "./authoring";
+export { createDecimalSum } from "./decimal-sum";
 export { devicePresenceIntervalMs, devicePresenceLeaseMs } from "./device-presence";
 export * from "./fingerprint";
 export * from "./identity";

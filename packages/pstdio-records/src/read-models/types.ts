@@ -1,0 +1,89 @@
+import type { StorageExpression } from "pstdio-sync-contracts";
+import type { Json, JsonObject } from "../core/types";
+import type { ReadModelClock } from "./storage-state";
+
+export type ModelValueType = "string" | "number" | "boolean" | "array" | "object";
+export interface ModelField {
+  type: ModelValueType;
+  role?: "key";
+  path?: readonly string[];
+  derive?:
+    | { kind: "string" }
+    | { kind: "timestamp" }
+    | { kind: "expression"; expression: StorageExpression }
+    | { kind: "enum"; field: string; optionsParameter: string; mode: "group" | "rank" };
+}
+export type ModelInput = Json | { parameter: string };
+export type ModelPredicate =
+  | { all: readonly ModelPredicate[] }
+  | { any: readonly ModelPredicate[] }
+  | { not: ModelPredicate }
+  | {
+      field: string;
+      op: "eq" | "ne" | "gt" | "gte" | "lt" | "lte" | "in" | "notIn";
+      value: ModelInput;
+    }
+  | { field: string; op: "missing" | "empty" | "notEmpty" };
+
+export interface ModelOrder {
+  field: string;
+  direction: "asc" | "desc";
+}
+export interface ModelSummaryDefinition {
+  groupBy?: readonly string[];
+  metrics?: Readonly<Record<string, { operation: "sum" | "min" | "max"; field: string }>>;
+  fingerprint?: readonly string[];
+}
+export interface ModelPlan {
+  model: string;
+  parameters?: Readonly<Record<string, { type: "string" | "number" | "boolean" | "strings"; optional?: boolean }>>;
+  fields: readonly string[];
+  where?: ModelPredicate;
+  orderBy: readonly ModelOrder[];
+  summaries?: Readonly<Record<string, ModelSummaryDefinition>>;
+}
+export interface ModelDefinition {
+  kinds: readonly string[];
+  fields: Readonly<Record<string, ModelField>>;
+}
+export interface ModelInputDefinition {
+  type: ModelValueType;
+  source:
+    | "parameter"
+    | { setting: string }
+    | { bundle?: string; model: string; plan?: string; field: string; limit: number };
+  optional?: boolean;
+}
+export interface ModelBundle {
+  id: string;
+  version: number;
+  inputs?: Readonly<Record<string, ModelInputDefinition>>;
+  models: Readonly<Record<string, ModelDefinition>>;
+  plans: Readonly<Record<string, ModelPlan>>;
+}
+
+export interface CompiledModel {
+  id: string;
+  name: string;
+  definition: ModelDefinition;
+  fields: readonly string[];
+  extract(value: JsonObject): JsonObject;
+}
+export interface CompiledBundle {
+  id: string;
+  owner: string;
+  fingerprint: string;
+  definition: ModelBundle;
+  models: Readonly<Record<string, CompiledModel>>;
+  parameters: JsonObject;
+}
+export interface ModelReadVersion {
+  clock: ReadModelClock;
+  bundle: string;
+  stamp: string;
+  inputs?: JsonObject;
+}
+export interface ModelProjection {
+  id: string;
+  fields: JsonObject;
+}
