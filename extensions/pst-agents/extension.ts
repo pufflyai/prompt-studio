@@ -8,6 +8,10 @@ import { externalApprovalPage, externalApprovalView } from "./src/external-appro
 import { externalTargetCommands } from "./src/external-targets";
 import { historyCommands } from "./src/history-commands";
 import { agentIndex, memoryIndex, runIndex } from "./src/indexes";
+import { learningCompletionHook, learningDispatch, learningSchedule } from "./src/learning-automation";
+import { learningCommands } from "./src/learning-commands";
+import { learningIndex } from "./src/learning-storage";
+import { learningPages, learningResource, learningViewCommands, learningViews } from "./src/learning-views";
 import { routineCommands, routineSchedule } from "./src/routine-commands";
 import { occurrenceIndex, routineIndex } from "./src/routine-indexes";
 import { routinePages, routineResources, routineViewCommands, routineViews } from "./src/routine-views";
@@ -24,13 +28,17 @@ export default defineExtension({
     ...historyCommands,
     ...routineViewCommands,
     ...externalTargetCommands,
+    ...learningCommands,
+    ...learningViewCommands,
+    learningDispatch,
   ],
-  schedules: [routineSchedule],
+  hooks: [learningCompletionHook],
+  schedules: [routineSchedule, learningSchedule],
   workspaceTypes: [agentWorkspace],
-  storageIndexes: [agentIndex, memoryIndex, runIndex, routineIndex, occurrenceIndex],
-  resourceKinds: [agentResource, runResource, ...routineResources],
-  views: [...views, ...editorViews, ...routineViews, externalApprovalView],
-  pages: [...pages, ...editorPages, ...routinePages, externalApprovalPage],
+  storageIndexes: [agentIndex, memoryIndex, runIndex, routineIndex, occurrenceIndex, learningIndex],
+  resourceKinds: [agentResource, runResource, ...routineResources, learningResource],
+  views: [...views, ...editorViews, ...routineViews, ...learningViews, externalApprovalView],
+  pages: [...pages, ...editorPages, ...routinePages, ...learningPages, externalApprovalPage],
   navigationItems: [agentsNavigation],
   keybindings: [
     defineKeybinding({

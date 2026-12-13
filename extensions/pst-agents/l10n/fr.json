@@ -117,5 +117,11 @@
   "external.policy": "Lire la cible Slack approuvée",
   "external.receipt": "Lire le reçu d’une demande externe approuvée",
   "external.start": "Démarrer une session externe approuvée",
-  "external.team": "Identifiant de l’espace Slack"
+  "external.team": "Identifiant de l’espace Slack",
+  "agents.reviewLearnedMemory": "Réviser la mémoire proposée",
+  "agents.reflectActivity": "Réexaminer",
+  "learning.title": "Apprentissage",
+  "learning.settings": "Paramètres d’apprentissage",
+  "learning.proposal": "Vérifier la proposition de mémoire",
+  "learning.reflect": "Réexaminer une tâche terminée"
 }

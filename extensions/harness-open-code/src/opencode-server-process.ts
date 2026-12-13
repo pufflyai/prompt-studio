@@ -1,9 +1,10 @@
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { resolveOpencodeCommand } from "./cli";
+import { opencodeInstructionEnvironment } from "./opencode-instructions";
 
 export type OpencodeServer = { url: string; readonly running: boolean; dispose: () => Promise<void> };
-export type OpencodeServerOptions = { host: string; port: number; signal: AbortSignal };
+export type OpencodeServerOptions = { host: string; port: number; signal: AbortSignal; instructionsPath?: string };
 export type OpencodeServerStarter = (options: OpencodeServerOptions) => Promise<OpencodeServer>;
 
 export const opencodeServerCommand = (file: string, platform: NodeJS.Platform = process.platform) => {
@@ -11,14 +12,18 @@ export const opencodeServerCommand = (file: string, platform: NodeJS.Platform = 
   return { file: shell ? `"${file}"` : file, shell };
 };
 
-export const startOpencodeServer = async (options: OpencodeServerOptions, command = [resolveOpencodeCommand()]) => {
+export const startOpencodeServer = async (
+  options: OpencodeServerOptions,
+  command = [resolveOpencodeCommand()],
+  environment: NodeJS.ProcessEnv = process.env,
+) => {
   const { host, port, signal } = options;
   signal.throwIfAborted();
   const [file, ...args] = command;
   const launcher = opencodeServerCommand(file!);
   const password = crypto.randomUUID();
   const child = spawn(launcher.file, [...args, "serve", "--hostname", host, "--port", String(port)], {
-    env: { ...process.env, OPENCODE_PASSWORD: password },
+    env: { ...opencodeInstructionEnvironment(environment, options.instructionsPath), OPENCODE_PASSWORD: password },
     stdio: ["ignore", "pipe", "pipe"],
     windowsHide: true,
     signal,

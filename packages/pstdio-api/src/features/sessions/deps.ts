@@ -8,6 +8,7 @@ export type SessionsRouteDeps = Pick<
   | "personalHistoryService"
   | "harnessRegistry"
   | "eventBus"
+  | "extensionStorageService"
   | "preferencesDBService"
   | "fileService"
   | "projectService"

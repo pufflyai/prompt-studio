@@ -1,6 +1,7 @@
 import { sessionLogger } from "../../lib/logger";
 import type { SessionsRouteDeps } from "./deps";
 import { checkpointConversation } from "./session-checkpoint";
+import { SessionCancellationCleanupError } from "./session-request-cancellation";
 import type { ExistingSession } from "./session-scheduler-internals";
 import type { ActiveSession } from "./session-store";
 
@@ -15,6 +16,9 @@ type StartupFailure = {
 };
 
 const cleanUpFailedStart = async (deps: SessionsRouteDeps, input: StartupFailure) => {
+  // The returned native handle is still live/uncertain. Preserve its owner and
+  // request until a later cancellation can acknowledge effective cleanup.
+  if (input.error instanceof SessionCancellationCleanupError) return;
   const conversation = await input.entry?.conversationReady.catch(() => null);
   conversation?.close();
   const messages = conversation?.getMessages() ?? [];

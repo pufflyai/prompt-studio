@@ -5,6 +5,7 @@ import type { CreateSessionInput, StartOrQueueResult } from "./session-scheduler
 export type { StartOrQueueResult } from "./session-scheduler-types";
 
 import { ANSWER_WITH_FILES_ERROR, hasPendingProviderQuestion, QuestionReplyRejectedError } from "./live-question-reply";
+import { assertUnrestricted } from "./restricted-session-policy";
 import { prepareHostQuestionDelivery } from "./session-question-delivery";
 import { reserveQuestionDispatch } from "./session-question-dispatch";
 import { createSessionQueueDrain } from "./session-queue-drain";
@@ -143,6 +144,7 @@ const queueCreatedSession = async (
 ) => {
   const queued = await deps.sessionService.createQueuedWithEntry(
     {
+      id: input.sessionId,
       submission: input.submission,
       submissionWorkspaceId: input.submission ? input.workspaceId : undefined,
       project_id: input.projectId,
@@ -244,6 +246,7 @@ export const createSessionScheduler = (deps: SessionsRouteDeps) => {
     // between endpoint entry and lock acquisition.
     const fresh = await deps.sessionService.get(input.session.id);
     if (!fresh) throw new Error(`Session not found: ${input.session.id}`);
+    await assertUnrestricted(deps, fresh.project_id, fresh.id);
     assertObservedRun(input, fresh);
     const context = resolveDispatchContext(input, fresh);
     const status = fresh.status;

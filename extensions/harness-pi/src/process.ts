@@ -7,6 +7,7 @@ export interface PiProcessOptions {
   env?: Record<string, string>;
   cwd?: string;
   signal?: AbortSignal;
+  replaceEnv?: boolean;
 }
 
 const terminateTree = async (child: ChildProcessWithoutNullStreams, signal: NodeJS.Signals) => {
@@ -39,7 +40,7 @@ export const startPiProcess = (args: string[], options: PiProcessOptions = {}) =
   const [command, ...prefix] = resolved.command;
   const child = spawn(command, [...prefix, ...args], {
     cwd: options.cwd,
-    env: { ...process.env, ...options.env, ...resolved.env },
+    env: { ...(options.replaceEnv ? {} : process.env), ...options.env, ...resolved.env },
     stdio: ["pipe", "pipe", "pipe"],
     windowsHide: true,
     detached: process.platform !== "win32",

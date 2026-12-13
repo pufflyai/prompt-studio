@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { piBunCommand, readManagedPiVersion, resolvePiCommand } from "./cli";
@@ -33,6 +33,51 @@ test("Windows Pi npm shims use their existing script with Bun", () => {
       managed: () => "private",
     }).command.at(-1),
   ).toBe(entry);
+});
+
+test("a compiled host resolves and launches its installed managed Pi without native package discovery", async () => {
+  const root = mkdtempSync(join(tmpdir(), "pi-compiled-"));
+  try {
+    mkdirSync(join(root, "src"));
+    for (const file of ["cli.ts", "managed-preload.ts"])
+      copyFileSync(new URL(file, import.meta.url), join(root, "src", file));
+    const packageRoot = join(root, "node_modules/@earendil-works/pi-coding-agent");
+    mkdirSync(join(packageRoot, "dist"), { recursive: true });
+    writeFileSync(
+      join(packageRoot, "package.json"),
+      JSON.stringify({
+        name: "@earendil-works/pi-coding-agent",
+        version: "0.79.0",
+        bin: { pi: "dist/cli.js" },
+        exports: { ".": { import: "./dist/index.js" } },
+      }),
+    );
+    writeFileSync(join(packageRoot, "dist/index.js"), "export {};\n");
+    writeFileSync(join(packageRoot, "dist/cli.js"), 'console.log("0.79.0");\n');
+    const launcher = join(root, "launcher.ts"),
+      executable = join(root, process.platform === "win32" ? "compiled.exe" : "compiled");
+    writeFileSync(launcher, "await import(process.argv[2]!);\n");
+    writeFileSync(
+      join(root, "probe.ts"),
+      `
+      import { resolveManagedPiCommand, readManagedPiVersion } from "./src/cli.ts";
+      const {command,env}=resolveManagedPiCommand();
+      const child=Bun.spawn(command,{env:{PATH:"/usr/bin:/bin",...env},stdout:"pipe",stderr:"pipe"});
+      console.log(JSON.stringify({version:readManagedPiVersion(command,env),output:await new Response(child.stdout).text(),exit:await child.exited}));
+    `,
+    );
+    const build = Bun.spawn([process.execPath, "build", "--compile", launcher, "--outfile", executable], {
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    expect(await build.exited).toBe(0);
+    const run = Bun.spawn([executable, join(root, "probe.ts")], { stdout: "pipe", stderr: "pipe" });
+    const output = await new Response(run.stdout).text();
+    expect(await run.exited).toBe(0);
+    expect(JSON.parse(output)).toEqual({ version: "0.79.0", output: "0.79.0\n", exit: 0 });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 const managedBundle = () => {

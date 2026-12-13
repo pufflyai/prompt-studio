@@ -1,10 +1,13 @@
-import { defineCommand, params } from "@pstdio/sdk/extensions";
+import { defineCommand, params, type SessionSubmissionReceipt } from "@pstdio/sdk/extensions";
 import { showAgentState } from "./agent-state";
 import { identityUpdate, memoryApply, ownedAgent, wake, wakePrompt } from "./commands";
 import { openConfiguration, openSettings, runPage } from "./editors";
 import { changed } from "./events";
 import { openExternalApproval } from "./external-approval-ui";
 import { runIndex } from "./indexes";
+import { reflectCommand } from "./learning-commands";
+import { readPolicy } from "./learning-storage";
+import { openLearning } from "./learning-views";
 import { readMemory } from "./memory";
 import { readIdentity } from "./profiles";
 import { configure, create, pause, show } from "./routine-commands";
@@ -15,6 +18,10 @@ import { stateSetEnabled } from "./state-commands";
 
 const agentId = params.text({ required: true, label: "Agent" });
 const cursor = params.text({ label: "Page cursor" });
+const canReflectOnReceipt = (receipt: SessionSubmissionReceipt | null) =>
+  receipt?.status === "completed" && receipt.exitCause === "completed";
+const savedAdmissionStatus = (receipt: SessionSubmissionReceipt | null, status: string) =>
+  receipt?.status ?? (status === "refused" ? "refused" : "receipt-unavailable");
 
 export const activitySubmit = defineCommand({
   id: "ui.activity.submit",
@@ -35,6 +42,7 @@ export const activityList = defineCommand({
   async run(ctx, input) {
     const agent = await ownedAgent(ctx, input.agentId);
     const state = await showAgentState(ctx, agent.id);
+    const learning = state.enabled && (await readPolicy(ctx, agent.id)).enabled;
     const page = await ctx.storage.records.query({
       index: runIndex.name,
       fields: ["id"],
@@ -52,10 +60,11 @@ export const activityList = defineCommand({
           : null;
         const session = !run.admissionKey && run.sessionId ? await ctx.sessions.get(run.sessionId) : null;
         const status = run.admissionKey
-          ? (receipt?.status ?? (run.status === "refused" ? "refused" : "receipt-unavailable"))
+          ? savedAdmissionStatus(receipt, run.status)
           : (session?.status ?? projectRunStatus(ctx.projectId, run.id, run.status));
         // Reuse the verified task, never the older combined instructions/task payload.
         const task = await loadTask(ctx.storage, saved).catch(() => "");
+        const needsResolution = !run.sessionId && ["uncertain", "refused"].includes(run.status);
         return {
           id: run.id,
           createdAt: run.createdAt,
@@ -63,8 +72,9 @@ export const activityList = defineCommand({
           actor: { name: run.triggerKind === "routine" ? "Routine" : "You" },
           markdown: Array.from(task).slice(0, 600).join(""),
           status,
-          canOpen: Boolean(run.sessionId) || run.status === "uncertain" || run.status === "refused",
-          needsResolution: !run.sessionId && (run.status === "uncertain" || run.status === "refused"),
+          canReflect: learning && run.triggerKind !== "learning" && canReflectOnReceipt(receipt),
+          canOpen: Boolean(run.sessionId) || needsResolution,
+          needsResolution,
         };
       }),
     );
@@ -177,6 +187,8 @@ export const uiCommandMap = {
   "routines.show": show,
   "routines.pause": pause,
   "open-settings": openSettings,
+  "learning.open": openLearning,
+  reflect: reflectCommand,
   "open-configuration": openConfiguration,
   "open-external-approval": openExternalApproval,
 };

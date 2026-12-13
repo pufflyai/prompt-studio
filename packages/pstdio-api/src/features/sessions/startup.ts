@@ -84,6 +84,9 @@ const reattachOrphanedSession = async (deps: Deps, session: OrphanedSession, sig
         return;
       const starting = reattachAgentSession(
         {
+          onInitialized: (entry) => {
+            owner = entry;
+          },
           sessionId: session.id,
           projectId: session.project_id ?? undefined,
           agentSessionId: session.agent_session_id!,
@@ -97,7 +100,6 @@ const reattachOrphanedSession = async (deps: Deps, session: OrphanedSession, sig
         },
         deps,
       );
-      owner = deps.sessionService.store.get(session.id);
       await starting;
       return;
     } catch (error) {

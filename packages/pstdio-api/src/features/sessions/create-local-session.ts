@@ -18,6 +18,9 @@ type SessionWorkspace = NonNullable<Awaited<ReturnType<SessionsRouteDeps["worksp
 type LocalSessionInput = Omit<CreateSessionInput, "project_id" | "device_id" | "workspace_id">;
 
 type LocalSessionCaller = {
+  /** Core-only admission marker: preserve the validated restricted model/params without ordinary discovery/defaults. */
+  restricted?: boolean;
+  reservedSessionId?: string;
   kind: "http" | "extension";
   signal?: AbortSignal;
   instructions?: string;
@@ -97,14 +100,18 @@ export const createLocalSession = async (
   if (fromExtension) cwd = await resolveSessionCwd(deps, projectId, workspaceId);
   const submission = await prepareSessionInstructions(deps, cwd, caller, harness, requestSignal);
 
-  const model = await resolveCreateSessionModel(input.model, project, agentId, deps.harnessRegistry, {
-    requestAgentWasOmitted: !input.agent,
-  }).catch((error: unknown) => {
-    if (!fromExtension) throw error;
-    requestSignal?.throwIfAborted();
-    throw new SessionCreateRefused(error);
-  });
-  const params = await resolveHarnessRunParams(deps, { projectId, agentId, model, overrides: input.params });
+  const model = caller.restricted
+    ? input.model
+    : await resolveCreateSessionModel(input.model, project, agentId, deps.harnessRegistry, {
+        requestAgentWasOmitted: !input.agent,
+      }).catch((error: unknown) => {
+        if (!fromExtension) throw error;
+        requestSignal?.throwIfAborted();
+        throw new SessionCreateRefused(error);
+      });
+  const params = caller.restricted
+    ? input.params
+    : await resolveHarnessRunParams(deps, { projectId, agentId, model, overrides: input.params });
 
   const recordCreation = (session: { id: string; title: string; status: string }) =>
     emitActivityEvent(deps, {
@@ -157,6 +164,7 @@ export const createLocalSession = async (
         return createSessionScheduler(deps).createSession({
           projectId,
           workspaceId,
+          sessionId: caller.reservedSessionId,
           submission,
           title: input.title,
           agentId,

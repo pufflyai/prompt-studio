@@ -1,5 +1,3 @@
-import { validateHarnessParams } from "./harness-params";
-
 export { defaultHarnessParams, validateHarnessParams } from "./harness-params";
 
 import type {
@@ -13,13 +11,13 @@ import type {
   HarnessReattachInput,
   HarnessRecoveryInput,
   HarnessRecoveryResult,
+  HarnessRestrictedTargetV1,
   HarnessResumeInput,
   HarnessSession,
   HarnessStartInput,
   PreparedHarnessOperation,
   SessionMessage,
 } from "pstdio-api-contracts";
-import { findAgentModel, resolveAgentModelParams } from "pstdio-api-contracts/agent-model-params";
 import type {
   HarnessAuthentication,
   HarnessAuthenticationChannel,
@@ -40,6 +38,7 @@ import { createHarnessAuthenticationLifetime } from "./harness-authentication";
 import { createHarnessCommandObservations } from "./harness-command-observation";
 import { detectHarness, type HostHarnessDetection } from "./harness-detection";
 import { HarnessDisposedError } from "./harness-disposed-error";
+import { validateHarnessInput } from "./harness-input-validation";
 import { adaptSession, createHarnessOperationPreparation } from "./harness-prepared-operation";
 import { createHarnessCallOwnership } from "./harness-process-ownership";
 import { createHarnessSessionResources, type HarnessSessionResources } from "./harness-session-resources";
@@ -88,6 +87,7 @@ export type HarnessHandle = {
     options?: HarnessCallOptions,
   ): Promise<() => void>;
   capabilities(options?: HarnessCallOptions): Promise<AgentCapability[]>;
+  getRestrictedTarget?(options?: HarnessCallOptions): Promise<HarnessRestrictedTargetV1 | null>;
   detect(options?: HarnessCallOptions): Promise<HostHarnessDetection>;
   getAuthentication?(options?: HarnessCallOptions): Promise<HarnessAuthentication>;
   authenticate?(
@@ -173,16 +173,8 @@ const toHandle = (
   }
   const params = provider.params ?? null;
 
-  const validateInputParams = async (input: HarnessStartInput | HarnessResumeInput, options?: HarnessCallOptions) => {
-    if (!provider.listModels) {
-      validateHarnessParams(params, input.params);
-      return;
-    }
-
-    const models = await calls.once(options, (context) => provider.listModels!(context));
-    const model = findAgentModel(models, input.model);
-    validateHarnessParams(resolveAgentModelParams(params, model), input.params);
-  };
+  const validateInputParams = (input: HarnessStartInput | HarnessResumeInput, options?: HarnessCallOptions) =>
+    validateHarnessInput(provider, input, (operation) => calls.once(options, operation));
 
   return {
     id: record.id,
@@ -199,6 +191,12 @@ const toHandle = (
     supportsFork: typeof provider.fork === "function",
     supportsModels: typeof provider.listModels === "function",
     capabilities: (options) => calls.once(options, (context) => provider.capabilities(context)),
+    ...(provider.getRestrictedTarget
+      ? {
+          getRestrictedTarget: (options?: HarnessCallOptions) =>
+            calls.once(options, (context) => provider.getRestrictedTarget!(context)),
+        }
+      : {}),
     detect: (options) => calls.once(options, (context) => detectHarness(provider, context)),
     ...(provider.getAuthentication
       ? {

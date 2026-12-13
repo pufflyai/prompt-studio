@@ -30,6 +30,7 @@ type HarnessParamsJson = Record<string, string | boolean>;
 const ACTIVE_SESSION_STATUSES = ["in_progress", "awaiting_input"] as const satisfies SessionStatus[];
 
 type CreateInput = {
+  id?: string;
   project_id: string;
   title: string;
   agent: string;
@@ -76,11 +77,11 @@ type UpdateInput = Partial<
 
 const nowTimestamp = () => new Date().toISOString();
 
-const buildRecord = (input: CreateInput) => {
+const buildRecord = (input: CreateInput): SessionRecord => {
   const timestamp = nowTimestamp();
 
-  const record: SessionRecord = {
-    id: crypto.randomUUID(),
+  return {
+    id: input.id ?? crypto.randomUUID(),
     project_id: input.project_id,
     title: input.title,
     status: input.status ?? "in_progress",
@@ -99,8 +100,6 @@ const buildRecord = (input: CreateInput) => {
     created_at: timestamp,
     updated_at: timestamp,
   };
-
-  return record;
 };
 
 const updateSession = async (db: DbClient, id: string, input: UpdateInput) => {

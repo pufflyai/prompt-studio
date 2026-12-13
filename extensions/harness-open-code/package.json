@@ -23,7 +23,8 @@
   },
   "dependencies": {
     "@pstdio/sdk": "0.47.0-preview.sha-39796d3892fb176a0254332998ce50fb36ad155f",
-    "@opencode/cli": "2.2.5"
+    "@opencode/cli": "2.2.5",
+    "jsonc-parser": "3.3.1"
   },
   "devDependencies": {
     "@opencode/client": "2.2.5",

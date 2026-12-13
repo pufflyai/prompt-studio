@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createProjectWork } from "../../services/project-work";
 import { createTestCommandEnvironment } from "../../test-utils/create-test-command-environment";
+import { createTestDocumentStorage } from "../../test-utils/create-test-document-storage";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { createSessionQueueLifecycle } from "../sessions/session-queue-lifecycle";
 import { createTrackedSessionStore } from "../sessions/session-store.test-utils";
@@ -25,6 +26,7 @@ const makeEnabledSources = () => [
 const projectContext = { id: "project-1", name: "Project One", shorthand: "PO" };
 
 const makeStorageService = () => ({
+  ...createTestDocumentStorage(),
   getKv: async () => null,
   setKv: async () => {},
   deleteKv: async () => {},

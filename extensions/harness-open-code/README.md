@@ -21,7 +21,9 @@ If you removed the extension, install it again from **Settings → Project → E
 
 ## Choose OpenCode
 
-Prompt Studio shares one OpenCode server across projects that use this extension. It reconnects to its authenticated server while the runtime is running. If Prompt Studio starts the server, disabling the extension in its last active project or shutting down the runtime stops that server. Disabling one project stops its turns while other projects can keep working. Servers started outside Prompt Studio stay running.
+Sessions with frozen Agent Instructions and memory use an owned OpenCode server configured for their exact session instruction file. Native discovery still loads the existing global, project, nested, and configured instruction files. The task remains the user message, including its original whitespace. Generated session context stays outside the project tree; native credentials, settings, and permissions stay in their existing locations. Idle session release stops only that session’s server; resuming reads its saved native history with the same frozen file.
+
+Other sessions share one OpenCode server across projects that use this extension. It reconnects to its authenticated server while the runtime is running. If Prompt Studio starts the server, disabling the extension in its last active project or shutting down the runtime stops that server. Disabling one project stops its turns while other projects can keep working. Servers started outside Prompt Studio stay running.
 
 Native command definitions are cached for up to 30 seconds per working directory and refreshed after a native command runs. An untouched new conversation does not keep polling command discovery.
 

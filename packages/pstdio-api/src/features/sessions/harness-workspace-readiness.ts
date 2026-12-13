@@ -44,3 +44,11 @@ export const resolveHarnessWorkspace = async (
   }
   return context;
 };
+
+export const resolveHarnessExecutionCwd = (
+  workspace: Awaited<ReturnType<typeof resolveHarnessWorkspace>>,
+  fallback?: string,
+) => {
+  if (!workspace) return fallback;
+  return workspace.executionTarget.kind === "local" ? workspace.executionTarget.rootPath : undefined;
+};

@@ -4,6 +4,12 @@ export const ctx: HarnessContext = {
   extensionId: "pstdio.harness-open-code",
   name: "harness-open-code",
   connections: {
+    oauthStatus: async () => {
+      throw new Error("Unexpected oauthStatus in native fixture");
+    },
+    callTool: async () => {
+      throw new Error("Unexpected callTool in native fixture");
+    },
     request: async () => {
       throw new Error("No connections are configured in this test");
     },

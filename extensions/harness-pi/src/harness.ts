@@ -4,6 +4,9 @@ import { getPiAuthentication, runPiAccountWorker } from "./authentication";
 import { detectPi, requirePiCommand } from "./detection";
 import { readPiHistory } from "./history";
 import { type PiProcessOptions, piRequest, piRequests } from "./process";
+import { cleanupRestrictedPi } from "./restricted-cleanup";
+import { restrictedPiConfig, restrictedPiTarget } from "./restricted-config";
+import { startRestrictedPiTurn } from "./restricted-turn";
 import { startPiTurn } from "./turn";
 
 export const createPiHarness = (options: PiProcessOptions = {}) => {
@@ -11,6 +14,16 @@ export const createPiHarness = (options: PiProcessOptions = {}) => {
   const run = (ctx: HarnessContext, input: HarnessStartInput & { agentSessionId?: string }) => {
     input.signal?.throwIfAborted();
     return request(ctx, async (signal) => {
+      if (input.restriction) {
+        const session = await startRestrictedPiTurn(ctx, {
+          ...input,
+          signal: AbortSignal.any([signal, ...(input.signal ? [input.signal] : [])]),
+        });
+        operations.set(session, ctx.projectId);
+        void session.done.finally(() => operations.delete(session)).catch(() => {});
+        return session;
+      }
+      if (input.agentSessionId?.startsWith("restricted-pi:")) throw new Error("restricted_mode_unsupported");
       const command = await requirePiCommand(ctx, { ...options, cwd: input.cwd, signal });
       input.signal?.throwIfAborted();
       const turn = startPiTurn(input, {
@@ -61,7 +74,24 @@ export const createPiHarness = (options: PiProcessOptions = {}) => {
         ],
       }),
     },
-    capabilities: () => ["SessionFork"],
+    capabilities: async (ctx: HarnessContext) => {
+      if (!restrictedPiConfig() || !ctx.projectId) return ["SessionFork"];
+      try {
+        await cleanupRestrictedPi(ctx);
+      } catch {
+        return ["SessionFork"];
+      }
+      return ["SessionFork", "PromptOnlySessions"];
+    },
+    getRestrictedTarget: async (ctx: HarnessContext) => {
+      if (!ctx.projectId || !restrictedPiConfig()) return null;
+      try {
+        await cleanupRestrictedPi(ctx);
+      } catch {
+        return null;
+      }
+      return restrictedPiTarget();
+    },
     detect: (ctx) => detectPi(ctx, options),
     getAuthentication: (ctx, input) => getPiAuthentication(ctx, input, options),
     authenticate: (ctx, input, channel) =>
@@ -87,6 +117,7 @@ export const createPiHarness = (options: PiProcessOptions = {}) => {
     resume: (ctx, input) => run(ctx, input),
     fork: (ctx, input) =>
       request(ctx, async (signal) => {
+        if (input.agentSessionId.startsWith("restricted-pi:")) throw new Error("restricted_mode_unsupported");
         const command = await requirePiCommand(ctx, { ...options, signal, cwd: input.cwd });
         if (input.messageId) {
           const state = await piRequest("get_state", ["--session", input.agentSessionId], command);
@@ -101,6 +132,7 @@ export const createPiHarness = (options: PiProcessOptions = {}) => {
       }),
     getMessages: (ctx, input) =>
       request(ctx, async (signal) => {
+        if (input.agentSessionId.startsWith("restricted-pi:")) throw new Error("restricted_mode_unsupported");
         const command = await requirePiCommand(ctx, { ...options, signal, cwd: input.cwd });
         const data = await piRequest("get_state", ["--session", input.agentSessionId], command);
         if (typeof data.sessionFile !== "string") throw new Error("Pi did not return its session history file.");

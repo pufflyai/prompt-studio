@@ -13,6 +13,17 @@ const finalizeCancellation = async (sessionId: string, entry: ActiveSession | nu
   deps.sessionService.store.remove(sessionId, entry);
 };
 
+const retainCancellationCleanup = (
+  session: HarnessSession,
+  deps: CancellationDeps,
+  sessionId: string,
+  entry: ActiveSession | null,
+) => {
+  if (!entry) return;
+  entry.cancellationCleanup = () => finalizeCancellation(sessionId, entry, deps);
+  deps.sessionService.store.setSession(sessionId, session, entry);
+};
+
 export class SessionCancellationCleanupError extends Error {
   constructor(readonly cause: unknown) {
     super(`Session cancellation cleanup failed: ${cause instanceof Error ? cause.message : String(cause)}`);
@@ -40,7 +51,7 @@ export const bindSessionCancellation = async (
           { err: error, event: "session.abort_stop.failed", session_id: sessionId },
           "Failed to stop harness session after its request was cancelled",
         );
-        if (entry) deps.sessionService.store.setSession(sessionId, session, entry);
+        retainCancellationCleanup(session, deps, sessionId, entry);
         throw new SessionCancellationCleanupError(error);
       }
       if (deps.sessionService.store.get(sessionId) === entry) {
@@ -85,7 +96,7 @@ export const rejectPersistedSessionCancellation = async (
       { err: error, event: "session.persisted_cancel_stop.failed", session_id: sessionId },
       "Failed to stop a harness session accepted after persisted cancellation",
     );
-    if (entry) deps.sessionService.store.setSession(sessionId, session, entry);
+    retainCancellationCleanup(session, deps, sessionId, entry);
     throw new SessionCancellationCleanupError(error);
   }
 
@@ -106,9 +117,31 @@ export const rejectStoreSessionCancellation = async (
       { err: error, event: "session.install_after_cancel_stop.failed", session_id: sessionId },
       "Failed to stop a harness session installed after cancellation",
     );
+    retainCancellationCleanup(session, deps, sessionId, entry);
     throw new SessionCancellationCleanupError(error);
   }
 
   await finalizeCancellation(sessionId, entry, deps);
   throw new DOMException("Session was cancelled.", "AbortError");
+};
+
+/** Install before awaiting startup, so cancellation cannot acknowledge an unseen
+ * native handle that a delayed provider.start may still return. */
+export const withStartupCleanup = async <T>(
+  entry: ActiveSession,
+  signal: AbortSignal | undefined,
+  operation: (startupSignal: AbortSignal) => Promise<T>,
+): Promise<T> => {
+  const cleanup = Promise.withResolvers<void>();
+  entry.startupCleanup = cleanup.promise;
+  entry.startupAbort = new AbortController();
+  try {
+    return await operation(AbortSignal.any([entry.startupAbort.signal, ...(signal ? [signal] : [])]));
+  } finally {
+    cleanup.resolve();
+    if (entry.startupCleanup === cleanup.promise) {
+      delete entry.startupCleanup;
+      delete entry.startupAbort;
+    }
+  }
 };
