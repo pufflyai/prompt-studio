@@ -67,39 +67,3 @@ export async function chooseReviewHarness(
     throw new Error("The review executor changed or is unavailable. Select its current destination and model.");
   return selected;
 }
-
-export async function reviewTargetChoices(
-  ctx: ExtensionContextBase,
-  selected?: RestrictedSessionQualifiedTargetV1,
-  cursor?: string,
-) {
-  const api = ctx.sessions.restricted;
-  const page = (await api?.qualifiedTargets?.({ limit: 50, cursor })) ?? { items: [], nextCursor: null };
-  // Keep the saved choice inspectable even when unavailable or outside this page.
-  // A new admission still requires a fresh, equal qualified target.
-  if (selected && !page.items.some(({ id }) => id === selected.id)) page.items.push(selected);
-  return page;
-}
-
-export async function reviewTargetPageControlId(cursor?: string) {
-  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(cursor ?? ""));
-  return `targetPage:${Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
-}
-
-export const reviewTargetSelectionValue = (target?: RestrictedSessionQualifiedTargetV1) =>
-  target ? JSON.stringify([target.harness.harnessId, target.id]) : "";
-export const reviewTargetPageActionValue = (action: "next" | "first", cursor?: string) =>
-  JSON.stringify([action, cursor ?? ""]);
-export function readReviewTargetSelection(value: unknown) {
-  if (!value) return { reviewHarnessId: "", reviewTargetId: "" };
-  const [reviewHarnessId, reviewTargetId] = z
-    .tuple([z.string().min(1).max(160), z.string().min(1).max(160)])
-    .parse(JSON.parse(z.string().max(512).parse(value)));
-  return { reviewHarnessId, reviewTargetId };
-}
-export function readReviewTargetPageAction(value: unknown) {
-  const [action, cursor] = z
-    .tuple([z.enum(["next", "first"]), z.string().max(512)])
-    .parse(JSON.parse(z.string().max(1200).parse(value)));
-  return { action, cursor: cursor || undefined };
-}

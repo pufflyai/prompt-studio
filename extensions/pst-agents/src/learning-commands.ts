@@ -12,6 +12,7 @@ const proposalId = params.text({ required: true, resolvedFrom: "resource", label
 const revision = params.text({ required: true, label: "Observed proposal revision" });
 export const configureLearningCommand = defineCommand({
   id: "learning.configure",
+  requiresOwnerConfirmation: true,
   title: "Configure learning",
   cli: true,
   params: {
@@ -24,7 +25,7 @@ export const configureLearningCommand = defineCommand({
   },
   run: configureLearning,
 });
-const learningTargetsCommand = defineCommand({
+export const learningTargetsCommand = defineCommand({
   id: "learning.targets",
   title: "List qualified review executors",
   cli: true,
@@ -79,6 +80,7 @@ export const learningShowCommand = defineCommand({
 const decisionCommand = (decision: "approve" | "reject") =>
   defineCommand({
     id: `learning.${decision}`,
+    requiresOwnerConfirmation: true,
     title: decision === "approve" ? "Approve proposed memory" : "Reject proposed memory",
     cli: true,
     params: {

@@ -15,9 +15,12 @@ import { openExternalApproval } from "./external-approval-ui";
 import { approveExternal } from "./external-targets";
 import { runIndex } from "./indexes";
 import {
+  configureLearningCommand,
   learningApproveCommand,
+  learningPolicyCommand,
   learningRejectCommand,
   learningShowCommand,
+  learningTargetsCommand,
   reflectCommand,
 } from "./learning-commands";
 import { openPolicy } from "./learning-settings";
@@ -309,6 +312,9 @@ export const uiCommandMap = {
   "routines.run": runRoutine,
   "open-settings": openSettings,
   "ui.proposals.list": proposalsList,
+  "learning.configure": configureLearningCommand,
+  "learning.policy": learningPolicyCommand,
+  "learning.targets": learningTargetsCommand,
   "learning.open": openLearning,
   "learning.open-settings": openPolicy,
   "learning.show": learningShowCommand,

@@ -7,12 +7,17 @@ import { memoryApply } from "./commands";
 import { agentIndex, memoryIndex, runIndex } from "./indexes";
 import { admitLearning, decideLearning, processLearning } from "./learning";
 import { learningCompletionHook, learningDispatch } from "./learning-automation";
-import { learningApproveCommand, learningRejectCommand } from "./learning-commands";
+import {
+  configureLearningCommand,
+  learningApproveCommand,
+  learningRejectCommand,
+  learningShowCommand,
+  learningTargetsCommand,
+} from "./learning-commands";
 import { collectLearning } from "./learning-retention";
 import { policyView } from "./learning-settings";
 import { configureLearning, learningIndex, readLearning, readPolicy } from "./learning-storage";
-import { reviewTargetPageActionValue, reviewTargetSelectionValue } from "./learning-targets";
-import { proposalView } from "./learning-views";
+
 import { applyMemory, readMemory } from "./memory";
 import { createAgent, loadAgent } from "./profiles";
 import { memoryKey } from "./storage";
@@ -572,7 +577,7 @@ describe("owner-only learning changes", () => {
     });
 });
 
-test("requires an explicit native approval choice and preserves the dialog on errors", async () => {
+test("owner commands keep proposal markdown intact and require explicit confirmation", async () => {
   const f = await fixture();
   await f.enable();
   const markdown = "---\nsource: project guidance\n---\n\nUse public APIs\n\n<!-- Keep the note visible. -->";
@@ -585,48 +590,18 @@ test("requires an explicit native approval choice and preserves the dialog on er
   const r = await admitLearning(f.ctx, "foreground");
   await processLearning(f.ctx, r!.id);
   const p = (await readLearning(f.ctx, r!.id)).review;
-  const renderer = {
-    rendererId: "proposal",
-    resource: {
-      type: "agent-learning",
-      id: p.id,
-      projectId: "project",
-      extensionId: "pstdio.agents",
-      metadata: { revision: p.revision },
-    },
-  };
-  const body = proposalView.body;
-  if (body.kind !== "controls" || !body.onApply) throw new Error("Missing proposal controls");
-  const form = await body.query(f.ctx, { renderer });
-  expect(form.params?.find((param) => param.id === "after")).toMatchObject({
-    defaultValue: markdown,
-    type: "text",
-    readOnly: true,
-    singleLine: false,
+  for (const command of [learningApproveCommand, learningRejectCommand, configureLearningCommand])
+    expect(command.requiresOwnerConfirmation).toBe(true);
+  expect(await learningShowCommand.run(f.ctx, { proposalId: p.id })).toMatchObject({
+    after: markdown,
+    state: "pending",
   });
-  expect(form.params?.find((param) => param.id === "decision")).toMatchObject({
-    defaultValue: "",
-    options: [
-      { id: "approve", name: "Approve proposed memory" },
-      { id: "reject", name: "Reject proposed memory" },
-    ],
-  });
-  await expect(body.onApply(f.ctx, { renderer, values: { decision: "" } })).rejects.toThrow("Choose Approve or Reject");
+  const params = { proposalId: p.id, expectedRevision: p.revision, expectedMemoryRevision: p.memoryRevision };
+  await expect(learningApproveCommand.run(f.ctx, { ...params, expectedRevision: "stale" })).rejects.toThrow();
   expect((await readMemory(f.ctx.storage, f.agent.id)).markdown).toBe("");
-  f.ctx.commands.execute = async (command, input) => {
-    const action = command.id === learningApproveCommand.id ? learningApproveCommand : learningRejectCommand;
-    return { ok: true, status: "success", value: await action.run(f.ctx, input.params as never) } as never;
-  };
-  let navigationRequests = 0;
-  f.ctx.navigation.open = () => {
-    navigationRequests++;
-  };
-  await body.onApply(f.ctx, { renderer, values: { decision: "approve" } });
+  await learningApproveCommand.run(f.ctx, params);
   expect((await readMemory(f.ctx.storage, f.agent.id)).markdown).toBe(markdown);
-  expect(navigationRequests).toBe(0);
-  const applied = await body.query(f.ctx, { renderer });
-  expect(applied.readOnly).toBe(true);
-  expect(applied.params?.some((param) => param.id === "decision")).toBe(false);
+  expect((await readLearning(f.ctx, p.id)).review.state).toBe("applied");
 });
 
 describe("learning publication races", () => {
@@ -1054,7 +1029,7 @@ for (const change of ["disable", "replace-target"] as const)
     }
   });
 
-test("native executor chooser continues past an empty bounded provider page", async () => {
+test("owner executor chooser continues past an empty bounded provider page", async () => {
   const f = await fixture();
   const cursors: Array<string | undefined> = [];
   f.ctx.sessions.restricted!.qualifiedTargets = async ({ cursor } = {}) => {
@@ -1063,85 +1038,43 @@ test("native executor chooser continues past an empty bounded provider page", as
       ? { items: [f.reviewTarget()], nextCursor: null }
       : { items: [], nextCursor: "after-fifty-handles" };
   };
-  const renderer = { resource: { id: f.agent.id, metadata: { revision: "off" } } } as never;
-  expect("onValueChange" in policyView.body).toBe(false);
-  const first = await policyView.body.query(f.ctx, { renderer });
-  expect(first.params?.find(({ id }) => id === "reviewTargetId")).toMatchObject({ options: [] });
-  const firstPager = first.params?.find((param) => param.type === "actions");
-  expect(firstPager).toMatchObject({
-    defaultValue: "",
-    options: [{ id: reviewTargetPageActionValue("next"), name: "More review executors" }],
-  });
-  if (!firstPager) throw new Error("Missing first pager.");
-  const navigations: Parameters<typeof f.ctx.navigation.open>[0][] = [];
-  f.ctx.navigation.open = (target) => {
-    navigations.push(target);
-  };
-  await policyView.body.onApply!(f.ctx, { renderer, values: { [firstPager.id]: reviewTargetPageActionValue("next") } });
-  const navigation = navigations[0];
-  if (navigation?.kind !== "dialog" || !navigation.resource) throw new Error("Missing next executor dialog.");
-  expect(navigation.resource.metadata?.targetCursor).toBe("after-fifty-handles");
-  const nextRenderer = { rendererId: "learning-settings", resource: navigation.resource };
-  const next = await policyView.body.query(f.ctx, { renderer: nextRenderer });
-  expect(next.params?.find(({ id }) => id === "reviewTargetId")).toMatchObject({
-    options: [{ id: reviewTargetSelectionValue(f.reviewTarget()) }],
-  });
-  const nextPager = next.params?.find((param) => param.type === "actions");
-  expect(nextPager).toMatchObject({
-    defaultValue: "",
-    options: [{ id: reviewTargetPageActionValue("first", "after-fifty-handles"), name: "First review executors" }],
-  });
-  expect(nextPager?.id).not.toBe(firstPager.id);
-  if (!nextPager) throw new Error("Missing next pager.");
-  await policyView.body.onApply!(f.ctx, {
-    renderer,
-    values: { [nextPager.id]: reviewTargetPageActionValue("first", "after-fifty-handles") },
-  });
-  expect(navigations[1]).toMatchObject({ resource: { metadata: { revision: "off" } } });
-  expect((await readPolicy(f.ctx, f.agent.id)).revision).toBe("off");
+  expect(policyView.body.kind).toBe("webview");
+  const agentId = f.agent.id;
+  const first = await learningTargetsCommand.run(f.ctx, { agentId, limit: 50 });
+  if (!first || !("items" in first)) throw new Error("Missing first page");
+  expect(first).toMatchObject({ items: [], nextCursor: "after-fifty-handles" });
+  const next = await learningTargetsCommand.run(f.ctx, { agentId, limit: 50, cursor: first.nextCursor! });
+  expect(next).toMatchObject({ items: [f.reviewTarget()], nextCursor: null });
+  expect((await readPolicy(f.ctx, agentId)).revision).toBe("off");
   const target = f.reviewTarget();
-  f.ctx.commands.execute = (async (_ref, { params }) => {
-    try {
-      return { ok: true, value: await configureLearning(f.ctx, params as Parameters<typeof configureLearning>[1]) };
-    } catch (error) {
-      return { ok: false, reason: (error as Error).message };
-    }
-  }) as typeof f.ctx.commands.execute;
+  const enable = (choice: typeof target) =>
+    configureLearningCommand.run(f.ctx, {
+      agentId,
+      expectedRevision: "off",
+      enabled: true,
+      maxReviewsPerDay: 10,
+      reviewTargetId: choice.id,
+      reviewHarnessId: choice.harness.harnessId,
+    });
   for (const forged of [
     { ...target, harness: { ...target.harness, harnessId: "unselected-harness" } },
     { ...target, id: "qualified-v1:forged" },
   ])
-    await expect(
-      policyView.body.onApply!(f.ctx, {
-        renderer,
-        values: { reviewTargetId: reviewTargetSelectionValue(forged), enabled: true, maxReviewsPerDay: 10 },
-      }),
-    ).rejects.toThrow("changed or is unavailable");
+    await expect(enable(forged)).rejects.toThrow("changed or is unavailable");
   f.changeReviewTarget();
-  await expect(
-    policyView.body.onApply!(f.ctx, {
-      renderer,
-      values: { reviewTargetId: reviewTargetSelectionValue(target), enabled: true, maxReviewsPerDay: 10 },
-    }),
-  ).rejects.toThrow("changed or is unavailable");
-  expect((await readPolicy(f.ctx, f.agent.id)).enabled).toBe(false);
-  await policyView.body.onApply!(f.ctx, {
-    renderer,
-    values: { reviewTargetId: reviewTargetSelectionValue(f.reviewTarget()), enabled: true, maxReviewsPerDay: 10 },
+  await expect(enable(target)).rejects.toThrow("changed or is unavailable");
+  expect((await readPolicy(f.ctx, agentId)).enabled).toBe(false);
+  const updated = await enable(f.reviewTarget());
+  expect(updated.enabled).toBe(true);
+  await configureLearningCommand.run(f.ctx, {
+    agentId,
+    expectedRevision: updated.revision,
+    enabled: false,
+    maxReviewsPerDay: 10,
+    reviewHarnessId: "",
+    reviewTargetId: "",
   });
-  expect((await readPolicy(f.ctx, f.agent.id)).enabled).toBe(true);
-  await policyView.body.onApply!(f.ctx, {
-    renderer: {
-      rendererId: "learning-settings",
-      resource: {
-        type: "persistent-agent",
-        id: f.agent.id,
-        metadata: { revision: (await readPolicy(f.ctx, f.agent.id)).revision },
-      },
-    },
-    values: { reviewTargetId: "", enabled: false, maxReviewsPerDay: 10 },
-  });
-  expect((await readPolicy(f.ctx, f.agent.id)).enabled).toBe(false);
-  expect((await readPolicy(f.ctx, f.agent.id)).reviewHarness).toBeUndefined();
-  expect(cursors.every((cursor) => cursor === undefined || cursor === "after-fifty-handles")).toBe(true);
+  expect((await readPolicy(f.ctx, agentId)).enabled).toBe(false);
+  expect((await readPolicy(f.ctx, agentId)).reviewHarness).toBeUndefined();
+  expect(cursors).toEqual([undefined, "after-fifty-handles"]);
 });
