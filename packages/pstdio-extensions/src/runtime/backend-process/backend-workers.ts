@@ -11,7 +11,7 @@ import {
   writeCachedDefinition,
 } from "./definition-cache";
 import { backendWorkerCommand, createBackendWorkerPool } from "./pool";
-import { BackendUnavailableError, recordBackendStop } from "./protocol";
+import { BackendUnavailableError, ExtensionDefinitionMismatchError, recordBackendStop } from "./protocol";
 import { type BackendWorker, startBackendWorker } from "./supervisor";
 
 type Revision = DefinitionRevision & { manifest: { id: string } };
@@ -155,9 +155,7 @@ const acquireMatching = async (source: Source, generation: Generation, revision:
   // The entry reports a different definition each time it loads. The next load reads it again.
   forgetCachedDefinition(revision.id);
   await pool.retire(workerKey);
-  throw new BackendUnavailableError(
-    "The extension reported a different definition than when it was loaded. Reload the extension.",
-  );
+  throw new ExtensionDefinitionMismatchError(revision.manifest.id);
 };
 
 /**

@@ -10,6 +10,7 @@ import {
 import { dispatchExtensionEventHandler, dispatchExtensionEventRoute } from "./endpoints/dispatch-extension-event";
 import { enableInstalledExtensionHandler, enableInstalledExtensionRoute } from "./endpoints/enable-installed-extension";
 import { executeExtensionCommandHandler, executeExtensionCommandRoute } from "./endpoints/execute-extension-command";
+import { exportProjectExtensionHandler, exportProjectExtensionRoute } from "./endpoints/export-project-extension";
 import {
   getExtensionArtifactImageUrlHandler,
   getExtensionArtifactImageUrlRoute,
@@ -164,6 +165,7 @@ const registerProjectExtensionRoutes = (
   routes: ExtensionRoutes,
   deps: ProjectExtensionLifecycleRouteDeps & ExtensionWebviewMetadataDeps,
 ) => {
+  routes.openapi(exportProjectExtensionRoute, exportProjectExtensionHandler(deps));
   routes.openapi(listProjectExtensionsRoute, listProjectExtensionsHandler(deps));
   routes.openapi(installExtensionRoute, installExtensionHandler(deps));
   routes.openapi(extensionDiagnosticsRoute, extensionDiagnosticsHandler(deps));

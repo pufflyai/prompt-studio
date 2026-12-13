@@ -120,7 +120,8 @@ export const resolveOverlayDialogRenderState = (
 };
 
 export const resolvePageDialogLayout = (pageDialog: boolean, bodyKind?: string) => {
-  const fill = pageDialog && ["dataTable", "kanban", "resourceList", "tree", "file"].includes(bodyKind ?? "");
+  const fill =
+    pageDialog && ["dataTable", "kanban", "resourceList", "tree", "file", "webview"].includes(bodyKind ?? "");
   return {
     fill,
     contentHeight: fill ? "70dvh" : undefined,

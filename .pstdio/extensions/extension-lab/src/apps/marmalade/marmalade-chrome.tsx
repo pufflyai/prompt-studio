@@ -8,9 +8,9 @@ export const MarmaladeNav = () => {
   return (
     <HStack h="full" px="sm" gap="sm">
       <BackToProject />
-      <ExampleIcon name="Image" />
-      <Text textStyle="label/M/medium">Marmalade</Text>
-      <Text textStyle="label/S/regular" color="fg.muted" truncate>
+      <ExampleIcon name="Brush" size={14} />
+      <Text fontWeight="bold">Marmalade</Text>
+      <Text color="fg.muted" truncate>
         {title}
       </Text>
       <Box flex="1" />
@@ -30,13 +30,13 @@ export const MarmaladeStatus = () => {
   const layers = useMarmalade((projection) => projection.state.document.layers.length);
   const selected = useMarmalade((projection) => projection.state.selectedIds.length);
   return (
-    <HStack h="full" px="sm" gap="md" aria-label="Marmalade status">
-      <Text textStyle="label/XS">{zoom}%</Text>
-      <Text textStyle="label/XS" color="fg.muted">
-        {width} × {height} · RGB/8
+    <HStack h="full" px="sm" gap="md" fontSize="xs" aria-label="Marmalade status">
+      <Text>
+        {width} × {height} px
       </Text>
-      <Text textStyle="label/XS" color="fg.muted">
-        {layers} layers · {selected} selected
+      <Text color="fg.muted">{zoom}%</Text>
+      <Text ms="auto">
+        {layers} layers{selected > 1 ? ` · ${selected} selected` : ""}
       </Text>
     </HStack>
   );

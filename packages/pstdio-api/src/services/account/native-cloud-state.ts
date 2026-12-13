@@ -59,12 +59,17 @@ export const createNativeCloudState = () => {
     }
   };
 
+  const snapshotFor = (login: ScopedDeviceLogin) => {
+    const snapshot = login.userId ? teams.get(login.accountId) : personal;
+    return matchesManagerLogin(snapshot, { ...login, ...signedInIdentity(login) }) ? snapshot : undefined;
+  };
   return {
     online: () => online,
     personal: () => personal,
-    snapshot: (login: ScopedDeviceLogin) => {
-      const snapshot = login.userId ? teams.get(login.accountId) : personal;
-      return matchesManagerLogin(snapshot, { ...login, ...signedInIdentity(login) }) ? snapshot : undefined;
+    snapshot: snapshotFor,
+    membershipRemoved(login: ScopedDeviceLogin, id: string) {
+      const snapshot = snapshotFor(login);
+      if (snapshot) snapshot.ids = snapshot.ids.filter((member) => member !== id);
     },
     projectsFor: (login: DeviceLogin | null) =>
       matchesManagerLogin(personal, login) ? scopesFor(login).flatMap(({ ids }) => ids) : undefined,

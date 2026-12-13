@@ -78,7 +78,7 @@ export const MarmaladeSelectionProperties = ({ state }: { state: MarmaladeState 
     changes,
   });
   return (
-    <Stack p="sm" gap="sm" minW="0" key={layers.map((layer) => layer.id).join(":")}>
+    <Stack gap="sm" minW="0" key={layers.map((layer) => layer.id).join(":")}>
       {layers.length > 1 && (
         <Text textStyle="label/XS" color="fg.muted">
           {layers.length} layers selected
@@ -92,8 +92,8 @@ export const MarmaladeSelectionProperties = ({ state }: { state: MarmaladeState 
       <Stack gap="xs">
         <NumberInput
           id="marmalade-selection-opacity"
-          name="Layer opacity"
-          description="Opacity of selected layers"
+          name="Opacity"
+          description=""
           unit="%"
           min={0}
           max={100}
@@ -117,7 +117,7 @@ export const MarmaladeSelectionProperties = ({ state }: { state: MarmaladeState 
       <SelectionInput
         id="marmalade-blend-mode"
         name="Blend mode"
-        description="How selected layers combine"
+        description=""
         defaultValue={includesGroup || mixedBlend ? "" : blend}
         placeholder={includesGroup ? "Individual layers only" : blendPlaceholder}
         readOnly={includesGroup}
