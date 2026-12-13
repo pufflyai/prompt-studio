@@ -1,8 +1,5 @@
 ---
 "pstdio": patch
-"harness-claude-code": patch
-"harness-codex": patch
-"harness-open-code": patch
 "harness-pi": patch
 ---
 

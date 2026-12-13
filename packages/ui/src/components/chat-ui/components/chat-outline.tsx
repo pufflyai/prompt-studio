@@ -41,6 +41,11 @@ interface ChatOutlineProps {
 // Turns sit 16px apart and close up to 4px as a conversation grows, so the outline fits the panel's height.
 const outlineEntryPitch = { max: 16, min: 4 };
 
+const outlineButtonIndex = (target: EventTarget | null) => {
+  const button = target instanceof Element ? target.closest<HTMLButtonElement>("[data-outline-entry]") : null;
+  if (button) return Number(button.dataset.outlineEntry);
+};
+
 export const ChatOutline = ({ host, rows, active, onJump }: ChatOutlineProps) => {
   const entries = getOutlineEntries(rows);
   const [selectedEntryId, setSelectedEntryId] = useState<string>();
@@ -77,7 +82,9 @@ export const ChatOutline = ({ host, rows, active, onJump }: ChatOutlineProps) =>
   useLayoutEffect(() => {
     if (pendingFocus.current !== null) focusEntry(pendingFocus.current);
   });
-  const moveFocus = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+  const moveFocus = (event: KeyboardEvent<HTMLElement>) => {
+    const index = outlineButtonIndex(event.target);
+    if (index === undefined) return;
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     let next: number;
     if (event.key === "Home") next = 0;
@@ -102,7 +109,22 @@ export const ChatOutline = ({ host, rows, active, onJump }: ChatOutlineProps) =>
   }, [activeEntry, virtualizer]);
 
   return createPortal(
-    <Box as="nav" aria-label="Conversation outline" w="full" h="full" maxH="full" display="flex">
+    <Box
+      as="nav"
+      aria-label="Conversation outline"
+      w="full"
+      h="full"
+      maxH="full"
+      display="flex"
+      onKeyDown={moveFocus}
+      onClick={(event) => {
+        const index = outlineButtonIndex(event.target);
+        if (index === undefined) return;
+        const entry = entries[index];
+        setSelectedEntryId(entry.id);
+        onJump(entry.index);
+      }}
+    >
       <ScrollArea
         viewportRef={viewport}
         w="full"
@@ -116,32 +138,13 @@ export const ChatOutline = ({ host, rows, active, onJump }: ChatOutlineProps) =>
             const entry = entries[item.index];
             return (
               <Box key={item.key} data-index={item.index} position="absolute" w="full" style={{ top: item.start }}>
-                <Tooltip
-                  openDelay={0}
-                  closeDelay={0}
-                  positioning={{ placement: "right" }}
-                  content={
-                    <Stack gap="2xs" maxW="xs">
-                      <Text lineClamp={2}>{entry.prompt}</Text>
-                      {entry.reply && <Text lineClamp={3}>{entry.reply}</Text>}
-                    </Stack>
-                  }
-                >
-                  <chakra.button
-                    type="button"
-                    data-outline-entry={item.index}
-                    onKeyDown={(event) => moveFocus(event, item.index)}
-                    aria-label={entry.prompt}
-                    aria-current={activeEntry === item.index ? "location" : undefined}
-                    style={{ height: pitch }}
-                    onClick={() => {
-                      setSelectedEntryId(entry.id);
-                      onJump(entry.index);
-                    }}
-                  >
-                    <Box as="span" />
-                  </chakra.button>
-                </Tooltip>
+                <ChatOutlineButton
+                  index={item.index}
+                  prompt={entry.prompt}
+                  reply={entry.reply}
+                  pitch={pitch}
+                  active={activeEntry === item.index}
+                />
               </Box>
             );
           })}
@@ -149,5 +152,40 @@ export const ChatOutline = ({ host, rows, active, onJump }: ChatOutlineProps) =>
       </ScrollArea>
     </Box>,
     host,
+  );
+};
+
+interface ChatOutlineButtonProps {
+  index: number;
+  prompt: string;
+  reply?: string;
+  pitch: number;
+  active: boolean;
+}
+
+const ChatOutlineButton = (props: ChatOutlineButtonProps) => {
+  const { index, prompt, reply, pitch, active } = props;
+  return (
+    <Tooltip
+      openDelay={0}
+      closeDelay={0}
+      positioning={{ placement: "right" }}
+      content={
+        <Stack gap="2xs" maxW="xs">
+          <Text lineClamp={2}>{prompt}</Text>
+          {reply && <Text lineClamp={3}>{reply}</Text>}
+        </Stack>
+      }
+    >
+      <chakra.button
+        type="button"
+        data-outline-entry={index}
+        aria-label={prompt}
+        aria-current={active ? "location" : undefined}
+        style={{ height: pitch }}
+      >
+        <Box as="span" />
+      </chakra.button>
+    </Tooltip>
   );
 };

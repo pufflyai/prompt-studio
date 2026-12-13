@@ -101,12 +101,12 @@ const requiredEditedRows = (
   integrations: ReturnType<typeof selectCiTests>["packagedMatrix"],
 ) => {
   const covered = new Set<string>();
-  const packagedBrowserFiles = new Set<string>();
+  const packagedQuarantineFiles = new Set<string>();
   for (const row of integrations) {
     for (const file of JSON.parse(row.files) as string[]) {
       const path = `packages/e2e/${file}`;
       covered.add(path);
-      if (row.suite === "browser") packagedBrowserFiles.add(path);
+      if (row.suite === "browser" || row.suite === "cli") packagedQuarantineFiles.add(path);
     }
   }
   for (const row of source.databaseMatrix) {
@@ -131,7 +131,7 @@ const requiredEditedRows = (
   const edited = input.tests.filter(
     (file) =>
       input.changedFiles.includes(file) &&
-      !packagedBrowserFiles.has(file) &&
+      !packagedQuarantineFiles.has(file) &&
       priorityFromFile(file) !== "P3" &&
       !file.startsWith("clients/desktop/"),
   );

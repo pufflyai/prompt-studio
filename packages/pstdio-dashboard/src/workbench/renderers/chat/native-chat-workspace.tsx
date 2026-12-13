@@ -5,7 +5,7 @@ import { NativeChatResources } from "./native-chat-status";
 
 export interface NativeChatWorkspaceProps {
   conversation: ChatRendererSnapshot;
-  draft: ChatDraft;
+  draft: Pick<ChatDraft, "values">;
   initializing?: boolean;
   run: ChatSession["run"];
   /** Native owner updates synchronously; command dispatch follows the accepted local edit. */
