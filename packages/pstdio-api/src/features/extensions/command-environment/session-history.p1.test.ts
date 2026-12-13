@@ -179,3 +179,23 @@ test("rejects submillisecond precision in either history date bound instead of r
     );
   }
 });
+
+test("keeps a UTF-8 match for the next page when the remaining budget is too small", async () => {
+  const f = await fixture([message("1", "😀"), message("2", "😀")]);
+  const query = { selection: { sessionIds: [f.session.id] }, query: "😀", maxBytes: 5 };
+  const page = await f.api.search(query);
+  expect(page.items.map((item) => item.messageId)).toEqual(["1"]);
+  const next = await f.api.search({ ...query, cursor: page.nextCursor! });
+  expect(next.items).toMatchObject([{ messageId: "2", excerpt: "😀" }]);
+  const tooSmall = await f.api.search({ ...query, maxBytes: 1 });
+  expect(tooSmall).toMatchObject({ items: [], coverage: "partial", nextCursor: null });
+});
+
+test("rejects malformed or outdated continuation when a completed session resumes", async () => {
+  const f = await fixture([message("1", "one"), message("2", "two")]);
+  const query = { selection: { sessionIds: [f.session.id] }, limit: 1, outcome: "completed" as const };
+  const first = await f.api.search(query);
+  await expect(f.api.search({ ...query, cursor: first.nextCursor + "." })).rejects.toThrow("stale_history_cursor");
+  await sessions.updateStatus(f.session.id, "in_progress");
+  await expect(f.api.search({ ...query, cursor: first.nextCursor! })).rejects.toThrow("stale_history_cursor");
+});

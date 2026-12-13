@@ -53,7 +53,7 @@ export function decodeHistoryCursor(token: string | undefined, queryHash: string
   if (!token) return { queryHash, selectionIndex: 0 };
   try {
     const [data, signature, extra] = token.split(".");
-    if (!data || !signature || extra) throw new Error();
+    if (!data || !signature || extra !== undefined) throw new Error();
     const expected = createHmac("sha256", cursorSecret).update(data).digest();
     const observed = Buffer.from(signature, "base64url");
     if (expected.length !== observed.length || !timingSafeEqual(expected, observed)) throw new Error();

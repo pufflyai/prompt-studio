@@ -122,7 +122,11 @@ const unavailablePage = (sessionId: string, nextCursor: string | null): SessionH
   unavailable: [{ sessionId, code: "checkpoint_unavailable" }],
   scannedBytes: 0,
 });
-const matchesOutcome = (outcome: string | undefined, status: string) => !outcome || status === outcome;
+function matchesOutcome(outcome: string | undefined, status: string, cursor: HistoryCursor) {
+  if (!outcome || status === outcome) return true;
+  if (cursor.fingerprint) throw new Error("stale_history_cursor");
+  return false;
+}
 const emptyPage = (): SessionHistoryPage => ({
   items: [],
   nextCursor: null,
@@ -144,9 +148,17 @@ function appendMessages(
     if (!state.foundMessage) continue;
     const hit = matchingHit(message, id, query, query.maxBytes - state.usedBytes);
     if (!hit) continue;
+    // A one-message read can be retried from its prior checkpoint on a fresh page.
+    if (hit.truncated && state.usedBytes && query.maxBytes - state.usedBytes < excerptBudget) return false;
+    if (!hit.excerpt) {
+      result.coverage = "partial";
+      if (!result.unavailable.length) result.unavailable.push({ sessionId: id, code: "oversized_message" });
+      continue;
+    }
     state.usedBytes += textBytes.encode(hit.excerpt).byteLength;
     result.items.push(hit);
   }
+  return true;
 }
 async function scanCheckpoint(
   path: string,
@@ -174,12 +186,12 @@ async function scanCheckpoint(
       signal,
     });
     result.scannedBytes += page.scannedBytes;
+    if (!appendMessages(page.values, id, query, state, result, messageId)) break;
     position = page.cursor ?? undefined;
     if (page.omittedValues || position?.skipping) {
       result.coverage = "partial";
       if (!result.unavailable.length) result.unavailable.push({ sessionId: id, code: "oversized_message" });
     }
-    appendMessages(page.values, id, query, state, result, messageId);
     if (!page.cursor) {
       done = true;
       break;
@@ -250,7 +262,7 @@ export const createSessionHistoryApi = (deps: ExtensionsRouteDeps, scope: Sessio
     };
     const id = selected.id;
     const session = await read(() => requireReadableSession(id));
-    if (!matchesOutcome(query.outcome, session.status)) {
+    if (!matchesOutcome(query.outcome, session.status, cursor)) {
       result.nextCursor = nextSession();
       return result;
     }
