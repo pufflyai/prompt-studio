@@ -1,0 +1,209 @@
+import { expect, test } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { openSqliteDatabase } from "pstdio-db/sqlite";
+import { EventBus } from "./features/sync/event-bus";
+import { createPersonalIdentity } from "./services/personal-history/identity";
+import { createSqliteAppRecordsState } from "./sqlite-app-records-state";
+import { expectRejection } from "./test-utils/expect-rejection";
+
+const fixture = () => {
+  const home = mkdtempSync(join(tmpdir(), "sqlite-app-records-"));
+  const connection = openSqliteDatabase({ home, experimental: true });
+  const eventBus = new EventBus();
+  let shared: ReturnType<typeof createPersonalIdentity> | undefined;
+  let accountId: string | null = "alice";
+  let changed = () => {};
+  let watches = 0;
+  const state = createSqliteAppRecordsState({
+    db: connection.db,
+    home,
+    storageRoot: join(home, "storage"),
+    deviceId: "device",
+    eventBus,
+    identity: () => shared,
+    runtime: () => undefined,
+    cleanup: {
+      onCleanupError: (error) => {
+        throw error;
+      },
+      onRepaired: () => {},
+    },
+  });
+  const identity = createPersonalIdentity({
+    account: {
+      watch(listener) {
+        watches++;
+        changed = listener;
+        return () => {
+          watches--;
+        };
+      },
+      status: async () => ({
+        login: accountId
+          ? {
+              accountId,
+              managerOrigin: "https://manager.example",
+              relayOrigin: "https://relay.example",
+              deviceId: "device",
+            }
+          : null,
+        cloudProjects: [],
+        cloudProjectsLoaded: true,
+        features: null,
+      }),
+    },
+    eventBus,
+    changed: () => {},
+  });
+  state.local.projects.create({ id: "p", name: "Project" });
+  return {
+    state,
+    identity,
+    get watches() {
+      return watches;
+    },
+    attachIdentity() {
+      shared = identity;
+    },
+    signIn(next: string | null) {
+      accountId = next;
+      changed();
+    },
+    async close() {
+      try {
+        await state.close();
+      } finally {
+        await identity.close();
+        connection.close();
+        rmSync(home, { recursive: true, force: true });
+      }
+    },
+  };
+};
+
+test("the SQLite app state routes actual settings through the same attached private identity", async () => {
+  const f = fixture();
+  const { state } = f;
+  try {
+    expect(await state.privateOwner()).toBeUndefined();
+    f.attachIdentity();
+    const lease = (await state.privateOwner())!;
+    expect(lease.signal).toBe(f.identity.signal);
+    const installed = await state.app.installedExtensionSourcesDBService.register({
+      install_name: "settings",
+      extension_id: "example.settings",
+      display_name: "Settings",
+      source_kind: "local_path",
+      source_path: "./settings",
+    });
+    const instance = await state.app.extensionInstancesDBService.create({
+      installed_extension_id: installed.id,
+      scope_type: "project",
+      scope_id: "p",
+    });
+    const key = {
+      owner_type: "extension_instance" as const,
+      owner_id: instance.id,
+      extension_id: "example.settings",
+      key: "workflow",
+    };
+    const selected = state.app.extensionSettingsDBService.resolvePreferenceKey(key)!;
+    await state.manager.core.preferences.set({
+      ...selected,
+      sync: "personal",
+      value: { value: { completed: ["done"] }, created_at: "2026-12-01T00:00:00.000Z" },
+    });
+    expect((await state.app.extensionSettingsDBService.getValue(key))?.value_json).toEqual({ completed: ["done"] });
+    f.signIn(null);
+    expect(lease.signal.aborted).toBe(true);
+    expect(await state.privateOwner()).toBeUndefined();
+    expect(await state.app.extensionSettingsDBService.getValue(key)).toBeNull();
+    f.signIn("alice");
+    expect((await state.app.extensionSettingsDBService.getValue(key))?.value_json).toEqual({ completed: ["done"] });
+    expect(f.watches).toBe(1);
+  } finally {
+    await f.close();
+  }
+});
+
+test("closing the SQLite app state drains admitted source edits before releasing Records", async () => {
+  const f = fixture();
+  f.attachIdentity();
+  const { state } = f;
+  const entered = Promise.withResolvers<void>();
+  const released = Promise.withResolvers<void>();
+  let writing: Promise<unknown> | undefined;
+  let closing: Promise<void> | undefined;
+  try {
+    await state.app.sessionsDBService.create({ id: "s", project_id: "p", title: "First", agent: "test" });
+    writing = state.app.filesDBService.withRemoval("file-owner", async () => {
+      entered.resolve();
+      await released.promise;
+      await state.app.sessionsDBService.update("s", { title: "Completed admitted edit" });
+    });
+    await entered.promise;
+    closing = state.close();
+    expect(state.close()).toBe(closing);
+    let closed = false;
+    void closing.then(() => {
+      closed = true;
+    });
+    await Promise.resolve();
+    expect(closed).toBe(false);
+    released.resolve();
+    await writing;
+    await closing;
+    expect(state.local.sessions.get("s")?.title).toBe("Completed admitted edit");
+    await expectRejection(
+      Promise.resolve().then(() => state.manager.records.forOwner({ projectId: "p", ownerId: "core" }).get("missing")),
+    ).toThrow("closed");
+    expect((await f.identity.read())?.accountId).toBe("alice");
+    expect(f.watches).toBe(1);
+  } finally {
+    released.resolve();
+    await writing?.catch(() => {});
+    await closing?.catch(() => {});
+    await f.close();
+  }
+});
+
+test("SQLite app state close memoizes before cleanup reentry and preserves both physical cleanup failures", async () => {
+  const f = fixture();
+  const { state } = f;
+  const sourceClose = state.app.close;
+  const recordsClose = state.manager.records.close;
+  const sourceError = new Error("Source cleanup failed after drain");
+  const recordsError = new Error("Records cleanup failed after drain");
+  let reentered: Promise<void> | undefined;
+  let recordsClosed = false;
+  state.app.close = async () => {
+    reentered = state.close();
+    await sourceClose();
+    throw sourceError;
+  };
+  state.manager.records.close = async () => {
+    await recordsClose();
+    recordsClosed = true;
+    throw recordsError;
+  };
+  let failure: unknown;
+  try {
+    const pending = state.close();
+    failure = await pending.catch((error: unknown) => error);
+    expect(reentered).toBe(pending);
+    expect(recordsClosed).toBe(true);
+    expect(failure).toBeInstanceOf(AggregateError);
+    expect((failure as AggregateError).errors).toEqual([sourceError, recordsError]);
+    await expectRejection(state.close()).toBe(failure);
+    expect(state.local.projects.get("p")?.name).toBe("Project");
+  } finally {
+    state.app.close = sourceClose;
+    state.manager.records.close = recordsClose;
+    // The failed app owner remains the same observed outcome; real source/Records close already ran.
+    await f.close().catch((error: unknown) => {
+      if (error !== failure) throw error;
+    });
+  }
+});

@@ -3,20 +3,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { recordsExtensionApi } from "pstdio-api-contracts/extension-host";
 import type { RecordReadModelBundle } from "pstdio-api-contracts/extension-kernel";
-import {
-  createExtensionInstancesDBService,
-  createInstalledExtensionSourcesDBService,
-  createSqliteCoreServices,
-  createSqliteExtensionOwners,
-  createSqliteExtensionSettingsAppService,
-  createSqliteProjectsAppService,
-  openSqliteDatabase,
-} from "pstdio-db/sqlite";
+import { openSqliteDatabase } from "pstdio-db/sqlite";
 import { type LoadedExtensionSource, stopExtensionPreparation } from "pstdio-extensions";
 import { Store } from "pstdio-records";
 import { createPersonalIdentity } from "../../services/personal-history/identity";
-import type { RecordModelInputPort } from "../../services/records/read-model-inputs";
-import { createAppRecordsServices } from "../../services/records/service";
+import { createSqliteAppRecordsState } from "../../sqlite-app-records-state";
 import { EventBus } from "../sync/event-bus";
 import { createProjectExtensionRuntimeCatalog } from "./project-extension-runtime-catalog";
 
@@ -43,8 +34,26 @@ export const recordRuntimeFixture = async (observer?: { onPublish?(): void }) =>
   const home = mkdtempSync(join(tmpdir(), "record-runtime-"));
   writeFileSync(join(home, "package.json"), "{}");
   const connection = openSqliteDatabase({ home: ":memory:", experimental: true });
-  const local = createSqliteCoreServices(connection.db);
-  const projectService = createSqliteProjectsAppService(connection.db);
+  const eventBus = new EventBus();
+  let sharedIdentity: ReturnType<typeof createPersonalIdentity> | undefined;
+  let runtimeCatalog: ReturnType<typeof createProjectExtensionRuntimeCatalog> | undefined;
+  const recordsState = createSqliteAppRecordsState({
+    db: connection.db,
+    home,
+    storageRoot: join(home, "storage"),
+    deviceId: "device",
+    eventBus,
+    identity: () => sharedIdentity,
+    runtime: () => runtimeCatalog,
+    cleanup: {
+      onCleanupError: (error) => {
+        throw error;
+      },
+      onRepaired: () => {},
+    },
+  });
+  const { local, manager: services, app: localApp } = recordsState;
+  const projectService = localApp.projectsDBService;
   local.projects.create({ id: "p", name: "Project" });
   const owner = { projectId: "p", ownerId: "pstdio.planner" };
   const installed = local.extensions.register({
@@ -56,8 +65,8 @@ export const recordRuntimeFixture = async (observer?: { onPublish?(): void }) =>
     source_hash: "fixture-source-v1",
   });
   local.extensions.enable("p", installed.id);
-  const instances = createExtensionInstancesDBService(connection.db);
-  const installedSources = createInstalledExtensionSourcesDBService(connection.db);
+  const instances = localApp.extensionInstancesDBService;
+  const installedSources = localApp.installedExtensionSourcesDBService;
   const source: LoadedExtensionSource = {
     sourcePath: join(home, "extension.ts"),
     packagePath: home,
@@ -89,33 +98,11 @@ export const recordRuntimeFixture = async (observer?: { onPublish?(): void }) =>
       watch: () => () => {},
       status: async () => ({ login: null, cloudProjects: [], cloudProjectsLoaded: true, features: null }),
     },
-    eventBus: new EventBus(),
+    eventBus,
     changed: () => {},
   });
+  sharedIdentity = identity;
   await identity.read();
-  let catalog: ReturnType<typeof createProjectExtensionRuntimeCatalog>;
-  let inputs: RecordModelInputPort;
-  const services = createAppRecordsServices({
-    home,
-    storageRoot: join(home, "storage"),
-    local,
-    deviceId: "device",
-    readModels: {
-      declarations: {
-        capture: (scope, signal) => catalog.recordModelDeclarations.capture(scope, signal),
-        check: (scope, revision) => catalog.recordModelDeclarations.check(scope, revision),
-        checkAdmitted: (scope, revision) => catalog.recordModelDeclarations.checkAdmitted!(scope, revision),
-        watch: (scope, changed) => catalog.recordModelDeclarations.watch(scope, changed),
-      },
-      inputs: {
-        capture: (request) => inputs.capture(request),
-        check: (scope, revision) => inputs.check(scope, revision),
-        watch: (scope, bundle, changed, context) => inputs.watch(scope, bundle, changed, context),
-      },
-    },
-  });
-  const settings = createSqliteExtensionSettingsAppService(connection.db, services.core.preferences);
-  inputs = services.core.settingModelInputs({ identity, store: settings });
   let releaseAdmission = () => {};
   let stopAdmission = () => {};
   let loadGate:
@@ -124,7 +111,7 @@ export const recordRuntimeFixture = async (observer?: { onPublish?(): void }) =>
         released: ReturnType<typeof Promise.withResolvers<void>>;
       }
     | undefined;
-  catalog = createProjectExtensionRuntimeCatalog({
+  const catalog = createProjectExtensionRuntimeCatalog({
     extensionApiMode: recordsExtensionApi,
     projectService,
     workspaceService: { getDefault: async () => null, list: async () => [] },
@@ -151,9 +138,10 @@ export const recordRuntimeFixture = async (observer?: { onPublish?(): void }) =>
       return { sources: [source], diagnostics: [] };
     },
     recordStorageService: services.records,
-    resolveRecordOwner: createSqliteExtensionOwners(connection.db).resolveActive,
+    resolveRecordOwner: localApp.extensionOwners.resolveActive,
     observer,
   });
+  runtimeCatalog = catalog;
   return {
     ...services,
     catalog,
@@ -208,7 +196,7 @@ export const recordRuntimeFixture = async (observer?: { onPublish?(): void }) =>
       stopAdmission();
       loadGate?.released.resolve();
       await catalog.close?.();
-      await services.records.close();
+      await recordsState.close();
       await identity.close();
       await stopExtensionPreparation();
       connection.close();
