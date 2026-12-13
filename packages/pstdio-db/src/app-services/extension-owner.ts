@@ -19,6 +19,16 @@ export const extensionActiveOwnerQuery = (db: SqliteDbClient, projectId: string,
     .limit(2);
 };
 
+export const extensionInstanceOwnerQuery = (db: SqliteDbClient, id: string, projectId?: string) => {
+  const key = parseProjectExtensionId(id);
+  if (!key || (projectId !== undefined && key.projectId !== projectId)) return null;
+  return db
+    .select({ projectId: instances.project_id, extensionId: sources.extension_id })
+    .from(instances)
+    .innerJoin(sources, eq(instances.extension_ref, sources.id))
+    .where(and(eq(instances.project_id, key.projectId), eq(instances.extension_ref, key.extensionRef)));
+};
+
 // Local source/instance IDs select a provider; only its canonical extension identity owns records.
 export const createSqliteExtensionOwners = (db: SqliteDbClient) => ({
   resolveActive(projectId: string, extensionId: string) {
@@ -35,14 +45,7 @@ export const createSqliteExtensionOwners = (db: SqliteDbClient) => ({
       : null;
   },
   resolveInstance(id: string, projectId?: string) {
-    const key = parseProjectExtensionId(id);
-    if (!key || (projectId !== undefined && key.projectId !== projectId)) return null;
-    const row = db
-      .select({ projectId: instances.project_id, extensionId: sources.extension_id })
-      .from(instances)
-      .innerJoin(sources, eq(instances.extension_ref, sources.id))
-      .where(and(eq(instances.project_id, key.projectId), eq(instances.extension_ref, key.extensionRef)))
-      .get();
+    const row = extensionInstanceOwnerQuery(db, id, projectId)?.get();
     return row ? { projectId: row.projectId, extensionId: canonicalExtensionId(row.extensionId) } : null;
   },
   resolveInstalled(id: string) {

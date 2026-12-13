@@ -38,7 +38,7 @@ const enumIncludes = (values: unknown[] | undefined, value: unknown) => {
   return values.some((candidate) => Object.is(candidate, value));
 };
 
-const ownerFor = (context: ExtensionSettingsContext, definition: ExtensionSettingDefinitionRecord) => {
+export const settingOwnerFor = (context: ExtensionSettingsContext, definition: ExtensionSettingDefinitionRecord) => {
   // This table is local to the host and excluded from project sync. Device values
   // belong to the extension identity, regardless of the project or installed copy.
   if (definition.scope === "device") {
@@ -63,7 +63,7 @@ const ownerFor = (context: ExtensionSettingsContext, definition: ExtensionSettin
   };
 };
 
-const toValueRecord = (
+export const settingValueRecord = (
   definition: ExtensionSettingDefinitionRecord,
   stored: { value_json: unknown } | null,
 ): ExtensionSettingValueRecord => {
@@ -71,20 +71,20 @@ const toValueRecord = (
   return { ...definition, source: "default", value: hasOwn(definition, "default") ? definition.default : undefined };
 };
 
-export const createExtensionSettingsService = (deps: ExtensionSettingsServiceDeps) => {
-  const definitionFor = (context: ExtensionSettingsContext, key: string) => {
-    const definition = context.definitions.find(
-      (candidate) => candidate.extensionId === context.extensionId && candidate.key === key,
+export const settingDefinitionFor = (context: ExtensionSettingsContext, key: string) => {
+  const definition = context.definitions.find(
+    (candidate) => candidate.extensionId === context.extensionId && candidate.key === key,
+  );
+  if (!definition) {
+    throw new ExtensionSettingError(
+      "extension_setting_unknown_key",
+      `Extension setting is not declared: ${context.extensionId}.${key}`,
     );
-    if (!definition) {
-      throw new ExtensionSettingError(
-        "extension_setting_unknown_key",
-        `Extension setting is not declared: ${context.extensionId}.${key}`,
-      );
-    }
-    return definition;
-  };
+  }
+  return definition;
+};
 
+export const createExtensionSettingsService = (deps: ExtensionSettingsServiceDeps) => {
   const validateValue = (definition: ExtensionSettingDefinitionRecord, value: unknown) => {
     if (!isValidType(definition.type, value) || !enumIncludes(definition.enum, value)) {
       throw new ExtensionSettingError(
@@ -109,7 +109,7 @@ export const createExtensionSettingsService = (deps: ExtensionSettingsServiceDep
 
   const readStored = (context: ExtensionSettingsContext, definition: ExtensionSettingDefinitionRecord) =>
     deps.extensionSettingsDBService.getValue({
-      ...ownerFor(context, definition),
+      ...settingOwnerFor(context, definition),
       key: definition.key,
     });
 
@@ -122,7 +122,7 @@ export const createExtensionSettingsService = (deps: ExtensionSettingsServiceDep
       if (definition.extensionId !== context.extensionId) continue;
       if (scope && definition.scope !== scope) continue;
       const stored = await readStored(context, definition);
-      records.push(toValueRecord(definition, stored));
+      records.push(settingValueRecord(definition, stored));
     }
     return records;
   };
@@ -132,10 +132,10 @@ export const createExtensionSettingsService = (deps: ExtensionSettingsServiceDep
     key: string,
     scope?: ExtensionSettingDefinitionRecord["scope"],
   ) => {
-    const definition = definitionFor(context, key);
+    const definition = settingDefinitionFor(context, key);
     validateScope(definition, key, scope);
     const stored = await readStored(context, definition);
-    return toValueRecord(definition, stored);
+    return settingValueRecord(definition, stored);
   };
 
   const set = async (
@@ -144,16 +144,16 @@ export const createExtensionSettingsService = (deps: ExtensionSettingsServiceDep
     value: unknown,
     scope?: ExtensionSettingDefinitionRecord["scope"],
   ) => {
-    const definition = definitionFor(context, key);
+    const definition = settingDefinitionFor(context, key);
     validateScope(definition, key, scope);
     validateValue(definition, value);
     const stored = await deps.extensionSettingsDBService.setValue({
-      ...ownerFor(context, definition),
+      ...settingOwnerFor(context, definition),
       key,
       value_json: value,
     });
     await deps.onChanged?.(context, definition);
-    return toValueRecord(definition, stored);
+    return settingValueRecord(definition, stored);
   };
 
   const deleteSetting = async (
@@ -161,9 +161,9 @@ export const createExtensionSettingsService = (deps: ExtensionSettingsServiceDep
     key: string,
     scope?: ExtensionSettingDefinitionRecord["scope"],
   ) => {
-    const definition = definitionFor(context, key);
+    const definition = settingDefinitionFor(context, key);
     validateScope(definition, key, scope);
-    const deleted = await deps.extensionSettingsDBService.deleteValue({ ...ownerFor(context, definition), key });
+    const deleted = await deps.extensionSettingsDBService.deleteValue({ ...settingOwnerFor(context, definition), key });
     if (deleted) await deps.onChanged?.(context, definition);
   };
 

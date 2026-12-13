@@ -10,6 +10,8 @@ import { createCorePublishedExtensions } from "../core-records/published-extensi
 import type { PublishedExtensionInput } from "../core-records/published-extension-types";
 import { createCoreResourceNumbers } from "../core-records/resource-numbers/service";
 import { createCoreSeen } from "../core-records/seen";
+import { createSettingModelInputs, type SettingModelInputOptions } from "../core-records/setting-model-inputs";
+import { createSettingSourceFactory } from "../core-records/setting-source";
 import { createFileReferenceGuard, type OpenRecordsSpace } from "./file-reference-guard";
 import type { SpaceHandle } from "./service";
 import type { AppRecordsInput, RecordsOwner, RecordsService } from "./types";
@@ -18,6 +20,7 @@ export const createCoreRecordServices = (input: {
   context: AppRecordsInput;
   records: RecordsService;
   open(owner: RecordsOwner): Promise<SpaceHandle>;
+  peek(owner: RecordsOwner): SpaceHandle | undefined;
   exists(owner: RecordsOwner): boolean;
   serial<T>(key: string, run: () => Promise<T>): Promise<T>;
   sourceAdmission: ReturnType<typeof createProjectLinkAdmission>;
@@ -34,8 +37,22 @@ export const createCoreRecordServices = (input: {
     privateOwner: context.privateOwner,
     admission: input.sourceAdmission,
   });
+  const preferences = createCorePreferences({
+    records,
+    open,
+    peek: input.peek,
+    local: context.local,
+    serial,
+    measure: input.measure,
+    privateOwner: context.privateOwner,
+  });
+  const settingSource = createSettingSourceFactory({ preferences, records });
   return {
     history,
+    preferences,
+    settingSource,
+    settingModelInputs: (options: SettingModelInputOptions) =>
+      createSettingModelInputs({ ...options, preferences, source: settingSource }),
     seen: createCoreSeen({
       records,
       local: context.local,
@@ -72,13 +89,5 @@ export const createCoreRecordServices = (input: {
       fileReferences: createFileReferenceGuard({ home: context.home, spaces: input.spaces }),
     }),
     projectInfo: createCoreProjectInfo(records),
-    preferences: createCorePreferences({
-      records,
-      open,
-      local: context.local,
-      serial,
-      measure: input.measure,
-      privateOwner: context.privateOwner,
-    }),
   };
 };

@@ -1,6 +1,6 @@
 import type { RecordKindDeclarations } from "pstdio-api-contracts/extension-kernel";
 import type { Schema } from "pstdio-records";
-import { kindName } from "./identity";
+import { kindName, requestHash } from "./identity";
 import { kindRegistry } from "./project-observers";
 import type { SpaceHandle } from "./service";
 import type { RecordsOwner } from "./types";
@@ -21,8 +21,25 @@ export const recordKindDeclarations = (owner: string, kinds: RecordKindDeclarati
 
 export const createRecordKindService = (input: {
   open(owner: RecordsOwner): Promise<SpaceHandle>;
+  peek(owner: RecordsOwner): SpaceHandle | undefined;
   assertOwner(owner: RecordsOwner): void;
 }) => ({
+  kindSignature(owner: RecordsOwner, expected?: RecordKindDeclarations) {
+    input.assertOwner(owner);
+    const handle = input.peek(owner);
+    if (!handle) return undefined;
+    const actual = Object.fromEntries(
+      Object.entries(handle.store.schema).filter(([kind]) => kind.startsWith(`${owner.ownerId}/`)),
+    );
+    if (
+      expected &&
+      Object.entries(recordKindDeclarations(owner.ownerId, expected)).some(
+        ([kind, definition]) => requestHash(actual[kind] ?? null) !== requestHash(definition),
+      )
+    )
+      return undefined;
+    return requestHash(actual);
+  },
   async projectKinds(projectId: string) {
     const handle = await input.open({ projectId, ownerId: "core" });
     await handle.store.durable();

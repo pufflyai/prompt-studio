@@ -3,6 +3,48 @@ import { EventBus } from "../../features/sync/event-bus";
 import { expectRejection } from "../../test-utils/expect-rejection";
 import { createPersonalIdentity } from "./identity";
 
+test("identity observers read the refreshed account rather than the previous cached login", async () => {
+  let signedIn = false;
+  let changed = () => {};
+  const identity = createPersonalIdentity({
+    account: {
+      watch: (listener) => {
+        changed = listener;
+        return () => {};
+      },
+      status: async () => ({
+        login: signedIn
+          ? {
+              accountId: "alice",
+              deviceId: "device",
+              managerOrigin: "https://manager.example",
+              relayOrigin: "https://relay.example",
+            }
+          : null,
+        cloudProjects: [],
+        cloudProjectsLoaded: true,
+        features: null,
+      }),
+    },
+    eventBus: new EventBus(),
+    changed: () => {},
+  });
+  let observed: ReturnType<typeof identity.read> | undefined;
+  let stop = () => {};
+  try {
+    await identity.read();
+    stop = identity.watch(() => {
+      observed ??= identity.read();
+    });
+    signedIn = true;
+    changed();
+    expect((await observed)?.accountId).toBe("alice");
+  } finally {
+    stop();
+    await identity.close();
+  }
+});
+
 test("a stale account read cannot overwrite or return an identity after its change notification", async () => {
   const entered = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();

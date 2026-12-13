@@ -13,7 +13,7 @@ interface SettingOwner {
 }
 type SettingKey = SettingOwner & { key: string };
 type Stored = { value: JsonValue; created_at: string };
-const result = (row: CorePreferenceRow, owner: SettingOwner) => ({
+export const extensionSettingRow = (row: CorePreferenceRow, owner: SettingOwner) => ({
   ...owner,
   key: row.key.slice("setting:".length),
   value_json: (row.value as Stored).value,
@@ -50,14 +50,17 @@ export const createSqliteExtensionSettingsAppService = (db: SqliteDbClient, core
     return selected ? { ...selected, key: `setting:${input.key}` } : null;
   };
   return {
+    resolvePreferenceKey: keyFor,
     async getValue(input: SettingKey) {
       const key = keyFor(input);
       const row = key ? await core.get(key) : null;
-      return row ? result(row, input) : null;
+      return row ? extensionSettingRow(row, input) : null;
     },
     async listValues(input: SettingOwner) {
       const selected = namespace(input);
-      return selected ? (await preferenceRows(core, selected, "setting:")).map((row) => result(row, input)) : [];
+      return selected
+        ? (await preferenceRows(core, selected, "setting:")).map((row) => extensionSettingRow(row, input))
+        : [];
     },
     async setValue(input: SettingKey & { value_json: unknown }) {
       const key = keyFor(input);
@@ -66,7 +69,7 @@ export const createSqliteExtensionSettingsAppService = (db: SqliteDbClient, core
         const previous = await core.get(key);
         const created_at = previous ? (previous.value as Stored).created_at : new Date().toISOString();
         const row = await core.set({ ...key, value: { value: input.value_json as JsonValue, created_at } });
-        return result(row, input);
+        return extensionSettingRow(row, input);
       });
     },
     async deleteValue(input: SettingKey) {

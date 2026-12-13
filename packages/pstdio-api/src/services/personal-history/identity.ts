@@ -1,4 +1,5 @@
 import type { RouteDeps } from "../../features/deps";
+import { apiLogger } from "../../lib/logger";
 
 /** Only the latest identity read may publish a login. Cached reads invalidate with the native account owner. */
 export const createPersonalIdentity = (input: {
@@ -16,6 +17,7 @@ export const createPersonalIdentity = (input: {
   let latest: Promise<Login> | undefined;
   let cached: Promise<Login> | undefined;
   const reads = new Set<Promise<Login>>();
+  const listeners = new Set<() => void>();
   const visible = new Map<string, { table: string; id: string; projectId: string }>();
   const closedError = () => new Error("Personal identity is closed");
   const invalidate = (reason: Error) => {
@@ -23,6 +25,13 @@ export const createPersonalIdentity = (input: {
     revision = Object.freeze({ id: crypto.randomUUID() });
     lifetime = new AbortController();
     if (closed) lifetime.abort(reason);
+    for (const listener of listeners) {
+      try {
+        listener();
+      } catch (err) {
+        apiLogger.warn({ err, event: "identity.observer.failed" }, "Personal identity observer failed");
+      }
+    }
   };
   const accept = (login: Login) => {
     const next = JSON.stringify(login && [login.managerOrigin, login.accountId, login.deviceId]);
@@ -84,13 +93,20 @@ export const createPersonalIdentity = (input: {
   };
   const stop = input.account.watch?.(() => {
     if (closed) return;
-    invalidate(new Error("Personal identity needs refreshing"));
     cached = undefined;
+    invalidate(new Error("Personal identity needs refreshing"));
     void read().catch(() => {});
   });
   return {
     read,
     refresh,
+    watch(listener: () => void) {
+      if (closed) throw closedError();
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
     get version() {
       return version;
     },
@@ -105,6 +121,7 @@ export const createPersonalIdentity = (input: {
       closed = true;
       generation++;
       invalidate(closedError());
+      listeners.clear();
       cached = undefined;
       visible.clear();
       closeJob = (async () => {

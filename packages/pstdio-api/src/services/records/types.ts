@@ -36,6 +36,8 @@ export interface RecordsService {
     next: string | null;
   }>;
   registerKinds(input: RecordsOwner & { kinds: RecordKindDeclarations }): Promise<void>;
+  /** Existing admitted schema only; no Records-space opening or value hydration. */
+  kindSignature(input: RecordsOwner, expected?: RecordKindDeclarations): string | undefined;
   registeredKinds(input: RecordsOwner): Promise<Array<{ kind: string; indexes: readonly (readonly string[])[] }>>;
   projectKinds(
     projectId: string,

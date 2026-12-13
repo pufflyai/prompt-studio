@@ -60,6 +60,8 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
   let closed = false;
   const closing = new Set<string>();
   const spaces = new Map<string, OpenRecordsSpace>();
+  const peekFor = (owner: RecordsOwner) =>
+    closed || closing.has(owner.projectId) ? undefined : spaces.get(ownerKey(owner))?.handle;
   const projectObservers = createProjectObservers((handle) => !closed && spaces.get(handle.key)?.handle === handle);
   const locks = new Map<string, Promise<void>>();
   const assetOperations = createAssetTransferOperations();
@@ -208,7 +210,7 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
       assertProject({ projectId, ownerId: "core" });
       return projectObservers.subscribeSpace(projectId, listener);
     },
-    ...createRecordKindService({ open: spaceFor, assertOwner: assertProject }),
+    ...createRecordKindService({ open: spaceFor, peek: peekFor, assertOwner: assertProject }),
     forOwner,
     forReadModels: readModels.forOwner,
     prepareDeclaredReadModel: readModels.prepareDeclared,
@@ -259,6 +261,7 @@ export const createAppRecordsServices = (input: AppRecordsInput) => {
       context: input,
       records,
       open: spaceFor,
+      peek: peekFor,
       exists: (owner) =>
         spaces.has(ownerKey(owner)) ||
         existsSync(join(input.home, "records", segment(owner.projectId), spaceFile(owner.space))),

@@ -14,7 +14,7 @@ export { createSqliteExtensionAutomationPreferencesAppService } from "./app-serv
 export { createSqliteExtensionFilesAppService } from "./app-services/extension-files";
 export { createExtensionInstancesDBService } from "./app-services/extension-instances";
 export { createSqliteExtensionOwners } from "./app-services/extension-owner";
-export { createSqliteExtensionSettingsAppService } from "./app-services/extension-settings";
+export { createSqliteExtensionSettingsAppService, extensionSettingRow } from "./app-services/extension-settings";
 export { createSqliteExtensionSkillPreferencesAppService } from "./app-services/extension-skill-preferences";
 export { createSqliteFilesAppService } from "./app-services/files";
 export { createInstalledExtensionSourcesDBService } from "./app-services/installed-sources";

@@ -31,6 +31,7 @@ export const createPreferenceStore = (
   input: Pick<AppRecordsInput, "local"> & {
     records: RecordsService;
     open: (owner: RecordsOwner) => Promise<SpaceHandle>;
+    deviceChanged: () => void;
   },
 ) => {
   const owner = (sync: CorePreferenceSync, targets: PreferenceTargets): RecordsOwner => {
@@ -60,7 +61,11 @@ export const createPreferenceStore = (
       operation: string,
     ) {
       const json = jsonSchema.parse(value);
-      if (sync === "device") return devicePreference(input.local.preferences.set(localPreferenceKey(key), json))!;
+      if (sync === "device") {
+        const row = devicePreference(input.local.preferences.set(localPreferenceKey(key), json))!;
+        input.deviceChanged();
+        return row;
+      }
       const row: CorePreferenceRow = {
         ...key,
         value: json,
@@ -87,7 +92,7 @@ export const createPreferenceStore = (
     },
     async clear(key: CorePreferenceKey, sync: CorePreferenceSync, targets: PreferenceTargets, operation: string) {
       if (sync === "device") {
-        input.local.preferences.remove(localPreferenceKey(key));
+        if (input.local.preferences.remove(localPreferenceKey(key))) input.deviceChanged();
         return;
       }
       if (!targets.projectId || (sync === "personal" && !targets.privateOwner) || !(await read(sync, key, targets)))

@@ -3,7 +3,9 @@ import type { CorePreferenceKey, CorePreferenceSync, CorePreferences } from "pst
 import { assertOwner, requestHash } from "../records/identity";
 import type { SpaceHandle } from "../records/service";
 import type { AppRecordsInput, RecordsOwner, RecordsService } from "../records/types";
+import { createPreferenceMutations } from "./preference-mutations";
 import { createProjectPreferenceQuery } from "./preference-project-query";
+import { createPreferenceSource, preferenceSourceError } from "./preference-source";
 import { mergePreferencePages, preferenceAfter, preferenceNamespace, preferenceProject } from "./preferences-layout";
 import {
   createPreferenceStore,
@@ -26,6 +28,7 @@ export const createCorePreferences = (
   input: Pick<AppRecordsInput, "local"> & {
     records: RecordsService;
     open: (owner: RecordsOwner) => Promise<SpaceHandle>;
+    peek: (owner: RecordsOwner) => SpaceHandle | undefined;
     privateOwner?: () => Promise<PrivateRecordOwner | undefined>;
     serial: <T>(key: string, run: () => Promise<T>) => Promise<T>;
     measure: (
@@ -35,8 +38,9 @@ export const createCorePreferences = (
     ) => Promise<{ bytes: number; entries: number }>;
   },
 ) => {
-  const store = createPreferenceStore(input);
   const active = new AsyncLocalStorage<{ extensionId: string; active: boolean }>();
+  const mutations = createPreferenceMutations((run) => active.exit(run));
+  const store = createPreferenceStore({ ...input, deviceChanged: mutations.progress });
   const withOwnerAdmission = <T>(extensionId: string, run: () => Promise<T>) => {
     assertOwner(extensionId);
     const current = active.getStore();
@@ -74,18 +78,22 @@ export const createCorePreferences = (
   };
   const cleanup = async (id: string, intent: Intent, selected: PreferenceTargets) => {
     if (intent.privateNamespace && selected.privateOwner?.namespace !== intent.privateNamespace) return;
+    // A failed read-triggered recovery invalidates old witnesses without scheduling its own retry.
+    mutations.invalidate();
     selected.privateOwner?.signal.throwIfAborted();
     if (intent.target) {
       const current = await store.read(intent.target, intent.key, selected);
       // The target was never durably written: leave the old value intact.
       if (!current || requestHash(current.value) !== intent.fingerprint) {
         saveIntent(id);
+        mutations.progress();
         return;
       }
     }
     for (const mode of modes)
       if (mode !== intent.target) await store.clear(intent.key, mode, selected, `${intent.operation}:clear:${mode}`);
     saveIntent(id);
+    mutations.progress();
   };
   const recover = async (key: Omit<CorePreferenceKey, "key">, selected: PreferenceTargets) => {
     const namespace = preferenceNamespace(key);
@@ -111,6 +119,7 @@ export const createCorePreferences = (
       }),
     set: (value) =>
       withOwnerAdmission(value.extensionId, async () => {
+        mutations.changed();
         const selected = await targets(value);
         await recover(value, selected);
         // Account-wide preferences need a separate storage surface. This release keeps them local.
@@ -135,6 +144,7 @@ export const createCorePreferences = (
       }),
     remove: (key) =>
       withOwnerAdmission(key.extensionId, async () => {
+        mutations.changed();
         const selected = await targets(key);
         await recover(key, selected);
         const previous = await read(key, selected);
@@ -175,6 +185,21 @@ export const createCorePreferences = (
   return {
     ...preferences,
     withOwnerAdmission,
+    watchSource: mutations.watch,
+    wakeSource: mutations.wake,
+    ...createPreferenceSource({
+      ...input,
+      mutations,
+      targets,
+      recover,
+      read,
+      admit: (key, run) => {
+        if (active.getStore()?.active) return Promise.reject(preferenceSourceError("model_input_invalid"));
+        return input.records.withProjectAdmission(key.projectId!, "preference-source", () =>
+          active.exit(() => withOwnerAdmission(key.extensionId, run)),
+        );
+      },
+    }),
     queryProject: createProjectPreferenceQuery({
       local: input.local,
       open: input.open,
