@@ -85,7 +85,7 @@ export function RoutineSettings({ client, agentId, t }: ScreenProps) {
               <Button
                 size="xs"
                 variant="ghost"
-                disabled={busy}
+                disabled={busy || edit?.id === routine.id}
                 onClick={() => {
                   void run(async () => {
                     await client.commands["routines.pause"]({

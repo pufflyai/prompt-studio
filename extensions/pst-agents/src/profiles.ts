@@ -16,6 +16,11 @@ import {
 export const agentKind = "persistent-agent";
 export const supervisorName = "supervisor";
 export const supervisorId = "project-agent";
+export const supportsSupervisorHarness = (harnessId: string) =>
+  harnessId === "pstdio.harness-codex.harness.codex" || harnessId === "pstdio.harness-open-code.harness.opencode";
+const requireSupervisorHarness = (harnessId: string) => {
+  if (!supportsSupervisorHarness(harnessId)) throw new Error("Choose Codex or OpenCode for Supervisor.");
+};
 const identityLimit = 12_000;
 const workspaceParam = z.string().trim().min(1).max(200);
 const harnessSchema = z
@@ -64,7 +69,7 @@ export async function projectSupervisor(storage: ExtensionStorageApi) {
   const canonical = await storage.records.read(storage.records.id(agentKey(supervisorId)));
   if (canonical.exists && !canonical.deleted) return agentSchema.parse(canonical.value);
   const agents = await projectAgents(storage);
-  return agents.length === 1 ? agents[0] : undefined;
+  return agents[0];
 }
 
 const existingAgentMessage = "This project already has an agent. Open the saved agent on its assigned device.";
@@ -83,9 +88,10 @@ export async function requireLocalProject(ctx: Pick<ExtensionContextBase, "accou
 }
 
 async function resolveWorkspace(ctx: ExtensionContextBase, workspaceId?: string) {
-  const workspace = workspaceId
-    ? ((await ctx.workspaces.get(workspaceId)) ?? (await ctx.workspaces.getByShorthand(workspaceId)))
-    : await ctx.workspaces.getDefault();
+  const workspace = await ctx.workspaces.getDefault();
+  if (workspaceId && workspaceId !== workspace?.id && workspaceId !== workspace?.shorthand) {
+    throw new Error("Choose the default project folder for Supervisor.");
+  }
   if (
     !workspace?.rootPath ||
     workspace.projectId !== ctx.projectId ||
@@ -140,6 +146,7 @@ export async function createAgent(ctx: ExtensionContextBase, input: AgentSetting
   const baseline = await ctx.storage.records.read(ctx.storage.records.id(agentKey(id)));
   if (baseline.exists && !baseline.deleted) throw new Error(existingAgentMessage);
   const settings = settingsSchema.parse(input);
+  requireSupervisorHarness(settings.harness.harnessId);
   const markdown = identityText(input.identity);
   const [workspace, { deviceId }] = await Promise.all([
     resolveWorkspace(ctx, settings.workspaceId),
@@ -194,12 +201,13 @@ export async function configureAgent(
   await requireDevice(ctx, agent);
   if (agent.configRevision !== input.expectedRevision) throw new StaleRevision();
   const settings = settingsSchema.parse(input);
+  requireSupervisorHarness(settings.harness.harnessId);
   const workspace = await resolveWorkspace(ctx, settings.workspaceId ?? agent.workspaceId);
   if (workspace.device && workspace.device.id !== agent.deviceId) throw new Error("Choose a workspace on this device.");
   const updated = {
     ...agent,
     ...settings,
-    name: supervisorName,
+    name: agent.id === supervisorId ? supervisorName : agent.name,
     workspaceId: workspace.id,
     configRevision: crypto.randomUUID(),
   };

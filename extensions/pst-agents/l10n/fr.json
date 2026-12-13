@@ -91,6 +91,7 @@
   "agents.loading": "Chargement…",
   "agents.taskUnaccepted": "La tâche n’a pas été acceptée. Votre brouillon est conservé.",
   "agents.openActivity": "Ouvrir",
+  "agents.reviewActivity": "Vérifier la tâche",
   "agents.agentOn": "Supervisor activé",
   "agents.activity": "Activité",
   "agents.emptyActivity": "Aucune activité",
