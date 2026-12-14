@@ -24,6 +24,7 @@ import { retentionCommands } from "./src/retention-commands";
 import { routineCommands, routineSchedule } from "./src/routine-commands";
 import { occurrenceIndex, routineIndex } from "./src/routine-indexes";
 import { routinePages, routineResources, routineViewCommands, routineViews } from "./src/routine-views";
+import { scheduledWakeCommands } from "./src/scheduled-wakes";
 import { agentResource, agentsNavigation, pages, runResource, views } from "./src/views";
 
 export default defineExtension({
@@ -35,6 +36,7 @@ export default defineExtension({
     ...editorCommands,
     ...retentionCommands,
     ...routineCommands,
+    ...scheduledWakeCommands,
     ...historyCommands,
     ...routineViewCommands,
     ...externalTargetCommands,

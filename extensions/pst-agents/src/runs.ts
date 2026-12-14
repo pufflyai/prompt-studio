@@ -8,7 +8,7 @@ import type {
 import { sessionBrowser } from "@pstdio/sdk/extensions";
 import { AgentOff, requireEnabledAgent, withEnabledAgent } from "./agent-state";
 import { changed } from "./events";
-import { agentRef, loadAgent, requireDevice, requireExecutionWorkspace, stageCurrentFactoryIdentity } from "./profiles";
+import { agentRef, loadAgent, requireDevice, requireExecutionWorkspace } from "./profiles";
 import { loadRoutine } from "./routine-store";
 import { isExpired, isTerminalRequest, recordExpired } from "./run-expiry";
 import {
@@ -303,21 +303,13 @@ export async function wakeAgent(
   const thread = request.threadId ? await replyThread(ctx, agent.id, agent.deviceId, request.threadId) : undefined;
   if (!thread) await requireExecutionWorkspace(ctx, agent);
   const asset = await stageMarkdown(ctx.storage, prompt);
-  const identity =
-    !thread && trigger.kind === "manual" ? await stageCurrentFactoryIdentity(ctx.storage, agent) : undefined;
-  const snapshot = identity ? { ...agent, identityRevision: identity.revision } : agent;
-  const receipt = createRunIntent(ctx.projectId, snapshot, thread, trigger, id, promptHash);
+  const receipt = createRunIntent(ctx.projectId, agent, thread, trigger, id, promptHash);
   if (request.attachments?.length) receipt.attachments = request.attachments;
   await requireDevice(ctx, agent);
   ctx.signal.throwIfAborted();
   try {
     await saveRecords(ctx.storage, [
-      {
-        recordId: record.recordId,
-        expectedRevision: record.revision,
-        set: { "/activeRunId": id, ...(identity ? { "/identityRevision": identity.revision } : {}) },
-      },
-      ...(identity ? [identity.edit] : []),
+      { recordId: record.recordId, expectedRevision: record.revision, set: { "/activeRunId": id } },
       { recordId: previous.recordId, expectedRevision: previous.revision, replace: receipt, asset },
     ]);
   } catch (error) {

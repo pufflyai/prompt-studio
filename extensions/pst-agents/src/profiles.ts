@@ -13,7 +13,7 @@ import {
   saveRecords,
   stageMarkdown,
 } from "./storage";
-import { priorFactoryInstructions, projectStatusCheck, supervisorInstructions } from "./supervisor-defaults";
+import { projectStatusCheck, supervisorInstructions } from "./supervisor-defaults";
 
 export const agentKind = "persistent-agent";
 export const supervisorName = "supervisor";
@@ -239,36 +239,6 @@ export async function readIdentity(storage: ExtensionStorageApi, agentId: string
   return { revision: selected, markdown: await readMarkdown(storage, record.asset) };
 }
 
-async function stageIdentityRevision(
-  storage: ExtensionStorageApi,
-  agent: Agent,
-  markdown: string,
-  provenance: "user-authored" | "factory-default",
-) {
-  const revision = crypto.randomUUID();
-  const asset = await stageMarkdown(storage, markdown);
-  return {
-    revision,
-    edit: {
-      recordId: storage.records.id(identityKey(revision)),
-      replace: {
-        agentId: agent.id,
-        createdAt: new Date().toISOString(),
-        previousRevision: agent.identityRevision,
-        provenance,
-      },
-      asset,
-    },
-  };
-}
-
-export async function stageCurrentFactoryIdentity(storage: ExtensionStorageApi, agent: Agent) {
-  const { markdown } = await readIdentity(storage, agent.id, agent.identityRevision);
-  if (priorFactoryInstructions.includes(markdown)) {
-    return stageIdentityRevision(storage, agent, supervisorInstructions, "factory-default");
-  }
-}
-
 export async function updateIdentity(
   ctx: ExtensionContextBase,
   agentId: string,
@@ -279,11 +249,21 @@ export async function updateIdentity(
   await requireDevice(ctx, agent);
   if (agent.identityRevision !== expectedRevision) throw new StaleRevision();
   const markdown = identityText(input);
-  const { revision, edit } = await stageIdentityRevision(ctx.storage, agent, markdown, "user-authored");
+  const asset = await stageMarkdown(ctx.storage, markdown);
   await requireLocalProject(ctx);
+  const revision = crypto.randomUUID();
   await saveRecords(ctx.storage, [
     { recordId: record.recordId, expectedRevision: record.revision, set: { "/identityRevision": revision } },
-    edit,
+    {
+      recordId: ctx.storage.records.id(identityKey(revision)),
+      replace: {
+        agentId,
+        createdAt: new Date().toISOString(),
+        previousRevision: expectedRevision,
+        provenance: "user-authored",
+      },
+      asset,
+    },
   ]);
   return { revision, markdown };
 }

@@ -3,13 +3,11 @@ import { setAgentEnabled, showAgentState } from "./agent-state";
 import { activityList, activityOpen, activitySubmit, routinesList } from "./agent-ui";
 import { runIndex } from "./indexes";
 import { applyMemory } from "./memory";
-import { readIdentity, updateIdentity } from "./profiles";
 import { routineFixture } from "./routine.test-fixture";
 import { show } from "./routine-commands";
 import { routineIndex } from "./routine-indexes";
 import { createRoutine, dispatchOccurrence, pauseRoutine, reconcileRoutine } from "./routines";
 import { refreshRun, retrySavedRun, wakeAgent } from "./runs";
-import { priorFactoryInstructions, supervisorInstructions } from "./supervisor-defaults";
 
 test("Activity admission returns its receipt without navigating away from a later task draft", async () => {
   const f = await routineFixture();
@@ -31,26 +29,7 @@ test("Activity admission returns its receipt without navigating away from a late
   release.resolve();
   expect(await pending).toMatchObject({ status: "submitted", requestId: "r1" });
   expect(f.inputs[0]?.prompt).toBe(prompt);
-  expect((await readIdentity(f.ctx.storage, f.agent.id)).revision).toBe(f.agent.identityRevision);
   expect(opened).toEqual([]);
-});
-
-test("a new Activity conversation upgrades saved factory instructions and freezes the new revision", async () => {
-  const f = await routineFixture();
-  const markdown = priorFactoryInstructions[1]!;
-  const old = await updateIdentity(f.ctx, f.agent.id, f.agent.identityRevision, markdown);
-  const input = { agentId: f.agent.id, key: "next-conversation", prompt: "What do I need to decide?" };
-  f.loseResponse();
-  const run = await activitySubmit.run(f.ctx, input);
-  const repeated = await activitySubmit.run(f.ctx, input);
-  const current = await readIdentity(f.ctx.storage, f.agent.id);
-  expect(current.markdown).toBe(supervisorInstructions);
-  expect(current.revision).not.toBe(old.revision);
-  expect(await readIdentity(f.ctx.storage, f.agent.id, old.revision)).toEqual(old);
-  expect(run.identityRevision).toBe(current.revision);
-  expect(repeated.identityRevision).toBe(current.revision);
-  expect(f.inputs).toHaveLength(1);
-  expect(f.inputs[0]?.prompt).toBe(input.prompt);
 });
 
 test("recovers a lost durable admission response without creating another request", async () => {

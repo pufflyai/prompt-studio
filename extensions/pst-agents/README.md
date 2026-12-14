@@ -113,11 +113,24 @@ pst pstdio.agents reflect --agent-id <agent> --run-id <completed-run> --key <ref
 
 ## Project checks every two hours
 
-New Supervisors check the project every two hours, starting at midnight UTC. When Supervisor needs a decision, it leads with one bold question in plain English and briefly explains the choice. It records other topics in the workplan and brings them up one at a time on later checks. Ask for a full summary when you want one. Otherwise, a check that needs no input gives a brief status update.
+New Supervisors check the project every two hours, starting at midnight UTC. When Supervisor needs a decision, it leads with one bold question in plain English and briefly explains the choice. If more topics need your attention, it can schedule a separate wake for the next one. Ask for a full summary when you want one.
 
 Supervisor decides whether to include a separate message for an approved Channels destination. To enable delivery, [configure Supervisor alerts](../pst-channels/README.md#supervisor-alerts). Without approval the reply stays in Activity.
 
-Choose **Pause** under **Routines** to stop future checks, or cancel the next check in **Activity**. Off prevents new work. Missed checks and overlapping runs are skipped. Existing factory prompts update on the next project check. After a factory routine update, approve its new revision in Channels to resume alerts. Starting a new conversation updates older factory instructions. Custom prompts and instructions come from your saved settings.
+Choose **Pause** under **Routines** to stop future checks, or cancel the next check in **Activity**. Off prevents new work. Missed checks and overlapping runs are skipped. Existing Supervisors use their saved instructions and routine prompts. You can ask an existing Supervisor to schedule a wake in Activity, or add that guidance to its instructions and routine prompt.
+
+## One-time wakes
+
+Supervisor can schedule a one-time follow-up from a running task. You can also schedule one through the CLI:
+
+```sh
+pst pstdio.agents wakes schedule --at '<ISO timestamp with time zone>' \
+  --key review-follow-up --prompt 'Check whether the review still needs a decision.'
+pst pstdio.agents wakes list
+pst pstdio.agents wakes cancel --run-id <wake-id>
+```
+
+The wake survives a host restart and starts a fresh Supervisor task when due. Supervisor needs to be on and available at that time. The list shows the execution result if it cannot start. A retry of the scheduling command uses the same time, key, and prompt.
 
 ## Daily routines
 

@@ -4,8 +4,7 @@ import { changed } from "./events";
 import { loadAgent, requireDevice } from "./profiles";
 import { routinePrompt, routineSchema } from "./routine-config";
 import { routineKey } from "./stage-routine";
-import { readMarkdown, requireRecord, saveRecords, stageMarkdown } from "./storage";
-import { currentProjectStatusPrompt } from "./supervisor-defaults";
+import { readMarkdown, requireRecord, saveRecords } from "./storage";
 
 export { routineKey };
 export const occurrenceKey = (id: string) => `occurrence:${id}`;
@@ -26,12 +25,6 @@ export async function readRoutinePrompt(storage: ExtensionStorageApi, asset: Ass
   // Old assets can also contain executable checks and results. They remain historical data only.
   const payload = JSON.parse(await readMarkdown(storage, asset));
   return routinePrompt.parse(payload.prompt);
-}
-
-export async function stageCurrentProjectCheckPrompt(storage: ExtensionStorageApi, asset: AssetReference) {
-  const saved = await readRoutinePrompt(storage, asset);
-  const current = currentProjectStatusPrompt(saved);
-  if (current !== saved) return stageMarkdown(storage, JSON.stringify({ prompt: current }));
 }
 
 export async function loadRoutine(ctx: ExtensionContextBase, id: string) {

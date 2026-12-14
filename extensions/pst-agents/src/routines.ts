@@ -4,18 +4,10 @@ import { loadAgent, requireDevice } from "./profiles";
 import { nextOccurrence, type Routine, type RoutineSettings, routineSettings } from "./routine-config";
 import { executeOccurrence } from "./routine-execution";
 import { notifyChannel } from "./routine-report";
-import {
-  loadOccurrence,
-  loadRoutine,
-  type Occurrence,
-  occurrenceKey,
-  stageCurrentProjectCheckPrompt,
-  updateOccurrence,
-} from "./routine-store";
+import { loadOccurrence, loadRoutine, type Occurrence, occurrenceKey, updateOccurrence } from "./routine-store";
 import { hash, isTerminalRequest, refreshRun } from "./runs";
 import { stageRoutine } from "./stage-routine";
 import { StaleRevision, saveRecords, stageMarkdown } from "./storage";
-import { projectStatusCheck } from "./supervisor-defaults";
 
 export { loadRoutine, readRoutine } from "./routine-store";
 
@@ -174,15 +166,6 @@ export async function cancelUpcoming(ctx: ExtensionContextBase, agentId: string,
   return { nextDueAt };
 }
 
-async function findConcurrentOccurrence(ctx: CommandContext, occurrence: Occurrence, updatedPrompt: boolean) {
-  if (await loadOccurrence(ctx, occurrence.id)) return occurrence.id;
-  if (updatedPrompt) {
-    const { routine } = await loadRoutine(ctx, occurrence.routineId);
-    const id = await occurrenceId(routine, occurrence.dueAt);
-    if (await loadOccurrence(ctx, id)) return id;
-  }
-}
-
 export async function dispatchOccurrence(
   ctx: CommandContext,
   routineId: string,
@@ -192,27 +175,19 @@ export async function dispatchOccurrence(
   const { routine, record, agent } = await loadRoutine(ctx, routineId);
   const due = new Date(dueAt);
   if (!Number.isFinite(due.getTime()) || due.toISOString() !== dueAt) throw new Error("Use an exact UTC occurrence.");
-  const priorId = await occurrenceId(routine, dueAt);
-  if (await loadOccurrence(ctx, priorId)) return executeOccurrence(ctx, priorId);
+  const id = await occurrenceId(routine, dueAt);
+  const existing = await loadOccurrence(ctx, id);
+  if (existing) return executeOccurrence(ctx, id);
   const { status, reason } = occurrenceDisposition(routine, agent.enabled, due, options.manual);
-  const updatedPrompt =
-    status === "ready" && record.asset && routine.name === projectStatusCheck.name
-      ? await stageCurrentProjectCheckPrompt(ctx.storage, record.asset)
-      : undefined;
-  // Approval and occurrence identity are both tied to the exact routine revision.
-  const revision = updatedPrompt ? crypto.randomUUID() : routine.revision;
-  const id = updatedPrompt ? await occurrenceId({ ...routine, revision }, dueAt) : priorId;
-  const asset = updatedPrompt ?? record.asset;
   const occurrence: Occurrence = {
     id,
     routineId,
     dueAt,
-    revision,
+    revision: routine.revision,
     status,
     ...(reason ? { reason } : {}),
   };
   const changes = {
-    ...(updatedPrompt ? { revision } : {}),
     ...(status === "ready" ? { activeOccurrenceId: id, active: true } : {}),
     ...(status === "coalesced" ? { pendingOccurrenceId: id } : {}),
     ...(!options.manual
@@ -225,19 +200,16 @@ export async function dispatchOccurrence(
         recordId: record.recordId,
         expectedRevision: record.revision,
         set: Object.fromEntries(Object.entries(changes).map(([key, value]) => [`/${key}`, value])),
-        ...(updatedPrompt ? { asset: updatedPrompt } : {}),
       },
       {
         recordId: ctx.storage.records.id(occurrenceKey(id)),
         replace: occurrence,
-        ...(asset ? { asset } : {}),
+        ...(record.asset ? { asset: record.asset } : {}),
       },
     ]);
   } catch (error) {
     if (!(error instanceof StaleRevision)) throw error;
-    const committedId = await findConcurrentOccurrence(ctx, occurrence, Boolean(updatedPrompt));
-    if (!committedId) throw error;
-    return executeOccurrence(ctx, committedId);
+    if (!(await loadOccurrence(ctx, id))) throw error;
   }
   return executeOccurrence(ctx, id);
 }
