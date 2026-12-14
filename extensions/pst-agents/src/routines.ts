@@ -39,8 +39,11 @@ function nextScheduledTime(
     routine.nextDueAt > now.toISOString()
   )
     return routine.nextDueAt;
-  // An hourly schedule may already have skipped several future hours.
-  if (routine.cadence === "hourly" && cadence === "every-two-hours")
+  // Switching interval length must never bring the next check forward over cancelled runs.
+  if (
+    (routine.cadence === "hourly" && cadence === "every-two-hours") ||
+    (routine.cadence === "every-two-hours" && cadence === "hourly")
+  )
     return nextOccurrence(
       time,
       timezone,

@@ -93,3 +93,19 @@ test("an existing hourly check switches to the next two-hour boundary without a 
     "2027-01-01T00:00:00.000Z",
   );
 });
+
+test("returning to hourly checks keeps the first due time after a cancellation", async () => {
+  const { ctx, agent } = await routineFixture();
+  const routine = await createRoutine(ctx, { ...projectStatusCheck, agentId: agent.id });
+  const { nextDueAt } = await cancelUpcoming(ctx, agent.id, routine.id, routine.nextDueAt);
+  const hourly = await configureRoutine(ctx, routine.id, routine.revision, {
+    ...projectStatusCheck,
+    agentId: agent.id,
+    cadence: "hourly",
+  });
+  expect(hourly.nextDueAt).toBe(nextDueAt);
+  expect(
+    Date.parse(nextOccurrence(hourly.time, hourly.timezone, new Date(nextDueAt), hourly.cadence)) -
+      Date.parse(nextDueAt),
+  ).toBe(3600000);
+});
