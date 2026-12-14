@@ -146,7 +146,8 @@ export const activityList = defineCommand({
           startsSession: Boolean(session && !run.threadId),
           isLearning,
           isAutomated,
-          canReflect: learning && run.triggerKind !== "learning" && canReflectOnReceipt(receipt),
+          canReflect:
+            learning && run.status !== "abandoned" && run.triggerKind !== "learning" && canReflectOnReceipt(receipt),
           canOpen: Boolean(session) || needsResolution,
           needsResolution,
         };

@@ -10,6 +10,13 @@ export function terminalRunRequestStatus(status: string | undefined) {
   if (status === "completed" || status === "failed" || status === "cancelled") return status;
 }
 
+export async function hasFinishedScheduledSession(ctx: ExtensionContextBase, run: AgentRun) {
+  if (run.triggerKind !== "scheduled" || !run.sessionId) return false;
+  return Boolean(terminalRunRequestStatus((await ctx.sessions.get(run.sessionId))?.status));
+}
+
+export const expiredRunReason = "The session was deleted. Start a new conversation.";
+
 export const isExpired = (error: unknown) => error instanceof Error && error.message === "expired_submission_key";
 
 export async function recordExpired(
@@ -22,7 +29,7 @@ export async function recordExpired(
     status: "refused",
     requestStatus: "failed",
     exitCause: "expired_submission_key",
-    reason: "The session was deleted. Start a new conversation.",
+    reason: expiredRunReason,
     sessionId: null,
   };
   await saveRecords(ctx.storage, [
@@ -35,18 +42,7 @@ export async function recoverMissingRunReceipt(
   ctx: ExtensionContextBase,
   saved: NonNullable<Awaited<ReturnType<typeof loadRun>>>,
 ) {
-  const { run, record } = saved;
+  const { run } = saved;
   if (!run.sessionId || isTerminalRequest(run)) return run;
-  const session = await ctx.sessions.get(run.sessionId);
-  if (!session) return recordExpired(ctx, saved);
-  if (run.triggerKind !== "scheduled") return run;
-  const requestStatus = terminalRunRequestStatus(session.status);
-  if (!requestStatus) return run;
-  const updated = {
-    ...run,
-    requestStatus,
-    ...(session.status === "disconnected" ? { exitCause: "worker_lost" } : {}),
-  } satisfies AgentRun;
-  await saveRecords(ctx.storage, [{ recordId: record.recordId, expectedRevision: record.revision, replace: updated }]);
-  return updated;
+  return (await ctx.sessions.get(run.sessionId)) === null ? recordExpired(ctx, saved) : run;
 }

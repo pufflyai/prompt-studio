@@ -10,9 +10,9 @@ import {
   requireLocalProject,
   requireProfileGeneration,
 } from "./profiles";
-import { isTerminalRequest } from "./run-expiry";
+import { expiredRunReason, isExpired, isTerminalRequest } from "./run-expiry";
 import { requireAdmissionOwner, unconfirmedScheduledAdmission } from "./run-owner";
-import { type AgentRun, wakeSchema } from "./run-schema";
+import { type AgentRun, isMatchingRunReceipt, wakeSchema } from "./run-schema";
 import { hash, loadRun, refreshRun, retrySavedRun, scheduledWakeRunId, wakeAgent } from "./runs";
 import {
   cancelScheduledWakeRecord,
@@ -112,10 +112,23 @@ async function refreshWakeRun(ctx: CommandContext, run: AgentRun | undefined) {
 }
 
 async function savedWakeOutcome(ctx: CommandContext, wakeId: string) {
-  const prior = (await loadRun(ctx.storage, wakeId))?.run;
-  const run = await refreshWakeRun(ctx, prior).catch(() => prior);
+  const run = (await loadRun(ctx.storage, wakeId))?.run;
   if (!run) return;
   if (run.status === "refused" || run.status === "abandoned") return { status: run.status, error: run.reason ?? null };
+  // Keep the storage revision stable while the caller pages through wakes.
+  if (run.admissionKey && !isTerminalRequest(run)) {
+    try {
+      const receipt = await ctx.sessions.submissions.get({ key: run.admissionKey });
+      if (isMatchingRunReceipt(run, receipt)) {
+        return { status: "succeeded" as const, error: null, requestId: receipt.requestId };
+      }
+      if (run.sessionId && (await ctx.sessions.get(run.sessionId)) === null) {
+        return { status: "refused" as const, error: expiredRunReason };
+      }
+    } catch (error) {
+      if (isExpired(error)) return { status: "refused" as const, error: expiredRunReason };
+    }
+  }
   if (run.requestId) return { status: "succeeded" as const, error: null, requestId: run.requestId };
   if (run.sessionId) return { status: "succeeded" as const, error: null, sessionId: run.sessionId };
 }

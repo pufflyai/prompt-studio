@@ -13,7 +13,7 @@ import {
   runIndex,
   scheduledWakeIndex,
 } from "./indexes";
-import { learningIndex } from "./learning-storage";
+import { configureLearning, learningIndex, readPolicy } from "./learning-storage";
 import { seedLegacyAgent } from "./legacy-agent.test-fixture";
 import { configureAgent, createAgent, loadAgent, profileGeneration } from "./profiles";
 import { deleteAgent } from "./retention";
@@ -244,6 +244,23 @@ test("listing keeps other wake IDs when a host job lookup fails", async () => {
   expect(await retryScheduledWake.run(f.ctx, { wakeId: second!.wakeId })).toMatchObject({ status: "queued" });
 });
 
+test("listing a completed wake preserves the continuation cursor", async () => {
+  const f = await fixture();
+  for (let index = 0; index < 25; index++) {
+    await scheduleWake.run(f.ctx, { ...f.task, key: `topic-${index}` });
+  }
+  const { wakeId } = await scheduleWake.run(f.ctx, f.task);
+  await dispatch(f.ctx, wakeId);
+  const run = await readRun(f.ctx.storage, wakeId);
+  f.receipts.get(run.admissionKey!)!.status = "completed";
+  const first = await listScheduledWakes.run(f.ctx, {});
+  expect(first.items).toHaveLength(25);
+  expect(first.nextCursor).toBeTruthy();
+  const rest = await listScheduledWakes.run(f.ctx, { cursor: first.nextCursor ?? undefined });
+  expect(rest.items).toHaveLength(1);
+  expect(await readRun(f.ctx.storage, wakeId)).toMatchObject({ requestStatus: "running" });
+});
+
 test("retry reuses an unconfirmed host job that is still queued after 30 days", async () => {
   const f = await fixture();
   setSystemTime(new Date("2026-01-01T10:00:00Z"));
@@ -366,7 +383,10 @@ for (const command of ["list", "retry"] as const) {
     } else {
       await expect(retryScheduledWake.run(f.ctx, { wakeId })).rejects.toThrow("The session was deleted");
     }
-    expect(await readRun(f.ctx.storage, wakeId)).toMatchObject({ status: "refused", requestId: "r1" });
+    expect(await readRun(f.ctx.storage, wakeId)).toMatchObject({
+      status: command === "list" ? "submitted" : "refused",
+      requestId: "r1",
+    });
     expect(f.inputs).toHaveLength(1);
   });
 }
@@ -501,7 +521,7 @@ for (const status of ["completed", "disconnected"] as const) {
       status: "submitted",
     });
     expect(await readRun(f.ctx.storage, wakeId)).toMatchObject({
-      requestStatus: status === "disconnected" ? "failed" : status,
+      requestStatus: "running",
       requestId: "r1",
     });
     expect(f.inputs).toHaveLength(2);
@@ -618,6 +638,28 @@ for (const linked of [true, false]) {
 
 test("Activity shows the reply when an exact receipt returns after dismissal", async () => {
   const f = await fixture();
+  const policy = await readPolicy(f.ctx, f.agent.id);
+  await configureLearning(
+    {
+      ...f.ctx,
+      invocation: {
+        ...f.ctx.invocation,
+        authority: {
+          version: 1,
+          projectId: f.ctx.projectId,
+          deviceId: "device",
+          subject: { kind: "human", principalId: "owner" },
+        },
+      },
+    },
+    {
+      agentId: f.agent.id,
+      expectedRevision: policy.revision,
+      expectedConfigRevision: policy.configRevision,
+      enabled: true,
+      maxReviewsPerDay: 1,
+    },
+  );
   const submit = f.ctx.sessions.submissions.submit;
   const get = f.ctx.sessions.submissions.get;
   f.ctx.sessions.submissions.get = async () => null;
@@ -633,6 +675,7 @@ test("Activity shows the reply when an exact receipt returns after dismissal", a
   const receipt = f.receipts.get(run.admissionKey!)!;
   receipt.status = "completed";
   receipt.assistantMessageIds = ["reply"];
+  receipt.exitCause = "completed";
   expect(await refreshRun(f.ctx, wakeId)).toMatchObject({ status: "abandoned" });
   const reply = "**Which decision should I bring up next?**";
   f.ctx.sessions.getConversation = async () => ({
@@ -640,7 +683,7 @@ test("Activity shows the reply when an exact receipt returns after dismissal", a
     messages: [{ id: "reply", role: "assistant", parts: [{ type: "text", text: reply }] }],
   });
   expect((await activityList.run(f.ctx, { agentId: f.agent.id })).items).toMatchObject([
-    { id: wakeId, status: "completed", answer: { text: reply }, canReply: false },
+    { id: wakeId, status: "completed", answer: { text: reply }, canReply: false, canReflect: false },
   ]);
   const opened: string[] = [];
   f.ctx.sessions.get = async () => ({ id: receipt.sessionId, title: "Supervisor", status: "completed" }) as never;

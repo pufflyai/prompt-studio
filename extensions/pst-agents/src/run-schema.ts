@@ -1,4 +1,4 @@
-import type { ExtensionStorageApi, StorageRecord } from "@pstdio/sdk/extensions";
+import type { ExtensionStorageApi, SessionSubmissionReceipt, StorageRecord } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { type Agent, supervisorName } from "./profiles";
 import { hash, readMarkdown } from "./storage";
@@ -132,3 +132,16 @@ export const loadTask = async (storage: ExtensionStorageApi, saved: { record: St
   error.name = "SessionCreateRefused";
   throw error;
 };
+
+export function isMatchingRunReceipt(
+  run: AgentRun,
+  receipt: SessionSubmissionReceipt | null,
+): receipt is SessionSubmissionReceipt {
+  return Boolean(
+    receipt &&
+      receipt.key === run.admissionKey &&
+      receipt.projectId === run.projectId &&
+      receipt.deviceId === run.deviceId &&
+      (!run.requestId || (receipt.requestId === run.requestId && receipt.sessionId === run.sessionId)),
+  );
+}

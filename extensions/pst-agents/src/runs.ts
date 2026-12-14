@@ -10,7 +10,13 @@ import { AgentOff, requireEnabledAgent, withEnabledAgent } from "./agent-state";
 import { changed } from "./events";
 import { agentRef, loadAgent, requireDevice, requireExecutionWorkspace, requireProfileGeneration } from "./profiles";
 import { loadRoutine } from "./routine-store";
-import { isExpired, isTerminalRequest, recordExpired, recoverMissingRunReceipt } from "./run-expiry";
+import {
+  hasFinishedScheduledSession,
+  isExpired,
+  isTerminalRequest,
+  recordExpired,
+  recoverMissingRunReceipt,
+} from "./run-expiry";
 import {
   beginScheduledAdmission,
   currentAdmissionOwner,
@@ -21,6 +27,7 @@ import {
   type AgentRun,
   checkRepeatedWake,
   createRunIntent,
+  isMatchingRunReceipt,
   loadTask,
   type RunTrigger,
   runSchema,
@@ -93,14 +100,7 @@ async function saveReceipt(
 ) {
   const run = saved.run;
   if (run.status === "abandoned") return run;
-  if (
-    receipt.key !== run.admissionKey ||
-    receipt.projectId !== run.projectId ||
-    receipt.deviceId !== run.deviceId ||
-    (run.requestId && (receipt.requestId !== run.requestId || receipt.sessionId !== run.sessionId))
-  ) {
-    throw new Error("The host receipt does not match this run.");
-  }
+  if (!isMatchingRunReceipt(run, receipt)) throw new Error("The host receipt does not match this run.");
   const updated: AgentRun = {
     ...run,
     status: "submitted",
@@ -134,8 +134,8 @@ async function ensureAvailable(ctx: ExtensionContextBase, activeRunId: string | 
   const active = await refreshRun(ctx, activeRunId);
   if (active.status === "refused") return;
   if (active.admissionKey) {
-    if (!isTerminalRequest(active)) throw new AgentBusy("This agent already has an active request.");
-    return;
+    if (isTerminalRequest(active) || (await hasFinishedScheduledSession(ctx, active))) return;
+    throw new AgentBusy("This agent already has an active request.");
   }
   if (active.status === "uncertain") throw new AgentBusy("Review and resolve the uncertain run before waking again.");
   if (active.status === "submitting") throw new AgentBusy("This agent is starting a session.");
