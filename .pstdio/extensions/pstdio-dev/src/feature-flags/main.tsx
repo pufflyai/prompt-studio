@@ -10,6 +10,7 @@ const key = ["feature-flags"];
 const useFlag = (name: keyof Flags, save: (patch: Partial<Flags>) => Promise<Flags>) => {
   const queries = useQueryClient();
   const update = useMutation({
+    networkMode: "always",
     mutationFn: (checked: boolean) => save({ [name]: checked }),
     onSettled: () => queries.invalidateQueries({ queryKey: key }),
   });
@@ -35,6 +36,7 @@ const Widget = () => {
   };
   const flags = useQuery({
     queryKey: key,
+    networkMode: "always",
     queryFn: () => execute("workbench.featureFlags.read", { includePending: true }),
     enabled: visible,
     retry: false,
