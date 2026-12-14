@@ -125,6 +125,41 @@ test("a downloaded copy still sets up defaults when it becomes local before firs
   expect((await deps.workspaceService.getDefault(id))?.provider_params_json.toolSetupPending).toBeUndefined();
 });
 
+test("rebinding a recovered project preserves failed tool setup and keeps copied tools disabled", async () => {
+  const { deps } = handle;
+  const { id, name } = await deps.projectService.create({ name: "Rebind" });
+  const folder = join(root, "rebound");
+  const fixture = await extension("copied");
+  await cp(fixture.source, join(folder, ".pstdio/extensions/copied"), { recursive: true });
+  const initial_workspace = { provider_id: "pstdio.root", params: { path: folder } };
+  const home = await initializeProjectWorkspace(
+    deps,
+    id,
+    initial_workspace,
+    async () => {
+      throw new Error("Unfinished defaults");
+    },
+    { backgroundTools: true },
+  );
+  await pendingProjectTools(deps, home.id);
+  const identity = await (await handle.app.request("/v1/environment")).json();
+  const response = await handle.app.request(`/v1/projects/${id}/environment-binding`, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ ...identity, name, initial_workspace }),
+  });
+  expect(response.status).toBe(200);
+  expect((await deps.workspaceService.getDefault(id))?.provider_params_json).toMatchObject({
+    toolSetupError: "Unfinished defaults",
+    restrictedDiscoveryPending: true,
+  });
+  expect(
+    (await deps.extensionService.listEnabledSourcesForProject(id)).some(
+      ({ installedSource }) => installedSource.extension_id === "example.copied",
+    ),
+  ).toBe(false);
+});
+
 test("a skill toggle can finish provisioning while recovered repo discovery waits for the choice", async () => {
   const { deps } = handle;
   process.env.PSTDIO_DEFAULT_EXTENSIONS = "[]";
