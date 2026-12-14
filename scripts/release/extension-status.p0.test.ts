@@ -33,7 +33,8 @@ test("distinguishes unpublished versions, pending changesets and immutable sourc
   expect(extensionStatus(source, [], hosts, "1.1.1").action).toBe("Version");
 });
 
-test("never recommends publishing an older or withdrawn version", () => {
+test("never recommends publishing an older, withdrawn or unsupported version", () => {
+  expect(extensionStatus({ ...source, version: "2.0.0+build.42" }, [], hosts).action).toBe("Review");
   expect(extensionStatus(source, [{ ...release, version: "1.2.0" }], hosts).action).toBe("Review");
   expect(extensionStatus(source, [{ ...release, withdrawn: true }], hosts).action).toBe("Review");
 });

@@ -1,6 +1,11 @@
 import { join } from "node:path";
 import getReleasePlan from "@changesets/get-release-plan";
-import { createRegistryClient, packExtension, type RegistryRelease } from "pstdio-extensions/distribution";
+import {
+  createRegistryClient,
+  packExtension,
+  type RegistryRelease,
+  registryVersionSchema,
+} from "pstdio-extensions/distribution";
 import { currentCatalogMetadata, extensionReleaseTargets } from "./extension-release-targets";
 import { requiredExtensionRuntimeHosts } from "./extension-runtime-hosts";
 
@@ -15,6 +20,7 @@ export const extensionStatus = (
     .sort((a, b) => Bun.semver.order(b.version, a.version))[0]?.version;
   const existing = releases.find((r) => r.version === version);
   const result = (action: string, reason: string) => ({ action, latest, reason });
+  if (!registryVersionSchema.safeParse(version).success) return result("Review", "Unsupported PSX version");
   if (existing?.withdrawn) return result("Review", "Withdrawn version");
   if (latest && Bun.semver.order(latest, version) > 0) return result("Review", "Checkout behind PSX");
   if (next && releases.some((r) => r.version === next)) return result("Review", "Planned version already used");
