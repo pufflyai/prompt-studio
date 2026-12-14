@@ -235,7 +235,7 @@ export const createTerminalSupervisor = (input: { logger: ExtensionLoggerApi }) 
   const activity = async () => {
     const entries = await Promise.all(
       [...sessions].map(async ([id, session]) => {
-        const foreground = session.atPrompt() && (await readTerminalForeground(session.pid, true));
+        const foreground = session.atPrompt() && (await readTerminalForeground(session.pid));
         const busy = !foreground || foreground.group !== session.pid || !session.atPrompt();
         return busy ? { id, label: session.label } : null;
       }),

@@ -43,11 +43,12 @@ probe: those children could exit between whole-app process enumeration and memor
 The native command read preserves aliases used for terminal titles. Failed reads remain unknown.
 Linux uses `fs/promises`; the title poll waits for one probe to settle before scheduling the next.
 When Linux reports both fields as zero, check for a sleeping, single-threaded PTY
-session leader with no children. Only an interactive shell with a current prompt
-marker can be idle under that check. Check the marker again after the asynchronous
-probe. Missing metadata and any children keep the session active. This can delay
+session leader with no children. Use its process name for the title. Only an
+interactive shell with a current prompt marker can be idle under that check.
+Check the marker again after the asynchronous probe.
+Missing metadata and any children keep the session active. This can delay
 shutdown for background or stopped jobs in that sandbox. The fallback cannot
-identify a running command for the terminal title.
+identify a foreground child for the terminal title.
 
 Keep the platform boundary isolated in `terminal-foreground.ts` and its Darwin adapter.
 
