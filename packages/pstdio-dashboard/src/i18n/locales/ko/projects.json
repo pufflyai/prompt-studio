@@ -88,11 +88,21 @@
         "retryHint": "작업을 다시 시도하세요."
       },
       "dropZone": {
-        "title": "확장 폴더를 여기에 놓으세요",
-        "hint": "호스트가 확장에 선언된 범위에 설치합니다.",
+        "title": "설치할 확장 폴더를 여기에 놓으세요",
         "uploading": "{{name}} 추가 중…",
         "failed": "확장 폴더를 추가할 수 없습니다",
-        "notFolder": "파일이 아닌 폴더를 놓으세요."
+        "notFolder": "파일이 아닌 폴더를 놓으세요.",
+        "choose": "폴더 선택",
+        "chooseTitle": "확장 폴더 선택",
+        "install": "설치",
+        "choiceTitle": "{{name}} 추가"
+      },
+      "linkFolder": {
+        "linking": "{{name}} 연결 중…",
+        "failed": "공유 폴더를 연결할 수 없습니다",
+        "badge": "공유 폴더",
+        "select": "폴더 연결",
+        "tooltip": "이 폴더(예: OneDrive 폴더)를 계속 따라가며 변경 사항을 업데이트로 제공합니다."
       },
       "automations": {
         "title": "자동화",

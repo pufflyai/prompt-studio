@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
@@ -8,6 +8,8 @@ import {
   installExtensionSource,
   RepoScopedExtensionNeedsProjectFolderError,
 } from "../features/extensions/install-extension-source";
+import { parseLinkedFolderRef } from "../features/extensions/linked-folder-source";
+import { InvalidExtensionFolderError } from "../features/extensions/local-extension-folder";
 import { expectRejection } from "../test-utils/expect-rejection";
 import { createExtensionSourceInstaller } from "./extension-source-installer";
 
@@ -112,4 +114,32 @@ test("rejects project source symlinks that leave the owning workspace", async ()
       skipInstall: true,
     }),
   ).toThrow("leaves the host project");
+});
+
+test("installs a host folder as a copy or as a link that follows the folder, and refuses other folders", async () => {
+  const shared = join(root, "OneDrive", "Extensions", "tool");
+  source(shared);
+  const install = installer({ root_path: null, execution_kind: "local" });
+
+  const copy = await install("project", { source: { kind: "host-folder", path: shared }, skipInstall: true });
+  const ref = (result: { source: { ref?: string } }) => parseLinkedFolderRef(result.source.ref);
+  expect(ref(copy)).toBeNull();
+
+  const linked = await install("project", {
+    source: { kind: "host-folder", path: shared, link: true },
+    force: true,
+    skipInstall: true,
+  });
+  expect(ref(linked)?.path).toBe(realpathSync(shared));
+
+  // A folder without package.json is a person's choice to correct, not a server failure.
+  await expectRejection(
+    install("project", {
+      source: { kind: "host-folder", path: join(root, "OneDrive"), link: true },
+      skipInstall: true,
+    }),
+  ).toBeInstanceOf(InvalidExtensionFolderError);
+  await expectRejection(
+    install("project", { source: { kind: "host-folder", path: "Extensions/tool" }, skipInstall: true }),
+  ).toBeInstanceOf(InvalidExtensionFolderError);
 });

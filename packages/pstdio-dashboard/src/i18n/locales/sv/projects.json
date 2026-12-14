@@ -83,11 +83,21 @@
         "retryHint": "Försök utföra åtgärden igen."
       },
       "dropZone": {
-        "title": "Släpp en tilläggsmapp här",
-        "hint": "Värden installerar tillägget med den omfattning som tillägget anger.",
+        "title": "Släpp en tilläggsmapp här för att installera den",
         "uploading": "Lägger till {{name}}…",
         "failed": "Det gick inte att lägga till tilläggsmappen",
-        "notFolder": "Släpp en hel mapp i stället för en fil."
+        "notFolder": "Släpp en hel mapp i stället för en fil.",
+        "choose": "Välj mapp",
+        "chooseTitle": "Välj en tilläggsmapp",
+        "install": "Installera",
+        "choiceTitle": "Lägg till {{name}}"
+      },
+      "linkFolder": {
+        "linking": "Länkar {{name}}…",
+        "failed": "Det gick inte att länka den delade mappen",
+        "badge": "Delad mapp",
+        "select": "Länka mapp",
+        "tooltip": "Följer den här mappen, till exempel en i OneDrive, och erbjuder dess ändringar som uppdateringar."
       },
       "automations": {
         "title": "Automatiseringar",
