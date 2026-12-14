@@ -10,6 +10,7 @@ import {
   requireLocalProject,
   requireProfileGeneration,
 } from "./profiles";
+import { isTerminalRequest } from "./run-expiry";
 import { wakeSchema } from "./run-schema";
 import { hash, loadRun, refreshRun, retrySavedRun, scheduledWakeRunId, wakeAgent } from "./runs";
 import {
@@ -98,16 +99,18 @@ async function enqueueWake(ctx: CommandContext, wakeId: string, at: string, atte
   return { ...job, wakeId };
 }
 
-async function savedWakeOutcome(ctx: CommandContext, wakeId: string) {
+async function currentWakeRun(ctx: CommandContext, wakeId: string) {
   const run = (await loadRun(ctx.storage, wakeId))?.run;
+  if (!run?.admissionKey || run.status === "refused" || run.status === "abandoned" || isTerminalRequest(run))
+    return run;
+  return refreshRun(ctx, wakeId);
+}
+
+async function savedWakeOutcome(ctx: CommandContext, wakeId: string) {
+  const run = await currentWakeRun(ctx, wakeId);
   if (!run) return;
   if (run.status === "refused" || run.status === "abandoned") return { status: run.status, error: run.reason ?? null };
-  const requestId =
-    run.requestId ??
-    (run.admissionKey
-      ? (await ctx.sessions.submissions.get({ key: run.admissionKey }).catch(() => null))?.requestId
-      : undefined);
-  if (requestId) return { status: "succeeded" as const, error: null, requestId };
+  if (run.requestId) return { status: "succeeded" as const, error: null, requestId: run.requestId };
 }
 
 async function requirePendingWake(ctx: CommandContext, wakeId: string) {
@@ -173,8 +176,7 @@ export const scheduleWake = defineCommand({
 });
 
 async function recoverWakeDispatch(ctx: CommandContext, wakeId: string) {
-  let run = (await loadRun(ctx.storage, wakeId))?.run;
-  if (run?.status === "uncertain") run = await refreshRun(ctx, wakeId);
+  const run = await currentWakeRun(ctx, wakeId);
   if (run?.status === "refused" || run?.status === "abandoned") {
     const reason = run.reason ?? "Supervisor did not accept the previous request.";
     throw new Error(`${reason} Schedule a new wake with a new key after resolving the issue.`);
@@ -234,7 +236,7 @@ export const listScheduledWakes = defineCommand({
         const attempt = wake.reservation?.attempt;
         const summary = { wakeId, agentId: wake.agentId, key: wake.key, at: wake.at, attempt };
         if (record.deleted) return [{ ...summary, status: "cancelled" as const, error: null }];
-        const saved = await savedWakeOutcome(ctx, wakeId);
+        const saved = await savedWakeOutcome(ctx, wakeId).catch(() => undefined);
         if (saved) return [{ ...summary, ...saved }];
         const job = wake.job && (await ctx.automation.get(wake.job.id));
         const status = job?.status ?? "unconfirmed";

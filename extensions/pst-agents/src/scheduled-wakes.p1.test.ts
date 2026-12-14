@@ -17,7 +17,7 @@ import { configureAgent, createAgent, loadAgent, profileGeneration } from "./pro
 import { deleteAgent } from "./retention";
 import { routineFixture } from "./routine.test-fixture";
 import { occurrenceIndex, routineIndex } from "./routine-indexes";
-import { readRun, refreshRun } from "./runs";
+import { readRun } from "./runs";
 import {
   cancelScheduledWake,
   dispatchScheduledWake,
@@ -269,17 +269,25 @@ test("a confirmed admission refusal needs a new key instead of another dispatch 
   expect(f.enqueued).toHaveLength(1);
 });
 
-test("retry reports an expired session even when the wake has an earlier request ID", async () => {
-  const f = await fixture();
-  const { wakeId } = await scheduleWake.run(f.ctx, f.task);
-  await dispatch(f.ctx, wakeId);
-  f.ctx.sessions.submissions.get = async () => {
-    throw new Error("expired_submission_key");
-  };
-  expect(await refreshRun(f.ctx, wakeId)).toMatchObject({ status: "refused", requestId: "r1" });
-  await expect(retryScheduledWake.run(f.ctx, { wakeId })).rejects.toThrow("The session was deleted");
-  expect(f.inputs).toHaveLength(1);
-});
+for (const command of ["list", "retry"] as const) {
+  test(`${command} reports an expired session even when the wake has an earlier request ID`, async () => {
+    const f = await fixture();
+    const { wakeId } = await scheduleWake.run(f.ctx, f.task);
+    await dispatch(f.ctx, wakeId);
+    f.ctx.sessions.submissions.get = async () => {
+      throw new Error("expired_submission_key");
+    };
+    if (command === "list") {
+      expect((await listScheduledWakes.run(f.ctx, {})).items).toMatchObject([
+        { wakeId, status: "refused", error: "The session was deleted. Start a new conversation." },
+      ]);
+    } else {
+      await expect(retryScheduledWake.run(f.ctx, { wakeId })).rejects.toThrow("The session was deleted");
+    }
+    expect(await readRun(f.ctx.storage, wakeId)).toMatchObject({ status: "refused", requestId: "r1" });
+    expect(f.inputs).toHaveLength(1);
+  });
+}
 
 test("retry saves an accepted host receipt that the interrupted dispatch could not record", async () => {
   const f = await fixture();
