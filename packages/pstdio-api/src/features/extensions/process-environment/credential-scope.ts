@@ -37,18 +37,28 @@ export const processEnvironmentSourceIdentity = (source: ProcessEnvironmentSourc
 export const approvalIdentity = (source: CheckedSource) =>
   digest([processEnvironmentSourceIdentity(source), source.origin, requestedNames(source).sort()]);
 
+// Launch variables and credentials saved before origin tracking remain exact-source only.
+const verifiedGrant = (source: CheckedSource, grant?: ProcessEnvironmentGrant) => {
+  const scope = grant?.credentialScope;
+  if (!scope?.origin || scope.origin !== source.origin || !grant?.secretRefs) return;
+  const names = grant.names.filter(
+    (name) => scope.verifiedNames.includes(name) && Object.hasOwn(grant.secretRefs!, name),
+  );
+  if (!names.length) return;
+  const secretRefs = Object.fromEntries(names.map((name) => [name, grant.secretRefs![name]!]));
+  return { ...grant, names, secretRefs };
+};
+
 export const effectiveGrant = (source: CheckedSource, grant?: ProcessEnvironmentGrant) => {
   if (!grant) return;
   const scope = grant.credentialScope;
   if (grant.sourceIdentity === approvalIdentity(source)) return grant;
   // Older grants have no record of trusted origin. Never extend them to a new version.
   if (!scope && grant.sourceIdentity === digest([source.source_path, source.source_hash])) return grant;
-  if (!scope?.origin || scope.origin !== source.origin || !grant.secretRefs) return;
+  if (!scope) return;
   const requested = requestedNames(source);
   if (requested.length !== scope.requested.length || requested.some((name) => !scope.requested.includes(name))) return;
-  // Permissions to inherit variables from the host remain tied to the exact build.
-  const names = grant.names.filter((name) => Object.hasOwn(grant.secretRefs!, name) && requested.includes(name));
-  if (names.length) return { ...grant, names };
+  return verifiedGrant(source, grant);
 };
 
 // A Settings save edits only the supplied fields. Explicit permission reviews
@@ -62,16 +72,16 @@ export const prepareGrant = (
   const current = effectiveGrant(source, previous);
   if (current && Object.keys(values).length) next.names = [...new Set([...current.names, ...next.names])];
   const scope = previous?.credentialScope;
-  const reusable = current || (scope?.origin && scope.origin === source.origin ? previous : undefined);
+  const reusable = current ?? verifiedGrant(source, previous);
   const retained = Object.entries(reusable?.secretRefs ?? {}).filter(
     ([name]) => next.names.includes(name) && !Object.hasOwn(values, name),
   );
   if (retained.length) next.secretRefs = Object.fromEntries(retained);
   if (!next.secretRefs && !Object.keys(values).length) return;
-  // Don't promote a legacy credential without verified provenance on a partial edit.
-  const origin = next.secretRefs ? scope?.origin : source.origin;
+  const verifiedNames = next.names.filter((name) => Object.hasOwn(values, name) || scope?.verifiedNames.includes(name));
   next.credentialScope = {
-    origin: origin ?? null,
+    origin: source.origin ?? null,
+    verifiedNames: source.origin ? verifiedNames : [],
     requested: requestedNames(source),
     accountSource:
       next.secretRefs && reusable ? (scope?.accountSource ?? reusable.sourceIdentity) : next.sourceIdentity,

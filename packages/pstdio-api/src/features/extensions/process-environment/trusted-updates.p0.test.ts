@@ -1,10 +1,14 @@
 import { expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EXTENSION_API_VERSION } from "pstdio-api-contracts/extension-kernel";
 import { acceptPreparedRevision, prepareExtensionRevision, stopExtensionPreparation } from "pstdio-extensions";
 import { registrySourceRef } from "pstdio-extensions/distribution";
+import { approvalIdentity, effectiveGrant, prepareGrant } from "./credential-scope";
+import { environmentCredentials, systemCredentials } from "./credentials";
+import type { ProcessEnvironmentGrant } from "./grant-file";
 import { createProcessEnvironmentPermissions } from "./permissions";
 
 test("verified updates keep saved credentials without promoting environment access or accepting stale callers", async () => {
@@ -144,3 +148,44 @@ test("verified updates keep saved credentials without promoting environment acce
     await rm(root, { recursive: true, force: true });
   }
 }, 15_000);
+
+test("replacing legacy credentials separately makes only the replaced names available across updates", async () => {
+  const source = {
+    extension_id: "acme.agent",
+    source_path: "/agent",
+    source_hash: "v1",
+    source_kind: "registry",
+    origin: "verified",
+    manifest_json: { pstdio: { processEnvironment: ["BOT", "APP"] } },
+  };
+  const names = ["BOT", "APP"];
+  const legacy = {
+    projectId: "p",
+    extensionId: source.extension_id,
+    names,
+    grantedAt: "now",
+    sourceIdentity: createHash("sha256")
+      .update(JSON.stringify([source.source_path, source.source_hash]))
+      .digest("hex"),
+    secretRefs: { BOT: crypto.randomUUID(), APP: crypto.randomUUID() },
+  };
+  const rotate = (previous: ProcessEnvironmentGrant, name: string) => {
+    const next: ProcessEnvironmentGrant = {
+      projectId: "p",
+      extensionId: source.extension_id,
+      grantedAt: "now",
+      sourceIdentity: approvalIdentity(source),
+      names: [name],
+    };
+    prepareGrant(source, previous, next, { [name]: "new" });
+    environmentCredentials("test", systemCredentials).plan(previous, next, { [name]: "new" });
+    return next;
+  };
+  const updated = { ...source, source_hash: "v2" };
+  const bot = rotate(legacy, "BOT");
+  expect(effectiveGrant(source, bot)?.names).toEqual(names);
+  expect(effectiveGrant(updated, bot)?.names).toEqual(["BOT"]);
+  expect(Object.keys(effectiveGrant(updated, bot)?.secretRefs ?? {})).toEqual(["BOT"]);
+  const both = rotate(bot, "APP");
+  expect(effectiveGrant(updated, both)?.names).toEqual(names);
+});
