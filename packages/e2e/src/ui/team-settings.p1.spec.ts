@@ -12,12 +12,7 @@ const projectMember = (frame: FrameLocator, name: string) =>
     .getByRole("option")
     .filter({ hasText: name });
 
-const cloudSurface = async (page: Page) => {
-  const native = page.getByRole("group", { name: "Cloud account", exact: true });
-  const frame = page.locator('iframe[title="Cloud settings"]');
-  await expect.poll(async () => (await native.count()) + (await frame.count())).toBeGreaterThan(0);
-  return (await native.count()) ? page : page.frameLocator('iframe[title="Cloud settings"]');
-};
+const cloudSurface = (page: Page) => page.getByRole("dialog", { name: "Cloud settings", exact: true });
 
 test("turning off Teams closes the open administration view and keeps Cloud available", async ({ page, request }) => {
   const fixture = await teamSettingsFixture(page, request);
@@ -164,7 +159,7 @@ managedTest(
       .getByRole("region", { name: "Settings navigation" })
       .getByRole("option", { name: "Cloud settings", exact: true })
       .click();
-    await expect((await cloudSurface(page)).getByRole("button", { name: "Make local", exact: true })).toBeEnabled();
+    await expect(cloudSurface(page).getByRole("button", { name: "Make local", exact: true })).toBeEnabled();
     expect(fixture.writes[0]).toEqual({
       op: "setProjectAccess",
       accountId: fixture.team.accountId,
@@ -336,8 +331,8 @@ managedTest("Cloud groups settings and a team's members, extensions and projects
     .getByRole("button", { name: "Done", exact: true })
     .click();
   await settings.click();
-  const identity = await cloudSurface(page);
-  await expect(identity.getByText("alex@example.test", { exact: true })).toBeVisible();
+  const identity = cloudSurface(page);
+  await expect(identity.getByText("Connected to alex@example.test", { exact: true })).toBeVisible();
   await expect(identity.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
 });
 
@@ -459,28 +454,25 @@ test("team administration keeps a failed read's retry inside its dialog", async 
 
 test("Cloud settings follows the Teams flag without losing personal Cloud access", async ({ page, request }) => {
   const fixture = await teamSettingsFixture(page, request);
-  await fixture.open("Teams");
-  await page
-    .getByRole("region", { name: "Settings navigation" })
-    .getByRole("option", { name: "Cloud settings", exact: true })
-    .click();
-  const cloud = await cloudSurface(page);
-  const picker = cloud.getByRole("button", { name: /^Choose team:/ });
-  const access = cloud.getByRole("button", { name: "Project access", exact: true });
-  const create = cloud.getByRole("button", { name: "Create project", exact: true });
-  await expect(access).toBeVisible();
-  await picker.click();
-  await cloud.getByText("Studio Team", { exact: true }).last().click();
-  await expect(create).toBeVisible();
+  const team = await fixture.open("Teams");
+  const picker = team.getByRole("button", { name: "Choose team: Studio Team", exact: true });
+  await expect(picker).toBeVisible();
+  await team.getByRole("tab", { name: "Projects", exact: true }).click();
+  await expect(
+    team.getByRole("button", { name: "Manage members for Team settings journey", exact: true }),
+  ).toBeVisible();
+  const navigation = page.getByRole("region", { name: "Settings navigation" });
+  const teams = navigation.getByRole("option", { name: "Teams", exact: true });
+  await navigation.getByRole("option", { name: "Cloud settings", exact: true }).click();
+  const cloud = cloudSurface(page);
+  await expect(cloud.getByText("Connected to alex@example.test", { exact: true })).toBeVisible();
   expect((await request.patch("/v1/settings", { data: { teams_enabled: false } })).ok()).toBe(true);
-  await expect(picker).toHaveCount(0);
-  await expect(create).toHaveCount(0);
-  await expect(access).toHaveCount(0);
-  await expect(cloud.getByText("Cloud access", { exact: true })).toBeVisible();
+  await expect(teams).toHaveCount(0);
   await expect(cloud.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+  await expect(cloud.getByRole("button", { name: /^Choose team:|^Project access$|^Create project$/ })).toHaveCount(0);
   expect((await request.patch("/v1/settings", { data: { teams_enabled: true } })).ok()).toBe(true);
-  await expect(picker).toHaveAccessibleName("Choose team: Personal");
-  await expect(access).toBeVisible();
+  await teams.click();
+  await expect(picker).toBeVisible();
 });
 
 test("Managed Extensions is independently opt-in and returns to Members when disabled", async ({ page, request }) => {

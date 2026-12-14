@@ -17,7 +17,12 @@ import { traceDocumentProgress, traceDocumentSync, traceRecordStreamStore } from
 import type { RelayWorkbench } from "./runtime";
 import type { createSourceActivity } from "./source-activity";
 
-const migrationChanges = (local: Doc, remote: Doc) => {
+const directoryChanges = (local: Doc, remote: Doc) => {
+  const localLogs = local.getMap("append-logs");
+  const remoteLogs = remote.getMap("append-logs");
+  for (const [key, entry] of localLogs) {
+    if (JSON.stringify(entry) !== JSON.stringify(remoteLogs.get(key))) return true;
+  }
   const saved = local.getMap("data-migrations");
   const synced = remote.getMap("data-migrations");
   return saved.size !== synced.size || [...saved.keys()].some((key) => !synced.has(key));
@@ -87,8 +92,8 @@ export const initializeDocumentPass = async (
         assets: createRecordAssets(deps.assetTransferService, owner, workSignal),
         relay: relay(documentId),
         canWrite: input.canWrite,
-        // Derived directory entries differ per device. Only migration markers are shared outside the record stream.
-        trackReadOnlyChanges: input.readOnly && (name === "records" ? migrationChanges : true),
+        // Derived directory entries differ per device. Only migration markers and log registrations are shared.
+        trackReadOnlyChanges: input.readOnly && (name === "records" ? directoryChanges : true),
         quarantine: quarantine(documentId),
       });
       return { documentId, sync: traceDocumentSync(owner, name === "records" ? "directory" : "document", sync) };

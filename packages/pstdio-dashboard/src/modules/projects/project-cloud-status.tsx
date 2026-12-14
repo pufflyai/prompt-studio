@@ -46,13 +46,19 @@ const useCloudProjectStatus = (projectId?: string) => {
     params?.toolProvisionError;
   const { sync, error } = useCloudProjectStates(projectId ? [projectId] : [])(projectId ?? "");
   const setupPending = useProjectSetupPending(projectId);
-  const online = useSyncExternalStore(
+  const browserOnline = useSyncExternalStore(
     watchConnectivity,
     () => navigator.onLine,
     () => true,
   );
+  // The first download stays incomplete even if the relay disconnects. Missing owners
+  // have no connection yet and cannot say whether the relay is reachable.
+  const interrupted =
+    sync?.state === "first-download-incomplete" &&
+    sync.sources?.some((source) => source.id === "core" && source.canRetry && !source.connected);
+  const online = browserOnline && !interrupted;
   return {
-    sync: online || !sync ? sync : { ...sync, state: "offline" as const, sources: [] },
+    sync: online || !sync ? sync : { ...sync, state: "offline" as const, sources: browserOnline ? sync.sources : [] },
     online,
     error,
     setupPending,
