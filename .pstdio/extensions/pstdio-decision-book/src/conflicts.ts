@@ -8,7 +8,7 @@ export interface Report {
   evidence: string;
 }
 export interface Conflict {
-  other?: string;
+  other?: Decision;
   evidence: string;
   report?: string;
 }
@@ -22,7 +22,7 @@ export function conflictsFor(items: Decision[], reports: Report[] = []) {
   };
   for (const { id, workspaceId, decision, other, evidence } of reports) {
     if (accepted.get(decision)?.workspaceId !== workspaceId || (other && !accepted.has(other))) continue;
-    add(decision, { other, evidence, report: id });
+    add(decision, { other: other ? accepted.get(other) : undefined, evidence, report: id });
   }
   for (const item of items) {
     const first = item.history[0];
@@ -42,9 +42,9 @@ export function conflictsFor(items: Decision[], reports: Report[] = []) {
       p?.conflict &&
       target?.canonical &&
       target.proposal?.choice.includes(p.conflict) &&
-      !target.proposal.choice.includes(p.choice)
+      !(p.choice.includes(p.conflict) && target.proposal.choice.includes(p.choice))
     )
-      add(item.id, { other: p.ref, evidence: p.conflict });
+      add(item.id, { other: target, evidence: p.conflict });
     const review = [...item.history].reverse().find((e) => ["approve", "verify", "fix", "reopen"].includes(e.type));
     if (review?.type === "fix") add(item.id, { evidence: review.feedback });
   }

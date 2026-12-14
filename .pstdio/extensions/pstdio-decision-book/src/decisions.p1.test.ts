@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { auditKey, auditSchema } from "./audit";
-import { advance, type Change, capture, precedents, queue, tabProposal } from "./decisions";
+import { advance, type Change, capture, normalizeDecision, precedents, queue, tabProposal } from "./decisions";
 import { visibleTabs } from "./visible-tabs";
 
 test("the selected tab stays visible without stealing the overflow slot", () => {
@@ -71,6 +71,13 @@ test("an amended audit entry needs its own verdict even if the question is uncha
     approval: "before",
     evidence: "Screenshot",
   });
+  for (const verdict of ["change", "agree", "delegate"] as const) {
+    const row = act({ type: "audit", source: record, verdict, feedback: "Keep all tabs visible" });
+    const expected = verdict === "agree" ? "accepted" : "idea";
+    expect(row.stage).toBe(expected);
+    expect(normalizeDecision({ ...row, stage: "audited" as never }).stage).toBe(expected);
+    expect(advance(advance(row, { type: "discard" }), { type: "restore" }).stage).toBe(expected);
+  }
   expect(auditSchema.safeParse({ ...record, domain: "a".repeat(81) }).success).toBe(false);
   expect(auditKey(record)).not.toBe(auditKey({ ...record, evidence: "Revised" }));
   expect(auditKey(record)).toBe(auditKey({ ...record }));
@@ -148,6 +155,8 @@ test("only accepted disagreements and implementation mismatches enter Conflicts"
   const choice = advance(subject, { type: "approve", preview: "ready", replace: true });
   expect(queue([target, subject], "Conflicts")).toEqual([]);
   expect(queue([target, choice], "Conflicts")).toEqual([choice]);
+  const shorter = { ...choice, proposal: { ...tabProposal, choice: "Keep tabs in one scrollable row" } };
+  expect(queue([target, shorter], "Conflicts")).toEqual([shorter]);
   expect(
     queue([{ ...target, proposal: { ...target.proposal, choice: tabProposal.choice } }, choice], "Conflicts"),
   ).toEqual([]);

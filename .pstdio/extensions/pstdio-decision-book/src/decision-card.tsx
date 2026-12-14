@@ -1,7 +1,7 @@
-import { Button, HStack, IconButton, Stack, Text } from "@chakra-ui/react";
-import { AlertMessage, ScrollArea, Tooltip } from "@pstdio/ui";
+import { Button, HStack, Stack, Text } from "@chakra-ui/react";
+import { AlertMessage, ScrollArea } from "@pstdio/ui";
 import { MarkdownPreview } from "@pstdio/ui/rich-text";
-import { ArrowUpRight, Check, ClipboardCheck, MessageCircle, SkipForward, Trash2 } from "lucide-react";
+import { ArrowUpRight, ClipboardCheck } from "lucide-react";
 import { useState } from "react";
 import { TabPreview } from "./adaptive-tabs";
 import { BookAcceptance } from "./book-acceptance";
@@ -14,6 +14,7 @@ import { References } from "./decision-rules";
 import { type Change, currentAlternative, type Decision, pendingEvidence, tabCanvas } from "./decisions";
 import type { Rule } from "./model";
 import type { BookData } from "./read";
+import { ReviewFooter } from "./review-footer";
 
 export interface DecisionActions {
   amendments?: BookData["amendments"];
@@ -72,155 +73,21 @@ function Design({ path, open }: { path: string; open: () => void }) {
   );
 }
 
-function ReviewFooter(props: Props & { preview: string; check: () => Promise<boolean> }) {
-  const { item, skip, chat, change, busy, preview, check, count } = props;
-  const [confirm, set] = useState<"accept" | "verify" | "reopen" | "discard">();
-  const idea = item.stage === "idea";
-  const evidence = pendingEvidence(item);
-  const p = item.proposal;
-  const accept = async () => {
-    if (item.canonical) return chat?.(item, "Propose accepting this idea by changing its rule status to accepted.");
-    if (p?.canvas && !preview && !(await check())) return;
-    if (p?.canvas || p?.conflict) set(idea ? "accept" : "verify");
-    else await change(item, { type: idea ? "approve" : "verify" });
-  };
-  const submit = () => {
-    if (confirm === "discard" || confirm === "reopen") return change(item, { type: confirm });
-    if (confirm === "verify") return change(item, { type: "verify", preview });
-    return change(item, {
-      type: "approve",
-      preview: preview || undefined,
-      replace: !!p?.conflict,
-      draftAmendment: !!p?.conflict,
-    });
-  };
-  const discard = () => {
-    if (item.canonical)
-      return chat?.(
-        item,
-        "Propose discarding this entry. Stage a removal with incoming reference updates and leave the working book unchanged.",
-      );
-    set("discard");
-  };
-  const labels = {
-    accept: "Confirm acceptance",
-    verify: "Confirm verification",
-    reopen: "Reopen as idea",
-    discard: "Discard",
-  };
-  const messages = {
-    accept: p?.conflict
-      ? "Accept this idea and draft the rule change for review?"
-      : "Accept this idea after reviewing its Canvas?",
-    verify: "Does the implementation match the reviewed design?",
-    reopen: "Withdraw acceptance and keep the review history?",
-    discard: "Discard this entry and retain its history?",
-  };
-  const archived = item.stage === "discarded";
-  return (
-    <HStack
-      as="footer"
-      flexShrink={0}
-      borderTopWidth="1px"
-      borderColor="border.subtle"
-      px="md"
-      py="sm"
-      gap="xs"
-      flexWrap="wrap"
-    >
-      {confirm ? (
-        <>
-          <Text flex="1" minW="32" textStyle="paragraph/S/regular">
-            {messages[confirm]}
-          </Text>
-          <Button size="sm" variant="ghost" disabled={busy} onClick={() => set(undefined)}>
-            Cancel
-          </Button>
-          <Button size="sm" disabled={busy} onClick={submit}>
-            {labels[confirm]}
-          </Button>
-        </>
-      ) : (
-        <>
-          {archived ? (
-            <Button size="sm" variant="outline" disabled={busy} onClick={() => change(item, { type: "restore" })}>
-              Restore
-            </Button>
-          ) : (
-            <Button size="sm" variant="ghost" colorPalette="red" disabled={busy} onClick={discard}>
-              <Trash2 />
-              Discard
-            </Button>
-          )}
-          {count !== undefined && (
-            <Text textStyle="label/S/regular" color="fg.muted">
-              {count} remaining
-            </Text>
-          )}
-          <HStack ml="auto" flexWrap="wrap" gap="xs">
-            {skip && (
-              <Button size="sm" variant="ghost" onClick={skip} disabled={busy}>
-                <SkipForward />
-                Skip
-              </Button>
-            )}
-            {chat && (
-              <Tooltip content="Discuss in chat">
-                <IconButton
-                  aria-label="Discuss in chat"
-                  size="sm"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => chat(item, "Help me revisit this entry.")}
-                >
-                  <MessageCircle />
-                </IconButton>
-              </Tooltip>
-            )}
-            {!archived && count === undefined && (
-              <>
-                {!idea && p?.canvas && (
-                  <Button variant="ghost" size="sm" disabled={busy} onClick={() => set("reopen")}>
-                    Reopen for design review
-                  </Button>
-                )}
-                {evidence && chat && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={busy}
-                    onClick={() =>
-                      chat(
-                        item,
-                        "Review the implementation evidence. Record any mismatch with a fix event and describe the correction.",
-                      )
-                    }
-                  >
-                    Request fix
-                  </Button>
-                )}
-                {(idea || evidence) && (
-                  <Button size="sm" disabled={busy} onClick={accept}>
-                    <Check />
-                    {idea ? "Accept" : "Verify"}
-                  </Button>
-                )}
-              </>
-            )}
-          </HStack>
-        </>
-      )}
-    </HStack>
-  );
-}
-
 function Disagreements(props: Props) {
   const { item, conflicts, chat } = props;
   const { stage, proposal: p } = item;
+  const correction =
+    item.history[0]?.type === "audit" && item.history[0].verdict === "change" && !p
+      ? item.history[0].feedback
+      : undefined;
   const suggestion = stage === "idea" && p?.conflict;
   return (
     <>
-      {" "}
+      {correction && (
+        <AlertMessage status="warning" title="Requested correction">
+          {correction}
+        </AlertMessage>
+      )}
       {suggestion && (
         <AlertMessage status="warning" title={`Conflicts with ${p.ref}`}>
           “{p.conflict}”
@@ -230,18 +97,14 @@ function Disagreements(props: Props) {
         <AlertMessage
           key={report ?? index}
           status="warning"
-          title={
-            other
-              ? `Conflicts with ${decisionId(props.items.find((row) => row.id === other)!)}`
-              : "Implementation conflicts with this decision"
-          }
+          title={other ? `Conflicts with ${decisionId(other)}` : "Implementation conflicts with this decision"}
         >
           {evidence}
         </AlertMessage>
       ))}
       {stage === "accepted" &&
         p?.conflict &&
-        conflicts.some((c) => c.other === p.ref) &&
+        conflicts.some((c) => c.other?.id === p.ref) &&
         !hasAmendment(item, props.amendments ?? []) &&
         chat && (
           <Button

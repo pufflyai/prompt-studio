@@ -109,10 +109,13 @@ const checkProposal = (p: Proposal) => {
     throw new Error("Choose a project-relative .canvas.tsx file.");
   if (p.conflict && !p.ref) throw new Error("Link the conflicting rule.");
 };
+const acceptedEvent = (event?: Decision["history"][number] | Change) =>
+  event?.type === "approve" || (event?.type === "audit" && event.verdict === "agree");
 // Read the earlier review stages without rewriting stored events or changing their versions.
 export function normalizeDecision(item: Decision): Decision {
   const prior: string = item.stage;
-  if (["approved", "verified", "review", "audited"].includes(prior)) return { ...item, stage: "accepted" };
+  if (prior === "audited") return { ...item, stage: acceptedEvent(item.history[0]) ? "accepted" : "idea" };
+  if (["approved", "verified", "review"].includes(prior)) return { ...item, stage: "accepted" };
   if (["retired", "rejected"].includes(prior)) return { ...item, stage: "discarded" };
   if (prior === "proposed") return { ...item, stage: "idea" };
   return item;
@@ -126,7 +129,7 @@ export const pendingEvidence = (item: Decision) => {
 };
 const transitions: Partial<Record<Change["type"], Partial<Record<Decision["stage"], Decision["stage"]>>>> = {
   approve: { idea: "accepted" },
-  audit: { idea: "accepted" },
+
   propose: { idea: "idea" },
   reject: { idea: "discarded" },
   discard: { idea: "discarded", accepted: "discarded" },
@@ -140,9 +143,10 @@ const transitions: Partial<Record<Change["type"], Partial<Record<Decision["stage
 };
 const nextStage = (item: Decision, action: Change) => {
   if (item.canonical) throw new Error("Propose a change to the versioned rule in chat.");
+  if (action.type === "audit" && item.stage === "idea") return acceptedEvent(action) ? "accepted" : "idea";
   if (action.type === "restore" && item.stage === "discarded") {
     const last = [...item.history].reverse().find((e) => ["approve", "audit", "propose", "reopen"].includes(e.type));
-    return last?.type === "approve" || last?.type === "audit" ? "accepted" : "idea";
+    return acceptedEvent(last) ? "accepted" : "idea";
   }
   if ((action.type === "fix" || action.type === "verify") && !pendingEvidence(item))
     throw new Error("Submit evidence before reviewing it.");

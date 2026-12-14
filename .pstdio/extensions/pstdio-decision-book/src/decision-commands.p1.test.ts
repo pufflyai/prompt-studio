@@ -186,7 +186,7 @@ test("visual review binds the workspace, preview and decision version without ed
     expect(conflictsFor(current.decisions, current.reports).get(book.rules[0].ref)).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ report: issue.id }),
-        expect.objectContaining({ other: saved.id, report: pair.id }),
+        expect.objectContaining({ other: expect.objectContaining({ id: saved.id }), report: pair.id }),
       ]),
     );
     await conflictCommands["conflicts.resolve"].run(ctx, { workspaceId: "local", id: issue.id });

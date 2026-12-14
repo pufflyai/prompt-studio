@@ -119,7 +119,9 @@ function entries({ rows, tickets, view, feed, conflicts }: Props, query: string)
       "row" in entry
         ? matches(entry.row, query) ||
           (view === "Conflicts" &&
-            JSON.stringify(conflicts.get(entry.id) ?? [])
+            JSON.stringify(
+              conflicts.get(entry.id)?.map((c) => [c.evidence, c.other ? decisionId(c.other) : "Implementation"]) ?? [],
+            )
               .toLowerCase()
               .includes(query.trim().toLowerCase()))
         : JSON.stringify(entry.ticket).toLowerCase().includes(query.trim().toLowerCase()),
@@ -144,7 +146,7 @@ export function DecisionFeed(props: Props) {
   const display = view === "Decisions" ? <Display feed={feed} /> : null;
   const rowProps = (row: Decision) => {
     const issues = props.conflicts.get(row.id);
-    const type = issues?.map((issue) => issue.other ?? "Implementation").join(", ");
+    const type = issues?.map((issue) => (issue.other ? decisionId(issue.other) : "Implementation")).join(", ");
     const domain = showDomain || (ideas && row.canonical) ? domainOf(row) : undefined;
     const conflict = ideas && row.stage === "idea" && row.proposal?.conflict ? row.proposal.ref : undefined;
     return {

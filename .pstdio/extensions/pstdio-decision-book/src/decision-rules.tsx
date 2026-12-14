@@ -15,9 +15,18 @@ export function References({ rules, item, items, onRule, review, glossary, confl
   const refs = rule ? [...rule.governing, ...rule.related] : ruleRefs(p);
   if (audit) refs.push(audit.ref);
   const linked = new Set((rule ? [item.id] : refs).flatMap((ref) => precedents(items, ref).map((row) => row.id)));
-  for (const conflict of conflicts) if (conflict.other) linked.add(conflict.other);
+  for (const conflict of conflicts) if (conflict.other) linked.add(conflict.other.id);
   const related = items.filter((row) => row.id !== item.id && linked.has(row.id));
-  const content = [titleOf(item), descriptionOf(item), p?.context, p?.rationale, p?.alternative].join(" ");
+  const content = [
+    titleOf(item),
+    descriptionOf(item),
+    p?.context,
+    p?.rationale,
+    p?.alternative,
+    audit?.context,
+    audit?.rationale,
+    audit?.alternative,
+  ].join(" ");
   const links = [...content.matchAll(/\[([^\]\n]+)\]\((https:\/\/[^\s)]+)\)/g)];
   const terms = termsFor(
     [
