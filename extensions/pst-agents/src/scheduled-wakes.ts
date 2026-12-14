@@ -11,7 +11,7 @@ import {
   requireProfileGeneration,
 } from "./profiles";
 import { wakeSchema } from "./run-schema";
-import { hash, loadRun, retrySavedRun, scheduledWakeRunId, wakeAgent } from "./runs";
+import { hash, loadRun, refreshRun, retrySavedRun, scheduledWakeRunId, wakeAgent } from "./runs";
 import {
   readScheduledWake,
   rememberWakeAttempt,
@@ -172,8 +172,13 @@ export const retryScheduledWake = defineCommand({
     const { agent } = await loadAgent(ctx.storage, wake.agentId);
     await requireDevice(ctx, agent);
     requireProfileGeneration(wake.profileGeneration, agent);
-    const requestId = await acceptedRequest(ctx, wakeId);
-    if (requestId) return { wakeId, requestId, status: "succeeded" as const };
+    let run = (await loadRun(ctx.storage, wakeId))?.run;
+    if (run?.status === "uncertain") run = await refreshRun(ctx, wakeId);
+    if (run?.requestId) return { wakeId, requestId: run.requestId, status: "succeeded" as const };
+    if (run?.status === "refused" || run?.status === "abandoned") {
+      const reason = run.reason ?? "Supervisor did not accept the previous request.";
+      throw new Error(`${reason} Schedule a new wake with a new key after resolving the issue.`);
+    }
     return enqueueWake(ctx, wakeId, wake.at, await retryAttempt(ctx, wake));
   },
 });
@@ -199,16 +204,26 @@ export const listScheduledWakes = defineCommand({
         const record = await ctx.storage.records.read(ctx.storage.records.id(runKey(wakeId)));
         const requestId = !record.deleted && (await acceptedRequest(ctx, wakeId));
         const job = wake.job && (await ctx.automation.get(wake.job.id));
-        const status = requestId ? "succeeded" : (job?.status ?? "unconfirmed");
+        const attempt = wake.reservation?.attempt;
+        const awaitingConfirmation = attempt !== wake.job?.attempt;
+        const jobStatus = job?.status ?? "unconfirmed";
+        const status = requestId ? "succeeded" : jobStatus;
         return [
           {
             wakeId,
             agentId: wake.agentId,
             key: wake.key,
             at: wake.at,
-            attempt: wake.job?.attempt,
+            attempt,
             status: record.deleted ? "cancelled" : status,
             error: record.deleted || requestId ? null : job?.error,
+            ...(awaitingConfirmation && !record.deleted && !requestId
+              ? {
+                  status: "unconfirmed",
+                  error: null,
+                  previousAttempt: wake.job && { attempt: wake.job.attempt, status: jobStatus },
+                }
+              : {}),
             ...(requestId ? { requestId } : {}),
           },
         ];

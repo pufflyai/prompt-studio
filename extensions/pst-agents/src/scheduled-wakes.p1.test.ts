@@ -17,6 +17,7 @@ import { configureAgent, createAgent, loadAgent, profileGeneration } from "./pro
 import { deleteAgent } from "./retention";
 import { routineFixture } from "./routine.test-fixture";
 import { occurrenceIndex, routineIndex } from "./routine-indexes";
+import { readRun } from "./runs";
 import {
   cancelScheduledWake,
   dispatchScheduledWake,
@@ -63,16 +64,25 @@ async function fixture() {
     scheduledWakeIndex,
   ]);
   const jobs = new Map<string, AutomationRun>();
+  const jobKeys = new Map<string, AutomationRun>();
   const enqueued: Parameters<typeof f.ctx.automation.enqueue>[0][] = [];
   let failedEnqueue = false;
+  let lostEnqueue = false;
   f.ctx.automation.enqueue = async (input) => {
     if (failedEnqueue) {
       failedEnqueue = false;
       throw new Error("Automation unavailable");
     }
+    const existing = jobKeys.get(input.key);
+    if (existing) return existing;
     enqueued.push(input);
     const job = { id: `job-${enqueued.length}`, status: "queued", notBefore: input.notBefore } as AutomationRun;
     jobs.set(job.id, job);
+    jobKeys.set(input.key, job);
+    if (lostEnqueue) {
+      lostEnqueue = false;
+      throw new Error("Automation response lost");
+    }
     return job;
   };
   f.ctx.automation.get = async (id) => jobs.get(id);
@@ -89,6 +99,9 @@ async function fixture() {
     enqueued,
     failEnqueue: () => {
       failedEnqueue = true;
+    },
+    loseEnqueue: () => {
+      lostEnqueue = true;
     },
   };
 }
@@ -167,11 +180,47 @@ test("a failed retry keeps the previous automation visible and a later retry rec
   const f = await fixture();
   const first = await scheduleWake.run(f.ctx, f.task);
   f.jobs.get(first.id)!.status = "failed";
-  f.failEnqueue();
-  await expect(retryScheduledWake.run(f.ctx, { wakeId: first.wakeId })).rejects.toThrow("Automation unavailable");
-  expect((await listScheduledWakes.run(f.ctx, {})).items).toMatchObject([{ wakeId: first.wakeId, status: "failed" }]);
+  f.loseEnqueue();
+  await expect(retryScheduledWake.run(f.ctx, { wakeId: first.wakeId })).rejects.toThrow("Automation response lost");
+  expect((await listScheduledWakes.run(f.ctx, {})).items).toMatchObject([
+    { wakeId: first.wakeId, status: "unconfirmed", attempt: 2, previousAttempt: { attempt: 1, status: "failed" } },
+  ]);
   expect(await retryScheduledWake.run(f.ctx, { wakeId: first.wakeId })).toMatchObject({ id: "job-2" });
   expect(f.enqueued.map(({ key }) => key)).toEqual([`${first.wakeId}:1`, `${first.wakeId}:2`]);
+});
+
+test("a confirmed admission refusal needs a new key instead of another dispatch attempt", async () => {
+  const f = await fixture();
+  f.ctx.sessions.submissions.submit = async () => {
+    const error = new Error("Enable the configured harness.");
+    error.name = "SessionCreateRefused";
+    throw error;
+  };
+  const { wakeId } = await scheduleWake.run(f.ctx, f.task);
+  await expect(dispatch(f.ctx, wakeId)).rejects.toThrow("Enable the configured harness");
+  await expect(retryScheduledWake.run(f.ctx, { wakeId })).rejects.toThrow("Schedule a new wake with a new key");
+  expect(f.enqueued).toHaveLength(1);
+});
+
+test("retry saves an accepted host receipt that the interrupted dispatch could not record", async () => {
+  const f = await fixture();
+  const { wakeId } = await scheduleWake.run(f.ctx, f.task);
+  const get = f.ctx.sessions.submissions.get;
+  const submit = f.ctx.sessions.submissions.submit;
+  f.ctx.sessions.submissions.get = async () => null;
+  let submits = 0;
+  f.ctx.sessions.submissions.submit = async (input) => {
+    if (++submits > 1) throw new Error("Submission transport unavailable");
+    return submit(input);
+  };
+  f.loseResponse();
+  await expect(dispatch(f.ctx, wakeId)).rejects.toThrow("no confirmed request");
+  expect((await readRun(f.ctx.storage, wakeId)).status).toBe("uncertain");
+
+  f.ctx.sessions.submissions.get = get;
+  expect(await retryScheduledWake.run(f.ctx, { wakeId })).toMatchObject({ status: "succeeded", requestId: "r1" });
+  expect(await readRun(f.ctx.storage, wakeId)).toMatchObject({ status: "submitted", requestId: "r1" });
+  expect(f.inputs).toHaveLength(1);
 });
 
 test("a wake belonging to a deleted Supervisor cannot start under its replacement", async () => {
