@@ -1,4 +1,5 @@
 import { Button, Input, Stack, Text } from "@chakra-ui/react";
+import { SettingsContentSkeleton } from "@pstdio/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffectEvent, useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -12,7 +13,7 @@ export const SettingsCredentials = (props: SettingsCredentialFieldsProps) => {
   const key = ["extension-process-environment", projectId, extensionId];
   const {
     data: permission,
-    isError,
+    isPending,
     refetch,
   } = useQuery({
     queryKey: key,
@@ -52,7 +53,8 @@ export const SettingsCredentials = (props: SettingsCredentialFieldsProps) => {
     reconcile();
     return () => onDraft(undefined);
   }, [scope, onDraft]);
-  if (isError && !permission)
+  if (isPending) return <SettingsContentSkeleton />;
+  if (!permission?.storedNames || !names.length)
     return (
       <Stack gap="xs" align="start">
         <Text role="alert" textStyle="paragraph/XS/regular">
@@ -63,7 +65,6 @@ export const SettingsCredentials = (props: SettingsCredentialFieldsProps) => {
         </Button>
       </Stack>
     );
-  if (!permission?.storedNames || !names.length) return null;
   return (
     <Stack gap="sm" key={identity}>
       <Text textStyle="label/S/medium">{t("projectSettings.extensionsPanel.environmentAccess.credentials")}</Text>

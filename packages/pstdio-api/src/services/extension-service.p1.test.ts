@@ -10,6 +10,7 @@ import {
   createInstalledExtensionSourcesDBService,
   createProjectsDBService,
 } from "pstdio-db";
+import { createProcessEnvironmentPermissions } from "../features/extensions/process-environment/permissions";
 import { EventBus } from "../features/sync/event-bus";
 import { expectRejection } from "../test-utils/expect-rejection";
 import { createExtensionService, ProjectNotFoundError } from "./extension-service";
@@ -261,6 +262,82 @@ describe("extensionService source installation", () => {
     expect(synced!.instance.id).toBe(migratedInstance.id);
     expect(synced!.instance.enabled).toBe(true);
   });
+});
+
+test("deleting shared extension data revokes only projects losing their last copy, including after restart", async () => {
+  const root = mkdtempSync(join(tmpdir(), "extension-remove-grants-"));
+  try {
+    const secrets = new Map<string, string>();
+    const permissions = () =>
+      createProcessEnvironmentPermissions({
+        path: join(root, "permissions.json"),
+        secrets: {
+          get: async (name) => secrets.get(name) ?? null,
+          set: async (name, value) => {
+            secrets.set(name, value);
+          },
+          delete: async (name) => secrets.delete(name),
+        },
+        findSource: async () => ({
+          extension_id: "example.tool",
+          source_path: root,
+          source_hash: "hash",
+          manifest_json: { pstdio: { processEnvironment: ["GH_TOKEN"] } },
+        }),
+      });
+    const access = permissions();
+    const tools = createExtensionService({
+      extensionInstancesService,
+      installedExtensionSourcesService,
+      extensionUserDataService,
+      projectService,
+      recovery: { exclusive: <T>(_projectId: string, run: () => Promise<T>) => run() },
+      removeWithCredentials: access.revoke,
+    });
+    const add = async (projectId: string, name: string) => {
+      const sourcePath = join(root, name);
+      mkdirSync(sourcePath, { recursive: true });
+      return tools.enableInstalledSourceForProject({
+        projectId,
+        installName: name,
+        extensionId: "example.tool",
+        name,
+        displayName: name,
+        manifest: {},
+        sourcePath,
+      });
+    };
+    const projects = [];
+    for (const name of ["first", "second", "retained", "third"]) {
+      const { id } = await projectService.create({ name });
+      projects.push(id);
+      const { sourceIdentity } = await access.read(id, "example.tool");
+      await access.grant(id, "example.tool", {
+        names: ["GH_TOKEN"],
+        credentials: { GH_TOKEN: name },
+        sourceIdentity,
+      });
+    }
+    const [first, second, retained, third] = projects;
+    const shared = await add(first, "shared");
+    await add(second, "shared");
+    await add(third, "shared");
+    await add(second, "other");
+    const keep = await add(retained, "keep");
+    await tools.uninstallProjectExtension({
+      projectId: retained,
+      instanceId: keep.instance.id,
+      deleteUserData: false,
+    });
+    await tools.uninstallProjectExtension({ projectId: first, instanceId: shared.instance.id, deleteUserData: true });
+    const restarted = permissions();
+    expect((await restarted.read(first, "example.tool")).granted).toEqual([]);
+    expect((await restarted.read(second, "example.tool")).storedNames).toEqual(["GH_TOKEN"]);
+    expect((await restarted.read(retained, "example.tool")).storedNames).toEqual(["GH_TOKEN"]);
+    expect([...secrets.values()].sort()).toEqual(["retained", "second"]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 describe("extensionService", () => {

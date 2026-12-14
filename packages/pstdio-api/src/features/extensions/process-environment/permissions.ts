@@ -223,8 +223,13 @@ export const createProcessEnvironmentPermissions = (input: {
     reason: Error,
     validate?: () => Promise<unknown>,
     values?: Record<string, string>,
+    afterRevoke?: () => Promise<void>,
   ) => {
-    const run = (changes.get(key) ?? Promise.resolve()).then(() => applyGrant(key, next, reason, validate, values));
+    const run = (changes.get(key) ?? Promise.resolve()).then(async () => {
+      await applyGrant(key, next, reason, validate, values);
+      // Keep removal inside the grant queue so a concurrent save cannot restore access.
+      await afterRevoke?.();
+    });
     const settled = run.catch(() => {});
     changes.set(key, settled);
     void settled.then(() => {
@@ -272,11 +277,14 @@ export const createProcessEnvironmentPermissions = (input: {
       return describe(projectId, current, (await grants()).get(key));
     },
 
-    revoke: (projectId: string, extensionId: string) =>
+    revoke: (projectId: string, extensionId: string, remove?: () => Promise<void>) =>
       replaceGrant(
         grantKey(projectId, extensionId),
         undefined,
         new Error(`Environment access for ${extensionId} was revoked while the command was running.`),
+        undefined,
+        undefined,
+        remove,
       ),
 
     /**

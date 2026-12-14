@@ -145,6 +145,8 @@ export const wireAppExtensionServices = async (input: WireExtensionServicesInput
     extensionInstancesService: input.extensionInstancesDBService,
     installedExtensionSourcesService: input.installedExtensionSourcesDBService,
     extensionUserDataService: createExtensionUserDataDBService(input.db),
+    removeWithCredentials: (projectId, extensionId, remove): Promise<void> =>
+      extensionProcessEnvironment.revoke(projectId, extensionId, remove),
     recovery: input.extensionStorageDBService.recovery,
     fileService: input.fileService,
     assetTransferService: input.assetTransferService,
