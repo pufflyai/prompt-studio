@@ -471,27 +471,33 @@ test("an account change inside the host call cannot cause a second scheduled ses
   expect(f.inputs).toHaveLength(1);
 });
 
-test("a completed session accepted during an account switch releases Supervisor", async () => {
-  const f = await fixture();
-  const signedOut = f.ctx.account.status;
-  const submit = f.ctx.sessions.submissions.submit;
-  f.ctx.sessions.submissions.submit = async (input) => {
-    f.ctx.account.status = async () => ({ ...(await signedOut()), login: alternateLogin });
-    return submit(input);
-  };
-  const { wakeId } = await scheduleWake.run(f.ctx, f.task);
-  expect(await dispatch(f.ctx, wakeId)).toMatchObject({ status: "submitted", requestId: "r1" });
-  f.ctx.account.status = signedOut;
-  f.ctx.sessions.submissions.get = async () => null;
-  f.ctx.sessions.submissions.submit = submit;
-  expect(
-    await activitySubmit.run(f.ctx, { agentId: f.agent.id, key: "other-work", prompt: "Check progress." }),
-  ).toMatchObject({
-    status: "submitted",
+for (const status of ["completed", "disconnected"] as const) {
+  test(`${status} sessions accepted during an account switch release Supervisor`, async () => {
+    const f = await fixture();
+    const signedOut = f.ctx.account.status;
+    const submit = f.ctx.sessions.submissions.submit;
+    f.ctx.sessions.submissions.submit = async (input) => {
+      f.ctx.account.status = async () => ({ ...(await signedOut()), login: alternateLogin });
+      return submit(input);
+    };
+    const { wakeId } = await scheduleWake.run(f.ctx, f.task);
+    expect(await dispatch(f.ctx, wakeId)).toMatchObject({ status: "submitted", requestId: "r1" });
+    f.ctx.account.status = signedOut;
+    f.ctx.sessions.submissions.get = async () => null;
+    f.ctx.sessions.submissions.submit = submit;
+    f.ctx.sessions.get = async () => ({ status }) as never;
+    expect(
+      await activitySubmit.run(f.ctx, { agentId: f.agent.id, key: "other-work", prompt: "Check progress." }),
+    ).toMatchObject({
+      status: "submitted",
+    });
+    expect(await readRun(f.ctx.storage, wakeId)).toMatchObject({
+      requestStatus: status === "disconnected" ? "failed" : status,
+      requestId: "r1",
+    });
+    expect(f.inputs).toHaveLength(2);
   });
-  expect(await readRun(f.ctx.storage, wakeId)).toMatchObject({ requestStatus: "completed", requestId: "r1" });
-  expect(f.inputs).toHaveLength(2);
-});
+}
 
 test("an unconfirmed submission can be dismissed after the host never received it", async () => {
   const f = await fixture();
@@ -547,14 +553,15 @@ for (const linked of [true, false]) {
     const run = await readRun(f.ctx.storage, wakeId);
     f.ctx.sessions.query = async (input) => ({
       items:
-        input?.workspaceId === run.contextWorkspaceId && (!input?.anchor || linked)
-          ? [{ id: "s1", status: "completed", workspaceId: run.contextWorkspaceId } as never]
+        input?.workspaceId === run.contextWorkspaceId && (!input?.anchor || linked) && !input?.status
+          ? [{ id: "s1", status: "disconnected", workspaceId: run.contextWorkspaceId } as never]
           : [],
       nextCursor: null,
     });
     expect(await runsReconcile.run(f.ctx, { runId: wakeId, decision: "abandon" })).toMatchObject({
       status: linked ? "submitted" : "abandoned",
       sessionId: linked ? "s1" : null,
+      ...(linked ? { requestStatus: "failed" } : {}),
     });
     expect(await deleteAgent(f.ctx, f.agent.id, f.agent.configRevision)).toMatchObject({
       deleted: false,
@@ -563,6 +570,25 @@ for (const linked of [true, false]) {
     expect(await readRun(f.ctx.storage, wakeId)).toMatchObject({ identityRevision: run.identityRevision });
   });
 }
+
+test("several terminal sessions cannot prevent dismissal of an unconfirmed wake", async () => {
+  const f = await fixture();
+  f.ctx.sessions.submissions.submit = async () => {
+    throw new Error("Submission transport unavailable");
+  };
+  const { wakeId } = await scheduleWake.run(f.ctx, f.task);
+  await expect(dispatch(f.ctx, wakeId)).rejects.toThrow("could not confirm");
+  const run = await readRun(f.ctx.storage, wakeId);
+  f.ctx.sessions.query = async (input) => {
+    if (input?.workspaceId !== run.contextWorkspaceId || input?.anchor || input?.status)
+      return { items: [], nextCursor: null };
+    return {
+      items: ["s1", "s2"].map((id) => ({ id, workspaceId: run.contextWorkspaceId, status: "completed" }) as never),
+      nextCursor: "more-terminal-sessions",
+    };
+  };
+  expect(await runsReconcile.run(f.ctx, { runId: wakeId, decision: "abandon" })).toMatchObject({ status: "abandoned" });
+});
 
 test("deleting the wake workspace still allows dismissing an unconfirmed submission", async () => {
   const f = await fixture();

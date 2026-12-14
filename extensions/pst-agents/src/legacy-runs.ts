@@ -1,5 +1,6 @@
 import type { CommandContext } from "@pstdio/sdk/extensions";
 import { loadAgent, requireDevice } from "./profiles";
+import { terminalRunRequestStatus } from "./run-expiry";
 import { requireAdmissionOwner } from "./run-owner";
 import { readRunWorkspaceSessions } from "./run-workspace";
 import { type AgentRun, loadRun, projectRunStatus, runKind } from "./runs";
@@ -16,7 +17,7 @@ export async function reconcileRun(ctx: CommandContext, id: string, decision: "a
     throw new Error("Only the current uncertain run can be resolved.");
   }
   const result = dismissWake ? await sessionForDismissedWake(ctx, run) : await matchingSession(ctx, run, decision);
-  const terminal = dismissWake ? terminalStatus(result?.status) : undefined;
+  const terminal = dismissWake ? terminalRunRequestStatus(result?.status) : undefined;
   const updated = {
     ...run,
     status: result ? "submitted" : "abandoned",
@@ -48,18 +49,18 @@ async function sessionForDismissedWake(ctx: CommandContext, run: AgentRun) {
   }
   if (!run.contextWorkspaceId) throw new Error("The saved wake workspace is unavailable.");
   const workspaceId = run.contextWorkspaceId;
-  const { items, nextCursor } = await readRunWorkspaceSessions(ctx, workspaceId);
-  if (nextCursor || items.some((item) => item.workspaceId !== workspaceId || !terminalStatus(item.status))) {
+  const active = await readRunWorkspaceSessions(ctx, workspaceId, {
+    status: ["queued", "in_progress", "awaiting_input"],
+  });
+  if (active.items.length || active.nextCursor) {
     throw new Error("A matching session may still be active. Check Sessions before dismissing this wake.");
   }
-  if (items.length !== 1) return;
-  const { items: linked } = await readRunWorkspaceSessions(ctx, workspaceId, {
-    type: runKind,
-    id: run.id,
-    projectId: ctx.projectId,
-    extensionId: ctx.extensionId,
+  const linked = await readRunWorkspaceSessions(ctx, workspaceId, {
+    anchor: { type: runKind, id: run.id, projectId: ctx.projectId, extensionId: ctx.extensionId },
   });
-  if (linked.some((item) => item.id === items[0]!.id)) return items[0];
+  if (linked.nextCursor || linked.items.length !== 1) return;
+  const [session] = linked.items;
+  if (session?.workspaceId === workspaceId && terminalRunRequestStatus(session.status)) return session;
 }
 
 async function matchingSession(ctx: CommandContext, run: AgentRun, decision: "adopt" | "abandon") {
@@ -89,8 +90,4 @@ async function matchingSession(ctx: CommandContext, run: AgentRun, decision: "ad
     }
   }
   return result;
-}
-
-function terminalStatus(status: string | undefined) {
-  if (status === "completed" || status === "failed" || status === "cancelled") return status;
 }

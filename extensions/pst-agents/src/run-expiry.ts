@@ -5,6 +5,11 @@ import { saveRecords } from "./storage";
 export const isTerminalRequest = (run: AgentRun) =>
   run.requestStatus === "completed" || run.requestStatus === "failed" || run.requestStatus === "cancelled";
 
+export function terminalRunRequestStatus(status: string | undefined) {
+  if (status === "disconnected") return "failed";
+  if (status === "completed" || status === "failed" || status === "cancelled") return status;
+}
+
 export const isExpired = (error: unknown) => error instanceof Error && error.message === "expired_submission_key";
 
 export async function recordExpired(
@@ -35,9 +40,13 @@ export async function recoverMissingRunReceipt(
   const session = await ctx.sessions.get(run.sessionId);
   if (!session) return recordExpired(ctx, saved);
   if (run.triggerKind !== "scheduled") return run;
-  const { status } = session;
-  if (status !== "completed" && status !== "failed" && status !== "cancelled") return run;
-  const updated = { ...run, requestStatus: status } satisfies AgentRun;
+  const requestStatus = terminalRunRequestStatus(session.status);
+  if (!requestStatus) return run;
+  const updated = {
+    ...run,
+    requestStatus,
+    ...(session.status === "disconnected" ? { exitCause: "worker_lost" } : {}),
+  } satisfies AgentRun;
   await saveRecords(ctx.storage, [{ recordId: record.recordId, expectedRevision: record.revision, replace: updated }]);
   return updated;
 }

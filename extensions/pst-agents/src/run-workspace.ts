@@ -1,4 +1,10 @@
-import type { CommandContext, ExtensionContextBase, ResourceRef, StorageRecord } from "@pstdio/sdk/extensions";
+import type {
+  CommandContext,
+  ExtensionContextBase,
+  ExtensionSessionQuery,
+  ResourceRef,
+  StorageRecord,
+} from "@pstdio/sdk/extensions";
 import { agentWorkspaceProvider } from "./agent-workspace";
 import { supportsSupervisorHarness } from "./profiles";
 import { type AgentRun, runSchema } from "./run-schema";
@@ -61,9 +67,13 @@ export async function bindRunWorkspace(ctx: CommandContext, saved: SavedRun, anc
   return { record, run: current };
 }
 
-export async function readRunWorkspaceSessions(ctx: ExtensionContextBase, workspaceId: string, anchor?: ResourceRef) {
+export async function readRunWorkspaceSessions(
+  ctx: ExtensionContextBase,
+  workspaceId: string,
+  filters?: Pick<ExtensionSessionQuery, "anchor" | "status">,
+) {
   try {
-    return await ctx.sessions.query({ workspaceId, anchor, limit: 2, includeArchived: true });
+    return await ctx.sessions.query({ ...filters, workspaceId, limit: 2, includeArchived: true });
   } catch (error) {
     if (
       !(error instanceof Error) ||
