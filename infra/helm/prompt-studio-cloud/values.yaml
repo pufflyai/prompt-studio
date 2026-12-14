@@ -12,6 +12,7 @@ gateway:
   gkeHealthChecks: false
 
 manager:
+  metricsEnabled: false
   image: ""
   runtimeSecret: ""
   migrationSecret: ""

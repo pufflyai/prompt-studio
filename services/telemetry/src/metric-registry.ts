@@ -41,8 +41,17 @@ export const createMetricRegistry = (prefix: string, common: Record<string, stri
     snapshot() {
       return [...values.values()].map((sample) => ({ ...sample, labels: { ...sample.labels } }));
     },
-    render() {
-      return `${[...types].map(([name, type]) => `# TYPE ${name} ${type}`).join("\n")}\n${[...values].map(([name, sample]) => `${name} ${sample.value}`).join("\n")}\n${prefix}_metric_series_dropped_total ${dropped}\n`;
+    render(observed: Record<string, number> = {}) {
+      const current = Object.entries(observed).filter(([, value]) => Number.isFinite(value));
+      const declarations = [...types, ...current.map(([name]) => [`${prefix}_${name}`, "gauge"])];
+      const samples = [...values].map(([name, sample]) => `${name} ${sample.value}`);
+      samples.push(...current.map(([name, value]) => `${key(name, {})} ${value}`));
+      return [
+        ...declarations.map(([name, type]) => `# TYPE ${name} ${type}`),
+        ...samples,
+        `${prefix}_metric_series_dropped_total ${dropped}`,
+        "",
+      ].join("\n");
     },
   };
 };

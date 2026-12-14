@@ -84,6 +84,7 @@ test("monitoring summary can price the legacy activity response without template
   const value = await monitoringCommands["deployed.monitoring-summary"].run(ctx, { range: "hour" });
   expect(paths).toEqual(["/v1/workspaces/activity?range=hour"]);
   expect(value.runningByTemplate).toBeNull();
+  expect(value.monthlyCostUsd).toBe(360);
   expect(value.usage).toMatchObject({ runtimeMs: hour, costUsd: 0.5, unpricedRuntimeMs: 0 });
 });
 
