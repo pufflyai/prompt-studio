@@ -22,7 +22,7 @@ interface TreeNavigationContext {
 }
 
 const ownedDocumentTarget = (target: NavigationTargetPage, context: TreeNavigationContext) => {
-  const { hostRegion, owner, workbench } = context;
+  const { owner, workbench } = context;
   if (!owner?.placementIdentity || !owner.pageContext || !owner.resource || !target.resource) return;
   if (resourceKey(owner.resource) !== resourceKey(target.resource)) return;
   const targetId = contributionRefId(target.page);
@@ -40,7 +40,6 @@ const ownedDocumentTarget = (target: NavigationTargetPage, context: TreeNavigati
   };
 
   if (page.main.kind === "view") return { ...viewer, page: target.page };
-  if (hostRegion !== "side" && hostRegion !== "secondary") return;
   const path = target.resource.metadata?.[page.document.metadataKey];
   if (typeof path !== "string" || path.length === 0 || target.section || target.position) return;
   const item = resourceViewerBinding(workbench, owner.placementIdentity);

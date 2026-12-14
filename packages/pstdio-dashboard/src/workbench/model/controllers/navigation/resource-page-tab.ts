@@ -21,18 +21,29 @@ export const pageAcceptsRetention = (core: WorkbenchCore, page: WorkbenchPageCon
   );
 };
 
+const isDocumentLanding = (page: WorkbenchPageContribution, resource?: ResourceRef) => {
+  const document = page.document && resource?.metadata?.[page.document.metadataKey];
+  return (
+    page.main.kind === "panels" &&
+    typeof page.main.landing === "string" &&
+    typeof document === "string" &&
+    document.length > 0
+  );
+};
+
 const resourcePanel = (
   core: WorkbenchCore,
   page: WorkbenchPageContribution,
   resource: ResourceRef | undefined,
   region: "main" | "side" | "secondary",
 ) => {
-  if (region === "main" && page.slots.some((slot) => slot.region === "main")) return;
+  const documentLanding = isDocumentLanding(page, resource);
+  if (region === "main" && page.slots.some((slot) => slot.region === "main") && !documentLanding) return;
   if (page.main.kind === "view") return portablePagePanel(page, core.modePlacements);
   if (page.main.kind !== "panels") return;
   const panelView = region !== "main" ? page.panelView : undefined;
   const ref = panelView ?? page.main.landing;
-  if (typeof ref === "string" && region !== "main") {
+  if (typeof ref === "string" && (region !== "main" || documentLanding)) {
     const landing = page.slots.find((slot) => slot.id === ref && slot.region === "main");
     const portable = landing && portablePageSlotPanel(page, landing.id);
     if (portable && core.modePlacements.getPlacement(portable)) return portable;
@@ -66,7 +77,11 @@ export const resourcePageTab = (
     return;
   const { location, pageId } = getPageLocationPreparation(core.pageLocations).resolve(target);
   const page = state.pages[pageId];
-  if (!page?.resource || (region === "main" && pageId === state.activePageId) || page.modeId !== state.activeModeId)
+  if (
+    !page?.resource ||
+    (region === "main" && pageId === state.activePageId && !isDocumentLanding(page, location.resource)) ||
+    page.modeId !== state.activeModeId
+  )
     return;
   const panel = resourcePanel(core, page, location.resource, region);
   if (!panel) return;
