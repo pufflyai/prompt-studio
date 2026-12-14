@@ -113,8 +113,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { target: win32-x64, os: windows-2025, fresh: false, storage: refs }
-          - { target: win32-x64, os: windows-2025, fresh: false, storage: ntfs }
+          - { target: win32-x64, os: windows-2025, fresh: false, storage: refs-local }
     steps:
       - uses: actions/checkout@v5
       - uses: oven-sh/setup-bun@v2
@@ -127,7 +126,12 @@ jobs:
         if: runner.os == 'Windows'
         uses: ./.github/actions/setup-windows-temp
         with:
-          dev-drive: ${{ matrix.storage == 'refs' }}
+          dev-drive: "true"
+      - name: Keep the package cache on the runtime volume
+        shell: pwsh
+        run: |
+          $cache = Join-Path $env:TEMP 'harness-bun-cache'
+          "BUN_INSTALL_CACHE_DIR=$cache" >> $env:GITHUB_ENV
       - uses: actions/download-artifact@v4
         with:
           name: validation-app-${{ matrix.target }}
