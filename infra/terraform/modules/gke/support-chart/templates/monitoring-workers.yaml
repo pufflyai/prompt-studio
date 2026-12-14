@@ -12,6 +12,8 @@ metadata:
   namespace: {{ $.Release.Namespace }}
 spec:
   clusterIP: None
+  # Keep scraping the healthy listener if the other worker cannot start.
+  publishNotReadyAddresses: true
   selector:
     app.kubernetes.io/name: {{ $name }}
   ports:

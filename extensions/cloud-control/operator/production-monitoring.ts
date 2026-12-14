@@ -19,6 +19,20 @@ function read(...args: string[]) {
   throw new Error(`Unavailable command: ${args[1]}`);
 }
 
+function verifyDeployment() {
+  const result = Bun.spawnSync(["pst", "cloud-deployment"], { timeout: 15_000 });
+  const expected = process.env.EXPECTED_MANAGER_ORIGIN;
+  if (result.success && expected) {
+    try {
+      const current = JSON.parse(result.stdout.toString());
+      if (current.managerOrigin === expected && current.activeManagerOrigin === expected) return;
+    } catch {
+      // The response can contain private deployment information.
+    }
+  }
+  throw new Error("Sign in to the expected production deployment");
+}
+
 function verifyViewer() {
   const result = command("relay", "connection-check");
   if (result.success || !result.stderr.toString().includes("restricted to deployment operators")) {
@@ -36,6 +50,7 @@ function verifyViewer() {
   ) {
     throw new Error("An ordinary account must not receive metrics");
   }
+  verifyDeployment();
   console.log("Ordinary account denied monitoring access");
 }
 
@@ -126,11 +141,13 @@ function verifyOperator() {
     compare("EXPECTED_MONTHLY_USD", monthlyUsd, 0.005);
     verifyRelay(relayRange, connection.deployment.id);
   }
+  verifyDeployment();
   console.log(`PASS — ${title}`);
 }
 
 console.log(new Date().toISOString(), title);
 try {
+  verifyDeployment();
   if (Bun.argv[2] === "--viewer") verifyViewer();
   else verifyOperator();
 } catch (error) {
