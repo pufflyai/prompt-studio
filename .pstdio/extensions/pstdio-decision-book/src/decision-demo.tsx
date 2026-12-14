@@ -1,0 +1,184 @@
+import { Button, Dialog, Portal, Text } from "@chakra-ui/react";
+import { AlertMessage, ScrollArea } from "@pstdio/ui";
+import { useState } from "react";
+import { TabPreview } from "./adaptive-tabs";
+import type { Audit } from "./audit";
+import { DecisionBoard } from "./decision-board";
+import { nextId } from "./decision-list";
+import { advance, capture, type Decision, tabCanvas, tabExample } from "./decisions";
+import type { Rule } from "./model";
+
+function example(
+  id: number,
+  domain: string,
+  question: string,
+  choice: string,
+  rationale: string,
+  alternative: string,
+  context: string,
+  days: number,
+  pr?: number,
+  refs: string[] = [],
+  pending = false,
+) {
+  const proposal = advance(capture(`IDEA-${id}`, "demo", question), {
+    type: "propose",
+    proposal: {
+      question,
+      context,
+      refs: refs.slice(1),
+      choice,
+      rationale,
+      alternative,
+      domain,
+      category: "Behavior",
+      authority: "Human approval",
+      conflict: "",
+      canvas: "",
+      ref: refs[0] ?? "",
+      pullRequests: pr ? [`https://github.com/pufflyai/prompt-studio/pull/${pr}`] : [],
+    },
+  });
+  const row = pending ? proposal : advance(proposal, { type: "approve" });
+  const date = new Date();
+  date.setDate(date.getDate() - days);
+  return {
+    ...row,
+    createdAt: date.toISOString(),
+    history: row.history.map((e) => ({ ...e, at: date.toISOString() })),
+  };
+}
+const examples = () => {
+  const drafts = example(
+    104,
+    "Editor",
+    "Hide [drafts](#drafts) after 30 days.",
+    "Move drafts that haven’t changed for 30 days into an archive so that recent work is easier to find.",
+    "The editor stays tidy, but returning to an older draft takes one more step. People can still restore it from the archive.",
+    "Keep every draft in the main list so that people can resume old work without opening an archive.",
+    "When someone closes the rule editor without submitting a change, Decision Book keeps that unfinished work as a draft. People who edit many rules can end up looking through months of abandoned drafts to find the one they started yesterday.",
+    1,
+    2406,
+    ["RBE 23.A.5"],
+    true,
+  );
+  const editor = example(
+    96,
+    "Editor",
+    "Keep unfinished edits when the editor closes.",
+    "Save unfinished text until someone explicitly discards it so that closing the editor by mistake never loses work.",
+    "Saving locally protects work on this device. It also leaves private text on disk.",
+    "Ask before closing the editor so that people can choose whether to save the text.",
+    "The rule editor opens in a dialog. Pressing Escape can close it while a reviewer is still writing a proposed change. Losing the text forces the reviewer to reconstruct the change from memory.",
+    0,
+    2406,
+    ["RBE 23.A.5"],
+  );
+  const review = advance(editor, {
+    type: "submit",
+    revision: "Example build 42",
+    evidence: "Pressing Escape and reopening restored the text. Restarting the app lost it.",
+  });
+  return [
+    drafts,
+    tabExample("IDEA-103", "demo"),
+    capture("IDEA-102", "demo", "Preview a new screen before building it."),
+    capture("IDEA-101", "demo", "Search past decisions by ticket number."),
+    capture("IDEA-100", "demo", "Explain why an agent chose an alternative."),
+    advance(review, { type: "fix", feedback: "Restarting the app lost the saved text." }),
+    example(
+      94,
+      "Planner",
+      "Keep ticket titles visible in narrow lists.",
+      "Move the badges into a (…) menu before they crowd out the title so that people can still identify each request. When a badge with keyboard focus moves into the menu, move focus to the menu button.",
+      "People can scan the list without opening each ticket. Checking a hidden property takes an extra click.",
+      "Wrap the badges onto a second line so that every property stays visible. Taller rows leave less room for other tickets.",
+      "Planner is where a team tracks work. Each request is called a ticket. Its row shows a title, such as “Fix sign-in on mobile”, followed by small labels called badges for details like status and priority.\n\nWhen someone opens a second panel beside the list, those badges can take up the entire row. Two tickets with the same status then look identical, forcing the reader to open each one to find the right task.",
+      4,
+      2910,
+      ["RB 4.A.4", "RB 4.A.7"],
+    ),
+    advance(capture("IDEA-87", "demo", "Discard edits on close."), { type: "discard" }),
+  ];
+};
+interface Props {
+  rules: Rule[];
+  audit?: Audit[];
+}
+export function DecisionDemo({ rules, audit }: Props) {
+  const [items, save] = useState<Decision[]>(examples);
+  const [detail, show] = useState<Rule | "tabs">();
+  const title = detail === "tabs" ? "Tab overflow preview" : detail?.title;
+  return (
+    <>
+      {items
+        .filter((i) => i.pendingDiscard)
+        .map((i) => (
+          <AlertMessage key={i.id} status="info" title="Pending changes">
+            {i.pendingDiscard?.type === "discard" ? "Discard" : "Discard alternative for"} {i.idea}
+          </AlertMessage>
+        ))}
+      <DecisionBoard
+        demo
+        rules={rules}
+        busy={false}
+        items={items}
+        initialAudit={audit}
+        onRule={(ref) => show(rules.find((rule) => rule.ref === ref))}
+        inspect={async (item) => {
+          if (item.proposal?.canvas !== tabCanvas) throw new Error("Only the tab example is bundled in this demo.");
+          show("tabs");
+          return "demo-preview";
+        }}
+        capture={async (idea, proposal, verdict, description) => {
+          const entry = capture(nextId(items), "demo", idea, description);
+          let next = entry;
+          if (verdict) next = advance(entry, verdict);
+          if (proposal) next = advance(entry, { type: "propose", proposal });
+          save([next, ...items]);
+          return next;
+        }}
+        change={async (item, change) => {
+          const type = change.type;
+          const next: Decision =
+            type === "discard" || type === "discard-alternative"
+              ? { ...item, pendingDiscard: { type, at: new Date().toISOString() } }
+              : advance(item, change);
+          save(items.map((row) => (row.id === item.id ? next : row)));
+        }}
+      />
+      <Dialog.Root
+        open={Boolean(detail)}
+        onOpenChange={({ open }) => {
+          if (!open) show(undefined);
+        }}
+        size="lg"
+      >
+        <Portal>
+          <Dialog.Backdrop />
+          <Dialog.Positioner>
+            <Dialog.Content>
+              <Dialog.Header>
+                <Dialog.Title>{title}</Dialog.Title>
+              </Dialog.Header>
+              <Dialog.Body>
+                {detail === "tabs" ? (
+                  <TabPreview />
+                ) : (
+                  <ScrollArea maxH="md">
+                    <Text whiteSpace="pre-wrap">{detail?.statement}</Text>
+                  </ScrollArea>
+                )}
+              </Dialog.Body>
+              <Dialog.Footer>
+                <Button size="sm" onClick={() => show(undefined)}>
+                  Close
+                </Button>
+              </Dialog.Footer>
+            </Dialog.Content>
+          </Dialog.Positioner>
+        </Portal>
+      </Dialog.Root>
+    </>
+  );
+}
