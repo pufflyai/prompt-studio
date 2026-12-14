@@ -1,6 +1,6 @@
 {
   "name": "performance",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "displayName": "Prompt Studio Performance Monitoring",
   "description": "See frame rate, backend response time, CPU and memory in the status bar.",
   "publisher": "pstdio",

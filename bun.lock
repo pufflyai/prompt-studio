@@ -338,7 +338,7 @@
     },
     "extensions/harness-pi": {
       "name": "harness-pi",
-      "version": "0.46.3",
+      "version": "0.46.4",
       "dependencies": {
         "@earendil-works/pi-coding-agent": "0.79.10",
         "@pstdio/sdk": "0.47.0-preview.sha-39796d3892fb176a0254332998ce50fb36ad155f",
@@ -372,7 +372,7 @@
     },
     "extensions/pst-channels": {
       "name": "channels",
-      "version": "0.2.2",
+      "version": "0.2.3",
       "dependencies": {
         "@chat-adapter/slack": "4.47.0",
         "@pstdio/sdk": "0.52.0-preview.sha-e7cb127a028b62d9454413f8a292e5eb19e5e216",
@@ -387,7 +387,7 @@
     },
     "extensions/pstdio-agent-quotas": {
       "name": "agent-quotas",
-      "version": "0.3.1",
+      "version": "0.3.2",
       "dependencies": {
         "@chakra-ui/react": "3.32.0",
         "@emotion/react": "^11.0.0",
@@ -446,7 +446,7 @@
     },
     "extensions/pstdio-cloud": {
       "name": "cloud",
-      "version": "0.5.0",
+      "version": "0.6.0",
       "dependencies": {
         "@chakra-ui/react": "^3.0.0",
         "@emotion/react": "^11.0.0",
@@ -465,7 +465,7 @@
     },
     "extensions/pstdio-code-pack": {
       "name": "code",
-      "version": "0.2.0",
+      "version": "0.2.1",
     },
     "extensions/pstdio-home": {
       "name": "home",
@@ -499,7 +499,7 @@
     },
     "extensions/pstdio-onboarding": {
       "name": "onboarding",
-      "version": "0.4.1",
+      "version": "0.4.2",
       "dependencies": {
         "@chakra-ui/react": "3.32.0",
         "@emotion/react": "^11.0.0",
@@ -522,7 +522,7 @@
     },
     "extensions/pstdio-performance": {
       "name": "performance",
-      "version": "0.2.3",
+      "version": "0.2.4",
       "dependencies": {
         "@chakra-ui/react": "^3.0.0",
         "@emotion/react": "^11.0.0",
@@ -542,7 +542,7 @@
     },
     "extensions/pstdio-planner": {
       "name": "planner",
-      "version": "0.50.1",
+      "version": "0.50.2",
       "dependencies": {
         "@chakra-ui/react": "^3.0.0",
         "@emotion/react": "^11.0.0",
@@ -563,11 +563,11 @@
     },
     "extensions/pstdio-planning-pack": {
       "name": "planning",
-      "version": "0.2.0",
+      "version": "0.2.1",
     },
     "extensions/pstdio-session-browser": {
       "name": "session-browser",
-      "version": "0.6.3",
+      "version": "0.6.4",
       "dependencies": {
         "@pstdio/sdk": "0.52.0-preview.sha-7ca2b005aa15165bcc9e1a88a8e0889097c149fb",
         "@tanstack/react-query": "^5.90.21",
@@ -581,7 +581,7 @@
     },
     "extensions/pstdio-skill-browser": {
       "name": "pstdio-skill-browser",
-      "version": "0.2.1",
+      "version": "0.2.2",
       "dependencies": {
         "@chakra-ui/react": "3.32.0",
         "@emotion/react": "^11.0.0",
@@ -601,7 +601,7 @@
     },
     "extensions/pstdio-skills": {
       "name": "skills",
-      "version": "0.46.5",
+      "version": "0.46.6",
       "dependencies": {
         "@pstdio/sdk": "0.48.0-preview.sha-3b41d415bd0c5c2d607249ba8bdd47a499d62a77",
       },
@@ -630,7 +630,7 @@
     },
     "extensions/pstdio-workspaces": {
       "name": "workspaces",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "dependencies": {
         "@chakra-ui/react": "^3.0.0",
         "@emotion/react": "^11.0.0",

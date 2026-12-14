@@ -1,5 +1,13 @@
 # pstdio-planner
 
+## 0.50.2
+
+_2026-12-14_
+
+### Patch Changes
+
+- baa3f9d: Remove references to the retired Reports extension from the bundled Planner guide.
+
 ## 0.50.1
 
 _2026-12-13_

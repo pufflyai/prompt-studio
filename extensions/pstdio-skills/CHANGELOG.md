@@ -1,5 +1,13 @@
 # Prompt Studio Skills
 
+## 0.46.6
+
+_2026-12-14_
+
+### Patch Changes
+
+- eeb06d9: Remove Agent Reports from the catalog, onboarding and extension packs while keeping saved evidence intact.
+
 ## 0.46.5
 
 _2026-12-13_

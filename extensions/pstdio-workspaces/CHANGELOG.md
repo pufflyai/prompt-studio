@@ -1,5 +1,13 @@
 # pstdio-workspaces
 
+## 0.4.1
+
+_2026-12-14_
+
+### Patch Changes
+
+- 80ad704: Keep the folder workspace page active when selecting a file from its Files tree.
+
 ## 0.4.0
 
 _2026-12-13_

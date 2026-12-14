@@ -1,5 +1,13 @@
 # harness-pi
 
+## 0.46.4
+
+_2026-12-14_
+
+### Patch Changes
+
+- efc4afa: Start the bundled Pi CLI when a compiled host cannot discover the installed package.
+
 ## 0.46.3
 
 _2026-12-13_

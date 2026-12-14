@@ -1,5 +1,13 @@
 # pstdio-skill-browser
 
+## 0.2.2
+
+_2026-12-14_
+
+### Patch Changes
+
+- baa3f9d: Update the Skill Browser guide to describe installation from the extension catalog.
+
 ## 0.2.1
 
 _2026-11-29_

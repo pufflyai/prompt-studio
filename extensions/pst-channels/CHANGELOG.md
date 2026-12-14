@@ -1,5 +1,13 @@
 # channels
 
+## 0.2.3
+
+_2026-12-14_
+
+### Patch Changes
+
+- baa3f9d: Explain when Slack credentials remain available across verified Channels updates.
+
 ## 0.2.2
 
 _2026-12-14_

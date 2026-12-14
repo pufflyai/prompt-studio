@@ -1,5 +1,13 @@
 # planning
 
+## 0.2.1
+
+_2026-12-14_
+
+### Patch Changes
+
+- eeb06d9: Remove Agent Reports from the catalog, onboarding and extension packs while keeping saved evidence intact.
+
 ## 0.2.0
 
 _2026-12-12_
