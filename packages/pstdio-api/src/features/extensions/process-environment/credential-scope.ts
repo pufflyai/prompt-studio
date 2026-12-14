@@ -1,0 +1,43 @@
+import { createHash } from "node:crypto";
+import { resolve } from "node:path";
+import { parseProcessEnvironmentDeclaration, readAcceptedRevision } from "pstdio-extensions";
+import { parseRegistrySourceRef } from "pstdio-extensions/distribution";
+import type { ProcessEnvironmentGrant } from "./grant-file";
+import type { ProcessEnvironmentSource } from "./permissions";
+
+export const requestedNames = (source: ProcessEnvironmentSource) => {
+  const declared = (source.manifest_json as { pstdio?: { processEnvironment?: unknown } } | null)?.pstdio
+    ?.processEnvironment;
+  return declared === undefined ? [] : (parseProcessEnvironmentDeclaration(declared).names ?? []);
+};
+
+// Reloading edited files may keep the database's registry ref. Only an accepted
+// revision with matching installer provenance can inherit a saved credential.
+export const verifiedOrigin = async (source: ProcessEnvironmentSource, releaseRegistry?: string) => {
+  if (!releaseRegistry || source.source_kind !== "registry" || !source.source_hash) return;
+  const release = parseRegistrySourceRef(source.source_ref);
+  const registry = releaseRegistry.replace(/\/$/, "");
+  if (!release || release.id !== source.extension_id || release.registry.replace(/\/$/, "") !== registry) return;
+  const revision = await readAcceptedRevision(source.source_path);
+  if (!revision || revision.sourceHash !== source.source_hash || revision.manifest.id !== source.extension_id) return;
+  const install = revision.verifiedInstall;
+  if (!install || install.sourcePath !== resolve(source.source_path) || install.ref !== source.source_ref) return;
+  return createHash("sha256")
+    .update(JSON.stringify([registry, source.extension_id, source.source_path]))
+    .digest("hex");
+};
+
+export type CheckedSource = ProcessEnvironmentSource & { origin?: string };
+
+export const effectiveGrant = (source: CheckedSource, identity: string, grant?: ProcessEnvironmentGrant) => {
+  if (!grant) return;
+  const scope = grant.credentialScope;
+  if (scope && scope.origin !== source.origin) return;
+  if (grant.sourceIdentity === identity) return grant;
+  if (!scope || !grant.secretRefs) return;
+  const requested = requestedNames(source);
+  if (requested.length !== scope.requested.length || requested.some((name) => !scope.requested.includes(name))) return;
+  // Permissions to inherit variables from the host remain tied to the exact build.
+  const names = grant.names.filter((name) => Object.hasOwn(grant.secretRefs!, name) && requested.includes(name));
+  if (names.length) return { ...grant, names };
+};

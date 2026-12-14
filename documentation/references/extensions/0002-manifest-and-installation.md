@@ -391,10 +391,14 @@ The same owner-authenticated API backs both:
 `PUT` takes the names and the `sourceIdentity` the caller read, and is refused with `409` when the
 source has changed since then. Scoped machine tokens cannot call these routes.
 
-A grant covers one project and one exact extension source. Installing or reloading changed source
-content retires it, and the details show that access must be allowed again. Grants live in the
-host's storage folder as names and source identities. They are not project files, extension
-settings or synced data. The extension requests a granted name per child with `envFromHost`; see
+A grant covers one project. Values saved in Settings stay available across verified updates of
+the same extension from the host's configured registry, in the same folder, when the requested
+names stay the same. If that list changes, review the names in **Environment access** and
+allow the ones you want. Selected saved values from the same verified origin are reused.
+
+Locally changed code, a different origin, and names inherited from the launch environment
+need fresh permission after a source change. Grants saved before origin tracking remain tied
+to the exact source. The host stores grant metadata locally, outside synced project files. The extension requests a granted name per child with `envFromHost`; see
 [Host environment values](0003-command-and-process-api.md#host-environment-values).
 
 A grant controls which values reach a child. It does not limit file access: the extension and its

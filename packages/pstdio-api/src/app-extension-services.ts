@@ -225,6 +225,7 @@ export const wireAppExtensionServices = async (input: WireExtensionServicesInput
       ),
   });
   const extensionProcessEnvironment = createProcessEnvironmentPermissions({
+    releaseRegistry: extensionUpgradeService.registry,
     path: join(input.storageRoot, "extension-process-environment.json"),
     findSource: async (projectId, extensionId, enabledOnly) => {
       try {

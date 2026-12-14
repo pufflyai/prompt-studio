@@ -204,18 +204,17 @@ such as a provider key, request it by name.
    ```
 
 `run`, `runOrThrow`, `spawnDetached` and `spawn` accept `envFromHost`. Before starting the child, the host
-checks each name against the declaration and against the user's grant for this project and this
-exact extension source. The call then fails, and no child starts, when:
+checks each name against the declaration and against the user's [grant for this project and source](0002-manifest-and-installation.md#host-environment-names). The call then fails, and no child starts, when:
 
 - a name is not in `pstdio.processEnvironment` (`process_environment_not_requested`);
-- the user has not allowed the name for this project, or the extension source changed since they
-  did (`process_environment_not_granted`);
+- the user has not allowed the name for this project, or the update needs fresh permission (`process_environment_not_granted`);
 - the host cannot supply the variable (`process_environment_unavailable`);
 - `env` also sets the name. `env` cannot replace a value requested with `envFromHost`.
 
 A value saved in a project Settings credential field takes precedence over the launch
 environment. The host stores it in the operating system credential manager, scoped to this
-project and source. If that entry is missing or locked, the child cannot start. Unlock the
+project and extension. Verified updates from the same registry in the same folder keep saved
+values when the requested names are unchanged. If that entry is missing or locked, the child cannot start. Unlock the
 credential manager or enter the value again in Settings. Revoking environment access in
 Extensions removes the saved entry.
 

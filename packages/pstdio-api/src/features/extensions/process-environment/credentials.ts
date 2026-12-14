@@ -17,8 +17,27 @@ export const systemCredentials: CredentialStore = {
 
 const account = (path: string, grant: ProcessEnvironmentGrant, name: string, ref: string) =>
   createHash("sha256")
-    .update(JSON.stringify([path, grant.projectId, grant.extensionId, grant.sourceIdentity, name, ref]))
+    .update(
+      JSON.stringify([
+        path,
+        grant.projectId,
+        grant.extensionId,
+        grant.credentialScope?.accountSource ?? grant.sourceIdentity,
+        name,
+        ref,
+      ]),
+    )
     .digest("hex");
+
+// A name explicitly approved again at the same origin can reuse the saved
+// value. Keep its original OS account key even when the grant is rewritten.
+const keepAccounts = (previous: ProcessEnvironmentGrant | undefined, next: ProcessEnvironmentGrant) => {
+  if (!previous?.secretRefs) return false;
+  if (!previous.credentialScope) return previous.sourceIdentity === next.sourceIdentity;
+  if (previous.credentialScope.origin !== next.credentialScope?.origin) return false;
+  next.credentialScope.accountSource = previous.credentialScope.accountSource;
+  return true;
+};
 
 export const environmentCredentials = (path: string, store: CredentialStore) => {
   const accounts = (grant: ProcessEnvironmentGrant, refs: Record<string, string>) =>
@@ -49,17 +68,19 @@ export const environmentCredentials = (path: string, store: CredentialStore) => 
       const refs: Record<string, string> = Object.create(null);
       const writes = new Map<string, string>();
       if (next) {
+        const keep = keepAccounts(previous, next);
         for (const name of next.names) {
           if (Object.hasOwn(values, name)) {
             const ref = crypto.randomUUID();
             refs[name] = ref;
             writes.set(account(path, next, name, ref), values[name]!);
-          } else if (previous?.sourceIdentity === next.sourceIdentity && Object.hasOwn(expired, name)) {
+          } else if (keep && Object.hasOwn(expired, name)) {
             refs[name] = expired[name]!;
             delete expired[name];
           }
         }
         if (Object.keys(refs).length) next.secretRefs = refs;
+        else delete next.credentialScope;
       }
       return {
         created: [...writes.keys()],
