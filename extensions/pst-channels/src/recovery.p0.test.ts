@@ -6,11 +6,13 @@ import { connectionCommands } from "./connection";
 import type { Delivery } from "./delivery";
 import { encodeGatewayFrame } from "./gateway-protocol";
 import { inboxIndexes } from "./inbound-store";
+import { channelSettings } from "./settings";
 import {
   type Connection,
   channelIndexes,
   deliveryJournal,
   readConnection,
+  readDestination,
   stageDelivery,
   writeConnection,
 } from "./store";
@@ -38,9 +40,10 @@ const automationRun = (id: string, status: AutomationRun["status"]): AutomationR
   error: null,
 });
 
-const setup = async (value: Connection, previousRun = automationRun("terminal", "succeeded")) => {
+const setup = async (value?: Connection, previousRun = automationRun("terminal", "succeeded")) => {
   const storage = createMemoryStorage({ indexes: [...channelIndexes, ...inboxIndexes] });
-  await writeConnection(storage, (await readConnection(storage)).record, value);
+  if (value) await writeConnection(storage, (await readConnection(storage)).record, value);
+  const local = value ?? baseConnection;
   const runs: string[] = [];
   const ctx = makeCommandContext({
     storage,
@@ -48,8 +51,8 @@ const setup = async (value: Connection, previousRun = automationRun("terminal", 
     overrides: {
       account: { projectSyncStatus: async () => ({ state: "local", offlineReady: true }) },
       workspaces: {
-        getCapacity: async () => ({ deviceId: value.deviceId, deviceName: "Local", activeCount: 0, limit: 1 }),
-        list: async () => [{ id: value.workspaceId, isDefault: true, rootPath: "/test", executionKind: "local" }],
+        getCapacity: async () => ({ deviceId: local.deviceId, deviceName: "Local", activeCount: 0, limit: 1 }),
+        list: async () => [{ id: local.workspaceId, isDefault: true, rootPath: "/test", executionKind: "local" }],
       },
       automation: {
         async get(id) {
@@ -64,6 +67,41 @@ const setup = async (value: Connection, previousRun = automationRun("terminal", 
   });
   return { ctx, storage, runs };
 };
+
+const renderer = { rendererId: channelSettings.id };
+
+test("choosing Slack saves the connection and optional channel and starts verification in one step", async () => {
+  const { ctx, storage, runs } = await setup();
+  const form = channelSettings.body;
+  const initial = await form.query(ctx);
+  expect(initial.groups).toMatchObject([{ title: "Slack", collapsible: true, defaultCollapsed: true }]);
+  const values = { ...initial.values, teamId: " T123 ", channelId: " C123 " };
+  await form.onApply(ctx, { renderer, values });
+  expect(runs).toEqual(["slack:1"]);
+  expect((await readConnection(storage)).value).toMatchObject({ teamId: "T123", desired: true });
+  const saved = await readDestination(storage, "default");
+  expect(saved.value).toMatchObject({ teamId: "T123", channelId: "C123" });
+  await expect(form.onApply(ctx, { renderer, values })).rejects.toThrow("changed");
+  const current = await form.query(ctx);
+  expect(current.values).toMatchObject({ enabled: true, teamId: "T123", channelId: "C123" });
+  await form.onApply(ctx, { renderer, values: { ...current.values, channelId: "C456" } });
+  expect((await readDestination(storage, "default")).value?.audienceRevision).not.toBe(saved.value?.audienceRevision);
+  expect(runs).toEqual(["slack:1"]);
+});
+
+test("Slack setup rejects an invalid channel before saving and accepts a workspace alone", async () => {
+  const { ctx, storage, runs } = await setup();
+  const form = channelSettings.body;
+  const values = { ...(await form.query(ctx)).values, teamId: "T123" };
+  await expect(form.onApply(ctx, { renderer, values: { ...values, channelId: "invalid" } })).rejects.toThrow(
+    "channel ID",
+  );
+  expect((await readConnection(storage)).value).toBeUndefined();
+  expect(runs).toEqual([]);
+  await form.onApply(ctx, { renderer, values });
+  expect(runs).toEqual(["slack:1"]);
+  expect((await readDestination(storage, "default")).value).toBeUndefined();
+});
 
 test("an enabled connection with a finished offline worker starts a fresh generation", async () => {
   for (const command of [connectionCommands.start, connectionCommands.reconcile]) {

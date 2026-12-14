@@ -40,7 +40,7 @@ const executor = async (ctx: ExtensionContextBase) => {
   return { deviceId, ...workspace };
 };
 
-const onAssignedDevice = async (ctx: ExtensionContextBase, connection: Connection) => {
+export const onAssignedDevice = async (ctx: ExtensionContextBase, connection: Connection) => {
   const current = await executor(ctx);
   if (connection.deviceId !== current.deviceId || connection.workspaceId !== current.workspaceId) {
     throw new Error("Open this connection on its assigned project device.");
@@ -92,7 +92,7 @@ const queue = async (ctx: ExtensionContextBase, connection: Connection) => {
   return current ?? (await readConnection(ctx.storage)).value;
 };
 
-const begin = async (ctx: ExtensionContextBase, expectedRevision?: string) => {
+export const startConnection = async (ctx: ExtensionContextBase, expectedRevision?: string) => {
   const { record, value } = await needConnection(ctx);
   await onAssignedDevice(ctx, value);
   if (expectedRevision && expectedRevision !== record.revision) {
@@ -121,7 +121,7 @@ const begin = async (ctx: ExtensionContextBase, expectedRevision?: string) => {
   return queue(ctx, next);
 };
 
-const stop = async (ctx: ExtensionContextBase, expectedRevision?: string) => {
+export const stop = async (ctx: ExtensionContextBase, expectedRevision?: string) => {
   const { record, value } = await needConnection(ctx);
   // A stopped connection can be cleaned up on its original device even if project sync was enabled.
   if ((await ctx.workspaces.getCapacity()).deviceId !== value.deviceId) {
@@ -183,6 +183,11 @@ const revisionParams = {
   revision: params.text({ label: l10n("connections.revision", "Expected connection revision") }),
 };
 
+export const newSlackConnection = async (ctx: ExtensionContextBase, teamId: string): Promise<Connection> => {
+  const { deviceId, workspaceId } = await executor(ctx);
+  return { schema: 1, teamId, deviceId, workspaceId, desired: false, generation: 0, health: "stopped", runId: null };
+};
+
 const createConnection = defineCommand({
   id: "connections-create",
   title: l10n("connections.create", "Add Slack connection"),
@@ -192,17 +197,7 @@ const createConnection = defineCommand({
     if (!slackTeamId.test(teamId)) throw new Error("Enter a Slack workspace ID beginning with T.");
     const { record, value } = await readConnection(ctx.storage);
     if (value) throw new Error("This project already has a Slack connection.");
-    const { deviceId, workspaceId } = await executor(ctx);
-    const next = {
-      schema: 1,
-      teamId,
-      deviceId,
-      workspaceId,
-      desired: false,
-      generation: 0,
-      health: "stopped",
-      runId: null,
-    } satisfies Connection;
+    const next = await newSlackConnection(ctx, teamId);
     if (!(await writeConnection(ctx.storage, record, next)))
       throw new Error("This project already has a Slack connection.");
     await connectionChanged(ctx);
@@ -247,7 +242,7 @@ const start = defineCommand({
   title: l10n("connections.start", "Verify and start Slack"),
   cli: { path: ["connections", "start"] },
   params: revisionParams,
-  run: (ctx, { revision }) => begin(ctx, revision),
+  run: (ctx, { revision }) => startConnection(ctx, revision),
 });
 
 const stopConnection = defineCommand({
@@ -265,7 +260,7 @@ const restart = defineCommand({
   params: revisionParams,
   async run(ctx, { revision }) {
     await stop(ctx, revision);
-    return begin(ctx);
+    return startConnection(ctx);
   },
 });
 
@@ -312,7 +307,7 @@ const reconcileConnection = async (ctx: ExtensionContextBase) => {
       );
       return;
     }
-    await begin(ctx, record.revision);
+    await startConnection(ctx, record.revision);
   }
 };
 

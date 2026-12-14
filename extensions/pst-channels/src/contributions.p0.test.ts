@@ -3,23 +3,14 @@ import { l10n, workbenchSlots } from "@pstdio/sdk/extensions";
 import extension from "../extension";
 import { resolveParams } from "./commands";
 
-test("Channels exposes all six tools in the project settings slot without a project navigation entry", () => {
-  const section = extension.settingsSections?.find((item) => item.id === "channels");
-  expect(section).toBeDefined();
-  const panels = extension.settingsPanels?.filter((item) => item.section?.id === section?.id);
-  expect(panels?.map((panel) => panel.view.id).sort()).toEqual([
-    "bindings",
-    "connections",
-    "conversations",
-    "deliveries",
-    "destinations",
-    "grants",
-  ]);
-  for (const panel of panels ?? []) {
-    expect(panel.slot).toEqual(workbenchSlots.projectSettings);
-    expect(extension.views?.find((view) => view.id === panel.view.id)?.body.kind).toBe("dataTable");
-  }
+test("Channels has one project settings form and opens Slack tools separately from the command palette", () => {
+  expect(extension.settingsPanels).toHaveLength(1);
+  const panel = extension.settingsPanels?.[0];
+  expect(panel?.slot).toEqual(workbenchSlots.projectSettings);
+  const view = extension.views?.find((view) => view.id === panel?.view.id);
+  expect(view?.body.kind).toBe("controls");
   expect(extension).not.toHaveProperty("navigationItems");
+  expect(extension.commands?.find((command) => command.id === "open-tools")?.palette).toHaveLength(1);
 });
 
 test("delivery resolution keeps its stable values and has translated French choices", async () => {

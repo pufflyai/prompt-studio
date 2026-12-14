@@ -1,0 +1,149 @@
+import {
+  type ControlsQueryResult,
+  defineSettingsPanel,
+  defineView,
+  type ExtensionContextBase,
+  l10n,
+  workbenchSlots,
+} from "@pstdio/sdk/extensions";
+import { newSlackConnection, onAssignedDevice, startConnection, stop } from "./connection";
+import { slackChannelId, slackTeamId, slackTokenVariable } from "./gateway-protocol";
+import { channelsChanged, type Health, readConnection, readDestination } from "./store";
+
+const status: Record<Health, string> = {
+  stopped: "Off",
+  queued: "Connecting…",
+  starting: "Connecting…",
+  verified: "Connected",
+  credential_unavailable: `Allow ${slackTokenVariable} in Extensions, then turn Slack off and on again.`,
+  wrong_workspace: "The bot belongs to another workspace. Check the workspace ID.",
+  workspace_unavailable: "Open the project folder on the device where you connected Slack.",
+  offline: "Offline",
+};
+const alias = "default";
+const stale = "Slack settings changed. Reopen Channels and try again.";
+
+const readSettings = async (ctx: ExtensionContextBase) => {
+  const { record, value } = await readConnection(ctx.storage);
+  const destination = await readDestination(ctx.storage, alias);
+  const teamId = value?.teamId ?? "";
+  const channelId = destination.value?.teamId === teamId ? destination.value.channelId : "";
+  return { record, value, destination, teamId, channelId };
+};
+
+const saveIds = async (
+  ctx: ExtensionContextBase,
+  saved: Awaited<ReturnType<typeof readSettings>>,
+  teamId: string,
+  channelId: string,
+) => {
+  const { record, value, destination } = saved;
+  if (value) await onAssignedDevice(ctx, value);
+  if (value && value.teamId !== teamId && (value.desired || value.runId))
+    throw new Error("Turn off Slack before changing the workspace.");
+  if (saved.channelId && !channelId)
+    throw new Error("Enter a replacement channel ID to change the default destination.");
+  if (channelId && destination.value && !saved.channelId)
+    throw new Error("Use Open Slack tools to change the default destination to another workspace.");
+
+  // Save both IDs together. Only a new audience invalidates grants for the default destination.
+  const connection = value ? { ...value, teamId } : await newSlackConnection(ctx, teamId);
+  const connectionEdit = { recordId: record.recordId, expectedRevision: record.revision, replace: connection };
+  const channelEdit = {
+    recordId: destination.record.recordId,
+    expectedRevision: destination.record.revision,
+    replace: { schema: 1, alias, teamId, channelId, audienceRevision: ctx.storage.ids.create() },
+  };
+  const group = {
+    operationId: ctx.storage.ids.create(),
+    edits: channelId ? [connectionEdit, channelEdit] : [connectionEdit],
+  };
+  const outcome =
+    record.exists && (!channelId || destination.record.exists)
+      ? await ctx.storage.records.commitIfCurrent(group)
+      : await ctx.storage.records.commit(group);
+  if (!outcome || outcome.state === "refused" || outcome.state === "needs-attention") throw new Error(stale);
+  await ctx.events.emit(channelsChanged, { section: "connections" });
+  const current = await readConnection(ctx.storage);
+  if (
+    current.value?.teamId !== teamId ||
+    current.value.generation !== connection.generation ||
+    current.value.desired !== connection.desired
+  )
+    throw new Error(stale);
+  return current;
+};
+
+export const channelSettings = defineView({
+  id: "settings",
+  title: l10n("views.title", "Channels"),
+  icon: "message-square",
+  body: {
+    kind: "controls",
+    refreshEvents: [channelsChanged],
+    async query(ctx): Promise<ControlsQueryResult> {
+      const { record, value, destination, teamId, channelId } = await readSettings(ctx);
+      const enabled = value?.desired ?? true;
+      return {
+        groups: [
+          {
+            id: "slack",
+            title: "Slack",
+            collapsible: true,
+            defaultCollapsed: !value,
+            description: value ? status[value.health] : "Connect a workspace",
+            params: [
+              {
+                id: "teamId",
+                type: "text",
+                name: "Workspace ID",
+                defaultValue: teamId,
+                singleLine: true,
+                readOnly: Boolean(value?.desired || value?.runId),
+                description: `Use the ID beginning with T. Set ${slackTokenVariable} in the host environment and allow it in Extensions.`,
+              },
+              {
+                id: "channelId",
+                type: "text",
+                name: channelId ? "Channel ID" : "Channel ID (optional)",
+                defaultValue: channelId,
+                singleLine: true,
+                description: "Use a Slack channel or DM ID to save it as the default destination.",
+              },
+              ...(value ? [{ id: "enabled", type: "boolean" as const, name: "Enabled", defaultValue: enabled }] : []),
+            ],
+          },
+        ],
+        values: {
+          teamId,
+          channelId,
+          enabled,
+          revision: record.revision,
+          destinationRevision: destination.record.revision,
+        },
+      };
+    },
+    async onApply(ctx, { values }) {
+      const teamId = String(values.teamId ?? "").trim();
+      const channelId = String(values.channelId ?? "").trim();
+      if (!slackTeamId.test(teamId)) throw new Error("Enter a Slack workspace ID beginning with T.");
+      if (channelId && !slackChannelId.test(channelId))
+        throw new Error("Enter a Slack channel ID beginning with C, D or G.");
+      const saved = await readSettings(ctx);
+      if (saved.record.revision !== values.revision || saved.destination.record.revision !== values.destinationRevision)
+        throw new Error(stale);
+      const enabled = !saved.value || values.enabled === true;
+      const changed = teamId !== saved.teamId || channelId !== saved.channelId;
+      const current = changed ? await saveIds(ctx, saved, teamId, channelId) : saved;
+      if (current.value?.desired === enabled) return;
+      if (enabled) await startConnection(ctx, current.record.revision);
+      else await stop(ctx, current.record.revision);
+    },
+  },
+});
+
+export const settingsPanel = defineSettingsPanel({
+  id: "channels",
+  view: channelSettings.ref,
+  slot: workbenchSlots.projectSettings,
+});

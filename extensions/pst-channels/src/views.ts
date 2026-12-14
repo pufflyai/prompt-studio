@@ -1,5 +1,5 @@
 import { readCollectionPage } from "@pstdio/sdk/data";
-import { defineSettingsPanel, defineSettingsSection, defineView, l10n, workbenchSlots } from "@pstdio/sdk/extensions";
+import { defineCommand, definePage, defineView, l10n, workbenchModes } from "@pstdio/sdk/extensions";
 import { bindingParams, inboundAppParams, inboundCommands } from "./bindings";
 import { channelCommands, destinationParams, resolveParams } from "./commands";
 import { configurationCommands } from "./configuration";
@@ -322,16 +322,28 @@ const conversations = defineView({
 
 export const channelViews = [connectionView, destinations, grants, bindings, conversations, deliveries];
 
-export const channelsSection = defineSettingsSection({
+// Keep task permissions, thread history and recovery available outside setup.
+export const slackTools = definePage({
   id: "channels",
-  title: l10n("views.title", "Channels"),
+  title: l10n("views.tools", "Slack tools"),
+  path: "channels",
+  icon: "message-square",
+  mode: workbenchModes.project,
+  main: { kind: "panels", landing: connectionView.id, fixedTabs: true },
+  slots: channelViews.map((view, order) => ({
+    id: view.id,
+    region: "main" as const,
+    order,
+    tab: { query: () => ({ label: view.title }) },
+    item: { kind: "view" as const, view: view.ref, presence: "open" as const },
+  })),
 });
 
-export const channelSettings = channelViews.map((view) =>
-  defineSettingsPanel({
-    id: view.id,
-    view: view.ref,
-    slot: workbenchSlots.projectSettings,
-    section: channelsSection.ref,
-  }),
-);
+export const openSlackTools = defineCommand({
+  id: "open-tools",
+  title: l10n("views.openTools", "Open Slack tools"),
+  palette: [{ group: "Channels", icon: "message-square" }],
+  run(ctx) {
+    ctx.navigation.open({ kind: "page", page: slackTools.ref });
+  },
+});

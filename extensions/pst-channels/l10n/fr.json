@@ -41,5 +41,7 @@
   "views.conversations": "Conversations",
   "views.deliveries": "Envois",
   "views.error": "Problème",
+  "views.tools": "Outils Slack",
+  "views.openTools": "Ouvrir les outils Slack",
   "views.title": "Canaux"
 }

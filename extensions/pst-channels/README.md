@@ -10,9 +10,10 @@ In a linked local project, install this package with `pst extensions add /absolu
 
 1. Install a bot for a single Slack workspace. For sends, grant `chat:write` and invite the bot to the intended channel. Use a workspace-level bot token. Keep the token in the Prompt Studio launch environment as `CHANNELS_SLACK_BOT_TOKEN`.
 2. In Extensions, find Channels and allow that variable for the project and source. When you change the environment, restart Prompt Studio. Paste the token only into your environment configuration.
-3. With the project selected, open **Settings → Channels → Connections**, choose **Add Slack connection**, and enter the Slack workspace ID beginning with `T`. The current device and project folder own the connection.
-4. Choose **Verify and start Slack** on the connection row. **Verified** means Slack accepted the token and confirmed its workspace. Stop or restart from the same row. To correct the workspace ID, stop first and choose **Change Slack workspace**. The verification gateway runs while the local host and extension are active.
-5. Under **Destinations**, add a lowercase alias and the exact Slack channel or DM ID. Check who can see that destination before saving it. Use **Change Slack destination** to correct its channel ID.
+3. Open **Settings → Channels** and select **Slack**. Enter the workspace ID beginning with `T`. To set a default destination, add the channel or DM ID beginning with `C`, `G` or `D`. Check who can see that destination.
+4. Choose **Save**. **Connected** means Slack verified the bot and workspace. The current device runs the connection. Turn **Enabled** off and save before changing the workspace.
+
+For additional destinations, task permissions, inbound messages or troubleshooting, run **Open Slack tools** from the command palette. **Conversations** shows which session handles a Slack thread. **Deliveries** shows whether Slack accepted a message and helps you recover an interrupted send.
 
 Slack connections can handle outbound delivery alone or also accept threads through Socket Mode. Stop the connection before changing its Slack workspace or revoking the credentials in Slack. Removing the project extension stops its host-owned gateway. Source updates require a new environment grant.
 
@@ -31,7 +32,7 @@ All configuration and inspection commands use the `pst pstdio.channels` namespac
 
 An unexpected supervisor exit can leave the last connection status visible until the next reconciliation. Prompt Studio cleans up the old gateway, and Channels starts a fresh generation on the assigned device. If a credential or workspace needs attention, fix the setup and choose **Verify and start Slack**.
 
-Open **Authorization** in the authenticated dashboard and choose **Authorize Slack deliveries**. Select a saved destination and an exact task. Dashboard actions use your owner identity. A native agent task requires its session and request IDs. An automation requires the durable run ID and the original command reference. Set an expiry within 24 hours and a quota of 1–50 deliveries. Copy the grant ID from the table. Use **Revoke Slack authorization** to stop future attempts.
+Open **Slack tools → Authorization** in the authenticated dashboard and choose **Authorize Slack deliveries**. Select a saved destination and an exact task. Dashboard actions use your owner identity. A native agent task requires its session and request IDs. An automation requires the durable run ID and the original command reference. Set an expiry within 24 hours and a quota of 1–50 deliveries. Copy the grant ID from the table. Use **Revoke Slack authorization** to stop future attempts.
 
 From the task you authorized, keep the same delivery key when retrying admission after a lost response. The runtime verifies the task's identity, saves a receipt and quota reservation together, then queues the Slack post. Use **Deliveries** to see whether Slack accepted it. The payload is a file reference. Each delivery keeps the exact team, channel and gateway generation selected at admission.
 
@@ -51,7 +52,7 @@ Grant the bot the read scope for each conversation type it can reply to. Use `ch
 
 1. Enable Socket Mode and event subscriptions in the same Slack app. Give its app-level token the `connections:write` scope. Set `CHANNELS_SLACK_APP_TOKEN` in the Prompt Studio launch environment and grant it for this project and extension source.
 2. Subscribe to `app_mention` and the message events for conversations the bot will handle, such as `message.channels`, `message.groups` or `message.im`. Give the bot the corresponding read scopes and invite it to the authorized channels. Use the same app installation for both tokens.
-3. Stop the connection, set the exact Slack App ID through **Configure Slack inbound**, and restart. In **Bindings**, choose the exact channel or DM, allowed Slack member IDs, and either an installed harness or Supervisor. All members who can see that thread can see the assistant's replies.
+3. In **Slack tools → Connections**, stop the connection, set the exact Slack App ID through **Configure Slack inbound**, and restart. In **Bindings**, choose the exact channel or DM, allowed Slack member IDs, and either an installed harness or Supervisor. All members who can see that thread can see the assistant's replies.
 4. Mention the bot in a new channel message to start a conversation. An authorized member can reply in that same thread without another mention. In an allowed DM, a top-level message starts a conversation.
 
 The first accepted message creates a dedicated native session. Replies wait for their own thread's earlier requests and reuse that session after a local restart. Other threads use other sessions. Changing the binding starts a new session generation and preserves the prior session ID for inspection. Disable a binding to stop future execution and replies from its old generation.
@@ -62,7 +63,7 @@ Incoming payloads are staged before Slack receives an acknowledgement. Queue pre
 
 Open **Supervisor → Instructions → Channels**. Choose **Allow access** for a configured destination or **Add channel** to enter an exact app, workspace and channel ID. Review the audience before confirming. The approval includes the current identity and project memory. Review both before sharing them with everyone who can see that Slack thread. Private user memory is outside this integration.
 
-In **Settings → Channels → Bindings**, enter the approved Supervisor ID in the binding and leave the harness and model blank. A thread stays on that agent and its dedicated session. Changing an approved Instructions or memory revision requires a renewed approval and binding. Replacing or disabling a binding retires its previous generation before publishing the local change. A missing or incompatible Supervisor extension stops the route and shows an unavailable target. Harness-only bindings work with Channels installed by itself.
+In **Slack tools → Bindings**, enter the approved Supervisor ID in the binding and leave the harness and model blank. A thread stays on that agent and its dedicated session. Changing an approved Instructions or memory revision requires a renewed approval and binding. Replacing or disabling a binding retires its previous generation before publishing the local change. A missing or incompatible Supervisor extension stops the route and shows an unavailable target. Harness-only bindings work with Channels installed by itself.
 
 The version 1 command contract uses the public Supervisor references `external-policy`, `external-fence-binding`, `external-start`, `external-continue`, and `external-receipt`. A project owner approves the target in Supervisor. When the owner changes a Slack binding, a verified Channels job looks up that approval or retires the previous binding. Session operations require the original Channels supervisor automation on the assigned device. Requests pin the approval revision, Slack installation, channel, thread and binding generation. A different audience creates a different session partition.
 

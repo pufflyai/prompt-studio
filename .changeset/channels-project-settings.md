@@ -1,6 +1,5 @@
 ---
 "channels": patch
-"pstdio": patch
 ---
 
-Move Channels from project navigation to Settings → Channels, keeping all six Slack tools together.
+Set up Slack in Settings → Channels. Save the workspace and optional default channel together. Open Slack tools from the command palette for permissions and troubleshooting.
