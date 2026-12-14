@@ -93,11 +93,21 @@
         "retryHint": "Réessayez l’action."
       },
       "dropZone": {
-        "title": "Déposez un dossier d'extension ici",
-        "hint": "Le serveur installe l’extension dans la portée qu’elle déclare.",
+        "title": "Déposez un dossier d'extension ici pour l'installer",
         "uploading": "Ajout de {{name}}…",
         "failed": "Impossible d'ajouter le dossier de l'extension",
-        "notFolder": "Déposez un dossier, pas un fichier."
+        "notFolder": "Déposez un dossier, pas un fichier.",
+        "choose": "Choisir un dossier",
+        "chooseTitle": "Choisissez un dossier d'extension",
+        "install": "Installer",
+        "choiceTitle": "Ajouter {{name}}"
+      },
+      "linkFolder": {
+        "linking": "Liaison de {{name}}…",
+        "failed": "Impossible de lier le dossier partagé",
+        "badge": "Dossier partagé",
+        "select": "Lier le dossier",
+        "tooltip": "Suit ce dossier, par exemple dans OneDrive, et propose ses modifications comme mises à jour."
       },
       "automations": {
         "title": "Automatisations",

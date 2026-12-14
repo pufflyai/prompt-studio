@@ -47,6 +47,8 @@ export const projectExtensionInstanceSchema = z.object({
   ownership: z.enum(["mine", "unknown"]).optional(),
   /** Public confirms registry publication, not that local edits were published. */
   visibility: z.enum(["public", "unknown"]).optional(),
+  /** A shared folder, such as one synced by OneDrive, that this copy follows. Its edits arrive as updates. */
+  linkedFolder: z.string().optional(),
   status: z.enum(["pending", "loaded", "error", "missing", "disabled"]),
   lastLoadedAt: z.string().nullable().optional(),
   lastError: jsonObjectSchema.nullable().optional(),

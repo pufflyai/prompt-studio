@@ -20,7 +20,7 @@ import { AvailableExtensionDetail } from "./available-extension-detail";
 import { marketplaceActionKey } from "./extension-actions";
 import { ExtensionDetailContainer } from "./extension-detail-container";
 import { isIndividualExtension } from "./extension-filters";
-
+import { useExtensionFolderChooser } from "./extension-folder-chooser";
 import { ExtensionReplacementConfirmation } from "./extension-replacement-confirmation";
 import { extensionUpgradeAgentAvailable, openExtensionUpgradeAgentDraft } from "./extension-upgrade-agent-draft";
 import { ExtensionUpgradeReviewDialog, type ReviewTarget } from "./extension-upgrade-review-dialog";
@@ -109,6 +109,7 @@ export const ExtensionsPanel = (props: ExtensionsPanelProps) => {
   const automationPreferences = useProjectedAutomationPreferences(projectId, metadataQuery.data?.automations);
   const actions = useExtensionPanelActions(projectId, extensionsQuery.data?.upgradeConcurrency);
   const { filters, setFilters } = actions;
+  const folderChooser = useExtensionFolderChooser((path, link) => void actions.handleChooseFolder(path, link));
   const { reviewTarget, setReviewTarget, retryOrReview } = useUpgradeReviewTarget(
     projectId,
     extensionsQuery.data?.extensions,
@@ -305,7 +306,9 @@ export const ExtensionsPanel = (props: ExtensionsPanelProps) => {
         onOpenMarketplace={(extension) => openDetail(`marketplace:${extension.installName}`, extension.displayName)}
         onUpgradeAll={(upgradable) => void actions.handleUpgradeAll(upgradable)}
         onDropFolder={(folder) => void actions.handleDrop(folder)}
+        onChooseFolder={() => void folderChooser.choose()}
       />
+      {folderChooser.dialogs}
     </>
   );
 };

@@ -12,7 +12,7 @@ import { selectExtensionUpgradeCandidates } from "pstdio-api-contracts/extension
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PageContentLayout } from "@/shared/components/page-content-layout";
-import { ExtensionActionFeedback, type ExtensionActionState } from "./extension-action-feedback";
+import type { ExtensionActionState } from "./extension-action-feedback";
 import { canStartExtensionUpgrade, type ExtensionUpgradeBatch, marketplaceActionKey } from "./extension-actions";
 import {
   defaultExtensionFilters,
@@ -59,6 +59,7 @@ export interface ExtensionsPanelViewProps {
   onOpenMarketplace?: (extension: MarketplaceExtension<true>) => void;
   onUpgradeAll?: (extensions: ProjectExtensionInstance[]) => void;
   onDropFolder?: (directory: FileSystemDirectoryEntry) => void;
+  onChooseFolder?: () => void;
 }
 
 const compareDisplayName = (a: { displayName: string }, b: { displayName: string }) =>
@@ -156,6 +157,16 @@ export const ExtensionsPanelView = (props: ExtensionsPanelViewProps) => {
           </Stack>
         }
       >
+        <Stack paddingX="lg" paddingTop="lg" paddingBottom="md" position="relative">
+          <ExtensionFolderDropZone
+            addingLabel={folderAction?.status === "running" ? folderAction.label : undefined}
+            onDropFolder={(folder) => onDropFolder?.(folder)}
+            onChooseFolder={props.onChooseFolder}
+            error={folderAction}
+            onDismissError={() => onDismissAction?.("$folder", folderAction)}
+            onRetryError={() => onRetryAction?.("$folder")}
+          />
+        </Stack>
         {visible.length === 0 && visibleMarketplace.length === 0 && (
           <EmptyState
             data-testid="extensions-empty"
@@ -251,18 +262,6 @@ export const ExtensionsPanelView = (props: ExtensionsPanelViewProps) => {
             {t("projectSettings.extensionsPanel.marketplace.allInstalled")}
           </Text>
         )}
-
-        <Stack padding="lg" position="relative">
-          <ExtensionActionFeedback
-            action={folderAction}
-            onDismiss={() => onDismissAction?.("$folder", folderAction)}
-            onRetry={() => onRetryAction?.("$folder")}
-          />
-          <ExtensionFolderDropZone
-            addingLabel={folderAction?.status === "running" ? folderAction.label : undefined}
-            onDropFolder={(folder) => onDropFolder?.(folder)}
-          />
-        </Stack>
       </PageContentLayout>
     </Box>
   );

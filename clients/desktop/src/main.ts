@@ -231,6 +231,15 @@ const bootstrap = async () => {
   registerDesktopIpc({
     saveFile: (controller, input) =>
       createDeviceFileSaver((options) => dialog.showSaveDialog(controller.window, options))(input),
+    chooseFolder: async (controller, input) => {
+      const labels = (input ?? {}) as { title?: unknown; buttonLabel?: unknown };
+      const result = await dialog.showOpenDialog(controller.window, {
+        properties: ["openDirectory"],
+        title: typeof labels.title === "string" ? labels.title : undefined,
+        buttonLabel: typeof labels.buttonLabel === "string" ? labels.buttonLabel : undefined,
+      });
+      return result.canceled ? null : (result.filePaths[0] ?? null);
+    },
     ipcMain,
     windows: workbenchWindows,
     appInfo: () => ({ platform: process.platform, version: app.getVersion() }),

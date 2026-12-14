@@ -413,6 +413,43 @@ export const AddingLocalFolder: Story = {
     actionStates: { $folder: { status: "running", label: "Adding my-extension…" } },
   },
 };
+// A copy that follows a shared OneDrive folder shows Shared folder instead of its author, and its folder's
+// edits arrive through Upgrade.
+export const LinkedSharedFolder: Story = {
+  id: "projectsettings-extensionspanel--linked-shared-folder",
+  args: {
+    extensions: [
+      ...installedExtensions.map((extension) => ({ ...extension, canUpgrade: false })),
+      {
+        ...installedExtensions[0],
+        id: "team-tool-instance",
+        extensionId: "onefin.team-tool",
+        installedExtensionId: "installed-team-tool",
+        installName: "team-tool",
+        name: "team-tool",
+        displayName: "Team tool",
+        description: "Shared by the Onefin team through OneDrive.",
+        linkedFolder: "/Users/sam/Library/CloudStorage/OneDrive-Onefin/Extensions/team-tool",
+        canUpgrade: true,
+      },
+    ],
+    marketplace,
+    diagnostics: [],
+    automations,
+    onChooseFolder: noop,
+  },
+};
+export const LinkingSharedFolder: Story = {
+  id: "projectsettings-extensionspanel--linking-shared-folder",
+  args: {
+    extensions: installedExtensions,
+    marketplace,
+    diagnostics: [],
+    automations,
+    onChooseFolder: noop,
+    actionStates: { $folder: { status: "running", label: "Linking team-tool…" } },
+  },
+};
 
 export const LongIdentities: Story = {
   id: "projectsettings-extensionspanel--long-identities",

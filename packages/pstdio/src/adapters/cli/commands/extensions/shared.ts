@@ -7,6 +7,7 @@ import { expandHomePath } from "pstdio-paths";
 export type ExtensionsAddArgs = {
   branch?: string;
   force?: boolean;
+  link?: boolean;
   name?: string;
   "skip-install"?: boolean;
   source: string;

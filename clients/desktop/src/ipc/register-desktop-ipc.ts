@@ -18,6 +18,7 @@ import { registerTitleBarGeometryIpc } from "./title-bar-geometry-ipc";
 
 type DesktopIpcOptions = {
   saveFile: (controller: DesktopWindowController, input: unknown) => Promise<unknown>;
+  chooseFolder: (controller: DesktopWindowController, input: unknown) => Promise<string | null>;
   appInfo: () => { platform: string; version: string };
   cancelQuit: () => Promise<void>;
   checkForUpdates: () => Promise<void>;
@@ -93,6 +94,7 @@ export const registerDesktopIpc = (options: DesktopIpcOptions) => {
 
   handle(DESKTOP_CHANNELS.cancelQuit, options.cancelQuit);
   handleWindow(DESKTOP_CHANNELS.saveFile, options.saveFile);
+  handleWindow(DESKTOP_CHANNELS.chooseFolder, options.chooseFolder);
   handleWindow(DESKTOP_CHANNELS.isFullScreen, (controller) => controller.window.isFullScreen());
   handleWindow(DESKTOP_CHANNELS.titleBarAppearance, (controller, appearance) =>
     controller.setTitleBarAppearance(titleBarOverlayOptions(appearance)),

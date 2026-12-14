@@ -88,11 +88,21 @@
         "failed": "本機變更遭拒絕"
       },
       "dropZone": {
-        "title": "將擴充功能資料夾拖放到這裡",
-        "hint": "主機會按擴充功能宣告的範圍安裝。",
+        "title": "將擴充功能資料夾拖放到此處以安裝",
         "uploading": "正在新增 {{name}}…",
         "failed": "無法新增擴充功能資料夾",
-        "notFolder": "請拖放資料夾，而非檔案。"
+        "notFolder": "請拖放資料夾，而非檔案。",
+        "choose": "選擇資料夾",
+        "chooseTitle": "選擇擴充功能資料夾",
+        "install": "安裝",
+        "choiceTitle": "新增 {{name}}"
+      },
+      "linkFolder": {
+        "linking": "正在連結 {{name}}…",
+        "failed": "無法連結共用資料夾",
+        "badge": "共用資料夾",
+        "select": "連結資料夾",
+        "tooltip": "持續追蹤此資料夾（例如 OneDrive 中的資料夾），並將其變更作為更新提供。"
       },
       "automations": {
         "title": "自動化",

@@ -13,6 +13,7 @@ import {
   installExtensionSource as installExtensionSourceDefault,
   toExtensionEnableInput,
 } from "../features/extensions/install-extension-source";
+import { linkedFolderChanged, parseLinkedFolderRef } from "../features/extensions/linked-folder-source";
 import { compatibilityError } from "../features/extensions/project-extension-instance";
 import { loadRegistryCatalog } from "../features/extensions/registry-catalog";
 import { expectedSourceCommit } from "../features/extensions/release-source-commit";
@@ -36,6 +37,7 @@ import {
   type UpgradeDestination,
   upgradeRef,
 } from "./extension-upgrade-input";
+import { linkedFolderUpgradeInput } from "./extension-upgrade-linked-folder";
 import { findLocalProvider, localUpgradeFingerprint, type UpgradeInstance } from "./extension-upgrade-local-provider";
 import { createExtensionUpgradeReviewService } from "./extension-upgrade-review-service";
 import { ExtensionUpgradeUnavailableError } from "./extension-upgrade-unavailable-error";
@@ -222,6 +224,8 @@ export const createExtensionUpgradeService = (deps: ExtensionUpgradeServiceDeps)
     return canUpgradeGitSource(source, parsed, origin, releaseRef, entry && expectedSourceCommit(entry.origin));
   };
   const canUpgrade = async (source: UpgradeSource, snapshot?: ExtensionCatalog) => {
+    const linked = parseLinkedFolderRef(source.source_ref);
+    if (linked) return linkedFolderChanged(linked);
     if (registry.isCustom(source)) return registry.canUpgrade(source);
     const selected = snapshot ?? (await catalog());
     const entry = installedCatalogEntry(selected, source);
@@ -241,7 +245,7 @@ export const createExtensionUpgradeService = (deps: ExtensionUpgradeServiceDeps)
 
   type InstalledSource = NonNullable<Awaited<ReturnType<ExtensionService["getInstalledSource"]>>>;
   type ExistingInstance = NonNullable<Awaited<ReturnType<ExtensionService["getProjectExtensionInstance"]>>>;
-  const resolveUpgradeInput = async (
+  const resolveRecordedUpgradeInput = async (
     projectId: string | undefined,
     existing: Pick<ExistingInstance, "installedSource">,
     repoPath?: string,
@@ -287,6 +291,11 @@ export const createExtensionUpgradeService = (deps: ExtensionUpgradeServiceDeps)
       });
     throw new ExtensionUpgradeUnavailableError(`No upgrade origin for extension: ${installedSource.install_name}`);
   };
+
+  const resolveUpgradeInput: typeof resolveRecordedUpgradeInput = async (projectId, existing, repoPath) =>
+    (await linkedFolderUpgradeInput(existing.installedSource, deps.extensionService, () =>
+      extensionUpgradeDestination(deps, projectId, existing.installedSource, repoPath),
+    )) ?? resolveRecordedUpgradeInput(projectId, existing, repoPath);
 
   const registerInstalledUpgrade = async (source: InstalledSource, installed: Awaited<ReturnType<typeof install>>) => {
     await installUpgradedPackMembers(

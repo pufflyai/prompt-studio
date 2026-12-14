@@ -53,6 +53,11 @@ export type DesktopUpdateNotice =
       upgrade?: DesktopUpgradeAvailability | null;
     };
 
+export interface DesktopChooseFolderInput {
+  title?: string;
+  buttonLabel?: string;
+}
+
 export interface PromptStudioDesktopApi {
   saveFile: (input: WebviewFilesDownloadParams) => Promise<WebviewFilesSaveResult>;
   cancelQuit: () => Promise<void>;
@@ -67,6 +72,8 @@ export interface PromptStudioDesktopApi {
   retryRuntime: () => Promise<void>;
   openLogs: () => Promise<void>;
   revealInFinder: (path: string) => Promise<void>;
+  /** Opens the system folder dialog. Resolves to the chosen absolute path, or `null` when the person cancels. */
+  chooseFolder: (input?: DesktopChooseFolderInput) => Promise<string | null>;
   copyDiagnostics: () => Promise<void>;
   checkForUpdates: () => Promise<void>;
   restartToInstallUpdate: () => Promise<void>;
@@ -115,6 +122,7 @@ export const DESKTOP_CHANNELS = {
   retryRuntime: "pstdio:desktop:retry-runtime",
   openLogs: "pstdio:desktop:open-logs",
   revealInFinder: "pstdio:desktop:reveal-in-finder",
+  chooseFolder: "pstdio:desktop:choose-folder",
   copyDiagnostics: "pstdio:desktop:copy-diagnostics",
   checkForUpdates: "pstdio:desktop:check-for-updates",
   restartToInstallUpdate: "pstdio:desktop:restart-to-install-update",

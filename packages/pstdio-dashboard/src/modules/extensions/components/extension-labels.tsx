@@ -1,6 +1,6 @@
 import { Badge, Icon, Text } from "@chakra-ui/react";
 import type { ExtensionAuthor } from "@pstdio/sdk/api";
-import { Blocks, Building2, Folder, Folders, UserRound } from "lucide-react";
+import { Blocks, Building2, Folder, Folders, Link2, UserRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 export const ExtensionAuthorBadge = ({ author }: { author?: ExtensionAuthor }) => {
@@ -41,6 +41,19 @@ export const ExtensionScopeBadge = ({ scope }: { scope: "repo" | "global" }) => 
     <Badge variant="chip" size="sm" data-extension-scope={scope}>
       <Icon as={scope === "repo" ? Folder : Folders} boxSize="3" />
       {t(`projectSettings.extensionsPanel.scope.${scope}`)}
+    </Badge>
+  );
+};
+
+/** Replaces the author for a copy that follows a shared folder: anyone with the folder edits it. */
+export const ExtensionLinkedFolderBadge = ({ path }: { path: string }) => {
+  const { t } = useTranslation("projects");
+  return (
+    <Badge variant="chip" size="sm" maxW="full" minW="0" title={path} data-extension-linked-folder>
+      <Icon as={Link2} boxSize="3" flexShrink="0" />
+      <Text as="span" truncate>
+        {t("projectSettings.extensionsPanel.linkFolder.badge")}
+      </Text>
     </Badge>
   );
 };

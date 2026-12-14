@@ -207,9 +207,10 @@ Explicit Git refs and other repository sources use the system Git executable. Wh
   Catalog extensions that can take a newer release also offer Upgrade. A local extension is fixed in
   its source folder, and **Reload** then adopts the fixed source.
 - Dropping a folder and `pst extensions add <path>` upload source to the API host. Both follow the manifest scope: user extensions go to the host's `$PSTDIO_HOME/extensions/<name>`; repo extensions go to its `<project>/.pstdio/extensions/<name>`. Both need a linked project. Dependencies and ignored files are excluded; `.git` is preserved. The host installs dependencies, validates in staging, enables the result, and provisions workspace skills.
+- **Choose folder** and `pst extensions add <path> --link` install a folder on the API host's own disk instead of uploading it. A folder without `package.json` is refused. A linked install records the folder and its content hash in the source ref (`link:{"path","hash"}`); when the hash changes, the extension offers Upgrade, which reinstalls from the folder, keeps the previous copy as a backup, and does not merge. Dependencies stay in the host's copy, so the shared folder never receives `node_modules`. A folder that is not available on the device, such as one not yet synced, offers no update.
 - An existing install is refused unless `--force` is set. The dashboard asks before replacing it. Replacement affects every project using that installed source. A failed validation leaves the installed files intact.
 - The shared request is `POST /v1/projects/{projectId}/extensions/install`. JSON uses `{ source: { kind: "catalog", name, ref? }, installName?, force?, skipInstall? }`. Multipart uses `kind=upload`, `folderName`, one `files` part per relative file path, and optional `installName`, `force`, `skipInstall`, and `development` fields. Boolean form fields use `"true"` or `"false"`. A successful response is HTTP 201 with `{ source, extension }`.
-- `client.extensions.install(projectId, request)` and `client.extensions.install(projectId, { upload: formData })` use that route. A host-owned project source can use `{ source: { kind: "project-folder", path: "relative/folder" } }`. Paths must stay inside the host's local default workspace, including through symlinks.
+- `client.extensions.install(projectId, request)` and `client.extensions.install(projectId, { upload: formData })` use that route. A host-owned project source can use `{ source: { kind: "project-folder", path: "relative/folder" } }`. Paths must stay inside the host's local default workspace, including through symlinks. Any absolute folder on the host uses `{ source: { kind: "host-folder", path, link? } }`; `link: true` makes it a linked install. Linked instances report the folder as `linkedFolder`.
 - Webview bundles are reused across restarts while their inputs are unchanged. Startup checks them
   in the background and does not wait. Editing an installed folder still rebuilds that extension's
   webview assets, so an open webview updates while you work. Only its contributions wait for the
@@ -639,4 +640,4 @@ Agents and clients use the same API: `GET` and `POST
 `kind: "rollback"` with `extensionId`, package `revision` and `expectedRevision`;
 or `kind: "enabled"` with `extensionId`, `enabled` and `expectedRevision`.
 
-*Updated at: 2026-11-28*
+*Updated at: 2026-12-14*
