@@ -185,9 +185,26 @@ test("a recent reply in an old thread can arrive before its mention", async () =
   const follower = { ...reply, messageTs: `${seconds}.000003` };
   expect(await acceptInbound(storage, follower)).toBe("retry");
   expect(await acceptInbound(storage, tag)).toBe("persisted");
-  expect(await acceptInbound(storage, { ...reply, messageTs: `${seconds}.000001` })).toBe("ignored");
+  expect(await acceptInbound(storage, { ...reply, messageTs: `${seconds}.000001` })).toBe("retry");
   expect(await acceptInbound(storage, follower)).toBe("persisted");
   expect((await pendingInbound(storage, 10)).records.map((row) => row.fields.id)).toEqual(
     [tag, follower].map(inboundId),
+  );
+});
+
+test("a later mention does not discard an earlier reply still waiting on its root", async () => {
+  const storage = createMemoryStorage({ indexes });
+  await writeBinding(storage, binding);
+  const seconds = Math.floor(Date.now() / 1000);
+  const threadTs = `${seconds}.000001`;
+  const start = { ...root, threadTs, messageTs: threadTs };
+  const question = { ...reply, threadTs, messageTs: `${seconds}.000002` };
+  const next = { ...root, eventId: "Ev125", threadTs, messageTs: `${seconds}.000003` };
+  expect(await acceptInbound(storage, next)).toBe("persisted");
+  expect(await acceptInbound(storage, question)).toBe("retry");
+  expect(await acceptInbound(storage, start)).toBe("persisted");
+  expect(await acceptInbound(storage, question)).toBe("persisted");
+  expect((await pendingInbound(storage, 10)).records.map((row) => row.fields.id)).toEqual(
+    [next, start, question].map(inboundId),
   );
 });

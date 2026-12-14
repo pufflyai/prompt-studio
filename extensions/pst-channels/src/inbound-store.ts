@@ -227,9 +227,9 @@ const threadDisposition = async (storage: ExtensionStorageApi, message: SlackMes
   const first = schemaValue<{ schema: 1; messageTs: string }>(anchor);
   if (first && atOrAfter(message.messageTs, first.messageTs)) return "accept";
   if (message.kind === "app_mention") return { anchor, rootId };
-  if (first) return "ignored";
   const { roots } = await deferredRoots(storage);
-  // A fresh mention may still be in flight, even if the thread is years old.
+  // An earlier mention or root can still arrive after a later mention.
+  // Retry recent replies even if the thread is years old.
   const now = Date.now();
   const recent = (ts: string, windowMs: number) => {
     const age = now - Number(ts) * 1000;
