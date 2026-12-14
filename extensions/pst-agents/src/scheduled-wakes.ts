@@ -76,6 +76,12 @@ export const dispatchScheduledWake = defineCommand({
   },
 });
 
+function requireWakeHost(ctx: CommandContext) {
+  if (ctx.invocation.authority?.version !== 1) {
+    throw new Error("Update Prompt Studio to a version that supports scheduled Supervisor wakes.");
+  }
+}
+
 async function enqueueWake(ctx: CommandContext, wakeId: string, at: string, attempt: number) {
   const reserved = await reserveWakeAttempt(ctx.storage, wakeId, attempt);
   const knownJob = reserved.job?.attempt === attempt ? reserved.job : undefined;
@@ -126,6 +132,7 @@ export const scheduleWake = defineCommand({
     agentId: params.text({ label: l10n("agents.agent", "Supervisor") }),
   },
   async run(ctx, input) {
+    requireWakeHost(ctx);
     await requireLocalProject(ctx);
     let agentId = input.agentId;
     if (!agentId) {
@@ -176,6 +183,7 @@ export const retryScheduledWake = defineCommand({
   cli: true,
   params: { wakeId: wakeIdParam },
   async run(ctx, input) {
+    requireWakeHost(ctx);
     await requireLocalProject(ctx);
     const wakeId = wakeIdSchema.parse(input.wakeId);
     const { wake } = await readScheduledWake(ctx.storage, wakeId);

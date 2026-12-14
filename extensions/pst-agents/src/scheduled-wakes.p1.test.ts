@@ -51,6 +51,10 @@ function dispatch(ctx: CommandContext, wakeId: string, jobId = "job-1") {
 
 async function fixture() {
   const f = await routineFixture();
+  f.ctx.invocation = {
+    ...f.ctx.invocation,
+    authority: { version: 1, projectId: f.ctx.projectId, deviceId: "device", subject: null },
+  };
   await f.ctx.storage.records.defineIndexes([
     agentIndex,
     runIndex,
@@ -134,6 +138,14 @@ test("scheduling a wake preserves the original time, task and profile without st
 function enqueuedWakeParams(enqueued: Awaited<ReturnType<typeof fixture>>["enqueued"]) {
   return enqueued.map(({ input }) => input?.params);
 }
+
+test("an older host without invocation authority refuses to save a wake", async () => {
+  const f = await fixture();
+  f.ctx.invocation = {};
+  await expect(scheduleWake.run(f.ctx, f.task)).rejects.toThrow("Update Prompt Studio");
+  expect((await listScheduledWakes.run(f.ctx, {})).items).toEqual([]);
+  expect(f.enqueued).toHaveLength(0);
+});
 
 test("choosing a Supervisor is explicit when the project has more than one profile", async () => {
   const f = await fixture();
@@ -316,6 +328,26 @@ for (const action of ["cancel", "delete"] as const) {
     expect(f.enqueued).toHaveLength(1);
     expect(await dispatch(f.ctx, wakeId)).toMatchObject({ status: "cancelled" });
     expect(f.inputs).toHaveLength(0);
+  });
+}
+
+for (const action of ["cancel", "delete"] as const) {
+  test(`${action} succeeds when the host refused to admit the wake`, async () => {
+    const f = await fixture();
+    const enqueue = f.ctx.automation.enqueue;
+    f.ctx.automation.enqueue = async () => {
+      throw Object.assign(new Error("Automation run rate limit exceeded."), { code: "automation_rate_limited" });
+    };
+    await expect(scheduleWake.run(f.ctx, f.task)).rejects.toThrow("rate limit");
+    const { wakeId } = (await listScheduledWakes.run(f.ctx, {})).items[0]!;
+    if (action === "cancel") {
+      expect(await cancelScheduledWake.run(f.ctx, { wakeId })).toMatchObject({ status: "cancelled" });
+      f.ctx.automation.enqueue = enqueue;
+      expect(await cancelScheduledWake.run(f.ctx, { wakeId })).toMatchObject({ status: "cancelled" });
+    } else {
+      expect(await deleteAgent(f.ctx, f.agent.id, f.agent.configRevision)).toMatchObject({ deleted: true });
+    }
+    expect(f.enqueued).toHaveLength(0);
   });
 }
 

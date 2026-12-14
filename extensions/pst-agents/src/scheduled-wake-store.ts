@@ -13,6 +13,7 @@ const scheduledWakeSchema = z.object({
   at: z.string(),
   promptHash: z.string(),
   cancelled: z.literal(true).optional(),
+  cleanupCompleted: z.literal(true).optional(),
   reservation: z.object({ attempt: z.int().positive() }).optional(),
   job: z.object({ id: z.string(), attempt: z.int().positive() }).optional(),
 });
@@ -61,17 +62,46 @@ export const wakeAutomationInput = (wakeId: string, at: string, attempt: number)
   key: `${wakeId}:${attempt}`,
 });
 
+function refusedBeforeEnqueue(error: unknown) {
+  return (
+    error instanceof Error &&
+    "code" in error &&
+    ["automation_rate_limited", "automation_scope_denied", "invalid_automation_input"].includes(String(error.code))
+  );
+}
+
 export async function cancelWakeJobs(ctx: ExtensionContextBase, wake: ScheduledWake) {
+  if (wake.cleanupCompleted) return;
   const ids = new Set<string>();
   if (wake.job) ids.add(wake.job.id);
   if (wake.reservation && wake.reservation.attempt !== wake.job?.attempt) {
-    // Reconcile the enqueue key after the wake is fenced. A lost response may have left a live host job.
-    const job = await ctx.automation.enqueue(wakeAutomationInput(wake.id, wake.at, wake.reservation.attempt));
-    ids.add(job.id);
+    // The host looks up the key before applying admission checks to a new job.
+    try {
+      const job = await ctx.automation.enqueue(wakeAutomationInput(wake.id, wake.at, wake.reservation.attempt));
+      ids.add(job.id);
+    } catch (error) {
+      if (!refusedBeforeEnqueue(error)) throw error;
+    }
   }
   for (const id of ids) {
     const job = await ctx.automation.get(id);
     if (job?.status === "queued" || job?.status === "running") await ctx.automation.cancel(id);
+  }
+  if (wake.cancelled) await rememberWakeCleanup(ctx.storage, wake.id);
+}
+
+async function rememberWakeCleanup(storage: ExtensionStorageApi, wakeId: string) {
+  for (;;) {
+    const { record, wake } = await readScheduledWake(storage, wakeId);
+    if (!wake?.cancelled || wake.cleanupCompleted) return;
+    try {
+      await saveRecords(storage, [
+        { recordId: record.recordId, expectedRevision: record.revision, set: { "/cleanupCompleted": true } },
+      ]);
+      return;
+    } catch (error) {
+      if (!(error instanceof StaleRevision)) throw error;
+    }
   }
 }
 
@@ -172,7 +202,7 @@ export async function cancelScheduledWakeRecord(ctx: ExtensionContextBase, wakeI
         { recordId: run.recordId, expectedRevision: run.revision, deleted: true },
         { recordId: record.recordId, expectedRevision: record.revision, set: { "": { ...wake, cancelled: true } } },
       ]);
-      return wake;
+      return { ...wake, cancelled: true };
     } catch (error) {
       if (!(error instanceof StaleRevision)) throw error;
     }
