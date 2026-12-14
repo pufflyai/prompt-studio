@@ -9,6 +9,14 @@ const grantSchema = z.object({
   sourceIdentity: z.string(),
   names: z.array(z.string()),
   grantedAt: z.string(),
+  credentialScope: z
+    .object({
+      origin: z.string().nullable(),
+      verifiedNames: z.array(z.string()),
+      requested: z.array(z.string()),
+      accountSource: z.string(),
+    })
+    .optional(),
   secretRefs: z.record(z.string(), z.uuid()).optional(),
 });
 const fileSchema = z.object({

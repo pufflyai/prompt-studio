@@ -17,7 +17,16 @@ export const systemCredentials: CredentialStore = {
 
 const account = (path: string, grant: ProcessEnvironmentGrant, name: string, ref: string) =>
   createHash("sha256")
-    .update(JSON.stringify([path, grant.projectId, grant.extensionId, grant.sourceIdentity, name, ref]))
+    .update(
+      JSON.stringify([
+        path,
+        grant.projectId,
+        grant.extensionId,
+        grant.credentialScope?.accountSource ?? grant.sourceIdentity,
+        name,
+        ref,
+      ]),
+    )
     .digest("hex");
 
 export const environmentCredentials = (path: string, store: CredentialStore) => {
@@ -54,12 +63,13 @@ export const environmentCredentials = (path: string, store: CredentialStore) => 
             const ref = crypto.randomUUID();
             refs[name] = ref;
             writes.set(account(path, next, name, ref), values[name]!);
-          } else if (previous?.sourceIdentity === next.sourceIdentity && Object.hasOwn(expired, name)) {
+          } else if (next.secretRefs && Object.hasOwn(next.secretRefs, name)) {
             refs[name] = expired[name]!;
             delete expired[name];
           }
         }
         if (Object.keys(refs).length) next.secretRefs = refs;
+        else delete next.credentialScope;
       }
       return {
         created: [...writes.keys()],
