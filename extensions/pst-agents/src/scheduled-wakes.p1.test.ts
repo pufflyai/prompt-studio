@@ -149,6 +149,18 @@ test("an older host without invocation authority refuses to save a wake", async 
   expect(f.enqueued).toHaveLength(0);
 });
 
+test("scheduled wakes can submit with the original singular host precondition", async () => {
+  const f = await fixture();
+  const submit = f.ctx.sessions.submissions.submit;
+  f.ctx.sessions.submissions.submit = async (input) => {
+    if (input.preconditions) throw new Error("Unrecognized key: preconditions");
+    expect(input.precondition).toBeDefined();
+    return submit(input);
+  };
+  const { wakeId } = await scheduleWake.run(f.ctx, f.task);
+  expect(await dispatch(f.ctx, wakeId)).toMatchObject({ status: "submitted", requestId: "r1" });
+});
+
 test("choosing a Supervisor is explicit when the project has more than one profile", async () => {
   const f = await fixture();
   const other = await seedLegacyAgent(f.ctx, f.agent, { id: "legacy", name: "Legacy", identity: "Keep it short." });
@@ -470,6 +482,9 @@ test("an unconfirmed submission can be dismissed after the host never received i
   expect(await readRun(f.ctx.storage, wakeId)).toMatchObject({ status: "uncertain", submissionStarted: true });
   expect(f.inputs).toHaveLength(0);
   expect(await runsReconcile.run(f.ctx, { runId: wakeId, decision: "abandon" })).toMatchObject({ status: "abandoned" });
+  expect((await activityList.run(f.ctx, { agentId: f.agent.id })).items).toMatchObject([
+    { id: wakeId, status: "abandoned", needsResolution: false },
+  ]);
   f.ctx.sessions.submissions.submit = submit;
   await expect(retryScheduledWake.run(f.ctx, { wakeId })).rejects.toThrow("Schedule a new wake with a new key");
   expect(
@@ -478,6 +493,32 @@ test("an unconfirmed submission can be dismissed after the host never received i
     status: "submitted",
   });
   expect(f.inputs).toHaveLength(1);
+});
+
+test("recovering a completed wake without a receipt keeps its session snapshots pinned", async () => {
+  const f = await fixture();
+  const submit = f.ctx.sessions.submissions.submit;
+  f.ctx.sessions.submissions.get = async () => null;
+  f.ctx.sessions.submissions.submit = async (input) => {
+    await submit(input);
+    throw new Error("Submission response lost");
+  };
+  const { wakeId } = await scheduleWake.run(f.ctx, f.task);
+  await expect(dispatch(f.ctx, wakeId)).rejects.toThrow("could not confirm");
+  const run = await readRun(f.ctx.storage, wakeId);
+  f.ctx.sessions.query = async () => ({
+    items: [{ id: "s1", status: "completed", workspaceId: run.contextWorkspaceId } as never],
+    nextCursor: null,
+  });
+  await runsReconcile.run(f.ctx, { runId: wakeId, decision: "abandon" });
+  expect(await deleteAgent(f.ctx, f.agent.id, f.agent.configRevision)).toMatchObject({
+    deleted: false,
+    retainedRuns: 1,
+  });
+  expect(await readRun(f.ctx.storage, wakeId)).toMatchObject({
+    sessionId: "s1",
+    identityRevision: run.identityRevision,
+  });
 });
 
 for (const retainedSession of [false, true]) {

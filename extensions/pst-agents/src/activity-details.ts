@@ -152,6 +152,10 @@ export function readSessions(ctx: ExtensionContextBase) {
   };
 }
 export async function readTurnReceipt(ctx: ExtensionContextBase, run: AgentRun, readSession = readSessions(ctx)) {
+  if (run.status === "abandoned") return { receipt: null, status: run.status };
+  if (run.triggerKind === "scheduled" && run.sessionId && run.requestStatus && !run.requestId) {
+    return { receipt: null, status: run.requestStatus };
+  }
   if (run.admissionKey) {
     const receipt = await ctx.sessions.submissions.get({ key: run.admissionKey }).catch(() => null);
     return { receipt, status: savedAdmissionStatus(receipt, run.status) };

@@ -117,6 +117,7 @@ async function savedWakeOutcome(ctx: CommandContext, wakeId: string) {
   if (!run) return;
   if (run.status === "refused" || run.status === "abandoned") return { status: run.status, error: run.reason ?? null };
   if (run.requestId) return { status: "succeeded" as const, error: null, requestId: run.requestId };
+  if (run.sessionId) return { status: "succeeded" as const, error: null, sessionId: run.sessionId };
 }
 
 async function requirePendingWake(ctx: CommandContext, wakeId: string) {
@@ -192,6 +193,7 @@ async function recoverWakeDispatch(ctx: CommandContext, wakeId: string) {
     throw new Error(`${reason} Schedule a new wake with a new key after resolving the issue.`);
   }
   if (run?.requestId) return { wakeId, requestId: run.requestId, status: "succeeded" as const };
+  if (run?.sessionId) return { wakeId, sessionId: run.sessionId, status: "succeeded" as const };
   if (run?.submissionStarted) throw new Error(unconfirmedScheduledAdmission);
 }
 

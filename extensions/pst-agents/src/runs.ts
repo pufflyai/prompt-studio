@@ -228,11 +228,7 @@ async function performAdmission(ctx: CommandContext, saved: NonNullable<Awaited<
         await requireAdmissionOwner(ctx, bound.run);
         bound = await beginScheduledAdmission(ctx, bound);
       }
-      return ctx.sessions.submissions.submit(
-        run.triggerKind === "scheduled"
-          ? { ...input, preconditions: [{ recordId: bound.record.recordId, revision: bound.record.revision }] }
-          : input,
-      );
+      return ctx.sessions.submissions.submit(input);
     });
     return receipt ? await saveReceipt(ctx, bound, receipt) : runState(bound.run);
   } catch (error) {

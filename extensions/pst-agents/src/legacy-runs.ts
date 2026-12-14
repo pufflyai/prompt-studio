@@ -21,10 +21,12 @@ export async function reconcileRun(ctx: CommandContext, id: string, decision: "a
     }
   }
   const result = await matchingSession(ctx, run, decision, dismissWake);
+  const terminal = dismissWake ? terminalStatus(result?.status) : undefined;
   const updated = {
     ...run,
     status: result ? "submitted" : "abandoned",
     sessionId: result?.id ?? null,
+    ...(terminal ? { requestStatus: terminal } : {}),
   } satisfies AgentRun;
   requireSaved(
     await ctx.storage.records.commitIfCurrent({
@@ -33,7 +35,7 @@ export async function reconcileRun(ctx: CommandContext, id: string, decision: "a
         {
           recordId: profile.recordId,
           expectedRevision: profile.revision,
-          set: { "/activeRunId": result ? id : null },
+          set: { "/activeRunId": result && !dismissWake ? id : null },
         },
         { recordId: record.recordId, expectedRevision: record.revision, replace: updated },
       ],
@@ -53,13 +55,13 @@ async function matchingSession(
     limit: 2,
     includeArchived: true,
   });
+  const result = items[0];
   if (dismissWake) {
-    if (nextCursor || items.some(({ status }) => !["completed", "failed", "cancelled"].includes(status))) {
+    if (nextCursor || items.length > 1 || (result && !terminalStatus(result.status))) {
       throw new Error("A matching session may still be active. Check Sessions before dismissing this wake.");
     }
-    return;
+    return result;
   }
-  const result = items[0];
   const failedBeforeWorkspaceLink =
     result && !result.workspaceId && (result.status === "failed" || result.status === "cancelled");
   if (
@@ -80,4 +82,8 @@ async function matchingSession(
     }
   }
   return result;
+}
+
+function terminalStatus(status: string | undefined) {
+  if (status === "completed" || status === "failed" || status === "cancelled") return status;
 }
