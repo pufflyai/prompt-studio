@@ -1,9 +1,14 @@
 import { Flex, Grid, Stack, Text } from "@chakra-ui/react";
 import type { PageParams } from "@pstdio/sdk/extensions";
-import { ScrollArea, SimpleCard, SimpleCardBody } from "@pstdio/ui";
+import { EmptyState, ScrollArea, SimpleCard, SimpleCardBody } from "@pstdio/ui";
 import { useEffect, useState } from "react";
-import { CostChart } from "./workspace-monitoring-chart";
-import type { DeploymentCounts, MonitoringClient, MonitoringSummary } from "./workspace-monitoring-client";
+import { ActivityChart, CostChart } from "./workspace-monitoring-chart";
+import type {
+  DeploymentCounts,
+  MonitoringClient,
+  MonitoringSummary,
+  NodeMonitoring,
+} from "./workspace-monitoring-client";
 import {
   MonitoringAction,
   MonitoringError,
@@ -11,6 +16,8 @@ import {
   monitoringFormat,
   type Translate,
 } from "./workspace-monitoring-ui";
+import { RunningNodesChart } from "./workspace-node-history-chart";
+import { WorkspaceTemplateBars } from "./workspace-template-bars";
 
 interface DashboardProps {
   client: MonitoringClient;
@@ -23,13 +30,22 @@ interface DashboardProps {
 interface OverviewProps {
   summary?: MonitoringSummary;
   counts?: DeploymentCounts;
+  nodes?: NodeMonitoring;
   costUnavailable?: boolean;
   range: string;
   locale: string;
   t: Translate;
 }
 
-export function WorkspaceMonitoringOverview({ summary, counts, costUnavailable, range, locale, t }: OverviewProps) {
+export function WorkspaceMonitoringOverview({
+  summary,
+  counts,
+  nodes,
+  costUnavailable,
+  range,
+  locale,
+  t,
+}: OverviewProps) {
   const format = monitoringFormat(locale, t);
   const unavailable = t("cloud-workspaces.monitoring-unavailable", "Unavailable");
   const loading = t("cloud-workspaces.monitoring-loading-count", "Loading…");
@@ -44,66 +60,104 @@ export function WorkspaceMonitoringOverview({ summary, counts, costUnavailable, 
   let amount = loading;
   if (summary || costUnavailable) amount = format.money(monthly);
 
+  const columns = { base: "minmax(0, 1fr)", lg: "repeat(2, minmax(0, 1fr))" };
   return (
-    <Grid templateColumns={{ base: "minmax(0, 1fr)", lg: "repeat(2, minmax(0, 1fr))" }} gap="sm" alignItems="start">
-      <SimpleCard minW="0">
-        <SimpleCardBody>
-          <Grid as="dl" m="0" templateColumns="repeat(2, minmax(0, 1fr))" gap="md">
-            <Stack gap="xs">
-              <Text as="dt" color="fg.muted">
-                {t("cloud-workspaces.monitoring-psx-extensions", "Extensions available on PSX")}
+    <Stack gap="lg">
+      <Grid templateColumns={columns} gap="sm" alignItems="start">
+        <SimpleCard minW="0">
+          <SimpleCardBody>
+            <Grid as="dl" m="0" templateColumns="repeat(2, minmax(0, 1fr))" gap="md">
+              <Stack gap="xs">
+                <Text as="dt" color="fg.muted">
+                  {t("cloud-workspaces.monitoring-psx-extensions", "Extensions available on PSX")}
+                </Text>
+                <Text as="dd" textStyle="heading/M" fontVariantNumeric="tabular-nums">
+                  {formatCount(counts?.extensions)}
+                </Text>
+              </Stack>
+              <Stack gap="xs">
+                <Text as="dt" color="fg.muted">
+                  {t("cloud-workspaces.monitoring-user-accounts", "User accounts")}
+                </Text>
+                <Text as="dd" textStyle="heading/M" fontVariantNumeric="tabular-nums">
+                  {formatCount(counts?.accounts)}
+                </Text>
+              </Stack>
+            </Grid>
+          </SimpleCardBody>
+        </SimpleCard>
+        <SimpleCard minW="0">
+          <SimpleCardBody>
+            <Stack gap="sm">
+              <Text as="h2" textStyle="heading/S">
+                {monthly !== null && usage?.unpricedRuntimeMs
+                  ? t("cloud-workspaces.monitoring-monthly-cost-partial", "Estimated monthly cost · partial")
+                  : t("cloud-workspaces.monitoring-monthly-cost", "Estimated monthly cost")}
               </Text>
-              <Text as="dd" textStyle="heading/M" fontVariantNumeric="tabular-nums">
-                {formatCount(counts?.extensions)}
+              <Text textStyle="heading/M" fontVariantNumeric="tabular-nums">
+                {amount}
               </Text>
+              {monthly !== null && (
+                <Text color="fg.muted">
+                  {t("cloud-workspaces.monitoring-monthly-basis", "30-day projection based on the selected range.")}
+                </Text>
+              )}
+              {summary && usage?.costUsd === null && (
+                <Text color="fg.muted">
+                  {t(
+                    "cloud-workspaces.monitoring-cost-unavailable",
+                    "Set a default hourly rate in Cloud Workspaces settings. Different template rates require per-template activity from the controller.",
+                  )}
+                </Text>
+              )}
+              {summary && monthly !== null && <CostChart key={range} buckets={summary.buckets} locale={locale} t={t} />}
+              {!!usage?.unpricedRuntimeMs && (
+                <Text color="fg.muted">
+                  {t("cloud-workspaces.monitoring-missing-rates", "{{runtime}} without a rate", {
+                    runtime: format.hours(usage.unpricedRuntimeMs),
+                  })}
+                </Text>
+              )}
             </Stack>
-            <Stack gap="xs">
-              <Text as="dt" color="fg.muted">
-                {t("cloud-workspaces.monitoring-user-accounts", "User accounts")}
-              </Text>
-              <Text as="dd" textStyle="heading/M" fontVariantNumeric="tabular-nums">
-                {formatCount(counts?.accounts)}
-              </Text>
-            </Stack>
-          </Grid>
-        </SimpleCardBody>
-      </SimpleCard>
-      <SimpleCard minW="0">
-        <SimpleCardBody>
-          <Stack gap="sm">
+          </SimpleCardBody>
+        </SimpleCard>
+      </Grid>
+      <Grid templateColumns={columns} gap="lg" alignItems="start">
+        <Stack gap="md" minW="0">
+          <Stack as="section" gap="sm">
             <Text as="h2" textStyle="heading/S">
-              {monthly !== null && usage?.unpricedRuntimeMs
-                ? t("cloud-workspaces.monitoring-monthly-cost-partial", "Estimated monthly cost · partial")
-                : t("cloud-workspaces.monitoring-monthly-cost", "Estimated monthly cost")}
+              {t("cloud-workspaces.history-running-title", "Running workspaces")}
             </Text>
-            <Text textStyle="heading/M" fontVariantNumeric="tabular-nums">
-              {amount}
-            </Text>
-            {monthly !== null && (
-              <Text color="fg.muted">
-                {t("cloud-workspaces.monitoring-monthly-basis", "30-day projection based on the selected range.")}
-              </Text>
+            {summary && summary.points.length > 0 && (
+              <ActivityChart
+                key={range}
+                points={summary.points}
+                peak={summary.peak}
+                from={summary.from}
+                to={summary.to}
+                locale={locale}
+                t={t}
+              />
             )}
-            {summary && usage?.costUsd === null && (
-              <Text color="fg.muted">
-                {t(
-                  "cloud-workspaces.monitoring-cost-unavailable",
-                  "Set a default hourly rate in Cloud Workspaces settings. Different template rates require per-template activity from the controller.",
+            {((costUnavailable && !summary) || summary?.points.length === 0) && (
+              <EmptyState
+                title={t(
+                  "cloud-workspaces.monitoring-workspace-history-unavailable",
+                  "Workspace history is unavailable.",
                 )}
-              </Text>
+              />
             )}
-            {summary && monthly !== null && <CostChart key={range} buckets={summary.buckets} locale={locale} t={t} />}
-            {!!usage?.unpricedRuntimeMs && (
-              <Text color="fg.muted">
-                {t("cloud-workspaces.monitoring-missing-rates", "{{runtime}} without a rate", {
-                  runtime: format.hours(usage.unpricedRuntimeMs),
-                })}
+            {!summary && !costUnavailable && (
+              <Text role="status" color="fg.muted">
+                {loading}
               </Text>
             )}
           </Stack>
-        </SimpleCardBody>
-      </SimpleCard>
-    </Grid>
+          {summary && <WorkspaceTemplateBars rows={summary.runningByTemplate} locale={locale} t={t} />}
+        </Stack>
+        <RunningNodesChart key={range} nodes={nodes} locale={locale} t={t} />
+      </Grid>
+    </Stack>
   );
 }
 
@@ -111,6 +165,7 @@ export function WorkspaceMonitoringDashboard(props: DashboardProps) {
   const { client, range, update, locale, t } = props;
   const [summary, setSummary] = useState<MonitoringSummary>();
   const [counts, setCounts] = useState<DeploymentCounts>();
+  const [nodes, setNodes] = useState<NodeMonitoring>();
   const [error, setError] = useState<string>();
   const [dismissed, setDismissed] = useState(false);
   const [refresh, setRefresh] = useState(0);
@@ -121,6 +176,7 @@ export function WorkspaceMonitoringDashboard(props: DashboardProps) {
     let loading = false;
     const request = client.commands["deployed.monitoring-summary"].query({ range });
     const countQuery = client.commands["deployed.monitoring-counts"].query(undefined);
+    const nodeQuery = client.commands["deployed.monitoring-active-nodes"].query({ range });
     const loadSummary = async () => {
       try {
         const value = await request.refresh(abort.signal);
@@ -140,10 +196,18 @@ export function WorkspaceMonitoringDashboard(props: DashboardProps) {
         if (!abort.signal.aborted) setCounts({ extensions: null, accounts: null });
       }
     };
+    const loadNodes = async () => {
+      try {
+        const value = await nodeQuery.refresh(abort.signal);
+        if (!abort.signal.aborted) setNodes(value);
+      } catch {
+        if (!abort.signal.aborted) setNodes({ activeNodes: null });
+      }
+    };
     const load = async () => {
       if (loading) return;
       loading = true;
-      await Promise.all([loadSummary(), loadCounts()]);
+      await Promise.all([loadSummary(), loadCounts(), loadNodes()]);
       loading = false;
     };
     const refreshVisible = () => {
@@ -192,6 +256,7 @@ export function WorkspaceMonitoringDashboard(props: DashboardProps) {
           <WorkspaceMonitoringOverview
             summary={summary}
             counts={counts}
+            nodes={nodes}
             costUnavailable={!!error}
             range={range}
             locale={locale}
