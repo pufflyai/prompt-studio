@@ -1,5 +1,6 @@
 import type { CommandContext } from "@pstdio/sdk/extensions";
 import { z } from "zod";
+import type { MonitoringWindow } from "../workspace-monitoring-data";
 import { acquireQuery } from "./limits";
 import {
   checks,
@@ -120,21 +121,42 @@ export const checkConnection = async (ctx: CommandContext) => {
     environment: body.environment,
   };
 };
-export async function readActiveNodes(ctx: CommandContext) {
+function nodeCount(sample: string | undefined) {
+  const count = sample?.trim() ? Number(sample) : NaN;
+  return Number.isSafeInteger(count) && count >= 0 ? count : null;
+}
+
+const nodeHistorySteps = 120;
+
+export async function readActiveNodes(ctx: CommandContext, window?: MonitoringWindow) {
   try {
     const { backends, deployment, environment } = await checkConnection(ctx);
-    if (backends?.metrics === false) return null;
+    if (backends?.metrics === false) return { activeNodes: null };
     const series = `kube_node_status_condition{environment="${environment}",condition="Ready",status="true"}`;
     const search = new URLSearchParams({ query: `sum(max by(node) (${series}))` });
-    const body = await request(ctx, `/prometheus/api/v1/query?${search}`, deployment);
+    const domain = window && { start: window.from / 1000, end: window.to / 1000 };
+    const step = domain && (domain.end - domain.start) / nodeHistorySteps;
+    if (domain && step) {
+      search.set("start", String(domain.start));
+      search.set("end", String(domain.end));
+      search.set("step", String(step));
+    }
+    const route = domain ? "query_range" : "query";
+    const body = await request(ctx, `/prometheus/api/v1/${route}?${search}`, deployment);
     await checkDeployment(ctx, deployment);
     const { result } = resultSchema.parse(body).data;
-    const sample = result.length === 1 ? result[0]?.value?.[1] : undefined;
-    const count = sample?.trim() ? Number(sample) : NaN;
-    return Number.isSafeInteger(count) && count >= 0 ? count : null;
+    const aggregate = result.length === 1 ? result[0] : undefined;
+    if (!domain || !step) return { activeNodes: nodeCount(aggregate?.value?.[1]) };
+
+    const observations = new Map(aggregate?.values);
+    const points = Array.from({ length: nodeHistorySteps + 1 }, (_, index) => {
+      const time = domain.start + index * step;
+      return { time, value: nodeCount(observations.get(time)) };
+    });
+    return { activeNodes: points.at(-1)?.value ?? null, nodeHistory: { ...domain, points } };
   } catch {
     ctx.signal.throwIfAborted();
-    return null;
+    return { activeNodes: null };
   }
 }
 
