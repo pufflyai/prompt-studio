@@ -10,7 +10,7 @@ import { projectDeployedMachineResource } from "./deployed-machine-resource";
 import { deployedMachineId, selectedWorkspaceSignIn } from "./lab-navigation";
 import { machineStateLabel, machineStates } from "./machine-status";
 import { type ControllerMachine, isTerminal, machinePath } from "./machines";
-import { readActiveNodes, readDeploymentCounts } from "./relay/source";
+import { readActiveNodes, readDeploymentCounts, readGcpComputeCost } from "./relay/source";
 import type { WorkspaceActivity } from "./workspace-history";
 import { historyRanges } from "./workspace-history-range";
 import {
@@ -85,6 +85,7 @@ const summary = defineCommand({
       peak,
       points,
       runningByTemplate: runningByTemplate(activity),
+      templateHistory: activity.byTemplate ?? null,
       ...bounds,
       ...cost,
       monthlyCostUsd,
@@ -116,6 +117,14 @@ const activeNodes = defineCommand({
     const window = range ? monitoringWindow(range, Math.floor(Date.now() / 1000) * 1000) : undefined;
     return readActiveNodes(ctx, window);
   },
+});
+
+const computeCost = defineCommand({
+  id: "deployed.monitoring-compute-cost",
+  title: l10n("cloud-workspaces.monitoring-compute-cost-command", "Estimate running GCP VM costs"),
+  cli: true,
+  params: { range: rangeParam },
+  run: (ctx, { range }) => readGcpComputeCost(ctx, monitoringWindow(range, Math.floor(Date.now() / 1000) * 1000)),
 });
 
 interface WorkspacePage {
@@ -202,6 +211,7 @@ export const monitoringCommands = {
   "deployed.monitoring-summary": summary,
   "deployed.monitoring-counts": counts,
   "deployed.monitoring-active-nodes": activeNodes,
+  "deployed.monitoring-compute-cost": computeCost,
   "deployed.monitoring-workspaces": list,
   "deployed.monitoring-workspace": detail,
 };

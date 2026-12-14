@@ -1,6 +1,8 @@
 import { Box, ChakraProvider } from "@chakra-ui/react";
 import { psTheme } from "@pstdio/ui";
-import { checks, type Snapshot } from "./relay/model";
+import { useState } from "react";
+import { estimateGcpComputeCost } from "./gcp-compute-cost";
+import { checks, panelDefinitions, type Snapshot } from "./relay/model";
 import { WorkspaceMonitoringOverview } from "./workspace-monitoring-dashboard";
 
 export default { title: "Cloud Control/Workspace monitoring" };
@@ -8,43 +10,56 @@ export default { title: "Cloud Control/Workspace monitoring" };
 const to = Date.UTC(2026, 11, 14, 8);
 const from = to - 3_600_000;
 
-const relay = (): Snapshot => ({
+const relay = (queriedAt: number): Snapshot => ({
   range: "1h",
-  section: "Overview",
+  section: "Health",
   start: from / 1000,
   end: to / 1000,
-  queriedAt: Date.now() / 1000,
+  queriedAt,
   connection: "connected",
   health: [
     { check: "HTTP", start: from / 1000, end: to / 1000, state: "Healthy" },
     { check: "Sync", start: from / 1000, end: to / 1000, state: "Warning" },
   ],
   checks: checks.map(([id, label]) => ({ id, label, state: id === "sync" ? "warning" : "ok", observedAt: to / 1000 })),
-  panels: [
-    {
-      id: "latency",
-      title: "Request latency",
-      kind: "line",
-      unit: "ms",
-      points: [
-        { time: from / 1000, series: "p95", value: 180 },
-        { time: to / 1000, series: "p95", value: 230 },
-      ],
-    },
-    {
-      id: "errors",
-      title: "Request failures",
-      kind: "bar",
-      unit: "requests / bin",
-      points: [
-        { time: from / 1000, series: "503", value: 0 },
-        { time: to / 1000, series: "503", value: 2 },
-      ],
-    },
-  ],
+  panels: panelDefinitions.map((panel, index) => ({
+    ...panel,
+    points:
+      panel.kind === "capacity"
+        ? [{ time: to / 1000, series: "Workspace account", value: 34 }]
+        : [
+            { time: from / 1000, series: "Observed", value: index + 2 },
+            { time: to / 1000, series: "Observed", value: index + 4 },
+          ],
+  })),
 });
 
-export function Overview() {
+const cost = estimateGcpComputeCost(
+  [
+    {
+      metric: {
+        label_topology_kubernetes_io_region: "us-central1",
+        label_node_kubernetes_io_instance_type: "e2-standard-2",
+      },
+      values: [
+        [from / 1000, "1"],
+        [to / 1000, "1"],
+      ],
+    },
+    {
+      metric: {
+        label_topology_kubernetes_io_region: "us-central1",
+        label_node_kubernetes_io_instance_type: "e2-custom-6-12288",
+      },
+      values: [[to / 1000, "2"]],
+    },
+  ],
+  { start: from / 1000, end: to / 1000, steps: 1 },
+);
+
+export function Overview({ healthUnavailable = false }: { healthUnavailable?: boolean } = {}) {
+  const [queriedAt] = useState(() => Date.now() / 1000);
+  const snapshot = relay(queriedAt);
   return (
     <ChakraProvider value={psTheme}>
       <Box h="3xl" minH="0" display="flex" flexDirection="column">
@@ -61,14 +76,40 @@ export function Overview() {
             ],
             runningByTemplate: [
               { template: "test-runner", count: 3 },
-              { template: "web-preview", count: 2 },
+              { template: "very-long-artifact-based-runner-template-name", count: 2 },
+            ],
+            templateHistory: [
+              {
+                template: "test-runner",
+                points: [
+                  { time: from, count: 0 },
+                  { time: (from + to) / 2, count: 1 },
+                  { time: to, count: 3 },
+                ],
+              },
+              {
+                template: "very-long-artifact-based-runner-template-name",
+                points: [
+                  { time: from, count: 0 },
+                  { time: to, count: 2 },
+                ],
+              },
+              {
+                template: "finished-preview",
+                points: [
+                  { time: from, count: 2 },
+                  { time: to, count: 0 },
+                ],
+              },
             ],
             monthlyCostUsd: 1080,
             usage: { runtimeMs: 7_200_000, costUsd: 1.5, unpricedRuntimeMs: 1_800_000 },
             buckets: [{ from, to, runtimeMs: 7_200_000, costUsd: 1.5, unpricedRuntimeMs: 1_800_000 }],
           }}
           counts={{ extensions: 38, accounts: 127 }}
-          relay={relay()}
+          relay={healthUnavailable ? null : { ...snapshot, panels: [] }}
+          relayCharts={{ ...snapshot, section: "Charts", health: [] }}
+          cost={cost}
           nodes={{
             activeNodes: 3,
             nodeHistory: {
@@ -88,3 +129,5 @@ export function Overview() {
     </ChakraProvider>
   );
 }
+
+export const HealthUnavailable = () => <Overview healthUnavailable />;

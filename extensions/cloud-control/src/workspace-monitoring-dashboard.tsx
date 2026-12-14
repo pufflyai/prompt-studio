@@ -3,11 +3,14 @@ import type { PageParams } from "@pstdio/sdk/extensions";
 import { EmptyState, ScrollArea } from "@pstdio/ui";
 import { type DashboardDataSource, type DashboardDefinition, DashboardRenderer } from "@pstdio/ui/dashboard-renderer";
 import { type ReactNode, useEffect, useState } from "react";
+import { gcpComputeCostUnavailable } from "./gcp-compute-cost";
 import type { Snapshot, WindowRange } from "./relay/model";
 import { RelayMonitoringOverview } from "./relay/overview";
 import { poll } from "./relay/poll";
-import { ActivityChart, CostChart } from "./workspace-monitoring-chart";
+import { WorkspaceComputeCost } from "./workspace-compute-cost";
+import { ActivityChart } from "./workspace-monitoring-chart";
 import type {
+  ComputeCostMonitoring,
   DeploymentCounts,
   MonitoringClient,
   MonitoringSummary,
@@ -22,7 +25,7 @@ import {
   type Translate,
 } from "./workspace-monitoring-ui";
 import { RunningNodesChart } from "./workspace-node-history-chart";
-import { WorkspaceTemplateBars } from "./workspace-template-bars";
+import { WorkspaceTemplateChart } from "./workspace-template-chart";
 
 interface DashboardProps {
   client: MonitoringClient;
@@ -37,7 +40,9 @@ interface OverviewProps {
   counts?: DeploymentCounts;
   nodes?: NodeMonitoring;
   relay?: Snapshot | null;
-  costUnavailable?: boolean;
+  relayCharts?: Snapshot | null;
+  cost?: ComputeCostMonitoring;
+  historyUnavailable?: boolean;
   notice?: ReactNode;
   range: string;
   locale: string;
@@ -49,7 +54,9 @@ export function WorkspaceMonitoringOverview({
   counts,
   nodes,
   relay,
-  costUnavailable,
+  relayCharts,
+  cost,
+  historyUnavailable,
   notice,
   range,
   locale,
@@ -64,15 +71,6 @@ export function WorkspaceMonitoringOverview({
     return format.number.format(value);
   };
 
-  const usage = summary?.usage;
-  const monthly = summary?.monthlyCostUsd ?? null;
-  let amount = loading;
-  if (summary || costUnavailable) amount = format.money(monthly);
-
-  const partial = monthly !== null && !!usage?.unpricedRuntimeMs;
-  const costTitle = partial
-    ? t("cloud-workspaces.monitoring-monthly-cost-partial", "Estimated monthly cost · partial")
-    : t("cloud-workspaces.monitoring-monthly-cost", "Estimated monthly cost");
   const sources: DashboardDataSource[] = [
     {
       id: "psx-extensions",
@@ -123,7 +121,7 @@ export function WorkspaceMonitoringOverview({
                   t={t}
                 />
               )}
-              {((costUnavailable && !summary) || summary?.points.length === 0) && (
+              {((historyUnavailable && !summary) || summary?.points.length === 0) && (
                 <EmptyState
                   title={t(
                     "cloud-workspaces.monitoring-workspace-history-unavailable",
@@ -131,7 +129,7 @@ export function WorkspaceMonitoringOverview({
                   )}
                 />
               )}
-              {!summary && !costUnavailable && (
+              {!summary && !historyUnavailable && (
                 <Text role="status" color="fg.muted">
                   {loading}
                 </Text>
@@ -139,37 +137,9 @@ export function WorkspaceMonitoringOverview({
             </Stack>
             <RunningNodesChart key={range} nodes={nodes} locale={locale} t={t} />
           </SimpleGrid>
-          {summary && <WorkspaceTemplateBars rows={summary.runningByTemplate} locale={locale} t={t} />}
-          <Stack as="section" minW="0" gap="sm">
-            <Text as="h2" textStyle="heading/S">
-              {costTitle}
-            </Text>
-            <Text textStyle="heading/M" fontVariantNumeric="tabular-nums">
-              {amount}
-            </Text>
-            {monthly !== null && (
-              <Text color="fg.muted">
-                {t("cloud-workspaces.monitoring-monthly-basis", "30-day projection based on the selected range.")}
-              </Text>
-            )}
-            {summary && usage?.costUsd === null && (
-              <Text color="fg.muted">
-                {t(
-                  "cloud-workspaces.monitoring-cost-unavailable",
-                  "Set a default hourly rate in Cloud Control settings. Different template rates require per-template activity from the controller.",
-                )}
-              </Text>
-            )}
-            {summary && monthly !== null && <CostChart key={range} buckets={summary.buckets} locale={locale} t={t} />}
-            {!!usage?.unpricedRuntimeMs && (
-              <Text color="fg.muted">
-                {t("cloud-workspaces.monitoring-missing-rates", "{{runtime}} without a rate", {
-                  runtime: format.hours(usage.unpricedRuntimeMs),
-                })}
-              </Text>
-            )}
-          </Stack>
-          <RelayMonitoringOverview snapshot={relay} t={t} />
+          {summary && <WorkspaceTemplateChart summary={summary} locale={locale} t={t} />}
+          <WorkspaceComputeCost cost={cost} locale={locale} t={t} />
+          <RelayMonitoringOverview snapshot={relay} charts={relayCharts} t={t} />
         </Stack>
       </Stack>
     </ScrollArea>
@@ -186,7 +156,9 @@ export function WorkspaceMonitoringDashboard(props: DashboardProps) {
   const [summary, setSummary] = useState<MonitoringSummary>();
   const [counts, setCounts] = useState<DeploymentCounts>();
   const [nodes, setNodes] = useState<NodeMonitoring>();
+  const [cost, setCost] = useState<ComputeCostMonitoring>();
   const [relay, setRelay] = useState<Snapshot | null>();
+  const [relayCharts, setRelayCharts] = useState<Snapshot | null>();
   const [error, setError] = useState<string>();
   const [dismissed, setDismissed] = useState(false);
   const [refresh, setRefresh] = useState(0);
@@ -194,14 +166,22 @@ export function WorkspaceMonitoringDashboard(props: DashboardProps) {
   const relayRange = relayRanges[monitoringRange(range)];
   // biome-ignore lint/correctness/useExhaustiveDependencies: The retry counter explicitly starts a fresh read.
   useEffect(() => {
-    const request = client.commands["relay.history"].query({ range: relayRange, section: "Overview" });
-    const polling = poll(
-      request,
+    const health = poll(
+      client.commands["relay.history"].query({ range: relayRange, section: "Health" }),
       setRelay,
       () => setRelay(null),
       () => {},
     );
-    return () => polling.stop();
+    const charts = poll(
+      client.commands["relay.history"].query({ range: relayRange, section: "Charts" }),
+      setRelayCharts,
+      () => setRelayCharts(null),
+      () => {},
+    );
+    return () => {
+      health.stop();
+      charts.stop();
+    };
   }, [client, relayRange, refresh]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: The retry counter explicitly starts a fresh read.
@@ -211,6 +191,7 @@ export function WorkspaceMonitoringDashboard(props: DashboardProps) {
     const request = client.commands["deployed.monitoring-summary"].query({ range });
     const countQuery = client.commands["deployed.monitoring-counts"].query(undefined);
     const nodeQuery = client.commands["deployed.monitoring-active-nodes"].query({ range });
+    const costQuery = client.commands["deployed.monitoring-compute-cost"].query({ range });
     const loadSummary = async () => {
       try {
         const value = await request.refresh(abort.signal);
@@ -238,10 +219,18 @@ export function WorkspaceMonitoringDashboard(props: DashboardProps) {
         if (!abort.signal.aborted) setNodes({ activeNodes: null });
       }
     };
+    const loadCost = async () => {
+      try {
+        const value = await costQuery.refresh(abort.signal);
+        if (!abort.signal.aborted) setCost(value);
+      } catch {
+        if (!abort.signal.aborted) setCost(gcpComputeCostUnavailable);
+      }
+    };
     const load = async () => {
       if (loading) return;
       loading = true;
-      await Promise.all([loadSummary(), loadCounts(), loadNodes()]);
+      await Promise.all([loadSummary(), loadCounts(), loadNodes(), loadCost()]);
       loading = false;
     };
     const refreshVisible = () => {
@@ -282,7 +271,9 @@ export function WorkspaceMonitoringDashboard(props: DashboardProps) {
         counts={counts}
         nodes={nodes}
         relay={relay}
-        costUnavailable={!!error}
+        relayCharts={relayCharts}
+        cost={cost}
+        historyUnavailable={!!error}
         notice={
           error && !dismissed ? (
             <MonitoringError

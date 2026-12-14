@@ -7,10 +7,11 @@ import { relayHealth, relayHealthMaxAgeMs, type Snapshot } from "./model";
 
 interface RelayMonitoringOverviewProps {
   snapshot?: Snapshot | null;
+  charts?: Snapshot | null;
   t: Translate;
 }
 
-export function RelayMonitoringOverview({ snapshot, t }: RelayMonitoringOverviewProps) {
+export function RelayMonitoringOverview({ snapshot, charts, t }: RelayMonitoringOverviewProps) {
   const queriedAt = snapshot?.queriedAt;
   const [expired, setExpired] = useState<number>();
   useEffect(() => {
@@ -31,9 +32,19 @@ export function RelayMonitoringOverview({ snapshot, t }: RelayMonitoringOverview
   };
   const historyTitle = t("cloud-workspaces.relay-health-history", "Relay health over time");
   const noObservation = t("cloud-workspaces.relay-no-observations", "No observations in this range.");
-  const titles = {
+  const titles: Record<string, string> = {
     latency: t("cloud-workspaces.relay-request-latency", "Relay request latency"),
     errors: t("cloud-workspaces.relay-request-failures", "Relay request failures"),
+    storage: t("cloud-workspaces.relay-stored-data", "Stored data · configured accounts"),
+    resources: t("cloud-workspaces.relay-instance-resources", "CPU and memory · busiest instance"),
+    cleanup: t("cloud-workspaces.relay-cleanup-backlog", "Expired cleanup backlog"),
+    live: t("cloud-workspaces.relay-live-delivery", "Live canary delivery"),
+    capacity: t("cloud-workspaces.relay-capacity", "Capacity and headroom"),
+    ingestion: t("cloud-workspaces.relay-observation-age", "Observation age"),
+    sync: t("cloud-workspaces.relay-sync-round-trip", "Encrypted sync round trip"),
+    blobs: t("cloud-workspaces.relay-blob-integrity", "Blob integrity round trip"),
+    tls: t("cloud-workspaces.relay-tls-lifetime", "TLS certificate lifetime"),
+    deployments: t("cloud-workspaces.relay-observed-builds", "Observed Relay builds"),
   };
   const connected = snapshot?.connection === "connected" ? snapshot : undefined;
   const domain: [number, number] = [connected?.start ?? 0, connected?.end ?? 0];
@@ -56,7 +67,7 @@ export function RelayMonitoringOverview({ snapshot, t }: RelayMonitoringOverview
       )}
       {snapshot !== undefined && !connected && (
         <EmptyState
-          title={t("cloud-workspaces.relay-health-unavailable", "Relay monitoring is unavailable.")}
+          title={t("cloud-workspaces.relay-health-unavailable", "Relay health is unavailable.")}
           description={snapshot?.message}
         />
       )}
@@ -69,24 +80,37 @@ export function RelayMonitoringOverview({ snapshot, t }: RelayMonitoringOverview
             </Text>
             <HealthTimeline intervals={connected.health} domain={domain} />
           </Stack>
-          <SimpleGrid minChildWidth="min(100%, calc({sizes.xs} - {spacing.md} / 2))" gap="md" alignItems="start">
-            {(Object.keys(titles) as (keyof typeof titles)[]).map((id) => {
-              const panel = connected.panels.find((panel) => panel.id === id);
-              return (
-                <Stack key={id} minW="0" gap="xs">
-                  <Text as="h3" textStyle="label/M/medium">
-                    {titles[id]}
-                  </Text>
-                  {panel?.points.some(({ value }) => value !== null) ? (
-                    <SeriesChart panel={{ ...panel, title: titles[id] }} domain={domain} />
-                  ) : (
-                    <EmptyState title={panel?.error ?? noObservation} />
-                  )}
-                </Stack>
-              );
-            })}
-          </SimpleGrid>
         </>
+      )}
+      {connected && charts === undefined && (
+        <Text role="status" color="fg.muted">
+          {t("cloud-workspaces.monitoring-loading-count", "Loading…")}
+        </Text>
+      )}
+      {charts?.connection === "connected" && (
+        <SimpleGrid minChildWidth="min(100%, calc({sizes.xs} - {spacing.md} / 2))" gap="md" alignItems="start">
+          {charts.panels.map((panel) => {
+            const title = titles[panel.id] ?? panel.title;
+            return (
+              <Stack key={panel.id} minW="0" gap="xs">
+                <Text as="h3" textStyle="label/M/medium">
+                  {title}
+                </Text>
+                {panel.points.some(({ value }) => value !== null) ? (
+                  <SeriesChart panel={{ ...panel, title }} domain={[charts.start, charts.end]} />
+                ) : (
+                  <EmptyState title={panel.error ?? noObservation} />
+                )}
+              </Stack>
+            );
+          })}
+        </SimpleGrid>
+      )}
+      {connected && charts !== undefined && charts?.connection !== "connected" && (
+        <EmptyState
+          title={t("cloud-workspaces.relay-charts-unavailable", "Relay charts are unavailable.")}
+          description={charts?.message}
+        />
       )}
     </Stack>
   );
