@@ -63,6 +63,11 @@ describe.if(enabled)("installed Codex CLI", () => {
       } catch (error) {
         return (error as NodeJS.ErrnoException).code !== "ESRCH";
       }
+      // macOS keeps a terminated MCP process visible until its parent reaps it.
+      if (process.platform === "darwin") {
+        const status = spawnSync("ps", ["-p", String(pid), "-o", "stat="], { encoding: "utf8" });
+        return status.status !== 1 && !status.stdout.trim().startsWith("Z");
+      }
       if (process.platform !== "linux") return true;
       try {
         // Codex can leave an exited MCP child in the process table until it is reaped.
