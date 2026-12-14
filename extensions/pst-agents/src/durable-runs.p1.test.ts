@@ -472,7 +472,12 @@ test.each(["short", "multibyte", "quiet"])("Activity and delivery respect the mo
   const [receipt] = receipts.values();
   receipt!.exitCause = "completed";
   const sent: unknown[] = [];
+  let overloaded = choice === "multibyte";
   ctx.commands.execute = (async (_ref, { params }) => {
+    if (overloaded) {
+      overloaded = false;
+      return { ok: false, status: "rejected", code: "extension_overloaded", reason: "Retry" };
+    }
     sent.push(params);
     return { ok: true, status: "success", value: { queued: true } };
   }) as typeof ctx.commands.execute;
@@ -519,12 +524,17 @@ test.each(["short", "multibyte", "quiet"])("Activity and delivery respect the mo
   const busy = async () =>
     (await routinesList.run(ctx, { agentId: agent.id })).items.find((item) => item.id === routine.id)?.active;
   expect(await busy()).toBe(true);
-  const custom = '{"failed":0}';
-  ctx.sessions.getConversation = async () => ({
-    session,
-    messages: [{ id: "answer", role: "assistant", parts: [{ type: "text", text: custom }] }],
-  });
-  expect((await activityList.run(ctx, { agentId: agent.id })).items[0]?.answer?.text).toBe(custom);
+  for (const custom of [
+    '{"failed":0}',
+    'Build passed. Release metadata {"channel":"stable","build":42}',
+    '{"channel":"stable","build":42}',
+  ]) {
+    ctx.sessions.getConversation = async () => ({
+      session,
+      messages: [{ id: "answer", role: "assistant", parts: [{ type: "text", text: custom }] }],
+    });
+    expect((await activityList.run(ctx, { agentId: agent.id })).items[0]?.answer?.text).toBe(custom);
+  }
   for (const invalid of ["", "a".repeat(3001), 42]) {
     const text = JSON.stringify({ source: "routine", activity, channel: invalid });
     ctx.sessions.getConversation = async () => ({

@@ -51,5 +51,6 @@ export async function notifyChannel(
   const result = await ctx.commands.execute(notify, {
     params: { routineId: occurrence.routineId, occurrenceId: occurrence.id, message },
   });
+  if (!result.ok && result.status === "rejected" && result.code === "extension_overloaded") return "retry";
   return result.ok && result.value?.queued ? "channel_queued" : "channel_unavailable";
 }

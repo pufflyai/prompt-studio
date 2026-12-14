@@ -30,7 +30,9 @@ export function routineReport(answer: { text: string; truncated: boolean } | nul
 
 export function visibleRoutineReply(answer: NonNullable<AgentRun["routineReply"]>) {
   const report = routineReport(answer);
-  if (!report && /"(?:activity|channel)"\s*:/i.test(answer.text)) return null;
+  // Only a paired report carries a separate audience. Custom routines can
+  // mention a release channel or activity in their ordinary output.
+  if (!report && /"activity"\s*:/i.test(answer.text) && /"channel"\s*:/i.test(answer.text)) return null;
   return {
     ...activityExcerpt(report?.activity ?? answer.text),
     ...(answer.createdAt == null ? {} : { createdAt: answer.createdAt }),
