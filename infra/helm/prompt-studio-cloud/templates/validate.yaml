@@ -19,3 +19,8 @@
 {{- fail "Workspace launch requires a separate workspace namespace and workspace node selector" -}}
 {{- end -}}
 {{- end -}}
+{{- with .Values.workspaces.jobs }}
+{{- if or (not .policy) (not .storageSecret) (not (regexMatch "^https://[a-zA-Z0-9.-]+$" .policy.previewOrigin)) }}
+{{- fail "Project workspaces require an HTTPS view origin, a runtime policy and a transfer storage Secret" }}
+{{- end }}
+{{- end }}

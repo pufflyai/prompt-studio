@@ -18,7 +18,7 @@ export async function runCommand(options: {
   timeoutSeconds: number;
   env: Record<string, string | undefined>;
   signal: AbortSignal;
-  onOutput(tail: string): void;
+  onOutput(tail: string, chunk: string): void;
 }): Promise<CommandRun> {
   // The abort may have arrived during source installation, before this listener existed.
   if (options.signal.aborted) return { exitCode: null, timedOut: false, aborted: true, tail: "" };
@@ -73,7 +73,7 @@ export async function runCommand(options: {
       const chunk = decoder.decode(bytes, { stream: true });
       await write(chunk);
       tail = (tail + chunk).slice(-TAIL_BYTES);
-      options.onOutput(tail);
+      options.onOutput(tail, chunk);
     }
   };
   try {

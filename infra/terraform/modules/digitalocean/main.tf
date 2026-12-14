@@ -26,11 +26,19 @@ resource "digitalocean_kubernetes_cluster" "cloud" {
 resource "digitalocean_kubernetes_node_pool" "workspaces" {
   cluster_id = digitalocean_kubernetes_cluster.cloud.id
   name       = "workspaces"
-  size       = "s-2vcpu-4gb"
+  size       = var.workspace_node_size
   auto_scale = true
   min_nodes  = var.workspace_min_nodes
   max_nodes  = 12
   labels     = { "pstdio.cloud/pool" = "workspace" }
+
+  lifecycle {
+    precondition {
+      condition = var.workspace_node_size != "s-2vcpu-4gb" || try(
+      var.release.workspace_jobs.max_cpu < 2 && var.release.workspace_jobs.max_memory_gib < 4, true)
+      error_message = "The workspace resource ceiling cannot fit on a default DigitalOcean worker. Select a larger workspace_node_size with room for system overhead and review the reservation cost."
+    }
+  }
 
   taint {
     key    = "pstdio.cloud/pool"

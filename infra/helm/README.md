@@ -89,6 +89,11 @@ requested preview, and current authorization lifetime.
 
 ## Enable workspace creation
 
+Configure [project tests and previews](../terraform/README.md#project-tests-and-previews)
+in the Terraform release. Terraform supplies runtime limits, permissions and
+admission reservations. Users manage their project templates. Keep the existing wildcard view ingress and
+supply the transfer Secret in the application namespace.
+
 Workspace creation starts disabled. Provision a separate workspace namespace,
 label its worker pool, and configure a controller launch policy that reserves
 capacity and spend before a workspace starts. Supply its URL and token Secret

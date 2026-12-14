@@ -180,7 +180,7 @@ export interface SessionSubmissionsApi {
 
 export interface ExtensionSessionsApi extends ExtensionSessionControlsApi {
   submissions: SessionSubmissionsApi;
-  /** Optional, qualified prompt-only inference. Absence means unsupported. */
+  /** @deprecated Use submissions and history for ordinary reviews. This draft capability is unavailable. */
   restricted?: RestrictedSessionsApi;
   history: SessionHistoryApi;
   getQueuedFollowUps(sessionId: string): Promise<PendingQueuedFollowUpsResponse>;

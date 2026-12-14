@@ -127,7 +127,11 @@ function workspaceResponse(url: URL, previewOrigin?: string) {
       url: `https://${workspaceId.replaceAll("-", "")}-web.${previewOrigin}/.pc/open?token=fixture-only`,
       expires_at: new Date(Date.now() + 70_000).toISOString(),
     });
-  return Response.json({ id: workspaceId, deadline_at: new Date(Date.now() + 90_000).toISOString() });
+  return Response.json({
+    id: workspaceId,
+    external_id: `pstdio-preview-${job.runId}`,
+    deadline_at: new Date(Date.now() + 90_000).toISOString(),
+  });
 }
 
 function principalResponse(url: URL, init: RequestInit | undefined, onKey: () => void) {
@@ -136,7 +140,7 @@ function principalResponse(url: URL, init: RequestInit | undefined, onKey: () =>
     const body = JSON.parse(String(init.body));
     expect(body.scopes).not.toContain("admin");
     expect(body.scopes).not.toContain("templates:write");
-    expect(body.templates).toEqual(["web-preview"]);
+    expect(body.templates).toContain("web-preview");
     return Response.json({ id: principalId, name: body.name, templates: body.templates }, { status: 201 });
   }
   if (url.pathname === `/v1/principals/${principalId}/keys`) {
@@ -145,8 +149,26 @@ function principalResponse(url: URL, init: RequestInit | undefined, onKey: () =>
   }
 }
 
-function fixture(previewOrigin?: string, allowLaunch = true, policyStatus = "ok", revokeOnKey = false) {
+function publishedRuntime(body: string, versions: Set<string>) {
+  const { manifest } = JSON.parse(body);
+  const version = manifest.spec.version;
+  const existing = versions.has(version);
+  versions.add(version);
+  return Response.json(
+    { name: manifest.metadata.name, version, status: existing ? "available" : "active" },
+    { status: existing ? 200 : 201 },
+  );
+}
+
+function fixture(
+  previewOrigin?: string,
+  allowLaunch = true,
+  policyStatus = "ok",
+  revokeOnKey = false,
+  jobs?: Parameters<typeof createWorkspaceGateway>[0]["jobs"],
+) {
   let revoked = false;
+  const versions = new Set<string>();
   const calls: { url: string; token: string | null; body?: string }[] = [];
   const stub = (async (input: string | URL | Request, init?: RequestInit) => {
     const raw = input instanceof Request ? input.url : input;
@@ -167,12 +189,22 @@ function fixture(previewOrigin?: string, allowLaunch = true, policyStatus = "ok"
       if (revokeOnKey) revoked = true;
     });
     if (managed) return managed;
+    if (url.pathname === "/v1/templates" && init?.method === "POST") {
+      expect(token).toBe("Bearer fixture-operator-key");
+      return publishedRuntime(String(init.body), versions);
+    }
     expect(token).toBe("Bearer scoped-controller-key");
+    if (url.pathname === "/v1/templates")
+      return Response.json({
+        items: [{ name: "web-preview" }, ...[...versions].map((version) => ({ name: "workspace-job", version }))],
+        next_cursor: "next",
+      });
     return workspaceResponse(url, previewOrigin);
   }) as typeof fetch;
   const gateway = createWorkspaceGateway(
     {
       managerOrigin,
+      jobs,
       allowLaunch,
       ...(previewOrigin && { preview: { api: new URL(managerOrigin), views: new URL("https://views.fixture.net") } }),
       controller: {
@@ -303,4 +335,146 @@ test("refuses a stop when the device is revoked while the controller prepares it
   });
   expect(response.status).toBe(401);
   expect(calls.some(({ url }) => url.endsWith("/cancel"))).toBe(false);
+});
+
+const jobs = {
+  previewReady: async () => true,
+  policy: {
+    image: `registry.example/tools@sha256:${"a".repeat(64)}`,
+    maxCpu: 4,
+    maxMemoryGiB: 8,
+    maxDiskGiB: 32,
+    previewOrigin: "https://views.fixture.net",
+  },
+  sign: (owner: string, runId: string, object: string, method: string) =>
+    `https://store.example/${owner}/${runId}/${object}?method=${method}`,
+};
+const job = {
+  runId: crypto.randomUUID(),
+  projectId: "one",
+  command: "python -m http.server 3000",
+  timeoutSeconds: 120,
+  revision: "a".repeat(40),
+  sha256: "b".repeat(64),
+  template: { name: "docs-site", cpu: "1", memory: "1Gi", diskGiB: 3, port: 3000 },
+  kind: "preview",
+};
+const launch = (body: unknown) => ({
+  method: "POST",
+  headers: { authorization: "Bearer workspace-grant", "idempotency-key": job.runId },
+  body: JSON.stringify(body),
+});
+test("project jobs create ordinary account workspaces with scoped source and result transfers", async () => {
+  const { call, calls } = fixture("views.fixture.net", true, "ok", false, jobs);
+  const response = await call("/v1/workspaces/jobs", launch(job));
+  expect(response.status).toBe(200);
+  expect(calls.at(-1)?.url).toBe(`${controllerOrigin}/v1/workspaces`);
+  const payload = JSON.parse(calls.at(-1)!.body!);
+  expect(payload.metadata).toMatchObject({
+    purpose: "pstdio-preview",
+    pstdio_cloud_workspaces_project_id: "one",
+    revision: job.revision,
+  });
+  const published = JSON.parse(calls.find((c) => c.url.endsWith("/v1/templates"))!.body!).manifest;
+  expect(published.spec.previews.web.port).toBe(3000);
+  expect(published.spec.resources.cpu).toBe("1");
+  expect(published.spec.image).toBe(jobs.policy.image);
+  expect(JSON.stringify(published)).not.toContain("docs-site");
+  expect(JSON.stringify(published)).not.toContain(job.command);
+  expect(payload.template).toEqual({ name: "workspace-job", version: published.spec.version });
+  expect(payload.metadata.project_template).toBe("docs-site");
+  expect(payload.launch_input.ready.url).toEndWith("/ready?method=PUT");
+  expect(payload.launch_input.command).toBe(job.command);
+  expect(payload.launch_input.source.url).toContain(`/fixture-account/${job.runId}/source?method=GET`);
+  expect(payload.launch_input.log.url).toEndWith("/log?method=PUT");
+  expect(payload.launch_input.result.url).toEndWith("/result?method=PUT");
+  expect(JSON.stringify(payload.metadata)).not.toContain("https://");
+  expect((await call(`/v1/workspaces/${workspaceId}/previews/web`, launch({}))).status).toBe(200);
+});
+test("jobs respect admission, deployment limits, project purpose and device revocation", async () => {
+  const path = "/v1/workspaces/jobs";
+  const { call } = fixture("views.fixture.net", true, "ok", false, jobs);
+  for (const body of [
+    { ...job, kind: "tests" },
+    ...[
+      { image: "other" },
+      { port: 9222 },
+      { cpu: "4001m" },
+      { memory: "8193Mi" },
+      { diskGiB: 33 },
+      { cpu: "0" },
+      { memory: "1GB" },
+    ].map((value) => ({ ...job, template: { ...job.template, ...value } })),
+  ])
+    expect((await call(path, launch(body))).status).toBe(400);
+  expect((await call(path, launch({ ...job, source: { url: "https://other.invalid" } }))).status).toBe(400);
+  expect((await fixture("views.fixture.net", false, "ok", false, jobs).call(path, launch(job))).status).toBe(503);
+  expect((await fixture("views.fixture.net", true, "ok", true, jobs).call(path, launch(job))).status).toBe(401);
+});
+test("signed transfers only upload source or read this account's log and result", async () => {
+  const { call } = fixture("views.fixture.net", true, "ok", false, jobs);
+  const transfer = (object: string) => call("/v1/workspaces/transfers", launch({ runId: job.runId, object }));
+  expect((await (await transfer("source")).json()).url).toEndWith("/source?method=PUT");
+  expect((await (await transfer("log")).json()).url).toEndWith("/log?method=GET");
+  expect((await transfer("../another-project")).status).toBe(400);
+});
+
+test("a preview grant waits for the application port", async () => {
+  const { call, calls } = fixture("views.fixture.net", true, "ok", false, { ...jobs, previewReady: async () => false });
+  expect((await call(`/v1/workspaces/${workspaceId}/previews/web`, launch({}))).status).toBe(409);
+  expect(calls.some((c) => c.url.endsWith("/preview-grants"))).toBe(false);
+});
+
+import { workspaceJobs } from "./jobs";
+
+test("the storage signer isolates accounts and signs only the requested object", () => {
+  const signer = workspaceJobs({
+    policy: jobs.policy,
+    endpoint: "https://objects.example.test",
+    region: "us-east-1",
+    bucket: "workspaces",
+    accessKeyId: "fixture",
+    secretAccessKey: "fixture-only",
+  });
+  const source = new URL(signer.sign("account-one", job.runId, "source", "PUT", 600));
+  expect(source.protocol).toBe("https:");
+  expect(source.pathname).toEndWith(`/${job.runId}/source`);
+  expect(source.searchParams.get("X-Amz-Expires")).toBe("600");
+  expect(source.pathname).not.toContain("account-one");
+  expect(new URL(signer.sign("account-two", job.runId, "source", "PUT", 600)).pathname).not.toBe(source.pathname);
+});
+
+test("two unrelated projects supply their own templates without changing the deployment", async () => {
+  const { call, calls } = fixture("views.fixture.net", true, "ok", false, jobs);
+  const status = await call("/v1/workspaces/jobs", { headers: { authorization: "Bearer workspace-grant" } });
+  expect(await status.json()).toEqual({
+    available: true,
+    preview: true,
+    limits: { maxCpu: 4, maxMemoryGiB: 8, maxDiskGiB: 32 },
+  });
+  for (const name of ["docs-build", "calculator-ci"]) {
+    const runId = crypto.randomUUID();
+    const request = launch({
+      ...job,
+      runId,
+      kind: "tests",
+      projectId: name,
+      template: { name, cpu: "500m", memory: "512Mi", diskGiB: 2 },
+    });
+    request.headers["idempotency-key"] = runId;
+    expect((await call("/v1/workspaces/jobs", request)).status).toBe(200);
+  }
+  const launches = calls.filter((c) => c.url.endsWith("/v1/workspaces")).map((c) => JSON.parse(c.body!));
+  expect(launches[0].template).toEqual(launches[1].template);
+  expect(launches.map((c) => c.metadata.project_template)).toEqual(["docs-build", "calculator-ci"]);
+  expect(calls.filter((c) => c.url.endsWith("/v1/templates")).every((c) => !c.body?.includes("docs-build"))).toBe(true);
+});
+
+test("launching a project never adds a manual launch option to the public template catalog", async () => {
+  const { call } = fixture("views.fixture.net", true, "ok", false, jobs);
+  expect((await call("/v1/workspaces/jobs", launch(job))).status).toBe(200);
+  const headers = { authorization: "Bearer workspace-grant" };
+  const page = await call("/v1/templates?limit=2", { headers });
+  expect(await page.json()).toEqual({ items: [{ name: "web-preview" }], next_cursor: "next" });
+  expect((await call("/v1/templates/workspace-job", { headers })).status).toBe(404);
 });
