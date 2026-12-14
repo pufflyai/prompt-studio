@@ -292,16 +292,17 @@ test("Activity shows each turn's final reply when the host has no saved-history 
   expect(reads).toBe(1);
 });
 
-test("Activity recovers a final answer hidden behind a truncated progress excerpt", async () => {
+test.each([true, false])("Activity skips pre-tool text in saved history (truncated %s)", async (truncated) => {
   const { ctx, agent, receipts } = await routineFixture();
   await ctx.storage.records.defineIndexes([runIndex]);
   const turn = await activitySubmit.run(ctx, { agentId: agent.id, key: "truncated", prompt: "Check" });
   const receipt = receipts.get(turn.admissionKey!)!;
   receipt.status = "completed";
   receipt.assistantMessageIds = ["reply"];
-  const progress = "a".repeat(4096);
+  const progress = truncated ? "a".repeat(4096) : "Working";
+  const excerpt = truncated ? progress : `${progress}\nDone`;
   ctx.sessions.history.read = async ({ sessionId }) => ({
-    items: [{ sessionId, messageId: "reply", role: "assistant", excerpt: progress, truncated: true }],
+    items: [{ sessionId, messageId: "reply", role: "assistant", excerpt, truncated }],
     coverage: "complete",
     unavailable: [],
     nextCursor: null,
@@ -327,7 +328,7 @@ test("Activity recovers a final answer hidden behind a truncated progress excerp
   ctx.sessions.getConversation = async () => {
     throw new Error("unavailable");
   };
-  expect(await read()).toMatchObject({ text: progress, truncated: true });
+  expect(await read()).toMatchObject({ text: excerpt, truncated });
 });
 
 test("Activity keeps a bounded final reply when saved history omits an oversized message", async () => {

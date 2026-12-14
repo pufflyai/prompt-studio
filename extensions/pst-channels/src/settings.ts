@@ -11,7 +11,7 @@ import {
 import { changeSlackWorkspace, newSlackConnection, onAssignedDevice, startConnection, stop } from "./connection";
 import { slackChannelId, slackTeamId, slackTokenVariable } from "./gateway-protocol";
 import { slackAppTokenVariable } from "./slack-ingress";
-import { channelsChanged, type Health, readConnection, readDestination } from "./store";
+import { type Connection, channelsChanged, type Health, readConnection, readDestination } from "./store";
 
 const status: Record<Health, string> = {
   stopped: "Off",
@@ -22,6 +22,12 @@ const status: Record<Health, string> = {
   wrong_workspace: "The bot belongs to another workspace. Check the workspace ID.",
   workspace_unavailable: "Open the project folder on the device where you connected Slack.",
   offline: "Offline",
+};
+const connectionSummary = (value?: Connection) => {
+  if (!value) return "Connect a workspace";
+  if (value.health === "verified" && !value.inboundAppId)
+    return "Connected for sending only. To receive messages, turn Slack off, save, then use Open Slack tools to configure inbound and restart.";
+  return status[value.health];
 };
 const alias = "default";
 const stale = "Slack settings changed. Reopen Channels and try again.";
@@ -131,7 +137,7 @@ export const channelSettings = defineView({
             title: "Slack",
             collapsible: true,
             defaultCollapsed: !value && !input?.supportsCredentialFields,
-            description: value ? status[value.health] : "Connect a workspace",
+            description: connectionSummary(value),
             params: [
               {
                 id: "teamId",

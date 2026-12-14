@@ -59,7 +59,10 @@ export function readActivityAnswers(ctx: ExtensionContextBase) {
   return async (receipt: SessionSubmissionReceipt) => {
     if (receipt.status !== "completed" || !receipt.assistantMessageIds.length) return null;
     const answer = await readAnswer(ctx, receipt);
-    if ((answer && !answer.truncated) || typeof ctx.sessions.getConversation !== "function") return answer;
+    // Saved history joins text across tools with newlines. A single complete
+    // line needs no further read. Otherwise prefer the actual post-tool parts.
+    if (answer && !answer.truncated && !answer.text.includes("\n")) return answer;
+    if (typeof ctx.sessions.getConversation !== "function") return answer;
     const { sessionId } = receipt;
     const pending = conversations.get(sessionId) ?? ctx.sessions.getConversation(sessionId).catch(() => null);
     conversations.set(sessionId, pending);

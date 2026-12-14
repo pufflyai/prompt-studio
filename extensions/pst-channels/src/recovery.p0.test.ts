@@ -95,6 +95,11 @@ test("choosing Slack saves the connection and optional channel and starts verifi
   expect(runs).toEqual(["slack:1"]);
 });
 
+test("a verified bot connection explains when receiving Slack messages still needs setup", async () => {
+  const { ctx } = await setup({ ...baseConnection, health: "verified" });
+  expect((await channelSettings.body.query(ctx)).groups?.[0]?.description).toContain("Open Slack tools");
+});
+
 test("Slack setup rejects an invalid channel before saving and accepts a workspace alone", async () => {
   const { ctx, storage, runs } = await setup();
   const form = channelSettings.body;
