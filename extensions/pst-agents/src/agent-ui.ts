@@ -136,7 +136,13 @@ export const activityList = defineCommand({
           status,
           answer,
           actions: actions.filter((action) => action.requestId === receipt?.requestId),
-          canReply: Boolean(state.enabled && session && !session.archived && run.deviceId === agent.deviceId),
+          canReply: Boolean(
+            state.enabled &&
+              session &&
+              !session.archived &&
+              run.status !== "abandoned" &&
+              run.deviceId === agent.deviceId,
+          ),
           startsSession: Boolean(session && !run.threadId),
           isLearning,
           isAutomated,
@@ -243,6 +249,10 @@ export const routinesList = defineCommand({
 
 async function refreshActivityRun(ctx: CommandContext, run: AgentRun) {
   const isScheduled = run.triggerKind === "scheduled";
+  if (isScheduled && run.status === "abandoned") {
+    const { receipt } = await readTurnReceipt(ctx, run);
+    return { run: receipt ? { ...run, sessionId: receipt.sessionId } : run };
+  }
   if (!run.admissionKey || (isScheduled && run.status === "refused")) return { run };
   try {
     return { run: await refreshRun(ctx, run.id) };

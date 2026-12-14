@@ -514,7 +514,7 @@ test("an unconfirmed submission can be dismissed after the host never received i
     { id: wakeId, status: "abandoned", needsResolution: false },
   ]);
   f.ctx.sessions.submissions.submit = submit;
-  await expect(retryScheduledWake.run(f.ctx, { wakeId })).rejects.toThrow("Schedule a new wake with a new key");
+  await expect(retryScheduledWake.run(f.ctx, { wakeId })).rejects.toThrow("Check Sessions for the original task");
   expect(
     await activitySubmit.run(f.ctx, { agentId: f.agent.id, key: "other-work", prompt: "Check progress." }),
   ).toMatchObject({
@@ -596,9 +596,8 @@ for (const linked of [true, false]) {
       nextCursor: null,
     });
     expect(await runsReconcile.run(f.ctx, { runId: wakeId, decision: "abandon" })).toMatchObject({
-      status: linked ? "submitted" : "abandoned",
-      sessionId: linked ? "s1" : null,
-      ...(linked ? { requestStatus: "failed" } : {}),
+      status: "abandoned",
+      sessionId: null,
     });
     expect(await deleteAgent(f.ctx, f.agent.id, f.agent.configRevision)).toMatchObject({
       deleted: false,
@@ -607,6 +606,40 @@ for (const linked of [true, false]) {
     expect(await readRun(f.ctx.storage, wakeId)).toMatchObject({ identityRevision: run.identityRevision });
   });
 }
+
+test("Activity shows the reply when an exact receipt returns after dismissal", async () => {
+  const f = await fixture();
+  const submit = f.ctx.sessions.submissions.submit;
+  const get = f.ctx.sessions.submissions.get;
+  f.ctx.sessions.submissions.get = async () => null;
+  f.ctx.sessions.submissions.submit = async (input) => {
+    await submit(input);
+    throw new Error("Submission response lost");
+  };
+  const { wakeId } = await scheduleWake.run(f.ctx, f.task);
+  await expect(dispatch(f.ctx, wakeId)).rejects.toThrow("could not confirm");
+  const run = await readRun(f.ctx.storage, wakeId);
+  expect(await runsReconcile.run(f.ctx, { runId: wakeId, decision: "abandon" })).toMatchObject({ status: "abandoned" });
+  f.ctx.sessions.submissions.get = get;
+  const receipt = f.receipts.get(run.admissionKey!)!;
+  receipt.status = "completed";
+  receipt.assistantMessageIds = ["reply"];
+  const reply = "**Which decision should I bring up next?**";
+  f.ctx.sessions.getConversation = async () => ({
+    session: (await f.ctx.sessions.get(receipt.sessionId))!,
+    messages: [{ id: "reply", role: "assistant", parts: [{ type: "text", text: reply }] }],
+  });
+  expect((await activityList.run(f.ctx, { agentId: f.agent.id })).items).toMatchObject([
+    { id: wakeId, status: "completed", answer: { text: reply }, canReply: false },
+  ]);
+  const opened: string[] = [];
+  f.ctx.sessions.get = async () => ({ id: receipt.sessionId, title: "Supervisor", status: "completed" }) as never;
+  f.ctx.navigation.open = (target) => {
+    if (target.kind === "page" && target.resource) opened.push(target.resource.id);
+  };
+  await activityOpen.run(f.ctx, { itemId: wakeId, agentId: f.agent.id });
+  expect(opened).toEqual([receipt.sessionId]);
+});
 
 test("several terminal sessions cannot prevent dismissal of an unconfirmed wake", async () => {
   const f = await fixture();

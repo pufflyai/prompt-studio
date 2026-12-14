@@ -1,6 +1,5 @@
 import type { CommandContext } from "@pstdio/sdk/extensions";
 import { loadAgent, requireDevice } from "./profiles";
-import { terminalRunRequestStatus } from "./run-expiry";
 import { currentAdmissionOwner } from "./run-owner";
 import { readRunWorkspaceSessions } from "./run-workspace";
 import { type AgentRun, loadRun, projectRunStatus, runKind } from "./runs";
@@ -16,13 +15,12 @@ export async function reconcileRun(ctx: CommandContext, id: string, decision: "a
   if (projectRunStatus(run.projectId, run.id, run.status) !== "uncertain" || agent.activeRunId !== id) {
     throw new Error("Only the current uncertain run can be resolved.");
   }
-  const result = dismissWake ? await sessionForDismissedWake(ctx, run) : await matchingSession(ctx, run, decision);
-  const terminal = dismissWake ? terminalRunRequestStatus(result?.status) : undefined;
+  if (dismissWake) await requireDismissibleWake(ctx, run);
+  const result = dismissWake ? undefined : await matchingSession(ctx, run, decision);
   const updated = {
     ...run,
     status: result ? "submitted" : "abandoned",
     sessionId: result?.id ?? null,
-    ...(terminal ? { requestStatus: terminal } : {}),
   } satisfies AgentRun;
   requireSaved(
     await ctx.storage.records.commitIfCurrent({
@@ -31,7 +29,7 @@ export async function reconcileRun(ctx: CommandContext, id: string, decision: "a
         {
           recordId: profile.recordId,
           expectedRevision: profile.revision,
-          set: { "/activeRunId": result && !dismissWake ? id : null },
+          set: { "/activeRunId": result ? id : null },
         },
         { recordId: record.recordId, expectedRevision: record.revision, replace: updated },
       ],
@@ -40,7 +38,7 @@ export async function reconcileRun(ctx: CommandContext, id: string, decision: "a
   return updated;
 }
 
-async function sessionForDismissedWake(ctx: CommandContext, run: AgentRun) {
+async function requireDismissibleWake(ctx: CommandContext, run: AgentRun) {
   // Without a submission claim, clearing the profile pointer also fences any pending admission.
   if (!run.submissionStarted) return;
   const owner = await currentAdmissionOwner(ctx).catch(() => undefined);
@@ -56,12 +54,6 @@ async function sessionForDismissedWake(ctx: CommandContext, run: AgentRun) {
   if (active.items.length || active.nextCursor) {
     throw new Error("A matching session may still be active. Check Sessions before dismissing this wake.");
   }
-  const linked = await readRunWorkspaceSessions(ctx, workspaceId, {
-    anchor: { type: runKind, id: run.id, projectId: ctx.projectId, extensionId: ctx.extensionId },
-  });
-  if (linked.nextCursor || linked.items.length !== 1) return;
-  const [session] = linked.items;
-  if (session?.workspaceId === workspaceId && terminalRunRequestStatus(session.status)) return session;
 }
 
 async function matchingSession(ctx: CommandContext, run: AgentRun, decision: "adopt" | "abandon") {

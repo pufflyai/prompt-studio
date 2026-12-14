@@ -70,7 +70,7 @@ export async function bindRunWorkspace(ctx: CommandContext, saved: SavedRun, anc
 export async function readRunWorkspaceSessions(
   ctx: ExtensionContextBase,
   workspaceId: string,
-  filters?: Pick<ExtensionSessionQuery, "anchor" | "status">,
+  filters?: Pick<ExtensionSessionQuery, "status">,
 ) {
   try {
     return await ctx.sessions.query({ ...filters, workspaceId, limit: 2, includeArchived: true });

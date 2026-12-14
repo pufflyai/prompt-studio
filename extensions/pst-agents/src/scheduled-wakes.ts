@@ -188,7 +188,12 @@ async function recoverWakeDispatch(ctx: CommandContext, wakeId: string) {
     if (prior?.requestId) return prior;
     throw error;
   });
-  if (run?.status === "refused" || run?.status === "abandoned") {
+  if (run?.status === "abandoned") {
+    throw new Error(
+      "This wake is no longer tracked. Check Sessions for the original task before scheduling more work.",
+    );
+  }
+  if (run?.status === "refused") {
     const reason = run.reason ?? "Supervisor did not accept the previous request.";
     throw new Error(`${reason} Schedule a new wake with a new key after resolving the issue.`);
   }

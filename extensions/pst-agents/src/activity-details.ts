@@ -141,7 +141,7 @@ export async function readSessionActions(ctx: ExtensionContextBase, sessionId: s
 }
 
 const savedAdmissionStatus = (receipt: SessionSubmissionReceipt | null, status: string) =>
-  receipt?.status ?? (status === "refused" ? "refused" : "receipt-unavailable");
+  receipt?.status ?? (status === "refused" || status === "abandoned" ? status : "receipt-unavailable");
 
 export function readSessions(ctx: ExtensionContextBase) {
   const pending = new Map<string, ReturnType<typeof ctx.sessions.get>>();
@@ -152,12 +152,12 @@ export function readSessions(ctx: ExtensionContextBase) {
   };
 }
 export async function readTurnReceipt(ctx: ExtensionContextBase, run: AgentRun, readSession = readSessions(ctx)) {
-  if (run.status === "abandoned") return { receipt: null, status: run.status };
-  if (run.triggerKind === "scheduled" && run.sessionId && run.requestStatus && !run.requestId) {
-    return { receipt: null, status: run.requestStatus };
+  if (run.status === "abandoned" && !(run.triggerKind === "scheduled" && run.submissionStarted)) {
+    return { receipt: null, status: run.status };
   }
   if (run.admissionKey) {
-    const receipt = await ctx.sessions.submissions.get({ key: run.admissionKey }).catch(() => null);
+    const saved = await ctx.sessions.submissions.get({ key: run.admissionKey }).catch(() => null);
+    const receipt = saved?.projectId === run.projectId && saved.deviceId === run.deviceId ? saved : null;
     return { receipt, status: savedAdmissionStatus(receipt, run.status) };
   }
   const session = run.sessionId ? await readSession(run.sessionId) : null;
