@@ -5,18 +5,18 @@ const noop = () => undefined;
 const metadata = {
   extensions: [
     {
-      id: "pstdio.reports",
-      name: "pstdio-reports",
-      displayName: "Agent Reports",
+      id: "pstdio.planner",
+      name: "planner",
+      displayName: "Project Planner",
       sourcePath: "",
     },
   ],
   commands: [
     {
-      id: "pstdio-reports.write",
-      extensionId: "pstdio.reports",
-      title: "Write report",
-      cliPath: "reports write",
+      id: "pstdio.planner.command.create-ticket",
+      extensionId: "pstdio.planner",
+      title: "Create ticket",
+      cliPath: "pstdio.planner create-ticket",
     },
   ],
   menuContributions: [],
@@ -33,32 +33,32 @@ const metadata = {
   settingsPanels: [],
   skills: [
     {
-      id: "pstdio-reports.use-reports",
-      localId: "use-reports",
-      extensionId: "pstdio.reports",
-      title: "Use reports",
+      id: "pstdio.planner.skill.refine-ticket",
+      localId: "refine-ticket",
+      extensionId: "pstdio.planner",
+      title: "Refine a ticket",
     },
   ],
   templates: [
     {
-      id: "pstdio-reports.change-request",
-      localId: "change-request",
-      extensionId: "pstdio.reports",
-      title: "Change request",
+      id: "pstdio.planner.template.proposal",
+      localId: "proposal",
+      extensionId: "pstdio.planner",
+      title: "Proposal",
     },
   ],
   templateTypes: [
     {
-      id: "pstdio.reports.template-type.report",
-      localId: "report",
-      extensionId: "pstdio.reports",
-      label: "Report",
-      order: 40,
+      id: "pstdio.planner.template-type.ticket",
+      localId: "ticket",
+      extensionId: "pstdio.planner",
+      label: "Ticket",
+      order: 10,
       commands: {
-        list: "pstdio.reports.command.templates.list",
-        read: "pstdio.reports.command.templates.read",
-        save: "pstdio.reports.command.templates.save",
-        delete: "pstdio.reports.command.templates.delete",
+        list: "pstdio.planner.command.templates.list",
+        read: "pstdio.planner.command.templates.read",
+        save: "pstdio.planner.command.templates.save",
+        delete: "pstdio.planner.command.templates.delete",
       },
     },
   ],
@@ -70,20 +70,20 @@ const meta: CanvasMeta<typeof AvailableExtensionDetail> = {
   fullscreen: true,
   args: {
     extension: {
-      installName: "pstdio-reports",
-      extensionId: "pstdio.reports",
-      icon: "FileChartColumn",
-      displayName: "Agent Reports",
-      description: "Workspace reports for agent handoffs.",
+      installName: "planner",
+      extensionId: "pstdio.planner",
+      icon: "Kanban",
+      displayName: "Project Planner",
+      description: "Plan and review tickets.",
       installed: false,
       origin: {
         kind: "git",
         url: "https://github.com/pufflyai/prompt-studio",
-        path: "extensions/pstdio-reports",
+        path: "extensions/pstdio-planner",
         ref: "pstdio@0.28.0",
       },
       publisher: "pstdio",
-      registry: { url: "https://base.prompt.studio/psx", extensionId: "pstdio.reports" },
+      registry: { url: "https://base.prompt.studio/psx", extensionId: "pstdio.planner" },
     },
     metadata,
     loadingContributions: false,
@@ -107,18 +107,4 @@ export const Installing: Story = {
 export const LongIdentity: Story = {
   id: "projectsettings-availableextensiondetail--long-identity",
   args: { extension: { ...meta.args!.extension!, extensionId: `acme.${"extension-".repeat(40)}tools` } },
-};
-
-export const ExtensionPack: Story = {
-  description: "Inspect the published pack's member identities before installing its tools.",
-  args: {
-    extension: {
-      ...meta.args!.extension!,
-      extensionId: "pstdio.planning",
-      displayName: "Planning",
-      extensionPack: ["pstdio.planner", "pstdio.notes", "pstdio.reports"],
-    },
-    metadata: undefined,
-    loadingContributions: false,
-  },
 };

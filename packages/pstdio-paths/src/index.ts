@@ -88,7 +88,7 @@ export const isPackagedRuntime = () => {
   }
 };
 
-export { acquireFileMutationLock, withFileMutationLock } from "./file-mutation-lock";
+export { acquireFileMutationLock, withFileMutationLock, withFileMutationLockAsync } from "./file-mutation-lock";
 export {
   currentFileMutationWorker,
   isFileMutationOwnerAlive,

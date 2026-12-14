@@ -9,6 +9,7 @@ import {
   parseExtensionCatalog,
 } from "pstdio-extensions/distribution";
 import { resolvePstdioHome } from "pstdio-paths";
+import { currentPackDetails, isRetiredExtension } from "./retired-extensions";
 
 const catalogEntry = (
   registry: string,
@@ -33,7 +34,7 @@ const catalogEntry = (
 };
 
 const inflight = new Map<string, Promise<ExtensionCatalog>>();
-export const loadRegistryCatalog = (registry: string, recommendations: ExtensionCatalog) => {
+const readRegistryCatalog = (registry: string, recommendations: ExtensionCatalog) => {
   const active = inflight.get(registry);
   if (active) return active;
   const load = (async () => {
@@ -71,4 +72,17 @@ export const loadRegistryCatalog = (registry: string, recommendations: Extension
     if (inflight.get(registry) === load) inflight.delete(registry);
   });
   return load;
+};
+
+export const loadRegistryCatalog = async (registry: string, recommendations: ExtensionCatalog) => {
+  // Apply current policy after reading so older offline caches follow it too.
+  const catalog = await readRegistryCatalog(registry, recommendations);
+  const extensions = catalog.extensions
+    .filter((entry) => !entry.extensionId || !isRetiredExtension(entry.extensionId))
+    .map((entry) =>
+      entry.extensionId && entry.extensionPack
+        ? { ...entry, ...currentPackDetails(entry.extensionId, entry.extensionPack) }
+        : entry,
+    );
+  return { ...catalog, extensions };
 };

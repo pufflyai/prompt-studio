@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { navigate, panel } from "../../model/controllers/composition/placement-lifecycle-test-support";
+import { navigate, page, panel } from "../../model/controllers/composition/placement-lifecycle-test-support";
 import { nativeTextFixture as fixture } from "./native-text-presentation.test-fixture";
 import { createRetainedTextPresentation } from "./retained-text-presentation";
 
@@ -63,6 +63,30 @@ test("a native text presentation can first connect after its viewer moves", asyn
     session.transact((text) => text.insert(text.length, " moved"));
     await session.flush();
     expect(f.document.getText("content").toString()).toBe("source moved");
+  } finally {
+    await f.stop();
+  }
+});
+
+test("a native text session stays editable when its Main tab opens as a standalone page", async () => {
+  const f = fixture();
+  try {
+    const session = await f.presentation.open();
+    f.workbench.pages.registerPage({
+      id: "file",
+      ref: page("file"),
+      path: "file",
+      modeId: "edit",
+      parentId: "workspace",
+      resource: { kinds: [{ kind: "resource-kind", id: "file" }] },
+      main: { kind: "view", view: { kind: "view", id: "editor" }, cardinality: "one", presentation: "page" },
+      slots: [],
+    });
+    await f.workbench.navigation.openPage({ page: page("file"), resource: f.placement.resource });
+    session.transact((text) => text.insert(text.length, " still open"));
+    await session.flush();
+    expect(f.document.getText("content").toString()).toBe("source still open");
+    expect(f.calls.filter((op) => op === "open")).toHaveLength(1);
   } finally {
     await f.stop();
   }

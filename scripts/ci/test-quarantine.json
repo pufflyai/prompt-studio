@@ -80,6 +80,27 @@
   },
   {
     "runner": "playwright",
+    "file": "packages/e2e/src/packaged/packaged-empty-panels.p2.spec.ts",
+    "name": "adding a tool keeps the other empty panel open",
+    "platforms": ["darwin"],
+    "arch": "arm64",
+    "owner": "PS-919",
+    "evidence": [
+      "https://github.com/pufflyai/prompt-studio/actions/runs/49212419667/job/151401043656",
+      "https://github.com/pufflyai/prompt-studio/actions/runs/49204134873/job/151374895154",
+      "https://github.com/pufflyai/prompt-studio/pull/2988"
+    ],
+    "removalCriteria": "Repair the initial Bottom whole-panel drag observation in PS-919, then restore stable execution with first-attempt Darwin arm64 Chromium evidence. The unchanged spec, insertion/addition helpers, browser fixtures, menu fixture and covered workbench code passed both linked dry runs on Linux x64; immutable Darwin review of 1b72e30201a9a87f8dbd12afbc3b5cdc7ddf5a7e failed at the original 5000 ms panel-top visibility assertion after the Side drag completed. Preserve every panel addition, gesture, drop, cancellation, reload, navigation, retained-content assertion and original allowance. Run the complete case once in the native UI quarantine lane and require its report. Other assertions, differently failing cases, setup, cleanup, missing or incomplete execution and retries remain blocking.",
+    "failureMessageIncludes": [
+      "toBeVisible",
+      "locator('[data-workbench-edge-hit=\"panel-top\"]')",
+      "Expected: visible",
+      "Timeout: 5000ms",
+      "Error: element(s) not found"
+    ]
+  },
+  {
+    "runner": "playwright",
     "file": "packages/e2e/src/packaged/packaged-notes-page.p2.spec.ts",
     "name": "Notes creates dedicated pages and reclaims Side views into the current tabbed page",
     "platforms": ["linux"],

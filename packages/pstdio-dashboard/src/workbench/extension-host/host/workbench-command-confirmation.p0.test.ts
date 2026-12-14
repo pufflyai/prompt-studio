@@ -1,6 +1,11 @@
 import { expect, test } from "bun:test";
 import type { CommandExecuteRequest } from "@pstdio/sdk/api";
 import { createWorkbench } from "../../model";
+import {
+  createResourceViewerFixture,
+  viewerPage,
+  viewerResource,
+} from "../../model/controllers/resource-viewers/resource-viewer-test-fixture";
 import { executeWorkbenchExtensionCommand } from "./workbench-extension-command";
 
 const command = {
@@ -100,4 +105,33 @@ test("aborting a pending command dismisses its owned host confirmation without e
     await pending;
     await workbench.dispose();
   }
+});
+
+test("a confirmed Main Add leaves a different tray alone", async () => {
+  const { w } = createResourceViewerFixture();
+  w.pages.registerPage({ ...w.pages.getPage("home")!, id: "another", ref: viewerPage("another"), path: "another" });
+  const pending = executeWorkbenchExtensionCommand(
+    {
+      workbench: w,
+      projectId: "project",
+      metadata: { commands: [command] },
+      executeCommand: () => ({
+        outcome: {
+          status: "success",
+          ok: true,
+          value: "completed",
+          navigationRequests: [{ kind: "page", page: viewerPage("reader"), resource: viewerResource("new") }],
+        },
+      }),
+    },
+    command.id,
+    { source: "panel-add", region: "main", params: { path: "file.md" } },
+  );
+  const dialog = w.commandPalette.store.getState().confirmation!;
+  await w.navigation.openPage({ page: viewerPage("another") });
+  await dialog.onConfirm!();
+  dialog.resolve(true);
+  expect(await pending).toBe("completed");
+  expect(w.layout.listPanelInstances("main")).toHaveLength(0);
+  await w.dispose();
 });

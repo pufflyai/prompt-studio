@@ -81,4 +81,4 @@ Retry the same handoff entry after failure. Its comment remains saved and its se
 
 ## Historical Reports
 
-New outcomes use Activity; do not create a duplicate Reports outcome. Historical RP references remain readable through Reports compatibility. A resource owner can migrate historical evidence with `ctx.activity.importEntry`; only the resource owner can import original authorship and timestamps.
+Use Activity for new outcomes. A resource owner can migrate historical evidence with `ctx.activity.importEntry`; only the resource owner can import original authorship and timestamps.

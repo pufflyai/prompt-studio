@@ -34,11 +34,7 @@ if (mode === "launcher") {
   child.once("exit", () => process.exit(0));
 } else {
   setInterval(() => {}, 1000);
-  process.on("SIGTERM", () => {
-    if (["stubborn", "leader-first"].includes(behavior!)) return;
-    writeFileSync(join(directory, "terminated"), "native stopped");
-    process.exit(0);
-  });
+  process.on("SIGTERM", () => {});
   writeFileSync(join(directory, "ready"), "ready");
   for await (const line of createInterface({ input: process.stdin })) {
     const request = JSON.parse(line);

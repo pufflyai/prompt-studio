@@ -4,6 +4,7 @@ import {
   definePage,
   definePlacement,
   defineResourceKind,
+  defineView,
   l10n,
   workbenchModes,
 } from "@pstdio/sdk/extensions";
@@ -15,6 +16,16 @@ import { scribbleTree } from "../scribble-tree";
 import { examplesChanged } from "../state-events";
 
 const document = webview("scribble-document", "Document");
+const emptyNotebook = defineView({
+  id: "scribble-empty",
+  title: l10n("pages.scribble", "Scribble"),
+  body: {
+    kind: "file",
+    load: async () => ({
+      emptyState: { title: "No page open", description: "Select a page in the sidebar or create a new one." },
+    }),
+  },
+});
 const environment = defineExampleEnvironment({
   name: "scribble",
   label: "Scribble",
@@ -62,7 +73,7 @@ const homePage = definePage({
   icon: "NotebookPen",
   path: "scribble",
   mode: environment.mode.ref,
-  main: { kind: "panels" },
+  main: { kind: "panels", empty: emptyNotebook.ref },
   panelView: viewer.ref,
   slots: [],
 });
@@ -107,7 +118,7 @@ export default defineExtension({
   themes: [environment.theme],
   resourceKinds: [environment.resourceKind, draftKind],
   pages: [homePage, page, draftPage],
-  views: [document, scribbleTree],
+  views: [document, emptyNotebook, scribbleTree],
   placements: [viewer],
   navigationItems: [navigation],
 });

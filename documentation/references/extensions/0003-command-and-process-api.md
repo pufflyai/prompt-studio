@@ -1109,12 +1109,12 @@ forgery, query changes or host restart cause `stale_history_cursor`; restart the
 bounded query. Every page rechecks session access and snapshot identity before
 returning text. Closing or cancelling an invocation stops its reads.
 
-## Optional restricted review capability
+## Deprecated restricted review declaration
 
-The SDK declares the optional `ctx.sessions.restricted` contract for extensions
-that offer owner-approved memory reviews. A host without a qualified provider
-omits this capability. Keep review unavailable in that case. Never fall back to
-an ordinary session for a restricted request. This declaration alone does not
-enable a provider or authorize access to any session.
+The SDK retains the deprecated `ctx.sessions.restricted` types for compatibility.
+Prompt Studio hosts do not implement this draft API. Use
+`ctx.sessions.submissions` to submit and recover an ordinary review session, and
+`ctx.sessions.history` to read bounded, request-correlated text. These sessions
+use the chosen harness's usual tool and workspace permissions.
 
 *Updated at: 2026-12-13*
