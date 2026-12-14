@@ -49,6 +49,7 @@ export const createCodexThread = (
     // wait for native thread/closed before using the cold resume path with the new policy.
     await rpc.unload(owner);
     loaded = false;
+    invocationToken = undefined;
     if (rpc.isClosed()) throw new Error("Codex worker disconnected during thread unload.");
   };
   const existingThread = async (run: StartSpawnInput & Partial<ResumeSpawnInput>, rotateInvocation: boolean) => {
@@ -123,6 +124,7 @@ export const createCodexThread = (
     load,
     isIdle: () => !loading && !unresolved && !currentTurn && !awaitingTurn,
     id: () => threadId,
+    subscribedId: () => (loaded ? threadId : undefined),
     model: () => model,
     transcriptPath: () => transcriptPath,
     markUncertain: () => {

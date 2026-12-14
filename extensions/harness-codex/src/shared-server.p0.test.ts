@@ -385,3 +385,29 @@ test("a copied thread waits for unload before becoming available for resume", as
   p.children[0].emit({ method: "thread/closed", params: { threadId: "forked-thread" } });
   expect(await copied).toBe("forked-thread");
 });
+
+test("control reload after cancelled rotation does not restore the first request's identity", async () => {
+  const p = setup();
+  const a = input("reload", "project");
+  const initial = { ...a, env: { ...a.env, PSTDIO_INVOCATION_TOKEN: "synthetic" } };
+  const worker = p.runtime.worker(initial);
+  const threadId = await worker.load(initial);
+  let changes = 0;
+  const stop = p.runtime.observeCommands({ ...a, agentSessionId: threadId }, () => changes++);
+  const held = p.holdNext("thread/unsubscribe");
+  const controller = new AbortController();
+  const rotation = worker
+    .load({ ...a, agentSessionId: threadId, signal: controller.signal }, true)
+    .catch((error) => error);
+  await held.requested;
+  controller.abort();
+  held.reply({ status: "unsubscribed" });
+  p.children[0].emit({ method: "thread/closed", params: { threadId } });
+  expect(await rotation).toBeInstanceOf(Error);
+  expect(changes).toBeGreaterThan(0);
+  stop();
+  await worker.request("thread/goal/clear", { threadId });
+  expect(p.calls.find((call) => call.method === "thread/resume")?.params.config).toMatchObject({
+    "shell_environment_policy.set": { PSTDIO_INVOCATION_TOKEN: "" },
+  });
+});

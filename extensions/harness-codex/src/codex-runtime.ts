@@ -43,7 +43,7 @@ export const createCodexRuntime = (deps: SpawnDeps = { spawnProcess: defaultSpaw
     key: keyOf,
     covered: (input) =>
       !input.agentSessionId ||
-      (workers.get(keyOf(input))?.worker.threadId() === input.agentSessionId &&
+      (workers.get(keyOf(input))?.worker.subscribedId() === input.agentSessionId &&
         !workers.get(keyOf(input))?.worker.isClosed()),
     read: async (input, signal) => {
       const current = worker({ ...input, prompt: "", events: { getMessages: () => [], push: () => {} } });

@@ -84,10 +84,7 @@ export const createCodexWorker = (
   const load = (run: StartSpawnInput & Partial<ResumeSpawnInput>, rotateInvocation = false) => {
     if (closed) throw new Error("Codex owner disposed.");
     const signal = run.signal ? AbortSignal.any([run.signal, disposal.signal]) : disposal.signal;
-    return thread.load({ ...run, signal }, rotateInvocation).then((id) => {
-      commandStateChanged?.();
-      return id;
-    });
+    return thread.load({ ...run, signal }, rotateInvocation).finally(() => commandStateChanged?.());
   };
   const ready = rpc.ready;
   const lost = () => {
@@ -191,6 +188,7 @@ export const createCodexWorker = (
     load,
     isClosed: () => closed,
     threadId: thread.id,
+    subscribedId: thread.subscribedId,
     model: thread.model,
     prepareGoalUpdate: () => {
       const owner = active;
@@ -214,7 +212,7 @@ export const createCodexWorker = (
     },
     request: createCodexWorkerRequest({
       rpc,
-      initial: input,
+      initial: { ...input, env: { ...input.env, PSTDIO_INVOCATION_TOKEN: "" } },
       pending,
       track,
       load,
