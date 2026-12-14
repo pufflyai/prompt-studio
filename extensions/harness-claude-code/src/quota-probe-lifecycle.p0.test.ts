@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -8,6 +8,7 @@ import { readClaudeUsage } from "./quota-probe";
 
 // The Windows fixture includes launcher startup and quota I/O before the production cleanup timeout starts.
 const fixtureTimeoutMs = process.platform === "win32" ? 7_000 : 1_500;
+if (process.platform === "win32") setDefaultTimeout(10_000);
 
 for (const behavior of ["graceful", "stubborn", ...(process.platform === "win32" ? [] : ["leader-first"])]) {
   test(`quota inspection cleans up a ${behavior} native child behind a launcher`, async () => {
