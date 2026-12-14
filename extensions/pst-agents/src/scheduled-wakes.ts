@@ -131,6 +131,7 @@ async function savedWakeOutcome(ctx: CommandContext, wakeId: string) {
   }
   if (run.requestId) return { status: "succeeded" as const, error: null, requestId: run.requestId };
   if (run.sessionId) return { status: "succeeded" as const, error: null, sessionId: run.sessionId };
+  if (run.submissionStarted) return { status: "unconfirmed" as const, error: unconfirmedScheduledAdmission };
 }
 
 async function requirePendingWake(ctx: CommandContext, wakeId: string) {
@@ -212,10 +213,8 @@ async function recoverWakeDispatch(ctx: CommandContext, wakeId: string) {
   }
   if (run?.requestId) return { wakeId, requestId: run.requestId, status: "succeeded" as const };
   if (run?.sessionId) return { wakeId, sessionId: run.sessionId, status: "succeeded" as const };
-  if (run?.submissionStarted) {
-    await requireAdmissionOwner(ctx, run);
-    throw new Error(unconfirmedScheduledAdmission);
-  }
+  if (run) await requireAdmissionOwner(ctx, run);
+  if (run?.submissionStarted) throw new Error(unconfirmedScheduledAdmission);
 }
 
 export const retryScheduledWake = defineCommand({

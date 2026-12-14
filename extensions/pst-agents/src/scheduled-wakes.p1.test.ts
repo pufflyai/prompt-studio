@@ -4,6 +4,7 @@ import { setAgentEnabled, showAgentState } from "./agent-state";
 import { activityList, activityOpen, activitySubmit } from "./agent-ui";
 import { runsReconcile } from "./commands";
 import { editorViews } from "./editors";
+import { runsStop } from "./history-commands";
 import {
   agentIndex,
   channelApprovalIndex,
@@ -405,6 +406,10 @@ test("retry saves an accepted host receipt that the interrupted dispatch could n
   f.loseResponse();
   await expect(dispatch(f.ctx, wakeId)).rejects.toThrow("could not confirm");
   expect((await readRun(f.ctx.storage, wakeId)).status).toBe("uncertain");
+  f.jobs.get("job-1")!.status = "failed";
+  expect((await listScheduledWakes.run(f.ctx, {})).items).toMatchObject([
+    { wakeId, status: "unconfirmed", error: expect.stringContaining("could not confirm") },
+  ]);
   f.ctx.sessions.submissions.get = async () => {
     throw new Error("Session receipt unavailable");
   };
@@ -528,6 +533,20 @@ for (const status of ["completed", "disconnected"] as const) {
   });
 }
 
+test("stopping a scheduled run with no exact receipt cannot stop a later follow-up", async () => {
+  const f = await fixture();
+  const { wakeId } = await scheduleWake.run(f.ctx, f.task);
+  await dispatch(f.ctx, wakeId);
+  f.ctx.sessions.submissions.get = async () => null;
+  f.ctx.sessions.get = async () => ({ status: "in_progress" }) as never;
+  const stopped: string[] = [];
+  f.ctx.sessions.stop = async (id) => {
+    stopped.push(id);
+  };
+  await expect(runsStop.run(f.ctx, { runId: wakeId })).rejects.toThrow("Confirm the exact wake request");
+  expect(stopped).toEqual([]);
+});
+
 test("an unconfirmed submission can be dismissed after the host never received it", async () => {
   const f = await fixture();
   const submit = f.ctx.sessions.submissions.submit;
@@ -563,6 +582,8 @@ test("a scheduled run that never reached submission can be dismissed after a sig
   expect(run.submissionStarted).toBeUndefined();
   const signedOut = f.ctx.account.status;
   f.ctx.account.status = async () => ({ ...(await signedOut()), login: alternateLogin });
+  await expect(retryScheduledWake.run(f.ctx, { wakeId })).rejects.toThrow("original account");
+  expect(f.enqueued).toHaveLength(1);
   expect(await runsReconcile.run(f.ctx, { runId: wakeId, decision: "abandon" })).toMatchObject({ status: "abandoned" });
   expect(await deleteAgent(f.ctx, f.agent.id, f.agent.configRevision)).toMatchObject({ deleted: true });
   expect(f.inputs).toHaveLength(0);

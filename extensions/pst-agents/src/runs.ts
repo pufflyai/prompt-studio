@@ -22,6 +22,7 @@ import {
   currentAdmissionOwner,
   requireAdmissionOwner,
   unconfirmedScheduledAdmission,
+  WakeAdmissionOwnerMismatch,
 } from "./run-owner";
 import {
   type AgentRun,
@@ -229,6 +230,7 @@ async function performAdmission(ctx: CommandContext, saved: NonNullable<Awaited<
     });
     return receipt ? await saveReceipt(ctx, bound, receipt) : runState(bound.run);
   } catch (error) {
+    if (error instanceof WakeAdmissionOwnerMismatch) throw error;
     if (isExpired(error)) return recordExpired(ctx, bound);
     if (error instanceof AgentOff || (error instanceof Error && error.name === "SessionCreateRefused")) {
       try {
