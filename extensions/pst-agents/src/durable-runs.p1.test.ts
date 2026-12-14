@@ -550,6 +550,16 @@ test.each([
     });
     expect((await activityList.run(ctx, { agentId: agent.id })).items[0]?.answer?.text).toBe(custom);
   }
+  for (const oversized of [
+    { activity: "x".repeat(33000), channel: null },
+    { channel: "x".repeat(33000), activity },
+  ]) {
+    ctx.sessions.getConversation = async () => ({
+      session,
+      messages: [{ id: "answer", role: "assistant", parts: [{ type: "text", text: JSON.stringify(oversized) }] }],
+    });
+    expect((await activityList.run(ctx, { agentId: agent.id })).items[0]?.answer).toBeNull();
+  }
   for (const invalid of ["", "a".repeat(3001), 42]) {
     const text = JSON.stringify({ source: "routine", activity, channel: invalid });
     ctx.sessions.getConversation = async () => ({

@@ -1,4 +1,4 @@
-import { defineCommand, type ExtensionStorageApi, l10n, params } from "@pstdio/sdk/extensions";
+import { commandRef, defineCommand, type ExtensionStorageApi, l10n, params } from "@pstdio/sdk/extensions";
 import { channelError, ownerPrincipal, requireTaskAuthority } from "./authorization";
 import type { Delivery } from "./delivery";
 import {
@@ -22,6 +22,11 @@ type Route = {
   channelId: string;
   audienceRevision: string;
 };
+
+const showRoutine = commandRef<
+  { routineId: string },
+  { id: string; revision: string; deviceId: string; enabled: boolean }
+>({ extensionId: "pstdio.agents", id: "routines.show" });
 
 const routeRecord = (storage: ExtensionStorageApi) => storage.records.read(storage.records.id("supervisor-alerts"));
 const denied = () => channelError("access_denied", "This task cannot send Supervisor alerts.");
@@ -77,6 +82,15 @@ export const configureAlerts = defineCommand({
         (await ctx.account.projectSyncStatus()).state !== "local"
       )
         throw denied();
+      const current = await ctx.commands.execute(showRoutine, { params: { routineId } });
+      if (
+        !current.ok ||
+        !current.value?.enabled ||
+        current.value.id !== routineId ||
+        current.value.revision !== routineRevision ||
+        current.value.deviceId !== authority.deviceId
+      )
+        throw channelError("access_denied", "Review the enabled Supervisor routine and enter its current ID@revision.");
       const route: Route = {
         schema: 1,
         projectId: ctx.projectId,

@@ -19,6 +19,8 @@ type Answer = { text: string; truncated: boolean };
 
 function parseReply(answer: Answer) {
   const text = answer.text.trim();
+  // The other audience's field can be beyond the byte limit.
+  if (answer.truncated && /"(?:activity|channel)"\s*:/i.test(text)) return null;
   const fenced = /^\x60{3}(?:json)?\s*([\s\S]*?)\s*\x60{3}$/i.exec(text);
   try {
     if (!answer.truncated) {
