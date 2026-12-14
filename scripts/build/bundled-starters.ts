@@ -11,7 +11,8 @@ export const bundledStarters = async (root: string, registryRef: string, target:
   const host = `${releaseBundleHost().split(":").slice(0, 4).join(":")}:${target.replace(/^bun-/, "").replace(/^windows-/, "win32-").replace("-", ":")}`;
   const published = ["stable", "nightly"].includes(process.env.PSTDIO_BUILD_RELEASE_CHANNEL ?? "");
   if (!published && host !== releaseBundleHost()) throw new Error("Development starter bundles require a native target. Published runtime variants are required for cross-platform release builds.");
-  const client = createRegistryClient(registry);
+  // Release packaging can wait for a cold registry without changing interactive request deadlines.
+  const client = createRegistryClient(registry, 60_000);
   const directory = join(root, "__test-tmp__/bundled-starters", target);
   await mkdir(directory, { recursive: true });
   const seed: EmbeddedRegistrySeed = { registry, releases: {} };
