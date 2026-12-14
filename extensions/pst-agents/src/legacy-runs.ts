@@ -1,6 +1,7 @@
 import type { CommandContext } from "@pstdio/sdk/extensions";
 import { loadAgent, requireDevice } from "./profiles";
 import { requireAdmissionOwner } from "./run-owner";
+import { readRunWorkspaceSessions } from "./run-workspace";
 import { type AgentRun, loadRun, projectRunStatus, runKind } from "./runs";
 import { requireSaved } from "./storage";
 export async function reconcileRun(ctx: CommandContext, id: string, decision: "adopt" | "abandon") {
@@ -46,20 +47,19 @@ async function sessionForDismissedWake(ctx: CommandContext, run: AgentRun) {
     throw new Error("A session was accepted. Retry the wake to recover its receipt.");
   }
   if (!run.contextWorkspaceId) throw new Error("The saved wake workspace is unavailable.");
-  const { items, nextCursor } = await ctx.sessions.query({
-    workspaceId: run.contextWorkspaceId,
-    limit: 2,
-    includeArchived: true,
-  });
-  const result = items[0];
-  if (
-    nextCursor ||
-    items.length > 1 ||
-    (result && (result.workspaceId !== run.contextWorkspaceId || !terminalStatus(result.status)))
-  ) {
+  const workspaceId = run.contextWorkspaceId;
+  const { items, nextCursor } = await readRunWorkspaceSessions(ctx, workspaceId);
+  if (nextCursor || items.some((item) => item.workspaceId !== workspaceId || !terminalStatus(item.status))) {
     throw new Error("A matching session may still be active. Check Sessions before dismissing this wake.");
   }
-  return result;
+  if (items.length !== 1) return;
+  const { items: linked } = await readRunWorkspaceSessions(ctx, workspaceId, {
+    type: runKind,
+    id: run.id,
+    projectId: ctx.projectId,
+    extensionId: ctx.extensionId,
+  });
+  if (linked.some((item) => item.id === items[0]!.id)) return items[0];
 }
 
 async function matchingSession(ctx: CommandContext, run: AgentRun, decision: "adopt" | "abandon") {

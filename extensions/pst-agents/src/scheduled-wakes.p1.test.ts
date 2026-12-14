@@ -533,33 +533,57 @@ test("a scheduled run that never reached submission can be dismissed after a sig
   expect(f.inputs).toHaveLength(0);
 });
 
-test("recovering a completed wake without a receipt keeps its session snapshots pinned", async () => {
+for (const linked of [true, false]) {
+  test(`recovery pins wake snapshots when the workspace has a terminal session, with run link = ${linked}`, async () => {
+    const f = await fixture();
+    const submit = f.ctx.sessions.submissions.submit;
+    f.ctx.sessions.submissions.get = async () => null;
+    f.ctx.sessions.submissions.submit = async (input) => {
+      await submit(input);
+      throw new Error("Submission response lost");
+    };
+    const { wakeId } = await scheduleWake.run(f.ctx, f.task);
+    await expect(dispatch(f.ctx, wakeId)).rejects.toThrow("could not confirm");
+    const run = await readRun(f.ctx.storage, wakeId);
+    f.ctx.sessions.query = async (input) => ({
+      items:
+        input?.workspaceId === run.contextWorkspaceId && (!input?.anchor || linked)
+          ? [{ id: "s1", status: "completed", workspaceId: run.contextWorkspaceId } as never]
+          : [],
+      nextCursor: null,
+    });
+    expect(await runsReconcile.run(f.ctx, { runId: wakeId, decision: "abandon" })).toMatchObject({
+      status: linked ? "submitted" : "abandoned",
+      sessionId: linked ? "s1" : null,
+    });
+    expect(await deleteAgent(f.ctx, f.agent.id, f.agent.configRevision)).toMatchObject({
+      deleted: false,
+      retainedRuns: 1,
+    });
+    expect(await readRun(f.ctx.storage, wakeId)).toMatchObject({ identityRevision: run.identityRevision });
+  });
+}
+
+test("deleting the wake workspace still allows dismissing an unconfirmed submission", async () => {
   const f = await fixture();
   const submit = f.ctx.sessions.submissions.submit;
-  f.ctx.sessions.submissions.get = async () => null;
-  f.ctx.sessions.submissions.submit = async (input) => {
-    await submit(input);
-    throw new Error("Submission response lost");
+  f.ctx.sessions.submissions.submit = async () => {
+    throw new Error("Submission transport unavailable");
   };
   const { wakeId } = await scheduleWake.run(f.ctx, f.task);
   await expect(dispatch(f.ctx, wakeId)).rejects.toThrow("could not confirm");
   const run = await readRun(f.ctx.storage, wakeId);
-  f.ctx.sessions.query = async (input) => ({
-    items:
-      input?.workspaceId === run.contextWorkspaceId
-        ? [{ id: "s1", status: "completed", workspaceId: run.contextWorkspaceId } as never]
-        : [],
-    nextCursor: null,
-  });
-  await runsReconcile.run(f.ctx, { runId: wakeId, decision: "abandon" });
-  expect(await deleteAgent(f.ctx, f.agent.id, f.agent.configRevision)).toMatchObject({
-    deleted: false,
-    retainedRuns: 1,
-  });
-  expect(await readRun(f.ctx.storage, wakeId)).toMatchObject({
-    sessionId: "s1",
-    identityRevision: run.identityRevision,
-  });
+  const getWorkspace = f.ctx.workspaces.get;
+  f.ctx.workspaces.get = async (id) => (id === run.contextWorkspaceId ? null : getWorkspace(id));
+  f.ctx.sessions.query = async (input) => {
+    if (input?.workspaceId === run.contextWorkspaceId)
+      throw new Error(`Workspace not found: ${run.contextWorkspaceId}`);
+    return { items: [], nextCursor: null };
+  };
+  expect(await runsReconcile.run(f.ctx, { runId: wakeId, decision: "abandon" })).toMatchObject({ status: "abandoned" });
+  f.ctx.sessions.submissions.submit = submit;
+  const next = await scheduleWake.run(f.ctx, { ...f.task, key: "another-topic" });
+  expect(await dispatch(f.ctx, next.wakeId)).toMatchObject({ status: "submitted" });
 });
 
 for (const retainedSession of [false, true]) {

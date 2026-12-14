@@ -4,6 +4,7 @@ import { channelApprovalIndex, externalWorkspaceIndex, scheduledWakeIndex } from
 import { learningIndex, policyKey } from "./learning-storage";
 import { type Agent, agentSchema, loadAgent, requireDevice, requireLocalProject } from "./profiles";
 import { occurrenceIndex, routineIndex } from "./routine-indexes";
+import { readRunWorkspaceSessions } from "./run-workspace";
 import { readRun } from "./runs";
 import { cancelSavedWakeJobs, wakeOwnerRecord } from "./scheduled-wake-store";
 import { agentKey, identityKey, memoryKey, requireSaved, StaleRevision } from "./storage";
@@ -166,6 +167,15 @@ async function canRemoveRun(ctx: ExtensionContextBase, record: StorageRecord) {
   const { id } = z.object({ id: z.string() }).parse(record.value);
   const run = await readRun(ctx.storage, id);
   if (run.status === "uncertain" || run.status === "submitting") throw new Error("Resolve the uncertain run first.");
+  if (
+    run.status === "abandoned" &&
+    run.triggerKind === "scheduled" &&
+    run.submissionStarted &&
+    run.contextWorkspaceId
+  ) {
+    // A user can detach a session link. Keep the saved revisions while that workspace has sessions.
+    return (await readRunWorkspaceSessions(ctx, run.contextWorkspaceId)).items.length === 0;
+  }
   if (run.status !== "submitted") return true;
   if (!run.sessionId) return false;
   return (await ctx.sessions.get(run.sessionId)) === null;

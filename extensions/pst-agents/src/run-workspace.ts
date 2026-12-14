@@ -1,4 +1,4 @@
-import type { CommandContext, ResourceRef, StorageRecord } from "@pstdio/sdk/extensions";
+import type { CommandContext, ExtensionContextBase, ResourceRef, StorageRecord } from "@pstdio/sdk/extensions";
 import { agentWorkspaceProvider } from "./agent-workspace";
 import { supportsSupervisorHarness } from "./profiles";
 import { type AgentRun, runSchema } from "./run-schema";
@@ -59,4 +59,19 @@ export async function bindRunWorkspace(ctx: CommandContext, saved: SavedRun, anc
     await ctx.workspaces.delete(workspace.id).catch(() => undefined);
   }
   return { record, run: current };
+}
+
+export async function readRunWorkspaceSessions(ctx: ExtensionContextBase, workspaceId: string, anchor?: ResourceRef) {
+  try {
+    return await ctx.sessions.query({ workspaceId, anchor, limit: 2, includeArchived: true });
+  } catch (error) {
+    if (
+      !(error instanceof Error) ||
+      error.message !== `Workspace not found: ${workspaceId}` ||
+      (await ctx.workspaces.get(workspaceId))
+    ) {
+      throw error;
+    }
+    return { items: [], nextCursor: null };
+  }
 }
