@@ -10,6 +10,7 @@ import { projectDeployedMachineResource } from "./deployed-machine-resource";
 import { deployedMachineId, selectedWorkspaceSignIn } from "./lab-navigation";
 import { machineStateLabel, machineStates } from "./machine-status";
 import { type ControllerMachine, isTerminal, machinePath } from "./machines";
+import { readActiveNodes } from "./relay/source";
 import type { WorkspaceActivity } from "./workspace-history";
 import { historyRanges } from "./workspace-history-range";
 import {
@@ -73,6 +74,7 @@ const summary = defineCommand({
       running,
       peak,
       points,
+      runningByTemplate: runningByTemplate(activity),
       ...bounds,
       ...monitoringActivity(
         activity,
@@ -82,6 +84,23 @@ const summary = defineCommand({
         parseDefaultRate(settings.monitoringDefaultHourlyUsd),
       ),
     };
+  },
+});
+
+function runningByTemplate(activity: WorkspaceActivity) {
+  if (!activity.byTemplate) return null;
+  return activity.byTemplate
+    .map(({ template, points }) => ({ template, count: points.at(-1)?.count ?? 0 }))
+    .filter(({ count }) => count > 0)
+    .sort((left, right) => right.count - left.count || left.template.localeCompare(right.template));
+}
+
+const activeNodes = defineCommand({
+  id: "deployed.monitoring-active-nodes",
+  title: l10n("cloud-workspaces.monitoring-active-nodes-command", "Read active Kubernetes nodes"),
+  cli: true,
+  async run(ctx) {
+    return { activeNodes: await readActiveNodes(ctx) };
   },
 });
 
@@ -167,6 +186,7 @@ const detail = defineCommand({
 
 export const monitoringCommands = {
   "deployed.monitoring-summary": summary,
+  "deployed.monitoring-active-nodes": activeNodes,
   "deployed.monitoring-workspaces": list,
   "deployed.monitoring-workspace": detail,
 };

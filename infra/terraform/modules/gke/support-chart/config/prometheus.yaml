@@ -26,3 +26,12 @@ scrape_configs:
     relabel_configs:
       - target_label: __param_target
         replacement: "{{ required "monitoring.relayHealthUrl is required" .Values.monitoring.relayHealthUrl }}"
+  - job_name: kubernetes-node-readiness
+    static_configs:
+      - targets: ["pstdio-cloud-node-metrics:8080"]
+        labels:
+          environment: {{ .Values.monitoring.environment }}
+    metric_relabel_configs:
+      - source_labels: [__name__, condition, status]
+        regex: 'kube_node_status_condition;Ready;true'
+        action: keep

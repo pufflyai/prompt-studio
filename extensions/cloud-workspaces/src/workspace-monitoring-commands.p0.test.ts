@@ -83,6 +83,7 @@ test("monitoring summary can price the legacy activity response without template
   }));
   const value = await monitoringCommands["deployed.monitoring-summary"].run(ctx, { range: "hour" });
   expect(paths).toEqual(["/v1/workspaces/activity?range=hour"]);
+  expect(value.runningByTemplate).toBeNull();
   expect(value.usage).toMatchObject({ runtimeMs: hour, costUsd: 0.5, unpricedRuntimeMs: 0 });
 });
 
@@ -118,4 +119,26 @@ test("monitoring detail and logs accept an account-scoped ID returned by monitor
   ]);
   ctx.account.workspaceSession = async () => ({ ...session, accountId: "account-b" });
   await expect(deployedMachineLogs.run(ctx, { machineId: id })).rejects.toThrow("Cloud sign-in changed");
+});
+
+test("monitoring reports the current running count by template, regardless of earlier peaks", async () => {
+  const count = (start: number, current: number) => [
+    { time: end - hour, count: start },
+    { time: end, count: current },
+  ];
+  const { ctx } = fixture(() => ({
+    running: 5,
+    peak: 12,
+    points: count(12, 5),
+    byTemplate: [
+      { template: "finished", points: count(8, 0) },
+      { template: "web-preview", points: count(4, 2) },
+      { template: "test-runner", points: count(0, 3) },
+    ],
+  }));
+  const summary = await monitoringCommands["deployed.monitoring-summary"].run(ctx, { range: "hour" });
+  expect(summary.runningByTemplate).toEqual([
+    { template: "test-runner", count: 3 },
+    { template: "web-preview", count: 2 },
+  ]);
 });
