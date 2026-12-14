@@ -46,11 +46,12 @@ export const navigatePanelViewer = (
       : resourceViewerBinding(core, viewer.identity);
   const selected = core.layout.getLayout().activeWidgetId;
   const focus = core.focus.getActiveRegion();
+  const open = request.operation === "switch" && viewer.widget.tabRetention === "preview" ? "preview" : "pin";
   const common = {
     kind: "panel" as const,
     resource: request.resource,
     region: viewer.region,
-    ...(binding?.kind === "binding" && binding.binding.cardinality === "many" ? { open: "pin" as const } : {}),
+    ...(binding?.kind === "binding" && binding.binding.cardinality === "many" ? { open } : {}),
   };
   const target: NavigationTargetPanel = panel.kind === "shell-placement" ? { ...common, panel } : { ...common, panel };
   prepareWorkbenchNavigation(core, [target], {

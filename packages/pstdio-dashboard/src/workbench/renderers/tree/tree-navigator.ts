@@ -8,6 +8,8 @@ import type { NavigationTarget, WorkbenchCore, WorkbenchPanelRegion, WorkbenchWi
 import { getWorkbenchRenderers } from "../../model";
 import { resourceViewerBinding } from "../../model/controllers/resource-viewers/displayed-viewers";
 import { canOpenPageWithoutResource } from "../../model/registries/pages/page-main";
+import type { WorkbenchPageContribution } from "../../model/registries/pages/page-registry-types";
+import { resourceMatchesConstraint } from "../../model/shared/contributions/reference-id";
 import { reportUserActionError } from "../../model/shared/run-user-action";
 import { shouldSelectTreeNodeForNavigationTarget } from "./tree-view-navigation";
 
@@ -20,6 +22,16 @@ interface TreeNavigationContext {
   owner?: WorkbenchWidgetPlacement;
   onOpenResourceError?: (error: unknown) => void;
 }
+
+const hasDocumentLocationOptions = (
+  target: NavigationTargetPage,
+  owner: WorkbenchWidgetPlacement,
+  pages: WorkbenchPageContribution[],
+) =>
+  target.section ||
+  target.position ||
+  Object.keys(owner.pageContext?.params ?? {}).length > 0 ||
+  pages.some((page) => Object.values(page.params ?? {}).some((parameter) => parameter.default !== undefined));
 
 const ownedDocumentTarget = (target: NavigationTargetPage, context: TreeNavigationContext) => {
   const { hostRegion, owner, workbench } = context;
@@ -42,18 +54,13 @@ const ownedDocumentTarget = (target: NavigationTargetPage, context: TreeNavigati
   const ownerPageId = contributionRefId(owner.pageContext.page);
   if (ownerPageId === targetId) return { ...viewer, page: target.page };
   if (hostRegion !== "side" && hostRegion !== "secondary") return;
-  if (page.modeId !== workbench.modes.getActiveModeId()) return;
+  if (page.modeId !== workbench.modes.getActiveModeId() || page.main.presentation !== "page") return;
+  if (!page.resource || !resourceMatchesConstraint(page.resource, target.resource)) return;
   const path = target.resource.metadata?.[page.document.metadataKey];
   if (typeof path !== "string" || path.length === 0) return;
   const ownerPage = pages.find((candidate) => contributionRefId(candidate.ref) === ownerPageId);
-  const parameters = [...Object.values(page.params ?? {}), ...Object.values(ownerPage?.params ?? {})];
-  if (
-    target.section ||
-    target.position ||
-    Object.keys(owner.pageContext.params ?? {}).length ||
-    parameters.some((param) => param.default !== undefined)
-  )
-    return;
+  if (ownerPage?.main.kind !== "panels" || ownerPage.parentId !== page.parentId) return;
+  if (hasDocumentLocationOptions(target, owner, [page, ownerPage])) return;
   const item = resourceViewerBinding(workbench, owner.placementIdentity);
   if (
     ownerPage?.document?.metadataKey === page.document.metadataKey &&
