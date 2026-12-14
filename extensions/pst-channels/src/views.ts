@@ -17,6 +17,7 @@ const deliveriesTitle = l10n("views.deliveries", "Deliveries");
 
 const connectionView = defineView({
   id: "connections",
+  icon: "link",
   title: connectionsTitle,
   body: {
     kind: "dataTable",
@@ -96,6 +97,7 @@ const connectionView = defineView({
 
 const destinations = defineView({
   id: "destinations",
+  icon: "hash",
   title: destinationTitle,
   body: {
     kind: "dataTable",
@@ -149,6 +151,7 @@ const destinations = defineView({
 
 const deliveries = defineView({
   id: "deliveries",
+  icon: "inbox",
   title: deliveriesTitle,
   body: {
     kind: "dataTable",
@@ -180,6 +183,7 @@ const deliveries = defineView({
 
 const grants = defineView({
   id: "grants",
+  icon: "shield",
   title: l10n("views.grants", "Authorization"),
   body: {
     kind: "dataTable",
@@ -226,6 +230,7 @@ const grants = defineView({
 
 const bindings = defineView({
   id: "bindings",
+  icon: "workflow",
   title: l10n("views.bindings", "Bindings"),
   body: {
     kind: "dataTable",
@@ -282,6 +287,7 @@ const bindings = defineView({
 
 const conversations = defineView({
   id: "conversations",
+  icon: "message-square",
   title: l10n("views.conversations", "Conversations"),
   body: {
     kind: "dataTable",
