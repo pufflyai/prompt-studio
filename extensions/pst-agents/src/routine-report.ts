@@ -1,7 +1,7 @@
 import { type CommandContext, commandRef, type StorageGroup } from "@pstdio/sdk/extensions";
 import { confirmedReply } from "./activity-details";
 import { routineReport, visibleRoutineReply } from "./routine-reply";
-import type { Occurrence } from "./routine-store";
+import { loadRoutine, type Occurrence } from "./routine-store";
 import type { AgentRun } from "./run-schema";
 import { runKey } from "./storage";
 
@@ -51,6 +51,9 @@ export async function notifyChannel(
   if (!message) return;
   if (!worker) return "defer";
   if (!ctx.invocation.authority) return "channel_unavailable";
+  // Pause or Off may have completed while we were waiting for the transcript.
+  const { agent, routine } = await loadRoutine(ctx, occurrence.routineId);
+  if (!agent.enabled || !routine.enabled || routine.revision !== occurrence.revision) return;
   const result = await ctx.commands.execute(notify, {
     params: {
       routineId: occurrence.routineId,

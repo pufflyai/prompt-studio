@@ -5,7 +5,7 @@ import { runIndex } from "./indexes";
 import { applyMemory } from "./memory";
 import { routineFixture } from "./routine.test-fixture";
 import { routineIndex } from "./routine-indexes";
-import { createRoutine, dispatchOccurrence, reconcileRoutine } from "./routines";
+import { createRoutine, dispatchOccurrence, pauseRoutine, reconcileRoutine } from "./routines";
 import { refreshRun, retrySavedRun, wakeAgent } from "./runs";
 
 test("Activity admission returns its receipt without navigating away from a later task draft", async () => {
@@ -461,8 +461,14 @@ test.each([
   "multibyte",
   "quiet",
   "legacy",
+  "paused",
 ])("Activity and delivery respect the model's %s choice", async (choice) => {
-  const messages = { legacy: "Choose a time.", short: "Please choose a release window.", multibyte: "朝".repeat(1500) };
+  const messages = {
+    paused: "Needs approval.",
+    legacy: "Choose a time.",
+    short: "Please choose a release window.",
+    multibyte: "朝".repeat(1500),
+  };
   const channel = messages[choice as keyof typeof messages] ?? null;
   const { ctx, agent, receipts } = await routineFixture();
   await ctx.storage.records.defineIndexes([runIndex, routineIndex]);
@@ -588,6 +594,13 @@ test.each([
     expect((await activityList.run(ctx, { agentId: agent.id })).items[0]?.answer?.text).toBe(activity);
     return;
   }
+  if (choice === "paused") {
+    const read = ctx.sessions.getConversation;
+    ctx.sessions.getConversation = async (id) => {
+      await pauseRoutine(ctx, routine.id, routine.revision, false);
+      return read(id);
+    };
+  }
   await reconcileRoutine(worker, routine.id, true);
   if (choice === "multibyte") {
     const read = ctx.sessions.getConversation;
@@ -602,7 +615,7 @@ test.each([
   expect(settled.items[0]?.answer?.text).toBe(activity);
   if (channel) expect(JSON.stringify(settled.items)).not.toContain(channel);
   expect(sent).toEqual(
-    channel
+    channel && choice !== "paused"
       ? [expect.objectContaining({ message: channel, routineId: routine.id, routineRevision: routine.revision })]
       : [],
   );
