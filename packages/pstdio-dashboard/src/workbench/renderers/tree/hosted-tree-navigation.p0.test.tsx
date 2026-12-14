@@ -277,6 +277,7 @@ for (const source of ["home", "folder", "side"] as const)
         pageContext: { page: page("folder"), params: { focus: "retained" } },
       });
       if (source === "side") {
+        if (!host) throw new Error("Expected the Side document's live viewer host");
         expect(w.layout.getLayout().regions.side.widgets).toHaveLength(0);
         expect(viewerHostKey(w, document.widgetId)).toBe(host);
       }
