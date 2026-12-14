@@ -19,6 +19,12 @@ non-ignored new files. Select another checkout with `--path`.
 
 ## Manage project templates
 
+**Cloud Control → Templates** shows each deployed template once, preferring
+its active version. It also shows the test and preview entries from the open
+workspace's `.pstdio/cloud.json`. These rows are marked `project`. Refresh
+the table after editing the file directly. Running another repository with
+`--path` does not add its templates to this project.
+
 Save a test template, a preview template or both in the current project. Saving
 again replaces the selected template. The other entry stays unchanged.
 
