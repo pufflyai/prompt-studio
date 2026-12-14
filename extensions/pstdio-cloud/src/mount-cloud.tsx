@@ -21,7 +21,7 @@ import { useCloud } from "./use-cloud";
 
 const Status = (props: { projectId?: string }) => {
   const { projectId } = props;
-  const { data, online, error } = useCloud(projectId, "status");
+  const { data, online, error } = useCloud(projectId, false);
   return (
     <Button variant="ghost-static" size="xs" tabIndex={-1} h="100dvh" data-testid="cloud-status-item">
       <CloudLabel data={data} online={online} error={error} />

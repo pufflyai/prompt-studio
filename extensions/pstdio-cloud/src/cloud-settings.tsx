@@ -230,7 +230,7 @@ const CloudProjectSettings = (props: {
 export const CloudSettings = (props: { projectId?: string; teamsEnabled: boolean }) => {
   const { projectId, teamsEnabled } = props;
   const { client, t } = useCloudContext();
-  const { data, online, error, refresh } = useCloud(projectId, "settings");
+  const { data, online, error, refresh } = useCloud(projectId, true);
   const [busy, setBusy] = useState<string>();
   const [actionError, setActionError] = useState<ActionError>();
   const run = async (section: string, action: () => Promise<unknown>) => {
