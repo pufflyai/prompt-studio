@@ -1,0 +1,94 @@
+diff --git a/lib/host.d.ts b/lib/host.d.ts
+index f5ccf673a4a4cf355efaecf52a8b41d1514f6dcd..5601001c77e5d23a9783e78cd46d288ad3e10546 100644
+--- a/lib/host.d.ts
++++ b/lib/host.d.ts
+@@ -5,9 +5,10 @@ import { Connection, Guest, Schema } from './types';
+  *
+  * @param guest
+  * @param schema
++ * @param signal cancels the pending handshake
+  * @returns Promise
+  */
+-declare function connect(guest: Guest, schema?: Schema): Promise<Connection>;
++declare function connect(guest: Guest, schema?: Schema, signal?: AbortSignal): Promise<Connection>;
+ declare const _default: {
+     connect: typeof connect;
+ };
+diff --git a/lib/rimless.js b/lib/rimless.js
+index ea26a1ef03a57fd29a105130d56123c51ee425aa..c2c953df05fdcf515d8f1084a4dcbfe532dde25e 100644
+--- a/lib/rimless.js
++++ b/lib/rimless.js
+@@ -211,39 +211,64 @@ function j(e, t) {
+ 		return console.warn("Error checking iframe target:", e), !1;
+ 	}
+ }
+-function M(e, t = {}) {
++function M(e, t = {}, signal) {
+ 	if (!e) throw Error("a target is required");
++	if (signal?.aborted) return Promise.reject(signal.reason);
+ 	let n = _(e), i = n || r() ? e : window;
+-	return new Promise((o) => {
++	return new Promise((o, reject) => {
+ 		let s = d();
++		const removeHandshakeListeners = () => {
++			y(i, x.MESSAGE, c);
++			y(i, x.MESSAGE, l);
++			signal?.removeEventListener("abort", cancelHandshake);
++		};
++		const cancelHandshake = () => {
++			const connection = A[s];
++			if (connection) connection.close();
++			else removeHandshakeListeners();
++			reject(signal.reason);
++		};
+ 		function c(o) {
+ 			let u = n || r() ? e : o.source;
+ 			if (!n && !r() && !j(e, o)) return;
+ 			let d = b(o);
+ 			if (d?.action !== S.HANDSHAKE_REQUEST || A[s]) return;
+ 			let f = a(t), { remote: p, unregisterRemote: m } = E(d.schema, d.methodNames, s, o, i, u), g = w(f, s, i, u, p);
+-			h(u, {
+-				action: S.HANDSHAKE_REPLY,
+-				connectionID: s,
+-				schema: t,
+-				methodNames: Object.keys(f)
+-			}, o.origin), A[s] = {
++			const connection = {
+ 				remote: p,
+ 				close: () => {
+-					delete A[s], y(i, x.MESSAGE, c), y(i, x.MESSAGE, l), m(), g(), n && e.terminate();
++					delete A[s];
++					removeHandshakeListeners();
++					m();
++					g();
++					if (n) e.terminate();
+ 				},
+ 				id: s
+ 			};
++			A[s] = connection;
++			try {
++				h(u, {
++					action: S.HANDSHAKE_REPLY,
++					connectionID: s,
++					schema: t,
++					methodNames: Object.keys(f)
++				}, o.origin);
++			} catch (error) {
++				connection.close();
++				reject(error);
++			}
+ 		}
+ 		v(i, x.MESSAGE, c);
+ 		function l(e) {
+ 			let t = b(e);
+ 			if (t?.action === S.HANDSHAKE_REPLY && s === t.connectionID) {
+ 				if (!A[t.connectionID]) throw Error("Rimless Error: No connection found for this connectionID");
++				signal?.removeEventListener("abort", cancelHandshake);
+ 				return o(A[t.connectionID]);
+ 			}
+ 		}
+ 		v(i, x.MESSAGE, l);
++		signal?.addEventListener("abort", cancelHandshake, { once: true });
+ 	});
+ }
+ var N = { connect: M };
