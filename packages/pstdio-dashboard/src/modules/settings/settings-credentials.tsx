@@ -27,6 +27,7 @@ export const SettingsCredentials = (props: SettingsCredentialFieldsProps) => {
   const save = async (expected: [string, HTMLInputElement][]) => {
     const entries = entered();
     if (
+      isRefetchError ||
       !identity ||
       !entries.length ||
       entries.length !== expected.length ||
@@ -61,19 +62,20 @@ export const SettingsCredentials = (props: SettingsCredentialFieldsProps) => {
     return () => onDraft(undefined);
   }, [scope, onDraft]);
   if (isPending) return <SettingsContentSkeleton />;
-  if (isRefetchError || !permission?.storedNames || !names.length)
-    return (
-      <Stack gap="xs" align="start">
-        <Text role="alert" textStyle="paragraph/XS/regular">
-          {t("projectSettings.extensionsPanel.environmentAccess.loadError")}
-        </Text>
-        <Button size="xs" onClick={() => void refetch()}>
-          {t("opening.retry")}
-        </Button>
-      </Stack>
-    );
+  const retry = (
+    <Stack gap="xs" align="start">
+      <Text role="alert" textStyle="paragraph/XS/regular">
+        {t("projectSettings.extensionsPanel.environmentAccess.loadError")}
+      </Text>
+      <Button size="xs" onClick={() => void refetch()}>
+        {t("opening.retry")}
+      </Button>
+    </Stack>
+  );
+  if (!permission?.storedNames || !names.length) return retry;
   return (
     <Stack gap="sm" key={identity}>
+      {isRefetchError && retry}
       <Text textStyle="label/S/medium">{t("projectSettings.extensionsPanel.environmentAccess.credentials")}</Text>
       <Text textStyle="paragraph/XS/regular" color="fg.muted">
         {t("projectSettings.extensionsPanel.environmentAccess.store", { extension: extensionId })}
@@ -85,7 +87,7 @@ export const SettingsCredentials = (props: SettingsCredentialFieldsProps) => {
             aria-label={props.labels[name]}
             type="password"
             autoComplete="new-password"
-            disabled={disabled}
+            disabled={disabled || isRefetchError}
             placeholder={permission.storedNames?.includes(name) ? "••••••••" : undefined}
             ref={(input) => {
               if (input) fields.current.set(name, input);

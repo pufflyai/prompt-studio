@@ -6,7 +6,7 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { getApiClient } from "@/lib/api";
 import { SettingsCredentials } from "./settings-credentials";
 
-test("a rejected grant refreshes the source before another credential save", async () => {
+test.each([true, false])("a rejected credential save refreshes permissions (temporary outage: %s)", async (outage) => {
   const api = getApiClient().extensions.processEnvironment;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   const key = ["extension-process-environment", "project", "test.tool"];
@@ -22,6 +22,7 @@ test("a rejected grant refreshes the source before another credential save", asy
   client.setQueryData(key, permission);
   const grant = spyOn(api, "grant").mockRejectedValue(new Error("source changed"));
   const get = spyOn(api, "get").mockResolvedValue({ ...permission, sourceIdentity: "new" });
+  if (outage) get.mockRejectedValueOnce(new Error("offline"));
   let draft: { save(): Promise<void> } | undefined;
   const input = { value: "" };
   let tree: ReactTestRenderer | undefined;
@@ -49,6 +50,18 @@ test("a rejected grant refreshes the source before another credential save", asy
     await act(async () => {
       await expect(draft!.save()).rejects.toThrow("source changed");
     });
+    if (outage) {
+      await act(async () => {
+        await Bun.sleep(10);
+      });
+      expect(tree!.root.findAllByType(Input)).toHaveLength(1);
+      expect(tree!.root.findByProps({ role: "alert" })).toBeDefined();
+      await expect(draft!.save()).rejects.toThrow();
+      expect(grant).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        await client.refetchQueries({ queryKey: key });
+      });
+    }
     expect(client.getQueryData(key)).toMatchObject({ sourceIdentity: "new" });
   } finally {
     await act(async () => tree?.unmount());
