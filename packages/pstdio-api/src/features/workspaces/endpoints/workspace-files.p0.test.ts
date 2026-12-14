@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { folderWorkspaceCapabilities } from "pstdio-db";
 import { git } from "pstdio-wt";
@@ -119,7 +119,15 @@ describe("GET /workspaces/:id/files", () => {
     writeFileSync(join(outside, ".gitignore"), "*.tmp\n");
     await git(outside, ["add", ".gitignore"]);
     await git(outside, ["-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-m", "Initial"]);
-    await git(root, ["-c", "protocol.file.allow=always", "submodule", "add", outside, "module"]);
+    const commit = await git(outside, ["rev-parse", "HEAD"]);
+    // Set up the nested checkout and gitlink without running the submodule shell script on Windows.
+    await git(outside, ["worktree", "add", "--detach", join(root, "module"), commit]);
+    writeFileSync(
+      join(root, ".gitmodules"),
+      `[submodule "module"]\n\tpath = module\n\turl = ${relative(root, outside).replaceAll("\\", "/")}\n`,
+    );
+    await git(root, ["add", ".gitmodules"]);
+    await git(root, ["update-index", "--add", "--cacheinfo", `160000,${commit},module`]);
     writeFileSync(join(root, "module/debug.tmp"), "Submodule ignored file");
     const matches = new Map((await list("", "debug")).map((entry) => [entry.path, entry.git_ignored]));
     expect(matches.get("debug.log")).toBe(true);
