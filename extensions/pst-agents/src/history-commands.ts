@@ -1,7 +1,6 @@
 import { defineCommand, l10n, params } from "@pstdio/sdk/extensions";
 import { recallAgent, recallSchema } from "./recall";
 import { isTerminalRequest } from "./run-expiry";
-import { isMatchingRunReceipt } from "./run-schema";
 import { refreshRun } from "./runs";
 
 const runId = params.text({ required: true, label: "Run" });
@@ -25,12 +24,7 @@ export const runsStop = defineCommand({
       throw new Error("Recover the exact request with runs refresh before stopping.");
     if (isTerminalRequest(run)) return run;
     if (run.triggerKind === "scheduled") {
-      const receipt = run.admissionKey ? await ctx.sessions.submissions.get({ key: run.admissionKey }) : null;
-      if (!isMatchingRunReceipt(run, receipt))
-        throw new Error("Confirm the exact wake request before stopping its session.");
-      if (receipt.status === "completed" || receipt.status === "failed" || receipt.status === "cancelled") {
-        return refreshRun(ctx, input.runId);
-      }
+      throw new Error("Open the wake's session to stop the active request.");
     }
     await ctx.sessions.stop(run.sessionId);
     return refreshRun(ctx, input.runId);

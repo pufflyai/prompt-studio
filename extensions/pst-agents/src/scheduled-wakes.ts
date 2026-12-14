@@ -1,6 +1,7 @@
 import { type AutomationRun, type CommandContext, defineCommand, l10n, params } from "@pstdio/sdk/extensions";
 import { z } from "zod";
 import { wakePrompt } from "./commands";
+import { changed } from "./events";
 import { scheduledWakeIndex } from "./indexes";
 import {
   loadAgent,
@@ -73,6 +74,7 @@ export const dispatchScheduledWake = defineCommand({
     );
     // The host may have accepted the task before its submission response was lost.
     const receipt = run.status === "uncertain" ? await retrySavedRun(ctx, run.id, "scheduled") : run;
+    await changed(ctx, wake.agentId).catch(() => undefined);
     if (receipt.status !== "submitted" || !receipt.requestId) {
       throw new Error(receipt.reason ?? `Supervisor has no confirmed request for run ${receipt.id}.`);
     }

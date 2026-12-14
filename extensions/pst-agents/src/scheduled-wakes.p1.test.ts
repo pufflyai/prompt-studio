@@ -331,7 +331,13 @@ test("a confirmed admission refusal needs a new key instead of another dispatch 
     throw error;
   };
   const { wakeId } = await scheduleWake.run(f.ctx, f.task);
+  const activityUpdates: string[] = [];
+  f.ctx.events.emit = async () => {
+    activityUpdates.push((await readRun(f.ctx.storage, wakeId)).status);
+    return { delivered: 1 };
+  };
   await expect(dispatch(f.ctx, wakeId)).rejects.toThrow("Enable the configured harness");
+  expect(activityUpdates).toEqual(["uncertain", "refused"]);
   const opened: string[] = [];
   f.ctx.navigation.open = (target) => {
     if (target.kind === "dialog" && target.resource) opened.push(target.resource.id);
@@ -533,17 +539,16 @@ for (const status of ["completed", "disconnected"] as const) {
   });
 }
 
-test("stopping a scheduled run with no exact receipt cannot stop a later follow-up", async () => {
+test("stopping a scheduled run redirects to the current session without cancelling a follow-up", async () => {
   const f = await fixture();
   const { wakeId } = await scheduleWake.run(f.ctx, f.task);
   await dispatch(f.ctx, wakeId);
-  f.ctx.sessions.submissions.get = async () => null;
   f.ctx.sessions.get = async () => ({ status: "in_progress" }) as never;
   const stopped: string[] = [];
   f.ctx.sessions.stop = async (id) => {
     stopped.push(id);
   };
-  await expect(runsStop.run(f.ctx, { runId: wakeId })).rejects.toThrow("Confirm the exact wake request");
+  await expect(runsStop.run(f.ctx, { runId: wakeId })).rejects.toThrow("Open the wake's session");
   expect(stopped).toEqual([]);
 });
 
