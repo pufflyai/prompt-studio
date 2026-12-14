@@ -4,7 +4,10 @@ export function createPreviewFetch(send: (input: RequestInfo | URL, init?: Reque
   const waiting = new Set<() => void>();
   let active = 0;
   return async (input: RequestInfo | URL, init?: RequestInit) => {
-    const signal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
+    // Send unload-safe writes before the page (and its queue) disappears.
+    const request = input instanceof Request ? input : undefined;
+    if (init?.keepalive ?? request?.keepalive) return send(input, init);
+    const signal = init?.signal === undefined ? request?.signal : init.signal;
     signal?.throwIfAborted();
     if (active < 5) active++;
     else {
