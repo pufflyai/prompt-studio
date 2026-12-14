@@ -40,6 +40,8 @@ export interface ChatPanelProps extends ChatLinkProps {
   historyMessages?: SessionMessage[];
   loading?: boolean;
   streaming?: boolean;
+  /** Hide response activity between turns without disabling controls for the open run. */
+  turnIdle?: boolean;
   /** Current run start in milliseconds. Without an anchor, elapsed time starts when streaming mounts. */
   streamingStartedAt?: number;
   emptyStateTitle: string;
@@ -235,7 +237,8 @@ export const ChatPanel = (props: ChatPanelProps) => {
     showAgentQuestionAlongsideDraft,
     agentQuestionSubmitDisabled,
   );
-  const showWorkingIndicator = streaming && !workspaceInitializing && !activeQuestionPrompt && !approvalActive;
+  const showWorkingIndicator =
+    streaming && !props.turnIdle && !workspaceInitializing && !activeQuestionPrompt && !approvalActive;
   const isMessageViewportReady = !messageListIdentity || readyMessageListKey === messageListIdentity;
   const onVisibleMessageIdsChange = useChatVisibility(
     props,

@@ -18,6 +18,8 @@ const deploymentSchema = z.object({
   managerOrigin: z.url(),
 });
 export class MonitoringAccessError extends Error {}
+export class MonitoringNotConfiguredError extends MonitoringAccessError {}
+export class MonitoringUnavailableError extends Error {}
 
 export const openMonitoring = async (ctx: CommandContext) => {
   await localOnly(ctx);
@@ -46,8 +48,9 @@ export const openMonitoring = async (ctx: CommandContext) => {
       if (status === 401)
         throw new MonitoringAccessError("Sign in to the selected Cloud deployment to view monitoring.");
       if (status === 403) throw new MonitoringAccessError("Cloud monitoring is restricted to deployment operators.");
-      if (status === 404)
-        throw new MonitoringAccessError("Monitoring is unavailable on the selected Cloud deployment.");
+      if (status === 404 && path === "/health")
+        throw new MonitoringNotConfiguredError("Monitoring is unavailable on the selected Cloud deployment.");
+      if (status >= 500) throw new MonitoringUnavailableError("Monitoring query unavailable");
       if (status !== 200 || body === undefined) throw new Error("Monitoring query unavailable");
       return body;
     } finally {

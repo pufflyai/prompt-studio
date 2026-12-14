@@ -5,7 +5,9 @@ import { ParamEditor } from "@pstdio/ui/param-editor";
 import type { ComponentProps } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { createWorkbench, getWorkbenchRenderers, type WorkbenchCore } from "../../model";
-import { SettingsPageContext } from "../../shell/settings/settings-page-context";
+import { getWorkbenchLocalization } from "../../model/shared/localization";
+import { settingsLeaveGuard } from "../../shell/settings/settings-leave-guard";
+import { type SettingsCredentialFieldsProps, SettingsPageContext } from "../../shell/settings/settings-page-context";
 import { useRendererRead } from "../use-renderer-read";
 import { WorkbenchControlsView } from "./controls-view";
 
@@ -168,4 +170,164 @@ test("native mutation admission spans peer cores and parameter variants for one 
     tree = undefined;
     queries.dispose();
   }
+});
+
+test("refresh updates untouched controls while keeping the revision of an unsaved settings edit", async () => {
+  environment.IS_REACT_ACT_ENVIRONMENT = true;
+  const core = createWorkbench();
+  cores.push(core);
+  const registry = getWorkbenchRenderers(core);
+  let language: string | undefined;
+  let saved = { channel: "first", branch: "main", revision: "a" };
+  const writes: unknown[] = [];
+  const saving = Promise.withResolvers<void>();
+  registry.registerControlsRenderer({
+    id: "settings",
+    title: "Settings",
+    executeQuery: (_resource, _signal, _params, _credentials, locale) => {
+      language = locale;
+      return {
+        params: [{ id: "channel", type: "text", name: "Channel", singleLine: true, defaultValue: "" }],
+        groups: [
+          {
+            id: "workflow",
+            title: "Workflow",
+            params: [{ id: "branch", name: "Branch", type: "text", singleLine: true, defaultValue: "main" }],
+          },
+        ],
+        values: saved,
+      };
+    },
+    apply: async ({ values }) => {
+      writes.push(values);
+      await saving.promise;
+    },
+  });
+  const editor = () => tree!.root.findByType(ParamEditor).props as ComponentProps<typeof ParamEditor>;
+  await act(async () => {
+    tree = create(
+      <ChakraProvider value={psTheme}>
+        <SettingsPageContext value={{ workbench: core, title: "Settings" }}>
+          <WorkbenchControlsView
+            workbench={core}
+            contribution={registry.getControlsRenderer("settings")!}
+            placement={{ instanceId: "one", panelId: "settings", closable: false }}
+          />
+        </SettingsPageContext>
+      </ChakraProvider>,
+    );
+  });
+  await act(async () => {
+    editor().onChange?.("channel", "mine");
+  });
+  const localization = getWorkbenchLocalization();
+  const previous = localization.language;
+  try {
+    await act(async () => {
+      await localization.changeLanguage("fr");
+    });
+    expect(language).toBe("fr");
+    expect(editor().defaultValues?.channel).toBe("mine");
+  } finally {
+    await act(async () => {
+      await localization.changeLanguage(previous);
+    });
+  }
+  saved = { channel: "other", branch: "trunk", revision: "b" };
+  await act(async () => registry.refreshControlsRenderer("settings"));
+  let submitted: void | Promise<void>;
+  await act(async () => {
+    submitted = settingsLeaveGuard(core).getActions()!.save();
+  });
+  const blockedDuringSave = editor().readOnly;
+  await act(async () => {
+    saving.resolve();
+    await submitted;
+  });
+  expect(blockedDuringSave).toBe(true);
+  expect(editor().readOnly).toBe(false);
+  expect(writes).toEqual([{ channel: "mine", branch: "trunk", revision: "a" }]);
+  expect(editor().defaultValues).toEqual(saved);
+});
+
+test("settings save and reset credential-only edits outside extension values", async () => {
+  environment.IS_REACT_ACT_ENVIRONMENT = true;
+  const core = createWorkbench();
+  cores.push(core);
+  const registry = getWorkbenchRenderers(core);
+  const writes: unknown[] = [];
+  let readOnly = false;
+  let rejectApply = true;
+  let labels: Record<string, string> = { GH_TOKEN: "Token" };
+  const CredentialFields = (_props: SettingsCredentialFieldsProps) => null;
+  registry.registerControlsRenderer({
+    id: "settings",
+    title: "Settings",
+    queryScope: { projectId: "project", extensionId: "example" },
+    executeQuery: () => ({
+      params: [{ id: "channel", type: "text", name: "Channel", singleLine: true, defaultValue: "" }],
+      values: { channel: "first" },
+      readOnly,
+      credentialFields: labels,
+    }),
+    apply: async ({ values, validateOnly }) => {
+      if (validateOnly) {
+        writes.push("validate");
+        return;
+      }
+      if (rejectApply) throw new Error("apply failed");
+      writes.push(values);
+    },
+  });
+  await act(async () => {
+    tree = create(
+      <ChakraProvider value={psTheme}>
+        <SettingsPageContext value={{ workbench: core, title: "Settings", credentialFields: CredentialFields }}>
+          <WorkbenchControlsView
+            workbench={core}
+            contribution={registry.getControlsRenderer("settings")!}
+            placement={{ instanceId: "one", panelId: "settings", closable: false }}
+          />
+        </SettingsPageContext>
+      </ChakraProvider>,
+    );
+  });
+  const fields = () => tree!.root.findByType(CredentialFields);
+  const actions = () => settingsLeaveGuard(core).getActions()!;
+  const enter = () =>
+    act(async () => {
+      fields().props.onDraft({
+        save: async () => {
+          writes.push("host");
+        },
+      });
+    });
+  const original = fields();
+  expect(original.props).toMatchObject({ projectId: "project", extensionId: "example" });
+  await enter();
+  expect(actions().dirty).toBe(true);
+  await act(async () => actions().reset());
+  expect(fields()).not.toBe(original);
+  expect(actions().dirty).toBe(false);
+  expect(writes).toEqual([]);
+  await enter();
+  await act(async () => {
+    await expect(Promise.resolve(actions().save())).rejects.toThrow("apply failed");
+  });
+  expect(writes).toEqual(["validate", "host"]);
+  expect(actions().dirty).toBe(true);
+  rejectApply = false;
+  await act(async () => actions().save());
+  expect(writes).toEqual(["validate", "host", { channel: "first" }]);
+  expect(actions().dirty).toBe(false);
+  await enter();
+  readOnly = true;
+  await act(async () => registry.refreshControlsRenderer("settings"));
+  expect(actions().disabled).toBe(true);
+  await act(async () => actions().reset());
+  expect(actions().dirty).toBe(false);
+  expect(writes).toHaveLength(3);
+  labels = {};
+  await act(async () => registry.refreshControlsRenderer("settings"));
+  expect(tree!.root.findAllByType(CredentialFields)).toHaveLength(0);
 });

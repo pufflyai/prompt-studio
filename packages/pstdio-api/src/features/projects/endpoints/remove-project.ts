@@ -5,7 +5,7 @@ import { cloudMembershipUnverified } from "../../../services/account/account-sta
 import type { AppRouteHandler } from "../../../types";
 import { resolvePstdioHome } from "../../extensions/install-extension-source";
 import { removeProjectAfterProvisioning } from "../../workspaces/provision-coordinator";
-import { cleanupProjectArtifacts } from "../cleanup-project";
+import { cleanupProjectArtifacts, revokeProjectEnvironment } from "../cleanup-project";
 import type { ProjectsRouteDeps } from "../deps";
 import { notFoundResponseSchema } from "../dto";
 import { withFolderCreation } from "../project-folder";
@@ -80,6 +80,7 @@ const deleteProjectData = async (deps: ProjectsRouteDeps, id: string, folder?: s
     ),
   );
   if (!removeConnectionSecrets) return false;
+  await revokeProjectEnvironment(deps, id);
   await deps.accountService
     .forgetLocalProject(id)
     .catch((error) =>

@@ -12,12 +12,25 @@ export const extensionProcessEnvironmentPermissionSchema = z.object({
   requested: z.array(z.string()),
   /** Requested names the user allowed for this source and project. */
   granted: z.array(z.string()),
+  /** Names with a value held in the local operating system credential store. */
+  storedNames: z.array(variableNameSchema).optional(),
   /** A grant exists for earlier source content and must be given again. */
   stale: z.boolean(),
 });
 
 export const grantExtensionProcessEnvironmentSchema = z.object({
   names: z.array(variableNameSchema).min(1),
+  /** Write-only. Providing values preserves other grants and credentials for the same source. */
+  credentials: z
+    .record(
+      variableNameSchema,
+      z
+        .string()
+        .min(1)
+        .max(8192)
+        .regex(/^[^\0]+$/),
+    )
+    .optional(),
   /** The `sourceIdentity` the person saw when choosing names. */
   sourceIdentity: z.string().min(1),
 });

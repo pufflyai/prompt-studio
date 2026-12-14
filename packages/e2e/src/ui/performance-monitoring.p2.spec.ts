@@ -5,6 +5,11 @@ import { uiOrigin as apiBase } from "../ui-server";
 // Prompt Studio Performance Monitoring measures while it is loaded; there is no separate switch.
 const meter = (page: Page) => page.frameLocator('iframe[title="Performance"]').getByTestId("performance-status-item");
 
+interface PerformanceOperation {
+  operation: string;
+  requestId: string;
+}
+
 test("measures while the Performance Monitoring extension is loaded and shows its details", async ({
   page,
   request,
@@ -14,7 +19,7 @@ test("measures while the Performance Monitoring extension is loaded and shows it
   ).json();
   await page.addInitScript((projectId: string) => {
     if (window !== window.top) return;
-    const operations: string[] = [];
+    const operations: PerformanceOperation[] = [];
     Reflect.set(window, "performanceDetailsOperations", operations);
     window.addEventListener("message", (event) => {
       const details = document.querySelector<HTMLIFrameElement>('iframe[title="Performance details"]');
@@ -26,8 +31,10 @@ test("measures while the Performance Monitoring extension is loaded and shows it
       )
         return;
       const request = message.args?.[0];
-      if (request?.method === "performance.read" && request.params.operation === "query")
-        operations.push(request.params.query.operation);
+      if (request?.method === "performance.read" && request.params.operation === "query") {
+        const { operation, requestId } = request.params.query;
+        operations.push({ operation, requestId });
+      }
     });
     localStorage.setItem("onboarding-complete", "true");
     localStorage.setItem("react-scan-options", JSON.stringify({ enabled: true }));
@@ -38,10 +45,14 @@ test("measures while the Performance Monitoring extension is loaded and shows it
   await expect(meter(page).getByTestId("performance-status-fps")).toBeVisible();
   const details = page.frameLocator('iframe[title="Performance details"]').getByTestId("performance-popover");
   const preparedFrame = page.locator('iframe[title="Performance details"]');
-  await expect(preparedFrame).toHaveCount(0);
-  await expect(details).toHaveCount(0);
-  const operations = () => page.evaluate(() => Reflect.get(window, "performanceDetailsOperations") as string[]);
-  expect(await operations()).not.toContain("observe");
+  const highlighting = details.getByRole("checkbox", { name: "Highlight React renders", includeHidden: true });
+  await expect(highlighting).toBeEnabled();
+  await expect(preparedFrame).toBeHidden();
+  const operations = () =>
+    page.evaluate(() => Reflect.get(window, "performanceDetailsOperations") as PerformanceOperation[]);
+  const observations = async () => (await operations()).filter(({ operation }) => operation === "observe");
+  await expect.poll(async () => (await operations()).map(({ operation }) => operation)).toContain("read");
+  expect(await observations()).toHaveLength(0);
   await page.locator("footer").getByRole("button", { name: "Performance", exact: true }).click();
   await expect(preparedFrame).toHaveCount(1);
   // The guest scrolls within a bounded viewport even as readings grow.
@@ -54,9 +65,9 @@ test("measures while the Performance Monitoring extension is loaded and shows it
     )
     .toBe(true);
   await expect.poll(() => details.evaluate(() => document.visibilityState)).toBe("visible");
-  await expect.poll(operations).toContain("observe");
+  await expect.poll(observations).toHaveLength(1);
+  const [firstObservation] = await observations();
   await expect(details.getByText("CPU is measured in the desktop app", { exact: true })).toBeVisible();
-  const highlighting = details.getByRole("checkbox", { name: "Highlight React renders" });
   await expect(highlighting).toBeEnabled();
   await expect(highlighting).not.toBeChecked();
   // Critical: the extension controls the workbench's scanner, not its own iframe.
@@ -71,16 +82,12 @@ test("measures while the Performance Monitoring extension is loaded and shows it
   await expect(detailFrame).toBeHidden();
   await expect(page.locator("canvas[data-react-scan]")).toBeVisible();
   await expect.poll(() => details.evaluate(() => document.visibilityState)).toBe("hidden");
-  await expect.poll(operations).toContain("close");
+  await expect.poll(operations).toContainEqual({ operation: "close", requestId: firstObservation!.requestId });
   expect(await loadedFrame!.evaluate((frame) => frame.isConnected)).toBe(true);
   await page.locator("footer").getByRole("button", { name: "Performance", exact: true }).click();
   await expect(details).toBeVisible();
-  await expect
-    .poll(async () => {
-      const seen = await operations();
-      return seen.lastIndexOf("observe") > seen.lastIndexOf("close");
-    })
-    .toBe(true);
+  await expect.poll(observations).toHaveLength(2);
+  expect((await observations())[1]?.requestId).not.toBe(firstObservation!.requestId);
   expect(await detailFrame.evaluate((frame, original) => frame === original, loadedFrame)).toBe(true);
   await expect(highlighting).toBeChecked();
   await details.getByText("Highlight React renders", { exact: true }).click();

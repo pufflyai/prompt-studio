@@ -153,6 +153,17 @@ export const hostStartedGrants = (
       }
     : {};
 
+export const credentialEnvironment = (
+  host: NodeJS.ProcessEnv,
+  saved: Record<string, string>,
+  platform: NodeJS.Platform,
+) => {
+  if (platform !== "win32") return { ...host, ...saved };
+  const overrides = new Set(Object.keys(saved).map((name) => name.toUpperCase()));
+  const inherited = Object.entries(host).filter(([name]) => !overrides.has(name.toUpperCase()));
+  return { ...Object.fromEntries(inherited), ...saved };
+};
+
 export const createProcessApi = (options: ProcessApiOptions = {}): CommandRunnerEnvironment["process"] => {
   const spawner = options.spawner ?? Bun.spawn;
   const signal = options.scope?.signal;
@@ -184,14 +195,14 @@ export const createProcessApi = (options: ProcessApiOptions = {}): CommandRunner
   // it back to the extension through the result.
   const prepareEnvironment = async (input: ProcessRunInput, active = ensureActive) => {
     // A granted name the host has no value for is skipped rather than failing a host-started process.
-    const names =
-      input.envFromHost ?? (await options.grantedNames?.())?.filter((name) => process.env[name] !== undefined) ?? [];
-    if (names.length === 0)
-      return {
-        env: { ...options.defaultEnvironment, ...createExtensionProcessEnvironment(process.env, input.env) },
-        hide: (text: string) => text,
-        granted: [] as string[],
-      };
+    const names = input.envFromHost ?? (await options.grantedNames?.()) ?? [];
+    const ungranted = () => ({
+      env: { ...options.defaultEnvironment, ...createExtensionProcessEnvironment(process.env, input.env) },
+      hide: (text: string) => text,
+      granted: [] as string[],
+      lease: undefined,
+    });
+    if (names.length === 0) return ungranted();
     if (!options.hostEnvironment)
       throw new ProcessEnvironmentPermissionError(
         "process_environment_not_granted",
@@ -199,12 +210,24 @@ export const createProcessApi = (options: ProcessApiOptions = {}): CommandRunner
       );
     const lease = await options.hostEnvironment(names);
     try {
+      const saved = await lease.readCredentials();
+      const available =
+        input.envFromHost ?? names.filter((name) => process.env[name] !== undefined || Object.hasOwn(saved, name));
       active();
+      if (!available.length) {
+        lease.release();
+        return ungranted();
+      }
       const env = {
         ...options.defaultEnvironment,
-        ...createExtensionProcessEnvironment(process.env, input.env, process.platform, names),
+        ...createExtensionProcessEnvironment(
+          credentialEnvironment(process.env, saved, process.platform),
+          input.env,
+          process.platform,
+          available,
+        ),
       };
-      const requested = new Set(names.map((name) => name.toUpperCase()));
+      const requested = new Set(available.map((name) => name.toUpperCase()));
       const secrets = Object.entries(env).flatMap(([name, value]) =>
         requested.has(name.toUpperCase()) && value ? [value] : [],
       );

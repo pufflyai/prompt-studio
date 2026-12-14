@@ -7,13 +7,13 @@ import type { ProviderQuotas } from "./shared";
 
 const readings = [
   { id: "claude", label: "Claude Code", short: "Claude", icon: "sparkles", session: 72, week: 84 },
-  { id: "opencode", label: "OpenCode", short: "OpenCode", icon: "terminal", session: 4, week: 43 },
+  { id: "opencode", label: "OpenCode", short: "OpenCode", icon: "terminal", week: 43 },
 ].map(({ session, week, ...reading }) => ({
   ...reading,
   status: "available",
   checkedAt: "2026-11-30T12:00:00.000Z",
   limits: [
-    { id: "five_hour", label: "5-hour window", remainingPercent: session },
+    ...(session === undefined ? [] : [{ id: "five_hour", label: "5-hour window", remainingPercent: session }]),
     { id: "seven_day", label: "Weekly", remainingPercent: week },
   ],
 })) satisfies ProviderQuotas[];

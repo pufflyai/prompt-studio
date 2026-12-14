@@ -34,6 +34,7 @@ export function PreviewHeader({ t, dirty, onReset, onSave }: PreviewHeaderProps)
       <ChannelList
         t={t}
         dirty={dirty}
+        agentId="project-agent"
         data={{ context: "preview", items, unavailable: false }}
         onSave={async (channel, enabled) => {
           const updated = { ...channel, enabled, stale: false };

@@ -7,8 +7,6 @@ import {
 } from "@/shared/extensions/extension-readiness";
 import { createLevelNavigation, type WorkbenchModuleContext } from "@/workbench/public/index";
 
-const sectionDefaults = new WeakMap<WorkbenchModuleContext, Set<string>>();
-
 // Mode and page contributions share one host navigation view.
 export const updateDashboardSidenav = (
   ctx: WorkbenchModuleContext,
@@ -22,17 +20,11 @@ export const updateDashboardSidenav = (
   if ("selectedNode" in options) {
     ctx.treeViews.setSelectedNode(dashboardWidgetIds.dashboardSidenav, options.selectedNode ?? undefined, stateScope);
   }
-  let defaults = sectionDefaults.get(ctx);
-  if (!defaults) {
-    defaults = new Set();
-    sectionDefaults.set(ctx, defaults);
-  }
-  for (const sectionId of navigation.getDefaultExpandedSectionIds()) {
-    const key = JSON.stringify([stateScope, sectionId]);
-    if (stateScope && defaults.has(key)) continue;
-    defaults.add(key);
-    ctx.treeViews.setSectionExpanded(dashboardWidgetIds.dashboardSidenav, sectionId, true, stateScope);
-  }
+  ctx.treeViews.expandSections(
+    dashboardWidgetIds.dashboardSidenav,
+    navigation.getDefaultExpandedSectionIds(),
+    stateScope,
+  );
   ctx.views.refreshView(dashboardWidgetIds.dashboardSidenav);
 };
 // Selecting a node is best-effort: routes call this before the sidenav widget is guaranteed to

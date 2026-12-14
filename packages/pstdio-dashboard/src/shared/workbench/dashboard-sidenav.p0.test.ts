@@ -128,12 +128,11 @@ describe("registerDashboardSidenav", () => {
       defaultExpandedSectionIds: ["files", "sessions"],
       getSections: () => [],
     });
-    expect(
-      workbench.treeViews.getTreeState(
-        dashboardWidgetIds.dashboardSidenav,
-        createLevelNavigation(workbench).getStateScope(),
-      ).expandedSectionIds,
-    ).toEqual(["files", "sessions"]);
+    const expanded = () => workbench.treeViews.getTreeState(dashboardWidgetIds.dashboardSidenav).expandedSectionIds;
+    expect(expanded()).toEqual(["files", "sessions"]);
+    workbench.treeViews.setSectionExpanded(dashboardWidgetIds.dashboardSidenav, "files", false);
+    updateDashboardSidenav(workbench);
+    expect(expanded()).toEqual(["sessions"]);
   });
   test("applies page navigation defaults when the page becomes active", async () => {
     const workbench = createWorkbench();

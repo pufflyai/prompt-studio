@@ -49,6 +49,7 @@ resource "helm_release" "support" {
       name  = var.system_pool.name
       label = var.system_pool.label
     }
+    workspacePoolName = var.workspace_pool.name
     database = {
       proxyServiceAccount = google_service_account.sql_proxy.email
       connectionName      = try(var.sql_restore.switch_proxy, false) ? var.sql_restore.connection_name : google_sql_database_instance.cloud.connection_name

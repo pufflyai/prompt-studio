@@ -1,24 +1,19 @@
 import "@pstdio/ui/style.css";
-import { Box, Button, ChakraProvider, Flex, HStack, Input, Stack, Table, Text } from "@chakra-ui/react";
+import { Box, Button, ChakraProvider, Flex, HStack, Input, Stack, Text } from "@chakra-ui/react";
 import { accountEvents, createWebviewClient, defineExtensionView } from "@pstdio/sdk/extensions";
 import { useWebviewScope } from "@pstdio/sdk/extensions/react";
-import { Chip, DeleteConfirmationModal, psTheme, ScrollArea, SimpleCard, SimpleCardBody } from "@pstdio/ui";
+import { DeleteConfirmationModal, psTheme, ScrollArea } from "@pstdio/ui";
 import { SelectionInput } from "@pstdio/ui/param-editor";
 import { type RefObject, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import type { acknowledgeDeployedLaunch, deployedTemplateChoices, launchDeployedWorkspace } from "./deployed-launch";
 import type { stopDeployedWorkspace } from "./deployed-machine";
 import type { DeployedMachineRow, deployedMachinesCommands } from "./deployed-machines-commands";
-import {
-  type DeployedMachineFilters,
-  deployedMachineFilterOptions,
-  emptyDeployedMachineFilters,
-  filterDeployedMachines,
-} from "./deployed-machines-filters";
+import { DeployedMachinesTable } from "./deployed-machines-table";
 import { watchDeployedMachines } from "./deployed-refresh";
 import { deployedMachinePageRef, deployedPageRef, workspaceMutationSignIn } from "./lab-navigation";
 import { changed } from "./resources";
-import { MonitoringError, type Translate } from "./workspace-monitoring-ui";
+import { MonitoringError } from "./workspace-monitoring-ui";
 
 type TemplateChoices = Awaited<ReturnType<typeof deployedTemplateChoices.run>>;
 
@@ -30,34 +25,6 @@ type CommandDefinitions = typeof deployedMachinesCommands & {
 };
 
 const message = (failure: unknown) => (failure instanceof Error ? failure.message : String(failure));
-
-interface FilterSelectProps {
-  id: keyof DeployedMachineFilters;
-  label: string;
-  value: string;
-  options: { value: string; label: string }[];
-  t: Translate;
-  onChange(value: string): void;
-}
-
-function FilterSelect(props: FilterSelectProps) {
-  const { id, label, value, options, t, onChange } = props;
-  const all = t("cloud-workspaces.all", "All");
-  return (
-    <Box minW="9rem">
-      <SelectionInput
-        id={id}
-        name={label}
-        description=""
-        defaultValue={value}
-        placeholder={all}
-        options={[{ id: "", name: all }, ...options.map((option) => ({ id: option.value, name: option.label }))]}
-        fullWidth
-        onChange={(_id, next) => onChange(typeof next === "string" ? next : "")}
-      />
-    </Box>
-  );
-}
 
 interface LaunchIntent {
   template: string;
@@ -173,7 +140,6 @@ export default defineExtensionView({
       const props = useSyncExternalStore(propsStore.subscribe, propsStore.get);
       const controller = props.resource;
       const [rows, setRows] = useState<DeployedMachineRow[]>();
-      const [filters, setFilters] = useState(emptyDeployedMachineFilters);
       // A background read replaces only its own error, so an action error stays until dismissed.
       const [listError, setListError] = useState<string>();
       const [actionError, setActionError] = useState<string>();
@@ -259,11 +225,8 @@ export default defineExtensionView({
         reload.current();
       };
 
-      const options = deployedMachineFilterOptions(rows ?? [], filters);
-      const visible = filterDeployedMachines(rows ?? [], filters);
-      const filtered = Boolean(filters.state || filters.reason || filters.template);
       const parent = controller ? { kind: "page" as const, page: deployedPageRef, resource: controller } : undefined;
-      const createdAt = new Intl.DateTimeFormat(context.locale, { dateStyle: "medium", timeStyle: "short" });
+      const machinesTitle = t("cloud-workspaces.machines", "Machines");
       const shutDown = t("cloud-workspaces.shut-down-workspace", "Shut down");
 
       const open = (row: DeployedMachineRow) =>
@@ -278,156 +241,84 @@ export default defineExtensionView({
 
       return (
         <Box h="100dvh" display="flex" flexDirection="column" minW="0" bg="bg" color="fg">
-          <Stack p="md" gap="sm" flexShrink={0} borderBottomWidth="1px">
-            <Flex justify="space-between" align="center" gap="sm" wrap="wrap">
-              <Text textStyle="label/S/medium">{t("cloud-workspaces.machines", "Machines")}</Text>
-              <HStack gap="xs">
-                <Button size="xs" onClick={() => void openLaunch()}>
-                  {t("cloud-workspaces.launch-workspace", "Launch workspace")}
-                </Button>
-                <Button size="xs" variant="ghost" onClick={() => reload.current()}>
-                  {t("cloud-workspaces.refresh", "Refresh")}
-                </Button>
-              </HStack>
-            </Flex>
-            {launching && (
-              <HStack align="end" gap="xs" wrap="wrap">
-                <Box minW="12rem">
-                  <SelectionInput
-                    id="template"
-                    name={t("cloud-workspaces.template", "Template")}
-                    description=""
-                    defaultValue={template}
-                    options={(templates ?? []).map((choice) => ({ id: choice.value, name: choice.label }))}
-                    searchable
-                    fullWidth
-                    onChange={(_id, next) => setTemplate(typeof next === "string" ? next : "")}
-                  />
-                </Box>
-                <Stack gap="2xs" minW="12rem">
-                  <Text textStyle="label/XS" color="fg.muted">
-                    {t("cloud-workspaces.workspace-name", "Workspace name")}
-                  </Text>
-                  <Input
-                    size="sm"
-                    value={name}
-                    aria-label={t("cloud-workspaces.workspace-name", "Workspace name")}
-                    placeholder={t("cloud-workspaces.workspace-name-optional", "Optional")}
-                    onChange={(event) => setName(event.target.value)}
-                  />
-                </Stack>
-                <Button size="sm" disabled={!template || submitting} onClick={() => void launch()}>
-                  {t("cloud-workspaces.launch", "Launch")}
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => setLaunching(false)}>
-                  {t("cloud-workspaces.cancel", "Cancel")}
-                </Button>
-              </HStack>
-            )}
-            <HStack gap="sm" wrap="wrap">
-              <FilterSelect
-                id="state"
-                label={t("cloud-workspaces.state", "State")}
-                value={filters.state ?? ""}
-                options={options.states}
-                t={t}
-                onChange={(state) => setFilters((current) => ({ ...current, state: state || undefined }))}
-              />
-              <FilterSelect
-                id="reason"
-                label={t("cloud-workspaces.reason", "Reason")}
-                value={filters.reason ?? ""}
-                options={options.reasons.map((value) => ({ value, label: value }))}
-                t={t}
-                onChange={(reason) => setFilters((current) => ({ ...current, reason: reason || undefined }))}
-              />
-              <FilterSelect
-                id="template"
-                label={t("cloud-workspaces.template", "Template")}
-                value={filters.template ?? ""}
-                options={options.templates.map((value) => ({ value, label: value }))}
-                t={t}
-                onChange={(template) => setFilters((current) => ({ ...current, template: template || undefined }))}
-              />
-            </HStack>
-          </Stack>
-          <ScrollArea flex="1" minH="0">
-            <Stack p="md" gap="md">
-              {actionError && <MonitoringError message={actionError} t={t} dismiss={() => setActionError(undefined)} />}
-              {listError && (
-                <MonitoringError
-                  message={listError}
-                  t={t}
-                  retry={() => reload.current()}
-                  dismiss={() => setListError(undefined)}
+          {launching && (
+            <HStack p="md" flexShrink={0} borderBottomWidth="1px" align="end" gap="xs" wrap="wrap">
+              <Box minW="12rem">
+                <SelectionInput
+                  id="launch-template"
+                  name={t("cloud-workspaces.template", "Template")}
+                  description=""
+                  defaultValue={template}
+                  options={(templates ?? []).map((choice) => ({ id: choice.value, name: choice.label }))}
+                  searchable
+                  fullWidth
+                  onChange={(_id, next) => setTemplate(typeof next === "string" ? next : "")}
                 />
-              )}
-              {!listError && !rows && (
-                <Text role="status" color="fg.muted">
-                  {t("cloud-workspaces.machines-loading", "Loading machines…")}
+              </Box>
+              <Stack gap="2xs" minW="12rem">
+                <Text textStyle="label/XS" color="fg.muted">
+                  {t("cloud-workspaces.workspace-name", "Workspace name")}
                 </Text>
-              )}
-              {rows && visible.length === 0 && (
-                <Text color="fg.muted">
-                  {filtered
-                    ? t("cloud-workspaces.monitoring-no-workspaces", "No workspaces match these filters.")
-                    : t("cloud-workspaces.no-deployed-workspaces", "No workspaces on this controller.")}
-                </Text>
-              )}
-              {visible.length > 0 && (
-                <SimpleCard minW="0">
-                  <SimpleCardBody>
-                    <Box overflowX="auto">
-                      <Table.Root size="sm" aria-label={t("cloud-workspaces.machines", "Machines")}>
-                        <Table.Header>
-                          <Table.Row>
-                            <Table.ColumnHeader>{t("cloud-workspaces.workspace", "Workspace")}</Table.ColumnHeader>
-                            <Table.ColumnHeader>{t("cloud-workspaces.template", "Template")}</Table.ColumnHeader>
-                            <Table.ColumnHeader>{t("cloud-workspaces.state", "State")}</Table.ColumnHeader>
-                            <Table.ColumnHeader>{t("cloud-workspaces.created-at", "Created at")}</Table.ColumnHeader>
-                            <Table.ColumnHeader>{t("cloud-workspaces.reason", "Reason")}</Table.ColumnHeader>
-                            <Table.ColumnHeader />
-                          </Table.Row>
-                        </Table.Header>
-                        <Table.Body>
-                          {visible.map((row) => (
-                            <Table.Row key={row.id}>
-                              <Table.Cell>
-                                <Button variant="plain" size="sm" px="0" onClick={() => open(row)}>
-                                  {row.name}
-                                </Button>
-                              </Table.Cell>
-                              <Table.Cell>{row.version ? `${row.template}@${row.version}` : row.template}</Table.Cell>
-                              <Table.Cell>
-                                <Chip>{row.status}</Chip>
-                              </Table.Cell>
-                              <Table.Cell whiteSpace="nowrap">{createdAt.format(new Date(row.createdAt))}</Table.Cell>
-                              <Table.Cell>{row.reason || "—"}</Table.Cell>
-                              <Table.Cell textAlign="end">
-                                {row.canStop && (
-                                  <Button
-                                    size="xs"
-                                    variant="outline"
-                                    aria-label={`${shutDown} ${row.name}`}
-                                    onClick={() => {
-                                      setStopError(undefined);
-                                      setPendingStop(row);
-                                    }}
-                                  >
-                                    {shutDown}
-                                  </Button>
-                                )}
-                              </Table.Cell>
-                            </Table.Row>
-                          ))}
-                        </Table.Body>
-                      </Table.Root>
-                    </Box>
-                  </SimpleCardBody>
-                </SimpleCard>
-              )}
-            </Stack>
-          </ScrollArea>
+                <Input
+                  size="sm"
+                  value={name}
+                  aria-label={t("cloud-workspaces.workspace-name", "Workspace name")}
+                  placeholder={t("cloud-workspaces.workspace-name-optional", "Optional")}
+                  onChange={(event) => setName(event.target.value)}
+                />
+              </Stack>
+              <Button size="sm" disabled={!template || submitting} onClick={() => void launch()}>
+                {t("cloud-workspaces.launch", "Launch")}
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setLaunching(false)}>
+                {t("cloud-workspaces.cancel", "Cancel")}
+              </Button>
+            </HStack>
+          )}
+          <Flex as="section" aria-label={machinesTitle} flex="1" minH="0" minW="0" direction="column">
+            {(actionError || listError || !rows) && (
+              <ScrollArea maxH="1/2" flexShrink={0}>
+                <Stack p="md" gap="md">
+                  {actionError && (
+                    <MonitoringError message={actionError} t={t} dismiss={() => setActionError(undefined)} />
+                  )}
+                  {listError && (
+                    <MonitoringError
+                      message={listError}
+                      t={t}
+                      retry={() => reload.current()}
+                      dismiss={() => setListError(undefined)}
+                    />
+                  )}
+                  {!listError && !rows && (
+                    <Text role="status" color="fg.muted">
+                      {t("cloud-workspaces.machines-loading", "Loading machines…")}
+                    </Text>
+                  )}
+                </Stack>
+              </ScrollArea>
+            )}
+            <DeployedMachinesTable
+              rows={rows}
+              locale={context.locale}
+              t={t}
+              actions={
+                <>
+                  <Button size="xs" onClick={() => void openLaunch()}>
+                    {t("cloud-workspaces.launch-workspace", "Launch workspace")}
+                  </Button>
+                  <Button size="xs" variant="ghost" onClick={() => reload.current()}>
+                    {t("cloud-workspaces.refresh", "Refresh")}
+                  </Button>
+                </>
+              }
+              onOpen={open}
+              onShutdown={(row) => {
+                setStopError(undefined);
+                setPendingStop(row);
+              }}
+            />
+          </Flex>
           <DeleteConfirmationModal
             open={Boolean(pendingStop)}
             onClose={() => setPendingStop(undefined)}

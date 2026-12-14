@@ -100,7 +100,7 @@ export const microsoftSignIn = (
             email: `${digestCredential(`${issuer}\n${profile.sub}`)}@microsoft.invalid`,
             emailVerified: false,
           },
-          data: profile,
+          data: { ...profile, oid: objectId.data },
         };
       } catch {
         return null;

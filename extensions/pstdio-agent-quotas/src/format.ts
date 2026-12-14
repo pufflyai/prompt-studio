@@ -5,8 +5,7 @@ export const isModelSpecific = (limit: QuotaLimit) =>
   limit.modelFamily !== undefined || /^seven_day_|^model_scoped/.test(limit.id);
 
 /**
- * Picks the 5-hour and the general weekly window. Model-specific weekly windows stay in the popover:
- * without a general one, the weekly value is undefined and the meter shows a dash.
+ * Picks the measured 5-hour and general weekly windows. Model-specific weekly windows stay in the popover.
  */
 export const headlineLimits = (provider: ProviderQuotas) => ({
   session: provider.limits.find((limit) => limit.id === "five_hour" || limit.windowMinutes === 300),

@@ -111,9 +111,11 @@ pst pstdio.agents learning show --proposal-id <proposal>
 pst pstdio.agents reflect --agent-id <agent> --run-id <completed-run> --key <reflection-key>
 ```
 
-## Hourly project check
+## Project checks every two hours
 
-New Supervisors start with **Check project status** enabled. At the top of each UTC hour, Supervisor checks the workplan, investigates blockers, resumes unfinished work where safe, reconciles ticket statuses and follows PRs through validation. The default instructions ask it to escalate critical blockers after trying safe fixes. You can edit the instructions and routine prompt separately.
+New Supervisors check the project every two hours, starting at midnight UTC. The default prompt asks Supervisor to handle work it can, record progress in the workplan and ask one question at a time. If nothing needs your attention, it gives a brief status update. Activity shows the reply and keeps the automation instructions in the underlying session.
+
+Supervisor decides whether to include a separate message for an approved Channels destination. To enable delivery, [configure Supervisor alerts](../pst-channels/README.md#supervisor-alerts). Without approval the reply stays in Activity.
 
 Choose **Pause** under **Routines** to stop future checks, or cancel the next check in **Activity**. Off prevents new work. Missed checks and overlapping runs are skipped. Existing Supervisors keep their saved instructions and schedules when the extension updates.
 

@@ -69,6 +69,7 @@ export type ExtensionServiceDeps = ExtensionChoicePolicy & {
   fileService?: Pick<ReturnType<typeof createFileService>, "remove" | "recoverRemovals">;
   extensionInstancesService: ReturnType<typeof createExtensionInstancesDBService>;
   installedExtensionSourcesService: ReturnType<typeof createInstalledExtensionSourcesDBService>;
+  removeWithCredentials?: (projectId: string, extensionId: string, remove: () => Promise<void>) => Promise<void>;
   extensionUserDataService: ReturnType<typeof createExtensionUserDataDBService>;
   /** Deleting an extension's data waits for a running capture or restore of its project. */
   recovery: Pick<ReturnType<typeof createExtensionStorageDBService>["recovery"], "exclusive">;

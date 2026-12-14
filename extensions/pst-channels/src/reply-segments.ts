@@ -60,10 +60,14 @@ export const finalSlackText = (
   limit = maxSlackMessageLength,
 ) => {
   const ids = new Set(receipt.assistantMessageIds);
+  const seen = new Set(messages.filter((message) => message.role === "assistant").map((message) => message.id));
+  if (receipt.assistantMessageIds.some((id) => !seen.has(id))) return "";
   let last: ConversationMessages[number] | undefined;
   for (let index = messages.length - 1; index >= 0; index--) {
     const message = messages[index];
-    if (message?.role === "assistant" && ids.has(message.id)) {
+    if (message?.role !== "assistant" || !ids.has(message.id)) continue;
+    // Ignore trailing reasoning, but never fall back past a tool to earlier progress.
+    if (message.parts.some((part) => part.type === "tool" || (part.type === "text" && part.text.trim()))) {
       last = message;
       break;
     }

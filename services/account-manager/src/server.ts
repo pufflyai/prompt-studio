@@ -4,6 +4,16 @@ import { createManagerAuthentication } from "./manager-authentication";
 import { createManagerHandler } from "./manager-http";
 
 const number = (name: string) => Number(process.env[name]);
+const readSignInAllowlist = () => {
+  if (process.env.ALLOWED_GOOGLE_SIGN_IN_EMAILS !== undefined)
+    throw new Error("Migrate ALLOWED_GOOGLE_SIGN_IN_EMAILS to SIGN_IN_ALLOWLIST before starting Account Manager");
+  if (process.env.SIGN_IN_ALLOWLIST === undefined) return undefined;
+  try {
+    return JSON.parse(process.env.SIGN_IN_ALLOWLIST);
+  } catch {
+    throw new Error("Invalid SIGN_IN_ALLOWLIST JSON");
+  }
+};
 const telemetry = createServiceTelemetry(process.env, "manager");
 const auth = createManagerAuthentication(
   {
@@ -16,6 +26,7 @@ const auth = createManagerAuthentication(
     projectDeletionRelayToken: process.env.PROJECT_DELETION_RELAY_TOKEN || undefined,
     googleClientId: process.env.GOOGLE_CLIENT_ID ?? "",
     googleClientSecret: process.env.GOOGLE_CLIENT_SECRET ?? "",
+    signInAllowlist: readSignInAllowlist(),
     microsoft:
       process.env.MICROSOFT_CLIENT_ID || process.env.MICROSOFT_CLIENT_SECRET
         ? { clientId: process.env.MICROSOFT_CLIENT_ID ?? "", clientSecret: process.env.MICROSOFT_CLIENT_SECRET ?? "" }

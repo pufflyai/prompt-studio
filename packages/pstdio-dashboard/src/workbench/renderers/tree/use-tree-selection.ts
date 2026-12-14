@@ -6,11 +6,11 @@ import { treeSelectionAncestors } from "./tree-selection-ancestors";
 export const useTreeSelection = (
   workbench: WorkbenchCore,
   treeViewId: string,
-  input: Parameters<typeof resolveTreeListSelection>[0],
+  input: Parameters<typeof resolveTreeListSelection>[0] & { resourceNavigation?: boolean },
   stateScope?: string,
 ) => {
   input = { ...input, resourceReferenceKey: (resource) => workbench.pages.resourceReferenceKey(resource) };
-  const { sections, childrenByNodeId } = input;
+  const { sections, childrenByNodeId, resourceNavigation } = input;
   const selectedNodeIds = resolveTreeListSelection(input);
   const ids = typeof selectedNodeIds === "string" ? [selectedNodeIds] : (selectedNodeIds ?? []);
   const context = JSON.stringify([
@@ -34,7 +34,11 @@ export const useTreeSelection = (
     revealed.current.selections.add(key);
     const trees = getWorkbenchRenderers(workbench);
     for (const id of ancestors.nodes) trees.setNodeExpanded(treeViewId, id, true, stateScope);
-    for (const id of ancestors.sections) trees.setSectionExpanded(treeViewId, id, true, stateScope);
-  }, [workbench, treeViewId, stateScope, context, key, intent, ids, sections, childrenByNodeId]);
+    if (resourceNavigation) {
+      trees.expandSections(treeViewId, ancestors.sections, stateScope);
+    } else {
+      for (const id of ancestors.sections) trees.setSectionExpanded(treeViewId, id, true, stateScope);
+    }
+  }, [workbench, treeViewId, stateScope, context, key, intent, ids, sections, childrenByNodeId, resourceNavigation]);
   return selectedNodeIds;
 };

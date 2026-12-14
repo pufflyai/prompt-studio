@@ -68,7 +68,7 @@ export const cloudView = (screen: "status" | "details" | "settings" | "team") =>
         return (
           <ChakraProvider value={psTheme}>
             <CloudContext value={{ client, t: context.t }}>
-              <Activity mode={visible ? "visible" : "hidden"}>{content}</Activity>
+              {screen === "details" ? content : <Activity mode={visible ? "visible" : "hidden"}>{content}</Activity>}
             </CloudContext>
           </ChakraProvider>
         );

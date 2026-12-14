@@ -12,6 +12,7 @@ gateway:
   gkeHealthChecks: false
 
 manager:
+  restrictSignIn: false
   metricsEnabled: false
   image: ""
   runtimeSecret: ""

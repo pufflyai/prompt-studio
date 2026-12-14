@@ -52,7 +52,7 @@ const patchSink = (signal: AbortSignal, receive: (patch: JsonPatch) => void): Se
   get aborted() {
     return signal.aborted;
   },
-  onAbort: (wake) => signal.addEventListener("abort", wake, { once: true }),
+  onAbort: (wake) => (signal.aborted ? wake() : signal.addEventListener("abort", wake, { once: true })),
   offAbort: (wake) => signal.removeEventListener("abort", wake),
   async sleep() {},
   async write(event, value) {
@@ -317,6 +317,33 @@ test("a followed queue refreshes steering when its harness attaches without a ro
   } finally {
     controller.abort();
     await running;
+    await handle.close();
+  }
+});
+
+test("a reconnect gets the current turn state before the transcript, including a missed resume", async () => {
+  const handle = await createTestApp();
+  try {
+    const { deps } = handle;
+    const project = await deps.projectService.create({ name: "Turn replay" });
+    const row = await deps.sessionService.create({ project_id: project.id, title: "Conversation", agent: "test" });
+    const owner = deps.sessionService.store.create(row.id, inertSessionChannelHooks);
+    const reconnect = async () => {
+      const controller = new AbortController();
+      const turns: unknown[] = [];
+      const sink = patchSink(controller.signal, (patch) => {
+        if (!controller.signal.aborted && patch.path === "/idle_turn") turns.push(patch.value);
+        if (patch.path === "/messages") controller.abort();
+      });
+      await streamSession(row.id, deps, sink, { projectId: project.id, remote: false, harnessId: "test" });
+      return turns;
+    };
+    const idle = { backgroundTasks: [{ id: "watcher", description: "Watch for changes" }] };
+    owner.turns.idle(idle);
+    expect(await reconnect()).toEqual([idle]);
+    owner.turns.busy();
+    expect(await reconnect()).toEqual([null]);
+  } finally {
     await handle.close();
   }
 });
