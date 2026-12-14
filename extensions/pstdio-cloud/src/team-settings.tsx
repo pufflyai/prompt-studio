@@ -17,6 +17,7 @@ import { TeamProjects } from "./team-projects";
 import { TeamTableSearch } from "./team-table";
 
 interface TeamSettingsProps {
+  managedExtensionsEnabled: boolean;
   projectId?: string;
 }
 
@@ -88,6 +89,7 @@ const SignedInTeamSettings = (props: SignedInTeamSettingsProps) => {
   const content = team ? (
     <TeamAdministration key={key} team={team} login={login} refresh={refresh}>
       <SelectedTeam
+        managedExtensionsEnabled={props.managedExtensionsEnabled}
         team={team}
         login={login}
         projectId={projectId}
@@ -130,17 +132,28 @@ const SignedInTeamSettings = (props: SignedInTeamSettingsProps) => {
   );
 };
 
-interface SelectedTeamProps {
+interface SelectedTeamProps extends TeamSettingsProps {
   team: TeamAccount;
   login: DeviceLogin;
-  projectId?: string;
   refresh: () => void;
   selection: ReactNode;
   actions: ReactNode;
 }
-const SelectedTeam = ({ team, login, projectId, refresh, selection, actions }: SelectedTeamProps) => {
+const SelectedTeam = ({
+  team,
+  login,
+  projectId,
+  refresh,
+  selection,
+  actions,
+  managedExtensionsEnabled,
+}: SelectedTeamProps) => {
   const [tab, setTab] = useState<TeamTab>("members");
   const [query, setQuery] = useState("");
+  if (tab === "managed" && !managedExtensionsEnabled) {
+    setTab("members");
+    setQuery("");
+  }
   return (
     <Tabs.Root
       value={tab}
@@ -157,7 +170,7 @@ const SelectedTeam = ({ team, login, projectId, refresh, selection, actions }: S
       gap="0"
     >
       <TeamHeader selection={selection} actions={actions} />
-      <TeamNavigation query={query} onSearch={setQuery} />
+      <TeamNavigation managedExtensionsEnabled={managedExtensionsEnabled} query={query} onSearch={setQuery} />
       <TeamTableSearch value={{ value: query, onValueChange: setQuery }}>
         <Tabs.Content value="members" p="0" flex="1" minH="0" h="full">
           <TeamMembers />
@@ -165,9 +178,11 @@ const SelectedTeam = ({ team, login, projectId, refresh, selection, actions }: S
         <Tabs.Content value="projects" p="0" flex="1" minH="0" h="full">
           <TeamProjects team={team} login={login} refresh={refresh} />
         </Tabs.Content>
-        <Tabs.Content value="managed" p="0" flex="1" minH="0" h="full">
-          <ManagedExtensions team={team} login={login} projectId={projectId} />
-        </Tabs.Content>
+        {managedExtensionsEnabled && (
+          <Tabs.Content value="managed" p="0" flex="1" minH="0" h="full">
+            <ManagedExtensions team={team} login={login} projectId={projectId} />
+          </Tabs.Content>
+        )}
       </TeamTableSearch>
     </Tabs.Root>
   );

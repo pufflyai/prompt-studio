@@ -456,3 +456,54 @@ test("team administration keeps a failed read's retry inside its dialog", async 
   await expect(dialog.getByText("Ownership temporarily unavailable", { exact: false })).toHaveCount(0);
   await expect(dialog.getByRole("button", { name: "Offer ownership", exact: true })).toBeVisible();
 });
+
+test("Cloud settings follows the Teams flag without losing personal Cloud access", async ({ page, request }) => {
+  const fixture = await teamSettingsFixture(page, request);
+  await fixture.open("Teams");
+  await page
+    .getByRole("region", { name: "Settings navigation" })
+    .getByRole("option", { name: "Cloud settings", exact: true })
+    .click();
+  const cloud = await cloudSurface(page);
+  const picker = cloud.getByRole("button", { name: /^Choose team:/ });
+  const access = cloud.getByRole("button", { name: "Project access", exact: true });
+  const create = cloud.getByRole("button", { name: "Create project", exact: true });
+  await expect(access).toBeVisible();
+  await picker.click();
+  await cloud.getByText("Studio Team", { exact: true }).last().click();
+  await expect(create).toBeVisible();
+  expect((await request.patch("/v1/settings", { data: { teams_enabled: false } })).ok()).toBe(true);
+  await expect(picker).toHaveCount(0);
+  await expect(create).toHaveCount(0);
+  await expect(access).toHaveCount(0);
+  await expect(cloud.getByText("Cloud access", { exact: true })).toBeVisible();
+  await expect(cloud.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+  expect((await request.patch("/v1/settings", { data: { teams_enabled: true } })).ok()).toBe(true);
+  await expect(picker).toHaveAccessibleName("Choose team: Personal");
+  await expect(access).toBeVisible();
+});
+
+test("Managed Extensions is independently opt-in and returns to Members when disabled", async ({ page, request }) => {
+  const fixture = await teamSettingsFixture(page, request, { required: true });
+  const team = await fixture.open("Teams");
+  const tab = team.getByRole("tab", { name: "Managed Extensions", exact: true });
+  const members = team.getByRole("tab", { name: "Members", exact: true });
+  const checkbox = team.getByRole("checkbox", { name: "Manage Prompt Studio Cloud", exact: true });
+  const setManaged = async (enabled: boolean) => {
+    expect((await request.patch("/v1/settings", { data: { managed_extensions_enabled: enabled } })).ok()).toBe(true);
+  };
+  await expect(members).toBeVisible();
+  await expect(tab).toHaveCount(0);
+  await setManaged(true);
+  await tab.click();
+  await expect(checkbox).toBeChecked();
+  await setManaged(false);
+  await expect(tab).toHaveCount(0);
+  await expect(checkbox).toHaveCount(0);
+  await expect(members).toHaveAttribute("aria-selected", "true");
+  await expect(team.getByText("Riley Chen", { exact: true })).toBeVisible();
+  await setManaged(true);
+  await tab.click();
+  await expect(checkbox).toBeChecked();
+  expect(fixture.writes).toEqual([]);
+});

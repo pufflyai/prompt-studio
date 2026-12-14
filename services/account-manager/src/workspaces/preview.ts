@@ -6,11 +6,12 @@ export interface WorkspacePreviewOrigins {
   views: URL;
 }
 
-const workspace = z.object({ deadline_at: z.iso.datetime() });
+const workspace = z.object({ external_id: z.string().nullish(), deadline_at: z.iso.datetime() });
 const invitation = z.object({ url: z.url(), expires_at: z.iso.datetime() });
 const previewLeaseMs = 60_000;
 
 export async function openWorkspacePreview(input: {
+  previewReady?: (owner: string, runId: string) => Promise<boolean>;
   origins: WorkspacePreviewOrigins;
   identity: { accountId: string; deviceId: string; expiresAt: string };
   workspaceId: string;
@@ -23,7 +24,13 @@ export async function openWorkspacePreview(input: {
   const path = `/v1/workspaces/${workspaceId}`;
   const detail = await request(path, { signal });
   if (!detail.ok) return detail;
-  const { deadline_at } = workspace.parse(await detail.json());
+  const { deadline_at, external_id } = workspace.parse(await detail.json());
+  const runId = external_id?.match(/^pstdio-preview-([a-f0-9-]{36})$/)?.[1];
+  if (runId && input.previewReady && !(await input.previewReady(identity.accountId, runId)))
+    return Response.json(
+      { error: "Preview is still starting. Try opening it again once the project is listening." },
+      { status: 409 },
+    );
   const now = Date.now();
   const expires = Math.min(
     now + previewLeaseMs,

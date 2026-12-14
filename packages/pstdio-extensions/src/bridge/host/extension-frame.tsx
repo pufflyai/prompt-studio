@@ -22,6 +22,7 @@ import { callFrameCapability, frameSizeCallbacks } from "./frame-capability";
 import { createFrameConnectionLifetime } from "./frame-connection-lifetime";
 import type { HostEventPublisher } from "./host-event-publisher";
 import { extensionIframeAllow } from "./iframe-permissions";
+import { type FrameAssets, withFrameAssets } from "./preview-assets";
 import { frameThemeInit } from "./theme";
 import { useFrameSizing } from "./use-frame-sizing";
 import { useFrameTheme } from "./use-frame-theme";
@@ -175,11 +176,6 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
     const lifetime = createFrameConnectionLifetime(isCurrent);
     connectionLifetimeRef.current = lifetime;
 
-    // Snapshot styles at connect time so subsequent parent re-renders that produce a
-    // new array reference don't affect what we send in init.
-    const stylesAtConnect = view.webview.styles;
-    const moduleUrlAtConnect = view.webview.moduleUrl;
-
     const reportDiagnostics = (diagnostics: WebviewCapabilityDiagnostic[]) => {
       if (diagnostics.length > 0) lifecycleRef.current.onDiagnostics?.(diagnostics);
     };
@@ -235,7 +231,11 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
         callFrameCapability(iframe, iframeRef.current, connectedWindow, () => createCapabilityGate().call(request)),
     } satisfies GuestApi;
 
-    const connect = () => {
+    const reportError = (error: unknown) => {
+      if (isCurrent()) lifecycleRef.current.onError?.(normalizeRuntimeError(error));
+    };
+    const connect = ({ runtimeUrl, moduleUrl, styles, html }: FrameAssets) => {
+      if (!isCurrent()) return;
       initializedRef.current = false;
       remoteRef.current = null;
 
@@ -243,7 +243,8 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
       // A sandboxed iframe without allow-same-origin posts messages with origin "null".
       // Leaving the iframe src attribute empty lets rimless validate the guest by
       // contentWindow identity while still loading the API-owned runtime document.
-      iframe.contentWindow?.location.replace(view.webview.runtimeUrl);
+      if (html !== undefined) iframe.srcdoc = html;
+      else iframe.contentWindow?.location.replace(runtimeUrl);
 
       connection
         .then(async (conn) => {
@@ -257,8 +258,8 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
             visible: visibleRef.current,
             keyboardShortcuts: keyboardRef.current.shortcuts,
             sizing: sizingRef.current,
-            moduleUrl: moduleUrlAtConnect,
-            styles: stylesAtConnect,
+            moduleUrl,
+            styles,
             props: initialProps,
             ...frameThemeInit(themeRef.current, themeRootRef.current?.()),
             extensionId: view.extensionId,
@@ -272,12 +273,10 @@ export const ExtensionFrame = (props: ExtensionFrameProps) => {
           await remote.keyboardUpdate?.(keyboardRef.current.shortcuts);
           if (isCurrent()) lifecycleRef.current.onReady?.();
         })
-        .catch((error) => {
-          if (isCurrent()) lifecycleRef.current.onError?.(normalizeRuntimeError(error));
-        });
+        .catch(reportError);
     };
 
-    connect();
+    withFrameAssets(view.webview, connect, reportError);
 
     return releaseFrame;
   }, [frameEpoch, view.extensionId, view.webview.runtimeUrl, view.webview.moduleUrl, view.webview.styles]);

@@ -1,4 +1,4 @@
-import type { createWebviewClient, GuestHost } from "@pstdio/sdk/extensions";
+import type { createWebviewClient, ExtensionViewRenderContext, GuestHost } from "@pstdio/sdk/extensions";
 import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect } from "react";
 import { benchmarksChanged } from "../benchmarks/events";
@@ -7,6 +7,7 @@ import type { devCommands } from "../commands";
 export type BenchmarksClient = ReturnType<typeof createWebviewClient<typeof devCommands>>;
 interface BenchmarksContextValue {
   host: GuestHost;
+  t: ExtensionViewRenderContext["t"];
   client: BenchmarksClient;
 }
 export const BenchmarksContext = createContext<BenchmarksContextValue | null>(null);

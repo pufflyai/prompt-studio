@@ -4,7 +4,7 @@ import { betterAuth } from "better-auth/minimal";
 import { bearer } from "better-auth/plugins/bearer";
 import { jwt } from "better-auth/plugins/jwt";
 import { oneTimeToken } from "better-auth/plugins/one-time-token";
-import { and, eq, lte, sql } from "drizzle-orm";
+import { and, eq, isNotNull, lte, sql } from "drizzle-orm";
 import { type AccountSignInProvider, identitySchema, teamInviteEmailSchema } from "pstdio-sync-contracts";
 import { createAccountProfileReader } from "./account-profile";
 import { type ManagerAuthConfig, parseManagerAuthConfig } from "./auth-config";
@@ -20,7 +20,7 @@ import { type NativeLoginAttempt, nativeApprovalId, nativeLoginApproval } from "
 import { acknowledgeProjectDeletion, listProjectDeletionJobs } from "./project-deletion";
 import { readProviderIdentity } from "./provider-identity";
 import { EnvironmentAccessDenied, EnvironmentAccessFailure } from "./renewal-errors";
-import { devices, googleIdentityClaims, microsoftIdentityClaims } from "./schema";
+import { accounts, devices, googleIdentityClaims, microsoftIdentityClaims } from "./schema";
 import { acceptTeamInvitation, inspectTeamInvitation, teamInvitationProvider } from "./team-invitations";
 import { createTeamManagedExtensions } from "./team-managed-extensions";
 import { canPublishForTeam, prepareTeamPublicationGrant, sameDeviceAccess } from "./team-publication-access";
@@ -112,6 +112,11 @@ export const createManagerAuthentication = (input: ManagerAuthConfig, objects?: 
     ? Buffer.from(digestCredential(config.projectDeletionRelayToken), "hex")
     : null;
   return {
+    countPersonalAccounts: () =>
+      connection.db.transaction(async (tx) => {
+        await tx.execute(sql`set local statement_timeout = '2s'`);
+        return tx.$count(accounts, isNotNull(accounts.ownerIssuer));
+      }),
     projectDeletions: {
       enabled: relayDigest !== null,
       authenticate: (token: string) =>

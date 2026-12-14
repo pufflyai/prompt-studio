@@ -223,6 +223,10 @@ spec:
             matchLabels:
               app.kubernetes.io/instance: {{ .Values.applicationRelease }}
               app.kubernetes.io/component: relay
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: {{ .Values.applicationRelease }}
+              app.kubernetes.io/component: workspaces
       ports:
         - port: gateway
           protocol: TCP
@@ -244,6 +248,9 @@ spec:
             matchLabels:
               app.kubernetes.io/instance: {{ .Values.applicationRelease }}
               app.kubernetes.io/component: relay
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: pstdio-cloud-monitor
       ports:
         - port: 9464
           protocol: TCP

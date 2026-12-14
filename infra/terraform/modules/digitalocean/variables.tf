@@ -41,3 +41,9 @@ variable "workspace_min_nodes" {
     error_message = "The workspace pool minimum must be zero or one."
   }
 }
+
+variable "workspace_node_size" {
+  type        = string
+  description = "DOKS worker size slug. Allow for the largest project job plus system overhead."
+  default     = "s-2vcpu-4gb"
+}

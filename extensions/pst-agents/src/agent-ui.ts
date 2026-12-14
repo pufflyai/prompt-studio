@@ -20,7 +20,6 @@ import {
   learningPolicyCommand,
   learningRejectCommand,
   learningShowCommand,
-  learningTargetsCommand,
   reflectCommand,
 } from "./learning-commands";
 import { openPolicy } from "./learning-settings";
@@ -316,7 +315,6 @@ export const uiCommandMap = {
   "ui.proposals.list": proposalsList,
   "learning.configure": configureLearningCommand,
   "learning.policy": learningPolicyCommand,
-  "learning.targets": learningTargetsCommand,
   "learning.open": openLearning,
   "learning.open-settings": openPolicy,
   "learning.show": learningShowCommand,

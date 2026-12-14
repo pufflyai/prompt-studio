@@ -3,6 +3,7 @@ import { readBounded } from "./io";
 
 export interface GatewayConfig {
   environment: string;
+  deployment?: { id: string; managerOrigin: string };
   readToken: string;
   metricsToken: string;
   logsToken: string;
@@ -13,6 +14,8 @@ export interface GatewayConfig {
 const hash = (value: string) => createHash("sha256").update(value).digest();
 const json = (error: string, status: number) =>
   Response.json({ error }, { status, headers: { "cache-control": "no-store" } });
+const deploymentHeader = "x-pstdio-monitoring-deployment";
+const managerOriginHeader = "x-pstdio-monitoring-manager-origin";
 const routes = {
   "GET /prometheus/api/v1/query": { role: "reader", backend: "metricsOrigin", path: "/api/v1/query" },
   "GET /prometheus/api/v1/query_range": { role: "reader", backend: "metricsOrigin", path: "/api/v1/query_range" },
@@ -35,6 +38,7 @@ export const createMonitoringGateway = (config: GatewayConfig) => {
     const denied = authorize(request, tokens, health ? "reader" : route!.role);
     if (denied) return denied;
     if (health) return readiness(config, request.signal);
+    if (!matchesDeployment(request, config)) return json("monitoring-deployment-mismatch", 409);
     if (active >= 8) return json("monitoring-busy", 429);
     if (url.search.length > 8192) return json("query-limit-exceeded", 400);
     const target = new URL(route!.path, config[route!.backend]);
@@ -45,7 +49,7 @@ export const createMonitoringGateway = (config: GatewayConfig) => {
     }
     active++;
     try {
-      return await forward(request, target, config.environment);
+      return await forward(request, target, config);
     } catch {
       return json("monitoring-backend-unavailable", 502);
     } finally {
@@ -56,6 +60,14 @@ export const createMonitoringGateway = (config: GatewayConfig) => {
 };
 const cancelBody = async (request: Request) => {
   if (request.body && !request.body.locked) await request.body.cancel().catch(() => {});
+};
+const matchesDeployment = (request: Request, config: GatewayConfig) => {
+  const expectedDeployment = request.headers.get(deploymentHeader);
+  const expectedManager = request.headers.get(managerOriginHeader);
+  return (
+    (expectedDeployment === null || expectedDeployment === config.deployment?.id) &&
+    (expectedManager === null || expectedManager === config.deployment?.managerOrigin)
+  );
 };
 const healthRequest = (request: Request, url: URL) =>
   request.method === "GET" && url.pathname === "/health" && !url.search;
@@ -84,6 +96,7 @@ const readiness = async (config: GatewayConfig, signal: AbortSignal) => {
     {
       status: "ok",
       environment: config.environment,
+      ...(config.deployment && { deployment: config.deployment }),
       schemaVersion: 1,
       observedAt: Date.now() / 1000,
       backends: Object.fromEntries(checks),
@@ -114,7 +127,7 @@ const constrainQuery = (url: URL, target: URL, method: string) => {
   }
 };
 
-const forward = async (request: Request, target: URL, environment: string) => {
+const forward = async (request: Request, target: URL, config: GatewayConfig) => {
   const signal = AbortSignal.any([request.signal, AbortSignal.timeout(10_000)]);
   const headers = new Headers();
   for (const name of ["content-type", "content-encoding", "x-prometheus-remote-write-version"])
@@ -133,7 +146,11 @@ const forward = async (request: Request, target: URL, environment: string) => {
     status: response.status,
     headers: {
       "content-type": response.headers.get("content-type") ?? "application/octet-stream",
-      "x-monitoring-environment": environment,
+      "x-monitoring-environment": config.environment,
+      ...(config.deployment && {
+        [deploymentHeader]: config.deployment.id,
+        [managerOriginHeader]: config.deployment.managerOrigin,
+      }),
       "cache-control": "no-store",
     },
   });

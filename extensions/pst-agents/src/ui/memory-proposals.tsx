@@ -110,11 +110,6 @@ function ReviewDetails({ client, id, memoryRevision, editing, refresh, t }: Prop
   };
   return (
     <Stack gap="sm">
-      {proposal.reviewHarness && (
-        <Text color="fg.muted" textStyle="label/S/regular">
-          {proposal.reviewHarness.label} · {proposal.reviewHarness.harness.model}
-        </Text>
-      )}
       <ProposalReview
         t={t}
         proposal={proposal}

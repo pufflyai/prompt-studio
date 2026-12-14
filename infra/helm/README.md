@@ -46,7 +46,7 @@ release.
 | --- | --- | --- |
 | Account Manager | `DATABASE_URL`, `BETTER_AUTH_SECRET`, configured provider credentials, and managed-package storage inputs if used | `DATABASE_URL` using the migration owner and optional `DATABASE_CA_CERT` |
 | Relay | `DATABASE_URL`, `S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, and `RELAY_ACCESS_TRUST` | `DATABASE_URL` using the migration owner and optional `DATABASE_CA_CERT` |
-| Workspaces | `WORKSPACES_CONTROLLER_OPERATOR_TOKEN` and `WORKSPACES_TEMPLATES` (comma-separated approved template names) | — |
+| Workspaces | `WORKSPACES_CONTROLLER_OPERATOR_TOKEN` and optional `WORKSPACES_TEMPLATES` (manual launch names, required only without workspace jobs) | — |
 | PSX when enabled | Retain the registry's database, storage and authentication inputs | `DATABASE_URL` using the migration owner and optional `DATABASE_CA_CERT` |
 | PocketCoder | See the upstream chart's `store.database.urlSecret` and `keys.secretName` | Configured by the upstream subchart |
 
@@ -89,6 +89,11 @@ requested preview, and current authorization lifetime.
 
 ## Enable workspace creation
 
+Configure [project tests and previews](../terraform/README.md#project-tests-and-previews)
+in the Terraform release. Terraform supplies runtime limits, permissions and
+admission reservations. Users manage their project templates. Keep the existing wildcard view ingress and
+supply the transfer Secret in the application namespace.
+
 Workspace creation starts disabled. Provision a separate workspace namespace,
 label its worker pool, and configure a controller launch policy that reserves
 capacity and spend before a workspace starts. Supply its URL and token Secret
@@ -98,6 +103,24 @@ before enabling `workspaces.allowLaunch` in a separate upgrade. Keep creation
 closed during a controller move or rollback. The gateway also checks that the
 live controller reports healthy policy reconciliation before forwarding a launch.
 List and stop stay available while creation is disabled.
+
+## Signed-in Cloud monitoring
+
+Cloud Control uses the selected deployment's Workspaces gateway to read metrics and redacted Relay diagnostics. Set `workspaces.monitoringSecret` to a separate operator-owned Secret with a `config.json` key. Keep it separate from the Workspaces runtime Secret, which the controller can rotate.
+
+```json
+{
+  "origin": "http://pstdio-cloud-monitor:8080",
+  "readerToken": "<the monitoring gateway's reader token>",
+  "accounts": ["<approved Cloud operator account ID>"]
+}
+```
+
+The monitoring gateway's configured Manager origin must match the Workspaces gateway's public Accounts API origin. Use a separate telemetry backend or backend tenant for each deployment, including when reusing an existing collector. Deployments can share an environment label such as `production`. Roll the Workspaces deployment after changing its monitoring Secret to load the new settings. Cloud Control uses the operator's regular Cloud sign-in.
+
+For GKE, the support release scrapes Kubernetes node readiness, the Account Manager count, and the PSX catalog directly. Configure the Relay runtime with `METRICS_WRITE_URL=http://pstdio-cloud-monitor:8080/write/metrics` and `LOGS_WRITE_URL=http://pstdio-cloud-monitor:8080/write/logs` and their separate `METRICS_WRITE_TOKEN` and `LOGS_WRITE_TOKEN`. Use `RELAY_METRICS_TARGET=127.0.0.1:9464`, `MANAGER_METRICS_TARGET=pstdio-cloud-manager-metrics:9464`, and `DEPLOYMENT_METRICS_SCRAPED_BY_PROMETHEUS=true` so Alloy skips the catalog and duplicate account count. Manager and Relay need the same `MONITORING_ENVIRONMENT` as the gateway and a metrics listener on port 9464. Send Relay OTLP logs to `http://127.0.0.1:4318/v1/logs` and Account Manager OTLP logs to `http://pstdio-cloud-relay-telemetry:4318/v1/logs` through `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT`.
+
+On the selected deployment, verify `pst pstdio.cloud-control relay connection-check`, then check `pst pstdio.cloud-control relay status` for a fresh Relay `failures` or `cleanup` observation. Verify both totals with `pst pstdio.cloud-control deployed monitoring-counts` and node history with `pst pstdio.cloud-control deployed monitoring-active-nodes --range hour`.
 
 ## Package and render
 

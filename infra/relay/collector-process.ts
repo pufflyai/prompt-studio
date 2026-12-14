@@ -31,6 +31,7 @@ const collect = async () => {
     "LOGS_WRITE_TOKEN",
     "RELAY_METRICS_TARGET",
     "MANAGER_METRICS_TARGET",
+    "DEPLOYMENT_METRICS_SCRAPED_BY_PROMETHEUS",
   ];
   const env = {
     ...Object.fromEntries(names.flatMap((key) => (process.env[key] === undefined ? [] : [[key, process.env[key]!]]))),

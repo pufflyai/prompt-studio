@@ -26,7 +26,7 @@ Set the optional `support` input after the cluster is reachable. If using the bu
 Create the following Secrets in the deployment namespace before applying the support release:
 
 - `pstdio-cloud-relay-storage` supplies the RustFS login through `RUSTFS_ACCESS_KEY` and `RUSTFS_SECRET_KEY`. Use a scoped S3 credential in the Relay runtime Secret. After the object service starts, create the Relay bucket through `pstdio-cloud-relay-storage:9000`.
-- `pstdio-cloud-monitor` supplies a `gateway.json` key using the [monitoring gateway configuration](../monitoring/README.md). Set `metricsOrigin` to `http://127.0.0.1:9090`, `logsOrigin` to `http://127.0.0.1:3100`, and `alertsOrigin` to `http://127.0.0.1:9093` in that file. Set the monitoring gateway image and probe destination in `support.monitoring`.
+- `pstdio-cloud-monitor` supplies a `gateway.json` key using the [monitoring gateway configuration](../monitoring/README.md). Set `metricsOrigin` to `http://127.0.0.1:9090`, `logsOrigin` to `http://127.0.0.1:3100`, and `alertsOrigin` to `http://127.0.0.1:9093` in that file. Set the monitoring gateway image and probe destination in `support.monitoring`. The support release collects Kubernetes node readiness for Cloud Control through the same monitoring gateway.
 - If using the support edge, provide TLS Secrets with `tls.crt` and `tls.key` for its app, preview, and monitoring hostnames. Set their names in `support.edge`.
 
 Connect to the bundled SQL proxy at service `pstdio-cloud-sql:5432` to initialize the PostgreSQL roles. When connecting from a Pod in the release namespace, use `pstdio.cloud/role: database-bootstrap` for SQL and `pstdio.cloud/role: storage-bootstrap` for the object service. Put their connection URLs in the runtime and migration Secrets before applying the application release. Use one GKE platform module per VPC. It owns the network’s private Cloud SQL peering.
@@ -36,3 +36,40 @@ On GKE, configure PocketCoder workers to use the module’s workspace node pool 
 Apply from the same directory and with the same backend for updates. Keep secret contents in the deployment's secret store and pass their Kubernetes names in the values files.
 
 For a fork or a separate hosting repository, pin the Terraform module source and app chart to reviewed revisions of this repository. Keep deployment-specific inputs in the hosting repository.
+
+## Project tests and previews
+
+Enabling `workspaces.allowLaunch` requires `release.workspace_jobs` in both examples.
+The deployment sets the runtime, resource limits, storage, preview origin
+and admission budget for the shared controller. Users manage their own
+[project templates](../workspace/README.md). Adding a project or changing
+its commands, resources or preview port requires no deployment changes.
+
+Build [the job image](../workspace/Dockerfile) from the repository root with
+`docker build --platform linux/amd64 -f infra/workspace/Dockerfile -t "$IMAGE" .`
+and publish it to the deployment registry. Extend it with the tools a project
+needs. Pin the resulting digest in the release. The Workspaces image must
+contain both the gateway and the admission server from the same revision.
+
+Inside either example's `release` object, supply this block with deployment values.
+
+```hcl
+workspace_jobs = {
+  principal           = "workspaces-gateway"
+  storage_secret      = "workspace-transfers"
+  preview_origin      = "https://views.example.org"
+  image               = "registry.example.org/workspace@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  max_cpu             = 4
+  max_memory_gib      = 8
+  max_disk_gib        = 32
+  reservation_minutes = 145
+  reservation_cents   = 100
+}
+```
+
+- Size workers for the limits above plus system overhead and an extra GiB of ephemeral storage per workspace. On DigitalOcean, choose a suitable regional worker slug with `platform.workspace_node_size` and review cost and replacement before applying.
+- Replace the example digest and price. Budget for the largest allowed job over its entire lifetime, including startup and cleanup.
+- Supply an existing gateway principal and `workspace-admission` sidecar in the values files. Terraform grants the gateway permission to publish validated runtime versions and reserves their costs under the internal `workspace-job` family. Existing templates and external ConfigMaps stay in place. The admission sidecar uses the gateway image.
+- Configure wildcard DNS, TLS and routing for the controller's public views. The origin must match `POCKETCODER_PUBLIC_VIEWS.origin`. Each preview uses its own hostname. Only the authenticated gateway issues links.
+- Provision a dedicated private S3-compatible bucket with short retention for `runs/`. Allow read, write and existence checks under that prefix. Ensure the worker and client can reach its HTTPS endpoint. Supply a Kubernetes Secret with a `storage.json` key containing `endpoint`, `region`, `bucket`, `accessKeyId` and `secretAccessKey`. Keep credentials out of Terraform, project files and workspace images.
+- Review a saved plan with launches closed first. Verify admission and the wildcard route before enabling launches. Follow the [smoke test](../workspace/README.md) with a project of your choice.

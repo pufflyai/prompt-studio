@@ -47,11 +47,15 @@ const setup = async (grant: string[] = [], scope?: InvocationScope) => {
   return { api, permissions };
 };
 
-// The child writes what it received to a file, so a test can tell whether it started at all.
+// Publish the marker only after its contents are ready for a waiting test to read.
 const reporter = (marker: string, extra = "") => [
   process.execPath,
   "-e",
-  `require("node:fs").writeFileSync(${JSON.stringify(marker)}, process.env.EXTENSION_AGENT_TOKEN ?? "absent"); ${extra}`,
+  `const fs = require("node:fs");
+const marker = ${JSON.stringify(marker)};
+fs.writeFileSync(marker + ".tmp", process.env.EXTENSION_AGENT_TOKEN ?? "absent");
+fs.renameSync(marker + ".tmp", marker);
+${extra}`,
 ];
 
 const expectPendingTreeExit = async (

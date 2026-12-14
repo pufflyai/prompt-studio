@@ -190,12 +190,7 @@
   "agents.keepRun": "Maintenir",
   "agents.workspaceFolder": "Dossier de Supervisor",
   "routines.schedule": "Routines de Supervisor",
-  "learning.consent": "Les extraits des tâches terminées et la mémoire du projet sont partagés avec le modèle choisi. Chaque examen peut entraîner des frais. Vous approuvez chaque modification de la mémoire.",
-  "learning.executor": "Exécuteur de l’examen",
-  "learning.none": "Aucun",
-  "learning.unavailable": "Aucun exécuteur qualifié n’est disponible sur cet appareil.",
-  "learning.first": "Première page",
-  "learning.more": "Autres exécuteurs",
+  "learning.consent": "Chaque examen ouvre une session avec le modèle configuré pour Supervisor et ses autorisations habituelles. La session reçoit des extraits de la tâche et la mémoire du projet, et peut entraîner des frais. Vous approuvez chaque modification de la mémoire.",
   "learning.enabled": "Examiner les tâches terminées",
   "learning.limit": "Limite quotidienne d’examens (1 à 10, UTC)",
   "learning.save": "Enregistrer les paramètres"
