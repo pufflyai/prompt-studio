@@ -138,7 +138,7 @@
       },
       "environmentAccess": {
         "credentials": "Credenciales",
-        "store": "Al guardar, los valores introducidos se almacenan en el gestor de credenciales de este dispositivo y se permite que {{extension}} los use en este proyecto. Deja los campos en blanco para conservar los valores actuales.",
+        "store": "Los valores se guardan en el gestor de credenciales del equipo donde se ejecuta el servidor de Prompt Studio conectado. {{extension}} podrá usarlos en este proyecto. Deja los campos en blanco para conservar los valores actuales.",
         "title": "Acceso al entorno",
         "description": "Los programas que inicia esta extensión pueden usar los valores seleccionados del gestor de credenciales o del entorno de inicio de Prompt Studio. Revocar el acceso elimina las credenciales guardadas.",
         "notAllowed": "No permitido",

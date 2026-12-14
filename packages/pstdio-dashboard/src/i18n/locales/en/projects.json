@@ -135,7 +135,7 @@
       },
       "environmentAccess": {
         "credentials": "Credentials",
-        "store": "Save stores the values you enter in this device’s credential manager and allows {{extension}} to use them in this project. Leave fields blank to keep existing values.",
+        "store": "Saving stores these values in the credential manager on the computer running the connected Prompt Studio server and lets {{extension}} use them in this project. Leave fields blank to keep existing values.",
         "title": "Environment access",
         "description": "Programs this extension starts can use the selected values from the credential manager or the environment that started Prompt Studio. Revoking access removes saved credentials.",
         "notAllowed": "Not allowed",

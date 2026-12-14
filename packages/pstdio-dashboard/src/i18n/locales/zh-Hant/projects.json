@@ -133,7 +133,7 @@
       },
       "environmentAccess": {
         "credentials": "認證資料",
-        "store": "儲存後，輸入的值會存放在此裝置的認證管理員中，{{extension}} 可在此專案中使用這些值。留空即可保留現有值。",
+        "store": "值會儲存在執行所連接的 Prompt Studio 伺服器的電腦上的認證管理員中，{{extension}} 可在此專案中使用這些值。留空即可保留現有值。",
         "title": "環境存取",
         "description": "此擴充功能啟動的程式可以使用認證管理員或 Prompt Studio 啟動環境中的所選值。撤銷存取權限會刪除已儲存的認證資料。",
         "notAllowed": "未允許",

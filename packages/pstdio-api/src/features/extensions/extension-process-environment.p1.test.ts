@@ -181,6 +181,24 @@ describe("envFromHost", () => {
     expect(existsSync(marker)).toBe(false);
   });
 
+  test("an implicit grant without a host value does not redact the caller's own fallback", async () => {
+    const { permissions } = await setup(["EXTENSION_MISSING_TOKEN"]);
+    const api = createProcessApi({
+      extensionId: "acme.agent",
+      hostEnvironment: (names) => permissions.authorize("project-1", source, names),
+      grantedNames: () => permissions.grantedNames("project-1", source),
+    });
+    const result = await api.run({
+      command: [
+        process.execPath,
+        "-e",
+        "console.log(JSON.stringify({ value: Number(process.env.EXTENSION_MISSING_TOKEN) }))",
+      ],
+      env: { EXTENSION_MISSING_TOKEN: "1" },
+    });
+    expect(result.stdout.trim()).toBe('{"value":1}');
+  });
+
   test("a host-level process API without a permission owner refuses envFromHost", async () => {
     const marker = join(root, "unowned");
 

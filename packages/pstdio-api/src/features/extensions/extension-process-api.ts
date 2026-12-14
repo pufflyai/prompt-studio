@@ -222,7 +222,7 @@ export const createProcessApi = (options: ProcessApiOptions = {}): CommandRunner
           available,
         ),
       };
-      const requested = new Set(names.map((name) => name.toUpperCase()));
+      const requested = new Set(available.map((name) => name.toUpperCase()));
       const secrets = Object.entries(env).flatMap(([name, value]) =>
         requested.has(name.toUpperCase()) && value ? [value] : [],
       );

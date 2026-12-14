@@ -133,7 +133,7 @@
       },
       "environmentAccess": {
         "credentials": "凭据",
-        "store": "保存后，输入的值将存储在此设备的凭据管理器中，{{extension}} 可在此项目中使用这些值。留空可保留现有值。",
+        "store": "值将保存到运行所连接的 Prompt Studio 服务器的计算机上的凭据管理器中，{{extension}} 可在此项目中使用这些值。留空可保留现有值。",
         "title": "环境访问",
         "description": "此扩展启动的程序可以使用凭据管理器或 Prompt Studio 启动环境中的所选值。撤销访问权限会删除已保存的凭据。",
         "notAllowed": "未允许",
