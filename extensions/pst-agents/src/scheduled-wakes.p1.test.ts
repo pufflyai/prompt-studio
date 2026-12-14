@@ -265,6 +265,21 @@ for (const retainedSession of [false, true]) {
   });
 }
 
+for (const action of ["cancel", "delete"] as const) {
+  test(`${action} closes the host job even when its enqueue response was lost`, async () => {
+    const f = await fixture();
+    f.loseEnqueue();
+    await expect(scheduleWake.run(f.ctx, f.task)).rejects.toThrow("Automation response lost");
+    const { wakeId } = (await listScheduledWakes.run(f.ctx, {})).items[0]!;
+    if (action === "cancel") await cancelScheduledWake.run(f.ctx, { wakeId });
+    else await deleteAgent(f.ctx, f.agent.id, f.agent.configRevision);
+    expect(f.jobs.get("job-1")?.status).toBe("cancelled");
+    expect(f.enqueued).toHaveLength(1);
+    expect(await dispatch(f.ctx, wakeId)).toMatchObject({ status: "cancelled" });
+    expect(f.inputs).toHaveLength(0);
+  });
+}
+
 test("a wake belonging to a deleted Supervisor cannot start under its replacement", async () => {
   const f = await fixture();
   const prior = profileGeneration(f.agent);
@@ -334,7 +349,7 @@ test("cancellation wins the race before a scheduled task reserves Supervisor", a
   await expect(pending).rejects.toThrow();
   expect((await listScheduledWakes.run(f.ctx, {})).items).toMatchObject([{ wakeId, status: "cancelled" }]);
   await expect(retryScheduledWake.run(f.ctx, { wakeId })).rejects.toThrow("wake was cancelled");
-  await expect(dispatch(f.ctx, wakeId, "another-job")).rejects.toThrow("task key was erased");
+  expect(await dispatch(f.ctx, wakeId, "another-job")).toMatchObject({ status: "cancelled" });
   expect(f.inputs).toHaveLength(0);
   expect(
     await activitySubmit.run(f.ctx, { agentId: f.agent.id, key: "manual", prompt: "Check progress." }),

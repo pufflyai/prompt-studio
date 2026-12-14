@@ -5,7 +5,7 @@ import { learningIndex, policyKey } from "./learning-storage";
 import { type Agent, agentSchema, loadAgent, requireDevice, requireLocalProject } from "./profiles";
 import { occurrenceIndex, routineIndex } from "./routine-indexes";
 import { readRun } from "./runs";
-import { scheduledWakeJobId, wakeOwnerRecord } from "./scheduled-wake-store";
+import { cancelSavedWakeJobs, wakeOwnerRecord } from "./scheduled-wake-store";
 import { agentKey, identityKey, memoryKey, requireSaved, StaleRevision } from "./storage";
 
 const historyDays = 90;
@@ -282,9 +282,7 @@ export async function deleteAgent(ctx: ExtensionContextBase, agentId: string, ex
   }
   profile = await ctx.storage.records.read(profile.recordId);
   const wakes = await sweepErasedRecords(ctx, profile, scheduledWakeIndex.name, async (record) => {
-    const jobId = scheduledWakeJobId(record);
-    const job = jobId ? await ctx.automation.get(jobId) : undefined;
-    if (job?.status === "queued" || job?.status === "running") await ctx.automation.cancel(job.id);
+    await cancelSavedWakeJobs(ctx, record);
     return true;
   });
   removed += wakes.removed;

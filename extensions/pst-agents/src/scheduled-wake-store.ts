@@ -37,7 +37,7 @@ export function requireMatchingWake(
 
 export async function wakeOwnerRecord(storage: ExtensionStorageApi, agent: Agent) {
   const generation = profileGeneration(agent);
-  const recordId = storage.records.id(`wake-owner:${agent.id}:${generation}`);
+  const recordId = wakeOwnerId(storage, agent.id, generation);
   const existing = await storage.records.read(recordId);
   if (!existing.exists) {
     try {
@@ -49,7 +49,38 @@ export async function wakeOwnerRecord(storage: ExtensionStorageApi, agent: Agent
   return storage.records.read(recordId);
 }
 
-export const scheduledWakeJobId = (record: StorageRecord) => scheduledWakeSchema.parse(record.value).job?.id;
+export const scheduledWakeDispatchId = "wakes.dispatch";
+export const scheduledWakeCommandId = `pstdio.agents.command.${scheduledWakeDispatchId}`;
+
+export const wakeAutomationInput = (wakeId: string, at: string, attempt: number) => ({
+  command: scheduledWakeCommandId,
+  input: { params: { wakeId } },
+  notBefore: at,
+  key: `${wakeId}:${attempt}`,
+});
+
+export async function cancelWakeJobs(ctx: ExtensionContextBase, wake: ScheduledWake) {
+  const ids = new Set<string>();
+  if (wake.job) ids.add(wake.job.id);
+  if (wake.reservation && wake.reservation.attempt !== wake.job?.attempt) {
+    // Reconcile the enqueue key after the wake is fenced. A lost response may have left a live host job.
+    const job = await ctx.automation.enqueue(wakeAutomationInput(wake.id, wake.at, wake.reservation.attempt));
+    ids.add(job.id);
+  }
+  for (const id of ids) {
+    const job = await ctx.automation.get(id);
+    if (job?.status === "queued" || job?.status === "running") await ctx.automation.cancel(id);
+  }
+}
+
+export const cancelSavedWakeJobs = (ctx: ExtensionContextBase, record: StorageRecord) =>
+  cancelWakeJobs(ctx, scheduledWakeSchema.parse(record.value));
+
+const wakeOwnerId = (storage: ExtensionStorageApi, agentId: string, generation: string) =>
+  storage.records.id(`wake-owner:${agentId}:${generation}`);
+
+export const readWakeOwner = (storage: ExtensionStorageApi, wake: ScheduledWake) =>
+  storage.records.read(wakeOwnerId(storage, wake.agentId, wake.profileGeneration));
 
 export async function saveScheduledWake(ctx: ExtensionContextBase, wake: ScheduledWake, agent: Agent, prompt: string) {
   const { storage } = ctx;

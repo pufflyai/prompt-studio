@@ -13,11 +13,16 @@ import {
 import { wakeSchema } from "./run-schema";
 import { hash, loadRun, refreshRun, retrySavedRun, scheduledWakeRunId, wakeAgent } from "./runs";
 import {
+  cancelWakeJobs,
   readScheduledWake,
+  readWakeOwner,
   rememberWakeAttempt,
   reserveWakeAttempt,
   type ScheduledWake,
   saveScheduledWake,
+  scheduledWakeCommandId,
+  scheduledWakeDispatchId,
+  wakeAutomationInput,
 } from "./scheduled-wake-store";
 import { readMarkdown, runKey, saveRecords } from "./storage";
 
@@ -25,8 +30,6 @@ const scheduledWake = wakeSchema.pick({ agentId: true, key: true, prompt: true }
   at: z.iso.datetime({ offset: true }),
 });
 
-const dispatchId = "wakes.dispatch";
-const dispatchCommandId = `pstdio.agents.command.${dispatchId}`;
 // The public host contract keeps completed automation jobs and their keys for 30 days.
 const jobRetentionMs = 30 * 24 * 60 * 60 * 1000;
 const wakeIdParam = params.text({ required: true, label: l10n("wakes.id", "Scheduled wake ID") });
@@ -40,19 +43,23 @@ const settings = {
 };
 
 export const dispatchScheduledWake = defineCommand({
-  id: dispatchId,
+  id: scheduledWakeDispatchId,
   title: l10n("wakes.dispatch", "Start scheduled Supervisor wake"),
   automation: true,
   params: { wakeId: wakeIdParam },
   async run(ctx, input) {
     const wakeId = wakeIdSchema.parse(input.wakeId);
     const subject = ctx.invocation.authority?.subject;
-    if (subject?.kind !== "automation" || subject.commandRef !== dispatchCommandId) {
+    if (subject?.kind !== "automation" || subject.commandRef !== scheduledWakeCommandId) {
       throw new Error("Use wakes schedule to schedule a Supervisor wake.");
     }
     const { wake, record } = await readScheduledWake(ctx.storage, wakeId);
     if (record.deleted) return { wakeId, status: "cancelled" as const };
     if (!wake) throw new Error("Scheduled wake not found.");
+    const runRecord = await ctx.storage.records.read(ctx.storage.records.id(runKey(wakeId)));
+    if (runRecord.deleted || (await readWakeOwner(ctx.storage, wake)).deleted) {
+      return { wakeId, status: "cancelled" as const };
+    }
     if (Date.parse(wake.at) > Date.now()) throw new Error("This Supervisor wake is not due yet.");
     const prompt = await readMarkdown(ctx.storage, record.asset);
     if ((await hash(prompt)) !== wake.promptHash) throw new Error("The original wake prompt could not be verified.");
@@ -80,12 +87,7 @@ async function enqueueWake(ctx: CommandContext, wakeId: string, at: string, atte
   if (knownJob || Date.now() - Date.parse(reserved.reservedAt) >= jobRetentionMs) {
     throw new Error("This attempt is out of the host's recovery window. Use wakes retry to try again.");
   }
-  const job = await ctx.automation.enqueue({
-    command: dispatchScheduledWake.ref,
-    input: { params: { wakeId } },
-    notBefore: at,
-    key: `${wakeId}:${attempt}`,
-  });
+  const job = await ctx.automation.enqueue(wakeAutomationInput(wakeId, at, attempt));
   await rememberWakeAttempt(ctx.storage, wakeId, job.id, attempt);
   return { ...job, wakeId };
 }
@@ -261,7 +263,7 @@ export const cancelScheduledWake = defineCommand({
     if (!record.deleted) {
       await saveRecords(ctx.storage, [{ recordId: record.recordId, expectedRevision: record.revision, deleted: true }]);
     }
-    if (wake.job?.id && (await ctx.automation.get(wake.job.id))) await ctx.automation.cancel(wake.job.id);
+    await cancelWakeJobs(ctx, wake);
     return { wakeId, status: "cancelled" as const };
   },
 });
