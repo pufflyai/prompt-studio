@@ -1,0 +1,119 @@
+{{- with .Values.monitoring.workers }}
+{{- $observer := required "monitoring.workers.observerSecret is required" .observerSecret }}
+{{- $probe := required "monitoring.workers.probeSecret is required" .probeSecret }}
+{{- if or (eq $observer $probe) (has "pstdio-cloud-monitor" (list $observer $probe)) }}
+{{- fail "Observer, probe and monitoring gateway require separate Secrets" }}
+{{- end }}
+{{- $name := "pstdio-cloud-monitor-workers" }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ $.Release.Namespace }}
+spec:
+  clusterIP: None
+  selector:
+    app.kubernetes.io/name: {{ $name }}
+  ports:
+    - {name: observer, port: 9465}
+    - {name: probe, port: 9466}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+  namespace: {{ $.Release.Namespace }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ $name }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: pstdio-cloud-monitor
+      ports:
+        - {port: 9465, protocol: TCP}
+        - {port: 9466, protocol: TCP}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}
+  namespace: {{ $.Release.Namespace }}
+spec:
+  serviceName: {{ $name }}
+  replicas: 1
+  persistentVolumeClaimRetentionPolicy:
+    whenDeleted: Retain
+    whenScaled: Retain
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ $name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ $name }}
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        cloud.google.com/gke-nodepool: {{ $.Values.systemPool.name }}
+      tolerations:
+        - key: pstdio.cloud/pool
+          operator: Equal
+          value: {{ $.Values.systemPool.label }}
+          effect: NoSchedule
+      securityContext:
+        fsGroup: 1000
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        {{- range $worker, $port := dict "observer" 9465 "probe" 9466 }}
+        - name: {{ $worker }}
+          image: {{ $.Values.monitoring.image | quote }}
+          command: ["bun", "{{ $worker }}-main.js"]
+          env:
+            - {name: METRICS_HOST, value: "0.0.0.0"}
+          readinessProbe:
+            tcpSocket:
+              port: {{ $port }}
+          resources:
+            requests: {cpu: 20m, memory: 64Mi}
+            limits: {memory: 192Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: {{ $worker }}
+              mountPath: /run/secrets
+              readOnly: true
+            {{- if eq $worker "probe" }}
+            - name: checkpoint
+              mountPath: /checkpoint
+            {{- end }}
+        {{- end }}
+      volumes:
+        - name: observer
+          secret:
+            secretName: {{ $observer | quote }}
+            items: [{key: observer.json, path: observer.json}]
+        - name: probe
+          secret:
+            secretName: {{ $probe | quote }}
+            items: [{key: probe.json, path: probe.json}]
+  volumeClaimTemplates:
+    - metadata:
+        name: checkpoint
+      spec:
+        accessModes: [ReadWriteOncePod]
+        storageClassName: standard-rwo
+        resources:
+          requests:
+            storage: 1Gi
+{{- end }}
