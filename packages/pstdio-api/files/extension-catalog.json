@@ -312,7 +312,8 @@
         "ref": "{hostRelease}"
       },
       "default": false,
-      "extensionId": "pstdio.code"
+      "extensionId": "pstdio.code",
+      "extensionPack": ["pstdio.workspaces", "pstdio.pstdio-terminal", "pstdio.planner", "pstdio.base-themes"]
     },
     {
       "installName": "planning",
@@ -326,7 +327,8 @@
         "ref": "{hostRelease}"
       },
       "default": false,
-      "extensionId": "pstdio.planning"
+      "extensionId": "pstdio.planning",
+      "extensionPack": ["pstdio.planner", "pstdio.notes", "pstdio.base-themes"]
     }
   ]
 }

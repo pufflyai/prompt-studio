@@ -6,7 +6,13 @@ import { type ExtensionCatalogEntry, getExtensionCatalog } from "./extension-cat
 import { runExtensionPreparation } from "./extension-preparation";
 import { publicExtensionVisibility, toProjectExtensionInstance } from "./project-extension-instance";
 import { readProjectExtensionRestrictions } from "./project-extension-restrictions";
+import { currentPackMembers } from "./retired-extensions";
 import { listPendingUpgradeActivations } from "./upgrade-activation";
+
+const catalogPackId = ({ extensionId, installName, publisher }: ExtensionCatalogEntry) => {
+  if (extensionId) return extensionId;
+  return publisher && !installName.includes(".") ? `${publisher}.${installName}` : installName;
+};
 
 const catalogRegistry = (entry: ExtensionCatalogEntry, registry?: string) => {
   if (entry.origin.kind === "registry") return { url: entry.origin.url, extensionId: entry.origin.path };
@@ -104,7 +110,9 @@ export const listProjectExtensionInventory = async (
           extensionId: extension.extensionId,
           icon: await resolveCatalogIcon(extension),
           displayName: extension.displayName,
-          ...(extension.extensionPack ? { extensionPack: extension.extensionPack } : {}),
+          ...(extension.extensionPack
+            ? { extensionPack: currentPackMembers(catalogPackId(extension), extension.extensionPack) }
+            : {}),
           description: extension.description,
           origin: {
             kind: origin.kind,
