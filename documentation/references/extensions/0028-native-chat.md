@@ -93,6 +93,12 @@ submitted native operation. Both use `label`, `description`, `clearActionId` and
 optional `closeLabel`. Closing a submitted reference dispatches its provider action;
 it must not stop execution or discard recoverable input.
 
+When a run stays open between turns, keep `streaming` true so Stop and queued
+follow-ups remain available. On hosts that pass `renderer.supportsTurnIdle` to
+the watch command, send `snapshot.turnIdle: true` to hide the activity indicator
+and `false` when the next turn begins. Restore the current state on reconnect.
+Omit this field on older hosts, which reject unknown snapshot fields.
+
 `stream` references an ordinary command with `stream: { kind: "stream" }`. Write
 `ChatRendererEvent` chunks through `ctx.stream.write`. Each connection has increasing
 `revision` values; older or repeated revisions are ignored. Send a full
