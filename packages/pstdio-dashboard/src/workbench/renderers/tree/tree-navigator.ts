@@ -8,8 +8,6 @@ import type { NavigationTarget, WorkbenchCore, WorkbenchPanelRegion, WorkbenchWi
 import { getWorkbenchRenderers } from "../../model";
 import { resourceViewerBinding } from "../../model/controllers/resource-viewers/displayed-viewers";
 import { canOpenPageWithoutResource } from "../../model/registries/pages/page-main";
-import type { WorkbenchPageContribution } from "../../model/registries/pages/page-registry-types";
-import { resourceMatchesConstraint } from "../../model/shared/contributions/reference-id";
 import { reportUserActionError } from "../../model/shared/run-user-action";
 import { shouldSelectTreeNodeForNavigationTarget } from "./tree-view-navigation";
 
@@ -23,24 +21,14 @@ interface TreeNavigationContext {
   onOpenResourceError?: (error: unknown) => void;
 }
 
-const hasDocumentLocationOptions = (
-  target: NavigationTargetPage,
-  owner: WorkbenchWidgetPlacement,
-  pages: WorkbenchPageContribution[],
-) =>
-  target.section ||
-  target.position ||
-  Object.keys(owner.pageContext?.params ?? {}).length > 0 ||
-  pages.some((page) => Object.values(page.params ?? {}).some((parameter) => parameter.default !== undefined));
-
 const ownedDocumentTarget = (target: NavigationTargetPage, context: TreeNavigationContext) => {
   const { hostRegion, owner, workbench } = context;
   if (!owner?.placementIdentity || !owner.pageContext || !owner.resource || !target.resource) return;
   if (resourceKey(owner.resource) !== resourceKey(target.resource)) return;
-  const pages = workbench.pages.listPages();
   const targetId = contributionRefId(target.page);
-  const page = pages.find((candidate) => contributionRefId(candidate.ref) === targetId);
-  if (!page?.document || page.main.kind !== "view") return;
+  if (contributionRefId(owner.pageContext.page) !== targetId) return;
+  const page = workbench.pages.listPages().find((candidate) => contributionRefId(candidate.ref) === targetId);
+  if (!page?.document) return;
 
   const viewer: NavigationTargetViewer = {
     kind: "viewer",
@@ -51,23 +39,12 @@ const ownedDocumentTarget = (target: NavigationTargetPage, context: TreeNavigati
     position: target.position,
   };
 
-  const ownerPageId = contributionRefId(owner.pageContext.page);
-  if (ownerPageId === targetId) return { ...viewer, page: target.page };
+  if (page.main.kind === "view") return { ...viewer, page: target.page };
   if (hostRegion !== "side" && hostRegion !== "secondary") return;
-  if (page.modeId !== workbench.modes.getActiveModeId() || page.main.presentation !== "page") return;
-  if (!page.resource || !resourceMatchesConstraint(page.resource, target.resource)) return;
   const path = target.resource.metadata?.[page.document.metadataKey];
-  if (typeof path !== "string" || path.length === 0) return;
-  const ownerPage = pages.find((candidate) => contributionRefId(candidate.ref) === ownerPageId);
-  if (ownerPage?.main.kind !== "panels" || ownerPage.parentId !== page.parentId) return;
-  if (hasDocumentLocationOptions(target, owner, [page, ownerPage])) return;
+  if (typeof path !== "string" || path.length === 0 || target.section || target.position) return;
   const item = resourceViewerBinding(workbench, owner.placementIdentity);
-  if (
-    ownerPage?.document?.metadataKey === page.document.metadataKey &&
-    item?.kind === "binding" &&
-    contributionRefId(item.binding.view) === contributionRefId(page.main.view)
-  )
-    return viewer;
+  if (page.main.kind === "panels" && item?.kind === "binding") return viewer;
 };
 
 /** Document rows reuse their owning tab; other resource targets follow the tree's host panel. */
