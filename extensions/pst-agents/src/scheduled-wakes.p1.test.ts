@@ -432,6 +432,33 @@ for (const action of ["cancel", "delete"] as const) {
   });
 }
 
+test("a job accepted after cancellation cleanup is cancelled by the scheduling call", async () => {
+  const f = await fixture();
+  const enqueue = f.ctx.automation.enqueue;
+  const held = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  let first = true;
+  f.ctx.automation.enqueue = async (input) => {
+    if (!first) {
+      throw Object.assign(new Error("Automation run rate limit exceeded."), { code: "automation_rate_limited" });
+    }
+    first = false;
+    held.resolve();
+    await release.promise;
+    return enqueue(input);
+  };
+  const scheduling = scheduleWake.run(f.ctx, f.task);
+  await held.promise;
+  try {
+    const { wakeId } = (await listScheduledWakes.run(f.ctx, {})).items[0]!;
+    expect(await cancelScheduledWake.run(f.ctx, { wakeId })).toMatchObject({ status: "cancelled" });
+  } finally {
+    release.resolve();
+  }
+  await expect(scheduling).rejects.toThrow("wake was cancelled");
+  expect(f.jobs.get("job-1")?.status).toBe("cancelled");
+});
+
 test("scheduling reports cancellation when it loses the race after the host accepts the job", async () => {
   const f = await fixture();
   const enqueue = f.ctx.automation.enqueue;
@@ -508,6 +535,19 @@ test("a wake belonging to a deleted Supervisor cannot start under its replacemen
     status: "queued",
   });
   expect(f.inputs).toHaveLength(0);
+});
+
+test("listing keeps a saved request ID when its receipt cannot be refreshed", async () => {
+  const f = await fixture();
+  const wake = await scheduleWake.run(f.ctx, f.task);
+  await dispatch(f.ctx, wake.wakeId);
+  f.jobs.get(wake.id)!.status = "failed";
+  f.ctx.sessions.submissions.get = async () => {
+    throw new Error("Session receipt unavailable");
+  };
+  expect((await listScheduledWakes.run(f.ctx, {})).items).toMatchObject([
+    { wakeId: wake.wakeId, requestId: "r1", status: "succeeded" },
+  ]);
 });
 
 test("Activity shows a scheduled reply and its accepted request survives loss of the host job", async () => {

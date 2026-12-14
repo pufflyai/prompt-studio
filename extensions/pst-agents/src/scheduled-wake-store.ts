@@ -83,10 +83,12 @@ export async function cancelWakeJobs(ctx: ExtensionContextBase, wake: ScheduledW
       if (!refusedBeforeEnqueue(error)) throw error;
     }
   }
-  for (const id of ids) {
-    const job = await ctx.automation.get(id);
-    if (job?.status === "queued" || job?.status === "running") await ctx.automation.cancel(id);
-  }
+  for (const id of ids) await cancelWakeJob(ctx, id);
+}
+
+export async function cancelWakeJob(ctx: ExtensionContextBase, id: string) {
+  const job = await ctx.automation.get(id);
+  if (job?.status === "queued" || job?.status === "running") await ctx.automation.cancel(id);
 }
 
 export async function rememberWakeCleanup(storage: ExtensionStorageApi, wakeId: string) {

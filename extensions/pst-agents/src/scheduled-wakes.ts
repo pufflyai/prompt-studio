@@ -11,10 +11,11 @@ import {
   requireProfileGeneration,
 } from "./profiles";
 import { isTerminalRequest } from "./run-expiry";
-import { wakeSchema } from "./run-schema";
+import { type AgentRun, wakeSchema } from "./run-schema";
 import { hash, loadRun, refreshRun, retrySavedRun, scheduledWakeRunId, wakeAgent } from "./runs";
 import {
   cancelScheduledWakeRecord,
+  cancelWakeJob,
   cancelWakeJobs,
   readScheduledWake,
   readWakeOwner,
@@ -97,20 +98,21 @@ async function enqueueWake(ctx: CommandContext, wakeId: string, at: string, atte
   if (job.id !== knownJob?.id) await rememberWakeAttempt(ctx.storage, wakeId, job.id, attempt);
   const { wake } = await readScheduledWake(ctx.storage, wakeId);
   if (!wake || wake.cancelled || (await readWakeOwner(ctx.storage, wake)).deleted) {
+    await cancelWakeJob(ctx, job.id);
     throw new Error("This wake was cancelled before scheduling finished.");
   }
   return { ...job, wakeId };
 }
 
-async function currentWakeRun(ctx: CommandContext, wakeId: string) {
-  const run = (await loadRun(ctx.storage, wakeId))?.run;
+async function refreshWakeRun(ctx: CommandContext, run: AgentRun | undefined) {
   if (!run?.admissionKey || run.status === "refused" || run.status === "abandoned" || isTerminalRequest(run))
     return run;
-  return refreshRun(ctx, wakeId);
+  return refreshRun(ctx, run.id);
 }
 
 async function savedWakeOutcome(ctx: CommandContext, wakeId: string) {
-  const run = await currentWakeRun(ctx, wakeId);
+  const prior = (await loadRun(ctx.storage, wakeId))?.run;
+  const run = await refreshWakeRun(ctx, prior).catch(() => prior);
   if (!run) return;
   if (run.status === "refused" || run.status === "abandoned") return { status: run.status, error: run.reason ?? null };
   if (run.requestId) return { status: "succeeded" as const, error: null, requestId: run.requestId };
@@ -179,7 +181,7 @@ export const scheduleWake = defineCommand({
 });
 
 async function recoverWakeDispatch(ctx: CommandContext, wakeId: string) {
-  const run = await currentWakeRun(ctx, wakeId);
+  const run = await refreshWakeRun(ctx, (await loadRun(ctx.storage, wakeId))?.run);
   if (run?.status === "refused" || run?.status === "abandoned") {
     const reason = run.reason ?? "Supervisor did not accept the previous request.";
     throw new Error(`${reason} Schedule a new wake with a new key after resolving the issue.`);
